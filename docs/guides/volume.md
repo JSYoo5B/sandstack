@@ -35,8 +35,9 @@ can see, including images other projects share with it, and uploads its
 volumes to images it owns. See [Image visibility across
 projects](image.md#image-visibility-across-projects). Each project
 boots servers from and attaches its own volumes. See [Compute
-projects](compute.md#projects). SandStack does not implement Block
-Storage quotas or limits.
+projects](compute.md#projects). Each project [reads its own limits and
+usage](volume-limits.md). SandStack reports Cinder's default quotas but
+does not enforce them.
 
 ## Discover the default volume type
 
@@ -229,6 +230,10 @@ See [Transfer a volume](volume-transfers.md).
 ## Upload a volume to an image
 
 See [Upload a volume to an image](volume-upload-image.md).
+
+## Read limits and usage
+
+See [Read Block Storage limits](volume-limits.md).
 
 ## Read the attachment state
 

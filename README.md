@@ -59,7 +59,8 @@ covers provisioning, metadata, and errors, with separate
 [snapshot](docs/guides/volume-snapshots.md),
 [retype](docs/guides/volume-retype.md),
 [backup](docs/guides/volume-backups.md),
-[transfer](docs/guides/volume-transfers.md), and
+[transfer](docs/guides/volume-transfers.md),
+[limits](docs/guides/volume-limits.md), and
 [image upload](docs/guides/volume-upload-image.md) guides.
 [Inspect recent requests](docs/guides/requests.md) to verify what a client
 attempted. [Reset the sandbox](docs/guides/reset.md) between test cases to
