@@ -51,6 +51,55 @@ func (s *Service) projectsForUser(userID string) []domain.Project {
 	return projects
 }
 
+func (s *Service) GetProject(token, projectID string) (domain.Project, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	current, err := s.session(token)
+	if err != nil {
+		return domain.Project{}, err
+	}
+	project, found := s.projectByID(current.projectID)
+	if !found || projectID != project.ID {
+		return domain.Project{}, ErrForbidden
+	}
+	return project, nil
+}
+
+func (s *Service) ListTokenDomains(token string) ([]domain.Domain, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if _, err := s.session(token); err != nil {
+		return nil, err
+	}
+	return []domain.Domain{}, nil
+}
+
+func (s *Service) GetDomain(token, domainID string) (domain.Domain, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	current, err := s.session(token)
+	if err != nil {
+		return domain.Domain{}, err
+	}
+	project, found := s.projectByID(current.projectID)
+	if !found || domainID != project.Domain.ID {
+		return domain.Domain{}, ErrForbidden
+	}
+	return project.Domain, nil
+}
+
+func (s *Service) projectByID(projectID string) (domain.Project, bool) {
+	for _, candidate := range s.accounts {
+		if candidate.fixture.Project.ID == projectID {
+			return candidate.fixture.Project, true
+		}
+	}
+	return domain.Project{}, false
+}
+
 func (f ProjectFilter) matches(project domain.Project) bool {
 	for _, domainID := range f.DomainIDs {
 		if domainID != project.Domain.ID {

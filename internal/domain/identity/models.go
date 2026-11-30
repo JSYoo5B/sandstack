@@ -3,8 +3,9 @@ package identity
 import "time"
 
 type Domain struct {
-	ID   string
-	Name string
+	ID          string
+	Name        string
+	Description string
 }
 
 type User struct {

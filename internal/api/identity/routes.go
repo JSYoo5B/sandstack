@@ -38,6 +38,14 @@ func Register(
 	router.Head(authPath+"/catalog", h.getCatalog)
 	router.Get(authPath+"/projects", h.listTokenProjects)
 	router.Head(authPath+"/projects", h.listTokenProjects)
+	router.Get(authPath+"/domains", h.listTokenDomains)
+	router.Head(authPath+"/domains", h.listTokenDomains)
+	projectPath := identityPath + "/projects/{projectID}"
+	router.Get(projectPath, h.getProject)
+	router.Head(projectPath, h.getProject)
+	domainPath := identityPath + "/domains/{domainID}"
+	router.Get(domainPath, h.getDomain)
+	router.Head(domainPath, h.getDomain)
 	userProjectsPath := identityPath + "/users/{userID}/projects"
 	router.Get(userProjectsPath, h.listUserProjects)
 	router.Head(userProjectsPath, h.listUserProjects)

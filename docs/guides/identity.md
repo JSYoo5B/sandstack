@@ -89,14 +89,17 @@ the server is running.
 | `HEAD /identity/v3/auth/catalog` | Returns the catalog request status and headers with an empty body. |
 | `GET /identity/v3/auth/projects` | Lists the projects the token's user has a role on, which is that fixture's own project. See [Project discovery](#project-discovery). |
 | `GET /identity/v3/users/{user_id}/projects` | Lists the token user's own projects with the `domain_id`, `enabled`, and `name` filters. Any other user ID returns `403`. See [Project discovery](#project-discovery). |
+| `GET /identity/v3/projects/{project_id}` | Returns the token's project. Any other project ID returns `403`. See [Project and domain reads](#project-and-domain-reads). |
+| `GET /identity/v3/auth/domains` | Lists the domains the token's user has a role on, which is none for a fixture user. See [Project and domain reads](#project-and-domain-reads). |
+| `GET /identity/v3/domains/{domain_id}` | Returns the `default` domain, which owns the token's project. Any other domain ID returns `403`. See [Project and domain reads](#project-and-domain-reads). |
 | `/identity/v3/users/{user_id}/application_credentials` | Creates, lists, reads, and deletes the token user's application credentials. See [Application credentials](identity-application-credentials.md). |
 | `POST /_sandstack/identity/invalidate-tokens` | Requires `X-SandStack-Admin-Token`. Invalidates all tokens issued by that server, for every fixture, and returns `204`. Application credentials remain. Fresh authentication issues a usable token. |
 | `POST /_sandstack/identity/invalidate-token` | Requires `X-SandStack-Admin-Token` and one nonempty `X-Subject-Token` header. Invalidates the selected token and returns `204`, including when the token is already absent. |
 
 Use a versioned Identity URL. This scenario is limited to password and
 application credential authentication, each fixture user's own project
-scope, catalog reads, project discovery, and the fixture users' application
-credentials.
+scope, catalog reads, project discovery, reads of the token's project and
+domain, and the fixture users' application credentials.
 
 After a successful catalog read, invalidate the sandbox's tokens to exercise
 the client's recovery path.
@@ -156,8 +159,8 @@ applies when it [creates a project]: an empty description, enabled, not a
 domain, and the `default` domain as the parent of a top-level project. Each
 project links to `/identity/v3/projects/{project_id}`, and the collection
 links to the request URL, including its query string, as in the [Keystone
-collection wrapper] and [Keystone URL helpers]. SandStack does not serve the
-linked project resource.
+collection wrapper] and [Keystone URL helpers]. The linked project resource
+is described in [Project and domain reads](#project-and-domain-reads).
 
 Upstream, `/v3/auth/projects` has an empty policy and lists the projects of
 the token's user, from user and group role assignments, whatever the token's
@@ -212,6 +215,92 @@ the latest `openstack/keystone` commit when project discovery was added.
 [Keystone filter matching]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/server/flask/common.py#L787-L850
 [Keystone boolean parsing]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/common/utils.py#L122-L131
 
+## Project and domain reads
+
+`GET /identity/v3/projects/{project_id}` returns the token's project with the
+fields of [Project discovery](#project-discovery):
+
+```json
+{"project": {
+  "id": "b61cd510a075482f8b00e527107a6496",
+  "name": "fixture-project",
+  "domain_id": "default",
+  "description": "",
+  "enabled": true,
+  "parent_id": "default",
+  "is_domain": false,
+  "tags": [],
+  "options": {},
+  "links": {"self": "http://127.0.0.1:8080/identity/v3/projects/b61cd510a075482f8b00e527107a6496"}
+}}
+```
+
+The [Keystone project handler] enforces `identity:get_project` before it
+looks up the project. The [Keystone project target builder] leaves the target
+empty when the project does not exist. The [Keystone get project policy]
+allows an administrator, a system reader, a reader of a domain-scoped token
+for the project's domain, or a token scoped to the project. A fixture token is
+scoped to its own project, so another fixture's project and an unknown project
+ID both fail the policy and return `403` with the `identity:get_project`
+action in the [Keystone ForbiddenAction message].
+
+`GET /identity/v3/auth/domains` lists the domains the token's user or groups
+have a role on, as in the [Keystone auth domains handler]. Its
+`identity:get_auth_domains` rule is empty, as in the [Keystone auth domains
+policy]. Fixture users have only a project role and no groups, so the list is
+empty:
+
+```json
+{
+  "domains": [],
+  "links": {
+    "self": "http://127.0.0.1:8080/identity/v3/auth/domains",
+    "previous": null,
+    "next": null
+  }
+}
+```
+
+`GET /identity/v3/domains/{domain_id}` follows the [Keystone domain handler]
+and the [Keystone domain target builder], which also enforce the policy before
+the lookup. The [Keystone get domain policy] allows a project-scoped token for
+the domain that owns its project. Every fixture project belongs to the
+`default` domain, which the token can read. Other domain IDs return `403`
+with the `identity:get_domain` action. The body has the fields Keystone
+[keeps for a domain], with the name and description Keystone gives the
+[bootstrapped default domain]:
+
+```json
+{"domain": {
+  "id": "default",
+  "name": "Default",
+  "description": "The default domain",
+  "enabled": true,
+  "tags": [],
+  "options": {},
+  "links": {"self": "http://127.0.0.1:8080/identity/v3/domains/default"}
+}}
+```
+
+All three accept `HEAD`. Missing, expired, and invalidated tokens receive
+`401` with the body used by the other Identity endpoints. Gophercloud clients
+use `projects.Get`, `domains.ListAvailable`, and `domains.Get`.
+
+These links are pinned to commit `ffeba71ada0492f95c0e370b65d324005130000b`,
+the latest `openstack/keystone` commit when the project and domain reads were
+added.
+
+[Keystone project handler]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/projects.py#L107-L118
+[Keystone project target builder]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/projects.py#L36-L47
+[Keystone get project policy]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/common/policies/project.py#L160-L168
+[Keystone auth domains handler]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/auth.py#L153-L184
+[Keystone auth domains policy]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/common/policies/auth.py#L38-L48
+[Keystone domain handler]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/domains.py#L89-L99
+[Keystone domain target builder]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/domains.py#L36-L47
+[Keystone get domain policy]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/common/policies/domain.py#L52-L74
+[keeps for a domain]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/resource/core.py#L824-L851
+[bootstrapped default domain]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/cmd/bootstrap.py#L81-L87
+
 ## Verification
 
 Run `go test ./...` to exercise the assembled server with raw HTTP and
@@ -223,12 +312,16 @@ client authenticates as an additional fixture and receives a distinct token,
 project, and catalog, an empty view of the primary project's resources, and
 its own application credentials. Each fixture lists only its own project
 through `projects.ListAvailable` and `users.ListProjects`, and the primary
-client is refused the second user's project list. Raw HTTP tests check the
-project list bodies, filters, and the `401` and `403` bodies. Raw HTTP tests check the additional
+client is refused the second user's project list. Each fixture reads its own
+project, an empty domain scope list, and the `default` domain through
+`projects.Get`, `domains.ListAvailable`, and `domains.Get`, and is refused
+the other fixture's project. Raw HTTP tests check the
+project list bodies, filters, and the `401` and `403` bodies, and the project,
+domain list, and domain bodies with their `401` and `403` bodies. Raw HTTP tests check the additional
 fixture's token body and the `401` body and `WWW-Authenticate` header for
 each cross-project scope. Application tests check authentication by ID and
 by name, the cross-project refusal, credential ownership, project discovery
-and its filters, and token invalidation across fixtures. The wire checks use the
+and its filters, project and domain reads, and token invalidation across fixtures. The wire checks use the
 [Identity v3 API reference] and the
 [Keystone catalog handler] as sources. The catalog flow follows the
 [Keystone default policy] for project-scoped tokens. The Keystone links are

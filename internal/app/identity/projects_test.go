@@ -92,3 +92,64 @@ func TestListUserProjectsFilters(t *testing.T) {
 		})
 	}
 }
+
+func TestGetProjectAllowsOnlyTheTokenProject(t *testing.T) {
+	service, primary, credentials, second := newMultiFixtureService(t)
+	token, err := service.Authenticate(credentials)
+	require.NoError(t, err)
+
+	own, ownErr := service.GetProject(token.ID, primary.Project.ID)
+	other, otherErr := service.GetProject(token.ID, second.Project.ID)
+	unknown, unknownErr := service.GetProject(token.ID, "unknown-project")
+
+	require.NoError(t, ownErr)
+	assert.Equal(t, primary.Project, own)
+	assert.ErrorIs(t, otherErr, app.ErrForbidden)
+	assert.Zero(t, other)
+	assert.ErrorIs(t, unknownErr, app.ErrForbidden)
+	assert.Zero(t, unknown)
+}
+
+func TestListTokenDomainsIsEmptyForProjectRoles(t *testing.T) {
+	service, _, credentials, _ := newMultiFixtureService(t)
+	token, err := service.Authenticate(credentials)
+	require.NoError(t, err)
+
+	domains, err := service.ListTokenDomains(token.ID)
+
+	require.NoError(t, err)
+	assert.Equal(t, []domain.Domain{}, domains)
+}
+
+func TestGetDomainAllowsOnlyTheTokenProjectDomain(t *testing.T) {
+	service, primary, credentials, _ := newMultiFixtureService(t)
+	token, err := service.Authenticate(credentials)
+	require.NoError(t, err)
+
+	own, ownErr := service.GetDomain(token.ID, primary.Project.Domain.ID)
+	userDomain, userDomainErr := service.GetDomain(token.ID, primary.User.Domain.ID)
+	unknown, unknownErr := service.GetDomain(token.ID, "unknown-domain")
+
+	require.NoError(t, ownErr)
+	assert.Equal(t, primary.Project.Domain, own)
+	assert.ErrorIs(t, userDomainErr, app.ErrForbidden)
+	assert.Zero(t, userDomain)
+	assert.ErrorIs(t, unknownErr, app.ErrForbidden)
+	assert.Zero(t, unknown)
+}
+
+func TestProjectAndDomainReadsRequireLiveToken(t *testing.T) {
+	service, primary, credentials, _ := newMultiFixtureService(t)
+	token, err := service.Authenticate(credentials)
+	require.NoError(t, err)
+	service.InvalidateToken(token.ID)
+
+	_, projectErr := service.GetProject(token.ID, primary.Project.ID)
+	domains, domainsErr := service.ListTokenDomains(token.ID)
+	_, domainErr := service.GetDomain(token.ID, primary.Project.Domain.ID)
+
+	assert.ErrorIs(t, projectErr, app.ErrInvalidToken)
+	assert.ErrorIs(t, domainsErr, app.ErrInvalidToken)
+	assert.Nil(t, domains)
+	assert.ErrorIs(t, domainErr, app.ErrInvalidToken)
+}

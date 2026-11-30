@@ -44,7 +44,7 @@ func New(config Config) (http.Handler, error) {
 		return nil, err
 	}
 
-	domain := identity.Domain{ID: "default", Name: "Default"}
+	domain := identity.Domain{ID: "default", Name: "Default", Description: "The default domain"}
 	fixture := identity.Fixture{
 		User: identity.User{
 			ID: "3f6112f0567a4d82b94ecc2e7398cae1", Name: config.Username, Domain: domain,

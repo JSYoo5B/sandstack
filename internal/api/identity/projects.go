@@ -38,6 +38,10 @@ type projectList struct {
 	Links    projectListLinks `json:"links"`
 }
 
+type projectResponse struct {
+	Project projectBody `json:"project"`
+}
+
 func (h handler) listTokenProjects(w http.ResponseWriter, r *http.Request) {
 	token, ok := h.requireToken(w, r)
 	if !ok {
@@ -45,7 +49,7 @@ func (h handler) listTokenProjects(w http.ResponseWriter, r *http.Request) {
 	}
 	projects, err := h.service.ListTokenProjects(token)
 	if err != nil {
-		h.writeProjectError(w, r, err)
+		h.writeReadError(w, r, err, "identity:get_auth_projects", "Unable to list projects.")
 		return
 	}
 	writeJSON(w, r, http.StatusOK, h.projectList(r, projects))
@@ -63,41 +67,62 @@ func (h handler) listUserProjects(w http.ResponseWriter, r *http.Request) {
 		Names:     query["name"],
 	})
 	if err != nil {
-		h.writeProjectError(w, r, err)
+		h.writeReadError(w, r, err, "identity:list_user_projects", "Unable to list projects.")
 		return
 	}
 	writeJSON(w, r, http.StatusOK, h.projectList(r, projects))
 }
 
-func (h handler) writeProjectError(w http.ResponseWriter, r *http.Request, err error) {
+func (h handler) getProject(w http.ResponseWriter, r *http.Request) {
+	token, ok := h.requireToken(w, r)
+	if !ok {
+		return
+	}
+	project, err := h.service.GetProject(token, chi.URLParam(r, "projectID"))
+	if err != nil {
+		h.writeReadError(w, r, err, "identity:get_project", "Unable to get the project.")
+		return
+	}
+	writeJSON(w, r, http.StatusOK, projectResponse{Project: h.projectBody(r, project)})
+}
+
+func (h handler) writeReadError(w http.ResponseWriter, r *http.Request, err error, action, failure string) {
 	switch {
 	case errors.Is(err, appidentity.ErrInvalidToken):
 		h.writeError(w, r, http.StatusUnauthorized, "A valid authentication token is required.")
 	case errors.Is(err, appidentity.ErrForbidden):
 		h.writeError(w, r, http.StatusForbidden,
-			"You are not authorized to perform the requested action: identity:list_user_projects.")
+			"You are not authorized to perform the requested action: "+action+".")
 	default:
-		h.writeError(w, r, http.StatusInternalServerError, "Unable to list projects.")
+		h.writeError(w, r, http.StatusInternalServerError, failure)
+	}
+}
+
+func (h handler) projectBody(r *http.Request, project domainidentity.Project) projectBody {
+	return projectBody{
+		ID:       project.ID,
+		Name:     project.Name,
+		DomainID: project.Domain.ID,
+		Enabled:  true,
+		ParentID: project.Domain.ID,
+		Tags:     []string{},
+		Options:  map[string]any{},
+		Links:    projectLinks{Self: h.endpointURL(r, identityPath+"/projects/"+project.ID)},
 	}
 }
 
 func (h handler) projectList(r *http.Request, projects []domainidentity.Project) projectList {
 	bodies := make([]projectBody, 0, len(projects))
 	for _, project := range projects {
-		bodies = append(bodies, projectBody{
-			ID:       project.ID,
-			Name:     project.Name,
-			DomainID: project.Domain.ID,
-			Enabled:  true,
-			ParentID: project.Domain.ID,
-			Tags:     []string{},
-			Options:  map[string]any{},
-			Links:    projectLinks{Self: h.endpointURL(r, identityPath+"/projects/"+project.ID)},
-		})
+		bodies = append(bodies, h.projectBody(r, project))
 	}
+	return projectList{Projects: bodies, Links: projectListLinks{Self: h.requestURL(r)}}
+}
+
+func (h handler) requestURL(r *http.Request) string {
 	self := h.endpointURL(r, r.URL.Path)
 	if r.URL.RawQuery != "" {
 		self += "?" + r.URL.RawQuery
 	}
-	return projectList{Projects: bodies, Links: projectListLinks{Self: self}}
+	return self
 }
