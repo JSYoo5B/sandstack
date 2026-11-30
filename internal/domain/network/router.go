@@ -3,14 +3,15 @@ package network
 import "net/netip"
 
 type Router struct {
-	ID           string
-	ProjectID    string
-	Name         string
-	Description  string
-	AdminStateUp bool
-	Routes       []RouterRoute
-	Gateway      *RouterGateway
-	Tags         []string
+	ID                    string
+	ProjectID             string
+	Name                  string
+	Description           string
+	AdminStateUp          bool
+	Routes                []RouterRoute
+	Gateway               *RouterGateway
+	Tags                  []string
+	AvailabilityZoneHints []string
 }
 
 type RouterGateway struct {

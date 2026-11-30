@@ -155,6 +155,11 @@ Use the [quota guide](network-quotas.md) to read the project's Neutron
 quota limits and resource usage. SandStack reports the limits but does
 not enforce them.
 
+### Place resources in availability zones
+
+Use the [availability zone guide](network-availability-zones.md) to list
+the Neutron zones and to create networks and routers with zone hints.
+
 ### Attach and remove an IPv4 router interface
 
 Use the [router interface guide](network-routers.md#attach-and-remove-an-ipv4-router-interface)

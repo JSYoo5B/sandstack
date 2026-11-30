@@ -147,6 +147,19 @@ func (s *Service) CreateWithPortSecurity(
 	projectID, name string,
 	adminDown, portSecurityEnabled bool,
 ) (domain.Network, error) {
+	return s.CreateNetworkWithHints(projectID, name, adminDown, portSecurityEnabled, nil)
+}
+
+func (s *Service) CreateNetworkWithHints(
+	projectID, name string,
+	adminDown, portSecurityEnabled bool,
+	availabilityZoneHints []string,
+) (domain.Network, error) {
+	hints, err := normalizeAvailabilityZoneHints(domain.AvailabilityZoneResourceNetwork, availabilityZoneHints)
+	if err != nil {
+		return domain.Network{}, err
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -158,14 +171,15 @@ func (s *Service) CreateWithPortSecurity(
 		return domain.Network{}, err
 	}
 	network := domain.Network{
-		ID:                   id,
-		Name:                 name,
-		ProjectID:            projectID,
-		AdminDown:            adminDown,
-		PortSecurityDisabled: !portSecurityEnabled,
+		ID:                    id,
+		Name:                  name,
+		ProjectID:             projectID,
+		AdminDown:             adminDown,
+		PortSecurityDisabled:  !portSecurityEnabled,
+		AvailabilityZoneHints: hints,
 	}
 	s.networks[id] = network
-	return network, nil
+	return snapshot(network), nil
 }
 
 type NetworkUpdate struct {
@@ -278,5 +292,6 @@ func (s *Service) Reset() {
 func snapshot(network domain.Network) domain.Network {
 	network.SubnetIDs = append([]string(nil), network.SubnetIDs...)
 	network.Tags = slices.Clone(network.Tags)
+	network.AvailabilityZoneHints = slices.Clone(network.AvailabilityZoneHints)
 	return network
 }

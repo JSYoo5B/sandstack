@@ -149,7 +149,8 @@ func TestRouterExternalGatewayWire(t *testing.T) {
 	assert.JSONEq(t, fmt.Sprintf(`{"networks":[{
 		"id":%q,"name":"public","project_id":%q,"tenant_id":%q,"status":"ACTIVE",
 		"admin_state_up":true,"shared":false,"router:external":true,"subnets":[%q],
-		"port_security_enabled":true,"tags":[]
+		"port_security_enabled":true,"tags":[],
+		"availability_zone_hints":[],"availability_zones":["nova"]
 	}]}`, externalNetworkID, externalProjectID, externalProjectID, externalSubnetID), string(body))
 	status, body = send(http.MethodGet, networksPath+"?router:external=maybe", "")
 	assert.Equal(t, http.StatusBadRequest, status, "%s", body)

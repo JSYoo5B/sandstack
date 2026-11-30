@@ -13,40 +13,44 @@ import (
 )
 
 type networkBody struct {
-	ID           string   `json:"id"`
-	Name         string   `json:"name"`
-	ProjectID    string   `json:"project_id"`
-	TenantID     string   `json:"tenant_id"`
-	Status       string   `json:"status"`
-	AdminStateUp bool     `json:"admin_state_up"`
-	Shared       bool     `json:"shared"`
-	External     bool     `json:"router:external"`
-	Subnets      []string `json:"subnets"`
-	PortSecurity bool     `json:"port_security_enabled"`
-	Tags         []string `json:"tags"`
+	ID                    string   `json:"id"`
+	Name                  string   `json:"name"`
+	ProjectID             string   `json:"project_id"`
+	TenantID              string   `json:"tenant_id"`
+	Status                string   `json:"status"`
+	AdminStateUp          bool     `json:"admin_state_up"`
+	Shared                bool     `json:"shared"`
+	External              bool     `json:"router:external"`
+	Subnets               []string `json:"subnets"`
+	PortSecurity          bool     `json:"port_security_enabled"`
+	Tags                  []string `json:"tags"`
+	AvailabilityZoneHints []string `json:"availability_zone_hints"`
+	AvailabilityZones     []string `json:"availability_zones"`
 }
 
 type networkResponse struct {
 	Network networkBody `json:"network"`
 }
 
-func describeNetwork(network domain.Network) networkBody {
+func (h handler) describeNetwork(network domain.Network) networkBody {
 	subnets := network.SubnetIDs
 	if subnets == nil {
 		subnets = []string{}
 	}
 	return networkBody{
-		ID:           network.ID,
-		Name:         network.Name,
-		ProjectID:    network.ProjectID,
-		TenantID:     network.ProjectID,
-		Status:       network.Status(),
-		AdminStateUp: !network.AdminDown,
-		Shared:       false,
-		External:     network.External,
-		Subnets:      subnets,
-		PortSecurity: !network.PortSecurityDisabled,
-		Tags:         describeTags(network.Tags),
+		ID:                    network.ID,
+		Name:                  network.Name,
+		ProjectID:             network.ProjectID,
+		TenantID:              network.ProjectID,
+		Status:                network.Status(),
+		AdminStateUp:          !network.AdminDown,
+		Shared:                false,
+		External:              network.External,
+		Subnets:               subnets,
+		PortSecurity:          !network.PortSecurityDisabled,
+		Tags:                  describeTags(network.Tags),
+		AvailabilityZoneHints: describeAvailabilityZoneHints(network.AvailabilityZoneHints),
+		AvailabilityZones:     h.service.NetworkAvailabilityZones(network),
 	}
 }
 
@@ -103,7 +107,7 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 		Links:    h.pageLinks(r, Path+"/networks", query, page.NextMarker, page.PreviousMarker),
 	}
 	for i, network := range page.Items {
-		response.Networks[i] = describeNetwork(network)
+		response.Networks[i] = h.describeNetwork(network)
 	}
 	writeJSON(w, http.StatusOK, response)
 }
@@ -119,7 +123,7 @@ func (h handler) showNetwork(w http.ResponseWriter, r *http.Request, projectID s
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to read the network.")
 		return
 	}
-	writeJSON(w, http.StatusOK, networkResponse{Network: describeNetwork(network)})
+	writeJSON(w, http.StatusOK, networkResponse{Network: h.describeNetwork(network)})
 }
 
 func writeNetworkForbidden(w http.ResponseWriter, action string) {

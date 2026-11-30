@@ -22,6 +22,20 @@ func (s *Service) CreateRouterWithGateway(
 	adminStateUp bool,
 	gateway RouterGatewayUpdate,
 ) (domain.Router, error) {
+	return s.CreateRouterWithHints(projectID, name, description, adminStateUp, gateway, nil)
+}
+
+func (s *Service) CreateRouterWithHints(
+	projectID, name, description string,
+	adminStateUp bool,
+	gateway RouterGatewayUpdate,
+	availabilityZoneHints []string,
+) (domain.Router, error) {
+	hints, err := normalizeAvailabilityZoneHints(domain.AvailabilityZoneResourceRouter, availabilityZoneHints)
+	if err != nil {
+		return domain.Router{}, err
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -30,11 +44,12 @@ func (s *Service) CreateRouterWithGateway(
 		return domain.Router{}, err
 	}
 	router := domain.Router{
-		ID:           id,
-		ProjectID:    projectID,
-		Name:         name,
-		Description:  description,
-		AdminStateUp: adminStateUp,
+		ID:                    id,
+		ProjectID:             projectID,
+		Name:                  name,
+		Description:           description,
+		AdminStateUp:          adminStateUp,
+		AvailabilityZoneHints: hints,
 	}
 	s.routers[id] = router
 	if gateway.NetworkID != "" {
@@ -155,6 +170,7 @@ func cloneRouter(router domain.Router) domain.Router {
 	router.Routes = slices.Clone(router.Routes)
 	router.Gateway = cloneGateway(router.Gateway)
 	router.Tags = slices.Clone(router.Tags)
+	router.AvailabilityZoneHints = slices.Clone(router.AvailabilityZoneHints)
 	return router
 }
 

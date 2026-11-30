@@ -13,16 +13,18 @@ import (
 )
 
 type routerBody struct {
-	ID                  string             `json:"id"`
-	Name                string             `json:"name"`
-	Description         string             `json:"description"`
-	ProjectID           string             `json:"project_id"`
-	TenantID            string             `json:"tenant_id"`
-	AdminStateUp        bool               `json:"admin_state_up"`
-	Status              string             `json:"status"`
-	ExternalGatewayInfo *routerGatewayBody `json:"external_gateway_info"`
-	Routes              []routerRouteBody  `json:"routes"`
-	Tags                []string           `json:"tags"`
+	ID                    string             `json:"id"`
+	Name                  string             `json:"name"`
+	Description           string             `json:"description"`
+	ProjectID             string             `json:"project_id"`
+	TenantID              string             `json:"tenant_id"`
+	AdminStateUp          bool               `json:"admin_state_up"`
+	Status                string             `json:"status"`
+	ExternalGatewayInfo   *routerGatewayBody `json:"external_gateway_info"`
+	Routes                []routerRouteBody  `json:"routes"`
+	Tags                  []string           `json:"tags"`
+	AvailabilityZoneHints []string           `json:"availability_zone_hints"`
+	AvailabilityZones     []string           `json:"availability_zones"`
 }
 
 type routerGatewayBody struct {
@@ -45,7 +47,7 @@ type routerResponse struct {
 	Router routerBody `json:"router"`
 }
 
-func describeRouter(router domain.Router) routerBody {
+func (h handler) describeRouter(router domain.Router) routerBody {
 	routes := make([]routerRouteBody, len(router.Routes))
 	for i, route := range router.Routes {
 		routes[i] = routerRouteBody{Destination: route.Destination.String(), NextHop: route.NextHop.String()}
@@ -64,16 +66,18 @@ func describeRouter(router domain.Router) routerBody {
 		}
 	}
 	return routerBody{
-		ID:                  router.ID,
-		Name:                router.Name,
-		Description:         router.Description,
-		ProjectID:           router.ProjectID,
-		TenantID:            router.ProjectID,
-		AdminStateUp:        router.AdminStateUp,
-		Status:              "ACTIVE",
-		ExternalGatewayInfo: gateway,
-		Routes:              routes,
-		Tags:                describeTags(router.Tags),
+		ID:                    router.ID,
+		Name:                  router.Name,
+		Description:           router.Description,
+		ProjectID:             router.ProjectID,
+		TenantID:              router.ProjectID,
+		AdminStateUp:          router.AdminStateUp,
+		Status:                "ACTIVE",
+		ExternalGatewayInfo:   gateway,
+		Routes:                routes,
+		Tags:                  describeTags(router.Tags),
+		AvailabilityZoneHints: describeAvailabilityZoneHints(router.AvailabilityZoneHints),
+		AvailabilityZones:     h.service.RouterAvailabilityZones(router),
 	}
 }
 
@@ -91,14 +95,18 @@ func (h handler) createRouter(w http.ResponseWriter, r *http.Request, projectID 
 		writeError(w, http.StatusBadRequest, "BadRequest", "Router ownership must match the authenticated project.")
 		return
 	}
-	router, err := h.service.CreateRouterWithGateway(
+	router, err := h.service.CreateRouterWithHints(
 		projectID, params.name, params.description, params.adminStateUp, params.gateway,
+		params.availabilityZoneHints,
 	)
+	if writeAvailabilityZoneError(w, err) {
+		return
+	}
 	if err != nil {
 		writeRouterError(w, router.ID, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, routerResponse{Router: describeRouter(router)})
+	writeJSON(w, http.StatusCreated, routerResponse{Router: h.describeRouter(router)})
 }
 
 func (h handler) listRouters(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -134,7 +142,7 @@ func (h handler) listRouters(w http.ResponseWriter, r *http.Request, projectID s
 		Links:   h.pageLinks(r, Path+"/routers", query, page.NextMarker, page.PreviousMarker),
 	}
 	for i, router := range page.Items {
-		response.Routers[i] = describeRouter(router)
+		response.Routers[i] = h.describeRouter(router)
 	}
 	writeJSON(w, http.StatusOK, response)
 }
@@ -146,7 +154,7 @@ func (h handler) showRouter(w http.ResponseWriter, r *http.Request, projectID st
 		writeRouterError(w, routerID, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, routerResponse{Router: describeRouter(router)})
+	writeJSON(w, http.StatusOK, routerResponse{Router: h.describeRouter(router)})
 }
 
 func (h handler) updateRouter(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -165,7 +173,7 @@ func (h handler) updateRouter(w http.ResponseWriter, r *http.Request, projectID 
 		writeRouterError(w, routerID, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, routerResponse{Router: describeRouter(router)})
+	writeJSON(w, http.StatusOK, routerResponse{Router: h.describeRouter(router)})
 }
 
 func (h handler) deleteRouter(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -181,6 +189,9 @@ func (h handler) deleteRouter(w http.ResponseWriter, r *http.Request, projectID 
 }
 
 func writeRouterRequestError(w http.ResponseWriter, err error) {
+	if writeAvailabilityZoneError(w, err) {
+		return
+	}
 	if errors.Is(err, errRouterGatewayPolicy) {
 		writeError(w, http.StatusForbidden, "PolicyNotAuthorized", err.Error())
 		return

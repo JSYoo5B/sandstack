@@ -1,15 +1,16 @@
 package network
 
 type Network struct {
-	ID                   string
-	Name                 string
-	ProjectID            string
-	AdminDown            bool
-	Down                 bool
-	External             bool
-	SubnetIDs            []string
-	PortSecurityDisabled bool
-	Tags                 []string
+	ID                    string
+	Name                  string
+	ProjectID             string
+	AdminDown             bool
+	Down                  bool
+	External              bool
+	SubnetIDs             []string
+	PortSecurityDisabled  bool
+	Tags                  []string
+	AvailabilityZoneHints []string
 }
 
 func (n Network) Status() string {

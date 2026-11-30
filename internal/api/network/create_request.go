@@ -29,10 +29,11 @@ func (o requestOwnership) matches(projectID string) bool {
 }
 
 type createNetworkParams struct {
-	name         string
-	adminStateUp bool
-	shared       bool
-	portSecurity bool
+	name                  string
+	adminStateUp          bool
+	shared                bool
+	portSecurity          bool
+	availabilityZoneHints []string
 	requestOwnership
 }
 
@@ -60,6 +61,12 @@ func parseCreateNetwork(data []byte) (createNetworkParams, error) {
 			target = &params.projectID
 		case "tenant_id":
 			target = &params.tenantID
+		case availabilityZoneHintsField:
+			params.availabilityZoneHints, err = parseAvailabilityZoneHints(value)
+			if err != nil {
+				return createNetworkParams{}, err
+			}
+			continue
 		default:
 			return createNetworkParams{}, errInvalidCreateRequest
 		}

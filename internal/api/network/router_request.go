@@ -17,10 +17,11 @@ const maxRouterDescriptionLength = 255
 var errInvalidRouterRequest = errors.New("expected one router object with valid fields")
 
 type createRouterParams struct {
-	name         string
-	description  string
-	adminStateUp bool
-	gateway      app.RouterGatewayUpdate
+	name                  string
+	description           string
+	adminStateUp          bool
+	gateway               app.RouterGatewayUpdate
+	availabilityZoneHints []string
 	requestOwnership
 }
 
@@ -29,7 +30,7 @@ func parseCreateRouter(data []byte) (createRouterParams, error) {
 	fields := app.RouterUpdate{
 		Name: &params.name, Description: &params.description, AdminStateUp: &params.adminStateUp,
 	}
-	err := parseRouterFields(data, &fields, &params.requestOwnership)
+	err := parseRouterFields(data, &fields, &params)
 	if fields.Gateway != nil {
 		params.gateway = *fields.Gateway
 	}
@@ -71,10 +72,14 @@ func parseRouterGateway(data json.RawMessage) (*app.RouterGatewayUpdate, error) 
 	return &app.RouterGatewayUpdate{NetworkID: strings.ToLower(networkID)}, nil
 }
 
-func parseRouterFields(data []byte, changes *app.RouterUpdate, ownership *requestOwnership) error {
+func parseRouterFields(data []byte, changes *app.RouterUpdate, create *createRouterParams) error {
 	fields, err := readCreateFields(data, "router")
 	if err != nil {
 		return errInvalidRouterRequest
+	}
+	var ownership *requestOwnership
+	if create != nil {
+		ownership = &create.requestOwnership
 	}
 	for field, value := range fields {
 		var target any
@@ -96,6 +101,15 @@ func parseRouterFields(data []byte, changes *app.RouterUpdate, ownership *reques
 				return errInvalidRouterRequest
 			}
 			changes.Routes, err = parseRouterRoutes(value)
+			if err != nil {
+				return err
+			}
+			continue
+		case availabilityZoneHintsField:
+			if create == nil {
+				return errReadOnlyAvailabilityZoneHints
+			}
+			create.availabilityZoneHints, err = parseAvailabilityZoneHints(value)
 			if err != nil {
 				return err
 			}

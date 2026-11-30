@@ -17,6 +17,8 @@ func parseUpdateNetwork(data []byte) (app.NetworkUpdate, error) {
 			target = &changes.AdminStateUp
 		case "port_security_enabled":
 			target = &changes.PortSecurityEnabled
+		case availabilityZoneHintsField:
+			return app.NetworkUpdate{}, errReadOnlyAvailabilityZoneHints
 		default:
 			return app.NetworkUpdate{}, errInvalidCreateRequest
 		}

@@ -8,7 +8,7 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
-func changeRouterRoutes(change func(projectID, routerID string, routes []domain.RouterRoute) (domain.Router, error)) projectHandler {
+func (h handler) changeRouterRoutes(change func(projectID, routerID string, routes []domain.RouterRoute) (domain.Router, error)) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
 		data, ok := readCreateBody(w, r, "router routes")
 		if !ok {
@@ -25,6 +25,6 @@ func changeRouterRoutes(change func(projectID, routerID string, routes []domain.
 			writeRouterError(w, routerID, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, routerResponse{Router: describeRouter(router)})
+		writeJSON(w, http.StatusOK, routerResponse{Router: h.describeRouter(router)})
 	}
 }

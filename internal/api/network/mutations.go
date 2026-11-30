@@ -40,6 +40,9 @@ func (h handler) createNetwork(w http.ResponseWriter, r *http.Request, projectID
 		return
 	}
 	params, err := parseCreateNetwork(data)
+	if writeAvailabilityZoneError(w, err) {
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
@@ -53,14 +56,17 @@ func (h handler) createNetwork(w http.ResponseWriter, r *http.Request, projectID
 		return
 	}
 
-	network, err := h.service.CreateWithPortSecurity(
-		projectID, params.name, !params.adminStateUp, params.portSecurity,
+	network, err := h.service.CreateNetworkWithHints(
+		projectID, params.name, !params.adminStateUp, params.portSecurity, params.availabilityZoneHints,
 	)
+	if writeAvailabilityZoneError(w, err) {
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to create the network.")
 		return
 	}
-	writeJSON(w, http.StatusCreated, networkResponse{Network: describeNetwork(network)})
+	writeJSON(w, http.StatusCreated, networkResponse{Network: h.describeNetwork(network)})
 }
 
 func (h handler) updateNetwork(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -69,6 +75,9 @@ func (h handler) updateNetwork(w http.ResponseWriter, r *http.Request, projectID
 		return
 	}
 	changes, err := parseUpdateNetwork(data)
+	if writeAvailabilityZoneError(w, err) {
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
@@ -88,7 +97,7 @@ func (h handler) updateNetwork(w http.ResponseWriter, r *http.Request, projectID
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to update the network.")
 		return
 	}
-	writeJSON(w, http.StatusOK, networkResponse{Network: describeNetwork(network)})
+	writeJSON(w, http.StatusOK, networkResponse{Network: h.describeNetwork(network)})
 }
 
 func (h handler) deleteNetwork(w http.ResponseWriter, r *http.Request, projectID string) {
