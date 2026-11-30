@@ -80,6 +80,7 @@ func Register(
 	h.registerTags(router)
 	router.Get(Path+"/availability_zones", h.withProject(h.listAvailabilityZones))
 	h.registerQuotas(router)
+	h.registerExtensions(router)
 }
 
 func (h handler) withProject(next projectHandler) http.HandlerFunc {

@@ -1,0 +1,86 @@
+package server_test
+
+import (
+	"encoding/json"
+	"net/http"
+	"testing"
+
+	"github.com/gophercloud/gophercloud/v2"
+	"github.com/gophercloud/gophercloud/v2/openstack"
+	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+const networkExtensionsPath = networkPath + "/v2.0/extensions"
+
+// https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/pecan_wsgi/controllers/extensions.py#L22-L59
+// https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/api/extensions.py#L116-L124
+func TestGophercloudDiscoversNeutronExtensions(t *testing.T) {
+	instance := startServer(t, "")
+	provider := authenticate(t, instance)
+	client, err := openstack.NewNetworkV2(provider, gophercloud.EndpointOpts{
+		Region: "RegionOne", Availability: gophercloud.AvailabilityPublic,
+	})
+	require.NoError(t, err)
+	ctx := t.Context()
+
+	pages, listErr := extensions.List(client).AllPages(ctx)
+	shown, showErr := extensions.Get(ctx, client, "extraroute-atomic").Extract()
+	_, missingErr := extensions.Get(ctx, client, "router").Extract()
+
+	require.NoError(t, listErr)
+	listed, err := extensions.ExtractExtensions(pages)
+	require.NoError(t, err)
+	require.Len(t, listed, 11)
+	assert.Equal(t, "allowed-address-pairs", listed[0].Alias)
+	assert.Equal(t, "stateful-security-group", listed[10].Alias)
+	require.NoError(t, showErr)
+	assert.Equal(t, "Atomically add/remove extra routes", shown.Name)
+	assert.Equal(t, "2019-07-10T00:00:00+00:00", shown.Updated)
+	assert.Empty(t, shown.Links)
+	assert.True(t, gophercloud.ResponseCodeIs(missingErr, http.StatusNotFound), "%v", missingErr)
+}
+
+// https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/pecan_wsgi/controllers/extensions.py#L46-L59
+// https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/api/api_common.py#L486-L494
+// https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/extensions/securitygroup.py#L304-L318
+// https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/l3_ext_gw_mode.py#L28-L35
+func TestNeutronExtensionWire(t *testing.T) {
+	instance := startServer(t, "")
+	provider := authenticate(t, instance)
+	auth := map[string]string{"X-Auth-Token": provider.Token()}
+
+	listStatus, listHeaders, listBody := request(t, instance, http.MethodGet, networkExtensionsPath, "", auth)
+	groupStatus, _, groupBody := request(t, instance, http.MethodGet,
+		networkExtensionsPath+"/security-group", "", auth)
+	gatewayStatus, _, gatewayBody := request(t, instance, http.MethodGet,
+		networkExtensionsPath+"/ext-gw-mode", "", auth)
+	missingStatus, _, missingBody := request(t, instance, http.MethodGet,
+		networkExtensionsPath+"/standard-attr-tag", "", auth)
+	unauthorized, _, _ := request(t, instance, http.MethodGet, networkExtensionsPath, "", nil)
+
+	require.Equal(t, http.StatusOK, listStatus, "%s", listBody)
+	requireJSON(t, listHeaders)
+	var listed struct {
+		Extensions []json.RawMessage `json:"extensions"`
+	}
+	require.NoError(t, json.Unmarshal(listBody, &listed))
+	require.Len(t, listed.Extensions, 11)
+	assert.JSONEq(t, `{"name":"Allowed Address Pairs","alias":"allowed-address-pairs",`+
+		`"description":"Provides allowed address pairs","updated":"2013-07-23T10:00:00-00:00","links":[]}`,
+		string(listed.Extensions[0]))
+	assert.Equal(t, http.StatusOK, groupStatus)
+	assert.JSONEq(t, `{"extension":{"name":"security-group","alias":"security-group",`+
+		`"description":"The security groups extension.","updated":"2012-10-05T10:00:00-00:00","links":[]}}`,
+		string(groupBody))
+	assert.Equal(t, http.StatusOK, gatewayStatus)
+	assert.JSONEq(t, `{"extension":{"name":"Neutron L3 Configurable external gateway mode",`+
+		`"alias":"ext-gw-mode","description":"Extension of the router abstraction for specifying `+
+		`whether SNAT should occur on the external gateway","updated":"2013-03-28T10:00:00-00:00","links":[]}}`,
+		string(gatewayBody))
+	assert.Equal(t, http.StatusNotFound, missingStatus)
+	assert.JSONEq(t, `{"NeutronError":{"type":"HTTPNotFound",`+
+		`"message":"Extension with alias standard-attr-tag does not exist","detail":""}}`, string(missingBody))
+	assert.Equal(t, http.StatusUnauthorized, unauthorized)
+}

@@ -160,6 +160,11 @@ not enforce them.
 Use the [availability zone guide](network-availability-zones.md) to list
 the Neutron zones and to create networks and routers with zone hints.
 
+### Discover extensions
+
+Use the [extension guide](network-extensions.md) to list the Neutron
+extensions SandStack implements and to read one by alias.
+
 ### Attach and remove an IPv4 router interface
 
 Use the [router interface guide](network-routers.md#attach-and-remove-an-ipv4-router-interface)

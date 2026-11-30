@@ -1,0 +1,137 @@
+package network
+
+import (
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+)
+
+type extension struct {
+	name        string
+	alias       string
+	description string
+	updated     string
+}
+
+var implementedExtensions = []extension{
+	{
+		name:        "Allowed Address Pairs",
+		alias:       "allowed-address-pairs",
+		description: "Provides allowed address pairs",
+		updated:     "2013-07-23T10:00:00-00:00",
+	},
+	{
+		name:        "Availability Zone",
+		alias:       "availability_zone",
+		description: "The availability zone extension.",
+		updated:     "2015-01-01T10:00:00-00:00",
+	},
+	{
+		name:        "Neutron Extra Route",
+		alias:       "extraroute",
+		description: "Extra routes configuration for L3 router",
+		updated:     "2013-02-01T10:00:00-00:00",
+	},
+	{
+		name:        "Atomically add/remove extra routes",
+		alias:       "extraroute-atomic",
+		description: "Edit extra routes of a router on server side by atomically adding/removing extra routes",
+		updated:     "2019-07-10T00:00:00+00:00",
+	},
+	{
+		name:        "Neutron L3 Configurable external gateway mode",
+		alias:       "ext-gw-mode",
+		description: "Extension of the router abstraction for specifying whether SNAT should occur on the external gateway",
+		updated:     "2013-03-28T10:00:00-00:00",
+	},
+	{
+		name:        "Network Availability Zone",
+		alias:       "network_availability_zone",
+		description: "Availability zone support for network.",
+		updated:     "2015-01-01T10:00:00-00:00",
+	},
+	{
+		name:        "Port Security",
+		alias:       "port-security",
+		description: "Provides port security",
+		updated:     "2012-07-23T10:00:00-00:00",
+	},
+	{
+		name:        "project_id field enabled",
+		alias:       "project-id",
+		description: "Extension that indicates that project_id field is enabled.",
+		updated:     "2016-09-09T09:09:09-09:09",
+	},
+	{
+		name:        "Router Availability Zone",
+		alias:       "router_availability_zone",
+		description: "Availability zone support for router.",
+		updated:     "2015-01-01T10:00:00-00:00",
+	},
+	{
+		name:        "security-group",
+		alias:       "security-group",
+		description: "The security groups extension.",
+		updated:     "2012-10-05T10:00:00-00:00",
+	},
+	{
+		name:        "Stateful security group",
+		alias:       "stateful-security-group",
+		description: "Indicates if the security group is stateful or not",
+		updated:     "2019-11-26T09:00:00-00:00",
+	},
+}
+
+type extensionBody struct {
+	Name        string   `json:"name"`
+	Alias       string   `json:"alias"`
+	Description string   `json:"description"`
+	Updated     string   `json:"updated"`
+	Links       []string `json:"links"`
+}
+
+func (e extension) body() extensionBody {
+	return extensionBody{
+		Name:        e.name,
+		Alias:       e.alias,
+		Description: e.description,
+		Updated:     e.updated,
+		Links:       []string{},
+	}
+}
+
+func findExtension(alias string) (extension, bool) {
+	for _, candidate := range implementedExtensions {
+		if candidate.alias == alias {
+			return candidate, true
+		}
+	}
+	return extension{}, false
+}
+
+func (h handler) registerExtensions(router chi.Router) {
+	router.Get(Path+"/extensions", h.withProject(listExtensions))
+	router.Get(Path+"/extensions/{alias}", h.withProject(showExtension))
+}
+
+func listExtensions(w http.ResponseWriter, _ *http.Request, _ string) {
+	response := struct {
+		Extensions []extensionBody `json:"extensions"`
+	}{Extensions: make([]extensionBody, len(implementedExtensions))}
+	for i, item := range implementedExtensions {
+		response.Extensions[i] = item.body()
+	}
+	writeJSON(w, http.StatusOK, response)
+}
+
+func showExtension(w http.ResponseWriter, r *http.Request, _ string) {
+	alias := chi.URLParam(r, "alias")
+	found, ok := findExtension(alias)
+	if !ok {
+		writeError(w, http.StatusNotFound, "HTTPNotFound", "Extension with alias "+alias+" does not exist")
+		return
+	}
+	writeJSON(w, http.StatusOK, struct {
+		Extension extensionBody `json:"extension"`
+	}{Extension: found.body()})
+}
