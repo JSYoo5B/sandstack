@@ -82,6 +82,7 @@ func Register(
 	attachInterface := h.withProject(h.attachInterface)
 	showInterface := h.withProject(h.showInterface)
 	detachInterface := h.withProject(h.detachInterface)
+	showLimits := h.withProject(h.showLimits)
 	for _, prefix := range []string{Path, Path + "/{projectID}"} {
 		server := prefix + "/servers/{serverID}"
 		router.Get(server, show)
@@ -107,6 +108,7 @@ func Register(
 		router.Get(prefix+"/servers/detail", list)
 		router.Get(prefix+"/flavors/{flavorID}", showFlavor)
 		router.Get(prefix+"/flavors/detail", listFlavors)
+		router.Get(prefix+"/limits", showLimits)
 		collection := server + "/os-volume_attachments"
 		router.Get(collection, listAttachments)
 		router.Post(collection, createAttachment)

@@ -24,7 +24,8 @@ token and endpoint to list the same flavors and to boot, operate, and
 delete its own servers. That covers actions, metadata, console output,
 snapshots, resize, rebuild, security groups, interfaces, server groups,
 and attachments of its own volumes. Key pairs belong to the user and
-server groups to the project.
+server groups to the project. Each project reads its own
+[limits and usage](compute-limits.md).
 
 Nova shows a non-admin token the flavors that are public or granted to its
 project, and lists only public, enabled flavors. Both fixture flavors are
@@ -321,6 +322,10 @@ See [Key pairs in the Compute sandbox](compute-keypairs.md).
 ## Manage server groups
 
 See [Server groups in the Compute sandbox](compute-server-groups.md).
+
+## Read limits and usage
+
+See [Limits in the Compute sandbox](compute-limits.md).
 
 ## Find a server action by request ID
 

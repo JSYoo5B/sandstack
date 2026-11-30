@@ -47,6 +47,7 @@ links to the [server boot guide](docs/guides/compute-servers.md),
 [metadata guide](docs/guides/compute-metadata.md),
 [key pair guide](docs/guides/compute-keypairs.md),
 [server group guide](docs/guides/compute-server-groups.md),
+[limits guide](docs/guides/compute-limits.md),
 [action history guide](docs/guides/compute-actions.md), and
 [console output guide](docs/guides/compute-console.md). The
 [Networking guide](docs/guides/network.md) covers Neutron resources and
