@@ -1,0 +1,94 @@
+package identity_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	app "github.com/JSYoo5B/sandstack/internal/app/identity"
+	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
+)
+
+func TestListTokenProjectsReturnsOnlyTheUsersProject(t *testing.T) {
+	service, primary, credentials, second := newMultiFixtureService(t)
+	primaryToken, err := service.Authenticate(credentials)
+	require.NoError(t, err)
+	secondToken, err := service.Authenticate(domain.Credentials{
+		User:     domain.Selector{ID: second.User.ID},
+		Project:  domain.Selector{ID: second.Project.ID},
+		Password: secondPassword,
+	})
+	require.NoError(t, err)
+
+	primaryProjects, primaryErr := service.ListTokenProjects(primaryToken.ID)
+	secondProjects, secondErr := service.ListTokenProjects(secondToken.ID)
+
+	require.NoError(t, primaryErr)
+	require.NoError(t, secondErr)
+	assert.Equal(t, []domain.Project{primary.Project}, primaryProjects)
+	assert.Equal(t, []domain.Project{second.Project}, secondProjects)
+}
+
+func TestListTokenProjectsRequiresLiveToken(t *testing.T) {
+	service, _, credentials, _ := newMultiFixtureService(t)
+	token, err := service.Authenticate(credentials)
+	require.NoError(t, err)
+	service.InvalidateToken(token.ID)
+
+	projects, err := service.ListTokenProjects(token.ID)
+
+	assert.ErrorIs(t, err, app.ErrInvalidToken)
+	assert.Nil(t, projects)
+}
+
+func TestListUserProjectsAllowsOnlyTheTokenUser(t *testing.T) {
+	service, primary, credentials, second := newMultiFixtureService(t)
+	token, err := service.Authenticate(credentials)
+	require.NoError(t, err)
+
+	own, ownErr := service.ListUserProjects(token.ID, primary.User.ID, app.ProjectFilter{})
+	other, otherErr := service.ListUserProjects(token.ID, second.User.ID, app.ProjectFilter{})
+	unknown, unknownErr := service.ListUserProjects(token.ID, "unknown-user", app.ProjectFilter{})
+
+	require.NoError(t, ownErr)
+	assert.Equal(t, []domain.Project{primary.Project}, own)
+	assert.ErrorIs(t, otherErr, app.ErrForbidden)
+	assert.Nil(t, other)
+	assert.ErrorIs(t, unknownErr, app.ErrForbidden)
+	assert.Nil(t, unknown)
+}
+
+func TestListUserProjectsFilters(t *testing.T) {
+	service, primary, credentials, _ := newMultiFixtureService(t)
+	token, err := service.Authenticate(credentials)
+	require.NoError(t, err)
+	tests := map[string]struct {
+		filter app.ProjectFilter
+		listed bool
+	}{
+		"matching name":      {filter: app.ProjectFilter{Names: []string{primary.Project.Name}}, listed: true},
+		"other name":         {filter: app.ProjectFilter{Names: []string{"other"}}},
+		"repeated names":     {filter: app.ProjectFilter{Names: []string{primary.Project.Name, "other"}}},
+		"matching domain":    {filter: app.ProjectFilter{DomainIDs: []string{primary.Project.Domain.ID}}, listed: true},
+		"other domain":       {filter: app.ProjectFilter{DomainIDs: []string{"other"}}},
+		"enabled true":       {filter: app.ProjectFilter{Enabled: []string{"true"}}, listed: true},
+		"enabled unknown":    {filter: app.ProjectFilter{Enabled: []string{"maybe"}}, listed: true},
+		"enabled empty":      {filter: app.ProjectFilter{Enabled: []string{""}}, listed: true},
+		"enabled false":      {filter: app.ProjectFilter{Enabled: []string{"false"}}},
+		"enabled zero":       {filter: app.ProjectFilter{Enabled: []string{"0"}}},
+		"enabled padded off": {filter: app.ProjectFilter{Enabled: []string{" OFF "}}},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			projects, err := service.ListUserProjects(token.ID, primary.User.ID, test.filter)
+
+			require.NoError(t, err)
+			if test.listed {
+				assert.Equal(t, []domain.Project{primary.Project}, projects)
+			} else {
+				assert.Empty(t, projects)
+			}
+		})
+	}
+}

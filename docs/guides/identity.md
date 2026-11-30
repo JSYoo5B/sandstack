@@ -87,13 +87,16 @@ the server is running.
 | `POST /identity/v3/auth/tokens` | Project-scoped password authentication or application credential authentication for any fixture user. A user or project can be selected by ID or by name with a domain. Success returns `201` and `X-Subject-Token`. Wrong credentials and another fixture's project return `401`. The `nocatalog` parameter omits the catalog from the token document. |
 | `GET /identity/v3/auth/catalog` | Returns the public endpoints of the implemented services in `RegionOne` for a valid `X-Auth-Token`, with project-specific endpoints for the token's project. Missing, expired, and invalidated tokens receive `401`. |
 | `HEAD /identity/v3/auth/catalog` | Returns the catalog request status and headers with an empty body. |
+| `GET /identity/v3/auth/projects` | Lists the projects the token's user has a role on, which is that fixture's own project. See [Project discovery](#project-discovery). |
+| `GET /identity/v3/users/{user_id}/projects` | Lists the token user's own projects with the `domain_id`, `enabled`, and `name` filters. Any other user ID returns `403`. See [Project discovery](#project-discovery). |
 | `/identity/v3/users/{user_id}/application_credentials` | Creates, lists, reads, and deletes the token user's application credentials. See [Application credentials](identity-application-credentials.md). |
 | `POST /_sandstack/identity/invalidate-tokens` | Requires `X-SandStack-Admin-Token`. Invalidates all tokens issued by that server, for every fixture, and returns `204`. Application credentials remain. Fresh authentication issues a usable token. |
 | `POST /_sandstack/identity/invalidate-token` | Requires `X-SandStack-Admin-Token` and one nonempty `X-Subject-Token` header. Invalidates the selected token and returns `204`, including when the token is already absent. |
 
 Use a versioned Identity URL. This scenario is limited to password and
 application credential authentication, each fixture user's own project
-scope, catalog reads, and the fixture users' application credentials.
+scope, catalog reads, project discovery, and the fixture users' application
+credentials.
 
 After a successful catalog read, invalidate the sandbox's tokens to exercise
 the client's recovery path.
@@ -118,6 +121,97 @@ Gophercloud clients with `AllowReauth` enabled obtain a fresh token and retry
 the catalog request after receiving `401`. The other session keeps its
 original token. See [Gophercloud's request handling].
 
+## Project discovery
+
+A client can discover the projects it may scope to with
+`GET /identity/v3/auth/projects` or
+`GET /identity/v3/users/{user_id}/projects`. Both accept `HEAD`. Each
+fixture user has the `member` role on exactly one project, so both lists
+contain only the token user's own project:
+
+```json
+{
+  "projects": [{
+    "id": "b61cd510a075482f8b00e527107a6496",
+    "name": "fixture-project",
+    "domain_id": "default",
+    "description": "",
+    "enabled": true,
+    "parent_id": "default",
+    "is_domain": false,
+    "tags": [],
+    "options": {},
+    "links": {"self": "http://127.0.0.1:8080/identity/v3/projects/b61cd510a075482f8b00e527107a6496"}
+  }],
+  "links": {
+    "self": "http://127.0.0.1:8080/identity/v3/auth/projects",
+    "previous": null,
+    "next": null
+  }
+}
+```
+
+The fields follow the [Keystone project model] with the defaults Keystone
+applies when it [creates a project]: an empty description, enabled, not a
+domain, and the `default` domain as the parent of a top-level project. Each
+project links to `/identity/v3/projects/{project_id}`, and the collection
+links to the request URL, including its query string, as in the [Keystone
+collection wrapper] and [Keystone URL helpers]. SandStack does not serve the
+linked project resource.
+
+Upstream, `/v3/auth/projects` has an empty policy and lists the projects of
+the token's user, from user and group role assignments, whatever the token's
+scope. See the [Keystone auth projects handler] and the [Keystone auth
+policy]. SandStack issues only project-scoped tokens and has no groups, so
+the list is the token user's fixture project.
+
+`/v3/users/{user_id}/projects` follows the [Keystone user projects handler]
+and the `identity:list_user_projects` rule in the [Keystone project policy].
+The rule allows an administrator, a system reader, a domain reader of the
+user's domain, or the user itself. A fixture token holds the `member` role
+on a project scope, so only the token's own user ID passes. Keystone builds
+the policy target before it looks up the user and leaves the target empty
+when the user does not exist, as in the [Keystone user target builder]. An
+unknown user ID therefore fails the same policy check as another fixture's
+user ID. Both return `403` with the [Keystone ForbiddenAction message]:
+
+```json
+{"error": {
+  "code": 403,
+  "title": "Forbidden",
+  "message": "You are not authorized to perform the requested action: identity:list_user_projects."
+}}
+```
+
+The user projects list accepts the exact `domain_id`, `enabled`, and `name`
+filters. Repeated parameters must all match. `enabled` treats `0`, `f`,
+`false`, `n`, `no`, and `off`, ignoring case and surrounding spaces, as
+false and any other value as true, as the [Keystone filter matching] and
+[Keystone boolean parsing] do. Fixture projects are always enabled.
+SandStack ignores inexact filters such as `name__contains` and other query
+parameters. `/v3/auth/projects` takes no filters upstream and ignores the
+query string.
+
+Missing, expired, and invalidated tokens receive `401` with the body used by
+the other Identity endpoints. Gophercloud clients use
+`projects.ListAvailable` and `users.ListProjects`.
+
+These links are pinned to commit `ffeba71ada0492f95c0e370b65d324005130000b`,
+the latest `openstack/keystone` commit when project discovery was added.
+
+[Keystone auth projects handler]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/auth.py#L119-L150
+[Keystone auth policy]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/common/policies/auth.py#L27-L37
+[Keystone user projects handler]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/users.py#L385-L401
+[Keystone user target builder]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/users.py#L152-L167
+[Keystone project policy]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/common/policies/project.py#L37-L57
+[Keystone ForbiddenAction message]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/exception.py#L387-L398
+[Keystone project model]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/resource/backends/sql_model.py#L20-L66
+[creates a project]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/resource/core.py#L229-L241
+[Keystone collection wrapper]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/server/flask/common.py#L701-L785
+[Keystone URL helpers]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/server/flask/common.py#L1109-L1139
+[Keystone filter matching]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/server/flask/common.py#L787-L850
+[Keystone boolean parsing]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/common/utils.py#L122-L131
+
 ## Verification
 
 Run `go test ./...` to exercise the assembled server with raw HTTP and
@@ -127,11 +221,14 @@ The scoped control check also exercises automatic reauthentication and verifies
 that the other client's original token still works. A second Gophercloud
 client authenticates as an additional fixture and receives a distinct token,
 project, and catalog, an empty view of the primary project's resources, and
-its own application credentials. Raw HTTP tests check the additional
+its own application credentials. Each fixture lists only its own project
+through `projects.ListAvailable` and `users.ListProjects`, and the primary
+client is refused the second user's project list. Raw HTTP tests check the
+project list bodies, filters, and the `401` and `403` bodies. Raw HTTP tests check the additional
 fixture's token body and the `401` body and `WWW-Authenticate` header for
 each cross-project scope. Application tests check authentication by ID and
-by name, the cross-project refusal, credential ownership, and token
-invalidation across fixtures. The wire checks use the
+by name, the cross-project refusal, credential ownership, project discovery
+and its filters, and token invalidation across fixtures. The wire checks use the
 [Identity v3 API reference] and the
 [Keystone catalog handler] as sources. The catalog flow follows the
 [Keystone default policy] for project-scoped tokens. The Keystone links are

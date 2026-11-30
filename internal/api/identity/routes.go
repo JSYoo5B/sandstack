@@ -36,6 +36,11 @@ func Register(
 	router.Post(authPath+"/tokens", h.issueToken)
 	router.Get(authPath+"/catalog", h.getCatalog)
 	router.Head(authPath+"/catalog", h.getCatalog)
+	router.Get(authPath+"/projects", h.listTokenProjects)
+	router.Head(authPath+"/projects", h.listTokenProjects)
+	userProjectsPath := identityPath + "/users/{userID}/projects"
+	router.Get(userProjectsPath, h.listUserProjects)
+	router.Head(userProjectsPath, h.listUserProjects)
 	credentialsPath := identityPath + "/users/{userID}/application_credentials"
 	router.Post(credentialsPath, h.createApplicationCredential)
 	router.Get(credentialsPath, h.listApplicationCredentials)
