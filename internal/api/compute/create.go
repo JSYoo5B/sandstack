@@ -20,7 +20,7 @@ import (
 const maxUserData = 65535
 
 var unsupportedCreateFields = []string{
-	"personality", "availability_zone", "block_device_mapping",
+	"personality", "block_device_mapping",
 	"config_drive", "accessIPv4", "accessIPv6", "return_reservation_id",
 }
 
@@ -29,6 +29,7 @@ var schedulerHintFields = []string{"os:scheduler_hints", "OS-SCH-HNT:scheduler_h
 var supportedCreateFields = []string{
 	"name", "imageRef", "flavorRef", "adminPass", "metadata", "networks", "key_name",
 	"security_groups", "OS-DCF:diskConfig", "user_data", "min_count", "max_count", blockDeviceField,
+	"availability_zone",
 }
 
 type createdServerBody struct {
@@ -158,6 +159,13 @@ func parseServerCreate(data []byte) (appcompute.ServerCreate, []json.RawMessage,
 	}
 	if spec.KeyName, err = parseNameField(fields, "key_name", false); err != nil {
 		return appcompute.ServerCreate{}, nil, err
+	}
+	if spec.Zone, err = parseNameField(fields, "availability_zone", false); err != nil {
+		return appcompute.ServerCreate{}, nil, err
+	}
+	if strings.Contains(spec.Zone, ":") {
+		return appcompute.ServerCreate{}, nil, badCreateRequest(
+			"Forced hosts and nodes in 'availability_zone' are not supported.")
 	}
 	securityGroups, err := parseSecurityGroups(fields["security_groups"], &spec)
 	if err != nil {

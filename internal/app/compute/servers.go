@@ -90,6 +90,7 @@ type ServerCreate struct {
 	SecurityGroups []string
 	BlockDevices   []BlockDevice
 	GroupID        string
+	Zone           string
 }
 
 // NetworkRequest selects either an existing port or a network for a new port.
@@ -158,6 +159,9 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	flavor, err := s.compute.GetFlavor(spec.FlavorID)
 	if err != nil {
 		return CreatedServer{}, createError(ErrFlavorNotFound, "Flavor %s could not be found.", spec.FlavorID)
+	}
+	if err := s.compute.checkAvailabilityZone(spec.Zone); err != nil {
+		return CreatedServer{}, err
 	}
 	source, err := s.bootSource(projectID, spec)
 	if err != nil {

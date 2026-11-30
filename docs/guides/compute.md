@@ -327,6 +327,10 @@ See [Server groups in the Compute sandbox](compute-server-groups.md).
 
 See [Limits in the Compute sandbox](compute-limits.md).
 
+## List availability zones
+
+See [Availability zones in the Compute sandbox](compute-availability-zones.md).
+
 ## Find a server action by request ID
 
 See [Server action history in the Compute sandbox](compute-actions.md).

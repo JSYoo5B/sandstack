@@ -1,0 +1,29 @@
+package compute
+
+import (
+	"errors"
+
+	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
+)
+
+// DefaultAvailabilityZone is the zone of the single fixture compute host.
+const DefaultAvailabilityZone = "nova"
+
+var ErrAvailabilityZoneUnavailable = errors.New("compute availability zone unavailable")
+
+// ListAvailabilityZones returns the zones that hold enabled compute hosts.
+func (s *Service) ListAvailabilityZones() []domain.AvailabilityZone {
+	return []domain.AvailabilityZone{{Name: DefaultAvailabilityZone, Available: true}}
+}
+
+func (s *Service) checkAvailabilityZone(zone string) error {
+	if zone == "" {
+		return nil
+	}
+	for _, available := range s.ListAvailabilityZones() {
+		if available.Available && available.Name == zone {
+			return nil
+		}
+	}
+	return createError(ErrAvailabilityZoneUnavailable, "The requested availability zone is not available")
+}

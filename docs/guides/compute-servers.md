@@ -508,9 +508,11 @@ fixture server if it was deleted, and stops holding builds.
 ## Omissions
 
 SandStack does not support the legacy `block_device_mapping`,
-`personality`, `availability_zone`, `config_drive`, `accessIPv4`,
+`personality`, `config_drive`, `accessIPv4`,
 `accessIPv6`, `return_reservation_id`, scheduler hints other than `group`, or creating more
-than one server per request. These fields return `400`. Fields added
+than one server per request. These fields return `400`. `availability_zone`
+accepts only the listed `nova` zone; see
+[Availability zones in the Compute sandbox](compute-availability-zones.md). Fields added
 after v2.1, such as `description`, `tags`, or network `tag`, and the
 `auto` and `none` network values also return `400`, as Nova v2.1 does.
 Nova networks shared between projects, port quotas, and soft deletion with
