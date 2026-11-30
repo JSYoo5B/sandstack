@@ -31,6 +31,7 @@ type Image struct {
 	Queued          bool
 	Staged          bool
 	Protected       bool
+	Hidden          bool
 	ContainerFormat string
 	DiskFormat      string
 	MinDiskGiB      int

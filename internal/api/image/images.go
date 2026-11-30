@@ -41,6 +41,7 @@ type imageBody struct {
 	MinDisk         int               `json:"min_disk"`
 	MinRAM          int               `json:"min_ram"`
 	Protected       bool              `json:"protected"`
+	Hidden          bool              `json:"os_hidden"`
 	Tags            []string          `json:"tags"`
 	Checksum        *string           `json:"checksum"`
 	HashAlgo        *string           `json:"os_hash_algo,omitempty"`
@@ -92,6 +93,7 @@ func describeImage(image domain.Image) imageBody {
 		MinDisk:         image.MinDiskGiB,
 		MinRAM:          image.MinRAMMiB,
 		Protected:       image.Protected,
+		Hidden:          image.Hidden,
 		Tags:            append([]string{}, image.Tags...),
 		Self:            self,
 		File:            self + "/file",

@@ -2,6 +2,7 @@ package image
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -119,6 +120,15 @@ func parseImageListQuery(query url.Values) (imageListOptions, error) {
 				return imageListOptions{}, errors.New("invalid visibility value: " + value)
 			}
 			options.filter.Visibility = &value
+			continue
+		case "os_hidden":
+			hidden := strings.ToLower(value)
+			if hidden != "true" && hidden != "false" {
+				return imageListOptions{}, fmt.Errorf(
+					"Invalid value '%s' for 'os_hidden' filter. Valid values are 'true' or 'false'.", hidden,
+				)
+			}
+			options.filter.Hidden = hidden == "true"
 			continue
 		case "member_status":
 			if !imageMemberStatuses[value] {

@@ -19,7 +19,7 @@ const maxImagePatchBody = 64 * 1024
 const maxImageTextLength = 255
 const maxImageTags = 128
 
-var errImagePatch = errors.New("expected one replace operation for /name, /tags, /protected, or /visibility")
+var errImagePatch = errors.New("expected one replace operation for /name, /tags, /protected, /os_hidden, or /visibility")
 var errImageName = errors.New("the image name must be a string of up to 255 characters")
 var errImageTags = errors.New("image tags must be an array of strings of up to 255 characters each")
 var errImageTagLimit = errors.New("the image tag count exceeds the limit of 128")
@@ -91,8 +91,11 @@ func parseImagePatch(data []byte) (app.ImageUpdate, error) {
 		tags, err := parseImageTags(fields["value"])
 		return app.ImageUpdate{Tags: tags}, err
 	case "/protected":
-		protected, err := parseImageProtected(fields["value"])
+		protected, err := parseImageBoolean(fields["value"], "protected")
 		return app.ImageUpdate{Protected: protected}, err
+	case "/os_hidden":
+		hidden, err := parseImageBoolean(fields["value"], "os_hidden")
+		return app.ImageUpdate{Hidden: hidden}, err
 	case "/visibility":
 		var visibility *string
 		if json.Unmarshal(fields["value"], &visibility) != nil || visibility == nil || !imageVisibilities[*visibility] {
@@ -104,12 +107,12 @@ func parseImagePatch(data []byte) (app.ImageUpdate, error) {
 	}
 }
 
-func parseImageProtected(raw json.RawMessage) (*bool, error) {
-	var protected *bool
-	if json.Unmarshal(raw, &protected) != nil || protected == nil {
-		return nil, errors.New("the protected value must be a boolean")
+func parseImageBoolean(raw json.RawMessage, field string) (*bool, error) {
+	var value *bool
+	if json.Unmarshal(raw, &value) != nil || value == nil {
+		return nil, errors.New("the " + field + " value must be a boolean")
 	}
-	return protected, nil
+	return value, nil
 }
 
 func readPatchOperation(data json.RawMessage) (map[string]json.RawMessage, error) {

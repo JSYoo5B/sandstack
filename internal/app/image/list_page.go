@@ -14,6 +14,7 @@ type ListFilter struct {
 	Tags         []string
 	Visibility   *string
 	MemberStatus string
+	Hidden       bool
 }
 
 func (f ListFilter) matches(image domain.Image) bool {
@@ -21,6 +22,9 @@ func (f ListFilter) matches(image domain.Image) bool {
 		if _, match := f.IDs[image.ID]; !match {
 			return false
 		}
+	}
+	if f.Hidden != image.Hidden {
+		return false
 	}
 	if (f.Name != nil && *f.Name != image.Name) || (f.Status != nil && *f.Status != image.Status()) {
 		return false

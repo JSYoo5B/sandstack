@@ -65,12 +65,16 @@ func parseImageCreate(data []byte) (app.CreateOptions, error) {
 	var options app.CreateOptions
 	for field, raw := range fields {
 		switch field {
-		case "protected":
-			protected, err := parseImageProtected(raw)
+		case "protected", "os_hidden":
+			value, err := parseImageBoolean(raw, field)
 			if err != nil {
 				return app.CreateOptions{}, err
 			}
-			options.Protected = *protected
+			if field == "protected" {
+				options.Protected = *value
+			} else {
+				options.Hidden = *value
+			}
 			continue
 		case "min_disk", "min_ram":
 			var minimum *int

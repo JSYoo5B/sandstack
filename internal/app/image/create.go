@@ -21,6 +21,7 @@ type CreateOptions struct {
 	MinDiskGiB      int
 	MinRAMMiB       int
 	Protected       bool
+	Hidden          bool
 	Visibility      string
 }
 
@@ -54,6 +55,7 @@ func (s *Service) Create(projectID string, options CreateOptions) (domain.Image,
 		UpdatedAt:       now,
 		Queued:          true,
 		Protected:       options.Protected,
+		Hidden:          options.Hidden,
 	}
 	s.images[id] = image
 	return image, nil

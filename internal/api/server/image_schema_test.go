@@ -126,6 +126,8 @@ func checkImageSchemas(
 
 	assert.Contains(t, imageSchema.Properties, "os_hash_algo")
 	assert.Contains(t, imageSchema.Properties, "os_hash_value")
+	assert.Contains(t, imageSchema.Properties, "os_hidden")
+	assert.Contains(t, image, "os_hidden")
 	require.Len(t, imageSchema.Properties, len(image)+2)
 	for field, rawValue := range image {
 		require.Contains(t, imageSchema.Properties, field)

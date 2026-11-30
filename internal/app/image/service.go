@@ -61,6 +61,7 @@ type ImageUpdate struct {
 	Name       *string
 	Tags       []string
 	Protected  *bool
+	Hidden     *bool
 	Visibility *string
 }
 
@@ -79,6 +80,9 @@ func (s *Service) Update(projectID, imageID string, changes ImageUpdate) (domain
 	if changes.Tags != nil {
 		image.Tags = normalizeTags(changes.Tags)
 	}
+	if changes.Hidden != nil {
+		image.Hidden = *changes.Hidden
+	}
 	if changes.Protected != nil {
 		image.Protected = *changes.Protected
 	}
@@ -89,7 +93,8 @@ func (s *Service) Update(projectID, imageID string, changes ImageUpdate) (domain
 		image.Visibility = *changes.Visibility
 	}
 	if image.Name != current.Name || !slices.Equal(image.Tags, current.Tags) ||
-		image.Protected != current.Protected || image.Visibility != current.Visibility {
+		image.Protected != current.Protected || image.Hidden != current.Hidden ||
+		image.Visibility != current.Visibility {
 		image.UpdatedAt = s.now().UTC()
 		s.images[imageID] = image
 		return snapshot(image), nil

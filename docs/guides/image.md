@@ -33,7 +33,8 @@ A file request for a queued image returns `204` with an empty body.
 Creating an image leaves the startup fixture and its download controls
 intact. A [sandbox reset](reset.md) removes queued images.
 The create operation accepts the name, the visibility, the optional
-formats, capacity minimums, and the protection flag. A `public` request
+formats, capacity minimums, the protection flag, and [`os_hidden`](#hide-an-image-from-the-default-list).
+A `public` request
 returns `403`, because Glance reserves public images for administrators.
 Unsupported fields and invalid values return `400`. See the [Glance
 visibility policies].
@@ -163,6 +164,39 @@ images are listed whatever their memberships. Other values of either
 parameter return `400`. See the [Glance list query validation] and the
 [Glance visibility list query].
 
+### Hide an image from the default list
+
+Set `images.CreateOpts.Hidden` to a pointer to `true`, or use
+`images.ReplaceImageHidden{NewHidden: hidden}` as the only operation in
+`images.UpdateOpts`, to set `os_hidden` on an owned image. The update
+sends one JSON Patch `replace` for `/os_hidden`. The value must be a JSON
+boolean and defaults to `false`. `images.UpdateImageProperty` sends its
+value as a string, so a `replace` of `os_hidden` through it returns
+`400`. Detail, list, and the image schema include `os_hidden`. Only the
+owner changes it, as described in [Image visibility across
+projects](#image-visibility-across-projects). See the [Glance image
+schema properties] and [Gophercloud image hidden update].
+
+The image list leaves out hidden images by default. Set
+`images.ListOpts.Hidden` to `true` to send `os_hidden=true` and list only
+hidden images. A raw `os_hidden=false` lists only images that are not
+hidden, as the default does. The value is case-insensitive. Any other
+value returns `400` with `Invalid value '<value>' for 'os_hidden' filter.
+Valid values are 'true' or 'false'.`, where `<value>` is lowercased. The
+filter combines with the visibility and other filters. Detail, download,
+and member requests by ID still work for hidden images. See the [Glance
+hidden list filter] and [Glance hidden list query].
+
+Glance added `os_hidden` in Image API v2.7. The SandStack version
+document still lists only `v2.0`, for the reasons given in the [import
+API version](image-import.md#api-version) section. Gophercloud v2.15.0
+sends and reads `os_hidden` without version negotiation, but a client
+that gates hidden images on v2.7 discovery does not find them here. See
+the [Glance hidden image parameters].
+
+The hidden image behavior follows `openstack/glance` commit
+`3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef`.
+
 
 ### Page through the image list
 
@@ -273,6 +307,9 @@ and preservation of the filter across SDK pages.
 Visibility tests check reads, lists, filters, markers, and owner-only
 changes for each visibility and membership status in the application,
 and the cross-project `403` and `404` cases over HTTP.
+Hidden image tests check the default exclusion, both filter values, reads
+by ID, and owner-only changes in the application and through Gophercloud,
+and the filter errors over HTTP.
 
 [Glance discovery reference]: https://docs.openstack.org/api-ref/image/versions/index.html
 [Glance image reference]: https://docs.openstack.org/api-ref/image/v2/#show-image
@@ -294,6 +331,11 @@ and the cross-project `403` and `404` cases over HTTP.
 [Glance collection schema reference]: https://docs.openstack.org/api-ref/image/v2/#show-images-schema
 [Glance schema builders]: https://github.com/openstack/glance/blob/master/glance/api/v2/images.py#L1963-L2008
 [Gophercloud image result]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/image/v2/images/results.go#L81-L90
+[Glance image schema properties]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1916-L1920
+[Glance hidden list filter]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L528-L534
+[Glance hidden list query]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/db/sqlalchemy/api.py#L482-L484
+[Glance hidden image parameters]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/api-ref/source/v2/images-parameters.yaml#L603-L611
+[Gophercloud image hidden update]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/image/v2/images/requests.go#L293-L306
 [Glance list reference]: https://docs.openstack.org/api-ref/image/v2/#list-images
 [Glance image list serializer]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1855-L1871
 [Glance list query validation]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1582-L1599

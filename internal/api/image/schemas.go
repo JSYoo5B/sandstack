@@ -46,6 +46,7 @@ var imageSchema = schemaBody{
 		"min_disk":         {Type: "integer"},
 		"min_ram":          {Type: "integer"},
 		"protected":        {Type: "boolean"},
+		"os_hidden":        {Type: "boolean"},
 		"tags":             {Type: "array", Items: schemaType{Type: "string", MaxLength: maxImageTextLength}},
 		"checksum":         {Type: []string{"null", "string"}, MaxLength: 32, ReadOnly: true},
 		"os_hash_algo":     {Type: []string{"null", "string"}, MaxLength: 64, ReadOnly: true},
