@@ -226,12 +226,6 @@ func TestFloatingIPWire(t *testing.T) {
 			status: http.StatusForbidden, kind: "PolicyNotAuthorized",
 		},
 		{
-			name: "subnet selection",
-			body: fmt.Sprintf(`{"floatingip":{"floating_network_id":%q,"subnet_id":%q}}`,
-				resources.externalNetworkID, externalSubnetID),
-			status: http.StatusBadRequest, kind: "BadRequest",
-		},
-		{
 			name: "foreign project",
 			body: fmt.Sprintf(`{"floatingip":{"floating_network_id":%q,"project_id":%q}}`,
 				resources.externalNetworkID, externalProjectID),
@@ -391,4 +385,72 @@ func TestFloatingIPWire(t *testing.T) {
 	status, body = send(http.MethodGet, floatingIPsPath, "")
 	require.Equal(t, http.StatusOK, status, "%s", body)
 	assert.JSONEq(t, `{"floatingips":[]}`, string(body))
+}
+
+// https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/l3_db.py#L1557-L1565
+func TestGophercloudCreatesFloatingIPOnSubnet(t *testing.T) {
+	instance := startServer(t, "")
+	provider := authenticate(t, instance)
+	resources := createFloatingIPResources(t, provider)
+	ctx := t.Context()
+
+	created, err := floatingips.Create(ctx, resources.service, floatingips.CreateOpts{
+		FloatingNetworkID: resources.externalNetworkID, SubnetID: externalSubnetID,
+	}).Extract()
+	_, foreignErr := floatingips.Create(ctx, resources.service, floatingips.CreateOpts{
+		FloatingNetworkID: resources.externalNetworkID, SubnetID: resources.subnetID,
+	}).Extract()
+
+	require.NoError(t, err)
+	assert.Equal(t, "203.0.113.3", created.FloatingIP)
+	assert.Equal(t, resources.externalNetworkID, created.FloatingNetworkID)
+	assert.Empty(t, created.PortID)
+	assert.True(t, gophercloud.ResponseCodeIs(foreignErr, http.StatusBadRequest), "%v", foreignErr)
+}
+
+// https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/l3_db.py#L1557-L1570
+// https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/ipam_backend_mixin.py#L410-L438
+// https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/l3.py#L118-L121
+// https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/validators/__init__.py#L1055-L1080
+func TestFloatingIPSubnetWire(t *testing.T) {
+	instance := startServer(t, "")
+	provider := authenticate(t, instance)
+	resources := createFloatingIPResources(t, provider)
+	auth := map[string]string{"X-Auth-Token": provider.Token()}
+	create := func(subnet string, extra string) (int, string) {
+		t.Helper()
+		body := fmt.Sprintf(`{"floatingip":{"floating_network_id":%q,"subnet_id":%s%s}}`,
+			resources.externalNetworkID, subnet, extra)
+		status, headers, response := request(t, instance, http.MethodPost, floatingIPsPath, body, auth)
+		requireJSON(t, headers)
+		return status, string(response)
+	}
+	neutronError := func(kind, message string) string {
+		return fmt.Sprintf(`{"NeutronError":{"type":%q,"message":%q,"detail":""}}`, kind, message)
+	}
+
+	foreignStatus, foreignBody := create(fmt.Sprintf("%q", resources.subnetID), "")
+	unknownStatus, unknownBody := create(fmt.Sprintf("%q", missingNetworkMarker), "")
+	invalidStatus, invalidBody := create(`"not-a-uuid"`, "")
+	numberStatus, numberBody := create(`42`, "")
+	addressStatus, addressBody := create(fmt.Sprintf("%q", externalSubnetID), `,"floating_ip_address":"198.51.100.9"`)
+	nullStatus, nullBody := create(`null`, "")
+
+	assert.Equal(t, http.StatusBadRequest, foreignStatus)
+	assert.JSONEq(t, neutronError("InvalidInput", fmt.Sprintf(
+		"Invalid input for operation: Failed to create port on network %s, "+
+			"because fixed_ips included invalid subnet %s.", resources.externalNetworkID, resources.subnetID)),
+		foreignBody)
+	assert.Equal(t, http.StatusNotFound, unknownStatus)
+	assert.JSONEq(t, neutronError("SubnetNotFound",
+		fmt.Sprintf("Subnet %s could not be found.", missingNetworkMarker)), unknownBody)
+	assert.Equal(t, http.StatusBadRequest, invalidStatus)
+	assert.JSONEq(t, neutronError("HTTPBadRequest",
+		"Invalid input for subnet_id. Reason: 'not-a-uuid' is not a valid UUID."), invalidBody)
+	assert.Equal(t, http.StatusBadRequest, numberStatus)
+	assert.JSONEq(t, neutronError("HTTPBadRequest",
+		"Invalid input for subnet_id. Reason: '42' is not a valid UUID."), numberBody)
+	assert.Equal(t, http.StatusForbidden, addressStatus, addressBody)
+	assert.Contains(t, addressBody, `"type":"PolicyNotAuthorized"`)
+	assert.Equal(t, http.StatusCreated, nullStatus, nullBody)
 }

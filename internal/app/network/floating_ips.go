@@ -20,13 +20,17 @@ var (
 	ErrRouterGatewayInUseByFloatingIP       = errors.New("router gateway is required by floating IPs")
 	ErrRouterInterfaceInUseByFloatingIP     = errors.New("router interface is required by floating IPs")
 	ErrPortFixedIPHasFloatingIP             = errors.New("the port's fixed IP is associated with a floating IP")
+	ErrFloatingIPSubnetNotOnNetwork         = errors.New("the subnet does not belong to the floating network")
+	ErrFloatingIPInvalidIPForSubnet         = errors.New("the floating IP address is not usable on the subnet")
 )
 
 type FloatingIPCreate struct {
-	NetworkID   string
-	Description string
-	PortID      string
-	FixedIP     netip.Addr
+	NetworkID       string
+	SubnetID        string
+	FloatingAddress netip.Addr
+	Description     string
+	PortID          string
+	FixedIP         netip.Addr
 }
 
 type FloatingIPUpdate struct {
@@ -49,7 +53,10 @@ func (s *Service) CreateFloatingIP(projectID string, request FloatingIPCreate) (
 	if len(network.SubnetIDs) == 0 {
 		return domain.FloatingIP{}, ErrFloatingIPNoIPv4Subnet
 	}
-	subnet := s.subnets[network.SubnetIDs[0]]
+	subnet, err := s.floatingIPSubnet(network, request)
+	if err != nil {
+		return domain.FloatingIP{}, err
+	}
 	usedMACs := make(map[string]bool)
 	usedIPs := make(map[netip.Addr]bool)
 	for _, port := range s.ports {
@@ -60,7 +67,11 @@ func (s *Service) CreateFloatingIP(projectID string, request FloatingIPCreate) (
 			usedIPs[port.FixedIP] = true
 		}
 	}
-	address, err := selectPortAddress(subnet, nil, usedIPs)
+	var requested *netip.Addr
+	if request.FloatingAddress.IsValid() {
+		requested = &request.FloatingAddress
+	}
+	address, err := selectPortAddress(subnet, requested, usedIPs)
 	if err != nil {
 		return domain.FloatingIP{}, err
 	}
@@ -97,6 +108,31 @@ func (s *Service) CreateFloatingIP(projectID string, request FloatingIPCreate) (
 	floatingIP.FloatingPortID = port.ID
 	s.storeFloatingIP(floatingIP)
 	return floatingIP, nil
+}
+
+func (s *Service) floatingIPSubnet(network domain.Network, request FloatingIPCreate) (domain.Subnet, error) {
+	if request.SubnetID == "" {
+		if !request.FloatingAddress.IsValid() {
+			return s.subnets[network.SubnetIDs[0]], nil
+		}
+		for _, id := range network.SubnetIDs {
+			if isUsableIPv4(s.subnets[id], request.FloatingAddress) {
+				return s.subnets[id], nil
+			}
+		}
+		return domain.Subnet{}, ErrPortInvalidIPForNetwork
+	}
+	subnet, ok := s.subnets[request.SubnetID]
+	if !ok {
+		return domain.Subnet{}, ErrSubnetNotFound
+	}
+	if subnet.NetworkID != network.ID {
+		return domain.Subnet{}, ErrFloatingIPSubnetNotOnNetwork
+	}
+	if request.FloatingAddress.IsValid() && !isUsableIPv4(subnet, request.FloatingAddress) {
+		return domain.Subnet{}, ErrFloatingIPInvalidIPForSubnet
+	}
+	return subnet, nil
 }
 
 func (s *Service) GetFloatingIP(projectID, floatingIPID string) (domain.FloatingIP, error) {

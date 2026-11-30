@@ -305,3 +305,35 @@ func TestFloatingIPSharesExternalPoolAndResets(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, created.FloatingAddress, recreated.FloatingAddress)
 }
+
+func TestCreateFloatingIPAllocatesFromRequestedSubnet(t *testing.T) {
+	f := newFloatingIPFixture(t, "203.0.113.0/29")
+	projectID := f.seed.ProjectID
+	second, err := f.service.CreateSubnet(f.external.ProjectID, f.external.ID, app.SubnetCreate{
+		CIDR: netip.MustParsePrefix("198.51.100.0/29"),
+	})
+	require.NoError(t, err)
+	create := func(request app.FloatingIPCreate) (domain.FloatingIP, error) {
+		request.NetworkID = f.external.ID
+		return f.service.CreateFloatingIP(projectID, request)
+	}
+
+	selected, selectedErr := create(app.FloatingIPCreate{SubnetID: second.ID})
+	requested, requestedErr := create(app.FloatingIPCreate{
+		SubnetID: second.ID, FloatingAddress: netip.MustParseAddr("198.51.100.5"),
+	})
+	_, foreignErr := create(app.FloatingIPCreate{SubnetID: f.subnet.ID})
+	_, unknownErr := create(app.FloatingIPCreate{SubnetID: fixtureID(99)})
+	_, outsideErr := create(app.FloatingIPCreate{
+		SubnetID: second.ID, FloatingAddress: netip.MustParseAddr("203.0.113.5"),
+	})
+
+	require.NoError(t, selectedErr)
+	assert.Equal(t, netip.MustParseAddr("198.51.100.2"), selected.FloatingAddress)
+	require.NoError(t, requestedErr)
+	assert.Equal(t, netip.MustParseAddr("198.51.100.5"), requested.FloatingAddress)
+	assert.ErrorIs(t, foreignErr, app.ErrFloatingIPSubnetNotOnNetwork)
+	assert.ErrorIs(t, unknownErr, app.ErrSubnetNotFound)
+	assert.ErrorIs(t, outsideErr, app.ErrFloatingIPInvalidIPForSubnet)
+	assert.Len(t, f.service.ListFloatingIPs(projectID, app.FloatingIPListFilter{}), 2)
+}

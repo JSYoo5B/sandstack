@@ -39,6 +39,12 @@ var implementedExtensions = []extension{
 		updated:     "2019-07-10T00:00:00+00:00",
 	},
 	{
+		name:        "Neutron L3 Router",
+		alias:       "router",
+		description: "Router abstraction for basic L3 forwarding between L2 Neutron networks and access to external networks via a NAT gateway.",
+		updated:     "2012-07-20T10:00:00-00:00",
+	},
+	{
 		name:        "Neutron L3 Configurable external gateway mode",
 		alias:       "ext-gw-mode",
 		description: "Extension of the router abstraction for specifying whether SNAT should occur on the external gateway",

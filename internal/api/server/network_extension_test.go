@@ -27,14 +27,14 @@ func TestGophercloudDiscoversNeutronExtensions(t *testing.T) {
 
 	pages, listErr := extensions.List(client).AllPages(ctx)
 	shown, showErr := extensions.Get(ctx, client, "extraroute-atomic").Extract()
-	_, missingErr := extensions.Get(ctx, client, "router").Extract()
+	_, missingErr := extensions.Get(ctx, client, "external-net").Extract()
 
 	require.NoError(t, listErr)
 	listed, err := extensions.ExtractExtensions(pages)
 	require.NoError(t, err)
-	require.Len(t, listed, 11)
+	require.Len(t, listed, 12)
 	assert.Equal(t, "allowed-address-pairs", listed[0].Alias)
-	assert.Equal(t, "stateful-security-group", listed[10].Alias)
+	assert.Equal(t, "stateful-security-group", listed[11].Alias)
 	require.NoError(t, showErr)
 	assert.Equal(t, "Atomically add/remove extra routes", shown.Name)
 	assert.Equal(t, "2019-07-10T00:00:00+00:00", shown.Updated)
@@ -46,6 +46,7 @@ func TestGophercloudDiscoversNeutronExtensions(t *testing.T) {
 // https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/api/api_common.py#L486-L494
 // https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/extensions/securitygroup.py#L304-L318
 // https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/l3_ext_gw_mode.py#L28-L35
+// https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/l3.py#L20-L47
 func TestNeutronExtensionWire(t *testing.T) {
 	instance := startServer(t, "")
 	provider := authenticate(t, instance)
@@ -66,10 +67,14 @@ func TestNeutronExtensionWire(t *testing.T) {
 		Extensions []json.RawMessage `json:"extensions"`
 	}
 	require.NoError(t, json.Unmarshal(listBody, &listed))
-	require.Len(t, listed.Extensions, 11)
+	require.Len(t, listed.Extensions, 12)
 	assert.JSONEq(t, `{"name":"Allowed Address Pairs","alias":"allowed-address-pairs",`+
 		`"description":"Provides allowed address pairs","updated":"2013-07-23T10:00:00-00:00","links":[]}`,
 		string(listed.Extensions[0]))
+	assert.JSONEq(t, `{"name":"Neutron L3 Router","alias":"router",`+
+		`"description":"Router abstraction for basic L3 forwarding between L2 Neutron networks and `+
+		`access to external networks via a NAT gateway.","updated":"2012-07-20T10:00:00-00:00","links":[]}`,
+		string(listed.Extensions[4]))
 	assert.Equal(t, http.StatusOK, groupStatus)
 	assert.JSONEq(t, `{"extension":{"name":"security-group","alias":"security-group",`+
 		`"description":"The security groups extension.","updated":"2012-10-05T10:00:00-00:00","links":[]}}`,

@@ -32,6 +32,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"availability_zone",
 		"extraroute",
 		"extraroute-atomic",
+		"router",
 		"ext-gw-mode",
 		"network_availability_zone",
 		"port-security",
@@ -54,7 +55,7 @@ func TestShowExtensionByAlias(t *testing.T) {
 	}
 
 	known := show("port-security")
-	omitted := show("router")
+	omitted := show("external-net")
 
 	assert.Equal(t, http.StatusOK, known.Code)
 	assert.JSONEq(t, `{"extension":{"name":"Port Security","alias":"port-security",`+
@@ -62,5 +63,5 @@ func TestShowExtensionByAlias(t *testing.T) {
 		known.Body.String())
 	assert.Equal(t, http.StatusNotFound, omitted.Code)
 	assert.JSONEq(t, `{"NeutronError":{"type":"HTTPNotFound",`+
-		`"message":"Extension with alias router does not exist","detail":""}}`, omitted.Body.String())
+		`"message":"Extension with alias external-net does not exist","detail":""}}`, omitted.Body.String())
 }

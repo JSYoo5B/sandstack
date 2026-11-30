@@ -21,8 +21,15 @@ const maxFloatingIPDescriptionLength = 255
 var (
 	errInvalidFloatingIPRequest = errors.New("expected one floatingip object with valid fields")
 	errFloatingIPAddressPolicy  = errors.New("only administrators or project managers may set floating_ip_address")
-	errFloatingIPSubnet         = errors.New("subnet_id selection is not supported")
 )
+
+type floatingIPSubnetError struct {
+	message string
+}
+
+func (e floatingIPSubnetError) Error() string {
+	return e.message
+}
 
 type floatingIPBody struct {
 	ID                string   `json:"id"`
@@ -70,6 +77,7 @@ func describeFloatingIP(floatingIP domain.FloatingIP) floatingIPBody {
 
 type floatingIPFields struct {
 	networkID   *string
+	subnetID    string
 	description *string
 	portID      *string
 	fixedIP     netip.Addr
@@ -82,6 +90,7 @@ func parseFloatingIPFields(data []byte, create bool) (floatingIPFields, error) {
 	if err != nil {
 		return parsed, errInvalidFloatingIPRequest
 	}
+	var policyErr error
 	for field, value := range fields {
 		null := bytes.Equal(value, []byte("null"))
 		switch {
@@ -119,12 +128,17 @@ func parseFloatingIPFields(data []byte, create bool) (floatingIPFields, error) {
 			parsed.networkID = &networkID
 		case create && field == "floating_ip_address":
 			if !null {
-				return parsed, errFloatingIPAddressPolicy
+				policyErr = errFloatingIPAddressPolicy
 			}
 		case create && field == "subnet_id":
-			if !null {
-				return parsed, errFloatingIPSubnet
+			if null {
+				continue
 			}
+			if !decodeCreateField(value, &parsed.subnetID) || !resourceUUIDPattern.MatchString(parsed.subnetID) {
+				return parsed, floatingIPSubnetError{message: fmt.Sprintf(
+					"Invalid input for subnet_id. Reason: '%s' is not a valid UUID.", pythonText(value))}
+			}
+			parsed.subnetID = strings.ToLower(parsed.subnetID)
 		case create && field == "project_id":
 			if !decodeCreateField(value, &parsed.projectID) {
 				return parsed, errInvalidFloatingIPRequest
@@ -140,7 +154,7 @@ func parseFloatingIPFields(data []byte, create bool) (floatingIPFields, error) {
 	if create && parsed.networkID == nil {
 		return parsed, errInvalidFloatingIPRequest
 	}
-	return parsed, nil
+	return parsed, policyErr
 }
 
 func (h handler) createFloatingIP(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -157,7 +171,9 @@ func (h handler) createFloatingIP(w http.ResponseWriter, r *http.Request, projec
 		writeError(w, http.StatusBadRequest, "BadRequest", "Floating IP ownership must match the authenticated project.")
 		return
 	}
-	request := app.FloatingIPCreate{NetworkID: *fields.networkID, FixedIP: fields.fixedIP}
+	request := app.FloatingIPCreate{
+		NetworkID: *fields.networkID, SubnetID: fields.subnetID, FixedIP: fields.fixedIP,
+	}
 	if fields.description != nil {
 		request.Description = *fields.description
 	}
@@ -166,7 +182,7 @@ func (h handler) createFloatingIP(w http.ResponseWriter, r *http.Request, projec
 	}
 	floatingIP, err := h.service.CreateFloatingIP(projectID, request)
 	if err != nil {
-		writeFloatingIPError(w, "", request.PortID, err)
+		writeFloatingIPCreateError(w, request, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, floatingIPResponse{FloatingIP: describeFloatingIP(floatingIP)})
@@ -269,11 +285,29 @@ func (h handler) deleteFloatingIP(w http.ResponseWriter, r *http.Request, projec
 }
 
 func writeFloatingIPRequestError(w http.ResponseWriter, err error) {
-	if errors.Is(err, errFloatingIPAddressPolicy) {
+	var subnetErr floatingIPSubnetError
+	switch {
+	case errors.Is(err, errFloatingIPAddressPolicy):
 		writeError(w, http.StatusForbidden, "PolicyNotAuthorized", err.Error())
-		return
+	case errors.As(err, &subnetErr):
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", subnetErr.message)
+	default:
+		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 	}
-	writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+}
+
+func writeFloatingIPCreateError(w http.ResponseWriter, request app.FloatingIPCreate, err error) {
+	switch {
+	case errors.Is(err, app.ErrSubnetNotFound):
+		writeError(w, http.StatusNotFound, "SubnetNotFound",
+			fmt.Sprintf("Subnet %s could not be found.", request.SubnetID))
+	case errors.Is(err, app.ErrFloatingIPSubnetNotOnNetwork):
+		writeError(w, http.StatusBadRequest, "InvalidInput", fmt.Sprintf(
+			"Invalid input for operation: Failed to create port on network %s, "+
+				"because fixed_ips included invalid subnet %s.", request.NetworkID, request.SubnetID))
+	default:
+		writeFloatingIPError(w, "", request.PortID, err)
+	}
 }
 
 func writeFloatingIPError(w http.ResponseWriter, floatingIPID, portID string, err error) {

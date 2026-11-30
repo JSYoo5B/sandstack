@@ -26,6 +26,7 @@ files by name. See [Neutron extension loading].
 | `availability_zone` | Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][availability_zone] |
 | `extraroute` | Neutron Extra Route | `2013-02-01T10:00:00-00:00` | [definition][extraroute] |
 | `extraroute-atomic` | Atomically add/remove extra routes | `2019-07-10T00:00:00+00:00` | [definition][extraroute-atomic] |
+| `router` | Neutron L3 Router | `2012-07-20T10:00:00-00:00` | [definition][router] |
 | `ext-gw-mode` | Neutron L3 Configurable external gateway mode | `2013-03-28T10:00:00-00:00` | [definition][ext-gw-mode] |
 | `network_availability_zone` | Network Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][network_availability_zone] |
 | `port-security` | Port Security | `2012-07-23T10:00:00-00:00` | [definition][port-security] |
@@ -49,7 +50,7 @@ Gophercloud. A listed alias returns `200` with the entry wrapped in an
 Any other alias returns `404`, including the omitted extensions below:
 
 ```json
-{"NeutronError":{"type":"HTTPNotFound","message":"Extension with alias router does not exist","detail":""}}
+{"NeutronError":{"type":"HTTPNotFound","message":"Extension with alias external-net does not exist","detail":""}}
 ```
 
 The message comes from the extension controller, and Neutron's exception
@@ -66,7 +67,6 @@ under the extensions that define the resources.
 
 | Alias | Reason |
 | --- | --- |
-| `router` | Floating IP creation rejects `subnet_id`, which the [router definition] accepts. See [Floating IP omissions](network-floating-ips.md#omissions). |
 | `external-net` | Network create and update requests reject `router:external`, which the [external network definition] accepts, subject to policy. |
 | `quotas`, `quota_details` | `GET /v2.0/quotas/project` and `/v2.0/quotas/tenant` are not routed. See the [Neutron quota project lookup]. |
 | `standard-attr-tag` | `POST /v2.0/{resources}/{id}/tags` is not routed. See [Tag omissions](network-tags.md#omissions) and the [Neutron tag creation]. |
@@ -79,18 +79,17 @@ under the extensions that define the resources.
 
 Neutron refuses to start, or drops a default extension, when an
 extension's required extensions are not loaded. SandStack does not apply
-that check. It still lists `extraroute`, `extraroute-atomic`, `ext-gw-mode`,
-and `router_availability_zone` without `router`, `availability_zone` without
-`agent`, and `security-group` without `standard-attr-description`, because
-each of these is implemented in full. See [Neutron required extensions].
+that check. It still lists `availability_zone` without `agent` and
+`security-group` without `standard-attr-description`, because each of these
+is implemented in full. See [Neutron required extensions].
 
 ## Verification
 
 Run `go test ./...`. An API-layer test checks the listed aliases and their
 order, one exact detail body, and the `404` body. A Gophercloud test lists
 the extensions, shows one by alias, and checks the `404` for an omitted
-alias. A raw HTTP test checks the exact list entry for
-`allowed-address-pairs`, the detail bodies for `security-group` and
+alias. A raw HTTP test checks the exact list entries for
+`allowed-address-pairs` and `router`, the detail bodies for `security-group` and
 `ext-gw-mode`, the `404` body, and the `401` without a token against the
 pinned source. No reference deployment was observed.
 
@@ -110,7 +109,7 @@ pinned source. No reference deployment was observed.
 [router_availability_zone]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/router_availability_zone.py#L23-L29
 [security-group]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/extensions/securitygroup.py#L304-L318
 [stateful-security-group]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/stateful_security_group.py#L25-L38
-[router definition]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/l3.py#L118-L121
+[router]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/l3.py#L20-L47
 [external network definition]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/external_net.py#L37-L50
 [Neutron quota project lookup]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/extensions/quotasv2.py#L103-L119
 [Neutron tag creation]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/extensions/tagging.py#L228-L230

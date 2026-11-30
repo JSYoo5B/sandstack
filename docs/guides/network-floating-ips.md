@@ -28,12 +28,14 @@ project, and other projects cannot read or change it.
 | `DELETE /network/v2.0/floatingips/{floatingip_id}` | `floatingips.Delete` | `204`. The address returns to the external pool. |
 
 Send a `floatingip` object with the required `floating_network_id`. You can
-also send `port_id`, `fixed_ip_address`, and `description`, and you can set
-`project_id` or `tenant_id` to the token's project. In Gophercloud, set
-`FloatingNetworkID`, `PortID`, `FixedIP`, and `Description` in
-`floatingips.CreateOpts`. SandStack allocates the lowest free address in
-the external allocation pool. Router gateways and floating IPs share that
-pool. See the [floating IP create reference], [Neutron floating IP
+also send `subnet_id`, `port_id`, `fixed_ip_address`, and `description`,
+and you can set `project_id` or `tenant_id` to the token's project. In
+Gophercloud, set `FloatingNetworkID`, `SubnetID`, `PortID`, `FixedIP`, and
+`Description` in `floatingips.CreateOpts`. SandStack allocates the lowest
+free address in the allocation pool of `subnet_id`, or of the external
+network's first subnet when `subnet_id` is absent or `null`. Router gateways
+and floating IPs share that pool. See [Neutron floating IP subnet
+selection] and [Neutron fixed IP subnet checks]. See the [floating IP create reference], [Neutron floating IP
 attributes], and [Neutron floating IP creation].
 
 Responses contain `id`, `project_id`, `tenant_id`, `description`,
@@ -64,6 +66,9 @@ association update].
 | --- | --- |
 | Unknown or inaccessible `floating_network_id` | `404` with `NetworkNotFound`. |
 | Network without `router:external` | `400` with `BadRequest`. |
+| `subnet_id` that is not a UUID | `400` with `HTTPBadRequest` and `Invalid input for subnet_id. Reason: '{value}' is not a valid UUID.` |
+| Unknown `subnet_id` | `404` with `SubnetNotFound` and `Subnet {subnet_id} could not be found.` |
+| `subnet_id` on another network | `400` with `InvalidInput` and `Invalid input for operation: Failed to create port on network {network_id}, because fixed_ips included invalid subnet {subnet_id}.` |
 | Unknown port or another project's port | `404` with `PortNotFound`. |
 | `fixed_ip_address` without `port_id` | `400` with `BadRequest`. |
 | Port without a fixed IPv4 address, or `fixed_ip_address` that is not the port's IPv4 address | `400` with `BadRequest`. |
@@ -122,9 +127,11 @@ disassociation]. [Reset the sandbox](reset.md) to remove all floating IPs.
 
 ### Omissions
 
-SandStack does not accept `subnet_id` or `router_id` when it creates a
-floating IP. Requests with either field return `400`, although Neutron
-accepts them. Floating IP responses omit tags, timestamps, revision
+SandStack does not accept `router_id` when it creates a floating IP.
+Requests with it return `400`, although Neutron accepts it. Neutron returns
+`InvalidIpForSubnet` when `floating_ip_address` lies outside `subnet_id`,
+but its policy rejects `floating_ip_address` from the fixture's `member`
+role first, so SandStack returns `403` for that request. Floating IP responses omit tags, timestamps, revision
 numbers, DNS fields, QoS policies, and port details. Port forwarding and
 packet forwarding are outside this scope.
 
@@ -145,6 +152,8 @@ client flow. HTTP tests use the [floating IP create reference],
 [Neutron floating IP attributes]: https://github.com/openstack/neutron-lib/blob/5.0.0/neutron_lib/api/definitions/l3.py#L106-L148
 [Neutron L3 exceptions]: https://github.com/openstack/neutron-lib/blob/5.0.0/neutron_lib/exceptions/l3.py#L43-L69
 [Neutron floating IP creation]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L1514-L1649
+[Neutron floating IP subnet selection]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/l3_db.py#L1557-L1565
+[Neutron fixed IP subnet checks]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/ipam_backend_mixin.py#L410-L438
 [Neutron floating IP response]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L1256-L1283
 [Neutron router selection]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L1294-L1343
 [Neutron port association checks]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L1364-L1410
