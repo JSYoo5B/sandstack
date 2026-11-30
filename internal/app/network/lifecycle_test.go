@@ -14,7 +14,7 @@ import (
 
 func TestNetworkLifecycleKeepsProjectsAndOperationalFaultsSeparate(t *testing.T) {
 	seed := domain.Network{ID: fixtureID(3), Name: "fixture", ProjectID: "owner", Down: true}
-	id := 6
+	id := 16
 	service := app.New(seed, func() string {
 		id -= 2
 		return fixtureID(id)

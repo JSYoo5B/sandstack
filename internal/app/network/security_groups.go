@@ -35,11 +35,12 @@ func (e *SecurityGroupNotFoundError) Unwrap() error { return ErrSecurityGroupNot
 
 // portSecurityGroups resolves a port's owned groups while the write lock is held.
 func (s *Service) portSecurityGroups(projectID string, requested *[]string) ([]string, error) {
+	defaultID, err := s.ensureDefaultSecurityGroup(projectID)
+	if err != nil {
+		return nil, err
+	}
 	if requested == nil {
-		if projectID == s.seed.ProjectID {
-			return []string{defaultSecurityGroupID}, nil
-		}
-		return nil, nil
+		return []string{defaultID}, nil
 	}
 	var hasStateful, hasStateless bool
 	for _, id := range *requested {
@@ -74,13 +75,14 @@ func (f SecurityGroupFilter) matches(group domain.SecurityGroup) bool {
 
 func (s *Service) ListSecurityGroups(projectID string, filter SecurityGroupFilter) []domain.SecurityGroup {
 	groups := []domain.SecurityGroup{}
-	s.mu.RLock()
+	s.mu.Lock()
+	_, _ = s.ensureDefaultSecurityGroup(projectID)
 	for _, group := range s.securityGroups {
 		if group.ProjectID == projectID && filter.matches(group) {
 			groups = append(groups, cloneSecurityGroup(group))
 		}
 	}
-	s.mu.RUnlock()
+	s.mu.Unlock()
 	slices.SortFunc(groups, func(a, b domain.SecurityGroup) int { return strings.Compare(a.ID, b.ID) })
 	return groups
 }
@@ -101,6 +103,9 @@ func (s *Service) CreateSecurityGroup(projectID, name, description string, state
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if _, err := s.ensureDefaultSecurityGroup(projectID); err != nil {
+		return domain.SecurityGroup{}, err
+	}
 
 	// Reserve the group ID and both rule IDs before publishing any resource.
 	var ids [3]string
@@ -133,7 +138,7 @@ func (s *Service) DeleteSecurityGroup(projectID, groupID string) error {
 	if !found || group.ProjectID != projectID {
 		return ErrSecurityGroupNotFound
 	}
-	if groupID == defaultSecurityGroupID {
+	if s.defaultSecurityGroups[projectID] == groupID {
 		return ErrSecurityGroupDefaultDelete
 	}
 	for _, port := range s.ports {
@@ -159,29 +164,53 @@ func (s *Service) DeleteSecurityGroup(projectID, groupID string) error {
 }
 
 func (s *Service) resetSecurityGroups() {
-	group := defaultSecurityGroup(s.seed.ProjectID)
-	s.securityGroups = map[string]domain.SecurityGroup{group.ID: group}
-	s.securityGroupRuleGroups = make(map[string]string, len(group.Rules))
+	s.securityGroups = make(map[string]domain.SecurityGroup)
+	s.securityGroupRuleGroups = make(map[string]string)
+	s.defaultSecurityGroups = make(map[string]string)
+	s.publishDefaultSecurityGroup(defaultSecurityGroup(s.seed.ProjectID, [5]string{
+		defaultSecurityGroupID, defaultIPv4EgressID, defaultIPv6EgressID, defaultIPv4IngressID, defaultIPv6IngressID,
+	}))
+}
+
+func (s *Service) ensureDefaultSecurityGroup(projectID string) (string, error) {
+	if id, found := s.defaultSecurityGroups[projectID]; found {
+		return id, nil
+	}
+	var ids [5]string
+	for i := range ids {
+		id, err := s.allocateID(func(id string) bool { return !slices.Contains(ids[:i], id) })
+		if err != nil {
+			return "", err
+		}
+		ids[i] = id
+	}
+	s.publishDefaultSecurityGroup(defaultSecurityGroup(projectID, ids))
+	return ids[0], nil
+}
+
+func (s *Service) publishDefaultSecurityGroup(group domain.SecurityGroup) {
+	s.securityGroups[group.ID] = group
+	s.defaultSecurityGroups[group.ProjectID] = group.ID
 	for _, rule := range group.Rules {
 		s.securityGroupRuleGroups[rule.ID] = group.ID
 	}
 }
 
-func defaultSecurityGroup(projectID string) domain.SecurityGroup {
+func defaultSecurityGroup(projectID string, ids [5]string) domain.SecurityGroup {
 	return domain.SecurityGroup{
-		ID:          defaultSecurityGroupID,
+		ID:          ids[0],
 		Name:        defaultSecurityGroupName,
 		Description: "Default security group",
 		ProjectID:   projectID,
 		Stateful:    true,
-		Rules: append(egressSecurityGroupRules(defaultIPv4EgressID, defaultIPv6EgressID),
+		Rules: append(egressSecurityGroupRules(ids[1], ids[2]),
 			domain.SecurityGroupRule{
-				ID: defaultIPv4IngressID, Direction: "ingress",
-				EtherType: "IPv4", RemoteGroupID: defaultSecurityGroupID,
+				ID: ids[3], Direction: "ingress",
+				EtherType: "IPv4", RemoteGroupID: ids[0],
 			},
 			domain.SecurityGroupRule{
-				ID: defaultIPv6IngressID, Direction: "ingress",
-				EtherType: "IPv6", RemoteGroupID: defaultSecurityGroupID,
+				ID: ids[4], Direction: "ingress",
+				EtherType: "IPv6", RemoteGroupID: ids[0],
 			},
 		),
 	}

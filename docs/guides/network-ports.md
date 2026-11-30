@@ -10,7 +10,8 @@ To connect an existing port to a router, follow the
 ## Choose security groups for a new port
 
 Omit `security_groups` when creating an ordinary port to attach the
-project's default security group. A list of group UUIDs attaches exactly
+project's default security group, which is created first if the project
+has none. A list of group UUIDs attaches exactly
 those groups, and an explicit `[]` or `null` creates a port without groups.
 In Gophercloud, use `ports.CreateOpts.SecurityGroups`, which accepts a
 pointer to a slice. Port responses include the `security_groups` array.
@@ -263,7 +264,7 @@ exhaustion and resource-in-use errors.
 [Neutron sort parser]: https://github.com/openstack/neutron/blob/master/neutron/api/api_common.py#L205-L236
 [Neutron marker query]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/db/model_query.py#L300-L316
 [port create reference]: https://docs.openstack.org/api-ref/network/v2/#create-port
-[Neutron port security group binding]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/securitygroups_db.py#L1207-L1302
+[Neutron port security group binding]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/securitygroups_db.py#L1207-L1302
 [Neutron port security update check]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/plugins/ml2/plugin.py#L1922-L1925
 [Neutron port security extension driver]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/plugins/ml2/extensions/port_security.py#L38-L81
 [Neutron port security attributes]: https://github.com/openstack/neutron-lib/blob/5.0.0/neutron_lib/api/definitions/port_security.py#L59-L74

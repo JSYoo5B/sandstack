@@ -43,19 +43,20 @@ func (f SecurityGroupRuleFilter) matches(detail SecurityGroupRuleDetail) bool {
 
 func (s *Service) ListSecurityGroupRules(projectID string, filter SecurityGroupRuleFilter) []SecurityGroupRuleDetail {
 	rules := []SecurityGroupRuleDetail{}
-	s.mu.RLock()
+	s.mu.Lock()
+	_, _ = s.ensureDefaultSecurityGroup(projectID)
 	for _, group := range s.securityGroups {
 		if group.ProjectID != projectID {
 			continue
 		}
 		for _, rule := range group.Rules {
-			detail := describeSecurityGroupRule(group, rule)
+			detail := s.describeSecurityGroupRule(group, rule)
 			if filter.matches(detail) {
 				rules = append(rules, detail)
 			}
 		}
 	}
-	s.mu.RUnlock()
+	s.mu.Unlock()
 	slices.SortFunc(rules, func(a, b SecurityGroupRuleDetail) int { return strings.Compare(a.Rule.ID, b.Rule.ID) })
 	return rules
 }
@@ -67,7 +68,7 @@ func (s *Service) GetSecurityGroupRule(projectID, ruleID string) (SecurityGroupR
 	if index < 0 {
 		return SecurityGroupRuleDetail{}, ErrSecurityGroupRuleNotFound
 	}
-	return describeSecurityGroupRule(group, group.Rules[index]), nil
+	return s.describeSecurityGroupRule(group, group.Rules[index]), nil
 }
 
 func (s *Service) CreateSecurityGroupRule(projectID, groupID string, rule domain.SecurityGroupRule) (SecurityGroupRuleDetail, error) {
@@ -100,7 +101,7 @@ func (s *Service) CreateSecurityGroupRule(projectID, groupID string, rule domain
 	group.Rules = append(group.Rules, rule)
 	s.securityGroups[group.ID] = group
 	s.securityGroupRuleGroups[rule.ID] = group.ID
-	return describeSecurityGroupRule(group, rule), nil
+	return s.describeSecurityGroupRule(group, rule), nil
 }
 
 func (s *Service) DeleteSecurityGroupRule(projectID, ruleID string) error {
@@ -163,8 +164,9 @@ func securityGroupRuleSignature(rule domain.SecurityGroupRule) securityGroupRule
 	return key
 }
 
-func describeSecurityGroupRule(group domain.SecurityGroup, rule domain.SecurityGroupRule) SecurityGroupRuleDetail {
+func (s *Service) describeSecurityGroupRule(group domain.SecurityGroup, rule domain.SecurityGroupRule) SecurityGroupRuleDetail {
 	return SecurityGroupRuleDetail{
-		Rule: rule, GroupID: group.ID, ProjectID: group.ProjectID, BelongsToDefault: group.ID == defaultSecurityGroupID,
+		Rule: rule, GroupID: group.ID, ProjectID: group.ProjectID,
+		BelongsToDefault: s.defaultSecurityGroups[group.ProjectID] == group.ID,
 	}
 }

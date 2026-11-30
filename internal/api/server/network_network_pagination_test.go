@@ -2,6 +2,7 @@ package server_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -148,9 +149,16 @@ func TestNetworkPaginationWire(t *testing.T) {
 func TestNetworkPaginationHidesForeignMarker(t *testing.T) {
 	const foreignID = "10000000-0000-4000-8000-000000000001"
 	const visibleID = "20000000-0000-4000-8000-000000000002"
+	generated := 0
 	service := appnetwork.New(domainnetwork.Network{
 		ID: foreignID, ProjectID: "foreign",
-	}, func() string { return visibleID })
+	}, func() string {
+		generated++
+		if generated > 5 {
+			return visibleID
+		}
+		return fmt.Sprintf("30000000-0000-4000-8000-%012d", generated)
+	})
 	_, err := service.Create("caller", "visible network", false)
 	require.NoError(t, err)
 	router := chi.NewRouter()

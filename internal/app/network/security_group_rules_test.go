@@ -108,7 +108,7 @@ func TestStandaloneSecurityGroupRulesStayScopedAndTrackParentDeletion(t *testing
 	assert.ErrorIs(t, err, app.ErrSecurityGroupRuleNotFound)
 	assert.Len(t, service.ListSecurityGroupRules(projectID, app.SecurityGroupRuleFilter{}), 4)
 	service.Reset()
-	assert.Empty(t, service.ListSecurityGroupRules("foreign", app.SecurityGroupRuleFilter{}))
+	assert.Empty(t, service.ListSecurityGroupRules("foreign", app.SecurityGroupRuleFilter{GroupIDs: []string{foreign.ID}}))
 	_, err = service.GetSecurityGroupRule("foreign", foreign.Rules[0].ID)
 	assert.ErrorIs(t, err, app.ErrSecurityGroupRuleNotFound)
 }

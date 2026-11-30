@@ -17,6 +17,14 @@ rules cover the same IP versions with no remote group. The rules have no
 protocol, port range, or remote IP prefix restriction. See the [Neutron
 default group] and [Neutron default rule templates].
 
+Each project has its own default group. The primary fixture project starts
+with one. Any other project gets its group the first time it lists security
+groups or rules, creates a security group, creates a network, or creates a
+port. The ingress rules of that group reference its own ID, so a project's
+default rules never name another project's group. Reset removes the default
+groups of other projects and restores the fixture project's group. See the
+[Neutron default group creation].
+
 List filters accept `id`, `name`, `project_id`, and `tenant_id`.
 Repeated values for the same filter are alternatives. When both project
 aliases are supplied, `project_id` takes precedence. A list with no
@@ -120,15 +128,19 @@ rule deletion].
 
 ## Verification
 
-Run `go test ./...` to exercise default discovery, custom group and
-rule lifecycles, remote group and ICMP rules, group updates, and the
-standalone and inline rule views with Gophercloud v2.15.0. Raw HTTP tests
+Run `go test ./...` to exercise default discovery, per-project default
+groups with a second fixture project, custom group and rule lifecycles,
+remote group and ICMP rules, group updates, and the standalone and inline
+rule views with Gophercloud v2.15.0. Raw HTTP tests
 cover project scoping, invalid selectors, protocol and ICMP validation,
-CIDR normalization, duplicate detection, and deletion responses.
+CIDR normalization, duplicate detection, deletion responses, and default
+group creation for another project. Per-project default groups follow
+Neutron commit `b30db8579b9d89d961c5c76e61026dea7a60c576`.
 
 [Neutron group update]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/securitygroups_db.py#L303-L344
-[Neutron default group]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/securitygroups_db.py#L166-L231
-[Neutron default rule templates]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/migration/alembic_migrations/versions/2023.2/expand/c33da356b165_security_group_default_rules.py#L35-L78
+[Neutron default group]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/securitygroups_db.py#L165-L224
+[Neutron default group creation]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/securitygroups_db.py#L1158-L1250
+[Neutron default rule templates]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/migration/alembic_migrations/versions/2023.2/expand/c33da356b165_security_group_default_rules.py#L35-L78
 [Gophercloud group operations]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/extensions/security/groups/requests.go
 [Neutron custom group creation tests]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/tests/unit/extensions/test_securitygroup.py#L338-L377
 [Neutron group name tests]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/tests/unit/extensions/test_securitygroup.py#L515-L545

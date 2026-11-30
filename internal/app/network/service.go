@@ -32,6 +32,7 @@ type Service struct {
 	routers                 map[string]domain.Router
 	securityGroups          map[string]domain.SecurityGroup
 	securityGroupRuleGroups map[string]string
+	defaultSecurityGroups   map[string]string
 	floatingIPs             map[string]domain.FloatingIP
 	newID                   func() string
 }
@@ -149,6 +150,9 @@ func (s *Service) CreateWithPortSecurity(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if _, err := s.ensureDefaultSecurityGroup(projectID); err != nil {
+		return domain.Network{}, err
+	}
 	id, err := s.allocateID(nil)
 	if err != nil {
 		return domain.Network{}, err

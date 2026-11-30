@@ -65,8 +65,9 @@ Services keep the primary project as the only project with seeded resources:
   members](image-members.md).
 - Networking records the owning project on each resource. Another project
   sees the external `public` network and its own resources and can create
-  networks, subnets, ports, routers, and floating IPs. It has no default
-  security group.
+  networks, subnets, ports, routers, and floating IPs. It gets its own
+  `default` security group on first use. See [Discover the default security
+  group](network-security.md#discover-the-default-security-group).
 
 `SANDSTACK_LISTEN_ADDR` overrides the loopback listen address. Set
 `SANDSTACK_PUBLIC_URL` to an externally reachable HTTP or HTTPS origin when

@@ -12,7 +12,7 @@ import (
 
 func TestListFiltersNamesAdministrativeStateAndLiveStatusWithinProject(t *testing.T) {
 	seed := domain.Network{ID: fixtureID(1), Name: "fixture", ProjectID: "owner"}
-	id := 5
+	id := 11
 	service := app.New(seed, func() string {
 		id--
 		return fixtureID(id)
