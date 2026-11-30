@@ -73,10 +73,7 @@ func (h handler) describeVolume(r *http.Request, volume domain.Volume) volumeBod
 			AttachedAt:   attachment.AttachedAt.UTC().Format(timestampLayout),
 		})
 	}
-	metadata := volume.Metadata
-	if metadata == nil {
-		metadata = map[string]string{}
-	}
+	metadata := visibleMetadata(volume.Metadata, volume.AdminMetadata)
 	resourcePath := "/" + volume.ProjectID + "/volumes/" + volume.ID
 	return volumeBody{
 		ID:                volume.ID,

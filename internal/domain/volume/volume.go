@@ -35,6 +35,7 @@ type Volume struct {
 	PreviousState       State
 	Attachment          Attachment
 	Metadata            map[string]string
+	AdminMetadata       map[string]string
 	ImageSource         ImageSource
 	ImageMetadataReady  bool
 	Bootable            bool

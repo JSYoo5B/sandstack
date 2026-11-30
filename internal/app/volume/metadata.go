@@ -66,5 +66,6 @@ func copyMetadata(metadata map[string]string) map[string]string {
 
 func cloneVolume(volume domain.Volume) domain.Volume {
 	volume.Metadata = maps.Clone(volume.Metadata)
+	volume.AdminMetadata = maps.Clone(volume.AdminMetadata)
 	return volume
 }

@@ -154,6 +154,42 @@ update timestamp and leaves a scheduled
 provisioning from a Glance image or a bootable source volume applies
 its captured bootable flag on successful completion.
 
+## Set the volume read-only flag
+
+Gophercloud v2.15.0 has no read-only call, so send the action with
+`ServiceClient.Post` to `client.ServiceURL("volumes", volumeID, "action")`
+with `{"os-update_readonly_flag": {"readonly": true}}` and `OkCodes`
+`202`. An accepted update returns `202` with an empty body. See the
+[Cinder read-only action] and [Cinder read-only update].
+
+The `readonly` value follows the [Cinder boolean schema]: a JSON
+boolean or one of its accepted strings, such as `"yes"` or `"off"`.
+Cinder stores the flag as volume admin metadata with the string value
+`"True"` or `"False"`. Volume detail, the detailed list, and the
+update response add it to `metadata` as `readonly`, replacing a user
+metadata key of the same name. `GET /volumes/{volume_id}/metadata`
+returns only user metadata. See the [Cinder visible admin metadata].
+The action leaves the status, attachment, user metadata, and update
+timestamp unchanged.
+
+The volume must be `available`. Otherwise the action returns `400` with
+`Invalid volume: Volume {volume_id} status must be available to update
+readonly flag, but current status is: {status}.` A missing, mistyped,
+or unrecognized `readonly` value, or an extra field, returns `400` with
+Cinder's JSON Schema message, for example `Invalid input for
+field/attribute os-update_readonly_flag. Value: {}. 'readonly' is a
+required property`. See the [Cinder read-only schema] and the [Cinder
+schema error format]. An unknown volume or another project's volume
+returns `404` with `Volume {volume_id} could not be found.`
+
+SandStack does not apply the flag to attachments. Cinder rejects
+`os-attach` with a mode other than `ro` for a read-only volume, and
+reports `ro` as the attachment `attach_mode` and connection
+`access_mode`. SandStack has neither `os-attach` nor the attachments
+API, and [Nova attaches](compute.md#attach-and-detach-a-cinder-volume)
+a read-only volume as it does any other volume. See the [Cinder
+read-only attach check] and [Cinder read-only attachment mode].
+
 ## Read and replace volume metadata
 
 Use `GET /volumes/{volume_id}/metadata` to read a volume's user metadata.
@@ -344,6 +380,14 @@ reads the live volume on retry through Gophercloud.
 [Cinder bootable action]: https://github.com/openstack/cinder/blob/10.0.0/cinder/api/contrib/volume_actions.py#L333-L357
 [Cinder bootable schema]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/schemas/volume_actions.py#L145-L159
 [Gophercloud bootable options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/volumes/requests.go#L626-L656
+[Cinder read-only action]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/contrib/volume_actions.py#L291-L305
+[Cinder read-only update]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/volume/api.py#L1865-L1881
+[Cinder read-only schema]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/schemas/volume_actions.py#L228-L242
+[Cinder boolean schema]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/validation/parameter_types.py#L137-L143
+[Cinder schema error format]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/validation/validators.py#L439-L453
+[Cinder visible admin metadata]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/api_utils.py#L87-L134
+[Cinder read-only attach check]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/volume/api.py#L847-L854
+[Cinder read-only attachment mode]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/volume/api.py#L2509-L2523
 [Cinder volume metadata controller]: https://github.com/openstack/cinder/blob/master/cinder/api/v3/volume_metadata.py
 [Cinder volume metadata schema]: https://github.com/openstack/cinder/blob/master/cinder/api/schemas/volume_metadata.py
 [merge volume metadata reference]: https://docs.openstack.org/api-ref/block-storage/v3/#create-a-volumes-metadata
