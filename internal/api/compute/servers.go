@@ -27,12 +27,13 @@ type serverResponse struct {
 
 type serverBody struct {
 	serverCore
-	KeyName        *string             `json:"key_name"`
-	SecurityGroups []securityGroupName `json:"security_groups,omitempty"`
-	VMState        string              `json:"OS-EXT-STS:vm_state"`
-	PowerState     int                 `json:"OS-EXT-STS:power_state"`
-	TaskState      *string             `json:"OS-EXT-STS:task_state"`
-	Volumes        []attachedVolume    `json:"os-extended-volumes:volumes_attached"`
+	AvailabilityZone string              `json:"OS-EXT-AZ:availability_zone"`
+	KeyName          *string             `json:"key_name"`
+	SecurityGroups   []securityGroupName `json:"security_groups,omitempty"`
+	VMState          string              `json:"OS-EXT-STS:vm_state"`
+	PowerState       int                 `json:"OS-EXT-STS:power_state"`
+	TaskState        *string             `json:"OS-EXT-STS:task_state"`
+	Volumes          []attachedVolume    `json:"os-extended-volumes:volumes_attached"`
 }
 
 type serverCore struct {
@@ -108,10 +109,11 @@ func (h handler) serverBody(r *http.Request, server appcompute.ServerDetail, pat
 	}
 	status := server.Status()
 	body := serverBody{
-		serverCore: h.serverCore(r, server, pathProject),
-		VMState:    string(status),
-		PowerState: powerRunning,
-		Volumes:    volumes,
+		serverCore:       h.serverCore(r, server, pathProject),
+		AvailabilityZone: server.AvailabilityZone,
+		VMState:          string(status),
+		PowerState:       powerRunning,
+		Volumes:          volumes,
 	}
 	body.Addresses = serverAddresses(server.Networks, true)
 	if server.KeyName != "" {

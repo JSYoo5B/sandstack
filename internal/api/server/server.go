@@ -112,14 +112,16 @@ func New(config Config) (http.Handler, error) {
 		WithTransferKeys(randomTransferKey).
 		WithImageUploads(imageService)
 	serverFixture := compute.Server{
-		ID:        "d8ba25c2-8224-4e09-88ef-fab16c654770",
-		Name:      "fixture-server",
-		ProjectID: fixture.Project.ID,
-		UserID:    fixture.User.ID,
-		ImageID:   imageFixture.ID,
-		FlavorID:  appcompute.FixtureFlavorID,
-		CreatedAt: created,
-		UpdatedAt: created,
+		ID:               "d8ba25c2-8224-4e09-88ef-fab16c654770",
+		Name:             "fixture-server",
+		ProjectID:        fixture.Project.ID,
+		UserID:           fixture.User.ID,
+		ImageID:          imageFixture.ID,
+		FlavorID:         appcompute.FixtureFlavorID,
+		CreatedAt:        created,
+		UpdatedAt:        created,
+		Placed:           true,
+		AvailabilityZone: appcompute.DefaultAvailabilityZone,
 	}
 	computeService := appcompute.New(serverFixture, now, volumeService, compute.Action{
 		Name:      compute.ActionCreate,

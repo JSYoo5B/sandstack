@@ -51,9 +51,37 @@ compute service with `400`:
 {"badRequest":{"code":400,"message":"The requested availability zone is not available"}}
 ```
 
-SandStack accepts `nova` and boots the server as if no zone was given.
+SandStack accepts `nova` and records it on the server as Nova does.
 Any other name, including `internal`, returns that `400`. See the [Nova
 create zone parsing] and [Nova create zone check].
+
+## Show the server zone
+
+Server show and `GET /servers/detail` include
+`OS-EXT-AZ:availability_zone` for every project token at v2.1. Nova
+applies no policy to the field. The summary list, `GET /servers`, does
+not include it. In Gophercloud v2.15.0, read
+`servers.Server.AvailabilityZone`.
+
+Nova reports the zone of the server's host once the scheduler picks one,
+and stores that zone on the server at that point. Before that, it reports
+the zone given at boot, or `""` when none was given, because
+`default_schedule_zone` is unset. SandStack therefore reports:
+
+| Server | `OS-EXT-AZ:availability_zone` |
+| --- | --- |
+| Scheduled, including a build that fails on the host | `nova` |
+| Held in `BUILD`, or `ERROR` without a valid host, booted without a zone | `""` |
+| Held in `BUILD`, or `ERROR` without a valid host, booted in `nova` | `nova` |
+
+A server reaches `ERROR` without a valid host through
+[`fail-create`](compute-servers.md#wait-for-the-server) or an occupied
+[anti-affinity group](compute-server-groups.md#scheduling-on-one-host).
+The fixture server runs on the host and reports `nova`. Create responses
+omit the field. Rebuild and update responses omit it at v2.1, as in Nova
+before microversion 2.75. See the [Nova server view], [Nova summary
+view], [Nova server zone lookup], [Nova scheduled zone], and [Nova
+update and rebuild views].
 
 ## Omissions
 
@@ -61,7 +89,8 @@ create zone parsing] and [Nova create zone check].
   and need the admin-only `os_compute_api:servers:create:forced_host`
   rule in Nova. SandStack returns `400` for any zone that contains `:`
   instead of Nova's `403`.
-- Server detail does not report `OS-EXT-AZ:availability_zone`.
+- Nova reports `UNKNOWN` for a server in a down cell. SandStack has no
+  cells.
 - Aggregates, disabled services, and unavailable zones are not modeled.
 
 ## Verification
@@ -73,8 +102,14 @@ server. A Gophercloud test lists the zones, boots a server in the listed
 zone, and checks the `400` for an unknown zone and the `403` for the
 detail list. Raw HTTP tests check the exact list and detail bodies on the
 projectless and project-scoped URLs and the boot responses for unknown,
-blank, forced-host, and listed zones against the pinned Nova source. No
-reference deployment was observed.
+blank, forced-host, and listed zones against the pinned Nova source.
+
+Unit tests check the server zone of scheduled, unscheduled, and held
+servers with and without a requested zone. A Gophercloud test reads the
+zone from server show and the detail list. A raw HTTP test checks the
+field on show and the detail list, its absence from the summary list,
+and `""` for an `ERROR` server without a valid host. No reference
+deployment was observed.
 
 [Nova availability zone controller]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/api/openstack/compute/availability_zone.py#L37-L128
 [Nova zone collection]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/availability_zones.py#L108-L158
@@ -82,4 +117,9 @@ reference deployment was observed.
 [Nova availability zone policies]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/policies/availability_zone.py#L24-L49
 [Nova create zone parsing]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/api/openstack/compute/servers.py#L766-L798
 [Nova create zone check]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/compute/api.py#L2286-L2291
+[Nova server view]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/api/openstack/compute/views/servers.py#L263-L335
+[Nova summary view]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/api/openstack/compute/views/servers.py#L102-L131
+[Nova server zone lookup]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/availability_zones.py#L181-L212
+[Nova scheduled zone]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/conductor/manager.py#L1751-L1756
+[Nova update and rebuild views]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/api/openstack/compute/servers.py#L1046-L1051
 [Gophercloud availability zones]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/availabilityzones/requests.go#L1-L20

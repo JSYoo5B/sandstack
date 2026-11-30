@@ -243,21 +243,25 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	defer s.compute.mu.Unlock()
 	now := s.compute.now().UTC()
 	server := domain.Server{
-		ID:             serverID,
-		Name:           spec.Name,
-		ProjectID:      projectID,
-		UserID:         request.UserID,
-		ImageID:        source.imageID,
-		FlavorID:       flavor.ID,
-		KeyName:        spec.KeyName,
-		AutoDiskConfig: spec.AutoDiskConfig,
-		CreatedAt:      now,
-		UpdatedAt:      now,
-		State:          domain.StatusActive,
-		Metadata:       copyMetadata(spec.Metadata),
-		Ports:          ports,
-		BootVolume:     bootVolume,
-		ImageMeta:      imageMeta,
+		ID:               serverID,
+		Name:             spec.Name,
+		ProjectID:        projectID,
+		UserID:           request.UserID,
+		ImageID:          source.imageID,
+		FlavorID:         flavor.ID,
+		KeyName:          spec.KeyName,
+		AutoDiskConfig:   spec.AutoDiskConfig,
+		CreatedAt:        now,
+		UpdatedAt:        now,
+		State:            domain.StatusActive,
+		Metadata:         copyMetadata(spec.Metadata),
+		Ports:            ports,
+		BootVolume:       bootVolume,
+		ImageMeta:        imageMeta,
+		AvailabilityZone: spec.Zone,
+	}
+	if !unscheduled && !held {
+		server.AvailabilityZone = DefaultAvailabilityZone
 	}
 	switch {
 	case unscheduled:

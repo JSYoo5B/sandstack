@@ -17,27 +17,28 @@ const (
 const TaskImageSnapshotPending = "image_snapshot_pending"
 
 type Server struct {
-	ID             string
-	Name           string
-	ProjectID      string
-	UserID         string
-	ImageID        string
-	FlavorID       string
-	KeyName        string
-	AutoDiskConfig bool
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-	State          Status
-	Locked         bool
-	Fault          *Fault
-	Metadata       map[string]string
-	Ports          []ServerPort
-	BootVolume     *BootVolume
-	ImageMeta      *ImageMeta
-	TaskState      string
-	PendingImageID string
-	Resize         *ResizeOrigin
-	Placed         bool
+	ID               string
+	Name             string
+	ProjectID        string
+	UserID           string
+	ImageID          string
+	FlavorID         string
+	KeyName          string
+	AutoDiskConfig   bool
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+	State            Status
+	Locked           bool
+	Fault            *Fault
+	Metadata         map[string]string
+	Ports            []ServerPort
+	BootVolume       *BootVolume
+	ImageMeta        *ImageMeta
+	TaskState        string
+	PendingImageID   string
+	Resize           *ResizeOrigin
+	Placed           bool
+	AvailabilityZone string
 }
 
 // ResizeOrigin is the flavor and state a resized server returns to on revert.
