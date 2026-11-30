@@ -90,14 +90,25 @@ size. See [Cinder upload volume].
 ### Formats that Glance rejects
 
 Cinder sends `disk_format` and `container_format` to Glance, which checks
-them against its configured lists. Glance 12.0.0 defaults to the
-container formats `ami`, `ari`, `aki`, `bare`, `ovf`, `ova`, and `docker`
-and the disk formats `ami`, `ari`, `aki`, `vhd`, `vmdk`, `raw`, `qcow2`,
-`vdi`, and `iso`. Cinder accepts `vhdx` and `ploop`, but Glance 12.0.0
-rejects them, as it rejects an empty or unknown `container_format`. Cinder
-restores the volume status and returns `400`. SandStack creates no image
-and leaves the volume unchanged. See the [Glance format defaults] and the
-[Glance format schema].
+them against its configured lists. Glance defaults to the container
+formats `ami`, `ari`, `aki`, `bare`, `ovf`, `ova`, `docker`, and
+`compressed` and the disk formats `ami`, `ari`, `aki`, `vhd`, `vhdx`,
+`vmdk`, `raw`, `qcow2`, `vdi`, `iso`, and `ploop`, so every disk format
+that Cinder accepts reaches an active image. Glance rejects an empty or
+unknown `container_format`. Cinder restores the volume status and returns
+`400`. SandStack creates no image and leaves the volume unchanged. See the
+[Glance format defaults] and the [Glance format schema].
+
+### Compressed container format
+
+Glance accepts `compressed`, but Cinder's `allow_compression_on_image_upload`
+option defaults to `false`. Cinder checks it after Glance creates the
+image, restores the volume status, and returns `400` with `Image
+compression upload disallowed, but container_format is compressed`. Cinder
+does not delete the image, so a `queued` image with the requested name and
+formats remains in the volume's project. SandStack keeps that image and
+leaves the volume unchanged. See [Cinder copy volume to image] and the
+[Cinder compression option].
 
 With `container_format` `null`, Glance creates the image without a
 container format. The upload then fails because Glance requires both
@@ -111,23 +122,25 @@ format requirement] and [Cinder image cleanup].
 | Request | Status |
 | --- | --- |
 | Missing or `null` action object, missing, empty, or non-string `image_name`, invalid `force`, unknown or `null` `disk_format`, a `container_format` longer than 255 characters, `visibility`, `protected`, or another field | `400` |
-| `disk_format` or `container_format` that Glance 12.0.0 rejects | `400` |
+| `container_format` that Glance rejects | `400` |
+| `container_format` `compressed` | `400`, with a `queued` image left behind |
 | Volume not `available` | `400` |
 | Unknown volume or another project's volume | `404` |
 
 The checks run in this order: request schema, volume lookup, volume
-state, then the Glance formats. A rejected request creates no image and
-leaves the volume unchanged. Cinder applies no quota to uploads, and the
-Glance 12.0.0 storage quota is unlimited by default, so SandStack has no
-quota error for this action.
+state, the Glance formats, then the compression check. A rejected request
+leaves the volume unchanged and, except for `compressed`, creates no image.
+Cinder applies no quota to uploads, and the Glance storage quota is
+unlimited by default, so SandStack has no quota error for this action. See
+the [Glance storage quota].
 
 A [sandbox reset](reset.md) removes uploaded images.
 
 ## Omissions
 
 SandStack does not model microversion 3.1 `visibility` and `protected`,
-`enable_force_upload`, encrypted volumes, the `compressed` container
-format of later Glance releases, the Glance `saving` status, Cinder user
+`enable_force_upload`, `allow_compression_on_image_upload`, encrypted
+volumes, the Glance `saving` status, Cinder user
 messages for failed uploads, or the volume type's `created_at` and
 `updated_at`, which the fixture types do not have. The rejection messages
 for Glance formats are not Glance's wording. These values have not been
@@ -139,13 +152,15 @@ Run `go test ./internal/app/volume -run UploadImage -count=1` and
 `go test ./internal/api/server -run 'UploadImage|UploadsCinder' -count=1`.
 The application tests check the active image, data copied from an image
 volume, the deleted image without a container format, the state checks
-with and without `force`, and the Glance format lists. The Gophercloud
+with and without `force`, the Glance format lists, `vhdx` and `ploop`
+uploads, and the `queued` image that a `compressed` upload leaves. The Gophercloud
 test uploads a volume created from the fixture image, reads the image
 and its bytes through Glance, uploads a blank volume, and checks the
 rejected forced upload of an attached volume. Raw HTTP checks the
 request validation, the `400` and `404` cases, the `202` response
-fields and `volume_type` object, the deleted image after a `null`
-container format, and reset, all against the pinned Cinder and Glance
+fields and `volume_type` object, `vhdx` and `ploop` uploads, the
+compression rejection and its `queued` image, the deleted image after a
+`null` container format, and reset, all against the pinned Cinder and Glance
 sources. `go test ./internal/api/server -run CinderCrossProjectWire
 -count=1` uploads a volume owned by an [additional
 fixture](identity.md#additional-fixtures) project over raw HTTP and reads
@@ -164,7 +179,9 @@ the `shared` image that project owns.
 [Cinder reserved namespaces]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/image/image_utils.py#L1466-L1499
 [Cinder upload volume]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/image/image_utils.py#L1161-L1239
 [Glance image defaults]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/domain/__init__.py#L71-L94
-[Glance format defaults]: https://github.com/openstack/glance/blob/12.0.0/glance/common/config.py#L44-L56
-[Glance format schema]: https://github.com/openstack/glance/blob/12.0.0/glance/api/v2/images.py#L882-L891
-[Glance format requirement]: https://github.com/openstack/glance/blob/12.0.0/glance/domain/__init__.py#L151-L163
+[Glance format defaults]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/config.py#L93-L107
+[Glance format schema]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1955-L1964
+[Glance format requirement]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/domain/__init__.py#L159-L171
+[Glance storage quota]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/config.py#L471-L495
+[Cinder compression option]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/common/config.py#L227-L230
 [Cinder image cleanup]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/volume/manager.py#L1784-L1819

@@ -112,7 +112,7 @@ func TestUploadImageCopiesSourceImageDataOfImageVolume(t *testing.T) {
 	assert.Equal(t, image.Checksum, checksum)
 }
 
-// https://github.com/openstack/glance/blob/12.0.0/glance/domain/__init__.py#L151-L163
+// https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/domain/__init__.py#L159-L171
 // https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/volume/manager.py#L1784-L1802
 func TestUploadImageWithoutContainerFormatDeletesFailedImage(t *testing.T) {
 	fixture := newUploadFixture(t)
@@ -131,7 +131,7 @@ func TestUploadImageWithoutContainerFormatDeletesFailedImage(t *testing.T) {
 }
 
 // https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/volume/api.py#L1488-L1506
-// https://github.com/openstack/glance/blob/12.0.0/glance/common/config.py#L44-L56
+// https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/config.py#L93-L107
 func TestUploadImageRejectsStateAndFormatsWithoutChanges(t *testing.T) {
 	fixture := newUploadFixture(t)
 	creating, err := fixture.volumes.Create(fixture.seed.ProjectID, fixture.seed.UserID, "", "", 1)
@@ -145,9 +145,9 @@ func TestUploadImageRejectsStateAndFormatsWithoutChanges(t *testing.T) {
 	forced := valid
 	forced.Force = true
 	unknownContainer := valid
-	unknownContainer.ContainerFormat = "compressed"
+	unknownContainer.ContainerFormat = "tar"
 	unknownDisk := valid
-	unknownDisk.DiskFormat = "ploop"
+	unknownDisk.DiskFormat = "vhdz"
 	before := fixture.images.List(fixture.seed.ProjectID, appimage.ListFilter{})
 
 	_, foreignErr := fixture.volumes.UploadImage("foreign", fixture.seed.ID, valid)
@@ -165,6 +165,7 @@ func TestUploadImageRejectsStateAndFormatsWithoutChanges(t *testing.T) {
 	assert.ErrorIs(t, inUseErr, app.ErrVolumeStateConflict)
 	assert.ErrorIs(t, forcedErr, app.ErrVolumeStateConflict)
 	assert.ErrorIs(t, containerErr, app.ErrUploadImageRejected)
+	assert.ErrorIs(t, containerErr, appimage.ErrImageFormat)
 	assert.ErrorIs(t, diskErr, appimage.ErrImageFormat)
 	assert.ErrorIs(t, unavailableErr, app.ErrUploadImageUnavailable)
 	assert.Equal(t, before, fixture.images.List(fixture.seed.ProjectID, appimage.ListFilter{}))
@@ -174,4 +175,51 @@ func TestUploadImageRejectsStateAndFormatsWithoutChanges(t *testing.T) {
 	stillAttached, err := attached.Get(inUse.ProjectID, inUse.ID)
 	require.NoError(t, err)
 	assert.Equal(t, domain.StateInUse, stillAttached.State)
+}
+
+// https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/config.py#L93-L107
+func TestUploadImageAcceptsLatestGlanceDiskFormats(t *testing.T) {
+	for _, format := range []string{"vhdx", "ploop"} {
+		t.Run(format, func(t *testing.T) {
+			fixture := newUploadFixture(t)
+
+			uploaded, err := fixture.volumes.UploadImage(fixture.seed.ProjectID, fixture.seed.ID, app.UploadImageRequest{
+				ImageName: format + " upload", ContainerFormat: "bare", DiskFormat: format,
+			})
+
+			require.NoError(t, err)
+			image, err := fixture.images.Get(fixture.seed.ProjectID, uploaded.Image.ID)
+			require.NoError(t, err)
+			assert.Equal(t, "active", image.Status())
+			assert.Equal(t, format, image.DiskFormat)
+		})
+	}
+}
+
+// https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/volume/api.py#L1508-L1528
+// https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/common/config.py#L227-L230
+func TestUploadImageWithCompressedContainerLeavesQueuedImage(t *testing.T) {
+	fixture := newUploadFixture(t)
+	before := fixture.images.List(fixture.seed.ProjectID, appimage.ListFilter{})
+
+	_, err := fixture.volumes.UploadImage(fixture.seed.ProjectID, fixture.seed.ID, app.UploadImageRequest{
+		ImageName: "compressed", ContainerFormat: "compressed", DiskFormat: "raw",
+	})
+
+	assert.ErrorIs(t, err, app.ErrUploadImageCompression)
+	after := fixture.images.List(fixture.seed.ProjectID, appimage.ListFilter{})
+	require.Len(t, after, len(before)+1)
+	var leftover imagedomain.Image
+	for _, image := range after {
+		if image.Name == "compressed" {
+			leftover = image
+		}
+	}
+	assert.Equal(t, "queued", leftover.Status())
+	assert.Equal(t, "compressed", leftover.ContainerFormat)
+	assert.Equal(t, "raw", leftover.DiskFormat)
+	assert.Equal(t, imagedomain.VisibilityShared, leftover.Visibility)
+	volume, err := fixture.volumes.Get(fixture.seed.ProjectID, fixture.seed.ID)
+	require.NoError(t, err)
+	assert.Equal(t, fixture.seed, volume)
 }

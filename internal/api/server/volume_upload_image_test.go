@@ -125,7 +125,9 @@ func TestGophercloudUploadsCinderVolumeToGlanceImage(t *testing.T) {
 // https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/schemas/volume_actions.py#L162-L192
 // https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/contrib/volume_actions.py#L199-L269
 // https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/volume/api.py#L1483-L1552
-// https://github.com/openstack/glance/blob/12.0.0/glance/common/config.py#L44-L56
+// https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/config.py#L93-L107
+// https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1955-L1964
+// https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/common/config.py#L227-L230
 func TestCinderVolumeUploadImageWire(t *testing.T) {
 	instance := startServer(t, "")
 	provider := authenticate(t, instance)
@@ -182,8 +184,7 @@ func TestCinderVolumeUploadImageWire(t *testing.T) {
 		{"invalid force", action, `{"os-volume_upload_image":{"image_name":"i","force":"maybe"}}`, http.StatusBadRequest},
 		{"unknown disk format", action, `{"os-volume_upload_image":{"image_name":"i","disk_format":"iso"}}`, http.StatusBadRequest},
 		{"null disk format", action, `{"os-volume_upload_image":{"image_name":"i","disk_format":null}}`, http.StatusBadRequest},
-		{"glance disk format", action, `{"os-volume_upload_image":{"image_name":"i","disk_format":"ploop"}}`, http.StatusBadRequest},
-		{"glance container format", action, `{"os-volume_upload_image":{"image_name":"i","container_format":"compressed"}}`, http.StatusBadRequest},
+		{"glance container format", action, `{"os-volume_upload_image":{"image_name":"i","container_format":"tar"}}`, http.StatusBadRequest},
 		{"empty container format", action, `{"os-volume_upload_image":{"image_name":"i","container_format":""}}`, http.StatusBadRequest},
 		{"visibility at 3.0", action, `{"os-volume_upload_image":{"image_name":"i","visibility":"private"}}`, http.StatusBadRequest},
 		{"protected at 3.0", action, `{"os-volume_upload_image":{"image_name":"i","protected":false}}`, http.StatusBadRequest},
@@ -261,10 +262,59 @@ func TestCinderVolumeUploadImageWire(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, status, "%s", body)
 	assert.Equal(t, "available", readVolume().Status)
 
+	for _, format := range []string{"vhdx", "ploop"} {
+		status, _, body = request(t, instance, http.MethodPost, action,
+			`{"os-volume_upload_image":{"image_name":"`+format+`","disk_format":"`+format+`"}}`, auth)
+		require.Equal(t, http.StatusAccepted, status, "%s", body)
+		var latest struct {
+			UploadImage struct {
+				ImageID    string `json:"image_id"`
+				DiskFormat string `json:"disk_format"`
+			} `json:"os-volume_upload_image"`
+		}
+		require.NoError(t, json.Unmarshal(body, &latest))
+
+		assert.Equal(t, format, latest.UploadImage.DiskFormat)
+		status, _, body = request(t, instance, http.MethodGet, imagesPath+"/"+latest.UploadImage.ImageID, "", auth)
+		require.Equal(t, http.StatusOK, status, "%s", body)
+		assert.JSONEq(t, `"`+format+`"`, string(decodeFields(t, body)["disk_format"]))
+		assert.JSONEq(t, `"active"`, string(decodeFields(t, body)["status"]))
+	}
+	imagesBeforeCompressed := listImages()
+
+	status, _, body = request(t, instance, http.MethodPost, action,
+		`{"os-volume_upload_image":{"image_name":"compressed","container_format":"compressed"}}`, auth)
+
+	require.Equal(t, http.StatusBadRequest, status, "%s", body)
+	assert.JSONEq(t, `{"badRequest":{"code":400,"message":"Image compression upload disallowed, `+
+		`but container_format is compressed"}}`, string(body))
+	afterCompressed := listImages()
+	require.Len(t, afterCompressed, len(imagesBeforeCompressed)+1)
+	var leftoverID string
+	for _, id := range afterCompressed {
+		if !slices.Contains(imagesBeforeCompressed, id) {
+			leftoverID = id
+		}
+	}
+	status, _, body = request(t, instance, http.MethodGet, imagesPath+"/"+leftoverID, "", auth)
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	leftover := decodeFields(t, body)
+	assert.JSONEq(t, `"queued"`, string(leftover["status"]))
+	assert.JSONEq(t, `"compressed"`, string(leftover["container_format"]))
+	assert.JSONEq(t, `"raw"`, string(leftover["disk_format"]))
+	assert.Equal(t, "available", readVolume().Status)
+
 	status, _, body = request(t, instance, http.MethodPost, "/_sandstack/reset", "",
 		map[string]string{"X-SandStack-Admin-Token": adminToken})
 	require.Equal(t, http.StatusNoContent, status, "%s", body)
 	auth["X-Auth-Token"] = authenticate(t, instance).Token()
 
 	assert.NotContains(t, listImages(), imageID)
+}
+
+func decodeFields(t *testing.T, body []byte) map[string]json.RawMessage {
+	t.Helper()
+	var fields map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(body, &fields))
+	return fields
 }

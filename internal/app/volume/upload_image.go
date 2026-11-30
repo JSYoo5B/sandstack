@@ -10,7 +10,10 @@ import (
 var (
 	ErrUploadImageUnavailable = errors.New("the image service is not available for volume uploads")
 	ErrUploadImageRejected    = errors.New("the image service rejected the volume image")
+	ErrUploadImageCompression = errors.New("Image compression upload disallowed, but container_format is compressed")
 )
+
+const compressedContainerFormat = "compressed"
 
 type imageUploads interface {
 	CreateVolumeImage(projectID string, template imagedomain.Image) (imagedomain.Image, error)
@@ -59,6 +62,9 @@ func (s *Service) UploadImage(projectID, volumeID string, request UploadImageReq
 	})
 	if err != nil {
 		return UploadedImage{}, errors.Join(ErrUploadImageRejected, err)
+	}
+	if image.ContainerFormat == compressedContainerFormat {
+		return UploadedImage{}, ErrUploadImageCompression
 	}
 	volumeType, _ := findVolumeType(effectiveVolumeTypeID(volume.TypeID))
 	uploaded := UploadedImage{Volume: cloneVolume(volume), VolumeType: volumeType, Image: image}

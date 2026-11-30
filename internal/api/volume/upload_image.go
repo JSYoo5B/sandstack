@@ -122,6 +122,8 @@ func (h handler) uploadVolumeImage(w http.ResponseWriter, projectID, volumeID st
 	case errors.Is(err, app.ErrVolumeStateConflict):
 		writeFault(w, http.StatusBadRequest, "badRequest",
 			"Invalid volume: Volume "+volumeID+" status must be available")
+	case errors.Is(err, app.ErrUploadImageCompression):
+		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case errors.Is(err, app.ErrUploadImageRejected):
 		writeFault(w, http.StatusBadRequest, "badRequest",
 			"The image service rejected the container_format or disk_format.")
