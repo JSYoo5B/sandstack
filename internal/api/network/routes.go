@@ -78,6 +78,7 @@ func Register(
 	router.Put(Path+"/routers/{routerID}/remove_extraroutes",
 		h.withProject(withEmptyQuery(changeRouterRoutes(h.service.RemoveRouterRoutes))))
 	h.registerTags(router)
+	h.registerQuotas(router)
 }
 
 func (h handler) withProject(next projectHandler) http.HandlerFunc {

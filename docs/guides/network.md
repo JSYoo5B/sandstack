@@ -149,6 +149,12 @@ address from the external network and associate it with a port.
 Use the [tag guide](network-tags.md) to tag networks, subnets, ports,
 routers, security groups, and floating IPs, and to filter their lists by tag.
 
+### Read quotas and usage
+
+Use the [quota guide](network-quotas.md) to read the project's Neutron
+quota limits and resource usage. SandStack reports the limits but does
+not enforce them.
+
 ### Attach and remove an IPv4 router interface
 
 Use the [router interface guide](network-routers.md#attach-and-remove-an-ipv4-router-interface)
