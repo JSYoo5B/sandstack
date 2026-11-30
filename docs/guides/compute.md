@@ -14,6 +14,40 @@ responses use baseline Nova v2.1 fields for server identity, ownership,
 timestamps, and state. The image ID refers to the [Glance fixture](image.md).
 The flavor ID refers to the [Nova flavor fixture](#read-the-server-flavor).
 
+## Projects
+
+Every server belongs to the project that created it and records the
+creating user. The fixture server belongs to the primary
+[Identity fixture](identity.md) project. An
+[additional fixture](identity.md#additional-fixtures) project uses its own
+token and endpoint to list the same flavors and to boot, operate, and
+delete its own servers. That covers actions, metadata, console output,
+snapshots, resize, rebuild, security groups, interfaces, server groups,
+and attachments of its own volumes. Key pairs belong to the user and
+server groups to the project.
+
+Nova shows a non-admin token the flavors that are public or granted to its
+project, and lists only public, enabled flavors. Both fixture flavors are
+public, so every project sees them. See the [Nova flavor access filter]
+and [Nova flavor list filter].
+
+Nova reads an instance with a project filter for a non-admin token, so
+another project's server raises `InstanceNotFound` and returns `404`.
+SandStack returns the response it gives for an unknown server ID to
+reads, updates, actions, and deletes of another project's server. Lists
+only cover the token's project. See the [Nova instance lookup] and
+[Nova instance query].
+
+When `networks` is omitted, Nova chooses among the project's own networks
+that are not shared and every shared network. SandStack has no shared
+networks, and the external `public` network belongs to another project,
+so an additional fixture project starts with no available network and
+boots servers without ports. After the project creates a network with a
+subnet, Nova creates the server's port there, owned by the project. See
+[Choose networks](compute-servers.md#choose-networks) and the [Nova
+available networks]. A [snapshot](compute-snapshots.md) creates an image
+owned by the server's project.
+
 ## Read the server flavor
 
 After `servers.Get`, pass the returned `Flavor["id"]` to `flavors.Get`
@@ -342,6 +376,9 @@ checks the intersection with the status filter.
 The flavor test follows the SDK server's flavor ID and checks the v2.1
 swap and link fields over HTTP. The flavor list tests check both fixture
 flavors against each minimum through the SDK and HTTP.
+The project tests boot a server with an additional fixture through
+Gophercloud, check its port, attachment, and snapshot ownership, and check
+that the primary project gets `404` for it through the SDK and over HTTP.
 The raw HTTP checks follow the [Compute list reference] and
 [Compute detail reference] for the OpenStack response shapes.
 
@@ -351,9 +388,14 @@ The raw HTTP checks follow the [Compute list reference] and
 [Gophercloud list options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L42-L55
 [Compute detail reference]: https://docs.openstack.org/api-ref/compute/#show-server-details
 [Nova flavor reference]: https://docs.openstack.org/api-ref/compute/#show-flavor-details
-[Nova flavor response]: https://github.com/openstack/nova/blob/master/nova/api/openstack/compute/views/flavors.py#L39-L68
-[Nova flavor samples]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/doc/api_samples/flavors/flavors-detail-resp.json#L1-L46
-[Nova flavor list sort]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/flavors.py#L215-L216
+[Nova flavor response]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/api/openstack/compute/views/flavors.py#L43-L75
+[Nova flavor samples]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/doc/api_samples/flavors/flavors-detail-resp.json#L1-L46
+[Nova flavor list sort]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/api/openstack/compute/flavors.py#L215-L216
+[Nova flavor access filter]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/objects/flavor.py#L277-L289
+[Nova flavor list filter]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/api/openstack/compute/flavors.py#L212-L226
+[Nova instance lookup]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/api/openstack/common.py#L463-L471
+[Nova instance query]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/db/main/api.py#L1405-L1442
+[Nova available networks]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/network/neutron.py#L424-L461
 [Gophercloud flavor lookup]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/flavors/requests.go#L191-L197
 [Nova detailed flavor list]: https://docs.openstack.org/api-ref/compute/#list-flavors-with-details
 [Gophercloud flavor list options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/flavors/requests.go#L43-L94

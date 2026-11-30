@@ -33,10 +33,10 @@ A [transfer](volume-transfers.md) moves a volume and its snapshots to
 another project. Any project creates volumes from the Glance images it
 can see, including images other projects share with it, and uploads its
 volumes to images it owns. See [Image visibility across
-projects](image.md#image-visibility-across-projects). Compute serves
-servers only to the primary project, so only that project boots from or
-attaches volumes. SandStack does not implement Block Storage quotas or
-limits.
+projects](image.md#image-visibility-across-projects). Each project
+boots servers from and attaches its own volumes. See [Compute
+projects](compute.md#projects). SandStack does not implement Block
+Storage quotas or limits.
 
 ## Discover the default volume type
 

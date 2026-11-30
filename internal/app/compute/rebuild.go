@@ -88,7 +88,7 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 		return ServerDetail{}, rebuildError(ErrServerMetadataQuota,
 			"Maximum number of metadata items exceeds %d", maxMetadataItems)
 	}
-	flavor, err := s.compute.GetFlavor(projectID, server.FlavorID)
+	flavor, err := s.compute.GetFlavor(server.FlavorID)
 	if err != nil {
 		return ServerDetail{}, err
 	}

@@ -97,6 +97,10 @@ it from `servers.CreateOpts.Networks` as a slice of `servers.Network`.
   returns `400`.
 - An omitted or empty array selects the project's only network that is
   not external. Without such a network the server boots without ports.
+  Nova chooses among the project's own networks that are not shared and
+  every shared network. SandStack has no shared networks, and the
+  external network belongs to another project. See the [Nova available
+  networks] and [Compute projects](compute.md#projects).
 
 Nova creates each new port with the server ID as `device_id`,
 `compute:nova` as `device_owner`, and the requested security groups, or
@@ -617,6 +621,7 @@ source.
 [Nova network checks]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/network/neutron.py#L2523-L2623
 [Nova image status check]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L745-L746
 [Nova port creation]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/network/neutron.py#L1000-L1060
+[Nova available networks]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/network/neutron.py#L424-L461
 [Nova requested network checks]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/servers.py#L417-L478
 [Nova build network checks]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/network/neutron.py#L976-L1046
 [Nova block device schema]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/schemas/servers.py#L21-L85

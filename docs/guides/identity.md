@@ -54,9 +54,13 @@ Services keep the primary project as the only project with seeded resources:
   snapshots, backups, and transfers and accept transfers. The fixture
   volume returns `404` unless it is transferred to that project. See
   [Block Storage projects](volume.md#projects).
-- Compute lists no flavors for another project, so it cannot boot servers.
-  Server lists are empty, and the fixture server returns `404`. Key pairs
-  belong to the user and server groups to the project.
+- Compute records the owning project on each server. Another project
+  lists the public flavors and boots, operates, and deletes its own
+  servers. It starts with no available network, so a server it boots
+  without `networks` has no ports until it creates a network with a
+  subnet. The fixture server returns `404`. Key pairs belong to the user
+  and server groups to the project. See [Compute
+  projects](compute.md#projects).
 - Image records the owning project on each image. Another project can
   create, upload, update, and delete its own images and read the images
   other projects share with it. The fixture image is `private` and returns

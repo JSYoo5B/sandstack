@@ -13,11 +13,8 @@ const (
 
 var ErrFlavorNotFound = errors.New("compute flavor not found")
 
-// GetFlavor returns one of the immutable fixture flavors.
-func (s *Service) GetFlavor(projectID, flavorID string) (domain.Flavor, error) {
-	if projectID != s.seed.ProjectID {
-		return domain.Flavor{}, ErrFlavorNotFound
-	}
+// GetFlavor returns one of the immutable public fixture flavors.
+func (s *Service) GetFlavor(flavorID string) (domain.Flavor, error) {
 	for _, flavor := range fixtureFlavors() {
 		if flavor.ID == flavorID {
 			return flavor, nil
@@ -28,11 +25,8 @@ func (s *Service) GetFlavor(projectID, flavorID string) (domain.Flavor, error) {
 
 // ListFlavors returns the fixture flavors that meet both minima in flavor ID
 // order, as Nova's default flavor sort does.
-func (s *Service) ListFlavors(projectID string, minRAM, minDisk int) []domain.Flavor {
+func (s *Service) ListFlavors(minRAM, minDisk int) []domain.Flavor {
 	flavors := []domain.Flavor{}
-	if projectID != s.seed.ProjectID {
-		return flavors
-	}
 	for _, flavor := range fixtureFlavors() {
 		if flavor.RAMMiB >= minRAM && flavor.DiskGiB >= minDisk {
 			flavors = append(flavors, flavor)

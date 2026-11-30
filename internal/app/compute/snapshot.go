@@ -252,7 +252,7 @@ func (s *Servers) snapshotImageMeta(projectID string, server domain.Server) doma
 	if server.ImageMeta != nil {
 		return *server.ImageMeta
 	}
-	flavor, _ := s.compute.GetFlavor(projectID, server.FlavorID)
+	flavor, _ := s.compute.GetFlavor(server.FlavorID)
 	if image, err := s.images.Get(projectID, server.ImageID); err == nil {
 		return imageMetaFromImage(image, flavor.DiskGiB, server.ImageID)
 	}

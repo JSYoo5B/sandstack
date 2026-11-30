@@ -27,7 +27,7 @@ type flavorBody struct {
 }
 
 func (h handler) showFlavor(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	flavor, err := h.service.GetFlavor(scope.projectID, chi.URLParam(r, "flavorID"))
+	flavor, err := h.service.GetFlavor(chi.URLParam(r, "flavorID"))
 	if errors.Is(err, appcompute.ErrFlavorNotFound) {
 		writeFault(w, http.StatusNotFound, "itemNotFound", "The flavor could not be found.")
 		return
@@ -66,7 +66,7 @@ func (h handler) listFlavorsDetailed(w http.ResponseWriter, r *http.Request, sco
 		}
 	}
 
-	results := h.service.ListFlavors(scope.projectID, minRAM, minDisk)
+	results := h.service.ListFlavors(minRAM, minDisk)
 	flavors := make([]flavorBody, len(results))
 	for index, flavor := range results {
 		flavors[index] = h.describeFlavor(r, flavor, scope.pathProject)
