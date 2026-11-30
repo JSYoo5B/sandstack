@@ -17,7 +17,7 @@ import (
 const imagePatchType = "application/openstack-images-v2.1-json-patch"
 const maxImagePatchBody = 64 * 1024
 const maxImageTextLength = 255
-const maxImageTags = 128
+const maxImageTags = app.MaxImageTags
 
 var errImagePatch = errors.New("expected one replace operation for /name, /tags, /protected, /os_hidden, or /visibility")
 var errImageName = errors.New("the image name must be a string of up to 255 characters")

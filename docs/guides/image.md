@@ -271,6 +271,46 @@ array to 128 entries before removing duplicates. Exceeding the limit
 returns `413`. The returned tags are distinct and their order is
 unspecified. See the [Glance tag schema] and [Glance image tag quota].
 
+## Add or remove one image tag
+
+Use `PUT /image/v2/images/{image_id}/tags/{tag}` to add one tag and
+`DELETE` on the same path to remove it. Both return `204` with an empty
+body. Adding a tag the image already has succeeds without a duplicate.
+Gophercloud v2.15.0 has no image tag package, so send the requests with
+`ServiceClient.Put` and `ServiceClient.Delete` on
+`client.ServiceURL("images", id, "tags", url.PathEscape(tag))` and
+`OkCodes: []int{204}`. Glance saves the image on every successful
+request, so `updated_at` changes even when an added tag already exists.
+See the [Glance image tag controller] and [Glance image tag routes].
+
+Only the owner project may change tags. The errors match Glance with the
+default policies and `enforce_new_defaults` enabled, as plain text:
+
+| Condition | Status | Message |
+| --- | --- | --- |
+| `PUT` tag longer than 255 characters | `400` | `Provided object does not match schema 'image': <reason>` |
+| Unknown image, or one the project cannot see | `404` | `Image <id> not found.` |
+| Visible image of another project | `403` | `You are not authorized to complete modify_image action.` |
+| `DELETE` of a tag the image does not have | `404` | `The resource could not be found.` |
+| `PUT` of a new tag on an image with 128 tags | `413` | `Image tag limit exceeded for image <id>: The limit has been exceeded on the number of allowed image tags. Attempted: 129, Maximum: 128:` |
+
+The length check runs before the image lookup, as the Glance request
+deserializer validates the tag against the image schema. `<reason>` is the
+jsonschema `maxLength` error text: the tag's Python representation
+followed by `is too long`, the failing schema, and the tag again, wrapped
+as `pprint` does at 72 columns. It follows jsonschema 4.26.0, the version
+in the OpenStack upper constraints when this was implemented. The
+ownership check runs before the quota and absent-tag checks. The quota is
+the `image_tag_quota` default of 128 and the trailing colon is part of
+the Glance message. The absent-tag `404` is the default `webob` text
+because Glance raises it without an explanation. See the [Glance image tag
+schema validation], [Glance image tag quota check], [Glance modify image
+policy], [Glance tag quota option], and [jsonschema error format].
+
+These endpoints follow `openstack/glance` commit
+`3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef`, the latest commit when they
+were implemented.
+
 ## Download the fixture image
 
 See [Download the fixture image](image-data.md#download-the-fixture-image).
@@ -297,7 +337,8 @@ through Gophercloud and check the HTTP response shape and query errors.
 The rename tests follow the new name through detail and filtered list
 reads and check media-type negotiation over HTTP.
 The tag tests check replacement, clearing, validation, and matching all
-requested tags in the image list.
+requested tags in the image list. The single-tag tests add and remove tags
+through Gophercloud and check each status and message over HTTP.
 Schema tests resolve the links from detail and list responses and check
 the fixture response types against the returned schemas.
 The creation tests check the location and queued metadata over HTTP and
@@ -353,5 +394,12 @@ and the filter errors over HTTP.
 [Glance update serializer]: https://github.com/openstack/glance/blob/master/glance/api/v2/images.py#L1693-L1696
 [Gophercloud image update]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/image/v2/images/requests.go#L236-L248
 [Gophercloud image tag replacement]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/image/v2/images/requests.go#L335-L347
-[Glance tag schema]: https://github.com/openstack/glance/blob/master/glance/api/v2/images.py#L1821-L1828
+[Glance tag schema]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1981-L1988
 [Glance image tag quota]: https://docs.openstack.org/glance/latest/configuration/glance_api.html#DEFAULT.image_tag_quota
+[Glance image tag controller]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/image_tags.py#L46-L101
+[Glance image tag routes]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/router.py#L514-L528
+[Glance image tag schema validation]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/image_tags.py#L104-L112
+[Glance image tag quota check]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/quota/__init__.py#L37-L47
+[Glance modify image policy]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/policy.py#L176-L196
+[Glance tag quota option]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/config.py#L273-L282
+[jsonschema error format]: https://github.com/python-jsonschema/jsonschema/blob/v4.26.0/jsonschema/exceptions.py#L99-L126

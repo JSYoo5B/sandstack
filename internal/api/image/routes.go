@@ -47,6 +47,8 @@ func Register(
 	router.Put(resource+"/file", h.withProject(h.uploadImage))
 	router.Put(resource+"/stage", h.withProject(h.stageImage))
 	router.Post(resource+"/import", h.withProject(h.importImage))
+	router.Put(resource+"/tags/{tag}", h.withProject(h.addTag))
+	router.Delete(resource+"/tags/{tag}", h.withProject(h.removeTag))
 	router.Get(resource+"/members", h.withProject(h.listMembers))
 	router.Post(resource+"/members", h.withProject(h.addMember))
 	member := resource + "/members/{memberID}"
