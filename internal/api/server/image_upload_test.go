@@ -137,7 +137,9 @@ func TestGlanceImageUploadWire(t *testing.T) {
 	for _, queued := range []*images.Image{prepared, noFormats} {
 		detail, err := images.Get(t.Context(), client, queued.ID).Extract()
 		require.NoError(t, err)
-		assert.Equal(t, queued, detail)
+		expected := *queued
+		expected.OpenStackImageImportMethods = nil
+		assert.Equal(t, &expected, detail)
 	}
 
 	status, body = send(path, binary, provider.Token(), "")

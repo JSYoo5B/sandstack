@@ -43,6 +43,8 @@ type imageBody struct {
 	Protected       bool              `json:"protected"`
 	Tags            []string          `json:"tags"`
 	Checksum        *string           `json:"checksum"`
+	HashAlgo        *string           `json:"os_hash_algo,omitempty"`
+	HashValue       *string           `json:"os_hash_value,omitempty"`
 	Size            *int64            `json:"size"`
 	VirtualSize     *int64            `json:"virtual_size"`
 	Self            string            `json:"self"`
@@ -99,6 +101,13 @@ func describeImage(image domain.Image) imageBody {
 	if image.Checksum != "" {
 		body.Checksum = &image.Checksum
 		body.Size = &image.Size
+	}
+	if image.Staged {
+		body.Size = &image.Size
+	}
+	if image.HashAlgo != "" {
+		body.HashAlgo = &image.HashAlgo
+		body.HashValue = &image.HashValue
 	}
 	return body
 }

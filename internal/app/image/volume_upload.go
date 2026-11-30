@@ -35,8 +35,7 @@ func (s *Service) UploadImageData(projectID, imageID, sourceImageID string) erro
 	}
 	data := s.payloads[sourceImageID]
 	image.Queued = false
-	image.Size = int64(len(data))
-	image.Checksum = payloadChecksum(data)
+	setPayload(&image, data)
 	image.UpdatedAt = s.now().UTC()
 	s.images[imageID] = image
 	s.payloads[imageID] = data

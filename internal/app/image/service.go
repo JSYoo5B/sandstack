@@ -24,6 +24,7 @@ type Service struct {
 	images              map[string]domain.Image
 	deletedIDs          map[string]struct{}
 	payloads            map[string]string
+	staged              map[string]string
 	members             map[string]map[string]domain.Member
 	now                 func() time.Time
 	seedData            string
@@ -38,7 +39,7 @@ func New(seed domain.Image, now func() time.Time, data string, newID func() stri
 	seed.Size = int64(len(data))
 	seed.Checksum = ""
 	if data != "" {
-		seed.Checksum = payloadChecksum(data)
+		setPayload(&seed, data)
 	}
 	service := &Service{seed: seed, now: now, seedData: data, newID: newID}
 	service.Reset()
@@ -110,6 +111,7 @@ func (s *Service) Delete(projectID, imageID string) error {
 	}
 	delete(s.images, imageID)
 	delete(s.payloads, imageID)
+	delete(s.staged, imageID)
 	delete(s.members, imageID)
 	if imageID == s.seed.ID {
 		s.downloadUnavailable = false
@@ -195,6 +197,7 @@ func (s *Service) Reset() {
 
 	s.images = map[string]domain.Image{s.seed.ID: s.seed}
 	s.payloads = map[string]string{s.seed.ID: s.seedData}
+	s.staged = make(map[string]string)
 	s.deletedIDs = make(map[string]struct{})
 	s.members = make(map[string]map[string]domain.Member)
 	s.downloadUnavailable = false

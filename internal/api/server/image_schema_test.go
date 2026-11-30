@@ -124,7 +124,9 @@ func checkImageSchemas(
 	assert.JSONEq(t, `"array"`, string(imagesSchema.Properties["images"].Type))
 	assert.JSONEq(t, string(singular), string(imagesSchema.Properties["images"].Items))
 
-	require.Len(t, imageSchema.Properties, len(image))
+	assert.Contains(t, imageSchema.Properties, "os_hash_algo")
+	assert.Contains(t, imageSchema.Properties, "os_hash_value")
+	require.Len(t, imageSchema.Properties, len(image)+2)
 	for field, rawValue := range image {
 		require.Contains(t, imageSchema.Properties, field)
 		declared := imageSchema.Properties[field]

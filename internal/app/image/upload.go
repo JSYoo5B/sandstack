@@ -23,7 +23,6 @@ func (s *Service) CheckUpload(projectID, imageID string) error {
 
 // Upload activates a queued image and publishes its bytes and checksum together.
 func (s *Service) Upload(projectID, imageID, data string) error {
-	checksum := payloadChecksum(data)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	image, err := s.checkUpload(projectID, imageID)
@@ -31,8 +30,7 @@ func (s *Service) Upload(projectID, imageID, data string) error {
 		return err
 	}
 	image.Queued = false
-	image.Size = int64(len(data))
-	image.Checksum = checksum
+	setPayload(&image, data)
 	image.UpdatedAt = s.now().UTC()
 	s.images[imageID] = image
 	s.payloads[imageID] = data
@@ -54,8 +52,8 @@ func (s *Service) checkUpload(projectID, imageID string) (domain.Image, error) {
 	return image, nil
 }
 
-func payloadChecksum(data string) string {
-	// Glance v2.0 uses MD5 for its legacy checksum field.
-	digest := md5.Sum([]byte(data))
-	return hex.EncodeToString(digest[:])
+func setPayload(image *domain.Image, data string) {
+	checksum := md5.Sum([]byte(data))
+	image.Size = int64(len(data))
+	image.Checksum = hex.EncodeToString(checksum[:])
 }

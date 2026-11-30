@@ -43,6 +43,8 @@ func TestGophercloudCreatesAndListsQueuedGlanceImage(t *testing.T) {
 	assert.Zero(t, created.SizeBytes)
 	assert.False(t, created.CreatedAt.IsZero())
 	assert.False(t, created.UpdatedAt.Before(created.CreatedAt))
+	assert.Equal(t, []string{"glance-direct"}, created.OpenStackImageImportMethods)
+	created.OpenStackImageImportMethods = nil
 	detail, err := images.Get(ctx, client, created.ID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, created, detail)

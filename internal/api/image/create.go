@@ -6,6 +6,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"strings"
 	"unicode/utf8"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/image"
@@ -51,6 +52,7 @@ func (h handler) createImage(w http.ResponseWriter, r *http.Request, projectID s
 	default:
 		body := describeImage(image)
 		w.Header().Set("Location", h.endpointURL(r, body.Self))
+		w.Header().Set(importMethodsHeader, strings.Join(app.ImportMethods(), ","))
 		writeJSON(w, http.StatusCreated, body)
 	}
 }

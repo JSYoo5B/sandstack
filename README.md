@@ -52,7 +52,8 @@ links to the [server boot guide](docs/guides/compute-servers.md),
 [Networking guide](docs/guides/network.md) covers Neutron resources and
 network downtime. The [Image guide](docs/guides/image.md) covers Glance
 downloads and image deactivation and links to the
-[member guide](docs/guides/image-members.md). The [Block Storage guide](docs/guides/volume.md)
+[member](docs/guides/image-members.md) and [import](docs/guides/image-import.md)
+guides. The [Block Storage guide](docs/guides/volume.md)
 covers provisioning, metadata, and errors, with separate
 [snapshot](docs/guides/volume-snapshots.md),
 [retype](docs/guides/volume-retype.md),

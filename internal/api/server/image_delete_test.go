@@ -28,6 +28,7 @@ func TestGophercloudDeletesQueuedGlanceImage(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, created.ID)
 	require.Equal(t, images.ImageStatusQueued, created.Status)
+	created.OpenStackImageImportMethods = nil
 	seed, err := images.Get(ctx, client, fixtureImageID).Extract()
 	require.NoError(t, err)
 

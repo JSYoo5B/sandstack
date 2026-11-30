@@ -23,10 +23,13 @@ type Image struct {
 	Visibility      string
 	Size            int64
 	Checksum        string
+	HashAlgo        string
+	HashValue       string
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
 	Deactivated     bool
 	Queued          bool
+	Staged          bool
 	Protected       bool
 	ContainerFormat string
 	DiskFormat      string
@@ -36,6 +39,9 @@ type Image struct {
 }
 
 func (i Image) Status() string {
+	if i.Staged {
+		return "uploading"
+	}
 	if i.Queued {
 		return "queued"
 	}

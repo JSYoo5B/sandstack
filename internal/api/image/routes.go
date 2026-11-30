@@ -38,12 +38,15 @@ func Register(
 	router.Get(imageListSchemaPath, h.withProject(showSchema(imageListSchema)))
 	router.Get(memberSchemaPath, h.withProject(showSchema(memberSchema)))
 	router.Get(memberListSchemaPath, h.withProject(showSchema(memberListSchema)))
+	router.Get(importInfoPath, h.withProject(h.showImportInfo))
 	resource := Path + "/images/{imageID}"
 	router.Get(resource, h.withProject(h.showImage))
 	router.Patch(resource, h.withProject(h.updateImage))
 	router.Delete(resource, h.withProject(h.deleteImage))
 	router.Get(resource+"/file", h.withProject(h.downloadImage))
 	router.Put(resource+"/file", h.withProject(h.uploadImage))
+	router.Put(resource+"/stage", h.withProject(h.stageImage))
+	router.Post(resource+"/import", h.withProject(h.importImage))
 	router.Get(resource+"/members", h.withProject(h.listMembers))
 	router.Post(resource+"/members", h.withProject(h.addMember))
 	member := resource + "/members/{memberID}"

@@ -47,6 +47,10 @@ value returns `400`. See the [Glance capacity requirements].
 
 See [Upload a queued image file](image-data.md#upload-a-queued-image-file).
 
+### Stage and import a queued image
+
+See [Image import in the Glance sandbox](image-import.md).
+
 ### Delete an image
 
 Use `images.Delete` on an image owned by the fixture project. It sends

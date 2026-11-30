@@ -1,0 +1,85 @@
+package image_test
+
+import (
+	"crypto/md5"
+	"crypto/sha512"
+	"fmt"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	app "github.com/JSYoo5B/sandstack/internal/app/image"
+	domain "github.com/JSYoo5B/sandstack/internal/domain/image"
+)
+
+func TestGlanceDirectImportActivatesStagedPayload(t *testing.T) {
+	const id = "00000001-0000-4000-8000-000000000000"
+	const payload = "staged bytes"
+	seed := domain.Image{ID: "seed", ProjectID: "owner"}
+	now := time.Date(2026, time.November, 30, 1, 2, 3, 0, time.UTC)
+	service := app.New(seed, func() time.Time { return now }, "seed bytes", func() string { return id })
+	queued, err := service.Create(seed.ProjectID, app.CreateOptions{
+		Name: "import", Visibility: domain.VisibilityCommunity,
+		ContainerFormat: domain.ContainerFormatBare, DiskFormat: domain.DiskFormatQCOW2,
+	})
+	require.NoError(t, err)
+	assert.ErrorIs(t, service.Import(seed.ProjectID, queued.ID), app.ErrImportNotStaged)
+
+	now = now.Add(time.Minute)
+	assert.ErrorIs(t, service.Stage("foreign", queued.ID, "discard me"), app.ErrImageForbidden)
+	require.NoError(t, service.Stage(seed.ProjectID, queued.ID, payload))
+	staged, err := service.Get(seed.ProjectID, queued.ID)
+	require.NoError(t, err)
+
+	assert.Equal(t, "uploading", staged.Status())
+	assert.EqualValues(t, len(payload), staged.Size)
+	assert.Empty(t, staged.Checksum)
+	assert.Equal(t, now, staged.UpdatedAt)
+	var transition *app.StatusTransitionError
+	require.ErrorAs(t, service.Stage(seed.ProjectID, queued.ID, payload), &transition)
+	assert.Equal(t, "Image status transition from uploading to uploading is not allowed", transition.Error())
+	assert.ErrorIs(t, service.Import("foreign", queued.ID), app.ErrImageForbidden)
+	assert.ErrorIs(t, service.Upload(seed.ProjectID, queued.ID, payload), app.ErrImageUploadState)
+
+	now = now.Add(time.Minute)
+	require.NoError(t, service.Import(seed.ProjectID, queued.ID))
+	active, err := service.Get(seed.ProjectID, queued.ID)
+	require.NoError(t, err)
+	data, checksum, err := service.Download("foreign", queued.ID)
+	require.NoError(t, err)
+
+	assert.Equal(t, "active", active.Status())
+	assert.EqualValues(t, len(payload), active.Size)
+	assert.Equal(t, fmt.Sprintf("%x", md5.Sum([]byte(payload))), active.Checksum)
+	assert.Equal(t, "sha512", active.HashAlgo)
+	assert.Equal(t, fmt.Sprintf("%x", sha512.Sum512([]byte(payload))), active.HashValue)
+	assert.Equal(t, map[string]string{
+		"os_glance_importing_to_stores": "",
+		"os_glance_failed_import":       "",
+	}, active.Properties)
+	assert.Equal(t, now, active.UpdatedAt)
+	assert.Equal(t, payload, data)
+	assert.Equal(t, active.Checksum, checksum)
+	assert.ErrorIs(t, service.Import(seed.ProjectID, queued.ID), app.ErrImportActive)
+	require.ErrorAs(t, service.Stage(seed.ProjectID, queued.ID, payload), &transition)
+	assert.Equal(t, "active", transition.From)
+}
+
+func TestGlanceDirectImportRequiresFormats(t *testing.T) {
+	const id = "00000001-0000-4000-8000-000000000000"
+	seed := domain.Image{ID: "seed", ProjectID: "owner"}
+	now := time.Date(2026, time.November, 30, 1, 2, 3, 0, time.UTC)
+	service := app.New(seed, func() time.Time { return now }, "", func() string { return id })
+	queued, err := service.Create(seed.ProjectID, app.CreateOptions{Name: "no formats"})
+	require.NoError(t, err)
+
+	require.NoError(t, service.Stage(seed.ProjectID, queued.ID, "bytes"))
+	err = service.Import(seed.ProjectID, queued.ID)
+
+	assert.ErrorIs(t, err, app.ErrImportContainerFormat)
+	staged, getErr := service.Get(seed.ProjectID, queued.ID)
+	require.NoError(t, getErr)
+	assert.Equal(t, "uploading", staged.Status())
+}
