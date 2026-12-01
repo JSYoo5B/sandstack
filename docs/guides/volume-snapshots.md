@@ -201,6 +201,12 @@ raw `PUT` to clear all entries. A snapshot absent from the token's
 project returns `404`. See the [read snapshot metadata reference],
 [replace snapshot metadata reference], and [Cinder snapshot metadata controller].
 
+GET, PUT, and POST decode the snapshot ID in the URL once. Equivalent
+encoded UUIDs address the same map; double-encoded IDs retain their
+literal percent sequence and return `404`. JSON keys and values stay
+literal. The sandbox accepts only `metadata` in the request envelope.
+See the URI rules below.
+
 Keys accept 1 to 255 characters from ASCII letters, digits, spaces,
 hyphens, underscores, periods, and colons. Values must be strings of at
 most 255 characters and may be empty. A malformed payload or JSON `null`
@@ -271,6 +277,15 @@ commit when added. They run against SandStack without a reference
 OpenStack deployment. See the [Cinder snapshot delete controller] and
 [Cinder snapshot delete checks].
 
+Metadata path regressions use `snapshots.UpdateMetadata` and real
+Gophercloud `ServiceClient` requests for encoded IDs. They check merge
+and replacement, retained initial keys, literal values, validation,
+authorization, double encoding, stable snapshot state and timestamps,
+and detail-failure independence. These checks follow Cinder
+`e0d047d05006cf2b9e14dc6ce782a58f3bd553f1`, verified as the latest upstream
+commit when added. They run against SandStack without a reference
+OpenStack deployment.
+
 [Cinder pagination parameters]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/api/common.py#L63-L116
 [URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
 [URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
@@ -290,9 +305,9 @@ OpenStack deployment. See the [Cinder snapshot delete controller] and
 [read snapshot metadata reference]: https://docs.openstack.org/api-ref/block-storage/v3/#show-a-snapshot-s-metadata
 [replace snapshot metadata reference]: https://docs.openstack.org/api-ref/block-storage/v3/#update-a-snapshot-s-metadata
 [merge snapshot metadata reference]: https://docs.openstack.org/api-ref/block-storage/v3/#create-a-snapshot-s-metadata
-[Cinder snapshot metadata controller]: https://github.com/openstack/cinder/blob/master/cinder/api/v3/snapshot_metadata.py#L28-L91
-[Cinder snapshot metadata schema]: https://github.com/openstack/cinder/blob/master/cinder/api/schemas/snapshot_metadata.py#L13-L50
-[Cinder snapshot metadata service]: https://github.com/openstack/cinder/blob/master/cinder/volume/api.py#L1279-L1306
+[Cinder snapshot metadata controller]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/v3/snapshot_metadata.py#L35-L101
+[Cinder snapshot metadata schema]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/schemas/snapshot_metadata.py#L15-L53
+[Cinder snapshot metadata service]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/volume/api.py#L1394-L1423
 [Gophercloud snapshot metadata options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/snapshots/requests.go#L177-L208
 [Gophercloud snapshot update options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/snapshots/requests.go#L149-L170
 [snapshot details reference]: https://docs.openstack.org/api-ref/block-storage/v3/#show-a-snapshot-s-details
