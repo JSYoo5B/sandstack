@@ -8,6 +8,13 @@ sandbox](volume.md). Backups live under `/backups` on the same
 reaches them without another catalog entry. SandStack serves the Cinder
 v3.0 behavior.
 
+Backup detail, restore, and deletion decode the backup ID in the URL
+once. An equivalent encoded UUID targets the same backup; double-encoded
+text retains its literal percent sequence and returns `404`. The
+`restore.volume_id` JSON field still requires a UUID and is not URI
+decoded. Names in JSON remain literal. See [URI equivalence] and
+[URI decoding].
+
 ## Create a backup
 
 Use `backups.Create` in Gophercloud v2.15.0 for `POST /backups`. The
@@ -170,7 +177,18 @@ restores to a new and an existing volume, and deletes them. Raw HTTP tests
 check request validation, the summary and detail fields, links, errors,
 controls, paging, volume deletion with backups, and reset.
 
+Encoded-path regressions exercise backup detail, provisioning, restore,
+and deletion through Gophercloud and raw HTTP. They check canonical
+identity and links, state guards, restore-body validation, authorization,
+double encoding, and independent volume detail failures. These checks
+follow Cinder `e0d047d05006cf2b9e14dc6ce782a58f3bd553f1`, verified as the
+latest upstream commit when added. They run against SandStack without a
+reference OpenStack deployment. See the [Cinder backup read and delete controller].
+
 [Cinder backup create schema]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/schemas/backups.py#L25-L56
+[URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
+[URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
+[Cinder backup read and delete controller]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/contrib/backups.py#L51-L75
 [Cinder backup create controller]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/contrib/backups.py#L147-L202
 [Cinder backup create request]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/backup/api.py#L218-L369
 [Cinder backup views]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/views/backups.py#L37-L82
@@ -178,12 +196,12 @@ controls, paging, volume deletion with backups, and reset.
 [Cinder backup failure handling]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/backup/manager.py#L557-L568
 [Cinder incremental parent query]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/db/api.py#L6543-L6578
 [Cinder backup list controller]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/contrib/backups.py#L76-L141
-[Cinder backup restore controller]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/contrib/backups.py#L204-L237
-[Cinder backup restore schema]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/schemas/backups.py#L80-L95
-[Cinder backup restore request]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/backup/api.py#L371-L451
+[Cinder backup restore controller]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/contrib/backups.py#L204-L237
+[Cinder backup restore schema]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/schemas/backups.py#L80-L95
+[Cinder backup restore request]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/backup/api.py#L371-L451
 [Cinder restore completion]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/backup/manager.py#L645-L768
 [Cinder backup metadata restore]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/backup/driver.py#L175-L305
-[Cinder backup delete request]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/backup/api.py#L83-L118
+[Cinder backup delete request]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/backup/api.py#L83-L118
 [Gophercloud backup create options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/backups/requests.go#L19-L71
 [Gophercloud backup list options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/backups/requests.go#L94-L197
 [Gophercloud backup restore options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/backups/requests.go#L249-L277

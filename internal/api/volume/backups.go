@@ -6,8 +6,6 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/go-chi/chi/v5"
-
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
@@ -148,7 +146,7 @@ func (h handler) listBackups(detail bool) projectHandler {
 }
 
 func (h handler) showBackup(w http.ResponseWriter, r *http.Request, projectID string) {
-	backup, err := h.service.GetBackup(projectID, chi.URLParam(r, "backupID"))
+	backup, err := h.service.GetBackup(projectID, pathParam(r, "backupID"))
 	switch {
 	case errors.Is(err, app.ErrBackupNotFound):
 		writeFault(w, http.StatusNotFound, "itemNotFound", "The backup could not be found.")
@@ -168,7 +166,7 @@ func (h handler) deleteBackup(w http.ResponseWriter, r *http.Request, projectID 
 		return
 	}
 
-	err := h.service.DeleteBackup(projectID, chi.URLParam(r, "backupID"))
+	err := h.service.DeleteBackup(projectID, pathParam(r, "backupID"))
 	switch {
 	case errors.Is(err, app.ErrBackupNotFound):
 		writeFault(w, http.StatusNotFound, "itemNotFound", "The backup could not be found.")
@@ -200,7 +198,7 @@ func (h handler) restoreBackup(w http.ResponseWriter, r *http.Request, projectID
 		return
 	}
 	restore, err := h.service.RestoreBackup(
-		projectID, userID, chi.URLParam(r, "backupID"), params.volumeID, params.name,
+		projectID, userID, pathParam(r, "backupID"), params.volumeID, params.name,
 	)
 	switch {
 	case errors.Is(err, app.ErrBackupNotFound):
