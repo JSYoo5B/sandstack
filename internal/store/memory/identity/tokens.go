@@ -58,6 +58,17 @@ func (t *Tokens) Remove(id string) {
 	delete(t.tokens, id)
 }
 
+func (t *Tokens) RemoveUser(userID string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	for id, record := range t.tokens {
+		if record.UserID == userID {
+			delete(t.tokens, id)
+		}
+	}
+}
+
 func (t *Tokens) Clear() {
 	t.mu.Lock()
 	defer t.mu.Unlock()

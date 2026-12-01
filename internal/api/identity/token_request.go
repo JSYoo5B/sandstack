@@ -23,7 +23,7 @@ type tokenRequest struct {
 			Password *struct {
 				User struct {
 					selectorRequest
-					Password string `json:"password"`
+					Password *string `json:"password"`
 				} `json:"user"`
 			} `json:"password"`
 			ApplicationCredential *struct {
@@ -78,11 +78,11 @@ func readTokenRequest(w http.ResponseWriter, r *http.Request) (tokenGrant, error
 		}
 		user := identity.Password.User
 		project := request.Auth.Scope.Project
-		if user.Password == "" || !user.valid() || !project.valid() {
+		if user.Password == nil || !user.valid() || !project.valid() {
 			return tokenGrant{}, errInvalidTokenRequest
 		}
 		return tokenGrant{password: &domainidentity.Credentials{
-			User: user.selector(), Project: project.selector(), Password: user.Password,
+			User: user.selector(), Project: project.selector(), Password: *user.Password,
 		}}, nil
 	case "application_credential":
 		credential := identity.ApplicationCredential

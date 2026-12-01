@@ -82,3 +82,33 @@ func TestRemoveAndClearCannotBeBypassedWithGraceLookup(t *testing.T) {
 	assert.Empty(t, store.tokens)
 	assert.True(t, store.nextSweep.IsZero())
 }
+
+func TestRemoveUserDeletesLiveAndRetainedTokensOnlyForTheOwner(t *testing.T) {
+	store := New()
+	start := time.Date(2026, time.December, 1, 0, 0, 0, 0, time.UTC)
+	records := []domain.TokenRecord{
+		{ID: "owner-live", IssuedAt: start, ExpiresAt: start.Add(time.Hour), UserID: "owner"},
+		{ID: "owner-expired", IssuedAt: start, ExpiresAt: start.Add(time.Minute), UserID: "owner"},
+		{
+			ID: "owner-application-credential", IssuedAt: start, ExpiresAt: start.Add(time.Hour),
+			UserID: "owner", CredentialID: "credential",
+		},
+		{ID: "other-user", IssuedAt: start, ExpiresAt: start.Add(time.Hour), UserID: "other"},
+	}
+	for _, record := range records {
+		store.Save(record)
+	}
+	current := start.Add(2 * time.Minute)
+
+	store.RemoveUser("owner")
+	store.RemoveUser("unknown-user")
+
+	for _, record := range records[:3] {
+		_, found := store.Lookup(record.ID, current, domain.AllowExpiredTokenWindow)
+		assert.False(t, found, record.ID)
+		assert.NotContains(t, store.tokens, record.ID)
+	}
+	remaining, found := store.Lookup(records[3].ID, current, 0)
+	require.True(t, found)
+	assert.Equal(t, records[3], remaining)
+}

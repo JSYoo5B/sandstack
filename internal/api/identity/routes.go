@@ -52,6 +52,7 @@ func Register(
 	userPath := identityPath + "/users/{userID}"
 	router.Get(userPath, h.getUser)
 	router.Head(userPath, h.getUser)
+	router.Post(userPath+"/password", h.changePassword)
 	userProjectsPath := userPath + "/projects"
 	router.Get(userProjectsPath, h.listUserProjects)
 	router.Head(userProjectsPath, h.listUserProjects)

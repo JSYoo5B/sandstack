@@ -1,7 +1,6 @@
 package identity
 
 import (
-	"crypto/subtle"
 	"errors"
 	"io"
 	"math"
@@ -23,12 +22,14 @@ type TokenStore interface {
 	Save(record domain.TokenRecord)
 	Lookup(id string, now time.Time, expiryWindow time.Duration) (domain.TokenRecord, bool)
 	Remove(id string)
+	RemoveUser(userID string)
 	Clear()
 }
 
 type account struct {
-	fixture  domain.Fixture
-	password string
+	fixture         domain.Fixture
+	password        string
+	initialPassword string
 }
 
 type Service struct {
@@ -59,7 +60,9 @@ func New(
 	entropy io.Reader,
 ) *Service {
 	return &Service{
-		accounts:    []account{{fixture: fixture, password: password}},
+		accounts: []account{{
+			fixture: fixture, password: password, initialPassword: password,
+		}},
 		ttl:         ttl,
 		now:         now,
 		generate:    generate,
@@ -70,14 +73,21 @@ func New(
 }
 
 func (s *Service) WithFixture(fixture domain.Fixture, password string) *Service {
-	s.accounts = append(s.accounts, account{fixture: fixture, password: password})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.accounts = append(s.accounts, account{
+		fixture: fixture, password: password, initialPassword: password,
+	})
 	return s
 }
 
 func (s *Service) Authenticate(credentials domain.Credentials) (domain.Token, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
 	current, found := s.accountForUser(credentials.User)
-	if !found || credentials.Password == "" ||
-		subtle.ConstantTimeCompare([]byte(credentials.Password), []byte(current.password)) != 1 {
+	if !found || !passwordMatches(credentials.Password, current.password) {
 		return domain.Token{}, ErrInvalidCredentials
 	}
 	project, found := s.project(credentials.Project)
@@ -87,9 +97,6 @@ func (s *Service) Authenticate(credentials domain.Credentials) (domain.Token, er
 	if project.ID != current.fixture.Project.ID {
 		return domain.Token{}, ErrNoProjectAccess
 	}
-
-	s.mu.Lock()
-	defer s.mu.Unlock()
 
 	return s.issue(current.fixture, nil)
 }
@@ -197,6 +204,9 @@ func (s *Service) Reset() {
 
 	s.store.Clear()
 	s.credentials.Clear()
+	for i := range s.accounts {
+		s.accounts[i].password = s.accounts[i].initialPassword
+	}
 }
 
 type session struct {

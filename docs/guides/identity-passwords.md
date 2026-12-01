@@ -1,0 +1,93 @@
+# Change a fixture user's password
+
+Use `POST /identity/v3/users/{user_id}/password` to change an existing
+[configured fixture](identity.md#additional-fixtures). Gophercloud v2.15.0
+provides `users.ChangePassword`.
+
+```go
+err := users.ChangePassword(ctx, client, userID, users.ChangePasswordOpts{
+    OriginalPassword: currentPassword,
+    Password: newPassword,
+}).ExtractErr()
+```
+
+The request body contains exactly two string fields inside `user`.
+
+```json
+{"user":{"original_password":"<current_password>","password":"<new_password>"}}
+```
+
+The existing password is the proof required by this endpoint. A token is
+optional. Supplying an invalid token, another user's token, or a restricted
+application credential token does not replace the password proof. The
+endpoint accepts JSON with any content type, and ignores extra fields outside
+the `user` object and query parameters. See [Keystone password change handler].
+
+Success returns `204` with an empty body. All previously issued tokens for
+that user become invalid, including application credential tokens and
+metadata retained for expired-token inspection. Other users' sessions remain
+valid. The user's application credential objects remain usable for new
+authentication. Authenticate with the new password before using the user's
+other Identity operations. See [Keystone password change lifecycle].
+
+Changing to the same password also invalidates the user's old tokens. The
+password update, token invalidation, and concurrent password authentication
+are serialized. A successful authentication using the old password cannot
+leave a live token after the change completes. [Resetting the
+sandbox](reset.md) restores every fixture's originally configured password
+and clears tokens and application credentials.
+
+## Default password behavior
+
+This flow follows Keystone's default `strict_password_check=false` and
+`password_hash_algorithm=bcrypt`. Initial and changed fixture passwords use
+the same input equivalence. BCrypt uses at most the first 72 UTF-8 bytes,
+including a partial multibyte character at the boundary. Shorter inputs use
+the algorithm's terminal-NUL and cyclic key behavior. For example, the empty
+password and a single NUL byte are equivalent, as are `"abc"` and
+`"abc\u0000abc"` in JSON. See [Keystone password processing] and
+[BCrypt effective key].
+
+Empty strings, whitespace, control characters, and changing to the existing
+password are accepted under these defaults. Password history, minimum age,
+and an optional deployment-specific regular expression are outside this
+fixture's password policy. See [Keystone password change schema] and
+[Keystone default password configuration].
+
+An explicit empty password in a token request is valid when the fixture's
+current password is empty. Omitting that field, or sending null, remains an
+invalid authentication request. SandStack compares the effective keys in
+memory and stores disposable fixture credential state. Password changes are
+lost on reset or process restart.
+
+## Errors
+
+| Condition | Response |
+| --- | --- |
+| Wrong original password or unknown user ID | `401` with `Error when changing user password: Invalid user / password`. |
+| Missing, null, or non-string password fields, or extra fields inside `user` | `400` with `Expected a user object with original_password and password strings.` |
+| Request body larger than 64 KiB | `413` with `The password change request is too large.` |
+
+Failures preserve the password and existing tokens. Validation errors use
+SandStack's summary diagnostic in the standard Identity error wrapper. The
+upstream schema is pinned below. GET and other unsupported methods return
+`405` on this path.
+
+## Verification
+
+This flow follows Keystone
+`ffeba71ada0492f95c0e370b65d324005130000b`, verified as the latest upstream
+commit when it was added. Run `go test ./...`. Gophercloud and raw HTTP tests
+cover changing, reauthentication, revocation, credential reuse, other users,
+reset, empty passwords, byte truncation, and rejected requests. Application
+and store race tests cover concurrent authentication and removal of retained
+user tokens. The bcrypt compatibility cases also follow pyca/bcrypt 5.0.0
+and the pinned effective-key processing above. No reference OpenStack
+deployment was observed.
+
+[Keystone password change handler]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/users.py#L360-L382
+[Keystone password change lifecycle]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/identity/core.py#L1678-L1710
+[Keystone password processing]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/common/password_hashing.py#L83-L119
+[BCrypt effective key]: https://docs.rs/crate/bcrypt/0.17.1/source/src/lib.rs#119-134
+[Keystone password change schema]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/identity/schema.py#L395-L415
+[Keystone default password configuration]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/conf/security_compliance.py
