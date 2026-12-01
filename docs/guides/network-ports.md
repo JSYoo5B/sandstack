@@ -7,6 +7,12 @@ supplies a subnet ID when choosing a specific allocation pool.
 To connect an existing port to a router, follow the
 [router interface guide](network-routers.md#attach-and-remove-an-ipv4-router-interface).
 
+Port detail, update, and deletion decode the port ID in the URL once.
+Equivalent encoded UUIDs address the same port; double-encoded IDs keep
+their literal percent sequence and return `404`. JSON names and UUID
+references stay literal. See [URI equivalence], [URI decoding], the
+[Neutron port CRUD implementation], and [Neutron port attributes].
+
 ## Choose security groups for a new port
 
 Omit `security_groups` when creating an ordinary port to attach the
@@ -257,6 +263,21 @@ address, deletion, port security, and address pair conflicts.
 The [Neutron database implementation] and [exception types] describe pool
 exhaustion and resource-in-use errors.
 
+Encoded-path regressions exercise port detail, update, deletion, and IP
+reuse through Gophercloud and raw HTTP. They check literal names,
+allocation preservation and replacement, released addresses, body
+validation, double encoding, and existing authentication and ownership
+checks. Parent-network detail failures remain pending across port
+operations; that is a SandStack control contract. The wire checks follow
+Neutron `1f87c5161e006615cdfb487e385db0e1e693d1f8` and neutron-lib
+`e41f4032161fb41dcef9c751c015592ebe769734`, verified as the latest
+upstream commits when added. They run against SandStack without a
+reference OpenStack deployment.
+
+[URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
+[URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
+[Neutron port CRUD implementation]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/db_base_plugin_v2.py#L1640-L1701
+[Neutron port attributes]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/port.py#L45-L79
 [Neutron filtering reference]: https://docs.openstack.org/api-ref/network/v2/#filtering-and-column-selection
 [Neutron pagination reference]: https://docs.openstack.org/api-ref/network/v2/#pagination
 [Neutron page links]: https://github.com/openstack/neutron/blob/master/neutron/api/api_common.py#L117-L135
@@ -274,7 +295,7 @@ exhaustion and resource-in-use errors.
 [Neutron address pair validator]: https://github.com/openstack/neutron-lib/blob/5.0.0/neutron_lib/api/validators/allowedaddresspairs.py#L23-L93
 [Neutron address pair limit]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/conf/extensions/allowedaddresspairs.py#L19-L29
 [port list reference]: https://docs.openstack.org/api-ref/network/v2/#list-ports
-[Neutron port filter schema]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/api/definitions/port.py#L37-L60
+[Neutron port filter schema]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/port.py#L37-L79
 [Gophercloud port list options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/ports/requests.go#L24-L47
 [Gophercloud port page links]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/ports/results.go#L165-L184
 [port update reference]: https://docs.openstack.org/api-ref/network/v2/#update-port

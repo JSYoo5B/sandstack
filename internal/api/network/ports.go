@@ -9,7 +9,6 @@ import (
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
-	"github.com/go-chi/chi/v5"
 )
 
 type portBody struct {
@@ -217,7 +216,7 @@ func (h handler) listPorts(w http.ResponseWriter, r *http.Request, projectID str
 }
 
 func (h handler) showPort(w http.ResponseWriter, r *http.Request, projectID string) {
-	portID := chi.URLParam(r, "portID")
+	portID := pathParam(r, "portID")
 	port, err := h.service.GetPort(projectID, portID)
 	if err != nil {
 		writePortError(w, portID, err)
@@ -236,7 +235,7 @@ func (h handler) updatePort(w http.ResponseWriter, r *http.Request, projectID st
 		writePortRequestError(w, err)
 		return
 	}
-	portID := chi.URLParam(r, "portID")
+	portID := pathParam(r, "portID")
 	port, err := h.service.UpdatePort(projectID, portID, changes)
 	if err != nil {
 		if !writePortFieldError(w, err) {
@@ -251,7 +250,7 @@ func (h handler) deletePort(w http.ResponseWriter, r *http.Request, projectID st
 	if !requireEmptyDeleteBody(w, r) {
 		return
 	}
-	portID := chi.URLParam(r, "portID")
+	portID := pathParam(r, "portID")
 	if err := h.service.DeletePort(projectID, portID); err != nil {
 		writePortError(w, portID, err)
 		return
