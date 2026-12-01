@@ -6,8 +6,6 @@ import (
 	"mime"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
-
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 )
 
@@ -83,7 +81,7 @@ func (h handler) updateNetwork(w http.ResponseWriter, r *http.Request, projectID
 		return
 	}
 
-	networkID := chi.URLParam(r, "networkID")
+	networkID := pathParam(r, "networkID")
 	network, err := h.service.Update(projectID, networkID, changes)
 	if errors.Is(err, app.ErrNetworkNotFound) {
 		writeNetworkNotFound(w, networkID)
@@ -105,7 +103,7 @@ func (h handler) deleteNetwork(w http.ResponseWriter, r *http.Request, projectID
 		return
 	}
 
-	networkID := chi.URLParam(r, "networkID")
+	networkID := pathParam(r, "networkID")
 	err := h.service.Delete(projectID, networkID)
 	if errors.Is(err, app.ErrNetworkNotFound) {
 		writeNetworkNotFound(w, networkID)

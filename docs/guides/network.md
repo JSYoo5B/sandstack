@@ -25,6 +25,15 @@ project. Every project can read its subnet but cannot change it. See
 [Reset the sandbox](reset.md) to restore the seeds and remove networks,
 subnets, and ports created by the client.
 
+Network detail, metadata update, and deletion decode the network ID in
+the URL once. Equivalent encoded UUIDs address the same network;
+double-encoded IDs retain their literal percent sequence and return
+`404`. JSON names and resource references stay literal. Visibility and
+ownership checks apply to the same resource. See [URI equivalence],
+[URI decoding], the [Neutron network read controller], and the
+[Neutron network mutation controller]. The [Neutron network attributes]
+define the JSON name and administrative state fields.
+
 ## Discover the default security group
 
 See [Discover the default security group](network-security.md#discover-the-default-security-group).
@@ -274,6 +283,21 @@ precedence.
 The security group tests exercise SDK discovery, custom creation and
 deletion, rule defaults, and project scoping over HTTP.
 
+Encoded-path regressions exercise network detail, update, and deletion
+through Gophercloud and raw HTTP. They check literal names, canonical
+identity, private and external visibility, write permissions, double
+encoding, port deletion guards and subnet cleanup, and independent fault,
+stale-detail, and one-shot detail controls. These checks follow Neutron
+`1f87c5161e006615cdfb487e385db0e1e693d1f8` and neutron-lib
+`e41f4032161fb41dcef9c751c015592ebe769734`, verified as the latest
+upstream commits when added. They run against SandStack without a
+reference OpenStack deployment.
+
+[URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
+[URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
+[Neutron network read controller]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/api/v2/base.py#L379-L400
+[Neutron network mutation controller]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/api/v2/base.py#L566-L712
+[Neutron network attributes]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/network.py#L49-L62
 [Neutron filtering reference]: https://docs.openstack.org/api-ref/network/v2/#filtering-and-column-selection
 [Neutron unavailable exception]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/exceptions/__init__.py#L80-L82
 [Neutron exception status mapping]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/faults.py#L20-L30

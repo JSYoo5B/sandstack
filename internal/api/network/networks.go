@@ -6,8 +6,6 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/go-chi/chi/v5"
-
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
@@ -113,7 +111,7 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 }
 
 func (h handler) showNetwork(w http.ResponseWriter, r *http.Request, projectID string) {
-	networkID := chi.URLParam(r, "networkID")
+	networkID := pathParam(r, "networkID")
 	network, err := h.service.GetDetail(projectID, networkID)
 	if errors.Is(err, app.ErrDetailUnavailable) {
 		writeError(w, http.StatusServiceUnavailable, "ServiceUnavailable", "The service is unavailable.")
