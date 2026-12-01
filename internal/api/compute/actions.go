@@ -5,8 +5,6 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
-
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
@@ -46,7 +44,7 @@ func (s requestScope) actionRequest() appcompute.ActionRequest {
 }
 
 func (h handler) listServerActions(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	actions, err := h.service.ListActions(scope.projectID, chi.URLParam(r, "serverID"))
+	actions, err := h.service.ListActions(scope.projectID, pathParam(r, "serverID"))
 	if err != nil {
 		writeActionError(w, err)
 		return
@@ -61,7 +59,7 @@ func (h handler) listServerActions(w http.ResponseWriter, r *http.Request, scope
 }
 
 func (h handler) showServerAction(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	action, err := h.service.GetAction(scope.projectID, chi.URLParam(r, "serverID"), chi.URLParam(r, "requestID"))
+	action, err := h.service.GetAction(scope.projectID, pathParam(r, "serverID"), pathParam(r, "requestID"))
 	if err != nil {
 		writeActionError(w, err)
 		return

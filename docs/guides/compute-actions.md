@@ -42,6 +42,13 @@ action event policy] and [Nova action query schema].
 An unknown server returns `404`. An unknown request ID, including the ID
 of a rejected request, returns `404` for show.
 
+List and show decode the server ID path segment once; show also decodes
+the request ID segment once. Equivalent encoded paths select the same
+record, while a double-encoded identifier remains a different literal ID.
+The authentication and project ownership checks still apply. These history
+reads use live records and leave a pending server detail failure intact.
+See [Compute path handling](compute.md).
+
 ## Recorded actions
 
 A successful request records one of these actions:
@@ -96,18 +103,25 @@ returns `404`, and that reset restores the `create` record. Raw HTTP
 checks the request ID headers, the seven record fields, the start time
 layout, the absent `events` field, and `404` responses against the pinned
 Nova source.
+Encoded-path regressions use the SDK and raw HTTP for both identifiers,
+compare canonical records, and check double encoding, project boundaries,
+and detail-failure independence. These checks follow Nova
+`1163791aba29c321054c0e08f053d2e0fb6d763b`, verified as the latest upstream
+commit when added, and RFC 3986 as linked from the Compute guide. They run
+against SandStack; no reference OpenStack deployment was observed for this
+flow.
 
 [Nova request ID middleware]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/compute_req_id.py#L32-L36
 [oslo.middleware request ID]: https://github.com/openstack/oslo.middleware/blob/8.3.0/oslo_middleware/request_id.py#L61-L77
 [oslo.context request ID]: https://github.com/openstack/oslo.context/blob/6.6.0/oslo_context/context.py#L67-L69
 [Nova instance action reference]: https://docs.openstack.org/api-ref/compute/#servers-actions-servers-os-instance-actions
-[Nova instance action controller]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/instance_actions.py#L82-L215
+[Nova instance action controller]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/openstack/compute/instance_actions.py#L75-L180
 [Nova action ordering]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/db/main/api.py#L3896-L3937
 [Gophercloud instance action operations]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/instanceactions/request.go#L59-L81
 [Nova action fields]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/objects/instance_action.py#L62-L70
 [Gophercloud action decoding]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/instanceactions/results.go#L12-L51
 [Nova action event policy]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/policies/instance_actions.py#L60-L77
-[Nova action query schema]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/schemas/instance_actions.py#L20-L50
+[Nova action query schema]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/openstack/compute/schemas/instance_actions.py#L21-L55
 [Nova action recording]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L476-L478
 [Nova power action recording]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L2870-L2899
 [Nova lock recording]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L5046-L5098
