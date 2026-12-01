@@ -26,6 +26,10 @@ contains only `version` and `addr`. Fixed addresses precede floating
 addresses within a label. These endpoints omit the address type and MAC
 fields used by full server detail. See [Nova IP controller] and [Nova IP view].
 
+Both reads decode the server ID path segment once. The one-label read
+also decodes the label once, preserving literal percent sequences and
+`+` characters in the network name. See [Compute path handling](compute.md).
+
 An instance with no networks returns `{"addresses":{}}`. A known network
 with no allocated address has an empty array. An unknown label returns
 `404` with `Instance is not a member of specified network`. A missing or
@@ -67,6 +71,9 @@ the response wrappers and fields, ownership and authentication, unknown
 labels, and ignored query parameters. Application tests verify live
 lookups and detached results. These tests run against SandStack; no
 reference OpenStack deployment was observed.
+Encoded-path regressions also change live interfaces and security groups
+while detail is held stale, then compare IP, interface, and group reads and
+confirm that the pending detail failure remains untouched.
 
 [Nova IP controller]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/openstack/compute/ips.py#L37-L64
 [Nova IP view]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/openstack/compute/views/ips.py#L28-L55

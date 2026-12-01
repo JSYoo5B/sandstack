@@ -43,7 +43,7 @@ func describeInterface(attached appcompute.ServerInterface) interfaceBody {
 }
 
 func (h handler) listInterfaces(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	interfaces, err := h.servers.ListInterfaces(scope.projectID, chi.URLParam(r, "serverID"))
+	interfaces, err := h.servers.ListInterfaces(scope.projectID, pathParam(r, "serverID"))
 	if err != nil {
 		writeInterfaceError(w, err)
 		return
@@ -58,7 +58,7 @@ func (h handler) listInterfaces(w http.ResponseWriter, r *http.Request, scope re
 }
 
 func (h handler) showInterface(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	attached, err := h.servers.GetInterface(scope.projectID, chi.URLParam(r, "serverID"), chi.URLParam(r, "portID"))
+	attached, err := h.servers.GetInterface(scope.projectID, pathParam(r, "serverID"), pathParam(r, "portID"))
 	if err != nil {
 		writeInterfaceError(w, err)
 		return

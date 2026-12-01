@@ -4,8 +4,6 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
-
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 )
 
@@ -36,7 +34,7 @@ func (h handler) showServerNetworkAddresses(w http.ResponseWriter, r *http.Reque
 func (h handler) readServerAddresses(
 	w http.ResponseWriter, r *http.Request, scope requestScope,
 ) (map[string][]serverAddress, bool) {
-	networks, err := h.servers.Addresses(scope.projectID, chi.URLParam(r, "serverID"))
+	networks, err := h.servers.Addresses(scope.projectID, pathParam(r, "serverID"))
 	if errors.Is(err, appcompute.ErrServerNotFound) {
 		writeFault(w, http.StatusNotFound, "itemNotFound", "The server could not be found.")
 		return nil, false

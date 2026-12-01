@@ -84,7 +84,7 @@ func parseSecurityGroupAction(action string, raw json.RawMessage) (string, error
 }
 
 func (h handler) listServerSecurityGroups(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	groups, err := h.servers.ListSecurityGroups(scope.projectID, chi.URLParam(r, "serverID"))
+	groups, err := h.servers.ListSecurityGroups(scope.projectID, pathParam(r, "serverID"))
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
 		writeFault(w, http.StatusNotFound, "itemNotFound", "The server could not be found.")

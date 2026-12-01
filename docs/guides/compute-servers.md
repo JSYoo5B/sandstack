@@ -372,6 +372,9 @@ query parameters. See the [Nova server security group list], [Nova
 security group format], [Nova Neutron group conversion], and [Nova
 instance group bindings].
 
+This group-list read decodes the server ID path segment once. It reads the
+current port memberships and leaves server detail read controls untouched.
+
 [Server detail](#read-the-server) lists the changed groups in
 `security_groups` on the next read.
 
@@ -418,6 +421,10 @@ server, in the Neutron port list order. Show reads the port from Neutron
 and returns `404` `Instance {server_id} does not have a port with id {port_id}`
 when the port belongs to another device or to none. A port that Neutron
 cannot find returns `404` `Port id {port_id} could not be found.`
+
+Interface list and show decode their server ID path segment once; show also
+decodes the port ID once. Both read live port state independently of server
+detail controls. See [Compute path handling](compute.md).
 
 `attachinterfaces.Create` sends `POST /servers/{server_id}/os-interface`
 with `{"interfaceAttachment":{"port_id":"..."}}` or
@@ -613,6 +620,14 @@ check port ownership on detach and server deletion, the rejection order,
 the recorded actions, and the stopped server, against the pinned Nova
 source.
 
+Encoded live-network reads follow Nova
+`1163791aba29c321054c0e08f053d2e0fb6d763b`, verified as the latest upstream
+commit when added. SDK and HTTP regressions cover server and child-port
+IDs, current IP/interface/group values after a new attachment, and retained
+detail snapshots and failures. They also check double encoding and the
+existing lookup and authentication boundaries. These checks run against
+SandStack; no reference OpenStack deployment was observed for this flow.
+
 [Nova create schema]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/schemas/servers.py#L154-L230
 [Nova create handler]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/servers.py#L700-L923
 [Gophercloud create options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L441-L516
@@ -671,7 +686,7 @@ source.
 [Nova add to instance]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/network/security_group_api.py#L587-L647
 [Nova remove from instance]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/network/security_group_api.py#L650-L709
 [neutronclient name or ID lookup]: https://github.com/openstack/python-neutronclient/blob/11.6.0/neutronclient/v2_0/client.py#L418-L492
-[Nova server security group list]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/security_groups.py#L363-L398
+[Nova server security group list]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/openstack/compute/security_groups.py#L368-L398
 [Nova security group format]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/security_groups.py#L46-L135
 [Nova Neutron group conversion]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/network/security_group_api.py#L257-L290
 [Nova instance group bindings]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/network/security_group_api.py#L521-L575
@@ -681,8 +696,8 @@ source.
 [neutron-lib list validation]: https://github.com/openstack/neutron-lib/blob/5.0.0/neutron_lib/api/validators/__init__.py#L194-L209
 [neutron-lib input error]: https://github.com/openstack/neutron-lib/blob/5.0.0/neutron_lib/api/attributes.py#L208-L237
 [neutronclient unique match error]: https://github.com/openstack/python-neutronclient/blob/11.6.0/neutronclient/common/exceptions.py#L258-L260
-[Nova interface controller]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/attach_interfaces.py#L67-L142
-[Nova interface view]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/attach_interfaces.py#L34-L54
+[Nova interface controller]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/openstack/compute/attach_interfaces.py#L67-L142
+[Nova interface view]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/openstack/compute/attach_interfaces.py#L34-L49
 [Nova interface response schema]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/schemas/attach_interfaces.py#L70-L143
 [Gophercloud interface operations]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/attachinterfaces/requests.go
 [Nova interface request schema]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/schemas/attach_interfaces.py#L19-L50
