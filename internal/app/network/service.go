@@ -34,6 +34,7 @@ type Service struct {
 	securityGroupRuleGroups map[string]string
 	defaultSecurityGroups   map[string]string
 	floatingIPs             map[string]domain.FloatingIP
+	detailUnavailable       map[string]bool
 	newID                   func() string
 }
 
@@ -84,6 +85,7 @@ func (s *Service) restoreFixtures() {
 	s.ports = make(map[string]domain.Port)
 	s.routers = make(map[string]domain.Router)
 	s.floatingIPs = make(map[string]domain.FloatingIP)
+	s.detailUnavailable = make(map[string]bool)
 	s.resetSecurityGroups()
 }
 
@@ -266,6 +268,7 @@ func (s *Service) Delete(projectID, networkID string) error {
 		delete(s.subnets, subnetID)
 	}
 	delete(s.networks, networkID)
+	delete(s.detailUnavailable, networkID)
 	return nil
 }
 

@@ -184,6 +184,39 @@ Both reads now report `DOWN`. An administratively enabled network keeps
 `admin_state_up: true`. Send `DELETE` to the same URL to clear the outage,
 or [reset the sandbox](reset.md) to restore all fixtures.
 
+## Fail the next network detail read
+
+Use this control to test retry behavior after a transient Neutron failure.
+Read the network with `networks.Get`, then arm one failure with the sandbox
+administrator token.
+
+```sh
+network_id=43d92fea-ce36-4d02-aba4-29806839f902
+fault_url="http://127.0.0.1:8080/_sandstack/network/networks/${network_id}/unavailable-detail"
+curl --fail -X PUT -H "X-SandStack-Admin-Token: ${SANDSTACK_ADMIN_TOKEN}" "$fault_url"
+```
+
+The control returns `204`. The next authorized, visible
+`GET /network/v2.0/networks/{network_id}` returns `503` with this body.
+
+```json
+{"NeutronError":{"type":"ServiceUnavailable","message":"The service is unavailable.","detail":""}}
+```
+
+Retrying the same Gophercloud detail request succeeds with the same token
+and current network state. The control changes no network fields. Network
+lists and other operations continue normally, and a request rejected for
+authentication, project visibility, or query parameters leaves the pending
+failure in place. Concurrent detail requests consume exactly one failure.
+Arming twice still schedules one failure. Send `DELETE` to the same control
+URL to cancel it. Deleting the network or resetting the sandbox clears the
+pending failure. A control request for a missing network returns `404`.
+
+Arming and consumption are SandStack controls. The error status and body
+follow neutron-lib `e80ebb3510605e7f703abffad23f2b7a8d0a9c1b` and Neutron
+`ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f`. See the [Neutron unavailable
+exception], [Neutron exception status mapping], and [Neutron error body].
+
 ## Verification
 
 Run `go test ./...` to exercise discovery, project-scoped network
@@ -193,10 +226,16 @@ The HTTP tests use the [Neutron filtering reference], [Neutron list reference],
 [Neutron delete reference]. Network update tests check partial updates and
 how administrative changes and outages affect later reads. See the
 [Neutron update reference].
+One-shot detail outage tests check a baseline and retry through Gophercloud,
+the exact HTTP error, rejected requests, concurrent consumption, cancellation,
+and reset.
 The security group tests exercise SDK discovery, custom creation and
 deletion, rule defaults, and project scoping over HTTP.
 
 [Neutron filtering reference]: https://docs.openstack.org/api-ref/network/v2/#filtering-and-column-selection
+[Neutron unavailable exception]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/exceptions/__init__.py#L80-L82
+[Neutron exception status mapping]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/faults.py#L20-L30
+[Neutron error body]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/api/api_common.py#L524-L536
 [Neutron list reference]: https://docs.openstack.org/api-ref/network/v2/#list-networks
 [Neutron network filter schema]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/api/definitions/network.py#L48-L61
 [Neutron external network definition]: https://github.com/openstack/neutron-lib/blob/5.0.0/neutron_lib/api/definitions/external_net.py#L37-L50

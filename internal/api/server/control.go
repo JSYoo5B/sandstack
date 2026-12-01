@@ -135,7 +135,11 @@ func registerComputeControls(router chi.Router, service *appcompute.Service, ser
 }
 
 func registerNetworkControls(router chi.Router, service *appnetwork.Service) {
-	registerFixtureControl(router, "/network/networks/{resourceID}/fault", "Network not found", service.SetDown)
+	const networkPath = "/network/networks/{resourceID}"
+	registerFixtureControl(router, networkPath+"/fault", "Network not found", service.SetDown)
+	registerFixtureControl(
+		router, networkPath+"/unavailable-detail", "Network not found", service.SetUnavailableDetail,
+	)
 }
 
 func registerImageControls(router chi.Router, service *appimage.Service) {

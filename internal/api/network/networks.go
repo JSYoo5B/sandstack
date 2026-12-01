@@ -114,7 +114,11 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 
 func (h handler) showNetwork(w http.ResponseWriter, r *http.Request, projectID string) {
 	networkID := chi.URLParam(r, "networkID")
-	network, err := h.service.Get(projectID, networkID)
+	network, err := h.service.GetDetail(projectID, networkID)
+	if errors.Is(err, app.ErrDetailUnavailable) {
+		writeError(w, http.StatusServiceUnavailable, "ServiceUnavailable", "The service is unavailable.")
+		return
+	}
 	if errors.Is(err, app.ErrNetworkNotFound) {
 		writeNetworkNotFound(w, networkID)
 		return
