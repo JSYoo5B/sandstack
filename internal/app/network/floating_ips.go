@@ -107,7 +107,12 @@ func (s *Service) CreateFloatingIP(projectID string, request FloatingIPCreate) (
 	}
 	floatingIP.FloatingPortID = port.ID
 	s.storeFloatingIP(floatingIP)
-	return floatingIP, nil
+	return cloneFloatingIP(floatingIP), nil
+}
+
+func cloneFloatingIP(floatingIP domain.FloatingIP) domain.FloatingIP {
+	floatingIP.Tags = slices.Clone(floatingIP.Tags)
+	return floatingIP
 }
 
 func (s *Service) floatingIPSubnet(network domain.Network, request FloatingIPCreate) (domain.Subnet, error) {
@@ -143,7 +148,7 @@ func (s *Service) GetFloatingIP(projectID, floatingIPID string) (domain.Floating
 	if !ok || floatingIP.ProjectID != projectID {
 		return domain.FloatingIP{}, ErrFloatingIPNotFound
 	}
-	return floatingIP, nil
+	return cloneFloatingIP(floatingIP), nil
 }
 
 func (s *Service) UpdateFloatingIP(
@@ -164,7 +169,7 @@ func (s *Service) UpdateFloatingIP(
 		floatingIP.Description = *changes.Description
 	}
 	s.storeFloatingIP(floatingIP)
-	return floatingIP, nil
+	return cloneFloatingIP(floatingIP), nil
 }
 
 func (s *Service) DeleteFloatingIP(projectID, floatingIPID string) error {
@@ -226,7 +231,7 @@ func (s *Service) ListFloatingIPsPage(
 	}
 	for _, floatingIP := range s.floatingIPs {
 		if floatingIP.ProjectID == projectID && filter.matches(floatingIP) {
-			floatingIPs = append(floatingIPs, floatingIP)
+			floatingIPs = append(floatingIPs, cloneFloatingIP(floatingIP))
 		}
 	}
 	s.mu.RUnlock()
