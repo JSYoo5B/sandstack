@@ -5,8 +5,6 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
-
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	appvolume "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domainvolume "github.com/JSYoo5B/sandstack/internal/domain/volume"
@@ -54,7 +52,7 @@ func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, scope 
 	}
 
 	attachment, err := h.attachments.Attach(
-		scope.actionRequest(), chi.URLParam(r, "serverID"), request.volumeID, request.device,
+		scope.actionRequest(), pathParam(r, "serverID"), request.volumeID, request.device,
 	)
 	if err != nil {
 		writeAttachmentError(w, err)
@@ -64,7 +62,7 @@ func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, scope 
 }
 
 func (h handler) showAttachment(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	attachment, err := h.attachments.Get(scope.projectID, chi.URLParam(r, "serverID"), chi.URLParam(r, "volumeID"))
+	attachment, err := h.attachments.Get(scope.projectID, pathParam(r, "serverID"), pathParam(r, "volumeID"))
 	if err != nil {
 		writeAttachmentError(w, err)
 		return
@@ -73,7 +71,7 @@ func (h handler) showAttachment(w http.ResponseWriter, r *http.Request, scope re
 }
 
 func (h handler) listAttachments(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	attachments, err := h.attachments.List(scope.projectID, chi.URLParam(r, "serverID"))
+	attachments, err := h.attachments.List(scope.projectID, pathParam(r, "serverID"))
 	if err != nil {
 		writeAttachmentError(w, err)
 		return
@@ -94,7 +92,7 @@ func (h handler) deleteAttachment(w http.ResponseWriter, r *http.Request, scope 
 		return
 	}
 	if err := h.attachments.Detach(
-		scope.actionRequest(), chi.URLParam(r, "serverID"), chi.URLParam(r, "volumeID"),
+		scope.actionRequest(), pathParam(r, "serverID"), pathParam(r, "volumeID"),
 	); err != nil {
 		writeAttachmentError(w, err)
 		return

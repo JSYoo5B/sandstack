@@ -351,6 +351,10 @@ attachment. Use `volumeattach.List` and `volumeattach.Get` to read the
 collection and a particular attachment. At Nova v2.1 the attachment `id`
 and the last segment of the item URL are the volume ID.
 
+Create, list, show, and delete decode their server and volume ID URL
+segments once. Send a canonical volume UUID in the JSON `volumeId` field.
+See [Nova attachment identifier handling].
+
 The fixture server must be `ACTIVE`, `PAUSED`, `SHUTOFF`, or
 `VERIFY_RESIZE` to attach. See the [Nova attachment state checks]. Each
 volume can have one attachment. The device can be `/dev/vdb` through
@@ -481,6 +485,12 @@ Encoded-path regressions compare server and flavor details and canonical
 links through Gophercloud and raw HTTP. They also cover project validation,
 double-encoded IDs, authentication, and consumption of a pending server
 detail failure through an equivalent encoded ID.
+Attachment path regressions exercise the full SDK lifecycle and the four
+HTTP operations with encoded server and volume IDs, check Cinder state
+and the distinct attachment ID, and preserve request-body validation and
+detail-failure independence. These checks follow Nova
+`1163791aba29c321054c0e08f053d2e0fb6d763b`, verified as the latest upstream
+commit when added, and the URI rules linked above.
 The project tests boot a server with an additional fixture through
 Gophercloud, check its port, attachment, and snapshot ownership, and check
 that the primary project gets `404` for it through the SDK and over HTTP.
@@ -553,5 +563,6 @@ The raw HTTP checks follow the [Compute list reference] and
 [Nova lock representation]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/views/servers.py#L410-L452
 [Gophercloud lock operations]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L1174-L1186
 [Nova volume attachment reference]: https://docs.openstack.org/api-ref/compute/#attach-a-volume-to-an-instance
+[Nova attachment identifier handling]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/openstack/compute/volume_attachments.py#L146-L216
 [Nova attachment state checks]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L5225-L5230
 [Nova attachment representation]: https://github.com/openstack/nova/blob/master/nova/api/openstack/compute/views/servers.py#L709-L727
