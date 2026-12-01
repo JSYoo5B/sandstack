@@ -15,6 +15,12 @@ v2.15.0. It sends `POST /servers/{server_id}/action` with a
 the [metadata rules](compute-metadata.md). Other fields return `400`. See
 the [Nova createImage schema] and [Gophercloud createImage].
 
+The action URL decodes the server ID once in both base and
+project-prefixed URLs. An equivalent encoded UUID snapshots the same
+server; double-encoded text retains its literal percent sequence and
+returns `404`. Percent sequences in JSON names and metadata values stay
+literal. See [URI equivalence] and [URI decoding].
+
 Nova v2.1 answers `202` with an empty body and a `Location` header that
 points to the image under the catalog's Glance endpoint, such as
 `http://127.0.0.1:8080/image/images/{image_id}`. Nova returns the
@@ -165,14 +171,24 @@ tests check inherited and non-inheritable properties, the state checks
 and quota, the locked server, pending snapshot cleanup, and the volume
 mapping against the pinned Nova source.
 
-[Nova createImage schema]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/schemas/servers.py#L484-L499
+Encoded-path regressions exercise snapshot creation through Gophercloud
+and both HTTP URL layouts. They check canonical source identity and
+image Location, literal names and metadata values, locked-server
+snapshots, pending snapshot conflicts and completion, and detail-failure
+independence. They also cover authorization, double encoding, invalid
+names, and server-state errors. These checks follow Nova
+`d215fcbb9b1b4912938db7f1fac96b21c3876f66`, verified as the latest upstream
+commit when added. They run against SandStack without a reference
+OpenStack deployment.
+
+[Nova createImage schema]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/schemas/servers.py#L484-L499
 [Gophercloud createImage]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L1025-L1085
-[Nova createImage handler]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/servers.py#L1425-L1488
+[Nova createImage handler]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/servers.py#L1425-L1488
 [Nova image URL]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/image/glance.py#L1101-L1107
 [Nova metadata quota check]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/common.py#L282-L289
-[Nova snapshot state check]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L142-L180
+[Nova snapshot state check]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/compute/api.py#L3454-L3459
 [Nova state conflict]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/common.py#L330-L346
-[Nova snapshot API]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L3454-L3511
+[Nova snapshot API]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/compute/api.py#L3454-L3511
 [Nova snapshot image creation]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/utils.py#L1253-L1335
 [Nova system metadata mapping]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/utils.py#L536-L590
 [Nova inherited properties]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/utils.py#L64-L77
@@ -184,3 +200,5 @@ mapping against the pinned Nova source.
 [Nova snapshot mapping]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/block_device.py#L302-L313
 [Nova block device fields]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/block_device.py#L51-L90
 [Glance image view]: https://github.com/openstack/glance/blob/12.0.0/glance/api/v2/images.py#L736-L760
+[URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
+[URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4

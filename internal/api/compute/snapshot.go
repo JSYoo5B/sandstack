@@ -6,8 +6,6 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/go-chi/chi/v5"
-
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 )
 
@@ -22,7 +20,7 @@ func (h handler) createServerImage(w http.ResponseWriter, r *http.Request, scope
 		return
 	}
 
-	imageID, err := h.servers.CreateImage(scope.actionRequest(), chi.URLParam(r, "serverID"), name, metadata)
+	imageID, err := h.servers.CreateImage(scope.actionRequest(), pathParam(r, "serverID"), name, metadata)
 	var stateErr *appcompute.InvalidStateError
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
