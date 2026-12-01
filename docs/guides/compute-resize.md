@@ -21,6 +21,12 @@ returns `202` with an empty body and records a `resize`
 [server action](compute-actions.md). See the [Nova resize schema], [Nova
 resize handler], and [Gophercloud resize].
 
+Resize, confirm, and revert decode the server ID in the action URL once,
+for both base and project-prefixed URLs. An equivalent encoded UUID
+targets the same server; double-encoded text keeps its literal percent
+sequence and returns `404`. JSON `flavorRef` remains literal: `%32` is
+not flavor `2` and returns `400`. See [URI equivalence] and [URI decoding].
+
 Resize requires an `ACTIVE` or `SHUTOFF` server with no task in progress.
 The new flavor replaces the server's flavor at once. The server then
 reports `VERIFY_RESIZE` with `OS-EXT-STS:vm_state` `resized` and keeps
@@ -119,25 +125,36 @@ link, and the action record. The application tests check the disk,
 memory, and disk config checks, the volume-backed exception, and the
 actions accepted during `VERIFY_RESIZE` against the pinned Nova source.
 
-[Nova resize schema]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/schemas/servers.py#L467-L482
-[Nova resize handler]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/servers.py#L1149-L1216
+Encoded-path regressions exercise resize and confirm on a running server,
+and resize and revert on a stopped server, through Gophercloud. HTTP
+checks cover both URL layouts, response statuses and empty bodies,
+authorization, lock and state guards, double encoding, and literal body
+references. Pending detail failures remain armed across the actions.
+These checks follow Nova `d215fcbb9b1b4912938db7f1fac96b21c3876f66`,
+verified as the latest upstream commit when added. They run against
+SandStack without a reference OpenStack deployment.
+
+[Nova resize schema]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/schemas/servers.py#L467-L482
+[Nova resize handler]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/servers.py#L1149-L1216
 [Gophercloud resize]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L819-L882
-[Nova resize API]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L4304-L4513
+[Nova resize API]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/compute/api.py#L4304-L4513
 [Nova resize completion]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/manager.py#L6520-L6648
 [Nova status mapping]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/common.py#L76-L82
 [Nova flavor view]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/views/servers.py#L665-L683
-[Nova state check]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L142-L180
-[Nova lock check]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L247-L253
+[Nova state check]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/compute/api.py#L142-L180
+[Nova lock check]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/compute/api.py#L247-L253
 [Nova state conflict]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/common.py#L330-L346
 [Nova flavor image check]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L781-L898
 [Nova system metadata mapping]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/utils.py#L536-L561
-[Nova confirm handler]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/servers.py#L1081-L1103
+[Nova confirm handler]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/servers.py#L1081-L1103
 [Nova confirm completion]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/manager.py#L5112-L5130
-[Nova revert handler]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/servers.py#L1105-L1127
+[Nova revert handler]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/servers.py#L1105-L1127
 [Nova revert completion]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/manager.py#L5694-L5790
-[Nova confirm and revert checks]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L4019-L4180
+[Nova confirm and revert checks]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/compute/api.py#L4019-L4180
 [Gophercloud WaitForStatus]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/util.go#L11-L30
 [Nova stop state check]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L2882-L2885
 [Nova reboot state checks]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L3655-L3686
 [Nova snapshot state check]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L3454-L3460
 [Nova attachment state checks]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L5225-L5230
+[URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
+[URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4

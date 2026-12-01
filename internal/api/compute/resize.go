@@ -6,8 +6,6 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/go-chi/chi/v5"
-
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 )
 
@@ -22,12 +20,12 @@ func (h handler) resizeServer(w http.ResponseWriter, r *http.Request, scope requ
 		return
 	}
 
-	err = h.servers.Resize(scope.actionRequest(), chi.URLParam(r, "serverID"), flavorID, autoDiskConfig)
+	err = h.servers.Resize(scope.actionRequest(), pathParam(r, "serverID"), flavorID, autoDiskConfig)
 	writeResizeResult(w, err, http.StatusAccepted)
 }
 
 func (h handler) finishServerResize(w http.ResponseWriter, r *http.Request, scope requestScope, revert bool) {
-	serverID := chi.URLParam(r, "serverID")
+	serverID := pathParam(r, "serverID")
 	if revert {
 		writeResizeResult(w, h.service.RevertResize(scope.actionRequest(), serverID), http.StatusAccepted)
 		return
