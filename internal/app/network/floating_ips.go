@@ -22,6 +22,7 @@ var (
 	ErrPortFixedIPHasFloatingIP             = errors.New("the port's fixed IP is associated with a floating IP")
 	ErrFloatingIPSubnetNotOnNetwork         = errors.New("the subnet does not belong to the floating network")
 	ErrFloatingIPInvalidIPForSubnet         = errors.New("the floating IP address is not usable on the subnet")
+	ErrFloatingIPRouterGatewayMismatch      = errors.New("router has no gateway on the floating network")
 )
 
 type FloatingIPCreate struct {
@@ -30,6 +31,7 @@ type FloatingIPCreate struct {
 	FloatingAddress netip.Addr
 	Description     string
 	PortID          string
+	RouterID        string
 	FixedIP         netip.Addr
 }
 
@@ -84,7 +86,7 @@ func (s *Service) CreateFloatingIP(projectID string, request FloatingIPCreate) (
 		Status:            domain.FloatingIPStatusDown,
 	}
 	portID := request.PortID
-	if err := s.associateFloatingIP(&floatingIP, &portID, request.FixedIP); err != nil {
+	if err := s.associateFloatingIP(&floatingIP, &portID, request.FixedIP, request.RouterID); err != nil {
 		return domain.FloatingIP{}, err
 	}
 	id, err := s.allocateID(nil)
@@ -162,7 +164,7 @@ func (s *Service) UpdateFloatingIP(
 	if !ok || floatingIP.ProjectID != projectID {
 		return domain.FloatingIP{}, ErrFloatingIPNotFound
 	}
-	if err := s.associateFloatingIP(&floatingIP, changes.PortID, changes.FixedIP); err != nil {
+	if err := s.associateFloatingIP(&floatingIP, changes.PortID, changes.FixedIP, ""); err != nil {
 		return domain.FloatingIP{}, err
 	}
 	if changes.Description != nil {
@@ -241,7 +243,12 @@ func (s *Service) ListFloatingIPsPage(
 	), nil
 }
 
-func (s *Service) associateFloatingIP(floatingIP *domain.FloatingIP, portID *string, fixedIP netip.Addr) error {
+func (s *Service) associateFloatingIP(
+	floatingIP *domain.FloatingIP,
+	portID *string,
+	fixedIP netip.Addr,
+	requestedRouterID string,
+) error {
 	if fixedIP.IsValid() && (portID == nil || *portID == "") {
 		return ErrFloatingIPFixedIPWithoutPort
 	}
@@ -250,7 +257,15 @@ func (s *Service) associateFloatingIP(floatingIP *domain.FloatingIP, portID *str
 		target = *portID
 	}
 	if target == "" {
-		floatingIP.PortID, floatingIP.FixedIP, floatingIP.RouterID = "", netip.Addr{}, ""
+		if requestedRouterID != "" {
+			if err := s.validateFloatingIPRouter(floatingIP.ProjectID, floatingIP.FloatingNetworkID, requestedRouterID); err != nil {
+				return err
+			}
+			floatingIP.RouterID = requestedRouterID
+		} else if floatingIP.PortID != "" {
+			floatingIP.RouterID = ""
+		}
+		floatingIP.PortID, floatingIP.FixedIP = "", netip.Addr{}
 		return nil
 	}
 
@@ -265,9 +280,17 @@ func (s *Service) associateFloatingIP(floatingIP *domain.FloatingIP, portID *str
 	} else if !port.FixedIP.Is4() {
 		return ErrFloatingIPPortNoIPv4
 	}
-	routerID, err := s.floatingIPRouter(port, floatingIP.FloatingNetworkID)
-	if err != nil {
-		return err
+	routerID := requestedRouterID
+	if routerID != "" {
+		if err := s.validateFloatingIPRouter(floatingIP.ProjectID, floatingIP.FloatingNetworkID, routerID); err != nil {
+			return err
+		}
+	} else {
+		var err error
+		routerID, err = s.floatingIPRouter(port, floatingIP.FloatingNetworkID)
+		if err != nil {
+			return err
+		}
 	}
 	if target != floatingIP.PortID {
 		for _, other := range s.floatingIPs {
@@ -277,7 +300,23 @@ func (s *Service) associateFloatingIP(floatingIP *domain.FloatingIP, portID *str
 			}
 		}
 	}
+	// Neutron retains a router-only allocation's hosting router after validating
+	// automatic router selection for its newly associated port.
+	if floatingIP.PortID == "" && floatingIP.RouterID != "" {
+		routerID = floatingIP.RouterID
+	}
 	floatingIP.PortID, floatingIP.FixedIP, floatingIP.RouterID = target, port.FixedIP, routerID
+	return nil
+}
+
+func (s *Service) validateFloatingIPRouter(projectID, networkID, routerID string) error {
+	router, ok := s.routers[routerID]
+	if !ok || router.ProjectID != projectID {
+		return ErrRouterNotFound
+	}
+	if router.Gateway == nil || router.Gateway.NetworkID != networkID {
+		return ErrFloatingIPRouterGatewayMismatch
+	}
 	return nil
 }
 

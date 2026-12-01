@@ -40,9 +40,59 @@ attributes], and [Neutron floating IP creation].
 
 Responses contain `id`, `project_id`, `tenant_id`, `description`,
 `floating_network_id`, `floating_ip_address`, `router_id`, `port_id`,
-`fixed_ip_address`, and `status`. An unassociated floating IP shows `null`
-for `router_id`, `port_id`, and `fixed_ip_address`. See [Neutron floating
-IP response].
+`fixed_ip_address`, and `status`. With neither a port nor a hosting router,
+an allocation shows `null` for `router_id`, `port_id`, and `fixed_ip_address`.
+See [Neutron floating
+IP response]. A router-only allocation has a non-null `router_id` and null
+`port_id` and `fixed_ip_address` as described below.
+
+### Choose a hosting router during creation
+
+Send `router_id` in the create request to select an owned router with an
+external gateway on `floating_network_id`. The router can host the floating
+IP without a direct interface on the internal port's subnet. Omit `port_id`
+to allocate an address on the router alone. A router-only allocation remains
+`DOWN` and keeps its router when its description is updated. Omitting
+`router_id`, or setting it to `null`, uses automatic router selection when a
+port is supplied. See [Neutron explicit floating IP router selection] and
+[Neutron router-only floating IP tests].
+
+Gophercloud v2.15.0 accepts an extended create options builder for this field.
+
+```go
+type RouterCreateOpts struct {
+    floatingips.CreateOpts
+    RouterID string `json:"router_id"`
+}
+
+func (opts RouterCreateOpts) ToFloatingIPCreateMap() (map[string]any, error) {
+    return gophercloud.BuildRequestBody(opts, "floatingip")
+}
+
+created, err := floatingips.Create(ctx, client, RouterCreateOpts{
+    CreateOpts: floatingips.CreateOpts{FloatingNetworkID: externalNetworkID},
+    RouterID: routerID,
+}).Extract()
+```
+
+An unknown router or another project's router returns `404 RouterNotFound`.
+A router with no gateway on the requested external network returns
+`409 Conflict`. A malformed router UUID returns `400 HTTPBadRequest`.
+These checks follow Neutron `ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f`
+and neutron-lib `e80ebb3510605e7f703abffad23f2b7a8d0a9c1b`.
+See [Neutron explicit floating IP router selection] and
+[Neutron writable router attribute].
+
+For an allocation with a port, a subsequent update that omits `router_id`
+uses automatic router selection again. If the selected router has no direct
+internal interface and no other router qualifies, that update returns
+`404 ExternalGatewayForFloatingIPNotFound` and preserves the floating IP.
+See [Neutron association update with explicit routers].
+
+Associating a port with an existing router-only allocation also validates
+automatic router selection, then retains the allocation's original hosting
+router. Sending `port_id: null` while it has no port keeps the hosting router.
+See [Neutron association update with explicit routers].
 
 ### Associate with a port
 
@@ -98,8 +148,8 @@ status reports].
 Filter by `id`, `floating_network_id`, `port_id`, `router_id`, `status`,
 `fixed_ip_address`, or `floating_ip_address`. Matches are exact. A repeated
 key matches any of its values, and different keys must all match.
-Unassociated floating IPs never match `port_id`, `router_id`, or
-`fixed_ip_address` filters. The
+Allocations without a port never match `port_id` or `fixed_ip_address`
+filters. Router-only allocations can match `router_id`. The
 [tag filters](network-tags.md#filter-lists-by-tag) also apply.
 Other query parameters return `400`. In
 Gophercloud, set the matching fields in `floatingips.ListOpts`. See the
@@ -121,25 +171,34 @@ While a floating IP is associated through a router:
   `RouterExternalGatewayInUseByFloatingIp`. See [Neutron gateway removal].
 - Changing the port's fixed IP returns `400`. See [Neutron fixed IP guard].
 
+A router-only floating IP also prevents clearing or replacing its router's
+gateway. Deleting a router with no internal interfaces returns `409` with
+`RouterExternalGatewayInUseByFloatingIp` while it hosts any floating IP.
+Delete those floating IPs before deleting the router. See
+[Neutron gateway removal] and [Neutron router deletion].
+
 Deleting the port disassociates its floating IPs. They remain allocated
 with `null` association fields and `DOWN` status. See [Neutron port
 disassociation]. [Reset the sandbox](reset.md) to remove all floating IPs.
 
 ### Omissions
 
-SandStack does not accept `router_id` when it creates a floating IP.
-Requests with it return `400`, although Neutron accepts it. Neutron returns
+Updating `router_id` returns `400`, and the
+`floating-ip-router-writable` extension is omitted from discovery until its
+update flow is implemented. Neutron returns
 `InvalidIpForSubnet` when `floating_ip_address` lies outside `subnet_id`,
 but its policy rejects `floating_ip_address` from the fixture's `member`
-role first, so SandStack returns `403` for that request. Floating IP responses omit tags, timestamps, revision
-numbers, DNS fields, QoS policies, and port details. Port forwarding and
+role first, so SandStack returns `403` for that request. Floating IP responses
+omit timestamps, revision numbers, DNS fields, QoS policies, and port details.
+Port forwarding and
 packet forwarding are outside this scope.
 
 ## Verification
 
 Run `go test ./...` to exercise allocation, association through the
 router gateway, disassociation, filtering, pagination, error statuses,
-and the effects on routers and ports. Gophercloud v2.15.0 tests cover the
+explicit hosting routers, router-only allocations, and the effects on routers
+and ports. Gophercloud v2.15.0 tests cover the
 client flow. HTTP tests use the [floating IP create reference],
 [floating IP list reference], [floating IP details reference],
 [floating IP update reference], and [floating IP delete reference].
@@ -165,3 +224,8 @@ client flow. HTTP tests use the [floating IP create reference],
 [Neutron gateway removal]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L464-L498
 [Neutron fixed IP guard]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L1816-L1829
 [Neutron port disassociation]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L1872-L1944
+[Neutron explicit floating IP router selection]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/db/l3_db.py#L1345-L1444
+[Neutron router-only floating IP tests]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/tests/unit/extensions/test_l3.py#L3500-L3557
+[Neutron writable router attribute]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/floatingip_router_writable.py#L51-L61
+[Neutron association update with explicit routers]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/db/l3_db.py#L1446-L1492
+[Neutron router deletion]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/db/l3_db.py#L625-L653

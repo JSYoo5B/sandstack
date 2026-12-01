@@ -214,12 +214,6 @@ func TestFloatingIPWire(t *testing.T) {
 	}{
 		{name: "missing network", body: `{"floatingip":{}}`, status: http.StatusBadRequest, kind: "BadRequest"},
 		{
-			name: "read-only router",
-			body: fmt.Sprintf(`{"floatingip":{"floating_network_id":%q,"router_id":%q}}`,
-				resources.externalNetworkID, resources.routerID),
-			status: http.StatusBadRequest, kind: "BadRequest",
-		},
-		{
 			name: "requested address",
 			body: fmt.Sprintf(`{"floatingip":{"floating_network_id":%q,"floating_ip_address":"203.0.113.9"}}`,
 				resources.externalNetworkID),

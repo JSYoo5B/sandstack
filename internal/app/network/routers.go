@@ -188,6 +188,9 @@ func (s *Service) DeleteRouter(projectID, routerID string) error {
 		}
 	}
 	if router.Gateway != nil {
+		if s.routerGatewayServesFloatingIPs(routerID) {
+			return ErrRouterGatewayInUseByFloatingIP
+		}
 		delete(s.ports, router.Gateway.PortID)
 	}
 	delete(s.routers, routerID)

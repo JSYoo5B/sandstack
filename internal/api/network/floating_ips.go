@@ -23,11 +23,11 @@ var (
 	errFloatingIPAddressPolicy  = errors.New("only administrators or project managers may set floating_ip_address")
 )
 
-type floatingIPSubnetError struct {
+type floatingIPFieldError struct {
 	message string
 }
 
-func (e floatingIPSubnetError) Error() string {
+func (e floatingIPFieldError) Error() string {
 	return e.message
 }
 
@@ -78,6 +78,7 @@ func describeFloatingIP(floatingIP domain.FloatingIP) floatingIPBody {
 type floatingIPFields struct {
 	networkID   *string
 	subnetID    string
+	routerID    string
 	description *string
 	portID      *string
 	fixedIP     netip.Addr
@@ -135,10 +136,19 @@ func parseFloatingIPFields(data []byte, create bool) (floatingIPFields, error) {
 				continue
 			}
 			if !decodeCreateField(value, &parsed.subnetID) || !resourceUUIDPattern.MatchString(parsed.subnetID) {
-				return parsed, floatingIPSubnetError{message: fmt.Sprintf(
+				return parsed, floatingIPFieldError{message: fmt.Sprintf(
 					"Invalid input for subnet_id. Reason: '%s' is not a valid UUID.", pythonText(value))}
 			}
 			parsed.subnetID = strings.ToLower(parsed.subnetID)
+		case create && field == "router_id":
+			if null {
+				continue
+			}
+			if !decodeCreateField(value, &parsed.routerID) || !resourceUUIDPattern.MatchString(parsed.routerID) {
+				return parsed, floatingIPFieldError{message: fmt.Sprintf(
+					"Invalid input for router_id. Reason: '%s' is not a valid UUID.", pythonText(value))}
+			}
+			parsed.routerID = strings.ToLower(parsed.routerID)
 		case create && field == "project_id":
 			if !decodeCreateField(value, &parsed.projectID) {
 				return parsed, errInvalidFloatingIPRequest
@@ -173,6 +183,7 @@ func (h handler) createFloatingIP(w http.ResponseWriter, r *http.Request, projec
 	}
 	request := app.FloatingIPCreate{
 		NetworkID: *fields.networkID, SubnetID: fields.subnetID, FixedIP: fields.fixedIP,
+		RouterID: fields.routerID,
 	}
 	if fields.description != nil {
 		request.Description = *fields.description
@@ -285,12 +296,12 @@ func (h handler) deleteFloatingIP(w http.ResponseWriter, r *http.Request, projec
 }
 
 func writeFloatingIPRequestError(w http.ResponseWriter, err error) {
-	var subnetErr floatingIPSubnetError
+	var fieldErr floatingIPFieldError
 	switch {
 	case errors.Is(err, errFloatingIPAddressPolicy):
 		writeError(w, http.StatusForbidden, "PolicyNotAuthorized", err.Error())
-	case errors.As(err, &subnetErr):
-		writeError(w, http.StatusBadRequest, "HTTPBadRequest", subnetErr.message)
+	case errors.As(err, &fieldErr):
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", fieldErr.message)
 	default:
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 	}
@@ -298,6 +309,11 @@ func writeFloatingIPRequestError(w http.ResponseWriter, err error) {
 
 func writeFloatingIPCreateError(w http.ResponseWriter, request app.FloatingIPCreate, err error) {
 	switch {
+	case errors.Is(err, app.ErrRouterNotFound):
+		writeError(w, http.StatusNotFound, "RouterNotFound",
+			fmt.Sprintf("Router %s could not be found", request.RouterID))
+	case errors.Is(err, app.ErrFloatingIPRouterGatewayMismatch):
+		writeError(w, http.StatusConflict, "Conflict", "An unknown exception occurred.")
 	case errors.Is(err, app.ErrSubnetNotFound):
 		writeError(w, http.StatusNotFound, "SubnetNotFound",
 			fmt.Sprintf("Subnet %s could not be found.", request.SubnetID))
