@@ -15,6 +15,12 @@ server ID. It sends `POST /servers/{server_id}/action` with
 `0` or `-1`. See the [Nova console output reference], [Nova console output
 controller], and [Gophercloud console output].
 
+The server ID in the action URL is decoded once. Percent-encoding an
+unreserved UUID character addresses the same server; double-encoded text
+retains its literal percent sequence and returns `404`. This applies to
+both the base and project-prefixed Compute URLs. See [URI equivalence]
+and [URI decoding].
+
 The fixture log has four lines and no trailing newline:
 
 ```text
@@ -92,11 +98,21 @@ the fixture log, and that an unknown server returns `404`. Raw HTTP checks
 the length schema, line selection including `0` and `-1`, character
 removal, and the control's error statuses against the pinned Nova source.
 
+Encoded-ID regressions exercise this read through Gophercloud and raw HTTP,
+including project-prefixed URLs, authorization, length validation, and
+double encoding. Console reads remain live while detail snapshots and
+one-shot detail failures are set. These checks follow Nova
+`d215fcbb9b1b4912938db7f1fac96b21c3876f66`, verified as the latest upstream
+commit when added, and the URI rules below. They run against SandStack;
+no reference OpenStack deployment was observed for this flow.
+
 [Nova console output reference]: https://docs.openstack.org/api-ref/compute/#show-console-output-os-getconsoleoutput-action
-[Nova console output controller]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/console_output.py#L36-L73
+[Nova console output controller]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/console_output.py#L36-L73
 [Gophercloud console output]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L1095-L1125
-[Nova console output policy]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/policies/console_output.py#L25-L35
-[Nova console tail]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/manager.py#L7561-L7584
-[Nova console output schema]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/schemas/console_output.py#L15-L36
+[Nova console output policy]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/policies/console_output.py#L25-L35
+[Nova console tail]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/compute/manager.py#L7561-L7584
+[Nova console output schema]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/schemas/console_output.py#L15-L36
 [Nova numeric string minimum]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/validation/validators.py#L258-L340
-[Nova console host check]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L5040-L5044
+[Nova console host check]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/compute/api.py#L5040-L5044
+[URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
+[URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4

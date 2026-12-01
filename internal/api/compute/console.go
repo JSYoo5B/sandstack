@@ -10,8 +10,6 @@ import (
 	"regexp"
 	"strconv"
 
-	"github.com/go-chi/chi/v5"
-
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 )
 
@@ -29,7 +27,7 @@ func (h handler) showConsoleOutput(w http.ResponseWriter, r *http.Request, scope
 		return
 	}
 
-	output, err := h.service.ConsoleOutput(scope.projectID, chi.URLParam(r, "serverID"), length)
+	output, err := h.service.ConsoleOutput(scope.projectID, pathParam(r, "serverID"), length)
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
 		writeFault(w, http.StatusNotFound, "itemNotFound", "The server could not be found.")
