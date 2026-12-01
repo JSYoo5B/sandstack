@@ -5,22 +5,80 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
 
-func TestSaveSweepsExpiredTokensWithoutEvictingActiveTokens(t *testing.T) {
+func TestSaveSweepsTokensOutsideGraceWithoutEvictingRetrievableTokens(t *testing.T) {
 	store := New()
 	start := time.Date(2026, time.November, 25, 0, 0, 0, 0, time.UTC)
-	store.Save("expired", start, start.Add(time.Second), "user", "")
-	store.Save("active", start, start.Add(time.Hour), "user", "credential")
+	expired := domain.TokenRecord{ID: "expired", IssuedAt: start, ExpiresAt: start.Add(time.Second), UserID: "user"}
+	grace := domain.TokenRecord{ID: "grace", IssuedAt: start, ExpiresAt: start.Add(2 * time.Hour), UserID: "user"}
+	active := domain.TokenRecord{
+		ID: "active", AuditID: "audit", IssuedAt: start, ExpiresAt: start.Add(72 * time.Hour),
+		UserID: "user", CredentialID: "credential",
+	}
+	store.Save(expired)
+	store.Save(grace)
+	store.Save(active)
+	current := expired.ExpiresAt.Add(domain.AllowExpiredTokenWindow)
+	fresh := domain.TokenRecord{ID: "new", IssuedAt: current, ExpiresAt: current.Add(time.Hour), UserID: "user"}
 
-	current := start.Add(sweepInterval)
-	store.Save("new", current, current.Add(time.Hour), "user", "")
+	store.Save(fresh)
 
-	assert.NotContains(t, store.tokens, "expired")
-	userID, credentialID, valid := store.Lookup("active", current)
-	assert.True(t, valid)
-	assert.Equal(t, "user", userID)
-	assert.Equal(t, "credential", credentialID)
-	_, _, valid = store.Lookup("new", current)
-	assert.True(t, valid)
+	assert.NotContains(t, store.tokens, expired.ID)
+	read, valid := store.Lookup(active.ID, current, 0)
+	require.True(t, valid)
+	assert.Equal(t, active, read)
+	_, live := store.Lookup(grace.ID, current, 0)
+	assert.False(t, live)
+	assert.Contains(t, store.tokens, grace.ID)
+	read, retrievable := store.Lookup(grace.ID, current, domain.AllowExpiredTokenWindow)
+	require.True(t, retrievable)
+	assert.Equal(t, grace, read)
+	read, valid = store.Lookup(fresh.ID, current, 0)
+	require.True(t, valid)
+	assert.Equal(t, fresh, read)
+}
+
+func TestLookupPreservesTokenMetadataUntilGraceDeadline(t *testing.T) {
+	store := New()
+	start := time.Date(2026, time.November, 25, 0, 0, 0, 0, time.UTC)
+	record := domain.TokenRecord{
+		ID: "subject", AuditID: "audit", IssuedAt: start, ExpiresAt: start.Add(time.Hour),
+		UserID: "owner", CredentialID: "credential",
+	}
+	store.Save(record)
+
+	read, valid := store.Lookup(record.ID, record.ExpiresAt.Add(-time.Nanosecond), 0)
+	require.True(t, valid)
+	assert.Equal(t, record, read)
+	_, valid = store.Lookup(record.ID, record.ExpiresAt, 0)
+	assert.False(t, valid)
+	assert.Contains(t, store.tokens, record.ID)
+	read, valid = store.Lookup(record.ID, record.ExpiresAt.Add(domain.AllowExpiredTokenWindow-time.Nanosecond),
+		domain.AllowExpiredTokenWindow)
+	require.True(t, valid)
+	assert.Equal(t, record, read)
+	_, valid = store.Lookup(record.ID, record.ExpiresAt.Add(domain.AllowExpiredTokenWindow), domain.AllowExpiredTokenWindow)
+	assert.False(t, valid)
+	assert.NotContains(t, store.tokens, record.ID)
+}
+
+func TestRemoveAndClearCannotBeBypassedWithGraceLookup(t *testing.T) {
+	store := New()
+	start := time.Date(2026, time.November, 25, 0, 0, 0, 0, time.UTC)
+	record := domain.TokenRecord{ID: "subject", IssuedAt: start, ExpiresAt: start.Add(time.Hour), UserID: "owner"}
+	store.Save(record)
+
+	store.Remove(record.ID)
+	_, found := store.Lookup(record.ID, record.ExpiresAt, domain.AllowExpiredTokenWindow)
+	assert.False(t, found)
+	store.Save(record)
+	store.Clear()
+	_, found = store.Lookup(record.ID, record.ExpiresAt, domain.AllowExpiredTokenWindow)
+	assert.False(t, found)
+	assert.Empty(t, store.tokens)
+	assert.True(t, store.nextSweep.IsZero())
 }

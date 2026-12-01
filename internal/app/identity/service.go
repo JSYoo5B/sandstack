@@ -20,8 +20,8 @@ var (
 )
 
 type TokenStore interface {
-	Save(id string, issuedAt, expiresAt time.Time, userID, credentialID string)
-	Lookup(id string, now time.Time) (userID, credentialID string, valid bool)
+	Save(record domain.TokenRecord)
+	Lookup(id string, now time.Time, expiryWindow time.Duration) (domain.TokenRecord, bool)
 	Remove(id string)
 	Clear()
 }
@@ -148,7 +148,10 @@ func (s *Service) issue(fixture domain.Fixture, credential *domain.ApplicationCr
 			expiresAt = *credential.ExpiresAt
 		}
 	}
-	s.store.Save(id, issuedAt, expiresAt, fixture.User.ID, credentialID)
+	s.store.Save(domain.TokenRecord{
+		ID: id, AuditID: auditID, IssuedAt: issuedAt, ExpiresAt: expiresAt,
+		UserID: fixture.User.ID, CredentialID: credentialID,
+	})
 	return domain.Token{
 		ID:                    id,
 		AuditID:               auditID,
@@ -208,19 +211,19 @@ func (s session) restricted() bool {
 }
 
 func (s *Service) session(token string) (session, error) {
-	userID, credentialID, valid := s.store.Lookup(token, s.now())
+	record, valid := s.store.Lookup(token, s.now(), 0)
 	if !valid {
 		return session{}, ErrInvalidToken
 	}
-	owner, found := s.accountForUserID(userID)
+	owner, found := s.accountForUserID(record.UserID)
 	if !found {
 		s.store.Remove(token)
 		return session{}, ErrInvalidToken
 	}
 	fixture := owner.fixture
 	current := session{userID: fixture.User.ID, projectID: fixture.Project.ID, role: fixture.Role}
-	if credentialID != "" {
-		credential, exists := s.credentials.Get(credentialID)
+	if record.CredentialID != "" {
+		credential, exists := s.credentials.Get(record.CredentialID)
 		if !exists {
 			s.store.Remove(token)
 			return session{}, ErrInvalidToken

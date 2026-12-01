@@ -3,53 +3,52 @@ package identity
 import (
 	"sync"
 	"time"
+
+	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
 
 // Sweep opportunistically during writes so tokens that are never used again
 // are dropped without a background goroutine or a scan on each issuance.
 const sweepInterval = time.Minute
 
-type token struct {
-	expiresAt    time.Time
-	userID       string
-	credentialID string
-}
-
 type Tokens struct {
 	mu        sync.Mutex
-	tokens    map[string]token
+	tokens    map[string]domain.TokenRecord
 	nextSweep time.Time
 }
 
 func New() *Tokens {
-	return &Tokens{tokens: make(map[string]token)}
+	return &Tokens{tokens: make(map[string]domain.TokenRecord)}
 }
 
-func (t *Tokens) Save(id string, issuedAt, expiresAt time.Time, userID, credentialID string) {
+func (t *Tokens) Save(record domain.TokenRecord) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	if !issuedAt.Before(t.nextSweep) {
-		for issued, record := range t.tokens {
-			if !issuedAt.Before(record.expiresAt) {
+	if !record.IssuedAt.Before(t.nextSweep) {
+		for issued, stored := range t.tokens {
+			if !record.IssuedAt.Before(stored.ExpiresAt.Add(domain.AllowExpiredTokenWindow)) {
 				delete(t.tokens, issued)
 			}
 		}
-		t.nextSweep = issuedAt.Add(sweepInterval)
+		t.nextSweep = record.IssuedAt.Add(sweepInterval)
 	}
-	t.tokens[id] = token{expiresAt: expiresAt, userID: userID, credentialID: credentialID}
+	t.tokens[record.ID] = record
 }
 
-func (t *Tokens) Lookup(id string, now time.Time) (userID, credentialID string, valid bool) {
+func (t *Tokens) Lookup(id string, now time.Time, expiryWindow time.Duration) (domain.TokenRecord, bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
 	record, exists := t.tokens[id]
-	if exists && !now.Before(record.expiresAt) {
+	if exists && !now.Before(record.ExpiresAt.Add(domain.AllowExpiredTokenWindow)) {
 		delete(t.tokens, id)
-		return "", "", false
+		return domain.TokenRecord{}, false
 	}
-	return record.userID, record.credentialID, exists
+	if !exists || !now.Before(record.ExpiresAt.Add(expiryWindow)) {
+		return domain.TokenRecord{}, false
+	}
+	return record, true
 }
 
 func (t *Tokens) Remove(id string) {
@@ -63,6 +62,6 @@ func (t *Tokens) Clear() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	t.tokens = make(map[string]token)
+	t.tokens = make(map[string]domain.TokenRecord)
 	t.nextSweep = time.Time{}
 }

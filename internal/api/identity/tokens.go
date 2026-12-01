@@ -21,6 +21,7 @@ type tokenBody struct {
 	ExpiresAt time.Time        `json:"expires_at"`
 	User      tokenUser        `json:"user"`
 	Project   scopedResource   `json:"project"`
+	IsDomain  bool             `json:"is_domain"`
 	Roles     []namedResource  `json:"roles"`
 	Catalog   []catalogService `json:"catalog,omitempty"`
 
@@ -94,6 +95,11 @@ func (h handler) issueToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	w.Header().Set("X-Subject-Token", token.ID)
+	writeJSON(w, r, http.StatusCreated, h.describeToken(r, token))
+}
+
+func (h handler) describeToken(r *http.Request, token domainidentity.Token) tokenResponse {
 	user, project, role := token.Fixture.User, token.Fixture.Project, token.Fixture.Role
 	response := tokenResponse{Token: tokenBody{
 		AuditIDs:  []string{token.AuditID},
@@ -120,6 +126,5 @@ func (h handler) issueToken(w http.ResponseWriter, r *http.Request) {
 		response.Token.Catalog = h.catalog(r, project.ID)
 	}
 
-	w.Header().Set("X-Subject-Token", token.ID)
-	writeJSON(w, r, http.StatusCreated, response)
+	return response
 }

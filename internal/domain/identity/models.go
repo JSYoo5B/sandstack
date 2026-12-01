@@ -41,6 +41,18 @@ type Token struct {
 	ApplicationCredential *ApplicationCredential
 }
 
+// AllowExpiredTokenWindow matches Keystone's default introspection grace period.
+const AllowExpiredTokenWindow = 48 * time.Hour
+
+type TokenRecord struct {
+	ID           string
+	AuditID      string
+	IssuedAt     time.Time
+	ExpiresAt    time.Time
+	UserID       string
+	CredentialID string
+}
+
 type Selector struct {
 	ID         string
 	Name       string
