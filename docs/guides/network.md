@@ -184,6 +184,37 @@ Both reads now report `DOWN`. An administratively enabled network keeps
 `admin_state_up: true`. Send `DELETE` to the same URL to clear the outage,
 or [reset the sandbox](reset.md) to restore all fixtures.
 
+## Hold a network detail snapshot
+
+Use this control to test clients that observe an older detail response while
+the list already shows the current network. Read the network with
+`networks.Get`, then capture its current state with the administrator token.
+
+```sh
+network_id=43d92fea-ce36-4d02-aba4-29806839f902
+stale_url="http://127.0.0.1:8080/_sandstack/network/networks/${network_id}/stale-detail"
+curl --fail -X PUT -H "X-SandStack-Admin-Token: ${SANDSTACK_ADMIN_TOKEN}" "$stale_url"
+```
+
+The control returns `204`. Change the network's name or administrative
+state through `networks.Update`, change its tags, or create a subnet on it.
+Subsequent `networks.Get` calls keep returning the captured name, status,
+tags, and subnet IDs. List and update responses show the current values.
+The tag subresource also reports current tags. This control preserves a
+snapshot of the network detail, and each request still requires a valid
+token that can see the current network.
+
+Repeated `PUT` requests retain the original snapshot. Send `DELETE` to
+expose current detail again. After clearing, a new `PUT` captures the latest
+state. Clearing an existing network without a snapshot succeeds. Deleting
+the network or resetting the sandbox clears the snapshot. A control request
+for a missing network returns `404`.
+
+Combine this control with the one-shot failure below to test a `503` followed
+by a stale retry. The unavailable-detail failure is consumed first. The
+following detail request returns the retained snapshot until it is cleared.
+Capture and release are SandStack-specific controls.
+
 ## Fail the next network detail read
 
 Use this control to test retry behavior after a transient Neutron failure.
@@ -229,6 +260,9 @@ how administrative changes and outages affect later reads. See the
 One-shot detail outage tests check a baseline and retry through Gophercloud,
 the exact HTTP error, rejected requests, concurrent consumption, cancellation,
 and reset.
+Stale-detail tests compare a captured response with current lists, updates,
+tags, and subnets, and check clearing, recapture, reset, and one-shot outage
+precedence.
 The security group tests exercise SDK discovery, custom creation and
 deletion, rule defaults, and project scoping over HTTP.
 

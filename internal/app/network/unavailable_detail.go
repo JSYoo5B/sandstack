@@ -22,6 +22,9 @@ func (s *Service) GetDetail(projectID, networkID string) (domain.Network, error)
 		delete(s.detailUnavailable, networkID)
 		return domain.Network{}, ErrDetailUnavailable
 	}
+	if stale, exists := s.staleDetails[networkID]; exists {
+		return snapshot(stale), nil
+	}
 	return snapshot(network), nil
 }
 
