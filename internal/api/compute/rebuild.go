@@ -6,8 +6,6 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/go-chi/chi/v5"
-
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 )
 
@@ -30,7 +28,7 @@ func (h handler) rebuildServer(w http.ResponseWriter, r *http.Request, scope req
 		return
 	}
 
-	rebuilt, err := h.servers.Rebuild(scope.actionRequest(), chi.URLParam(r, "serverID"), spec)
+	rebuilt, err := h.servers.Rebuild(scope.actionRequest(), pathParam(r, "serverID"), spec)
 	var stateErr *appcompute.InvalidStateError
 	var lockedErr *appcompute.LockedError
 	var rebuildErr *appcompute.RebuildError

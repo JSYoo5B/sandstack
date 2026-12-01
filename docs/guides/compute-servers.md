@@ -280,6 +280,13 @@ UUID. `name`, `adminPass`, `metadata`, and `OS-DCF:diskConfig` (`AUTO` or
 `MANUAL`) are optional. Other fields return `400`. See the [Nova rebuild
 schema], [Nova rebuild handler], and [Gophercloud rebuild].
 
+The action URL decodes the server ID once in both base and
+project-prefixed URLs. An equivalent encoded UUID rebuilds the same
+server; double-encoded text retains its literal percent sequence and
+returns `404`. The JSON `imageRef` must still be a UUID. Percent sequences
+in a supplied name or metadata value remain literal. See [URI equivalence]
+and [URI decoding].
+
 Rebuild requires an `ACTIVE`, `SHUTOFF`, or `ERROR` server with no task in
 progress. The server takes the new image and its `min_ram`, `min_disk`, and
 properties. A supplied `name` replaces the name, and a supplied `metadata`
@@ -640,6 +647,17 @@ encoded IDs and verify both interface removal and the Neutron port's
 deletion or unbinding. They also cover literal group names in JSON,
 lock/state checks, rejected body UUIDs, and detail-failure independence.
 
+Rebuild path regressions exercise an encoded server ID through
+Gophercloud and both HTTP URL layouts. They check the canonical identity
+and Location, literal names and metadata, preserved attachments, detail
+failure independence, and authentication, ownership, lock, and state
+errors. These checks follow Nova
+`d215fcbb9b1b4912938db7f1fac96b21c3876f66`, verified as the latest upstream
+commit when added. They run against SandStack without a reference
+OpenStack deployment.
+
+[URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
+[URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
 [Nova create schema]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/schemas/servers.py#L154-L230
 [Nova create handler]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/servers.py#L700-L923
 [Gophercloud create options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L441-L516
@@ -676,18 +694,18 @@ lock/state checks, rejected body UUIDs, and detail-failure independence.
 [Nova address view]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/views/ips.py#L27-L53
 [Nova security group bindings]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/network/security_group_api.py#L521-L563
 [Nova update view]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/servers.py#L1046-L1076
-[Nova rebuild schema]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/schemas/servers.py#L408-L430
-[Nova rebuild handler]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/servers.py#L1239-L1423
+[Nova rebuild schema]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/schemas/servers.py#L408-L430
+[Nova rebuild handler]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/servers.py#L1239-L1423
 [Gophercloud rebuild]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L751-L815
-[Nova rebuild API]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L3694-L3913
+[Nova rebuild API]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/compute/api.py#L3694-L3913
 [Nova rebuild image properties]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L691-L706
 [Nova rebuild completion]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/manager.py#L4082-L4094
-[Nova rebuild response schema]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/schemas/servers.py#L1798-L1919
+[Nova rebuild response schema]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/schemas/servers.py#L1798-L1919
 [Nova instance password option]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/conf/api.py#L351-L358
 [Nova volume-backed rebuild check]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L3758-L3800
-[Nova rebuild errors]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/servers.py#L1338-L1371
+[Nova rebuild errors]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/servers.py#L1338-L1371
 [Nova state check]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L142-L180
-[Nova rebuild checks]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L1077-L1092
+[Nova rebuild checks]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/compute/api.py#L1077-L1092
 [Nova rebuild image checks]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L723-L894
 [Nova delete handler]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/servers.py#L925-L957
 [Nova delete checks]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/compute/api.py#L2818-L2824
