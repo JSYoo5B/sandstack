@@ -67,6 +67,41 @@ apply to the snapshot. The source volume remains `in-use` and its Nova
 attachment stays in place throughout the operation. See the [Gophercloud
 snapshot create options].
 
+## Discover snapshots with the default SDK list
+
+Use `snapshots.List` in Gophercloud v2.15.0 for `GET /snapshots` on the
+project endpoint. The basic list returns a `snapshots` array with each
+snapshot's `id`, `created_at`, `updated_at`, `name`, `description`,
+`volume_id`, `status`, `size`, and `metadata`. It omits the project and
+progress extension fields returned by `ListDetail`. See
+[Cinder snapshot summary view] and [Cinder snapshot detail extensions].
+
+```go
+pages, err := snapshots.List(client, snapshots.ListOpts{
+    Status: "available",
+    Limit: 1,
+    Sort: "id:asc",
+}).AllPages(ctx)
+available, err := snapshots.ExtractSnapshots(pages)
+created, err := volumes.Create(ctx, client, volumes.CreateOpts{
+    SnapshotID: available[0].ID,
+    Name: "from-discovered-snapshot",
+}, nil).Extract()
+```
+
+Provision the new volume with the usual
+[volume completion control](volume.md#create-and-provision-a-volume).
+The source snapshot determines the inherited capacity and volume type, as
+described in [volume sources](volume-sources.md#create-a-volume-from-a-snapshot).
+
+Basic and detailed lists share the filter and pagination subset below.
+Basic `snapshots_links` stay on `/snapshots` through every page. Each
+project sees only its own snapshots, and a project with no matches receives
+`{"snapshots":[]}`. An invalid token returns `401`; a valid unscoped token
+returns `403`. This discovery flow follows Cinder
+`60299d2ecc26cf864bb13a51f10cf3944fd549a0`, verified as the latest upstream
+commit when added, at the implemented microversion `3.0`.
+
 ## Filter and page through the detailed snapshot list
 
 `GET /snapshots/detail` lists snapshots in the token's project. Filter by
@@ -74,7 +109,8 @@ snapshot create options].
 snapshot values exactly, so renames and provisioning outcomes affect the
 next request. A raw `name=` matches a stored empty name. A list with no
 matches returns `{"snapshots":[]}`. See the [snapshot list reference],
-[Cinder snapshot list controller], and [Cinder snapshot list query].
+[Cinder snapshot list controller], [Cinder snapshot list query], and
+[Cinder snapshot exact filters].
 
 Snapshots appear in ascending ID order, which you can request explicitly
 with `sort=id:asc`. Use `limit` and `marker` to page forward. The marker
@@ -88,9 +124,11 @@ A nonempty page that fills its limit contains a `next` link in
 The link uses the last snapshot ID as the marker and preserves the page
 size, filters, and sort. An empty follow-up has no `next` link. In
 Gophercloud v2.15.0, pass `Name`, `Status`, `Limit`, `Marker`, and `Sort` in
-`snapshots.ListOpts` to `snapshots.ListDetail`. Its `AllPages` follows
-the links. See the [Cinder collection links] and [Gophercloud snapshot
-list options].
+`snapshots.ListOpts` to `snapshots.List` or `snapshots.ListDetail`. Their
+`AllPages` follows the links for the corresponding list mode. SandStack
+supports only the query keys listed here; repeated or unsupported keys and
+malformed values return `400`. See the [Cinder collection links] and
+[Gophercloud snapshot list options].
 
 ## Update a snapshot name or description
 
@@ -171,9 +209,14 @@ The snapshot update tests check partial changes, preserved source state,
 and the timestamp returned by later reads. The HTTP tests use the
 [create snapshot reference], [snapshot details reference],
 [snapshot list reference], and [delete snapshot reference].
+The basic discovery tests follow paginated `snapshots.List` results through
+Gophercloud into snapshot-backed volume creation. Raw HTTP checks assert
+the base fields, extension omission, basic pagination links, filters,
+empty arrays, authentication, and project isolation. These tests run against
+SandStack; no reference OpenStack deployment was observed for this flow.
 
-[Cinder pagination parameters]: https://github.com/openstack/cinder/blob/master/cinder/api/common.py#L35-L103
-[Cinder collection links]: https://github.com/openstack/cinder/blob/master/cinder/api/common.py#L270-L323
+[Cinder pagination parameters]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/api/common.py#L63-L116
+[Cinder collection links]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/api/common.py#L297-L340
 [create snapshot reference]: https://docs.openstack.org/api-ref/block-storage/v3/#create-a-snapshot
 [Cinder snapshot create schema]: https://github.com/openstack/cinder/blob/master/cinder/api/schemas/snapshots.py#L20-L39
 [Cinder create metadata parameter type]: https://github.com/openstack/cinder/blob/master/cinder/api/validation/parameter_types.py#L137-L188
@@ -194,7 +237,10 @@ and the timestamp returned by later reads. The HTTP tests use the
 [Gophercloud snapshot update options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/snapshots/requests.go#L149-L170
 [snapshot details reference]: https://docs.openstack.org/api-ref/block-storage/v3/#show-a-snapshot-s-details
 [snapshot list reference]: https://docs.openstack.org/api-ref/block-storage/v3/#list-snapshots-and-details
-[Cinder snapshot list controller]: https://github.com/openstack/cinder/blob/master/cinder/api/v3/snapshots.py#L111-L152
-[Cinder snapshot list query]: https://github.com/openstack/cinder/blob/master/cinder/db/api.py#L3724-L3771
+[Cinder snapshot list controller]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/api/v3/snapshots.py#L122-L181
+[Cinder snapshot summary view]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/api/views/snapshots.py#L28-L62
+[Cinder snapshot detail extensions]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/api/contrib/extended_snapshot_attributes.py#L22-L43
+[Cinder snapshot list query]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/db/api.py#L4023-L4082
+[Cinder snapshot exact filters]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/db/api.py#L3917-L3929
 [Gophercloud snapshot list options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/snapshots/requests.go#L72-L130
 [delete snapshot reference]: https://docs.openstack.org/api-ref/block-storage/v3/#delete-a-snapshot

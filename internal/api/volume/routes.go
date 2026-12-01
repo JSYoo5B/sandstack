@@ -56,7 +56,8 @@ func Register(
 	router.Put(volumeMetadata, h.withProject(withoutQuery(changeVolumeMetadata(service.ReplaceVolumeMetadata))))
 	router.Post(volumeMetadata, h.withProject(withoutQuery(changeVolumeMetadata(service.MergeVolumeMetadata))))
 	snapshots := Path + "/{projectID}/snapshots"
-	router.Get(snapshots+"/detail", h.withProject(h.listSnapshots))
+	router.Get(snapshots, h.withProject(h.listSnapshots(false)))
+	router.Get(snapshots+"/detail", h.withProject(h.listSnapshots(true)))
 	router.Post(snapshots, h.withProject(withoutQuery(h.createSnapshot)))
 	router.Get(snapshots+"/{snapshotID}", h.withProject(withoutQuery(h.showSnapshot)))
 	router.Put(snapshots+"/{snapshotID}", h.withProject(withoutQuery(h.updateSnapshot)))
