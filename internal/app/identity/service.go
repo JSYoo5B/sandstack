@@ -22,6 +22,7 @@ type TokenStore interface {
 	Save(record domain.TokenRecord)
 	Lookup(id string, now time.Time, expiryWindow time.Duration) (domain.TokenRecord, bool)
 	Remove(id string)
+	RemoveAudit(auditID string, cascade bool)
 	RemoveUser(userID string)
 	Clear()
 }
@@ -98,7 +99,7 @@ func (s *Service) Authenticate(credentials domain.Credentials) (domain.Token, er
 		return domain.Token{}, ErrNoProjectAccess
 	}
 
-	return s.issue(current.fixture, nil)
+	return s.issue(current.fixture, nil, nil)
 }
 
 func (s *Service) AuthenticateApplicationCredential(auth domain.ApplicationCredentialAuth) (domain.Token, error) {
@@ -131,10 +132,14 @@ func (s *Service) AuthenticateApplicationCredential(auth domain.ApplicationCrede
 		(credential.ExpiresAt != nil && !s.now().Before(*credential.ExpiresAt)) {
 		return domain.Token{}, ErrInvalidCredentials
 	}
-	return s.issue(owner.fixture, &credential)
+	return s.issue(owner.fixture, &credential, nil)
 }
 
-func (s *Service) issue(fixture domain.Fixture, credential *domain.ApplicationCredential) (domain.Token, error) {
+func (s *Service) issue(
+	fixture domain.Fixture,
+	credential *domain.ApplicationCredential,
+	proof *domain.Token,
+) (domain.Token, error) {
 	if s.sequence == math.MaxUint64 {
 		return domain.Token{}, ErrTokenGeneration
 	}
@@ -143,11 +148,21 @@ func (s *Service) issue(fixture domain.Fixture, credential *domain.ApplicationCr
 		return domain.Token{}, ErrTokenGeneration
 	}
 
-	// Keep issued IDs distinct even after a token is invalidated and removed.
+	// Keep token and audit IDs distinct across issuances, including after reset.
 	s.sequence++
-	id := entropy + "." + strconv.FormatUint(s.sequence, 10)
+	suffix := "." + strconv.FormatUint(s.sequence, 10)
+	id := entropy + suffix
+	auditID += suffix
 	issuedAt := s.now()
 	expiresAt := issuedAt.Add(s.ttl)
+	auditChainID := ""
+	if proof != nil {
+		expiresAt = proof.ExpiresAt
+		auditChainID = proof.AuditChainID
+		if auditChainID == "" {
+			auditChainID = proof.AuditID
+		}
+	}
 	credentialID := ""
 	if credential != nil {
 		credentialID = credential.ID
@@ -156,12 +171,13 @@ func (s *Service) issue(fixture domain.Fixture, credential *domain.ApplicationCr
 		}
 	}
 	s.store.Save(domain.TokenRecord{
-		ID: id, AuditID: auditID, IssuedAt: issuedAt, ExpiresAt: expiresAt,
+		ID: id, AuditID: auditID, AuditChainID: auditChainID, IssuedAt: issuedAt, ExpiresAt: expiresAt,
 		UserID: fixture.User.ID, CredentialID: credentialID,
 	})
 	return domain.Token{
 		ID:                    id,
 		AuditID:               auditID,
+		AuditChainID:          auditChainID,
 		IssuedAt:              issuedAt,
 		ExpiresAt:             expiresAt,
 		Fixture:               fixture,

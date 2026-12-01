@@ -1,6 +1,7 @@
 package identity
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -111,4 +112,61 @@ func TestRemoveUserDeletesLiveAndRetainedTokensOnlyForTheOwner(t *testing.T) {
 	remaining, found := store.Lookup(records[3].ID, current, 0)
 	require.True(t, found)
 	assert.Equal(t, records[3], remaining)
+}
+
+func TestRemoveAuditUsesRootChainIDsAndPreservesIndependentTokens(t *testing.T) {
+	start := time.Date(2026, time.December, 1, 0, 0, 0, 0, time.UTC)
+	records := []domain.TokenRecord{
+		{ID: "root", AuditID: "root-audit", IssuedAt: start, ExpiresAt: start.Add(time.Hour), UserID: "owner"},
+		{
+			ID: "child", AuditID: "child-audit", AuditChainID: "root-audit", IssuedAt: start,
+			ExpiresAt: start.Add(time.Hour), UserID: "owner",
+		},
+		{
+			ID: "grandchild", AuditID: "grandchild-audit", AuditChainID: "root-audit", IssuedAt: start,
+			ExpiresAt: start.Add(time.Hour), UserID: "owner",
+		},
+		{
+			ID: "expired-descendant", AuditID: "expired-audit", AuditChainID: "root-audit", IssuedAt: start,
+			ExpiresAt: start.Add(time.Minute), UserID: "owner",
+		},
+		{
+			ID: "independent", AuditID: "independent-audit", IssuedAt: start,
+			ExpiresAt: start.Add(time.Hour), UserID: "owner",
+		},
+		{ID: "other-user", AuditID: "other-audit", IssuedAt: start, ExpiresAt: start.Add(time.Hour), UserID: "other"},
+	}
+	for _, test := range []struct {
+		name    string
+		auditID string
+		cascade bool
+		removed []string
+	}{
+		{name: "root without cascade", auditID: "root-audit", removed: []string{"root"}},
+		{
+			name: "root with cascade", auditID: "root-audit", cascade: true,
+			removed: []string{"root", "child", "grandchild", "expired-descendant"},
+		},
+		{name: "child with cascade", auditID: "child-audit", cascade: true, removed: []string{"child"}},
+		{name: "unknown audit", auditID: "missing-audit", cascade: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			store := New()
+			for _, record := range records {
+				store.Save(record)
+			}
+
+			store.RemoveAudit(test.auditID, test.cascade)
+
+			for _, record := range records {
+				_, found := store.Lookup(record.ID, start.Add(2*time.Minute), domain.AllowExpiredTokenWindow)
+				if slices.Contains(test.removed, record.ID) {
+					assert.False(t, found, record.ID)
+					assert.NotContains(t, store.tokens, record.ID)
+				} else {
+					assert.True(t, found, record.ID)
+				}
+			}
+		})
+	}
 }

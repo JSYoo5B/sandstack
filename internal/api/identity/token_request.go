@@ -12,7 +12,7 @@ import (
 const maxTokenRequestBytes = 64 * 1024
 
 var (
-	errInvalidTokenRequest             = errors.New("expected a project-scoped password or application credential request")
+	errInvalidTokenRequest             = errors.New("expected a project-scoped password, token, or application credential request")
 	errScopedApplicationCredentialAuth = errors.New("application credentials cannot request a scope")
 )
 
@@ -32,6 +32,9 @@ type tokenRequest struct {
 				Secret string           `json:"secret"`
 				User   *selectorRequest `json:"user"`
 			} `json:"application_credential"`
+			Token *struct {
+				ID *string `json:"id"`
+			} `json:"token"`
 		} `json:"identity"`
 		Scope *struct {
 			Project selectorRequest `json:"project"`
@@ -42,6 +45,7 @@ type tokenRequest struct {
 type tokenGrant struct {
 	password              *domainidentity.Credentials
 	applicationCredential *domainidentity.ApplicationCredentialAuth
+	token                 *domainidentity.TokenAuth
 }
 
 type selectorRequest struct {
@@ -73,7 +77,7 @@ func readTokenRequest(w http.ResponseWriter, r *http.Request) (tokenGrant, error
 	}
 	switch identity.Methods[0] {
 	case "password":
-		if identity.Password == nil || identity.ApplicationCredential != nil || request.Auth.Scope == nil {
+		if identity.Password == nil || identity.ApplicationCredential != nil || identity.Token != nil || request.Auth.Scope == nil {
 			return tokenGrant{}, errInvalidTokenRequest
 		}
 		user := identity.Password.User
@@ -86,7 +90,7 @@ func readTokenRequest(w http.ResponseWriter, r *http.Request) (tokenGrant, error
 		}}, nil
 	case "application_credential":
 		credential := identity.ApplicationCredential
-		if credential == nil || identity.Password != nil {
+		if credential == nil || identity.Password != nil || identity.Token != nil {
 			return tokenGrant{}, errInvalidTokenRequest
 		}
 		if request.Auth.Scope != nil {
@@ -101,6 +105,18 @@ func readTokenRequest(w http.ResponseWriter, r *http.Request) (tokenGrant, error
 			auth.User = credential.User.selector()
 		}
 		return tokenGrant{applicationCredential: &auth}, nil
+	case "token":
+		if identity.Token == nil || identity.Token.ID == nil || identity.Password != nil ||
+			identity.ApplicationCredential != nil || request.Auth.Scope == nil {
+			return tokenGrant{}, errInvalidTokenRequest
+		}
+		project := request.Auth.Scope.Project
+		if !project.valid() {
+			return tokenGrant{}, errInvalidTokenRequest
+		}
+		return tokenGrant{token: &domainidentity.TokenAuth{
+			ID: *identity.Token.ID, Project: project.selector(),
+		}}, nil
 	}
 	return tokenGrant{}, errInvalidTokenRequest
 }

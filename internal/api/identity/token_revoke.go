@@ -8,7 +8,8 @@ func (h handler) revokeToken(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := h.service.RevokeToken(caller, subject, allowExpiredSubject(r)); err != nil {
+	cascade := tokenQueryFlag(r.URL.Query().Get("cascade"), true)
+	if err := h.service.RevokeTokenWithCascade(caller, subject, allowExpiredSubject(r), cascade); err != nil {
 		h.writeTokenError(w, r, subject, action, err)
 		return
 	}

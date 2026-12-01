@@ -1,6 +1,7 @@
 package identity_test
 
 import (
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -34,13 +35,15 @@ func TestAuthenticateSelectors(t *testing.T) {
 			Password: credentials.Password,
 		},
 	}
+	issuedCount := 0
 	for name, auth := range tests {
 		t.Run(name, func(t *testing.T) {
 			token, err := service.Authenticate(auth)
 
 			require.NoError(t, err)
+			issuedCount++
 			assert.NotEmpty(t, token.ID)
-			assert.Equal(t, "entropy", token.AuditID)
+			assert.Equal(t, "entropy."+strconv.Itoa(issuedCount), token.AuditID)
 			assert.Equal(t, fixture, token.Fixture)
 			assert.Equal(t, now, token.IssuedAt)
 			assert.Equal(t, now.Add(expiresIn), token.ExpiresAt)
@@ -168,11 +171,14 @@ func TestConcurrentAuthenticationIssuesDistinctTokens(t *testing.T) {
 	wait.Wait()
 
 	ids := make(map[string]bool, attempts)
+	auditIDs := make(map[string]bool, attempts)
 	for i, token := range tokens {
 		require.NoError(t, results[i])
 		assert.False(t, ids[token.ID], "issued token ID more than once")
+		assert.False(t, auditIDs[token.AuditID], "issued audit ID more than once")
 		assert.NoError(t, service.Validate(token.ID))
 		ids[token.ID] = true
+		auditIDs[token.AuditID] = true
 	}
 }
 

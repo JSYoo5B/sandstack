@@ -30,6 +30,9 @@ catalog by default. The presence of `nocatalog`, including
 `nocatalog=false`, omits it. See the [Keystone token handler] and
 [Keystone token renderer].
 
+Tokens issued through [token proof authentication](identity-token-auth.md)
+also report the original audit chain and inherited expiry.
+
 ## Expired subjects
 
 By default, the subject must be live. Send `allow_expired=true` to inspect an
@@ -57,7 +60,8 @@ err := tokens.Revoke(ctx, client, subjectTokenID).Err
 ```
 
 The subject becomes invalid for service requests and token inspection,
-including grace-period inspection. Other tokens remain valid. Revoking the
+including grace-period inspection. Independent tokens continue to work.
+Derived tokens follow the cascade behavior below. Revoking the
 caller's own token returns `204`, and later requests with it receive `401`.
 A restricted application credential token may revoke the same user's
 password or credential tokens. The application credential remains usable
@@ -73,9 +77,12 @@ therefore return `403` with this option. The authorization and removal occur
 atomically in SandStack. Concurrent attempts with a separate live caller
 produce one successful revocation and `404` for later attempts.
 
-Each SandStack issuance has an independent audit ID. Both `cascade=true`
-and `cascade=false` revoke the specified token. Token rescoping and derived
-audit chains are outside the supported authentication flows.
+Each issuance has its own audit ID. A token issued from another token also
+records the chain root's audit ID. The default `cascade=true` revokes the
+subject and tokens rooted at the subject's own audit ID. Send
+`cascade=false` to revoke only the subject. See
+[Cascade revocation](identity-token-auth.md#cascade-revocation) for nested
+chains, surviving descendants, and accepted query values.
 
 ## Errors
 

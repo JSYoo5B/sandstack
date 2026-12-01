@@ -32,11 +32,12 @@ type Fixture struct {
 }
 
 type Token struct {
-	ID        string
-	AuditID   string
-	IssuedAt  time.Time
-	ExpiresAt time.Time
-	Fixture   Fixture
+	ID           string
+	AuditID      string
+	AuditChainID string
+	IssuedAt     time.Time
+	ExpiresAt    time.Time
+	Fixture      Fixture
 
 	ApplicationCredential *ApplicationCredential
 }
@@ -47,6 +48,7 @@ const AllowExpiredTokenWindow = 48 * time.Hour
 type TokenRecord struct {
 	ID           string
 	AuditID      string
+	AuditChainID string
 	IssuedAt     time.Time
 	ExpiresAt    time.Time
 	UserID       string
@@ -64,6 +66,11 @@ type Credentials struct {
 	User     Selector
 	Project  Selector
 	Password string
+}
+
+type TokenAuth struct {
+	ID      string
+	Project Selector
 }
 
 type ApplicationCredential struct {

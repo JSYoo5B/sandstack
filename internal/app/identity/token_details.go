@@ -26,6 +26,18 @@ func (s *Service) tokenDetails(callerID, subjectID string, allowExpired bool) (d
 	if err != nil {
 		return domain.Token{}, err
 	}
+	subject, err := s.subjectToken(subjectID, allowExpired)
+	if err != nil {
+		return domain.Token{}, err
+	}
+	if caller.userID != subject.Fixture.User.ID {
+		return domain.Token{}, ErrForbidden
+	}
+	return subject, nil
+}
+
+// subjectToken runs with the service mutex held.
+func (s *Service) subjectToken(subjectID string, allowExpired bool) (domain.Token, error) {
 	if subjectID == "" {
 		return domain.Token{}, ErrEmptySubjectToken
 	}
@@ -51,12 +63,10 @@ func (s *Service) tokenDetails(callerID, subjectID string, allowExpired bool) (d
 		}
 		credential = cloneTokenCredential(stored)
 	}
-	if caller.userID != record.UserID {
-		return domain.Token{}, ErrForbidden
-	}
 	return domain.Token{
 		ID:                    record.ID,
 		AuditID:               record.AuditID,
+		AuditChainID:          record.AuditChainID,
 		IssuedAt:              record.IssuedAt,
 		ExpiresAt:             record.ExpiresAt,
 		Fixture:               owner.fixture,

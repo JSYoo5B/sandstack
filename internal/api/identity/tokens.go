@@ -68,7 +68,7 @@ func (h handler) issueToken(w http.ResponseWriter, r *http.Request) {
 				"Error authenticating with application credential: Application credentials cannot request a scope.")
 		default:
 			h.writeError(w, r, http.StatusBadRequest,
-				"Expected a project-scoped password or application credential authentication request.")
+				"Expected a project-scoped password, token, or application credential authentication request.")
 		}
 		return
 	}
@@ -76,10 +76,21 @@ func (h handler) issueToken(w http.ResponseWriter, r *http.Request) {
 	var token domainidentity.Token
 	if grant.password != nil {
 		token, err = h.service.Authenticate(*grant.password)
+	} else if grant.token != nil {
+		token, err = h.service.AuthenticateToken(*grant.token)
 	} else {
 		token, err = h.service.AuthenticateApplicationCredential(*grant.applicationCredential)
 	}
 	switch {
+	case errors.Is(err, appidentity.ErrEmptySubjectToken):
+		h.writeError(w, r, http.StatusNotFound, "No token in the request")
+		return
+	case errors.Is(err, appidentity.ErrSubjectTokenNotFound):
+		h.writeError(w, r, http.StatusNotFound, "Could not find token: "+grant.token.ID+".")
+		return
+	case errors.Is(err, appidentity.ErrDelegatedToken):
+		h.writeError(w, r, http.StatusForbidden, "Using a delegated token to create another token is not allowed.")
+		return
 	case errors.Is(err, appidentity.ErrInvalidCredentials):
 		h.writeError(w, r, http.StatusUnauthorized, "Invalid authentication credentials or project scope.")
 		return
@@ -116,6 +127,10 @@ func (h handler) describeToken(r *http.Request, token domainidentity.Token) toke
 		},
 		Roles: []namedResource{{ID: role.ID, Name: role.Name}},
 	}}
+	if token.AuditChainID != "" {
+		response.Token.AuditIDs = append(response.Token.AuditIDs, token.AuditChainID)
+		response.Token.Methods = []string{"password", "token"}
+	}
 	if credential := token.ApplicationCredential; credential != nil {
 		response.Token.Methods = []string{"application_credential"}
 		response.Token.ApplicationCredential = &tokenApplicationCredential{

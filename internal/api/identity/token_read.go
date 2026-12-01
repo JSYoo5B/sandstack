@@ -40,11 +40,17 @@ func (h handler) tokenSubject(w http.ResponseWriter, r *http.Request, action str
 }
 
 func allowExpiredSubject(r *http.Request) bool {
-	switch strings.ToLower(strings.TrimSpace(r.URL.Query().Get("allow_expired"))) {
+	return tokenQueryFlag(r.URL.Query().Get("allow_expired"), false)
+}
+
+func tokenQueryFlag(value string, defaultValue bool) bool {
+	switch strings.ToLower(strings.TrimSpace(value)) {
 	case "1", "t", "true", "on", "y", "yes":
 		return true
-	default:
+	case "0", "f", "false", "off", "n", "no":
 		return false
+	default:
+		return defaultValue
 	}
 }
 

@@ -84,7 +84,7 @@ the server is running.
 
 | Request | Behavior |
 | --- | --- |
-| `POST /identity/v3/auth/tokens` | Project-scoped password authentication or application credential authentication for any fixture user. A user or project can be selected by ID or by name with a domain. Success returns `201` and `X-Subject-Token`. Wrong credentials and another fixture's project return `401`. The `nocatalog` parameter omits the catalog from the token document. |
+| `POST /identity/v3/auth/tokens` | Project-scoped password or token authentication, or application credential authentication for any fixture user. A user or project can be selected by ID or by name with a domain. Success returns `201` and `X-Subject-Token`. Wrong passwords and another fixture's project return `401`. The `nocatalog` parameter omits the catalog. See [Token proof authentication](identity-token-auth.md). |
 | `GET /identity/v3/auth/catalog` | Returns the public endpoints of the implemented services in `RegionOne` for a valid `X-Auth-Token`, with project-specific endpoints for the token's project. Missing, expired, and invalidated tokens receive `401`. |
 | `HEAD /identity/v3/auth/catalog` | Returns the catalog request status and headers with an empty body. |
 | `GET /identity/v3/auth/projects` | Lists the projects the token's user has a role on, which is that fixture's own project. See [Project discovery](#project-discovery). |
@@ -100,10 +100,8 @@ the server is running.
 | `POST /_sandstack/identity/invalidate-tokens` | Requires `X-SandStack-Admin-Token`. Invalidates all tokens issued by that server, for every fixture, and returns `204`. Application credentials remain. Fresh authentication issues a usable token. |
 | `POST /_sandstack/identity/invalidate-token` | Requires `X-SandStack-Admin-Token` and one nonempty `X-Subject-Token` header. Invalidates the selected token and returns `204`, including when the token is already absent. |
 
-Use a versioned Identity URL. This scenario is limited to password and
-application credential authentication, each fixture user's own project
-scope, catalog reads, project discovery, reads of the token's project and
-domain, and the fixture users' application credentials.
+Use a versioned Identity URL. Configured fixtures authenticate for their own
+project scope.
 
 After a successful catalog read, invalidate the sandbox's tokens to exercise
 the client's recovery path.

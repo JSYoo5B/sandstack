@@ -69,6 +69,17 @@ func (t *Tokens) RemoveUser(userID string) {
 	}
 }
 
+func (t *Tokens) RemoveAudit(auditID string, cascade bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	for id, record := range t.tokens {
+		if record.AuditID == auditID || (cascade && record.AuditChainID == auditID) {
+			delete(t.tokens, id)
+		}
+	}
+}
+
 func (t *Tokens) Clear() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
