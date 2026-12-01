@@ -1,0 +1,80 @@
+package network
+
+import (
+	"errors"
+
+	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
+)
+
+var (
+	ErrDuplicateSecurityGroupRuleInPost = errors.New("duplicate security group rule in POST")
+	ErrEmptySecurityGroupRules          = errors.New("security group rules are required")
+)
+
+// CreateSecurityGroupRules validates and reserves every rule before publishing
+// the batch. All rules belong to the caller's single selected security group.
+func (s *Service) CreateSecurityGroupRules(
+	projectID, groupID string, rules []domain.SecurityGroupRule,
+) ([]SecurityGroupRuleDetail, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if len(rules) == 0 {
+		return nil, ErrEmptySecurityGroupRules
+	}
+	group, found := s.securityGroups[groupID]
+	if !found {
+		return nil, ErrSecurityGroupNotFound
+	}
+	if group.ProjectID != projectID {
+		return nil, ErrSecurityGroupRuleForbidden
+	}
+	for _, rule := range rules {
+		if rule.RemoteGroupID == "" {
+			continue
+		}
+		remote, found := s.securityGroups[rule.RemoteGroupID]
+		if !found || remote.ProjectID != projectID {
+			return nil, &SecurityGroupNotFoundError{ID: rule.RemoteGroupID}
+		}
+	}
+
+	signatures := make(map[securityGroupRuleKey]struct{}, len(rules))
+	for _, rule := range rules {
+		signature := securityGroupRuleSignature(rule)
+		if _, exists := signatures[signature]; exists {
+			return nil, ErrDuplicateSecurityGroupRuleInPost
+		}
+		signatures[signature] = struct{}{}
+	}
+	for _, existing := range group.Rules {
+		if _, exists := signatures[securityGroupRuleSignature(existing)]; exists {
+			return nil, &SecurityGroupRuleExistsError{RuleID: existing.ID}
+		}
+	}
+
+	prepared := make([]domain.SecurityGroupRule, len(rules))
+	reserved := make(map[string]struct{}, len(rules))
+	for i, rule := range rules {
+		id, err := s.allocateID(func(id string) bool {
+			_, exists := reserved[id]
+			return !exists
+		})
+		if err != nil {
+			return nil, err
+		}
+		reserved[id] = struct{}{}
+		prepared[i] = cloneSecurityGroupRule(rule)
+		prepared[i].ID = id
+	}
+
+	group = cloneSecurityGroup(group)
+	group.Rules = append(group.Rules, prepared...)
+	s.securityGroups[group.ID] = group
+	details := make([]SecurityGroupRuleDetail, len(prepared))
+	for i, rule := range prepared {
+		s.securityGroupRuleGroups[rule.ID] = group.ID
+		details[i] = s.describeSecurityGroupRule(group, rule)
+	}
+	return details, nil
+}

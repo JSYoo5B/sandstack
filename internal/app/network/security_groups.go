@@ -225,6 +225,9 @@ func egressSecurityGroupRules(ipv4ID, ipv6ID string) []domain.SecurityGroupRule 
 
 func cloneSecurityGroup(group domain.SecurityGroup) domain.SecurityGroup {
 	group.Rules = slices.Clone(group.Rules)
+	for i := range group.Rules {
+		group.Rules[i] = cloneSecurityGroupRule(group.Rules[i])
+	}
 	group.Tags = slices.Clone(group.Tags)
 	return group
 }

@@ -126,6 +126,66 @@ an owned rule, including rules in the default group. It returns `204`
 with an empty body. Reset restores the default rules. See the [Neutron
 rule deletion].
 
+## Create a rule batch atomically
+
+Use `rules.CreateBulk` in Gophercloud v2.15.0 to add several rules to one
+owned group with one request. For example, prepare SSH and HTTPS ingress
+before selecting the group in a [server create](compute-servers.md):
+
+```go
+created, err := rules.CreateBulk(ctx, network, []rules.CreateOpts{
+    {
+        SecGroupID: groupID, Direction: rules.DirIngress,
+        EtherType: rules.EtherType4, Protocol: rules.ProtocolTCP,
+        PortRangeMin: 22, PortRangeMax: 22,
+    },
+    {
+        SecGroupID: groupID, Direction: rules.DirIngress,
+        EtherType: rules.EtherType4, Protocol: rules.ProtocolTCP,
+        PortRangeMin: 443, PortRangeMax: 443,
+    },
+}).Extract()
+```
+
+The request is `POST /security-group-rules` with a
+`security_group_rules` array. Each item can be a rule object directly or
+wrapped in `{"security_group_rule": {...}}`. All items use the supported
+single-rule fields above and belong to the same group and authenticated
+project. Success returns `201` with an unwrapped `security_group_rules`
+array in input order. These are the same rule fields returned by standalone
+detail, including `belongs_to_default_sg`. The existing `security-group`
+extension covers this operation. See [Neutron bulk rule request] and
+[Neutron bulk rule response].
+
+The whole batch succeeds or leaves the stored rules unchanged. Rule and
+remote-group checks, duplicate detection, and ID reservation finish before
+publication. A rejected second item leaves no first item behind, and the
+group's pre-existing egress rules remain intact. SandStack models group
+membership and rule metadata.
+
+| Bulk condition | Status and error type |
+| --- | --- |
+| Empty or null collection | `400 HTTPBadRequest`, `Resources required`. |
+| Malformed item or unsupported single-rule field | `400`, using the applicable request or rule validation error. |
+| Project override by a fixture member | `400 HTTPBadRequest`. |
+| More than one group with valid project ownership | `400 SecurityGroupNotSingleGroupRules`. |
+| Missing or foreign group, including a remote group | `404 SecurityGroupNotFound`. |
+| Duplicate selectors within the batch | `409 DuplicateSecurityGroupRuleInPost`, `Duplicate Security Group Rule in POST.` |
+| Conflict with an existing rule | `409 SecurityGroupRuleExists`, identifying the existing rule ID. |
+
+Descriptions do not distinguish duplicate rules. The protocol and remote
+address equivalences described above also apply. Remote-group validation
+precedes duplicate checks; batch duplicates take precedence over conflicts
+with existing rules. See [Neutron bulk rule transaction], [Neutron bulk
+group constraint], [Neutron bulk duplicate checks], and [Neutron bulk errors].
+Fixture members cannot override project ownership during request preparation;
+see [Neutron project override check].
+
+This flow follows Neutron `ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f` and
+neutron-lib `e80ebb3510605e7f703abffad23f2b7a8d0a9c1b`, verified as their
+latest upstream commits when it was added, at the implemented Neutron v2.0
+API. It shares the existing single-rule protocol and selector subset.
+
 ## Verification
 
 Run `go test ./...` to exercise default discovery, per-project default
@@ -136,6 +196,13 @@ cover project scoping, invalid selectors, protocol and ICMP validation,
 CIDR normalization, duplicate detection, deletion responses, and default
 group creation for another project. Per-project default groups follow
 Neutron commit `b30db8579b9d89d961c5c76e61026dea7a60c576`.
+Bulk tests create two rules through Gophercloud, inspect standalone and
+group reads, and boot a server with the group. Raw HTTP checks exercise
+both item shapes, response fields, scoped errors, and atomic rejection.
+Application tests also cover ID generation failures, staged ID collisions,
+and detached port-range values through single and bulk reads. These checks
+run against SandStack; no
+reference OpenStack deployment was observed for this flow.
 
 [Neutron group update]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/securitygroups_db.py#L303-L344
 [Neutron default group]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/securitygroups_db.py#L165-L224
@@ -155,3 +222,10 @@ Neutron commit `b30db8579b9d89d961c5c76e61026dea7a60c576`.
 [Neutron IPv6 ICMP normalization]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/securitygroups_db.py#L821-L888
 [Neutron remote validation]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/securitygroups_db.py#L890-L913
 [Neutron remote group cascade]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/models/securitygroup.py#L73-L101
+[Neutron bulk rule request]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/api/v2/base.py#L723-L765
+[Neutron bulk rule response]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/api/v2/base.py#L549-L567
+[Neutron bulk rule transaction]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/db/securitygroups_db.py#L415-L437
+[Neutron bulk group constraint]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/db/securitygroups_db.py#L840-L854
+[Neutron bulk duplicate checks]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/db/securitygroups_db.py#L995-L1014
+[Neutron bulk errors]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/extensions/securitygroup.py#L94-L126
+[Neutron project override check]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/attributes.py#L25-L31

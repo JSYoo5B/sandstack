@@ -2,7 +2,6 @@ package network
 
 import (
 	"errors"
-	"fmt"
 	"net/netip"
 	"slices"
 	"strings"
@@ -15,6 +14,14 @@ var (
 	ErrSecurityGroupRuleForbidden = errors.New("security group rule creation is forbidden")
 	ErrSecurityGroupRuleExists    = errors.New("security group rule already exists")
 )
+
+type SecurityGroupRuleExistsError struct{ RuleID string }
+
+func (e *SecurityGroupRuleExistsError) Error() string {
+	return ErrSecurityGroupRuleExists.Error() + ": " + e.RuleID
+}
+
+func (e *SecurityGroupRuleExistsError) Unwrap() error { return ErrSecurityGroupRuleExists }
 
 type SecurityGroupRuleDetail struct {
 	Rule             domain.SecurityGroupRule
@@ -72,36 +79,11 @@ func (s *Service) GetSecurityGroupRule(projectID, ruleID string) (SecurityGroupR
 }
 
 func (s *Service) CreateSecurityGroupRule(projectID, groupID string, rule domain.SecurityGroupRule) (SecurityGroupRuleDetail, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	group, found := s.securityGroups[groupID]
-	if !found {
-		return SecurityGroupRuleDetail{}, ErrSecurityGroupNotFound
-	}
-	if group.ProjectID != projectID {
-		return SecurityGroupRuleDetail{}, ErrSecurityGroupRuleForbidden
-	}
-	if rule.RemoteGroupID != "" {
-		remote, found := s.securityGroups[rule.RemoteGroupID]
-		if !found || remote.ProjectID != projectID {
-			return SecurityGroupRuleDetail{}, &SecurityGroupNotFoundError{ID: rule.RemoteGroupID}
-		}
-	}
-	signature := securityGroupRuleSignature(rule)
-	for _, existing := range group.Rules {
-		if securityGroupRuleSignature(existing) == signature {
-			return SecurityGroupRuleDetail{}, fmt.Errorf("%w: %s", ErrSecurityGroupRuleExists, existing.ID)
-		}
-	}
-	id, err := s.allocateID(nil)
+	details, err := s.CreateSecurityGroupRules(projectID, groupID, []domain.SecurityGroupRule{rule})
 	if err != nil {
 		return SecurityGroupRuleDetail{}, err
 	}
-	rule.ID = id
-	group.Rules = append(group.Rules, rule)
-	s.securityGroups[group.ID] = group
-	s.securityGroupRuleGroups[rule.ID] = group.ID
-	return s.describeSecurityGroupRule(group, rule), nil
+	return details[0], nil
 }
 
 func (s *Service) DeleteSecurityGroupRule(projectID, ruleID string) error {
@@ -166,7 +148,19 @@ func securityGroupRuleSignature(rule domain.SecurityGroupRule) securityGroupRule
 
 func (s *Service) describeSecurityGroupRule(group domain.SecurityGroup, rule domain.SecurityGroupRule) SecurityGroupRuleDetail {
 	return SecurityGroupRuleDetail{
-		Rule: rule, GroupID: group.ID, ProjectID: group.ProjectID,
+		Rule: cloneSecurityGroupRule(rule), GroupID: group.ID, ProjectID: group.ProjectID,
 		BelongsToDefault: s.defaultSecurityGroups[group.ProjectID] == group.ID,
 	}
+}
+
+func cloneSecurityGroupRule(rule domain.SecurityGroupRule) domain.SecurityGroupRule {
+	if rule.PortRangeMin != nil {
+		value := *rule.PortRangeMin
+		rule.PortRangeMin = &value
+	}
+	if rule.PortRangeMax != nil {
+		value := *rule.PortRangeMax
+		rule.PortRangeMax = &value
+	}
+	return rule
 }

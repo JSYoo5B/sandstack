@@ -14,6 +14,14 @@ func (h handler) createSecurityGroupRule(w http.ResponseWriter, r *http.Request,
 	if !ok {
 		return
 	}
+	if params, bulk, fault := parseBulkSecurityGroupRules(data); bulk {
+		if fault != nil {
+			writeError(w, http.StatusBadRequest, fault.Type, fault.Message)
+			return
+		}
+		h.createSecurityGroupRules(w, projectID, params)
+		return
+	}
 	params, fault := parseCreateSecurityGroupRule(data)
 	if fault != nil {
 		writeError(w, http.StatusBadRequest, fault.Type, fault.Message)
