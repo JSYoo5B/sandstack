@@ -41,6 +41,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"router_availability_zone",
 		"security-group",
 		"stateful-security-group",
+		"standard-attr-tag",
 	}, aliases)
 }
 

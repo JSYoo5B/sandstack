@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/netip"
 	"strings"
 
@@ -13,6 +14,14 @@ import (
 var errInvalidPortRequest = errors.New("expected one port object with valid fields")
 var errInvalidFixedIPs = errors.New("fixed_ips must be empty or contain one subnet UUID, IPv4 address, or both")
 
+type portTagsError struct {
+	reason string
+}
+
+func (e portTagsError) Error() string {
+	return fmt.Sprintf("Invalid input for tags. Reason: %s.", e.reason)
+}
+
 type createPortParams struct {
 	networkID      string
 	name           string
@@ -21,6 +30,7 @@ type createPortParams struct {
 	fixedIP        netip.Addr
 	securityGroups *[]string
 	security       app.PortSecurity
+	tags           []string
 	requestOwnership
 }
 
@@ -39,7 +49,7 @@ func parseCreatePort(data []byte) (createPortParams, error) {
 			target = &params.name
 		case "admin_state_up":
 			target = &params.adminStateUp
-		case "fixed_ips", "security_groups", "port_security_enabled", "allowed_address_pairs":
+		case "fixed_ips", "security_groups", "port_security_enabled", "allowed_address_pairs", "tags":
 			continue
 		case "project_id":
 			target = &params.projectID
@@ -59,6 +69,12 @@ func parseCreatePort(data []byte) (createPortParams, error) {
 		return createPortParams{}, errors.New("port name must be printable and contain at most 255 characters")
 	}
 	params.networkID = strings.ToLower(params.networkID)
+	if value, ok := fields["tags"]; ok {
+		params.tags, err = parseTagList(value)
+		if err != nil {
+			return createPortParams{}, portTagsError{reason: err.Error()}
+		}
+	}
 	params.subnetID, params.fixedIP, err = parsePortFixedIP(fields["fixed_ips"])
 	if err != nil {
 		return createPortParams{}, err

@@ -9,6 +9,8 @@ the [Neutron tag controller] and [Neutron tag plugin].
 Additive bulk requests and deletion from their resulting tag sets follow
 Neutron `ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f`. See
 [Neutron additive tag requests] and [Neutron additive tag storage].
+Port creation tags follow the same revision and neutron-lib
+`e80ebb3510605e7f703abffad23f2b7a8d0a9c1b`.
 
 ## Manage tags on a resource
 
@@ -47,6 +49,38 @@ _, err := client.Post(ctx, client.ServiceURL("networks", networkID, "tags"),
 Repeated bulk additions are idempotent. An empty list leaves existing tags
 in place. The response echoes the supplied list, while subsequent resource
 and tag reads expose the complete stored set. See [Neutron additive tag storage].
+
+## Create a port with tags
+
+Include `tags` in a port creation request to store its initial tags in the
+same operation as the port and its address. Omit the field or send `[]` to
+create an untagged port. Gophercloud v2.15.0 accepts an extended options
+builder for this field.
+
+```go
+type TaggedPortCreateOpts struct {
+    ports.CreateOpts
+    Tags []string `json:"tags"`
+}
+
+func (opts TaggedPortCreateOpts) ToPortCreateMap() (map[string]any, error) {
+    return gophercloud.BuildRequestBody(opts, "port")
+}
+
+created, err := ports.Create(ctx, client, TaggedPortCreateOpts{
+    CreateOpts: ports.CreateOpts{NetworkID: networkID},
+    Tags: []string{"frontend", "web"},
+}).Extract()
+```
+
+Initial tags use the same unique-string and 255-character validation as the
+tag endpoints. Creation accepts more than 50 tags because the ML2 extension
+driver adds them directly within the port transaction. Invalid tags return
+`400 HTTPBadRequest` with `Invalid input for tags. Reason: <detail>.`, using
+the validation details below. A rejected creation allocates no port or
+address. Inline port updates reject `tags` with `400`. Use the tag endpoints
+to change an existing port's tags. See [Neutron port tag attribute],
+[Neutron port tag creation], and [Neutron attribute validation].
 
 ## Tag values
 
@@ -129,7 +163,8 @@ parsing].
 ## Omissions
 
 - The `tag-creation` extension is not implemented. Create requests that
-  include `tags` are rejected as unknown fields.
+  include `tags` are accepted for ports. Other resource create requests
+  reject that field.
 - SandStack does not model `revision_number` or `updated_at`, so a tag
   change does not report a revision bump.
 - Neutron also tags subnet pools, QoS policies, trunks, and network
@@ -150,6 +185,8 @@ and filtering on the other four resources. The HTTP tests check the
 status codes, bodies, and validation messages for all six collections,
 along with the policy and unknown-resource errors and the filter parsing.
 The filter tests follow the [Neutron tempest tag filter cases].
+Port creation tests check inline tags through creation, detail, tag reads,
+and list filters, along with validation and failed-request allocation state.
 
 [Neutron tag controller]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/extensions/tagging.py#L206-L365
 [Neutron tag plugin]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/services/tag/tag_plugin.py#L46-L145
@@ -166,3 +203,6 @@ The filter tests follow the [Neutron tempest tag filter cases].
 [Neutron tempest tag filter cases]: https://github.com/openstack/neutron-tempest-plugin/blob/fb16056011dd71d4d0e768e9f61fc7aa2f4317c0/neutron_tempest_plugin/api/admin/test_tag.py#L256-L295
 [Neutron additive tag requests]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/extensions/tagging.py#L228-L267
 [Neutron additive tag storage]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/services/tag/tag_plugin.py#L76-L90
+[Neutron port tag attribute]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/extensions/tagging.py#L71-L77
+[Neutron port tag creation]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/plugins/ml2/extensions/tag_ports_during_bulk_creation.py#L51-L58
+[Neutron attribute validation]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/attributes.py#L229-L238

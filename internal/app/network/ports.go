@@ -19,6 +19,16 @@ var (
 	ErrPortIPAlreadyAllocated  = domain.ErrPortIPAlreadyAllocated
 )
 
+type PortCreate struct {
+	Name           string
+	AdminDown      bool
+	SubnetID       *string
+	Address        *netip.Addr
+	SecurityGroups *[]string
+	Security       PortSecurity
+	Tags           []string
+}
+
 func (s *Service) CreatePort(
 	projectID, networkID, name string,
 	adminDown bool,
@@ -57,6 +67,16 @@ func (s *Service) CreatePortWithSecurity(
 	securityGroups *[]string,
 	security PortSecurity,
 ) (domain.Port, error) {
+	return s.CreatePortWithRequest(projectID, networkID, PortCreate{
+		Name: name, AdminDown: adminDown, SubnetID: subnetID, Address: address,
+		SecurityGroups: securityGroups, Security: security,
+	})
+}
+
+func (s *Service) CreatePortWithRequest(
+	projectID, networkID string,
+	request PortCreate,
+) (domain.Port, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -65,12 +85,13 @@ func (s *Service) CreatePortWithSecurity(
 		return domain.Port{}, ErrNetworkNotFound
 	}
 	enabled := !network.PortSecurityDisabled
-	if security.Enabled != nil {
-		enabled = *security.Enabled
+	if request.Security.Enabled != nil {
+		enabled = *request.Security.Enabled
 	}
-	if err := checkCreatePortSecurity(enabled, security, securityGroups); err != nil {
+	if err := checkCreatePortSecurity(enabled, request.Security, request.SecurityGroups); err != nil {
 		return domain.Port{}, err
 	}
+	securityGroups := request.SecurityGroups
 	if !enabled && securityGroups == nil {
 		securityGroups = &[]string{}
 	}
@@ -78,7 +99,7 @@ func (s *Service) CreatePortWithSecurity(
 	if err != nil {
 		return domain.Port{}, err
 	}
-	subnet, err := s.selectPortSubnet(network, subnetID, address)
+	subnet, err := s.selectPortSubnet(network, request.SubnetID, request.Address)
 	if err != nil {
 		return domain.Port{}, err
 	}
@@ -93,24 +114,25 @@ func (s *Service) CreatePortWithSecurity(
 			usedIPs[port.FixedIP] = true
 		}
 	}
-	fixedIP, err := selectPortAddress(subnet, address, usedIPs)
+	fixedIP, err := selectPortAddress(subnet, request.Address, usedIPs)
 	if err != nil {
 		return domain.Port{}, err
 	}
 	var pairs []domain.AddressPair
-	if security.AllowedAddressPairs != nil {
-		pairs = *security.AllowedAddressPairs
+	if request.Security.AllowedAddressPairs != nil {
+		pairs = *request.Security.AllowedAddressPairs
 	}
 	return s.createPort(domain.Port{
 		NetworkID:            networkID,
 		ProjectID:            network.ProjectID,
-		Name:                 name,
+		Name:                 request.Name,
 		SubnetID:             subnet.ID,
 		FixedIP:              fixedIP,
-		AdminDown:            adminDown,
+		AdminDown:            request.AdminDown,
 		SecurityGroups:       groupIDs,
 		PortSecurityDisabled: !enabled,
 		AllowedAddressPairs:  pairs,
+		Tags:                 normalizeTags(request.Tags),
 	}, usedMACs)
 }
 

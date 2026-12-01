@@ -184,9 +184,17 @@ func parseTagsBody(data []byte) (map[string]json.RawMessage, []string, error) {
 	if !ok {
 		return nil, nil, invalidBody
 	}
+	tags, err := parseTagList(value)
+	if err != nil {
+		return nil, nil, err
+	}
+	return body, tags, nil
+}
+
+func parseTagList(value json.RawMessage) ([]string, error) {
 	var items []json.RawMessage
 	if err := json.Unmarshal(value, &items); err != nil || items == nil {
-		return nil, nil, fmt.Errorf("'%s' is not a list", pythonText(value))
+		return nil, fmt.Errorf("'%s' is not a list", pythonText(value))
 	}
 	var duplicates []string
 	seen := make(map[string]bool, len(items))
@@ -198,18 +206,18 @@ func parseTagsBody(data []byte) (map[string]json.RawMessage, []string, error) {
 		seen[key] = true
 	}
 	if len(duplicates) > 0 {
-		return nil, nil, fmt.Errorf("Duplicate items in the list: '%s'", strings.Join(duplicates, ", "))
+		return nil, fmt.Errorf("Duplicate items in the list: '%s'", strings.Join(duplicates, ", "))
 	}
 	tags := make([]string, len(items))
 	for i, item := range items {
 		if json.Unmarshal(item, &tags[i]) != nil || string(item) == "null" {
-			return nil, nil, fmt.Errorf("'%s' is not a valid string", pythonText(item))
+			return nil, fmt.Errorf("'%s' is not a valid string", pythonText(item))
 		}
 		if utf8.RuneCountInString(tags[i]) > maxTagLength {
-			return nil, nil, fmt.Errorf("'%s' exceeds maximum length of %d", tags[i], maxTagLength)
+			return nil, fmt.Errorf("'%s' exceeds maximum length of %d", tags[i], maxTagLength)
 		}
 	}
-	return body, tags, nil
+	return tags, nil
 }
 
 func describeTags(tags []string) []string {

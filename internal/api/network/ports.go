@@ -95,10 +95,11 @@ func (h handler) createPort(w http.ResponseWriter, r *http.Request, projectID st
 	if params.fixedIP.IsValid() {
 		address = &params.fixedIP
 	}
-	port, err := h.service.CreatePortWithSecurity(
-		projectID, params.networkID, params.name, !params.adminStateUp,
-		params.subnetID, address, params.securityGroups, params.security,
-	)
+	port, err := h.service.CreatePortWithRequest(projectID, params.networkID, app.PortCreate{
+		Name: params.name, AdminDown: !params.adminStateUp,
+		SubnetID: params.subnetID, Address: address,
+		SecurityGroups: params.securityGroups, Security: params.security, Tags: params.tags,
+	})
 	switch {
 	case errors.Is(err, app.ErrNetworkNotFound):
 		writeNetworkNotFound(w, params.networkID)
@@ -134,7 +135,10 @@ func writePortFieldError(w http.ResponseWriter, err error) bool {
 }
 
 func writePortRequestError(w http.ResponseWriter, err error) {
+	var tagsErr portTagsError
 	switch {
+	case errors.As(err, &tagsErr):
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", tagsErr.Error())
 	case errors.Is(err, errInvalidAddressPairs):
 		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
 	case errors.Is(err, errAddressPairsExhausted):

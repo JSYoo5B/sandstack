@@ -92,6 +92,13 @@ var implementedExtensions = []extension{
 		description: "Indicates if the security group is stateful or not",
 		updated:     "2019-11-26T09:00:00-00:00",
 	},
+	{
+		name: "Tag support for resources with standard attribute: " +
+			"network, subnet, port, router, security_group, floatingip",
+		alias:       "standard-attr-tag",
+		description: "Enables to set tag on resources with standard attribute.",
+		updated:     "2017-01-01T00:00:00-00:00",
+	},
 }
 
 type extensionBody struct {
