@@ -22,21 +22,22 @@ const volumeIDAttempts = 8
 var volumeIDPattern = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 
 type Service struct {
-	mu                 sync.RWMutex
-	seed               domain.Volume
-	now                func() time.Time
-	newID              func() string
-	images             imageLookup
-	uploads            imageUploads
-	volumes            map[string]domain.Volume
-	snapshots          map[string]domain.Snapshot
-	backups            map[string]domain.Backup
-	transfers          map[string]domain.Transfer
-	newAuthKey         func() string
-	attachmentVolumes  map[string]string
-	extensions         map[string]int
-	unavailableDetails sync.Map
-	staleDetails       map[string]domain.Volume
+	mu                         sync.RWMutex
+	seed                       domain.Volume
+	now                        func() time.Time
+	newID                      func() string
+	images                     imageLookup
+	uploads                    imageUploads
+	volumes                    map[string]domain.Volume
+	snapshots                  map[string]domain.Snapshot
+	backups                    map[string]domain.Backup
+	transfers                  map[string]domain.Transfer
+	newAuthKey                 func() string
+	attachmentVolumes          map[string]string
+	extensions                 map[string]int
+	unavailableDetails         sync.Map
+	staleDetails               map[string]domain.Volume
+	unavailableSnapshotDetails map[string]struct{}
 }
 
 // New takes a seeded volume and a non-nil clock. The generator supplies
@@ -233,6 +234,7 @@ func (s *Service) Reset() {
 	s.extensions = make(map[string]int)
 	s.unavailableDetails.Clear()
 	s.staleDetails = make(map[string]domain.Volume)
+	s.unavailableSnapshotDetails = make(map[string]struct{})
 	if s.seed.Attachment.ID != "" {
 		s.attachmentVolumes[s.seed.Attachment.ID] = s.seed.ID
 	}

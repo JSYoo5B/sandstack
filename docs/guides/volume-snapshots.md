@@ -130,6 +130,41 @@ supports only the query keys listed here; repeated or unsupported keys and
 malformed values return `400`. See the [Cinder collection links] and
 [Gophercloud snapshot list options].
 
+## Fail the next snapshot detail read
+
+Send `PUT` to
+`/_sandstack/volume/snapshots/{snapshot_id}/unavailable-detail` with
+`X-SandStack-Admin-Token`. The control returns `204` and schedules one
+failure for that snapshot. Repeating `PUT` keeps one failure scheduled.
+The next authorized `snapshots.Get` returns `503` with the Cinder
+`serviceUnavailable` fault, code `503`, and message
+`Snapshot details are temporarily unavailable.`. See [Cinder WSGI fault].
+
+Retry with the same Gophercloud client to read the current snapshot.
+For a poller scenario, arm the failure while the snapshot is `creating`,
+complete its creation, then observe one `503` followed by `available`
+and `100%` progress. Arming and consuming the failure do not change
+snapshot fields or timestamps.
+
+Basic and detailed lists, dedicated metadata reads, updates, completion
+controls, and snapshot-backed volume creation leave the failure pending.
+An invalid token returns `401`, an unscoped token returns `403`, and a
+different project's token receives `404` before consuming the failure.
+Volume detail failures and snapshot detail failures are independent.
+
+Send `DELETE` to the control URL to cancel the pending failure with `204`.
+Both control methods return `404` for a missing snapshot and `401` for
+missing or invalid administrator credentials. Successful snapshot deletion
+and [sandbox reset](reset.md) clear pending failures. A successful volume
+transfer keeps failures on its transferred snapshots: the former owner gets
+`404`, and the new owner's first authorized detail read consumes the failure.
+
+This is a SandStack response control. Its normal detail fields and generic
+Cinder fault envelope follow Cinder
+`60299d2ecc26cf864bb13a51f10cf3944fd549a0`, verified as the latest upstream
+commit when this scenario was added, at microversion `3.0`. See
+[Cinder snapshot show controller] and [Cinder snapshot project lookup].
+
 ## Update a snapshot name or description
 
 Send `PUT /snapshots/{snapshot_id}` on the project endpoint with a
@@ -214,6 +249,11 @@ Gophercloud into snapshot-backed volume creation. Raw HTTP checks assert
 the base fields, extension omission, basic pagination links, filters,
 empty arrays, authentication, and project isolation. These tests run against
 SandStack; no reference OpenStack deployment was observed for this flow.
+Snapshot outage tests use Gophercloud to observe creation progress across
+one failed detail read and verify that lists, metadata, and restored volume
+creation leave it pending. HTTP checks cover the fault body, authorization,
+control operations, and reset. Application tests cover concurrent consumption,
+deletion, and ownership transfer.
 
 [Cinder pagination parameters]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/api/common.py#L63-L116
 [Cinder collection links]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/api/common.py#L297-L340
@@ -242,5 +282,8 @@ SandStack; no reference OpenStack deployment was observed for this flow.
 [Cinder snapshot detail extensions]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/api/contrib/extended_snapshot_attributes.py#L22-L43
 [Cinder snapshot list query]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/db/api.py#L4023-L4082
 [Cinder snapshot exact filters]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/db/api.py#L3917-L3929
+[Cinder snapshot show controller]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/api/v3/snapshots.py#L57-L65
+[Cinder snapshot project lookup]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/db/api.py#L3782-L3801
+[Cinder WSGI fault]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/api/openstack/wsgi.py#L1310-L1340
 [Gophercloud snapshot list options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/snapshots/requests.go#L72-L130
 [delete snapshot reference]: https://docs.openstack.org/api-ref/block-storage/v3/#delete-a-snapshot

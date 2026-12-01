@@ -140,8 +140,10 @@ func (h handler) listSnapshots(detailed bool) projectHandler {
 }
 
 func (h handler) showSnapshot(w http.ResponseWriter, r *http.Request, projectID string) {
-	snapshot, err := h.service.GetSnapshot(projectID, chi.URLParam(r, "snapshotID"))
+	snapshot, err := h.service.GetSnapshotDetail(projectID, chi.URLParam(r, "snapshotID"))
 	switch {
+	case errors.Is(err, app.ErrSnapshotDetailUnavailable):
+		writeFault(w, http.StatusServiceUnavailable, "serviceUnavailable", "Snapshot details are temporarily unavailable.")
 	case errors.Is(err, app.ErrSnapshotNotFound):
 		writeFault(w, http.StatusNotFound, "itemNotFound", "The snapshot could not be found.")
 	case err != nil:

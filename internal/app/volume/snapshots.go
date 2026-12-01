@@ -188,6 +188,7 @@ func (s *Service) DeleteSnapshot(projectID, snapshotID string) error {
 		return ErrSnapshotStateConflict
 	}
 	delete(s.snapshots, snapshotID)
+	delete(s.unavailableSnapshotDetails, snapshotID)
 	return nil
 }
 

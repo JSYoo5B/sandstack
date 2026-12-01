@@ -11,6 +11,9 @@ import (
 
 func registerSnapshotControls(router chi.Router, service *appvolume.Service) {
 	const snapshotPath = "/volume/snapshots/{snapshotID}"
+	registerFixtureControl(
+		router, "/volume/snapshots/{resourceID}/unavailable-detail", "Snapshot not found", service.SetSnapshotUnavailableDetail,
+	)
 	finish := func(failed bool) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			err := service.FinishSnapshotCreation(chi.URLParam(r, "snapshotID"), failed)
