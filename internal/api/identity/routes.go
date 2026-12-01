@@ -46,7 +46,10 @@ func Register(
 	domainPath := identityPath + "/domains/{domainID}"
 	router.Get(domainPath, h.getDomain)
 	router.Head(domainPath, h.getDomain)
-	userProjectsPath := identityPath + "/users/{userID}/projects"
+	userPath := identityPath + "/users/{userID}"
+	router.Get(userPath, h.getUser)
+	router.Head(userPath, h.getUser)
+	userProjectsPath := userPath + "/projects"
 	router.Get(userProjectsPath, h.listUserProjects)
 	router.Head(userProjectsPath, h.listUserProjects)
 	credentialsPath := identityPath + "/users/{userID}/application_credentials"
