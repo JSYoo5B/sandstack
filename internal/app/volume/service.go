@@ -36,6 +36,7 @@ type Service struct {
 	attachmentVolumes  map[string]string
 	extensions         map[string]int
 	unavailableDetails sync.Map
+	staleDetails       map[string]domain.Volume
 }
 
 // New takes a seeded volume and a non-nil clock. The generator supplies
@@ -64,6 +65,9 @@ func (s *Service) Get(projectID, volumeID string) (domain.Volume, error) {
 	// Consume one failure while the read lock keeps the volume identity stable.
 	if _, unavailable := s.unavailableDetails.LoadAndDelete(volumeID); unavailable {
 		return domain.Volume{}, ErrDetailUnavailable
+	}
+	if frozen, exists := s.staleDetails[volumeID]; exists {
+		return cloneVolume(frozen), nil
 	}
 	return cloneVolume(volume), nil
 }
@@ -142,6 +146,7 @@ func (s *Service) Delete(projectID, volumeID string) error {
 	}
 	delete(s.volumes, volumeID)
 	s.unavailableDetails.Delete(volumeID)
+	delete(s.staleDetails, volumeID)
 	return nil
 }
 
@@ -227,6 +232,7 @@ func (s *Service) Reset() {
 	s.attachmentVolumes = make(map[string]string)
 	s.extensions = make(map[string]int)
 	s.unavailableDetails.Clear()
+	s.staleDetails = make(map[string]domain.Volume)
 	if s.seed.Attachment.ID != "" {
 		s.attachmentVolumes[s.seed.Attachment.ID] = s.seed.ID
 	}

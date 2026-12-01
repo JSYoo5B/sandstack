@@ -168,6 +168,7 @@ func (s *Service) AcceptTransfer(projectID, userID, transferID, authKey string) 
 	volume.ProjectID = projectID
 	volume.UserID = userID
 	s.updateState(volume, domain.StateAvailable)
+	delete(s.staleDetails, volume.ID)
 	delete(s.transfers, transferID)
 	return withoutAuthKey(transfer), nil
 }

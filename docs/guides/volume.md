@@ -336,13 +336,50 @@ with `X-SandStack-Admin-Token` to schedule one failure for that volume.
 The control returns `204`. The next authorized `GET /volumes/{volume_id}`
 for the selected volume returns `503` with a `serviceUnavailable` error.
 Retry `volumes.Get` with the same project token to read the volume's
-current state. See the [Cinder WSGI fault mapping].
+current state, or its retained snapshot when the stale-detail control below
+is enabled. See the [Cinder WSGI fault mapping].
 
 Detailed lists, detail reads of other volumes, and rejected requests
 leave the failure pending. Repeating `PUT` before a failure is consumed
 keeps one failure scheduled. Send `DELETE` to the same control with the
 admin token for a `204` and cancel the pending failure. A [sandbox reset]
 also clears pending failures.
+
+## Retain an earlier volume detail response
+
+Send `PUT` to `/_sandstack/volume/volumes/{volume_id}/stale-detail`
+with `X-SandStack-Admin-Token`. The control returns `204` and captures
+the current volume values. Later authorized `volumes.Get` calls return
+that snapshot. Repeating `PUT` keeps the first capture, even after the live
+volume changes. Send `DELETE` to the same URL to resume live detail reads.
+Both methods return `404` for an unknown volume. A missing or invalid
+administrator token returns `401`.
+
+For example, read an available volume, retain its detail, then enable the
+[volume fault](#inject-and-clear-a-volume-fault). The same Gophercloud
+client still reads `available` through `volumes.Get`, while a detailed
+list filtered by `error` includes the current volume. Cancel the retained
+snapshot and the next detail read shows `error` as well.
+
+The snapshot includes status, capacity, timestamps, metadata, and attachment
+fields. Detailed lists, dedicated metadata reads, mutations, and Nova's
+internal volume lookup continue to use live values. The snapshot does not
+block provisioning, extension, attachment, or deletion. A caller without
+ownership receives `404` before the snapshot or pending detail failure is
+used. When both detail controls are enabled, one authorized read returns
+`503`, then subsequent reads return the retained snapshot.
+
+Deletion, a successful ownership transfer, and [sandbox reset] clear the
+snapshot. After a transfer, only the new owner can read the volume, and its
+response carries the new owner's project fields and links.
+A pending one-shot detail failure remains on the volume and is consumed by
+the next authorized read, including a read by its new owner.
+
+This is a SandStack test control. Its underlying Cinder v3.0 detail and
+detailed-list fields follow Cinder
+`60299d2ecc26cf864bb13a51f10cf3944fd549a0`, verified as the latest upstream
+commit when the scenario was added. See [Cinder detail and list controller],
+[Cinder volume detail view], and [Cinder volume ownership].
 
 ## Verification
 
@@ -357,6 +394,11 @@ Detailed list tests exercise Gophercloud filters after volume updates and
 check empty results and invalid queries over HTTP.
 The transient detail outage test checks the Cinder `503` response and
 reads the live volume on retry through Gophercloud.
+The stale-detail tests compare a baseline with retained detail and live
+lists through Gophercloud, and check metadata independence, one-shot failure
+ordering, cancellation, ownership transfer, and reset. Application tests
+also check detached map values and cleanup when an ID is reused. No
+reference OpenStack deployment was observed for this control scenario.
 
 [Cinder project filter]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/db/api.py#L331-L370
 [Cinder volume lookup]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/db/api.py#L2377-L2395
@@ -393,7 +435,10 @@ reads the live volume on retry through Gophercloud.
 [merge volume metadata reference]: https://docs.openstack.org/api-ref/block-storage/v3/#create-a-volumes-metadata
 [delete volume reference]: https://docs.openstack.org/api-ref/block-storage/v3/#delete-a-volume
 [volume details reference]: https://docs.openstack.org/api-ref/block-storage/v3/#show-a-volume-s-details
-[Cinder WSGI fault mapping]: https://github.com/openstack/cinder/blob/master/cinder/api/openstack/wsgi.py#L1203-L1228
+[Cinder WSGI fault mapping]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/api/openstack/wsgi.py#L1310-L1340
+[Cinder detail and list controller]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/api/v3/volumes.py#L97-L221
+[Cinder volume detail view]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/api/v3/views/volumes.py#L106-L162
+[Cinder volume ownership]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/volume/api.py#L598-L612
 [sandbox reset]: reset.md
 [extend volume reference]: https://docs.openstack.org/api-ref/block-storage/v3/#extend-a-volume-size
 [Cinder extension completion]: https://github.com/openstack/cinder/blob/master/cinder/volume/manager.py#L2751-L2784
