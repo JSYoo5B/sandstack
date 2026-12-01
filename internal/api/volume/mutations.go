@@ -6,8 +6,6 @@ import (
 	"mime"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
-
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 )
 
@@ -87,7 +85,7 @@ func (h handler) deleteVolume(w http.ResponseWriter, r *http.Request, projectID 
 		return
 	}
 
-	err := h.service.Delete(projectID, chi.URLParam(r, "volumeID"))
+	err := h.service.Delete(projectID, pathParam(r, "volumeID"))
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):
 		writeFault(w, http.StatusNotFound, "itemNotFound", "The volume could not be found.")

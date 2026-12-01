@@ -7,8 +7,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/go-chi/chi/v5"
-
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
@@ -156,7 +154,7 @@ func (h handler) listVolumes(w http.ResponseWriter, r *http.Request, projectID s
 }
 
 func (h handler) showVolume(w http.ResponseWriter, r *http.Request, projectID string) {
-	volume, err := h.service.Get(projectID, chi.URLParam(r, "volumeID"))
+	volume, err := h.service.Get(projectID, pathParam(r, "volumeID"))
 	if errors.Is(err, app.ErrDetailUnavailable) {
 		writeFault(w, http.StatusServiceUnavailable, "serviceUnavailable", "Volume details are temporarily unavailable.")
 		return

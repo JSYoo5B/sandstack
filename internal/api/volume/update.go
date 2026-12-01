@@ -7,8 +7,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/go-chi/chi/v5"
-
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
@@ -24,7 +22,7 @@ func (h handler) updateVolume(w http.ResponseWriter, r *http.Request, projectID 
 		return
 	}
 
-	volume, err := h.service.Update(projectID, chi.URLParam(r, "volumeID"), changes)
+	volume, err := h.service.Update(projectID, pathParam(r, "volumeID"), changes)
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):
 		writeFault(w, http.StatusNotFound, "itemNotFound", "The volume could not be found.")

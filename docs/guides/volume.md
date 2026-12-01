@@ -10,6 +10,12 @@ Use `volumes.List` for `GET /volumes/detail` and `volumes.Get` for
 The sandbox starts with an unattached `fixture-volume` of 1 GiB and uses
 baseline Cinder v3 metadata.
 
+Volume detail, name/description update, and deletion decode the volume ID
+in the URL once. An equivalent encoded UUID targets the same volume;
+double-encoded text keeps its literal percent sequence and returns `404`.
+Names and descriptions in JSON remain literal. Detail links use the
+canonical volume ID. See [URI equivalence] and [URI decoding].
+
 ## Projects
 
 Every volume, snapshot, backup, and transfer belongs to the project that
@@ -120,6 +126,9 @@ dependent snapshots are removed. Backups do not block deletion. The
 response is `202` with an empty body and the volume is absent from
 subsequent reads. Reset discards created volumes and restores the
 initial fixture.
+
+See the [Cinder volume delete controller] and [Cinder volume delete checks]
+for the response and rejection rules.
 
 ## Update a volume name or description
 
@@ -400,7 +409,19 @@ ordering, cancellation, ownership transfer, and reset. Application tests
 also check detached map values and cleanup when an ID is reused. No
 reference OpenStack deployment was observed for this control scenario.
 
+Encoded-volume path regressions exercise detail, update, and deletion
+through Gophercloud and raw HTTP. They check canonical identity and
+links, literal name and description values, attachment and deletion
+guards, authorization, double encoding, and detail fault controls. These
+checks follow Cinder `e0d047d05006cf2b9e14dc6ce782a58f3bd553f1`, verified
+as the latest upstream commit when added. They run against SandStack
+without a reference OpenStack deployment.
+
 [Cinder project filter]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/db/api.py#L331-L370
+[URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
+[URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
+[Cinder volume delete controller]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/v3/volumes.py#L68-L95
+[Cinder volume delete checks]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/volume/api.py#L417-L518
 [Cinder volume lookup]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/db/api.py#L2377-L2395
 [Cinder snapshot lookup]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/db/api.py#L3783-L3797
 [Cinder backup lookup]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/db/api.py#L6368-L6390
@@ -416,8 +437,8 @@ reference OpenStack deployment was observed for this control scenario.
 [Cinder collection links]: https://github.com/openstack/cinder/blob/master/cinder/api/common.py#L270-L323
 [Gophercloud volume list options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/volumes/requests.go#L220-L253
 [update volume reference]: https://docs.openstack.org/api-ref/block-storage/v3/#update-a-volume
-[Cinder volume update schema]: https://github.com/openstack/cinder/blob/master/cinder/api/schemas/volumes.py#L82-L110
-[Cinder volume update controller]: https://github.com/openstack/cinder/blob/master/cinder/api/v3/volumes.py#L438-L460
+[Cinder volume update schema]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/schemas/volumes.py#L86-L115
+[Cinder volume update controller]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/v3/volumes.py#L478-L513
 [Gophercloud volume update options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/volumes/requests.go#L285-L307
 [Cinder bootable action]: https://github.com/openstack/cinder/blob/10.0.0/cinder/api/contrib/volume_actions.py#L333-L357
 [Cinder bootable schema]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/schemas/volume_actions.py#L145-L159
@@ -435,10 +456,10 @@ reference OpenStack deployment was observed for this control scenario.
 [merge volume metadata reference]: https://docs.openstack.org/api-ref/block-storage/v3/#create-a-volumes-metadata
 [delete volume reference]: https://docs.openstack.org/api-ref/block-storage/v3/#delete-a-volume
 [volume details reference]: https://docs.openstack.org/api-ref/block-storage/v3/#show-a-volume-s-details
-[Cinder WSGI fault mapping]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/api/openstack/wsgi.py#L1310-L1340
-[Cinder detail and list controller]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/api/v3/volumes.py#L97-L221
+[Cinder WSGI fault mapping]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/openstack/wsgi.py#L1310-L1340
+[Cinder detail and list controller]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/v3/volumes.py#L97-L221
 [Cinder volume detail view]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/api/v3/views/volumes.py#L106-L162
-[Cinder volume ownership]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/volume/api.py#L598-L612
+[Cinder volume ownership]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/volume/api.py#L598-L612
 [sandbox reset]: reset.md
 [extend volume reference]: https://docs.openstack.org/api-ref/block-storage/v3/#extend-a-volume-size
 [Cinder extension completion]: https://github.com/openstack/cinder/blob/master/cinder/volume/manager.py#L2751-L2784
