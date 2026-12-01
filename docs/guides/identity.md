@@ -33,7 +33,7 @@ project IDs are 32 hexadecimal digits derived from the names, so they stay
 the same across restarts. This configuration is interim, as described in
 [ADR 0010](../decisions/0010-interim-fixture-projects.md).
 
-A fixture user authenticates only with its own project scope. Scoping to
+A fixture user authenticates unscoped or with its own project scope. Scoping to
 another fixture's project with a correct password returns `401` with the
 message `The request you have made requires authentication.`, which is the
 error Keystone returns when it cannot mint a project-scoped token for a user
@@ -84,8 +84,8 @@ the server is running.
 
 | Request | Behavior |
 | --- | --- |
-| `POST /identity/v3/auth/tokens` | Project-scoped password or token authentication, or application credential authentication for any fixture user. A user or project can be selected by ID or by name with a domain. Success returns `201` and `X-Subject-Token`. Wrong passwords and another fixture's project return `401`. The `nocatalog` parameter omits the catalog. See [Token proof authentication](identity-token-auth.md). |
-| `GET /identity/v3/auth/catalog` | Returns the public endpoints of the implemented services in `RegionOne` for a valid `X-Auth-Token`, with project-specific endpoints for the token's project. Missing, expired, and invalidated tokens receive `401`. |
+| `POST /identity/v3/auth/tokens` | Password, token proof, or application credential authentication for any fixture user. Success returns `201` and `X-Subject-Token`. Password and token proof support project scope or [unscoped discovery](identity-unscoped.md). Wrong passwords and another fixture's project return `401`. The `nocatalog` parameter omits the catalog. See [Token proof authentication](identity-token-auth.md). |
+| `GET /identity/v3/auth/catalog` | Returns the public endpoints of the implemented services in `RegionOne` for a valid project-scoped `X-Auth-Token`, with project-specific endpoints for the token's project. Unscoped tokens receive `403`. Missing, expired, and invalidated tokens receive `401`. |
 | `HEAD /identity/v3/auth/catalog` | Returns the catalog request status and headers with an empty body. |
 | `GET /identity/v3/auth/projects` | Lists the projects the token's user has a role on, which is that fixture's own project. See [Project discovery](#project-discovery). |
 | `GET /identity/v3/users/{user_id}/projects` | Lists the token user's own projects with the `domain_id`, `enabled`, and `name` filters. Any other user ID returns `403`. See [Project discovery](#project-discovery). |
@@ -100,8 +100,9 @@ the server is running.
 | `POST /_sandstack/identity/invalidate-tokens` | Requires `X-SandStack-Admin-Token`. Invalidates all tokens issued by that server, for every fixture, and returns `204`. Application credentials remain. Fresh authentication issues a usable token. |
 | `POST /_sandstack/identity/invalidate-token` | Requires `X-SandStack-Admin-Token` and one nonempty `X-Subject-Token` header. Invalidates the selected token and returns `204`, including when the token is already absent. |
 
-Use a versioned Identity URL. Configured fixtures authenticate for their own
-project scope.
+Use a versioned Identity URL. Each fixture has membership in its own project.
+Use [unscoped discovery](identity-unscoped.md) to find that project before
+requesting its scope.
 
 After a successful catalog read, invalidate the sandbox's tokens to exercise
 the client's recovery path.

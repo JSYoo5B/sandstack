@@ -165,6 +165,14 @@ the Neutron zones and to create networks and routers with zone hints.
 Use the [extension guide](network-extensions.md) to list the Neutron
 extensions SandStack implements and to read one by alias.
 
+### Discover external resources before choosing a project
+
+A valid [unscoped Identity token](identity-unscoped.md#resource-api-scope)
+can list and read external networks and subnets, read their tags, and
+discover extensions through a known Networking endpoint. Lists include
+external resources only. Private network/subnet details return `404`.
+Writes and other read routes, including ports, require project scope.
+
 ### Attach and remove an IPv4 router interface
 
 Use the [router interface guide](network-routers.md#attach-and-remove-an-ipv4-router-interface)

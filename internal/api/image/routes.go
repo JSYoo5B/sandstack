@@ -2,10 +2,12 @@ package image
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 
+	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 	app "github.com/JSYoo5B/sandstack/internal/app/image"
 )
 
@@ -66,6 +68,10 @@ func (h handler) withProject(next func(http.ResponseWriter, *http.Request, strin
 			return
 		}
 		projectID, err := h.projectForToken(tokens[0])
+		if errors.Is(err, appidentity.ErrProjectScopeRequired) {
+			http.Error(w, "A project-scoped token is required.", http.StatusForbidden)
+			return
+		}
 		if err != nil || projectID == "" {
 			writeUnauthorized(w)
 			return

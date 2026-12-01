@@ -35,6 +35,7 @@ type Token struct {
 	ID           string
 	AuditID      string
 	AuditChainID string
+	Unscoped     bool
 	IssuedAt     time.Time
 	ExpiresAt    time.Time
 	Fixture      Fixture
@@ -49,6 +50,7 @@ type TokenRecord struct {
 	ID           string
 	AuditID      string
 	AuditChainID string
+	Unscoped     bool
 	IssuedAt     time.Time
 	ExpiresAt    time.Time
 	UserID       string

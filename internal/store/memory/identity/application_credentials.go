@@ -26,7 +26,7 @@ func (a *ApplicationCredentials) Add(credential domain.ApplicationCredential) bo
 	}) {
 		return false
 	}
-	a.credentials = append(a.credentials, credential)
+	a.credentials = append(a.credentials, credential.Clone())
 	return true
 }
 
@@ -38,7 +38,7 @@ func (a *ApplicationCredentials) Get(id string) (domain.ApplicationCredential, b
 	if i < 0 {
 		return domain.ApplicationCredential{}, false
 	}
-	return a.credentials[i], true
+	return a.credentials[i].Clone(), true
 }
 
 func (a *ApplicationCredentials) List(userID, name string) []domain.ApplicationCredential {
@@ -48,7 +48,7 @@ func (a *ApplicationCredentials) List(userID, name string) []domain.ApplicationC
 	var matches []domain.ApplicationCredential
 	for _, credential := range a.credentials {
 		if credential.UserID == userID && (name == "" || credential.Name == name) {
-			matches = append(matches, credential)
+			matches = append(matches, credential.Clone())
 		}
 	}
 	return matches

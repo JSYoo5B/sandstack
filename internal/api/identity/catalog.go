@@ -72,6 +72,10 @@ func (h handler) getCatalog(w http.ResponseWriter, r *http.Request) {
 	}
 	projectID, err := h.service.ProjectForToken(tokens[0])
 	if err != nil {
+		if errors.Is(err, appidentity.ErrProjectScopeRequired) {
+			h.writeError(w, r, http.StatusForbidden, "A project-scoped token is required to produce a service catalog.")
+			return
+		}
 		if errors.Is(err, appidentity.ErrInvalidToken) {
 			h.writeError(w, r, http.StatusUnauthorized, "A valid authentication token is required.")
 			return

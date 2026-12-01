@@ -2,10 +2,12 @@ package volume
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 
+	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 )
 
@@ -87,6 +89,10 @@ func (h handler) withProject(next projectHandler) http.HandlerFunc {
 			return
 		}
 		projectID, err := h.projectForToken(tokens[0])
+		if errors.Is(err, appidentity.ErrProjectScopeRequired) {
+			writeFault(w, http.StatusForbidden, "forbidden", "A project-scoped token is required.")
+			return
+		}
 		if err != nil || projectID == "" {
 			writeUnauthorized(w)
 			return

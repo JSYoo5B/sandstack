@@ -12,9 +12,14 @@ func (s *Service) AuthenticateToken(auth domain.TokenAuth) (domain.Token, error)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	project, found := s.project(auth.Project)
-	if !found {
-		return domain.Token{}, ErrNoProjectAccess
+	unscoped := auth.Project == (domain.Selector{})
+	var project domain.Project
+	if !unscoped {
+		var found bool
+		project, found = s.project(auth.Project)
+		if !found {
+			return domain.Token{}, ErrNoProjectAccess
+		}
 	}
 	proof, err := s.subjectToken(auth.ID, false)
 	if err != nil {
@@ -23,8 +28,9 @@ func (s *Service) AuthenticateToken(auth domain.TokenAuth) (domain.Token, error)
 	if proof.ApplicationCredential != nil {
 		return domain.Token{}, ErrDelegatedToken
 	}
-	if project.ID != proof.Fixture.Project.ID {
+	owner, _ := s.accountForUserID(proof.Fixture.User.ID)
+	if !unscoped && project.ID != owner.fixture.Project.ID {
 		return domain.Token{}, ErrNoProjectAccess
 	}
-	return s.issue(proof.Fixture, nil, &proof)
+	return s.issue(owner.fixture, nil, &proof, unscoped)
 }

@@ -230,7 +230,7 @@ func TestKeystoneScopedTokenProofErrors(t *testing.T) {
 		})
 	}
 	for _, invalid := range []struct{ name, body string }{
-		{"missing scope", fmt.Sprintf(`{"auth":{"identity":{"methods":["token"],"token":{"id":%q}}}}`, parent.Token())},
+		{"empty scope", fmt.Sprintf(`{"auth":{"identity":{"methods":["token"],"token":{"id":%q}},"scope":{}}}`, parent.Token())},
 		{"missing token", fmt.Sprintf(`{"auth":{"identity":{"methods":["token"]},"scope":{"project":{"id":%q}}}}`, projectID)},
 		{"missing proof ID", fmt.Sprintf(`{"auth":{"identity":{"methods":["token"],"token":{}},"scope":{"project":{"id":%q}}}}`, projectID)},
 		{"null proof", bodyFor(`null`, projectID)},
@@ -244,7 +244,7 @@ func TestKeystoneScopedTokenProofErrors(t *testing.T) {
 			assert.Equal(t, http.StatusBadRequest, status, "%s", body)
 			assertWireError(t, body, http.StatusBadRequest)
 			assert.JSONEq(t, `{"error":{"code":400,"title":"Bad Request",`+
-				`"message":"Expected a project-scoped password, token, or application credential authentication request."}}`, string(body))
+				`"message":"Expected a password, token, or application credential authentication request."}}`, string(body))
 			assert.Empty(t, headers.Get("X-Subject-Token"))
 			assert.NotContains(t, string(body), parent.Token())
 		})

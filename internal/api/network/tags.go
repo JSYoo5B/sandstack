@@ -36,11 +36,15 @@ var tagResources = []tagResource{
 func (h handler) registerTags(router chi.Router) {
 	for _, resource := range tagResources {
 		tags := Path + resource.path + "/{resourceID}/tags"
-		router.Get(tags, h.withProject(withEmptyQuery(h.listTags(resource))))
+		readAccess := h.withProject
+		if resource.kind == app.TagNetwork || resource.kind == app.TagSubnet {
+			readAccess = h.withIdentity
+		}
+		router.Get(tags, readAccess(withEmptyQuery(h.listTags(resource))))
 		router.Post(tags, h.withProject(withEmptyQuery(h.addTags(resource))))
 		router.Put(tags, h.withProject(withEmptyQuery(h.replaceTags(resource))))
 		router.Delete(tags, h.withProject(withEmptyQuery(h.clearTags(resource))))
-		router.Get(tags+"/{tag}", h.withProject(withEmptyQuery(h.checkTag(resource))))
+		router.Get(tags+"/{tag}", readAccess(withEmptyQuery(h.checkTag(resource))))
 		router.Put(tags+"/{tag}", h.withProject(withEmptyQuery(h.addTag(resource))))
 		router.Delete(tags+"/{tag}", h.withProject(withEmptyQuery(h.removeTag(resource))))
 	}

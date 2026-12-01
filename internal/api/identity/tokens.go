@@ -20,9 +20,9 @@ type tokenBody struct {
 	IssuedAt  time.Time        `json:"issued_at"`
 	ExpiresAt time.Time        `json:"expires_at"`
 	User      tokenUser        `json:"user"`
-	Project   scopedResource   `json:"project"`
-	IsDomain  bool             `json:"is_domain"`
-	Roles     []namedResource  `json:"roles"`
+	Project   *scopedResource  `json:"project,omitempty"`
+	IsDomain  *bool            `json:"is_domain,omitempty"`
+	Roles     []namedResource  `json:"roles,omitempty"`
 	Catalog   []catalogService `json:"catalog,omitempty"`
 
 	ApplicationCredential *tokenApplicationCredential `json:"application_credential,omitempty"`
@@ -68,7 +68,7 @@ func (h handler) issueToken(w http.ResponseWriter, r *http.Request) {
 				"Error authenticating with application credential: Application credentials cannot request a scope.")
 		default:
 			h.writeError(w, r, http.StatusBadRequest,
-				"Expected a project-scoped password, token, or application credential authentication request.")
+				"Expected a password, token, or application credential authentication request.")
 		}
 		return
 	}
@@ -121,12 +121,19 @@ func (h handler) describeToken(r *http.Request, token domainidentity.Token) toke
 			namedResource: namedResource{ID: user.ID, Name: user.Name},
 			Domain:        namedResource{ID: user.Domain.ID, Name: user.Domain.Name},
 		}},
-		Project: scopedResource{
+	}}
+	if !token.Unscoped {
+		isDomain := false
+		response.Token.Project = &scopedResource{
 			namedResource: namedResource{ID: project.ID, Name: project.Name},
 			Domain:        namedResource{ID: project.Domain.ID, Name: project.Domain.Name},
-		},
-		Roles: []namedResource{{ID: role.ID, Name: role.Name}},
-	}}
+		}
+		response.Token.IsDomain = &isDomain
+		response.Token.Roles = []namedResource{{ID: role.ID, Name: role.Name}}
+		if !r.URL.Query().Has("nocatalog") {
+			response.Token.Catalog = h.catalog(r, project.ID)
+		}
+	}
 	if token.AuditChainID != "" {
 		response.Token.AuditIDs = append(response.Token.AuditIDs, token.AuditChainID)
 		response.Token.Methods = []string{"password", "token"}
@@ -136,9 +143,6 @@ func (h handler) describeToken(r *http.Request, token domainidentity.Token) toke
 		response.Token.ApplicationCredential = &tokenApplicationCredential{
 			ID: credential.ID, Name: credential.Name, Restricted: credential.Restricted(),
 		}
-	}
-	if !r.URL.Query().Has("nocatalog") {
-		response.Token.Catalog = h.catalog(r, project.ID)
 	}
 
 	return response

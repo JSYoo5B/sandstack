@@ -1,6 +1,7 @@
 package identity
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -12,7 +13,7 @@ import (
 const maxTokenRequestBytes = 64 * 1024
 
 var (
-	errInvalidTokenRequest             = errors.New("expected a project-scoped password, token, or application credential request")
+	errInvalidTokenRequest             = errors.New("expected a password, token, or application credential request")
 	errScopedApplicationCredentialAuth = errors.New("application credentials cannot request a scope")
 )
 
@@ -36,9 +37,7 @@ type tokenRequest struct {
 				ID *string `json:"id"`
 			} `json:"token"`
 		} `json:"identity"`
-		Scope *struct {
-			Project selectorRequest `json:"project"`
-		} `json:"scope"`
+		Scope json.RawMessage `json:"scope"`
 	} `json:"auth"`
 }
 
@@ -75,25 +74,29 @@ func readTokenRequest(w http.ResponseWriter, r *http.Request) (tokenGrant, error
 	if len(identity.Methods) != 1 {
 		return tokenGrant{}, errInvalidTokenRequest
 	}
+	scope := bytes.TrimSpace(request.Auth.Scope)
+	if len(scope) > 0 && scope[0] != '{' && scope[0] != '"' {
+		return tokenGrant{}, errInvalidTokenRequest
+	}
 	switch identity.Methods[0] {
 	case "password":
-		if identity.Password == nil || identity.ApplicationCredential != nil || identity.Token != nil || request.Auth.Scope == nil {
+		if identity.Password == nil || identity.ApplicationCredential != nil || identity.Token != nil {
 			return tokenGrant{}, errInvalidTokenRequest
 		}
 		user := identity.Password.User
-		project := request.Auth.Scope.Project
-		if user.Password == nil || !user.valid() || !project.valid() {
+		project, err := parseTokenScope(scope)
+		if err != nil || user.Password == nil || !user.valid() {
 			return tokenGrant{}, errInvalidTokenRequest
 		}
 		return tokenGrant{password: &domainidentity.Credentials{
-			User: user.selector(), Project: project.selector(), Password: *user.Password,
+			User: user.selector(), Project: project, Password: *user.Password,
 		}}, nil
 	case "application_credential":
 		credential := identity.ApplicationCredential
 		if credential == nil || identity.Password != nil || identity.Token != nil {
 			return tokenGrant{}, errInvalidTokenRequest
 		}
-		if request.Auth.Scope != nil {
+		if len(scope) > 0 {
 			return tokenGrant{}, errScopedApplicationCredentialAuth
 		}
 		auth := domainidentity.ApplicationCredentialAuth{ID: credential.ID, Secret: credential.Secret}
@@ -107,18 +110,45 @@ func readTokenRequest(w http.ResponseWriter, r *http.Request) (tokenGrant, error
 		return tokenGrant{applicationCredential: &auth}, nil
 	case "token":
 		if identity.Token == nil || identity.Token.ID == nil || identity.Password != nil ||
-			identity.ApplicationCredential != nil || request.Auth.Scope == nil {
+			identity.ApplicationCredential != nil {
 			return tokenGrant{}, errInvalidTokenRequest
 		}
-		project := request.Auth.Scope.Project
-		if !project.valid() {
+		project, err := parseTokenScope(scope)
+		if err != nil {
 			return tokenGrant{}, errInvalidTokenRequest
 		}
 		return tokenGrant{token: &domainidentity.TokenAuth{
-			ID: *identity.Token.ID, Project: project.selector(),
+			ID: *identity.Token.ID, Project: project,
 		}}, nil
 	}
 	return tokenGrant{}, errInvalidTokenRequest
+}
+
+func parseTokenScope(value json.RawMessage) (domainidentity.Selector, error) {
+	if len(value) == 0 {
+		return domainidentity.Selector{}, nil
+	}
+	var mode string
+	if json.Unmarshal(value, &mode) == nil {
+		if mode == "unscoped" {
+			return domainidentity.Selector{}, nil
+		}
+		return domainidentity.Selector{}, errInvalidTokenRequest
+	}
+	var scope map[string]json.RawMessage
+	if json.Unmarshal(value, &scope) != nil || len(scope) != 1 {
+		return domainidentity.Selector{}, errInvalidTokenRequest
+	}
+	if _, unscoped := scope["unscoped"]; unscoped {
+		return domainidentity.Selector{}, nil
+	}
+	var project selectorRequest
+	decoder := json.NewDecoder(bytes.NewReader(scope["project"]))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&project) != nil || !project.valid() {
+		return domainidentity.Selector{}, errInvalidTokenRequest
+	}
+	return project.selector(), nil
 }
 
 func (r selectorRequest) valid() bool {

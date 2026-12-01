@@ -8,8 +8,8 @@ password-authenticated token, authenticates with the credential ID or name
 and secret, and the credential can later be revoked. Credentials belong to
 the fixture user who created them and live in memory for that server
 instance. Each [additional fixture](identity.md#additional-fixtures) user
-manages only their own credentials, and a token from a credential is scoped
-to its owner's project.
+manages only their own credentials. A token from a credential follows the
+scope recorded on that credential.
 
 ## Create a credential
 
@@ -35,7 +35,9 @@ random source. See the [Keystone secret generation] and [Keystone secret
 storage].
 
 The credential takes its project from the token scope. Without `roles` it
-receives the token's roles, which is the `member` role of every fixture. A role ID
+receives the token's roles. Project-scoped fixture tokens have the `member`
+role. An [unscoped creator](identity-unscoped.md) records `project_id: null`
+and an empty roles array. A role ID
 that is not in the token returns `400`, and an unknown role name returns
 `404`. `expires_at` is an ISO 8601 time in UTC, with or without a trailing
 `Z`, such as `2026-12-31T00:00:00.000000`. A time that cannot be parsed or
@@ -75,13 +77,19 @@ with `UserID` or with `Username` and a domain. Do not set a scope.
 `methods: ["application_credential"]`. See [Gophercloud's application
 credential request] and the [Keystone authentication request].
 
-Success returns `201` and `X-Subject-Token`. The token has
+Success returns `201` and `X-Subject-Token`. A project-scoped token has
 `methods: ["application_credential"]`, the credential's project, its
 roles, the catalog unless `nocatalog` is set, and an
 `application_credential` object with `id`, `name`, and `restricted`. The
 token expires after one hour or at the credential's expiration, whichever
 comes first. See the [Keystone token rendering] and the [Keystone token
 expiration cap].
+
+A credential created by an unscoped caller authenticates unscoped, with the
+credential object in the token body and no project, roles, or catalog. Own
+credential reads and lists follow the same ownership rules. Creation and
+deletion also apply the restriction flag as described below. See
+[Unscoped Identity operations](identity-unscoped.md#identity-operations).
 
 A wrong or missing secret, an expired credential, a requested scope, and an
 unknown name return `401`. An unknown or deleted credential ID returns

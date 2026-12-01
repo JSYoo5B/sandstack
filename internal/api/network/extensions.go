@@ -129,8 +129,8 @@ func findExtension(alias string) (extension, bool) {
 }
 
 func (h handler) registerExtensions(router chi.Router) {
-	router.Get(Path+"/extensions", h.withProject(listExtensions))
-	router.Get(Path+"/extensions/{alias}", h.withProject(showExtension))
+	router.Get(Path+"/extensions", h.withIdentity(listExtensions))
+	router.Get(Path+"/extensions/{alias}", h.withIdentity(showExtension))
 }
 
 func listExtensions(w http.ResponseWriter, _ *http.Request, _ string) {

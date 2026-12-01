@@ -2,13 +2,15 @@
 
 [Networking sandbox](network.md)
 
-Use the project token from the [Identity fixture](identity.md) to discover
+Use a valid token from the [Identity fixture](identity.md) to discover
 which Neutron extensions SandStack implements. This guide follows Neutron at
 commit `b30db8579b9d89d961c5c76e61026dea7a60c576` and neutron-lib at commit
 `e80ebb3510605e7f703abffad23f2b7a8d0a9c1b`.
 The writable floating IP router flow follows Neutron
 `ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f` as recorded in the
 [floating IP guide](network-floating-ips.md#change-the-hosting-router).
+An unscoped caller can use a known Networking endpoint as described in
+[unscoped discovery](identity-unscoped.md#resource-api-scope).
 The resource tag flow follows that Neutron revision and the same neutron-lib
 revision, as recorded in the [tag guide](network-tags.md).
 

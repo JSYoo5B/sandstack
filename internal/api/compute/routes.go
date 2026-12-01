@@ -2,11 +2,13 @@ package compute
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
+	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 )
 
 // Path is the base path of the Compute v2.1 service.
@@ -140,6 +142,10 @@ func (h handler) withProject(next func(http.ResponseWriter, *http.Request, reque
 		}
 		projectID, err := h.projectForToken(tokens[0])
 		userID, userErr := h.userForToken(tokens[0])
+		if errors.Is(err, appidentity.ErrProjectScopeRequired) && userErr == nil && userID != "" {
+			writeFault(w, http.StatusForbidden, "forbidden", "A project-scoped token is required.")
+			return
+		}
 		if err != nil || userErr != nil || projectID == "" || userID == "" {
 			writeFault(w, http.StatusUnauthorized, "unauthorized", "A valid authentication token is required.")
 			return

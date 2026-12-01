@@ -2,7 +2,6 @@ package identity
 
 import (
 	"errors"
-	"slices"
 	"time"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
@@ -54,6 +53,11 @@ func (s *Service) subjectToken(subjectID string, allowExpired bool) (domain.Toke
 		s.store.Remove(subjectID)
 		return domain.Token{}, ErrSubjectTokenNotFound
 	}
+	fixture := owner.fixture
+	if record.Unscoped {
+		fixture.Project = domain.Project{}
+		fixture.Role = domain.Role{}
+	}
 	var credential *domain.ApplicationCredential
 	if record.CredentialID != "" {
 		stored, found := s.credentials.Get(record.CredentialID)
@@ -67,28 +71,15 @@ func (s *Service) subjectToken(subjectID string, allowExpired bool) (domain.Toke
 		ID:                    record.ID,
 		AuditID:               record.AuditID,
 		AuditChainID:          record.AuditChainID,
+		Unscoped:              record.Unscoped,
 		IssuedAt:              record.IssuedAt,
 		ExpiresAt:             record.ExpiresAt,
-		Fixture:               owner.fixture,
+		Fixture:               fixture,
 		ApplicationCredential: credential,
 	}, nil
 }
 
 func cloneTokenCredential(credential domain.ApplicationCredential) *domain.ApplicationCredential {
-	credential.Roles = slices.Clone(credential.Roles)
-	credential.SecretSalt = slices.Clone(credential.SecretSalt)
-	credential.SecretHash = slices.Clone(credential.SecretHash)
-	if credential.Description != nil {
-		description := *credential.Description
-		credential.Description = &description
-	}
-	if credential.ExpiresAt != nil {
-		expiresAt := *credential.ExpiresAt
-		credential.ExpiresAt = &expiresAt
-	}
-	if credential.Unrestricted != nil {
-		unrestricted := *credential.Unrestricted
-		credential.Unrestricted = &unrestricted
-	}
-	return &credential
+	cloned := credential.Clone()
+	return &cloned
 }

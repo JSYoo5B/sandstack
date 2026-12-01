@@ -12,10 +12,11 @@ import (
 )
 
 var (
-	ErrInvalidCredentials = errors.New("invalid identity credentials")
-	ErrNoProjectAccess    = errors.New("user has no access to the project")
-	ErrInvalidToken       = errors.New("invalid identity token")
-	ErrTokenGeneration    = errors.New("identity token generation failed")
+	ErrInvalidCredentials   = errors.New("invalid identity credentials")
+	ErrNoProjectAccess      = errors.New("user has no access to the project")
+	ErrInvalidToken         = errors.New("invalid identity token")
+	ErrTokenGeneration      = errors.New("identity token generation failed")
+	ErrProjectScopeRequired = errors.New("identity token has no project scope")
 )
 
 type TokenStore interface {
@@ -91,15 +92,18 @@ func (s *Service) Authenticate(credentials domain.Credentials) (domain.Token, er
 	if !found || !passwordMatches(credentials.Password, current.password) {
 		return domain.Token{}, ErrInvalidCredentials
 	}
-	project, found := s.project(credentials.Project)
-	if !found {
-		return domain.Token{}, ErrInvalidCredentials
-	}
-	if project.ID != current.fixture.Project.ID {
-		return domain.Token{}, ErrNoProjectAccess
+	unscoped := credentials.Project == (domain.Selector{})
+	if !unscoped {
+		project, found := s.project(credentials.Project)
+		if !found {
+			return domain.Token{}, ErrInvalidCredentials
+		}
+		if project.ID != current.fixture.Project.ID {
+			return domain.Token{}, ErrNoProjectAccess
+		}
 	}
 
-	return s.issue(current.fixture, nil, nil)
+	return s.issue(current.fixture, nil, nil, unscoped)
 }
 
 func (s *Service) AuthenticateApplicationCredential(auth domain.ApplicationCredentialAuth) (domain.Token, error) {
@@ -132,13 +136,14 @@ func (s *Service) AuthenticateApplicationCredential(auth domain.ApplicationCrede
 		(credential.ExpiresAt != nil && !s.now().Before(*credential.ExpiresAt)) {
 		return domain.Token{}, ErrInvalidCredentials
 	}
-	return s.issue(owner.fixture, &credential, nil)
+	return s.issue(owner.fixture, &credential, nil, credential.ProjectID == "")
 }
 
 func (s *Service) issue(
 	fixture domain.Fixture,
 	credential *domain.ApplicationCredential,
 	proof *domain.Token,
+	unscoped bool,
 ) (domain.Token, error) {
 	if s.sequence == math.MaxUint64 {
 		return domain.Token{}, ErrTokenGeneration
@@ -169,15 +174,21 @@ func (s *Service) issue(
 		if credential.ExpiresAt != nil && credential.ExpiresAt.Before(expiresAt) {
 			expiresAt = *credential.ExpiresAt
 		}
+		credential = cloneTokenCredential(*credential)
+	}
+	if unscoped {
+		fixture.Project = domain.Project{}
+		fixture.Role = domain.Role{}
 	}
 	s.store.Save(domain.TokenRecord{
 		ID: id, AuditID: auditID, AuditChainID: auditChainID, IssuedAt: issuedAt, ExpiresAt: expiresAt,
-		UserID: fixture.User.ID, CredentialID: credentialID,
+		UserID: fixture.User.ID, CredentialID: credentialID, Unscoped: unscoped,
 	})
 	return domain.Token{
 		ID:                    id,
 		AuditID:               auditID,
 		AuditChainID:          auditChainID,
+		Unscoped:              unscoped,
 		IssuedAt:              issuedAt,
 		ExpiresAt:             expiresAt,
 		Fixture:               fixture,
@@ -186,7 +197,10 @@ func (s *Service) issue(
 }
 
 func (s *Service) Validate(token string) error {
-	_, err := s.ProjectForToken(token)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	_, err := s.session(token)
 	return err
 }
 
@@ -196,6 +210,9 @@ func (s *Service) ProjectForToken(token string) (string, error) {
 	defer s.mu.Unlock()
 
 	current, err := s.session(token)
+	if err == nil && current.projectID == "" {
+		return "", ErrProjectScopeRequired
+	}
 	return current.projectID, err
 }
 
@@ -248,6 +265,10 @@ func (s *Service) session(token string) (session, error) {
 	}
 	fixture := owner.fixture
 	current := session{userID: fixture.User.ID, projectID: fixture.Project.ID, role: fixture.Role}
+	if record.Unscoped {
+		current.projectID = ""
+		current.role = domain.Role{}
+	}
 	if record.CredentialID != "" {
 		credential, exists := s.credentials.Get(record.CredentialID)
 		if !exists {

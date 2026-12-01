@@ -50,7 +50,8 @@ func (s *Service) CreateApplicationCredential(
 	if userID != session.userID || session.restricted() {
 		return domain.ApplicationCredential{}, "", ErrForbidden
 	}
-	roles, err := credentialRoles(session.role, request.Roles)
+	owner, _ := s.accountForUserID(session.userID)
+	roles, err := credentialRoles(session.role, owner.fixture.Role, request.Roles)
 	if err != nil {
 		return domain.ApplicationCredential{}, "", err
 	}
@@ -157,14 +158,19 @@ func (s *Service) ownedCredential(token, userID, id string) (session, domain.App
 	return current, credential, nil
 }
 
-func credentialRoles(role domain.Role, selectors []domain.Selector) ([]domain.Role, error) {
+func credentialRoles(role, knownRole domain.Role, selectors []domain.Selector) ([]domain.Role, error) {
 	for _, selector := range selectors {
 		switch {
 		case selector.ID != "" && selector.ID != role.ID:
 			return nil, ErrInvalidApplicationCredential
-		case selector.ID == "" && selector.Name != role.Name:
+		case selector.ID == "" && selector.Name != knownRole.Name:
 			return nil, ErrRoleNotFound
+		case role.ID == "":
+			return nil, ErrInvalidApplicationCredential
 		}
+	}
+	if role.ID == "" {
+		return []domain.Role{}, nil
 	}
 	return []domain.Role{role}, nil
 }

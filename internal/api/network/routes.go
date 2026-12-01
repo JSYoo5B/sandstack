@@ -2,11 +2,13 @@ package network
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 
+	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 )
 
@@ -44,14 +46,14 @@ func Register(
 	router.Post(Path+"/security-group-rules", h.withProject(withEmptyQuery(h.createSecurityGroupRule)))
 	router.Get(Path+"/security-group-rules/{ruleID}", h.withProject(withEmptyQuery(h.showSecurityGroupRule)))
 	router.Delete(Path+"/security-group-rules/{ruleID}", h.withProject(withEmptyQuery(h.deleteSecurityGroupRule)))
-	router.Get(Path+"/networks", h.withProject(h.listNetworks))
+	router.Get(Path+"/networks", h.withIdentity(h.listNetworks))
 	router.Post(Path+"/networks", h.withProject(withEmptyQuery(h.createNetwork)))
-	router.Get(Path+"/networks/{networkID}", h.withProject(withEmptyQuery(h.showNetwork)))
+	router.Get(Path+"/networks/{networkID}", h.withIdentity(withEmptyQuery(h.showNetwork)))
 	router.Put(Path+"/networks/{networkID}", h.withProject(withEmptyQuery(h.updateNetwork)))
 	router.Delete(Path+"/networks/{networkID}", h.withProject(withEmptyQuery(h.deleteNetwork)))
-	router.Get(Path+"/subnets", h.withProject(h.listSubnets))
+	router.Get(Path+"/subnets", h.withIdentity(h.listSubnets))
 	router.Post(Path+"/subnets", h.withProject(withEmptyQuery(h.createSubnet)))
-	router.Get(Path+"/subnets/{subnetID}", h.withProject(withEmptyQuery(h.showSubnet)))
+	router.Get(Path+"/subnets/{subnetID}", h.withIdentity(withEmptyQuery(h.showSubnet)))
 	router.Put(Path+"/subnets/{subnetID}", h.withProject(withEmptyQuery(h.updateSubnet)))
 	router.Delete(Path+"/subnets/{subnetID}", h.withProject(withEmptyQuery(h.deleteSubnet)))
 	router.Get(Path+"/ports", h.withProject(h.listPorts))
@@ -84,6 +86,16 @@ func Register(
 }
 
 func (h handler) withProject(next projectHandler) http.HandlerFunc {
+	return h.withIdentity(func(w http.ResponseWriter, r *http.Request, projectID string) {
+		if projectID == "" {
+			writeError(w, http.StatusForbidden, "PolicyNotAuthorized", "A project-scoped token is required.")
+			return
+		}
+		next(w, r, projectID)
+	})
+}
+
+func (h handler) withIdentity(next projectHandler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		tokens := r.Header.Values("X-Auth-Token")
 		if len(tokens) != 1 || tokens[0] == "" {
@@ -91,6 +103,10 @@ func (h handler) withProject(next projectHandler) http.HandlerFunc {
 			return
 		}
 		projectID, err := h.projectForToken(tokens[0])
+		if errors.Is(err, appidentity.ErrProjectScopeRequired) {
+			next(w, r, "")
+			return
+		}
 		if err != nil || projectID == "" {
 			writeUnauthorized(w)
 			return

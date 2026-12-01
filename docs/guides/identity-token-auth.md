@@ -1,8 +1,10 @@
-# Authenticate with a project-scoped token
+# Authenticate with a token
 
 Use a live password-authenticated token from the [Identity fixture](identity.md)
-as proof when requesting a new token for the same fixture project. A token
-issued by this flow can be used as proof again.
+as proof when requesting a new scoped or unscoped token. A project request
+selects the same fixture user's project. A token issued by this flow can be
+used as proof again. The [unscoped guide](identity-unscoped.md) covers initial
+project discovery and exchanges between scope modes.
 
 In Gophercloud v2.15.0, set an explicit project scope so the client requests
 a new token.
@@ -89,9 +91,9 @@ unrecognized values use the upstream default of `true`.
 The requested project is resolved before proof validation. An unknown
 project and invalid proof together therefore return `401`. For an existing
 project, proof validation precedes the user's project-access check. Failed
-requests issue no token. This flow accepts one `token` identity method and
-a project scope for a configured fixture. Unscoped, domain-scoped, and
-system-scoped issuance are outside the current fixture modes.
+requests issue no token. This flow accepts one `token` identity method with
+a configured project scope or an unscoped request. Domain-scoped and
+system-scoped issuance are outside the fixture modes.
 
 ## Verification
 

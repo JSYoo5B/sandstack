@@ -22,10 +22,11 @@ valid, validationErr := tokens.Validate(ctx, client, subjectTokenID)
 ```
 
 GET returns the same token fields as issuance, including the original
-`audit_ids`, `issued_at`, `expires_at`, user, project, roles, and
-`is_domain: false`. Application credential tokens also retain their
+`audit_ids`, `issued_at`, `expires_at`, and user. Project-scoped responses also
+include project, roles, and `is_domain: false`. Unscoped responses omit these
+scope fields and the catalog. Application credential tokens also retain their
 credential ID, name, and restricted flag. Each successful response echoes
-the subject ID in `X-Subject-Token`. GET includes the subject project's
+the subject ID in `X-Subject-Token`. A project-scoped GET includes its project's
 catalog by default. The presence of `nocatalog`, including
 `nocatalog=false`, omits it. See the [Keystone token handler] and
 [Keystone token renderer].
@@ -103,8 +104,9 @@ with an empty body. See [Keystone subject enforcement] and
 
 SandStack's opaque fixture token provider uses Keystone's base
 `TokenNotFound` message for invalid subjects. Provider-specific diagnostics
-vary in deployed Keystone installations. The supported scopes remain the
-configured project-scoped fixtures from [ADR 0010](../decisions/0010-interim-fixture-projects.md).
+vary in deployed Keystone installations. Configured fixture users support
+their own project scope and [unscoped authentication](identity-unscoped.md),
+within [ADR 0010](../decisions/0010-interim-fixture-projects.md).
 
 ## Verification
 

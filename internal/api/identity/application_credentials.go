@@ -51,7 +51,7 @@ type applicationCredentialBody struct {
 	Name         string           `json:"name"`
 	Description  *string          `json:"description"`
 	ExpiresAt    *string          `json:"expires_at"`
-	ProjectID    string           `json:"project_id"`
+	ProjectID    *string          `json:"project_id"`
 	Roles        []credentialRole `json:"roles"`
 	Unrestricted *bool            `json:"unrestricted"`
 	Links        credentialLinks  `json:"links"`
@@ -219,12 +219,16 @@ func (h handler) applicationCredentialBody(
 		formatted := credential.ExpiresAt.UTC().Format(applicationCredentialTimeLayout)
 		expiresAt = &formatted
 	}
+	var projectID *string
+	if credential.ProjectID != "" {
+		projectID = &credential.ProjectID
+	}
 	return applicationCredentialBody{
 		ID:           credential.ID,
 		Name:         credential.Name,
 		Description:  credential.Description,
 		ExpiresAt:    expiresAt,
-		ProjectID:    credential.ProjectID,
+		ProjectID:    projectID,
 		Roles:        roles,
 		Unrestricted: credential.Unrestricted,
 		Links: credentialLinks{

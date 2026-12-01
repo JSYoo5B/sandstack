@@ -118,6 +118,12 @@ tag limit is checked after it.
 
 ## Access and unknown resources
 
+A valid unscoped token can read the external network's and subnet's tags.
+Private network/subnet tag reads return `403`. Use a known endpoint for
+[unscoped discovery](identity-unscoped.md#resource-api-scope). These reads
+follow the [Neutron network tag read policy] and
+[Neutron subnet tag read policy].
+
 A project can read the tags of any resource it can show. That includes
 the fixture external network and its subnet. Only the owning project can
 change tags. Changing the external network or subnet tags returns
@@ -206,3 +212,5 @@ and list filters, along with validation and failed-request allocation state.
 [Neutron port tag attribute]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/extensions/tagging.py#L71-L77
 [Neutron port tag creation]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/plugins/ml2/extensions/tag_ports_during_bulk_creation.py#L51-L58
 [Neutron attribute validation]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/attributes.py#L229-L238
+[Neutron network tag read policy]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/conf/policies/network.py#L266-L275
+[Neutron subnet tag read policy]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/conf/policies/subnet.py#L165-L184

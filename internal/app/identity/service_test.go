@@ -77,8 +77,9 @@ func TestAuthenticateRejectsInvalidCredentials(t *testing.T) {
 			Project:  credentials.Project,
 			Password: credentials.Password,
 		},
-		"missing project": {
+		"unknown project": {
 			User:     credentials.User,
+			Project:  domain.Selector{ID: "unknown-project"},
 			Password: credentials.Password,
 		},
 		"ambiguous user": {
