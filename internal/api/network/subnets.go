@@ -7,8 +7,6 @@ import (
 	"net/netip"
 	"net/url"
 
-	"github.com/go-chi/chi/v5"
-
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
@@ -157,7 +155,7 @@ func (h handler) listSubnets(w http.ResponseWriter, r *http.Request, projectID s
 }
 
 func (h handler) showSubnet(w http.ResponseWriter, r *http.Request, projectID string) {
-	subnetID := chi.URLParam(r, "subnetID")
+	subnetID := pathParam(r, "subnetID")
 	subnet, err := h.service.GetSubnet(projectID, subnetID)
 	if err != nil {
 		writeSubnetError(w, subnetID, err)
@@ -176,7 +174,7 @@ func (h handler) updateSubnet(w http.ResponseWriter, r *http.Request, projectID 
 		writeSubnetRequestError(w, err)
 		return
 	}
-	subnetID := chi.URLParam(r, "subnetID")
+	subnetID := pathParam(r, "subnetID")
 	subnet, err := h.service.UpdateSubnet(projectID, subnetID, changes)
 	if err != nil {
 		writeSubnetError(w, subnetID, err)
@@ -206,7 +204,7 @@ func (h handler) deleteSubnet(w http.ResponseWriter, r *http.Request, projectID 
 	if !requireEmptyDeleteBody(w, r) {
 		return
 	}
-	subnetID := chi.URLParam(r, "subnetID")
+	subnetID := pathParam(r, "subnetID")
 	if err := h.service.DeleteSubnet(projectID, subnetID); err != nil {
 		writeSubnetError(w, subnetID, err)
 		return

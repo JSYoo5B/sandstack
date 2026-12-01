@@ -10,6 +10,12 @@ The subnet collection supports `POST` and `GET` at
 subnet ID to read or remove a subnet. Gophercloud provides `subnets.Create`,
 `subnets.List`, `subnets.Get`, and `subnets.Delete` for these requests.
 
+Subnet detail, metadata update, and deletion decode the subnet ID in the
+URL once. Equivalent encoded UUIDs address the same subnet;
+double-encoded IDs retain their literal percent sequence and return
+`404`. JSON names and resource references stay literal. See
+[URI equivalence], [URI decoding], and the [Neutron subnet CRUD implementation].
+
 Create a subnet on a network owned by the token's project. Send `network_id`,
 `ip_version: 4`, and an IPv4 `cidr` with a prefix length from 1 through 30.
 The optional name defaults to an empty string and `enable_dhcp` defaults to
@@ -228,13 +234,25 @@ schema] and [Neutron host route validation].
 Gateway update tests check pool and port address preservation, conflicts,
 and attachment with the updated gateway.
 
+Encoded-path regressions exercise subnet detail, update, and deletion
+through Gophercloud and raw HTTP. They check literal names, DHCP updates,
+unchanged port allocations, in-use deletion guards, body validation,
+double encoding, and existing visibility and write boundaries. These
+checks follow Neutron `1f87c5161e006615cdfb487e385db0e1e693d1f8` and
+neutron-lib `e41f4032161fb41dcef9c751c015592ebe769734`, verified as the
+latest upstream commits when added. They run against SandStack without a
+reference OpenStack deployment.
+
+[URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
+[URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
+[Neutron subnet CRUD implementation]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/db_base_plugin_v2.py#L1016-L1217
 [subnet create reference]: https://docs.openstack.org/api-ref/network/v2/#create-subnet
-[Neutron subnet read policy]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/conf/policies/subnet.py#L123-L144
-[Neutron external subnet rule]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/conf/policies/subnet.py#L59-L64
-[Neutron subnet update policy]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/conf/policies/subnet.py#L186-L199
-[Neutron subnet delete policy]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/conf/policies/subnet.py#L249-L263
-[Neutron update authorization]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/api/v2/base.py#L665-L683
-[Neutron delete authorization]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/api/v2/base.py#L577-L598
+[Neutron subnet read policy]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/conf/policies/subnet.py#L123-L144
+[Neutron external subnet rule]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/conf/policies/subnet.py#L59-L64
+[Neutron subnet update policy]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/conf/policies/subnet.py#L186-L199
+[Neutron subnet delete policy]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/conf/policies/subnet.py#L249-L263
+[Neutron update authorization]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/api/v2/base.py#L665-L683
+[Neutron delete authorization]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/api/v2/base.py#L577-L598
 [Gophercloud gateway encoding]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/subnets/requests.go#L158-L169
 [Gophercloud gateway update encoding]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/subnets/requests.go#L234-L244
 [Neutron gateway validation]: https://github.com/openstack/neutron/blob/master/neutron/db/db_base_plugin_v2.py#L687-L718
@@ -254,7 +272,7 @@ and attachment with the updated gateway.
 [subnet update reference]: https://docs.openstack.org/api-ref/network/v2/#update-subnet
 [Neutron filter parser]: https://github.com/openstack/neutron/blob/master/neutron/api/api_common.py#L65-L107
 [Neutron query filters]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/db/model_query.py#L198-L236
-[Neutron subnet schema]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/api/definitions/subnet.py
+[Neutron subnet schema]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/subnet.py#L42-L119
 [Neutron host route schema]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/api/definitions/subnet.py#L103-L108
 [Neutron host route validation]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/api/validators/__init__.py#L747-L777
 [Neutron subnet IP validation]: https://github.com/openstack/neutron/blob/master/neutron/db/db_base_plugin_v2.py#L731-L739
