@@ -6,8 +6,6 @@ import (
 	"net/http"
 	"unicode/utf8"
 
-	"github.com/go-chi/chi/v5"
-
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 )
 
@@ -58,7 +56,7 @@ func (h handler) changeServerPower(w http.ResponseWriter, r *http.Request, scope
 		}
 	}
 
-	serverID := chi.URLParam(r, "serverID")
+	serverID := pathParam(r, "serverID")
 	switch {
 	case actions["os-start"] != nil:
 		err = h.service.SetPower(scope.actionRequest(), serverID, true)

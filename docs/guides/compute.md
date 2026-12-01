@@ -231,6 +231,13 @@ stop or `{"os-start":null}` to start. A successful action returns `202`
 with an empty body. See the [Nova stop reference], [Nova start reference],
 and [Gophercloud server actions].
 
+Start, stop, reboot, pause, unpause, suspend, resume, lock, and unlock
+decode the server ID in the action URL once. An equivalent encoded UUID
+targets the same server and applies the same lock and state checks.
+Double-encoded ID text retains its literal percent sequence and returns
+`404`. Both project-prefixed and base URLs follow the URI rules above.
+See the [Nova power action handlers].
+
 Stop changes `ACTIVE` or `ERROR` to `SHUTOFF` and clears the current
 instance fault. Live reads report `OS-EXT-STS:vm_state` as `stopped` and
 `OS-EXT-STS:power_state` as `4`. Start changes `SHUTOFF` to `ACTIVE`.
@@ -503,6 +510,14 @@ follows Nova `d215fcbb9b1b4912938db7f1fac96b21c3876f66`, verified as the
 latest upstream commit when added. Tests run against SandStack; no reference
 OpenStack deployment was observed for this flow.
 
+Power-action path regressions exercise all nine actions through
+Gophercloud and both URL layouts over HTTP. They check canonical server
+state, attachments, lock and state conflicts, double encoding, and
+pending detail failures. These checks follow Nova
+`d215fcbb9b1b4912938db7f1fac96b21c3876f66`, verified as the latest upstream
+commit when added. They run against SandStack without a reference
+OpenStack deployment.
+
 The project tests boot a server with an additional fixture through
 Gophercloud, check its port, attachment, and snapshot ownership, and check
 that the primary project gets `404` for it through the SDK and over HTTP.
@@ -545,19 +560,19 @@ The raw HTTP checks follow the [Compute list reference] and
 [Gophercloud update options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L639-L681
 [Nova update response]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/servers.py#L978-L1076
 [Nova reboot reference]: https://docs.openstack.org/api-ref/compute/#reboot-server-reboot-action
-[Nova reboot schema]: https://github.com/openstack/nova/blob/master/nova/api/openstack/compute/schemas/servers.py#L495-L512
-[Nova reboot state checks]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/vm_states.py#L69-L73
+[Nova reboot schema]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/schemas/servers.py#L526-L565
+[Nova reboot state checks]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/compute/api.py#L3655-L3693
 [Gophercloud reboot options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L699-L750
 [Nova pause reference]: https://docs.openstack.org/api-ref/compute/#pause-server-pause-action
-[Nova pause schema]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/schemas/pause_server.py#L13-L31
-[Nova pause state checks]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L4851-L4867
+[Nova pause schema]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/schemas/pause_server.py#L14-L33
+[Nova pause state checks]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/compute/api.py#L4851-L4867
 [Nova status mapping]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/common.py#L83-L89
 [Nova power states]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/objects/fields.py#L1112-L1131
 [Gophercloud pause operations]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L1235-L1247
 [Nova suspend reference]: https://docs.openstack.org/api-ref/compute/#suspend-server-suspend-action
 [Nova resume reference]: https://docs.openstack.org/api-ref/compute/#resume-suspended-server-resume-action
-[Nova suspend schema]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/schemas/suspend_server.py#L13-L31
-[Nova suspend state checks]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L4880-L4908
+[Nova suspend schema]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/schemas/suspend_server.py#L14-L33
+[Nova suspend state checks]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/compute/api.py#L4885-L4906
 [Nova suspend completion]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/manager.py#L7138-L7162
 [libvirt suspend]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/virt/libvirt/driver.py#L4505-L4517
 [libvirt power states]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/virt/libvirt/guest.py#L67-L83
@@ -567,14 +582,15 @@ The raw HTTP checks follow the [Compute list reference] and
 [Gophercloud server actions]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L1379-L1391
 [Nova lock reference]: https://docs.openstack.org/api-ref/compute/#lock-server-lock-action
 [Nova unlock reference]: https://docs.openstack.org/api-ref/compute/#unlock-server-unlock-action
-[Nova lock schema]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/schemas/lock_server.py#L13-L47
-[Nova lock operations]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L5046-L5098
-[Nova lock check]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L247-L253
+[Nova lock schema]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/schemas/lock_server.py#L13-L49
+[Nova lock operations]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/compute/api.py#L5046-L5098
+[Nova lock check]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/compute/api.py#L247-L253
 [Nova metadata delete order]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/server_metadata.py#L147-L169
-[Nova lock policies]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/lock_server.py#L52-L67
+[Nova lock policies]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/lock_server.py#L52-L67
 [Nova lock representation]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/views/servers.py#L410-L452
 [Gophercloud lock operations]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L1174-L1186
 [Nova volume attachment reference]: https://docs.openstack.org/api-ref/compute/#attach-a-volume-to-an-instance
 [Nova attachment identifier handling]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/openstack/compute/volume_attachments.py#L146-L216
 [Nova attachment state checks]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L5225-L5230
 [Nova attachment representation]: https://github.com/openstack/nova/blob/master/nova/api/openstack/compute/views/servers.py#L709-L727
+[Nova power action handlers]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/servers.py#L1536-L1575
