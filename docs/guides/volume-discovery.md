@@ -25,8 +25,16 @@ Both reads return `200` with a `volume_type` object containing the
 ID, name, description, public flag, and an empty `extra_specs` object.
 The UUID detail includes Cinder's legacy public flag for project members.
 An unknown ID returns `404`. See the [Cinder type detail reference] and
-[Cinder volume type access policy]. The [Cinder type response tests]
+[Cinder legacy type extension]. The [Cinder type response tests]
 cover the public fields and fields controlled by policy.
+
+Type detail decodes the URL selector once. Equivalent encoded UUIDs and
+encoded `default` return the same fixture as their canonical forms.
+UUID lookup includes the legacy public field; the `default` response
+omits it. GET by a type name returns `404`, as does double-encoded UUID
+or alias text. See the [Cinder type show controller], [Cinder type lookup],
+[Cinder default type lookup], [Cinder legacy type extension], and
+[URI equivalence].
 
 ### List visible volume types
 
@@ -65,9 +73,21 @@ Run `go test ./...` to check type and zone discovery and volume creation
 through Gophercloud. HTTP tests check the discovery response fields, list
 pagination, and project scope.
 
+Encoded-path regressions use Gophercloud to read the default and UUID
+selectors, then create and provision a volume using the discovered type.
+HTTP checks compare canonical and encoded fields, legacy-field presence,
+name rejection, double encoding, authentication, and project scope. These
+checks follow Cinder `e0d047d05006cf2b9e14dc6ce782a58f3bd553f1`, verified
+as the latest upstream commit when added. They run against SandStack
+without a reference OpenStack deployment.
+
 [Cinder default type reference]: https://docs.openstack.org/api-ref/block-storage/v3/#show-default-volume-type
+[Cinder type show controller]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/v3/types.py#L50-L66
+[Cinder type lookup]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/volume/volume_types.py#L172-L184
+[Cinder default type lookup]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/volume/volume_types.py#L214-L240
+[Cinder legacy type extension]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/contrib/volume_type_access.py#L59-L69
+[URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
 [Cinder type detail reference]: https://docs.openstack.org/api-ref/block-storage/v3/#show-volume-type-detail
-[Cinder volume type access policy]: https://github.com/openstack/cinder/blob/master/cinder/policies/volume_access.py#L40-L63
 [Cinder type response tests]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/tests/unit/api/v3/test_types_orig.py#L322-L371
 [Cinder type inheritance]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/volume/flows/api/create_volume.py#L397-L430
 [Cinder type list controller]: https://github.com/openstack/cinder/blob/master/cinder/api/v3/types.py#L69-L118

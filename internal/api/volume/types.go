@@ -4,8 +4,6 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
-
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
@@ -20,7 +18,7 @@ type volumeTypeBody struct {
 }
 
 func (h handler) showVolumeType(w http.ResponseWriter, r *http.Request, _ string) {
-	typeID := chi.URLParam(r, "typeID")
+	typeID := pathParam(r, "typeID")
 	volumeType, err := h.service.GetVolumeType(typeID)
 	switch {
 	case errors.Is(err, app.ErrVolumeTypeNotFound):
