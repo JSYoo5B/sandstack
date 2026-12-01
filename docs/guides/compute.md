@@ -122,6 +122,12 @@ commit when added, at the implemented microversion `2.1`. See the
 [Nova flavor database context] and [Nova project context requirement]; the
 URL check follows [Nova URL project check].
 
+## Read server IP addresses
+
+Use [server IP address reads](compute-addresses.md) to list current fixed
+and floating addresses for all network labels or one label independently
+of server detail faults.
+
 ## List server summaries
 
 Use `servers.ListSimple` in Gophercloud v2.15.0 for `GET /servers`.

@@ -531,7 +531,10 @@ func (s *Servers) UpdateName(projectID, serverID string, name *string) (ServerDe
 
 // describe hides addresses while the server builds, as Nova does.
 func (s *Servers) describe(detail ServerDetail) ServerDetail {
-	building := detail.Status() == domain.StatusBuild
+	return s.describeNetworks(detail, detail.Status() == domain.StatusBuild)
+}
+
+func (s *Servers) describeNetworks(detail ServerDetail, hideAddresses bool) ServerDetail {
 	fixed := map[string][]ServerAddress{}
 	floating := map[string][]ServerAddress{}
 	var labels []string
@@ -541,7 +544,7 @@ func (s *Servers) describe(detail ServerDetail) ServerDetail {
 			continue
 		}
 		detail.SecurityGroups = append(detail.SecurityGroups, described.SecurityGroupNames...)
-		if building {
+		if hideAddresses {
 			continue
 		}
 		label := described.NetworkName
