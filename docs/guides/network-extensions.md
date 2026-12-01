@@ -73,7 +73,7 @@ under the extensions that define the resources.
 | --- | --- |
 | `external-net` | Network create and update requests reject `router:external`, which the [external network definition] accepts, subject to policy. |
 | `quotas`, `quota_details` | `GET /v2.0/quotas/project` and `/v2.0/quotas/tenant` are not routed. See the [Neutron quota project lookup]. |
-| `standard-attr-tag` | `POST /v2.0/{resources}/{id}/tags` is not routed. See [Tag omissions](network-tags.md#omissions) and the [Neutron tag creation]. |
+| `standard-attr-tag` | Port create requests reject inline `tags`. See [Tag omissions](network-tags.md#omissions) and the [Neutron port tag attribute]. |
 | `tag-creation` | Create requests reject `tags`. |
 | `standard-attr-description` | Networks, subnets, and ports have no `description`. |
 | `ip-substring-filtering` | Port lists reject `ip_address_substr`. See [Filter ports by fixed IP](network-ports.md#filter-ports-by-fixed-ip). |
@@ -117,4 +117,4 @@ pinned source. No reference deployment was observed.
 [router]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/l3.py#L20-L47
 [external network definition]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/external_net.py#L37-L50
 [Neutron quota project lookup]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/extensions/quotasv2.py#L103-L119
-[Neutron tag creation]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/extensions/tagging.py#L228-L230
+[Neutron port tag attribute]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/extensions/tagging.py#L71-L77

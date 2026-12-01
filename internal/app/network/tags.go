@@ -178,6 +178,23 @@ func (s *Service) AddResourceTag(projectID string, kind TagResource, id, tag str
 	return storeTags(resource, append(slices.Clone(resource.tags), tag))
 }
 
+func (s *Service) AddResourceTags(projectID string, kind TagResource, id string, tags []string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	resource, err := s.writableTags(projectID, kind, id)
+	if err != nil {
+		return err
+	}
+	requested := normalizeTags(tags)
+	if len(requested) > MaxResourceTags {
+		return ErrTagLimitExceeded
+	}
+	combined := append(slices.Clone(resource.tags), requested...)
+	resource.store(normalizeTags(combined))
+	return nil
+}
+
 func (s *Service) RemoveResourceTag(projectID string, kind TagResource, id, tag string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -192,7 +209,8 @@ func (s *Service) RemoveResourceTag(projectID string, kind TagResource, id, tag 
 	remaining := slices.DeleteFunc(slices.Clone(resource.tags), func(existing string) bool {
 		return existing == tag
 	})
-	return storeTags(resource, remaining)
+	resource.store(normalizeTags(remaining))
+	return nil
 }
 
 func (s *Service) ClearResourceTags(projectID string, kind TagResource, id string) error {
@@ -207,15 +225,20 @@ func (s *Service) ClearResourceTags(projectID string, kind TagResource, id strin
 }
 
 func storeTags(resource taggedResource, tags []string) error {
-	unique := slices.Clone(tags)
-	slices.Sort(unique)
-	unique = slices.Compact(unique)
+	unique := normalizeTags(tags)
 	if len(unique) > MaxResourceTags {
 		return ErrTagLimitExceeded
 	}
-	if len(unique) == 0 {
-		unique = nil
-	}
 	resource.store(unique)
 	return nil
+}
+
+func normalizeTags(tags []string) []string {
+	unique := slices.Clone(tags)
+	slices.Sort(unique)
+	unique = slices.Compact(unique)
+	if len(unique) == 0 {
+		return nil
+	}
+	return unique
 }

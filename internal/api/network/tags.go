@@ -37,6 +37,7 @@ func (h handler) registerTags(router chi.Router) {
 	for _, resource := range tagResources {
 		tags := Path + resource.path + "/{resourceID}/tags"
 		router.Get(tags, h.withProject(withEmptyQuery(h.listTags(resource))))
+		router.Post(tags, h.withProject(withEmptyQuery(h.addTags(resource))))
 		router.Put(tags, h.withProject(withEmptyQuery(h.replaceTags(resource))))
 		router.Delete(tags, h.withProject(withEmptyQuery(h.clearTags(resource))))
 		router.Get(tags+"/{tag}", h.withProject(withEmptyQuery(h.checkTag(resource))))
@@ -75,6 +76,26 @@ func (h handler) replaceTags(resource tagResource) projectHandler {
 			return
 		}
 		writeJSON(w, http.StatusOK, body)
+	}
+}
+
+func (h handler) addTags(resource tagResource) projectHandler {
+	return func(w http.ResponseWriter, r *http.Request, projectID string) {
+		data, ok := readCreateBody(w, r, "tags")
+		if !ok {
+			return
+		}
+		body, tags, err := parseTagsBody(data)
+		if err != nil {
+			writeInvalidTagInput(w, err.Error())
+			return
+		}
+		err = h.service.AddResourceTags(projectID, resource.kind, chi.URLParam(r, "resourceID"), tags)
+		if err != nil {
+			writeTagError(w, resource, "create", "", err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, body)
 	}
 }
 
