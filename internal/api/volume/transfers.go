@@ -9,8 +9,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/go-chi/chi/v5"
-
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
@@ -129,7 +127,7 @@ func (h handler) listTransfers(detail bool) projectHandler {
 }
 
 func (h handler) showTransfer(w http.ResponseWriter, r *http.Request, projectID string) {
-	transferID := chi.URLParam(r, "transferID")
+	transferID := pathParam(r, "transferID")
 	transfer, err := h.service.GetTransfer(projectID, transferID)
 	switch {
 	case errors.Is(err, app.ErrTransferNotFound):
@@ -150,7 +148,7 @@ func (h handler) deleteTransfer(w http.ResponseWriter, r *http.Request, projectI
 		return
 	}
 
-	transferID := chi.URLParam(r, "transferID")
+	transferID := pathParam(r, "transferID")
 	err := h.service.DeleteTransfer(projectID, transferID)
 	switch {
 	case errors.Is(err, app.ErrTransferNotFound):
@@ -174,7 +172,7 @@ func (h handler) acceptTransfer(w http.ResponseWriter, r *http.Request, projectI
 		return
 	}
 
-	transferID := chi.URLParam(r, "transferID")
+	transferID := pathParam(r, "transferID")
 	userID, ok := h.requestUser(w, r)
 	if !ok {
 		return

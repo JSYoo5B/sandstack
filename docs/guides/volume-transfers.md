@@ -8,6 +8,13 @@ same `block-storage` endpoint, which is the path Gophercloud v2.15.0's
 `transfers` package calls. SandStack serves the Cinder v3.0 behavior.
 See the [Cinder transfer controller] and [Gophercloud transfer URLs].
 
+Transfer detail, cancellation, and acceptance decode the transfer ID in
+the URL once. Equivalent encoded UUIDs address the same transfer;
+double-encoded IDs retain their literal percent sequence and return
+`404`. Names and acceptance keys in JSON stay literal. Percent-encoding
+part of an acceptance key does not produce the original key. See
+[URI equivalence] and [URI decoding].
+
 A transfer hands a volume from the project that created the transfer to
 the project whose token accepts it. Configure an [additional
 fixture](identity.md#additional-fixtures) to accept with another project.
@@ -138,15 +145,26 @@ check request validation, the create, detail, and summary fields, links,
 the exact error messages, the `202` responses, the cross-project `404`
 responses before and after acceptance, and reset.
 
+Encoded-path regressions use real donor and receiver projects through
+Gophercloud and raw HTTP. They check cancellation, acceptance and volume
+ownership, canonical links, literal names and acceptance keys,
+authorization, double encoding, and detail-control behavior when ownership
+changes. These checks follow Cinder
+`e0d047d05006cf2b9e14dc6ce782a58f3bd553f1`, verified as the latest upstream
+commit when added. They run against SandStack without a reference
+OpenStack deployment.
+
 [Cinder transfer controller]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/contrib/volume_transfer.py#L148-L164
-[Cinder transfer reads]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/contrib/volume_transfer.py#L42-L145
-[Cinder transfer schema]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/schemas/volume_transfer.py#L23-L58
+[URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
+[URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
+[Cinder transfer reads]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/contrib/volume_transfer.py#L42-L145
+[Cinder transfer schema]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/schemas/volume_transfer.py#L23-L58
 [Cinder name format]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/validation/validators.py#L150-L163
 [Cinder transfer views]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/views/transfers.py#L39-L98
 [Cinder transfer creation]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/transfer/api.py#L131-L197
-[Cinder transfer acceptance]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/transfer/api.py#L235-L351
-[Cinder transfer record acceptance]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/db/api.py#L6996-L7061
-[Cinder transfer lookup]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/db/api.py#L6769-L6787
+[Cinder transfer acceptance]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/transfer/api.py#L235-L351
+[Cinder transfer record acceptance]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/db/api.py#L6997-L7061
+[Cinder transfer lookup]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/db/api.py#L6768-L6787
 [Cinder transfer rollback]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/db/api.py#L6960-L7048
 [Cinder transfer record deletion]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/db/api.py#L6929-L6957
 [Cinder volume delete conditions]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/volume/api.py#L476-L518
