@@ -79,11 +79,14 @@ returns `403`. See [Keystone application credential creation] and
 
 ## Resource API scope
 
-SandStack returns `403` for unscoped calls to its Compute, Image, and
-Block Storage resource APIs, with
+SandStack returns `403` for unscoped calls to its Compute server, Image,
+and Block Storage resource APIs, with
 `A project-scoped token is required.` in the service's error format. The
 token remains valid for the Identity operations above. An expired, revoked,
 or unknown token returns `401`.
+
+Compute flavor lists permit public flavor discovery through a
+known endpoint. See [flavor discovery](compute.md#list-flavor-summaries-before-selecting-a-project).
 
 Neutron permits external resource discovery with a valid unscoped token.
 When the versioned Networking endpoint is known, use a Gophercloud service

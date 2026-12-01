@@ -56,8 +56,9 @@ func Register(
 	update := h.withProject(h.updateServer)
 	list := h.withProject(h.listServersDetailed)
 	listBasic := h.withProject(h.listServersBasic)
-	showFlavor := h.withProject(h.showFlavor)
-	listFlavors := h.withProject(h.listFlavorsDetailed)
+	showFlavor := h.withFlavorIdentity(h.showFlavor)
+	listFlavors := h.withFlavorIdentity(h.listFlavorsDetailed)
+	listFlavorsBasic := h.withFlavorIdentity(h.listFlavorsBasic)
 	power := h.withProject(h.changeServerPower)
 	showMetadata := h.withProject(h.showServerMetadata)
 	replaceMetadata := h.withProject(changeServerMetadata(service.ReplaceMetadata))
@@ -112,6 +113,7 @@ func Register(
 		router.Get(prefix+"/servers/detail", list)
 		router.Get(prefix+"/flavors/{flavorID}", showFlavor)
 		router.Get(prefix+"/flavors/detail", listFlavors)
+		router.Get(prefix+"/flavors", listFlavorsBasic)
 		router.Get(prefix+"/limits", showLimits)
 		router.Get(prefix+"/os-availability-zone", listZones)
 		router.Get(prefix+"/os-availability-zone/detail", listZonesDetailed)
@@ -134,6 +136,17 @@ func Register(
 }
 
 func (h handler) withProject(next func(http.ResponseWriter, *http.Request, requestScope)) http.HandlerFunc {
+	return h.withScope(next, true)
+}
+
+func (h handler) withFlavorIdentity(next func(http.ResponseWriter, *http.Request, requestScope)) http.HandlerFunc {
+	return h.withScope(next, false)
+}
+
+func (h handler) withScope(
+	next func(http.ResponseWriter, *http.Request, requestScope),
+	requireProject bool,
+) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		tokens := r.Header.Values("X-Auth-Token")
 		if len(tokens) != 1 || tokens[0] == "" {
@@ -142,11 +155,12 @@ func (h handler) withProject(next func(http.ResponseWriter, *http.Request, reque
 		}
 		projectID, err := h.projectForToken(tokens[0])
 		userID, userErr := h.userForToken(tokens[0])
-		if errors.Is(err, appidentity.ErrProjectScopeRequired) && userErr == nil && userID != "" {
+		unscoped := errors.Is(err, appidentity.ErrProjectScopeRequired) && userErr == nil && userID != ""
+		if unscoped && requireProject {
 			writeFault(w, http.StatusForbidden, "forbidden", "A project-scoped token is required.")
 			return
 		}
-		if err != nil || userErr != nil || projectID == "" || userID == "" {
+		if (!unscoped && (err != nil || projectID == "")) || userErr != nil || userID == "" {
 			writeFault(w, http.StatusUnauthorized, "unauthorized", "A valid authentication token is required.")
 			return
 		}

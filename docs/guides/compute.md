@@ -79,6 +79,49 @@ Other query keys, repeated keys, and malformed values return `400`.
 The list returns both fixture flavors in one page. See the
 [Nova detailed flavor list] and [Gophercloud flavor list options].
 
+### List flavor summaries before selecting a project
+
+`GET /flavors` returns the same filtered flavors with only `id`, `name`,
+and `links` on each row. Read the returned ID with `flavors.Get` to inspect
+its capacity, then use it in `servers.CreateOpts.FlavorRef`. The basic list
+accepts the same `minRam` and `minDisk` subset described above and returns
+`{"flavors":[]}` when no flavor matches. Pagination and the other upstream
+query options are outside this subset.
+
+Gophercloud v2.15.0 has no basic flavor list helper. Use its authenticated
+service client directly:
+
+```go
+var result struct {
+    Flavors []struct {
+        ID   string `json:"id"`
+        Name string `json:"name"`
+    } `json:"flavors"`
+}
+_, err := compute.Get(ctx, compute.ServiceURL("flavors")+"?minRam=513",
+    &result, nil)
+flavor, err := flavors.Get(ctx, compute, result.Flavors[0].ID).Extract()
+```
+
+Basic and detailed lists also accept a live
+[unscoped token](identity-unscoped.md). Nova authenticates the user for
+these reads and exposes public flavors without a project role. Use a known
+versioned Compute endpoint, such as `http://127.0.0.1:8080/compute/v2.1/`,
+to build a `gophercloud.ServiceClient{ProviderClient: unscoped,
+Endpoint: computeEndpoint}`. The unscoped token has no service catalog.
+Flavor detail and server creation require project scope. Exchange the
+unscoped token for the discovered project before reading a flavor by ID
+or creating a server. A project-prefixed URL with an unscoped token returns
+`400` because its project does not match the token's absent project.
+
+This discovery flow follows Nova
+`1163791aba29c321054c0e08f053d2e0fb6d763b`, verified as the latest upstream
+commit when added, at the implemented microversion `2.1`. See the
+[Nova basic flavor view], [Nova flavor read controller], and
+[Nova user authentication]. The detail read's project requirement follows
+[Nova flavor database context] and [Nova project context requirement]; the
+URL check follows [Nova URL project check].
+
 ## List server summaries
 
 Use `servers.ListSimple` in Gophercloud v2.15.0 for `GET /servers`.
@@ -384,7 +427,13 @@ The name filter test uses Gophercloud to find the renamed fixture and
 checks the intersection with the status filter.
 The flavor test follows the SDK server's flavor ID and checks the v2.1
 swap and link fields over HTTP. The flavor list tests check both fixture
-flavors against each minimum through the SDK and HTTP.
+flavors against each minimum through the SDK and HTTP. Basic list checks
+assert the exact summary fields and links over HTTP, then use Gophercloud's
+service client to select a flavor, read it, and create a server. Unscoped
+checks cover public flavor lists and the project boundary for detail and
+server writes.
+These checks run against SandStack; no reference OpenStack deployment was
+observed for this discovery flow.
 The project tests boot a server with an additional fixture through
 Gophercloud, check its port, attachment, and snapshot ownership, and check
 that the primary project gets `404` for it through the SDK and over HTTP.
@@ -408,6 +457,12 @@ The raw HTTP checks follow the [Compute list reference] and
 [Gophercloud flavor lookup]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/flavors/requests.go#L191-L197
 [Nova detailed flavor list]: https://docs.openstack.org/api-ref/compute/#list-flavors-with-details
 [Gophercloud flavor list options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/flavors/requests.go#L43-L94
+[Nova basic flavor view]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/openstack/compute/views/flavors.py#L24-L41
+[Nova flavor read controller]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/openstack/compute/flavors.py#L140-L254
+[Nova user authentication]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/auth.py#L96-L101
+[Nova flavor database context]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/objects/flavor.py#L315-L326
+[Nova project context requirement]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/context.py#L342-L358
+[Nova URL project check]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/openstack/wsgi.py#L564-L572
 [Nova stop reference]: https://docs.openstack.org/api-ref/compute/#stop-server-os-stop-action
 [Nova start reference]: https://docs.openstack.org/api-ref/compute/#start-server-os-start-action
 [Nova update reference]: https://docs.openstack.org/api-ref/compute/#update-server
