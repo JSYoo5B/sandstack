@@ -237,6 +237,44 @@ omit timestamps, revision numbers, DNS fields, QoS policies, and port details.
 Port forwarding and
 packet forwarding are outside this scope.
 
+## Fail the next floating IP detail read
+
+Send `PUT` to
+`/_sandstack/network/floatingips/{floatingip_id}/unavailable-detail` with
+`X-SandStack-Admin-Token`. The control returns `204` and schedules one
+failure for that allocation. Repeating `PUT` keeps one failure scheduled.
+The next authorized `floatingips.Get` returns `503` with a `NeutronError`
+whose type is `HTTPServiceUnavailable`, message is
+`Floating IP details are temporarily unavailable.`, and `detail` is empty.
+The response uses JSON and `Cache-Control: no-store`, with no `Retry-After`
+header. This injected response is a SandStack test control.
+
+To test association polling, allocate an unassociated `DOWN` floating IP,
+arm the failure, and associate its port. Lists show `ACTIVE`; the association
+response retains the previous status as described in [Status](#status).
+The next detail read fails once, and a retry through the
+same Gophercloud client reads the current association and status. The
+failure leaves addresses, selectors, descriptions, and tags unchanged.
+
+Lists, association updates, tag operations, and Nova's server IP views
+leave the detail failure pending. Network detail failures are independent.
+Authentication, project scope, request validation, and ownership checks run
+before consumption. Rejected requests leave the failure pending: invalid
+authentication returns `401`, a valid unscoped token receives the sandbox's
+project-scope `403`, and another project's detail request returns `404`.
+
+Send `DELETE` to the control URL to cancel a pending failure with `204`.
+Both methods require the administrator token and return `404` for a missing
+allocation. Deleting the floating IP or [resetting the sandbox](reset.md)
+clears its pending failure, including before a later allocation reuses
+the ID or address.
+
+Normal detail visibility and the generic HTTP fault envelope follow Neutron
+`ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f`, verified as the latest upstream
+commit when this scenario was added, at the implemented Neutron v2.0 API.
+See [Neutron floating IP detail fields], [Neutron floating IP read policy],
+[Neutron HTTP fault conversion], and [Neutron HTTP fault body].
+
 ## Verification
 
 Run `go test ./...` to exercise allocation, association through the
@@ -246,6 +284,12 @@ and ports. Gophercloud v2.15.0 tests cover the
 client flow. HTTP tests use the [floating IP create reference],
 [floating IP list reference], [floating IP details reference],
 [floating IP update reference], and [floating IP delete reference].
+The detail outage tests use Gophercloud to observe association changes
+through one transient failure, check independent lists, tags, and Nova
+address reads, and assert the injected response and control errors over
+HTTP. Application tests cover concurrent consumption and cleanup on
+deletion, reset, and ID reuse. These checks run against SandStack; no
+reference OpenStack deployment was observed for this control scenario.
 
 [floating IP create reference]: https://docs.openstack.org/api-ref/network/v2/#create-floating-ip
 [floating IP list reference]: https://docs.openstack.org/api-ref/network/v2/#list-floating-ips
@@ -258,6 +302,10 @@ client flow. HTTP tests use the [floating IP create reference],
 [Neutron floating IP subnet selection]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/l3_db.py#L1557-L1565
 [Neutron fixed IP subnet checks]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/ipam_backend_mixin.py#L410-L438
 [Neutron floating IP response]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L1256-L1283
+[Neutron floating IP detail fields]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/db/l3_db.py#L1250-L1283
+[Neutron floating IP read policy]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/conf/policies/floatingip.py#L102-L121
+[Neutron HTTP fault conversion]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/api/api_common.py#L486-L494
+[Neutron HTTP fault body]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/api/api_common.py#L524-L536
 [Neutron router selection]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L1294-L1343
 [Neutron port association checks]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L1364-L1410
 [Neutron association update]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L1446-L1509

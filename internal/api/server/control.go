@@ -136,6 +136,9 @@ func registerComputeControls(router chi.Router, service *appcompute.Service, ser
 
 func registerNetworkControls(router chi.Router, service *appnetwork.Service) {
 	const networkPath = "/network/networks/{resourceID}"
+	registerFixtureControl(
+		router, "/network/floatingips/{resourceID}/unavailable-detail", "Floating IP not found", service.SetFloatingIPUnavailableDetail,
+	)
 	registerFixtureControl(router, networkPath+"/fault", "Network not found", service.SetDown)
 	registerFixtureControl(router, networkPath+"/stale-detail", "Network not found", service.SetStaleDetail)
 	registerFixtureControl(

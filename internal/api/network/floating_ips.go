@@ -251,7 +251,11 @@ func (h handler) listFloatingIPs(w http.ResponseWriter, r *http.Request, project
 
 func (h handler) showFloatingIP(w http.ResponseWriter, r *http.Request, projectID string) {
 	floatingIPID := chi.URLParam(r, "floatingIPID")
-	floatingIP, err := h.service.GetFloatingIP(projectID, floatingIPID)
+	floatingIP, err := h.service.GetFloatingIPDetail(projectID, floatingIPID)
+	if errors.Is(err, app.ErrFloatingIPDetailUnavailable) {
+		writeError(w, http.StatusServiceUnavailable, "HTTPServiceUnavailable", "Floating IP details are temporarily unavailable.")
+		return
+	}
 	if err != nil {
 		writeFloatingIPError(w, floatingIPID, "", err)
 		return

@@ -34,6 +34,7 @@ type Service struct {
 	securityGroupRuleGroups map[string]string
 	defaultSecurityGroups   map[string]string
 	floatingIPs             map[string]domain.FloatingIP
+	fipDetailUnavailable    map[string]struct{}
 	detailUnavailable       map[string]bool
 	staleDetails            map[string]domain.Network
 	newID                   func() string
@@ -86,6 +87,7 @@ func (s *Service) restoreFixtures() {
 	s.ports = make(map[string]domain.Port)
 	s.routers = make(map[string]domain.Router)
 	s.floatingIPs = make(map[string]domain.FloatingIP)
+	s.fipDetailUnavailable = make(map[string]struct{})
 	s.detailUnavailable = make(map[string]bool)
 	s.staleDetails = make(map[string]domain.Network)
 	s.resetSecurityGroups()

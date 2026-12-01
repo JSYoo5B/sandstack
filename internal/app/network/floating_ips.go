@@ -189,6 +189,7 @@ func (s *Service) DeleteFloatingIP(projectID, floatingIPID string) error {
 	}
 	delete(s.ports, floatingIP.FloatingPortID)
 	delete(s.floatingIPs, floatingIPID)
+	delete(s.fipDetailUnavailable, floatingIPID)
 	return nil
 }
 
