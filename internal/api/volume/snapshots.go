@@ -6,8 +6,6 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/go-chi/chi/v5"
-
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
@@ -140,7 +138,7 @@ func (h handler) listSnapshots(detailed bool) projectHandler {
 }
 
 func (h handler) showSnapshot(w http.ResponseWriter, r *http.Request, projectID string) {
-	snapshot, err := h.service.GetSnapshotDetail(projectID, chi.URLParam(r, "snapshotID"))
+	snapshot, err := h.service.GetSnapshotDetail(projectID, pathParam(r, "snapshotID"))
 	switch {
 	case errors.Is(err, app.ErrSnapshotDetailUnavailable):
 		writeFault(w, http.StatusServiceUnavailable, "serviceUnavailable", "Snapshot details are temporarily unavailable.")
@@ -162,7 +160,7 @@ func (h handler) deleteSnapshot(w http.ResponseWriter, r *http.Request, projectI
 		return
 	}
 
-	err := h.service.DeleteSnapshot(projectID, chi.URLParam(r, "snapshotID"))
+	err := h.service.DeleteSnapshot(projectID, pathParam(r, "snapshotID"))
 	switch {
 	case errors.Is(err, app.ErrSnapshotNotFound):
 		writeFault(w, http.StatusNotFound, "itemNotFound", "The snapshot could not be found.")

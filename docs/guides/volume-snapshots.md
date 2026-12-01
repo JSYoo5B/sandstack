@@ -18,6 +18,12 @@ Both reads include the owning project ID and build progress. Progress is
 `100%` after successful completion and `0%` while pending or after a
 fixture failure.
 
+Detail, name/description update, and deletion decode the snapshot ID in
+the URL once. An equivalent encoded UUID targets the same snapshot;
+double-encoded text retains its literal percent sequence and returns
+`404`. JSON names and descriptions stay literal. See [URI equivalence]
+and [URI decoding].
+
 Use `snapshots.CreateOpts.Metadata` in Gophercloud v2.15.0 to set initial
 metadata for either normal or forced snapshot creation. Each key has 1 to
 255 characters from ASCII letters, digits, spaces, hyphens, underscores,
@@ -255,7 +261,21 @@ creation leave it pending. HTTP checks cover the fault body, authorization,
 control operations, and reset. Application tests cover concurrent consumption,
 deletion, and ownership transfer.
 
+Encoded-path regressions exercise snapshot detail, update, provisioning,
+and deletion through Gophercloud and raw HTTP. They check literal names
+and descriptions, preserved source state, creating-state deletion
+rejection, update validation, authorization, double encoding, and pending
+detail failures. These checks follow Cinder
+`e0d047d05006cf2b9e14dc6ce782a58f3bd553f1`, verified as the latest upstream
+commit when added. They run against SandStack without a reference
+OpenStack deployment. See the [Cinder snapshot delete controller] and
+[Cinder snapshot delete checks].
+
 [Cinder pagination parameters]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/api/common.py#L63-L116
+[URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
+[URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
+[Cinder snapshot delete controller]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/v3/snapshots.py#L67-L77
+[Cinder snapshot delete checks]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/volume/api.py#L1228-L1260
 [Cinder collection links]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/api/common.py#L297-L340
 [create snapshot reference]: https://docs.openstack.org/api-ref/block-storage/v3/#create-a-snapshot
 [Cinder snapshot create schema]: https://github.com/openstack/cinder/blob/master/cinder/api/schemas/snapshots.py#L20-L39
@@ -264,8 +284,8 @@ deletion, and ownership transfer.
 [Cinder snapshot microversion]: https://github.com/openstack/cinder/blob/master/cinder/api/microversions.py#L164
 [Gophercloud snapshot create options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/snapshots/requests.go#L12-L37
 [update snapshot reference]: https://docs.openstack.org/api-ref/block-storage/v3/#update-a-snapshot
-[Cinder snapshot update schema]: https://github.com/openstack/cinder/blob/master/cinder/api/schemas/snapshots.py#L42-L64
-[Cinder snapshot update controller]: https://github.com/openstack/cinder/blob/master/cinder/api/v3/snapshots.py#L213-L236
+[Cinder snapshot update schema]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/schemas/snapshots.py#L45-L68
+[Cinder snapshot update controller]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/v3/snapshots.py#L235-L260
 [Cinder snapshot save implementation]: https://github.com/openstack/cinder/blob/master/cinder/objects/snapshot.py#L175-L202
 [read snapshot metadata reference]: https://docs.openstack.org/api-ref/block-storage/v3/#show-a-snapshot-s-metadata
 [replace snapshot metadata reference]: https://docs.openstack.org/api-ref/block-storage/v3/#update-a-snapshot-s-metadata
@@ -282,7 +302,7 @@ deletion, and ownership transfer.
 [Cinder snapshot detail extensions]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/api/contrib/extended_snapshot_attributes.py#L22-L43
 [Cinder snapshot list query]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/db/api.py#L4023-L4082
 [Cinder snapshot exact filters]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/db/api.py#L3917-L3929
-[Cinder snapshot show controller]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/api/v3/snapshots.py#L57-L65
+[Cinder snapshot show controller]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/v3/snapshots.py#L57-L65
 [Cinder snapshot project lookup]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/db/api.py#L3782-L3801
 [Cinder WSGI fault]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/api/openstack/wsgi.py#L1310-L1340
 [Gophercloud snapshot list options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/snapshots/requests.go#L72-L130

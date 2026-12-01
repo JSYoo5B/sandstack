@@ -7,8 +7,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/go-chi/chi/v5"
-
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 )
 
@@ -22,7 +20,7 @@ func (h handler) updateSnapshot(w http.ResponseWriter, r *http.Request, projectI
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
 	}
-	snapshot, previousUpdatedAt, err := h.service.UpdateSnapshot(projectID, chi.URLParam(r, "snapshotID"), changes)
+	snapshot, previousUpdatedAt, err := h.service.UpdateSnapshot(projectID, pathParam(r, "snapshotID"), changes)
 	switch {
 	case errors.Is(err, app.ErrSnapshotNotFound):
 		writeFault(w, http.StatusNotFound, "itemNotFound", "The snapshot could not be found.")
