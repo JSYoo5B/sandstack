@@ -5,6 +5,13 @@
 Use the project token and server ID from the Compute fixture to read or
 change its metadata with Nova v2.1.
 
+Collection and item routes decode the server ID path segment once. An
+unreserved character encoded as `%64`, for example, identifies the same
+server as `d`. The decoded key in an item URL still follows the key rules
+below. A supported key such as `part name:alpha` can contain an encoded
+space in its URL. Double encoding preserves the literal percent sequence.
+See [URI unreserved characters] and [URI decoding].
+
 ## Read and replace server metadata
 
 Use `servers.Metadata` and `servers.ResetMetadata` in Gophercloud v2.15.0.
@@ -58,14 +65,22 @@ metadata item operations].
 
 Run `go test ./...` to check collection replacement, merging, and item
 operations through Gophercloud. Raw HTTP tests check response envelopes,
-validation, quota, and encoded item keys.
+validation, quota, and encoded item keys. Encoded-server regressions exercise
+all six metadata operations through the SDK and raw HTTP, preserve the
+authentication and key-validation boundaries, and verify that metadata
+operations leave a pending detail failure intact. The encoded-path checks
+follow Nova `1163791aba29c321054c0e08f053d2e0fb6d763b`, verified as the
+latest upstream commit when added, and RFC 3986. These checks run against
+SandStack; no reference OpenStack deployment was observed for this flow.
 
 [Nova metadata reference]: https://docs.openstack.org/api-ref/compute/#server-metadata-servers-metadata
 [Nova metadata merge reference]: https://docs.openstack.org/api-ref/compute/#create-or-update-metadata-items
-[Nova metadata schema]: https://github.com/openstack/nova/blob/master/nova/api/openstack/compute/schemas/server_metadata.py#L42-L49
+[Nova metadata schema]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/openstack/compute/schemas/server_metadata.py#L21-L52
 [Nova metadata state checks]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L5558-L5571
 [Nova metadata quota]: https://docs.openstack.org/nova/latest/configuration/config.html#quota.metadata_items
 [Gophercloud metadata operations]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L886-L930
 [Gophercloud metadata merge operation]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L934-L949
-[Nova metadata item operations]: https://github.com/openstack/nova/blob/master/nova/api/openstack/compute/server_metadata.py#L73-L152
+[Nova metadata item operations]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/openstack/compute/server_metadata.py#L81-L168
+[URI unreserved characters]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
+[URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
 [Gophercloud metadata item operations]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L951-L1007

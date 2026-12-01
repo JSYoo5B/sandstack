@@ -7,8 +7,6 @@ import (
 	"regexp"
 	"unicode/utf8"
 
-	"github.com/go-chi/chi/v5"
-
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 )
 
@@ -20,7 +18,7 @@ type metadataResponse struct {
 }
 
 func (h handler) showServerMetadata(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	values, err := h.service.GetMetadata(scope.projectID, chi.URLParam(r, "serverID"))
+	values, err := h.service.GetMetadata(scope.projectID, pathParam(r, "serverID"))
 	writeMetadataResult(w, http.StatusOK, metadataResponse{Metadata: values}, err)
 }
 
@@ -37,7 +35,7 @@ func changeServerMetadata(
 			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 			return
 		}
-		saved, err := change(scope.projectID, chi.URLParam(r, "serverID"), values)
+		saved, err := change(scope.projectID, pathParam(r, "serverID"), values)
 		writeMetadataResult(w, http.StatusOK, metadataResponse{Metadata: saved}, err)
 	}
 }

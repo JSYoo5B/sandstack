@@ -1,10 +1,6 @@
 package compute
 
-import (
-	"net/http"
-
-	"github.com/go-chi/chi/v5"
-)
+import "net/http"
 
 type metadatumResponse struct {
 	Meta map[string]string `json:"meta"`
@@ -12,7 +8,7 @@ type metadatumResponse struct {
 
 func (h handler) showServerMetadatum(w http.ResponseWriter, r *http.Request, scope requestScope) {
 	key := metadataPathKey(r)
-	value, err := h.service.GetMetadatum(scope.projectID, chi.URLParam(r, "serverID"), key)
+	value, err := h.service.GetMetadatum(scope.projectID, pathParam(r, "serverID"), key)
 	writeMetadataResult(w, http.StatusOK, metadatumResponse{Meta: map[string]string{key: value}}, err)
 }
 
@@ -32,13 +28,13 @@ func (h handler) writeServerMetadatum(w http.ResponseWriter, r *http.Request, sc
 		writeFault(w, http.StatusBadRequest, "badRequest", "The metadata key must match the URL.")
 		return
 	}
-	err = h.service.PutMetadatum(scope.projectID, chi.URLParam(r, "serverID"), key, value)
+	err = h.service.PutMetadatum(scope.projectID, pathParam(r, "serverID"), key, value)
 	writeMetadataResult(w, http.StatusOK, metadatumResponse{Meta: values}, err)
 }
 
 func (h handler) deleteServerMetadatum(w http.ResponseWriter, r *http.Request, scope requestScope) {
 	err := h.service.DeleteMetadatum(
-		scope.projectID, chi.URLParam(r, "serverID"), metadataPathKey(r),
+		scope.projectID, pathParam(r, "serverID"), metadataPathKey(r),
 	)
 	writeMetadataResult(w, http.StatusNoContent, nil, err)
 }
