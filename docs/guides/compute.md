@@ -122,6 +122,32 @@ commit when added, at the implemented microversion `2.1`. See the
 [Nova flavor database context] and [Nova project context requirement]; the
 URL check follows [Nova URL project check].
 
+### Read flavor extra specs
+
+Use `flavors.ListExtraSpecs(ctx, compute, flavorID).Extract()` with
+Gophercloud v2.15.0 to inspect flavor capabilities before creating a server.
+`GET /flavors/{flavor_id}/os-extra_specs` returns `200` with
+`{"extra_specs":{}}`. Both fixture flavors have no extra specs. The
+sandbox exposes these fixture reads without extra-spec configuration or
+administrative mutation operations.
+
+`flavors.GetExtraSpec` sends
+`GET /flavors/{flavor_id}/os-extra_specs/{key}`. A key read on either
+fixture returns `404` with `Flavor {id} has no extra specs with key {key}.`.
+An unknown flavor returns `404` with `Flavor {id} could not be found.`
+before looking up the key. Key paths are decoded once and preserve a
+literal `+`.
+
+These reads require a project-scoped token. A live unscoped token receives
+`403` before flavor or key lookup. Both project-prefixed and projectless
+Compute URLs are supported. At the implemented microversion `2.1`, extra
+query parameters are ignored. See [Nova extra-spec reads],
+[Nova extra-spec policy], and [Nova extra-spec query schema].
+
+This discovery flow follows Nova
+`1163791aba29c321054c0e08f053d2e0fb6d763b`, verified as the latest upstream
+commit when it was added.
+
 ## Read server IP addresses
 
 Use [server IP address reads](compute-addresses.md) to list current fixed
@@ -440,6 +466,10 @@ checks cover public flavor lists and the project boundary for detail and
 server writes.
 These checks run against SandStack; no reference OpenStack deployment was
 observed for this discovery flow.
+Extra-spec tests use Gophercloud to read both fixtures, check missing-key
+errors, and create a server after discovering an empty extra-spec map.
+Raw HTTP checks cover exact wrappers, scope and error ordering, path
+decoding, and ignored query parameters.
 The project tests boot a server with an additional fixture through
 Gophercloud, check its port, attachment, and snapshot ownership, and check
 that the primary project gets `404` for it through the SDK and over HTTP.
@@ -468,6 +498,9 @@ The raw HTTP checks follow the [Compute list reference] and
 [Nova user authentication]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/auth.py#L96-L101
 [Nova flavor database context]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/objects/flavor.py#L315-L326
 [Nova project context requirement]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/context.py#L342-L358
+[Nova extra-spec reads]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/openstack/compute/flavors_extraspecs.py#L57-L127
+[Nova extra-spec policy]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/policies/flavor_extra_specs.py#L74-L104
+[Nova extra-spec query schema]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/openstack/compute/schemas/flavors_extraspecs.py#L42-L58
 [Nova URL project check]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/openstack/wsgi.py#L564-L572
 [Nova stop reference]: https://docs.openstack.org/api-ref/compute/#stop-server-os-stop-action
 [Nova start reference]: https://docs.openstack.org/api-ref/compute/#start-server-os-start-action

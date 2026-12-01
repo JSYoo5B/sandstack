@@ -23,6 +23,14 @@ func (s *Service) GetFlavor(flavorID string) (domain.Flavor, error) {
 	return domain.Flavor{}, ErrFlavorNotFound
 }
 
+// FlavorExtraSpecs reads the empty extra specs of the immutable public fixtures.
+func (s *Service) FlavorExtraSpecs(flavorID string) (map[string]string, error) {
+	if _, err := s.GetFlavor(flavorID); err != nil {
+		return nil, err
+	}
+	return map[string]string{}, nil
+}
+
 // ListFlavors returns the fixture flavors that meet both minima in flavor ID
 // order, as Nova's default flavor sort does.
 func (s *Service) ListFlavors(minRAM, minDisk int) []domain.Flavor {
