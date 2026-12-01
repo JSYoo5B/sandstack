@@ -6,8 +6,6 @@ import (
 	"net/http"
 	"net/netip"
 
-	"github.com/go-chi/chi/v5"
-
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 )
 
@@ -77,7 +75,7 @@ func (h handler) attachInterface(w http.ResponseWriter, r *http.Request, scope r
 		return
 	}
 
-	attached, err := h.servers.AttachInterface(scope.actionRequest(), chi.URLParam(r, "serverID"), spec)
+	attached, err := h.servers.AttachInterface(scope.actionRequest(), pathParam(r, "serverID"), spec)
 	if err != nil {
 		writeInterfaceError(w, err)
 		return
@@ -86,7 +84,7 @@ func (h handler) attachInterface(w http.ResponseWriter, r *http.Request, scope r
 }
 
 func (h handler) detachInterface(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	err := h.servers.DetachInterface(scope.actionRequest(), chi.URLParam(r, "serverID"), chi.URLParam(r, "portID"))
+	err := h.servers.DetachInterface(scope.actionRequest(), pathParam(r, "serverID"), pathParam(r, "portID"))
 	if err != nil {
 		writeInterfaceError(w, err)
 		return

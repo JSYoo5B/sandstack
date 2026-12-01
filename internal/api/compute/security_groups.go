@@ -5,8 +5,6 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
-
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 )
 
@@ -37,7 +35,7 @@ func (h handler) changeServerSecurityGroup(
 		return
 	}
 
-	serverID := chi.URLParam(r, "serverID")
+	serverID := pathParam(r, "serverID")
 	if action == "addSecurityGroup" {
 		err = h.servers.AddSecurityGroup(scope.actionRequest(), serverID, name)
 	} else {

@@ -372,8 +372,10 @@ query parameters. See the [Nova server security group list], [Nova
 security group format], [Nova Neutron group conversion], and [Nova
 instance group bindings].
 
-This group-list read decodes the server ID path segment once. It reads the
-current port memberships and leaves server detail read controls untouched.
+The group-list read and add/remove actions decode the server ID path
+segment once. Send group names or canonical UUIDs in the JSON `name` field.
+The list reads current port memberships and leaves server detail read
+controls untouched.
 
 [Server detail](#read-the-server) lists the changed groups in
 `security_groups` on the next read.
@@ -422,9 +424,11 @@ and returns `404` `Instance {server_id} does not have a port with id {port_id}`
 when the port belongs to another device or to none. A port that Neutron
 cannot find returns `404` `Port id {port_id} could not be found.`
 
-Interface list and show decode their server ID path segment once; show also
-decodes the port ID once. Both read live port state independently of server
-detail controls. See [Compute path handling](compute.md).
+Interface operations decode their server ID path segment once; show and
+delete also decode the port ID once. Send canonical UUIDs in JSON `net_id`
+and `port_id` fields. List and show read live port state independently of
+server detail controls. See [Compute path handling](compute.md) and
+[Nova interface mutation identifiers].
 
 `attachinterfaces.Create` sends `POST /servers/{server_id}/os-interface`
 with `{"interfaceAttachment":{"port_id":"..."}}` or
@@ -627,6 +631,10 @@ IDs, current IP/interface/group values after a new attachment, and retained
 detail snapshots and failures. They also check double encoding and the
 existing lookup and authentication boundaries. These checks run against
 SandStack; no reference OpenStack deployment was observed for this flow.
+Network mutation path regressions use the SDK to attach and detach through
+encoded IDs and verify both interface removal and the Neutron port's
+deletion or unbinding. They also cover literal group names in JSON,
+lock/state checks, rejected body UUIDs, and detail-failure independence.
 
 [Nova create schema]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/schemas/servers.py#L154-L230
 [Nova create handler]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/servers.py#L700-L923
@@ -697,6 +705,7 @@ SandStack; no reference OpenStack deployment was observed for this flow.
 [neutron-lib input error]: https://github.com/openstack/neutron-lib/blob/5.0.0/neutron_lib/api/attributes.py#L208-L237
 [neutronclient unique match error]: https://github.com/openstack/python-neutronclient/blob/11.6.0/neutronclient/common/exceptions.py#L258-L260
 [Nova interface controller]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/openstack/compute/attach_interfaces.py#L67-L142
+[Nova interface mutation identifiers]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/openstack/compute/attach_interfaces.py#L149-L241
 [Nova interface view]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/openstack/compute/attach_interfaces.py#L34-L49
 [Nova interface response schema]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/schemas/attach_interfaces.py#L70-L143
 [Gophercloud interface operations]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/attachinterfaces/requests.go
