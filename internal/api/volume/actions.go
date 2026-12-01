@@ -2,8 +2,6 @@ package volume
 
 import (
 	"net/http"
-
-	"github.com/go-chi/chi/v5"
 )
 
 func (h handler) volumeAction(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -16,7 +14,7 @@ func (h handler) volumeAction(w http.ResponseWriter, r *http.Request, projectID 
 		writeFault(w, http.StatusBadRequest, "badRequest", "Expected a single volume action.")
 		return
 	}
-	volumeID := chi.URLParam(r, "volumeID")
+	volumeID := pathParam(r, "volumeID")
 	switch {
 	case actions["os-extend"] != nil:
 		h.extendVolume(w, projectID, volumeID, actions["os-extend"])

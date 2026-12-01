@@ -16,6 +16,13 @@ double-encoded text keeps its literal percent sequence and returns `404`.
 Names and descriptions in JSON remain literal. Detail links use the
 canonical volume ID. See [URI equivalence] and [URI decoding].
 
+Volume actions also decode their volume ID URL segment once. This applies
+to extension, bootable and read-only flags, retyping, image upload, and
+image metadata reads. Equivalent encoded IDs use the same status and
+attachment checks; double-encoded IDs return `404`. JSON type references
+and image names stay literal. See the [Cinder volume action controllers]
+and [Cinder image metadata action].
+
 ## Projects
 
 The project ID in a project-qualified URL is decoded once before it is
@@ -448,7 +455,18 @@ detail fault controls. These checks follow Cinder
 commit when added. They run against SandStack without a reference
 OpenStack deployment.
 
+Action-path regressions exercise the shared encoded-ID lookup through
+typed SDK actions and raw HTTP for all supported volume actions. They
+check canonical state changes, accepted responses, literal JSON
+references, authorization, double encoding, and detail-failure
+independence. These checks follow Cinder
+`e0d047d05006cf2b9e14dc6ce782a58f3bd553f1`, verified as the latest upstream
+commit when added. They run against SandStack without a reference
+OpenStack deployment.
+
 [Cinder project filter]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/db/api.py#L331-L370
+[Cinder volume action controllers]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/contrib/volume_actions.py#L199-L333
+[Cinder image metadata action]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/contrib/volume_image_metadata.py#L123-L127
 [URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
 [URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
 [Cinder URL project check]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/openstack/wsgi.py#L897-L902
@@ -472,12 +490,12 @@ OpenStack deployment.
 [Cinder volume update schema]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/schemas/volumes.py#L86-L115
 [Cinder volume update controller]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/v3/volumes.py#L478-L513
 [Gophercloud volume update options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/volumes/requests.go#L285-L307
-[Cinder bootable action]: https://github.com/openstack/cinder/blob/10.0.0/cinder/api/contrib/volume_actions.py#L333-L357
-[Cinder bootable schema]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/schemas/volume_actions.py#L145-L159
+[Cinder bootable action]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/contrib/volume_actions.py#L319-L333
+[Cinder bootable schema]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/schemas/volume_actions.py#L145-L159
 [Gophercloud bootable options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/volumes/requests.go#L626-L656
-[Cinder read-only action]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/contrib/volume_actions.py#L291-L305
+[Cinder read-only action]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/contrib/volume_actions.py#L291-L305
 [Cinder read-only update]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/volume/api.py#L1865-L1881
-[Cinder read-only schema]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/schemas/volume_actions.py#L228-L242
+[Cinder read-only schema]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/schemas/volume_actions.py#L228-L243
 [Cinder boolean schema]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/validation/parameter_types.py#L137-L143
 [Cinder schema error format]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/validation/validators.py#L439-L453
 [Cinder visible admin metadata]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/api_utils.py#L87-L134
