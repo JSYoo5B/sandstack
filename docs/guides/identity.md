@@ -91,6 +91,7 @@ the server is running.
 | `GET /identity/v3/users/{user_id}/projects` | Lists the token user's own projects with the `domain_id`, `enabled`, and `name` filters. Any other user ID returns `403`. See [Project discovery](#project-discovery). |
 | `GET /identity/v3/users/{user_id}` | Reads the token owner's user. Accepts `HEAD` too. See [User reads](identity-users.md). |
 | `GET /identity/v3/auth/tokens` | Inspects a token belonging to the same user. `HEAD` validates it. See [Token inspection](identity-tokens.md). |
+| `DELETE /identity/v3/auth/tokens` | Revokes a live token belonging to the same user. See [Token revocation](identity-tokens.md#revoke-one-token). |
 | `GET /identity/v3/projects/{project_id}` | Returns the token's project. Any other project ID returns `403`. See [Project and domain reads](#project-and-domain-reads). |
 | `GET /identity/v3/auth/domains` | Lists the domains the token's user has a role on, which is none for a fixture user. See [Project and domain reads](#project-and-domain-reads). |
 | `GET /identity/v3/domains/{domain_id}` | Returns the `default` domain, which owns the token's project. Any other domain ID returns `403`. See [Project and domain reads](#project-and-domain-reads). |

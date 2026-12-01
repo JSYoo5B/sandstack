@@ -36,6 +36,7 @@ func Register(
 	router.Post(authPath+"/tokens", h.issueToken)
 	router.Get(authPath+"/tokens", h.getToken)
 	router.Head(authPath+"/tokens", h.getToken)
+	router.Delete(authPath+"/tokens", h.revokeToken)
 	router.Get(authPath+"/catalog", h.getCatalog)
 	router.Head(authPath+"/catalog", h.getCatalog)
 	router.Get(authPath+"/projects", h.listTokenProjects)

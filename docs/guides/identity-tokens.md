@@ -1,4 +1,4 @@
-# Inspect and validate Identity tokens
+# Inspect, validate, and revoke Identity tokens
 
 Authenticate with the [Identity fixture](identity.md). Use one live token as
 `X-Auth-Token` and the token to inspect as `X-Subject-Token`.
@@ -7,6 +7,7 @@ Authenticate with the [Identity fixture](identity.md). Use one live token as
 | --- | --- | --- |
 | `GET /identity/v3/auth/tokens` | `tokens.Get` | `200` with the subject token's original metadata. |
 | `HEAD /identity/v3/auth/tokens` | `tokens.Validate` | `200` with an empty body when validation succeeds. |
+| `DELETE /identity/v3/auth/tokens` | `tokens.Revoke` | `204` with an empty body after revoking the subject. |
 
 The caller can inspect any token belonging to the same fixture user.
 Password and application credential tokens can inspect one another,
@@ -47,14 +48,43 @@ credential invalidates its tokens for introspection too. See the
 [Keystone expiry window], [Keystone expiry checks], and
 [Keystone application credential lookup].
 
+## Revoke one token
+
+Use a live caller token to revoke a live subject belonging to the same user.
+
+```go
+err := tokens.Revoke(ctx, client, subjectTokenID).Err
+```
+
+The subject becomes invalid for service requests and token inspection,
+including grace-period inspection. Other tokens remain valid. Revoking the
+caller's own token returns `204`, and later requests with it receive `401`.
+A restricted application credential token may revoke the same user's
+password or credential tokens. The application credential remains usable
+for fresh authentication, and its other issued tokens remain valid.
+See [Keystone token revocation handler] and [Keystone token revocation].
+
+Revocation requires a subject within its ordinary lifetime. With
+`allow_expired=true`, an expired subject is considered during the ownership
+policy check, then an expired owned subject returns `404` when revocation
+validates its ordinary lifetime. A rejected revocation keeps the metadata
+available for grace-period inspection. An expired foreign subject can
+therefore return `403` with this option. The authorization and removal occur
+atomically in SandStack. Concurrent attempts with a separate live caller
+produce one successful revocation and `404` for later attempts.
+
+Each SandStack issuance has an independent audit ID. Both `cascade=true`
+and `cascade=false` revoke the specified token. Token rescoping and derived
+audit chains are outside the supported authentication flows.
+
 ## Errors
 
 | Condition | Response |
 | --- | --- |
 | Missing, invalid, expired, or revoked caller token | `401`, checked before the subject. |
-| Missing `X-Subject-Token` header | `403` with `identity:validate_token` for GET or `identity:check_token` for HEAD. |
+| Missing `X-Subject-Token` header | `403` with `identity:validate_token` for GET, `identity:check_token` for HEAD, or `identity:revoke_token` for DELETE. |
 | Present but empty subject header | `404` with `No token in the request`. |
-| Unknown, revoked, or expired subject outside the selected lifetime | `404` with `Could not find token: {subject_id}.` |
+| Unknown or revoked subject, or a subject outside the lifetime used by the operation | `404` with `Could not find token: {subject_id}.` |
 | Live subject belonging to another fixture user | `403` with the operation's policy action. |
 
 Subject validation precedes the ownership policy. A revoked subject belonging
@@ -78,7 +108,9 @@ HTTP tests compare issuance and introspection metadata, check both methods,
 catalog omission, subject headers, application credentials, revocation, and
 policy order. Application and store tests use an injected clock for ordinary
 expiry and grace boundaries, and verify that normal authentication remains
-strictly live. No reference OpenStack deployment was observed.
+strictly live. Revocation tests cover self-revocation, sibling-token isolation,
+application credential reuse, error precedence, concurrent removal, and
+rejected expired subjects. No reference OpenStack deployment was observed.
 
 [Keystone token policies]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/common/policies/token.py#L41-L70
 [token ownership rule]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/common/policies/base.py#L95-L105
@@ -89,3 +121,5 @@ strictly live. No reference OpenStack deployment was observed.
 [Keystone application credential lookup]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/application_credential/core.py#L155-L167
 [Keystone subject enforcement]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/common/rbac_enforcer/enforcer.py#L258-L293
 [Keystone token-not-found error]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/exception.py#L519-L520
+[Keystone token revocation handler]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/auth.py#L338-L357
+[Keystone token revocation]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/token/provider.py#L406-L417

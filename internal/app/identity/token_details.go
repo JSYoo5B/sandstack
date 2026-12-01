@@ -17,6 +17,11 @@ func (s *Service) GetToken(callerID, subjectID string, allowExpired bool) (domai
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	return s.tokenDetails(callerID, subjectID, allowExpired)
+}
+
+// tokenDetails runs with the service mutex held.
+func (s *Service) tokenDetails(callerID, subjectID string, allowExpired bool) (domain.Token, error) {
 	caller, err := s.session(callerID)
 	if err != nil {
 		return domain.Token{}, err
