@@ -206,6 +206,10 @@ attached volumes. The update preserves the power state, faults, and
 attachments. It returns live state even while a detail snapshot or one-shot
 detail outage is set. See the [Nova update response].
 
+The update URL decodes the server ID once. Send the name as a JSON string;
+literal percent sequences in that name are preserved. The URI rules linked
+above apply to the server's path segment.
+
 ## Read and replace server metadata
 
 See [Read and replace server metadata](compute-metadata.md#read-and-replace-server-metadata).
@@ -491,6 +495,14 @@ and the distinct attachment ID, and preserve request-body validation and
 detail-failure independence. These checks follow Nova
 `1163791aba29c321054c0e08f053d2e0fb6d763b`, verified as the latest upstream
 commit when added, and the URI rules linked above.
+
+Rename/delete path regressions use SDK and HTTP requests with encoded IDs,
+check empty updates and literal names, and verify locked rename, rejected
+locked deletion, volume release, and pending detail failures. This scenario
+follows Nova `d215fcbb9b1b4912938db7f1fac96b21c3876f66`, verified as the
+latest upstream commit when added. Tests run against SandStack; no reference
+OpenStack deployment was observed for this flow.
+
 The project tests boot a server with an additional fixture through
 Gophercloud, check its port, attachment, and snapshot ownership, and check
 that the primary project gets `404` for it through the SDK and over HTTP.
@@ -528,10 +540,10 @@ The raw HTTP checks follow the [Compute list reference] and
 [Nova stop reference]: https://docs.openstack.org/api-ref/compute/#stop-server-os-stop-action
 [Nova start reference]: https://docs.openstack.org/api-ref/compute/#start-server-os-start-action
 [Nova update reference]: https://docs.openstack.org/api-ref/compute/#update-server
-[Nova update schema]: https://github.com/openstack/nova/blob/master/nova/api/openstack/compute/schemas/servers.py#L350-L373
-[Nova name validation]: https://github.com/openstack/nova/blob/master/nova/api/validation/parameter_types.py#L73-L87
+[Nova update schema]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/schemas/servers.py#L368-L383
+[Nova name validation]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/validation/parameter_types.py#L79-L174
 [Gophercloud update options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L639-L681
-[Nova update response]: https://github.com/openstack/nova/blob/master/nova/api/openstack/compute/servers.py#L955-L994
+[Nova update response]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/servers.py#L978-L1076
 [Nova reboot reference]: https://docs.openstack.org/api-ref/compute/#reboot-server-reboot-action
 [Nova reboot schema]: https://github.com/openstack/nova/blob/master/nova/api/openstack/compute/schemas/servers.py#L495-L512
 [Nova reboot state checks]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/vm_states.py#L69-L73

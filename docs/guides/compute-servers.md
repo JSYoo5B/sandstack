@@ -500,6 +500,10 @@ v2.1 returns `204` with an empty body in any server state, including
 `BUILD` and `ERROR`. A locked server returns `409` and an unknown server
 returns `404`. See the [Nova delete handler] and [Nova delete checks].
 
+The URL's server ID is decoded once. An equivalent encoded UUID deletes
+the same server and performs the cleanup below. Double-encoded ID text
+keeps its literal percent sequence and receives `404`.
+
 SandStack completes the deletion before it responds:
 
 - Attached volumes become `available`.
@@ -685,8 +689,8 @@ lock/state checks, rejected body UUIDs, and detail-failure independence.
 [Nova state check]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L142-L180
 [Nova rebuild checks]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L1077-L1092
 [Nova rebuild image checks]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L723-L894
-[Nova delete handler]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/servers.py#L925-L957
-[Nova delete checks]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L2818-L2824
+[Nova delete handler]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/servers.py#L925-L957
+[Nova delete checks]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/compute/api.py#L2818-L2824
 [Nova network deallocation]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/network/neutron.py#L1841-L1876
 [Nova security group action controller]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/security_groups.py#L401-L468
 [Nova security group action schema]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/schemas/security_groups.py#L106-L144

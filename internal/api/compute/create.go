@@ -12,8 +12,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/go-chi/chi/v5"
-
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 )
 
@@ -92,7 +90,7 @@ func writeCreateError(w http.ResponseWriter, err error) {
 }
 
 func (h handler) deleteServer(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	err := h.servers.Delete(scope.actionRequest(), chi.URLParam(r, "serverID"))
+	err := h.servers.Delete(scope.actionRequest(), pathParam(r, "serverID"))
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
 		writeFault(w, http.StatusNotFound, "itemNotFound", "Instance could not be found")

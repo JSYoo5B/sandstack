@@ -8,8 +8,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/go-chi/chi/v5"
-
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
@@ -35,7 +33,7 @@ func (h handler) updateServer(w http.ResponseWriter, r *http.Request, scope requ
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
 	}
-	server, err := h.servers.UpdateName(scope.projectID, chi.URLParam(r, "serverID"), name)
+	server, err := h.servers.UpdateName(scope.projectID, pathParam(r, "serverID"), name)
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
 		writeFault(w, http.StatusNotFound, "itemNotFound", "The server could not be found.")
