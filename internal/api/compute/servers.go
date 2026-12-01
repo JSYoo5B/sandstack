@@ -6,8 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/go-chi/chi/v5"
-
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
@@ -84,7 +82,7 @@ type resourceRef struct {
 }
 
 func (h handler) showServer(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	server, err := h.servers.Get(scope.projectID, chi.URLParam(r, "serverID"))
+	server, err := h.servers.Get(scope.projectID, pathParam(r, "serverID"))
 	if errors.Is(err, appcompute.ErrDetailUnavailable) {
 		writeFault(w, http.StatusServiceUnavailable, "serviceUnavailable",
 			"Server details are temporarily unavailable.")

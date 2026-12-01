@@ -6,8 +6,6 @@ import (
 	"net/url"
 	"strconv"
 
-	"github.com/go-chi/chi/v5"
-
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
@@ -37,7 +35,7 @@ func (h handler) showFlavor(w http.ResponseWriter, r *http.Request, scope reques
 		writeFault(w, http.StatusForbidden, "forbidden", "A project-scoped token is required.")
 		return
 	}
-	flavor, err := h.service.GetFlavor(chi.URLParam(r, "flavorID"))
+	flavor, err := h.service.GetFlavor(pathParam(r, "flavorID"))
 	if errors.Is(err, appcompute.ErrFlavorNotFound) {
 		writeFault(w, http.StatusNotFound, "itemNotFound", "The flavor could not be found.")
 		return

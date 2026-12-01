@@ -14,6 +14,13 @@ responses use baseline Nova v2.1 fields for server identity, ownership,
 timestamps, and state. The image ID refers to the [Glance fixture](image.md).
 The flavor ID refers to the [Nova flavor fixture](#read-the-server-flavor).
 
+Server and flavor detail reads decode their matched ID path segment once.
+For example, `/flavors/%31` reads flavor `1`, while `/flavors/%2531`
+looks for the literal ID `%31` and returns `404`. Project-qualified
+Compute URLs also compare the decoded project ID with the token's project.
+Detail response links use the canonical IDs. See [URI unreserved characters]
+and [URI decoding].
+
 ## Projects
 
 Every server belongs to the project that created it and records the
@@ -470,6 +477,10 @@ Extra-spec tests use Gophercloud to read both fixtures, check missing-key
 errors, and create a server after discovering an empty extra-spec map.
 Raw HTTP checks cover exact wrappers, scope and error ordering, path
 decoding, and ignored query parameters.
+Encoded-path regressions compare server and flavor details and canonical
+links through Gophercloud and raw HTTP. They also cover project validation,
+double-encoded IDs, authentication, and consumption of a pending server
+detail failure through an equivalent encoded ID.
 The project tests boot a server with an additional fixture through
 Gophercloud, check its port, attachment, and snapshot ownership, and check
 that the primary project gets `404` for it through the SDK and over HTTP.
@@ -501,6 +512,8 @@ The raw HTTP checks follow the [Compute list reference] and
 [Nova extra-spec reads]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/openstack/compute/flavors_extraspecs.py#L57-L127
 [Nova extra-spec policy]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/policies/flavor_extra_specs.py#L74-L104
 [Nova extra-spec query schema]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/openstack/compute/schemas/flavors_extraspecs.py#L42-L58
+[URI unreserved characters]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
+[URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
 [Nova URL project check]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/openstack/wsgi.py#L564-L572
 [Nova stop reference]: https://docs.openstack.org/api-ref/compute/#stop-server-os-stop-action
 [Nova start reference]: https://docs.openstack.org/api-ref/compute/#start-server-os-start-action

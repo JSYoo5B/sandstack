@@ -176,7 +176,7 @@ func (h handler) withScope(
 			return
 		}
 
-		pathProject := chi.URLParam(r, "projectID")
+		pathProject := pathParam(r, "projectID")
 		if pathProject != "" && pathProject != projectID {
 			writeFault(w, http.StatusBadRequest, "badRequest",
 				"The URL project does not match the token's project.")
