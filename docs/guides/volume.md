@@ -216,6 +216,12 @@ Send `PUT` to the same path with a body such as
 status, attachment, and update timestamp. See the [Cinder volume metadata
 controller] and [Cinder volume metadata schema].
 
+GET, PUT, and POST decode the volume ID in the metadata URL once.
+Equivalent encoded UUIDs address the same map; double-encoded IDs retain
+their literal percent sequence and return `404`. JSON metadata keys and
+values remain literal. For example, `team/owner` is a valid key, while
+`team%2Fowner` fails the key rules below. See the URI rules above.
+
 Keys have 1 to 255 characters from ASCII letters, digits, spaces, and
 `-_.:/`. Values are strings of up to 255 characters. An empty string is
 valid. Invalid metadata returns `400` and leaves the previous map intact.
@@ -433,6 +439,15 @@ follow Cinder `e0d047d05006cf2b9e14dc6ce782a58f3bd553f1`, verified as the
 latest upstream commit when added. They run against SandStack without a
 reference OpenStack deployment.
 
+Metadata path regressions use Gophercloud's real `ServiceClient` for
+GET, PUT, and POST and typed volume reads to observe the result. They
+check merge and replacement semantics, literal values, validation,
+authorization, double encoding, retained attachments and timestamps, and
+detail fault controls. These checks follow Cinder
+`e0d047d05006cf2b9e14dc6ce782a58f3bd553f1`, verified as the latest upstream
+commit when added. They run against SandStack without a reference
+OpenStack deployment.
+
 [Cinder project filter]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/db/api.py#L331-L370
 [URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
 [URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
@@ -468,8 +483,8 @@ reference OpenStack deployment.
 [Cinder visible admin metadata]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/api_utils.py#L87-L134
 [Cinder read-only attach check]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/volume/api.py#L847-L854
 [Cinder read-only attachment mode]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/volume/api.py#L2509-L2523
-[Cinder volume metadata controller]: https://github.com/openstack/cinder/blob/master/cinder/api/v3/volume_metadata.py
-[Cinder volume metadata schema]: https://github.com/openstack/cinder/blob/master/cinder/api/schemas/volume_metadata.py
+[Cinder volume metadata controller]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/v3/volume_metadata.py#L40-L144
+[Cinder volume metadata schema]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/schemas/volume_metadata.py#L24-L54
 [merge volume metadata reference]: https://docs.openstack.org/api-ref/block-storage/v3/#create-a-volumes-metadata
 [delete volume reference]: https://docs.openstack.org/api-ref/block-storage/v3/#delete-a-volume
 [volume details reference]: https://docs.openstack.org/api-ref/block-storage/v3/#show-a-volume-s-details

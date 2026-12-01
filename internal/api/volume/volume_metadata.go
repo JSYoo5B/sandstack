@@ -4,13 +4,11 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
-
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 )
 
 func (h handler) showVolumeMetadata(w http.ResponseWriter, r *http.Request, projectID string) {
-	metadata, err := h.service.GetVolumeMetadata(projectID, chi.URLParam(r, "volumeID"))
+	metadata, err := h.service.GetVolumeMetadata(projectID, pathParam(r, "volumeID"))
 	writeVolumeMetadata(w, metadata, err)
 }
 
@@ -27,7 +25,7 @@ func changeVolumeMetadata(
 			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 			return
 		}
-		metadata, err := change(projectID, chi.URLParam(r, "volumeID"), values)
+		metadata, err := change(projectID, pathParam(r, "volumeID"), values)
 		writeVolumeMetadata(w, metadata, err)
 	}
 }
