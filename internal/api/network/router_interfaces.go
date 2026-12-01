@@ -6,8 +6,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/go-chi/chi/v5"
-
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
@@ -45,7 +43,7 @@ func (h handler) changeRouterInterface(action routerInterfaceAction) projectHand
 			writeError(w, http.StatusBadRequest, "BadRequest", "Adding a router interface requires exactly one resource UUID.")
 			return
 		}
-		routerID := chi.URLParam(r, "routerID")
+		routerID := pathParam(r, "routerID")
 		var port domain.Port
 		switch {
 		case action == addRouterInterface && portID != "":

@@ -7,6 +7,12 @@ Use the [Identity fixture](identity.md) to authenticate. Prepare an
 [port with a fixed IP](network-ports.md#allocate-and-release-a-port-address)
 before attaching an interface.
 
+Router detail, ordinary update, deletion, and interface add/remove actions
+decode the router ID in the URL once. Equivalent encoded UUIDs address
+the same router; double-encoded IDs retain their literal percent sequence
+and return `404`. Names and UUID references in JSON stay literal. See
+[URI equivalence], [URI decoding], and the [Neutron router CRUD implementation].
+
 ## Manage a router
 
 Use the project's `X-Auth-Token` on the v2.0 network endpoint. SandStack
@@ -261,13 +267,26 @@ blocked deletions using the [add interface reference] and
 discovery and ownership, address allocation and release, administrator-only
 options, overlap and route checks, and reset.
 
+Encoded-path regressions exercise router detail, update, interface
+attachment and removal, and deletion through Gophercloud and raw HTTP.
+They check canonical router and port identity, literal names, gateway IP
+allocation, in-use deletion guards, authorization, double encoding, body
+UUID validation, and parent-network detail-failure independence. These
+checks follow Neutron `1f87c5161e006615cdfb487e385db0e1e693d1f8` and
+neutron-lib `e41f4032161fb41dcef9c751c015592ebe769734`, verified as the
+latest upstream commits when added. They run against SandStack without a
+reference OpenStack deployment.
+
+[URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
+[URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
+[Neutron router CRUD implementation]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/l3_db.py#L356-L412
 [router create reference]: https://docs.openstack.org/api-ref/network/v2/#create-router
 [router list reference]: https://docs.openstack.org/api-ref/network/v2/#list-routers
 [Neutron pagination reference]: https://docs.openstack.org/api-ref/network/v2/#pagination
 [Neutron router marker lookup]: https://github.com/openstack/neutron/blob/master/neutron/db/l3_db.py#L629-L645
 [Gophercloud router list options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/extensions/layer3/routers/requests.go#L22-L39
 [Gophercloud router page links]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/extensions/layer3/routers/results.go#L131-L149
-[Neutron router filter schema]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/api/definitions/l3.py#L65-L78
+[Neutron router filter schema]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/l3.py#L65-L104
 [router details reference]: https://docs.openstack.org/api-ref/network/v2/#show-router-details
 [router update reference]: https://docs.openstack.org/api-ref/network/v2/#update-router
 [router delete reference]: https://docs.openstack.org/api-ref/network/v2/#delete-router
@@ -279,12 +298,12 @@ options, overlap and route checks, and reset.
 [Neutron route attribute definition]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/api/definitions/extraroute.py#L33-L40
 [Neutron extra route validation]: https://github.com/openstack/neutron/blob/master/neutron/db/extraroute_db.py#L76-L155
 [Neutron extra route member actions]: https://github.com/openstack/neutron/blob/master/neutron/db/extraroute_db.py#L157-L231
-[Neutron interface creation]: https://github.com/openstack/neutron/blob/master/neutron/db/l3_db.py#L838-L898
-[Neutron port validation]: https://github.com/openstack/neutron/blob/master/neutron/db/l3_db.py#L700-L769
-[Neutron attachment by port]: https://github.com/openstack/neutron/blob/master/neutron/db/l3_db.py#L797-L804
-[Neutron router subnet checks]: https://github.com/openstack/neutron/blob/master/neutron/db/l3_db.py#L650-L678
-[Neutron interface removal]: https://github.com/openstack/neutron/blob/master/neutron/db/l3_db.py#L1099-L1122
-[Neutron removal by port]: https://github.com/openstack/neutron/blob/master/neutron/db/l3_db.py#L1061-L1080
+[Neutron interface creation]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/l3_db.py#L982-L1042
+[Neutron port validation]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/l3_db.py#L763-L812
+[Neutron attachment by port]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/l3_db.py#L869-L882
+[Neutron router subnet checks]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/l3_db.py#L709-L738
+[Neutron interface removal]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/l3_db.py#L1212-L1235
+[Neutron removal by port]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/l3_db.py#L1159-L1179
 [Neutron subnet mismatch exception]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/exceptions/__init__.py#L349-L357
 [Neutron HTTP fault mapping]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/api/faults.py#L16-L20
 [Neutron response attribute filtering]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/api/v2/base.py#L159-L192
@@ -297,8 +316,8 @@ options, overlap and route checks, and reset.
 [Neutron gateway mode response]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_gwmode_db.py#L35-L76
 [Neutron SNAT default]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/conf/db/l3_gwmode_db.py#L19-L23
 [Neutron gateway replacement]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L464-L586
-[Neutron router deletion]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L639-L681
-[Neutron gateway attribute]: https://github.com/openstack/neutron-lib/blob/5.0.0/neutron_lib/api/definitions/l3.py#L92-L104
+[Neutron router deletion]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/l3_db.py#L639-L681
+[Neutron gateway attribute]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/l3.py#L92-L104
 [Neutron gateway mode attribute]: https://github.com/openstack/neutron-lib/blob/5.0.0/neutron_lib/api/definitions/l3_ext_gw_mode.py#L39-L50
 [Neutron router gateway policy]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/conf/policies/router.py#L105-L157
 [Neutron router gateway update policy]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/conf/policies/router.py#L272-L322

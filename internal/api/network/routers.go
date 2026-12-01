@@ -6,8 +6,6 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/go-chi/chi/v5"
-
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
@@ -148,7 +146,7 @@ func (h handler) listRouters(w http.ResponseWriter, r *http.Request, projectID s
 }
 
 func (h handler) showRouter(w http.ResponseWriter, r *http.Request, projectID string) {
-	routerID := chi.URLParam(r, "routerID")
+	routerID := pathParam(r, "routerID")
 	router, err := h.service.GetRouter(projectID, routerID)
 	if err != nil {
 		writeRouterError(w, routerID, err)
@@ -167,7 +165,7 @@ func (h handler) updateRouter(w http.ResponseWriter, r *http.Request, projectID 
 		writeRouterRequestError(w, err)
 		return
 	}
-	routerID := chi.URLParam(r, "routerID")
+	routerID := pathParam(r, "routerID")
 	router, err := h.service.UpdateRouter(projectID, routerID, changes)
 	if err != nil {
 		writeRouterError(w, routerID, err)
@@ -180,7 +178,7 @@ func (h handler) deleteRouter(w http.ResponseWriter, r *http.Request, projectID 
 	if !requireEmptyDeleteBody(w, r) {
 		return
 	}
-	routerID := chi.URLParam(r, "routerID")
+	routerID := pathParam(r, "routerID")
 	if err := h.service.DeleteRouter(projectID, routerID); err != nil {
 		writeRouterError(w, routerID, err)
 		return
