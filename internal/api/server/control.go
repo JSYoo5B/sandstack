@@ -145,6 +145,7 @@ func registerNetworkControls(router chi.Router, service *appnetwork.Service) {
 
 func registerImageControls(router chi.Router, service *appimage.Service) {
 	const imagePath = "/image/images/{resourceID}"
+	registerFixtureControl(router, imagePath+"/unavailable-detail", "Image not found", service.SetUnavailableDetail)
 	registerFixtureControl(router, imagePath+"/deactivated", "Image not found", service.SetDeactivated)
 	registerFixtureControl(router, imagePath+"/unavailable-download", "Image not found", service.SetUnavailableDownload)
 }

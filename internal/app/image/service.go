@@ -15,6 +15,7 @@ var (
 	ErrImageDeactivated     = errors.New("image is deactivated")
 	ErrImageProtected       = errors.New("image is protected")
 	ErrDownloadUnavailable  = errors.New("image download temporarily unavailable")
+	ErrDetailUnavailable    = errors.New("image detail temporarily unavailable")
 	ErrImageMarkerForbidden = errors.New("image list marker is not accessible")
 )
 
@@ -30,6 +31,7 @@ type Service struct {
 	seedData            string
 	newID               func() string
 	downloadUnavailable bool
+	unavailableDetails  map[string]struct{}
 }
 
 // New starts a service with one seed image and a non-nil clock.
@@ -118,6 +120,7 @@ func (s *Service) Delete(projectID, imageID string) error {
 	delete(s.payloads, imageID)
 	delete(s.staged, imageID)
 	delete(s.members, imageID)
+	delete(s.unavailableDetails, imageID)
 	if imageID == s.seed.ID {
 		s.downloadUnavailable = false
 	} else {
@@ -206,6 +209,7 @@ func (s *Service) Reset() {
 	s.deletedIDs = make(map[string]struct{})
 	s.members = make(map[string]map[string]domain.Member)
 	s.downloadUnavailable = false
+	s.unavailableDetails = make(map[string]struct{})
 }
 
 func normalizeTags(tags []string) []string {

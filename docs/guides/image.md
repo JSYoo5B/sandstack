@@ -327,6 +327,42 @@ See [Deactivate and reactivate the fixture image](image-data.md#deactivate-and-r
 
 See [Fail the next image download](image-data.md#fail-the-next-image-download).
 
+## Fail the next image metadata read
+
+Send `PUT` to `/_sandstack/image/images/{image_id}/unavailable-detail`
+with `X-SandStack-Admin-Token`. The control returns `204` and schedules
+one failure for that existing image. The next authorized
+`GET /image/v2/images/{image_id}` returns `503` with the plain-text body
+`Image metadata is temporarily unavailable.` followed by a newline.
+The response has `Content-Type: text/plain; charset=utf-8` and
+`Cache-Control: no-store`, with no `Retry-After` header. This injected
+response is part of the SandStack control.
+
+Retry `images.Get` through the same Gophercloud client to read the original
+metadata. Arming and consuming the failure leave the image's status,
+timestamps, properties, and data unchanged. Repeating `PUT` keeps one
+failure scheduled. Send `DELETE` to the same control URL to cancel it.
+Both methods return `404` for an unknown or deleted image and `401` for a
+missing or invalid administrator token.
+
+Authentication, project scope, and image visibility are checked before
+the pending failure is consumed. A project that cannot see a private image
+gets `404` and leaves its failure pending. A permitted reader of a public,
+community, or shared image can consume the failure, including a project
+other than the owner. Deactivation still permits metadata reads, so it also
+permits this failure to be consumed.
+
+Image lists, downloads, updates, and Nova and Cinder's internal image
+lookups leave the metadata failure pending. The download control is
+independent: a download can consume its own failure while metadata remains
+scheduled. Deleting an image or [resetting the sandbox](reset.md) clears
+its pending metadata failure.
+
+Normal metadata visibility follows Glance
+`3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef`, verified as the latest upstream
+commit when this control was added. See [Glance metadata show controller]
+and [Glance image visibility].
+
 ## Verification
 
 Run `go test ./...` to resolve the Nova image reference and read its
@@ -348,6 +384,12 @@ and preservation of the filter across SDK pages.
 Visibility tests check reads, lists, filters, markers, and owner-only
 changes for each visibility and membership status in the application,
 and the cross-project `403` and `404` cases over HTTP.
+Metadata outage tests use Gophercloud for failure and retry, verify that
+other operations leave the failure pending, and check the injected plain
+text response over HTTP. Application tests cover concurrent consumption,
+visibility, cancellation, and deletion/reset cleanup. These checks run
+against SandStack; no reference OpenStack deployment was observed for the
+metadata outage scenario.
 Hidden image tests check the default exclusion, both filter values, reads
 by ID, and owner-only changes in the application and through Gophercloud,
 and the filter errors over HTTP.
@@ -403,3 +445,5 @@ and the filter errors over HTTP.
 [Glance modify image policy]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/policy.py#L176-L196
 [Glance tag quota option]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/config.py#L273-L282
 [jsonschema error format]: https://github.com/python-jsonschema/jsonschema/blob/v4.26.0/jsonschema/exceptions.py#L99-L126
+[Glance metadata show controller]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L587-L597
+[Glance image visibility]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/db/utils.py#L44-L74
