@@ -39,6 +39,12 @@ var implementedExtensions = []extension{
 		updated:     "2019-07-10T00:00:00+00:00",
 	},
 	{
+		name:        "Floating IP Router (writable)",
+		alias:       "floating-ip-router-writable",
+		description: "Provides a writable router_id attribute for a floating IP resource.",
+		updated:     "2026-08-05T00:00:00-00:00",
+	},
+	{
 		name:        "Neutron L3 Router",
 		alias:       "router",
 		description: "Router abstraction for basic L3 forwarding between L2 Neutron networks and access to external networks via a NAT gateway.",

@@ -38,6 +38,7 @@ type FloatingIPCreate struct {
 type FloatingIPUpdate struct {
 	Description *string
 	PortID      *string
+	RouterID    *string
 	FixedIP     netip.Addr
 }
 
@@ -164,7 +165,11 @@ func (s *Service) UpdateFloatingIP(
 	if !ok || floatingIP.ProjectID != projectID {
 		return domain.FloatingIP{}, ErrFloatingIPNotFound
 	}
-	if err := s.associateFloatingIP(&floatingIP, changes.PortID, changes.FixedIP, ""); err != nil {
+	requestedRouterID := ""
+	if changes.RouterID != nil {
+		requestedRouterID = *changes.RouterID
+	}
+	if err := s.associateFloatingIP(&floatingIP, changes.PortID, changes.FixedIP, requestedRouterID); err != nil {
 		return domain.FloatingIP{}, err
 	}
 	if changes.Description != nil {
@@ -301,7 +306,7 @@ func (s *Service) associateFloatingIP(
 		}
 	}
 	// Neutron retains a router-only allocation's hosting router after validating
-	// automatic router selection for its newly associated port.
+	// the router selected for its newly associated port.
 	if floatingIP.PortID == "" && floatingIP.RouterID != "" {
 		routerID = floatingIP.RouterID
 	}

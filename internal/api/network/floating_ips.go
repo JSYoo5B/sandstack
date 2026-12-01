@@ -78,7 +78,7 @@ func describeFloatingIP(floatingIP domain.FloatingIP) floatingIPBody {
 type floatingIPFields struct {
 	networkID   *string
 	subnetID    string
-	routerID    string
+	routerID    *string
 	description *string
 	portID      *string
 	fixedIP     netip.Addr
@@ -140,15 +140,14 @@ func parseFloatingIPFields(data []byte, create bool) (floatingIPFields, error) {
 					"Invalid input for subnet_id. Reason: '%s' is not a valid UUID.", pythonText(value))}
 			}
 			parsed.subnetID = strings.ToLower(parsed.subnetID)
-		case create && field == "router_id":
-			if null {
-				continue
-			}
-			if !decodeCreateField(value, &parsed.routerID) || !resourceUUIDPattern.MatchString(parsed.routerID) {
+		case field == "router_id":
+			routerID := ""
+			if !null && (!decodeCreateField(value, &routerID) || !resourceUUIDPattern.MatchString(routerID)) {
 				return parsed, floatingIPFieldError{message: fmt.Sprintf(
 					"Invalid input for router_id. Reason: '%s' is not a valid UUID.", pythonText(value))}
 			}
-			parsed.routerID = strings.ToLower(parsed.routerID)
+			routerID = strings.ToLower(routerID)
+			parsed.routerID = &routerID
 		case create && field == "project_id":
 			if !decodeCreateField(value, &parsed.projectID) {
 				return parsed, errInvalidFloatingIPRequest
@@ -183,7 +182,9 @@ func (h handler) createFloatingIP(w http.ResponseWriter, r *http.Request, projec
 	}
 	request := app.FloatingIPCreate{
 		NetworkID: *fields.networkID, SubnetID: fields.subnetID, FixedIP: fields.fixedIP,
-		RouterID: fields.routerID,
+	}
+	if fields.routerID != nil {
+		request.RouterID = *fields.routerID
 	}
 	if fields.description != nil {
 		request.Description = *fields.description
@@ -271,8 +272,12 @@ func (h handler) updateFloatingIP(w http.ResponseWriter, r *http.Request, projec
 	floatingIPID := chi.URLParam(r, "floatingIPID")
 	floatingIP, err := h.service.UpdateFloatingIP(projectID, floatingIPID, app.FloatingIPUpdate{
 		Description: fields.description, PortID: fields.portID, FixedIP: fields.fixedIP,
+		RouterID: fields.routerID,
 	})
 	if err != nil {
+		if fields.routerID != nil && writeFloatingIPRouterError(w, *fields.routerID, err) {
+			return
+		}
 		portID := ""
 		if fields.portID != nil {
 			portID = *fields.portID
@@ -308,12 +313,10 @@ func writeFloatingIPRequestError(w http.ResponseWriter, err error) {
 }
 
 func writeFloatingIPCreateError(w http.ResponseWriter, request app.FloatingIPCreate, err error) {
+	if writeFloatingIPRouterError(w, request.RouterID, err) {
+		return
+	}
 	switch {
-	case errors.Is(err, app.ErrRouterNotFound):
-		writeError(w, http.StatusNotFound, "RouterNotFound",
-			fmt.Sprintf("Router %s could not be found", request.RouterID))
-	case errors.Is(err, app.ErrFloatingIPRouterGatewayMismatch):
-		writeError(w, http.StatusConflict, "Conflict", "An unknown exception occurred.")
 	case errors.Is(err, app.ErrSubnetNotFound):
 		writeError(w, http.StatusNotFound, "SubnetNotFound",
 			fmt.Sprintf("Subnet %s could not be found.", request.SubnetID))
@@ -324,6 +327,19 @@ func writeFloatingIPCreateError(w http.ResponseWriter, request app.FloatingIPCre
 	default:
 		writeFloatingIPError(w, "", request.PortID, err)
 	}
+}
+
+func writeFloatingIPRouterError(w http.ResponseWriter, routerID string, err error) bool {
+	switch {
+	case errors.Is(err, app.ErrRouterNotFound):
+		writeError(w, http.StatusNotFound, "RouterNotFound",
+			fmt.Sprintf("Router %s could not be found", routerID))
+	case errors.Is(err, app.ErrFloatingIPRouterGatewayMismatch):
+		writeError(w, http.StatusConflict, "Conflict", "An unknown exception occurred.")
+	default:
+		return false
+	}
+	return true
 }
 
 func writeFloatingIPError(w http.ResponseWriter, floatingIPID, portID string, err error) {

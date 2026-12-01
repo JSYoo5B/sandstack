@@ -6,6 +6,9 @@ Use the project token from the [Identity fixture](identity.md) to discover
 which Neutron extensions SandStack implements. This guide follows Neutron at
 commit `b30db8579b9d89d961c5c76e61026dea7a60c576` and neutron-lib at commit
 `e80ebb3510605e7f703abffad23f2b7a8d0a9c1b`.
+The writable floating IP router flow follows Neutron
+`ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f` as recorded in the
+[floating IP guide](network-floating-ips.md#change-the-hosting-router).
 
 ## List extensions
 
@@ -26,6 +29,7 @@ files by name. See [Neutron extension loading].
 | `availability_zone` | Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][availability_zone] |
 | `extraroute` | Neutron Extra Route | `2013-02-01T10:00:00-00:00` | [definition][extraroute] |
 | `extraroute-atomic` | Atomically add/remove extra routes | `2019-07-10T00:00:00+00:00` | [definition][extraroute-atomic] |
+| `floating-ip-router-writable` | Floating IP Router (writable) | `2026-08-05T00:00:00-00:00` | [definition][floating-ip-router-writable] |
 | `router` | Neutron L3 Router | `2012-07-20T10:00:00-00:00` | [definition][router] |
 | `ext-gw-mode` | Neutron L3 Configurable external gateway mode | `2013-03-28T10:00:00-00:00` | [definition][ext-gw-mode] |
 | `network_availability_zone` | Network Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][network_availability_zone] |
@@ -102,6 +106,7 @@ pinned source. No reference deployment was observed.
 [availability_zone]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/availability_zone.py#L28-L34
 [extraroute]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/extraroute.py#L27-L33
 [extraroute-atomic]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/extraroute_atomic.py#L20-L26
+[floating-ip-router-writable]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/floatingip_router_writable.py#L21-L61
 [ext-gw-mode]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/l3_ext_gw_mode.py#L28-L35
 [network_availability_zone]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/network_availability_zone.py#L22-L28
 [port-security]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/port_security.py#L31-L56

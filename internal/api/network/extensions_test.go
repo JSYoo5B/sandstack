@@ -32,6 +32,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"availability_zone",
 		"extraroute",
 		"extraroute-atomic",
+		"floating-ip-router-writable",
 		"router",
 		"ext-gw-mode",
 		"network_availability_zone",

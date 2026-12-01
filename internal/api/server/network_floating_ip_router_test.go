@@ -232,10 +232,6 @@ func TestFloatingIPRequestedRouterWire(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(body, &created))
 	assert.Equal(t, resources.routerID, created.FloatingIP.RouterID)
-	status, _, body = request(t, instance, http.MethodPut, floatingIPsPath+"/"+created.FloatingIP.ID,
-		fmt.Sprintf(`{"floatingip":{"router_id":%q}}`, resources.routerID), auth)
-	assert.Equal(t, http.StatusBadRequest, status, "%s", body)
-	assertPortNeutronError(t, body, "BadRequest")
 
 	second := authenticateSecond(t, instance)
 	foreignAuth := map[string]string{"X-Auth-Token": second.Token()}

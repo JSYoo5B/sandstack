@@ -24,7 +24,7 @@ project, and other projects cannot read or change it.
 | `POST /network/v2.0/floatingips` | `floatingips.Create` | `201` with the new floating IP. |
 | `GET /network/v2.0/floatingips` | `floatingips.List` | `200` with the project's floating IPs matching any filters. |
 | `GET /network/v2.0/floatingips/{floatingip_id}` | `floatingips.Get` | `200` with one floating IP. |
-| `PUT /network/v2.0/floatingips/{floatingip_id}` | `floatingips.Update` | `200` with the changed association or description. |
+| `PUT /network/v2.0/floatingips/{floatingip_id}` | `floatingips.Update` | `200` with the changed association, hosting router, or description. |
 | `DELETE /network/v2.0/floatingips/{floatingip_id}` | `floatingips.Delete` | `204`. The address returns to the external pool. |
 
 Send a `floatingip` object with the required `floating_network_id`. You can
@@ -89,8 +89,54 @@ internal interface and no other router qualifies, that update returns
 `404 ExternalGatewayForFloatingIPNotFound` and preserves the floating IP.
 See [Neutron association update with explicit routers].
 
-Associating a port with an existing router-only allocation also validates
-automatic router selection, then retains the allocation's original hosting
+### Change the hosting router
+
+Send `router_id` in an update to select a different hosting router. The same
+ownership and external gateway checks apply as during creation. The
+`floating-ip-router-writable` extension is listed by
+[extension discovery](network-extensions.md). An update can change the
+description, port, and router together. A failed request preserves all fields.
+See [Neutron association update with explicit routers].
+
+For Gophercloud v2.15.0, extend its update options builder.
+
+```go
+type RouterUpdateOpts struct {
+    floatingips.UpdateOpts
+    RouterID *string `json:"router_id,omitempty"`
+}
+
+func (opts RouterUpdateOpts) ToFloatingIPUpdateMap() (map[string]any, error) {
+    body, err := opts.UpdateOpts.ToFloatingIPUpdateMap()
+    if err != nil {
+        return nil, err
+    }
+    if opts.RouterID != nil {
+        var routerID any = *opts.RouterID
+        if *opts.RouterID == "" {
+            routerID = nil
+        }
+        body["floatingip"].(map[string]any)["router_id"] = routerID
+    }
+    return body, nil
+}
+
+updated, err := floatingips.Update(ctx, client, floatingIPID, RouterUpdateOpts{
+    RouterID: &routerID,
+}).Extract()
+```
+
+Updating an associated port with an explicit router retains the port even
+when `port_id` is omitted. Supplying `port_id: null` and a router creates a
+router-only association. When no port is supplied for an existing router-only
+allocation, an explicit router replaces the host, while a null or omitted
+router keeps it. For an
+allocation with a port, a null router uses automatic selection. The null
+value is represented by a pointer to an empty string in the builder above.
+See [Neutron association update with explicit routers].
+
+Associating a port with an existing router-only allocation validates the
+requested router or automatic selection, then retains the original hosting
 router. Sending `port_id: null` while it has no port keeps the hosting router.
 See [Neutron association update with explicit routers].
 
@@ -126,7 +172,7 @@ association update].
 | The port's fixed IP already has a floating IP on the same external network | `409` with `FloatingIPPortAlreadyAssociated`. |
 | External allocation pool is exhausted | `409` with `IpAddressGenerationFailure`. |
 | `floating_ip_address` | `403` with `PolicyNotAuthorized`. The fixture user has the `member` role, and Neutron requires an administrator or project manager. |
-| `floating_network_id`, `router_id`, or another read-only field in an update | `400` with `BadRequest`. |
+| `floating_network_id` or another read-only field in an update | `400` with `BadRequest`. |
 
 A failed request allocates no address. See [Neutron L3 exceptions] and
 [Neutron floating IP address policy].
@@ -183,9 +229,7 @@ disassociation]. [Reset the sandbox](reset.md) to remove all floating IPs.
 
 ### Omissions
 
-Updating `router_id` returns `400`, and the
-`floating-ip-router-writable` extension is omitted from discovery until its
-update flow is implemented. Neutron returns
+Neutron returns
 `InvalidIpForSubnet` when `floating_ip_address` lies outside `subnet_id`,
 but its policy rejects `floating_ip_address` from the fixture's `member`
 role first, so SandStack returns `403` for that request. Floating IP responses
@@ -197,7 +241,7 @@ packet forwarding are outside this scope.
 
 Run `go test ./...` to exercise allocation, association through the
 router gateway, disassociation, filtering, pagination, error statuses,
-explicit hosting routers, router-only allocations, and the effects on routers
+explicit hosting router changes, router-only allocations, and the effects on routers
 and ports. Gophercloud v2.15.0 tests cover the
 client flow. HTTP tests use the [floating IP create reference],
 [floating IP list reference], [floating IP details reference],
