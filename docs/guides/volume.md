@@ -18,6 +18,13 @@ canonical volume ID. See [URI equivalence] and [URI decoding].
 
 ## Projects
 
+The project ID in a project-qualified URL is decoded once before it is
+compared with the token's project. An equivalent encoded project ID
+addresses the same project. A different or double-encoded project ID
+returns `400`. SandStack runs authentication, project scope, and version
+checks before that comparison and requires the project-qualified URL.
+See the [Cinder URL project check] and the URI rules above.
+
 Every volume, snapshot, backup, and transfer belongs to the project that
 created it, and a volume records the creating user as `user_id`. The
 fixture volume belongs to the primary [Identity fixture](identity.md)
@@ -417,9 +424,19 @@ checks follow Cinder `e0d047d05006cf2b9e14dc6ce782a58f3bd553f1`, verified
 as the latest upstream commit when added. They run against SandStack
 without a reference OpenStack deployment.
 
+Project-path regressions use the catalog-selected Gophercloud endpoint
+with an equivalently encoded project segment for volume lists and the
+create, detail, update, and delete lifecycle. HTTP checks compare canonical
+responses and cover authorization, scope and version checks, project
+mismatches, double encoding, and foreign-volume visibility. These checks
+follow Cinder `e0d047d05006cf2b9e14dc6ce782a58f3bd553f1`, verified as the
+latest upstream commit when added. They run against SandStack without a
+reference OpenStack deployment.
+
 [Cinder project filter]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/db/api.py#L331-L370
 [URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
 [URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
+[Cinder URL project check]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/openstack/wsgi.py#L897-L902
 [Cinder volume delete controller]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/v3/volumes.py#L68-L95
 [Cinder volume delete checks]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/volume/api.py#L417-L518
 [Cinder volume lookup]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/db/api.py#L2377-L2395

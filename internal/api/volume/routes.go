@@ -101,7 +101,7 @@ func (h handler) withProject(next projectHandler) http.HandlerFunc {
 		if !acceptVersion(w, r) {
 			return
 		}
-		if chi.URLParam(r, "projectID") != projectID {
+		if pathParam(r, "projectID") != projectID {
 			writeFault(w, http.StatusBadRequest, "badRequest", "The URL project does not match the token's project.")
 			return
 		}
