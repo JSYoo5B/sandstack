@@ -3,8 +3,6 @@ package identity
 import (
 	"net/http"
 	"time"
-
-	"github.com/go-chi/chi/v5"
 )
 
 type userBody struct {
@@ -26,7 +24,7 @@ func (h handler) getUser(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	user, err := h.service.GetUser(token, chi.URLParam(r, "userID"))
+	user, err := h.service.GetUser(token, pathParam(r, "userID"))
 	if err != nil {
 		h.writeReadError(w, r, err, "identity:get_user", "Unable to get the user.")
 		return

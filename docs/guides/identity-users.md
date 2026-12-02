@@ -9,6 +9,11 @@ from the issued token. In Gophercloud v2.15.0, use `users.Get` from
 | `GET /identity/v3/users/{user_id}` | `200` with the token owner's user. |
 | `HEAD /identity/v3/users/{user_id}` | The same status and headers, with an empty body. |
 
+The user ID path segment is decoded once. Escaping an unreserved
+character in your ID selects the same user; a double-escaped ID remains
+subject to the owner policy and returns `403`. Responses retain the
+canonical user ID and self link.
+
 Each fixture can read its own user with either a password token or an
 application credential token, including a restricted credential. Another
 fixture's user ID and an unknown user ID return `403` with this error.
@@ -19,7 +24,8 @@ fixture's user ID and an unknown user ID return `403` with this error.
 
 The owner policy uses the token's user ID. A missing target user remains
 subject to that policy before the handler performs its lookup. See
-[Keystone user lookup] and [Keystone user policy].
+[Keystone user lookup], [Keystone user policy target], and
+[Keystone user policy].
 
 An authorized response contains these fixture values.
 
@@ -55,15 +61,21 @@ deletion, and password changes are outside its scope. Fixture configuration
 follows [ADR 0010](../decisions/0010-interim-fixture-projects.md).
 
 The behavior follows Keystone
-`ffeba71ada0492f95c0e370b65d324005130000b`, verified as the latest upstream
-commit when this flow was added. Run `go test ./...` for the assembled
+`f6ee80e153b7309b04bca598846431fe9c4a7249`, verified as the latest upstream
+commit when encoded user paths were verified. Run `go test ./...` for the assembled
 Gophercloud and raw HTTP checks. They cover both fixtures, application
 credential authentication, the response fields, ignored query parameters,
 HEAD, and access errors. Application checks also cover token expiry and
-revocation. No reference OpenStack deployment was observed.
+revocation. Encoded-path SDK checks compare both fixture users with their
+canonical reads. Raw GET/HEAD checks cover one decoding pass, policy
+errors, ignored queries, and canonical response links with scoped,
+unscoped, and restricted application credential tokens. No reference
+OpenStack deployment was observed.
 
-[Keystone user lookup]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/users.py#L152-L167
-[Keystone user policy]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/common/policies/user.py#L80-L88
-[Keystone user serialization]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/identity/backends/base.py#L23-L45
-[Keystone user model]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/identity/backends/sql_model.py#L261-L267
-[Keystone member links]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/server/flask/common.py#L764-L785
+[Keystone user lookup]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/users.py#L234-L247
+[Keystone user policy]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/policies/user.py#L78-L88
+[Keystone user serialization]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/backends/base.py#L23-L45
+[Keystone user model]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/backends/sql_model.py#L261-L268
+[Keystone member links]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/common.py#L764-L785
+
+[Keystone user policy target]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/users.py#L152-L168
