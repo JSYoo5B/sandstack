@@ -3,16 +3,15 @@
 [Networking sandbox](network.md)
 
 Use a valid token from the [Identity fixture](identity.md) to discover
-which Neutron extensions SandStack implements. This guide follows Neutron at
-commit `b30db8579b9d89d961c5c76e61026dea7a60c576` and neutron-lib at commit
-`e80ebb3510605e7f703abffad23f2b7a8d0a9c1b`.
+which Neutron extensions SandStack implements. Source revisions are linked
+per extension and client flow below.
 The writable floating IP router flow follows Neutron
 `ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f` as recorded in the
 [floating IP guide](network-floating-ips.md#change-the-hosting-router).
 An unscoped caller can use a known Networking endpoint as described in
 [unscoped discovery](identity-unscoped.md#resource-api-scope).
-The resource tag flow follows that Neutron revision and the same neutron-lib
-revision, as recorded in the [tag guide](network-tags.md).
+Resource tag behavior and its source revisions are recorded in the
+[tag guide](network-tags.md).
 
 ## List extensions
 
@@ -71,6 +70,12 @@ hook wraps the webob error. See [Neutron exception conversion]. Both reads
 require a token and ignore query parameters. Other methods on these paths
 are not routed.
 
+Detail lookup decodes the alias URL segment once. Equivalent encoded
+aliases return the same metadata and canonical alias text. Double-encoded
+aliases retain their literal percent sequence and receive the same
+`404` format as any unknown alias. Valid scoped and unscoped tokens can
+read this metadata. See [URI equivalence] and [URI decoding].
+
 ## Omissions
 
 SandStack leaves out extensions whose resources, attributes, or actions it
@@ -105,8 +110,20 @@ alias. A raw HTTP test checks the exact list entries for
 `ext-gw-mode`, the `404` body, and the `401` without a token against the
 pinned source. No reference deployment was observed.
 
-[Neutron extension controller]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/pecan_wsgi/controllers/extensions.py#L22-L59
-[Neutron extension translation]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/api/extensions.py#L116-L124
+Encoded-alias regressions list the advertised extensions through
+Gophercloud and compare each canonical and encoded detail. They then use
+the discovered tag capability. HTTP checks cover exact metadata, unknown
+and double-encoded aliases, authentication, scoped and unscoped reads,
+and ignored queries. These checks follow Neutron
+`0ad890364c4c5d718332c53acf79240f41d1b440` and neutron-lib
+`e41f4032161fb41dcef9c751c015592ebe769734`, verified as the latest
+upstream commits when added. They run against SandStack without a
+reference OpenStack deployment.
+
+[URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
+[URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
+[Neutron extension controller]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/pecan_wsgi/controllers/extensions.py#L22-L59
+[Neutron extension translation]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/extensions.py#L116-L124
 [Neutron extension loading]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/api/extensions.py#L454-L476
 [Neutron exception conversion]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/api/api_common.py#L486-L494
 [Neutron required extensions]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/api/extensions.py#L339-L421
@@ -125,5 +142,5 @@ pinned source. No reference deployment was observed.
 [router]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/l3.py#L20-L47
 [external network definition]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/external_net.py#L37-L50
 [Neutron quota project lookup]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/extensions/quotasv2.py#L103-L119
-[standard-attr-tag]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/extensions/tagging.py#L323-L341
+[standard-attr-tag]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/tagging.py#L323-L341
 [Neutron tag parent mapping]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/db/standard_attr.py#L235-L248

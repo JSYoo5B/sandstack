@@ -144,7 +144,7 @@ func listExtensions(w http.ResponseWriter, _ *http.Request, _ string) {
 }
 
 func showExtension(w http.ResponseWriter, r *http.Request, _ string) {
-	alias := chi.URLParam(r, "alias")
+	alias := pathParam(r, "alias")
 	found, ok := findExtension(alias)
 	if !ok {
 		writeError(w, http.StatusNotFound, "HTTPNotFound", "Extension with alias "+alias+" does not exist")
