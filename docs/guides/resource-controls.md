@@ -1,0 +1,40 @@
+# Resource fault toggles
+
+Use these SandStack controls to inject faults, capture stale reads, and
+schedule a one-shot read failure. Send `X-SandStack-Admin-Token` with the
+configured `SANDSTACK_ADMIN_TOKEN`. Missing, incorrect, or repeated admin
+token headers receive `401` before resource state changes.
+
+Each listed URL starts with `/_sandstack`. Replace `{id}` with the
+resource's stored ID. The linked guides describe the supported resources,
+states, and client-visible effects.
+
+| Resource path | Toggle suffixes | Guide |
+| --- | --- | --- |
+| `/compute/servers/{id}` | `fault`, `stale-detail`, `unavailable-detail` | [Nova fault controls](compute-faults.md) |
+| `/network/networks/{id}` | `fault`, `stale-detail`, `unavailable-detail` | [Networking sandbox](network.md) |
+| `/network/floatingips/{id}` | `unavailable-detail` | [Floating IPs](network-floating-ips.md) |
+| `/image/images/{id}` | `unavailable-detail`, `deactivated`, `unavailable-download` | [Image metadata](image.md), [image data](image-data.md) |
+| `/volume/volumes/{id}` | `stale-detail`, `unavailable-detail` | [Block Storage sandbox](volume.md) |
+| `/volume/snapshots/{id}` | `unavailable-detail` | [Volume snapshots](volume-snapshots.md) |
+
+`PUT` enables a toggle and `DELETE` clears it. A successful request returns
+`204` with an empty body. No request body is needed. Resource IDs are
+decoded once per path segment: an escaped unreserved character selects the
+same resource, while a double-escaped ID returns `404`. Unknown resources
+also return `404` and leave existing resources unchanged.
+
+For example, enable an outage with `PUT` to a resource's
+`unavailable-detail` URL. Its next authorized SDK detail read returns
+`503`; retrying reads the same resource state. Repeating `PUT` keeps one
+failure pending. Send `DELETE` before the detail read to cancel the failure.
+The [sandbox reset](reset.md) also clears these toggles.
+
+## Verification
+
+The assembled-server tests use Gophercloud v2.15.0 to read server, network,
+floating IP, image, volume, and snapshot baselines. Encoded control URLs
+enable one failure, preserve the baseline on retry, and cancel a pending
+failure. Raw HTTP checks reject invalid admin headers and double-escaped
+IDs without changing the SDK-visible state. These are checks against
+SandStack's own control API; no reference OpenStack deployment was run.

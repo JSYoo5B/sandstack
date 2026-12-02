@@ -63,6 +63,8 @@ covers provisioning, metadata, and errors, with separate
 [transfer](docs/guides/volume-transfers.md),
 [limits](docs/guides/volume-limits.md), and
 [image upload](docs/guides/volume-upload-image.md) guides.
+The [resource control guide](docs/guides/resource-controls.md) describes shared
+admin-token and resource-ID behavior for fault controls.
 [Inspect recent requests](docs/guides/requests.md) to verify what a client
 attempted. [Reset the sandbox](docs/guides/reset.md) between test cases to
 restore fixtures and invalidate issued tokens.

@@ -192,7 +192,7 @@ func registerVolumeControls(router chi.Router, service *appvolume.Service) {
 
 func registerFixtureControl(router chi.Router, path, notFound string, set func(string, bool) error) {
 	handle := func(w http.ResponseWriter, r *http.Request) {
-		if err := set(chi.URLParam(r, "resourceID"), r.Method == http.MethodPut); err != nil {
+		if err := set(controlPathParam(r, "resourceID"), r.Method == http.MethodPut); err != nil {
 			http.Error(w, notFound, http.StatusNotFound)
 			return
 		}
