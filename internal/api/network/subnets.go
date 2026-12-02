@@ -144,7 +144,14 @@ func (h handler) listSubnets(w http.ResponseWriter, r *http.Request, projectID s
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
-	page := h.service.ListSubnetsPage(projectID, filter, options)
+	order, err := parseSubnetListOrder(query)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+		return
+	}
+	page := h.service.ListSubnetsPage(projectID, filter, app.SubnetPageOptions{
+		PageOptions: options, Order: order,
+	})
 	response := struct {
 		Subnets []subnetBody `json:"subnets"`
 		Links   []pageLink   `json:"subnets_links,omitempty"`

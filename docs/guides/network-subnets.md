@@ -197,13 +197,21 @@ values; native interpreter limits and database overflow behavior for
 extreme magnitudes are outside this scenario. See the [Neutron integer converter], [Neutron
 integer error], and [Neutron filter parser].
 
+### Select subnets by name order
+
+See [name-sorted subnet selection](network-subnet-name-sort.md) for
+ascending or descending name pages followed by explicit port allocation.
+Equal names retain ID ascending in both directions, and renames change
+subsequent list positions.
+
 ### Page through the subnet list
 
-Use a positive `limit` to page through matching subnets by ascending ID.
+Use a positive `limit` to page through matching subnets. The default order
+is ascending ID.
 An optional `marker` starts the page after that subnet. Send
 `page_reverse=true` to get the page immediately before the marker, or
-omit the marker to get the last page. Results stay in ascending ID order
-in both directions. A subnet visible to the token can serve as a marker
+omit the marker to get the last page. Results preserve the requested presentation order
+in both directions, including name sorting. A subnet visible to the token can serve as a marker
 even if current filters exclude it. An unknown or inaccessible marker
 is treated as omitted, so the request returns the first or last page with
 `200`. See the [Neutron pagination reference], [Neutron subnet paging],

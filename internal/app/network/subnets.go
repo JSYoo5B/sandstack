@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/netip"
 	"slices"
-	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
@@ -208,10 +207,12 @@ func (f SubnetListFilter) matches(subnet domain.Subnet) bool {
 
 // ListSubnets returns the matching subnets visible to the project ordered by ID.
 func (s *Service) ListSubnets(projectID string, filter SubnetListFilter) []domain.Subnet {
-	return s.ListSubnetsPage(projectID, filter, PageOptions{}).Items
+	return s.ListSubnetsPage(projectID, filter, SubnetPageOptions{}).Items
 }
 
-func (s *Service) ListSubnetsPage(projectID string, filter SubnetListFilter, options PageOptions) Page[domain.Subnet] {
+func (s *Service) ListSubnetsPage(
+	projectID string, filter SubnetListFilter, options SubnetPageOptions,
+) Page[domain.Subnet] {
 	subnets := []domain.Subnet{}
 	var marker *domain.Subnet
 	s.mu.RLock()
@@ -227,8 +228,7 @@ func (s *Service) ListSubnetsPage(projectID string, filter SubnetListFilter, opt
 	}
 	s.mu.RUnlock()
 
-	return paginate(subnets, options, marker,
-		func(a, b domain.Subnet) int { return strings.Compare(a.ID, b.ID) },
+	return paginate(subnets, options.PageOptions, marker, options.Order.compare,
 		func(subnet domain.Subnet) string { return subnet.ID },
 	)
 }

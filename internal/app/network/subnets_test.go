@@ -146,7 +146,7 @@ func TestSubnetOwnershipAndNetworkScopedOverlap(t *testing.T) {
 
 	filter := app.SubnetListFilter{}
 	for _, reverse := range []bool{false, true} {
-		options := app.PageOptions{Limit: 1, Reverse: reverse}
+		options := app.SubnetPageOptions{PageOptions: app.PageOptions{Limit: 1, Reverse: reverse}}
 		baseline := service.ListSubnetsPage(seed.ProjectID, filter, options)
 		options.Marker = foreignSubnet.ID
 		assert.Equal(t, baseline, service.ListSubnetsPage(seed.ProjectID, filter, options))
