@@ -68,7 +68,7 @@ func TestComputeServerListWire(t *testing.T) {
 	}
 
 	// The list accepts a single status value and rejects unrelated query keys.
-	for _, query := range []string{"?limit=1", "?status=ACTIVE&status=ERROR"} {
+	for _, query := range []string{"?limit=invalid", "?status=ACTIVE&status=ERROR"} {
 		status, headers, body = request(t, instance, http.MethodGet, listPath+query, "", auth)
 
 		require.Equal(t, http.StatusBadRequest, status, "%s", body)

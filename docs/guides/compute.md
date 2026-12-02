@@ -173,6 +173,8 @@ links. The links point to the same resources as the detailed list.
 Use the returned ID with `servers.Get` to read the full server.
 A list with no matches returns `{"servers":[]}`. See the [Nova server
 summary schema] and [Gophercloud basic list].
+Use [server pagination](compute-pagination.md) to follow basic or detailed
+pages with `Limit` and `Marker`, preserving the view and project URL form.
 
 ## Filter the detailed server list
 

@@ -192,15 +192,16 @@ func (s *Service) liveDetail(record *serverRecord) ServerDetail {
 	return detail
 }
 
-// sortedRecords orders servers by creation time and then ID, newest first,
-// as Nova's default list sort does.
+// sortedRecords orders servers by creation time descending and public ID
+// ascending, as Nova's hosted-instance default list sort does.
 func (s *Service) sortedRecords() []*serverRecord {
 	return slices.SortedFunc(maps.Values(s.servers), func(a, b *serverRecord) int {
-		return cmp.Or(
-			b.server.CreatedAt.Compare(a.server.CreatedAt),
-			strings.Compare(b.server.ID, a.server.ID),
-		)
+		return compareListedServers(a.server, b.server)
 	})
+}
+
+func compareListedServers(a, b domain.Server) int {
+	return cmp.Or(b.CreatedAt.Compare(a.CreatedAt), strings.Compare(a.ID, b.ID))
 }
 
 func cloneServer(server domain.Server) domain.Server {

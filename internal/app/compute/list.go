@@ -1,10 +1,29 @@
 package compute
 
 import (
+	"errors"
 	"regexp"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
+
+var ErrServerMarkerNotFound = errors.New("compute server list marker not found")
+
+type PageOptions struct {
+	Filter ListFilter
+	Marker string
+	Limit  int
+}
+
+type ServerPage struct {
+	Servers    []ServerDetail
+	NextMarker string
+}
+
+type ServerSummaryPage struct {
+	Servers    []ServerSummary
+	NextMarker string
+}
 
 type ListFilter struct {
 	Status *domain.Status
@@ -17,29 +36,71 @@ type ServerSummary struct {
 }
 
 func (s *Service) ListBasic(projectID string, filter ListFilter) []ServerSummary {
+	page, _ := s.ListBasicPage(projectID, PageOptions{Filter: filter, Limit: -1})
+	return page.Servers
+}
+
+func (s *Service) ListBasicPage(projectID string, options PageOptions) (ServerSummaryPage, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	summaries := []ServerSummary{}
-	for _, record := range s.sortedRecords() {
-		if filter.matches(projectID, record.server) {
-			summaries = append(summaries, ServerSummary{ID: record.server.ID, Name: record.server.Name})
-		}
+	records, next, err := s.listPageRecords(projectID, options)
+	if err != nil {
+		return ServerSummaryPage{}, err
 	}
-	return summaries
+	summaries := make([]ServerSummary, len(records))
+	for i, record := range records {
+		summaries[i] = ServerSummary{ID: record.server.ID, Name: record.server.Name}
+	}
+	return ServerSummaryPage{Servers: summaries, NextMarker: next}, nil
 }
 
 func (s *Service) List(projectID string, filter ListFilter) []ServerDetail {
+	page, _ := s.ListPage(projectID, PageOptions{Filter: filter, Limit: -1})
+	return page.Servers
+}
+
+func (s *Service) ListPage(projectID string, options PageOptions) (ServerPage, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	details := []ServerDetail{}
-	for _, record := range s.sortedRecords() {
-		if filter.matches(projectID, record.server) {
-			details = append(details, s.liveDetail(record))
+	records, next, err := s.listPageRecords(projectID, options)
+	if err != nil {
+		return ServerPage{}, err
+	}
+	details := make([]ServerDetail, len(records))
+	for i, record := range records {
+		details[i] = s.liveDetail(record)
+	}
+	return ServerPage{Servers: details, NextMarker: next}, nil
+}
+
+// listPageRecords selects live records with the compute read lock held. Marker
+// lookup is global, while returned records remain bounded by project visibility.
+func (s *Service) listPageRecords(projectID string, options PageOptions) ([]*serverRecord, string, error) {
+	var anchor *serverRecord
+	if options.Marker != "" {
+		anchor = s.servers[options.Marker]
+		if anchor == nil {
+			return nil, "", ErrServerMarkerNotFound
 		}
 	}
-	return details
+	if options.Limit == 0 {
+		return nil, "", nil
+	}
+	records := make([]*serverRecord, 0)
+	for _, record := range s.sortedRecords() {
+		if (anchor == nil || compareListedServers(record.server, anchor.server) > 0) &&
+			options.Filter.matches(projectID, record.server) {
+			records = append(records, record)
+		}
+	}
+	var next string
+	if options.Limit > 0 && len(records) >= options.Limit {
+		records = records[:options.Limit:options.Limit]
+		next = records[options.Limit-1].server.ID
+	}
+	return records, next, nil
 }
 
 func (f ListFilter) matches(projectID string, server domain.Server) bool {

@@ -521,6 +521,17 @@ func (s *Servers) List(projectID string, filter ListFilter) []ServerDetail {
 	return details
 }
 
+func (s *Servers) ListPage(projectID string, options PageOptions) (ServerPage, error) {
+	page, err := s.compute.ListPage(projectID, options)
+	if err != nil {
+		return ServerPage{}, err
+	}
+	for i, detail := range page.Servers {
+		page.Servers[i] = s.describe(detail)
+	}
+	return page, nil
+}
+
 func (s *Servers) UpdateName(projectID, serverID string, name *string) (ServerDetail, error) {
 	detail, err := s.compute.UpdateName(projectID, serverID, name)
 	if err != nil {

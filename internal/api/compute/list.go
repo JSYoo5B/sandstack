@@ -1,18 +1,17 @@
 package compute
 
 import (
+	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
-	"regexp"
-	"strings"
-	"unicode/utf8"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
-	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
 
 type serversResponse struct {
-	Servers []serverBody `json:"servers"`
+	Servers []serverBody   `json:"servers"`
+	Links   []resourceLink `json:"servers_links,omitempty"`
 }
 
 type serverSummaryBody struct {
@@ -22,12 +21,16 @@ type serverSummaryBody struct {
 }
 
 func (h handler) listServersBasic(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	filter, fault := parseServerListFilter(r.URL.RawQuery)
+	options, fault := parseServerListQuery(r.URL.RawQuery)
 	if fault != "" {
 		writeFault(w, http.StatusBadRequest, "badRequest", fault)
 		return
 	}
-	servers := h.service.ListBasic(scope.projectID, filter)
+	page, err := h.service.ListBasicPage(scope.projectID, options.page)
+	if writeServerListError(w, options.page.Marker, err) {
+		return
+	}
+	servers := page.Servers
 	summaries := make([]serverSummaryBody, len(servers))
 	projectPath := computeProjectPath(scope.pathProject)
 	for i, server := range servers {
@@ -39,45 +42,56 @@ func (h handler) listServersBasic(w http.ResponseWriter, r *http.Request, scope 
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Servers []serverSummaryBody `json:"servers"`
-	}{Servers: summaries})
+		Links   []resourceLink      `json:"servers_links,omitempty"`
+	}{
+		Servers: summaries,
+		Links:   h.serverListLinks(r, scope.pathProject, false, options.query, page.NextMarker),
+	})
 }
 
 func (h handler) listServersDetailed(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	filter, fault := parseServerListFilter(r.URL.RawQuery)
+	options, fault := parseServerListQuery(r.URL.RawQuery)
 	if fault != "" {
 		writeFault(w, http.StatusBadRequest, "badRequest", fault)
 		return
 	}
-	servers := h.servers.List(scope.projectID, filter)
-	response := serversResponse{Servers: make([]serverBody, len(servers))}
+	page, err := h.servers.ListPage(scope.projectID, options.page)
+	if writeServerListError(w, options.page.Marker, err) {
+		return
+	}
+	servers := page.Servers
+	response := serversResponse{
+		Servers: make([]serverBody, len(servers)),
+		Links:   h.serverListLinks(r, scope.pathProject, true, options.query, page.NextMarker),
+	}
 	for i, server := range servers {
 		response.Servers[i] = h.serverBody(r, server, scope.pathProject)
 	}
 	writeJSON(w, http.StatusOK, response)
 }
 
-func parseServerListFilter(rawQuery string) (appcompute.ListFilter, string) {
-	query, err := url.ParseQuery(rawQuery)
-	if err != nil {
-		return appcompute.ListFilter{}, "The server list query is malformed."
+func writeServerListError(w http.ResponseWriter, marker string, err error) bool {
+	if err == nil {
+		return false
 	}
-	var filter appcompute.ListFilter
-	for field, values := range query {
-		if len(values) != 1 || (field != "name" && field != "status") {
-			return appcompute.ListFilter{}, "Only one name and one status query parameter are supported."
-		}
-		value := values[0]
-		switch field {
-		case "status":
-			requested := domaincompute.Status(strings.ToLower(value))
-			filter.Status = &requested
-		case "name":
-			filter.Name, err = regexp.Compile(value)
-			if value == "" || !utf8.ValidString(value) || err != nil {
-				return appcompute.ListFilter{}, "The name filter must be a nonempty regular expression."
-			}
-		}
+	if errors.Is(err, appcompute.ErrServerMarkerNotFound) {
+		writeFault(w, http.StatusBadRequest, "badRequest", fmt.Sprintf("marker [%s] not found", marker))
+	} else {
+		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to list servers.")
 	}
+	return true
+}
 
-	return filter, ""
+func (h handler) serverListLinks(
+	r *http.Request, projectID string, detailed bool, query url.Values, marker string,
+) []resourceLink {
+	if marker == "" {
+		return nil
+	}
+	path := Path + computeProjectPath(projectID) + "/servers"
+	if detailed {
+		path += "/detail"
+	}
+	query.Set("marker", marker)
+	return []resourceLink{{Rel: "next", Href: h.endpointURL(r, path) + "?" + query.Encode()}}
 }
