@@ -138,9 +138,8 @@ returns `409`. The fixture supports one IPv4 allocation per port.
 
 Use `GET /network/v2.0/ports` for the project's port list, which includes
 router-managed ports. Filter by `id`, `name`, `description`, `project_id`,
-`tenant_id`, `admin_state_up`, `network_id`, `device_id`, or `device_owner`
-for exact matches. Repeating
-a key matches any of its values. Combining keys requires a match for
+`tenant_id`, `status`, `admin_state_up`, `network_id`, `device_id`, or
+`device_owner` for exact matches. Repeating a key matches any of its values. Combining keys requires a match for
 each key. Omit a key to leave it unrestricted. In a raw query, `name=`,
 `device_id=`, or `device_owner=` matches ports with the corresponding
 empty field. A malformed ID that decodes successfully matches no ports.
@@ -152,9 +151,10 @@ Unsupported query keys return `400`. See the [port list reference],
 Use `GET` or `DELETE` on the path followed by the port ID to read or remove
 the port. The corresponding Gophercloud operations are `ports.Create`,
 `ports.List`, `ports.Get`, and `ports.Delete`. In Gophercloud v2.15.0,
-use `ID`, `Name`, `Description`, `ProjectID`, `TenantID`, `AdminStateUp`,
-`NetworkID`, `DeviceID`, or `DeviceOwner` in `ports.ListOpts`. Set `AdminStateUp` to a pointer to `false` to select
-administratively disabled ports. A nil pointer omits the filter. See the
+use `ID`, `Name`, `Description`, `ProjectID`, `TenantID`, `Status`,
+`AdminStateUp`, `NetworkID`, `DeviceID`, or `DeviceOwner` in `ports.ListOpts`.
+Set `AdminStateUp` to a pointer to `false` to select administratively
+disabled ports. A nil pointer omits the filter. See the
 [Gophercloud port list options].
 
 The `project_id` and `tenant_id` filters both match the port's owner.
@@ -167,6 +167,19 @@ body length validation. Empty owner values match no ports, following the
 both aliases and repeated values. See the [Neutron port collection filters],
 [Neutron owner column alias], [Neutron description filter], [Neutron filter
 parsing], and [Neutron project visibility].
+
+Use `ports.ListOpts.Status` for an exact operational status filter.
+SandStack currently reports every port as `DOWN`, including
+administratively disabled and router-managed ports. `status=DOWN` selects
+matching visible ports; `ACTIVE` and unknown values match none. Repeated
+raw status values are alternatives and combine with other selectors.
+Status query values are literal strings and do not use body validation;
+`status=` matches no ports under the supported empty-string filtering
+subset. Pagination retains repeated statuses. Native ML2 starts an
+ordinary unbound port at `DOWN`, but agents can later change its status;
+SandStack does not model those agent transitions. See the [Neutron port
+status filter], [Neutron initial port status], [Neutron agent port status],
+and [Neutron filter parsing].
 
 Deleting an unbound port releases its IP. Network deletion returns
 `409` while ports remain on it. Subnet deletion returns `409` while a port
@@ -322,6 +335,15 @@ retry sees the original network. These source-backed checks use the same
 Neutron and neutron-lib revisions as the description tests against
 SandStack, without a reference OpenStack deployment.
 
+Status-filter tests use Gophercloud and raw HTTP to select existing
+`DOWN` ports, check literal nonmatching values, combine repeated statuses
+with other selectors, and retain them through next/previous pagination.
+Project isolation and port state remain unchanged. A scheduled parent
+network detail failure survives the filtered lists before one failure and
+a baseline retry. These source-backed checks use the same Neutron and
+neutron-lib revisions as the owner-filter tests against SandStack,
+without a reference OpenStack deployment.
+
 Encoded-path regressions exercise port detail, update, deletion, and IP
 reuse through Gophercloud and raw HTTP. They check literal names,
 allocation preservation and replacement, released addresses, body
@@ -376,3 +398,6 @@ reference OpenStack deployment.
 [Neutron port collection filters]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/db_base_plugin_v2.py#L1703-L1755
 [Neutron owner column alias]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_base.py#L25-L42
 [Neutron project visibility]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_query.py#L153-L187
+[Neutron port status filter]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/port.py#L102-L105
+[Neutron initial port status]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/plugins/ml2/plugin.py#L1625-L1633
+[Neutron agent port status]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/plugins/ml2/plugin.py#L2427-L2449
