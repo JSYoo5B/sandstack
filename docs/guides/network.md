@@ -131,9 +131,9 @@ outage is clear.
 ## Filter the network list
 
 Filter by `id`, `name`, `description`, `project_id`, `tenant_id`, `status`,
-`admin_state_up`, or `router:external`. ID, name, description, owner, and
-status matches are exact. A repeated key matches any of its values, and
-different keys must all match. For example,
+`admin_state_up`, `shared`, or `router:external`. ID, name, description, owner, and
+status matches are exact. Except for `shared`, a repeated key matches any
+of its values. Different keys must all match. For example,
 `?status=ACTIVE&status=DOWN` selects either status. Omit a key to leave it
 unrestricted. An explicit `name=` matches unnamed networks, and `status=`
 matches no networks. A list without matches returns `{"networks":[]}`.
@@ -144,7 +144,8 @@ See the [Neutron list reference] and [Neutron network filter schema].
 networks, including any that also have an injected outage. Use
 `?status=DOWN&admin_state_up=true` to find enabled networks with an
 injected outage. With Gophercloud v2.15.0, set `ID`, `Name`, `Description`,
-`ProjectID`, `TenantID`, `Status`, or `AdminStateUp` in `networks.ListOpts`.
+`ProjectID`, `TenantID`, `Status`, `AdminStateUp`, or `Shared` in
+`networks.ListOpts`.
 Pass a pointer to `false` to select disabled networks. A nil pointer omits the filter. To filter by
 `router:external`, wrap the options in `external.ListOptsExt`. Use
 `router:external=false` to list only the project's private networks. See
@@ -173,6 +174,29 @@ use body UUID validation. Empty IDs match no networks, following the
 preserve the existing external-only view for unscoped tokens. Page links
 retain repeated IDs. See the [Neutron network ID filter], [Neutron network
 collection filters], and [Neutron description query parsing].
+
+Use a `networks.ListOpts.Shared` pointer to filter by sharing state.
+All currently supported networks report `shared: false`, including the
+external fixture. A pointer to `false` retains matching visible networks;
+a pointer to `true` returns an empty list. External access and sharing
+are separate permissions. This filter adds no shared-network provisioning
+or changes to visibility. See the [Neutron shared network filter] and
+[Neutron shared network matching].
+
+Unlike the other implemented selectors, repeated `shared` values use the
+first converted value. Thus `shared=false&shared=true` selects unshared
+networks, while reversing those values returns an empty list in the
+current sandbox. Every value is converted before selection, so an invalid
+later value still rejects the entire query. Boolean conversion is
+case-insensitive and accepts `1`, `t`, `true`, `on`, `y`, `yes` and `0`,
+`f`, `false`, `off`, `n`, `no`, with surrounding whitespace stripped.
+
+An invalid value such as `maybe` returns `400 InvalidInput` with message
+`Invalid input for operation: 'maybe' cannot be converted to boolean.`
+and empty `detail` in the `NeutronError` wrapper. Explicit `shared=` also
+fails under the supported empty-string filtering subset. Pagination keeps
+all original shared values in order. See the [Neutron boolean converter]
+and [oslo.utils boolean conversion].
 
 The list also accepts the pagination parameters below. SandStack returns
 `400` for invalid boolean filter values, unsupported list parameters, and
@@ -371,6 +395,17 @@ source-backed checks use the same Neutron and neutron-lib revisions as
 the owner-filter tests against SandStack, without a reference OpenStack
 deployment.
 
+Shared-filter tests exercise explicit SDK boolean pointers, the existing
+private/external and unscoped views, first-value selection for repeated
+queries, conversion of later values, exact errors, combined selectors,
+and next/previous pagination retaining original values. A scheduled detail
+failure survives valid and invalid lists before one failure and a baseline
+retry. These source-backed checks use the same Neutron and neutron-lib
+revisions as the ID-filter tests, plus oslo.utils `10.3.0` at
+`c235a42180fd192aeec6059cb3ed6c49b326f908` from the [OpenStack dependency
+constraints]. They run against SandStack without a reference OpenStack
+deployment.
+
 Run `go test ./...` to exercise discovery, project-scoped network
 lifecycle, filtered pagination, and the outage controls through Gophercloud.
 The HTTP tests use the [Neutron filtering reference], [Neutron list reference],
@@ -441,3 +476,8 @@ OpenStack deployment.
 [Neutron owner column alias]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_base.py#L25-L45
 [Neutron network read policy]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/conf/policies/network.py#L195-L216
 [Neutron network ID filter]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/network.py#L43-L48
+[Neutron shared network filter]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/network.py#L72-L80
+[Neutron shared network matching]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_query.py#L253-L288
+[Neutron boolean converter]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/converters.py#L29-L42
+[oslo.utils boolean conversion]: https://github.com/openstack/oslo.utils/blob/c235a42180fd192aeec6059cb3ed6c49b326f908/oslo_utils/strutils.py#L187-L224
+[OpenStack dependency constraints]: https://github.com/openstack/requirements/blob/9df5a54ec1a9c0dce52031fdf4490b33c6ddd4ab/upper-constraints.txt#L570

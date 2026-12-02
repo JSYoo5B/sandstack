@@ -62,16 +62,21 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 	}
 	for field := range query {
 		switch field {
-		case "id", "name", "description", "project_id", "tenant_id", "status", "admin_state_up", "router:external",
-			"limit", "marker", "page_reverse",
+		case "id", "name", "description", "project_id", "tenant_id", "status", "admin_state_up",
+			"shared", "router:external", "limit", "marker", "page_reverse",
 			"tags", "tags-any", "not-tags", "not-tags-any":
 		default:
 			writeError(w, http.StatusBadRequest, "BadRequest",
 				"Network lists accept only id, name, description, project_id, tenant_id, status, admin_state_up, "+
-					"router:external, tags, tags-any, "+
+					"shared, router:external, tags, tags-any, "+
 					"not-tags, not-tags-any, limit, marker, and page_reverse query parameters.")
 			return
 		}
+	}
+	shared, err := parseSharedFilter(query["shared"])
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
+		return
 	}
 	adminStates, ok := parseBooleanFilters(query["admin_state_up"])
 	if !ok {
@@ -96,6 +101,7 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 		TenantIDs:    query["tenant_id"],
 		Statuses:     query["status"],
 		AdminStates:  adminStates,
+		Shared:       shared,
 		External:     external,
 		Tags:         parseTagFilter(query),
 	}
