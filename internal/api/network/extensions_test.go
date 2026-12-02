@@ -12,6 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/extensions.py#L454-L492
+// https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/extensions.py#L126-L130
 func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 	recorder := httptest.NewRecorder()
 
@@ -40,6 +42,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"project-id",
 		"router_availability_zone",
 		"security-group",
+		"standard-attr-description",
 		"stateful-security-group",
 		"standard-attr-tag",
 	}, aliases)

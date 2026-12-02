@@ -22,9 +22,9 @@ page with `extensions.ExtractExtensions`. The response is `200` with an
 `updated`, and an empty `links` array. See the [Neutron extension
 controller] and [Neutron extension translation].
 
-SandStack lists only the extensions it implements for project-scoped
-tokens. Entries follow Neutron's load order, which sorts the extension
-files by name. See [Neutron extension loading].
+SandStack lists extensions implemented for its supported resources.
+Entries follow Neutron's load order, which sorts extension files by name.
+See [Neutron extension loading] and [Neutron extension enumeration].
 
 | Alias | Name | Updated | Source |
 | --- | --- | --- | --- |
@@ -40,6 +40,7 @@ files by name. See [Neutron extension loading].
 | `project-id` | project_id field enabled | `2016-09-09T09:09:09-09:09` | [definition][project-id] |
 | `router_availability_zone` | Router Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][router_availability_zone] |
 | `security-group` | security-group | `2012-10-05T10:00:00-00:00` | [extension][security-group] |
+| `standard-attr-description` | standard-attr-description | `2016-02-10T10:00:00-00:00` | [extension][standard-attr-description] |
 | `stateful-security-group` | Stateful security group | `2019-11-26T09:00:00-00:00` | [definition][stateful-security-group] |
 | `standard-attr-tag` | Tag support for resources with standard attribute: network, subnet, port, router, security_group, floatingip | `2017-01-01T00:00:00-00:00` | [extension][standard-attr-tag] |
 
@@ -76,6 +77,29 @@ aliases retain their literal percent sequence and receive the same
 `404` format as any unknown alias. Valid scoped and unscoped tokens can
 read this metadata. See [URI equivalence] and [URI decoding].
 
+## Use standard attribute descriptions
+
+Discover `standard-attr-description` before using description metadata.
+The capability covers the implemented [networks](network.md#describe-a-network),
+[subnets](network-subnets.md#describe-a-subnet),
+[ports](network-ports.md#describe-a-port),
+[routers](network-routers.md#describe-a-router),
+[security groups](network-security.md#describe-a-security-group),
+[rules](network-security.md#describe-a-rule-at-creation), and
+[floating IPs](network-floating-ips.md#describe-a-floating-ip). Their guides
+describe creation, supported updates, exact filters, and validation. Rule
+descriptions are set during creation.
+
+An omitted description in an explicit create request defaults to an empty
+string. Responses include the field even when it is empty. Generated
+interface ports and default rules also include it; default security groups
+retain their preset description. See the [description attribute mapping].
+
+This capability follows Neutron
+`0ad890364c4c5d718332c53acf79240f41d1b440` and neutron-lib
+`e41f4032161fb41dcef9c751c015592ebe769734`, verified as the latest
+default-branch commits for the description scenarios.
+
 ## Omissions
 
 SandStack leaves out extensions whose resources, attributes, or actions it
@@ -95,9 +119,8 @@ under the extensions that define the resources.
 
 Neutron refuses to start, or drops a default extension, when an
 extension's required extensions are not loaded. SandStack does not apply
-that check. It still lists `availability_zone` without `agent` and
-`security-group` without `standard-attr-description`, because each of these
-is implemented in full. See [Neutron required extensions].
+that check. It still lists `availability_zone` without `agent`. See
+[Neutron required extensions].
 
 ## Verification
 
@@ -108,6 +131,14 @@ alias. A raw HTTP test checks the exact list entries for
 `allowed-address-pairs` and `router`, the detail bodies for `security-group` and
 `ext-gw-mode`, the `404` body, and the `401` without a token against the
 pinned source. No reference deployment was observed.
+
+The description-capability test uses Gophercloud to discover the alias
+and compare detail with its single list entry, then reads descriptions
+and filtered lists for all seven resource kinds. Raw HTTP checks exact
+discovery metadata and field presence, including external fixtures,
+generated interface ports, default groups, default rules, and inline rule
+responses. These checks run against SandStack without a reference
+OpenStack deployment.
 
 Encoded-alias regressions list the advertised extensions through
 Gophercloud and compare each canonical and encoded detail. They then use
@@ -123,7 +154,7 @@ reference OpenStack deployment.
 [URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
 [Neutron extension controller]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/pecan_wsgi/controllers/extensions.py#L22-L59
 [Neutron extension translation]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/extensions.py#L116-L124
-[Neutron extension loading]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/api/extensions.py#L454-L476
+[Neutron extension loading]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/extensions.py#L454-L492
 [Neutron exception conversion]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/api/api_common.py#L486-L494
 [Neutron required extensions]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/api/extensions.py#L339-L421
 [allowed-address-pairs]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/allowedaddresspairs.py#L31-L37
@@ -143,3 +174,7 @@ reference OpenStack deployment.
 [Neutron quota project lookup]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/extensions/quotasv2.py#L103-L119
 [standard-attr-tag]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/tagging.py#L323-L341
 [Neutron tag parent mapping]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/db/standard_attr.py#L235-L248
+
+[standard-attr-description]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/standardattrdescription.py#L30-L54
+[description attribute mapping]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/stdattrs_common.py#L21-L31
+[Neutron extension enumeration]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/extensions.py#L126-L130

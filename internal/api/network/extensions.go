@@ -87,6 +87,12 @@ var implementedExtensions = []extension{
 		updated:     "2012-10-05T10:00:00-00:00",
 	},
 	{
+		name:        "standard-attr-description",
+		alias:       "standard-attr-description",
+		description: "Extension to add descriptions to standard attributes",
+		updated:     "2016-02-10T10:00:00-00:00",
+	},
+	{
 		name:        "Stateful security group",
 		alias:       "stateful-security-group",
 		description: "Indicates if the security group is stateful or not",
