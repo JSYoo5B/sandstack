@@ -11,6 +11,13 @@ instance. Each [additional fixture](identity.md#additional-fixtures) user
 manages only their own credentials. A token from a credential follows the
 scope recorded on that credential.
 
+The collection and credential URLs decode user and credential ID path
+segments once. JSON names and secrets, and list name filters, remain
+literal. Responses use stored IDs and canonical self links. Existing
+credentials still authorize against their stored owner, including when
+the path contains a different user ID. See the [Keystone stored owner
+lookup] and [Keystone application credential policies].
+
 ## Create a credential
 
 Use `applicationcredentials.Create` in Gophercloud v2.15.0. It sends
@@ -58,7 +65,8 @@ Use `applicationcredentials.List`, `applicationcredentials.Get`, and
 `applicationcredentials.Delete`. `GET` and `HEAD` on the collection return
 `200` with `application_credentials` in creation order and `links` with
 `self`, and `previous` and `next` set to `null`. `ListOpts.Name` filters by
-exact name. A user ID other than the token's user returns `403`.
+exact name. A user ID other than the token's user returns `403`. See the
+[Keystone list handler].
 
 `GET` and `HEAD` on a credential return `200` with the create fields
 except `secret`, plus `user_id` and `system`, which is `null`. `DELETE`
@@ -66,7 +74,8 @@ returns `204`. As in Keystone, the owner check uses the stored
 credential's user, so a user ID in the path is checked only when the
 credential does not exist. A missing credential returns `404` for the
 token's user and `403` for another user ID. See the [Keystone read and
-delete handler].
+delete handler], [Keystone stored owner lookup], and
+[Keystone missing credential error].
 
 ## Authenticate with a credential
 
@@ -131,15 +140,24 @@ validation, and the token body against the pinned Keystone source.
 Application tests use a fixed clock and random stream to check the
 generated ID, secret, and salt, the expiration boundary, and the token
 expiration cap.
+Encoded-path SDK tests exercise creation, listing, reading, authentication,
+and deletion, including token revocation. Raw HTTP checks cover GET/HEAD,
+single decoding, canonical response fields, hidden secrets, literal name
+filters, restricted tokens, stored-owner authorization, and decoded
+missing-credential diagnostics. The affected path contracts were checked
+at Keystone `f6ee80e153b7309b04bca598846431fe9c4a7249`, the latest
+upstream commit at verification. Unchanged scenarios retain their source
+pins. These checks run against SandStack; no reference OpenStack deployment
+was run for this scenario.
 
 [Application credentials reference]: https://docs.openstack.org/api-ref/identity/v3/#application-credentials
-[Keystone create handler]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/users.py#L769-L821
-[Keystone create schema]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/application_credential/schema.py#L289-L335
+[Keystone create handler]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/users.py#L769-L821
+[Keystone create schema]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/application_credential/schema.py#L289-L335
 [Keystone secret generation]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/users.py#L683-L690
 [Keystone secret storage]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/application_credential/backends/sql.py#L150-L153
 [Keystone role selection]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/users.py#L692-L739
 [Keystone expiration parsing]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/common/utils.py#L361-L370
-[Keystone read and delete handler]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/users.py#L182-L214
+[Keystone read and delete handler]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/users.py#L834-L867
 [Gophercloud's application credential request]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/auth_options.go#L219-L281
 [Keystone authentication request]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/api-ref/source/v3/application-credentials.inc#L105-L177
 [Keystone token rendering]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/common/render_token.py#L122-L136
@@ -147,6 +165,10 @@ expiration cap.
 [Keystone credential check]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/application_credential/backends/sql.py#L132-L148
 [Keystone scope lookup]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/auth/core.py#L232-L288
 [Keystone deleted-user test]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/tests/unit/test_v3_auth.py#L6621-L6630
-[Keystone restriction check]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/users.py#L87-L94
+[Keystone restriction check]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/users.py#L87-L95
 [Keystone recursion test]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/tests/unit/test_v3_application_credential.py#L214-L316
 [Keystone token model]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/models/token_model.py#L191-L201
+[Keystone stored owner lookup]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/users.py#L182-L214
+[Keystone application credential policies]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/policies/application_credential.py#L47-L86
+[Keystone list handler]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/users.py#L747-L761
+[Keystone missing credential error]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/exception.py#L611-L614

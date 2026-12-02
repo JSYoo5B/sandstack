@@ -10,8 +10,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/go-chi/chi/v5"
-
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 	domainidentity "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
@@ -104,7 +102,7 @@ func (h handler) createApplicationCredential(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	userID := chi.URLParam(r, "userID")
+	userID := pathParam(r, "userID")
 	credential, secret, err := h.service.CreateApplicationCredential(token, userID, request)
 	if err != nil {
 		h.writeApplicationCredentialError(w, r, err)
@@ -123,7 +121,7 @@ func (h handler) listApplicationCredentials(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	userID := chi.URLParam(r, "userID")
+	userID := pathParam(r, "userID")
 	credentials, err := h.service.ListApplicationCredentials(token, userID, r.URL.Query().Get("name"))
 	if err != nil {
 		h.writeApplicationCredentialError(w, r, err)
@@ -149,7 +147,7 @@ func (h handler) getApplicationCredential(w http.ResponseWriter, r *http.Request
 		return
 	}
 	credential, err := h.service.GetApplicationCredential(
-		token, chi.URLParam(r, "userID"), chi.URLParam(r, "credentialID"),
+		token, pathParam(r, "userID"), pathParam(r, "credentialID"),
 	)
 	if err != nil {
 		h.writeApplicationCredentialError(w, r, err)
@@ -165,7 +163,7 @@ func (h handler) deleteApplicationCredential(w http.ResponseWriter, r *http.Requ
 	if !ok {
 		return
 	}
-	err := h.service.DeleteApplicationCredential(token, chi.URLParam(r, "userID"), chi.URLParam(r, "credentialID"))
+	err := h.service.DeleteApplicationCredential(token, pathParam(r, "userID"), pathParam(r, "credentialID"))
 	if err != nil {
 		h.writeApplicationCredentialError(w, r, err)
 		return
@@ -194,7 +192,7 @@ func (h handler) writeApplicationCredentialError(w http.ResponseWriter, r *http.
 		h.writeError(w, r, http.StatusForbidden, "You are not authorized to perform the requested action.")
 	case errors.Is(err, appidentity.ErrApplicationCredentialNotFound):
 		h.writeError(w, r, http.StatusNotFound, "Could not find Application Credential: "+
-			chi.URLParam(r, "credentialID")+".")
+			pathParam(r, "credentialID")+".")
 	case errors.Is(err, appidentity.ErrRoleNotFound):
 		h.writeError(w, r, http.StatusNotFound, "Could not find role.")
 	case errors.Is(err, appidentity.ErrInvalidApplicationCredential):
