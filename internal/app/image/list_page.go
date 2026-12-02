@@ -10,6 +10,7 @@ import (
 type ListFilter struct {
 	IDs          map[string]struct{}
 	Name         *string
+	Owner        *string
 	Status       *string
 	Tags         []string
 	Visibility   *string
@@ -27,6 +28,9 @@ func (f ListFilter) matches(image domain.Image) bool {
 		return false
 	}
 	if (f.Name != nil && *f.Name != image.Name) || (f.Status != nil && *f.Status != image.Status()) {
+		return false
+	}
+	if f.Owner != nil && *f.Owner != image.ProjectID {
 		return false
 	}
 	for _, tag := range f.Tags {

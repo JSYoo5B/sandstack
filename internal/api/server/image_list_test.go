@@ -91,6 +91,7 @@ func TestImageListFiltersWire(t *testing.T) {
 		{name: "wrong case", query: url.Values{"name": {"FIXTURE-IMAGE"}}},
 		{name: "partial name", query: url.Values{"name": {"fixture"}}},
 		{name: "unknown scalar status", query: url.Values{"status": {"unmodeled"}}},
+		{name: "unknown owner", query: url.Values{"owner": {"another-project"}}},
 		{name: "different status", query: url.Values{"name": {"fixture-image"}, "status": {"deactivated"}}},
 		{name: "encoded name", query: url.Values{"name": {"eq:missing + & image"}}},
 	} {
@@ -134,7 +135,7 @@ func TestImageListFiltersWire(t *testing.T) {
 		"name=in%3Afixture-image%2Cother",
 		"status=banana%3Aactive",
 		"name=%zz",
-		"owner=another-project",
+		"unknown_filter=another-project",
 	} {
 		status, _, body := request(t, instance, http.MethodGet, imagesPath+"?"+rejected, "", auth)
 		assert.Equal(t, http.StatusBadRequest, status, "%s: %s", rejected, body)

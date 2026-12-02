@@ -63,6 +63,9 @@ func (h handler) listImages(w http.ResponseWriter, r *http.Request, projectID st
 		return
 	}
 
+	if options.filter.Owner != nil {
+		query.Set("owner", *options.filter.Owner)
+	}
 	query.Del("marker")
 	first := imageListPath
 	if encoded := query.Encode(); encoded != "" {
@@ -87,6 +90,14 @@ func (h handler) listImages(w http.ResponseWriter, r *http.Request, projectID st
 func parseImageListQuery(query url.Values) (imageListOptions, error) {
 	options := imageListOptions{limit: defaultImagePageLimit}
 	for field, values := range query {
+		if field == "owner" {
+			if len(values) == 0 {
+				return imageListOptions{}, errors.New("image owner filter requires a value")
+			}
+			owner := values[len(values)-1]
+			options.filter.Owner = &owner
+			continue
+		}
 		if field == "tag" {
 			for _, value := range values {
 				options.filter.Tags = append(options.filter.Tags, strings.TrimSpace(value))

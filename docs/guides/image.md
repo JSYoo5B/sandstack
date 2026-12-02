@@ -157,6 +157,30 @@ accepts one value each for `name`, `status`, `visibility`, and
 key, or using a name or status comparison operator other than `eq:`
 returns `400`. See the [Glance image list serializer].
 
+### Filter images by owner
+
+Set `images.ListOpts.Owner` to a project ID for literal owner equality.
+It combines with existing filters and narrows the images already visible
+to the requesting project. Private images remain hidden from other
+projects, shared images still require the selected membership status,
+and nonowned community images retain their default list exclusion.
+Application visibility also permits public images before the owner
+condition is applied. See the [Glance owner equality] and [Glance owner
+visibility conditions].
+
+Owner values do not use comparison operators, UUID validation, or the
+body's length restrictions. `owner=eq:<id>` and `owner=in:<id>,<id>` are
+literal owner strings. Unknown, malformed, overlong, or explicitly empty
+values match no image in the sandbox. The SDK omits an empty `Owner`, so
+use raw `owner=` to send an explicit empty value.
+
+Repeated owner parameters use the last value, including a final empty
+value. The `first` and `next` links contain that final owner exactly once,
+while retaining the other supported query settings. Marker access is
+checked before owner filtering, as described in [Page through the image
+list](#page-through-the-image-list). See [Glance owner query handling],
+[WebOb repeated parameter lookup], and [Glance image list serializer].
+
 ### Filter by visibility and membership
 
 Set `images.ListOpts.Visibility` to `public`, `community`, `shared`, or
@@ -408,6 +432,19 @@ Hidden image tests check the default exclusion, both filter values, reads
 by ID, and owner-only changes in the application and through Gophercloud,
 and the filter errors over HTTP.
 
+Owner-filter tests use Gophercloud and raw HTTP for private, community,
+and accepted shared-image visibility, literal values, duplicate last-value
+selection, marker access, and owner retention through SDK pages. Lists
+leave a metadata failure pending before one failed detail read and an
+unchanged retry. Direct application tests separately check public-image
+owner selection with a seeded public image; the assembled HTTP fixture is
+private, and these tests add no public-creation path. These source-backed
+checks follow Glance `3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef`, verified
+as the latest default-branch commit, and WebOb `1.8.11` at
+`ebf7054032ae2fb93c51c5fd3fc0adb24cc29af3` from the [OpenStack dependency
+constraints]. They run against SandStack without a reference OpenStack
+deployment.
+
 [Glance discovery reference]: https://docs.openstack.org/api-ref/image/versions/index.html
 [Glance image reference]: https://docs.openstack.org/api-ref/image/v2/#show-image
 [Glance create reference]: https://docs.openstack.org/api-ref/image/v2/#create-image
@@ -461,3 +498,8 @@ and the filter errors over HTTP.
 [jsonschema error format]: https://github.com/python-jsonschema/jsonschema/blob/v4.26.0/jsonschema/exceptions.py#L99-L126
 [Glance metadata show controller]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L587-L597
 [Glance image visibility]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/db/utils.py#L44-L74
+[Glance owner equality]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/db/sqlalchemy/api.py#L556-L575
+[Glance owner visibility conditions]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/db/sqlalchemy/api.py#L588-L628
+[Glance owner query handling]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1660-L1675
+[WebOb repeated parameter lookup]: https://github.com/Pylons/webob/blob/ebf7054032ae2fb93c51c5fd3fc0adb24cc29af3/src/webob/multidict.py#L94-L98
+[OpenStack dependency constraints]: https://github.com/openstack/requirements/blob/9df5a54ec1a9c0dce52031fdf4490b33c6ddd4ab/upper-constraints.txt#L23
