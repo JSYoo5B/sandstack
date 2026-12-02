@@ -14,7 +14,7 @@ func (h handler) createSecurityGroup(w http.ResponseWriter, r *http.Request, pro
 	}
 	params, err := parseCreateSecurityGroup(data)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+		writeSecurityGroupRequestError(w, err)
 		return
 	}
 	if !params.matches(projectID) {
@@ -39,7 +39,7 @@ func (h handler) updateSecurityGroup(w http.ResponseWriter, r *http.Request, pro
 	}
 	changes, err := parseUpdateSecurityGroup(data)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+		writeSecurityGroupRequestError(w, err)
 		return
 	}
 	group, err := h.service.UpdateSecurityGroup(projectID, pathParam(r, "groupID"), changes)
@@ -78,4 +78,11 @@ func (h handler) deleteSecurityGroup(w http.ResponseWriter, r *http.Request, pro
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+func writeSecurityGroupRequestError(w http.ResponseWriter, err error) {
+	if writeDescriptionError(w, err) {
+		return
+	}
+	writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 }

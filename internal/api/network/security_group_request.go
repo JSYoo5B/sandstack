@@ -32,7 +32,12 @@ func parseCreateSecurityGroup(data []byte) (createSecurityGroupParams, error) {
 		case "name":
 			target = &params.name
 		case "description":
-			target = &params.description
+			description, err := parseDescription(value)
+			if err != nil {
+				return createSecurityGroupParams{}, err
+			}
+			params.description = *description
+			continue
 		case "stateful":
 			stateful, ok := parseSecurityGroupStateful(value)
 			if !ok {
@@ -51,7 +56,7 @@ func parseCreateSecurityGroup(data []byte) (createSecurityGroupParams, error) {
 			return createSecurityGroupParams{}, errInvalidSecurityGroupRequest
 		}
 	}
-	if !validSecurityGroupText(params.name, params.description) {
+	if !validSecurityGroupName(params.name) {
 		return createSecurityGroupParams{}, errSecurityGroupTextLength
 	}
 	return params, nil
@@ -69,7 +74,12 @@ func parseUpdateSecurityGroup(data []byte) (app.SecurityGroupUpdate, error) {
 		case "name":
 			target = &changes.Name
 		case "description":
-			target = &changes.Description
+			description, err := parseDescription(value)
+			if err != nil {
+				return app.SecurityGroupUpdate{}, err
+			}
+			changes.Description = description
+			continue
 		case "stateful":
 			stateful, ok := parseSecurityGroupStateful(value)
 			if !ok {
@@ -84,14 +94,11 @@ func parseUpdateSecurityGroup(data []byte) (app.SecurityGroupUpdate, error) {
 			return app.SecurityGroupUpdate{}, errInvalidSecurityGroupRequest
 		}
 	}
-	var name, description string
+	var name string
 	if changes.Name != nil {
 		name = *changes.Name
 	}
-	if changes.Description != nil {
-		description = *changes.Description
-	}
-	if !validSecurityGroupText(name, description) {
+	if !validSecurityGroupName(name) {
 		return app.SecurityGroupUpdate{}, errSecurityGroupTextLength
 	}
 	return changes, nil
@@ -109,7 +116,6 @@ func parseSecurityGroupStateful(value json.RawMessage) (bool, bool) {
 	return stateful[0], true
 }
 
-func validSecurityGroupText(name, description string) bool {
-	return utf8.RuneCountInString(name) <= maxResourceNameLength &&
-		utf8.RuneCountInString(description) <= maxResourceNameLength
+func validSecurityGroupName(name string) bool {
+	return utf8.RuneCountInString(name) <= maxResourceNameLength
 }

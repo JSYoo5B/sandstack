@@ -31,7 +31,8 @@ default rules never name another project's group. Reset removes the default
 groups of other projects and restores the fixture project's group. See the
 [Neutron default group creation].
 
-List filters accept `id`, `name`, `project_id`, and `tenant_id`.
+List filters accept `id`, `name`, `description`, `project_id`, and
+`tenant_id`. Group lists are unpaged.
 Repeated values for the same filter are alternatives. When both project
 aliases are supplied, `project_id` takes precedence. A list with no
 matches returns `200` with an empty `security_groups` array. A missing
@@ -60,6 +61,26 @@ Deleting the project's default group with the project token returns
 Group and rule deletion require an empty request body. A nonempty JSON
 body or whitespace returns `400 HTTPBadRequest` and leaves the group and
 its rules unchanged. See [Delete request bodies](network.md#delete-request-bodies).
+
+## Describe a security group
+
+Set `groups.CreateOpts.Description` or a
+`groups.UpdateOpts.Description` pointer in Gophercloud v2.15.0. Omitted
+updates retain the description; a pointer to an empty string clears it.
+Descriptions preserve whitespace, line breaks, and literal percent and
+plus characters, up to 255 Unicode code points. Null, non-string values,
+and longer strings return `400 HTTPBadRequest` in the `NeutronError`
+wrapper. Rejected requests preserve the group, its rules, and bound ports.
+See the [Neutron description attribute], [Neutron description validator],
+and [Neutron description validation].
+
+Use `groups.ListOpts.Description` for an exact filter. Repeated raw
+`description` values match any of them and combine with name, project,
+and tag filters. Raw `description=` selects empty descriptions, following
+Neutron with `empty-string-filtering` enabled. SandStack supports this
+subset without advertising the entire extension. Query values remain
+literal and do not use the body's length validator. See the [Neutron
+description filter] and [Neutron description query parsing].
 
 ## Update a security group
 
@@ -221,6 +242,16 @@ and detached port-range values through single and bulk reads. These checks
 run against SandStack; no
 reference OpenStack deployment was observed for this flow.
 
+Group-description tests exercise SDK filtering, updates, omission, and
+clearing on a group with its default egress rules and a bound port. Raw
+HTTP checks cover exact validation errors, Unicode boundaries, unchanged
+group/rule/port sets after rejection, literal and repeated filters, and
+project isolation. These source-backed checks follow Neutron
+`0ad890364c4c5d718332c53acf79240f41d1b440` and neutron-lib
+`e41f4032161fb41dcef9c751c015592ebe769734`, verified as the latest
+default-branch commits, against SandStack without a reference OpenStack
+deployment. See the [Neutron standard group attributes].
+
 Encoded-group path regressions use Gophercloud and raw HTTP to read,
 update, and delete a custom group. They check canonical fields and rules,
 literal names and descriptions, bound-port deletion conflicts, cleanup of
@@ -269,3 +300,10 @@ listed above and run against SandStack without a reference deployment.
 [Neutron bulk duplicate checks]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/db/securitygroups_db.py#L995-L1014
 [Neutron bulk errors]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/extensions/securitygroup.py#L94-L126
 [Neutron project override check]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/attributes.py#L25-L31
+
+[Neutron description attribute]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/standardattrdescription.py#L22-L27
+[Neutron description validator]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/validators/__init__.py#L318-L337
+[Neutron description validation]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/attributes.py#L208-L237
+[Neutron description filter]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_query.py#L212-L250
+[Neutron description query parsing]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/api_common.py#L77-L123
+[Neutron standard group attributes]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/models/securitygroup.py#L27-L41
