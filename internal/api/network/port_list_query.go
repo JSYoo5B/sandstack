@@ -14,7 +14,8 @@ var errPortListAdminState = errors.New("the port list admin_state_up filter requ
 func parsePortListQuery(query url.Values) (app.PortListFilter, error) {
 	for key := range query {
 		switch key {
-		case "id", "name", "description", "project_id", "tenant_id", "status", "mac_address", "admin_state_up", "network_id",
+		case "id", "name", "description", "project_id", "tenant_id", "status", "mac_address", "security_groups",
+			"admin_state_up", "network_id",
 			"device_id", "device_owner", "fixed_ips",
 			"limit", "marker", "page_reverse", "sort_key", "sort_dir", "tags", "tags-any", "not-tags", "not-tags-any":
 		default:
@@ -26,17 +27,18 @@ func parsePortListQuery(query url.Values) (app.PortListFilter, error) {
 		return app.PortListFilter{}, errPortListAdminState
 	}
 	filter := app.PortListFilter{
-		IDs:          query["id"],
-		Names:        query["name"],
-		Descriptions: query["description"],
-		ProjectIDs:   query["project_id"],
-		TenantIDs:    query["tenant_id"],
-		Statuses:     query["status"],
-		AdminStates:  states,
-		NetworkIDs:   query["network_id"],
-		DeviceIDs:    query["device_id"],
-		DeviceOwners: query["device_owner"],
-		Tags:         parseTagFilter(query),
+		IDs:              query["id"],
+		SecurityGroupIDs: query["security_groups"],
+		Names:            query["name"],
+		Descriptions:     query["description"],
+		ProjectIDs:       query["project_id"],
+		TenantIDs:        query["tenant_id"],
+		Statuses:         query["status"],
+		AdminStates:      states,
+		NetworkIDs:       query["network_id"],
+		DeviceIDs:        query["device_id"],
+		DeviceOwners:     query["device_owner"],
+		Tags:             parseTagFilter(query),
 	}
 	for _, value := range query["mac_address"] {
 		filter.MACAddresses = append(filter.MACAddresses, normalizePortMACFilter(value))

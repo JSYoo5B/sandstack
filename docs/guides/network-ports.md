@@ -68,6 +68,22 @@ as a router interface from a subnet rejects a nonempty group list with
 adopted by a router keeps its ability to use groups. See the
 [Neutron port security update check].
 
+## Find ports by security group
+
+Set `ports.ListOpts.SecurityGroups` to a slice of group IDs. Gophercloud
+sends repeated `security_groups` query values. A port matches if it has
+any requested group, and a port with several matching groups appears
+once. Other selectors must also match. Membership updates affect the next
+list request. Ports without groups do not match a supplied group filter.
+
+Query values stay literal and do not use body UUID validation. Unknown,
+inaccessible, empty, and malformed IDs return an empty list rather than
+`404` or a body-validation error. A comma-separated string is one literal
+ID; use repeated query values for alternatives. Empty values follow the
+supported empty-string filtering subset. Pagination preserves repeated
+values. See the [Neutron port group filter schema], [Neutron port group
+filtering], [Neutron group binding query], and [Neutron filter parsing].
+
 ## Disable port security and allow address pairs
 
 Ports report `port_security_enabled` and `allowed_address_pairs`. A new
@@ -139,7 +155,9 @@ returns `409`. The fixture supports one IPv4 allocation per port.
 Use `GET /network/v2.0/ports` for the project's port list, which includes
 router-managed ports. Filter by `id`, `name`, `description`, `project_id`,
 `tenant_id`, `status`, `mac_address`, `admin_state_up`, `network_id`,
-`device_id`, or `device_owner` for exact matches after MAC normalization. Repeating a key matches any of its values. Combining keys requires a match for
+`device_id`, `device_owner`, or `security_groups`. Scalar matches are exact
+after MAC normalization; group filtering uses membership as described
+above. Repeating a key matches any of its values. Combining keys requires a match for
 each key. Omit a key to leave it unrestricted. In a raw query, `name=`,
 `device_id=`, or `device_owner=` matches ports with the corresponding
 empty field. A malformed ID that decodes successfully matches no ports.
@@ -152,8 +170,8 @@ Use `GET` or `DELETE` on the path followed by the port ID to read or remove
 the port. The corresponding Gophercloud operations are `ports.Create`,
 `ports.List`, `ports.Get`, and `ports.Delete`. In Gophercloud v2.15.0,
 use `ID`, `Name`, `Description`, `ProjectID`, `TenantID`, `Status`,
-`MACAddress`, `AdminStateUp`, `NetworkID`, `DeviceID`, or `DeviceOwner`
-in `ports.ListOpts`.
+`MACAddress`, `SecurityGroups`, `AdminStateUp`, `NetworkID`, `DeviceID`,
+or `DeviceOwner` in `ports.ListOpts`.
 Set `AdminStateUp` to a pointer to `false` to select administratively
 disabled ports. A nil pointer omits the filter. See the
 [Gophercloud port list options].
@@ -380,6 +398,16 @@ revisions as the status-filter tests and netaddr `1.3.0` at
 `85a7b25304732785ddee31be3a644a77a243a978`. Neutron declares a [netaddr lower bound]; the selected [OpenStack dependency constraints] pin `1.3.0`.
 They run against SandStack without a reference OpenStack deployment.
 
+Security-group filter tests use Gophercloud and raw HTTP to select ports
+by any group, avoid duplicate results for multiple memberships, and
+observe membership replacement through subsequent lists. They combine
+groups with other selectors, check literal nonmatching values and project
+isolation, and retain repeated group values through next/previous
+pagination. Lists preserve port state and a parent-network detail failure
+before one failure and a baseline retry. These source-backed checks use
+the same Neutron and neutron-lib revisions as the status-filter tests
+against SandStack, without a reference OpenStack deployment.
+
 Encoded-path regressions exercise port detail, update, deletion, and IP
 reuse through Gophercloud and raw HTTP. They check literal names,
 allocation preservation and replacement, released addresses, body
@@ -444,3 +472,6 @@ reference OpenStack deployment.
 [OpenStack dependency constraints]: https://github.com/openstack/requirements/blob/9df5a54ec1a9c0dce52031fdf4490b33c6ddd4ab/upper-constraints.txt#L133
 [netaddr integer fallback]: https://github.com/netaddr/netaddr/blob/85a7b25304732785ddee31be3a644a77a243a978/netaddr/eui/__init__.py#L404-L422
 [netaddr lower bound]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/requirements.txt#L16
+[Neutron port group filter schema]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/securitygroup.py#L287-L295
+[Neutron port group filtering]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/plugins/ml2/plugin.py#L2603-L2621
+[Neutron group binding query]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/securitygroups_db.py#L393-L398
