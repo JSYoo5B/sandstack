@@ -13,6 +13,7 @@ type ListFilter struct {
 	DiskFormats      map[string]struct{}
 	Name             *string
 	Owner            *string
+	Protected        *bool
 	Status           *string
 	Tags             []string
 	Visibility       *string
@@ -43,6 +44,9 @@ func (f ListFilter) matches(image domain.Image) bool {
 		return false
 	}
 	if f.Owner != nil && *f.Owner != image.ProjectID {
+		return false
+	}
+	if f.Protected != nil && *f.Protected != image.Protected {
 		return false
 	}
 	for _, tag := range f.Tags {

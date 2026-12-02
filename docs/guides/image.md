@@ -206,6 +206,52 @@ checked before owner filtering, as described in [Page through the image
 list](#page-through-the-image-list). See [Glance owner query handling],
 [WebOb repeated parameter lookup], and [Glance image list serializer].
 
+### Filter protected images
+
+Send `protected=true` to list protected images or `protected=false` to
+select unprotected images. Omitting the key leaves protection
+unrestricted. The filter combines with the existing visibility, owner,
+format, tag, name, and status conditions. Protection changes affect the
+next list. See the [Glance protected list filter].
+
+Gophercloud v2.15.0 has no `Protected` field in `images.ListOpts`; use its
+`ListOptsBuilder` interface to add the query while retaining other
+options. For example:
+
+```go
+type protectedListOpts struct {
+    images.ListOpts
+    Protected *bool
+}
+
+func (opts protectedListOpts) ToImageListQuery() (string, error) {
+    base, err := opts.ListOpts.ToImageListQuery()
+    if err != nil {
+        return "", err
+    }
+    query, err := url.ParseQuery(strings.TrimPrefix(base, "?"))
+    if err != nil {
+        return "", err
+    }
+    if opts.Protected != nil {
+        query.Set("protected", strconv.FormatBool(*opts.Protected))
+    }
+    return "?" + query.Encode(), nil
+}
+```
+
+Pass this builder to `images.List`, with a pointer to the desired bool.
+Only exact lowercase `true` and `false` are accepted on the wire. Empty,
+uppercase, whitespace-padded, numeric, and comparison-prefixed values
+return `400`, such as `Invalid value 'TRUE' for 'protected' filter. Valid
+values are 'true' or 'false'.` for `TRUE`.
+
+Only the last repeated protected value is validated and selected. An
+invalid earlier value followed by a valid value succeeds; an invalid
+final value fails. The `first` and `next` links retain that final value
+exactly once. The filter changes neither image visibility nor the
+[protection deletion guard](#protect-an-image-from-deletion).
+
 ### Filter by visibility and membership
 
 Set `images.ListOpts.Visibility` to `public`, `community`, `shared`, or
@@ -482,6 +528,16 @@ contract. These checks cover ordinary format names and explicit `eq:` or
 modeled. They follow the Glance and WebOb revisions recorded for owner
 filtering, against SandStack without a reference OpenStack deployment.
 
+Protected-filter tests use a Gophercloud list-options builder to select
+cleanup candidates, observe protection changes, and exercise deletion
+rejection and successful cleanup through the same client. Raw HTTP checks
+strict values, exact errors, last-value validation, existing visibility,
+required boolean fields, and relative page queries. Valid and invalid
+lists, metadata updates, and a rejected delete leave the metadata failure
+pending before one failure and an updated baseline retry. These checks
+follow the Glance and WebOb revisions recorded for owner filtering,
+against SandStack without a reference OpenStack deployment.
+
 [Glance discovery reference]: https://docs.openstack.org/api-ref/image/versions/index.html
 [Glance image reference]: https://docs.openstack.org/api-ref/image/v2/#show-image
 [Glance create reference]: https://docs.openstack.org/api-ref/image/v2/#create-image
@@ -542,3 +598,4 @@ filtering, against SandStack without a reference OpenStack deployment.
 [OpenStack dependency constraints]: https://github.com/openstack/requirements/blob/9df5a54ec1a9c0dce52031fdf4490b33c6ddd4ab/upper-constraints.txt#L23
 [Glance format comparisons]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/db/sqlalchemy/api.py#L556-L568
 [Glance format operands]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/utils.py#L749-L822
+[Glance protected list filter]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L536-L543
