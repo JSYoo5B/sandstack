@@ -21,7 +21,7 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 	}
 	for field := range query {
 		switch field {
-		case "id", "security_group_id", "direction", "ethertype", "project_id", "tenant_id":
+		case "id", "security_group_id", "description", "direction", "ethertype", "project_id", "tenant_id":
 		default:
 			writeError(w, http.StatusBadRequest, "BadRequest", "The security group rule list query contains an unsupported filter.")
 			return
@@ -37,7 +37,8 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 		etherTypes = append(etherTypes, etherType)
 	}
 	rules := h.service.ListSecurityGroupRules(projectID, app.SecurityGroupRuleFilter{
-		IDs: query["id"], GroupIDs: query["security_group_id"], Directions: query["direction"],
+		IDs: query["id"], GroupIDs: query["security_group_id"],
+		Descriptions: query["description"], Directions: query["direction"],
 		EtherTypes: etherTypes, ProjectIDs: query["project_id"], TenantIDs: query["tenant_id"],
 	})
 	items := make([]securityGroupRuleBody, len(rules))

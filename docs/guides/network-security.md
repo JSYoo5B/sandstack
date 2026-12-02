@@ -117,11 +117,19 @@ Equivalent encoded UUIDs address the same rule; double-encoded IDs return
 standalone `belongs_to_default_sg` field and the sandbox's inline rule
 projection are unchanged. See the URI rules above and [Neutron rule response].
 
-Filter the list by ID, group ID, direction, EtherType, or either project
-alias. Repeated values within a filter are alternatives and different
+Filter the list by ID, group ID, description, direction, EtherType, or
+either project alias. Rule lists are unpaged. Repeated values within a filter are alternatives and different
 filters apply together. EtherType accepts IPv4 or IPv6 regardless of
 case. An invalid EtherType returns `400`. A list with no matches returns
 an empty `security_group_rules` array.
+
+Use `rules.ListOpts.Description` for exact description matching. Repeated
+raw `description` values are alternatives and combine with other
+selectors. Raw `description=` follows Neutron with
+`empty-string-filtering` enabled; SandStack supports this subset without
+advertising the entire extension. Query values stay literal and are not
+limited by the body's description validator. See the [Neutron description
+filter] and [Neutron description query parsing].
 
 ## Create and delete a security group rule
 
@@ -163,6 +171,22 @@ comparison treats a protocol name and its number as equal, and
 an owned rule, including rules in the default group. It returns `204`
 with an empty body. Reset restores the default rules. See the [Neutron
 rule deletion].
+
+### Describe a rule at creation
+
+Set `rules.CreateOpts.Description` for a single rule or each rule passed
+to `rules.CreateBulk`. Omitted descriptions default to an empty string.
+The standalone and inline group responses preserve literal whitespace,
+line breaks, percent and plus characters. Descriptions accept up to 255
+Unicode code points. Null, non-string values, and longer strings return
+`400 HTTPBadRequest` with the shared description validation message. See
+the [Neutron description attribute], [Neutron description validator],
+and [Neutron standard rule attributes].
+
+The same validation runs for every bulk item before creation. An invalid
+second description rejects the entire batch, preserving existing groups,
+rules, and bound ports. See [Neutron bulk body validation], [Neutron rule
+creation transaction], and [Neutron rule description storage].
 
 ## Create a rule batch atomically
 
@@ -262,6 +286,16 @@ validation. These checks follow Neutron
 upstream commits when added. They run against SandStack without a
 reference OpenStack deployment.
 
+Rule-description tests use SDK single and bulk creation, detail, filters,
+delete and recreation, and both inline and standalone projections. They
+check that duplicate selectors still conflict regardless of description.
+Raw HTTP checks cover exact validation errors, Unicode limits, both bulk
+item shapes with atomic rejection and retry, literal/repeated/empty
+filters, and access rules. Existing ports and default rules remain
+unchanged. These checks use the Neutron and neutron-lib revisions recorded
+for descriptions above, against SandStack without a reference OpenStack
+deployment.
+
 Encoded-rule path regressions use Gophercloud and raw HTTP to read and
 delete a rule, compare standalone and group views, and check that only the
 selected rule disappears. They also cover literal descriptions, parent-ID
@@ -307,3 +341,8 @@ listed above and run against SandStack without a reference deployment.
 [Neutron description filter]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_query.py#L212-L250
 [Neutron description query parsing]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/api_common.py#L77-L123
 [Neutron standard group attributes]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/models/securitygroup.py#L27-L41
+
+[Neutron standard rule attributes]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/models/securitygroup.py#L64-L102
+[Neutron bulk body validation]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/v2/base.py#L729-L775
+[Neutron rule creation transaction]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/securitygroups_db.py#L416-L437
+[Neutron rule description storage]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/securitygroups_db.py#L473-L485

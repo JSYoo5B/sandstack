@@ -5,7 +5,6 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
@@ -58,7 +57,14 @@ func parseCreateSecurityGroupRule(data []byte) (createSecurityGroupRuleParams, *
 		case "port_range_max":
 			target, nullable = &maxPort, true
 		case "description":
-			target = &params.rule.Description
+			description, err := parseDescription(value)
+			if err != nil {
+				return createSecurityGroupRuleParams{}, &neutronError{
+					Type: "HTTPBadRequest", Message: err.Error(),
+				}
+			}
+			params.rule.Description = *description
+			continue
 		case "project_id":
 			target = &params.projectID
 		case "tenant_id":
@@ -75,8 +81,7 @@ func parseCreateSecurityGroupRule(data []byte) (createSecurityGroupRuleParams, *
 		}
 	}
 	if !resourceUUIDPattern.MatchString(params.groupID) ||
-		(params.rule.Direction != "ingress" && params.rule.Direction != "egress") ||
-		utf8.RuneCountInString(params.rule.Description) > maxResourceNameLength {
+		(params.rule.Direction != "ingress" && params.rule.Direction != "egress") {
 		return createSecurityGroupRuleParams{}, invalid
 	}
 	params.groupID = strings.ToLower(params.groupID)

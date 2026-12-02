@@ -31,16 +31,18 @@ type SecurityGroupRuleDetail struct {
 }
 
 type SecurityGroupRuleFilter struct {
-	IDs        []string
-	GroupIDs   []string
-	Directions []string
-	EtherTypes []string
-	ProjectIDs []string
-	TenantIDs  []string
+	IDs          []string
+	Descriptions []string
+	GroupIDs     []string
+	Directions   []string
+	EtherTypes   []string
+	ProjectIDs   []string
+	TenantIDs    []string
 }
 
 func (f SecurityGroupRuleFilter) matches(detail SecurityGroupRuleDetail) bool {
 	return (len(f.IDs) == 0 || slices.Contains(f.IDs, detail.Rule.ID)) &&
+		(len(f.Descriptions) == 0 || slices.Contains(f.Descriptions, detail.Rule.Description)) &&
 		(len(f.GroupIDs) == 0 || slices.Contains(f.GroupIDs, detail.GroupID)) &&
 		(len(f.Directions) == 0 || slices.Contains(f.Directions, detail.Rule.Direction)) &&
 		(len(f.EtherTypes) == 0 || slices.Contains(f.EtherTypes, detail.Rule.EtherType)) &&
