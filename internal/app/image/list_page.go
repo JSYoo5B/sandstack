@@ -8,19 +8,31 @@ import (
 )
 
 type ListFilter struct {
-	IDs          map[string]struct{}
-	Name         *string
-	Owner        *string
-	Status       *string
-	Tags         []string
-	Visibility   *string
-	MemberStatus string
-	Hidden       bool
+	IDs              map[string]struct{}
+	ContainerFormats map[string]struct{}
+	DiskFormats      map[string]struct{}
+	Name             *string
+	Owner            *string
+	Status           *string
+	Tags             []string
+	Visibility       *string
+	MemberStatus     string
+	Hidden           bool
 }
 
 func (f ListFilter) matches(image domain.Image) bool {
 	if f.IDs != nil {
 		if _, match := f.IDs[image.ID]; !match {
+			return false
+		}
+	}
+	if f.ContainerFormats != nil {
+		if _, match := f.ContainerFormats[image.ContainerFormat]; image.ContainerFormat == "" || !match {
+			return false
+		}
+	}
+	if f.DiskFormats != nil {
+		if _, match := f.DiskFormats[image.DiskFormat]; image.DiskFormat == "" || !match {
 			return false
 		}
 	}

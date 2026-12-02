@@ -63,8 +63,10 @@ func (h handler) listImages(w http.ResponseWriter, r *http.Request, projectID st
 		return
 	}
 
-	if options.filter.Owner != nil {
-		query.Set("owner", *options.filter.Owner)
+	for _, field := range []string{"owner", "container_format", "disk_format"} {
+		if values := query[field]; len(values) > 0 {
+			query.Set(field, values[len(values)-1])
+		}
 	}
 	query.Del("marker")
 	first := imageListPath
@@ -96,6 +98,21 @@ func parseImageListQuery(query url.Values) (imageListOptions, error) {
 			}
 			owner := values[len(values)-1]
 			options.filter.Owner = &owner
+			continue
+		}
+		if field == "container_format" || field == "disk_format" {
+			if len(values) == 0 {
+				return imageListOptions{}, errors.New("image format filters require a value")
+			}
+			formats, err := parseImageStringFilter(values[len(values)-1])
+			if err != nil {
+				return imageListOptions{}, err
+			}
+			if field == "container_format" {
+				options.filter.ContainerFormats = formats
+			} else {
+				options.filter.DiskFormats = formats
+			}
 			continue
 		}
 		if field == "tag" {

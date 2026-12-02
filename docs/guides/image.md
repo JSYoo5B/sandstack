@@ -157,6 +157,31 @@ accepts one value each for `name`, `status`, `visibility`, and
 key, or using a name or status comparison operator other than `eq:`
 returns `400`. See the [Glance image list serializer].
 
+### Select images by disk and container format
+
+Set `images.ListOpts.ContainerFormat` and `DiskFormat` to select a boot
+image by its stored formats. Both fields must match when supplied
+together and combine with the other implemented selectors. Use a plain
+value, `eq:<value>`, or `in:<value>,<value>`. For example,
+`container_format=bare&disk_format=in:raw,qcow2` selects either disk
+format in a bare container. Existing [volume-to-image
+uploads](volume-upload-image.md) can supply raw images alongside images
+created through Glance. See the [Glance format comparisons].
+
+An `in:` operand can be quoted, with commas inside quotes kept in the
+value. Spaces outside quotes and backslashes remain literal. Query
+operands do not use the creation schema's format enum validation;
+unknown format names return an empty list. Empty operands, including
+`eq:` and `in:""`, do not match images whose format is `null`. Omitting
+the field leaves it unrestricted. See the [Glance format operands].
+
+Only the last repeated value of each format key is parsed. An earlier
+invalid value followed by a valid value succeeds; an invalid final value
+returns `400`. Unknown operators and malformed quotes use the native
+filter explanation, such as `Unable to filter by unknown operator 'gt'.`.
+The `first` and `next` links retain each format key's final raw value
+exactly once, together with the other supported query settings.
+
 ### Filter images by owner
 
 Set `images.ListOpts.Owner` to a project ID for literal owner equality.
@@ -445,6 +470,18 @@ as the latest default-branch commit, and WebOb `1.8.11` at
 constraints]. They run against SandStack without a reference OpenStack
 deployment.
 
+Format-filter tests use Gophercloud with bare/qcow2 images, existing
+Cinder-uploaded bare/raw images, and queued records with unset formats.
+They check paired selection, existing visibility and owner conditions,
+quoted alternatives, last-value parsing, exact operator/quote errors,
+null exclusion, SDK pages, and a metadata failure surviving filtered
+lists before one failure and a baseline retry. Existing image-ID checks
+also exercise the shared operand parser with their original validation
+contract. These checks cover ordinary format names and explicit `eq:` or
+`in:` operands; the native implicit ISO8601 operand exception is not
+modeled. They follow the Glance and WebOb revisions recorded for owner
+filtering, against SandStack without a reference OpenStack deployment.
+
 [Glance discovery reference]: https://docs.openstack.org/api-ref/image/versions/index.html
 [Glance image reference]: https://docs.openstack.org/api-ref/image/v2/#show-image
 [Glance create reference]: https://docs.openstack.org/api-ref/image/v2/#create-image
@@ -503,3 +540,5 @@ deployment.
 [Glance owner query handling]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1660-L1675
 [WebOb repeated parameter lookup]: https://github.com/Pylons/webob/blob/ebf7054032ae2fb93c51c5fd3fc0adb24cc29af3/src/webob/multidict.py#L94-L98
 [OpenStack dependency constraints]: https://github.com/openstack/requirements/blob/9df5a54ec1a9c0dce52031fdf4490b33c6ddd4ab/upper-constraints.txt#L23
+[Glance format comparisons]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/db/sqlalchemy/api.py#L556-L568
+[Glance format operands]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/utils.py#L749-L822
