@@ -50,6 +50,10 @@ image's minimum capacity requirements. Both default to zero and are
 returned by create, detail, and list. A negative, null, or non-integer
 value returns `400`. See the [Glance capacity requirements].
 
+See [Changing image boot requirements](image-minimum-updates.md) to update
+these values with the owning project's token and observe their effect on
+subsequent image-backed volume requests.
+
 ### Upload a queued image file
 
 See [Upload a queued image file](image-data.md#upload-a-queued-image-file).

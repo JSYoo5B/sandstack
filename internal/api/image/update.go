@@ -17,7 +17,7 @@ const maxImagePatchBody = 64 * 1024
 const maxImageTextLength = 255
 const maxImageTags = app.MaxImageTags
 
-var errImagePatch = errors.New("expected one replace operation for /name, /tags, /protected, /os_hidden, or /visibility")
+var errImagePatch = errors.New("expected one replace operation for /name, /tags, /protected, /os_hidden, /visibility, /min_disk, or /min_ram")
 var errImageName = errors.New("the image name must be a string of up to 255 characters")
 var errImageTags = errors.New("image tags must be an array of strings of up to 255 characters each")
 var errImageTagLimit = errors.New("the image tag count exceeds the limit of 128")
@@ -79,6 +79,12 @@ func parseImagePatch(data []byte) (app.ImageUpdate, error) {
 		return app.ImageUpdate{}, errImagePatch
 	}
 	switch path {
+	case "/min_disk", "/min_ram":
+		minimum, err := parseImageMinimumUpdate(fields["value"], path[1:])
+		if path == "/min_disk" {
+			return app.ImageUpdate{MinDiskGiB: minimum}, err
+		}
+		return app.ImageUpdate{MinRAMMiB: minimum}, err
 	case "/name":
 		var name *string
 		if json.Unmarshal(fields["value"], &name) != nil || name == nil || utf8.RuneCountInString(*name) > maxImageTextLength {

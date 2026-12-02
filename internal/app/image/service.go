@@ -67,6 +67,8 @@ type ImageUpdate struct {
 	Protected  *bool
 	Hidden     *bool
 	Visibility *string
+	MinDiskGiB *int
+	MinRAMMiB  *int
 }
 
 func (s *Service) Update(projectID, imageID string, changes ImageUpdate) (domain.Image, error) {
@@ -90,6 +92,12 @@ func (s *Service) Update(projectID, imageID string, changes ImageUpdate) (domain
 	if changes.Protected != nil {
 		image.Protected = *changes.Protected
 	}
+	if changes.MinDiskGiB != nil {
+		image.MinDiskGiB = *changes.MinDiskGiB
+	}
+	if changes.MinRAMMiB != nil {
+		image.MinRAMMiB = *changes.MinRAMMiB
+	}
 	if changes.Visibility != nil {
 		if err := checkVisibility(*changes.Visibility); err != nil {
 			return domain.Image{}, err
@@ -98,7 +106,8 @@ func (s *Service) Update(projectID, imageID string, changes ImageUpdate) (domain
 	}
 	if image.Name != current.Name || !slices.Equal(image.Tags, current.Tags) ||
 		image.Protected != current.Protected || image.Hidden != current.Hidden ||
-		image.Visibility != current.Visibility {
+		image.Visibility != current.Visibility || image.MinDiskGiB != current.MinDiskGiB ||
+		image.MinRAMMiB != current.MinRAMMiB {
 		image.UpdatedAt = s.now().UTC()
 		s.images[imageID] = image
 		return snapshot(image), nil
