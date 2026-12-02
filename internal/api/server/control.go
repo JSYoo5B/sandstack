@@ -146,11 +146,21 @@ func registerNetworkControls(router chi.Router, service *appnetwork.Service) {
 	)
 }
 
-func registerImageControls(router chi.Router, service *appimage.Service) {
+func registerImageControls(router chi.Router, service *appimage.Service, projectExists func(string) bool) {
 	const imagePath = "/image/images/{resourceID}"
 	registerFixtureControl(router, imagePath+"/unavailable-detail", "Image not found", service.SetUnavailableDetail)
 	registerFixtureControl(router, imagePath+"/deactivated", "Image not found", service.SetDeactivated)
 	registerFixtureControl(router, imagePath+"/unavailable-download", "Image not found", service.SetUnavailableDownload)
+	registerFixtureControl(
+		router, "/image/projects/{resourceID}/unavailable-list", "Project not found",
+		func(projectID string, enabled bool) error {
+			if !projectExists(projectID) {
+				return errors.New("project not found")
+			}
+			service.SetUnavailableList(projectID, enabled)
+			return nil
+		},
+	)
 }
 
 func registerVolumeControls(router chi.Router, service *appvolume.Service) {

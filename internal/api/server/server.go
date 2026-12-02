@@ -188,7 +188,7 @@ func New(config Config) (http.Handler, error) {
 		func(r chi.Router) { registerIdentityControls(r, identityService) },
 		func(r chi.Router) { registerComputeControls(r, computeService, servers) },
 		func(r chi.Router) { registerNetworkControls(r, networkService) },
-		func(r chi.Router) { registerImageControls(r, imageService) },
+		func(r chi.Router) { registerImageControls(r, imageService, identityService.HasProject) },
 		func(r chi.Router) { registerVolumeControls(r, volumeService) },
 		func(r chi.Router) { registerRequestJournal(r, journal) },
 	)

@@ -84,18 +84,10 @@ func (s *Service) List(projectID string, filter ListFilter) []domain.Image {
 func (s *Service) ListPage(projectID string, filter ListFilter, marker *string, limit int) (ImagePage, error) {
 	s.mu.RLock()
 	page := ImagePage{Images: []domain.Image{}}
-	var anchor domain.Image
-	if marker != nil {
-		var found bool
-		anchor, found = s.images[*marker]
-		if !found || *marker == "" {
-			s.mu.RUnlock()
-			return ImagePage{}, ErrImageNotFound
-		}
-		if !s.visible(projectID, anchor) {
-			s.mu.RUnlock()
-			return ImagePage{}, ErrImageMarkerForbidden
-		}
+	anchor, err := s.listMarker(projectID, marker)
+	if err != nil {
+		s.mu.RUnlock()
+		return ImagePage{}, err
 	}
 	if limit == 0 {
 		s.mu.RUnlock()
@@ -117,6 +109,21 @@ func (s *Service) ListPage(projectID string, filter ListFilter, marker *string, 
 		page.Images[i] = snapshot(image)
 	}
 	return page, nil
+}
+
+// listMarker checks marker visibility with the service lock held.
+func (s *Service) listMarker(projectID string, marker *string) (domain.Image, error) {
+	if marker == nil {
+		return domain.Image{}, nil
+	}
+	anchor, found := s.images[*marker]
+	if !found || *marker == "" {
+		return domain.Image{}, ErrImageNotFound
+	}
+	if !s.visible(projectID, anchor) {
+		return domain.Image{}, ErrImageMarkerForbidden
+	}
+	return anchor, nil
 }
 
 func compareImages(a, b domain.Image) int {

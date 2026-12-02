@@ -91,6 +91,15 @@ func (s *Service) GetDomain(token, domainID string) (domain.Domain, error) {
 	return project.Domain, nil
 }
 
+// HasProject reports whether a configured fixture defines this project.
+func (s *Service) HasProject(projectID string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	_, found := s.projectByID(projectID)
+	return found
+}
+
 func (s *Service) projectByID(projectID string) (domain.Project, bool) {
 	for _, candidate := range s.accounts {
 		if candidate.fixture.Project.ID == projectID {

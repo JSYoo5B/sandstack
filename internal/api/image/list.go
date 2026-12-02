@@ -30,8 +30,12 @@ func (h handler) listImages(w http.ResponseWriter, r *http.Request, projectID st
 		return
 	}
 
-	page, err := h.service.ListPage(projectID, options.filter, options.marker, options.limit)
+	page, err := h.service.GetListPage(projectID, options.filter, options.marker, options.limit)
 	switch {
+	case errors.Is(err, app.ErrListUnavailable):
+		w.Header().Set("Cache-Control", "no-store")
+		http.Error(w, "Image list is temporarily unavailable.", http.StatusServiceUnavailable)
+		return
 	case errors.Is(err, app.ErrImageNotFound):
 		http.Error(w, "The image list marker could not be found.", http.StatusBadRequest)
 		return

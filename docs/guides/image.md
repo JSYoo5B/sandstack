@@ -324,6 +324,11 @@ including every tag value. SandStack emits `next` relative to the Image
 catalog endpoint, as expected by Gophercloud v2.15.0. See the [Glance image
 list serializer] and [Gophercloud image next links].
 
+### Fail the next image list request
+
+See [Project-scoped image list failures](image-list-fault.md) to inject one
+`503` and verify an explicit client retry without changing image state.
+
 ## Share an image with another project
 
 See [Image members in the Glance sandbox](image-members.md).
