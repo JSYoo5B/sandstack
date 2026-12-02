@@ -3,10 +3,11 @@ package sandbox
 import "sync"
 
 type RequestRecord struct {
-	Sequence uint64
-	Method   string
-	Route    string
-	Status   int
+	Sequence  uint64
+	Method    string
+	Route     string
+	Status    int
+	RequestID string
 }
 
 // RequestJournal retains the most recent completed operations in recording order.
@@ -23,8 +24,8 @@ func NewRequestJournal(capacity int) *RequestJournal {
 	return &RequestJournal{entries: make([]RequestRecord, max(0, capacity))}
 }
 
-// Record takes a normalized method and a registered route template.
-func (j *RequestJournal) Record(method, route string, status int) {
+// Record takes a normalized method, a registered route template, and an optional response ID.
+func (j *RequestJournal) Record(method, route string, status int, requestID string) {
 	if len(j.entries) == 0 {
 		return
 	}
@@ -33,10 +34,11 @@ func (j *RequestJournal) Record(method, route string, status int) {
 
 	j.sequence++
 	j.entries[j.next] = RequestRecord{
-		Sequence: j.sequence,
-		Method:   method,
-		Route:    route,
-		Status:   status,
+		Sequence:  j.sequence,
+		Method:    method,
+		Route:     route,
+		Status:    status,
+		RequestID: requestID,
 	}
 	j.next = (j.next + 1) % len(j.entries)
 	j.count = min(j.count+1, len(j.entries))

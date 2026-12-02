@@ -25,7 +25,8 @@ SandStack adds both headers on its registered project-qualified Cinder
 routes after accepting authentication, API version, and the URL project's
 match with the scoped token. The supported version remains `3.0`. Handler
 errors retain both headers, including the sandbox's injected detail
-failure. The request journal does not record these IDs.
+failure. The [request journal](requests.md) records the standard response
+header as `request_id`; the equal compatibility alias adds no extra field.
 
 This scenario sends no incoming request ID. Inbound and global request-ID
 propagation, discovery, authentication and scope errors, rejected API

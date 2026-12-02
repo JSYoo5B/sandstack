@@ -27,7 +27,7 @@ still control access. A valid unscoped identity's forbidden port request,
 for example, receives an ID alongside its existing `403`; this does not
 grant that identity any new access. Handler validation and visibility
 errors, mutations, and the injected network detail failure retain the
-header. The request journal does not record the ID.
+header. The [request journal](requests.md) records the response ID as `request_id`.
 
 This scenario sends no incoming request ID. Incoming/global request-ID
 propagation, missing or invalid authentication, public version discovery,

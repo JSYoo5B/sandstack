@@ -22,17 +22,18 @@ func recordServiceRequests(journal *sandbox.RequestJournal) func(http.Handler) h
 				if status == 0 {
 					status = http.StatusOK
 				}
-				journal.Record(r.Method, route, status)
+				journal.Record(r.Method, route, status, response.Header().Get("X-Openstack-Request-Id"))
 			}
 		})
 	}
 }
 
 type requestRecord struct {
-	Sequence uint64 `json:"sequence"`
-	Method   string `json:"method"`
-	Route    string `json:"route"`
-	Status   int    `json:"status"`
+	Sequence  uint64 `json:"sequence"`
+	Method    string `json:"method"`
+	Route     string `json:"route"`
+	Status    int    `json:"status"`
+	RequestID string `json:"request_id,omitempty"`
 }
 
 func registerRequestJournal(router chi.Router, journal *sandbox.RequestJournal) {

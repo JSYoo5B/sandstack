@@ -19,10 +19,11 @@ func TestRequestJournalRecordsRoutesWithoutRequestData(t *testing.T) {
 	instance := startServer(t, "")
 	admin := map[string]string{"X-SandStack-Admin-Token": adminToken}
 	type journalEntry struct {
-		Sequence int    `json:"sequence"`
-		Method   string `json:"method"`
-		Route    string `json:"route"`
-		Status   int    `json:"status"`
+		Sequence  int    `json:"sequence"`
+		Method    string `json:"method"`
+		Route     string `json:"route"`
+		Status    int    `json:"status"`
+		RequestID string `json:"request_id,omitempty"`
 	}
 	readJournal := func() ([]journalEntry, string) {
 		t.Helper()
@@ -58,7 +59,8 @@ func TestRequestJournalRecordsRoutesWithoutRequestData(t *testing.T) {
 		Region: "RegionOne", Availability: gophercloud.AvailabilityPublic,
 	})
 	require.NoError(t, err)
-	server, err := servers.Get(t.Context(), compute, fixtureServerID).Extract()
+	serverResult := servers.Get(t.Context(), compute, fixtureServerID)
+	server, err := serverResult.Extract()
 	require.NoError(t, err)
 	require.NotEmpty(t, server.TenantID)
 	require.Equal(t, fixtureServerID, server.ID)
@@ -67,9 +69,10 @@ func TestRequestJournalRecordsRoutesWithoutRequestData(t *testing.T) {
 	const querySentinel = "journal-example-query-value"
 	const headerSentinel = "journal-example-header-value"
 	listPath := computePath + "/" + server.TenantID + "/servers/detail?limit=" + querySentinel
-	status, _, _ = request(t, instance, http.MethodGet, listPath, "", map[string]string{
-		"X-Auth-Token": provider.Token(),
-		"X-Example":    headerSentinel,
+	status, invalidHeaders, _ := request(t, instance, http.MethodGet, listPath, "", map[string]string{
+		"X-Auth-Token":           provider.Token(),
+		"X-Example":              headerSentinel,
+		"X-Openstack-Request-Id": headerSentinel,
 	})
 	require.Equal(t, http.StatusBadRequest, status)
 	wrongPassword := strings.Replace(scopedPasswordRequest, password, bodySentinel, 1)
@@ -77,11 +80,19 @@ func TestRequestJournalRecordsRoutesWithoutRequestData(t *testing.T) {
 	require.Equal(t, http.StatusUnauthorized, status)
 
 	entries, raw := readJournal()
+	require.NotEmpty(t, serverResult.Header.Get("X-Openstack-Request-Id"))
+	require.NotEmpty(t, invalidHeaders.Get("X-Openstack-Request-Id"))
 
 	assert.Equal(t, []journalEntry{
 		{Sequence: 1, Method: http.MethodPost, Route: tokensPath, Status: http.StatusCreated},
-		{Sequence: 2, Method: http.MethodGet, Route: computePath + "/{projectID}/servers/{serverID}", Status: http.StatusOK},
-		{Sequence: 3, Method: http.MethodGet, Route: computePath + "/{projectID}/servers/detail", Status: http.StatusBadRequest},
+		{
+			Sequence: 2, Method: http.MethodGet, Route: computePath + "/{projectID}/servers/{serverID}",
+			Status: http.StatusOK, RequestID: serverResult.Header.Get("X-Openstack-Request-Id"),
+		},
+		{
+			Sequence: 3, Method: http.MethodGet, Route: computePath + "/{projectID}/servers/detail",
+			Status: http.StatusBadRequest, RequestID: invalidHeaders.Get("X-Openstack-Request-Id"),
+		},
 		{Sequence: 4, Method: http.MethodPost, Route: tokensPath, Status: http.StatusUnauthorized},
 	}, entries)
 	for _, value := range []string{
@@ -90,17 +101,24 @@ func TestRequestJournalRecordsRoutesWithoutRequestData(t *testing.T) {
 	} {
 		assert.NotContains(t, raw, value)
 	}
+	var rawRecords struct {
+		Requests []map[string]json.RawMessage `json:"requests"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(raw), &rawRecords))
+	assert.NotContains(t, rawRecords.Requests[0], "request_id", "headerless token responses omit the optional field")
+	assert.NotContains(t, rawRecords.Requests[3], "request_id")
 
 	status, _, body := request(t, instance, http.MethodPost, "/_sandstack/reset", "", admin)
 
 	require.Equal(t, http.StatusNoContent, status, "%s", body)
 	afterReset, _ := readJournal()
 	assert.Empty(t, afterReset)
-	_, err = servers.Get(t.Context(), compute, fixtureServerID).Extract()
+	unauthorized := servers.Get(t.Context(), compute, fixtureServerID)
+	_, err = unauthorized.Extract()
 	require.True(t, gophercloud.ResponseCodeIs(err, http.StatusUnauthorized), "%v", err)
 	resumed, _ := readJournal()
 	assert.Equal(t, []journalEntry{{
 		Sequence: 1, Method: http.MethodGet, Route: computePath + "/{projectID}/servers/{serverID}",
-		Status: http.StatusUnauthorized,
+		Status: http.StatusUnauthorized, RequestID: unauthorized.Header.Get("X-Openstack-Request-Id"),
 	}}, resumed)
 }

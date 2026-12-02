@@ -25,7 +25,7 @@ SandStack adds the header after accepting a project-scoped token on its
 registered authenticated Glance v2 routes. It survives handler errors as
 well as successful responses, including metadata and list reads, schemas,
 image creation and deletion, uploads, and full or partial downloads.
-The request journal does not record this ID.
+The [request journal](requests.md) records this response ID as `request_id`.
 
 This scenario supplies no incoming request ID. Inbound or global request-ID
 propagation, authentication and scope errors, public version discovery,
