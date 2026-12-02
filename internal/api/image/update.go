@@ -18,8 +18,7 @@ const maxImageTextLength = 255
 const maxImageTags = app.MaxImageTags
 
 var errImagePatch = errors.New(
-	"expected one replace operation for /name, /tags, /protected, /os_hidden, /visibility, " +
-		"/min_disk, /min_ram, /container_format, or /disk_format")
+	"expected one supported image replace operation or one custom property add, replace, or remove")
 var errImageName = errors.New("the image name must be a string of up to 255 characters")
 var errImageTags = errors.New("image tags must be an array of strings of up to 255 characters each")
 var errImageTagLimit = errors.New("the image tag count exceeds the limit of 128")
@@ -42,6 +41,11 @@ func (h handler) updateImage(w http.ResponseWriter, r *http.Request, projectID s
 		return
 	}
 	changes, err := parseImagePatch(data)
+	var permission *imagePatchPermissionError
+	if errors.As(err, &permission) {
+		http.Error(w, err.Error(), http.StatusForbidden)
+		return
+	}
 	if errors.Is(err, errImageTagLimit) {
 		http.Error(w, err.Error(), http.StatusRequestEntityTooLarge)
 		return
@@ -52,7 +56,13 @@ func (h handler) updateImage(w http.ResponseWriter, r *http.Request, projectID s
 	}
 
 	image, err := h.service.Update(projectID, pathParam(r, "imageID"), changes)
+	var propertyMissing *app.PropertyNotFoundError
+	var propertyQuota *app.PropertyQuotaError
 	switch {
+	case errors.As(err, &propertyMissing):
+		http.Error(w, err.Error(), http.StatusConflict)
+	case errors.As(err, &propertyQuota):
+		http.Error(w, err.Error(), http.StatusRequestEntityTooLarge)
 	case errors.Is(err, app.ErrImageNotFound):
 		http.Error(w, "Image not found.", http.StatusNotFound)
 	case errors.Is(err, app.ErrImageForbidden):
@@ -80,9 +90,24 @@ func parseImagePatch(data []byte) (app.ImageUpdate, error) {
 		return app.ImageUpdate{}, err
 	}
 	var op, path string
-	if len(fields) != 3 || json.Unmarshal(fields["op"], &op) != nil || op != "replace" ||
+	if json.Unmarshal(fields["op"], &op) != nil ||
 		json.Unmarshal(fields["path"], &path) != nil {
 		return app.ImageUpdate{}, errImagePatch
+	}
+	switch op {
+	case "add", "replace":
+		if len(fields) != 3 || fields["value"] == nil {
+			return app.ImageUpdate{}, errImagePatch
+		}
+	case "remove":
+		if len(fields) != 2 {
+			return app.ImageUpdate{}, errImagePatch
+		}
+	default:
+		return app.ImageUpdate{}, errImagePatch
+	}
+	if op != "replace" {
+		return parseImagePropertyPatch(op, path, fields["value"])
 	}
 	switch path {
 	case "/container_format", "/disk_format":
@@ -119,7 +144,7 @@ func parseImagePatch(data []byte) (app.ImageUpdate, error) {
 		}
 		return app.ImageUpdate{Visibility: visibility}, nil
 	default:
-		return app.ImageUpdate{}, errImagePatch
+		return parseImagePropertyPatch(op, path, fields["value"])
 	}
 }
 
@@ -152,9 +177,6 @@ func readPatchOperation(data json.RawMessage) (map[string]json.RawMessage, error
 			return nil, errImagePatch
 		}
 		fields[key] = value
-	}
-	if fields["value"] == nil {
-		return nil, errImagePatch
 	}
 	return fields, nil
 }

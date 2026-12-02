@@ -159,7 +159,7 @@ func TestImageNamePatchWire(t *testing.T) {
 		`[{"op":"replace","path":"/name","value":null}]`,
 		`[{"op":"replace","path":"/name","value":35}]`,
 		`[{"op":"add","path":"/name","value":"invalid"}]`,
-		`[{"op":"replace","path":"/status","value":"deactivated"}]`,
+		`[{"op":"copy","path":"/name","value":"invalid"}]`,
 		`[{"op":"replace","path":"/name","value":"invalid","extra":true}]`,
 		`[{"op":"replace","path":"/name","value":"one","value":"two"}]`,
 		`[{"op":"replace","path":"/name","value":"one"},{"op":"replace","path":"/name","value":"two"}]`,

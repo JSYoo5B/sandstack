@@ -73,6 +73,7 @@ type ImageUpdate struct {
 	MinRAMMiB       *int
 	ContainerFormat *string
 	DiskFormat      *string
+	Property        *PropertyChange
 }
 
 func (s *Service) Update(projectID, imageID string, changes ImageUpdate) (domain.Image, error) {
@@ -92,6 +93,12 @@ func (s *Service) Update(projectID, imageID string, changes ImageUpdate) (domain
 		}
 	}
 	image := current
+	if changes.Property != nil {
+		image.Properties, err = applyPropertyChange(current.Properties, *changes.Property)
+		if err != nil {
+			return domain.Image{}, err
+		}
+	}
 	if changes.ContainerFormat != nil {
 		image.ContainerFormat = *changes.ContainerFormat
 	}
@@ -126,7 +133,7 @@ func (s *Service) Update(projectID, imageID string, changes ImageUpdate) (domain
 		image.Protected != current.Protected || image.Hidden != current.Hidden ||
 		image.Visibility != current.Visibility || image.MinDiskGiB != current.MinDiskGiB ||
 		image.MinRAMMiB != current.MinRAMMiB || image.ContainerFormat != current.ContainerFormat ||
-		image.DiskFormat != current.DiskFormat {
+		image.DiskFormat != current.DiskFormat || !maps.Equal(image.Properties, current.Properties) {
 		image.UpdatedAt = s.now().UTC()
 		s.images[imageID] = image
 		return snapshot(image), nil

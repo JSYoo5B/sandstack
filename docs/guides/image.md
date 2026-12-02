@@ -33,6 +33,8 @@ Images that Nova creates from [server snapshots](compute-snapshots.md)
 also carry additional properties, which appear as top-level string fields
 and in Gophercloud's `Image.Properties`. The create operation does not
 accept additional properties.
+Use [string annotation updates](image-properties.md) to add, replace, or
+remove a supported custom property after creation.
 Cinder creates `shared` images when it [uploads a
 volume](volume-upload-image.md).
 A file request for a queued image returns `204` with an empty body.
