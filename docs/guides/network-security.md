@@ -118,8 +118,8 @@ standalone `belongs_to_default_sg` field and the sandbox's inline rule
 projection are unchanged. See the URI rules above and [Neutron rule response].
 
 Filter the list by ID, group ID, remote group ID, remote IP prefix,
-port range minimum or maximum, description, direction, EtherType, or
-either project alias. Rule lists are unpaged. Repeated
+port range minimum or maximum, protocol, description, direction,
+EtherType, or either project alias. Rule lists are unpaged. Repeated
 values within a filter are alternatives and different filters apply
 together. EtherType accepts IPv4 or IPv6 regardless of
 case. An invalid EtherType returns `400`. A list with no matches returns
@@ -194,6 +194,32 @@ Query conversion does not impose creation-time protocol or minimum versus
 maximum relationships. Independent valid endpoints can yield an empty
 list without a validation error. Lists remain unpaged, and omitted
 endpoint keys leave those fields unrestricted.
+
+Use `rules.ListOpts.Protocol` for protocol filtering. Accepted names are
+lowercased, but numeric values in `0..255` retain their original query
+text. Query conversion does not map a name to its number: `tcp` and `6`
+select rules storing those respective values. Numeric `06` is not
+rewritten to `6`. It also does not apply creation-time IPv6 ICMP alias
+normalization, so `icmpv6` does not automatically select a rule storing
+`ipv6-icmp`. See the [Neutron protocol query converter].
+
+Only exact lowercase `protocol=any` converts to null and selects rules
+without a protocol. `protocol=ANY` converts to the literal string `any`,
+which does not select null protocols. Repeated values are alternatives;
+`protocol=any&protocol=tcp` selects both null and stored `tcp` protocols.
+Other selectors must also match. See the [Neutron nullable filter matching].
+
+Query conversion accepts the native supported names, including names
+outside SandStack's creation subset; they match no rule when no stored
+rule uses them. All repeated values are converted before listing.
+Unknown names, empty values under the supported empty-string filtering
+subset, and numbers outside `0..255` return
+`400 SecurityGroupRuleInvalidProtocol`, with empty `detail`. The error
+retains the original input and enumerates the native supported names in
+order followed by integer representations `[0 to 255]`. See the
+[Neutron protocol error] and [Neutron supported protocol values]. Rule
+lists remain unpaged, and creation protocol support stays as described
+below.
 
 ## Create and delete a security group rule
 
@@ -392,6 +418,16 @@ Neutron and neutron-lib revisions as the remote-group tests and
 oslo.utils `10.3.0` at `c235a42180fd192aeec6059cb3ed6c49b326f908`,
 against SandStack without a reference OpenStack deployment.
 
+Protocol-filter tests use Gophercloud and raw HTTP to select stored
+names and numbers separately, select null protocols with lowercase
+`any`, preserve the uppercase `ANY` distinction, combine repeated values
+and other selectors, and check exact native errors. They exercise IPv6
+query alias behavior, project isolation, deletion visibility, and
+unchanged groups/ports. Parser unit checks cover numeric text retention
+and the ordered native error tuple. These source-backed checks use the
+same Neutron and neutron-lib revisions as the remote-group tests against
+SandStack, without a reference OpenStack deployment.
+
 Encoded-rule path regressions use Gophercloud and raw HTTP to read and
 delete a rule, compare standalone and group views, and check that only the
 selected rule disappears. They also cover literal descriptions, parent-ID
@@ -454,3 +490,7 @@ listed above and run against SandStack without a reference deployment.
 [Neutron port-value converter]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/securitygroup.py#L179-L185
 [oslo.utils port range check]: https://github.com/openstack/oslo.utils/blob/c235a42180fd192aeec6059cb3ed6c49b326f908/oslo_utils/netutils.py#L362-L386
 [Neutron port-value error]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/securitygroup.py#L48-L49
+[Neutron protocol query converter]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/securitygroup.py#L151-L167
+[Neutron nullable filter matching]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_query.py#L229-L244
+[Neutron protocol error]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/securitygroup.py#L88-L91
+[Neutron supported protocol values]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/constants.py#L235-L260

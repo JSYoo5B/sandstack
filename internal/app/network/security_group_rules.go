@@ -38,6 +38,7 @@ type SecurityGroupRuleFilter struct {
 	RemoteIPPrefixes  []netip.Prefix
 	PortRangeMinimums []int
 	PortRangeMaximums []int
+	Protocols         []string
 	Directions        []string
 	EtherTypes        []string
 	ProjectIDs        []string
@@ -56,6 +57,7 @@ func (f SecurityGroupRuleFilter) matches(detail SecurityGroupRuleDetail) bool {
 			slices.Contains(f.PortRangeMinimums, *detail.Rule.PortRangeMin))) &&
 		(len(f.PortRangeMaximums) == 0 || (detail.Rule.PortRangeMax != nil &&
 			slices.Contains(f.PortRangeMaximums, *detail.Rule.PortRangeMax))) &&
+		(len(f.Protocols) == 0 || slices.Contains(f.Protocols, detail.Rule.Protocol)) &&
 		(len(f.Directions) == 0 || slices.Contains(f.Directions, detail.Rule.Direction)) &&
 		(len(f.EtherTypes) == 0 || slices.Contains(f.EtherTypes, detail.Rule.EtherType)) &&
 		(len(f.ProjectIDs) == 0 || slices.Contains(f.ProjectIDs, detail.ProjectID)) &&

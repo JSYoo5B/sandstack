@@ -22,7 +22,7 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 	}
 	for field := range query {
 		switch field {
-		case "id", "security_group_id", "remote_group_id", "remote_ip_prefix", "port_range_min", "port_range_max",
+		case "id", "security_group_id", "remote_group_id", "remote_ip_prefix", "port_range_min", "port_range_max", "protocol",
 			"description", "direction", "ethertype",
 			"project_id", "tenant_id":
 		default:
@@ -50,6 +50,15 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 			portRanges[field] = append(portRanges[field], port)
 		}
 	}
+	var protocols []string
+	for _, value := range query["protocol"] {
+		protocol, fault := parseRuleProtocolFilter(value)
+		if fault != nil {
+			writeError(w, http.StatusBadRequest, fault.Type, fault.Message)
+			return
+		}
+		protocols = append(protocols, protocol)
+	}
 	var etherTypes []string
 	for _, value := range query["ethertype"] {
 		etherType := canonicalRuleEtherType(value)
@@ -66,6 +75,7 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 		RemoteIPPrefixes:  prefixes,
 		PortRangeMinimums: portRanges["port_range_min"],
 		PortRangeMaximums: portRanges["port_range_max"],
+		Protocols:         protocols,
 		Descriptions:      query["description"],
 		Directions:        query["direction"],
 		EtherTypes:        etherTypes,
