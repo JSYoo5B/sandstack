@@ -23,6 +23,7 @@ type handler struct {
 	service         *app.Service
 	projectForToken func(string) (string, error)
 	endpointURL     func(*http.Request, string) string
+	newRequestID    func() string
 }
 
 type projectHandler func(http.ResponseWriter, *http.Request, string)
@@ -33,8 +34,12 @@ func Register(
 	service *app.Service,
 	projectForToken func(string) (string, error),
 	endpointURL func(*http.Request, string) string,
+	newRequestID func() string,
 ) {
-	h := handler{service: service, projectForToken: projectForToken, endpointURL: endpointURL}
+	h := handler{
+		service: service, projectForToken: projectForToken,
+		endpointURL: endpointURL, newRequestID: newRequestID,
+	}
 	router.Get(CatalogPath, h.listVersions)
 	router.Get(CatalogPath+"/", h.listVersions)
 	router.Get(Path+"/security-groups", h.withProject(h.listSecurityGroups))
@@ -104,13 +109,12 @@ func (h handler) withIdentity(next projectHandler) http.HandlerFunc {
 		}
 		projectID, err := h.projectForToken(tokens[0])
 		if errors.Is(err, appidentity.ErrProjectScopeRequired) {
-			next(w, r, "")
-			return
-		}
-		if err != nil || projectID == "" {
+			projectID = ""
+		} else if err != nil || projectID == "" {
 			writeUnauthorized(w)
 			return
 		}
+		w.Header().Set("X-Openstack-Request-Id", h.newRequestID())
 		next(w, r, projectID)
 	}
 }

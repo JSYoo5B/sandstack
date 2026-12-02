@@ -7,6 +7,9 @@ using the [Identity fixture](identity.md). Gophercloud selects the public
 ends in `/network`. The client discovers v2.0 there and appends `/v2.0` for
 resource requests.
 
+See [Neutron response request IDs](network-request-ids.md) to distinguish a
+network read, an injected failure, and an explicit retry.
+
 | Request | Behavior |
 | --- | --- |
 | `GET /network/` | Discovers the current v2.0 API without credentials. |

@@ -165,6 +165,7 @@ func TestNetworkPaginationHidesForeignMarker(t *testing.T) {
 	apinetwork.Register(router, service,
 		func(string) (string, error) { return "caller", nil },
 		func(_ *http.Request, path string) string { return "http://neutron.test" + path },
+		func() string { return "req-test" },
 	)
 	read := func(limit string) *httptest.ResponseRecorder {
 		t.Helper()
