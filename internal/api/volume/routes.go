@@ -22,6 +22,7 @@ type handler struct {
 	projectForToken func(string) (string, error)
 	userForToken    func(string) (string, error)
 	endpointURL     func(*http.Request, string) string
+	newRequestID    func() string
 }
 
 type projectHandler func(http.ResponseWriter, *http.Request, string)
@@ -33,12 +34,14 @@ func Register(
 	projectForToken func(string) (string, error),
 	userForToken func(string) (string, error),
 	endpointURL func(*http.Request, string) string,
+	newRequestID func() string,
 ) {
 	h := handler{
 		service:         service,
 		projectForToken: projectForToken,
 		userForToken:    userForToken,
 		endpointURL:     endpointURL,
+		newRequestID:    newRequestID,
 	}
 	router.Get(Path+"/{projectID}/os-availability-zone", h.withProject(h.listAvailabilityZones))
 	router.Get(Path+"/{projectID}/limits", h.withProject(h.showLimits))
@@ -105,6 +108,9 @@ func (h handler) withProject(next projectHandler) http.HandlerFunc {
 			writeFault(w, http.StatusBadRequest, "badRequest", "The URL project does not match the token's project.")
 			return
 		}
+		requestID := h.newRequestID()
+		w.Header().Set("X-Openstack-Request-Id", requestID)
+		w.Header().Set("X-Compute-Request-Id", requestID)
 		next(w, r, projectID)
 	}
 }

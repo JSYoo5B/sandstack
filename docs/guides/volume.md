@@ -10,6 +10,9 @@ Use `volumes.List` for `GET /volumes/detail` and `volumes.Get` for
 The sandbox starts with an unattached `fixture-volume` of 1 GiB and uses
 baseline Cinder v3 metadata.
 
+See [Cinder response request IDs](volume-request-ids.md) to distinguish a
+detail read, an injected failure, and an explicit retry.
+
 Volume detail, name/description update, and deletion decode the volume ID
 in the URL once. An equivalent encoded UUID targets the same volume;
 double-encoded text keeps its literal percent sequence and returns `404`.

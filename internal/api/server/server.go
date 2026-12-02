@@ -182,7 +182,8 @@ func New(config Config) (http.Handler, error) {
 	apinetwork.Register(services, networkService, identityService.ProjectForToken, endpointURL)
 	apiimage.Register(services, imageService, identityService.ProjectForToken, endpointURL, openstackRequestID)
 	apivolume.Register(
-		services, volumeService, identityService.ProjectForToken, identityService.UserForToken, endpointURL,
+		services, volumeService, identityService.ProjectForToken, identityService.UserForToken,
+		endpointURL, openstackRequestID,
 	)
 	registerControlRoutes(router, state, config.AdminToken,
 		func(r chi.Router) { registerIdentityControls(r, identityService) },
