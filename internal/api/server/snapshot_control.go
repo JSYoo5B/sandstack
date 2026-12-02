@@ -16,7 +16,7 @@ func registerSnapshotControls(router chi.Router, service *appvolume.Service) {
 	)
 	finish := func(failed bool) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
-			err := service.FinishSnapshotCreation(chi.URLParam(r, "snapshotID"), failed)
+			err := service.FinishSnapshotCreation(controlPathParam(r, "snapshotID"), failed)
 			switch {
 			case errors.Is(err, appvolume.ErrSnapshotNotFound):
 				http.Error(w, "Snapshot not found", http.StatusNotFound)

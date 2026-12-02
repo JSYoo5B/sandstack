@@ -45,7 +45,11 @@ curl --fail -X PUT -H "X-SandStack-Admin-Token: ${SANDSTACK_ADMIN_TOKEN}" "$snap
 `complete-create` moves the snapshot to `available`. Use `fail-create`
 instead to move it to `error`. The first call and repeats of the same
 outcome return `204`. Requesting the other outcome after provisioning
-finishes returns `409`.
+finishes returns `409`. The control URL decodes the snapshot ID once,
+so escaping an unreserved character selects the same snapshot. A
+double-escaped or unknown ID returns `404`. Missing, incorrect, or
+repeated admin token headers receive `401`. Rejected controls preserve
+the snapshot and its source volume.
 
 Use `snapshots.Delete` for `DELETE /snapshots/{snapshot_id}` once the
 snapshot reaches `available` or `error`. The response is `202` and the
@@ -248,6 +252,14 @@ _, err := client.Post(ctx, client.ServiceURL("snapshots", snapshotID, "metadata"
 ```
 
 ## Verification
+
+Encoded completion-control tests drive both outcomes through SandStack
+and observe the entire snapshot and source volume through Gophercloud.
+They check same-outcome retries, opposite-outcome conflicts, admin guards,
+and double-escaped IDs. Completion leaves a pending detail outage intact:
+the next SDK detail read fails once, then exposes the completed state.
+These checks exercise SandStack's own controls without a reference
+OpenStack deployment.
 
 Run `go test ./...` to exercise snapshot operations through Gophercloud.
 The snapshot tests exercise both provisioning outcomes and verify that
