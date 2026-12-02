@@ -74,7 +74,12 @@ without console support. Reading the log records no
 
 Use the `console-output` control with the SandStack admin token to set the
 log that the next reads return. The request body is the raw log, up to
-1 MiB, in any encoding.
+1 MiB, in any encoding. The control URL decodes its server ID once, so
+an escaped unreserved character selects the same server. A double-escaped
+ID returns `404`. The log body remains literal, including `%2F` and `+`,
+before the normal console read transformations. Missing, incorrect, or
+repeated admin token headers receive `401` without replacing or clearing
+the log.
 
 ```sh
 server_id=d8ba25c2-8224-4e09-88ef-fab16c654770
@@ -96,7 +101,8 @@ the log, and reads it again while the server is stopped and locked. It
 also checks that no action is recorded, that `DELETE` and reset restore
 the fixture log, and that an unknown server returns `404`. Raw HTTP checks
 the length schema, line selection including `0` and `-1`, character
-removal, and the control's error statuses against the pinned Nova source.
+removal against the pinned Nova source, and the error statuses of
+SandStack's console control.
 
 Encoded-ID regressions exercise this read through Gophercloud and raw HTTP,
 including project-prefixed URLs, authorization, length validation, and
@@ -105,6 +111,12 @@ one-shot detail failures are set. These checks follow Nova
 `d215fcbb9b1b4912938db7f1fac96b21c3876f66`, verified as the latest upstream
 commit when added, and the URI rules below. They run against SandStack;
 no reference OpenStack deployment was observed for this flow.
+
+Encoded console-control tests replace the raw log, read its full and tail
+output through Gophercloud, and restore the original log with `DELETE`.
+They distinguish an empty replacement from restoration and verify that
+rejected admin headers and double-escaped IDs leave the log and server
+metadata unchanged. These checks exercise SandStack's own control API.
 
 [Nova console output reference]: https://docs.openstack.org/api-ref/compute/#show-console-output-os-getconsoleoutput-action
 [Nova console output controller]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/console_output.py#L36-L73

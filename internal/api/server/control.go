@@ -78,7 +78,7 @@ func registerComputeControls(router chi.Router, service *appcompute.Service, ser
 				return
 			}
 		}
-		if err := service.SetConsoleOutput(chi.URLParam(r, "resourceID"), output); err != nil {
+		if err := service.SetConsoleOutput(controlPathParam(r, "resourceID"), output); err != nil {
 			http.Error(w, "Server not found", http.StatusNotFound)
 			return
 		}
