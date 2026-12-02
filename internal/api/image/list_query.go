@@ -32,11 +32,14 @@ type imageListOptions struct {
 func parseImageListQuery(query url.Values) (imageListOptions, error) {
 	options := imageListOptions{limit: defaultImagePageLimit}
 	for field, values := range query {
-		if field == "os_distro" {
+		if field == "os_distro" || field == "os_version" {
 			if len(values) == 0 {
-				return imageListOptions{}, errors.New("image distribution filter requires a value")
+				return imageListOptions{}, errors.New("image OS annotation filters require a value")
 			}
-			options.filter.Properties = map[string]string{"os_distro": values[len(values)-1]}
+			if options.filter.Properties == nil {
+				options.filter.Properties = make(map[string]string)
+			}
+			options.filter.Properties[field] = values[len(values)-1]
 			continue
 		}
 		if field == "owner" {

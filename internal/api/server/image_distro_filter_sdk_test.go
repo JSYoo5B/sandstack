@@ -13,12 +13,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-type distroImageListOpts struct {
+type imageOSListOpts struct {
 	images.ListOpts
-	Distro *string
+	Distro  *string
+	Version *string
 }
 
-func (opts distroImageListOpts) ToImageListQuery() (string, error) {
+func (opts imageOSListOpts) ToImageListQuery() (string, error) {
 	query, err := opts.ListOpts.ToImageListQuery()
 	if err != nil {
 		return "", err
@@ -29,6 +30,9 @@ func (opts distroImageListOpts) ToImageListQuery() (string, error) {
 	}
 	if opts.Distro != nil {
 		values.Set("os_distro", *opts.Distro)
+	}
+	if opts.Version != nil {
+		values.Set("os_version", *opts.Version)
 	}
 	return "?" + values.Encode(), nil
 }
@@ -60,7 +64,7 @@ func TestGophercloudSelectsImagesByLiveDistroAnnotations(t *testing.T) {
 	foreignUbuntu := create(foreign, &ubuntu)
 	list := func(client *gophercloud.ServiceClient, distro *string, owner string) []images.Image {
 		t.Helper()
-		pages, err := images.List(client, distroImageListOpts{
+		pages, err := images.List(client, imageOSListOpts{
 			ListOpts: images.ListOpts{
 				Name: "distro choice", Status: images.ImageStatusQueued, Owner: owner, Limit: 1,
 			},

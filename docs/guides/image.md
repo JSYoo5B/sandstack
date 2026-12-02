@@ -132,9 +132,9 @@ Use `GET /image/v2/images` with a project token to list the images that
 project can see. By default the list contains the project's own images,
 public images, and `shared` images whose membership the project accepted.
 
-Use the [`os_distro` annotation filter](image-distro-filter.md) to select
-images by their current distribution string while retaining these visibility
-rules and the other supported selectors.
+Use the [`os_distro` and `os_version` annotation filters](image-distro-filter.md)
+to select images by their current distribution and version strings while
+retaining these visibility rules and the other supported selectors.
 Another project's `community` images appear only with a visibility
 filter, as described in [Filter by visibility and
 membership](#filter-by-visibility-and-membership). In Gophercloud v2.15.0,
