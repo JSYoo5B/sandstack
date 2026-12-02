@@ -32,9 +32,9 @@ func TestGophercloudDiscoversNeutronExtensions(t *testing.T) {
 	require.NoError(t, listErr)
 	listed, err := extensions.ExtractExtensions(pages)
 	require.NoError(t, err)
-	require.Len(t, listed, 15)
+	require.Len(t, listed, 16)
 	assert.Equal(t, "allowed-address-pairs", listed[0].Alias)
-	assert.Equal(t, "standard-attr-tag", listed[14].Alias)
+	assert.Equal(t, "standard-attr-tag", listed[15].Alias)
 	require.NoError(t, showErr)
 	assert.Equal(t, "Atomically add/remove extra routes", shown.Name)
 	assert.Equal(t, "2019-07-10T00:00:00+00:00", shown.Updated)
@@ -69,7 +69,7 @@ func TestNeutronExtensionWire(t *testing.T) {
 		Extensions []json.RawMessage `json:"extensions"`
 	}
 	require.NoError(t, json.Unmarshal(listBody, &listed))
-	require.Len(t, listed.Extensions, 15)
+	require.Len(t, listed.Extensions, 16)
 	assert.JSONEq(t, `{"name":"Allowed Address Pairs","alias":"allowed-address-pairs",`+
 		`"description":"Provides allowed address pairs","updated":"2013-07-23T10:00:00-00:00","links":[]}`,
 		string(listed.Extensions[0]))

@@ -70,6 +70,8 @@ adopted by a router keeps its ability to use groups. See the
 
 ## Find ports by security group
 
+Discover `port-security-groups-filtering` through
+[extension discovery](network-extensions.md#discover-port-filtering-by-security-group).
 Set `ports.ListOpts.SecurityGroups` to a slice of group IDs. Gophercloud
 sends repeated `security_groups` query values. A port matches if it has
 any requested group, and a port with several matching groups appears

@@ -39,6 +39,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `port-security` | Port Security | `2012-07-23T10:00:00-00:00` | [definition][port-security] |
 | `project-id` | project_id field enabled | `2016-09-09T09:09:09-09:09` | [definition][project-id] |
 | `router_availability_zone` | Router Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][router_availability_zone] |
+| `port-security-groups-filtering` | Port filtering on security groups | `2018-01-09T09:00:00-00:00` | [definition][port-security-groups-filtering] |
 | `security-group` | security-group | `2012-10-05T10:00:00-00:00` | [extension][security-group] |
 | `standard-attr-description` | standard-attr-description | `2016-02-10T10:00:00-00:00` | [extension][standard-attr-description] |
 | `stateful-security-group` | Stateful security group | `2019-11-26T09:00:00-00:00` | [definition][stateful-security-group] |
@@ -76,6 +77,22 @@ aliases return the same metadata and canonical alias text. Double-encoded
 aliases retain their literal percent sequence and receive the same
 `404` format as any unknown alias. Valid scoped and unscoped tokens can
 read this metadata. See [URI equivalence] and [URI decoding].
+
+## Discover port filtering by security group
+
+Discover `port-security-groups-filtering` before selecting ports with
+`ports.ListOpts.SecurityGroups`. A port matches any requested group and
+appears once even if several groups match. Other selectors must also
+match. Membership updates affect the next list, and pagination preserves
+repeated group query values. See [Find ports by security
+group](network-ports.md#find-ports-by-security-group).
+
+This capability is a shim with no new resources or attributes. Its
+metadata follows neutron-lib
+`e41f4032161fb41dcef9c751c015592ebe769734`; the implemented membership
+filter follows Neutron `0ad890364c4c5d718332c53acf79240f41d1b440`,
+verified as the latest default-branch commits. See the [port group
+filter implementation].
 
 ## Use standard attribute descriptions
 
@@ -140,6 +157,14 @@ generated interface ports, default groups, default rules, and inline rule
 responses. These checks run against SandStack without a reference
 OpenStack deployment.
 
+The port-group capability test uses Gophercloud to discover the alias,
+compare its detail and single list entry, and select real ports by group
+membership. Raw HTTP checks the exact metadata and neighboring aliases
+in native descriptor load order. Existing filter tests cover membership
+changes, combined selectors, project isolation, literal queries, and
+pagination. These checks run against SandStack without a reference
+OpenStack deployment.
+
 Encoded-alias regressions list the advertised extensions through
 Gophercloud and compare each canonical and encoded detail. They then use
 the discovered tag capability. HTTP checks cover exact metadata, unknown
@@ -178,3 +203,5 @@ reference OpenStack deployment.
 [standard-attr-description]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/standardattrdescription.py#L30-L54
 [description attribute mapping]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/stdattrs_common.py#L21-L31
 [Neutron extension enumeration]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/extensions.py#L126-L130
+[port-security-groups-filtering]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/security_groups_port_filtering.py#L19-L41
+[port group filter implementation]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/plugins/ml2/plugin.py#L2603-L2621

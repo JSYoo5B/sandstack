@@ -81,6 +81,12 @@ var implementedExtensions = []extension{
 		updated:     "2015-01-01T10:00:00-00:00",
 	},
 	{
+		name:        "Port filtering on security groups",
+		alias:       "port-security-groups-filtering",
+		description: "Provides security groups filtering when listing ports",
+		updated:     "2018-01-09T09:00:00-00:00",
+	},
+	{
 		name:        "security-group",
 		alias:       "security-group",
 		description: "The security groups extension.",
