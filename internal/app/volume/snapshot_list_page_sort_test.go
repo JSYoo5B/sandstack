@@ -70,7 +70,7 @@ func TestSnapshotCreationOrderUsesStrictTupleMarkersAndKeepsInternalIDOrder(t *t
 	assert.Empty(t, page.NextMarker)
 	excluded := "excluded"
 	page, err = service.ListSnapshotsPage(seed.ProjectID, app.SnapshotPageOptions{
-		Filter: app.ListFilter{Name: &excluded}, Sort: app.SortCreatedAtDescending,
+		Filter: app.SnapshotFilter{Name: &excluded}, Sort: app.SortCreatedAtDescending,
 		Marker: &high.ID, Limit: -1,
 	})
 	require.NoError(t, err)

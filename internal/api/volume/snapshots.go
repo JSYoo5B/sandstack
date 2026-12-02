@@ -100,7 +100,10 @@ func (h handler) listSnapshots(detailed bool) projectHandler {
 			return
 		}
 		page, err := h.service.ListSnapshotsPage(projectID, app.SnapshotPageOptions{
-			Filter: options.filter, Marker: options.marker, Limit: options.limit, Sort: options.sort,
+			Filter: app.SnapshotFilter{
+				Name: options.filter.Name, Status: options.filter.Status, VolumeID: options.snapshotVolumeID,
+			},
+			Marker: options.marker, Limit: options.limit, Sort: options.sort,
 		})
 		if errors.Is(err, app.ErrSnapshotNotFound) {
 			writeFault(w, http.StatusNotFound, "itemNotFound", "The marker snapshot could not be found.")

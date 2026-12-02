@@ -14,11 +14,12 @@ import (
 const maxDetailPageLimit = 1000
 
 type detailListOptions struct {
-	filter app.ListFilter
-	marker *string
-	limit  int
-	offset int
-	sort   app.SortOrder
+	filter           app.ListFilter
+	snapshotVolumeID *string
+	marker           *string
+	limit            int
+	offset           int
+	sort             app.SortOrder
 }
 
 func parseDetailListQuery(query url.Values, resource string) (detailListOptions, error) {
@@ -27,6 +28,14 @@ func parseDetailListQuery(query url.Values, resource string) (detailListOptions,
 		options.sort = app.SortCreatedAtDescending
 	}
 	for field, values := range query {
+		if field == "volume_id" && resource == "snapshot" {
+			if len(values) == 0 {
+				return detailListOptions{}, errors.New("the snapshot volume_id filter requires a value")
+			}
+			value := values[len(values)-1]
+			options.snapshotVolumeID = &value
+			continue
+		}
 		if field == "metadata" && resource == "volume" {
 			options.filter.Metadata = parseVolumeMetadataFilter(values[len(values)-1])
 			continue

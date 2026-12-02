@@ -144,10 +144,21 @@ type SnapshotPage struct {
 }
 
 type SnapshotPageOptions struct {
-	Filter ListFilter
+	Filter SnapshotFilter
 	Marker *string
 	Limit  int
 	Sort   SortOrder
+}
+
+type SnapshotFilter struct {
+	Name     *string
+	Status   *domain.State
+	VolumeID *string
+}
+
+func (f SnapshotFilter) matches(snapshot domain.Snapshot) bool {
+	return ListFilter{Name: f.Name, Status: f.Status}.matches(snapshot.Name, snapshot.State) &&
+		(f.VolumeID == nil || snapshot.VolumeID == *f.VolumeID)
 }
 
 // ListSnapshotsPage returns matching snapshots after the marker in the selected order.
@@ -174,7 +185,7 @@ func (s *Service) ListSnapshotsPage(
 	for _, snapshot := range s.snapshots {
 		if snapshot.ProjectID == projectID &&
 			(options.Marker == nil || compareSnapshots(snapshot, anchor, options.Sort) > 0) &&
-			options.Filter.matches(snapshot.Name, snapshot.State) {
+			options.Filter.matches(snapshot) {
 			snapshots = append(snapshots, snapshot)
 		}
 	}

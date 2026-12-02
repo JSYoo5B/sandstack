@@ -115,7 +115,10 @@ commit when added, at the implemented microversion `3.0`.
 ## Filter and page through the detailed snapshot list
 
 `GET /snapshots/detail` lists snapshots in the token's project. Filter by
-`name`, `status`, or both. The supplied fields must match the current
+`name`, `status`, `volume_id`, or their combination. See
+[source-volume selection](volume-snapshot-source-filter.md) to page
+through snapshots from one volume before creating a derived volume.
+The supplied fields must match the current
 snapshot values exactly, so renames and provisioning outcomes affect the
 next request. A raw `name=` matches a stored empty name. A list with no
 matches returns `{"snapshots":[]}`. See the [snapshot list reference],
@@ -143,8 +146,9 @@ has no `next` link. In
 Gophercloud v2.15.0, pass `Name`, `Status`, `Limit`, `Marker`, and `Sort` in
 `snapshots.ListOpts` to `snapshots.List` or `snapshots.ListDetail`. Their
 `AllPages` follows the links for the corresponding list mode. SandStack
-supports only the query keys listed here; repeated or unsupported keys and
-malformed values return `400`. See the [Cinder collection links] and
+supports only the query keys listed here. Repeated `volume_id` uses the
+last value and survives page links unchanged; other repeated or unsupported
+keys and malformed values return `400`. See the [Cinder collection links] and
 [Gophercloud snapshot list options].
 
 This ordering is supported at API 3.0; see [Cinder snapshot sort parsing].

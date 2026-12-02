@@ -57,7 +57,7 @@ func TestOldestSnapshotPagesPreserveTupleMarkersAndInternalCloneFaults(t *testin
 	assert.Empty(t, page.Snapshots)
 	selected := "selected"
 	page, err = service.ListSnapshotsPage("owner", app.SnapshotPageOptions{
-		Filter: app.ListFilter{Name: &selected}, Sort: app.SortCreatedAtAscending, Marker: &older.ID, Limit: -1,
+		Filter: app.SnapshotFilter{Name: &selected}, Sort: app.SortCreatedAtAscending, Marker: &older.ID, Limit: -1,
 	})
 	require.NoError(t, err)
 	assert.Equal(t, []domain.Snapshot{low, high}, page.Snapshots)

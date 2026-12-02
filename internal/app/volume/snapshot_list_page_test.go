@@ -40,7 +40,7 @@ func TestSnapshotPagesFilterEmptyNamesAndUseScopedMarkers(t *testing.T) {
 	nameless := create()
 	first := setEmptyName(create())
 	status, empty := domain.StateCreating, ""
-	filter := app.ListFilter{Name: &empty, Status: &status}
+	filter := app.SnapshotFilter{Name: &empty, Status: &status}
 
 	page, err := service.ListSnapshotsPage(seed.ProjectID, app.SnapshotPageOptions{Filter: filter, Limit: 2})
 	require.NoError(t, err)
