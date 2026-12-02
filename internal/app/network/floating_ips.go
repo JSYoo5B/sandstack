@@ -236,12 +236,9 @@ func (s *Service) ListFloatingIPsPage(
 	var marker *domain.FloatingIP
 	s.mu.RLock()
 	if options.Limit > 0 && options.Marker != "" {
-		floatingIP, exists := s.floatingIPs[options.Marker]
-		if !exists || floatingIP.ProjectID != projectID {
-			s.mu.RUnlock()
-			return Page[domain.FloatingIP]{}, ErrFloatingIPNotFound
+		if floatingIP, exists := s.floatingIPs[options.Marker]; exists && floatingIP.ProjectID == projectID {
+			marker = &floatingIP
 		}
-		marker = &floatingIP
 	}
 	for _, floatingIP := range s.floatingIPs {
 		if floatingIP.ProjectID == projectID && filter.matches(floatingIP) {

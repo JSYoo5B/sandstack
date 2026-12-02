@@ -333,9 +333,11 @@ func TestFloatingIPWire(t *testing.T) {
 	next, err := url.Parse(page.Links[0].Href)
 	require.NoError(t, err)
 	assert.Equal(t, "1", next.Query().Get("limit"))
+	firstPage := append([]json.RawMessage{}, page.FloatingIPs...)
 	status, body = send(http.MethodGet, floatingIPsPath+"?limit=1&marker="+missingNetworkMarker, "")
-	assert.Equal(t, http.StatusNotFound, status, "%s", body)
-	assertPortNeutronError(t, body, "FloatingIPNotFound")
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	require.NoError(t, json.Unmarshal(body, &page))
+	assert.Equal(t, firstPage, page.FloatingIPs)
 
 	// https://docs.openstack.org/api-ref/network/v2/#update-floating-ip
 	for _, tc := range []struct {

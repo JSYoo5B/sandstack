@@ -239,12 +239,32 @@ filters], [Neutron object filter conversion], [Neutron object field
 conversion], [Neutron owner column alias], [Neutron owner filter matching],
 [Neutron description query parsing], and [Neutron project visibility].
 
-Use `limit`, `marker`, and `page_reverse` as for networks. Results are
-ordered by ascending floating IP ID, and `floatingips_links` carries
-absolute `next` and `previous` links that retain repeated owner and other
-filters. An unknown marker returns `404`
-with `FloatingIPNotFound`. See [Page through the network
-list](network.md#page-through-the-network-list).
+Use a positive `limit` with optional `marker` and `page_reverse` to page
+through floating IPs. Results remain ordered by ascending floating IP ID
+in both directions, and `floatingips_links` carries absolute `next` and
+`previous` links that retain repeated owner and other filters. A visible
+marker anchors the list even when other filters exclude it.
+
+A missing, deleted or private foreign marker is ignored: a forward request
+starts at the first matching window, and a reverse request starts at the
+last matching window. This differs from network pagination's marker404.
+Zero or omitted limits return all matches and ignore markers and reverse
+navigation. Detail reads for unknown or private foreign IDs still return
+`404 FloatingIPNotFound`; cursor handling changes no resource visibility.
+See the [Floating IP paged collection], [Floating IP object pager], and
+[Floating IP scoped marker lookup].
+
+These marker checks use Neutron
+`67bc7d90880916d27afca40ac976fd6435888fdf` and neutron-lib
+`e41f4032161fb41dcef9c751c015592ebe769734`, checked against the latest
+default branches when added. Gophercloud tests resume with a deleted
+cursor, select an owned address and associate it with a routed port.
+The address's pending detail503 survives paging and association, then
+one detail failure is followed by a retry with current metadata. Raw
+HTTP and application tests cover missing/private markers in both
+directions, filtered-out visible anchors, unpaginated behavior, full
+metadata and unchanged detail404. These are source-backed local checks
+without a reference OpenStack deployment.
 
 ### Dependent resources
 
@@ -408,3 +428,7 @@ reference OpenStack deployment.
 [Neutron project visibility]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_query.py#L153-L187
 [Neutron object filter conversion]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/objects/router.py#L416-L426
 [Neutron object field conversion]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/objects/base.py#L511-L534
+
+[Floating IP paged collection]: https://github.com/openstack/neutron/blob/67bc7d90880916d27afca40ac976fd6435888fdf/neutron/db/l3_db.py#L1786-L1801
+[Floating IP object pager]: https://github.com/openstack/neutron/blob/67bc7d90880916d27afca40ac976fd6435888fdf/neutron/objects/base.py#L132-L141
+[Floating IP scoped marker lookup]: https://github.com/openstack/neutron/blob/67bc7d90880916d27afca40ac976fd6435888fdf/neutron/objects/db/api.py#L24-L35
