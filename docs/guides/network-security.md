@@ -117,8 +117,8 @@ Equivalent encoded UUIDs address the same rule; double-encoded IDs return
 standalone `belongs_to_default_sg` field and the sandbox's inline rule
 projection are unchanged. See the URI rules above and [Neutron rule response].
 
-Filter the list by ID, group ID, remote group ID, description, direction,
-EtherType, or either project alias. Rule lists are unpaged. Repeated
+Filter the list by ID, group ID, remote group ID, remote IP prefix,
+description, direction, EtherType, or either project alias. Rule lists are unpaged. Repeated
 values within a filter are alternatives and different filters apply
 together. EtherType accepts IPv4 or IPv6 regardless of
 case. An invalid EtherType returns `400`. A list with no matches returns
@@ -143,6 +143,31 @@ behavior follows the supported empty-string filtering subset. Deletion
 of a rule is visible in the next filtered list. See the [Neutron remote
 group filter], [Neutron remote group column], [Neutron rule collection],
 and [Neutron description filter].
+
+Use `rules.ListOpts.RemoteIPPrefix` to select an address-based peer.
+Bare IPv4 and IPv6 addresses become `/32` and `/128` respectively. CIDR
+conversion preserves host bits: `192.0.2.7/24` matches a rule with that
+stored peer, while `192.0.2.0/24` does not, even though the rule's
+`normalized_cidr` is `192.0.2.0/24`. IPv6 text is canonicalized, and
+IPv4-mapped IPv6 remains IPv6. Repeated prefix values are alternatives
+and combine with the other selectors.
+
+The implemented query subset accepts unzoned standard IP addresses and
+numeric CIDR lengths. Lengths use decimal integer conversion, including
+signs, leading zeros, surrounding whitespace, underscores between digits,
+and Unicode decimal digits; `192.0.2.7/+024` therefore selects the same
+peer as `192.0.2.7/24`. Netmask, hostmask, and platform-dependent zone
+forms are outside this subset. IPv4-compatible IPv6 response formatting
+is not covered by this scenario. See the [Neutron remote prefix converter]
+and [netaddr network formatting].
+
+An explicit empty prefix matches no rules, including rules with null
+remote peers. Malformed supported forms return `400 InvalidCIDR`, with
+message `Invalid CIDR not-a-prefix given as IP prefix.` for
+`not-a-prefix` and empty `detail` in the `NeutronError` wrapper. Any
+malformed repeated value rejects the entire query. Prefix filters leave
+rule lists unpaged. See the [Neutron prefix filter], [Neutron prefix error],
+and [Neutron peer filter conversion].
 
 ## Create and delete a security group rule
 
@@ -320,6 +345,17 @@ These source-backed checks use Neutron
 default-branch commits, against SandStack without a reference OpenStack
 deployment.
 
+Remote-prefix filter tests use Gophercloud and raw HTTP to check host
+and CIDR peers, host-bit preservation, IPv6 conversion, repeated values,
+combined selectors, null-peer exclusion, project isolation, exact errors,
+and deletion reflected in later lists. Group and port state remain
+unchanged. Parser expectations were also checked with isolated netaddr
+`1.3.0`; this is a library observation, not a reference OpenStack run.
+These source-backed checks use the same Neutron and neutron-lib revisions
+as the remote-group tests and netaddr
+`85a7b25304732785ddee31be3a644a77a243a978`, against SandStack without a
+reference OpenStack deployment.
+
 Encoded-rule path regressions use Gophercloud and raw HTTP to read and
 delete a rule, compare standalone and group views, and check that only the
 selected rule disappears. They also cover literal descriptions, parent-ID
@@ -373,3 +409,8 @@ listed above and run against SandStack without a reference deployment.
 [Neutron remote group filter]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/securitygroup.py#L249-L251
 [Neutron remote group column]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/models/securitygroup.py#L73-L76
 [Neutron rule collection]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/securitygroups_db.py#L1046-L1083
+[Neutron remote prefix converter]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/securitygroup.py#L188-L195
+[netaddr network formatting]: https://github.com/netaddr/netaddr/blob/85a7b25304732785ddee31be3a644a77a243a978/netaddr/ip/__init__.py#L1438-L1441
+[Neutron prefix filter]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/securitygroup.py#L273-L276
+[Neutron prefix error]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/exceptions/__init__.py#L683-L684
+[Neutron peer filter conversion]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/objects/securitygroup.py#L200-L207

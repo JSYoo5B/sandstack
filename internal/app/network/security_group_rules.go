@@ -31,14 +31,15 @@ type SecurityGroupRuleDetail struct {
 }
 
 type SecurityGroupRuleFilter struct {
-	IDs            []string
-	Descriptions   []string
-	GroupIDs       []string
-	RemoteGroupIDs []string
-	Directions     []string
-	EtherTypes     []string
-	ProjectIDs     []string
-	TenantIDs      []string
+	IDs              []string
+	Descriptions     []string
+	GroupIDs         []string
+	RemoteGroupIDs   []string
+	RemoteIPPrefixes []netip.Prefix
+	Directions       []string
+	EtherTypes       []string
+	ProjectIDs       []string
+	TenantIDs        []string
 }
 
 func (f SecurityGroupRuleFilter) matches(detail SecurityGroupRuleDetail) bool {
@@ -47,6 +48,8 @@ func (f SecurityGroupRuleFilter) matches(detail SecurityGroupRuleDetail) bool {
 		(len(f.GroupIDs) == 0 || slices.Contains(f.GroupIDs, detail.GroupID)) &&
 		(len(f.RemoteGroupIDs) == 0 || (detail.Rule.RemoteGroupID != "" &&
 			slices.Contains(f.RemoteGroupIDs, detail.Rule.RemoteGroupID))) &&
+		(len(f.RemoteIPPrefixes) == 0 || (detail.Rule.RemoteIPPrefix.IsValid() &&
+			slices.Contains(f.RemoteIPPrefixes, detail.Rule.RemoteIPPrefix))) &&
 		(len(f.Directions) == 0 || slices.Contains(f.Directions, detail.Rule.Direction)) &&
 		(len(f.EtherTypes) == 0 || slices.Contains(f.EtherTypes, detail.Rule.EtherType)) &&
 		(len(f.ProjectIDs) == 0 || slices.Contains(f.ProjectIDs, detail.ProjectID)) &&

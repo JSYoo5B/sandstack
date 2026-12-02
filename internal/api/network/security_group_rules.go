@@ -3,6 +3,7 @@ package network
 import (
 	"errors"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 
@@ -21,12 +22,21 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 	}
 	for field := range query {
 		switch field {
-		case "id", "security_group_id", "remote_group_id", "description", "direction", "ethertype",
+		case "id", "security_group_id", "remote_group_id", "remote_ip_prefix", "description", "direction", "ethertype",
 			"project_id", "tenant_id":
 		default:
 			writeError(w, http.StatusBadRequest, "BadRequest", "The security group rule list query contains an unsupported filter.")
 			return
 		}
+	}
+	var prefixes []netip.Prefix
+	for _, value := range query["remote_ip_prefix"] {
+		prefix, fault := parseRemoteIPFilter(value)
+		if fault != nil {
+			writeError(w, http.StatusBadRequest, fault.Type, fault.Message)
+			return
+		}
+		prefixes = append(prefixes, prefix)
 	}
 	var etherTypes []string
 	for _, value := range query["ethertype"] {
@@ -38,14 +48,15 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 		etherTypes = append(etherTypes, etherType)
 	}
 	rules := h.service.ListSecurityGroupRules(projectID, app.SecurityGroupRuleFilter{
-		IDs:            query["id"],
-		GroupIDs:       query["security_group_id"],
-		RemoteGroupIDs: query["remote_group_id"],
-		Descriptions:   query["description"],
-		Directions:     query["direction"],
-		EtherTypes:     etherTypes,
-		ProjectIDs:     query["project_id"],
-		TenantIDs:      query["tenant_id"],
+		IDs:              query["id"],
+		GroupIDs:         query["security_group_id"],
+		RemoteGroupIDs:   query["remote_group_id"],
+		RemoteIPPrefixes: prefixes,
+		Descriptions:     query["description"],
+		Directions:       query["direction"],
+		EtherTypes:       etherTypes,
+		ProjectIDs:       query["project_id"],
+		TenantIDs:        query["tenant_id"],
 	})
 	items := make([]securityGroupRuleBody, len(rules))
 	for i, detail := range rules {
