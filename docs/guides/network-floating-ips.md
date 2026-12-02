@@ -14,6 +14,12 @@ a public address in four steps:
 4. Allocate a floating IP on the external network and associate it with
    the port.
 
+Floating IP detail, update, and deletion decode the floating IP ID in
+the URL once. Equivalent encoded UUIDs address the same resource;
+double-encoded IDs retain their literal percent sequence and return
+`404`. JSON descriptions and UUID references stay literal. See
+[URI equivalence], [URI decoding], and the [Neutron floating IP CRUD implementation].
+
 ## Allocate and associate a floating IP
 
 Use the project's `X-Auth-Token`. Each floating IP belongs to the token's
@@ -291,24 +297,38 @@ HTTP. Application tests cover concurrent consumption and cleanup on
 deletion, reset, and ID reuse. These checks run against SandStack; no
 reference OpenStack deployment was observed for this control scenario.
 
+Encoded-path regressions exercise floating IP detail, association
+updates, and deletion through Gophercloud and raw HTTP. They check
+canonical identity, literal descriptions, disassociation and reassociation,
+address reuse, authorization, double encoding, and body validation.
+Updates leave the one-shot detail failure pending, and an equivalent
+encoded detail request consumes it. These checks follow Neutron
+`0ad890364c4c5d718332c53acf79240f41d1b440` and neutron-lib
+`e41f4032161fb41dcef9c751c015592ebe769734`, verified as the latest
+upstream commits when added. They run against SandStack without a
+reference OpenStack deployment.
+
+[URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
+[URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
+[Neutron floating IP CRUD implementation]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/l3_db.py#L1655-L1784
 [floating IP create reference]: https://docs.openstack.org/api-ref/network/v2/#create-floating-ip
 [floating IP list reference]: https://docs.openstack.org/api-ref/network/v2/#list-floating-ips
 [floating IP details reference]: https://docs.openstack.org/api-ref/network/v2/#show-floating-ip-details
 [floating IP update reference]: https://docs.openstack.org/api-ref/network/v2/#update-floating-ip
 [floating IP delete reference]: https://docs.openstack.org/api-ref/network/v2/#delete-floating-ip
-[Neutron floating IP attributes]: https://github.com/openstack/neutron-lib/blob/5.0.0/neutron_lib/api/definitions/l3.py#L106-L148
+[Neutron floating IP attributes]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/l3.py#L106-L148
 [Neutron L3 exceptions]: https://github.com/openstack/neutron-lib/blob/5.0.0/neutron_lib/exceptions/l3.py#L43-L69
 [Neutron floating IP creation]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L1514-L1649
 [Neutron floating IP subnet selection]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/l3_db.py#L1557-L1565
 [Neutron fixed IP subnet checks]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/ipam_backend_mixin.py#L410-L438
-[Neutron floating IP response]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L1256-L1283
-[Neutron floating IP detail fields]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/db/l3_db.py#L1250-L1283
-[Neutron floating IP read policy]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/conf/policies/floatingip.py#L102-L121
+[Neutron floating IP response]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/l3_db.py#L1250-L1283
+[Neutron floating IP detail fields]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/l3_db.py#L1250-L1283
+[Neutron floating IP read policy]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/conf/policies/floatingip.py#L102-L121
 [Neutron HTTP fault conversion]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/api/api_common.py#L486-L494
 [Neutron HTTP fault body]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/api/api_common.py#L524-L536
 [Neutron router selection]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L1294-L1343
 [Neutron port association checks]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L1364-L1410
-[Neutron association update]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L1446-L1509
+[Neutron association update]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/l3_db.py#L1446-L1509
 [Neutron floating IP address policy]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/conf/policies/floatingip.py#L61-L77
 [Neutron initial floating IP status]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/services/l3_router/l3_router_plugin.py#L186-L199
 [Neutron L3 agent status reports]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/agent/l3/router_info.py#L1012-L1025

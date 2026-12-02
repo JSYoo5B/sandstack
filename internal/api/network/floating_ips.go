@@ -10,8 +10,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/go-chi/chi/v5"
-
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
@@ -250,7 +248,7 @@ func (h handler) listFloatingIPs(w http.ResponseWriter, r *http.Request, project
 }
 
 func (h handler) showFloatingIP(w http.ResponseWriter, r *http.Request, projectID string) {
-	floatingIPID := chi.URLParam(r, "floatingIPID")
+	floatingIPID := pathParam(r, "floatingIPID")
 	floatingIP, err := h.service.GetFloatingIPDetail(projectID, floatingIPID)
 	if errors.Is(err, app.ErrFloatingIPDetailUnavailable) {
 		writeError(w, http.StatusServiceUnavailable, "HTTPServiceUnavailable", "Floating IP details are temporarily unavailable.")
@@ -273,7 +271,7 @@ func (h handler) updateFloatingIP(w http.ResponseWriter, r *http.Request, projec
 		writeFloatingIPRequestError(w, err)
 		return
 	}
-	floatingIPID := chi.URLParam(r, "floatingIPID")
+	floatingIPID := pathParam(r, "floatingIPID")
 	floatingIP, err := h.service.UpdateFloatingIP(projectID, floatingIPID, app.FloatingIPUpdate{
 		Description: fields.description, PortID: fields.portID, FixedIP: fields.fixedIP,
 		RouterID: fields.routerID,
@@ -296,7 +294,7 @@ func (h handler) deleteFloatingIP(w http.ResponseWriter, r *http.Request, projec
 	if !requireEmptyDeleteBody(w, r) {
 		return
 	}
-	floatingIPID := chi.URLParam(r, "floatingIPID")
+	floatingIPID := pathParam(r, "floatingIPID")
 	if err := h.service.DeleteFloatingIP(projectID, floatingIPID); err != nil {
 		writeFloatingIPError(w, floatingIPID, "", err)
 		return
