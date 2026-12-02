@@ -26,6 +26,10 @@ image-backed requests use the current requirements. Raising `min_disk` to
 The [volume provisioning control](volume.md#create-and-provision-a-volume)
 then completes the SandStack volume creation explicitly.
 
+RAM changes are also checked during
+[Nova rebuilds of the same image](compute-rebuild-minimum.md). A flavor
+below the current minimum is rejected; equality satisfies the RAM check.
+
 ## Validation and ownership
 
 Values must be nonnegative JSON integers. Whole-valued JSON numbers such

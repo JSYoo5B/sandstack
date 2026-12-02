@@ -316,6 +316,12 @@ A server that boots from a volume can only be rebuilt with the image its
 root volume was created from. Its `image` stays `""`. See the [Nova
 volume-backed rebuild check].
 
+### Use current image RAM requirements
+
+See [Rebuild after changing image RAM requirements](compute-rebuild-minimum.md)
+to change the existing image's minimum, observe an unchanged server after
+a capacity rejection, and retry after lowering the requirement.
+
 ### Rejected rebuild requests
 
 Nova checks the request in this order:
