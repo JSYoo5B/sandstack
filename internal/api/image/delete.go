@@ -4,13 +4,11 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
-
 	app "github.com/JSYoo5B/sandstack/internal/app/image"
 )
 
 func (h handler) deleteImage(w http.ResponseWriter, r *http.Request, projectID string) {
-	err := h.service.Delete(projectID, chi.URLParam(r, "imageID"))
+	err := h.service.Delete(projectID, pathParam(r, "imageID"))
 	switch {
 	case errors.Is(err, app.ErrImageNotFound):
 		http.Error(w, "Image not found.", http.StatusNotFound)

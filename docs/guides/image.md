@@ -10,6 +10,12 @@ Authenticate with the [Identity fixture](identity.md), read the
 The unversioned `/image/` URL returns the v2 discovery document. Use
 `GET /image/v2/images/{image_id}` with `X-Auth-Token` for metadata.
 
+Metadata GET, PATCH, and DELETE decode the image ID path segment once.
+Escaping an unreserved character in the ID addresses the same image; a
+double-escaped ID does not. Responses retain canonical `self`, `file`, and
+`schema` links. PATCH values, such as a name containing `%2F`, remain literal.
+See the [Glance metadata show controller] and [Glance update serializer].
+
 ## Create a queued image
 
 Use `images.Create` in Gophercloud v2.15.0 with a nonempty `Name` and the
@@ -390,6 +396,14 @@ text response over HTTP. Application tests cover concurrent consumption,
 visibility, cancellation, and deletion/reset cleanup. These checks run
 against SandStack; no reference OpenStack deployment was observed for the
 metadata outage scenario.
+Encoded metadata path tests exercise Gophercloud GET, PATCH, and DELETE,
+protection and unprotection, and a pending metadata outage across mutations.
+Raw HTTP tests check authentication, project scope, single decoding, PATCH
+media types, and canonical response links. Private foreign images remain
+hidden; community images are readable across projects but only their owner
+can mutate them. These tests run against SandStack with source contracts
+checked at Glance `3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef`; no
+reference OpenStack deployment was run for this scenario.
 Hidden image tests check the default exclusion, both filter values, reads
 by ID, and owner-only changes in the application and through Gophercloud,
 and the filter errors over HTTP.
@@ -399,7 +413,7 @@ and the filter errors over HTTP.
 [Glance create reference]: https://docs.openstack.org/api-ref/image/v2/#create-image
 [Glance delete reference]: https://docs.openstack.org/api-ref/image/v2/#delete-image
 [Glance protection tests]: https://github.com/openstack/glance/blob/12.0.0/glance/tests/functional/v2/test_images.py#L553-L575
-[Glance protected image error]: https://github.com/openstack/glance/blob/12.0.0/glance/common/exception.py#L123-L125
+[Glance protected image error]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/exception.py#L116-L117
 [Glance image defaults]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/domain/__init__.py#L71-L94
 [Glance image visibility check]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/db/utils.py#L44-L74
 [Glance image policy enforcement]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/policy.py#L139-L222
@@ -432,8 +446,8 @@ and the filter errors over HTTP.
 [Gophercloud image list options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/image/v2/images/requests.go#L25-L78
 [Gophercloud image next links]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/image/v2/images/urls.go#L42-L64
 [Glance update reference]: https://docs.openstack.org/api-ref/image/v2/#update-image
-[Glance patch media-type handling]: https://github.com/openstack/glance/blob/master/glance/api/v2/images.py#L1380-L1395
-[Glance update serializer]: https://github.com/openstack/glance/blob/master/glance/api/v2/images.py#L1693-L1696
+[Glance patch media-type handling]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1507-L1520
+[Glance update serializer]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1845-L1853
 [Gophercloud image update]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/image/v2/images/requests.go#L236-L248
 [Gophercloud image tag replacement]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/image/v2/images/requests.go#L335-L347
 [Glance tag schema]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1981-L1988

@@ -9,8 +9,6 @@ import (
 	"net/http"
 	"unicode/utf8"
 
-	"github.com/go-chi/chi/v5"
-
 	app "github.com/JSYoo5B/sandstack/internal/app/image"
 )
 
@@ -51,7 +49,7 @@ func (h handler) updateImage(w http.ResponseWriter, r *http.Request, projectID s
 		return
 	}
 
-	image, err := h.service.Update(projectID, chi.URLParam(r, "imageID"), changes)
+	image, err := h.service.Update(projectID, pathParam(r, "imageID"), changes)
 	switch {
 	case errors.Is(err, app.ErrImageNotFound):
 		http.Error(w, "Image not found.", http.StatusNotFound)
