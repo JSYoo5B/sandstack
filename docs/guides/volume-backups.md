@@ -101,8 +101,8 @@ Use `backups.List` for `GET /backups` to get summaries with `id`, `name`,
 and `links`. Use `backups.ListDetail` for `GET /backups/detail` to get full
 details. Both lists include only the token's project and accept the
 `name`, `status`, and `volume_id` filters. Each filter must match exactly.
-They also accept `limit`, `marker`, and explicit `sort=id:asc` or
-`sort=created_at:desc`. Both list forms default to creation time descending,
+They also accept `limit`, `marker`, and explicit `sort=id:asc`,
+`sort=created_at:desc`, or [oldest-first `sort=created_at:asc`](volume-backup-oldest.md). Both list forms default to creation time descending,
 with ID descending for equal-time ties. A full page includes a `next` link in `backups_links`
 that `AllPages` follows. An unknown marker returns `404`. Other query
 keys and repeated keys return `400`. Use `ListOpts` for filters. Use

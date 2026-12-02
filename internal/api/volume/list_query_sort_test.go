@@ -30,6 +30,7 @@ func TestDetailListSortDefaultsAndExplicitOrdersStayResourceSpecific(t *testing.
 		{"snapshot oldest", "snapshot", url.Values{"sort": {"created_at:asc"}}, app.SortCreatedAtAscending},
 		{"snapshot default", "snapshot", nil, app.SortCreatedAtDescending},
 		{"snapshot explicit creation order", "snapshot", url.Values{"sort": {"created_at:desc"}}, app.SortCreatedAtDescending},
+		{"backup oldest", "backup", url.Values{"sort": {"created_at:asc"}}, app.SortCreatedAtAscending},
 		{"backup default", "backup", nil, app.SortCreatedAtDescending},
 		{"backup explicit creation order", "backup", url.Values{"sort": {"created_at:desc"}}, app.SortCreatedAtDescending},
 		{"snapshot explicit ID", "snapshot", url.Values{"sort": {"id:asc"}}, app.SortIDAscending},
@@ -48,6 +49,4 @@ func TestDetailListSortDefaultsAndExplicitOrdersStayResourceSpecific(t *testing.
 			assert.Error(t, err, resource)
 		}
 	}
-	_, err := parseDetailListQuery(url.Values{"sort": {"created_at:asc"}}, "backup")
-	assert.Error(t, err)
 }
