@@ -88,6 +88,10 @@ Use the [bootable filter](volume-bootable-filter.md) to discover volumes by
 their current bootable flag. Its API 3.0 conversion and repeated-value
 handling differ from the name and status filters above.
 
+Use the [metadata filter](volume-metadata-filter.md) to select current
+user or administrator metadata by key and value. It supports string
+dictionaries with the conversion and client limitations described there.
+
 ## Page through the detailed volume list
 
 Use `limit` and `marker` for forward pagination. SandStack shows volumes

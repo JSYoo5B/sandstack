@@ -11,6 +11,7 @@ type ListFilter struct {
 	Name     *string
 	Status   *domain.State
 	Bootable *bool
+	Metadata map[string]string
 }
 
 func (f ListFilter) matches(name domain.NullableText, state domain.State) bool {
@@ -55,7 +56,8 @@ func (s *Service) ListPage(projectID string, options PageOptions) (VolumePage, e
 	for _, volume := range s.volumes {
 		if volume.ProjectID == projectID && (options.Marker == nil || volume.ID > after) &&
 			filter.matches(volume.Name, volume.State) &&
-			(filter.Bootable == nil || volume.Bootable == *filter.Bootable) {
+			(filter.Bootable == nil || volume.Bootable == *filter.Bootable) &&
+			filter.matchesMetadata(volume) {
 			volumes = append(volumes, volume)
 		}
 	}
@@ -74,6 +76,23 @@ func (s *Service) ListPage(projectID string, options PageOptions) (VolumePage, e
 		volumes[i] = cloneVolume(volume)
 	}
 	return VolumePage{Volumes: volumes, NextMarker: next}, nil
+}
+
+func (f ListFilter) matchesMetadata(volume domain.Volume) bool {
+	if f.Metadata == nil {
+		return true
+	}
+	if len(f.Metadata) == 0 {
+		return false
+	}
+	for key, value := range f.Metadata {
+		userValue, userExists := volume.Metadata[key]
+		adminValue, adminExists := volume.AdminMetadata[key]
+		if !(userExists && userValue == value) && !(adminExists && adminValue == value) {
+			return false
+		}
+	}
+	return true
 }
 
 // listMarker checks marker ownership with the service lock held.

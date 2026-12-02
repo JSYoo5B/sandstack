@@ -23,6 +23,10 @@ type detailListOptions struct {
 func parseDetailListQuery(query url.Values, resource string) (detailListOptions, error) {
 	options := detailListOptions{limit: maxDetailPageLimit}
 	for field, values := range query {
+		if field == "metadata" && resource == "volume" {
+			options.filter.Metadata = parseVolumeMetadataFilter(values[len(values)-1])
+			continue
+		}
 		if field == "bootable" && resource == "volume" {
 			bootable := parseBootableListFilter(values[len(values)-1])
 			options.filter.Bootable = &bootable
