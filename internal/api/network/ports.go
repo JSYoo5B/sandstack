@@ -137,7 +137,7 @@ func writePortFieldError(w http.ResponseWriter, err error) bool {
 
 func writePortRequestError(w http.ResponseWriter, err error) {
 	var tagsErr portTagsError
-	var descriptionErr portDescriptionError
+	var descriptionErr descriptionError
 	switch {
 	case errors.As(err, &descriptionErr):
 		writeError(w, http.StatusBadRequest, "HTTPBadRequest", descriptionErr.Error())

@@ -38,7 +38,7 @@ advertising the complete extension. Description changes
 preserve the port's address, MAC, security settings, and tags.
 
 The full `standard-attr-description` extension is not advertised because
-network and subnet descriptions remain unsupported. See
+subnet descriptions remain unsupported. See
 [extension discovery](network-extensions.md).
 
 ## Choose security groups for a new port

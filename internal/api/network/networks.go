@@ -13,6 +13,7 @@ import (
 type networkBody struct {
 	ID                    string   `json:"id"`
 	Name                  string   `json:"name"`
+	Description           string   `json:"description"`
 	ProjectID             string   `json:"project_id"`
 	TenantID              string   `json:"tenant_id"`
 	Status                string   `json:"status"`
@@ -38,6 +39,7 @@ func (h handler) describeNetwork(network domain.Network) networkBody {
 	return networkBody{
 		ID:                    network.ID,
 		Name:                  network.Name,
+		Description:           network.Description,
 		ProjectID:             network.ProjectID,
 		TenantID:              network.ProjectID,
 		Status:                network.Status(),
@@ -60,11 +62,11 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 	}
 	for field := range query {
 		switch field {
-		case "name", "status", "admin_state_up", "router:external", "limit", "marker", "page_reverse",
+		case "name", "description", "status", "admin_state_up", "router:external", "limit", "marker", "page_reverse",
 			"tags", "tags-any", "not-tags", "not-tags-any":
 		default:
 			writeError(w, http.StatusBadRequest, "BadRequest",
-				"Network lists accept only name, status, admin_state_up, router:external, tags, tags-any, "+
+				"Network lists accept only name, description, status, admin_state_up, router:external, tags, tags-any, "+
 					"not-tags, not-tags-any, limit, marker, and page_reverse query parameters.")
 			return
 		}
@@ -85,7 +87,8 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 		return
 	}
 	filter := app.ListFilter{
-		Names: query["name"], Statuses: query["status"], AdminStates: adminStates, External: external,
+		Names: query["name"], Descriptions: query["description"], Statuses: query["status"],
+		AdminStates: adminStates, External: external,
 		Tags: parseTagFilter(query),
 	}
 	page, err := h.service.ListNetworksPage(projectID, filter, options)

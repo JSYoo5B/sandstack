@@ -49,7 +49,7 @@ func parseCreatePort(data []byte) (createPortParams, error) {
 		case "name":
 			target = &params.name
 		case "description":
-			description, err := parsePortDescription(value)
+			description, err := parseDescription(value)
 			if err != nil {
 				return createPortParams{}, err
 			}
@@ -138,7 +138,7 @@ func parseUpdatePort(data []byte) (app.PortUpdate, error) {
 		case "name":
 			target = &changes.Name
 		case "description":
-			description, err := parsePortDescription(value)
+			description, err := parseDescription(value)
 			if err != nil {
 				return app.PortUpdate{}, err
 			}

@@ -30,6 +30,7 @@ func (o requestOwnership) matches(projectID string) bool {
 
 type createNetworkParams struct {
 	name                  string
+	description           string
 	adminStateUp          bool
 	shared                bool
 	portSecurity          bool
@@ -51,6 +52,13 @@ func parseCreateNetwork(data []byte) (createNetworkParams, error) {
 		switch field {
 		case "name":
 			target = &params.name
+		case "description":
+			description, err := parseDescription(value)
+			if err != nil {
+				return createNetworkParams{}, err
+			}
+			params.description = *description
+			continue
 		case "admin_state_up":
 			target = &params.adminStateUp
 		case "shared":

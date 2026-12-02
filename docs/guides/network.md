@@ -77,15 +77,49 @@ The `port_security_enabled` boolean defaults to `true` and sets the
 default for new ports on the network. See
 [Disable port security and allow address pairs](network-ports.md#disable-port-security-and-allow-address-pairs).
 
+## Describe a network
+
+Set `networks.CreateOpts.Description` in Gophercloud v2.15.0 when creating
+a network. All network responses include `description`, defaulting to an
+empty string. Use a `networks.UpdateOpts.Description` pointer to replace
+it, an empty string to clear it, and nil to preserve it.
+
+Descriptions preserve whitespace, line breaks, and literal percent and
+plus characters. They accept at most 255 Unicode code points. Null,
+non-string values, and longer values return `400 HTTPBadRequest` in the
+`NeutronError` wrapper without changing the network or its children. See
+the [Neutron description attribute], [Neutron description validator],
+and [Neutron description validation].
+
+Set `networks.ListOpts.Description` for exact filtering. Repeated raw
+`description` values match any value and combine with the other filters.
+Raw `description=` matches empty descriptions, following Neutron with
+`empty-string-filtering` enabled. SandStack supports that subset without
+advertising the full extension. Filters survive pagination. See the
+[Neutron description filter] and [Neutron description query parsing].
+
+Live updates and lists expose the current description. A captured
+[stale detail](#hold-a-network-detail-snapshot) retains its old description until
+cleared, and a pending detail outage still fails one read first.
+
+Network descriptions use Neutron
+`0ad890364c4c5d718332c53acf79240f41d1b440` and neutron-lib
+`e41f4032161fb41dcef9c751c015592ebe769734`, verified as the latest
+default-branch commits for this scenario. See the [Neutron standard
+network attributes] and [Neutron description response]. Subnet
+descriptions remain unsupported, so the full `standard-attr-description`
+extension is not advertised.
+
 ## Update network metadata
 
 Send `PUT /network/v2.0/networks/{network_id}` with a `network` object
-to change `name`, `admin_state_up`, or `port_security_enabled`. Changing
-`port_security_enabled` does not affect existing ports. Omit a field to keep its value or
-send an empty object for a no-op. An empty string clears the name, and
+to change `name`, `description`, `admin_state_up`, or
+`port_security_enabled`. Changing port security does not affect existing
+ports. Omit a field to keep its value or send an empty object for a no-op.
+An empty string clears a name or description, and
 `false` disables the network administratively. With Gophercloud v2.15.0,
-pass `Name` or `AdminStateUp` pointers in `networks.UpdateOpts` to
-`networks.Update`. Nil pointers omit their fields. See the [Neutron
+pass `Name`, `Description`, or `AdminStateUp` pointers in
+`networks.UpdateOpts` to `networks.Update`. Nil pointers omit their fields. See the [Neutron
 update reference] and [Gophercloud network options].
 
 The network reports `DOWN` when it is administratively disabled or has
@@ -96,7 +130,8 @@ outage is clear.
 
 ## Filter the network list
 
-Filter by `name`, `status`, `admin_state_up`, or `router:external`. Name and status matches
+Filter by `name`, `description`, `status`, `admin_state_up`, or
+`router:external`. Name, description, and status matches
 are exact. A repeated key matches any of its values, and different keys
 must all match. For example,
 `?status=ACTIVE&status=DOWN` selects either status. Omit a key to leave it
@@ -108,9 +143,9 @@ See the [Neutron list reference] and [Neutron network filter schema].
 `?status=DOWN&admin_state_up=false` selects administratively disabled
 networks, including any that also have an injected outage. Use
 `?status=DOWN&admin_state_up=true` to find enabled networks with an
-injected outage. With Gophercloud v2.15.0, set `Name`, `Status`, or
-`AdminStateUp` in `networks.ListOpts`. Pass a pointer to `false` to
-select disabled networks. A nil pointer omits the filter. To filter by
+injected outage. With Gophercloud v2.15.0, set `Name`, `Description`,
+`Status`, or `AdminStateUp` in `networks.ListOpts`. Pass a pointer to
+`false` to select disabled networks. A nil pointer omits the filter. To filter by
 `router:external`, wrap the options in `external.ListOptsExt`. Use
 `router:external=false` to list only the project's private networks. See
 the [Neutron external network definition].
@@ -283,6 +318,15 @@ exception], [Neutron exception status mapping], and [Neutron error body].
 
 ## Verification
 
+Description tests use Gophercloud create, read, update, filtering, and
+clear flows with port security, tags, availability hints, and existing
+subnets. They compare stale detail with live updates and lists across a
+one-shot detail failure. Raw HTTP checks cover default descriptions,
+Unicode limits, rejected-request preservation, repeated and empty filters,
+pagination, and private versus external-network permissions. These
+source-backed checks run against SandStack without a reference OpenStack
+deployment.
+
 Run `go test ./...` to exercise discovery, project-scoped network
 lifecycle, filtered pagination, and the outage controls through Gophercloud.
 The HTTP tests use the [Neutron filtering reference], [Neutron list reference],
@@ -340,3 +384,11 @@ OpenStack deployment.
 [Neutron pagination reference]: https://docs.openstack.org/api-ref/network/v2/#pagination
 [Neutron network pagination]: https://github.com/openstack/neutron/blob/master/neutron/db/db_base_plugin_v2.py#L590-L603
 [Neutron network marker lookup]: https://github.com/openstack/neutron/blob/master/neutron/db/db_base_plugin_common.py#L250-L255
+
+[Neutron description attribute]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/standardattrdescription.py#L22-L27
+[Neutron description validator]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/validators/__init__.py#L318-L337
+[Neutron description validation]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/attributes.py#L208-L237
+[Neutron description filter]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_query.py#L212-L250
+[Neutron description query parsing]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/api_common.py#L77-L145
+[Neutron standard network attributes]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/models_v2.py#L316-L342
+[Neutron description response]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/standardattrdescription_db.py#L19-L29

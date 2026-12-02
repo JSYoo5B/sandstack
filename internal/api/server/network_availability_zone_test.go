@@ -129,7 +129,7 @@ func TestNeutronAvailabilityZoneWire(t *testing.T) {
 	assert.Contains(t, unsupported, `"type":"BadRequest"`)
 	assert.Equal(t, http.StatusUnauthorized, unauthorized)
 	assert.JSONEq(t, fmt.Sprintf(`{"network":{
-		"id":%q,"name":"zoned","project_id":%q,"tenant_id":%q,"status":"ACTIVE",
+		"id":%q,"name":"zoned","description":"","project_id":%q,"tenant_id":%q,"status":"ACTIVE",
 		"admin_state_up":true,"shared":false,"router:external":false,"subnets":[],
 		"port_security_enabled":true,"tags":[],
 		"availability_zone_hints":["nova"],"availability_zones":["nova"]

@@ -13,6 +13,13 @@ func parseUpdateNetwork(data []byte) (app.NetworkUpdate, error) {
 		switch field {
 		case "name":
 			target = &changes.Name
+		case "description":
+			description, err := parseDescription(value)
+			if err != nil {
+				return app.NetworkUpdate{}, err
+			}
+			changes.Description = description
+			continue
 		case "admin_state_up":
 			target = &changes.AdminStateUp
 		case "port_security_enabled":

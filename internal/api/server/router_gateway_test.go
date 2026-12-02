@@ -147,7 +147,7 @@ func TestRouterExternalGatewayWire(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, status, "%s", body)
 	assert.JSONEq(t, fmt.Sprintf(`{"networks":[{
-		"id":%q,"name":"public","project_id":%q,"tenant_id":%q,"status":"ACTIVE",
+		"id":%q,"name":"public","description":"","project_id":%q,"tenant_id":%q,"status":"ACTIVE",
 		"admin_state_up":true,"shared":false,"router:external":true,"subnets":[%q],
 		"port_security_enabled":true,"tags":[],
 		"availability_zone_hints":[],"availability_zones":["nova"]

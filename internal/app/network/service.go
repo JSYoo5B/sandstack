@@ -41,11 +41,12 @@ type Service struct {
 }
 
 type ListFilter struct {
-	Names       []string
-	Statuses    []string
-	AdminStates []bool
-	External    []bool
-	Tags        TagFilter
+	Names        []string
+	Descriptions []string
+	Statuses     []string
+	AdminStates  []bool
+	External     []bool
+	Tags         TagFilter
 }
 
 // New starts a service with one private network and its default security group.
@@ -131,6 +132,7 @@ func (s *Service) ListNetworksPage(projectID string, filter ListFilter, options 
 		if !visibleNetwork(network, projectID) ||
 			(len(filter.External) > 0 && !slices.Contains(filter.External, network.External)) ||
 			(len(filter.Names) > 0 && !slices.Contains(filter.Names, network.Name)) ||
+			(len(filter.Descriptions) > 0 && !slices.Contains(filter.Descriptions, network.Description)) ||
 			(len(filter.Statuses) > 0 && !slices.Contains(filter.Statuses, network.Status())) ||
 			(len(filter.AdminStates) > 0 && !slices.Contains(filter.AdminStates, !network.AdminDown)) ||
 			!filter.Tags.matches(network.Tags) {
@@ -161,7 +163,24 @@ func (s *Service) CreateNetworkWithHints(
 	adminDown, portSecurityEnabled bool,
 	availabilityZoneHints []string,
 ) (domain.Network, error) {
-	hints, err := normalizeAvailabilityZoneHints(domain.AvailabilityZoneResourceNetwork, availabilityZoneHints)
+	return s.CreateNetworkWithRequest(projectID, NetworkCreate{
+		Name: name, AdminDown: adminDown, PortSecurityDisabled: !portSecurityEnabled,
+		AvailabilityZoneHints: availabilityZoneHints,
+	})
+}
+
+type NetworkCreate struct {
+	Name                  string
+	Description           string
+	AdminDown             bool
+	PortSecurityDisabled  bool
+	AvailabilityZoneHints []string
+}
+
+func (s *Service) CreateNetworkWithRequest(projectID string, request NetworkCreate) (domain.Network, error) {
+	hints, err := normalizeAvailabilityZoneHints(
+		domain.AvailabilityZoneResourceNetwork, request.AvailabilityZoneHints,
+	)
 	if err != nil {
 		return domain.Network{}, err
 	}
@@ -178,10 +197,11 @@ func (s *Service) CreateNetworkWithHints(
 	}
 	network := domain.Network{
 		ID:                    id,
-		Name:                  name,
+		Name:                  request.Name,
+		Description:           request.Description,
 		ProjectID:             projectID,
-		AdminDown:             adminDown,
-		PortSecurityDisabled:  !portSecurityEnabled,
+		AdminDown:             request.AdminDown,
+		PortSecurityDisabled:  request.PortSecurityDisabled,
 		AvailabilityZoneHints: hints,
 	}
 	s.networks[id] = network
@@ -190,6 +210,7 @@ func (s *Service) CreateNetworkWithHints(
 
 type NetworkUpdate struct {
 	Name                *string
+	Description         *string
 	AdminStateUp        *bool
 	PortSecurityEnabled *bool
 }
@@ -204,6 +225,9 @@ func (s *Service) Update(projectID, networkID string, changes NetworkUpdate) (do
 	}
 	if changes.Name != nil {
 		network.Name = *changes.Name
+	}
+	if changes.Description != nil {
+		network.Description = *changes.Description
 	}
 	if changes.AdminStateUp != nil {
 		network.AdminDown = !*changes.AdminStateUp

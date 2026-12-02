@@ -38,7 +38,7 @@ func (h handler) createNetwork(w http.ResponseWriter, r *http.Request, projectID
 		return
 	}
 	params, err := parseCreateNetwork(data)
-	if writeAvailabilityZoneError(w, err) {
+	if writeAvailabilityZoneError(w, err) || writeDescriptionError(w, err) {
 		return
 	}
 	if err != nil {
@@ -54,9 +54,10 @@ func (h handler) createNetwork(w http.ResponseWriter, r *http.Request, projectID
 		return
 	}
 
-	network, err := h.service.CreateNetworkWithHints(
-		projectID, params.name, !params.adminStateUp, params.portSecurity, params.availabilityZoneHints,
-	)
+	network, err := h.service.CreateNetworkWithRequest(projectID, app.NetworkCreate{
+		Name: params.name, Description: params.description, AdminDown: !params.adminStateUp,
+		PortSecurityDisabled: !params.portSecurity, AvailabilityZoneHints: params.availabilityZoneHints,
+	})
 	if writeAvailabilityZoneError(w, err) {
 		return
 	}
@@ -73,7 +74,7 @@ func (h handler) updateNetwork(w http.ResponseWriter, r *http.Request, projectID
 		return
 	}
 	changes, err := parseUpdateNetwork(data)
-	if writeAvailabilityZoneError(w, err) {
+	if writeAvailabilityZoneError(w, err) || writeDescriptionError(w, err) {
 		return
 	}
 	if err != nil {

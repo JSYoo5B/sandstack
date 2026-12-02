@@ -142,7 +142,7 @@ func TestNetworkUpdateWire(t *testing.T) {
 		`{"network":{"admin_state_up":"false"}}`,
 		`{"network":{"name":"one","name":"two"}}`,
 		`{"network":{"status":"ACTIVE","name":"must not change"}}`,
-		`{"network":{"description":"unsupported"}}`,
+		`{"network":{"unsupported_field":"value"}}`,
 		`{"network":{"subnets":[]}}`,
 	} {
 		status, headers, body := request(t, instance, http.MethodPut, path, invalid, auth)
