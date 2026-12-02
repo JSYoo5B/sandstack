@@ -30,7 +30,9 @@ func (h handler) listImages(w http.ResponseWriter, r *http.Request, projectID st
 		return
 	}
 
-	page, err := h.service.GetListPage(projectID, options.filter, options.marker, options.limit)
+	page, err := h.service.GetListPage(projectID, app.PageOptions{
+		Filter: options.filter, Marker: options.marker, Limit: options.limit, Sort: options.sort,
+	})
 	switch {
 	case errors.Is(err, app.ErrListUnavailable):
 		w.Header().Set("Cache-Control", "no-store")

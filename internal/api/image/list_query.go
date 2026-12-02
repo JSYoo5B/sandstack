@@ -27,6 +27,7 @@ type imageListOptions struct {
 	filter app.ListFilter
 	marker *string
 	limit  int
+	sort   app.SortOrder
 }
 
 func parseImageListQuery(query url.Values) (imageListOptions, error) {
@@ -105,6 +106,21 @@ func parseImageListQuery(query url.Values) (imageListOptions, error) {
 		}
 		value := values[0]
 		switch field {
+		case "sort_key":
+			if trimImageSortValue(value) != "created_at" {
+				return imageListOptions{}, errors.New("the image list supports only sort_key=created_at")
+			}
+			continue
+		case "sort_dir":
+			switch trimImageSortValue(value) {
+			case "asc":
+				options.sort = app.SortCreatedAtAscending
+			case "desc":
+				options.sort = app.SortCreatedAtDescending
+			default:
+				return imageListOptions{}, errors.New("the image list sort_dir must be asc or desc")
+			}
+			continue
 		case "id":
 			ids, err := parseImageIDFilter(value)
 			if err != nil {

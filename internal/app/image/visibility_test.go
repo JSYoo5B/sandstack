@@ -68,7 +68,7 @@ func newVisibilityFixture(t *testing.T) visibilityFixture {
 
 func listedNames(t *testing.T, service *app.Service, projectID string, filter app.ListFilter) []string {
 	t.Helper()
-	page, err := service.ListPage(projectID, filter, nil, -1)
+	page, err := service.ListPage(projectID, app.PageOptions{Filter: filter, Limit: -1})
 	require.NoError(t, err)
 	names := make([]string, len(page.Images))
 	for i, image := range page.Images {
@@ -175,8 +175,8 @@ func TestImageListsFollowVisibilityAndMemberStatus(t *testing.T) {
 func TestImageListMarkerMustBeVisible(t *testing.T) {
 	fixture := newVisibilityFixture(t)
 
-	pendingPage, pendingErr := fixture.service.ListPage(memberConsumer, app.ListFilter{}, &fixture.pending.ID, -1)
-	_, privateErr := fixture.service.ListPage(memberConsumer, app.ListFilter{}, &fixture.private.ID, -1)
+	pendingPage, pendingErr := fixture.service.ListPage(memberConsumer, app.PageOptions{Marker: &fixture.pending.ID, Limit: -1})
+	_, privateErr := fixture.service.ListPage(memberConsumer, app.PageOptions{Marker: &fixture.private.ID, Limit: -1})
 
 	assert.NoError(t, pendingErr)
 	require.Len(t, pendingPage.Images, 2)

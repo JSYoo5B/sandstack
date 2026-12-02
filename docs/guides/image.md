@@ -323,7 +323,7 @@ The hidden image behavior follows `openstack/glance` commit
 
 Set `Limit` and `Marker` in `images.ListOpts` and use the SDK pager to
 follow `next`. The default limit is 25 and the maximum is 1,000. A raw
-`limit=0` returns an empty array. Pages list newer images first and use
+`limit=0` returns an empty array. By default, pages list newer images first and use
 descending ID order to break timestamp ties. A full page contains a
 `next` link, so on a fresh sandbox `Limit: 1` returns the fixture and
 links to an empty page. The
@@ -335,6 +335,9 @@ The `first` link omits the marker. Both links retain the other parameters,
 including every tag value. SandStack emits `next` relative to the Image
 catalog endpoint, as expected by Gophercloud v2.15.0. See the [Glance image
 list serializer] and [Gophercloud image next links].
+
+Use [`sort_key=created_at&sort_dir=asc`](image-oldest.md) to select older
+images first, including an oldest queued, unprotected, owned cleanup candidate.
 
 ### Fail the next image list request
 

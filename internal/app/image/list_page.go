@@ -82,35 +82,50 @@ type ImagePage struct {
 	NextMarker string
 }
 
+type SortOrder uint8
+
+const (
+	SortCreatedAtDescending SortOrder = iota
+	SortCreatedAtAscending
+)
+
+type PageOptions struct {
+	Filter ListFilter
+	Marker *string
+	Limit  int
+	Sort   SortOrder
+}
+
 func (s *Service) List(projectID string, filter ListFilter) []domain.Image {
-	page, _ := s.ListPage(projectID, filter, nil, -1)
+	page, _ := s.ListPage(projectID, PageOptions{Filter: filter, Limit: -1})
 	return page.Images
 }
 
 // ListPage resolves marker visibility before applying filters or limiting results.
-func (s *Service) ListPage(projectID string, filter ListFilter, marker *string, limit int) (ImagePage, error) {
+func (s *Service) ListPage(projectID string, options PageOptions) (ImagePage, error) {
 	s.mu.RLock()
 	page := ImagePage{Images: []domain.Image{}}
-	anchor, err := s.listMarker(projectID, marker)
+	anchor, err := s.listMarker(projectID, options.Marker)
 	if err != nil {
 		s.mu.RUnlock()
 		return ImagePage{}, err
 	}
-	if limit == 0 {
+	if options.Limit == 0 {
 		s.mu.RUnlock()
 		return page, nil
 	}
 	for _, image := range s.images {
-		if (marker == nil || compareImages(image, anchor) > 0) && s.listed(projectID, image, filter) {
+		if (options.Marker == nil || compareImages(image, anchor, options.Sort) > 0) &&
+			s.listed(projectID, image, options.Filter) {
 			page.Images = append(page.Images, image)
 		}
 	}
 	s.mu.RUnlock()
 
-	slices.SortFunc(page.Images, compareImages)
-	if limit > 0 && len(page.Images) >= limit {
-		page.Images = page.Images[:limit:limit]
-		page.NextMarker = page.Images[limit-1].ID
+	slices.SortFunc(page.Images, func(a, b domain.Image) int { return compareImages(a, b, options.Sort) })
+	if options.Limit > 0 && len(page.Images) >= options.Limit {
+		page.Images = page.Images[:options.Limit:options.Limit]
+		page.NextMarker = page.Images[options.Limit-1].ID
 	}
 	for i, image := range page.Images {
 		page.Images[i] = snapshot(image)
@@ -133,7 +148,13 @@ func (s *Service) listMarker(projectID string, marker *string) (domain.Image, er
 	return anchor, nil
 }
 
-func compareImages(a, b domain.Image) int {
+func compareImages(a, b domain.Image, order SortOrder) int {
+	if order == SortCreatedAtAscending {
+		if dateOrder := a.CreatedAt.Compare(b.CreatedAt); dateOrder != 0 {
+			return dateOrder
+		}
+		return cmp.Compare(a.ID, b.ID)
+	}
 	if dateOrder := b.CreatedAt.Compare(a.CreatedAt); dateOrder != 0 {
 		return dateOrder
 	}

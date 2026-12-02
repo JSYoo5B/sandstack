@@ -47,7 +47,7 @@ func TestDeletedImagesKeepIDsReservedUntilReset(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, nextID, newImage.ID)
 	for _, id := range []string{seed.ID, queued.ID} {
-		_, err := service.ListPage(seed.ProjectID, app.ListFilter{}, &id, 1)
+		_, err := service.ListPage(seed.ProjectID, app.PageOptions{Marker: &id, Limit: 1})
 		assert.ErrorIs(t, err, app.ErrImageNotFound)
 	}
 
