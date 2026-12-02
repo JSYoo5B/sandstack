@@ -176,6 +176,8 @@ type PortListFilter struct {
 	IDs            []string
 	Names          []string
 	Descriptions   []string
+	ProjectIDs     []string
+	TenantIDs      []string
 	AdminStates    []bool
 	NetworkIDs     []string
 	DeviceIDs      []string
@@ -189,6 +191,8 @@ func (f PortListFilter) matches(port domain.Port) bool {
 	return (len(f.IDs) == 0 || slices.Contains(f.IDs, port.ID)) &&
 		(len(f.Names) == 0 || slices.Contains(f.Names, port.Name)) &&
 		(len(f.Descriptions) == 0 || slices.Contains(f.Descriptions, port.Description)) &&
+		(len(f.ProjectIDs) == 0 || slices.Contains(f.ProjectIDs, port.ProjectID)) &&
+		(len(f.TenantIDs) == 0 || slices.Contains(f.TenantIDs, port.ProjectID)) &&
 		(len(f.AdminStates) == 0 || slices.Contains(f.AdminStates, !port.AdminDown)) &&
 		(len(f.NetworkIDs) == 0 || slices.Contains(f.NetworkIDs, port.NetworkID)) &&
 		(len(f.DeviceIDs) == 0 || slices.Contains(f.DeviceIDs, port.DeviceID)) &&

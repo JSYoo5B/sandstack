@@ -14,7 +14,8 @@ var errPortListAdminState = errors.New("the port list admin_state_up filter requ
 func parsePortListQuery(query url.Values) (app.PortListFilter, error) {
 	for key := range query {
 		switch key {
-		case "id", "name", "description", "admin_state_up", "network_id", "device_id", "device_owner", "fixed_ips",
+		case "id", "name", "description", "project_id", "tenant_id", "admin_state_up", "network_id",
+			"device_id", "device_owner", "fixed_ips",
 			"limit", "marker", "page_reverse", "sort_key", "sort_dir", "tags", "tags-any", "not-tags", "not-tags-any":
 		default:
 			return app.PortListFilter{}, errors.New("The port list query contains an unsupported parameter.")
@@ -28,6 +29,8 @@ func parsePortListQuery(query url.Values) (app.PortListFilter, error) {
 		IDs:          query["id"],
 		Names:        query["name"],
 		Descriptions: query["description"],
+		ProjectIDs:   query["project_id"],
+		TenantIDs:    query["tenant_id"],
 		AdminStates:  states,
 		NetworkIDs:   query["network_id"],
 		DeviceIDs:    query["device_id"],

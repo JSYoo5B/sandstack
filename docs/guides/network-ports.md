@@ -137,8 +137,9 @@ network has several subnets, pass one entry such as
 returns `409`. The fixture supports one IPv4 allocation per port.
 
 Use `GET /network/v2.0/ports` for the project's port list, which includes
-router-managed ports. Filter by `id`, `name`, `description`, `admin_state_up`,
-`network_id`, `device_id`, or `device_owner` for exact matches. Repeating
+router-managed ports. Filter by `id`, `name`, `description`, `project_id`,
+`tenant_id`, `admin_state_up`, `network_id`, `device_id`, or `device_owner`
+for exact matches. Repeating
 a key matches any of its values. Combining keys requires a match for
 each key. Omit a key to leave it unrestricted. In a raw query, `name=`,
 `device_id=`, or `device_owner=` matches ports with the corresponding
@@ -151,10 +152,21 @@ Unsupported query keys return `400`. See the [port list reference],
 Use `GET` or `DELETE` on the path followed by the port ID to read or remove
 the port. The corresponding Gophercloud operations are `ports.Create`,
 `ports.List`, `ports.Get`, and `ports.Delete`. In Gophercloud v2.15.0,
-use `ID`, `Name`, `Description`, `AdminStateUp`, `NetworkID`, `DeviceID`, or `DeviceOwner`
-in `ports.ListOpts`. Set `AdminStateUp` to a pointer to `false` to select
+use `ID`, `Name`, `Description`, `ProjectID`, `TenantID`, `AdminStateUp`,
+`NetworkID`, `DeviceID`, or `DeviceOwner` in `ports.ListOpts`. Set `AdminStateUp` to a pointer to `false` to select
 administratively disabled ports. A nil pointer omits the filter. See the
 [Gophercloud port list options].
+
+The `project_id` and `tenant_id` filters both match the port's owner.
+Repeated values within each key are alternatives; both keys must match
+when supplied together. Conflicting aliases return an empty list.
+Filtering for another project returns `200` with an empty list and never
+expands visibility. Owner query values are literal strings and do not use
+body length validation. Empty owner values match no ports, following the
+`empty-string-filtering` subset supported by SandStack. Pagination retains
+both aliases and repeated values. See the [Neutron port collection filters],
+[Neutron owner column alias], [Neutron description filter], [Neutron filter
+parsing], and [Neutron project visibility].
 
 Deleting an unbound port releases its IP. Network deletion returns
 `409` while ports remain on it. Subnet deletion returns `409` while a port
@@ -302,6 +314,14 @@ commits at verification, against SandStack. No reference OpenStack
 deployment was run for this scenario. See the [Neutron standard port
 attributes] and [Neutron description response].
 
+Owner-filter tests exercise both Gophercloud aliases with two projects,
+OR within each key, AND across aliases and other selectors, literal query
+values, and next/previous pagination. Port lists leave a scheduled parent
+network detail failure pending; one network detail read consumes it and a
+retry sees the original network. These source-backed checks use the same
+Neutron and neutron-lib revisions as the description tests against
+SandStack, without a reference OpenStack deployment.
+
 Encoded-path regressions exercise port detail, update, deletion, and IP
 reuse through Gophercloud and raw HTTP. They check literal names,
 allocation preservation and replacement, released addresses, body
@@ -352,3 +372,7 @@ reference OpenStack deployment.
 [Neutron filter parsing]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/api_common.py#L77-L123
 [Neutron standard port attributes]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/models_v2.py#L125-L161
 [Neutron description response]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/standardattrdescription_db.py#L19-L29
+
+[Neutron port collection filters]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/db_base_plugin_v2.py#L1703-L1755
+[Neutron owner column alias]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_base.py#L25-L42
+[Neutron project visibility]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_query.py#L153-L187
