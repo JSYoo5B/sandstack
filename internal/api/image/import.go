@@ -10,8 +10,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/go-chi/chi/v5"
-
 	app "github.com/JSYoo5B/sandstack/internal/app/image"
 )
 
@@ -48,7 +46,7 @@ func (h handler) stageImage(w http.ResponseWriter, r *http.Request, projectID st
 		http.Error(w, "Invalid content type "+mediaTypeOf(contentType[0]), http.StatusUnsupportedMediaType)
 		return
 	}
-	imageID := chi.URLParam(r, "imageID")
+	imageID := pathParam(r, "imageID")
 	if err := h.service.CheckStage(projectID, imageID); err != nil {
 		writeImportError(w, imageID, err)
 		return
@@ -99,7 +97,7 @@ func (h handler) importImage(w http.ResponseWriter, r *http.Request, projectID s
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	imageID := chi.URLParam(r, "imageID")
+	imageID := pathParam(r, "imageID")
 	if err := h.service.CheckImport(projectID, imageID); err != nil {
 		writeImportError(w, imageID, err)
 		return

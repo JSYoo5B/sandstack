@@ -5,7 +5,10 @@
 Use interoperable image import to put data into a queued image in two
 steps: stage the bytes, then import them with the `glance-direct` method.
 Start from a [queued image](image.md#create-a-queued-image) owned by the
-token's project.
+token's project. The stage and import URLs decode the image ID path
+segment once. An escaped unreserved character addresses the same image;
+a double-escaped ID does not. JSON method names and URI values remain
+literal, including percent sequences.
 
 ## Discover the import methods
 
@@ -135,6 +138,15 @@ The Gophercloud test discovers the method, creates, stages, and imports an
 image, and downloads the original bytes. The HTTP test checks the
 discovery document, the create header, and each stage and import error
 status and message.
+Encoded-path tests exercise the SDK stage/import lifecycle, unpublished
+staged data, activation, checksums, and byte-identical downloads. They
+verify that staging and import leave a pending metadata outage untouched.
+Raw HTTP tests cover both encoded routes, single decoding, authentication,
+project scope, foreign private images, and owner-only mutations of visible
+community images. Rejected import requests preserve staged state, and
+errors retain literal method and URI values. These checks run against
+SandStack using the recorded source baseline; no reference OpenStack
+deployment was run for this scenario.
 
 [Glance import discovery]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/discovery.py#L47-L57
 [Glance create serializer]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1829-L1843
