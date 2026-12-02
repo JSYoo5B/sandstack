@@ -3,6 +3,7 @@ package compute
 import (
 	"errors"
 	"regexp"
+	"time"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
@@ -26,10 +27,11 @@ type ServerSummaryPage struct {
 }
 
 type ListFilter struct {
-	Status *domain.Status
-	Name   *regexp.Regexp
-	Image  *string
-	Flavor *string
+	Status       *domain.Status
+	Name         *regexp.Regexp
+	Image        *string
+	Flavor       *string
+	ChangesSince *time.Time
 }
 
 type ServerSummary struct {
@@ -115,6 +117,7 @@ func (s *Service) listPageRecords(projectID string, options PageOptions) ([]*ser
 
 func (f ListFilter) matches(projectID string, server domain.Server) bool {
 	return server.ProjectID == projectID &&
+		(f.ChangesSince == nil || (!server.UpdatedAt.IsZero() && !server.UpdatedAt.Before(*f.ChangesSince))) &&
 		(f.Image == nil || server.ImageID == *f.Image) &&
 		(f.Flavor == nil || server.FlavorID == *f.Flavor) &&
 		(f.Status == nil || server.Status() == *f.Status) &&

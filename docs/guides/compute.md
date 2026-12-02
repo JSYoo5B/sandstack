@@ -198,6 +198,8 @@ Use the [current image-reference filter](compute-image-filter.md) to select
 servers by their stored image ID alongside these conditions and pagination.
 Use [flavor selection](compute-flavor-filter.md) to select the current
 public fixture flavor and observe membership through resize confirmation.
+Use [changes-since polling](compute-changes-since.md) to select hosted
+`ACTIVE` records by their current update time and a timezone-aware checkpoint.
 
 ## Rename a server
 

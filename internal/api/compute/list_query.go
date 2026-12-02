@@ -28,7 +28,7 @@ func parseServerListQuery(raw string) (serverListOptions, string) {
 	options := serverListOptions{page: app.PageOptions{Limit: maxServerListLimit}, query: query}
 	for field, values := range query {
 		if len(values) != 1 {
-			return serverListOptions{}, "The server list accepts one value each for name, status, image, flavor, limit, and marker."
+			return serverListOptions{}, "The server list accepts one value each for name, status, image, flavor, changes-since, limit, and marker."
 		}
 		value := values[0]
 		switch field {
@@ -49,6 +49,12 @@ func parseServerListQuery(raw string) (serverListOptions, string) {
 				)
 			}
 			options.page.Filter.Flavor = &value
+		case "changes-since":
+			checkpoint, fault := parseServerChangesSince(value)
+			if fault != "" {
+				return serverListOptions{}, fault
+			}
+			options.page.Filter.ChangesSince = &checkpoint
 		case "marker":
 			options.page.Marker = value
 		case "limit":
@@ -58,7 +64,7 @@ func parseServerListQuery(raw string) (serverListOptions, string) {
 			}
 			options.page.Limit = limit
 		default:
-			return serverListOptions{}, "The server list accepts only name, status, image, flavor, limit, and marker."
+			return serverListOptions{}, "The server list accepts only name, status, image, flavor, changes-since, limit, and marker."
 		}
 	}
 	return options, ""
