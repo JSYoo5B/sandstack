@@ -11,6 +11,11 @@ err := users.ChangePassword(ctx, client, userID, users.ChangePasswordOpts{
 }).ExtractErr()
 ```
 
+The URL decodes the user ID path segment once. Escaping an unreserved
+character selects the same user; a double-escaped ID fails the password
+proof with `401`. Password strings remain literal, including `%2F` and
+`+`, and are not URL-decoded.
+
 The request body contains exactly two string fields inside `user`.
 
 ```json
@@ -75,19 +80,24 @@ upstream schema is pinned below. GET and other unsupported methods return
 
 ## Verification
 
-This flow follows Keystone
-`ffeba71ada0492f95c0e370b65d324005130000b`, verified as the latest upstream
-commit when it was added. Run `go test ./...`. Gophercloud and raw HTTP tests
-cover changing, reauthentication, revocation, credential reuse, other users,
+Encoded password paths, validation, and token invalidation were verified
+at Keystone `f6ee80e153b7309b04bca598846431fe9c4a7249`, the latest upstream
+commit at verification. Password hashing retains its recorded baseline.
+Run `go test ./...`. Gophercloud and raw HTTP tests cover changing,
+reauthentication, revocation, credential reuse, other users,
 reset, empty passwords, byte truncation, and rejected requests. Application
 and store race tests cover concurrent authentication and removal of retained
 user tokens. The bcrypt compatibility cases also follow pyca/bcrypt 5.0.0
-and the pinned effective-key processing above. No reference OpenStack
+and the pinned effective-key processing above. Encoded-path tests cover
+SDK password changes, literal password authentication, invalidation of
+previous user tokens, preservation of other users' sessions, and raw
+requests with and without tokens. Rejected proofs and double-escaped IDs
+leave password and session state unchanged. No reference OpenStack
 deployment was observed.
 
-[Keystone password change handler]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/users.py#L360-L382
-[Keystone password change lifecycle]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/identity/core.py#L1678-L1710
+[Keystone password change handler]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/users.py#L360-L382
+[Keystone password change lifecycle]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/core.py#L1690-L1722
 [Keystone password processing]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/common/password_hashing.py#L83-L119
 [BCrypt effective key]: https://docs.rs/crate/bcrypt/0.17.1/source/src/lib.rs#119-134
-[Keystone password change schema]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/identity/schema.py#L395-L415
+[Keystone password change schema]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/schema.py#L395-L415
 [Keystone default password configuration]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/conf/security_compliance.py

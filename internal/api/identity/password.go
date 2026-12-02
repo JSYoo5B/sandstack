@@ -6,8 +6,6 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
-
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 )
 
@@ -52,7 +50,7 @@ func (h handler) changePassword(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, r, http.StatusBadRequest, "Expected a user object with original_password and password strings.")
 		return
 	}
-	err = h.service.ChangePassword(chi.URLParam(r, "userID"), originalPassword, newPassword)
+	err = h.service.ChangePassword(pathParam(r, "userID"), originalPassword, newPassword)
 	switch {
 	case errors.Is(err, appidentity.ErrInvalidCredentials):
 		h.writeError(w, r, http.StatusUnauthorized, "Error when changing user password: Invalid user / password")
