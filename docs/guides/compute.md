@@ -194,6 +194,8 @@ Go's regular expression syntax. Nova evaluates patterns in its database,
 where the supported syntax can vary. An empty or malformed name pattern,
 a repeated parameter, or an unrelated query key returns `400`. See the
 [Compute list reference] and [Gophercloud list options].
+Use the [current image-reference filter](compute-image-filter.md) to select
+servers by their stored image ID alongside these conditions and pagination.
 
 ## Rename a server
 

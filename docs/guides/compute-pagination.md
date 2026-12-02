@@ -54,7 +54,7 @@ Negative zero is zero. Malformed or negative limits return `400`, with
 `Invalid input received: limit must be >= 0`, respectively. Configurable
 extreme digit-count limits in a Python deployment are outside these claims.
 
-SandStack accepts one value each for `name`, `status`, `limit` and
+SandStack accepts one value each for `name`, `status`, `image`, `limit` and
 `marker`. Repeated scalar values, custom sorting, offsets and other list
 queries remain unsupported. The source-backed pagination checks exercise
 hosted `ACTIVE` instances. Native build-request and cell0 aggregation,

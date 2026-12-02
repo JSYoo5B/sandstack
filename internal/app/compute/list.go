@@ -28,6 +28,7 @@ type ServerSummaryPage struct {
 type ListFilter struct {
 	Status *domain.Status
 	Name   *regexp.Regexp
+	Image  *string
 }
 
 type ServerSummary struct {
@@ -105,6 +106,7 @@ func (s *Service) listPageRecords(projectID string, options PageOptions) ([]*ser
 
 func (f ListFilter) matches(projectID string, server domain.Server) bool {
 	return server.ProjectID == projectID &&
+		(f.Image == nil || server.ImageID == *f.Image) &&
 		(f.Status == nil || server.Status() == *f.Status) &&
 		(f.Name == nil || f.Name.MatchString(server.Name))
 }
