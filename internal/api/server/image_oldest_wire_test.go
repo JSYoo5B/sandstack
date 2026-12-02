@@ -111,7 +111,7 @@ func TestImageAscendingSortWireLinksAndVisibleMarkers(t *testing.T) {
 		{"sort_key=", http.StatusBadRequest},
 		{"sort_dir=asc&sort_dir=desc", http.StatusBadRequest},
 		{"sort_key=created_at&sort_key=id", http.StatusBadRequest},
-		{"sort=created_at:asc", http.StatusBadRequest},
+		{"sort=created_at:asc,name:desc", http.StatusBadRequest},
 		{"sort_dir=asc&unknown_filter=x", http.StatusBadRequest},
 		{"sort_dir=asc&marker=" + missingNetworkMarker, http.StatusBadRequest},
 		{"sort_dir=asc&marker=" + foreign.ID, http.StatusForbidden},

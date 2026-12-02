@@ -40,11 +40,30 @@ one detail request fails with `503`, and an explicit retry returns the
 renamed image. Other images keep their metadata. This does not provide
 snapshot pagination across concurrent name changes.
 
+## Use a single sort expression
+
+Set `images.ListOpts.Sort` to `"name:asc"`, `"name:desc"`,
+`"created_at:asc"`, or `"created_at:desc"` instead of the classic fields.
+It uses the same ordering, ties, filters and marker comparisons. A key
+without a direction, such as `"name"`, or an empty direction after the
+colon, such as `"name:"`, defaults to descending. The whole expression
+and its key and direction trim Python-style surrounding whitespace;
+page links retain the raw expression.
+
+Use either `Sort` or the classic fields in one request. The presence of
+`sort` alongside `sort_key` or `sort_dir`, even with an empty classic
+value, returns `400` with the explanation
+`Old and new sorting syntax cannot be combined`. Empty expressions,
+unknown keys or directions, repeated `sort` parameters and multiple
+comma-separated keys return `400` in the supported subset. These
+rejections leave a pending [list failure](image-list-fault.md) intact.
+A subsequent valid request, including `limit=0`, consumes that failure.
+
 ## Supported boundary and verification
 
 The classic keys are `created_at` and `name`, with lowercase `asc` and
-`desc` directions. Repeated sort keys or directions, multiple keys, and
-combined `sort` syntax remain unsupported and return `400`.
+`desc` directions. Repeated sort keys or directions and multiple keys
+remain unsupported and return `400` in either syntax.
 SandStack compares its nonnull name strings deterministically by byte
 order. The source-backed scenarios exercise ordinary lowercase ASCII
 names. SQL backend-specific collation for case, Unicode, punctuation or
@@ -66,6 +85,12 @@ controlled clock and nonmonotonic IDs to check equal-time ties and full
 one-item traversal in both directions. Run `go test ./...` to execute these
 checks against SandStack. No reference Glance deployment or database
 collation comparison was run for this scenario.
+
+Single-expression SDK tests independently check both keys and directions,
+descending defaults, paginated markers, renaming and a pending detail
+failure with full metadata preservation. Raw HTTP tests also check raw
+expression retention, syntax conflicts by key presence, validation before
+list-failure consumption and valid zero-limit failure/recovery.
 
 [classic key and direction parsing]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1603-L1658
 [default tie direction]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/db/sqlalchemy/api.py#L672-L680

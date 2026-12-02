@@ -351,6 +351,8 @@ Use [`sort_key=created_at&sort_dir=asc`](image-oldest.md) to select older
 images first, including an oldest queued, unprotected, owned cleanup candidate.
 Use [name ordering](image-name-sort.md) to select ordinary named candidates
 with creation-time and ID ties in the same direction.
+The [single-expression syntax](image-name-sort.md#use-a-single-sort-expression)
+accepts the same name and creation-time orders through `images.ListOpts.Sort`.
 
 ### Fail the next image list request
 
