@@ -59,7 +59,7 @@ func writeQuotaPolicyRefusal(w http.ResponseWriter, rule string) {
 }
 
 func (h handler) showQuota(w http.ResponseWriter, r *http.Request, projectID string) {
-	if chi.URLParam(r, "quotaProjectID") != projectID {
+	if pathParam(r, "quotaProjectID") != projectID {
 		writeQuotaPolicyRefusal(w, "get_quota")
 		return
 	}
@@ -67,7 +67,7 @@ func (h handler) showQuota(w http.ResponseWriter, r *http.Request, projectID str
 }
 
 func (h handler) showDefaultQuota(w http.ResponseWriter, r *http.Request, projectID string) {
-	if chi.URLParam(r, "quotaProjectID") != projectID {
+	if pathParam(r, "quotaProjectID") != projectID {
 		writeQuotaPolicyRefusal(w, "get_quota")
 		return
 	}
@@ -75,7 +75,7 @@ func (h handler) showDefaultQuota(w http.ResponseWriter, r *http.Request, projec
 }
 
 func (h handler) showQuotaDetails(w http.ResponseWriter, r *http.Request, projectID string) {
-	if chi.URLParam(r, "quotaProjectID") != projectID {
+	if pathParam(r, "quotaProjectID") != projectID {
 		writeError(w, http.StatusForbidden, "AdminRequired",
 			"User does not have admin privileges: Only admin is authorized to access quotas for another project.")
 		return

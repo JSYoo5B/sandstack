@@ -4,9 +4,8 @@
 
 Use the project token from the [Identity fixture](identity.md) to read
 the Neutron quota limits of the token's project and the resources it
-uses. This guide follows Neutron at commit
-`b30db8579b9d89d961c5c76e61026dea7a60c576` and neutron-lib at commit
-`e80ebb3510605e7f703abffad23f2b7a8d0a9c1b`.
+uses. Source revisions for the operations and tracking rules are linked
+below.
 
 SandStack reports the limits but does not enforce them. Creating a
 resource beyond a limit still succeeds.
@@ -42,6 +41,13 @@ RBAC quota registration].
 `GET /v2.0/quotas/{project_id}/default` returns the same values, since
 SandStack has no per-project overrides. See the [Neutron quota
 controller].
+
+Current limits, defaults, and detailed usage decode the project ID in
+the URL once before comparing it with the token's project. Equivalent
+encoded IDs read the same project. Double-encoded IDs retain their
+literal percent sequence and follow the other-project `403` rules below.
+Both `/details` and `/details.json` support equivalent encoded project
+IDs. See [URI equivalence] and [URI decoding].
 
 ## Read current usage
 
@@ -115,19 +121,32 @@ project's requests for that project return `403`. A raw HTTP test checks
 the exact bodies and refusals against the pinned Neutron source. No
 reference deployment was observed.
 
-[Neutron quota controller]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/extensions/quotasv2.py#L51-L131
-[Neutron quota details controller]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/extensions/quotasv2_detail.py#L47-L62
-[Neutron quota policies]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/conf/policies/quotas.py#L27-L83
-[Neutron quota defaults]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/conf/quota.py#L31-L110
-[Neutron quota default lookup]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/quota/resource.py#L94-L102
+Encoded-project path regressions use Gophercloud to read limits and
+detailed usage, and the service client to read defaults. They compare
+canonical and encoded results, verify network usage increases and
+decreases with creation and deletion, and preserve limits. HTTP checks
+cover all four read paths, authentication, scope, query validation,
+other-project and double-encoded refusals, and prohibited writes. These
+checks follow Neutron `0ad890364c4c5d718332c53acf79240f41d1b440` and
+neutron-lib `e41f4032161fb41dcef9c751c015592ebe769734`, verified as the
+latest upstream commits when added. They run against SandStack without a
+reference OpenStack deployment.
+
+[URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
+[URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
+[Neutron quota controller]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/quotasv2.py#L51-L131
+[Neutron quota details controller]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/quotasv2_detail.py#L47-L62
+[Neutron quota policies]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/conf/policies/quotas.py#L27-L83
+[Neutron quota defaults]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/conf/quota.py#L31-L110
+[Neutron quota default lookup]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/quota/resource.py#L94-L102
 [Neutron ML2 tracked resources]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/plugins/ml2/plugin.py#L294-L301
 [Neutron L3 tracked resources]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/services/l3_router/l3_router_plugin.py#L129-L130
 [Neutron security group quota registration]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/extensions/securitygroup.py#L320-L329
 [Neutron RBAC quota registration]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/extensions/rbac.py#L142-L149
-[Neutron detailed quotas]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/quota/driver.py#L79-L118
-[Neutron no-lock usage]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/quota/driver_nolock.py#L96-L98
-[Neutron row count]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/quota/resource.py#L346-L361
+[Neutron detailed quotas]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/quota/driver.py#L79-L118
+[Neutron no-lock usage]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/quota/driver_nolock.py#L96-L98
+[Neutron row count]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/quota/resource.py#L346-L361
 [Neutron gateway port]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/l3_db.py#L377
 [Neutron floating IP port]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/l3_db.py#L1549
-[neutron-lib AdminRequired]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/exceptions/__init__.py#L85-L94
+[neutron-lib AdminRequired]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/exceptions/__init__.py#L85-L94
 [Gophercloud quotas]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/extensions/quotas/requests.go#L9-L21
