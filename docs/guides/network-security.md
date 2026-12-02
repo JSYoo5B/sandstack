@@ -32,7 +32,8 @@ groups of other projects and restores the fixture project's group. See the
 [Neutron default group creation].
 
 List filters accept `id`, `name`, `description`, `stateful`, `project_id`,
-and `tenant_id`. Group lists are unpaged.
+and `tenant_id`. Omit `limit` for an unpaged group list; see
+[page through security groups](#page-through-security-groups) for paging.
 Repeated values for the same filter are alternatives. When both project
 aliases are supplied, `project_id` takes precedence. A list with no
 matches returns `200` with an empty `security_groups` array. A missing
@@ -61,9 +62,15 @@ later repeated value, returns `400 InvalidInput` with message
 `Invalid input for operation: 'maybe' cannot be converted to boolean.`
 for `maybe`, and empty `detail` in the `NeutronError` wrapper. Explicit
 empty values fail under the supported empty-string filtering subset.
-Lists remain unpaged. This mode filter adds no group-sharing or port
-lifecycle changes. See the [Neutron boolean converter] and [oslo.utils
+The mode filter also applies to [paged groups](#page-through-security-groups).
+This filter adds no group-sharing or port lifecycle changes. See the [Neutron boolean converter] and [oslo.utils
 boolean conversion].
+
+## Page through security groups
+
+See [security-group pagination](network-security-group-pagination.md) for
+ID-ordered pages, reverse navigation, marker handling, and assigning a
+selected group to a port.
 
 ## Create and delete a security group
 

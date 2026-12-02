@@ -78,17 +78,31 @@ func (f SecurityGroupFilter) matches(group domain.SecurityGroup) bool {
 }
 
 func (s *Service) ListSecurityGroups(projectID string, filter SecurityGroupFilter) []domain.SecurityGroup {
+	return s.ListSecurityGroupsPage(projectID, filter, PageOptions{}).Items
+}
+
+func (s *Service) ListSecurityGroupsPage(
+	projectID string, filter SecurityGroupFilter, options PageOptions,
+) Page[domain.SecurityGroup] {
 	groups := []domain.SecurityGroup{}
+	var marker *domain.SecurityGroup
 	s.mu.Lock()
 	_, _ = s.ensureDefaultSecurityGroup(projectID)
+	if options.Limit > 0 && options.Marker != "" {
+		if group, exists := s.securityGroups[options.Marker]; exists && group.ProjectID == projectID {
+			marker = &group
+		}
+	}
 	for _, group := range s.securityGroups {
 		if group.ProjectID == projectID && filter.matches(group) {
 			groups = append(groups, cloneSecurityGroup(group))
 		}
 	}
 	s.mu.Unlock()
-	slices.SortFunc(groups, func(a, b domain.SecurityGroup) int { return strings.Compare(a.ID, b.ID) })
-	return groups
+	return paginate(groups, options, marker,
+		func(a, b domain.SecurityGroup) int { return strings.Compare(a.ID, b.ID) },
+		func(group domain.SecurityGroup) string { return group.ID },
+	)
 }
 
 func (s *Service) GetSecurityGroup(projectID, id string) (domain.SecurityGroup, error) {

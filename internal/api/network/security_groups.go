@@ -52,6 +52,7 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 	for field := range query {
 		switch field {
 		case "id", "name", "description", "stateful", "tenant_id", "project_id",
+			"limit", "marker", "page_reverse",
 			"tags", "tags-any", "not-tags", "not-tags-any":
 		default:
 			writeError(w, http.StatusBadRequest, "BadRequest", "The security group list query contains an unsupported filter.")
@@ -67,7 +68,12 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 	if query.Has("project_id") {
 		tenantIDs = nil
 	}
-	groups := h.service.ListSecurityGroups(projectID, app.SecurityGroupFilter{
+	options, err := parsePageOptions(query)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+		return
+	}
+	page := h.service.ListSecurityGroupsPage(projectID, app.SecurityGroupFilter{
 		IDs:            query["id"],
 		Names:          query["name"],
 		Descriptions:   query["description"],
@@ -75,14 +81,18 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 		ProjectIDs:     query["project_id"],
 		TenantIDs:      tenantIDs,
 		Tags:           parseTagFilter(query),
-	})
-	items := make([]securityGroupBody, len(groups))
-	for i, group := range groups {
+	}, options)
+	items := make([]securityGroupBody, len(page.Items))
+	for i, group := range page.Items {
 		items[i] = describeSecurityGroup(group)
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Groups []securityGroupBody `json:"security_groups"`
-	}{Groups: items})
+		Links  []pageLink          `json:"security_groups_links,omitempty"`
+	}{
+		Groups: items,
+		Links:  h.pageLinks(r, Path+"/security-groups", query, page.NextMarker, page.PreviousMarker),
+	})
 }
 
 func (h handler) showSecurityGroup(w http.ResponseWriter, r *http.Request, projectID string) {
