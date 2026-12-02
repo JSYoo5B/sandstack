@@ -3,8 +3,6 @@ package network
 import (
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
-
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
@@ -19,7 +17,7 @@ func (h handler) changeRouterRoutes(change func(projectID, routerID string, rout
 			writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 			return
 		}
-		routerID := chi.URLParam(r, "routerID")
+		routerID := pathParam(r, "routerID")
 		router, err := change(projectID, routerID, routes)
 		if err != nil {
 			writeRouterError(w, routerID, err)

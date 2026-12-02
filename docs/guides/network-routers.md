@@ -7,7 +7,7 @@ Use the [Identity fixture](identity.md) to authenticate. Prepare an
 [port with a fixed IP](network-ports.md#allocate-and-release-a-port-address)
 before attaching an interface.
 
-Router detail, ordinary update, deletion, and interface add/remove actions
+Router detail, update, deletion, interface actions, and extra-route actions
 decode the router ID in the URL once. Equivalent encoded UUIDs address
 the same router; double-encoded IDs retain their literal percent sequence
 and return `404`. Names and UUID references in JSON stay literal. See
@@ -121,6 +121,11 @@ with `extraroutes.Remove`. Supply a pointer to a `[]routers.Route` in
 `router` object. An empty array is a no-op. Each response returns `200` with
 a `router` object containing the resulting routes. See the
 [add extra routes reference] and [remove extra routes reference].
+
+The action URL decodes only its router ID. Route destinations and next
+hops in JSON still require CIDR and IP syntax; percent-encoded strings
+such as `192.0.2.0%2F24` return `400`. See the URI rules above and
+[Neutron atomic extra route actions].
 
 The actions match each route by its destination and next hop and preserve
 unrelated routes. Adding a pair that already exists or removing an absent
@@ -277,9 +282,17 @@ neutron-lib `e41f4032161fb41dcef9c751c015592ebe769734`, verified as the
 latest upstream commits when added. They run against SandStack without a
 reference OpenStack deployment.
 
+Extra-route path regressions use SDK add and remove actions with encoded
+router IDs, then compare the route set through canonical reads. They
+check union, duplicate and absent-pair handling, authorization, double
+encoding, query and body validation, and pending parent-network detail
+failures. These checks follow the same Neutron and neutron-lib revisions
+listed above and run against SandStack without a reference deployment.
+
 [URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
 [URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
 [Neutron router CRUD implementation]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/l3_db.py#L356-L412
+[Neutron atomic extra route actions]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/extraroute_atomic.py#L20-L38
 [router create reference]: https://docs.openstack.org/api-ref/network/v2/#create-router
 [router list reference]: https://docs.openstack.org/api-ref/network/v2/#list-routers
 [Neutron pagination reference]: https://docs.openstack.org/api-ref/network/v2/#pagination
@@ -296,8 +309,8 @@ reference OpenStack deployment.
 [remove interface reference]: https://docs.openstack.org/api-ref/network/v2/#remove-interface-from-router
 [Neutron router initialization]: https://github.com/openstack/neutron/blob/master/neutron/db/l3_db.py#L218-L256
 [Neutron route attribute definition]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/api/definitions/extraroute.py#L33-L40
-[Neutron extra route validation]: https://github.com/openstack/neutron/blob/master/neutron/db/extraroute_db.py#L76-L155
-[Neutron extra route member actions]: https://github.com/openstack/neutron/blob/master/neutron/db/extraroute_db.py#L157-L231
+[Neutron extra route validation]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/extraroute_db.py#L83-L155
+[Neutron extra route member actions]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/extraroute_db.py#L173-L252
 [Neutron interface creation]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/l3_db.py#L982-L1042
 [Neutron port validation]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/l3_db.py#L763-L812
 [Neutron attachment by port]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/l3_db.py#L869-L882
