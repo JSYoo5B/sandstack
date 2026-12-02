@@ -91,13 +91,21 @@ following the `empty-string-filtering` subset described above. Page links
 retain repeated IDs. See the [Neutron router ID filter], [Neutron router
 collection filters], and [Neutron description query parsing].
 
+### Select routers by name order
+
+See [name-sorted router selection](network-router-name-sort.md) for
+ascending or descending name pages followed by interface attachment.
+Equal names retain ID ascending in both directions; renaming changes
+subsequent list positions.
+
 ### Page through the router list
 
-Use a positive `limit` to page through matches by ascending router ID.
+Use a positive `limit` to page through matches. The default order is
+ascending router ID.
 The optional `marker` starts the page after that router. Set
 `page_reverse=true` to get the page before the marker, or omit the marker
-to get the last page. Both directions return routers in ascending ID
-order. A router visible to the token can serve as a marker even if the
+to get the last page. Both directions preserve the requested presentation
+order, including name sorting. A router visible to the token can serve as a marker even if the
 current filters exclude it. Unknown or inaccessible markers return
 `404`. With `limit` omitted or set to `0`, the response is unpaged and
 ignores the marker and direction. Repeated pagination keys and invalid

@@ -132,7 +132,7 @@ under the extensions that define the resources.
 | `external-net` | Network create and update requests reject `router:external`, which the [external network definition] accepts, subject to policy. |
 | `quotas`, `quota_details` | `GET /v2.0/quotas/project` and `/v2.0/quotas/tenant` are not routed. See the [Neutron quota project lookup]. |
 | `tag-creation` | Create requests accept `tags` for ports. Other resource create requests reject it. See [Create a port with tags](network-tags.md#create-a-port-with-tags). |
-| `pagination`, `sorting` | Security groups and their rules cannot be paged, and only ports, networks, and subnets can be sorted. |
+| `pagination`, `sorting` | Security groups and their rules cannot be paged, and only ports, networks, subnets, and routers can be sorted. |
 | `filter-validation`, `empty-string-filtering` | Filter coverage differs by resource. |
 | `fip-port-details`, `dns-integration`, `net-mtu`, `rbac-policies`, `agent` | SandStack does not model these attributes or resources. |
 

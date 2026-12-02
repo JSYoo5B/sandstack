@@ -3,7 +3,6 @@ package network
 import (
 	"errors"
 	"slices"
-	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
@@ -142,14 +141,14 @@ func (f RouterListFilter) matches(router domain.Router) bool {
 
 // ListRouters returns the project's matching routers ordered by ID.
 func (s *Service) ListRouters(projectID string, filter RouterListFilter) []domain.Router {
-	page, _ := s.ListRoutersPage(projectID, filter, PageOptions{})
+	page, _ := s.ListRoutersPage(projectID, filter, RouterPageOptions{})
 	return page.Items
 }
 
 func (s *Service) ListRoutersPage(
 	projectID string,
 	filter RouterListFilter,
-	options PageOptions,
+	options RouterPageOptions,
 ) (Page[domain.Router], error) {
 	routers := []domain.Router{}
 	var marker *domain.Router
@@ -168,8 +167,7 @@ func (s *Service) ListRoutersPage(
 		}
 	}
 	s.mu.RUnlock()
-	return paginate(routers, options, marker,
-		func(a, b domain.Router) int { return strings.Compare(a.ID, b.ID) },
+	return paginate(routers, options.PageOptions, marker, options.Order.compare,
 		func(router domain.Router) string { return router.ID },
 	), nil
 }

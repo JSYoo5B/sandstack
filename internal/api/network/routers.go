@@ -127,7 +127,14 @@ func (h handler) listRouters(w http.ResponseWriter, r *http.Request, projectID s
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
-	page, err := h.service.ListRoutersPage(projectID, filter, options)
+	order, err := parseRouterListOrder(query)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+		return
+	}
+	page, err := h.service.ListRoutersPage(projectID, filter, app.RouterPageOptions{
+		PageOptions: options, Order: order,
+	})
 	if err != nil {
 		writeRouterError(w, options.Marker, err)
 		return
