@@ -3,13 +3,11 @@
 Use the [Networking sandbox](network.md) to authenticate. SandStack
 implements Neutron resource tag operations for the networks,
 subnets, ports, routers, security groups, and floating IPs that it
-models. Behavior follows Neutron at
-`ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d` with neutron-lib 5.0.0. See
-the [Neutron tag controller] and [Neutron tag plugin].
-Additive bulk requests and deletion from their resulting tag sets follow
-Neutron `ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f`. See
+models. See the [Neutron tag controller] and [Neutron tag plugin] for the
+operation sources. Additive bulk requests retain existing tags; see
 [Neutron additive tag requests] and [Neutron additive tag storage].
-Port creation tags follow the same revision and neutron-lib
+Port creation tags follow Neutron
+`ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f` and neutron-lib
 `e80ebb3510605e7f703abffad23f2b7a8d0a9c1b`.
 
 ## Manage tags on a resource
@@ -35,6 +33,15 @@ for an untagged resource. Neutron does not define an order for these
 arrays. SandStack returns tags in ascending order. The tag endpoints
 reject query parameters with `400`, and the `DELETE` requests reject a
 request body with `400`.
+
+Each operation decodes its parent resource ID URL segment once. An
+equivalent encoded UUID addresses the same resource. A double-encoded ID
+retains its literal percent sequence and follows the
+[unknown-resource behavior](#access-and-unknown-resources) below.
+The tag URL segment is also decoded once: a tag named `percent%2F` uses
+`percent%252F` in the URL and differs from `percent/`. Plus signs stay
+literal, and JSON tag strings are not URI decoded. See [URI equivalence]
+and [URI decoding].
 
 Gophercloud v2.15.0 has no bulk-add helper. Send the request through its
 service client and read the resulting set with `attributestags.List`.
@@ -194,21 +201,33 @@ The filter tests follow the [Neutron tempest tag filter cases].
 Port creation tests check inline tags through creation, detail, tag reads,
 and list filters, along with validation and failed-request allocation state.
 
-[Neutron tag controller]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/extensions/tagging.py#L206-L365
-[Neutron tag plugin]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/services/tag/tag_plugin.py#L46-L145
+Encoded-parent regressions exercise all seven tag operations with
+Gophercloud and raw HTTP, including additive requests through the service
+client. They compare canonical views across the six supported resource
+collections and check literal tag values, authorization, double encoding,
+and independent parent-network detail controls. These checks follow
+Neutron `0ad890364c4c5d718332c53acf79240f41d1b440` and neutron-lib
+`e41f4032161fb41dcef9c751c015592ebe769734`, verified as the latest
+upstream commits when added. They run against SandStack without a
+reference OpenStack deployment.
+
+[URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
+[URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
+[Neutron tag controller]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/tagging.py#L206-L365
+[Neutron tag plugin]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/services/tag/tag_plugin.py#L65-L145
 [Gophercloud attributestags]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/extensions/attributestags/requests.go
 [Neutron tag limits]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/extensions/tagging.py#L50-L125
 [neutron-lib string validators]: https://github.com/openstack/neutron-lib/blob/5.0.0/neutron_lib/api/validators/__init__.py#L165-L346
 [Neutron network tag policy]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/conf/policies/network.py#L265-L281
 [Neutron subnet tag policy]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/conf/policies/subnet.py#L164-L172
 [oslo.policy error]: https://github.com/openstack/oslo.policy/blob/6.0.0/oslo_policy/policy.py#L298-L308
-[Neutron tag resource lookup]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/extensions/tagging.py#L151-L214
+[Neutron tag resource lookup]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/tagging.py#L144-L204
 [Neutron exception translation]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/api/api_common.py#L453-L521
 [Neutron tag filters]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/objects/tag.py#L30-L103
 [Neutron filter parsing]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/api/api_common.py#L77-L118
 [Neutron tempest tag filter cases]: https://github.com/openstack/neutron-tempest-plugin/blob/fb16056011dd71d4d0e768e9f61fc7aa2f4317c0/neutron_tempest_plugin/api/admin/test_tag.py#L256-L295
-[Neutron additive tag requests]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/extensions/tagging.py#L228-L267
-[Neutron additive tag storage]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/services/tag/tag_plugin.py#L76-L90
+[Neutron additive tag requests]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/tagging.py#L228-L267
+[Neutron additive tag storage]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/services/tag/tag_plugin.py#L76-L90
 [Neutron port tag attribute]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/extensions/tagging.py#L71-L77
 [Neutron port tag creation]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/plugins/ml2/extensions/tag_ports_during_bulk_creation.py#L51-L58
 [Neutron attribute validation]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/attributes.py#L229-L238

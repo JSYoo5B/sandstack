@@ -52,7 +52,7 @@ func (h handler) registerTags(router chi.Router) {
 
 func (h handler) listTags(resource tagResource) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
-		tags, err := h.service.ResourceTags(projectID, resource.kind, chi.URLParam(r, "resourceID"))
+		tags, err := h.service.ResourceTags(projectID, resource.kind, pathParam(r, "resourceID"))
 		if err != nil {
 			writeTagError(w, resource, "get", "", err)
 			return
@@ -74,7 +74,7 @@ func (h handler) replaceTags(resource tagResource) projectHandler {
 			writeInvalidTagInput(w, err.Error())
 			return
 		}
-		err = h.service.ReplaceResourceTags(projectID, resource.kind, chi.URLParam(r, "resourceID"), tags)
+		err = h.service.ReplaceResourceTags(projectID, resource.kind, pathParam(r, "resourceID"), tags)
 		if err != nil {
 			writeTagError(w, resource, "update", "", err)
 			return
@@ -94,7 +94,7 @@ func (h handler) addTags(resource tagResource) projectHandler {
 			writeInvalidTagInput(w, err.Error())
 			return
 		}
-		err = h.service.AddResourceTags(projectID, resource.kind, chi.URLParam(r, "resourceID"), tags)
+		err = h.service.AddResourceTags(projectID, resource.kind, pathParam(r, "resourceID"), tags)
 		if err != nil {
 			writeTagError(w, resource, "create", "", err)
 			return
@@ -108,7 +108,7 @@ func (h handler) clearTags(resource tagResource) projectHandler {
 		if !requireEmptyDeleteBody(w, r) {
 			return
 		}
-		if err := h.service.ClearResourceTags(projectID, resource.kind, chi.URLParam(r, "resourceID")); err != nil {
+		if err := h.service.ClearResourceTags(projectID, resource.kind, pathParam(r, "resourceID")); err != nil {
 			writeTagError(w, resource, "delete", "", err)
 			return
 		}
@@ -122,7 +122,7 @@ func (h handler) checkTag(resource tagResource) projectHandler {
 		if !ok {
 			return
 		}
-		err := h.service.CheckResourceTag(projectID, resource.kind, chi.URLParam(r, "resourceID"), tag)
+		err := h.service.CheckResourceTag(projectID, resource.kind, pathParam(r, "resourceID"), tag)
 		if err != nil {
 			writeTagError(w, resource, "get", tag, err)
 			return
@@ -137,7 +137,7 @@ func (h handler) addTag(resource tagResource) projectHandler {
 		if !ok {
 			return
 		}
-		err := h.service.AddResourceTag(projectID, resource.kind, chi.URLParam(r, "resourceID"), tag)
+		err := h.service.AddResourceTag(projectID, resource.kind, pathParam(r, "resourceID"), tag)
 		if err != nil {
 			writeTagError(w, resource, "update", tag, err)
 			return
@@ -155,7 +155,7 @@ func (h handler) removeTag(resource tagResource) projectHandler {
 		if !ok {
 			return
 		}
-		err := h.service.RemoveResourceTag(projectID, resource.kind, chi.URLParam(r, "resourceID"), tag)
+		err := h.service.RemoveResourceTag(projectID, resource.kind, pathParam(r, "resourceID"), tag)
 		if err != nil {
 			writeTagError(w, resource, "delete", tag, err)
 			return
