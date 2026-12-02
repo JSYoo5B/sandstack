@@ -60,9 +60,9 @@ followed by retry. Raw HTTP checks cover forward/reverse windows, retained
 query values, empty/unpaginated responses, invalid options and ordinary
 authentication. Application tests cover default-group stability, ignored
 invisible markers and detached rule snapshots. These source-backed
-local checks do not include a reference OpenStack deployment. The
-`pagination` extension remains unadvertised because security-group rules
-still lack pagination.
+local checks do not include a reference OpenStack deployment. See [rule pagination](network-security-rule-pagination.md) for the separate
+owned-group scenario and the policy-filtering limits that keep the
+`pagination` extension unadvertised.
 
 [security-group list]: https://github.com/openstack/neutron/blob/67bc7d90880916d27afca40ac976fd6435888fdf/neutron/db/securitygroups_db.py#L165-L199
 [pagination helper]: https://github.com/openstack/neutron/blob/67bc7d90880916d27afca40ac976fd6435888fdf/neutron/api/api_common.py#L375-L381

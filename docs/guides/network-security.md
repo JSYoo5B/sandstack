@@ -157,7 +157,9 @@ projection are unchanged. See the URI rules above and [Neutron rule response].
 
 Filter the list by ID, group ID, remote group ID, remote IP prefix,
 port range minimum or maximum, protocol, description, direction,
-EtherType, or either project alias. Rule lists are unpaged. Repeated
+EtherType, or either project alias. Omit `limit` for unpaged results; see
+[rule pagination](network-security-rule-pagination.md) for explicit
+owned-group pages and marker behavior. Repeated
 values within a filter are alternatives and different filters apply
 together. EtherType accepts IPv4 or IPv6 regardless of
 case. An invalid EtherType returns `400`. A list with no matches returns
@@ -205,7 +207,7 @@ remote peers. Malformed supported forms return `400 InvalidCIDR`, with
 message `Invalid CIDR not-a-prefix given as IP prefix.` for
 `not-a-prefix` and empty `detail` in the `NeutronError` wrapper. Any
 malformed repeated value rejects the entire query. Prefix filters leave
-rule lists unpaged. See the [Neutron prefix filter], [Neutron prefix error],
+rule lists unpaged when `limit` is omitted. See the [Neutron prefix filter], [Neutron prefix error],
 and [Neutron peer filter conversion].
 
 Use `rules.ListOpts.PortRangeMin` and `PortRangeMax` for exact stored
@@ -230,7 +232,7 @@ supported empty-string filtering subset. See the [Neutron port-range filters],
 
 Query conversion does not impose creation-time protocol or minimum versus
 maximum relationships. Independent valid endpoints can yield an empty
-list without a validation error. Lists remain unpaged, and omitted
+list without a validation error. Lists are unpaged when `limit` is omitted, and omitted
 endpoint keys leave those fields unrestricted.
 
 Use `rules.ListOpts.Protocol` for protocol filtering. Accepted names are
@@ -256,7 +258,8 @@ subset, and numbers outside `0..255` return
 retains the original input and enumerates the native supported names in
 order followed by integer representations `[0 to 255]`. See the
 [Neutron protocol error] and [Neutron supported protocol values]. Rule
-lists remain unpaged, and creation protocol support stays as described
+lists support the [owned-group pagination scenario](network-security-rule-pagination.md),
+and creation protocol support stays as described
 below.
 
 ## Create and delete a security group rule

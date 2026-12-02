@@ -65,9 +65,27 @@ func (f SecurityGroupRuleFilter) matches(detail SecurityGroupRuleDetail) bool {
 }
 
 func (s *Service) ListSecurityGroupRules(projectID string, filter SecurityGroupRuleFilter) []SecurityGroupRuleDetail {
+	return s.ListSecurityGroupRulesPage(projectID, filter, PageOptions{}).Items
+}
+
+func (s *Service) ListSecurityGroupRulesPage(
+	projectID string, filter SecurityGroupRuleFilter, options PageOptions,
+) Page[SecurityGroupRuleDetail] {
 	rules := []SecurityGroupRuleDetail{}
+	var marker *SecurityGroupRuleDetail
 	s.mu.Lock()
 	_, _ = s.ensureDefaultSecurityGroup(projectID)
+	if options.Limit > 0 && options.Marker != "" {
+		groupID := s.securityGroupRuleGroups[options.Marker]
+		group := s.securityGroups[groupID]
+		for _, rule := range group.Rules {
+			if rule.ID == options.Marker {
+				detail := s.describeSecurityGroupRule(group, rule)
+				marker = &detail
+				break
+			}
+		}
+	}
 	for _, group := range s.securityGroups {
 		if group.ProjectID != projectID {
 			continue
@@ -80,8 +98,10 @@ func (s *Service) ListSecurityGroupRules(projectID string, filter SecurityGroupR
 		}
 	}
 	s.mu.Unlock()
-	slices.SortFunc(rules, func(a, b SecurityGroupRuleDetail) int { return strings.Compare(a.Rule.ID, b.Rule.ID) })
-	return rules
+	return paginate(rules, options, marker,
+		func(a, b SecurityGroupRuleDetail) int { return strings.Compare(a.Rule.ID, b.Rule.ID) },
+		func(detail SecurityGroupRuleDetail) string { return detail.Rule.ID },
+	)
 }
 
 func (s *Service) GetSecurityGroupRule(projectID, ruleID string) (SecurityGroupRuleDetail, error) {

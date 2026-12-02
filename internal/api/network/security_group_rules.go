@@ -24,7 +24,7 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 		switch field {
 		case "id", "security_group_id", "remote_group_id", "remote_ip_prefix", "port_range_min", "port_range_max", "protocol",
 			"description", "direction", "ethertype",
-			"project_id", "tenant_id":
+			"project_id", "tenant_id", "limit", "marker", "page_reverse":
 		default:
 			writeError(w, http.StatusBadRequest, "BadRequest", "The security group rule list query contains an unsupported filter.")
 			return
@@ -68,7 +68,12 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 		}
 		etherTypes = append(etherTypes, etherType)
 	}
-	rules := h.service.ListSecurityGroupRules(projectID, app.SecurityGroupRuleFilter{
+	options, err := parsePageOptions(query)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+		return
+	}
+	page := h.service.ListSecurityGroupRulesPage(projectID, app.SecurityGroupRuleFilter{
 		IDs:               query["id"],
 		GroupIDs:          query["security_group_id"],
 		RemoteGroupIDs:    query["remote_group_id"],
@@ -81,14 +86,18 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 		EtherTypes:        etherTypes,
 		ProjectIDs:        query["project_id"],
 		TenantIDs:         query["tenant_id"],
-	})
-	items := make([]securityGroupRuleBody, len(rules))
-	for i, detail := range rules {
+	}, options)
+	items := make([]securityGroupRuleBody, len(page.Items))
+	for i, detail := range page.Items {
 		items[i] = describeStandaloneSecurityGroupRule(detail)
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Rules []securityGroupRuleBody `json:"security_group_rules"`
-	}{Rules: items})
+		Links []pageLink              `json:"security_group_rules_links,omitempty"`
+	}{
+		Rules: items,
+		Links: h.pageLinks(r, Path+"/security-group-rules", query, page.NextMarker, page.PreviousMarker),
+	})
 }
 
 func canonicalRuleEtherType(value string) string {
