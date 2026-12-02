@@ -7,9 +7,9 @@ and return `false` from its callback after extracting the volumes.
 
 SandStack first restricts results to the token's project and current filters,
 then selects records after the marker, applies the chosen ordering, skips
-the offset, and applies the limit. The default and `sort=id:asc` order are
-ascending ID; [`sort=created_at:desc`](volume-newest.md) uses creation time
-and ID descending instead. A marker must still identify an owned
+the offset, and applies the limit. The default and explicit
+[`sort=created_at:desc`](volume-newest.md) use creation time and ID descending;
+`sort=id:asc` uses ascending ID order. A marker must still identify an owned
 volume even when the offset would produce an empty page. A missing or
 foreign marker returns `404`. Skipping all available records returns
 `{"volumes":[]}` with no next link.
@@ -20,7 +20,7 @@ Cinder's next link retains the original offset and sets its marker to the
 last returned volume. The next request skips the offset again after that
 marker. Gophercloud follows the link without compensating for that skip.
 
-For example, with matching IDs `a`, `b`, and `c`, `offset=1&limit=1`
+For example, with `sort=id:asc` and matching IDs `a`, `b`, and `c`, `offset=1&limit=1`
 returns `b`. Its next link has `marker=b&offset=1&limit=1`, which skips
 `c` and returns an empty page. `AllPages` therefore returns only `b`.
 Use ordinary [marker pagination](volume.md#page-through-the-detailed-volume-list)

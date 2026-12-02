@@ -1,7 +1,8 @@
 # Select the newest available volume
 
-Set `Sort: "created_at:desc"` in Gophercloud v2.15.0 `volumes.ListOpts`
-to list newer volumes first. Combine it with `Name`, `Status: "available"`,
+Detailed volume lists show newer volumes first by default. Set
+`Sort: "created_at:desc"` in Gophercloud v2.15.0 `volumes.ListOpts`
+to request that order explicitly. Combine it with `Name`, `Status: "available"`,
 metadata or bootable filters, and `Limit: 1`. Use `EachPage` and stop after
 the first callback to select one volume, or `AllPages` to enumerate matching
 volumes in this order.
@@ -27,9 +28,10 @@ offset is reapplied after the marker on every page; it is not a one-time
 skip for an entire `AllPages` call. A full page has a next link, including
 when its successor is empty.
 
-Default ordering and explicit `sort=id:asc` remain ascending ID order.
-Only the volume detailed list adds `created_at:desc`; snapshot and backup
-lists retain their existing ordering. Ascending creation-time sort, custom
+Omitted sorting uses the same creation-time/ID descending order, while
+explicit `sort=id:asc` uses ascending ID order. Next links keep an omitted
+sort omitted. This volume default does not change the separately documented
+snapshot and backup list subsets. Ascending creation-time sort, custom
 or multiple keys, and repeated sort parameters remain outside the supported
 subset and return `400`. This scenario does not add null creation times or
 change the supported API microversion.
@@ -53,5 +55,10 @@ volume, page through results, and observe selection after attachment and
 detachment. Raw HTTP checks cover links, excluded-filter markers, offset,
 project bounds, and validation before a list failure. App tests inject equal
 creation times and nonmonotonic IDs to verify the tie-breaker and default
-ordering separately. These are source-backed checks against SandStack;
+ordering separately. API tests check omitted versus explicit order and
+the shared parser's resource boundaries. Dedicated SDK tests compare
+omitted order with reverse known creation order, explicit creation sort,
+explicit ID sort, and a project-list failure followed by a fresh retry.
+Raw HTTP tests check omitted-sort links, tuple markers excluded by filters,
+and offset reapplication in that default order. These are source-backed checks against SandStack;
 no reference Cinder deployment was run for this scenario.

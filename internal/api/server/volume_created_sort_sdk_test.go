@@ -58,7 +58,7 @@ func TestGophercloudSelectsNewestAvailableVolumeAcrossAttachmentChanges(t *testi
 	byID.Sort = "id:asc"
 	assert.Equal(t, ascending, list(f.client, byID))
 	byID.Sort = ""
-	assert.Equal(t, ascending, list(f.client, byID))
+	assert.Equal(t, baseline, list(f.client, byID))
 
 	provider := authenticate(t, f.instance)
 	compute, err := openstack.NewComputeV2(provider, gophercloud.EndpointOpts{Region: "RegionOne"})

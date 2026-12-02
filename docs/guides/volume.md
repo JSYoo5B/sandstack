@@ -98,17 +98,21 @@ dictionaries with the conversion and client limitations described there.
 ## Page through the detailed volume list
 
 Use `limit` and `marker` for forward pagination. By default, SandStack shows
-volumes in ascending ID order and accepts `sort=id:asc` to request that order
-explicitly. The marker must identify a volume visible to the token's
-project, even when the current filters exclude it. The page starts after
-that ID. An unknown or inaccessible marker returns `404`. The default
+volumes by creation time descending, with ID descending for equal-time ties.
+Set `sort=id:asc` for ascending ID order, or `sort=created_at:desc` to
+request the default tuple explicitly. The marker must identify a volume
+visible to the token's project, even when current filters exclude it.
+The page starts strictly after that volume in the selected order.
+An unknown or inaccessible marker returns `404`. The default
 and maximum page size are 1,000. A raw `limit=0` returns an empty page.
 See the [detailed volume list reference] and [Cinder pagination parameters].
+The omitted-sort default follows [Cinder default sorting].
 
 A nonempty page that fills the effective limit contains a `next` link in
 `volumes_links`, even if it holds the last matching volume. The link
 uses the last ID as its marker and carries any name, status, and sort
-parameters. If a follow-up page is empty, it has no `next` link. See the
+parameters. An omitted sort stays omitted in the link and uses the same
+default on the next request. If a follow-up page is empty, it has no `next` link. See the
 [Cinder collection links].
 
 In Gophercloud v2.15.0, set `Limit`, `Marker`, or `Sort: "id:asc"` in
@@ -560,3 +564,4 @@ OpenStack deployment.
 [sandbox reset]: reset.md
 [extend volume reference]: https://docs.openstack.org/api-ref/block-storage/v3/#extend-a-volume-size
 [Cinder extension completion]: https://github.com/openstack/cinder/blob/master/cinder/volume/manager.py#L2751-L2784
+[Cinder default sorting]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/common.py#L141-L187

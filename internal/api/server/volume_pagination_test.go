@@ -33,7 +33,14 @@ func TestGophercloudPaginatesDetailedVolumes(t *testing.T) {
 	want := []volumes.Volume{fixture[0], fixture[2], fixture[3], fixture[4]}
 	assert.Equal(t, want, list(opts))
 	opts.Sort = ""
-	assert.Equal(t, want, list(opts), "fixture default order is ID ascending")
+	newest := slices.Clone(want)
+	slices.SortFunc(newest, func(a, b volumes.Volume) int {
+		if order := b.CreatedAt.Compare(a.CreatedAt); order != 0 {
+			return order
+		}
+		return strings.Compare(b.ID, a.ID)
+	})
+	assert.Equal(t, newest, list(opts), "omitted sort uses descending creation time and ID")
 	opts.Sort = "id:asc"
 	opts.Marker = fixture[1].ID
 	assert.Equal(t, want[1:], list(opts), "a marker can be an existing volume excluded by filters")

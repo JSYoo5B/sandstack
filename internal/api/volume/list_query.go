@@ -23,6 +23,9 @@ type detailListOptions struct {
 
 func parseDetailListQuery(query url.Values, resource string) (detailListOptions, error) {
 	options := detailListOptions{limit: maxDetailPageLimit}
+	if resource == "volume" {
+		options.sort = app.SortCreatedAtDescending
+	}
 	for field, values := range query {
 		if field == "metadata" && resource == "volume" {
 			options.filter.Metadata = parseVolumeMetadataFilter(values[len(values)-1])
@@ -62,7 +65,9 @@ func parseDetailListQuery(query url.Values, resource string) (detailListOptions,
 		case "sort":
 			if resource == "volume" && values[0] == "created_at:desc" {
 				options.sort = app.SortCreatedAtDescending
-			} else if values[0] != "id:asc" {
+			} else if values[0] == "id:asc" {
+				options.sort = app.SortIDAscending
+			} else {
 				if resource == "volume" {
 					return detailListOptions{}, errors.New("the volume list supports only sort=id:asc or sort=created_at:desc")
 				}
