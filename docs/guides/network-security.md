@@ -57,6 +57,10 @@ Use `groups.Delete` to remove a custom group and its rules. It returns
 Deleting the project's default group with the project token returns
 `409`. See the [Neutron group name tests] and [Neutron group deletion].
 
+Group and rule deletion require an empty request body. A nonempty JSON
+body or whitespace returns `400 HTTPBadRequest` and leaves the group and
+its rules unchanged. See [Delete request bodies](network.md#delete-request-bodies).
+
 ## Update a security group
 
 Use `groups.Update` with `groups.UpdateOpts` to change a group's name,

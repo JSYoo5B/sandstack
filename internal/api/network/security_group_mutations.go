@@ -60,6 +60,10 @@ func (h handler) updateSecurityGroup(w http.ResponseWriter, r *http.Request, pro
 }
 
 func (h handler) deleteSecurityGroup(w http.ResponseWriter, r *http.Request, projectID string) {
+	if !requireEmptyDeleteBody(w, r) {
+		return
+	}
+
 	err := h.service.DeleteSecurityGroup(projectID, pathParam(r, "groupID"))
 	switch {
 	case errors.Is(err, app.ErrSecurityGroupNotFound):

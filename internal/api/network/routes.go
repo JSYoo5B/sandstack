@@ -164,7 +164,7 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 func requireEmptyDeleteBody(w http.ResponseWriter, r *http.Request) bool {
 	var firstByte [1]byte
 	if _, err := io.ReadFull(r.Body, firstByte[:]); err != io.EOF {
-		writeError(w, http.StatusBadRequest, "BadRequest", "Deletion requires an empty request body.")
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", "Request body is not supported in DELETE.")
 		return false
 	}
 	return true

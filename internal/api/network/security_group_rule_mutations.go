@@ -45,6 +45,10 @@ func (h handler) createSecurityGroupRule(w http.ResponseWriter, r *http.Request,
 }
 
 func (h handler) deleteSecurityGroupRule(w http.ResponseWriter, r *http.Request, projectID string) {
+	if !requireEmptyDeleteBody(w, r) {
+		return
+	}
+
 	err := h.service.DeleteSecurityGroupRule(projectID, pathParam(r, "ruleID"))
 	switch {
 	case errors.Is(err, app.ErrSecurityGroupRuleNotFound):

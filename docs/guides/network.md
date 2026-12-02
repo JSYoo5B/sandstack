@@ -34,6 +34,22 @@ ownership checks apply to the same resource. See [URI equivalence],
 [Neutron network mutation controller]. The [Neutron network attributes]
 define the JSON name and administrative state fields.
 
+## Delete request bodies
+
+Standard resource `DELETE` requests require an empty body. A nonempty
+body, including `{}` or whitespace, returns `400` without deleting the
+resource. The response uses this Neutron error shape:
+
+```json
+{"NeutronError":{"type":"HTTPBadRequest","message":"Request body is not supported in DELETE.","detail":""}}
+```
+
+Empty-body requests retain their normal resource and ownership checks.
+See the [Neutron DELETE body validation],
+[Neutron DELETE body validation in WSGI], and [Neutron DELETE error serialization].
+Tag endpoints retain the sandbox's separately documented
+[request-body restriction](network-tags.md#manage-tags-on-a-resource).
+
 ## Discover the default security group
 
 See [Discover the default security group](network-security.md#discover-the-default-security-group).
@@ -293,6 +309,17 @@ stale-detail, and one-shot detail controls. These checks follow Neutron
 upstream commits when added. They run against SandStack without a
 reference OpenStack deployment.
 
+DELETE-body regressions send JSON and whitespace to security group,
+security group rule, and network endpoints. They check the exact error
+response, unchanged SDK resource views, and successful empty-body
+deletion afterwards. These checks follow Neutron
+`0ad890364c4c5d718332c53acf79240f41d1b440`, verified as the latest upstream
+commit when added. They run against SandStack without a reference
+OpenStack deployment.
+
+[Neutron DELETE body validation]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/pecan_wsgi/controllers/resource.py#L76-L85
+[Neutron DELETE body validation in WSGI]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/v2/base.py#L566-L570
+[Neutron DELETE error serialization]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/api_common.py#L524-L536
 [URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
 [URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
 [Neutron network read controller]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/api/v2/base.py#L379-L400
