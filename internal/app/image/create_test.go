@@ -54,7 +54,7 @@ func TestCreatedImageRecordsPageAndResetIndependentlyOfSeedData(t *testing.T) {
 	page, err = service.ListPage(seed.ProjectID, app.PageOptions{Marker: &second.ID, Limit: 2})
 	require.NoError(t, err)
 	assert.Equal(t, app.ImagePage{Images: []domain.Image{first, baseline}, NextMarker: seed.ID}, page)
-	filter := app.ListFilter{Name: &first.Name}
+	filter := app.ListFilter{Names: map[string]struct{}{first.Name: {}}}
 	page, err = service.ListPage(seed.ProjectID, app.PageOptions{Filter: filter, Marker: &second.ID, Limit: 2})
 	require.NoError(t, err)
 	assert.Equal(t, app.ImagePage{Images: []domain.Image{first}}, page)

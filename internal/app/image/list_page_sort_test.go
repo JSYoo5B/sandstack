@@ -47,7 +47,7 @@ func TestOldestImagePagesUseAscendingCreationTimeAndIDTies(t *testing.T) {
 
 	selected := "selected"
 	options := app.PageOptions{
-		Filter: app.ListFilter{Name: &selected}, Marker: &older.ID,
+		Filter: app.ListFilter{Names: map[string]struct{}{selected: {}}}, Marker: &older.ID,
 		Sort: app.SortCreatedAtAscending, Limit: 1,
 	}
 	page, err = service.ListPage(seed.ProjectID, options)

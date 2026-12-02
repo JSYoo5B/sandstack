@@ -12,7 +12,7 @@ type ListFilter struct {
 	IDs              map[string]struct{}
 	ContainerFormats map[string]struct{}
 	DiskFormats      map[string]struct{}
-	Name             *string
+	Names            map[string]struct{}
 	Owner            *string
 	Protected        *bool
 	SizeMin          *big.Int
@@ -44,7 +44,12 @@ func (f ListFilter) matches(image domain.Image) bool {
 	if f.Hidden != image.Hidden {
 		return false
 	}
-	if (f.Name != nil && *f.Name != image.Name) || (f.Status != nil && *f.Status != image.Status()) {
+	if f.Names != nil {
+		if _, match := f.Names[image.Name]; !match {
+			return false
+		}
+	}
+	if f.Status != nil && *f.Status != image.Status() {
 		return false
 	}
 	if f.Owner != nil && *f.Owner != image.ProjectID {

@@ -149,6 +149,11 @@ active. The list reflects status changes immediately after deactivation or
 reactivation. See the [Glance list reference], [Glance image list filters],
 and [Gophercloud image list options].
 
+Use [name alternatives](image-name-filter.md) with an `in:` expression to
+select several exact names, including quoted names containing commas.
+Repeated `name` parameters use the last raw value and retain it once in
+page links.
+
 Pass `Tags` in `images.ListOpts` to require tags. Gophercloud sends each
 entry as a separate `tag` query value. For example, `?tag=ready&tag=approved`
 requires both tags. SandStack trims surrounding whitespace on each query
@@ -167,9 +172,9 @@ The response includes `images`, a `first` link that preserves the filters,
 including repeated tag values, and a `schema` link. Glance builds its
 links from one value per query key, so SandStack keeps more tag values
 than Glance does. A query with no matches returns `images: []`. SandStack
-accepts one value each for `name`, `status`, `visibility`, and
+accepts one value each for `status`, `visibility`, and
 `member_status`. Repeating any of these keys, using an unsupported query
-key, or using a name or status comparison operator other than `eq:`
+key, or using a status comparison operator other than `eq:`
 returns `400`. See the [Glance image list serializer].
 
 ### Filter images by byte size

@@ -15,7 +15,7 @@ func TestImageListPageResolvesMarkerBeforeFilters(t *testing.T) {
 	seed := domain.Image{ID: "image", ProjectID: "owner", Name: "fixture", Tags: []string{"test"}}
 	service := app.New(seed, time.Now, "", nil)
 	active := "active"
-	filter := app.ListFilter{Name: &seed.Name, Status: &active, Tags: []string{"test"}}
+	filter := app.ListFilter{Names: map[string]struct{}{seed.Name: {}}, Status: &active, Tags: []string{"test"}}
 	empty := app.ImagePage{Images: []domain.Image{}}
 
 	page, err := service.ListPage(seed.ProjectID, app.PageOptions{Filter: filter, Limit: 1})

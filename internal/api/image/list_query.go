@@ -33,6 +33,17 @@ type imageListOptions struct {
 func parseImageListQuery(query url.Values) (imageListOptions, error) {
 	options := imageListOptions{limit: defaultImagePageLimit}
 	for field, values := range query {
+		if field == "name" {
+			if len(values) == 0 {
+				return imageListOptions{}, errors.New("image name filter requires a value")
+			}
+			names, err := parseImageStringFilter(values[len(values)-1])
+			if err != nil {
+				return imageListOptions{}, err
+			}
+			options.filter.Names = names
+			continue
+		}
 		if field == "os_distro" || field == "os_version" {
 			if len(values) == 0 {
 				return imageListOptions{}, errors.New("image OS annotation filters require a value")
@@ -167,8 +178,6 @@ func parseImageListQuery(query url.Values) (imageListOptions, error) {
 			value = threshold
 		}
 		switch field {
-		case "name":
-			options.filter.Name = &value
 		case "status":
 			options.filter.Status = &value
 		default:

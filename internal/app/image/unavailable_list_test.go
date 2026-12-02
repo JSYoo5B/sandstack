@@ -111,7 +111,7 @@ func TestImageListFailureCancellationResetAndEmptyLists(t *testing.T) {
 		limit  int
 	}{
 		{app.ListFilter{}, 0},
-		{app.ListFilter{Name: &missingName}, -1},
+		{app.ListFilter{Names: map[string]struct{}{missingName: {}}}, -1},
 	} {
 		service.SetUnavailableList(seed.ProjectID, true)
 		_, err := service.GetListPage(seed.ProjectID, app.PageOptions{Filter: test.filter, Limit: test.limit})

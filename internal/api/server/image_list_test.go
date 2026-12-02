@@ -88,6 +88,7 @@ func TestImageListFiltersWire(t *testing.T) {
 		{name: "unfiltered", query: url.Values{}, match: true},
 		{name: "plain equality", query: url.Values{"name": {"fixture-image"}, "status": {"active"}}, match: true},
 		{name: "explicit equality", query: url.Values{"name": {"eq:fixture-image"}, "status": {"eq:active"}}, match: true},
+		{name: "name membership", query: url.Values{"name": {"in:fixture-image,other"}}, match: true},
 		{name: "wrong case", query: url.Values{"name": {"FIXTURE-IMAGE"}}},
 		{name: "partial name", query: url.Values{"name": {"fixture"}}},
 		{name: "unknown scalar status", query: url.Values{"status": {"unmodeled"}}},
@@ -130,9 +131,7 @@ func TestImageListFiltersWire(t *testing.T) {
 	require.Equal(t, http.StatusUnauthorized, status, "%s", body)
 	assert.Equal(t, "Keystone", headers.Get("WWW-Authenticate"))
 	for _, rejected := range []string{
-		"name=fixture-image&name=fixture-image",
 		"status=active&status=deactivated",
-		"name=in%3Afixture-image%2Cother",
 		"status=banana%3Aactive",
 		"name=%zz",
 		"unknown_filter=another-project",
