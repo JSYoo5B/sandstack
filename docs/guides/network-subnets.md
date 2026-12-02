@@ -32,6 +32,35 @@ Network reads include the IDs of their subnets. Deleting a subnet removes
 its ID from the network. Deleting a network with no ports also deletes its subnets.
 A sandbox reset clears created subnets.
 
+### Describe a subnet
+
+Set `subnets.CreateOpts.Description` in Gophercloud v2.15.0 to annotate a
+subnet. Create, detail, update, and list responses include `description`,
+defaulting to an empty string. Use a `subnets.UpdateOpts.Description`
+pointer to replace it, an empty string to clear it, and nil to preserve it.
+
+Descriptions preserve whitespace, line breaks, and literal percent and
+plus characters, with a limit of 255 Unicode code points. Null, non-string
+values, and longer strings return `400 HTTPBadRequest` in the
+`NeutronError` wrapper. Rejected requests preserve the subnet, its network,
+and allocated ports. See the [Neutron description attribute], [Neutron
+description validator], and [Neutron description validation].
+
+Use `subnets.ListOpts.Description` for exact filtering. Repeated raw
+`description` values match any of them and combine with the other filter
+keys. Raw `description=` selects empty descriptions, following Neutron
+with `empty-string-filtering` enabled. SandStack supports this subset
+without advertising the entire extension. Pagination retains the filters.
+See the [Neutron description filter] and [Neutron description query parsing].
+
+This scenario follows Neutron
+`0ad890364c4c5d718332c53acf79240f41d1b440` and neutron-lib
+`e41f4032161fb41dcef9c751c015592ebe769734`, verified as the latest
+default-branch commits. See the [Neutron standard subnet attributes] and
+[Neutron description response]. The full `standard-attr-description`
+extension remains unadvertised while other resources have incomplete
+description filtering and validation. See [extension discovery](network-extensions.md).
+
 ### Choose an IPv4 subnet gateway
 
 Set `gateway_ip` at creation to choose the subnet gateway. Omitting it
@@ -109,7 +138,8 @@ its previous configuration. See the [Neutron gateway update].
 ### Filter the subnet list
 
 `GET /network/v2.0/subnets` lists subnets in the token's project and the
-subnet of the external network. Filter by `id`, `name`, `network_id`,
+subnet of the external network. Filter by `id`, `name`, `description`,
+`network_id`,
 `cidr`, `gateway_ip`, or `enable_dhcp`. A
 repeated key matches any of its values. Different keys must all match,
 and an omitted key leaves that field unrestricted. Supply CIDRs as an
@@ -162,11 +192,13 @@ See the [Gophercloud subnet options] and [Gophercloud subnet page links].
 ### Update subnet metadata
 
 Send `PUT /network/v2.0/subnets/{subnet_id}` with a `subnet` object to
-update `name`, `enable_dhcp`, `dns_nameservers`, `host_routes`, `gateway_ip`,
-or `allocation_pools` on a subnet owned by the token's project. A
-successful request returns `200` with the updated subnet. Omitted fields keep their values. Use an empty
-string to clear the name or `false` to disable the DHCP flag. Pass `Name` and
-`EnableDHCP` pointers in `subnets.UpdateOpts` to `subnets.Update`.
+update `name`, `description`, `enable_dhcp`, `dns_nameservers`,
+`host_routes`, `gateway_ip`, or `allocation_pools` on a subnet owned by
+the token's project. A successful request returns `200` with the updated
+subnet. Omitted fields keep their values. Use an empty string to clear
+the name or description, or `false` to disable the DHCP flag. Pass `Name`,
+`Description`, and `EnableDHCP` pointers in `subnets.UpdateOpts` to
+`subnets.Update`.
 See the [subnet update reference].
 
 To replace the DNS nameservers, pass a pointer to the new slice in
@@ -219,6 +251,15 @@ allocate ports on the external network, and a port request for it returns
 [Neutron update authorization], and [Neutron delete authorization].
 
 ## Verification
+
+Description tests exercise Gophercloud create, read, update, clearing, and
+filtered lists while preserving gateway, allocation pools, DNS, routes,
+DHCP, tags, and allocated ports. Raw HTTP checks cover the default field,
+Unicode limits, rejected-request preservation, literal and repeated
+filters, pagination, and external-subnet permissions. Parent-network
+detail failures remain pending across subnet operations. These
+source-backed checks run against SandStack without a reference OpenStack
+deployment.
 
 Run `go test ./...` to check subnet lifecycle, filters, allocation pools,
 and gateway changes through Gophercloud. The raw HTTP tests use the
@@ -281,3 +322,11 @@ reference OpenStack deployment.
 [Neutron DNS nameserver default]: https://docs.openstack.org/neutron/2026.1/configuration/neutron.html#DEFAULT.max_dns_nameservers
 [Gophercloud subnet options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/subnets/requests.go
 [Neutron IP allocation validation]: https://github.com/openstack/neutron/blob/master/neutron/ipam/drivers/neutrondb_ipam/driver.py#L125-L141
+
+[Neutron description attribute]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/standardattrdescription.py#L22-L27
+[Neutron description validator]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/validators/__init__.py#L318-L337
+[Neutron description validation]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/attributes.py#L208-L237
+[Neutron description filter]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_query.py#L212-L250
+[Neutron description query parsing]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/api_common.py#L77-L145
+[Neutron standard subnet attributes]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/models_v2.py#L198-L261
+[Neutron description response]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/standardattrdescription_db.py#L19-L29

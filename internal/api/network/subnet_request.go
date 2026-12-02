@@ -19,6 +19,7 @@ var errNameserverLimit = errors.New("the number of DNS nameservers exceeds the l
 type createSubnetParams struct {
 	networkID       string
 	name            string
+	description     string
 	cidr            string
 	ipVersion       int
 	enableDHCP      bool
@@ -42,6 +43,13 @@ func parseCreateSubnet(data []byte) (createSubnetParams, error) {
 			target = &params.networkID
 		case "name":
 			target = &params.name
+		case "description":
+			description, err := parseDescription(value)
+			if err != nil {
+				return createSubnetParams{}, err
+			}
+			params.description = *description
+			continue
 		case "cidr":
 			target = &params.cidr
 		case "ip_version":
@@ -120,6 +128,13 @@ func parseUpdateSubnet(data []byte) (app.SubnetUpdate, error) {
 		switch field {
 		case "name":
 			target = &changes.Name
+		case "description":
+			description, err := parseDescription(value)
+			if err != nil {
+				return app.SubnetUpdate{}, err
+			}
+			changes.Description = description
+			continue
 		case "enable_dhcp":
 			target = &changes.EnableDHCP
 		case "gateway_ip":

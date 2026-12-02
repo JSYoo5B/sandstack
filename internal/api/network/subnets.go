@@ -14,6 +14,7 @@ import (
 type subnetBody struct {
 	ID              string           `json:"id"`
 	Name            string           `json:"name"`
+	Description     string           `json:"description"`
 	NetworkID       string           `json:"network_id"`
 	ProjectID       string           `json:"project_id"`
 	TenantID        string           `json:"tenant_id"`
@@ -62,6 +63,7 @@ func describeSubnet(subnet domain.Subnet) subnetBody {
 	return subnetBody{
 		ID:              subnet.ID,
 		Name:            subnet.Name,
+		Description:     subnet.Description,
 		NetworkID:       subnet.NetworkID,
 		ProjectID:       subnet.ProjectID,
 		TenantID:        subnet.ProjectID,
@@ -102,6 +104,7 @@ func (h handler) createSubnet(w http.ResponseWriter, r *http.Request, projectID 
 
 	subnet, err := h.service.CreateSubnet(projectID, params.networkID, app.SubnetCreate{
 		Name:            params.name,
+		Description:     params.description,
 		CIDR:            prefix,
 		EnableDHCP:      params.enableDHCP,
 		Gateway:         params.gateway,
@@ -184,6 +187,9 @@ func (h handler) updateSubnet(w http.ResponseWriter, r *http.Request, projectID 
 }
 
 func writeSubnetRequestError(w http.ResponseWriter, err error) {
+	if writeDescriptionError(w, err) {
+		return
+	}
 	switch {
 	case errors.Is(err, errInvalidNameservers), errors.Is(err, errInvalidHostRoutes),
 		errors.Is(err, errInvalidSubnetPoolRequest):

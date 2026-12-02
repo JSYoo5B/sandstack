@@ -7,6 +7,7 @@ type Subnet struct {
 	NetworkID       string
 	ProjectID       string
 	Name            string
+	Description     string
 	CIDR            netip.Prefix
 	EnableDHCP      bool
 	DNSNameservers  []netip.Addr

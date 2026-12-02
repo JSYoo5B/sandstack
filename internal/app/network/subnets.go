@@ -19,9 +19,10 @@ var (
 )
 
 type SubnetCreate struct {
-	Name       string
-	CIDR       netip.Prefix
-	EnableDHCP bool
+	Name        string
+	Description string
+	CIDR        netip.Prefix
+	EnableDHCP  bool
 	// A nil Gateway selects the default. A pointer to an invalid address omits the gateway.
 	Gateway         *netip.Addr
 	DNSNameservers  []netip.Addr
@@ -65,6 +66,7 @@ func (s *Service) CreateSubnet(projectID, networkID string, options SubnetCreate
 		NetworkID:       networkID,
 		ProjectID:       network.ProjectID,
 		Name:            options.Name,
+		Description:     options.Description,
 		CIDR:            prefix,
 		EnableDHCP:      options.EnableDHCP,
 		DNSNameservers:  slices.Clone(options.DNSNameservers),
@@ -115,6 +117,7 @@ func (s *Service) ownedSubnet(projectID, subnetID string) (domain.Subnet, error)
 
 type SubnetUpdate struct {
 	Name            *string
+	Description     *string
 	EnableDHCP      *bool
 	Gateway         *netip.Addr
 	AllocationPools []domain.AllocationPool
@@ -153,6 +156,9 @@ func (s *Service) UpdateSubnet(projectID, subnetID string, changes SubnetUpdate)
 	if changes.Name != nil {
 		subnet.Name = *changes.Name
 	}
+	if changes.Description != nil {
+		subnet.Description = *changes.Description
+	}
 	if changes.EnableDHCP != nil {
 		subnet.EnableDHCP = *changes.EnableDHCP
 	}
@@ -167,13 +173,14 @@ func (s *Service) UpdateSubnet(projectID, subnetID string, changes SubnetUpdate)
 }
 
 type SubnetListFilter struct {
-	IDs        []string
-	Names      []string
-	NetworkIDs []string
-	CIDRs      []netip.Prefix
-	GatewayIPs []string
-	DHCPStates []bool
-	Tags       TagFilter
+	IDs          []string
+	Names        []string
+	Descriptions []string
+	NetworkIDs   []string
+	CIDRs        []netip.Prefix
+	GatewayIPs   []string
+	DHCPStates   []bool
+	Tags         TagFilter
 }
 
 func (f SubnetListFilter) matches(subnet domain.Subnet) bool {
@@ -181,6 +188,7 @@ func (f SubnetListFilter) matches(subnet domain.Subnet) bool {
 		(subnet.Gateway.IsValid() && slices.Contains(f.GatewayIPs, subnet.Gateway.String()))
 	return (len(f.IDs) == 0 || slices.Contains(f.IDs, subnet.ID)) &&
 		(len(f.Names) == 0 || slices.Contains(f.Names, subnet.Name)) &&
+		(len(f.Descriptions) == 0 || slices.Contains(f.Descriptions, subnet.Description)) &&
 		(len(f.NetworkIDs) == 0 || slices.Contains(f.NetworkIDs, subnet.NetworkID)) &&
 		(len(f.CIDRs) == 0 || slices.Contains(f.CIDRs, subnet.CIDR)) &&
 		gatewayMatches &&
