@@ -196,6 +196,8 @@ func (s *Service) DeleteFloatingIP(projectID, floatingIPID string) error {
 type FloatingIPListFilter struct {
 	IDs               []string
 	Descriptions      []string
+	ProjectIDs        []string
+	TenantIDs         []string
 	NetworkIDs        []string
 	PortIDs           []string
 	RouterIDs         []string
@@ -208,6 +210,8 @@ type FloatingIPListFilter struct {
 func (f FloatingIPListFilter) matches(floatingIP domain.FloatingIP) bool {
 	return (len(f.IDs) == 0 || slices.Contains(f.IDs, floatingIP.ID)) &&
 		(len(f.Descriptions) == 0 || slices.Contains(f.Descriptions, floatingIP.Description)) &&
+		(len(f.ProjectIDs) == 0 || slices.Contains(f.ProjectIDs, floatingIP.ProjectID)) &&
+		(len(f.TenantIDs) == 0 || slices.Contains(f.TenantIDs, floatingIP.ProjectID)) &&
 		(len(f.NetworkIDs) == 0 || slices.Contains(f.NetworkIDs, floatingIP.FloatingNetworkID)) &&
 		(len(f.PortIDs) == 0 || (floatingIP.PortID != "" && slices.Contains(f.PortIDs, floatingIP.PortID))) &&
 		(len(f.RouterIDs) == 0 || (floatingIP.RouterID != "" && slices.Contains(f.RouterIDs, floatingIP.RouterID))) &&

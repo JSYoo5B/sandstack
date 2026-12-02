@@ -168,8 +168,12 @@ func TestNeutronFloatingIPDescriptionFiltersAndAccess(t *testing.T) {
 	for _, key := range []string{"project_id", "tenant_id"} {
 		status, _, body := request(t, instance, http.MethodGet,
 			floatingIPsPath+"?description="+url.QueryEscape(literal)+"&"+key+"="+first.ProjectID, "", auth)
-		require.Equal(t, http.StatusBadRequest, status, "%s", body)
-		assertPortNeutronError(t, body, "BadRequest")
+		require.Equal(t, http.StatusOK, status, "%s", body)
+		var listed struct {
+			FloatingIPs []floatingips.FloatingIP `json:"floatingips"`
+		}
+		require.NoError(t, json.Unmarshal(body, &listed))
+		assert.Equal(t, []floatingips.FloatingIP{*first}, listed.FloatingIPs)
 	}
 }
 

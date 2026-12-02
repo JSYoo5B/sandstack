@@ -202,6 +202,8 @@ func (h handler) listFloatingIPs(w http.ResponseWriter, r *http.Request, project
 	filter := app.FloatingIPListFilter{
 		IDs:               query["id"],
 		Descriptions:      query["description"],
+		ProjectIDs:        query["project_id"],
+		TenantIDs:         query["tenant_id"],
 		NetworkIDs:        query["floating_network_id"],
 		PortIDs:           query["port_id"],
 		RouterIDs:         query["router_id"],
@@ -212,7 +214,8 @@ func (h handler) listFloatingIPs(w http.ResponseWriter, r *http.Request, project
 	}
 	for field := range query {
 		switch field {
-		case "id", "description", "floating_network_id", "port_id", "router_id", "status", "fixed_ip_address",
+		case "id", "description", "project_id", "tenant_id", "floating_network_id", "port_id", "router_id",
+			"status", "fixed_ip_address",
 			"floating_ip_address", "limit", "marker", "page_reverse", "tags", "tags-any", "not-tags", "not-tags-any":
 		default:
 			writeError(w, http.StatusBadRequest, "BadRequest",

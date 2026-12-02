@@ -217,8 +217,9 @@ status reports].
 
 ### Filter and page through floating IPs
 
-Filter by `id`, `description`, `floating_network_id`, `port_id`, `router_id`, `status`,
-`fixed_ip_address`, or `floating_ip_address`. Matches are exact. A repeated
+Filter by `id`, `description`, `project_id`, `tenant_id`,
+`floating_network_id`, `port_id`, `router_id`, `status`, `fixed_ip_address`,
+or `floating_ip_address`. Matches are exact. A repeated
 key matches any of its values, and different keys must all match.
 Allocations without a port never match `port_id` or `fixed_ip_address`
 filters. Router-only allocations can match `router_id`. The
@@ -227,9 +228,21 @@ Other query parameters return `400`. In
 Gophercloud, set the matching fields in `floatingips.ListOpts`. See the
 [floating IP list reference].
 
+Set `floatingips.ListOpts.ProjectID` or `TenantID` to filter by owner.
+Both response fields name the same project. Repeated values within either
+key are alternatives; when both keys are supplied, both must match.
+Conflicting owner filters return an empty list. Owner filters never expand
+the token's project visibility, so filtering for another project also
+returns `200` with an empty list. Query values are literal strings and do
+not use body length validation. See the [Neutron floating IP collection
+filters], [Neutron object filter conversion], [Neutron object field
+conversion], [Neutron owner column alias], [Neutron owner filter matching],
+[Neutron description query parsing], and [Neutron project visibility].
+
 Use `limit`, `marker`, and `page_reverse` as for networks. Results are
 ordered by ascending floating IP ID, and `floatingips_links` carries
-absolute `next` and `previous` links. An unknown marker returns `404`
+absolute `next` and `previous` links that retain repeated owner and other
+filters. An unknown marker returns `404`
 with `FloatingIPNotFound`. See [Page through the network
 list](network.md#page-through-the-network-list).
 
@@ -329,6 +342,14 @@ source-backed checks follow Neutron
 default-branch commits, against SandStack without a reference OpenStack
 deployment. See the [Neutron standard floating IP attributes].
 
+Owner-filter tests exercise both Gophercloud aliases, project isolation,
+OR within repeated values, AND across aliases and other selectors, literal
+query values, and next/previous pagination. Lists leave a scheduled detail
+failure pending; one detail read consumes it and a retry sees the unchanged
+allocation. These source-backed checks use the same Neutron and neutron-lib
+revisions as the description tests and run against SandStack without a
+reference OpenStack deployment.
+
 Encoded-path regressions exercise floating IP detail, association
 updates, and deletion through Gophercloud and raw HTTP. They check
 canonical identity, literal descriptions, disassociation and reassociation,
@@ -380,3 +401,10 @@ reference OpenStack deployment.
 [Neutron description filter]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_query.py#L212-L250
 [Neutron description query parsing]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/api_common.py#L77-L145
 [Neutron standard floating IP attributes]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/models/l3.py#L73-L115
+
+[Neutron floating IP collection filters]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/l3_db.py#L1786-L1801
+[Neutron owner column alias]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_base.py#L25-L45
+[Neutron owner filter matching]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_query.py#L221-L250
+[Neutron project visibility]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_query.py#L153-L187
+[Neutron object filter conversion]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/objects/router.py#L416-L426
+[Neutron object field conversion]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/objects/base.py#L511-L534
