@@ -39,6 +39,10 @@ type Image struct {
 	Properties      map[string]string
 }
 
+func (i Image) HasKnownSize() bool {
+	return i.Checksum != "" || i.Staged
+}
+
 func (i Image) Status() string {
 	if i.Staged {
 		return "uploading"

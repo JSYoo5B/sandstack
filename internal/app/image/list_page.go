@@ -2,6 +2,7 @@ package image
 
 import (
 	"cmp"
+	"math/big"
 	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/image"
@@ -14,6 +15,8 @@ type ListFilter struct {
 	Name             *string
 	Owner            *string
 	Protected        *bool
+	SizeMin          *big.Int
+	SizeMax          *big.Int
 	Status           *string
 	Tags             []string
 	Visibility       *string
@@ -48,6 +51,16 @@ func (f ListFilter) matches(image domain.Image) bool {
 	}
 	if f.Protected != nil && *f.Protected != image.Protected {
 		return false
+	}
+	if f.SizeMin != nil || f.SizeMax != nil {
+		if !image.HasKnownSize() {
+			return false
+		}
+		size := big.NewInt(image.Size)
+		if (f.SizeMin != nil && size.Cmp(f.SizeMin) < 0) ||
+			(f.SizeMax != nil && size.Cmp(f.SizeMax) > 0) {
+			return false
+		}
 	}
 	for _, tag := range f.Tags {
 		if _, found := slices.BinarySearch(image.Tags, tag); !found {

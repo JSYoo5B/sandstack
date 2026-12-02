@@ -69,6 +69,21 @@ func parseImageListQuery(query url.Values) (imageListOptions, error) {
 			options.filter.Protected = &protected
 			continue
 		}
+		if field == "size_min" || field == "size_max" {
+			if len(values) == 0 {
+				return imageListOptions{}, errImageSizeFilter
+			}
+			bound, err := parseImageSizeFilter(values[len(values)-1])
+			if err != nil {
+				return imageListOptions{}, err
+			}
+			if field == "size_min" {
+				options.filter.SizeMin = bound
+			} else {
+				options.filter.SizeMax = bound
+			}
+			continue
+		}
 		if field == "tag" {
 			for _, value := range values {
 				options.filter.Tags = append(options.filter.Tags, strings.TrimSpace(value))

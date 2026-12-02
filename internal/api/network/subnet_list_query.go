@@ -7,6 +7,7 @@ import (
 	"net/url"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/integers"
 )
 
 var errSubnetListCIDR = errors.New("the subnet list CIDR filter requires an address with a prefix length")
@@ -41,7 +42,7 @@ func parseSubnetListQuery(query url.Values) (app.SubnetListFilter, error) {
 		Tags:         parseTagFilter(query),
 	}
 	for _, value := range query["ip_version"] {
-		version, ok := parseIntegerFilter(value)
+		version, ok := integers.Parse(value)
 		if !ok {
 			return app.SubnetListFilter{}, subnetIPVersionFilterError{value: value}
 		}

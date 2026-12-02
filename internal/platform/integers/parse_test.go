@@ -1,10 +1,12 @@
-package network
+package integers_test
 
 import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/JSYoo5B/sandstack/internal/platform/integers"
 )
 
 func TestParseIntegerFilterUsesDecimalQueryGrammar(t *testing.T) {
@@ -19,7 +21,7 @@ func TestParseIntegerFilterUsesDecimalQueryGrammar(t *testing.T) {
 		{"123456789012345678901234567890", "123456789012345678901234567890"},
 	} {
 		t.Run(test.input, func(t *testing.T) {
-			converted, ok := parseIntegerFilter(test.input)
+			converted, ok := integers.Parse(test.input)
 
 			require.True(t, ok)
 			assert.Equal(t, test.want, converted)
@@ -33,7 +35,7 @@ func TestParseIntegerFilterRejectsMalformedValues(t *testing.T) {
 		"4e0", "four", "²", "Ⅳ", "\x1c4", "4\u200b", "＋4", "-", "+",
 	} {
 		t.Run(input, func(t *testing.T) {
-			_, ok := parseIntegerFilter(input)
+			_, ok := integers.Parse(input)
 
 			assert.False(t, ok)
 		})

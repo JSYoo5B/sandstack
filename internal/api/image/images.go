@@ -100,9 +100,8 @@ func describeImage(image domain.Image) imageBody {
 	}
 	if image.Checksum != "" {
 		body.Checksum = &image.Checksum
-		body.Size = &image.Size
 	}
-	if image.Staged {
+	if image.HasKnownSize() {
 		body.Size = &image.Size
 	}
 	if image.HashAlgo != "" {

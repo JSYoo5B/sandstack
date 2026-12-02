@@ -1,4 +1,4 @@
-package network
+package integers
 
 import (
 	"math/big"
@@ -6,10 +6,11 @@ import (
 	"unicode"
 )
 
-// parseIntegerFilter follows Python int's decimal string grammar. A canonical
+// Parse follows Python int's decimal string grammar. A canonical
 // decimal string preserves converted values without a machine-integer bound.
 // https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/converters.py#L61-L76
-func parseIntegerFilter(value string) (string, bool) {
+// https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/db/sqlalchemy/api.py#L521-L540
+func Parse(value string) (string, bool) {
 	text := strings.TrimSpace(value)
 	if text == "" {
 		return "", false

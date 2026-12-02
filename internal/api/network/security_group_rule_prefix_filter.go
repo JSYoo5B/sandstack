@@ -5,6 +5,8 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
+
+	"github.com/JSYoo5B/sandstack/internal/platform/integers"
 )
 
 // parseRemoteIPFilter supports unzoned IP addresses and numeric CIDR lengths.
@@ -27,7 +29,7 @@ func parseRemoteIPFilter(value string) (netip.Prefix, *neutronError) {
 	}
 	length := address.BitLen()
 	if hasLength {
-		converted, ok := parseIntegerFilter(lengthText)
+		converted, ok := integers.Parse(lengthText)
 		if !ok {
 			return netip.Prefix{}, invalid
 		}

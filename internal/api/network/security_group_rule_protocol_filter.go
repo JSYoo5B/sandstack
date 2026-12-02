@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/JSYoo5B/sandstack/internal/platform/integers"
 )
 
 // The order follows Neutron's supported-protocol tuple in its error response.
@@ -29,7 +31,7 @@ func parseRuleProtocolFilter(value string) (string, *neutronError) {
 			value, strings.Join(ruleProtocolFilterNames, "', '"),
 		),
 	}
-	if converted, ok := parseIntegerFilter(value); ok {
+	if converted, ok := integers.Parse(value); ok {
 		number, err := strconv.Atoi(converted)
 		if err == nil && number >= 0 && number <= 255 {
 			return value, nil

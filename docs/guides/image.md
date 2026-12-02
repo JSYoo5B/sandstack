@@ -157,6 +157,14 @@ accepts one value each for `name`, `status`, `visibility`, and
 key, or using a name or status comparison operator other than `eq:`
 returns `400`. See the [Glance image list serializer].
 
+### Filter images by byte size
+
+Use `size_min` and `size_max` for inclusive metadata-size bounds. Unknown
+`null` sizes do not match, while known zero-byte and staged images can.
+The pinned SDK needs an explicit list-options builder to send its `int64`
+size fields. See [Filter images by byte size](image-size-filters.md) for
+query rules, the tested builder, pagination, and verification.
+
 ### Select images by disk and container format
 
 Set `images.ListOpts.ContainerFormat` and `DiskFormat` to select a boot
