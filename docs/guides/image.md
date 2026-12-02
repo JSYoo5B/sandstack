@@ -57,6 +57,8 @@ subsequent image-backed volume requests.
 ### Upload a queued image file
 
 See [Upload a queued image file](image-data.md#upload-a-queued-image-file).
+For an image created without formats,
+[complete its formats while queued](image-format-updates.md) before upload.
 
 ### Stage and import a queued image
 

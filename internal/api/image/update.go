@@ -17,7 +17,9 @@ const maxImagePatchBody = 64 * 1024
 const maxImageTextLength = 255
 const maxImageTags = app.MaxImageTags
 
-var errImagePatch = errors.New("expected one replace operation for /name, /tags, /protected, /os_hidden, /visibility, /min_disk, or /min_ram")
+var errImagePatch = errors.New(
+	"expected one replace operation for /name, /tags, /protected, /os_hidden, /visibility, " +
+		"/min_disk, /min_ram, /container_format, or /disk_format")
 var errImageName = errors.New("the image name must be a string of up to 255 characters")
 var errImageTags = errors.New("image tags must be an array of strings of up to 255 characters each")
 var errImageTagLimit = errors.New("the image tag count exceeds the limit of 128")
@@ -55,6 +57,10 @@ func (h handler) updateImage(w http.ResponseWriter, r *http.Request, projectID s
 		http.Error(w, "Image not found.", http.StatusNotFound)
 	case errors.Is(err, app.ErrImageForbidden):
 		http.Error(w, "You are not permitted to modify this image.", http.StatusForbidden)
+	case errors.Is(err, app.ErrContainerFormatImmutable):
+		http.Error(w, "Attribute container_format can be only replaced for a queued image.", http.StatusForbidden)
+	case errors.Is(err, app.ErrDiskFormatImmutable):
+		http.Error(w, "Attribute disk_format can be only replaced for a queued image.", http.StatusForbidden)
 	case errors.Is(err, app.ErrImagePublicize):
 		http.Error(w, "The project member cannot make an image public.", http.StatusForbidden)
 	case err != nil:
@@ -79,6 +85,12 @@ func parseImagePatch(data []byte) (app.ImageUpdate, error) {
 		return app.ImageUpdate{}, errImagePatch
 	}
 	switch path {
+	case "/container_format", "/disk_format":
+		format, err := parseImageFormatUpdate(fields["value"], path[1:])
+		if path == "/container_format" {
+			return app.ImageUpdate{ContainerFormat: format}, err
+		}
+		return app.ImageUpdate{DiskFormat: format}, err
 	case "/min_disk", "/min_ram":
 		minimum, err := parseImageMinimumUpdate(fields["value"], path[1:])
 		if path == "/min_disk" {

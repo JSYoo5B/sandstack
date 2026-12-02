@@ -11,13 +11,15 @@ import (
 )
 
 var (
-	ErrImageNotFound        = errors.New("image not found")
-	ErrImageDeactivated     = errors.New("image is deactivated")
-	ErrImageProtected       = errors.New("image is protected")
-	ErrDownloadUnavailable  = errors.New("image download temporarily unavailable")
-	ErrDetailUnavailable    = errors.New("image detail temporarily unavailable")
-	ErrListUnavailable      = errors.New("image list temporarily unavailable")
-	ErrImageMarkerForbidden = errors.New("image list marker is not accessible")
+	ErrImageNotFound            = errors.New("image not found")
+	ErrImageDeactivated         = errors.New("image is deactivated")
+	ErrImageProtected           = errors.New("image is protected")
+	ErrDownloadUnavailable      = errors.New("image download temporarily unavailable")
+	ErrDetailUnavailable        = errors.New("image detail temporarily unavailable")
+	ErrListUnavailable          = errors.New("image list temporarily unavailable")
+	ErrContainerFormatImmutable = errors.New("image container format cannot be changed in its current state")
+	ErrDiskFormatImmutable      = errors.New("image disk format cannot be changed in its current state")
+	ErrImageMarkerForbidden     = errors.New("image list marker is not accessible")
 )
 
 type Service struct {
@@ -62,13 +64,15 @@ func (s *Service) Get(projectID, imageID string) (domain.Image, error) {
 }
 
 type ImageUpdate struct {
-	Name       *string
-	Tags       []string
-	Protected  *bool
-	Hidden     *bool
-	Visibility *string
-	MinDiskGiB *int
-	MinRAMMiB  *int
+	Name            *string
+	Tags            []string
+	Protected       *bool
+	Hidden          *bool
+	Visibility      *string
+	MinDiskGiB      *int
+	MinRAMMiB       *int
+	ContainerFormat *string
+	DiskFormat      *string
 }
 
 func (s *Service) Update(projectID, imageID string, changes ImageUpdate) (domain.Image, error) {
@@ -79,7 +83,21 @@ func (s *Service) Update(projectID, imageID string, changes ImageUpdate) (domain
 	if err != nil {
 		return domain.Image{}, err
 	}
+	if current.Status() != "queued" {
+		if changes.ContainerFormat != nil {
+			return domain.Image{}, ErrContainerFormatImmutable
+		}
+		if changes.DiskFormat != nil {
+			return domain.Image{}, ErrDiskFormatImmutable
+		}
+	}
 	image := current
+	if changes.ContainerFormat != nil {
+		image.ContainerFormat = *changes.ContainerFormat
+	}
+	if changes.DiskFormat != nil {
+		image.DiskFormat = *changes.DiskFormat
+	}
 	if changes.Name != nil {
 		image.Name = *changes.Name
 	}
@@ -107,7 +125,8 @@ func (s *Service) Update(projectID, imageID string, changes ImageUpdate) (domain
 	if image.Name != current.Name || !slices.Equal(image.Tags, current.Tags) ||
 		image.Protected != current.Protected || image.Hidden != current.Hidden ||
 		image.Visibility != current.Visibility || image.MinDiskGiB != current.MinDiskGiB ||
-		image.MinRAMMiB != current.MinRAMMiB {
+		image.MinRAMMiB != current.MinRAMMiB || image.ContainerFormat != current.ContainerFormat ||
+		image.DiskFormat != current.DiskFormat {
 		image.UpdatedAt = s.now().UTC()
 		s.images[imageID] = image
 		return snapshot(image), nil
