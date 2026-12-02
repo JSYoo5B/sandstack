@@ -108,6 +108,9 @@ In Gophercloud v2.15.0, set `Limit`, `Marker`, or `Sort: "id:asc"` in
 `volumes.ListOpts`. The pager from `volumes.List` follows `next` links
 when you call `AllPages`. See the [Gophercloud volume list options].
 
+See [Offset queries](volume-offset.md) to skip matching records before a
+page. Offset is retained in next links and applies again on every page.
+
 ## Fail the next detailed volume list request
 
 See [Project-scoped volume list failures](volume-list-fault.md) to inject

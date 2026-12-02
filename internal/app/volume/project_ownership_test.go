@@ -56,7 +56,7 @@ func TestProjectsSeeOnlyTheirOwnResources(t *testing.T) {
 	_, crossRestoreErr := service.RestoreBackup(seed.ProjectID, seed.UserID, backup.ID, "", nil)
 	_, crossRestoreTargetErr := service.RestoreBackup(receiverProject, receiverUser, backup.ID, seed.ID, nil)
 	_, crossTransferErr := service.CreateTransfer(seed.ProjectID, owned.ID, nil)
-	_, crossMarkerErr := service.ListPage(seed.ProjectID, app.ListFilter{}, &owned.ID, -1)
+	_, crossMarkerErr := service.ListPage(seed.ProjectID, app.PageOptions{Marker: &owned.ID, Limit: -1})
 
 	require.Len(t, receiverVolumes, 1)
 	assert.Equal(t, owned.ID, receiverVolumes[0].ID)

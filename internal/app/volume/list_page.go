@@ -23,28 +23,37 @@ type VolumePage struct {
 	NextMarker string
 }
 
+type PageOptions struct {
+	Filter ListFilter
+	Marker *string
+	Limit  int
+	Offset int
+}
+
 // List returns the project's matching volumes ordered by ID.
 func (s *Service) List(projectID string, filter ListFilter) []domain.Volume {
-	page, _ := s.ListPage(projectID, filter, nil, -1)
+	page, _ := s.ListPage(projectID, PageOptions{Filter: filter, Limit: -1})
 	return page.Volumes
 }
 
-// ListPage returns matching volumes after the marker in ID order. A negative
-// limit is unbounded. A full positive page exposes its last ID as the next marker.
-func (s *Service) ListPage(projectID string, filter ListFilter, marker *string, limit int) (VolumePage, error) {
+// ListPage returns matching volumes after the marker in ID order, skipping the
+// offset before limiting. A negative limit is unbounded. A full positive page
+// exposes its last ID as the next marker.
+func (s *Service) ListPage(projectID string, options PageOptions) (VolumePage, error) {
 	s.mu.RLock()
-	after, err := s.listMarker(projectID, marker)
+	after, err := s.listMarker(projectID, options.Marker)
 	if err != nil {
 		s.mu.RUnlock()
 		return VolumePage{}, err
 	}
-	if limit == 0 {
+	if options.Limit == 0 {
 		s.mu.RUnlock()
 		return VolumePage{Volumes: []domain.Volume{}}, nil
 	}
 	volumes := make([]domain.Volume, 0, len(s.volumes))
+	filter := options.Filter
 	for _, volume := range s.volumes {
-		if volume.ProjectID == projectID && (marker == nil || volume.ID > after) &&
+		if volume.ProjectID == projectID && (options.Marker == nil || volume.ID > after) &&
 			filter.matches(volume.Name, volume.State) &&
 			(filter.Bootable == nil || volume.Bootable == *filter.Bootable) {
 			volumes = append(volumes, volume)
@@ -52,7 +61,15 @@ func (s *Service) ListPage(projectID string, filter ListFilter, marker *string, 
 	}
 	s.mu.RUnlock()
 
-	volumes, next := orderAndLimit(volumes, limit, func(volume domain.Volume) string { return volume.ID })
+	slices.SortFunc(volumes, func(a, b domain.Volume) int { return strings.Compare(a.ID, b.ID) })
+	if options.Offset > 0 {
+		volumes = volumes[min(options.Offset, len(volumes)):]
+	}
+	var next string
+	if options.Limit > 0 && len(volumes) >= options.Limit {
+		volumes = volumes[:options.Limit:options.Limit]
+		next = volumes[options.Limit-1].ID
+	}
 	for i, volume := range volumes {
 		volumes[i] = cloneVolume(volume)
 	}

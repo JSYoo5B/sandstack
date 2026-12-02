@@ -2,9 +2,9 @@ package volume
 
 // GetListPage consumes one pending project failure after validating the marker.
 // List and ListPage remain independent for internal volume lookups.
-func (s *Service) GetListPage(projectID string, filter ListFilter, marker *string, limit int) (VolumePage, error) {
+func (s *Service) GetListPage(projectID string, options PageOptions) (VolumePage, error) {
 	s.mu.Lock()
-	if _, err := s.listMarker(projectID, marker); err != nil {
+	if _, err := s.listMarker(projectID, options.Marker); err != nil {
 		s.mu.Unlock()
 		return VolumePage{}, err
 	}
@@ -15,7 +15,7 @@ func (s *Service) GetListPage(projectID string, filter ListFilter, marker *strin
 	}
 	s.mu.Unlock()
 
-	return s.ListPage(projectID, filter, marker, limit)
+	return s.ListPage(projectID, options)
 }
 
 // SetUnavailableList arms or cancels one list failure for a requesting project.

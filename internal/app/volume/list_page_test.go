@@ -28,28 +28,28 @@ func TestVolumePageUsesScopedMarkersWithoutConsumingDetailFailures(t *testing.T)
 	status := domain.StateCreating
 	filter := app.ListFilter{Status: &status}
 
-	page, err := service.ListPage(seed.ProjectID, filter, nil, 1)
+	page, err := service.ListPage(seed.ProjectID, app.PageOptions{Filter: filter, Limit: 1})
 	require.NoError(t, err)
 	assert.Equal(t, app.VolumePage{Volumes: []domain.Volume{first}, NextMarker: first.ID}, page)
-	page, err = service.ListPage(seed.ProjectID, filter, &seed.ID, 1)
+	page, err = service.ListPage(seed.ProjectID, app.PageOptions{Filter: filter, Marker: &seed.ID, Limit: 1})
 	require.NoError(t, err)
 	assert.Equal(t, app.VolumePage{Volumes: []domain.Volume{last}, NextMarker: last.ID}, page)
-	page, err = service.ListPage(seed.ProjectID, filter, &last.ID, 1)
+	page, err = service.ListPage(seed.ProjectID, app.PageOptions{Filter: filter, Marker: &last.ID, Limit: 1})
 	require.NoError(t, err)
 	assert.Equal(t, app.VolumePage{Volumes: []domain.Volume{}}, page)
-	page, err = service.ListPage(seed.ProjectID, filter, &first.ID, 2)
+	page, err = service.ListPage(seed.ProjectID, app.PageOptions{Filter: filter, Marker: &first.ID, Limit: 2})
 	require.NoError(t, err)
 	assert.Equal(t, app.VolumePage{Volumes: []domain.Volume{last}}, page)
-	page, err = service.ListPage(seed.ProjectID, filter, &seed.ID, 0)
+	page, err = service.ListPage(seed.ProjectID, app.PageOptions{Filter: filter, Marker: &seed.ID, Limit: 0})
 	require.NoError(t, err)
 	assert.Equal(t, app.VolumePage{Volumes: []domain.Volume{}}, page)
 
 	empty, unknown := "", "missing"
 	for _, marker := range []*string{&empty, &unknown} {
-		_, err := service.ListPage(seed.ProjectID, filter, marker, 0)
+		_, err := service.ListPage(seed.ProjectID, app.PageOptions{Filter: filter, Marker: marker, Limit: 0})
 		assert.ErrorIs(t, err, app.ErrVolumeNotFound)
 	}
-	_, err = service.ListPage("foreign", filter, &seed.ID, 1)
+	_, err = service.ListPage("foreign", app.PageOptions{Filter: filter, Marker: &seed.ID, Limit: 1})
 	assert.ErrorIs(t, err, app.ErrVolumeNotFound)
 	assert.Equal(t, []domain.Volume{first, seed, last}, service.List(seed.ProjectID, app.ListFilter{}))
 	for _, id := range []string{seed.ID, last.ID} {

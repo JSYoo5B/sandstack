@@ -15,7 +15,7 @@ import (
 func TestConcurrentVolumeListsConsumeOneProjectFailure(t *testing.T) {
 	seed := domain.Volume{ID: "volume", ProjectID: "owner", State: domain.StateAvailable}
 	service := app.New(seed, time.Now, nil)
-	baseline, err := service.ListPage(seed.ProjectID, app.ListFilter{}, nil, -1)
+	baseline, err := service.ListPage(seed.ProjectID, app.PageOptions{Limit: -1})
 	require.NoError(t, err)
 	service.SetUnavailableList(seed.ProjectID, true)
 	service.SetUnavailableList(seed.ProjectID, true)
@@ -30,7 +30,7 @@ func TestConcurrentVolumeListsConsumeOneProjectFailure(t *testing.T) {
 	for range attempts {
 		go func() {
 			<-start
-			page, err := service.GetListPage(seed.ProjectID, app.ListFilter{}, nil, -1)
+			page, err := service.GetListPage(seed.ProjectID, app.PageOptions{Limit: -1})
 			results <- result{page, err}
 		}()
 	}
@@ -59,10 +59,10 @@ func TestVolumeListFailurePreservesInternalReadsAndDetailFailure(t *testing.T) {
 	require.NoError(t, service.SetUnavailableDetail(seed.ID, true))
 
 	assert.Equal(t, []domain.Volume{baseline}, service.List(seed.ProjectID, app.ListFilter{}))
-	page, err := service.ListPage(seed.ProjectID, app.ListFilter{}, nil, -1)
+	page, err := service.ListPage(seed.ProjectID, app.PageOptions{Limit: -1})
 	require.NoError(t, err)
 	assert.Equal(t, []domain.Volume{baseline}, page.Volumes)
-	other, err := service.GetListPage("other-project", app.ListFilter{}, nil, -1)
+	other, err := service.GetListPage("other-project", app.PageOptions{Limit: -1})
 	require.NoError(t, err)
 	assert.Empty(t, other.Volumes)
 	current, err := service.Lookup(seed.ProjectID, seed.ID)
@@ -72,11 +72,11 @@ func TestVolumeListFailurePreservesInternalReadsAndDetailFailure(t *testing.T) {
 	assert.ErrorIs(t, err, app.ErrDetailUnavailable)
 	require.NoError(t, service.SetUnavailableDetail(seed.ID, true))
 
-	_, err = service.GetListPage(seed.ProjectID, app.ListFilter{}, nil, -1)
+	_, err = service.GetListPage(seed.ProjectID, app.PageOptions{Limit: -1})
 	assert.ErrorIs(t, err, app.ErrListUnavailable)
 	_, err = service.Get(seed.ProjectID, seed.ID)
 	assert.ErrorIs(t, err, app.ErrDetailUnavailable)
-	page, err = service.GetListPage(seed.ProjectID, app.ListFilter{}, nil, -1)
+	page, err = service.GetListPage(seed.ProjectID, app.PageOptions{Limit: -1})
 	require.NoError(t, err)
 	assert.Equal(t, []domain.Volume{baseline}, page.Volumes)
 }
@@ -95,9 +95,9 @@ func TestVolumeListFailureValidatesMarkersBeforeConsumption(t *testing.T) {
 	} {
 		service.SetUnavailableList(test.project, true)
 
-		_, err := service.GetListPage(test.project, app.ListFilter{}, &test.marker, 0)
+		_, err := service.GetListPage(test.project, app.PageOptions{Marker: &test.marker, Limit: 0})
 		assert.ErrorIs(t, err, test.want)
-		_, err = service.GetListPage(test.project, app.ListFilter{}, nil, 0)
+		_, err = service.GetListPage(test.project, app.PageOptions{Limit: 0})
 		assert.ErrorIs(t, err, app.ErrListUnavailable)
 	}
 }
@@ -114,23 +114,23 @@ func TestVolumeListFailureCancellationResetAndEmptyLists(t *testing.T) {
 		{app.ListFilter{Name: &missingName}, -1},
 	} {
 		service.SetUnavailableList(seed.ProjectID, true)
-		_, err := service.GetListPage(seed.ProjectID, test.filter, nil, test.limit)
+		_, err := service.GetListPage(seed.ProjectID, app.PageOptions{Filter: test.filter, Limit: test.limit})
 		assert.ErrorIs(t, err, app.ErrListUnavailable)
-		page, err := service.GetListPage(seed.ProjectID, test.filter, nil, test.limit)
+		page, err := service.GetListPage(seed.ProjectID, app.PageOptions{Filter: test.filter, Limit: test.limit})
 		require.NoError(t, err)
 		assert.Empty(t, page.Volumes)
 	}
 	service.SetUnavailableList(seed.ProjectID, true)
 	service.SetUnavailableList(seed.ProjectID, false)
 	service.SetUnavailableList(seed.ProjectID, false)
-	_, err := service.GetListPage(seed.ProjectID, app.ListFilter{}, nil, -1)
+	_, err := service.GetListPage(seed.ProjectID, app.PageOptions{Limit: -1})
 	require.NoError(t, err)
 	service.SetUnavailableList(seed.ProjectID, true)
 	service.SetUnavailableList("other-project", true)
 	service.Reset()
 
 	for _, project := range []string{seed.ProjectID, "other-project"} {
-		_, err := service.GetListPage(project, app.ListFilter{}, nil, -1)
+		_, err := service.GetListPage(project, app.PageOptions{Limit: -1})
 		assert.NoError(t, err)
 	}
 }

@@ -17,6 +17,7 @@ type detailListOptions struct {
 	filter app.ListFilter
 	marker *string
 	limit  int
+	offset int
 }
 
 func parseDetailListQuery(query url.Values, resource string) (detailListOptions, error) {
@@ -44,6 +45,15 @@ func parseDetailListQuery(query url.Values, resource string) (detailListOptions,
 				return detailListOptions{}, errors.New("the " + resource + " list limit must be a nonnegative integer")
 			}
 			options.limit = min(limit, maxDetailPageLimit)
+		case "offset":
+			if resource != "volume" {
+				return detailListOptions{}, errors.New("the " + resource + " list query contains an unsupported parameter")
+			}
+			offset, err := parseVolumeListOffset(values[0])
+			if err != nil {
+				return detailListOptions{}, err
+			}
+			options.offset = offset
 		case "sort":
 			if values[0] != "id:asc" {
 				return detailListOptions{}, errors.New("the " + resource + " list supports only sort=id:asc")

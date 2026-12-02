@@ -47,11 +47,11 @@ func TestVolumeMetadataReplacementPreservesAttachmentAndDetailFailure(t *testing
 	listed := service.List(seed.ProjectID, app.ListFilter{})
 	require.Equal(t, []domain.Volume{other, want}, listed)
 	listed[1].Metadata["stage"] = "mutated list"
-	page, err := service.ListPage(seed.ProjectID, app.ListFilter{}, nil, 1)
+	page, err := service.ListPage(seed.ProjectID, app.PageOptions{Limit: 1})
 	require.NoError(t, err)
 	require.Equal(t, []domain.Volume{other}, page.Volumes)
 	assert.Equal(t, len(page.Volumes), cap(page.Volumes), "the page cannot expose records after its last item")
-	page, err = service.ListPage(seed.ProjectID, app.ListFilter{}, &other.ID, 1)
+	page, err = service.ListPage(seed.ProjectID, app.PageOptions{Marker: &other.ID, Limit: 1})
 	require.NoError(t, err)
 	require.Equal(t, []domain.Volume{want}, page.Volumes)
 	page.Volumes[0].Metadata["stage"] = "mutated page"
