@@ -13,7 +13,7 @@ func registerBackupControls(router chi.Router, service *appvolume.Service) {
 	const backupPath = "/volume/backups/{backupID}"
 	finish := func(apply func(string, bool) error, failed bool) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
-			err := apply(chi.URLParam(r, "backupID"), failed)
+			err := apply(controlPathParam(r, "backupID"), failed)
 			switch {
 			case errors.Is(err, appvolume.ErrBackupNotFound):
 				http.Error(w, "Backup not found", http.StatusNotFound)

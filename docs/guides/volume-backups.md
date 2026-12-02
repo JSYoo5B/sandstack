@@ -62,6 +62,12 @@ of the same outcome. Requesting the other outcome afterwards returns
 `409`. See the [Cinder backup completion] and [Cinder backup failure
 handling].
 
+The creation and restore outcome control URLs decode the backup ID once.
+Escaped unreserved characters select the same backup; a double-escaped
+or unknown ID returns `404`. Missing, incorrect, or repeated admin token
+headers receive `401`. Rejected controls leave the backup and its source
+or restore target volume unchanged.
+
 ### Create an incremental backup
 
 Set `Incremental: true` to chain a backup to the most recent `available`
@@ -176,6 +182,14 @@ Gophercloud test creates full, incremental, and forced backups. It lists,
 restores to a new and an existing volume, and deletes them. Raw HTTP tests
 check request validation, the summary and detail fields, links, errors,
 controls, paging, volume deletion with backups, and reset.
+
+Encoded completion-control tests drive successful and failed creation
+and restore outcomes and observe the full backup and associated volume
+through Gophercloud. They check creation retry idempotency, opposite
+creation conflicts, restore retry conflicts, restored metadata, and
+pending state preservation after rejected admin headers or double-escaped
+IDs. These checks exercise SandStack's own controls without a reference
+OpenStack deployment.
 
 Encoded-path regressions exercise backup detail, provisioning, restore,
 and deletion through Gophercloud and raw HTTP. They check canonical
