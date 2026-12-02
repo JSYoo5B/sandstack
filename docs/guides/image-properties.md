@@ -55,6 +55,9 @@ queued, uploading, active, or deactivated; they do not share the
 Actual changes update `updated_at`, while an identical assignment is a
 no-op. Unrelated metadata and image bytes are retained.
 
+The current `auto_disk_config` annotation participates in
+[Nova rebuild restrictions and inheritance](compute-image-disk-config.md).
+
 The fixed limit is 128 extra properties per image, following the upstream
 default. Existing properties from snapshots or volume uploads count too;
 internal keys beginning with `os_glance` do not count and cannot be written

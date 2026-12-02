@@ -3,16 +3,12 @@ package compute
 import (
 	"errors"
 	"fmt"
-	"slices"
-	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 	imagedomain "github.com/JSYoo5B/sandstack/internal/domain/image"
 )
 
 var ErrInvalidRebuild = errors.New("the rebuild request is invalid")
-
-var trueStrings = []string{"1", "t", "true", "on", "y", "yes"}
 
 type RebuildError struct {
 	Kind    error
@@ -161,12 +157,4 @@ func checkRebuildImage(image imagedomain.Image, flavor domain.Flavor, bootVolume
 				"Flavor disk is %d bytes, minimum size is %d bytes.", size, minDisk)
 	}
 	return nil
-}
-
-func autoDiskConfigDisabled(properties map[string]string) bool {
-	return strings.ToLower(strings.TrimSpace(properties["auto_disk_config"])) == "disabled"
-}
-
-func boolFromString(value string) bool {
-	return slices.Contains(trueStrings, strings.ToLower(strings.TrimSpace(value)))
 }

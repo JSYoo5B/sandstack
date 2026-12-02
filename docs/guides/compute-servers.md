@@ -322,6 +322,10 @@ See [Rebuild after changing image RAM requirements](compute-rebuild-minimum.md)
 to change the existing image's minimum, observe an unchanged server after
 a capacity rejection, and retry after lowering the requirement.
 
+See [Image disk configuration annotations](compute-image-disk-config.md)
+for current-image AUTO restrictions and inheritance when the rebuild omits
+`OS-DCF:diskConfig`.
+
 ### Rejected rebuild requests
 
 Nova checks the request in this order:
