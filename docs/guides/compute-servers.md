@@ -241,6 +241,12 @@ returns `409`, and an unknown server returns `404`. Send `DELETE` to
 `hold-builds` to complete later builds immediately again. See the [Nova
 build state], [Nova address hiding], and [Nova scheduler failure].
 
+The `complete-create` and `fail-create` control URLs decode their server
+ID once. Escaped unreserved characters select the same server; a
+double-escaped or unknown ID returns `404`. Missing, incorrect, or
+repeated admin headers receive `401`. Rejected requests leave the held
+build unchanged.
+
 ## Read the server
 
 Server detail and the detailed list show the server with these fields in
@@ -594,6 +600,12 @@ root detach, and `delete_on_termination` on delete. Raw HTTP checks the
 block device `400` cases, `"image": ""`, and the reserved volume of a
 held build. The application tests check the validation order, build
 failures, and port and volume release against the pinned Nova source.
+
+Encoded build-control tests observe held builds through Gophercloud,
+finish each outcome using an encoded control URL, and check same-outcome
+retries and opposite-outcome conflicts. Rejected admin headers and
+double-escaped IDs preserve the complete pending server response. These
+checks exercise SandStack's own completion API.
 
 For rebuild, run `go test ./internal/api/server -run Rebuild -count=1`
 and `go test ./internal/app/compute -run 'TestServersSuite/.*Rebuild' -count=1`.

@@ -94,7 +94,7 @@ func registerComputeControls(router chi.Router, service *appcompute.Service, ser
 	router.Delete("/compute/hold-builds", holdBuilds)
 	finishBuild := func(failed bool) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
-			err := servers.FinishBuild(chi.URLParam(r, "resourceID"), failed)
+			err := servers.FinishBuild(controlPathParam(r, "resourceID"), failed)
 			switch {
 			case errors.Is(err, appcompute.ErrServerNotFound):
 				http.Error(w, "Server not found", http.StatusNotFound)
@@ -117,7 +117,7 @@ func registerComputeControls(router chi.Router, service *appcompute.Service, ser
 	router.Delete("/compute/hold-images", holdImages)
 	finishImage := func(failed bool) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
-			err := servers.FinishImage(chi.URLParam(r, "resourceID"), failed)
+			err := servers.FinishImage(controlPathParam(r, "resourceID"), failed)
 			switch {
 			case errors.Is(err, appcompute.ErrServerNotFound):
 				http.Error(w, "Server not found", http.StatusNotFound)

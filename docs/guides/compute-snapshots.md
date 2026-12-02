@@ -102,6 +102,12 @@ for an unknown server. Send `DELETE` to `hold-images` to complete later
 snapshots immediately again. See the [Nova snapshot manager] and [Nova
 image cleanup].
 
+The `complete-image` and `fail-image` control URLs decode their server
+ID once. Escaped unreserved characters select the same server, while a
+double-escaped or unknown ID returns `404`. Missing, incorrect, or
+repeated admin headers receive `401` and leave the queued image and
+pending server task unchanged.
+
 ## Volume-backed servers
 
 For a server that [boots from a volume](compute-servers.md#boot-from-a-volume),
@@ -170,6 +176,13 @@ and the hold controls before and after each outcome. The application
 tests check inherited and non-inheritable properties, the state checks
 and quota, the locked server, pending snapshot cleanup, and the volume
 mapping against the pinned Nova source.
+
+Encoded completion-control tests use Gophercloud server and image reads
+to observe both outcomes. They check the queued image and pending task
+before completion, active-image or removed-image results afterwards,
+and `409` on further completion attempts. Rejected admin headers and
+double-escaped IDs preserve both pending responses. These checks exercise
+SandStack's own completion API.
 
 Encoded-path regressions exercise snapshot creation through Gophercloud
 and both HTTP URL layouts. They check canonical source identity and
