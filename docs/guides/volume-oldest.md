@@ -12,9 +12,10 @@ Ordering is creation time ascending, followed by ID ascending for equal
 creation times. Updates, attachments and detachments preserve creation
 time. Omitted sorting retains the separately documented
 [newest-first default](volume-newest.md); explicit ID and name orders
-retain their existing behavior. This increment adds only the explicit
-volume expression `created_at:asc` at the supported Cinder3.0 boundary,
-without expanding snapshot or backup sorting.
+retain their existing behavior. The explicit volume expression
+`created_at:asc` is supported at the Cinder3.0 boundary. See
+[oldest snapshot selection](volume-snapshot-oldest.md) for the separate
+snapshot flow; backup sorting retains its documented subset.
 
 ## Pagination and independent failures
 

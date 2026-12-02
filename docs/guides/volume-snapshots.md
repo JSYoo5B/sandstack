@@ -124,7 +124,9 @@ matches returns `{"snapshots":[]}`. See the [snapshot list reference],
 
 Both snapshot list forms default to creation time descending, with ID
 descending for equal-time ties. Set `sort=created_at:desc` to request this
-tuple explicitly, or `sort=id:asc` for ascending ID order. Use `limit` and
+tuple explicitly, `sort=id:asc` for ascending ID order, or
+[`sort=created_at:asc`](volume-snapshot-oldest.md) to choose the oldest
+snapshot before creating a volume from it. Use `limit` and
 `marker` to page forward. The marker
 can identify any snapshot visible in the current project, including one
 outside the current filters. Pages start strictly after that snapshot in

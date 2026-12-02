@@ -66,7 +66,7 @@ func parseDetailListQuery(query url.Values, resource string) (detailListOptions,
 			if values[0] == "created_at:desc" &&
 				(resource == "volume" || resource == "snapshot" || resource == "backup") {
 				options.sort = app.SortCreatedAtDescending
-			} else if resource == "volume" && values[0] == "created_at:asc" {
+			} else if (resource == "volume" || resource == "snapshot") && values[0] == "created_at:asc" {
 				options.sort = app.SortCreatedAtAscending
 			} else if resource == "volume" && values[0] == "name:asc" {
 				options.sort = app.SortNameAscending
@@ -77,6 +77,9 @@ func parseDetailListQuery(query url.Values, resource string) (detailListOptions,
 			} else {
 				if resource == "volume" {
 					return detailListOptions{}, errors.New("the volume list supports id:asc, created_at:asc, created_at:desc, name:asc, or name:desc sorting")
+				}
+				if resource == "snapshot" {
+					return detailListOptions{}, errors.New("the snapshot list supports id:asc, created_at:asc, or created_at:desc sorting")
 				}
 				return detailListOptions{}, errors.New("the " + resource + " list supports only sort=id:asc or sort=created_at:desc")
 			}

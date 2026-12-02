@@ -192,6 +192,12 @@ func (s *Service) ListSnapshotsPage(
 }
 
 func compareSnapshots(a, b domain.Snapshot, order SortOrder) int {
+	if order == SortCreatedAtAscending {
+		if createdOrder := a.CreatedAt.Compare(b.CreatedAt); createdOrder != 0 {
+			return createdOrder
+		}
+		return strings.Compare(a.ID, b.ID)
+	}
 	if order == SortCreatedAtDescending {
 		if createdOrder := b.CreatedAt.Compare(a.CreatedAt); createdOrder != 0 {
 			return createdOrder
