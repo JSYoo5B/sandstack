@@ -22,6 +22,7 @@ type handler struct {
 	service         *app.Service
 	projectForToken func(string) (string, error)
 	endpointURL     func(*http.Request, string) string
+	newRequestID    func() string
 }
 
 // Register installs the supported Image operations on the root router.
@@ -30,8 +31,12 @@ func Register(
 	service *app.Service,
 	projectForToken func(string) (string, error),
 	endpointURL func(*http.Request, string) string,
+	newRequestID func() string,
 ) {
-	h := handler{service: service, projectForToken: projectForToken, endpointURL: endpointURL}
+	h := handler{
+		service: service, projectForToken: projectForToken,
+		endpointURL: endpointURL, newRequestID: newRequestID,
+	}
 	router.Get(CatalogPath, h.versions)
 	router.Get(CatalogPath+"/", h.versions)
 	router.Get(imageListPath, h.withProject(h.listImages))
@@ -76,6 +81,7 @@ func (h handler) withProject(next func(http.ResponseWriter, *http.Request, strin
 			writeUnauthorized(w)
 			return
 		}
+		w.Header().Set("X-Openstack-Request-Id", h.newRequestID())
 		next(w, r, projectID)
 	}
 }

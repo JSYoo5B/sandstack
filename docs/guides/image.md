@@ -7,6 +7,9 @@ Authenticate with the [Identity fixture](identity.md), read the
 `NewImageV2` to discover the public `image` endpoint in `RegionOne` and
 `images.Get` to read that ID. The image is private to the fixture project.
 
+See [Glance response request IDs](image-request-ids.md) to distinguish a
+metadata read, an injected failure, and an explicit retry.
+
 The unversioned `/image/` URL returns the v2 discovery document. Use
 `GET /image/v2/images/{image_id}` with `X-Auth-Token` for metadata.
 

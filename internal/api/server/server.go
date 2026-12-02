@@ -126,7 +126,7 @@ func New(config Config) (http.Handler, error) {
 	computeService := appcompute.New(serverFixture, now, volumeService, compute.Action{
 		Name:      compute.ActionCreate,
 		ServerID:  serverFixture.ID,
-		RequestID: computeRequestID(),
+		RequestID: openstackRequestID(),
 		ProjectID: serverFixture.ProjectID,
 		UserID:    serverFixture.UserID,
 		StartTime: created,
@@ -177,10 +177,10 @@ func New(config Config) (http.Handler, error) {
 	apicompute.Register(
 		services, computeService, servers, appcompute.NewAttachments(computeService, volumeService), keyPairs,
 		appcompute.NewServerGroups(computeService, randomUUID),
-		identityService.ProjectForToken, identityService.UserForToken, endpointURL, computeRequestID,
+		identityService.ProjectForToken, identityService.UserForToken, endpointURL, openstackRequestID,
 	)
 	apinetwork.Register(services, networkService, identityService.ProjectForToken, endpointURL)
-	apiimage.Register(services, imageService, identityService.ProjectForToken, endpointURL)
+	apiimage.Register(services, imageService, identityService.ProjectForToken, endpointURL, openstackRequestID)
 	apivolume.Register(
 		services, volumeService, identityService.ProjectForToken, identityService.UserForToken, endpointURL,
 	)
@@ -256,7 +256,7 @@ func randomTransferKey() string {
 	return hex.EncodeToString(entropy[:])
 }
 
-func computeRequestID() string {
+func openstackRequestID() string {
 	return "req-" + randomUUID()
 }
 
