@@ -180,6 +180,12 @@ accepts one value each for `visibility` and
 key, or using a name or status operator other than `eq:` or `in:`
 returns `400`. See the [Glance image list serializer].
 
+### Select images by creation time
+
+Use [creation-time selection](image-created-at-filter.md) to choose an
+active image by a checkpoint before booting a server. Creation and update
+conditions combine with AND.
+
 ### Poll images by update time
 
 Use [updated-at polling](image-updated-at-filter.md) to select images by

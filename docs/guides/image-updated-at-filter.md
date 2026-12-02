@@ -23,7 +23,8 @@ a timestamp. Comparisons are inclusive for `gte` and `lte`. A missing
 update timestamp matches none of these conditions, including `neq`;
 creation time does not substitute for it. Omission leaves time unrestricted.
 The filter narrows the existing visible image set and changes no visibility
-or lifecycle rules. `created_at` range filtering is outside this scenario.
+or lifecycle rules. See [creation-time selection](image-created-at-filter.md) to select boot
+images or combine a creation condition with the update condition.
 
 ## Dates and precision
 

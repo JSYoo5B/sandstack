@@ -15,6 +15,7 @@ type ListFilter struct {
 	Names            map[string]struct{}
 	Owner            *string
 	UpdatedAt        *DateFilter
+	CreatedAt        *DateFilter
 	Protected        *bool
 	SizeMin          *big.Int
 	SizeMax          *big.Int
@@ -27,6 +28,9 @@ type ListFilter struct {
 }
 
 func (f ListFilter) matches(image domain.Image) bool {
+	if f.CreatedAt != nil && !f.CreatedAt.matches(image.CreatedAt) {
+		return false
+	}
 	if f.UpdatedAt != nil && !f.UpdatedAt.matches(image.UpdatedAt) {
 		return false
 	}

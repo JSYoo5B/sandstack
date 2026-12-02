@@ -38,15 +38,19 @@ func parseImageListQuery(query url.Values) (imageListOptions, error) {
 	}
 	options.sort = order
 	for field, values := range query {
-		if field == "updated_at" {
+		if field == "updated_at" || field == "created_at" {
 			if len(values) == 0 {
-				return imageListOptions{}, errImageUpdatedAtDate
+				return imageListOptions{}, errors.New("image date filters require a value")
 			}
-			condition, err := parseImageUpdatedAtFilter(values[len(values)-1])
+			condition, err := parseImageDateFilter(field, values[len(values)-1])
 			if err != nil {
 				return imageListOptions{}, err
 			}
-			options.filter.UpdatedAt = condition
+			if field == "created_at" {
+				options.filter.CreatedAt = condition
+			} else {
+				options.filter.UpdatedAt = condition
+			}
 			continue
 		}
 		if field == "name" || field == "status" {

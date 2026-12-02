@@ -24,18 +24,33 @@ func TestImageUpdatedAtFilterParsesExplicitDatesAndOperators(t *testing.T) {
 		{"lte:2026-01-02T03:04:05.123456Z", app.DateLessThanOrEqual},
 	} {
 		t.Run(tc.value, func(t *testing.T) {
-			filter, err := parseImageUpdatedAtFilter(tc.value)
+			filter, err := parseImageDateFilter("updated_at", tc.value)
 			require.NoError(t, err)
 			assert.Equal(t, &app.DateFilter{Comparison: tc.comparison, Value: checkpoint}, filter)
 		})
 	}
 	for _, value := range []string{"", "bad", "gt:", "bogus:bad", "2026-01-02", "2026-01-02T03:04:05", "2026-01-02t03:04:05z", "2026-01-02T03:04:05,1Z", "2026-01-02T03:04:05.1234567890Z", "0000-01-01T00:00:00Z", "2026-01-02T03:04:05+24:00", "2026-02-30T03:04:05Z"} {
-		filter, err := parseImageUpdatedAtFilter(value)
+		filter, err := parseImageDateFilter("updated_at", value)
 		assert.Nil(t, filter)
 		assert.ErrorIs(t, err, errImageUpdatedAtDate, value)
 	}
 	for _, value := range []string{"GT:2026-01-02T03:04:05Z", "bogus:2026-01-02T03:04:05Z", ":2026-01-02T03:04:05Z", " gte:2026-01-02T03:04:05Z"} {
-		_, err := parseImageUpdatedAtFilter(value)
+		_, err := parseImageDateFilter("updated_at", value)
 		assert.ErrorIs(t, err, errImageDateOperator, value)
 	}
+}
+
+func TestImageCreatedAtFilterUsesSharedGrammarAndOwnDateError(t *testing.T) {
+	filter, err := parseImageDateFilter("created_at", "gte:2026-01-02T12:04:05.123456999+09:00")
+	require.NoError(t, err)
+	assert.Equal(t, &app.DateFilter{
+		Comparison: app.DateGreaterThanOrEqual,
+		Value:      time.Date(2026, 1, 2, 3, 4, 5, 123456000, time.UTC),
+	}, filter)
+	for _, value := range []string{"", "bad", "unknown:bad", "2026-01-02T03:04:05+24:00"} {
+		_, err := parseImageDateFilter("created_at", value)
+		assert.ErrorIs(t, err, errImageCreatedAtDate, value)
+	}
+	_, err = parseImageDateFilter("created_at", "unknown:2026-01-02T03:04:05Z")
+	assert.ErrorIs(t, err, errImageDateOperator)
 }
