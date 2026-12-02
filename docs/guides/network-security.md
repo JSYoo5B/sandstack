@@ -117,9 +117,10 @@ Equivalent encoded UUIDs address the same rule; double-encoded IDs return
 standalone `belongs_to_default_sg` field and the sandbox's inline rule
 projection are unchanged. See the URI rules above and [Neutron rule response].
 
-Filter the list by ID, group ID, description, direction, EtherType, or
-either project alias. Rule lists are unpaged. Repeated values within a filter are alternatives and different
-filters apply together. EtherType accepts IPv4 or IPv6 regardless of
+Filter the list by ID, group ID, remote group ID, description, direction,
+EtherType, or either project alias. Rule lists are unpaged. Repeated
+values within a filter are alternatives and different filters apply
+together. EtherType accepts IPv4 or IPv6 regardless of
 case. An invalid EtherType returns `400`. A list with no matches returns
 an empty `security_group_rules` array.
 
@@ -130,6 +131,18 @@ selectors. Raw `description=` follows Neutron with
 advertising the entire extension. Query values stay literal and are not
 limited by the body's description validator. See the [Neutron description
 filter] and [Neutron description query parsing].
+
+Use `rules.ListOpts.RemoteGroupID` to select rules whose remote peer is a
+specific group. Repeated raw `remote_group_id` values are alternatives
+and combine with the other rule selectors. Unknown, inaccessible, and
+malformed group IDs return an empty list; query values do not use body
+UUID validation or group lookups. Comma-separated IDs remain one literal
+value. An explicit empty filter matches no rules: rules without a remote
+group store `null`, which does not match an empty string. This empty-value
+behavior follows the supported empty-string filtering subset. Deletion
+of a rule is visible in the next filtered list. See the [Neutron remote
+group filter], [Neutron remote group column], [Neutron rule collection],
+and [Neutron description filter].
 
 ## Create and delete a security group rule
 
@@ -296,6 +309,17 @@ unchanged. These checks use the Neutron and neutron-lib revisions recorded
 for descriptions above, against SandStack without a reference OpenStack
 deployment.
 
+Remote-group filter tests use Gophercloud and raw HTTP to select real
+remote-group rules, combine repeated peers with existing selectors,
+exclude null peers from empty queries, and preserve project isolation.
+They check literal nonmatching values, nullable response fields,
+unchanged group/port state, and deletion reflected in later lists.
+These source-backed checks use Neutron
+`0ad890364c4c5d718332c53acf79240f41d1b440` and neutron-lib
+`e41f4032161fb41dcef9c751c015592ebe769734`, verified as the latest
+default-branch commits, against SandStack without a reference OpenStack
+deployment.
+
 Encoded-rule path regressions use Gophercloud and raw HTTP to read and
 delete a rule, compare standalone and group views, and check that only the
 selected rule disappears. They also cover literal descriptions, parent-ID
@@ -346,3 +370,6 @@ listed above and run against SandStack without a reference deployment.
 [Neutron bulk body validation]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/v2/base.py#L729-L775
 [Neutron rule creation transaction]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/securitygroups_db.py#L416-L437
 [Neutron rule description storage]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/securitygroups_db.py#L473-L485
+[Neutron remote group filter]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/securitygroup.py#L249-L251
+[Neutron remote group column]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/models/securitygroup.py#L73-L76
+[Neutron rule collection]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/securitygroups_db.py#L1046-L1083
