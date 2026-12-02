@@ -22,6 +22,11 @@ type detailListOptions struct {
 func parseDetailListQuery(query url.Values, resource string) (detailListOptions, error) {
 	options := detailListOptions{limit: maxDetailPageLimit}
 	for field, values := range query {
+		if field == "bootable" && resource == "volume" {
+			bootable := parseBootableListFilter(values[len(values)-1])
+			options.filter.Bootable = &bootable
+			continue
+		}
 		if len(values) != 1 {
 			return detailListOptions{}, errors.New(resource + " list parameters accept one value each")
 		}

@@ -81,8 +81,12 @@ See the [detailed volume list reference] and [Cinder volume list controller].
 
 In Gophercloud v2.15.0, pass `Name` and `Status` in `volumes.ListOpts` to
 `volumes.List`. Use a raw `?name=` query to match an explicit empty name.
-An omitted filter leaves its field unrestricted. Repeated or unknown query
-keys return `400` on the SandStack detailed list.
+An omitted filter leaves its field unrestricted. Repeated name or status
+parameters and unknown query keys return `400` on the SandStack detailed list.
+
+Use the [bootable filter](volume-bootable-filter.md) to discover volumes by
+their current bootable flag. Its API 3.0 conversion and repeated-value
+handling differ from the name and status filters above.
 
 ## Page through the detailed volume list
 

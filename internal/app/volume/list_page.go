@@ -8,8 +8,9 @@ import (
 )
 
 type ListFilter struct {
-	Name   *string
-	Status *domain.State
+	Name     *string
+	Status   *domain.State
+	Bootable *bool
 }
 
 func (f ListFilter) matches(name domain.NullableText, state domain.State) bool {
@@ -44,7 +45,8 @@ func (s *Service) ListPage(projectID string, filter ListFilter, marker *string, 
 	volumes := make([]domain.Volume, 0, len(s.volumes))
 	for _, volume := range s.volumes {
 		if volume.ProjectID == projectID && (marker == nil || volume.ID > after) &&
-			filter.matches(volume.Name, volume.State) {
+			filter.matches(volume.Name, volume.State) &&
+			(filter.Bootable == nil || volume.Bootable == *filter.Bootable) {
 			volumes = append(volumes, volume)
 		}
 	}
