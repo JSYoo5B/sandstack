@@ -47,7 +47,9 @@ func (h handler) listImages(w http.ResponseWriter, r *http.Request, projectID st
 		return
 	}
 
-	for _, field := range []string{"owner", "container_format", "disk_format", "protected", "size_min", "size_max"} {
+	for _, field := range []string{
+		"owner", "container_format", "disk_format", "protected", "size_min", "size_max", "os_distro",
+	} {
 		if values := query[field]; len(values) > 0 {
 			query.Set(field, values[len(values)-1])
 		}

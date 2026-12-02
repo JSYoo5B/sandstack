@@ -19,6 +19,7 @@ type ListFilter struct {
 	SizeMax          *big.Int
 	Status           *string
 	Tags             []string
+	Properties       map[string]string
 	Visibility       *string
 	MemberStatus     string
 	Hidden           bool
@@ -64,6 +65,12 @@ func (f ListFilter) matches(image domain.Image) bool {
 	}
 	for _, tag := range f.Tags {
 		if _, found := slices.BinarySearch(image.Tags, tag); !found {
+			return false
+		}
+	}
+	for key, value := range f.Properties {
+		stored, exists := image.Properties[key]
+		if !exists || stored != value {
 			return false
 		}
 	}
