@@ -3,8 +3,6 @@ package identity
 import (
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
-
 	domainidentity "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
 
@@ -49,7 +47,7 @@ func (h handler) getDomain(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	domain, err := h.service.GetDomain(token, chi.URLParam(r, "domainID"))
+	domain, err := h.service.GetDomain(token, pathParam(r, "domainID"))
 	if err != nil {
 		h.writeReadError(w, r, err, "identity:get_domain", "Unable to get the domain.")
 		return

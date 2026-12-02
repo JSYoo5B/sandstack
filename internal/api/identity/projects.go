@@ -4,8 +4,6 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
-
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 	domainidentity "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
@@ -61,7 +59,7 @@ func (h handler) listUserProjects(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	query := r.URL.Query()
-	projects, err := h.service.ListUserProjects(token, chi.URLParam(r, "userID"), appidentity.ProjectFilter{
+	projects, err := h.service.ListUserProjects(token, pathParam(r, "userID"), appidentity.ProjectFilter{
 		DomainIDs: query["domain_id"],
 		Enabled:   query["enabled"],
 		Names:     query["name"],
@@ -78,7 +76,7 @@ func (h handler) getProject(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	project, err := h.service.GetProject(token, chi.URLParam(r, "projectID"))
+	project, err := h.service.GetProject(token, pathParam(r, "projectID"))
 	if err != nil {
 		h.writeReadError(w, r, err, "identity:get_project", "Unable to get the project.")
 		return

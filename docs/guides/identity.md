@@ -168,8 +168,9 @@ is described in [Project and domain reads](#project-and-domain-reads).
 Upstream, `/v3/auth/projects` has an empty policy and lists the projects of
 the token's user, from user and group role assignments, whatever the token's
 scope. See the [Keystone auth projects handler] and the [Keystone auth
-policy]. SandStack issues only project-scoped tokens and has no groups, so
-the list is the token user's fixture project.
+policy]. Each SandStack fixture user has one project and no groups, so
+the list is the token user's fixture project with either a scoped or
+unscoped token.
 
 `/v3/users/{user_id}/projects` follows the [Keystone user projects handler]
 and the `identity:list_user_projects` rule in the [Keystone project policy].
@@ -189,6 +190,12 @@ user ID. Both return `403` with the [Keystone ForbiddenAction message]:
 }}
 ```
 
+The user ID in `/users/{user_id}/projects` is decoded once. Escaping an
+unreserved character addresses the same user; double-escaped or foreign
+user IDs receive `403`. An unscoped token may list its own user's projects.
+Project links use the stored ID, and the collection self link uses the
+decoded request path and original query string.
+
 The user projects list accepts the exact `domain_id`, `enabled`, and `name`
 filters. Repeated parameters must all match. `enabled` treats `0`, `f`,
 `false`, `n`, `no`, and `off`, ignoring case and surrounding spaces, as
@@ -202,21 +209,23 @@ Missing, expired, and invalidated tokens receive `401` with the body used by
 the other Identity endpoints. Gophercloud clients use
 `projects.ListAvailable` and `users.ListProjects`.
 
-These links are pinned to commit `ffeba71ada0492f95c0e370b65d324005130000b`,
-the latest `openstack/keystone` commit when project discovery was added.
+User-project path handling, policy, and links were verified at Keystone
+`f6ee80e153b7309b04bca598846431fe9c4a7249`, the latest upstream commit at
+verification. Unchanged authentication-project discovery retains its
+recorded source pin.
 
 [Keystone auth projects handler]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/auth.py#L119-L150
 [Keystone auth policy]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/common/policies/auth.py#L27-L37
-[Keystone user projects handler]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/users.py#L385-L401
-[Keystone user target builder]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/users.py#L152-L167
-[Keystone project policy]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/common/policies/project.py#L37-L57
-[Keystone ForbiddenAction message]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/exception.py#L387-L398
-[Keystone project model]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/resource/backends/sql_model.py#L20-L66
-[creates a project]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/resource/core.py#L229-L241
-[Keystone collection wrapper]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/server/flask/common.py#L701-L785
-[Keystone URL helpers]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/server/flask/common.py#L1109-L1139
-[Keystone filter matching]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/server/flask/common.py#L787-L850
-[Keystone boolean parsing]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/common/utils.py#L122-L131
+[Keystone user projects handler]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/users.py#L385-L401
+[Keystone user target builder]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/users.py#L152-L168
+[Keystone project policy]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/policies/project.py#L177-L184
+[Keystone ForbiddenAction message]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/exception.py#L387-L398
+[Keystone project model]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/resource/backends/sql_model.py#L22-L67
+[creates a project]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/resource/core.py#L229-L242
+[Keystone collection wrapper]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/common.py#L701-L785
+[Keystone URL helpers]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/common.py#L1109-L1139
+[Keystone filter matching]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/common.py#L787-L850
+[Keystone boolean parsing]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/utils.py#L122-L131
 
 ## Project and domain reads
 
@@ -285,26 +294,38 @@ with the `identity:get_domain` action. The body has the fields Keystone
 }}
 ```
 
+Project and domain IDs in their resource URLs are decoded once. Escaped
+unreserved characters address the same resource; double-escaped IDs fail
+the policy with `403`. An unscoped token cannot read project or domain
+detail and receives `403`.
+
 All three accept `HEAD`. Missing, expired, and invalidated tokens receive
 `401` with the body used by the other Identity endpoints. Gophercloud clients
 use `projects.Get`, `domains.ListAvailable`, and `domains.Get`.
 
-These links are pinned to commit `ffeba71ada0492f95c0e370b65d324005130000b`,
-the latest `openstack/keystone` commit when the project and domain reads were
-added.
+Project and domain detail paths and policies were verified at Keystone
+`f6ee80e153b7309b04bca598846431fe9c4a7249`. Unchanged authentication-domain
+discovery retains its recorded source pin.
 
-[Keystone project handler]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/projects.py#L107-L118
-[Keystone project target builder]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/projects.py#L36-L47
-[Keystone get project policy]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/common/policies/project.py#L160-L168
+[Keystone project handler]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/projects.py#L105-L118
+[Keystone project target builder]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/projects.py#L36-L47
+[Keystone get project policy]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/policies/project.py#L160-L168
 [Keystone auth domains handler]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/auth.py#L153-L184
 [Keystone auth domains policy]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/common/policies/auth.py#L38-L48
-[Keystone domain handler]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/domains.py#L89-L99
-[Keystone domain target builder]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/domains.py#L36-L47
-[Keystone get domain policy]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/common/policies/domain.py#L52-L74
-[keeps for a domain]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/resource/core.py#L824-L851
-[bootstrapped default domain]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/cmd/bootstrap.py#L81-L87
+[Keystone domain handler]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/domains.py#L87-L99
+[Keystone domain target builder]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/domains.py#L36-L47
+[Keystone get domain policy]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/policies/domain.py#L64-L74
+[keeps for a domain]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/resource/core.py#L831-L858
+[bootstrapped default domain]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/cmd/bootstrap.py#L81-L87
 
 ## Verification
+
+Encoded discovery-path tests compare SDK user-project lists and project
+and domain detail for both fixtures with their canonical reads. Raw
+GET/HEAD checks cover authentication, project scope, single decoding,
+canonical resource links, and literal list filters. These checks run against
+SandStack using the source pins above; no reference OpenStack deployment
+was run for this scenario.
 
 Run `go test ./...` to exercise the assembled server with raw HTTP and
 Gophercloud v2.15.0. The client scenario authenticates, selects the catalog
