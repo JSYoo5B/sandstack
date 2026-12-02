@@ -123,6 +123,8 @@ func (s *Service) UpdateRouter(projectID, routerID string, changes RouterUpdate)
 type RouterListFilter struct {
 	Names        []string
 	Descriptions []string
+	ProjectIDs   []string
+	TenantIDs    []string
 	AdminStates  []bool
 	Tags         TagFilter
 }
@@ -130,6 +132,8 @@ type RouterListFilter struct {
 func (f RouterListFilter) matches(router domain.Router) bool {
 	return (len(f.Names) == 0 || slices.Contains(f.Names, router.Name)) &&
 		(len(f.Descriptions) == 0 || slices.Contains(f.Descriptions, router.Description)) &&
+		(len(f.ProjectIDs) == 0 || slices.Contains(f.ProjectIDs, router.ProjectID)) &&
+		(len(f.TenantIDs) == 0 || slices.Contains(f.TenantIDs, router.ProjectID)) &&
 		(len(f.AdminStates) == 0 || slices.Contains(f.AdminStates, router.AdminStateUp)) &&
 		f.Tags.matches(router.Tags)
 }

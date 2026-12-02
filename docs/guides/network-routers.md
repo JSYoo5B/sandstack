@@ -51,17 +51,19 @@ and [Neutron description validation].
 
 ### Filter the router list
 
-Filter the token's routers by exact `name`, `description`, or
-`admin_state_up`. A repeated key matches any of its values. Different keys
-must all match. Omitted keys leave those fields unrestricted. SandStack accepts
+Filter the token's routers by exact `name`, `description`, `project_id`,
+`tenant_id`, or `admin_state_up`. A repeated key matches any of its values.
+Different keys must all match. Omitted keys leave those fields unrestricted.
+SandStack accepts
 these filters, the [tag filters](network-tags.md#filter-lists-by-tag), and
 the pagination options below. A `status` query returns
 `400`. The fixture reports operational `status: ACTIVE` for both
 administrative states. See the [router list reference] and [Neutron router
 filter schema].
 
-In Gophercloud v2.15.0, pass `Name`, `Description`, and `AdminStateUp` in
-`routers.ListOpts` to `routers.List`. Set `AdminStateUp` to a pointer to
+In Gophercloud v2.15.0, pass `Name`, `Description`, `ProjectID`, `TenantID`,
+and `AdminStateUp` in `routers.ListOpts` to `routers.List`. Set
+`AdminStateUp` to a pointer to
 `false` to find administratively disabled routers. Leave it nil to
 include both states.
 
@@ -70,6 +72,16 @@ Raw `description=` matches empty descriptions, following Neutron with
 advertising the whole extension. Description filters are literal; the
 body's 255-character limit does not constrain query values. See the
 [Neutron description filter] and [Neutron description query parsing].
+
+The `project_id` and `tenant_id` filters both match the router's owner.
+Repeated values within each key are alternatives; supplying both keys
+requires both to match. Conflicting aliases return an empty list.
+Filtering for another project returns `200` with an empty list and never
+expands visibility. Owner query values are literal strings and do not use
+body length validation. Empty owner values match no routers, following
+the `empty-string-filtering` subset described above. See the [Neutron router
+collection filters], [Neutron owner column alias], [Neutron description
+filter], [Neutron description query parsing], and [Neutron project visibility].
 
 ### Page through the router list
 
@@ -300,6 +312,14 @@ next/previous pagination. These source-backed checks follow Neutron
 default-branch commits, against SandStack without a reference OpenStack
 deployment. See the [Neutron standard router attributes].
 
+Owner-filter tests exercise both Gophercloud aliases with two projects,
+OR within each key, AND across aliases and other selectors, literal query
+values, and next/previous pagination preserving repeated owner values.
+Reads retain the router's gateway, routes, and interface state. These
+source-backed checks use the same Neutron and neutron-lib revisions as
+the description tests against SandStack, without a reference OpenStack
+deployment.
+
 Encoded-path regressions exercise router detail, update, interface
 attachment and removal, and deletion through Gophercloud and raw HTTP.
 They check canonical router and port identity, literal names, gateway IP
@@ -372,3 +392,7 @@ listed above and run against SandStack without a reference deployment.
 [Neutron description filter]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_query.py#L212-L250
 [Neutron description query parsing]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/api_common.py#L77-L145
 [Neutron standard router attributes]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/models/l3.py#L48-L70
+
+[Neutron router collection filters]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/l3_db.py#L687-L700
+[Neutron owner column alias]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_base.py#L25-L45
+[Neutron project visibility]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_query.py#L153-L187
