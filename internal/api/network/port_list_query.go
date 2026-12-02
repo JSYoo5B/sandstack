@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 var errPortListAdminState = errors.New("the port list admin_state_up filter requires a boolean")
@@ -46,6 +47,14 @@ func parsePortListQuery(query url.Values) (app.PortListFilter, error) {
 	for _, entry := range query["fixed_ips"] {
 		key, value, ok := strings.Cut(entry, "=")
 		if ok {
+			if pythontext.TrimSpace(key) == "ip_address_substr" {
+				substring := pythontext.TrimSpace(value)
+				if strings.Contains(substring, `\`) {
+					return app.PortListFilter{}, errors.New("Fixed IP substring filters do not support backslash escaping.")
+				}
+				filter.FixedAddressSubstrings = append(filter.FixedAddressSubstrings, substring)
+				continue
+			}
 			switch strings.TrimSpace(key) {
 			case "ip_address":
 				filter.FixedAddresses = append(filter.FixedAddresses, strings.TrimSpace(value))
@@ -55,7 +64,7 @@ func parsePortListQuery(query url.Values) (app.PortListFilter, error) {
 				continue
 			}
 		}
-		return app.PortListFilter{}, errors.New("A fixed_ips filter requires ip_address=value or subnet_id=value.")
+		return app.PortListFilter{}, errors.New("A fixed_ips filter requires ip_address=value, subnet_id=value, or ip_address_substr=value.")
 	}
 	return filter, nil
 }

@@ -173,21 +173,22 @@ func clonePort(port domain.Port) domain.Port {
 }
 
 type PortListFilter struct {
-	IDs              []string
-	Names            []string
-	Descriptions     []string
-	Statuses         []string
-	MACAddresses     []string
-	SecurityGroupIDs []string
-	ProjectIDs       []string
-	TenantIDs        []string
-	AdminStates      []bool
-	NetworkIDs       []string
-	DeviceIDs        []string
-	DeviceOwners     []string
-	FixedAddresses   []string
-	FixedSubnetIDs   []string
-	Tags             TagFilter
+	IDs                    []string
+	Names                  []string
+	Descriptions           []string
+	Statuses               []string
+	MACAddresses           []string
+	SecurityGroupIDs       []string
+	ProjectIDs             []string
+	TenantIDs              []string
+	AdminStates            []bool
+	NetworkIDs             []string
+	DeviceIDs              []string
+	DeviceOwners           []string
+	FixedAddresses         []string
+	FixedAddressSubstrings []string
+	FixedSubnetIDs         []string
+	Tags                   TagFilter
 }
 
 func (f PortListFilter) matches(port domain.Port) bool {
@@ -207,6 +208,7 @@ func (f PortListFilter) matches(port domain.Port) bool {
 		(len(f.DeviceOwners) == 0 || slices.Contains(f.DeviceOwners, port.DeviceOwner)) &&
 		(len(f.FixedAddresses) == 0 ||
 			(port.FixedIP.IsValid() && slices.Contains(f.FixedAddresses, port.FixedIP.String()))) &&
+		matchesPortAddressSubstrings(port, f.FixedAddressSubstrings) &&
 		(len(f.FixedSubnetIDs) == 0 ||
 			(port.SubnetID != "" && slices.Contains(f.FixedSubnetIDs, port.SubnetID))) &&
 		f.Tags.matches(port.Tags)

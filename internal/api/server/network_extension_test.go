@@ -32,9 +32,9 @@ func TestGophercloudDiscoversNeutronExtensions(t *testing.T) {
 	require.NoError(t, listErr)
 	listed, err := extensions.ExtractExtensions(pages)
 	require.NoError(t, err)
-	require.Len(t, listed, 16)
+	require.Len(t, listed, 17)
 	assert.Equal(t, "allowed-address-pairs", listed[0].Alias)
-	assert.Equal(t, "standard-attr-tag", listed[15].Alias)
+	assert.Equal(t, "standard-attr-tag", listed[16].Alias)
 	require.NoError(t, showErr)
 	assert.Equal(t, "Atomically add/remove extra routes", shown.Name)
 	assert.Equal(t, "2019-07-10T00:00:00+00:00", shown.Updated)
@@ -69,14 +69,18 @@ func TestNeutronExtensionWire(t *testing.T) {
 		Extensions []json.RawMessage `json:"extensions"`
 	}
 	require.NoError(t, json.Unmarshal(listBody, &listed))
-	require.Len(t, listed.Extensions, 16)
+	require.Len(t, listed.Extensions, 17)
 	assert.JSONEq(t, `{"name":"Allowed Address Pairs","alias":"allowed-address-pairs",`+
 		`"description":"Provides allowed address pairs","updated":"2013-07-23T10:00:00-00:00","links":[]}`,
 		string(listed.Extensions[0]))
 	assert.JSONEq(t, `{"name":"Neutron L3 Router","alias":"router",`+
 		`"description":"Router abstraction for basic L3 forwarding between L2 Neutron networks and `+
 		`access to external networks via a NAT gateway.","updated":"2012-07-20T10:00:00-00:00","links":[]}`,
-		string(listed.Extensions[5]))
+		string(listed.Extensions[6]))
+	// https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/ip_substring_port_filtering.py#L20-L41
+	assert.JSONEq(t, `{"name":"IP address substring filtering","alias":"ip-substring-filtering",`+
+		`"description":"Provides IP address substring filtering when listing ports",`+
+		`"updated":"2017-11-28T09:00:00-00:00","links":[]}`, string(listed.Extensions[5]))
 	// https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/floatingip_router_writable.py#L21-L48
 	assert.JSONEq(t, `{"name":"Floating IP Router (writable)","alias":"floating-ip-router-writable",`+
 		`"description":"Provides a writable router_id attribute for a floating IP resource.",`+

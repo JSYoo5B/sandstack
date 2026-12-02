@@ -45,6 +45,12 @@ var implementedExtensions = []extension{
 		updated:     "2026-08-05T00:00:00-00:00",
 	},
 	{
+		name:        "IP address substring filtering",
+		alias:       "ip-substring-filtering",
+		description: "Provides IP address substring filtering when listing ports",
+		updated:     "2017-11-28T09:00:00-00:00",
+	},
+	{
 		name:        "Neutron L3 Router",
 		alias:       "router",
 		description: "Router abstraction for basic L3 forwarding between L2 Neutron networks and access to external networks via a NAT gateway.",

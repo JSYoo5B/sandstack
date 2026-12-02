@@ -245,8 +245,10 @@ query].
 Ports without a fixed IP are excluded when either fixed IP filter is
 present. Exact values are matched as strings, so an unmatched literal
 returns `200` with `ports: []`. Malformed entries and unsupported inner
-keys return `400`, including `ip_address_substr` from Neutron's optional
-`ip-substring-filtering` extension.
+keys return `400`. Use [fixed-IP substring selection](network-port-ip-substring.md)
+with `IPAddressSubstr` to select part of an allocated address, including
+the supported `%` and `_` wildcard syntax. The `ip-substring-filtering`
+extension is advertised for that bounded query subset.
 
 ### Sort ports by name
 

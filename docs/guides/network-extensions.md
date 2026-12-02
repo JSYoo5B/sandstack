@@ -33,6 +33,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `extraroute` | Neutron Extra Route | `2013-02-01T10:00:00-00:00` | [definition][extraroute] |
 | `extraroute-atomic` | Atomically add/remove extra routes | `2019-07-10T00:00:00+00:00` | [definition][extraroute-atomic] |
 | `floating-ip-router-writable` | Floating IP Router (writable) | `2026-08-05T00:00:00-00:00` | [definition][floating-ip-router-writable] |
+| `ip-substring-filtering` | IP address substring filtering | `2017-11-28T09:00:00-00:00` | [definition][ip-substring-filtering] |
 | `router` | Neutron L3 Router | `2012-07-20T10:00:00-00:00` | [definition][router] |
 | `ext-gw-mode` | Neutron L3 Configurable external gateway mode | `2013-03-28T10:00:00-00:00` | [definition][ext-gw-mode] |
 | `network_availability_zone` | Network Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][network_availability_zone] |
@@ -46,6 +47,8 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `standard-attr-tag` | Tag support for resources with standard attribute: network, subnet, port, router, security_group, floatingip | `2017-01-01T00:00:00-00:00` | [extension][standard-attr-tag] |
 
 Descriptions are copied from the same sources.
+The IP substring shim advertises the [supported IPv4 query subset](network-port-ip-substring.md),
+with backslash escaping outside its contract.
 The tag extension's name includes the modeled parent resources. Neutron
 constructs this part of the name from its registered models, whose order
 depends on imports. SandStack reports its six supported parents in the order
@@ -129,7 +132,6 @@ under the extensions that define the resources.
 | `external-net` | Network create and update requests reject `router:external`, which the [external network definition] accepts, subject to policy. |
 | `quotas`, `quota_details` | `GET /v2.0/quotas/project` and `/v2.0/quotas/tenant` are not routed. See the [Neutron quota project lookup]. |
 | `tag-creation` | Create requests accept `tags` for ports. Other resource create requests reject it. See [Create a port with tags](network-tags.md#create-a-port-with-tags). |
-| `ip-substring-filtering` | Port lists reject `ip_address_substr`. See [Filter ports by fixed IP](network-ports.md#filter-ports-by-fixed-ip). |
 | `pagination`, `sorting` | Security groups and their rules cannot be paged, and only ports can be sorted. |
 | `filter-validation`, `empty-string-filtering` | Filter coverage differs by resource. |
 | `fip-port-details`, `dns-integration`, `net-mtu`, `rbac-policies`, `agent` | SandStack does not model these attributes or resources. |
@@ -205,3 +207,4 @@ reference OpenStack deployment.
 [Neutron extension enumeration]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/extensions.py#L126-L130
 [port-security-groups-filtering]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/security_groups_port_filtering.py#L19-L41
 [port group filter implementation]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/plugins/ml2/plugin.py#L2603-L2621
+[ip-substring-filtering]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/ip_substring_port_filtering.py#L20-L63

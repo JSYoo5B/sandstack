@@ -163,7 +163,7 @@ func TestPortFixedIPFiltersWire(t *testing.T) {
 		})
 	}
 
-	for _, invalid := range []string{"", "ip_address", "ip_address_substr=10.66", "=10.66.0.2", "unknown=10.66.0.2"} {
+	for _, invalid := range []string{"", "ip_address", "=10.66.0.2", "unknown=10.66.0.2"} {
 		query := url.Values{"fixed_ips": {"ip_address=" + firstIP, invalid}}
 		status, headers, body := request(t, instance, http.MethodGet, portsPath+"?"+query.Encode(), "", auth)
 		require.Equal(t, http.StatusBadRequest, status, "%q: %s", invalid, body)
