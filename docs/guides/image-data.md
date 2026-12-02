@@ -4,6 +4,9 @@
 
 Use the project token and image ID from the Image sandbox. To test
 upload, first [create a queued image](image.md#create-a-queued-image).
+Upload and download file URLs decode the image ID path segment once, so
+an escaped unreserved character addresses the same image. A double-escaped
+ID remains unknown. The binary request and response data are preserved.
 
 ## Upload a queued image file
 
@@ -14,7 +17,7 @@ Create a queued image with `ContainerFormat: "bare"` and
 `204` body after the image becomes `active`. Read its size and MD5
 checksum through `images.Get` and retrieve the original bytes with
 `imagedata.Download`. See the [Glance upload reference], [Glance upload
-tests], and [Gophercloud image upload].
+tests], [Glance upload controller], and [Gophercloud image upload].
 
 The server accepts up to 16 MiB per upload, including chunked bodies.
 A missing or wrong media type returns `415`, missing formats return
@@ -75,7 +78,7 @@ response, err := client.Get(
 On success, read and close `response.Body`. The fixture supports full and
 single-range downloads through the baseline Glance v2.0 API. On an active
 image, the legacy request `Content-Range` header and query parameters such
-as `prefer` receive `400`. Upload is outside this scope.
+as `prefer` receive `400`. Ranged uploads are outside this scope.
 
 ## Deactivate and reactivate the fixture image
 
@@ -121,14 +124,25 @@ headers of a partial response and the rejection statuses.
 The transient download test checks `503`, a byte-identical SDK retry,
 and a ranged retry over HTTP.
 The upload tests check size, checksum, and complete and ranged reads.
+Encoded file-path tests check SDK binary upload and download, activation,
+checksum metadata, and repeated-upload rejection. Raw HTTP checks cover
+queued `204`, complete `200`, ranged `206`, authentication, project scope,
+private-image hiding, and single decoding. Community images remain readable
+by another project, whose upload is forbidden. Upload and download leave a
+pending metadata outage untouched. Encoded fixture downloads preserve a
+pending download failure across an invalid range, then return `503` once
+and the original bytes on retry. These source-backed tests run against
+SandStack at the Glance `3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef`
+contract; no reference OpenStack deployment was run for this scenario.
 
 [Glance upload reference]: https://docs.openstack.org/api-ref/image/v2/#upload-binary-image-data
 [Glance upload tests]: https://github.com/openstack/glance/blob/12.0.0/glance/tests/functional/v2/test_images.py#L447-L497
 [Glance filesystem store]: https://github.com/openstack/glance_store/blob/0.13.0/glance_store/_drivers/filesystem.py#L592-L638
 [Gophercloud image upload]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/image/v2/imagedata/requests.go#L10-L18
 [Glance download reference]: https://docs.openstack.org/api-ref/image/v2/#download-binary-image-data
-[Glance download policy]: https://github.com/openstack/glance/blob/master/glance/api/v2/image_data.py#L442-L459
-[Glance range parser]: https://github.com/openstack/glance/blob/master/glance/common/wsgi.py#L292-L314
-[Glance download serializer]: https://github.com/openstack/glance/blob/master/glance/api/v2/image_data.py#L569-L651
-[Glance store error handling]: https://github.com/openstack/glance/blob/stable/2025.1/glance/api/v2/image_data.py#L491-L525
+[Glance download policy]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/image_data.py#L490-L507
+[Glance range parser]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/wsgi.py#L325-L349
+[Glance download serializer]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/image_data.py#L628-L715
+[Glance store error handling]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/image_data.py#L689-L715
 [HTTP range semantics]: https://www.rfc-editor.org/rfc/rfc9110.html#name-content-range
+[Glance upload controller]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/image_data.py#L129-L152

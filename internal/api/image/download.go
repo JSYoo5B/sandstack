@@ -8,13 +8,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/go-chi/chi/v5"
-
 	app "github.com/JSYoo5B/sandstack/internal/app/image"
 )
 
 func (h handler) downloadImage(w http.ResponseWriter, r *http.Request, projectID string) {
-	imageID := chi.URLParam(r, "imageID")
+	imageID := pathParam(r, "imageID")
 	size, err := h.service.CheckDownload(projectID, imageID)
 	if err != nil {
 		writeDownloadError(w, err)

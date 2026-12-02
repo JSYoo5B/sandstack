@@ -6,8 +6,6 @@ import (
 	"mime"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
-
 	app "github.com/JSYoo5B/sandstack/internal/app/image"
 )
 
@@ -19,7 +17,7 @@ func (h handler) uploadImage(w http.ResponseWriter, r *http.Request, projectID s
 		http.Error(w, "Image upload requires application/octet-stream.", http.StatusUnsupportedMediaType)
 		return
 	}
-	imageID := chi.URLParam(r, "imageID")
+	imageID := pathParam(r, "imageID")
 	if err := h.service.CheckUpload(projectID, imageID); err != nil {
 		writeUploadError(w, err)
 		return
