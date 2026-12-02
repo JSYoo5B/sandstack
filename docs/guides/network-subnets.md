@@ -139,9 +139,8 @@ its previous configuration. See the [Neutron gateway update].
 
 `GET /network/v2.0/subnets` lists subnets in the token's project and the
 subnet of the external network. Filter by `id`, `name`, `description`,
-`network_id`,
-`cidr`, `gateway_ip`, or `enable_dhcp`. A
-repeated key matches any of its values. Different keys must all match,
+`project_id`, `tenant_id`, `network_id`, `cidr`, `gateway_ip`, or
+`enable_dhcp`. A repeated key matches any of its values. Different keys must all match,
 and an omitted key leaves that field unrestricted. Supply CIDRs as an
 address and prefix length. For a subnet with CIDR `192.0.2.0/24`,
 `192.0.2.0/24` matches and
@@ -156,10 +155,26 @@ take effect in the next list request. Malformed IDs and addresses that
 decode successfully return no matches, as do empty values and the
 literal `null`. To include subnets with no gateway, omit `gateway_ip`.
 
-In Gophercloud v2.15.0, pass `ID`, `Name`, `NetworkID`, `CIDR`, `GatewayIP`,
-or `EnableDHCP` in `subnets.ListOpts` to `subnets.List`. Set `EnableDHCP`
+In Gophercloud v2.15.0, pass `ID`, `Name`, `Description`, `ProjectID`,
+`TenantID`, `NetworkID`, `CIDR`, `GatewayIP`, or `EnableDHCP` in
+`subnets.ListOpts` to `subnets.List`. Set `EnableDHCP`
 to a pointer to `false` to select subnets with DHCP disabled. Leave the
 pointer nil to include both DHCP states. See the [Gophercloud subnet options].
+
+The `project_id` and `tenant_id` filters both match the subnet's owner.
+Repeated values within each key are alternatives; both keys must match
+when supplied together. Conflicting aliases return an empty list.
+Owner filters narrow the existing visible set: another project's private
+subnets remain hidden, while its visible external subnet can match its
+owner. An unscoped token retains the sandbox's external-only view.
+Owner query values are literal strings and do not use body length
+validation. Empty owner values match no subnets, following the
+`empty-string-filtering` subset described above. See the [Neutron subnet
+collection filters], [Neutron subnet object conversion], [Neutron object
+field conversion], [Neutron owner column alias], [Neutron query filters],
+and [Neutron subnet visibility]. The [Neutron subnet read policy] permits
+shared and external subnet reads with project scope; the unscoped view
+described here is a SandStack behavior.
 
 ### Page through the subnet list
 
@@ -261,6 +276,18 @@ detail failures remain pending across subnet operations. These
 source-backed checks run against SandStack without a reference OpenStack
 deployment.
 
+Owner-filter tests exercise both Gophercloud aliases, private-project
+isolation, visible external subnets, and the existing unscoped view.
+Raw HTTP checks cover repeated values, conflicting aliases, literal query
+values, and next/previous pagination retaining both aliases. Lists leave
+a scheduled parent-network detail failure pending; one network detail
+read consumes it and a retry sees the unchanged network. These
+source-backed checks use Neutron
+`0ad890364c4c5d718332c53acf79240f41d1b440` and neutron-lib
+`e41f4032161fb41dcef9c751c015592ebe769734`, verified as the latest
+default-branch commits, against SandStack without a reference OpenStack
+deployment.
+
 Run `go test ./...` to check subnet lifecycle, filters, allocation pools,
 and gateway changes through Gophercloud. The raw HTTP tests use the
 [subnet create reference], [subnet list reference], and [subnet update
@@ -311,8 +338,8 @@ reference OpenStack deployment.
 [Neutron object marker lookup]: https://github.com/openstack/neutron/blob/master/neutron/objects/base.py#L121-L132
 [Gophercloud subnet page links]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/subnets/results.go#L177-L196
 [subnet update reference]: https://docs.openstack.org/api-ref/network/v2/#update-subnet
-[Neutron filter parser]: https://github.com/openstack/neutron/blob/master/neutron/api/api_common.py#L65-L107
-[Neutron query filters]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/db/model_query.py#L198-L236
+[Neutron filter parser]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/api_common.py#L77-L123
+[Neutron query filters]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_query.py#L212-L250
 [Neutron subnet schema]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/subnet.py#L42-L119
 [Neutron host route schema]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/api/definitions/subnet.py#L103-L108
 [Neutron host route validation]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/api/validators/__init__.py#L747-L777
@@ -330,3 +357,10 @@ reference OpenStack deployment.
 [Neutron description query parsing]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/api_common.py#L77-L145
 [Neutron standard subnet attributes]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/models_v2.py#L198-L261
 [Neutron description response]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/standardattrdescription_db.py#L19-L29
+
+[Neutron subnet collection filters]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/db_base_plugin_common.py#L317-L327
+[Neutron subnet object conversion]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/objects/subnet.py#L338-L346
+[Neutron object field conversion]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/objects/base.py#L511-L534
+[Neutron owner column alias]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_base.py#L25-L45
+[Neutron subnet visibility]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/models_v2.py#L251-L260
+[Neutron subnet read policy]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/conf/policies/subnet.py#L123-L143

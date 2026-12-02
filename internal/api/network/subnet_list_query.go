@@ -14,7 +14,8 @@ var errSubnetListDHCP = errors.New("the subnet list enable_dhcp filter requires 
 func parseSubnetListQuery(query url.Values) (app.SubnetListFilter, error) {
 	for field := range query {
 		switch field {
-		case "id", "name", "description", "network_id", "cidr", "gateway_ip", "enable_dhcp", "limit", "marker", "page_reverse",
+		case "id", "name", "description", "project_id", "tenant_id", "network_id", "cidr", "gateway_ip",
+			"enable_dhcp", "limit", "marker", "page_reverse",
 			"tags", "tags-any", "not-tags", "not-tags-any":
 		default:
 			return app.SubnetListFilter{}, errors.New("the subnet list query contains an unsupported parameter")
@@ -24,6 +25,8 @@ func parseSubnetListQuery(query url.Values) (app.SubnetListFilter, error) {
 		IDs:          query["id"],
 		Names:        query["name"],
 		Descriptions: query["description"],
+		ProjectIDs:   query["project_id"],
+		TenantIDs:    query["tenant_id"],
 		NetworkIDs:   query["network_id"],
 		GatewayIPs:   query["gateway_ip"],
 		Tags:         parseTagFilter(query),
