@@ -24,6 +24,8 @@ func TestDetailListSortDefaultsAndExplicitOrdersStayResourceSpecific(t *testing.
 		{"volume filtered query", "volume", url.Values{"status": {"available"}}, app.SortCreatedAtDescending},
 		{"volume explicit ID overrides default", "volume", url.Values{"sort": {"id:asc"}}, app.SortIDAscending},
 		{"volume explicit creation order", "volume", url.Values{"sort": {"created_at:desc"}}, app.SortCreatedAtDescending},
+		{"volume name ascending", "volume", url.Values{"sort": {"name:asc"}}, app.SortNameAscending},
+		{"volume name descending", "volume", url.Values{"sort": {"name:desc"}}, app.SortNameDescending},
 		{"snapshot default", "snapshot", nil, app.SortIDAscending},
 		{"backup default", "backup", nil, app.SortIDAscending},
 		{"snapshot explicit ID", "snapshot", url.Values{"sort": {"id:asc"}}, app.SortIDAscending},
@@ -37,7 +39,9 @@ func TestDetailListSortDefaultsAndExplicitOrdersStayResourceSpecific(t *testing.
 		})
 	}
 	for _, resource := range []string{"snapshot", "backup"} {
-		_, err := parseDetailListQuery(url.Values{"sort": {"created_at:desc"}}, resource)
-		assert.Error(t, err, resource)
+		for _, sort := range []string{"created_at:desc", "name:asc", "name:desc"} {
+			_, err := parseDetailListQuery(url.Values{"sort": {sort}}, resource)
+			assert.Error(t, err, resource)
+		}
 	}
 }

@@ -118,6 +118,8 @@ default on the next request. If a follow-up page is empty, it has no `next` link
 In Gophercloud v2.15.0, set `Limit`, `Marker`, or `Sort: "id:asc"` in
 `volumes.ListOpts`. The pager from `volumes.List` follows `next` links
 when you call `AllPages`. See the [Gophercloud volume list options].
+Use [name ordering](volume-name-sort.md) to select available volumes by
+ordinary names, with creation-time and ID ties in the same direction.
 
 See [Offset queries](volume-offset.md) to skip matching records before a
 page. Offset is retained in next links and applies again on every page.

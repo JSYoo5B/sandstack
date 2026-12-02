@@ -65,11 +65,15 @@ func parseDetailListQuery(query url.Values, resource string) (detailListOptions,
 		case "sort":
 			if resource == "volume" && values[0] == "created_at:desc" {
 				options.sort = app.SortCreatedAtDescending
+			} else if resource == "volume" && values[0] == "name:asc" {
+				options.sort = app.SortNameAscending
+			} else if resource == "volume" && values[0] == "name:desc" {
+				options.sort = app.SortNameDescending
 			} else if values[0] == "id:asc" {
 				options.sort = app.SortIDAscending
 			} else {
 				if resource == "volume" {
-					return detailListOptions{}, errors.New("the volume list supports only sort=id:asc or sort=created_at:desc")
+					return detailListOptions{}, errors.New("the volume list supports id:asc, created_at:desc, name:asc, or name:desc sorting")
 				}
 				return detailListOptions{}, errors.New("the " + resource + " list supports only sort=id:asc")
 			}

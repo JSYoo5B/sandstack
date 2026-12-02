@@ -31,8 +31,9 @@ when its successor is empty.
 Omitted sorting uses the same creation-time/ID descending order, while
 explicit `sort=id:asc` uses ascending ID order. Next links keep an omitted
 sort omitted. This volume default does not change the separately documented
-snapshot and backup list subsets. Ascending creation-time sort, custom
-or multiple keys, and repeated sort parameters remain outside the supported
+snapshot and backup list subsets. Use [name ordering](volume-name-sort.md)
+for `name:asc` and `name:desc`. Ascending creation-time sort, other keys,
+multiple keys, and repeated sort parameters remain outside the supported
 subset and return `400`. This scenario does not add null creation times or
 change the supported API microversion.
 

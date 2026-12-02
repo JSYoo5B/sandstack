@@ -29,6 +29,8 @@ type SortOrder uint8
 const (
 	SortIDAscending SortOrder = iota
 	SortCreatedAtDescending
+	SortNameAscending
+	SortNameDescending
 )
 
 type PageOptions struct {
@@ -117,7 +119,31 @@ func (s *Service) listMarker(projectID string, marker *string) (domain.Volume, e
 }
 
 func compareVolumes(a, b domain.Volume, order SortOrder) int {
-	if order == SortCreatedAtDescending {
+	if order == SortNameAscending || order == SortNameDescending {
+		nameOrder := 0
+		if a.Name.Valid != b.Name.Valid {
+			if a.Name.Valid {
+				nameOrder = 1
+			} else {
+				nameOrder = -1
+			}
+		} else {
+			nameOrder = strings.Compare(a.Name.Value, b.Name.Value)
+		}
+		if nameOrder != 0 {
+			if order == SortNameDescending {
+				return -nameOrder
+			}
+			return nameOrder
+		}
+		if order == SortNameAscending {
+			if createdOrder := a.CreatedAt.Compare(b.CreatedAt); createdOrder != 0 {
+				return createdOrder
+			}
+			return strings.Compare(a.ID, b.ID)
+		}
+	}
+	if order == SortCreatedAtDescending || order == SortNameDescending {
 		if createdOrder := b.CreatedAt.Compare(a.CreatedAt); createdOrder != 0 {
 			return createdOrder
 		}
