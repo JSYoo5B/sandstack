@@ -339,6 +339,11 @@ when there is no pending extension. To retry after a failure, clear it with
 `DELETE` on the [volume fault control](#inject-and-clear-a-volume-fault),
 or [reset the sandbox](reset.md).
 
+The extension outcome control URLs decode the volume ID once. Escaped
+unreserved characters select the same volume; double-escaped or unknown
+IDs return `404`. Missing, incorrect, or repeated admin headers receive
+`401` and preserve the pending extension, including its original size.
+
 The fixture covers offline extension and its metadata transitions. See the
 [extend volume reference] and [Cinder extension completion].
 
@@ -442,6 +447,12 @@ completion, fault set and clear, idempotent repeats, rejected admin headers,
 and double-escaped IDs. They also preserve pending extension state when a
 fault request returns `409`. These checks exercise SandStack's own control
 API and run without a reference OpenStack deployment.
+
+Encoded extension-control tests drive both outcomes through Gophercloud
+volume reads, checking the original size while pending and the resulting
+size and state afterwards. They verify `409` for either repeated outcome
+and unchanged pending state after rejected admin headers or double-escaped
+IDs. These checks exercise SandStack's own controls.
 
 Encoded-volume path regressions exercise detail, update, and deletion
 through Gophercloud and raw HTTP. They check canonical identity and

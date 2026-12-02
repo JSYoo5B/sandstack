@@ -13,7 +13,7 @@ func registerVolumeExtensionControls(router chi.Router, service *appvolume.Servi
 	const volumePath = "/volume/volumes/{volumeID}"
 	finish := func(failed bool) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
-			err := service.FinishExtension(chi.URLParam(r, "volumeID"), failed)
+			err := service.FinishExtension(controlPathParam(r, "volumeID"), failed)
 			switch {
 			case errors.Is(err, appvolume.ErrVolumeNotFound):
 				http.Error(w, "Volume not found", http.StatusNotFound)
