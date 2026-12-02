@@ -17,6 +17,12 @@ The behavior follows `openstack/glance` commit
 cross-project sharing was implemented, with the default policies and
 `enforce_new_defaults` enabled.
 
+Member URLs decode the image ID and, when present, the member ID once
+per path segment. Escaped unreserved characters select the same resource;
+a double-escaped ID does not. The `member` value in a JSON create request
+is literal: a project identifier containing `%2F` differs from one
+containing `/`. Responses retain the stored IDs and canonical schema links.
+
 ## Add an image member
 
 Use `members.Create(ctx, client, imageID, projectID)` in Gophercloud
@@ -115,6 +121,13 @@ removes the membership. Another Gophercloud test creates a volume in the
 additional project from the shared image. Raw HTTP tests check the
 response fields, timestamp format, error statuses, cross-project `403` and
 `404` cases, list filters, reset, and both member schemas.
+Encoded-path tests cover all five member operations through the SDK and
+raw HTTP, parent and child ID selectors, literal JSON member identifiers,
+and owner versus member permissions. The SDK lifecycle accepts a share,
+observes list visibility, removes it, and confirms access is revoked.
+Member operations leave a pending image metadata outage untouched. These
+checks run against SandStack with the recorded source baseline; no
+reference OpenStack deployment was run for this scenario.
 
 [Glance member controller]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/image_members.py#L75-L344
 [Glance member policies]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/policies/image.py#L223-L292
@@ -122,7 +135,7 @@ response fields, timestamp format, error statuses, cross-project `403` and
 [Glance image visibility check]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/db/utils.py#L44-L74
 [Glance member deserializer]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/image_members.py#L347-L388
 [Glance member serializer]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/image_members.py#L391-L435
-[Glance member schemas]: https://github.com/openstack/glance/blob/12.0.0/glance/api/v2/image_members.py#L325-L372
+[Glance member schemas]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/image_members.py#L438-L485
 [Glance member status]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/domain/__init__.py#L319-L339
 [Glance member quota]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/quota/__init__.py#L184-L210
 [Gophercloud member operations]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/image/v2/members/requests.go#L28-L87

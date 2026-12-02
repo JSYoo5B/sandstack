@@ -7,8 +7,6 @@ import (
 	"net/http"
 	"unicode/utf8"
 
-	"github.com/go-chi/chi/v5"
-
 	app "github.com/JSYoo5B/sandstack/internal/app/image"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/image"
 )
@@ -46,7 +44,7 @@ func describeMember(member domain.Member) memberBody {
 }
 
 func (h handler) listMembers(w http.ResponseWriter, r *http.Request, projectID string) {
-	members, err := h.service.ListMembers(projectID, chi.URLParam(r, "imageID"))
+	members, err := h.service.ListMembers(projectID, pathParam(r, "imageID"))
 	if err != nil {
 		writeMemberError(w, err)
 		return
@@ -73,7 +71,7 @@ func (h handler) addMember(w http.ResponseWriter, r *http.Request, projectID str
 		return
 	}
 
-	member, err := h.service.AddMember(projectID, chi.URLParam(r, "imageID"), *memberID)
+	member, err := h.service.AddMember(projectID, pathParam(r, "imageID"), *memberID)
 	if err != nil {
 		writeMemberError(w, err)
 		return
@@ -82,7 +80,7 @@ func (h handler) addMember(w http.ResponseWriter, r *http.Request, projectID str
 }
 
 func (h handler) showMember(w http.ResponseWriter, r *http.Request, projectID string) {
-	member, err := h.service.GetMember(projectID, chi.URLParam(r, "imageID"), chi.URLParam(r, "memberID"))
+	member, err := h.service.GetMember(projectID, pathParam(r, "imageID"), pathParam(r, "memberID"))
 	if errors.Is(err, app.ErrMemberVisibility) {
 		http.Error(w, "Only shared images have members.", http.StatusNotFound)
 		return
@@ -108,7 +106,7 @@ func (h handler) updateMember(w http.ResponseWriter, r *http.Request, projectID 
 	_ = json.Unmarshal(raw, &status)
 
 	member, err := h.service.UpdateMember(
-		projectID, chi.URLParam(r, "imageID"), chi.URLParam(r, "memberID"), status,
+		projectID, pathParam(r, "imageID"), pathParam(r, "memberID"), status,
 	)
 	if err != nil {
 		writeMemberError(w, err)
@@ -118,7 +116,7 @@ func (h handler) updateMember(w http.ResponseWriter, r *http.Request, projectID 
 }
 
 func (h handler) removeMember(w http.ResponseWriter, r *http.Request, projectID string) {
-	err := h.service.RemoveMember(projectID, chi.URLParam(r, "imageID"), chi.URLParam(r, "memberID"))
+	err := h.service.RemoveMember(projectID, pathParam(r, "imageID"), pathParam(r, "memberID"))
 	if err != nil {
 		writeMemberError(w, err)
 		return
