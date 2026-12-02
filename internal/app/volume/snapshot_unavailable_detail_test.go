@@ -72,7 +72,7 @@ func TestSnapshotDetailFailureDoesNotAffectMetadataMutationsOrCloning(t *testing
 	_, missingErr := service.GetSnapshotDetail(seed.ProjectID, "missing")
 	assert.ErrorIs(t, missingErr, app.ErrSnapshotNotFound)
 	assert.Equal(t, []domain.Snapshot{snapshot}, service.ListSnapshots(seed.ProjectID))
-	page, err := service.ListSnapshotsPage(seed.ProjectID, app.ListFilter{}, nil, 1)
+	page, err := service.ListSnapshotsPage(seed.ProjectID, app.SnapshotPageOptions{Limit: 1})
 	require.NoError(t, err)
 	assert.Equal(t, []domain.Snapshot{snapshot}, page.Snapshots)
 	read, err := service.GetSnapshot(seed.ProjectID, snapshot.ID)

@@ -122,23 +122,37 @@ matches returns `{"snapshots":[]}`. See the [snapshot list reference],
 [Cinder snapshot list controller], [Cinder snapshot list query], and
 [Cinder snapshot exact filters].
 
-Snapshots appear in ascending ID order, which you can request explicitly
-with `sort=id:asc`. Use `limit` and `marker` to page forward. The marker
+Both snapshot list forms default to creation time descending, with ID
+descending for equal-time ties. Set `sort=created_at:desc` to request this
+tuple explicitly, or `sort=id:asc` for ascending ID order. Use `limit` and
+`marker` to page forward. The marker
 can identify any snapshot visible in the current project, including one
-outside the current filters. An unknown or inaccessible marker returns
+outside the current filters. Pages start strictly after that snapshot in
+the selected tuple order. An unknown or inaccessible marker returns
 `404`. The default and maximum page size are 1,000. A raw `limit=0` returns
 an empty page. See the [Cinder pagination parameters].
 
 A nonempty page that fills its limit contains a `next` link in
 `snapshots_links`, even if the page holds the final matching snapshot.
 The link uses the last snapshot ID as the marker and preserves the page
-size, filters, and sort. An empty follow-up has no `next` link. In
+size, filters, and sort. An omitted sort stays omitted in the link and
+uses the same newest-first default on the next request. An empty follow-up
+has no `next` link. In
 Gophercloud v2.15.0, pass `Name`, `Status`, `Limit`, `Marker`, and `Sort` in
 `snapshots.ListOpts` to `snapshots.List` or `snapshots.ListDetail`. Their
 `AllPages` follows the links for the corresponding list mode. SandStack
 supports only the query keys listed here; repeated or unsupported keys and
 malformed values return `400`. See the [Cinder collection links] and
 [Gophercloud snapshot list options].
+
+This ordering is supported at API 3.0; see [Cinder snapshot sort parsing].
+Name sorting, other or multiple
+keys, repeated sort parameters, and offsets remain outside the snapshot
+list subset. The creation-time default and ID tie follow
+[Cinder snapshot default ordering] and [Cinder snapshot unique sort keys]
+at `e0d047d05006cf2b9e14dc6ce782a58f3bd553f1`, verified as the latest
+default-branch commit for this scenario. The summary and detailed views
+retain their existing fields and project visibility rules.
 
 ## Fail the next snapshot detail read
 
@@ -253,6 +267,16 @@ _, err := client.Post(ctx, client.ServiceURL("snapshots", snapshotID, "metadata"
 
 ## Verification
 
+Default-order SDK tests compare summary and detailed pages with reverse
+known creation order, explicit creation sort, and explicit ID sort. They
+retain each view's field set and leave a pending snapshot detail failure
+for one failed GET followed by an unchanged retry. Raw HTTP checks verify
+omitted-sort links and excluded-filter tuple markers for both list forms.
+Application tests inject equal timestamps and nonmonotonic IDs to verify
+ties, strict markers, project bounds and metadata snapshot isolation.
+These are source-backed checks against SandStack; no reference Cinder
+deployment was run for the default-order scenario.
+
 Encoded completion-control tests drive both outcomes through SandStack
 and observe the entire snapshot and source volume through Gophercloud.
 They check same-outcome retries, opposite-outcome conflicts, admin guards,
@@ -334,3 +358,6 @@ OpenStack deployment.
 [Cinder WSGI fault]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/api/openstack/wsgi.py#L1310-L1340
 [Gophercloud snapshot list options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/snapshots/requests.go#L72-L130
 [delete snapshot reference]: https://docs.openstack.org/api-ref/block-storage/v3/#delete-a-snapshot
+[Cinder snapshot default ordering]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/db/api.py#L4025-L4075
+[Cinder snapshot unique sort keys]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/db/api.py#L3158-L3229
+[Cinder snapshot sort parsing]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/v3/snapshots.py#L122-L159

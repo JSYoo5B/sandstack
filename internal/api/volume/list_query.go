@@ -23,7 +23,7 @@ type detailListOptions struct {
 
 func parseDetailListQuery(query url.Values, resource string) (detailListOptions, error) {
 	options := detailListOptions{limit: maxDetailPageLimit}
-	if resource == "volume" {
+	if resource == "volume" || resource == "snapshot" {
 		options.sort = app.SortCreatedAtDescending
 	}
 	for field, values := range query {
@@ -63,7 +63,7 @@ func parseDetailListQuery(query url.Values, resource string) (detailListOptions,
 			}
 			options.offset = offset
 		case "sort":
-			if resource == "volume" && values[0] == "created_at:desc" {
+			if (resource == "volume" || resource == "snapshot") && values[0] == "created_at:desc" {
 				options.sort = app.SortCreatedAtDescending
 			} else if resource == "volume" && values[0] == "name:asc" {
 				options.sort = app.SortNameAscending
@@ -74,6 +74,9 @@ func parseDetailListQuery(query url.Values, resource string) (detailListOptions,
 			} else {
 				if resource == "volume" {
 					return detailListOptions{}, errors.New("the volume list supports id:asc, created_at:desc, name:asc, or name:desc sorting")
+				}
+				if resource == "snapshot" {
+					return detailListOptions{}, errors.New("the snapshot list supports only sort=id:asc or sort=created_at:desc")
 				}
 				return detailListOptions{}, errors.New("the " + resource + " list supports only sort=id:asc")
 			}

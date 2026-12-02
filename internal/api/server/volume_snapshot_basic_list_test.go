@@ -117,9 +117,9 @@ func TestCinderBasicSnapshotListWireAndPagination(t *testing.T) {
 		query string
 		rows  []string
 	}{
-		{rows: all},
+		{query: "?sort=id:asc", rows: all},
 		{query: "?name=filter-me", rows: []string{expected[namedID]}},
-		{query: "?status=creating", rows: all},
+		{query: "?status=creating&sort=id:asc", rows: all},
 		{query: "?name=filter-me&status=available"},
 	} {
 		assert.JSONEq(t, `{"snapshots":[`+strings.Join(tc.rows, ",")+`]}`, string(read(collection+tc.query)))

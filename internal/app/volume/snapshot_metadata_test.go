@@ -48,7 +48,7 @@ func TestSnapshotMetadataReplacementDetachesMapsAndPreservesSnapshot(t *testing.
 	listed := service.ListSnapshots(seed.ProjectID)
 	require.Equal(t, []domain.Snapshot{want}, listed)
 	listed[0].Metadata["stage"] = "mutated list"
-	page, err := service.ListSnapshotsPage(seed.ProjectID, app.ListFilter{}, nil, 1)
+	page, err := service.ListSnapshotsPage(seed.ProjectID, app.SnapshotPageOptions{Limit: 1})
 	require.NoError(t, err)
 	require.Equal(t, []domain.Snapshot{want}, page.Snapshots)
 	page.Snapshots[0].Metadata["stage"] = "mutated page"

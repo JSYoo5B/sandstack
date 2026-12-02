@@ -3,6 +3,8 @@ package volume
 import (
 	"errors"
 	"maps"
+	"slices"
+	"strings"
 	"time"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
@@ -132,7 +134,7 @@ func cloneSnapshot(snapshot domain.Snapshot) domain.Snapshot {
 
 // ListSnapshots returns the project's snapshots ordered by ID.
 func (s *Service) ListSnapshots(projectID string) []domain.Snapshot {
-	page, _ := s.ListSnapshotsPage(projectID, ListFilter{}, nil, -1)
+	page, _ := s.ListSnapshotsPage(projectID, SnapshotPageOptions{Limit: -1})
 	return page.Snapshots
 }
 
@@ -141,40 +143,62 @@ type SnapshotPage struct {
 	NextMarker string
 }
 
-// ListSnapshotsPage returns matching snapshots after the marker in ID order.
+type SnapshotPageOptions struct {
+	Filter ListFilter
+	Marker *string
+	Limit  int
+	Sort   SortOrder
+}
+
+// ListSnapshotsPage returns matching snapshots after the marker in the selected order.
 // A negative limit is unbounded and a full positive page exposes its last ID.
 func (s *Service) ListSnapshotsPage(
 	projectID string,
-	filter ListFilter,
-	marker *string,
-	limit int,
+	options SnapshotPageOptions,
 ) (SnapshotPage, error) {
 	s.mu.RLock()
-	var after string
-	if marker != nil {
-		after = *marker
-		if _, ok := s.ownedSnapshot(projectID, after); !ok || after == "" {
+	var anchor domain.Snapshot
+	if options.Marker != nil {
+		var ok bool
+		anchor, ok = s.ownedSnapshot(projectID, *options.Marker)
+		if !ok || *options.Marker == "" {
 			s.mu.RUnlock()
 			return SnapshotPage{}, ErrSnapshotNotFound
 		}
 	}
-	if limit == 0 {
+	if options.Limit == 0 {
 		s.mu.RUnlock()
 		return SnapshotPage{Snapshots: []domain.Snapshot{}}, nil
 	}
 	snapshots := make([]domain.Snapshot, 0, len(s.snapshots))
 	for _, snapshot := range s.snapshots {
-		if snapshot.ProjectID == projectID && (marker == nil || snapshot.ID > after) &&
-			filter.matches(snapshot.Name, snapshot.State) {
+		if snapshot.ProjectID == projectID &&
+			(options.Marker == nil || compareSnapshots(snapshot, anchor, options.Sort) > 0) &&
+			options.Filter.matches(snapshot.Name, snapshot.State) {
 			snapshots = append(snapshots, snapshot)
 		}
 	}
 	s.mu.RUnlock()
-	snapshots, next := orderAndLimit(snapshots, limit, func(snapshot domain.Snapshot) string { return snapshot.ID })
+	slices.SortFunc(snapshots, func(a, b domain.Snapshot) int { return compareSnapshots(a, b, options.Sort) })
+	var next string
+	if options.Limit > 0 && len(snapshots) >= options.Limit {
+		snapshots = snapshots[:options.Limit:options.Limit]
+		next = snapshots[options.Limit-1].ID
+	}
 	for i, snapshot := range snapshots {
 		snapshots[i] = cloneSnapshot(snapshot)
 	}
 	return SnapshotPage{Snapshots: snapshots, NextMarker: next}, nil
+}
+
+func compareSnapshots(a, b domain.Snapshot, order SortOrder) int {
+	if order == SortCreatedAtDescending {
+		if createdOrder := b.CreatedAt.Compare(a.CreatedAt); createdOrder != 0 {
+			return createdOrder
+		}
+		return strings.Compare(b.ID, a.ID)
+	}
+	return strings.Compare(a.ID, b.ID)
 }
 
 func (s *Service) DeleteSnapshot(projectID, snapshotID string) error {

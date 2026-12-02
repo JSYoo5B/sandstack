@@ -99,7 +99,9 @@ func (h handler) listSnapshots(detailed bool) projectHandler {
 			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 			return
 		}
-		page, err := h.service.ListSnapshotsPage(projectID, options.filter, options.marker, options.limit)
+		page, err := h.service.ListSnapshotsPage(projectID, app.SnapshotPageOptions{
+			Filter: options.filter, Marker: options.marker, Limit: options.limit, Sort: options.sort,
+		})
 		if errors.Is(err, app.ErrSnapshotNotFound) {
 			writeFault(w, http.StatusNotFound, "itemNotFound", "The marker snapshot could not be found.")
 			return

@@ -42,30 +42,30 @@ func TestSnapshotPagesFilterEmptyNamesAndUseScopedMarkers(t *testing.T) {
 	status, empty := domain.StateCreating, ""
 	filter := app.ListFilter{Name: &empty, Status: &status}
 
-	page, err := service.ListSnapshotsPage(seed.ProjectID, filter, nil, 2)
+	page, err := service.ListSnapshotsPage(seed.ProjectID, app.SnapshotPageOptions{Filter: filter, Limit: 2})
 	require.NoError(t, err)
 	assert.Equal(t, app.SnapshotPage{Snapshots: []domain.Snapshot{first, last}, NextMarker: last.ID}, page)
-	page, err = service.ListSnapshotsPage(seed.ProjectID, filter, &nameless.ID, 2)
+	page, err = service.ListSnapshotsPage(seed.ProjectID, app.SnapshotPageOptions{Filter: filter, Marker: &nameless.ID, Limit: 2})
 	require.NoError(t, err)
 	assert.Equal(t, app.SnapshotPage{Snapshots: []domain.Snapshot{last}}, page)
-	page, err = service.ListSnapshotsPage(seed.ProjectID, filter, &last.ID, 2)
+	page, err = service.ListSnapshotsPage(seed.ProjectID, app.SnapshotPageOptions{Filter: filter, Marker: &last.ID, Limit: 2})
 	require.NoError(t, err)
 	assert.Equal(t, app.SnapshotPage{Snapshots: []domain.Snapshot{}}, page)
-	page, err = service.ListSnapshotsPage(seed.ProjectID, filter, &nameless.ID, 0)
+	page, err = service.ListSnapshotsPage(seed.ProjectID, app.SnapshotPageOptions{Filter: filter, Marker: &nameless.ID, Limit: 0})
 	require.NoError(t, err)
 	assert.Equal(t, app.SnapshotPage{Snapshots: []domain.Snapshot{}}, page)
 	assert.Equal(t, []domain.Snapshot{first, nameless, last}, service.ListSnapshots(seed.ProjectID))
 
 	unknown := "missing"
 	for _, marker := range []*string{&empty, &unknown, &seed.ID} {
-		_, err := service.ListSnapshotsPage(seed.ProjectID, filter, marker, 0)
+		_, err := service.ListSnapshotsPage(seed.ProjectID, app.SnapshotPageOptions{Filter: filter, Marker: marker, Limit: 0})
 		assert.ErrorIs(t, err, app.ErrSnapshotNotFound)
 	}
-	_, err = service.ListSnapshotsPage("other-project", filter, &last.ID, 1)
+	_, err = service.ListSnapshotsPage("other-project", app.SnapshotPageOptions{Filter: filter, Marker: &last.ID, Limit: 1})
 	assert.ErrorIs(t, err, app.ErrSnapshotNotFound)
 
 	require.NoError(t, service.FinishSnapshotCreation(last.ID, false))
-	page, err = service.ListSnapshotsPage(seed.ProjectID, filter, nil, 2)
+	page, err = service.ListSnapshotsPage(seed.ProjectID, app.SnapshotPageOptions{Filter: filter, Limit: 2})
 	require.NoError(t, err)
 	assert.Equal(t, app.SnapshotPage{Snapshots: []domain.Snapshot{first}}, page)
 }

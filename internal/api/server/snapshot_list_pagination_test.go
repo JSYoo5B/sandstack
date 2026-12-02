@@ -30,8 +30,8 @@ func TestGophercloudPaginatesSnapshotsAcrossMetadataAndStateChanges(t *testing.T
 	name := fixture[0].Name
 	available := snapshots.ListOpts{Name: name, Status: "available", Limit: 2, Sort: "id:asc"}
 	want := []snapshots.Snapshot{fixture[0], fixture[2], fixture[3], fixture[4]}
-	assert.Equal(t, fixture, list(snapshots.ListOpts{Name: name}))
-	assert.Equal(t, want, list(snapshots.ListOpts{Status: "available"}))
+	assert.Equal(t, fixture, list(snapshots.ListOpts{Name: name, Sort: "id:asc"}))
+	assert.Equal(t, want, list(snapshots.ListOpts{Status: "available", Sort: "id:asc"}))
 	assert.Empty(t, list(snapshots.ListOpts{Name: "snap"}))
 	assert.Equal(t, want, list(available))
 	available.Marker = fixture[1].ID
@@ -126,7 +126,6 @@ func TestDetailedSnapshotListPaginationWire(t *testing.T) {
 	query.Set("limit", "0")
 	assert.Empty(t, read(query.Encode()).Links)
 	query.Del("limit")
-	query.Del("sort")
 	assert.Empty(t, read(query.Encode(), a, b, c, d).Links)
 	assert.Empty(t, read("status=invalid").Links)
 

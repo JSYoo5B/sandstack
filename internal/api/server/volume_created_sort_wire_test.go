@@ -88,7 +88,7 @@ func TestCinderCreatedDescendingSortWireAndMarkers(t *testing.T) {
 		{path + "?sort=created_at:desc&unknown_filter=x", http.StatusBadRequest},
 		{path + "?sort=created_at:desc&marker=" + missingVolumeMarker, http.StatusNotFound},
 		{path + "?sort=created_at:desc&marker=" + f.foreign.ID, http.StatusNotFound},
-		{volumePath + "/" + f.primaryID + "/snapshots/detail?sort=created_at:desc", http.StatusBadRequest},
+		{volumePath + "/" + f.primaryID + "/snapshots/detail?sort=name:asc", http.StatusBadRequest},
 		{volumePath + "/" + f.primaryID + "/backups/detail?sort=created_at:desc", http.StatusBadRequest},
 	} {
 		status, _, body := request(t, f.instance, http.MethodGet, test.target, "", auth)
