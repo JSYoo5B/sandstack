@@ -205,10 +205,16 @@ The list also accepts the pagination parameters below. SandStack returns
 `400` for invalid boolean filter values, unsupported list parameters, and
 query parameters on network detail, creation, update, and deletion.
 
+## Select networks by name order
+
+See [name-sorted network selection](network-name-sort.md) for ascending or
+descending name pages, port creation on the selected network, and rename
+behavior. Equal names retain ID ascending in both directions.
+
 ## Page through the network list
 
 Use `limit` for the page size and `marker` for the network ID after which
-the next page begins. Results are ordered by ascending network ID. With
+the next page begins. The default order is ascending network ID. With
 Gophercloud v2.15.0, pass `Limit` and optionally `Marker` in
 `networks.ListOpts`. The SDK follows the absolute `next` URL in
 `networks_links`. Omit `limit` or set it to zero to return all matches and
@@ -223,8 +229,8 @@ marker lookup].
 Follow the `previous` URL with an authenticated HTTP GET to read the
 preceding page. It uses the first network ID on the current page as the
 marker and sets `page_reverse=True`. With a positive limit and no marker,
-`page_reverse=True` starts at the last page. Reverse requests still show
-results in ascending ID order. Both links retain the filters and page
+`page_reverse=True` starts at the last page. Reverse requests preserve the requested presentation
+order, including name sorting. Both links retain the filters and page
 size. SandStack includes each link when matching networks remain in that
 direction. See the [Neutron pagination reference].
 

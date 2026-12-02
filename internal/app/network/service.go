@@ -4,7 +4,6 @@ import (
 	"errors"
 	"regexp"
 	"slices"
-	"strings"
 	"sync"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
@@ -115,12 +114,14 @@ func (s *Service) Get(projectID, networkID string) (domain.Network, error) {
 
 // List returns the project's matching networks ordered by ID.
 func (s *Service) List(projectID string, filter ListFilter) []domain.Network {
-	page, _ := s.ListNetworksPage(projectID, filter, PageOptions{})
+	page, _ := s.ListNetworksPage(projectID, filter, NetworkPageOptions{})
 	return page.Items
 }
 
-// ListNetworksPage windows the project's matching networks in ascending ID order.
-func (s *Service) ListNetworksPage(projectID string, filter ListFilter, options PageOptions) (Page[domain.Network], error) {
+// ListNetworksPage windows visible matching networks in the requested order.
+func (s *Service) ListNetworksPage(
+	projectID string, filter ListFilter, options NetworkPageOptions,
+) (Page[domain.Network], error) {
 	networks := []domain.Network{}
 	var marker *domain.Network
 	s.mu.RLock()
@@ -150,8 +151,7 @@ func (s *Service) ListNetworksPage(projectID string, filter ListFilter, options 
 	}
 	s.mu.RUnlock()
 
-	return paginate(networks, options, marker,
-		func(a, b domain.Network) int { return strings.Compare(a.ID, b.ID) },
+	return paginate(networks, options.PageOptions, marker, options.Order.compare,
 		func(network domain.Network) string { return network.ID }), nil
 }
 

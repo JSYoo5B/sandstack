@@ -63,13 +63,13 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 	for field := range query {
 		switch field {
 		case "id", "name", "description", "project_id", "tenant_id", "status", "admin_state_up",
-			"shared", "router:external", "limit", "marker", "page_reverse",
+			"shared", "router:external", "limit", "marker", "page_reverse", "sort_key", "sort_dir",
 			"tags", "tags-any", "not-tags", "not-tags-any":
 		default:
 			writeError(w, http.StatusBadRequest, "BadRequest",
 				"Network lists accept only id, name, description, project_id, tenant_id, status, admin_state_up, "+
 					"shared, router:external, tags, tags-any, "+
-					"not-tags, not-tags-any, limit, marker, and page_reverse query parameters.")
+					"not-tags, not-tags-any, limit, marker, page_reverse, sort_key, and sort_dir query parameters.")
 			return
 		}
 	}
@@ -93,6 +93,11 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
+	order, err := parseNetworkListOrder(query)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+		return
+	}
 	filter := app.ListFilter{
 		IDs:          query["id"],
 		Names:        query["name"],
@@ -105,7 +110,9 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 		External:     external,
 		Tags:         parseTagFilter(query),
 	}
-	page, err := h.service.ListNetworksPage(projectID, filter, options)
+	page, err := h.service.ListNetworksPage(projectID, filter, app.NetworkPageOptions{
+		PageOptions: options, Order: order,
+	})
 	if errors.Is(err, app.ErrNetworkNotFound) {
 		writeNetworkNotFound(w, options.Marker)
 		return
