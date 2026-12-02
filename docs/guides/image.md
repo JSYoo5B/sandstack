@@ -180,6 +180,12 @@ accepts one value each for `visibility` and
 key, or using a name or status operator other than `eq:` or `in:`
 returns `400`. See the [Glance image list serializer].
 
+### Poll images by update time
+
+Use [updated-at polling](image-updated-at-filter.md) to select images by
+a checkpoint, combine the time condition with other selectors, and retain
+creation-order pagination after metadata updates.
+
 ### Filter images by byte size
 
 Use `size_min` and `size_max` for inclusive metadata-size bounds. Unknown

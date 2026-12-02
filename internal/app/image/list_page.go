@@ -14,6 +14,7 @@ type ListFilter struct {
 	DiskFormats      map[string]struct{}
 	Names            map[string]struct{}
 	Owner            *string
+	UpdatedAt        *DateFilter
 	Protected        *bool
 	SizeMin          *big.Int
 	SizeMax          *big.Int
@@ -26,6 +27,9 @@ type ListFilter struct {
 }
 
 func (f ListFilter) matches(image domain.Image) bool {
+	if f.UpdatedAt != nil && !f.UpdatedAt.matches(image.UpdatedAt) {
+		return false
+	}
 	if f.IDs != nil {
 		if _, match := f.IDs[image.ID]; !match {
 			return false
