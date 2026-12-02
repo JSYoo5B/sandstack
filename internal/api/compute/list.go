@@ -26,7 +26,9 @@ func (h handler) listServersBasic(w http.ResponseWriter, r *http.Request, scope 
 		writeFault(w, http.StatusBadRequest, "badRequest", fault)
 		return
 	}
-	page, err := h.service.ListBasicPage(scope.projectID, options.page)
+	page, err := h.servers.ListBasicPage(scope.projectID, appcompute.ServerListOptions{
+		PageOptions: options.page, IP: options.ip,
+	})
 	if writeServerListError(w, options.page.Marker, err) {
 		return
 	}
@@ -55,7 +57,9 @@ func (h handler) listServersDetailed(w http.ResponseWriter, r *http.Request, sco
 		writeFault(w, http.StatusBadRequest, "badRequest", fault)
 		return
 	}
-	page, err := h.servers.ListPage(scope.projectID, options.page)
+	page, err := h.servers.ListPage(scope.projectID, appcompute.ServerListOptions{
+		PageOptions: options.page, IP: options.ip,
+	})
 	if writeServerListError(w, options.page.Marker, err) {
 		return
 	}

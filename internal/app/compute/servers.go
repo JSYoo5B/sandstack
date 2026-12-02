@@ -61,6 +61,7 @@ type serverNetworks interface {
 	DescribePort(projectID, portID string) (networkdomain.DeviceInterface, error)
 	SetPortSecurityGroups(projectID, portID string, groupIDs []string) (networkdomain.Port, error)
 	DevicePorts(projectID, deviceID string) []networkdomain.Port
+	DeviceIDsByFixedIPSubstring(projectID, operand string) []string
 	AddressDevice(projectID, networkID string, address netip.Addr) (string, bool)
 }
 
@@ -514,15 +515,21 @@ func (s *Servers) Get(projectID, serverID string) (ServerDetail, error) {
 }
 
 func (s *Servers) List(projectID string, filter ListFilter) []ServerDetail {
-	details := s.compute.List(projectID, filter)
-	for i := range details {
-		details[i] = s.describe(details[i])
-	}
-	return details
+	page, _ := s.ListPage(projectID, ServerListOptions{PageOptions: PageOptions{Filter: filter, Limit: -1}})
+	return page.Servers
 }
 
-func (s *Servers) ListPage(projectID string, options PageOptions) (ServerPage, error) {
-	page, err := s.compute.ListPage(projectID, options)
+type ServerListOptions struct {
+	PageOptions
+	IP *string
+}
+
+func (s *Servers) ListBasicPage(projectID string, options ServerListOptions) (ServerSummaryPage, error) {
+	return s.compute.ListBasicPage(projectID, s.resolveListOptions(projectID, options))
+}
+
+func (s *Servers) ListPage(projectID string, options ServerListOptions) (ServerPage, error) {
+	page, err := s.compute.ListPage(projectID, s.resolveListOptions(projectID, options))
 	if err != nil {
 		return ServerPage{}, err
 	}
@@ -530,6 +537,23 @@ func (s *Servers) ListPage(projectID string, options PageOptions) (ServerPage, e
 		page.Servers[i] = s.describe(detail)
 	}
 	return page, nil
+}
+
+func (s *Servers) resolveListOptions(projectID string, options ServerListOptions) PageOptions {
+	page := options.PageOptions
+	if options.IP != nil {
+		candidates := make(map[string]struct{})
+		for _, id := range s.networks.DeviceIDsByFixedIPSubstring(projectID, *options.IP) {
+			if page.Filter.CandidateIDs != nil {
+				if _, selected := page.Filter.CandidateIDs[id]; !selected {
+					continue
+				}
+			}
+			candidates[id] = struct{}{}
+		}
+		page.Filter.CandidateIDs = candidates
+	}
+	return page
 }
 
 func (s *Servers) UpdateName(projectID, serverID string, name *string) (ServerDetail, error) {

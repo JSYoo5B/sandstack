@@ -86,9 +86,9 @@ func (s *ServersSuite) TestServerFlavorFilterResolvesExactIDBeforeMarker() {
 	} {
 		filter := app.ListFilter{Flavor: &literal}
 		s.Empty(s.servers.List(serverProject, filter), literal)
-		page, err := s.servers.ListPage(serverProject, app.PageOptions{
+		page, err := s.servers.ListPage(serverProject, app.ServerListOptions{PageOptions: app.PageOptions{
 			Filter: filter, Marker: "missing", Limit: 1,
-		})
+		}})
 		s.Require().NoError(err, literal)
 		s.Empty(page.Servers, literal)
 		s.Empty(page.NextMarker, literal)
@@ -99,9 +99,9 @@ func (s *ServersSuite) TestServerFlavorFilterResolvesExactIDBeforeMarker() {
 		s.Empty(basic.Servers, literal)
 	}
 	known := app.FixtureFlavorID
-	page, err := s.servers.ListPage(serverProject, app.PageOptions{
+	page, err := s.servers.ListPage(serverProject, app.ServerListOptions{PageOptions: app.PageOptions{
 		Filter: app.ListFilter{Flavor: &known}, Marker: "missing", Limit: 0,
-	})
+	}})
 	s.ErrorIs(err, app.ErrServerMarkerNotFound)
 	s.Empty(page.Servers)
 	_, err = s.compute.ListBasicPage(serverProject, app.PageOptions{

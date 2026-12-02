@@ -26,7 +26,7 @@ func (s *ServersSuite) TestServerPaginationUsesNativeUUIDTiesAndLiveDetachedPage
 	s.start = s.start.Add(time.Hour)
 	newest := s.bootFromImage("newest", serverImage)
 	want := []string{newest, low, high, old, "fixture"}
-	page, err := s.servers.ListPage(serverProject, app.PageOptions{Limit: -1})
+	page, err := s.servers.ListPage(serverProject, app.ServerListOptions{PageOptions: app.PageOptions{Limit: -1}})
 	s.Require().NoError(err)
 	s.Equal(want, pageServerIDs(page))
 	s.Equal(want, serverIDs(s.servers.List(serverProject, app.ListFilter{})))
@@ -39,7 +39,7 @@ func (s *ServersSuite) TestServerPaginationUsesNativeUUIDTiesAndLiveDetachedPage
 	s.Require().NoError(s.compute.SetUnavailableDetail(low, true))
 	var marker string
 	for _, id := range want {
-		page, err = s.servers.ListPage(serverProject, app.PageOptions{Marker: marker, Limit: 1})
+		page, err = s.servers.ListPage(serverProject, app.ServerListOptions{PageOptions: app.PageOptions{Marker: marker, Limit: 1}})
 		s.Require().NoError(err)
 		s.Equal([]string{id}, pageServerIDs(page))
 		s.Equal(id, page.NextMarker)
@@ -54,14 +54,14 @@ func (s *ServersSuite) TestServerPaginationUsesNativeUUIDTiesAndLiveDetachedPage
 		}
 		marker = id
 	}
-	page, err = s.servers.ListPage(serverProject, app.PageOptions{Marker: marker, Limit: 1})
+	page, err = s.servers.ListPage(serverProject, app.ServerListOptions{PageOptions: app.PageOptions{Marker: marker, Limit: 1}})
 	s.Require().NoError(err)
 	s.NotNil(page.Servers)
 	s.Empty(page.Servers)
 	s.Empty(page.NextMarker)
-	page, err = s.servers.ListPage(serverProject, app.PageOptions{
+	page, err = s.servers.ListPage(serverProject, app.ServerListOptions{PageOptions: app.PageOptions{
 		Filter: app.ListFilter{Name: regexp.MustCompile("^chosen$")}, Marker: newest, Limit: 1,
-	})
+	}})
 	s.Require().NoError(err)
 	s.Equal([]string{low}, pageServerIDs(page))
 	s.NotContains(page.Servers[0].Metadata, "caller")
@@ -96,7 +96,7 @@ func (s *ServersSuite) TestForeignServerMarkerAnchorsOnlyTheRequestingProjectsRe
 	s.start = s.start.Add(time.Hour)
 	newer := s.bootFromImage("newer", serverImage)
 
-	page, err := s.servers.ListPage(serverProject, app.PageOptions{Marker: foreign.Server.ID, Limit: -1})
+	page, err := s.servers.ListPage(serverProject, app.ServerListOptions{PageOptions: app.PageOptions{Marker: foreign.Server.ID, Limit: -1}})
 	s.Require().NoError(err)
 	s.Equal([]string{older, "fixture"}, pageServerIDs(page))
 	s.NotContains(pageServerIDs(page), foreign.Server.ID)

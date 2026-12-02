@@ -18,6 +18,7 @@ const maxServerListLimit = 1000
 type serverListOptions struct {
 	page  app.PageOptions
 	query url.Values
+	ip    *string
 }
 
 func parseServerListQuery(raw string) (serverListOptions, string) {
@@ -28,7 +29,7 @@ func parseServerListQuery(raw string) (serverListOptions, string) {
 	options := serverListOptions{page: app.PageOptions{Limit: maxServerListLimit}, query: query}
 	for field, values := range query {
 		if len(values) != 1 {
-			return serverListOptions{}, "The server list accepts one value each for name, status, image, flavor, changes-since, limit, and marker."
+			return serverListOptions{}, "The server list accepts one value each for name, status, image, flavor, ip, changes-since, limit, and marker."
 		}
 		value := values[0]
 		switch field {
@@ -49,6 +50,16 @@ func parseServerListQuery(raw string) (serverListOptions, string) {
 				)
 			}
 			options.page.Filter.Flavor = &value
+		case "ip":
+			if _, err := regexp.Compile(value); value == "" || !utf8.ValidString(value) || err != nil {
+				return serverListOptions{}, fmt.Sprintf(
+					"Invalid input for query parameters ip. Value: %s. '%s' is not a 'regex'", value, value,
+				)
+			}
+			if strings.Contains(value, `\`) {
+				return serverListOptions{}, "The IP filter does not support backslash escaping."
+			}
+			options.ip = &value
 		case "changes-since":
 			checkpoint, fault := parseServerChangesSince(value)
 			if fault != "" {
@@ -64,7 +75,7 @@ func parseServerListQuery(raw string) (serverListOptions, string) {
 			}
 			options.page.Limit = limit
 		default:
-			return serverListOptions{}, "The server list accepts only name, status, image, flavor, changes-since, limit, and marker."
+			return serverListOptions{}, "The server list accepts only name, status, image, flavor, ip, changes-since, limit, and marker."
 		}
 	}
 	return options, ""

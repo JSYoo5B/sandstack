@@ -40,13 +40,13 @@ func (s *ServersSuite) TestChangesSinceSelectsLiveUpdatesWithCreationOrderedPage
 	filter.Name = regexp.MustCompile("^renamed$")
 	s.Equal([]string{older}, serverIDs(s.servers.List(serverProject, filter)))
 	filter.Name = nil
-	page, err := s.servers.ListPage(serverProject, app.PageOptions{Filter: filter, Limit: 1})
+	page, err := s.servers.ListPage(serverProject, app.ServerListOptions{PageOptions: app.PageOptions{Filter: filter, Limit: 1}})
 	s.Require().NoError(err)
 	s.Equal([]string{newer}, pageServerIDs(page))
 	s.Equal(newer, page.NextMarker)
-	next, err := s.servers.ListPage(serverProject, app.PageOptions{
+	next, err := s.servers.ListPage(serverProject, app.ServerListOptions{PageOptions: app.PageOptions{
 		Filter: filter, Marker: page.NextMarker, Limit: 1,
-	})
+	}})
 	s.Require().NoError(err)
 	s.Require().Len(next.Servers, 1)
 	s.Equal(older, next.Servers[0].ID)
