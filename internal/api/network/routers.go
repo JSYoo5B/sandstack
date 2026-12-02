@@ -187,7 +187,7 @@ func (h handler) deleteRouter(w http.ResponseWriter, r *http.Request, projectID 
 }
 
 func writeRouterRequestError(w http.ResponseWriter, err error) {
-	if writeAvailabilityZoneError(w, err) {
+	if writeAvailabilityZoneError(w, err) || writeDescriptionError(w, err) {
 		return
 	}
 	if errors.Is(err, errRouterGatewayPolicy) {

@@ -37,21 +37,39 @@ definition declares. See [Set an external gateway](#set-an-external-gateway)
 and [Neutron response attribute filtering]. A new router starts with
 `routes: []`.
 
+### Describe a router
+
+Use `routers.CreateOpts.Description` and
+`routers.UpdateOpts.Description` to set a description. Omit an update
+field to preserve it, or pass a pointer to an empty string to clear it.
+Descriptions preserve whitespace, line breaks, and literal percent and
+plus characters, up to 255 Unicode code points. Null, non-string values,
+and longer strings return `400 HTTPBadRequest` in the `NeutronError`
+wrapper. Rejected requests preserve gateway, routes, and interface ports.
+See the [Neutron description attribute], [Neutron description validator],
+and [Neutron description validation].
+
 ### Filter the router list
 
-Filter the token's routers by exact `name` or `admin_state_up`. A repeated
-key matches any of its values. Supplying both keys requires both fields
-to match. Omitted keys leave those fields unrestricted. SandStack accepts
+Filter the token's routers by exact `name`, `description`, or
+`admin_state_up`. A repeated key matches any of its values. Different keys
+must all match. Omitted keys leave those fields unrestricted. SandStack accepts
 these filters, the [tag filters](network-tags.md#filter-lists-by-tag), and
 the pagination options below. A `status` query returns
 `400`. The fixture reports operational `status: ACTIVE` for both
 administrative states. See the [router list reference] and [Neutron router
 filter schema].
 
-In Gophercloud v2.15.0, pass `Name` and `AdminStateUp` in
+In Gophercloud v2.15.0, pass `Name`, `Description`, and `AdminStateUp` in
 `routers.ListOpts` to `routers.List`. Set `AdminStateUp` to a pointer to
 `false` to find administratively disabled routers. Leave it nil to
 include both states.
+
+Raw `description=` matches empty descriptions, following Neutron with
+`empty-string-filtering` enabled. SandStack supports this subset without
+advertising the whole extension. Description filters are literal; the
+body's 255-character limit does not constrain query values. See the
+[Neutron description filter] and [Neutron description query parsing].
 
 ### Page through the router list
 
@@ -272,6 +290,16 @@ blocked deletions using the [add interface reference] and
 discovery and ownership, address allocation and release, administrator-only
 options, overlap and route checks, and reset.
 
+Description tests exercise SDK filtering, update, omission, and clearing
+with a gateway, attached interface, routes, and tags. Raw HTTP checks
+cover default and literal values, Unicode limits, exact validation errors,
+rejected-request preservation, permissions, repeated filters, and
+next/previous pagination. These source-backed checks follow Neutron
+`0ad890364c4c5d718332c53acf79240f41d1b440` and neutron-lib
+`e41f4032161fb41dcef9c751c015592ebe769734`, verified as the latest
+default-branch commits, against SandStack without a reference OpenStack
+deployment. See the [Neutron standard router attributes].
+
 Encoded-path regressions exercise router detail, update, interface
 attachment and removal, and deletion through Gophercloud and raw HTTP.
 They check canonical router and port identity, literal names, gateway IP
@@ -337,3 +365,10 @@ listed above and run against SandStack without a reference deployment.
 [Neutron gateway validation]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L413-L457
 [Neutron route validation]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/extraroute_db.py#L83-L124
 [Neutron gateway subnet checks]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L709-L738
+
+[Neutron description attribute]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/standardattrdescription.py#L22-L27
+[Neutron description validator]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/validators/__init__.py#L318-L337
+[Neutron description validation]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/attributes.py#L208-L237
+[Neutron description filter]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_query.py#L212-L250
+[Neutron description query parsing]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/api_common.py#L77-L145
+[Neutron standard router attributes]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/models/l3.py#L48-L70

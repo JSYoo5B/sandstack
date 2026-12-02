@@ -6,13 +6,10 @@ import (
 	"errors"
 	"net/netip"
 	"strings"
-	"unicode/utf8"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
-
-const maxRouterDescriptionLength = 255
 
 var errInvalidRouterRequest = errors.New("expected one router object with valid fields")
 
@@ -87,7 +84,15 @@ func parseRouterFields(data []byte, changes *app.RouterUpdate, create *createRou
 		case "name":
 			target = &changes.Name
 		case "description":
-			target = &changes.Description
+			description, err := parseDescription(value)
+			if err != nil {
+				return err
+			}
+			changes.Description = description
+			if create != nil {
+				create.description = *description
+			}
+			continue
 		case "admin_state_up":
 			target = &changes.AdminStateUp
 		case "external_gateway_info":
@@ -133,9 +138,6 @@ func parseRouterFields(data []byte, changes *app.RouterUpdate, create *createRou
 	}
 	if changes.Name != nil && !validResourceName(*changes.Name) {
 		return errors.New("router name must be printable and contain at most 255 characters")
-	}
-	if changes.Description != nil && utf8.RuneCountInString(*changes.Description) > maxRouterDescriptionLength {
-		return errors.New("router description may contain up to 255 characters")
 	}
 	return nil
 }

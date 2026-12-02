@@ -126,20 +126,21 @@ func TestRouterUpdateWire(t *testing.T) {
 	for _, invalid := range []struct {
 		name string
 		body string
+		kind string
 	}{
-		{"null name", `{"router":{"name":null}}`},
-		{"null description", `{"router":{"description":null}}`},
-		{"null administrative state", `{"router":{"admin_state_up":null}}`},
-		{"malformed external gateway", `{"router":{"external_gateway_info":{"network_id":"public"}}}`},
-		{"unexpected field", `{"router":{"name":"must not be applied","unexpected":true}}`},
-		{"own project field", fmt.Sprintf(`{"router":{"project_id":%q}}`, projectID)},
-		{"own tenant field", fmt.Sprintf(`{"router":{"tenant_id":%q}}`, projectID)},
+		{"null name", `{"router":{"name":null}}`, "BadRequest"},
+		{"null description", `{"router":{"description":null}}`, "HTTPBadRequest"},
+		{"null administrative state", `{"router":{"admin_state_up":null}}`, "BadRequest"},
+		{"malformed external gateway", `{"router":{"external_gateway_info":{"network_id":"public"}}}`, "BadRequest"},
+		{"unexpected field", `{"router":{"name":"must not be applied","unexpected":true}}`, "BadRequest"},
+		{"own project field", fmt.Sprintf(`{"router":{"project_id":%q}}`, projectID), "BadRequest"},
+		{"own tenant field", fmt.Sprintf(`{"router":{"tenant_id":%q}}`, projectID), "BadRequest"},
 	} {
 		t.Run(invalid.name, func(t *testing.T) {
 			status, headers, body := request(t, instance, http.MethodPut, path, invalid.body, auth)
 			require.Equal(t, http.StatusBadRequest, status, "%s", body)
 			requireJSON(t, headers)
-			assertPortNeutronError(t, body, "BadRequest")
+			assertPortNeutronError(t, body, invalid.kind)
 		})
 	}
 	status, headers, body = request(t, instance, http.MethodGet, path, "", auth)
