@@ -100,7 +100,9 @@ dictionaries with the conversion and client limitations described there.
 Use `limit` and `marker` for forward pagination. By default, SandStack shows
 volumes by creation time descending, with ID descending for equal-time ties.
 Set `sort=id:asc` for ascending ID order, or `sort=created_at:desc` to
-request the default tuple explicitly. The marker must identify a volume
+request the default tuple explicitly. Use [oldest-first ordering](volume-oldest.md)
+with `sort=created_at:asc` for creation time and ID ascending. The marker
+must identify a volume
 visible to the token's project, even when current filters exclude it.
 The page starts strictly after that volume in the selected order.
 An unknown or inaccessible marker returns `404`. The default
@@ -125,7 +127,9 @@ See [Offset queries](volume-offset.md) to skip matching records before a
 page. Offset is retained in next links and applies again on every page.
 
 Use [`sort=created_at:desc`](volume-newest.md) to select newer volumes first,
-with descending ID order to break creation-time ties.
+with descending ID order to break creation-time ties. Use
+[`sort=created_at:asc`](volume-oldest.md) to select older volumes first,
+with ascending ID order for ties.
 
 ## Fail the next detailed volume list request
 

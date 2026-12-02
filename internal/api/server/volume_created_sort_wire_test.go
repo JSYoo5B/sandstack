@@ -82,7 +82,7 @@ func TestCinderCreatedDescendingSortWireAndMarkers(t *testing.T) {
 		target string
 		status int
 	}{
-		{path + "?sort=created_at:asc", http.StatusBadRequest},
+		{path + "?sort=created_at:sideways", http.StatusBadRequest},
 		{path + "?sort=created_at:desc,id:desc", http.StatusBadRequest},
 		{path + "?sort=created_at:desc&sort=id:asc", http.StatusBadRequest},
 		{path + "?sort=created_at:desc&unknown_filter=x", http.StatusBadRequest},

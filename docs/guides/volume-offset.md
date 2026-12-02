@@ -9,6 +9,7 @@ SandStack first restricts results to the token's project and current filters,
 then selects records after the marker, applies the chosen ordering, skips
 the offset, and applies the limit. The default and explicit
 [`sort=created_at:desc`](volume-newest.md) use creation time and ID descending;
+[`sort=created_at:asc`](volume-oldest.md) uses both ascending;
 `sort=id:asc` uses ascending ID order. A marker must still identify an owned
 volume even when the offset would produce an empty page. A missing or
 foreign marker returns `404`. Skipping all available records returns
