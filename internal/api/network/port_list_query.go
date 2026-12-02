@@ -14,7 +14,7 @@ var errPortListAdminState = errors.New("the port list admin_state_up filter requ
 func parsePortListQuery(query url.Values) (app.PortListFilter, error) {
 	for key := range query {
 		switch key {
-		case "id", "name", "description", "project_id", "tenant_id", "status", "admin_state_up", "network_id",
+		case "id", "name", "description", "project_id", "tenant_id", "status", "mac_address", "admin_state_up", "network_id",
 			"device_id", "device_owner", "fixed_ips",
 			"limit", "marker", "page_reverse", "sort_key", "sort_dir", "tags", "tags-any", "not-tags", "not-tags-any":
 		default:
@@ -37,6 +37,9 @@ func parsePortListQuery(query url.Values) (app.PortListFilter, error) {
 		DeviceIDs:    query["device_id"],
 		DeviceOwners: query["device_owner"],
 		Tags:         parseTagFilter(query),
+	}
+	for _, value := range query["mac_address"] {
+		filter.MACAddresses = append(filter.MACAddresses, normalizePortMACFilter(value))
 	}
 	for _, entry := range query["fixed_ips"] {
 		key, value, ok := strings.Cut(entry, "=")

@@ -138,8 +138,8 @@ returns `409`. The fixture supports one IPv4 allocation per port.
 
 Use `GET /network/v2.0/ports` for the project's port list, which includes
 router-managed ports. Filter by `id`, `name`, `description`, `project_id`,
-`tenant_id`, `status`, `admin_state_up`, `network_id`, `device_id`, or
-`device_owner` for exact matches. Repeating a key matches any of its values. Combining keys requires a match for
+`tenant_id`, `status`, `mac_address`, `admin_state_up`, `network_id`,
+`device_id`, or `device_owner` for exact matches after MAC normalization. Repeating a key matches any of its values. Combining keys requires a match for
 each key. Omit a key to leave it unrestricted. In a raw query, `name=`,
 `device_id=`, or `device_owner=` matches ports with the corresponding
 empty field. A malformed ID that decodes successfully matches no ports.
@@ -152,7 +152,8 @@ Use `GET` or `DELETE` on the path followed by the port ID to read or remove
 the port. The corresponding Gophercloud operations are `ports.Create`,
 `ports.List`, `ports.Get`, and `ports.Delete`. In Gophercloud v2.15.0,
 use `ID`, `Name`, `Description`, `ProjectID`, `TenantID`, `Status`,
-`AdminStateUp`, `NetworkID`, `DeviceID`, or `DeviceOwner` in `ports.ListOpts`.
+`MACAddress`, `AdminStateUp`, `NetworkID`, `DeviceID`, or `DeviceOwner`
+in `ports.ListOpts`.
 Set `AdminStateUp` to a pointer to `false` to select administratively
 disabled ports. A nil pointer omits the filter. See the
 [Gophercloud port list options].
@@ -180,6 +181,30 @@ ordinary unbound port at `DOWN`, but agents can later change its status;
 SandStack does not model those agent transitions. See the [Neutron port
 status filter], [Neutron initial port status], [Neutron agent port status],
 and [Neutron filter parsing].
+
+Use `ports.ListOpts.MACAddress` to select a port by MAC address.
+The query converter normalizes supported EUI48 text to six lowercase
+colon-separated octets. It accepts six one- or two-digit hexadecimal
+words separated by colons or hyphens; three one- to four-digit words
+separated by colons, hyphens, or dots; two five- or six-digit words
+separated by colons or hyphens; and eleven or twelve bare hexadecimal
+digits. A single terminal line feed is accepted for these formatted forms.
+
+Formatted hexadecimal takes precedence over integer parsing. Other
+inputs can use a decimal integer from zero through `281474976710655`,
+with an optional sign, single underscores between digits, and surrounding
+ASCII whitespace. For example, `+117965411581` selects
+`00:1b:77:49:54:fd`, while the twelve bare digits `117965411581` select
+`11:79:65:41:15:81`. URL-encode a literal plus in a raw query.
+
+Repeated MAC values are alternatives after conversion and combine with
+other selectors. Unrecognized values remain literal rather than using
+body MAC validation; they normally return an empty list. Empty MAC values
+match no ports under the supported empty-string filtering subset.
+Pagination retains the original query values. EUI64 representations and
+non-ASCII numeric syntax are outside this implemented subset. See the
+[Neutron MAC filter], [Neutron MAC query conversion], [Neutron MAC query
+matching], [netaddr EUI48 parsing], and [netaddr integer fallback].
 
 Deleting an unbound port releases its IP. Network deletion returns
 `409` while ports remain on it. Subnet deletion returns `409` while a port
@@ -344,6 +369,17 @@ a baseline retry. These source-backed checks use the same Neutron and
 neutron-lib revisions as the owner-filter tests against SandStack,
 without a reference OpenStack deployment.
 
+MAC-filter tests exercise Gophercloud and raw HTTP with supported
+representations of a real port's address, repeated normalized values,
+combined selectors, project isolation, and next/previous pagination.
+Filtered lists preserve port state and a scheduled parent-network detail
+failure before one failure and a baseline retry. Converter unit checks
+cover short words, hexadecimal precedence, ASCII decimal syntax, bounds,
+and literal fallback. These checks use the same Neutron and neutron-lib
+revisions as the status-filter tests and netaddr `1.3.0` at
+`85a7b25304732785ddee31be3a644a77a243a978`. Neutron declares a [netaddr lower bound]; the selected [OpenStack dependency constraints] pin `1.3.0`.
+They run against SandStack without a reference OpenStack deployment.
+
 Encoded-path regressions exercise port detail, update, deletion, and IP
 reuse through Gophercloud and raw HTTP. They check literal names,
 allocation preservation and replacement, released addresses, body
@@ -401,3 +437,10 @@ reference OpenStack deployment.
 [Neutron port status filter]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/port.py#L102-L105
 [Neutron initial port status]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/plugins/ml2/plugin.py#L1625-L1633
 [Neutron agent port status]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/plugins/ml2/plugin.py#L2427-L2449
+[Neutron MAC filter]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/port.py#L63-L71
+[Neutron MAC query conversion]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/converters.py#L356-L371
+[Neutron MAC query matching]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/db_base_plugin_v2.py#L1703-L1725
+[netaddr EUI48 parsing]: https://github.com/netaddr/netaddr/blob/85a7b25304732785ddee31be3a644a77a243a978/netaddr/strategy/eui48.py#L116-L197
+[OpenStack dependency constraints]: https://github.com/openstack/requirements/blob/9df5a54ec1a9c0dce52031fdf4490b33c6ddd4ab/upper-constraints.txt#L133
+[netaddr integer fallback]: https://github.com/netaddr/netaddr/blob/85a7b25304732785ddee31be3a644a77a243a978/netaddr/eui/__init__.py#L404-L422
+[netaddr lower bound]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/requirements.txt#L16
