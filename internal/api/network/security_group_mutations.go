@@ -4,8 +4,6 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
-
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 )
 
@@ -44,7 +42,7 @@ func (h handler) updateSecurityGroup(w http.ResponseWriter, r *http.Request, pro
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
-	group, err := h.service.UpdateSecurityGroup(projectID, chi.URLParam(r, "groupID"), changes)
+	group, err := h.service.UpdateSecurityGroup(projectID, pathParam(r, "groupID"), changes)
 	switch {
 	case errors.Is(err, app.ErrSecurityGroupDefaultName):
 		writeError(w, http.StatusConflict, "SecurityGroupDefaultAlreadyExists", "Default security group already exists.")
@@ -62,7 +60,7 @@ func (h handler) updateSecurityGroup(w http.ResponseWriter, r *http.Request, pro
 }
 
 func (h handler) deleteSecurityGroup(w http.ResponseWriter, r *http.Request, projectID string) {
-	err := h.service.DeleteSecurityGroup(projectID, chi.URLParam(r, "groupID"))
+	err := h.service.DeleteSecurityGroup(projectID, pathParam(r, "groupID"))
 	switch {
 	case errors.Is(err, app.ErrSecurityGroupNotFound):
 		writeError(w, http.StatusNotFound, "SecurityGroupNotFound", "The security group could not be found.")

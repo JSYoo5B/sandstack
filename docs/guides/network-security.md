@@ -5,6 +5,12 @@
 Authenticate with the [Identity fixture](identity.md) and use the
 project-scoped token on the Neutron v2.0 endpoint.
 
+Security group detail, update, and deletion decode the group ID in the
+URL once. Equivalent encoded UUIDs address the same group;
+double-encoded IDs retain their literal percent sequence and return
+`404`. JSON names and descriptions remain literal. See [URI equivalence],
+[URI decoding], the [Neutron group lookup], and [Neutron group response].
+
 ## Discover the default security group
 
 Use `groups.List` with `groups.ListOpts{Name: "default"}` and follow the
@@ -68,6 +74,7 @@ its description and mode can change. Changing the mode of a group bound to
 a port returns `409 SecurityGroupInUse`. Sending the current mode
 succeeds. A rejected update changes no field. SandStack does not expose
 revision numbers, so `UpdateOpts.RevisionNumber` is not supported.
+See the [Neutron stateful group attribute] for the mode field.
 
 ## Read security group rules
 
@@ -204,14 +211,29 @@ and detached port-range values through single and bulk reads. These checks
 run against SandStack; no
 reference OpenStack deployment was observed for this flow.
 
-[Neutron group update]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/securitygroups_db.py#L303-L344
+Encoded-group path regressions use Gophercloud and raw HTTP to read,
+update, and delete a custom group. They check canonical fields and rules,
+literal names and descriptions, bound-port deletion conflicts, cleanup of
+the group and its rules, authorization, double encoding, and body
+validation. These checks follow Neutron
+`0ad890364c4c5d718332c53acf79240f41d1b440` and neutron-lib
+`e41f4032161fb41dcef9c751c015592ebe769734`, verified as the latest
+upstream commits when added. They run against SandStack without a
+reference OpenStack deployment.
+
+[URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
+[URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
+[Neutron group lookup]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/securitygroups_db.py#L208-L224
+[Neutron group response]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/securitygroups_db.py#L346-L377
+[Neutron stateful group attribute]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/stateful_security_group.py#L40-L51
+[Neutron group update]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/securitygroups_db.py#L303-L344
 [Neutron default group]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/securitygroups_db.py#L165-L224
 [Neutron default group creation]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/securitygroups_db.py#L1158-L1250
 [Neutron default rule templates]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/migration/alembic_migrations/versions/2023.2/expand/c33da356b165_security_group_default_rules.py#L35-L78
 [Gophercloud group operations]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/extensions/security/groups/requests.go
 [Neutron custom group creation tests]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/tests/unit/extensions/test_securitygroup.py#L338-L377
 [Neutron group name tests]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/tests/unit/extensions/test_securitygroup.py#L515-L545
-[Neutron group deletion]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/securitygroups_db.py#L261-L300
+[Neutron group deletion]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/securitygroups_db.py#L261-L300
 [Neutron rule lookups]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/securitygroups_db.py#L1046-L1099
 [Gophercloud rule operations]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/extensions/security/rules/requests.go#L19-L64
 [Neutron rule creation]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/securitygroups_db.py#L965-L1032

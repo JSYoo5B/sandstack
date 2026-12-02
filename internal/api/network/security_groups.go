@@ -5,8 +5,6 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/go-chi/chi/v5"
-
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
@@ -77,7 +75,7 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 }
 
 func (h handler) showSecurityGroup(w http.ResponseWriter, r *http.Request, projectID string) {
-	group, err := h.service.GetSecurityGroup(projectID, chi.URLParam(r, "groupID"))
+	group, err := h.service.GetSecurityGroup(projectID, pathParam(r, "groupID"))
 	switch {
 	case errors.Is(err, app.ErrSecurityGroupNotFound):
 		writeError(w, http.StatusNotFound, "SecurityGroupNotFound", "The security group could not be found.")
