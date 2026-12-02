@@ -52,6 +52,26 @@ See [Neutron floating
 IP response]. A router-only allocation has a non-null `router_id` and null
 `port_id` and `fixed_ip_address` as described below.
 
+### Describe a floating IP
+
+Set `floatingips.CreateOpts.Description` or a
+`floatingips.UpdateOpts.Description` pointer in Gophercloud v2.15.0.
+Omitted updates retain the current description; a pointer to an empty
+string clears it. Descriptions default to empty and preserve whitespace,
+line breaks, and literal percent and plus characters, up to 255 Unicode
+code points. Null, non-string values, and longer strings return
+`400 HTTPBadRequest` in the `NeutronError` wrapper. Rejected requests
+preserve addresses, associations, and ports. See the [Neutron description
+attribute], [Neutron description validator], and [Neutron description validation].
+
+Use `floatingips.ListOpts.Description` for exact filtering. Repeated raw
+`description` values are alternatives and combine with existing selectors
+and tags. Raw `description=` follows Neutron with
+`empty-string-filtering` enabled; SandStack supports this subset without
+advertising the entire extension. Query values remain literal and are
+not limited by the body's length validator. Pagination retains these
+filters. See the [Neutron description filter] and [Neutron description query parsing].
+
 ### Choose a hosting router during creation
 
 Send `router_id` in the create request to select an owned router with an
@@ -197,7 +217,7 @@ status reports].
 
 ### Filter and page through floating IPs
 
-Filter by `id`, `floating_network_id`, `port_id`, `router_id`, `status`,
+Filter by `id`, `description`, `floating_network_id`, `port_id`, `router_id`, `status`,
 `fixed_ip_address`, or `floating_ip_address`. Matches are exact. A repeated
 key matches any of its values, and different keys must all match.
 Allocations without a port never match `port_id` or `fixed_ip_address`
@@ -297,6 +317,18 @@ HTTP. Application tests cover concurrent consumption and cleanup on
 deletion, reset, and ID reuse. These checks run against SandStack; no
 reference OpenStack deployment was observed for this control scenario.
 
+Description tests use SDK create, read, update, filtering, omission,
+clearing, and address reuse while preserving the association, router,
+status, tags, and port view. A pending detail failure survives lists and
+updates and is consumed by one detail read. Raw HTTP checks cover exact
+validation errors, Unicode limits, rejected lease and binding changes,
+access rules, repeated filters, and next/previous pagination. These
+source-backed checks follow Neutron
+`0ad890364c4c5d718332c53acf79240f41d1b440` and neutron-lib
+`e41f4032161fb41dcef9c751c015592ebe769734`, verified as the latest
+default-branch commits, against SandStack without a reference OpenStack
+deployment. See the [Neutron standard floating IP attributes].
+
 Encoded-path regressions exercise floating IP detail, association
 updates, and deletion through Gophercloud and raw HTTP. They check
 canonical identity, literal descriptions, disassociation and reassociation,
@@ -341,3 +373,10 @@ reference OpenStack deployment.
 [Neutron writable router attribute]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/floatingip_router_writable.py#L51-L61
 [Neutron association update with explicit routers]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/db/l3_db.py#L1446-L1492
 [Neutron router deletion]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/db/l3_db.py#L625-L653
+
+[Neutron description attribute]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/standardattrdescription.py#L22-L27
+[Neutron description validator]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/validators/__init__.py#L318-L337
+[Neutron description validation]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/attributes.py#L208-L237
+[Neutron description filter]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_query.py#L212-L250
+[Neutron description query parsing]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/api_common.py#L77-L145
+[Neutron standard floating IP attributes]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/models/l3.py#L73-L115

@@ -295,6 +295,7 @@ func TestFloatingIPWire(t *testing.T) {
 		{query: "fixed_ip_address=" + resources.fixedIP, want: []string{floatingIPID}},
 		{query: "floating_ip_address=203.0.113.4", want: []string{spare.FloatingIP.ID}},
 		{query: "status=DOWN", want: []string{spare.FloatingIP.ID}},
+		{query: "description=spare", want: []string{spare.FloatingIP.ID}},
 		{query: "status=ACTIVE&status=DOWN", want: []string{floatingIPID, spare.FloatingIP.ID}},
 		{query: "floating_network_id=" + resources.networkID, want: []string{}},
 		{query: "port_id=", want: []string{}},
@@ -317,7 +318,7 @@ func TestFloatingIPWire(t *testing.T) {
 			assert.ElementsMatch(t, tc.want, ids)
 		})
 	}
-	status, body = send(http.MethodGet, floatingIPsPath+"?description=spare", "")
+	status, body = send(http.MethodGet, floatingIPsPath+"?unsupported_filter=spare", "")
 	assert.Equal(t, http.StatusBadRequest, status, "%s", body)
 	status, body = send(http.MethodGet, floatingIPsPath+"?limit=1", "")
 	require.Equal(t, http.StatusOK, status, "%s", body)

@@ -37,9 +37,8 @@ parsing]. Empty-description filtering follows Neutron with
 advertising the complete extension. Description changes
 preserve the port's address, MAC, security settings, and tags.
 
-The full `standard-attr-description` extension remains unadvertised while
-other resources have incomplete description filtering and validation. See
-[extension discovery](network-extensions.md).
+Description fields are supported on the implemented networking resources.
+See [extension discovery](network-extensions.md) for advertised aliases.
 
 ## Choose security groups for a new port
 

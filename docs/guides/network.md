@@ -106,10 +106,9 @@ Network descriptions use Neutron
 `0ad890364c4c5d718332c53acf79240f41d1b440` and neutron-lib
 `e41f4032161fb41dcef9c751c015592ebe769734`, verified as the latest
 default-branch commits for this scenario. See the [Neutron standard
-network attributes] and [Neutron description response]. The full
-`standard-attr-description` extension remains unadvertised while other
-resources have incomplete description filtering and validation. See
-[extension discovery](network-extensions.md).
+network attributes] and [Neutron description response]. Description fields
+are supported on the implemented networking resources. See
+[extension discovery](network-extensions.md) for advertised aliases.
 
 ## Update network metadata
 

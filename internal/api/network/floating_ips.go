@@ -8,13 +8,10 @@ import (
 	"net/netip"
 	"net/url"
 	"strings"
-	"unicode/utf8"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
-
-const maxFloatingIPDescriptionLength = 255
 
 var (
 	errInvalidFloatingIPRequest = errors.New("expected one floatingip object with valid fields")
@@ -112,12 +109,10 @@ func parseFloatingIPFields(data []byte, create bool) (floatingIPFields, error) {
 				return parsed, errInvalidFloatingIPRequest
 			}
 		case field == "description":
-			var description string
-			if !decodeCreateField(value, &description) ||
-				utf8.RuneCountInString(description) > maxFloatingIPDescriptionLength {
-				return parsed, errInvalidFloatingIPRequest
+			parsed.description, err = parseDescription(value)
+			if err != nil {
+				return parsed, err
 			}
-			parsed.description = &description
 		case create && field == "floating_network_id":
 			var networkID string
 			if !decodeCreateField(value, &networkID) || !resourceUUIDPattern.MatchString(networkID) {
@@ -206,6 +201,7 @@ func (h handler) listFloatingIPs(w http.ResponseWriter, r *http.Request, project
 	}
 	filter := app.FloatingIPListFilter{
 		IDs:               query["id"],
+		Descriptions:      query["description"],
 		NetworkIDs:        query["floating_network_id"],
 		PortIDs:           query["port_id"],
 		RouterIDs:         query["router_id"],
@@ -216,7 +212,7 @@ func (h handler) listFloatingIPs(w http.ResponseWriter, r *http.Request, project
 	}
 	for field := range query {
 		switch field {
-		case "id", "floating_network_id", "port_id", "router_id", "status", "fixed_ip_address",
+		case "id", "description", "floating_network_id", "port_id", "router_id", "status", "fixed_ip_address",
 			"floating_ip_address", "limit", "marker", "page_reverse", "tags", "tags-any", "not-tags", "not-tags-any":
 		default:
 			writeError(w, http.StatusBadRequest, "BadRequest",
@@ -303,6 +299,9 @@ func (h handler) deleteFloatingIP(w http.ResponseWriter, r *http.Request, projec
 }
 
 func writeFloatingIPRequestError(w http.ResponseWriter, err error) {
+	if writeDescriptionError(w, err) {
+		return
+	}
 	var fieldErr floatingIPFieldError
 	switch {
 	case errors.Is(err, errFloatingIPAddressPolicy):
