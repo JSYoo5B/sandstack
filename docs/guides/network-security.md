@@ -86,6 +86,12 @@ standalone reads also expose `belongs_to_default_sg`. A missing rule
 returns `404`. Deleting a custom group removes its rules from both
 standalone reads. See the [Neutron rule lookups] and [Gophercloud rule operations].
 
+Standalone rule detail and deletion decode the rule ID in the URL once.
+Equivalent encoded UUIDs address the same rule; double-encoded IDs return
+`404`. Group IDs and descriptions in a creation body stay literal. The
+standalone `belongs_to_default_sg` field and the sandbox's inline rule
+projection are unchanged. See the URI rules above and [Neutron rule response].
+
 Filter the list by ID, group ID, direction, EtherType, or either project
 alias. Repeated values within a filter are alternatives and different
 filters apply together. EtherType accepts IPv4 or IPv6 regardless of
@@ -221,6 +227,13 @@ validation. These checks follow Neutron
 upstream commits when added. They run against SandStack without a
 reference OpenStack deployment.
 
+Encoded-rule path regressions use Gophercloud and raw HTTP to read and
+delete a rule, compare standalone and group views, and check that only the
+selected rule disappears. They also cover literal descriptions, parent-ID
+body validation, authorization, double encoding, and standalone response
+fields. These checks follow the same Neutron and neutron-lib revisions
+listed above and run against SandStack without a reference deployment.
+
 [URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
 [URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
 [Neutron group lookup]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/securitygroups_db.py#L208-L224
@@ -234,11 +247,12 @@ reference OpenStack deployment.
 [Neutron custom group creation tests]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/tests/unit/extensions/test_securitygroup.py#L338-L377
 [Neutron group name tests]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/tests/unit/extensions/test_securitygroup.py#L515-L545
 [Neutron group deletion]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/securitygroups_db.py#L261-L300
-[Neutron rule lookups]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/securitygroups_db.py#L1046-L1099
+[Neutron rule lookups]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/securitygroups_db.py#L1046-L1099
+[Neutron rule response]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/securitygroups_db.py#L929-L963
 [Gophercloud rule operations]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/extensions/security/rules/requests.go#L19-L64
 [Neutron rule creation]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/securitygroups_db.py#L965-L1032
 [Neutron rule port ranges]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/securitygroups_db.py#L770-L819
-[Neutron rule deletion]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/securitygroups_db.py#L1101-L1120
+[Neutron rule deletion]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/securitygroups_db.py#L1101-L1128
 [Gophercloud rule create options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/extensions/security/rules/requests.go#L109-L175
 [Neutron rule protocols]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/extensions/securitygroup.py#L151-L167
 [Neutron IPv6 ICMP normalization]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/securitygroups_db.py#L821-L888

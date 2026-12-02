@@ -4,8 +4,6 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
-
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 )
 
@@ -47,7 +45,7 @@ func (h handler) createSecurityGroupRule(w http.ResponseWriter, r *http.Request,
 }
 
 func (h handler) deleteSecurityGroupRule(w http.ResponseWriter, r *http.Request, projectID string) {
-	err := h.service.DeleteSecurityGroupRule(projectID, chi.URLParam(r, "ruleID"))
+	err := h.service.DeleteSecurityGroupRule(projectID, pathParam(r, "ruleID"))
 	switch {
 	case errors.Is(err, app.ErrSecurityGroupRuleNotFound):
 		writeError(w, http.StatusNotFound, "SecurityGroupRuleNotFound", "The security group rule could not be found.")

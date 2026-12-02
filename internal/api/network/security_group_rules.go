@@ -6,8 +6,6 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/go-chi/chi/v5"
-
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 )
 
@@ -63,7 +61,7 @@ func canonicalRuleEtherType(value string) string {
 }
 
 func (h handler) showSecurityGroupRule(w http.ResponseWriter, r *http.Request, projectID string) {
-	detail, err := h.service.GetSecurityGroupRule(projectID, chi.URLParam(r, "ruleID"))
+	detail, err := h.service.GetSecurityGroupRule(projectID, pathParam(r, "ruleID"))
 	switch {
 	case errors.Is(err, app.ErrSecurityGroupRuleNotFound):
 		writeError(w, http.StatusNotFound, "SecurityGroupRuleNotFound", "The security group rule could not be found.")
