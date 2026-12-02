@@ -70,6 +70,11 @@ func TestSubnetListFiltersWire(t *testing.T) {
 		want  []string
 	}{
 		{
+			name:  "IPv4 within network",
+			query: url.Values{"ip_version": {"4"}, "network_id": {first.NetworkID}},
+			want:  []string{first.ID, unnamed.ID},
+		},
+		{
 			name:  "repeated names include exact empty",
 			query: url.Values{"name": {first.Name, "", first.Name}},
 			want:  []string{first.ID, unnamed.ID, other.ID},
@@ -130,7 +135,7 @@ func TestSubnetListFiltersWire(t *testing.T) {
 		{"cidr=", "InvalidInput"},
 		{"enable_dhcp=false&enable_dhcp=maybe", "InvalidInput"},
 		{"enable_dhcp=", "InvalidInput"},
-		{"ip_version=4", "BadRequest"},
+		{"unknown_filter=4", "BadRequest"},
 		{"sort_key=name", "BadRequest"},
 	} {
 		status, headers, body := request(t, instance, http.MethodGet, subnetsPath+"?"+bad.query, "", auth)

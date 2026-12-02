@@ -132,7 +132,8 @@ func (h handler) listSubnets(w http.ResponseWriter, r *http.Request, projectID s
 	filter, err := parseSubnetListQuery(query)
 	if err != nil {
 		kind := "BadRequest"
-		if errors.Is(err, errSubnetListCIDR) || errors.Is(err, errSubnetListDHCP) {
+		var versionErr subnetIPVersionFilterError
+		if errors.Is(err, errSubnetListCIDR) || errors.Is(err, errSubnetListDHCP) || errors.As(err, &versionErr) {
 			kind = "InvalidInput"
 		}
 		writeError(w, http.StatusBadRequest, kind, err.Error())

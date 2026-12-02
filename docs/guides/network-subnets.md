@@ -139,7 +139,7 @@ its previous configuration. See the [Neutron gateway update].
 
 `GET /network/v2.0/subnets` lists subnets in the token's project and the
 subnet of the external network. Filter by `id`, `name`, `description`,
-`project_id`, `tenant_id`, `network_id`, `cidr`, `gateway_ip`, or
+`project_id`, `tenant_id`, `ip_version`, `network_id`, `cidr`, `gateway_ip`, or
 `enable_dhcp`. A repeated key matches any of its values. Different keys must all match,
 and an omitted key leaves that field unrestricted. Supply CIDRs as an
 address and prefix length. For a subnet with CIDR `192.0.2.0/24`,
@@ -156,7 +156,7 @@ decode successfully return no matches, as do empty values and the
 literal `null`. To include subnets with no gateway, omit `gateway_ip`.
 
 In Gophercloud v2.15.0, pass `ID`, `Name`, `Description`, `ProjectID`,
-`TenantID`, `NetworkID`, `CIDR`, `GatewayIP`, or `EnableDHCP` in
+`TenantID`, `IPVersion`, `NetworkID`, `CIDR`, `GatewayIP`, or `EnableDHCP` in
 `subnets.ListOpts` to `subnets.List`. Set `EnableDHCP`
 to a pointer to `false` to select subnets with DHCP disabled. Leave the
 pointer nil to include both DHCP states. See the [Gophercloud subnet options].
@@ -175,6 +175,27 @@ field conversion], [Neutron owner column alias], [Neutron query filters],
 and [Neutron subnet visibility]. The [Neutron subnet read policy] permits
 shared and external subnet reads with project scope; the unscoped view
 described here is a SandStack behavior.
+
+Use `subnets.ListOpts.IPVersion` to filter by IP version. SandStack
+currently creates IPv4 subnets only, so `4` selects visible IPv4 subnets
+and `6` matches none. The SDK omits a zero value; a raw `ip_version=0`
+query matches none. Other converted integers such as `5` and `-1` also
+match none because query conversion does not use the body's `[4, 6]`
+validator. Repeated version values are alternatives and combine with
+other selectors. See the [Neutron subnet IP version filter].
+
+Integer conversion accepts decimal digits, an optional ASCII sign,
+leading zeros, surrounding whitespace, single underscores between digits,
+and Unicode decimal digits. For example, URL-encoded `+004` and `４`
+both select IPv4 subnets. Non-integers such as `4.0` return `400` with
+`InvalidInput`, message `Invalid input for operation: '4.0' is not an integer.`,
+and empty `detail` in the `NeutronError` wrapper. Any malformed repeated
+value rejects the entire query. An explicit empty value also fails under
+the supported empty-string filtering subset. Pagination preserves the
+original version query values. These checks cover ordinary integer
+values; native interpreter limits and database overflow behavior for
+extreme magnitudes are outside this scenario. See the [Neutron integer converter], [Neutron
+integer error], and [Neutron filter parser].
 
 ### Page through the subnet list
 
@@ -288,6 +309,17 @@ source-backed checks use Neutron
 default-branch commits, against SandStack without a reference OpenStack
 deployment.
 
+IP-version tests use Gophercloud and raw HTTP to select IPv4 subnets,
+combine converted and repeated values with other selectors, preserve
+private/external visibility, and retain version queries through
+next/previous pagination. They check exact conversion failures, whole
+query rejection for mixed valid and invalid values, unchanged state, and
+a parent-network detail failure surviving valid and invalid lists before
+one failure and a baseline retry. Parser unit checks cover integer
+syntax and Unicode decimal digits. These source-backed checks use the
+same Neutron and neutron-lib revisions as the owner-filter tests against
+SandStack, without a reference OpenStack deployment.
+
 Run `go test ./...` to check subnet lifecycle, filters, allocation pools,
 and gateway changes through Gophercloud. The raw HTTP tests use the
 [subnet create reference], [subnet list reference], and [subnet update
@@ -364,3 +396,6 @@ reference OpenStack deployment.
 [Neutron owner column alias]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_base.py#L25-L45
 [Neutron subnet visibility]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/models_v2.py#L251-L260
 [Neutron subnet read policy]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/conf/policies/subnet.py#L123-L143
+[Neutron subnet IP version filter]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/subnet.py#L48-L53
+[Neutron integer converter]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/converters.py#L61-L76
+[Neutron integer error]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/exceptions/__init__.py#L402-L411
