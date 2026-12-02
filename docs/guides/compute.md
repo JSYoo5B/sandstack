@@ -14,6 +14,10 @@ responses use baseline Nova v2.1 fields for server identity, ownership,
 timestamps, and state. The image ID refers to the [Glance fixture](image.md).
 The flavor ID refers to the [Nova flavor fixture](#read-the-server-flavor).
 
+Server GET and detailed lists include `OS-DCF:diskConfig` as `AUTO` or
+`MANUAL`. See [Disk configuration views](compute-disk-config.md) for default
+values and live versus retained reads.
+
 Server and flavor detail reads decode their matched ID path segment once.
 For example, `/flavors/%31` reads flavor `1`, while `/flavors/%2531`
 looks for the literal ID `%31` and returns `404`. Project-qualified

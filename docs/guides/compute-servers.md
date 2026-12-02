@@ -326,6 +326,12 @@ See [Image disk configuration annotations](compute-image-disk-config.md)
 for current-image AUTO restrictions and inheritance when the rebuild omits
 `OS-DCF:diskConfig`.
 
+### Read disk configuration
+
+See [Server disk configuration views](compute-disk-config.md) for the
+required AUTO/MANUAL field in ordinary GET and detailed lists, including
+live versus retained detail behavior.
+
 ### Rejected rebuild requests
 
 Nova checks the request in this order:

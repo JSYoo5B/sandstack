@@ -80,7 +80,7 @@ func TestGophercloudRebuildUsesCurrentImageAutomaticDiskConfiguration(t *testing
 		current, err := servers.Get(t.Context(), compute, fixtureServerID).Extract()
 		require.NoError(t, err)
 		want := *baseline
-		// The current GET projection omits diskConfig; rebuild exposes it above.
+		want.DiskConfig = expected
 		want.Updated = current.Updated
 		assert.Equal(t, &want, current)
 		completed++

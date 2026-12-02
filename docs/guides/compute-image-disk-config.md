@@ -41,8 +41,9 @@ and `\u001cYES\u001f` inherits AUTO. The Turkish dotted capital `İ` does
 not become plain ASCII `i`: `DİSABLED` does not match `disabled`, so an
 otherwise valid explicit AUTO request succeeds.
 
-These checks observe `OS-DCF:diskConfig` in rebuild responses. Ordinary
-server GET currently omits that field. SandStack completes the deterministic
+Read `OS-DCF:diskConfig` in rebuild responses and
+[ordinary server GET and detailed lists](compute-disk-config.md).
+SandStack completes the deterministic
 rebuild before returning, as described in
 [Rebuild a server](compute-servers.md#rebuild-a-server); this does not model
 partition resizing in a guest or native Nova's asynchronous worker execution.

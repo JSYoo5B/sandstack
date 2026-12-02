@@ -85,9 +85,12 @@ func TestNovaImageDiskConfigNormalizationWire(t *testing.T) {
 		require.NoError(t, json.Unmarshal(body, &current))
 		expected := maps.Clone(original.Server)
 		expected["updated"] = current.Server["updated"]
+		modeJSON, err := json.Marshal(want)
+		require.NoError(t, err)
+		expected["OS-DCF:diskConfig"] = modeJSON
 		wanted, err := json.Marshal(map[string]any{"server": expected})
 		require.NoError(t, err)
-		assert.JSONEq(t, string(wanted), string(body), "ordinary GET preserves its existing field subset")
+		assert.JSONEq(t, string(wanted), string(body), "ordinary GET exposes the selected mode and preserves unrelated fields")
 	}
 	success("MANUAL", "MANUAL")
 	setProperty("replace", "DİSABLED")

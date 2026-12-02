@@ -26,6 +26,7 @@ type serverResponse struct {
 type serverBody struct {
 	serverCore
 	AvailabilityZone string              `json:"OS-EXT-AZ:availability_zone"`
+	DiskConfig       string              `json:"OS-DCF:diskConfig"`
 	KeyName          *string             `json:"key_name"`
 	SecurityGroups   []securityGroupName `json:"security_groups,omitempty"`
 	VMState          string              `json:"OS-EXT-STS:vm_state"`
@@ -109,9 +110,13 @@ func (h handler) serverBody(r *http.Request, server appcompute.ServerDetail, pat
 	body := serverBody{
 		serverCore:       h.serverCore(r, server, pathProject),
 		AvailabilityZone: server.AvailabilityZone,
+		DiskConfig:       "MANUAL",
 		VMState:          string(status),
 		PowerState:       powerRunning,
 		Volumes:          volumes,
+	}
+	if server.AutoDiskConfig {
+		body.DiskConfig = "AUTO"
 	}
 	body.Addresses = serverAddresses(server.Networks, true)
 	if server.KeyName != "" {
