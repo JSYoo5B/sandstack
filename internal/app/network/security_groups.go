@@ -78,11 +78,11 @@ func (f SecurityGroupFilter) matches(group domain.SecurityGroup) bool {
 }
 
 func (s *Service) ListSecurityGroups(projectID string, filter SecurityGroupFilter) []domain.SecurityGroup {
-	return s.ListSecurityGroupsPage(projectID, filter, PageOptions{}).Items
+	return s.ListSecurityGroupsPage(projectID, filter, SecurityGroupPageOptions{}).Items
 }
 
 func (s *Service) ListSecurityGroupsPage(
-	projectID string, filter SecurityGroupFilter, options PageOptions,
+	projectID string, filter SecurityGroupFilter, options SecurityGroupPageOptions,
 ) Page[domain.SecurityGroup] {
 	groups := []domain.SecurityGroup{}
 	var marker *domain.SecurityGroup
@@ -99,8 +99,7 @@ func (s *Service) ListSecurityGroupsPage(
 		}
 	}
 	s.mu.Unlock()
-	return paginate(groups, options, marker,
-		func(a, b domain.SecurityGroup) int { return strings.Compare(a.ID, b.ID) },
+	return paginate(groups, options.PageOptions, marker, options.Order.compare,
 		func(group domain.SecurityGroup) string { return group.ID },
 	)
 }

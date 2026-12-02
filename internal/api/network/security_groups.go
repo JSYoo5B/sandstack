@@ -52,7 +52,7 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 	for field := range query {
 		switch field {
 		case "id", "name", "description", "stateful", "tenant_id", "project_id",
-			"limit", "marker", "page_reverse",
+			"limit", "marker", "page_reverse", "sort_key", "sort_dir",
 			"tags", "tags-any", "not-tags", "not-tags-any":
 		default:
 			writeError(w, http.StatusBadRequest, "BadRequest", "The security group list query contains an unsupported filter.")
@@ -73,6 +73,11 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
+	order, err := parseSecurityGroupListOrder(query)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+		return
+	}
 	page := h.service.ListSecurityGroupsPage(projectID, app.SecurityGroupFilter{
 		IDs:            query["id"],
 		Names:          query["name"],
@@ -81,7 +86,7 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 		ProjectIDs:     query["project_id"],
 		TenantIDs:      tenantIDs,
 		Tags:           parseTagFilter(query),
-	}, options)
+	}, app.SecurityGroupPageOptions{PageOptions: options, Order: order})
 	items := make([]securityGroupBody, len(page.Items))
 	for i, group := range page.Items {
 		items[i] = describeSecurityGroup(group)

@@ -33,7 +33,9 @@ func TestSecurityGroupPagesPreserveDefaultScopeAndDetachedRules(t *testing.T) {
 	assert.Equal(t, defaultGroup, baseline[3])
 	var marker string
 	for i, group := range baseline {
-		page := service.ListSecurityGroupsPage("owner", app.SecurityGroupFilter{}, app.PageOptions{Marker: marker, Limit: 1})
+		page := service.ListSecurityGroupsPage("owner", app.SecurityGroupFilter{}, app.SecurityGroupPageOptions{
+			PageOptions: app.PageOptions{Marker: marker, Limit: 1},
+		})
 		require.Len(t, page.Items, 1)
 		assert.Equal(t, group, page.Items[0])
 		if i < len(baseline)-1 {
@@ -42,25 +44,29 @@ func TestSecurityGroupPagesPreserveDefaultScopeAndDetachedRules(t *testing.T) {
 			assert.Empty(t, page.NextMarker)
 		}
 		if i > 0 {
-			previous := service.ListSecurityGroupsPage("owner", app.SecurityGroupFilter{}, app.PageOptions{
-				Marker: group.ID, Limit: 1, Reverse: true,
+			previous := service.ListSecurityGroupsPage("owner", app.SecurityGroupFilter{}, app.SecurityGroupPageOptions{
+				PageOptions: app.PageOptions{Marker: group.ID, Limit: 1, Reverse: true},
 			})
 			assert.Equal(t, []domain.SecurityGroup{baseline[i-1]}, previous.Items)
 		}
 		marker = group.ID
 	}
 	filter := app.SecurityGroupFilter{Names: []string{"candidate"}}
-	page := service.ListSecurityGroupsPage("owner", filter, app.PageOptions{Marker: excluded.ID, Limit: 1})
+	page := service.ListSecurityGroupsPage("owner", filter, app.SecurityGroupPageOptions{
+		PageOptions: app.PageOptions{Marker: excluded.ID, Limit: 1},
+	})
 	assert.Equal(t, []domain.SecurityGroup{second}, page.Items)
 	for _, reverse := range []bool{false, true} {
-		options := app.PageOptions{Limit: 1, Reverse: reverse}
+		options := app.SecurityGroupPageOptions{PageOptions: app.PageOptions{Limit: 1, Reverse: reverse}}
 		start := service.ListSecurityGroupsPage("owner", filter, options)
 		for _, absent := range []string{"missing", foreign.ID} {
 			options.Marker = absent
 			assert.Equal(t, start, service.ListSecurityGroupsPage("owner", filter, options))
 		}
 	}
-	unpaged := service.ListSecurityGroupsPage("owner", filter, app.PageOptions{Marker: "missing", Reverse: true})
+	unpaged := service.ListSecurityGroupsPage("owner", filter, app.SecurityGroupPageOptions{
+		PageOptions: app.PageOptions{Marker: "missing", Reverse: true},
+	})
 	assert.Equal(t, []domain.SecurityGroup{first, second}, unpaged.Items)
 	assert.Empty(t, unpaged.NextMarker)
 	assert.Empty(t, unpaged.PreviousMarker)

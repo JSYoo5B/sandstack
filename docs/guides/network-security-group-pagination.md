@@ -1,7 +1,8 @@
 # Select a security group from paged results
 
 Use Gophercloud v2.15.0 `groups.ListOpts.Limit` and `Marker` to page
-through owned security groups in ascending ID order. Existing name,
+through owned security groups. The default order is ID ascending;
+[name sorting](network-security-group-name-sort.md) selects another order. Existing name,
 description, stateful, owner and tag filters continue to apply. The SDK
 follows `security_groups_links` next URLs. Select a group from the first
 page and pass its ID in `ports.CreateOpts.SecurityGroups` to bind a port
@@ -12,13 +13,14 @@ A positive `limit` enables pagination. A visible marker anchors the list
 even when other filters exclude that group. Unknown and invisible markers
 are ignored: the request returns the first matching page with `200`.
 A raw `page_reverse=true` query returns the preceding window, or the last
-window without a valid marker. Both directions display ID ascending.
+window without a valid marker. Both directions preserve the requested presentation order.
 The pinned SDK has no `PageReverse` field for groups.
 
 Zero or omitted limits return all matches and ignore markers and reverse
 navigation. Negative, noninteger or repeated limits, repeated markers,
 and repeated reverse flags return `400 BadRequest` in the `NeutronError`
-wrapper. Sorting parameters remain unsupported in this scenario.
+wrapper. Name sorting is available through the separately documented name-sorting
+options.
 
 Nonempty pages include absolute next and previous links when matches
 remain in those directions. The links retain filters and repeated query

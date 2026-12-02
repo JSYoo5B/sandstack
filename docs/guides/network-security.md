@@ -66,6 +66,12 @@ The mode filter also applies to [paged groups](#page-through-security-groups).
 This filter adds no group-sharing or port lifecycle changes. See the [Neutron boolean converter] and [oslo.utils
 boolean conversion].
 
+## Select security groups by name order
+
+See [name-sorted group selection](network-security-group-name-sort.md) for
+name-ordered pages, port assignment, and rename-driven selection. Equal
+names retain ID ascending in both directions.
+
 ## Page through security groups
 
 See [security-group pagination](network-security-group-pagination.md) for
