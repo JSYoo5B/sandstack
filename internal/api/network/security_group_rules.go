@@ -22,7 +22,8 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 	}
 	for field := range query {
 		switch field {
-		case "id", "security_group_id", "remote_group_id", "remote_ip_prefix", "description", "direction", "ethertype",
+		case "id", "security_group_id", "remote_group_id", "remote_ip_prefix", "port_range_min", "port_range_max",
+			"description", "direction", "ethertype",
 			"project_id", "tenant_id":
 		default:
 			writeError(w, http.StatusBadRequest, "BadRequest", "The security group rule list query contains an unsupported filter.")
@@ -38,6 +39,17 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 		}
 		prefixes = append(prefixes, prefix)
 	}
+	portRanges := map[string][]int{}
+	for _, field := range []string{"port_range_min", "port_range_max"} {
+		for _, value := range query[field] {
+			port, fault := parseRulePortFilter(value)
+			if fault != nil {
+				writeError(w, http.StatusBadRequest, fault.Type, fault.Message)
+				return
+			}
+			portRanges[field] = append(portRanges[field], port)
+		}
+	}
 	var etherTypes []string
 	for _, value := range query["ethertype"] {
 		etherType := canonicalRuleEtherType(value)
@@ -48,15 +60,17 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 		etherTypes = append(etherTypes, etherType)
 	}
 	rules := h.service.ListSecurityGroupRules(projectID, app.SecurityGroupRuleFilter{
-		IDs:              query["id"],
-		GroupIDs:         query["security_group_id"],
-		RemoteGroupIDs:   query["remote_group_id"],
-		RemoteIPPrefixes: prefixes,
-		Descriptions:     query["description"],
-		Directions:       query["direction"],
-		EtherTypes:       etherTypes,
-		ProjectIDs:       query["project_id"],
-		TenantIDs:        query["tenant_id"],
+		IDs:               query["id"],
+		GroupIDs:          query["security_group_id"],
+		RemoteGroupIDs:    query["remote_group_id"],
+		RemoteIPPrefixes:  prefixes,
+		PortRangeMinimums: portRanges["port_range_min"],
+		PortRangeMaximums: portRanges["port_range_max"],
+		Descriptions:      query["description"],
+		Directions:        query["direction"],
+		EtherTypes:        etherTypes,
+		ProjectIDs:        query["project_id"],
+		TenantIDs:         query["tenant_id"],
 	})
 	items := make([]securityGroupRuleBody, len(rules))
 	for i, detail := range rules {

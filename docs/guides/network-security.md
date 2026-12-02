@@ -118,7 +118,8 @@ standalone `belongs_to_default_sg` field and the sandbox's inline rule
 projection are unchanged. See the URI rules above and [Neutron rule response].
 
 Filter the list by ID, group ID, remote group ID, remote IP prefix,
-description, direction, EtherType, or either project alias. Rule lists are unpaged. Repeated
+port range minimum or maximum, description, direction, EtherType, or
+either project alias. Rule lists are unpaged. Repeated
 values within a filter are alternatives and different filters apply
 together. EtherType accepts IPv4 or IPv6 regardless of
 case. An invalid EtherType returns `400`. A list with no matches returns
@@ -168,6 +169,31 @@ message `Invalid CIDR not-a-prefix given as IP prefix.` for
 malformed repeated value rejects the entire query. Prefix filters leave
 rule lists unpaged. See the [Neutron prefix filter], [Neutron prefix error],
 and [Neutron peer filter conversion].
+
+Use `rules.ListOpts.PortRangeMin` and `PortRangeMax` for exact stored
+endpoint matching, rather than range containment. Repeated raw values
+within either key are alternatives; both keys and other selectors must
+match when supplied together. ICMP uses these fields for type and code,
+so `port_range_min=8&port_range_max=0` can select an echo-request rule.
+Rules with null bounds never match zero. The SDK omits zero-valued
+options; use a raw `port_range_max=0` query to select an explicit zero.
+
+Each query value uses integer conversion and must fall within `0..65535`.
+Signs, leading zeros, surrounding whitespace, underscores, and Unicode
+decimal digits follow the integer converter used above. Invalid values
+reject the entire query with
+`400 SecurityGroupInvalidPortValue`. For `65536`, the exact message is
+`Invalid value for port 65536`, with empty `detail`; the message retains
+the original text and has no terminal period. Later invalid repeated
+values also reject the query. Explicit empty values fail under the
+supported empty-string filtering subset. See the [Neutron port-range filters],
+[Neutron port-value converter], [oslo.utils port range check], and
+[Neutron port-value error].
+
+Query conversion does not impose creation-time protocol or minimum versus
+maximum relationships. Independent valid endpoints can yield an empty
+list without a validation error. Lists remain unpaged, and omitted
+endpoint keys leave those fields unrestricted.
 
 ## Create and delete a security group rule
 
@@ -356,6 +382,16 @@ as the remote-group tests and netaddr
 `85a7b25304732785ddee31be3a644a77a243a978`, against SandStack without a
 reference OpenStack deployment.
 
+Port-range filter tests use Gophercloud and raw HTTP to check exact
+endpoints, repeated-value alternatives, combined selectors, numeric
+conversion, inclusive bounds, and native error bodies. They distinguish
+ICMP zero from null bounds, permit ICMP type/code ordering, preserve
+project isolation, and observe deletion through subsequent lists while
+retaining group/port state. These source-backed checks use the same
+Neutron and neutron-lib revisions as the remote-group tests and
+oslo.utils `10.3.0` at `c235a42180fd192aeec6059cb3ed6c49b326f908`,
+against SandStack without a reference OpenStack deployment.
+
 Encoded-rule path regressions use Gophercloud and raw HTTP to read and
 delete a rule, compare standalone and group views, and check that only the
 selected rule disappears. They also cover literal descriptions, parent-ID
@@ -414,3 +450,7 @@ listed above and run against SandStack without a reference deployment.
 [Neutron prefix filter]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/securitygroup.py#L273-L276
 [Neutron prefix error]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/exceptions/__init__.py#L683-L684
 [Neutron peer filter conversion]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/objects/securitygroup.py#L200-L207
+[Neutron port-range filters]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/securitygroup.py#L260-L267
+[Neutron port-value converter]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/securitygroup.py#L179-L185
+[oslo.utils port range check]: https://github.com/openstack/oslo.utils/blob/c235a42180fd192aeec6059cb3ed6c49b326f908/oslo_utils/netutils.py#L362-L386
+[Neutron port-value error]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/securitygroup.py#L48-L49
