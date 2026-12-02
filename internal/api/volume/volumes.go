@@ -132,7 +132,8 @@ func (h handler) listVolumes(w http.ResponseWriter, r *http.Request, projectID s
 		return
 	}
 	page, err := h.service.GetListPage(projectID, app.PageOptions{
-		Filter: options.filter, Marker: options.marker, Limit: options.limit, Offset: options.offset,
+		Filter: options.filter, Marker: options.marker,
+		Limit: options.limit, Offset: options.offset, Sort: options.sort,
 	})
 	if errors.Is(err, app.ErrListUnavailable) {
 		writeFault(w, http.StatusServiceUnavailable, "serviceUnavailable", "Volume list is temporarily unavailable.")

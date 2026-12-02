@@ -18,6 +18,7 @@ type detailListOptions struct {
 	marker *string
 	limit  int
 	offset int
+	sort   app.SortOrder
 }
 
 func parseDetailListQuery(query url.Values, resource string) (detailListOptions, error) {
@@ -59,7 +60,12 @@ func parseDetailListQuery(query url.Values, resource string) (detailListOptions,
 			}
 			options.offset = offset
 		case "sort":
-			if values[0] != "id:asc" {
+			if resource == "volume" && values[0] == "created_at:desc" {
+				options.sort = app.SortCreatedAtDescending
+			} else if values[0] != "id:asc" {
+				if resource == "volume" {
+					return detailListOptions{}, errors.New("the volume list supports only sort=id:asc or sort=created_at:desc")
+				}
 				return detailListOptions{}, errors.New("the " + resource + " list supports only sort=id:asc")
 			}
 		default:

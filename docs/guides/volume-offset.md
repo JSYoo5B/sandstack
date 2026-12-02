@@ -6,8 +6,10 @@ records before taking a page. Combine it with `Name`, `Status`, `Bootable`,
 and return `false` from its callback after extracting the volumes.
 
 SandStack first restricts results to the token's project and current filters,
-then selects records after the marker, orders them by ascending ID, skips
-the offset, and applies the limit. A marker must still identify an owned
+then selects records after the marker, applies the chosen ordering, skips
+the offset, and applies the limit. The default and `sort=id:asc` order are
+ascending ID; [`sort=created_at:desc`](volume-newest.md) uses creation time
+and ID descending instead. A marker must still identify an owned
 volume even when the offset would produce an empty page. A missing or
 foreign marker returns `404`. Skipping all available records returns
 `{"volumes":[]}` with no next link.

@@ -24,11 +24,19 @@ type VolumePage struct {
 	NextMarker string
 }
 
+type SortOrder uint8
+
+const (
+	SortIDAscending SortOrder = iota
+	SortCreatedAtDescending
+)
+
 type PageOptions struct {
 	Filter ListFilter
 	Marker *string
 	Limit  int
 	Offset int
+	Sort   SortOrder
 }
 
 // List returns the project's matching volumes ordered by ID.
@@ -37,7 +45,7 @@ func (s *Service) List(projectID string, filter ListFilter) []domain.Volume {
 	return page.Volumes
 }
 
-// ListPage returns matching volumes after the marker in ID order, skipping the
+// ListPage returns matching volumes after the marker in the chosen order, skipping the
 // offset before limiting. A negative limit is unbounded. A full positive page
 // exposes its last ID as the next marker.
 func (s *Service) ListPage(projectID string, options PageOptions) (VolumePage, error) {
@@ -54,7 +62,8 @@ func (s *Service) ListPage(projectID string, options PageOptions) (VolumePage, e
 	volumes := make([]domain.Volume, 0, len(s.volumes))
 	filter := options.Filter
 	for _, volume := range s.volumes {
-		if volume.ProjectID == projectID && (options.Marker == nil || volume.ID > after) &&
+		if volume.ProjectID == projectID &&
+			(options.Marker == nil || compareVolumes(volume, after, options.Sort) > 0) &&
 			filter.matches(volume.Name, volume.State) &&
 			(filter.Bootable == nil || volume.Bootable == *filter.Bootable) &&
 			filter.matchesMetadata(volume) {
@@ -63,7 +72,7 @@ func (s *Service) ListPage(projectID string, options PageOptions) (VolumePage, e
 	}
 	s.mu.RUnlock()
 
-	slices.SortFunc(volumes, func(a, b domain.Volume) int { return strings.Compare(a.ID, b.ID) })
+	slices.SortFunc(volumes, func(a, b domain.Volume) int { return compareVolumes(a, b, options.Sort) })
 	if options.Offset > 0 {
 		volumes = volumes[min(options.Offset, len(volumes)):]
 	}
@@ -96,14 +105,25 @@ func (f ListFilter) matchesMetadata(volume domain.Volume) bool {
 }
 
 // listMarker checks marker ownership with the service lock held.
-func (s *Service) listMarker(projectID string, marker *string) (string, error) {
+func (s *Service) listMarker(projectID string, marker *string) (domain.Volume, error) {
 	if marker == nil {
-		return "", nil
+		return domain.Volume{}, nil
 	}
-	if _, ok := s.ownedVolume(projectID, *marker); !ok || *marker == "" {
-		return "", ErrVolumeNotFound
+	anchor, ok := s.ownedVolume(projectID, *marker)
+	if !ok || *marker == "" {
+		return domain.Volume{}, ErrVolumeNotFound
 	}
-	return *marker, nil
+	return anchor, nil
+}
+
+func compareVolumes(a, b domain.Volume, order SortOrder) int {
+	if order == SortCreatedAtDescending {
+		if createdOrder := b.CreatedAt.Compare(a.CreatedAt); createdOrder != 0 {
+			return createdOrder
+		}
+		return strings.Compare(b.ID, a.ID)
+	}
+	return strings.Compare(a.ID, b.ID)
 }
 
 func orderAndLimit[T any](items []T, limit int, id func(T) string) ([]T, string) {

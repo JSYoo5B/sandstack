@@ -94,8 +94,8 @@ dictionaries with the conversion and client limitations described there.
 
 ## Page through the detailed volume list
 
-Use `limit` and `marker` for forward pagination. SandStack shows volumes
-in ascending ID order and accepts `sort=id:asc` to request that order
+Use `limit` and `marker` for forward pagination. By default, SandStack shows
+volumes in ascending ID order and accepts `sort=id:asc` to request that order
 explicitly. The marker must identify a volume visible to the token's
 project, even when the current filters exclude it. The page starts after
 that ID. An unknown or inaccessible marker returns `404`. The default
@@ -114,6 +114,9 @@ when you call `AllPages`. See the [Gophercloud volume list options].
 
 See [Offset queries](volume-offset.md) to skip matching records before a
 page. Offset is retained in next links and applies again on every page.
+
+Use [`sort=created_at:desc`](volume-newest.md) to select newer volumes first,
+with descending ID order to break creation-time ties.
 
 ## Fail the next detailed volume list request
 
