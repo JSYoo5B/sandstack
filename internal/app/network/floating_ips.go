@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/netip"
 	"slices"
-	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
@@ -223,14 +222,14 @@ func (f FloatingIPListFilter) matches(floatingIP domain.FloatingIP) bool {
 }
 
 func (s *Service) ListFloatingIPs(projectID string, filter FloatingIPListFilter) []domain.FloatingIP {
-	page, _ := s.ListFloatingIPsPage(projectID, filter, PageOptions{})
+	page, _ := s.ListFloatingIPsPage(projectID, filter, FloatingIPPageOptions{})
 	return page.Items
 }
 
 func (s *Service) ListFloatingIPsPage(
 	projectID string,
 	filter FloatingIPListFilter,
-	options PageOptions,
+	options FloatingIPPageOptions,
 ) (Page[domain.FloatingIP], error) {
 	floatingIPs := []domain.FloatingIP{}
 	var marker *domain.FloatingIP
@@ -246,8 +245,7 @@ func (s *Service) ListFloatingIPsPage(
 		}
 	}
 	s.mu.RUnlock()
-	return paginate(floatingIPs, options, marker,
-		func(a, b domain.FloatingIP) int { return strings.Compare(a.ID, b.ID) },
+	return paginate(floatingIPs, options.PageOptions, marker, options.Order.compare,
 		func(floatingIP domain.FloatingIP) string { return floatingIP.ID },
 	), nil
 }

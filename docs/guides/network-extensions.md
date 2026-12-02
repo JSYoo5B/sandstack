@@ -133,7 +133,7 @@ under the extensions that define the resources.
 | `quotas`, `quota_details` | `GET /v2.0/quotas/project` and `/v2.0/quotas/tenant` are not routed. See the [Neutron quota project lookup]. |
 | `tag-creation` | Create requests accept `tags` for ports. Other resource create requests reject it. See [Create a port with tags](network-tags.md#create-a-port-with-tags). |
 | `pagination` | Rule pagination is bounded to explicit owned-group selection; native cross-project policy filtering is not modeled. |
-| `sorting` | Only ports, networks, subnets, routers, and security groups can be sorted. |
+| `sorting` | Ports, networks, subnets, routers, security groups, and floating IPs support the documented sort subsets; security-group rules cannot be sorted. |
 | `filter-validation`, `empty-string-filtering` | Filter coverage differs by resource. |
 | `fip-port-details`, `dns-integration`, `net-mtu`, `rbac-policies`, `agent` | SandStack does not model these attributes or resources. |
 

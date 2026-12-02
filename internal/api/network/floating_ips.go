@@ -216,7 +216,7 @@ func (h handler) listFloatingIPs(w http.ResponseWriter, r *http.Request, project
 		switch field {
 		case "id", "description", "project_id", "tenant_id", "floating_network_id", "port_id", "router_id",
 			"status", "fixed_ip_address",
-			"floating_ip_address", "limit", "marker", "page_reverse", "tags", "tags-any", "not-tags", "not-tags-any":
+			"floating_ip_address", "limit", "marker", "page_reverse", "sort_key", "sort_dir", "tags", "tags-any", "not-tags", "not-tags-any":
 		default:
 			writeError(w, http.StatusBadRequest, "BadRequest",
 				"The floating IP list query contains an unsupported parameter.")
@@ -228,7 +228,14 @@ func (h handler) listFloatingIPs(w http.ResponseWriter, r *http.Request, project
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
-	page, err := h.service.ListFloatingIPsPage(projectID, filter, options)
+	order, err := parseFloatingIPListOrder(query)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+		return
+	}
+	page, err := h.service.ListFloatingIPsPage(projectID, filter, app.FloatingIPPageOptions{
+		PageOptions: options, Order: order,
+	})
 	if err != nil {
 		writeFloatingIPError(w, options.Marker, "", err)
 		return

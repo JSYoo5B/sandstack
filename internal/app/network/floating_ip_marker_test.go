@@ -31,7 +31,7 @@ func TestFloatingIPPagesIgnoreMissingAndPrivateMarkersWithoutConsumingDetailFaul
 	filter := app.FloatingIPListFilter{Descriptions: []string{"selected"}}
 
 	for _, reverse := range []bool{false, true} {
-		options := app.PageOptions{Limit: 1, Reverse: reverse}
+		options := app.FloatingIPPageOptions{PageOptions: app.PageOptions{Limit: 1, Reverse: reverse}}
 		baseline, err := f.service.ListFloatingIPsPage(projectID, filter, options)
 		require.NoError(t, err)
 		require.Len(t, baseline.Items, 1)
@@ -51,14 +51,18 @@ func TestFloatingIPPagesIgnoreMissingAndPrivateMarkersWithoutConsumingDetailFaul
 		assert.Equal(t, []domain.FloatingIP{want}, page.Items)
 	}
 	for _, marker := range []string{"missing", foreign.ID, owned[1].ID} {
-		page, err := f.service.ListFloatingIPsPage(projectID, filter, app.PageOptions{Marker: marker, Reverse: true})
+		page, err := f.service.ListFloatingIPsPage(projectID, filter, app.FloatingIPPageOptions{
+			PageOptions: app.PageOptions{Marker: marker, Reverse: true},
+		})
 		require.NoError(t, err)
 		assert.Equal(t, []domain.FloatingIP{owned[0], owned[2]}, page.Items)
 		assert.Empty(t, page.NextMarker)
 		assert.Empty(t, page.PreviousMarker)
 	}
 	require.NoError(t, f.service.DeleteFloatingIP(projectID, owned[1].ID))
-	page, err := f.service.ListFloatingIPsPage(projectID, filter, app.PageOptions{Marker: owned[1].ID, Limit: 1})
+	page, err := f.service.ListFloatingIPsPage(projectID, filter, app.FloatingIPPageOptions{
+		PageOptions: app.PageOptions{Marker: owned[1].ID, Limit: 1},
+	})
 	require.NoError(t, err)
 	assert.Equal(t, []domain.FloatingIP{owned[0]}, page.Items)
 	_, err = f.service.GetFloatingIPDetail(projectID, owned[0].ID)

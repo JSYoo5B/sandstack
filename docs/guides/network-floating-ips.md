@@ -239,10 +239,14 @@ filters], [Neutron object filter conversion], [Neutron object field
 conversion], [Neutron owner column alias], [Neutron owner filter matching],
 [Neutron description query parsing], and [Neutron project visibility].
 
+See [address-sorted selection](network-floating-ip-address-sort.md) for
+textual address pages followed by association with a routed port.
+
 Use a positive `limit` with optional `marker` and `page_reverse` to page
-through floating IPs. Results remain ordered by ascending floating IP ID
-in both directions, and `floatingips_links` carries absolute `next` and
-`previous` links that retain repeated owner and other filters. A visible
+through floating IPs. The default order is ascending floating IP ID.
+Reverse pages preserve the requested presentation order, and
+`floatingips_links` carries absolute `next` and `previous` links that
+retain repeated owner and other filters. A visible
 marker anchors the list even when other filters exclude it.
 
 A missing, deleted or private foreign marker is ignored: a forward request
