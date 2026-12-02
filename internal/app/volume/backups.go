@@ -55,6 +55,13 @@ type BackupPage struct {
 	NextMarker string
 }
 
+type BackupPageOptions struct {
+	Filter BackupFilter
+	Marker *string
+	Limit  int
+	Sort   SortOrder
+}
+
 func optionalText(value *string) domain.NullableText {
 	if value == nil {
 		return domain.NullableText{}
@@ -158,39 +165,54 @@ func (s *Service) GetBackup(projectID, backupID string) (domain.Backup, error) {
 	return cloneBackup(backup), nil
 }
 
-// ListBackupsPage returns matching backups after the marker in ID order.
+// ListBackupsPage returns matching backups after the marker in the selected order.
 // A negative limit is unbounded and a full positive page exposes its last ID.
 func (s *Service) ListBackupsPage(
 	projectID string,
-	filter BackupFilter,
-	marker *string,
-	limit int,
+	options BackupPageOptions,
 ) (BackupPage, error) {
 	s.mu.RLock()
-	var after string
-	if marker != nil {
-		after = *marker
-		if _, ok := s.ownedBackup(projectID, after); !ok || after == "" {
+	var anchor domain.Backup
+	if options.Marker != nil {
+		var ok bool
+		anchor, ok = s.ownedBackup(projectID, *options.Marker)
+		if !ok || *options.Marker == "" {
 			s.mu.RUnlock()
 			return BackupPage{}, ErrBackupNotFound
 		}
 	}
-	if limit == 0 {
+	if options.Limit == 0 {
 		s.mu.RUnlock()
 		return BackupPage{Backups: []domain.Backup{}}, nil
 	}
 	backups := make([]domain.Backup, 0, len(s.backups))
 	for _, backup := range s.backups {
-		if backup.ProjectID == projectID && (marker == nil || backup.ID > after) && filter.matches(backup) {
+		if backup.ProjectID == projectID &&
+			(options.Marker == nil || compareBackups(backup, anchor, options.Sort) > 0) && options.Filter.matches(backup) {
 			backups = append(backups, backup)
 		}
 	}
 	s.mu.RUnlock()
-	backups, next := orderAndLimit(backups, limit, func(backup domain.Backup) string { return backup.ID })
+	slices.SortFunc(backups, func(a, b domain.Backup) int { return compareBackups(a, b, options.Sort) })
+	var next string
+	if options.Limit > 0 && len(backups) >= options.Limit {
+		backups = backups[:options.Limit:options.Limit]
+		next = backups[options.Limit-1].ID
+	}
 	for i, backup := range backups {
 		backups[i] = cloneBackup(backup)
 	}
 	return BackupPage{Backups: backups, NextMarker: next}, nil
+}
+
+func compareBackups(a, b domain.Backup, order SortOrder) int {
+	if order == SortCreatedAtDescending {
+		if createdOrder := b.CreatedAt.Compare(a.CreatedAt); createdOrder != 0 {
+			return createdOrder
+		}
+		return strings.Compare(b.ID, a.ID)
+	}
+	return strings.Compare(a.ID, b.ID)
 }
 
 func (s *Service) DeleteBackup(projectID, backupID string) error {

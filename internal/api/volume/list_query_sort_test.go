@@ -10,8 +10,8 @@ import (
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 )
 
-// Native volume requests default to creation time descending; applying the
-// default at this boundary keeps unrelated collections' existing order intact.
+// Native volume, snapshot, and backup lists default to creation time descending.
+// Explicit sort support remains specific to each resource.
 // https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/common.py#L141-L187
 func TestDetailListSortDefaultsAndExplicitOrdersStayResourceSpecific(t *testing.T) {
 	for _, test := range []struct {
@@ -28,7 +28,8 @@ func TestDetailListSortDefaultsAndExplicitOrdersStayResourceSpecific(t *testing.
 		{"volume name descending", "volume", url.Values{"sort": {"name:desc"}}, app.SortNameDescending},
 		{"snapshot default", "snapshot", nil, app.SortCreatedAtDescending},
 		{"snapshot explicit creation order", "snapshot", url.Values{"sort": {"created_at:desc"}}, app.SortCreatedAtDescending},
-		{"backup default", "backup", nil, app.SortIDAscending},
+		{"backup default", "backup", nil, app.SortCreatedAtDescending},
+		{"backup explicit creation order", "backup", url.Values{"sort": {"created_at:desc"}}, app.SortCreatedAtDescending},
 		{"snapshot explicit ID", "snapshot", url.Values{"sort": {"id:asc"}}, app.SortIDAscending},
 		{"backup explicit ID", "backup", url.Values{"sort": {"id:asc"}}, app.SortIDAscending},
 	} {
@@ -45,6 +46,4 @@ func TestDetailListSortDefaultsAndExplicitOrdersStayResourceSpecific(t *testing.
 			assert.Error(t, err, resource)
 		}
 	}
-	_, err := parseDetailListQuery(url.Values{"sort": {"created_at:desc"}}, "backup")
-	assert.Error(t, err)
 }

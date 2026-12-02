@@ -101,12 +101,26 @@ Use `backups.List` for `GET /backups` to get summaries with `id`, `name`,
 and `links`. Use `backups.ListDetail` for `GET /backups/detail` to get full
 details. Both lists include only the token's project and accept the
 `name`, `status`, and `volume_id` filters. Each filter must match exactly.
-They also accept `limit`, `marker`, and `sort=id:asc`. Backups appear in
-ascending ID order. A full page includes a `next` link in `backups_links`
+They also accept `limit`, `marker`, and explicit `sort=id:asc` or
+`sort=created_at:desc`. Both list forms default to creation time descending,
+with ID descending for equal-time ties. A full page includes a `next` link in `backups_links`
 that `AllPages` follows. An unknown marker returns `404`. Other query
 keys and repeated keys return `400`. Use `ListOpts` for filters. Use
 `ListDetailOpts` for paging. See the [Cinder backup list controller] and
 [Gophercloud backup list options].
+
+Markers identify an owned backup even when current filters exclude it;
+the next page starts strictly after that backup in the selected tuple.
+Next links retain the list mode and query fields. An omitted sort stays
+omitted and uses the same newest-first default on the next request.
+List ordering uses `created_at`, while incremental-parent selection
+continues to use the separate data timestamp rules above. Name sorting,
+other or multiple keys, and offsets remain outside the list subset.
+
+This default follows [Cinder backup tuple ordering] and [Cinder backup
+unique keys] at `e0d047d05006cf2b9e14dc6ce782a58f3bd553f1`, verified as
+the latest default-branch commit for this scenario. Summary fields remain
+`id`, `name`, and `links`; detailed lists retain their broader projection.
 
 ## Restore a backup
 
@@ -175,6 +189,17 @@ handling does not apply.
 
 ## Verification
 
+Default-order SDK tests compare both list forms with reverse known
+creation order, explicit creation sorting and explicit ID sorting.
+They preserve each view's fields and leave an existing source-volume
+[detail failure](volume.md#fail-the-next-volume-detail-read) pending for
+one failed GET followed by an unchanged retry. Raw HTTP checks cover
+summary/detail projections, omitted-sort links and excluded-filter tuple
+markers. Application tests inject equal timestamps and nonmonotonic IDs
+to verify ties, strict markers, scope and detached metadata. These are
+source-backed checks against SandStack; no reference Cinder deployment
+was run for the default-order scenario.
+
 The application tests cover the source state rules, the backing-up and
 restoring transitions, parent selection for volume and snapshot backups,
 dependent tracking, restore metadata, list filters, and reset. The
@@ -205,11 +230,11 @@ reference OpenStack deployment. See the [Cinder backup read and delete controlle
 [Cinder backup read and delete controller]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/contrib/backups.py#L51-L75
 [Cinder backup create controller]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/contrib/backups.py#L147-L202
 [Cinder backup create request]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/backup/api.py#L218-L369
-[Cinder backup views]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/views/backups.py#L37-L82
+[Cinder backup views]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/views/backups.py#L37-L82
 [Cinder backup completion]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/backup/manager.py#L585-L620
 [Cinder backup failure handling]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/backup/manager.py#L557-L568
 [Cinder incremental parent query]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/db/api.py#L6543-L6578
-[Cinder backup list controller]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/contrib/backups.py#L76-L141
+[Cinder backup list controller]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/contrib/backups.py#L76-L141
 [Cinder backup restore controller]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/contrib/backups.py#L204-L237
 [Cinder backup restore schema]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/schemas/backups.py#L80-L95
 [Cinder backup restore request]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/backup/api.py#L371-L451
@@ -219,3 +244,5 @@ reference OpenStack deployment. See the [Cinder backup read and delete controlle
 [Gophercloud backup create options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/backups/requests.go#L19-L71
 [Gophercloud backup list options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/backups/requests.go#L94-L197
 [Gophercloud backup restore options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/backups/requests.go#L249-L277
+[Cinder backup tuple ordering]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/db/api.py#L6392-L6417
+[Cinder backup unique keys]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/db/api.py#L3158-L3229

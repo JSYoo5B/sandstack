@@ -304,7 +304,7 @@ func TestRestoreBackupIntoNewAndExistingVolumes(t *testing.T) {
 	service.Reset()
 	_, err = service.GetBackup(seed.ProjectID, backup.ID)
 	assert.ErrorIs(t, err, app.ErrBackupNotFound)
-	page, err := service.ListBackupsPage(seed.ProjectID, app.BackupFilter{}, nil, -1)
+	page, err := service.ListBackupsPage(seed.ProjectID, app.BackupPageOptions{Limit: -1})
 	require.NoError(t, err)
 	assert.Empty(t, page.Backups)
 }
@@ -322,20 +322,20 @@ func TestListBackupsFiltersAndPages(t *testing.T) {
 	require.NoError(t, err)
 	daily, creating := "daily", domain.StateCreating
 
-	byName, err := service.ListBackupsPage(seed.ProjectID, app.BackupFilter{Name: &daily}, nil, -1)
+	byName, err := service.ListBackupsPage(seed.ProjectID, app.BackupPageOptions{Filter: app.BackupFilter{Name: &daily}, Limit: -1})
 	require.NoError(t, err)
-	byVolume, err := service.ListBackupsPage(seed.ProjectID, app.BackupFilter{VolumeID: &other.ID}, nil, -1)
+	byVolume, err := service.ListBackupsPage(seed.ProjectID, app.BackupPageOptions{Filter: app.BackupFilter{VolumeID: &other.ID}, Limit: -1})
 	require.NoError(t, err)
-	byStatus, err := service.ListBackupsPage(seed.ProjectID, app.BackupFilter{Status: &creating}, nil, -1)
+	byStatus, err := service.ListBackupsPage(seed.ProjectID, app.BackupPageOptions{Filter: app.BackupFilter{Status: &creating}, Limit: -1})
 	require.NoError(t, err)
-	paged, err := service.ListBackupsPage(seed.ProjectID, app.BackupFilter{}, nil, 1)
+	paged, err := service.ListBackupsPage(seed.ProjectID, app.BackupPageOptions{Limit: 1})
 	require.NoError(t, err)
-	next, err := service.ListBackupsPage(seed.ProjectID, app.BackupFilter{}, &paged.NextMarker, 1)
+	next, err := service.ListBackupsPage(seed.ProjectID, app.BackupPageOptions{Marker: &paged.NextMarker, Limit: 1})
 	require.NoError(t, err)
-	foreign, err := service.ListBackupsPage("foreign", app.BackupFilter{}, nil, -1)
+	foreign, err := service.ListBackupsPage("foreign", app.BackupPageOptions{Limit: -1})
 	require.NoError(t, err)
 	missing := "missing"
-	_, markerErr := service.ListBackupsPage(seed.ProjectID, app.BackupFilter{}, &missing, 1)
+	_, markerErr := service.ListBackupsPage(seed.ProjectID, app.BackupPageOptions{Marker: &missing, Limit: 1})
 
 	assert.Len(t, byName.Backups, 2)
 	assert.Equal(t, []domain.Backup{second}, byVolume.Backups)

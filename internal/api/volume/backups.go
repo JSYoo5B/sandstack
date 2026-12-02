@@ -117,7 +117,9 @@ func (h handler) listBackups(detail bool) projectHandler {
 			return
 		}
 		filter := app.BackupFilter{Name: options.filter.Name, Status: options.filter.Status, VolumeID: volumeID}
-		page, err := h.service.ListBackupsPage(projectID, filter, options.marker, options.limit)
+		page, err := h.service.ListBackupsPage(projectID, app.BackupPageOptions{
+			Filter: filter, Marker: options.marker, Limit: options.limit, Sort: options.sort,
+		})
 		if errors.Is(err, app.ErrBackupNotFound) {
 			writeFault(w, http.StatusNotFound, "itemNotFound", "The marker backup could not be found.")
 			return
