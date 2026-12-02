@@ -33,15 +33,19 @@ type imageListOptions struct {
 func parseImageListQuery(query url.Values) (imageListOptions, error) {
 	options := imageListOptions{limit: defaultImagePageLimit}
 	for field, values := range query {
-		if field == "name" {
+		if field == "name" || field == "status" {
 			if len(values) == 0 {
-				return imageListOptions{}, errors.New("image name filter requires a value")
+				return imageListOptions{}, fmt.Errorf("image %s filter requires a value", field)
 			}
-			names, err := parseImageStringFilter(values[len(values)-1])
+			operands, err := parseImageStringFilter(values[len(values)-1])
 			if err != nil {
 				return imageListOptions{}, err
 			}
-			options.filter.Names = names
+			if field == "name" {
+				options.filter.Names = operands
+			} else {
+				options.filter.Statuses = operands
+			}
 			continue
 		}
 		if field == "os_distro" || field == "os_version" {
@@ -171,18 +175,7 @@ func parseImageListQuery(query url.Values) (imageListOptions, error) {
 			options.filter.MemberStatus = value
 			continue
 		}
-		if operator, threshold, present := strings.Cut(value, ":"); present {
-			if operator != "eq" {
-				return imageListOptions{}, errors.New("image lists support only equality comparisons")
-			}
-			value = threshold
-		}
-		switch field {
-		case "status":
-			options.filter.Status = &value
-		default:
-			return imageListOptions{}, errors.New("the image list query contains an unsupported parameter")
-		}
+		return imageListOptions{}, errors.New("the image list query contains an unsupported parameter")
 	}
 	return options, nil
 }

@@ -51,8 +51,8 @@ Unknown comparison operators and malformed quoted operands return `400`
 with the shared Glance operand-parser explanation. This scenario covers
 ordinary names and explicit `eq:` and `in:` operands. Native Glance's
 implicit ISO8601 operand exception is outside the supported subset. Other
-list keys retain their documented parsing rules, including the single-value
-status condition.
+list keys retain their documented parsing rules. See [status alternatives](image-status-filter.md)
+to select more than one lifecycle status with the same operand syntax.
 
 ## Source and verification
 

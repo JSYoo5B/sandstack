@@ -34,7 +34,7 @@ func TestImageNameMembershipTracksLiteralNamesAndRenames(t *testing.T) {
 	names := map[string]struct{}{"": {}, literal.Name: {}}
 	assert.ElementsMatch(t, []domain.Image{seed, literal}, service.List(seed.ProjectID, app.ListFilter{Names: names}))
 	queued := "queued"
-	filter := app.ListFilter{Names: names, Status: &queued, Owner: &seed.ProjectID}
+	filter := app.ListFilter{Names: names, Statuses: map[string]struct{}{queued: {}}, Owner: &seed.ProjectID}
 	assert.Equal(t, []domain.Image{literal}, service.List(seed.ProjectID, filter))
 	assert.Empty(t, service.List("foreign", filter))
 

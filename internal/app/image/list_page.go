@@ -17,7 +17,7 @@ type ListFilter struct {
 	Protected        *bool
 	SizeMin          *big.Int
 	SizeMax          *big.Int
-	Status           *string
+	Statuses         map[string]struct{}
 	Tags             []string
 	Properties       map[string]string
 	Visibility       *string
@@ -49,8 +49,10 @@ func (f ListFilter) matches(image domain.Image) bool {
 			return false
 		}
 	}
-	if f.Status != nil && *f.Status != image.Status() {
-		return false
+	if f.Statuses != nil {
+		if _, match := f.Statuses[image.Status()]; !match {
+			return false
+		}
 	}
 	if f.Owner != nil && *f.Owner != image.ProjectID {
 		return false
