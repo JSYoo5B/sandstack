@@ -133,6 +133,11 @@ The control returns `204` and moves the volume to `available`. Repeating
 it for an available volume keeps its update timestamp. To exercise a
 failed create, inject the volume fault instead to move it to `error`.
 
+Creation completion and volume fault control URLs decode the volume ID
+once. Escaped unreserved characters select the same volume; a
+double-escaped or unknown ID returns `404`. Missing, incorrect, or
+repeated admin headers receive `401`, leaving the volume unchanged.
+
 Use `volumes.Delete` for `DELETE /volumes/{volume_id}`. Deleting a volume
 in `creating` or `extending` returns `400`. An `available`, `error`,
 `error_extending`, or `error_restoring` volume can be deleted once its
@@ -354,7 +359,9 @@ curl --fail -X PUT -H "X-SandStack-Admin-Token: ${SANDSTACK_ADMIN_TOKEN}" "$faul
 The volume moves from `available` to `error`. Both reads still return
 `200`, preserve its ID and size, and show the updated status. Send `DELETE`
 to the control URL to restore `available` from `error` or `error_extending`.
-During a pending extension, `PUT` on the fault control returns `409`. Use
+The fault control uses the same path and admin-header rules as
+[creation completion](#create-and-provision-a-volume). During a pending
+extension, `PUT` on the fault control returns `409`. Use
 `fail-extend` to make the extension fail.
 [Reset the sandbox](reset.md) to restore the original values and timestamps.
 
@@ -428,6 +435,13 @@ lists through Gophercloud, and check metadata independence, one-shot failure
 ordering, cancellation, ownership transfer, and reset. Application tests
 also check detached map values and cleanup when an ID is reused. No
 reference OpenStack deployment was observed for this control scenario.
+
+Encoded completion and fault-control tests observe the entire volume
+through Gophercloud before and after each change. They check creation
+completion, fault set and clear, idempotent repeats, rejected admin headers,
+and double-escaped IDs. They also preserve pending extension state when a
+fault request returns `409`. These checks exercise SandStack's own control
+API and run without a reference OpenStack deployment.
 
 Encoded-volume path regressions exercise detail, update, and deletion
 through Gophercloud and raw HTTP. They check canonical identity and

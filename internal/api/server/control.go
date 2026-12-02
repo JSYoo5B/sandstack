@@ -158,7 +158,7 @@ func registerVolumeControls(router chi.Router, service *appvolume.Service) {
 	registerFixtureControl(router, volumePath+"/stale-detail", "Volume not found", service.SetStaleDetail)
 	registerFixtureControl(router, volumePath+"/unavailable-detail", "Volume not found", service.SetUnavailableDetail)
 	setFault := func(w http.ResponseWriter, r *http.Request) {
-		err := service.SetFailed(chi.URLParam(r, "resourceID"), r.Method == http.MethodPut)
+		err := service.SetFailed(controlPathParam(r, "resourceID"), r.Method == http.MethodPut)
 		switch {
 		case errors.Is(err, appvolume.ErrVolumeNotFound):
 			http.Error(w, "Volume not found", http.StatusNotFound)
@@ -173,7 +173,7 @@ func registerVolumeControls(router chi.Router, service *appvolume.Service) {
 	router.Put(volumePath+"/fault", setFault)
 	router.Delete(volumePath+"/fault", setFault)
 	router.Put(volumePath+"/complete-create", func(w http.ResponseWriter, r *http.Request) {
-		err := service.CompleteCreation(chi.URLParam(r, "resourceID"))
+		err := service.CompleteCreation(controlPathParam(r, "resourceID"))
 		switch {
 		case errors.Is(err, appvolume.ErrVolumeNotFound):
 			http.Error(w, "Volume not found", http.StatusNotFound)
