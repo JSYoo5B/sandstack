@@ -33,6 +33,9 @@ server. A nonempty unknown marker returns `400` with a `badRequest` fault
 whose message is `marker [ID] not found`. An empty marker acts as omitted.
 Marker lookup precedes zero-limit handling, so an unknown nonempty marker
 still fails when `limit=0`.
+When [flavor selection](compute-flavor-filter.md) is supplied, its lookup
+precedes marker handling: an unknown flavor returns an empty list before
+the marker is resolved. Known flavors retain the marker rules above.
 
 A positive page that fills its effective limit includes an absolute `next`
 link, even if the following page is empty. The link uses the last returned
@@ -54,7 +57,7 @@ Negative zero is zero. Malformed or negative limits return `400`, with
 `Invalid input received: limit must be >= 0`, respectively. Configurable
 extreme digit-count limits in a Python deployment are outside these claims.
 
-SandStack accepts one value each for `name`, `status`, `image`, `limit` and
+SandStack accepts one value each for `name`, `status`, `image`, `flavor`, `limit` and
 `marker`. Repeated scalar values, custom sorting, offsets and other list
 queries remain unsupported. The source-backed pagination checks exercise
 hosted `ACTIVE` instances. Native build-request and cell0 aggregation,

@@ -29,6 +29,7 @@ type ListFilter struct {
 	Status *domain.Status
 	Name   *regexp.Regexp
 	Image  *string
+	Flavor *string
 }
 
 type ServerSummary struct {
@@ -79,6 +80,14 @@ func (s *Service) ListPage(projectID string, options PageOptions) (ServerPage, e
 // listPageRecords selects live records with the compute read lock held. Marker
 // lookup is global, while returned records remain bounded by project visibility.
 func (s *Service) listPageRecords(projectID string, options PageOptions) ([]*serverRecord, string, error) {
+	if options.Filter.Flavor != nil {
+		if _, err := s.GetFlavor(*options.Filter.Flavor); err != nil {
+			if errors.Is(err, ErrFlavorNotFound) {
+				return nil, "", nil
+			}
+			return nil, "", err
+		}
+	}
 	var anchor *serverRecord
 	if options.Marker != "" {
 		anchor = s.servers[options.Marker]
@@ -107,6 +116,7 @@ func (s *Service) listPageRecords(projectID string, options PageOptions) ([]*ser
 func (f ListFilter) matches(projectID string, server domain.Server) bool {
 	return server.ProjectID == projectID &&
 		(f.Image == nil || server.ImageID == *f.Image) &&
+		(f.Flavor == nil || server.FlavorID == *f.Flavor) &&
 		(f.Status == nil || server.Status() == *f.Status) &&
 		(f.Name == nil || f.Name.MatchString(server.Name))
 }

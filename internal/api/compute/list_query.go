@@ -1,6 +1,7 @@
 package compute
 
 import (
+	"fmt"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -27,7 +28,7 @@ func parseServerListQuery(raw string) (serverListOptions, string) {
 	options := serverListOptions{page: app.PageOptions{Limit: maxServerListLimit}, query: query}
 	for field, values := range query {
 		if len(values) != 1 {
-			return serverListOptions{}, "The server list accepts one value each for name, status, image, limit, and marker."
+			return serverListOptions{}, "The server list accepts one value each for name, status, image, flavor, limit, and marker."
 		}
 		value := values[0]
 		switch field {
@@ -41,6 +42,13 @@ func parseServerListQuery(raw string) (serverListOptions, string) {
 			options.page.Filter.Status = &status
 		case "image":
 			options.page.Filter.Image = &value
+		case "flavor":
+			if _, err := regexp.Compile(value); value == "" || !utf8.ValidString(value) || err != nil {
+				return serverListOptions{}, fmt.Sprintf(
+					"Invalid input for query parameters flavor. Value: %s. '%s' is not a 'regex'", value, value,
+				)
+			}
+			options.page.Filter.Flavor = &value
 		case "marker":
 			options.page.Marker = value
 		case "limit":
@@ -50,7 +58,7 @@ func parseServerListQuery(raw string) (serverListOptions, string) {
 			}
 			options.page.Limit = limit
 		default:
-			return serverListOptions{}, "The server list accepts only name, status, image, limit, and marker."
+			return serverListOptions{}, "The server list accepts only name, status, image, flavor, limit, and marker."
 		}
 	}
 	return options, ""

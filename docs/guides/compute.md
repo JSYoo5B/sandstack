@@ -196,6 +196,8 @@ a repeated parameter, or an unrelated query key returns `400`. See the
 [Compute list reference] and [Gophercloud list options].
 Use the [current image-reference filter](compute-image-filter.md) to select
 servers by their stored image ID alongside these conditions and pagination.
+Use [flavor selection](compute-flavor-filter.md) to select the current
+public fixture flavor and observe membership through resize confirmation.
 
 ## Rename a server
 
