@@ -58,18 +58,20 @@ func (s *Service) portSecurityGroups(projectID string, requested *[]string) ([]s
 }
 
 type SecurityGroupFilter struct {
-	IDs          []string
-	Names        []string
-	Descriptions []string
-	ProjectIDs   []string
-	TenantIDs    []string
-	Tags         TagFilter
+	IDs            []string
+	Names          []string
+	Descriptions   []string
+	StatefulStates []bool
+	ProjectIDs     []string
+	TenantIDs      []string
+	Tags           TagFilter
 }
 
 func (f SecurityGroupFilter) matches(group domain.SecurityGroup) bool {
 	return (len(f.IDs) == 0 || slices.Contains(f.IDs, group.ID)) &&
 		(len(f.Names) == 0 || slices.Contains(f.Names, group.Name)) &&
 		(len(f.Descriptions) == 0 || slices.Contains(f.Descriptions, group.Description)) &&
+		(len(f.StatefulStates) == 0 || slices.Contains(f.StatefulStates, group.Stateful)) &&
 		(len(f.ProjectIDs) == 0 || slices.Contains(f.ProjectIDs, group.ProjectID)) &&
 		(len(f.TenantIDs) == 0 || slices.Contains(f.TenantIDs, group.ProjectID)) &&
 		f.Tags.matches(group.Tags)

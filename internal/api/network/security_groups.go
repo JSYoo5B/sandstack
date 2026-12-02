@@ -51,20 +51,30 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 	}
 	for field := range query {
 		switch field {
-		case "id", "name", "description", "tenant_id", "project_id", "tags", "tags-any", "not-tags", "not-tags-any":
+		case "id", "name", "description", "stateful", "tenant_id", "project_id",
+			"tags", "tags-any", "not-tags", "not-tags-any":
 		default:
 			writeError(w, http.StatusBadRequest, "BadRequest", "The security group list query contains an unsupported filter.")
 			return
 		}
+	}
+	states, err := parseNativeBooleanFilters(query["stateful"])
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
+		return
 	}
 	tenantIDs := query["tenant_id"]
 	if query.Has("project_id") {
 		tenantIDs = nil
 	}
 	groups := h.service.ListSecurityGroups(projectID, app.SecurityGroupFilter{
-		IDs: query["id"], Names: query["name"], Descriptions: query["description"],
-		ProjectIDs: query["project_id"], TenantIDs: tenantIDs,
-		Tags: parseTagFilter(query),
+		IDs:            query["id"],
+		Names:          query["name"],
+		Descriptions:   query["description"],
+		StatefulStates: states,
+		ProjectIDs:     query["project_id"],
+		TenantIDs:      tenantIDs,
+		Tags:           parseTagFilter(query),
 	})
 	items := make([]securityGroupBody, len(groups))
 	for i, group := range groups {

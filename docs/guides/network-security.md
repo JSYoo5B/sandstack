@@ -31,14 +31,39 @@ default rules never name another project's group. Reset removes the default
 groups of other projects and restores the fixture project's group. See the
 [Neutron default group creation].
 
-List filters accept `id`, `name`, `description`, `project_id`, and
-`tenant_id`. Group lists are unpaged.
+List filters accept `id`, `name`, `description`, `stateful`, `project_id`,
+and `tenant_id`. Group lists are unpaged.
 Repeated values for the same filter are alternatives. When both project
 aliases are supplied, `project_id` takes precedence. A list with no
 matches returns `200` with an empty `security_groups` array. A missing
 group returns `404` on detail. The
 [tag filters](network-tags.md#filter-lists-by-tag) also apply. See the
 [Gophercloud group operations].
+
+## Filter groups by stateful mode
+
+Set a `groups.ListOpts.Stateful` pointer to `true` or `false` to select
+stateful or stateless groups. A nil pointer leaves the mode unrestricted.
+Default groups start stateful. Mode updates to an unbound group affect
+the next filtered list without changing its rules or other groups.
+See the [Neutron stateful group attribute].
+
+Repeated raw `stateful` values are alternatives, so either order of
+`stateful=true&stateful=false` includes both modes. Other selectors must
+also match, and existing project-alias precedence and tag filters remain
+unchanged. Boolean conversion accepts `1`, `t`, `true`, `on`, `y`, `yes`
+and `0`, `f`, `false`, `off`, `n`, `no`, ignoring case and surrounding
+Python-style whitespace. See the [Neutron stateful group column] and
+[Neutron boolean filter matching].
+
+All values are converted before listing. An invalid value, including a
+later repeated value, returns `400 InvalidInput` with message
+`Invalid input for operation: 'maybe' cannot be converted to boolean.`
+for `maybe`, and empty `detail` in the `NeutronError` wrapper. Explicit
+empty values fail under the supported empty-string filtering subset.
+Lists remain unpaged. This mode filter adds no group-sharing or port
+lifecycle changes. See the [Neutron boolean converter] and [oslo.utils
+boolean conversion].
 
 ## Create and delete a security group
 
@@ -428,6 +453,20 @@ and the ordered native error tuple. These source-backed checks use the
 same Neutron and neutron-lib revisions as the remote-group tests against
 SandStack, without a reference OpenStack deployment.
 
+Stateful-filter tests use explicit Gophercloud pointers to select both
+modes, include initial default groups, and observe an unbound group's
+mode change. Raw HTTP checks boolean spellings and whitespace, repeated
+alternatives in both orders, combined selectors, exact errors including
+invalid later values, project isolation, and unpaged response fields.
+Group rules and bound ports remain unchanged. Shared-network filter
+regressions verify its first-value selection with the same boolean
+grammar. These source-backed checks
+use Neutron `be191840c3d7a746ed33717b74fad1d57cbbbe6b` and neutron-lib
+`e41f4032161fb41dcef9c751c015592ebe769734`, verified as the latest
+default-branch commits, plus oslo.utils `10.3.0` at
+`c235a42180fd192aeec6059cb3ed6c49b326f908`. They run against SandStack
+without a reference OpenStack deployment.
+
 Encoded-rule path regressions use Gophercloud and raw HTTP to read and
 delete a rule, compare standalone and group views, and check that only the
 selected rule disappears. They also cover literal descriptions, parent-ID
@@ -494,3 +533,7 @@ listed above and run against SandStack without a reference deployment.
 [Neutron nullable filter matching]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_query.py#L229-L244
 [Neutron protocol error]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/securitygroup.py#L88-L91
 [Neutron supported protocol values]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/constants.py#L235-L260
+[Neutron stateful group column]: https://github.com/openstack/neutron/blob/be191840c3d7a746ed33717b74fad1d57cbbbe6b/neutron/db/models/securitygroup.py#L27-L40
+[Neutron boolean filter matching]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_query.py#L229-L250
+[Neutron boolean converter]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/converters.py#L29-L42
+[oslo.utils boolean conversion]: https://github.com/openstack/oslo.utils/blob/c235a42180fd192aeec6059cb3ed6c49b326f908/oslo_utils/strutils.py#L187-L224
