@@ -41,6 +41,7 @@ type Service struct {
 }
 
 type ListFilter struct {
+	IDs          []string
 	Names        []string
 	Descriptions []string
 	ProjectIDs   []string
@@ -132,6 +133,7 @@ func (s *Service) ListNetworksPage(projectID string, filter ListFilter, options 
 	}
 	for _, network := range s.networks {
 		if !visibleNetwork(network, projectID) ||
+			(len(filter.IDs) > 0 && !slices.Contains(filter.IDs, network.ID)) ||
 			(len(filter.External) > 0 && !slices.Contains(filter.External, network.External)) ||
 			(len(filter.Names) > 0 && !slices.Contains(filter.Names, network.Name)) ||
 			(len(filter.Descriptions) > 0 && !slices.Contains(filter.Descriptions, network.Description)) ||

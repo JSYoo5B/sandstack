@@ -62,12 +62,12 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 	}
 	for field := range query {
 		switch field {
-		case "name", "description", "project_id", "tenant_id", "status", "admin_state_up", "router:external",
+		case "id", "name", "description", "project_id", "tenant_id", "status", "admin_state_up", "router:external",
 			"limit", "marker", "page_reverse",
 			"tags", "tags-any", "not-tags", "not-tags-any":
 		default:
 			writeError(w, http.StatusBadRequest, "BadRequest",
-				"Network lists accept only name, description, project_id, tenant_id, status, admin_state_up, "+
+				"Network lists accept only id, name, description, project_id, tenant_id, status, admin_state_up, "+
 					"router:external, tags, tags-any, "+
 					"not-tags, not-tags-any, limit, marker, and page_reverse query parameters.")
 			return
@@ -89,6 +89,7 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 		return
 	}
 	filter := app.ListFilter{
+		IDs:          query["id"],
 		Names:        query["name"],
 		Descriptions: query["description"],
 		ProjectIDs:   query["project_id"],

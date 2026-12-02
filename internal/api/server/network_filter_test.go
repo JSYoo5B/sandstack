@@ -41,6 +41,7 @@ func TestNetworkListFilterWire(t *testing.T) {
 		want  []string
 	}{
 		{name: "no filter", want: []string{fixtureNetworkID, externalNetworkID, active, disabled, red, unnamed}},
+		{name: "exact ID", query: "id=" + active, want: []string{active}},
 		{name: "encoded exact name", query: blueFilter, want: []string{active, disabled}},
 		{name: "repeated names use OR", query: blueFilter + "&name=red", want: []string{active, disabled, red}},
 		{
@@ -98,7 +99,7 @@ func TestNetworkListFilterWire(t *testing.T) {
 	}
 	for _, path := range []string{
 		networksPath + "?name=%zz",
-		networksPath + "?id=" + active,
+		networksPath + "?unknown_filter=" + active,
 		networksPath + "/" + active + "?status=ACTIVE",
 	} {
 		status, _, body := request(t, instance, http.MethodGet, path, "", auth)
