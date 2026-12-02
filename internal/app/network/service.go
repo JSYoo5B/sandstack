@@ -43,6 +43,8 @@ type Service struct {
 type ListFilter struct {
 	Names        []string
 	Descriptions []string
+	ProjectIDs   []string
+	TenantIDs    []string
 	Statuses     []string
 	AdminStates  []bool
 	External     []bool
@@ -133,6 +135,8 @@ func (s *Service) ListNetworksPage(projectID string, filter ListFilter, options 
 			(len(filter.External) > 0 && !slices.Contains(filter.External, network.External)) ||
 			(len(filter.Names) > 0 && !slices.Contains(filter.Names, network.Name)) ||
 			(len(filter.Descriptions) > 0 && !slices.Contains(filter.Descriptions, network.Description)) ||
+			(len(filter.ProjectIDs) > 0 && !slices.Contains(filter.ProjectIDs, network.ProjectID)) ||
+			(len(filter.TenantIDs) > 0 && !slices.Contains(filter.TenantIDs, network.ProjectID)) ||
 			(len(filter.Statuses) > 0 && !slices.Contains(filter.Statuses, network.Status())) ||
 			(len(filter.AdminStates) > 0 && !slices.Contains(filter.AdminStates, !network.AdminDown)) ||
 			!filter.Tags.matches(network.Tags) {

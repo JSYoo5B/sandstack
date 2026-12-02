@@ -62,11 +62,13 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 	}
 	for field := range query {
 		switch field {
-		case "name", "description", "status", "admin_state_up", "router:external", "limit", "marker", "page_reverse",
+		case "name", "description", "project_id", "tenant_id", "status", "admin_state_up", "router:external",
+			"limit", "marker", "page_reverse",
 			"tags", "tags-any", "not-tags", "not-tags-any":
 		default:
 			writeError(w, http.StatusBadRequest, "BadRequest",
-				"Network lists accept only name, description, status, admin_state_up, router:external, tags, tags-any, "+
+				"Network lists accept only name, description, project_id, tenant_id, status, admin_state_up, "+
+					"router:external, tags, tags-any, "+
 					"not-tags, not-tags-any, limit, marker, and page_reverse query parameters.")
 			return
 		}
@@ -87,9 +89,14 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 		return
 	}
 	filter := app.ListFilter{
-		Names: query["name"], Descriptions: query["description"], Statuses: query["status"],
-		AdminStates: adminStates, External: external,
-		Tags: parseTagFilter(query),
+		Names:        query["name"],
+		Descriptions: query["description"],
+		ProjectIDs:   query["project_id"],
+		TenantIDs:    query["tenant_id"],
+		Statuses:     query["status"],
+		AdminStates:  adminStates,
+		External:     external,
+		Tags:         parseTagFilter(query),
 	}
 	page, err := h.service.ListNetworksPage(projectID, filter, options)
 	if errors.Is(err, app.ErrNetworkNotFound) {

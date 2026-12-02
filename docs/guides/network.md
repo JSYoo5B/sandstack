@@ -130,9 +130,9 @@ outage is clear.
 
 ## Filter the network list
 
-Filter by `name`, `description`, `status`, `admin_state_up`, or
-`router:external`. Name, description, and status matches
-are exact. A repeated key matches any of its values, and different keys
+Filter by `name`, `description`, `project_id`, `tenant_id`, `status`,
+`admin_state_up`, or `router:external`. Name, description, owner, and
+status matches are exact. A repeated key matches any of its values, and different keys
 must all match. For example,
 `?status=ACTIVE&status=DOWN` selects either status. Omit a key to leave it
 unrestricted. An explicit `name=` matches unnamed networks, and `status=`
@@ -144,11 +144,25 @@ See the [Neutron list reference] and [Neutron network filter schema].
 networks, including any that also have an injected outage. Use
 `?status=DOWN&admin_state_up=true` to find enabled networks with an
 injected outage. With Gophercloud v2.15.0, set `Name`, `Description`,
-`Status`, or `AdminStateUp` in `networks.ListOpts`. Pass a pointer to
+`ProjectID`, `TenantID`, `Status`, or `AdminStateUp` in `networks.ListOpts`. Pass a pointer to
 `false` to select disabled networks. A nil pointer omits the filter. To filter by
 `router:external`, wrap the options in `external.ListOptsExt`. Use
 `router:external=false` to list only the project's private networks. See
 the [Neutron external network definition].
+
+The `project_id` and `tenant_id` filters both match the network's owner.
+Repeated values within each key are alternatives; supplying both keys
+requires both to match. Conflicting aliases return an empty list.
+Owner filters narrow the existing visible set: another project's private
+networks stay hidden, while its visible external network can match its
+owner. Unscoped tokens retain the sandbox's external-only view. Owner
+query values are literal strings and do not use body length validation.
+Empty owner values match no networks, following the
+`empty-string-filtering` subset described above. See the [Neutron network
+collection filters], [Neutron owner column alias], [Neutron description
+filter], and [Neutron description query parsing]. The [Neutron network
+read policy] permits shared and external reads with project scope; the
+unscoped view described here is a SandStack behavior.
 
 The list also accepts the pagination parameters below. SandStack returns
 `400` for invalid boolean filter values, unsupported list parameters, and
@@ -327,6 +341,17 @@ pagination, and private versus external-network permissions. These
 source-backed checks run against SandStack without a reference OpenStack
 deployment.
 
+Owner-filter tests exercise both Gophercloud aliases, private-project
+isolation, visible external networks, and the existing unscoped view.
+Raw HTTP checks cover repeated values, conflicting aliases, literal query
+values, and next/previous pagination retaining both aliases. Lists leave
+a scheduled network detail failure pending; one detail read consumes it
+and a retry sees the original network. These source-backed checks use
+Neutron `0ad890364c4c5d718332c53acf79240f41d1b440` and neutron-lib
+`e41f4032161fb41dcef9c751c015592ebe769734`, verified as the latest
+default-branch commits, against SandStack without a reference OpenStack
+deployment.
+
 Run `go test ./...` to exercise discovery, project-scoped network
 lifecycle, filtered pagination, and the outage controls through Gophercloud.
 The HTTP tests use the [Neutron filtering reference], [Neutron list reference],
@@ -374,7 +399,7 @@ OpenStack deployment.
 [Neutron exception status mapping]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/faults.py#L20-L30
 [Neutron error body]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/api/api_common.py#L524-L536
 [Neutron list reference]: https://docs.openstack.org/api-ref/network/v2/#list-networks
-[Neutron network filter schema]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/api/definitions/network.py#L48-L61
+[Neutron network filter schema]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/network.py#L49-L83
 [Neutron external network definition]: https://github.com/openstack/neutron-lib/blob/5.0.0/neutron_lib/api/definitions/external_net.py#L37-L50
 [Neutron detail reference]: https://docs.openstack.org/api-ref/network/v2/#show-network-details
 [Neutron create reference]: https://docs.openstack.org/api-ref/network/v2/#create-network
@@ -392,3 +417,7 @@ OpenStack deployment.
 [Neutron description query parsing]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/api_common.py#L77-L145
 [Neutron standard network attributes]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/models_v2.py#L316-L342
 [Neutron description response]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/standardattrdescription_db.py#L19-L29
+
+[Neutron network collection filters]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/db_base_plugin_v2.py#L644-L670
+[Neutron owner column alias]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_base.py#L25-L45
+[Neutron network read policy]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/conf/policies/network.py#L195-L216
