@@ -163,8 +163,18 @@ func registerImageControls(router chi.Router, service *appimage.Service, project
 	)
 }
 
-func registerVolumeControls(router chi.Router, service *appvolume.Service) {
+func registerVolumeControls(router chi.Router, service *appvolume.Service, projectExists func(string) bool) {
 	const volumePath = "/volume/volumes/{resourceID}"
+	registerFixtureControl(
+		router, "/volume/projects/{resourceID}/unavailable-list", "Project not found",
+		func(projectID string, enabled bool) error {
+			if !projectExists(projectID) {
+				return errors.New("project not found")
+			}
+			service.SetUnavailableList(projectID, enabled)
+			return nil
+		},
+	)
 	registerFixtureControl(router, volumePath+"/stale-detail", "Volume not found", service.SetStaleDetail)
 	registerFixtureControl(router, volumePath+"/unavailable-detail", "Volume not found", service.SetUnavailableDetail)
 	setFault := func(w http.ResponseWriter, r *http.Request) {

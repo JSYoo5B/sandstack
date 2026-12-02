@@ -15,6 +15,7 @@ var (
 	ErrInvalidVolumeSize   = errors.New("volume size must be positive")
 	ErrVolumeIDGeneration  = errors.New("volume ID generation failed")
 	ErrDetailUnavailable   = errors.New("volume detail temporarily unavailable")
+	ErrListUnavailable     = errors.New("volume list temporarily unavailable")
 )
 
 const volumeIDAttempts = 8
@@ -36,6 +37,7 @@ type Service struct {
 	attachmentVolumes          map[string]string
 	extensions                 map[string]int
 	unavailableDetails         sync.Map
+	unavailableLists           map[string]struct{}
 	staleDetails               map[string]domain.Volume
 	unavailableSnapshotDetails map[string]struct{}
 }
@@ -233,6 +235,7 @@ func (s *Service) Reset() {
 	s.attachmentVolumes = make(map[string]string)
 	s.extensions = make(map[string]int)
 	s.unavailableDetails.Clear()
+	s.unavailableLists = make(map[string]struct{})
 	s.staleDetails = make(map[string]domain.Volume)
 	s.unavailableSnapshotDetails = make(map[string]struct{})
 	if s.seed.Attachment.ID != "" {

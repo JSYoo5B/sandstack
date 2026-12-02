@@ -104,6 +104,11 @@ In Gophercloud v2.15.0, set `Limit`, `Marker`, or `Sort: "id:asc"` in
 `volumes.ListOpts`. The pager from `volumes.List` follows `next` links
 when you call `AllPages`. See the [Gophercloud volume list options].
 
+## Fail the next detailed volume list request
+
+See [Project-scoped volume list failures](volume-list-fault.md) to inject
+one `503` and verify a fresh client retry with unchanged list results.
+
 ## Create and provision a volume
 
 Use `volumes.Create` for `POST /volumes` on the project endpoint. The
@@ -507,9 +512,9 @@ OpenStack deployment.
 [Cinder volume type resolution]: https://github.com/openstack/cinder/blob/master/cinder/api/v3/volumes.py#L360-L375
 [Gophercloud volume create options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/volumes/requests.go#L105-L164
 [detailed volume list reference]: https://docs.openstack.org/api-ref/block-storage/v3/#list-accessible-volumes-with-details
-[Cinder volume list controller]: https://github.com/openstack/cinder/blob/master/cinder/api/v3/volumes.py#L142-L180
-[Cinder pagination parameters]: https://github.com/openstack/cinder/blob/master/cinder/api/common.py#L35-L103
-[Cinder collection links]: https://github.com/openstack/cinder/blob/master/cinder/api/common.py#L270-L323
+[Cinder volume list controller]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/v3/volumes.py#L154-L221
+[Cinder pagination parameters]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/common.py#L63-L103
+[Cinder collection links]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/common.py#L255-L350
 [Gophercloud volume list options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/volumes/requests.go#L220-L253
 [update volume reference]: https://docs.openstack.org/api-ref/block-storage/v3/#update-a-volume
 [Cinder volume update schema]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/schemas/volumes.py#L86-L115

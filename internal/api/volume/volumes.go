@@ -131,7 +131,11 @@ func (h handler) listVolumes(w http.ResponseWriter, r *http.Request, projectID s
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
 	}
-	page, err := h.service.ListPage(projectID, options.filter, options.marker, options.limit)
+	page, err := h.service.GetListPage(projectID, options.filter, options.marker, options.limit)
+	if errors.Is(err, app.ErrListUnavailable) {
+		writeFault(w, http.StatusServiceUnavailable, "serviceUnavailable", "Volume list is temporarily unavailable.")
+		return
+	}
 	if errors.Is(err, app.ErrVolumeNotFound) {
 		writeFault(w, http.StatusNotFound, "itemNotFound", "The marker volume could not be found.")
 		return

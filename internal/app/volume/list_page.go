@@ -32,13 +32,10 @@ func (s *Service) List(projectID string, filter ListFilter) []domain.Volume {
 // limit is unbounded. A full positive page exposes its last ID as the next marker.
 func (s *Service) ListPage(projectID string, filter ListFilter, marker *string, limit int) (VolumePage, error) {
 	s.mu.RLock()
-	var after string
-	if marker != nil {
-		after = *marker
-		if _, ok := s.ownedVolume(projectID, after); !ok || after == "" {
-			s.mu.RUnlock()
-			return VolumePage{}, ErrVolumeNotFound
-		}
+	after, err := s.listMarker(projectID, marker)
+	if err != nil {
+		s.mu.RUnlock()
+		return VolumePage{}, err
 	}
 	if limit == 0 {
 		s.mu.RUnlock()
@@ -58,6 +55,17 @@ func (s *Service) ListPage(projectID string, filter ListFilter, marker *string, 
 		volumes[i] = cloneVolume(volume)
 	}
 	return VolumePage{Volumes: volumes, NextMarker: next}, nil
+}
+
+// listMarker checks marker ownership with the service lock held.
+func (s *Service) listMarker(projectID string, marker *string) (string, error) {
+	if marker == nil {
+		return "", nil
+	}
+	if _, ok := s.ownedVolume(projectID, *marker); !ok || *marker == "" {
+		return "", ErrVolumeNotFound
+	}
+	return *marker, nil
 }
 
 func orderAndLimit[T any](items []T, limit int, id func(T) string) ([]T, string) {

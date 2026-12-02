@@ -30,9 +30,12 @@ For example, enable an outage with `PUT` to a resource's
 failure pending. Send `DELETE` before the detail read to cancel the failure.
 The [sandbox reset](reset.md) also clears these toggles.
 
-For project-scoped image list failures, use the separate
-[`/image/projects/{project_id}/unavailable-list` control](image-list-fault.md).
-Its scope is the requesting project's list rather than an individual image.
+Project-scoped list failures use separate
+[image controls](image-list-fault.md) at
+`/image/projects/{project_id}/unavailable-list` and
+[volume controls](volume-list-fault.md) at
+`/volume/projects/{project_id}/unavailable-list`.
+Their scope is the requesting project's list rather than an individual resource.
 
 ## Verification
 
