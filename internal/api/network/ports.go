@@ -14,6 +14,7 @@ import (
 type portBody struct {
 	ID             string        `json:"id"`
 	Name           string        `json:"name"`
+	Description    string        `json:"description"`
 	NetworkID      string        `json:"network_id"`
 	ProjectID      string        `json:"project_id"`
 	TenantID       string        `json:"tenant_id"`
@@ -59,6 +60,7 @@ func describePort(port domain.Port) portBody {
 	return portBody{
 		ID:             port.ID,
 		Name:           port.Name,
+		Description:    port.Description,
 		NetworkID:      port.NetworkID,
 		ProjectID:      port.ProjectID,
 		TenantID:       port.ProjectID,
@@ -95,7 +97,7 @@ func (h handler) createPort(w http.ResponseWriter, r *http.Request, projectID st
 		address = &params.fixedIP
 	}
 	port, err := h.service.CreatePortWithRequest(projectID, params.networkID, app.PortCreate{
-		Name: params.name, AdminDown: !params.adminStateUp,
+		Name: params.name, Description: params.description, AdminDown: !params.adminStateUp,
 		SubnetID: params.subnetID, Address: address,
 		SecurityGroups: params.securityGroups, Security: params.security, Tags: params.tags,
 	})
@@ -135,7 +137,10 @@ func writePortFieldError(w http.ResponseWriter, err error) bool {
 
 func writePortRequestError(w http.ResponseWriter, err error) {
 	var tagsErr portTagsError
+	var descriptionErr portDescriptionError
 	switch {
+	case errors.As(err, &descriptionErr):
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", descriptionErr.Error())
 	case errors.As(err, &tagsErr):
 		writeError(w, http.StatusBadRequest, "HTTPBadRequest", tagsErr.Error())
 	case errors.Is(err, errInvalidAddressPairs):

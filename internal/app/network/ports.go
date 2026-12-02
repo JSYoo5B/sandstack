@@ -21,6 +21,7 @@ var (
 
 type PortCreate struct {
 	Name           string
+	Description    string
 	AdminDown      bool
 	SubnetID       *string
 	Address        *netip.Addr
@@ -126,6 +127,7 @@ func (s *Service) CreatePortWithRequest(
 		NetworkID:            networkID,
 		ProjectID:            network.ProjectID,
 		Name:                 request.Name,
+		Description:          request.Description,
 		SubnetID:             subnet.ID,
 		FixedIP:              fixedIP,
 		AdminDown:            request.AdminDown,
@@ -173,6 +175,7 @@ func clonePort(port domain.Port) domain.Port {
 type PortListFilter struct {
 	IDs            []string
 	Names          []string
+	Descriptions   []string
 	AdminStates    []bool
 	NetworkIDs     []string
 	DeviceIDs      []string
@@ -185,6 +188,7 @@ type PortListFilter struct {
 func (f PortListFilter) matches(port domain.Port) bool {
 	return (len(f.IDs) == 0 || slices.Contains(f.IDs, port.ID)) &&
 		(len(f.Names) == 0 || slices.Contains(f.Names, port.Name)) &&
+		(len(f.Descriptions) == 0 || slices.Contains(f.Descriptions, port.Description)) &&
 		(len(f.AdminStates) == 0 || slices.Contains(f.AdminStates, !port.AdminDown)) &&
 		(len(f.NetworkIDs) == 0 || slices.Contains(f.NetworkIDs, port.NetworkID)) &&
 		(len(f.DeviceIDs) == 0 || slices.Contains(f.DeviceIDs, port.DeviceID)) &&

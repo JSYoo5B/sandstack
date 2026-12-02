@@ -13,6 +13,34 @@ their literal percent sequence and return `404`. JSON names and UUID
 references stay literal. See [URI equivalence], [URI decoding], the
 [Neutron port CRUD implementation], and [Neutron port attributes].
 
+## Describe a port
+
+Set `ports.CreateOpts.Description` in Gophercloud v2.15.0 to annotate a
+new port. Create, detail, update, and list responses include `description`,
+which defaults to an empty string. Use a non-nil
+`ports.UpdateOpts.Description` pointer to replace it, including an empty
+string to clear it. Omit the field to retain the existing value.
+
+Descriptions accept up to 255 Unicode code points. Whitespace, line
+breaks, combining characters, and literal percent or plus characters are
+preserved. Null, non-string values, and longer strings return `400` with
+`HTTPBadRequest` in the `NeutronError` wrapper. A rejected request leaves
+the port and address allocation unchanged. See the [Neutron description
+attribute], [Neutron string validator], and [Neutron attribute validation].
+
+Set `ports.ListOpts.Description` for an exact description filter. Raw
+`description=` selects empty descriptions. Repeated `description` values
+match any of them, and other filter keys must also match. Pagination keeps
+these filters. See the [Neutron description filter] and [Neutron filter
+parsing]. Empty-description filtering follows Neutron with
+`empty-string-filtering` enabled; SandStack supports it for ports without
+advertising the complete extension. Description changes
+preserve the port's address, MAC, security settings, and tags.
+
+The full `standard-attr-description` extension is not advertised because
+network and subnet descriptions remain unsupported. See
+[extension discovery](network-extensions.md).
+
 ## Choose security groups for a new port
 
 Omit `security_groups` when creating an ordinary port to attach the
@@ -110,7 +138,7 @@ network has several subnets, pass one entry such as
 returns `409`. The fixture supports one IPv4 allocation per port.
 
 Use `GET /network/v2.0/ports` for the project's port list, which includes
-router-managed ports. Filter by `id`, `name`, `admin_state_up`,
+router-managed ports. Filter by `id`, `name`, `description`, `admin_state_up`,
 `network_id`, `device_id`, or `device_owner` for exact matches. Repeating
 a key matches any of its values. Combining keys requires a match for
 each key. Omit a key to leave it unrestricted. In a raw query, `name=`,
@@ -124,7 +152,7 @@ Unsupported query keys return `400`. See the [port list reference],
 Use `GET` or `DELETE` on the path followed by the port ID to read or remove
 the port. The corresponding Gophercloud operations are `ports.Create`,
 `ports.List`, `ports.Get`, and `ports.Delete`. In Gophercloud v2.15.0,
-use `ID`, `Name`, `AdminStateUp`, `NetworkID`, `DeviceID`, or `DeviceOwner`
+use `ID`, `Name`, `Description`, `AdminStateUp`, `NetworkID`, `DeviceID`, or `DeviceOwner`
 in `ports.ListOpts`. Set `AdminStateUp` to a pointer to `false` to select
 administratively disabled ports. A nil pointer omits the filter. See the
 [Gophercloud port list options].
@@ -226,8 +254,9 @@ address so it can be requested again.
 ### Update a port
 
 Use `PUT /network/v2.0/ports/{port_id}` with a `port` object containing
-`name`, `admin_state_up`, or `fixed_ips`. The response is `200` with the
-updated port. Omitted fields retain their values. To clear a name or set
+`name`, `description`, `admin_state_up`, or `fixed_ips`. The response is
+`200` with the updated port. Omitted fields retain their values. To clear
+a name or set
 the administrative state down, send an empty string or `false` explicitly.
 See the [port update reference].
 
@@ -263,6 +292,17 @@ address, deletion, port security, and address pair conflicts.
 The [Neutron database implementation] and [exception types] describe pool
 exhaustion and resource-in-use errors.
 
+Description tests use Gophercloud create, read, update, filtering, and
+delete flows, preserving unrelated port fields and released addresses.
+Raw HTTP checks cover default and cleared descriptions, exact and repeated
+filters, Unicode code-point limits, literal values, validation errors,
+and project isolation. These source-backed checks use Neutron
+`0ad890364c4c5d718332c53acf79240f41d1b440` and neutron-lib
+`e41f4032161fb41dcef9c751c015592ebe769734`, the latest default-branch
+commits at verification, against SandStack. No reference OpenStack
+deployment was run for this scenario. See the [Neutron standard port
+attributes] and [Neutron description response].
+
 Encoded-path regressions exercise port detail, update, deletion, and IP
 reuse through Gophercloud and raw HTTP. They check literal names,
 allocation preservation and replacement, released addresses, body
@@ -280,7 +320,7 @@ reference OpenStack deployment.
 [Neutron port attributes]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/port.py#L45-L79
 [Neutron filtering reference]: https://docs.openstack.org/api-ref/network/v2/#filtering-and-column-selection
 [Neutron pagination reference]: https://docs.openstack.org/api-ref/network/v2/#pagination
-[Neutron page links]: https://github.com/openstack/neutron/blob/master/neutron/api/api_common.py#L117-L135
+[Neutron page links]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/api_common.py#L126-L145
 [Neutron sorting reference]: https://docs.openstack.org/api-ref/network/v2/#sorting
 [Neutron sort parser]: https://github.com/openstack/neutron/blob/master/neutron/api/api_common.py#L205-L236
 [Neutron marker query]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/db/model_query.py#L300-L316
@@ -305,3 +345,11 @@ reference OpenStack deployment.
 [Neutron IP allocation update]: https://github.com/openstack/neutron/blob/master/neutron/db/ipam_pluggable_backend.py#L439-L506
 [Neutron database implementation]: https://github.com/openstack/neutron/blob/master/neutron/db/db_base_plugin_v2.py
 [exception types]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/exceptions/__init__.py
+
+[Neutron description attribute]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/standardattrdescription.py#L22-L27
+[Neutron string validator]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/validators/__init__.py#L318-L337
+[Neutron attribute validation]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/attributes.py#L208-L237
+[Neutron description filter]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_query.py#L212-L250
+[Neutron filter parsing]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/api_common.py#L77-L123
+[Neutron standard port attributes]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/models_v2.py#L125-L161
+[Neutron description response]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/standardattrdescription_db.py#L19-L29

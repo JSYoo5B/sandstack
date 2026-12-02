@@ -11,6 +11,7 @@ var ErrPortSecurityRequired = errors.New("port security is required to assign se
 
 type PortUpdate struct {
 	Name                *string
+	Description         *string
 	AdminStateUp        *bool
 	FixedIPs            *PortFixedIPUpdate
 	SecurityGroups      *[]string
@@ -65,6 +66,9 @@ func (s *Service) UpdatePort(projectID, portID string, changes PortUpdate) (doma
 	}
 	if changes.Name != nil {
 		port.Name = *changes.Name
+	}
+	if changes.Description != nil {
+		port.Description = *changes.Description
 	}
 	if changes.AdminStateUp != nil {
 		port.AdminDown = !*changes.AdminStateUp

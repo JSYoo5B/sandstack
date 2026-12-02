@@ -21,6 +21,7 @@ type Port struct {
 	NetworkID            string
 	ProjectID            string
 	Name                 string
+	Description          string
 	MACAddress           string
 	DeviceID             string
 	DeviceOwner          string

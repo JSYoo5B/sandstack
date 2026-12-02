@@ -25,6 +25,7 @@ func (e portTagsError) Error() string {
 type createPortParams struct {
 	networkID      string
 	name           string
+	description    string
 	adminStateUp   bool
 	subnetID       *string
 	fixedIP        netip.Addr
@@ -47,6 +48,13 @@ func parseCreatePort(data []byte) (createPortParams, error) {
 			target = &params.networkID
 		case "name":
 			target = &params.name
+		case "description":
+			description, err := parsePortDescription(value)
+			if err != nil {
+				return createPortParams{}, err
+			}
+			params.description = *description
+			continue
 		case "admin_state_up":
 			target = &params.adminStateUp
 		case "fixed_ips", "security_groups", "port_security_enabled", "allowed_address_pairs", "tags":
@@ -129,6 +137,13 @@ func parseUpdatePort(data []byte) (app.PortUpdate, error) {
 		switch field {
 		case "name":
 			target = &changes.Name
+		case "description":
+			description, err := parsePortDescription(value)
+			if err != nil {
+				return app.PortUpdate{}, err
+			}
+			changes.Description = description
+			continue
 		case "admin_state_up":
 			target = &changes.AdminStateUp
 		case "security_groups":
