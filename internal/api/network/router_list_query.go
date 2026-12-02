@@ -12,7 +12,7 @@ var errRouterListAdminState = errors.New("the router list admin_state_up filter 
 func parseRouterListQuery(query url.Values) (app.RouterListFilter, error) {
 	for field := range query {
 		switch field {
-		case "name", "description", "project_id", "tenant_id", "admin_state_up", "limit", "marker",
+		case "id", "name", "description", "project_id", "tenant_id", "admin_state_up", "limit", "marker",
 			"page_reverse", "tags", "tags-any", "not-tags", "not-tags-any":
 		default:
 			return app.RouterListFilter{}, errors.New("the router list query contains an unsupported parameter")
@@ -23,6 +23,7 @@ func parseRouterListQuery(query url.Values) (app.RouterListFilter, error) {
 		return app.RouterListFilter{}, errRouterListAdminState
 	}
 	return app.RouterListFilter{
+		IDs:          query["id"],
 		Names:        query["name"],
 		Descriptions: query["description"],
 		ProjectIDs:   query["project_id"],

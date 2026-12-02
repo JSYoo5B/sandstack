@@ -51,20 +51,19 @@ and [Neutron description validation].
 
 ### Filter the router list
 
-Filter the token's routers by exact `name`, `description`, `project_id`,
+Filter the token's routers by exact `id`, `name`, `description`, `project_id`,
 `tenant_id`, or `admin_state_up`. A repeated key matches any of its values.
 Different keys must all match. Omitted keys leave those fields unrestricted.
-SandStack accepts
-these filters, the [tag filters](network-tags.md#filter-lists-by-tag), and
+SandStack accepts these filters, the [tag filters](network-tags.md#filter-lists-by-tag), and
 the pagination options below. A `status` query returns
 `400`. The fixture reports operational `status: ACTIVE` for both
 administrative states. See the [router list reference] and [Neutron router
 filter schema].
 
-In Gophercloud v2.15.0, pass `Name`, `Description`, `ProjectID`, `TenantID`,
-and `AdminStateUp` in `routers.ListOpts` to `routers.List`. Set
-`AdminStateUp` to a pointer to
-`false` to find administratively disabled routers. Leave it nil to
+In Gophercloud v2.15.0, pass `ID`, `Name`, `Description`, `ProjectID`,
+`TenantID`, and `AdminStateUp` in `routers.ListOpts` to `routers.List`.
+Set `AdminStateUp` to a pointer to `false` to find administratively
+disabled routers. Leave it nil to
 include both states.
 
 Raw `description=` matches empty descriptions, following Neutron with
@@ -82,6 +81,15 @@ body length validation. Empty owner values match no routers, following
 the `empty-string-filtering` subset described above. See the [Neutron router
 collection filters], [Neutron owner column alias], [Neutron description
 filter], [Neutron description query parsing], and [Neutron project visibility].
+
+Use `routers.ListOpts.ID` to select one visible router. Repeated raw
+`id` values select any of those IDs and combine with other selectors.
+Unknown, inaccessible, and malformed IDs return `200` with an empty list.
+ID query values remain literal after normal URL query decoding; they do
+not use the body's UUID validator. An empty ID matches no router,
+following the `empty-string-filtering` subset described above. Page links
+retain repeated IDs. See the [Neutron router ID filter], [Neutron router
+collection filters], and [Neutron description query parsing].
 
 ### Page through the router list
 
@@ -320,6 +328,13 @@ source-backed checks use the same Neutron and neutron-lib revisions as
 the description tests against SandStack, without a reference OpenStack
 deployment.
 
+ID-filter tests use Gophercloud and raw HTTP to check exact identity,
+project isolation, repeated IDs combined with other selectors, literal
+query values, and next/previous pagination. They compare the router and
+its attached ports before and after list requests. These source-backed
+checks use the same Neutron and neutron-lib revisions as the owner-filter
+tests against SandStack, without a reference OpenStack deployment.
+
 Encoded-path regressions exercise router detail, update, interface
 attachment and removal, and deletion through Gophercloud and raw HTTP.
 They check canonical router and port identity, literal names, gateway IP
@@ -396,3 +411,4 @@ listed above and run against SandStack without a reference deployment.
 [Neutron router collection filters]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/l3_db.py#L687-L700
 [Neutron owner column alias]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_base.py#L25-L45
 [Neutron project visibility]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_query.py#L153-L187
+[Neutron router ID filter]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/l3.py#L65-L70
