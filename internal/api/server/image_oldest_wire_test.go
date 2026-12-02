@@ -105,7 +105,7 @@ func TestImageAscendingSortWireLinksAndVisibleMarkers(t *testing.T) {
 		query  string
 		status int
 	}{
-		{"sort_key=name&sort_dir=asc", http.StatusBadRequest},
+		{"sort_key=size&sort_dir=asc", http.StatusBadRequest},
 		{"sort_dir=ASC", http.StatusBadRequest},
 		{"sort_dir=", http.StatusBadRequest},
 		{"sort_key=", http.StatusBadRequest},

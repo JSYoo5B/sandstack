@@ -349,6 +349,8 @@ list serializer] and [Gophercloud image next links].
 
 Use [`sort_key=created_at&sort_dir=asc`](image-oldest.md) to select older
 images first, including an oldest queued, unprotected, owned cleanup candidate.
+Use [name ordering](image-name-sort.md) to select ordinary named candidates
+with creation-time and ID ties in the same direction.
 
 ### Fail the next image list request
 

@@ -39,9 +39,10 @@ or empty markers return `400`, and inaccessible markers return `403`.
 The default remains `(created_at DESC, id DESC)`. Explicit
 `sort_dir=desc` uses that order too. `sort_dir=asc` can omit the key because
 the key defaults to `created_at`; supplying only `sort_key=created_at`
-keeps the descending default. Only this key and the lowercase `asc`/`desc`
-directions are supported. Other keys, repeated sort parameters, and the
-combined `sort` syntax remain outside this subset and return `400`.
+keeps the descending default. The lowercase `asc`/`desc` directions are
+supported. Use [name ordering](image-name-sort.md) for the other supported
+classic key. Other keys, repeated sort parameters, and the combined
+`sort` syntax remain outside this subset and return `400`.
 
 Classic sort values trim Python-style surrounding whitespace, including
 Unicode whitespace and U+001C through U+001F. First/next links retain the

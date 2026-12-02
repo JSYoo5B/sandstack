@@ -94,6 +94,8 @@ type SortOrder uint8
 const (
 	SortCreatedAtDescending SortOrder = iota
 	SortCreatedAtAscending
+	SortNameAscending
+	SortNameDescending
 )
 
 type PageOptions struct {
@@ -156,7 +158,15 @@ func (s *Service) listMarker(projectID string, marker *string) (domain.Image, er
 }
 
 func compareImages(a, b domain.Image, order SortOrder) int {
-	if order == SortCreatedAtAscending {
+	if order == SortNameAscending || order == SortNameDescending {
+		if nameOrder := cmp.Compare(a.Name, b.Name); nameOrder != 0 {
+			if order == SortNameDescending {
+				return -nameOrder
+			}
+			return nameOrder
+		}
+	}
+	if order == SortCreatedAtAscending || order == SortNameAscending {
 		if dateOrder := a.CreatedAt.Compare(b.CreatedAt); dateOrder != 0 {
 			return dateOrder
 		}

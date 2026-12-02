@@ -32,6 +32,7 @@ type imageListOptions struct {
 
 func parseImageListQuery(query url.Values) (imageListOptions, error) {
 	options := imageListOptions{limit: defaultImagePageLimit}
+	sortKey, ascending := "created_at", false
 	for field, values := range query {
 		if field == "name" || field == "status" {
 			if len(values) == 0 {
@@ -122,16 +123,17 @@ func parseImageListQuery(query url.Values) (imageListOptions, error) {
 		value := values[0]
 		switch field {
 		case "sort_key":
-			if trimImageSortValue(value) != "created_at" {
-				return imageListOptions{}, errors.New("the image list supports only sort_key=created_at")
+			sortKey = trimImageSortValue(value)
+			if sortKey != "created_at" && sortKey != "name" {
+				return imageListOptions{}, errors.New("the image list supports only sort_key=created_at or name")
 			}
 			continue
 		case "sort_dir":
 			switch trimImageSortValue(value) {
 			case "asc":
-				options.sort = app.SortCreatedAtAscending
+				ascending = true
 			case "desc":
-				options.sort = app.SortCreatedAtDescending
+				ascending = false
 			default:
 				return imageListOptions{}, errors.New("the image list sort_dir must be asc or desc")
 			}
@@ -176,6 +178,14 @@ func parseImageListQuery(query url.Values) (imageListOptions, error) {
 			continue
 		}
 		return imageListOptions{}, errors.New("the image list query contains an unsupported parameter")
+	}
+	switch {
+	case sortKey == "name" && ascending:
+		options.sort = app.SortNameAscending
+	case sortKey == "name":
+		options.sort = app.SortNameDescending
+	case ascending:
+		options.sort = app.SortCreatedAtAscending
 	}
 	return options, nil
 }
