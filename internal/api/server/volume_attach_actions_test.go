@@ -154,6 +154,7 @@ func TestGophercloudLegacyAttachmentsStayOutOfCompute(t *testing.T) {
 }
 
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/schemas/volume_actions.py#L28-L105
+// https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/validation/parameter_types.py#L146-L148
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/validation/validators.py#L439-L453
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/middleware/fault.py#L45-L79
 func TestCinderAttachActionsWire(t *testing.T) {
@@ -188,7 +189,9 @@ func TestCinderAttachActionsWire(t *testing.T) {
 		`{"os-attach":{"instance_uuid":"abc","mountpoint":"/dev/vdb"}}`: "Invalid input for field/attribute " +
 			"instance_uuid. Value: abc. 'abc' is not a 'uuid'",
 		`{"os-attach":{"instance_uuid":1,"mountpoint":"/dev/vdb"}}`: "Invalid input for field/attribute " +
-			"instance_uuid. Value: 1. 1 is not a 'uuid'",
+			"instance_uuid. Value: 1. 1 is not of type 'string'",
+		`{"os-attach":{"instance_uuid":null,"mountpoint":"/dev/vdb"}}`: "Invalid input for field/attribute " +
+			"instance_uuid. Value: None. None is not of type 'string'",
 		`{"os-attach":{"host_name":"h","mountpoint":""}}`: "Invalid input for field/attribute mountpoint. " +
 			"Value: . '' should be non-empty",
 		`{"os-attach":{"host_name":5,"mountpoint":"/dev/vdb"}}`: "Invalid input for field/attribute host_name. " +

@@ -85,7 +85,10 @@ func parseAttachRequest(data json.RawMessage) (app.AttachRequest, string) {
 	request := app.AttachRequest{Mode: app.AttachModeReadWrite}
 	if raw, present := fields["instance_uuid"]; present {
 		value, valid := jsonString(raw)
-		if !valid || !isUUIDLike(value) {
+		if !valid {
+			return app.AttachRequest{}, invalidActionInput("instance_uuid", raw, pythonRepr(raw)+" is not of type 'string'")
+		}
+		if !isUUIDLike(value) {
 			return app.AttachRequest{}, invalidActionInput("instance_uuid", raw, pythonRepr(raw)+" is not a 'uuid'")
 		}
 		request.InstanceUUID = value

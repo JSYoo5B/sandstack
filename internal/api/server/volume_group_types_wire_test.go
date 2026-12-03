@@ -223,6 +223,8 @@ func TestVolumeGroupTypeAdministrationIsRefusedWire(t *testing.T) {
 		{http.MethodPost, typePath + "/group_specs", `{"group_specs":{"k":"v"}}`, "group:group_types_specs:create"},
 		{http.MethodGet, typePath + "/group_specs/k", "", "group:group_types_specs:get"},
 		{http.MethodPut, typePath + "/group_specs/k", `{"k":"v"}`, "group:group_types_specs:update"},
+		{http.MethodPost, typePath + "/group_specs", `{"group_specs":{"k\n":"v"}}`, "group:group_types_specs:create"},
+		{http.MethodPut, typePath + "/group_specs/k", `{"k\n":"v"}`, "group:group_types_specs:update"},
 		{http.MethodDelete, typePath + "/group_specs/k", "", "group:group_types_specs:delete"},
 	} {
 		t.Run(test.rule, func(t *testing.T) {

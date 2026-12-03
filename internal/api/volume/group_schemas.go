@@ -24,7 +24,7 @@ var (
 
 	groupSpecKeyPattern = schemaPattern{
 		text:    "^[a-zA-Z0-9-_:.]{1,255}$",
-		pattern: regexp.MustCompile(`^[a-zA-Z0-9_:.-]{1,255}$`),
+		pattern: regexp.MustCompile(`^[a-zA-Z0-9_:.-]{1,255}\n?$`),
 		schema:  schemaOf(typeIs("string", "null"), maxLength(maxVolumeTextLength)),
 	}
 	groupSpecsSchema = schemaOf(typeIs("object"), patternProperties(groupSpecKeyPattern),
