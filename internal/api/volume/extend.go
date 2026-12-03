@@ -26,13 +26,19 @@ func parseExtendVolume(data []byte) (int, error) {
 	return int(*newSize), nil
 }
 
-func (h handler) extendVolume(w http.ResponseWriter, projectID, volumeID string, data json.RawMessage) {
+func (h handler) extendVolume(
+	w http.ResponseWriter, version Version, projectID, volumeID string, data json.RawMessage,
+) {
 	newSize, err := parseExtendVolume(data)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
 	}
-	err = h.service.StartExtension(projectID, volumeID, newSize)
+	if version.AtLeast(3, 42) {
+		err = h.service.StartInUseExtension(projectID, volumeID, newSize)
+	} else {
+		err = h.service.StartExtension(projectID, volumeID, newSize)
+	}
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):
 		writeFault(w, http.StatusNotFound, "itemNotFound", "The volume could not be found.")

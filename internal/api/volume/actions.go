@@ -17,7 +17,7 @@ func (h handler) volumeAction(w http.ResponseWriter, r *http.Request, projectID 
 	volumeID := pathParam(r, "volumeID")
 	switch {
 	case actions["os-extend"] != nil:
-		h.extendVolume(w, projectID, volumeID, actions["os-extend"])
+		h.extendVolume(w, volumeVersion(r), projectID, volumeID, actions["os-extend"])
 	case actions["os-set_bootable"] != nil:
 		h.setVolumeBootable(w, projectID, volumeID, actions["os-set_bootable"])
 	case actions["os-update_readonly_flag"] != nil:
@@ -25,7 +25,7 @@ func (h handler) volumeAction(w http.ResponseWriter, r *http.Request, projectID 
 	case actions["os-retype"] != nil:
 		h.retypeVolume(w, projectID, volumeID, actions["os-retype"])
 	case actions["os-volume_upload_image"] != nil:
-		h.uploadVolumeImage(w, projectID, volumeID, actions["os-volume_upload_image"])
+		h.uploadVolumeImage(w, volumeVersion(r), projectID, volumeID, actions["os-volume_upload_image"])
 	case actions["os-show_image_metadata"] != nil:
 		h.showVolumeImageMetadata(w, projectID, volumeID)
 	case actions["os-reserve"] != nil:

@@ -206,7 +206,7 @@ repeated admin headers receive `401`, leaving the volume unchanged.
 Use `volumes.Delete` for `DELETE /volumes/{volume_id}`. Deleting a volume
 in `creating` or `extending` returns `400`. An `available`, `error`,
 `error_extending`, or `error_restoring` volume can be deleted once its
-dependent snapshots are removed. Backups do not block deletion. The
+dependent snapshots are removed and it has no attachment. Backups do not block deletion. The
 response is `202` with an empty body and the volume is absent from
 subsequent reads. Reset discards created volumes and restores the
 initial fixture.
@@ -469,6 +469,34 @@ IDs return `404`. Missing, incorrect, or repeated admin headers receive
 The fixture covers offline extension and its metadata transitions. See the
 [extend volume reference] and [Cinder extension completion].
 
+### Extend an in-use volume
+
+Below microversion 3.42, extending an `in-use` volume returns `400` with
+`Volume extension requires the available state.`. From 3.42 Cinder
+extends an `in-use` volume through the `volume:extend_attached_volume`
+policy, which allows project members. Set `ServiceClient.Microversion` to
+`3.42` or later before `volumes.ExtendSize`. The size checks and the `202`
+response are unchanged, and other volume states still require
+`available`.
+
+The volume shows `extending` with its original size and keeps its
+attachment. Nova detach requests return `409` until the extension
+finishes. `complete-extend` applies the new size and returns the volume to
+`in-use`, because Cinder restores `in-use` for a volume with attachments.
+`fail-extend` enters `error_extending` and keeps the original size. An
+attached `error_extending` volume cannot be deleted, and clearing it
+through the [volume fault control](#inject-and-clear-a-volume-fault)
+restores `in-use`. SandStack does not send the Nova
+`volume-extended` event that Cinder sends to attached servers, and the
+server is unchanged.
+
+SandStack advertises microversion 3.0, so this behavior is reachable once
+the advertised maximum includes 3.42. Until then a `volume 3.42` request
+returns `406`, as described in [Microversions](#microversions). This
+behavior follows Cinder `e44a02bac805e89eacaf0cf0c0837396c1d94f75`. See
+the [Cinder 3.42 extend action], [Cinder attached extension], and
+[Cinder extension completion].
+
 ## Change the volume type
 
 See [Change a volume type](volume-retype.md).
@@ -485,7 +513,8 @@ curl --fail -X PUT -H "X-SandStack-Admin-Token: ${SANDSTACK_ADMIN_TOKEN}" "$faul
 
 The volume moves from `available` to `error`. Both reads still return
 `200`, preserve its ID and size, and show the updated status. Send `DELETE`
-to the control URL to restore `available` from `error` or `error_extending`.
+to the control URL to restore `available` from `error` or `error_extending`,
+or `in-use` for an attached volume.
 The fault control uses the same path and admin-header rules as
 [creation completion](#create-and-provision-a-volume). During a pending
 extension, `PUT` on the fault control returns `409`. Use
@@ -549,7 +578,14 @@ commit when the scenario was added. See [Cinder detail and list controller],
 Run `go test ./...` to exercise discovery, creation, provisioning, volume
 reads, deletion, faults, and reset through Gophercloud. The extension
 tests check `extending` with the original size, both completion outcomes,
-and recovery after a failed extension. The HTTP tests use the
+and recovery after a failed extension. `go test ./internal/app/volume -run
+'InUseExtension|FailedInUseExtension' -count=1` and `go test
+./internal/api/server -run InUseVolume -count=1` raise the advertised
+maximum to 3.44 in the test server and check the in-use extension through
+Gophercloud at 3.41 and 3.42 and over raw HTTP: the `400` below 3.42, the
+unchanged size check, `extending` with the attachment kept, the return to
+`in-use`, the failed outcome, the refused deletion, and clearing to
+`in-use`. The HTTP tests use the
 [create volume reference] and [delete volume reference].
 The volume update tests check field omission, explicit clearing, validation,
 and preservation of an existing attachment.
@@ -686,7 +722,9 @@ OpenStack deployment.
 [Cinder volume ownership]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/volume/api.py#L598-L612
 [sandbox reset]: reset.md
 [extend volume reference]: https://docs.openstack.org/api-ref/block-storage/v3/#extend-a-volume-size
-[Cinder extension completion]: https://github.com/openstack/cinder/blob/master/cinder/volume/manager.py#L2751-L2784
+[Cinder extension completion]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/manager.py#L3008-L3043
+[Cinder 3.42 extend action]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/contrib/volume_actions.py#L271-L289
+[Cinder attached extension]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L1554-L1683
 [Cinder default sorting]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/common.py#L141-L187
 [show volume metadata key reference]: https://docs.openstack.org/api-ref/block-storage/v3/#show-a-volume-s-metadata-for-a-specific-key
 [update volume metadata key reference]: https://docs.openstack.org/api-ref/block-storage/v3/#update-a-volume-s-metadata-for-a-specific-key

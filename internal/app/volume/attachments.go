@@ -142,7 +142,8 @@ func (s *Service) Detach(projectID, serverID, volumeID string) error {
 	if !computeAttachment(volume, serverID) {
 		return ErrAttachmentNotFound
 	}
-	if volume.State == domain.StateBackingUp {
+	if volume.State == domain.StateBackingUp || volume.State == domain.StateExtending ||
+		volume.State == domain.StateErrorExtending {
 		return ErrVolumeStateConflict
 	}
 	s.removeAttachment(volume)

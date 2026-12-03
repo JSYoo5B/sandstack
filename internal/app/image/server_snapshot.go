@@ -30,6 +30,7 @@ func (s *Service) createQueued(projectID string, template domain.Image) (domain.
 		MinDiskGiB:      template.MinDiskGiB,
 		MinRAMMiB:       template.MinRAMMiB,
 		Properties:      maps.Clone(template.Properties),
+		Protected:       template.Protected,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 		Queued:          true,

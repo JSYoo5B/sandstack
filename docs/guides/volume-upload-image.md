@@ -20,11 +20,35 @@ an `os-volume_upload_image` object. At microversion 3.0 the object accepts:
 - `container_format`, a string of up to 255 characters or `null`. The
   default is `bare`.
 
-`visibility` and `protected` belong to microversion 3.1. SandStack serves
-3.0, where Cinder's schema rejects them and any other field with `400`.
-Leave `Visibility` and `Protected` unset in `UploadImageOpts`. See the
-[Cinder upload action], [Cinder upload schema], and [Gophercloud upload
-options].
+Below microversion 3.1, Cinder's schema rejects `visibility`, `protected`,
+and any other field with `400`. Leave `Visibility` and `Protected` unset in
+`UploadImageOpts` there. See the [Cinder upload action], [Cinder upload
+schema], and [Gophercloud upload options].
+
+### Visibility and protection at microversion 3.1
+
+From microversion 3.1 the object also accepts:
+
+- `visibility`, one of `community`, `public`, `private`, or `shared`. The
+  default is `private`.
+- `protected`, a JSON boolean or one of Cinder's boolean strings. The
+  default is `false`.
+
+Set `ServiceClient.Microversion` to `3.1` or later and fill `Visibility`
+and `Protected` in `UploadImageOpts`. Cinder sends both values to Glance,
+so the new image and the response carry them. `visibility: public` checks
+`volume_extension:volume_actions:upload_public`, an admin-only rule, after
+the volume lookup and before the volume state check. A project member
+receives `403` with `Policy doesn't allow
+volume_extension:volume_actions:upload_public to be performed.` and no
+image is created. An unknown volume still returns `404` first. See the
+[Cinder 3.1 upload parameters], [Cinder 3.1 upload schema], [Cinder upload
+public policy], and [Cinder policy fault].
+
+SandStack advertises microversion 3.0, so these parameters are reachable
+once the advertised maximum includes 3.1. Until then a `volume 3.1` request
+returns `406`, as described in [Microversions](volume.md#microversions).
+This behavior follows Cinder `e44a02bac805e89eacaf0cf0c0837396c1d94f75`.
 
 The response is `202` with an `os-volume_upload_image` object:
 
@@ -36,10 +60,10 @@ The response is `202` with an `os-volume_upload_image` object:
 | `volume_type` | The volume type object |
 | `image_id`, `image_name` | The new image's ID and name |
 | `container_format`, `disk_format` | The image's formats |
-| `protected`, `visibility` | `false` and `shared`, as Glance returns them |
+| `protected`, `visibility` | The image's values: `false` and `shared` below 3.1, the requested or default values from 3.1 |
 
 Cinder adds `protected` and `visibility` from the image that Glance
-returns, so they appear at 3.0 as well. The `volume_type` object has `id`,
+returns, so they appear below 3.1 as well. The `volume_type` object has `id`,
 `name`, `description`, `is_public`, `extra_specs`, `qos_specs_id`
 (`null`), `deleted` (`false`), and `deleted_at` (`null`). Gophercloud
 v2.15.0 reads the type description from `display_description`, so
@@ -66,9 +90,10 @@ uploads. See the [Cinder upload manager].
 ## The Glance image
 
 Cinder creates a `queued` image owned by the volume's project with the
-requested name and formats. At microversion 3.0 Cinder sends no
-visibility, so Glance makes the image `shared` and not protected, with
-`min_disk` and `min_ram` `0`. The image has no members until its owner
+requested name and formats. Below microversion 3.1 Cinder sends no
+visibility, so Glance makes the image `shared` and not protected. From 3.1
+the image has the requested `visibility` and `protected` values, `private`
+and not protected by default. Both have `min_disk` and `min_ram` `0`. The image has no members until its owner
 [adds them](image-members.md). See the [Glance image defaults]. Cinder copies the volume's
 image metadata into the image properties except the Glance core
 properties and reserved namespaces. SandStack records only core keys as
@@ -121,14 +146,18 @@ format requirement] and [Cinder image cleanup].
 
 | Request | Status |
 | --- | --- |
-| Missing or `null` action object, missing, empty, or non-string `image_name`, invalid `force`, unknown or `null` `disk_format`, a `container_format` longer than 255 characters, `visibility`, `protected`, or another field | `400` |
+| Missing or `null` action object, missing, empty, or non-string `image_name`, invalid `force`, unknown or `null` `disk_format`, a `container_format` longer than 255 characters, or another field | `400` |
+| `visibility` or `protected` below 3.1 | `400` |
+| From 3.1, an unknown or `null` `visibility` or an invalid `protected` | `400` |
+| From 3.1, `visibility` `public` | `403` `forbidden` |
 | `container_format` that Glance rejects | `400` |
 | `container_format` `compressed` | `400`, with a `queued` image left behind |
 | Volume not `available` | `400` |
 | Unknown volume or another project's volume | `404` |
 
-The checks run in this order: request schema, volume lookup, volume
-state, the Glance formats, then the compression check. A rejected request
+The checks run in this order: request schema, volume lookup, the public
+visibility policy, volume state, the Glance formats, then the compression
+check. A rejected request
 leaves the volume unchanged and, except for `compressed`, creates no image.
 Cinder applies no quota to uploads, and the Glance storage quota is
 unlimited by default, so SandStack has no quota error for this action. See
@@ -138,12 +167,12 @@ A [sandbox reset](reset.md) removes uploaded images.
 
 ## Omissions
 
-SandStack does not model microversion 3.1 `visibility` and `protected`,
-`enable_force_upload`, `allow_compression_on_image_upload`, encrypted
+SandStack does not model `enable_force_upload`, `allow_compression_on_image_upload`, encrypted
 volumes, the Glance `saving` status, Cinder user
 messages for failed uploads, or the volume type's `created_at` and
 `updated_at`, which the fixture types do not have. The rejection messages
-for Glance formats are not Glance's wording. These values have not been
+for Glance formats and the request schema are not Glance's or Cinder's
+wording. These values have not been
 checked against a reference deployment.
 
 ## Verification
@@ -166,6 +195,20 @@ sources. `go test ./internal/api/server -run CinderCrossProjectWire
 fixture](identity.md#additional-fixtures) project over raw HTTP and reads
 the `shared` image that project owns.
 
+`go test ./internal/app/volume -run 'UploadImage(Passes|Without)' -count=1`
+checks that the requested visibility and protection reach the Glance
+image and that an unset visibility keeps `shared`. `go test
+./internal/api/server -run 'UploadImageVisibilityWire|VisibilityAtMicroversion31'
+-count=1` raises the advertised maximum to 3.44 in the test server. The
+Gophercloud test uploads with `Visibility` `community` and `Protected` at
+3.1, reads the image through Glance, checks the `private` default, and
+checks the rejected public upload and the rejected 3.0 request. Raw HTTP
+checks the 3.0 schema rejections, the 3.1 schema rejections, the `404`
+before the `403` policy refusal, the `403` before the state check, the
+negotiated version header, the response fields, and the image values.
+These are source-backed checks against Cinder
+`e44a02bac805e89eacaf0cf0c0837396c1d94f75`.
+
 [Cinder upload action]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/contrib/volume_actions.py#L199-L269
 [Cinder upload schema]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/schemas/volume_actions.py#L162-L192
 [Gophercloud upload options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/volumes/requests.go#L538-L585
@@ -185,3 +228,7 @@ the `shared` image that project owns.
 [Glance storage quota]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/config.py#L471-L495
 [Cinder compression option]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/common/config.py#L227-L230
 [Cinder image cleanup]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/volume/manager.py#L1784-L1819
+[Cinder 3.1 upload parameters]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/contrib/volume_actions.py#L199-L269
+[Cinder 3.1 upload schema]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/schemas/volume_actions.py#L187-L192
+[Cinder upload public policy]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/policies/volume_actions.py#L197-L207
+[Cinder policy fault]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/openstack/wsgi.py#L598-L600

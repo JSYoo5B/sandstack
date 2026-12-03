@@ -8,8 +8,19 @@ import (
 
 var ErrInvalidExtensionSize = errors.New("new volume size must be larger than the current size")
 
-// StartExtension records the requested size without changing the current size.
+// StartExtension records the requested size of an available volume without
+// changing the current size.
 func (s *Service) StartExtension(projectID, volumeID string, newSize int) error {
+	return s.startExtension(projectID, volumeID, newSize, false)
+}
+
+// StartInUseExtension is StartExtension that also accepts in-use volumes,
+// which return to in-use when the extension succeeds.
+func (s *Service) StartInUseExtension(projectID, volumeID string, newSize int) error {
+	return s.startExtension(projectID, volumeID, newSize, true)
+}
+
+func (s *Service) startExtension(projectID, volumeID string, newSize int, allowInUse bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	volume, ok := s.ownedVolume(projectID, volumeID)
@@ -19,7 +30,7 @@ func (s *Service) StartExtension(projectID, volumeID string, newSize int) error 
 	if newSize <= 0 || newSize <= volume.Size {
 		return ErrInvalidExtensionSize
 	}
-	if volume.State != domain.StateAvailable {
+	if volume.State != domain.StateAvailable && !(allowInUse && volume.State == domain.StateInUse) {
 		return ErrVolumeStateConflict
 	}
 	s.updateState(volume, domain.StateExtending)
@@ -41,10 +52,17 @@ func (s *Service) FinishExtension(volumeID string, failed bool) error {
 	}
 	state := domain.StateErrorExtending
 	if !failed {
-		state = domain.StateAvailable
+		state = settledState(volume)
 		volume.Size = newSize
 	}
 	s.updateState(volume, state)
 	delete(s.extensions, volumeID)
 	return nil
+}
+
+func settledState(volume domain.Volume) domain.State {
+	if volume.Attachment.ID != "" {
+		return domain.StateInUse
+	}
+	return domain.StateAvailable
 }

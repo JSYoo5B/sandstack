@@ -143,8 +143,9 @@ func (s *Service) Delete(projectID, volumeID string) error {
 			return ErrVolumeHasSnapshots
 		}
 	}
-	if volume.State != domain.StateAvailable && volume.State != domain.StateError &&
-		volume.State != domain.StateErrorExtending && volume.State != domain.StateErrorRestoring {
+	deletable := volume.State == domain.StateAvailable || volume.State == domain.StateError ||
+		volume.State == domain.StateErrorExtending || volume.State == domain.StateErrorRestoring
+	if !deletable || volume.Attachment.ID != "" {
 		return ErrVolumeStateConflict
 	}
 	delete(s.volumes, volumeID)
@@ -215,7 +216,7 @@ func (s *Service) SetFailed(volumeID string, failed bool) error {
 		volume.BootableOnProvision = false
 		s.updateState(volume, domain.StateError)
 	case !failed && (volume.State == domain.StateError || volume.State == domain.StateErrorExtending):
-		s.updateState(volume, domain.StateAvailable)
+		s.updateState(volume, settledState(volume))
 	}
 	return nil
 }

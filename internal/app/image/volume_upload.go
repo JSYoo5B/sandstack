@@ -21,7 +21,9 @@ func (s *Service) CreateVolumeImage(projectID string, template domain.Image) (do
 	if template.DiskFormat != "" && !slices.Contains(supportedDiskFormats, template.DiskFormat) {
 		return domain.Image{}, ErrImageFormat
 	}
-	template.Visibility = domain.VisibilityShared
+	if template.Visibility == "" {
+		template.Visibility = domain.VisibilityShared
+	}
 	return s.createQueued(projectID, template)
 }
 

@@ -15,8 +15,15 @@ var (
 		"expected os-volume_upload_image with an image_name of 1 to 255 characters " +
 			"and an optional force, disk_format, and container_format",
 	)
-	uploadDiskFormats = []string{"raw", "vmdk", "vdi", "qcow2", "vhd", "vhdx", "ploop"}
+	errInvalidUploadImageParamsAction = errors.New(
+		"expected os-volume_upload_image with an image_name of 1 to 255 characters " +
+			"and an optional force, disk_format, container_format, visibility, and protected",
+	)
+	uploadDiskFormats  = []string{"raw", "vmdk", "vdi", "qcow2", "vhd", "vhdx", "ploop"}
+	uploadVisibilities = []string{"community", "public", "private", "shared"}
 )
+
+const uploadPublicPolicyMessage = "Policy doesn't allow volume_extension:volume_actions:upload_public to be performed."
 
 type uploadImageResponse struct {
 	UploadImage uploadImageBody `json:"os-volume_upload_image"`
@@ -53,58 +60,89 @@ type uploadImageParams struct {
 	invalidFormats bool
 }
 
-func parseUploadImage(data json.RawMessage) (uploadImageParams, error) {
+func parseUploadImage(version Version, data json.RawMessage) (uploadImageParams, error) {
+	withParams := version.AtLeast(3, 1)
+	errInvalid := errInvalidUploadImageAction
+	if withParams {
+		errInvalid = errInvalidUploadImageParamsAction
+	}
 	fields, err := readUniqueObject(data)
 	if err != nil {
-		return uploadImageParams{}, errInvalidUploadImageAction
+		return uploadImageParams{}, errInvalid
 	}
 	var name *string
 	if json.Unmarshal(fields["image_name"], &name) != nil || name == nil ||
 		*name == "" || utf8.RuneCountInString(*name) > maxVolumeTextLength {
-		return uploadImageParams{}, errInvalidUploadImageAction
+		return uploadImageParams{}, errInvalid
 	}
 	params := uploadImageParams{request: app.UploadImageRequest{
 		ImageName:       *name,
 		ContainerFormat: "bare",
 		DiskFormat:      "raw",
 	}}
+	if withParams {
+		params.request.Visibility = "private"
+	}
 	for field, raw := range fields {
 		switch field {
 		case "image_name":
 		case "force":
 			force, ok := parseCinderBoolean(raw)
 			if !ok {
-				return uploadImageParams{}, errInvalidUploadImageAction
+				return uploadImageParams{}, errInvalid
 			}
 			params.request.Force = force
 		case "disk_format":
 			var format *string
 			if json.Unmarshal(raw, &format) != nil || format == nil || !slices.Contains(uploadDiskFormats, *format) {
-				return uploadImageParams{}, errInvalidUploadImageAction
+				return uploadImageParams{}, errInvalid
 			}
 			params.request.DiskFormat = *format
 		case "container_format":
 			var format *string
 			if json.Unmarshal(raw, &format) != nil ||
 				(format != nil && utf8.RuneCountInString(*format) > maxVolumeTextLength) {
-				return uploadImageParams{}, errInvalidUploadImageAction
+				return uploadImageParams{}, errInvalid
 			}
 			params.request.ContainerFormat = ""
 			if format != nil {
 				params.request.ContainerFormat = *format
 				params.invalidFormats = *format == ""
 			}
+		case "visibility":
+			var visibility *string
+			if !withParams || json.Unmarshal(raw, &visibility) != nil || visibility == nil ||
+				!slices.Contains(uploadVisibilities, *visibility) {
+				return uploadImageParams{}, errInvalid
+			}
+			params.request.Visibility = *visibility
+		case "protected":
+			protected, ok := parseCinderBoolean(raw)
+			if !withParams || !ok {
+				return uploadImageParams{}, errInvalid
+			}
+			params.request.Protected = protected
 		default:
-			return uploadImageParams{}, errInvalidUploadImageAction
+			return uploadImageParams{}, errInvalid
 		}
 	}
 	return params, nil
 }
 
-func (h handler) uploadVolumeImage(w http.ResponseWriter, projectID, volumeID string, data json.RawMessage) {
-	params, err := parseUploadImage(data)
+func (h handler) uploadVolumeImage(
+	w http.ResponseWriter, version Version, projectID, volumeID string, data json.RawMessage,
+) {
+	params, err := parseUploadImage(version, data)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+		return
+	}
+	if params.request.Visibility == "public" {
+		if _, err := h.service.Lookup(projectID, volumeID); err != nil {
+			writeFault(w, http.StatusNotFound, "itemNotFound", "The volume could not be found.")
+			return
+		}
+		writeFault(w, http.StatusForbidden, "forbidden", uploadPublicPolicyMessage)
 		return
 	}
 	if params.invalidFormats {

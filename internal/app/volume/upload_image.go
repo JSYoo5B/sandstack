@@ -26,6 +26,8 @@ type UploadImageRequest struct {
 	ContainerFormat string
 	DiskFormat      string
 	Force           bool
+	Visibility      string
+	Protected       bool
 }
 
 type UploadedImage struct {
@@ -59,6 +61,8 @@ func (s *Service) UploadImage(projectID, volumeID string, request UploadImageReq
 		Name:            request.ImageName,
 		ContainerFormat: request.ContainerFormat,
 		DiskFormat:      request.DiskFormat,
+		Visibility:      request.Visibility,
+		Protected:       request.Protected,
 	})
 	if err != nil {
 		return UploadedImage{}, errors.Join(ErrUploadImageRejected, err)
