@@ -272,3 +272,21 @@ func (s *Service) CreateServerSnapshot(projectID, volumeID, name string) (domain
 		Name: name, Description: volume.Description.Value, Force: true,
 	})
 }
+
+// DeleteSnapshotMetadataKey removes one metadata key from a scoped snapshot.
+func (s *Service) DeleteSnapshotMetadataKey(projectID, snapshotID, key string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	snapshot, ok := s.ownedSnapshot(projectID, snapshotID)
+	if !ok {
+		return ErrSnapshotNotFound
+	}
+	if _, ok := snapshot.Metadata[key]; !ok {
+		return ErrMetadataKeyNotFound
+	}
+	snapshot.Metadata = copyMetadata(snapshot.Metadata)
+	delete(snapshot.Metadata, key)
+	s.snapshots[snapshotID] = snapshot
+	return nil
+}

@@ -271,6 +271,37 @@ _, err := client.Post(ctx, client.ServiceURL("snapshots", snapshotID, "metadata"
     body, &result, &gophercloud.RequestOpts{OkCodes: []int{http.StatusOK}})
 ```
 
+### Manage a single snapshot metadata key
+
+Use `GET /snapshots/{snapshot_id}/metadata/{key}` to read one key. The
+`200` response is `{"meta":{"<key>":"<value>"}}`. `PUT` to the same path
+with `{"meta":{"<key>":"<value>"}}` adds the key or changes its value and
+echoes the request's `meta` object. Other keys keep their values,
+including keys with slashes set when the snapshot was created. `DELETE`
+removes the key and returns `200` with an empty body. See the [show
+snapshot metadata key reference], [update snapshot metadata key
+reference], [delete snapshot metadata key reference], and [Cinder
+snapshot metadata key controller].
+
+The `meta` object must contain exactly one key that follows the snapshot
+metadata key and value rules above. Other top-level fields are ignored,
+as in Cinder's schema. An empty or multi-key `meta`, a missing `meta`,
+and invalid keys or values return `400`. A body key that differs from the
+URL key returns `400` with `Request body and URI mismatch`. See the
+[Cinder snapshot metadata key schema].
+
+A missing key returns `404` with `Snapshot {snapshot_id} has no metadata
+with key {key}.` for `GET` and `DELETE`. A snapshot absent from the
+token's project returns `404` with `Snapshot {snapshot_id} could not be
+found.` See the [Cinder snapshot metadata not-found errors]. The URL key
+is decoded once and cannot contain `/`. These operations preserve
+snapshot status and `updated_at` in the fixture.
+
+Gophercloud v2.15.0 has no helper for single metadata keys. Use
+`ServiceClient.Get`, `ServiceClient.Put`, and `ServiceClient.Delete` with
+`ServiceURL("snapshots", snapshotID, "metadata", key)` and `200` in
+`OkCodes` for `PUT` and `DELETE`.
+
 ## Verification
 
 Default-order SDK tests compare summary and detailed pages with reverse
@@ -328,6 +359,17 @@ and detail-failure independence. These checks follow Cinder
 commit when added. They run against SandStack without a reference
 OpenStack deployment.
 
+Single-key metadata tests read, add, change, and delete keys through
+Gophercloud's `ServiceClient` and compare the collection and the full
+`snapshots.Get` result with a baseline. Raw HTTP checks cover the `meta`
+response shape, empty `DELETE` bodies, URI mismatch, ignored extra
+envelope fields, key and value validation, and missing keys and
+snapshots. Application tests check that deletion leaves other keys,
+state, and earlier list results unchanged. These checks follow Cinder
+`e44a02bac805e89eacaf0cf0c0837396c1d94f75`, verified as the latest
+upstream commit when added. They run against SandStack without a
+reference OpenStack deployment.
+
 [Cinder pagination parameters]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/api/common.py#L63-L116
 [URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
 [URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
@@ -367,3 +409,9 @@ OpenStack deployment.
 [Cinder snapshot default ordering]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/db/api.py#L4025-L4075
 [Cinder snapshot unique sort keys]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/db/api.py#L3158-L3229
 [Cinder snapshot sort parsing]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/v3/snapshots.py#L122-L159
+[show snapshot metadata key reference]: https://docs.openstack.org/api-ref/block-storage/v3/#show-a-snapshot-s-metadata-for-a-specific-key
+[update snapshot metadata key reference]: https://docs.openstack.org/api-ref/block-storage/v3/#update-a-snapshot-s-metadata-for-a-specific-key
+[delete snapshot metadata key reference]: https://docs.openstack.org/api-ref/block-storage/v3/#delete-a-snapshot-s-metadata
+[Cinder snapshot metadata key controller]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/snapshot_metadata.py#L61-L136
+[Cinder snapshot metadata key schema]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/schemas/snapshot_metadata.py#L15-L51
+[Cinder snapshot metadata not-found errors]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/exception.py#L361-L363

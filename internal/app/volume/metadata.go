@@ -1,10 +1,13 @@
 package volume
 
 import (
+	"errors"
 	"maps"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
+
+var ErrMetadataKeyNotFound = errors.New("metadata key not found")
 
 // GetVolumeMetadata reads metadata independently of volume detail faults.
 func (s *Service) GetVolumeMetadata(projectID, volumeID string) (map[string]string, error) {
@@ -68,4 +71,21 @@ func cloneVolume(volume domain.Volume) domain.Volume {
 	volume.Metadata = maps.Clone(volume.Metadata)
 	volume.AdminMetadata = maps.Clone(volume.AdminMetadata)
 	return volume
+}
+
+// DeleteVolumeMetadataKey removes one user metadata key from the scoped volume.
+func (s *Service) DeleteVolumeMetadataKey(projectID, volumeID, key string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	volume, ok := s.ownedVolume(projectID, volumeID)
+	if !ok {
+		return ErrVolumeNotFound
+	}
+	if _, ok := volume.Metadata[key]; !ok {
+		return ErrMetadataKeyNotFound
+	}
+	volume.Metadata = copyMetadata(volume.Metadata)
+	delete(volume.Metadata, key)
+	s.volumes[volumeID] = volume
+	return nil
 }

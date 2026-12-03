@@ -58,6 +58,7 @@ func Register(
 	router.Get(volumeMetadata, h.withProject(withoutQuery(h.showVolumeMetadata)))
 	router.Put(volumeMetadata, h.withProject(withoutQuery(changeVolumeMetadata(service.ReplaceVolumeMetadata))))
 	router.Post(volumeMetadata, h.withProject(withoutQuery(changeVolumeMetadata(service.MergeVolumeMetadata))))
+	h.registerMetadataItems(router, volumeMetadata, volumeMetadataItems(service))
 	snapshots := Path + "/{projectID}/snapshots"
 	router.Get(snapshots, h.withProject(h.listSnapshots(false)))
 	router.Get(snapshots+"/detail", h.withProject(h.listSnapshots(true)))
@@ -83,6 +84,14 @@ func Register(
 	router.Get(metadata, h.withProject(withoutQuery(h.showSnapshotMetadata)))
 	router.Put(metadata, h.withProject(withoutQuery(changeSnapshotMetadata(service.ReplaceSnapshotMetadata))))
 	router.Post(metadata, h.withProject(withoutQuery(changeSnapshotMetadata(service.MergeSnapshotMetadata))))
+	h.registerMetadataItems(router, metadata, snapshotMetadataItems(service))
+}
+
+func (h handler) registerMetadataItems(router chi.Router, collection string, items metadataItemTarget) {
+	item := collection + "/{key}"
+	router.Get(item, withRoutableMetadataKey(h.withProject(withoutQuery(items.show))))
+	router.Put(item, withRoutableMetadataKey(h.withProject(withoutQuery(items.update))))
+	router.Delete(item, withRoutableMetadataKey(h.withProject(withoutQuery(items.delete))))
 }
 
 func (h handler) withProject(next projectHandler) http.HandlerFunc {

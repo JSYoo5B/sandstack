@@ -284,6 +284,52 @@ preservation rules apply. Use Gophercloud v2.15.0's `ServiceClient.Post`
 with an explicit `200` success code. See the [merge volume metadata
 reference] and [Cinder volume metadata controller].
 
+### Manage a single volume metadata key
+
+Use `GET /volumes/{volume_id}/metadata/{key}` to read one user metadata
+key. The `200` response is `{"meta":{"<key>":"<value>"}}`. Send `PUT` to
+the same path with `{"meta":{"<key>":"<value>"}}` to add the key or
+change its value; the response echoes the request's `meta` object, and
+other keys keep their values. `DELETE` removes the key and returns `200`
+with an empty body. See the [show volume metadata key reference],
+[update volume metadata key reference], [delete volume metadata key
+reference], and [Cinder volume metadata key controller].
+
+The `PUT` body must contain only `meta`, with exactly one key that follows
+the [volume metadata key and value rules](#read-and-replace-volume-metadata).
+Other envelopes, an empty or multi-key `meta`, and invalid values return
+`400` without changing the map. A body key that differs from the URL key
+returns `400` with `Request body and URI mismatch`. See the [Cinder volume
+metadata key schema].
+
+A missing key returns `404` with `Volume {volume_id} has no metadata with
+key {key}.` for `GET` and `DELETE`. A volume absent from the token's
+project returns `404` with `Volume {volume_id} could not be found.` See
+the [Cinder metadata not-found errors]. The URL key is decoded once and
+cannot contain `/`, so a key such as `team/owner` is readable through the
+collection but not through this path; `team%2Fowner` returns `404`.
+
+Cinder rejects metadata changes for volumes in `maintenance` or
+`uploading` status. The sandbox models neither status, so these
+operations succeed in every modeled status and preserve the status,
+attachment, and update timestamp. A scheduled [detail
+failure](#fail-the-next-volume-detail-read) stays pending. See the
+[Cinder volume metadata status checks].
+
+Gophercloud v2.15.0 has no helper for single metadata keys. Use
+`ServiceClient.Get`, `ServiceClient.Put`, and `ServiceClient.Delete` with
+`ServiceURL("volumes", volumeID, "metadata", key)` and `200` in
+`OkCodes` for `PUT` and `DELETE`.
+
+```go
+var result struct {
+    Meta map[string]string `json:"meta"`
+}
+body := map[string]map[string]string{"meta": {"stage": "ready"}}
+_, err := client.Put(ctx, client.ServiceURL("volumes", volumeID, "metadata", "stage"),
+    body, &result, &gophercloud.RequestOpts{OkCodes: []int{http.StatusOK}})
+```
+
 ## Create a volume from a Glance image
 
 See [Create a volume from a Glance image](volume-sources.md#create-a-volume-from-a-glance-image).
@@ -319,6 +365,10 @@ See [Read and replace snapshot metadata](volume-snapshots.md#read-and-replace-sn
 ### Merge snapshot metadata
 
 See [Merge snapshot metadata](volume-snapshots.md#merge-snapshot-metadata).
+
+### Manage a single snapshot metadata key
+
+See [Manage a single snapshot metadata key](volume-snapshots.md#manage-a-single-snapshot-metadata-key).
 
 ## Back up and restore a volume
 
@@ -519,6 +569,18 @@ detail fault controls. These checks follow Cinder
 commit when added. They run against SandStack without a reference
 OpenStack deployment.
 
+Single-key metadata tests read, add, change, and delete keys through
+Gophercloud's `ServiceClient` and compare the collection and the full
+`volumes.Get` result with a baseline, including a pending detail failure.
+Raw HTTP checks cover the `meta` response shape, request IDs, empty
+`DELETE` bodies, URI mismatch, envelope and length validation, missing
+keys and volumes, authorization, query rejection, and an encoded slash in
+the key. Application tests check that deletion leaves other keys, state,
+and earlier list results unchanged. These checks follow Cinder
+`e44a02bac805e89eacaf0cf0c0837396c1d94f75`, verified as the latest
+upstream commit when added. They run against SandStack without a
+reference OpenStack deployment.
+
 Action-path regressions exercise the shared encoded-ID lookup through
 typed SDK actions and raw HTTP for all supported volume actions. They
 check canonical state changes, accepted responses, literal JSON
@@ -578,3 +640,10 @@ OpenStack deployment.
 [extend volume reference]: https://docs.openstack.org/api-ref/block-storage/v3/#extend-a-volume-size
 [Cinder extension completion]: https://github.com/openstack/cinder/blob/master/cinder/volume/manager.py#L2751-L2784
 [Cinder default sorting]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/common.py#L141-L187
+[show volume metadata key reference]: https://docs.openstack.org/api-ref/block-storage/v3/#show-a-volume-s-metadata-for-a-specific-key
+[update volume metadata key reference]: https://docs.openstack.org/api-ref/block-storage/v3/#update-a-volume-s-metadata-for-a-specific-key
+[delete volume metadata key reference]: https://docs.openstack.org/api-ref/block-storage/v3/#delete-a-volume-s-metadata
+[Cinder volume metadata key controller]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volume_metadata.py#L106-L173
+[Cinder volume metadata key schema]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/schemas/volume_metadata.py#L25-L49
+[Cinder metadata not-found errors]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/exception.py#L335-L350
+[Cinder volume metadata status checks]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L1293-L1320
