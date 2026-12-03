@@ -25,6 +25,8 @@ const (
 	ActionShelve          = "shelve"
 	ActionShelveOffload   = "shelveOffload"
 	ActionUnshelve        = "unshelve"
+	ActionRescue          = "rescue"
+	ActionUnrescue        = "unrescue"
 )
 
 // Action is a server action record keyed by the request that started it.

@@ -139,6 +139,8 @@ func vmState(status domain.Status) string {
 		return "stopped"
 	case domain.StatusResized:
 		return "resized"
+	case domain.StatusRescued:
+		return "rescued"
 	default:
 		return string(status)
 	}

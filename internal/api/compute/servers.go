@@ -141,6 +141,8 @@ func (h handler) serverBody(r *http.Request, server appcompute.ServerDetail, pat
 		if server.Resize != nil && server.Resize.State == domaincompute.StatusShutoff {
 			body.PowerState = powerShutdown
 		}
+	case domaincompute.StatusRescued:
+		body.VMState = "rescued"
 	case domaincompute.StatusBuild:
 		taskState := "scheduling"
 		body.VMState = "building"

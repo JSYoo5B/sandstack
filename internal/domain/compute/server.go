@@ -14,6 +14,7 @@ const (
 	StatusResized          Status = "verify_resize"
 	StatusShelved          Status = "shelved"
 	StatusShelvedOffloaded Status = "shelved_offloaded"
+	StatusRescued          Status = "rescue"
 )
 
 const TaskImageSnapshotPending = "image_snapshot_pending"

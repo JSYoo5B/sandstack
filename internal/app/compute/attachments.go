@@ -15,6 +15,8 @@ var attachStates = []computedomain.Status{
 	computedomain.StatusActive, computedomain.StatusPaused, computedomain.StatusShutoff, computedomain.StatusResized,
 }
 
+var detachRefusedStates = []computedomain.Status{computedomain.StatusSuspended, computedomain.StatusRescued}
+
 type attachmentVolumes interface {
 	attachmentLookup
 	Attach(projectID, serverID, volumeID, device string) (volumedomain.Attachment, error)
@@ -85,7 +87,7 @@ func (a *Attachments) Detach(request ActionRequest, serverID, volumeID string) e
 		}
 		return ErrRootVolumeDetach
 	}
-	if server.Locked || server.Status() == computedomain.StatusSuspended {
+	if server.Locked || slices.Contains(detachRefusedStates, server.Status()) {
 		if _, err := a.volumes.GetAttachment(projectID, serverID, volumeID); err != nil {
 			return err
 		}

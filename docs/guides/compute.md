@@ -392,7 +392,7 @@ shows the corresponding `in-use` state in Cinder. A stopped server stays
 `SHUTOFF` after attachment. `volumeattach.Delete` returns `202` and removes
 the attachment immediately, making the volume `available` again. Existing
 attachments remain readable and detachable while the server reports `ERROR`.
-Detaching from a `SUSPENDED` or locked server returns `409`.
+Detaching from a `SUSPENDED`, `RESCUE`, or locked server returns `409`.
 Attachment operations leave server detail faults pending. Reset clears the
 attachments. See the [Nova volume attachment reference].
 
@@ -429,6 +429,10 @@ See [Resize servers in the Compute sandbox](compute-resize.md).
 ## Shelve a server
 
 See [Shelve servers in the Compute sandbox](compute-shelve.md).
+
+## Rescue a server
+
+See [Rescue servers in the Compute sandbox](compute-rescue.md).
 
 ## Manage key pairs
 

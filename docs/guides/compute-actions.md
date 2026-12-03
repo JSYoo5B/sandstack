@@ -68,6 +68,7 @@ A successful request records one of these actions:
 | [`resize`](compute-resize.md) | `resize` |
 | [`confirmResize` and `revertResize`](compute-resize.md#confirm-or-revert) | `confirmResize` and `revertResize` |
 | [`shelve` and `unshelve`](compute-shelve.md) | `shelve` and `unshelve` |
+| [`rescue` and `unrescue`](compute-rescue.md) | `rescue` and `unrescue` |
 | [Interface attachment create](compute-servers.md#attach-and-detach-interfaces) | `attach_interface` |
 | [Interface attachment delete](compute-servers.md#attach-and-detach-interfaces) | `detach_interface` |
 
