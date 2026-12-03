@@ -161,10 +161,10 @@ func TestVolumeBootableQueriesRetainCinder30ConversionAndPaging(t *testing.T) {
 	}{
 		{path + "?bootable=true&marker=" + missingVolumeMarker, "", http.StatusNotFound},
 		{path + "?bootable=true&marker=" + f.foreign.ID, "", http.StatusNotFound},
-		{path + "?bootable=true&unknown_filter=x", "", http.StatusBadRequest},
+		{path + "?bootable=true&limit=-1", "", http.StatusBadRequest},
 		{path + "?bootable=true", "volume 3.2", http.StatusNotAcceptable},
-		{volumePath + "/" + f.primaryID + "/snapshots/detail?bootable=true", "", http.StatusBadRequest},
-		{volumePath + "/" + f.primaryID + "/backups/detail?bootable=true", "", http.StatusBadRequest},
+		{volumePath + "/" + f.primaryID + "/snapshots/detail?bootable=true", "", http.StatusOK},
+		{volumePath + "/" + f.primaryID + "/backups/detail?bootable=true", "", http.StatusOK},
 	} {
 		headers := map[string]string{"X-Auth-Token": f.primaryToken}
 		if test.version != "" {

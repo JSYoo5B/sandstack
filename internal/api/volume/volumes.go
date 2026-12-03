@@ -128,7 +128,7 @@ func (h handler) listVolumes(w http.ResponseWriter, r *http.Request, projectID s
 		writeFault(w, http.StatusBadRequest, "badRequest", "The volume list query is malformed.")
 		return
 	}
-	options, err := parseDetailListQuery(query, "volume", volumeVersion(r))
+	options, err := parseDetailListQuery(r.URL.RawQuery, "volume", volumeVersion(r))
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return

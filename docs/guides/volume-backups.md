@@ -104,8 +104,8 @@ details. Both lists include only the token's project and accept the
 They also accept `limit`, `marker`, and explicit `sort=id:asc`,
 `sort=created_at:desc`, or [oldest-first `sort=created_at:asc`](volume-backup-oldest.md). Both list forms default to creation time descending,
 with ID descending for equal-time ties. A full page includes a `next` link in `backups_links`
-that `AllPages` follows. An unknown marker returns `404`. Other query
-keys and repeated keys return `400`. Use `ListOpts` for filters. Use
+that `AllPages` follows. An unknown marker returns `404`. Repeated
+keys return `400`; unknown filter keys follow [microversioned list filters](volume-list-filters.md). Use `ListOpts` for filters. Use
 `ListDetailOpts` for paging. See the [Cinder backup list controller] and
 [Gophercloud backup list options].
 
@@ -114,8 +114,9 @@ the next page starts strictly after that backup in the selected tuple.
 Next links retain the list mode and query fields. An omitted sort stays
 omitted and uses the same newest-first default on the next request.
 List ordering uses `created_at`, while incremental-parent selection
-continues to use the separate data timestamp rules above. Name sorting,
-other or multiple keys, and offsets remain outside the list subset.
+continues to use the separate data timestamp rules above. Name sorting
+from API 3.37 and offsets are described in [microversioned list filters](volume-list-filters.md). Other or
+multiple sort keys remain outside the list subset.
 
 This default follows [Cinder backup tuple ordering] and [Cinder backup
 unique keys] at `e0d047d05006cf2b9e14dc6ce782a58f3bd553f1`, verified as

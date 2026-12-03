@@ -37,16 +37,35 @@ func TestDetailListSortDefaultsAndExplicitOrdersStayResourceSpecific(t *testing.
 		{"backup explicit ID", "backup", url.Values{"sort": {"id:asc"}}, app.SortIDAscending},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			options, err := parseDetailListQuery(test.query, test.resource, minVersion)
+			options, err := parseDetailListQuery(test.query.Encode(), test.resource, minVersion)
 
 			require.NoError(t, err)
 			assert.Equal(t, test.want, options.sort)
 		})
 	}
-	for _, resource := range []string{"snapshot", "backup"} {
-		for _, sort := range []string{"name:asc", "name:desc"} {
-			_, err := parseDetailListQuery(url.Values{"sort": {sort}}, resource, minVersion)
-			assert.Error(t, err, resource)
+}
+
+// https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/snapshots.py#L144-L146
+// https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/backups.py#L109-L111
+// https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/common/sqlalchemyutils.py#L123-L128
+func TestNameSortStartsAtResourceMicroversion(t *testing.T) {
+	for _, test := range []struct {
+		resource string
+		first    Version
+	}{
+		{"snapshot", Version{Major: 3, Minor: 30}},
+		{"backup", Version{Major: 3, Minor: 37}},
+	} {
+		before := Version{Major: 3, Minor: test.first.Minor - 1}
+		for sort, want := range map[string]app.SortOrder{
+			"name:asc": app.SortNameAscending, "name:desc": app.SortNameDescending,
+		} {
+			_, beforeErr := parseDetailListQuery("sort="+sort, test.resource, before)
+			options, err := parseDetailListQuery("sort="+sort, test.resource, test.first)
+
+			assert.EqualError(t, beforeErr, "Invalid input received: Invalid sort key", test.resource)
+			require.NoError(t, err, test.resource)
+			assert.Equal(t, want, options.sort, test.resource)
 		}
 	}
 }

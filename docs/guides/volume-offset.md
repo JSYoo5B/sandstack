@@ -47,8 +47,8 @@ and one of these messages:
 
 SandStack accepts one offset value per request; repeated offsets return
 `400`. Native repeated-parameter cleanup is outside this supported subset.
-Snapshot and backup lists still reject offset queries. This addition does
-not change their pagination.
+Snapshot and backup lists apply the same offset rules; see
+[microversioned list filters](volume-list-filters.md).
 
 Authentication, query, and marker validation precede the
 [project list failure](volume-list-fault.md). Rejected offsets leave that

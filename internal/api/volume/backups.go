@@ -111,14 +111,14 @@ func (h handler) listBackups(detail bool) projectHandler {
 			writeFault(w, http.StatusBadRequest, "badRequest", "The backup list query is malformed.")
 			return
 		}
-		options, volumeID, err := parseBackupListQuery(query, volumeVersion(r))
+		options, err := parseDetailListQuery(r.URL.RawQuery, "backup", volumeVersion(r))
 		if err != nil {
 			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 			return
 		}
-		filter := app.BackupFilter{Name: options.filter.Name, Status: options.filter.Status, VolumeID: volumeID}
 		page, err := h.service.ListBackupsPage(projectID, app.BackupPageOptions{
-			Filter: filter, Marker: options.marker, Limit: options.limit, Sort: options.sort,
+			Filter: options.backupFilter, Marker: options.marker, Limit: options.limit,
+			Offset: options.offset, Sort: options.sort,
 		})
 		if errors.Is(err, app.ErrBackupNotFound) {
 			writeFault(w, http.StatusNotFound, "itemNotFound", "The marker backup could not be found.")

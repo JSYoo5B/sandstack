@@ -10,17 +10,23 @@ import (
 
 func TestSnapshotVolumeQueryUsesLastLiteralWithoutBroadeningOtherLists(t *testing.T) {
 	for _, values := range [][]string{{"not-a-uuid"}, {""}, {"ignored", "eq:literal"}, {"ignored", "https://volume.test/volumes/id"}} {
-		options, err := parseDetailListQuery(url.Values{"volume_id": values}, "snapshot", minVersion)
+		options, err := parseDetailListQuery(url.Values{"volume_id": values}.Encode(), "snapshot", minVersion)
 		require.NoError(t, err)
-		require.NotNil(t, options.snapshotVolumeID)
-		assert.Equal(t, values[len(values)-1], *options.snapshotVolumeID)
+		require.NotNil(t, options.snapshotFilter.VolumeID)
+		assert.Equal(t, values[len(values)-1], *options.snapshotFilter.VolumeID)
 	}
-	options, err := parseDetailListQuery(nil, "snapshot", minVersion)
+	options, err := parseDetailListQuery("", "snapshot", minVersion)
 	require.NoError(t, err)
-	assert.Nil(t, options.snapshotVolumeID)
-	_, err = parseDetailListQuery(url.Values{"volume_id": {"id"}}, "volume", minVersion)
-	assert.Error(t, err)
-	// Backup volume_id is handled by its own request parser, rather than this snapshot option.
-	_, err = parseDetailListQuery(url.Values{"volume_id": {"id"}}, "backup", minVersion)
-	assert.Error(t, err)
+	assert.Nil(t, options.snapshotFilter.VolumeID)
+
+	volumeOptions, volumeErr := parseDetailListQuery("volume_id=id", "volume", minVersion)
+	_, rejectedErr := parseDetailListQuery("volume_id=id", "volume", Version{Major: 3, Minor: 31})
+	backupOptions, backupErr := parseDetailListQuery("volume_id=id", "backup", minVersion)
+
+	require.NoError(t, volumeErr)
+	assert.Zero(t, volumeOptions.filter)
+	assert.EqualError(t, rejectedErr, "Invalid filters volume_id are found in query options.")
+	require.NoError(t, backupErr)
+	require.NotNil(t, backupOptions.backupFilter.VolumeID)
+	assert.Equal(t, "id", *backupOptions.backupFilter.VolumeID)
 }

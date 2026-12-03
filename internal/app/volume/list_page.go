@@ -8,10 +8,18 @@ import (
 )
 
 type ListFilter struct {
-	Name     *string
-	Status   *domain.State
-	Bootable *bool
-	Metadata map[string]string
+	Name             *string
+	Status           *domain.State
+	Bootable         *bool
+	Metadata         map[string]string
+	AvailabilityZone *FieldMatch
+	MigrationStatus  *FieldMatch
+	GroupID          *FieldMatch
+	Size             *int
+	CreatedAt        TimeFilter
+	UpdatedAt        TimeFilter
+	ConsumesQuota    *bool
+	MatchNothing     bool
 }
 
 func (f ListFilter) matches(name domain.NullableText, state domain.State) bool {
@@ -67,9 +75,7 @@ func (s *Service) ListPage(projectID string, options PageOptions) (VolumePage, e
 	for _, volume := range s.volumes {
 		if volume.ProjectID == projectID &&
 			(options.Marker == nil || compareVolumes(volume, after, options.Sort) > 0) &&
-			filter.matches(volume.Name, volume.State) &&
-			(filter.Bootable == nil || volume.Bootable == *filter.Bootable) &&
-			filter.matchesMetadata(volume) {
+			filter.matchesVolume(volume) {
 			volumes = append(volumes, volume)
 		}
 	}
@@ -120,43 +126,11 @@ func (s *Service) listMarker(projectID string, marker *string) (domain.Volume, e
 }
 
 func compareVolumes(a, b domain.Volume, order SortOrder) int {
-	if order == SortCreatedAtAscending {
-		if createdOrder := a.CreatedAt.Compare(b.CreatedAt); createdOrder != 0 {
-			return createdOrder
-		}
-		return strings.Compare(a.ID, b.ID)
-	}
-	if order == SortNameAscending || order == SortNameDescending {
-		nameOrder := 0
-		if a.Name.Valid != b.Name.Valid {
-			if a.Name.Valid {
-				nameOrder = 1
-			} else {
-				nameOrder = -1
-			}
-		} else {
-			nameOrder = strings.Compare(a.Name.Value, b.Name.Value)
-		}
-		if nameOrder != 0 {
-			if order == SortNameDescending {
-				return -nameOrder
-			}
-			return nameOrder
-		}
-		if order == SortNameAscending {
-			if createdOrder := a.CreatedAt.Compare(b.CreatedAt); createdOrder != 0 {
-				return createdOrder
-			}
-			return strings.Compare(a.ID, b.ID)
-		}
-	}
-	if order == SortCreatedAtDescending || order == SortNameDescending {
-		if createdOrder := b.CreatedAt.Compare(a.CreatedAt); createdOrder != 0 {
-			return createdOrder
-		}
-		return strings.Compare(b.ID, a.ID)
-	}
-	return strings.Compare(a.ID, b.ID)
+	return compareListed(
+		listedItem{name: a.Name, createdAt: a.CreatedAt, id: a.ID},
+		listedItem{name: b.Name, createdAt: b.CreatedAt, id: b.ID},
+		order,
+	)
 }
 
 func orderAndLimit[T any](items []T, limit int, id func(T) string) ([]T, string) {

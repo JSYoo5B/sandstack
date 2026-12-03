@@ -97,11 +97,11 @@ func TestCinderVolumeOffsetWireAndValidation(t *testing.T) {
 		status int
 	}{
 		{path + "?offset=1&offset=2", http.StatusBadRequest},
-		{path + "?offset=1&unknown_filter=x", http.StatusBadRequest},
+		{path + "?offset=1&limit=-1", http.StatusBadRequest},
 		{path + "?offset=2147483647&marker=" + missingVolumeMarker, http.StatusNotFound},
 		{path + "?offset=1&marker=" + f.foreign.ID, http.StatusNotFound},
-		{volumePath + "/" + f.primaryID + "/snapshots/detail?offset=1", http.StatusBadRequest},
-		{volumePath + "/" + f.primaryID + "/backups/detail?offset=1", http.StatusBadRequest},
+		{volumePath + "/" + f.primaryID + "/snapshots/detail?offset=-1", http.StatusBadRequest},
+		{volumePath + "/" + f.primaryID + "/backups/detail?offset=-1", http.StatusBadRequest},
 	} {
 		status, _, body := request(t, f.instance, http.MethodGet, test.target, "", auth)
 		require.Equal(t, test.status, status, "%s", body)

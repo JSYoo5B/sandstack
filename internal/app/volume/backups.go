@@ -59,6 +59,7 @@ type BackupPageOptions struct {
 	Filter BackupFilter
 	Marker *string
 	Limit  int
+	Offset int
 	Sort   SortOrder
 }
 
@@ -194,6 +195,9 @@ func (s *Service) ListBackupsPage(
 	}
 	s.mu.RUnlock()
 	slices.SortFunc(backups, func(a, b domain.Backup) int { return compareBackups(a, b, options.Sort) })
+	if options.Offset > 0 {
+		backups = backups[min(options.Offset, len(backups)):]
+	}
 	var next string
 	if options.Limit > 0 && len(backups) >= options.Limit {
 		backups = backups[:options.Limit:options.Limit]
@@ -206,19 +210,11 @@ func (s *Service) ListBackupsPage(
 }
 
 func compareBackups(a, b domain.Backup, order SortOrder) int {
-	if order == SortCreatedAtAscending {
-		if createdOrder := a.CreatedAt.Compare(b.CreatedAt); createdOrder != 0 {
-			return createdOrder
-		}
-		return strings.Compare(a.ID, b.ID)
-	}
-	if order == SortCreatedAtDescending {
-		if createdOrder := b.CreatedAt.Compare(a.CreatedAt); createdOrder != 0 {
-			return createdOrder
-		}
-		return strings.Compare(b.ID, a.ID)
-	}
-	return strings.Compare(a.ID, b.ID)
+	return compareListed(
+		listedItem{name: a.Name, createdAt: a.CreatedAt, id: a.ID},
+		listedItem{name: b.Name, createdAt: b.CreatedAt, id: b.ID},
+		order,
+	)
 }
 
 func (s *Service) DeleteBackup(projectID, backupID string) error {

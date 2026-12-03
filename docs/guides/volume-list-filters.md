@@ -1,0 +1,138 @@
+# Microversioned list filters in the Block Storage sandbox
+
+[Block Storage sandbox](volume.md)
+
+The volume detail list, both snapshot lists, and both backup lists apply
+Cinder's filter rules for the requested `OpenStack-API-Version`. A
+SandStack token always acts as a project member, so the non-administrator
+rules apply. Request a microversion with the `volume` header entry; in
+Gophercloud v2.15.0, set `ServiceClient.Microversion`.
+
+## Filters before API 3.31
+
+Below 3.31, each list keeps only the filters enabled for its resource and
+version and silently drops every other query key, including
+`all_tenants`, `project_id`, and misspelled keys. Pagination and sort
+parameters are read first and keep their own validation; SandStack still
+rejects `sort_key` and `sort_dir` with `400`.
+
+| Resource | Filters kept |
+|---|---|
+| Volume | `name`, `status`, `metadata`, `bootable`, `migration_status`, `availability_zone`, `size`, `consumes_quota`; `group_id` from 3.10 |
+| Snapshot | `name`, `status`, `volume_id`; `metadata` from 3.22 |
+| Backup | `name`, `status`, `volume_id` |
+
+The volume `created_at` and `updated_at` filters are dropped below 3.31.
+A volume `consumes_quota` filter below 3.31 reaches the database
+unconverted and selects no volumes, as in Cinder.
+
+## Filters from API 3.31
+
+From 3.31, every query key other than `marker`, `limit`, `offset`, `sort`,
+`sort_key`, and `sort_dir` is a filter. A key outside the resource's
+configured list returns `400` with
+`Invalid filters <keys> are found in query options.`, listing the keys in
+query order. `all_tenants` is ignored. A key with non-ASCII characters
+returns `400` with `Filter keys can only contain ASCII characters.`.
+Before 3.45, `with_count` is an ordinary filter key and is rejected.
+
+| Resource | Configured filters |
+|---|---|
+| Volume | `name`, `status`, `metadata`, `bootable`, `migration_status`, `availability_zone`, `group_id`, `size`, `created_at`, `updated_at`, `consumes_quota` |
+| Snapshot | `name`, `status`, `volume_id`, `metadata`, `availability_zone`, `consumes_quota` |
+| Backup | `name`, `status`, `volume_id` |
+
+These lists match Cinder's default `resource_filters.json`. API 3.34 adds
+`key~` filters only when the deployment configures them; the default file
+configures none, so SandStack adds nothing for 3.34.
+
+## Filter values
+
+`name` matches exactly without conversion. Other volume filter values are
+evaluated as Python literals when they parse: `'available'` matches
+`available`, `2` and `2.0` match a size of 2, and `None` matches an unset
+field. Text that does not parse is used as is. Each SandStack volume is in
+zone `nova`, has no migration status or group, and consumes quota, so
+`migration_status=None` and `group_id=None` select every volume, and any
+other value selects none. List, tuple, and set literals are not supported
+and select no volumes.
+
+From API 3.2, `bootable` accepts `1`, `t`, `true`, `on`, `y`, `yes`, `0`,
+`f`, `false`, `off`, `n`, or `no`, in any case and with surrounding
+whitespace. Other values return `400` with
+`Invalid input received: 'bootable = <value>'`. Below 3.2, see the
+[bootable filter](volume-bootable-filter.md).
+
+`created_at` and `updated_at` take comma-separated `<operator>:<time>`
+units with operators `gt`, `gte`, `eq`, `neq`, `lt`, and `lte`. A volume
+matches when any unit holds, and an unset `updated_at` never matches. An
+unknown operator returns `400` with `Invalid <operator> operator`; a time
+that is not ISO 8601 returns `400` with `Invalid <time> value`. A time
+without an offset is UTC. Comparisons use the microsecond precision shown
+in the list.
+
+`consumes_quota` accepts the same boolean words as `bootable`, but without
+whitespace trimming. Other values return `400` with
+`Value '<value>' for 'use_quota' is not a boolean.`. `true` selects every
+volume or snapshot and `false` selects none.
+
+Snapshot `metadata` is a string dictionary such as `{'tier':'gold'}` and
+matches user metadata. A value that is not a dictionary selects no
+snapshots; `{}` selects every snapshot. Snapshot `availability_zone`
+compares the source volume's zone, and an empty value is ignored. Snapshot
+and backup filter values are compared without literal evaluation.
+
+Repeated `metadata`, volume `bootable`, and snapshot `volume_id` use their
+last value. Other repeated keys return `400`.
+
+## Sorting and offsets
+
+Snapshot lists accept `sort=name:asc` and `sort=name:desc` from 3.30, and
+backup lists from 3.37. Earlier versions return `400` with
+`Invalid input received: Invalid sort key`. Name order puts unnamed items
+first and breaks ties by creation time and ID in the same direction.
+Snapshot and backup lists accept `offset` with the
+[volume offset rules](volume-offset.md).
+
+## List the configured filters
+
+From API 3.33, `GET /resource_filters` on the project endpoint returns
+`{"resource_filters":[{"resource":...,"filters":[...]}]}` for every
+resource in Cinder's default file, in file order. Add `?resource=<name>`
+to select one resource; an unknown name returns an empty list, and an
+empty value returns all resources. Earlier versions return `404` with
+`The resource could not be found.`. Gophercloud v2.15.0 has no call for
+this endpoint; use a raw request.
+
+## Sources and verification
+
+The baseline is Cinder `e44a02bac805e89eacaf0cf0c0837396c1d94f75`. The
+[volume controller] strips filters by version and parses time filters;
+[non-administrator stripping] drops unknown keys below 3.31; the
+[general filter framework] rejects them from 3.31; the [volume API]
+converts values and validates `bootable`; the [volume database filters]
+and [snapshot database filters] match them; [boolean parameters] validate
+`consumes_quota`; the [snapshot controller] and [backup controller] gate
+name sorting; [sort key validation] rejects earlier name sorting; and the
+[resource filter controller] serves the [default filter file].
+
+Gophercloud tests list volumes, snapshots, and backups with metadata,
+bootable, project, and name-sort options across microversions. Raw HTTP
+tests check kept, dropped, and rejected filters, error messages, value
+conversion, name sorting, offsets, and the resource filter listing across
+versions. Application tests check the filter, sort, and offset matching.
+Run `go test ./...` to execute these source-backed checks against
+SandStack. No reference Cinder deployment was run for this scenario.
+
+[volume controller]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volumes.py#L44-L189
+[non-administrator stripping]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/api_utils.py#L69-L84
+[general filter framework]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/common.py#L455-L526
+[volume API]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L2345-L2414
+[volume database filters]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/api.py#L3036-L3150
+[snapshot database filters]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/api.py#L3868-L3937
+[boolean parameters]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/utils.py#L571-L580
+[snapshot controller]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/snapshots.py#L77-L181
+[backup controller]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/backups.py#L109-L111
+[sort key validation]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/common/sqlalchemyutils.py#L116-L128
+[resource filter controller]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/resource_filters.py#L21-L41
+[default filter file]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/etc/cinder/resource_filters.json

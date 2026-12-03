@@ -377,7 +377,7 @@ func TestCinderBackupWire(t *testing.T) {
 		require.Equal(t, http.StatusOK, status, "%s", body)
 		assert.JSONEq(t, `{"backups":[]}`, string(body))
 	}
-	for _, query := range []string{"?all_tenants=1", "?volume_id=a&volume_id=b", "?sort=name:asc"} {
+	for _, query := range []string{"?limit=-1", "?volume_id=a&volume_id=b", "?sort=name:asc"} {
 		status, _, body = request(t, instance, http.MethodGet, collection+query, "", auth)
 		assert.Equal(t, http.StatusBadRequest, status, "%s", body)
 	}

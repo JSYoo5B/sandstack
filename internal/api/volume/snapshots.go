@@ -127,16 +127,14 @@ func (h handler) listSnapshots(detailed bool) projectHandler {
 			writeFault(w, http.StatusBadRequest, "badRequest", "The snapshot list query is malformed.")
 			return
 		}
-		options, err := parseDetailListQuery(query, "snapshot", volumeVersion(r))
+		options, err := parseDetailListQuery(r.URL.RawQuery, "snapshot", volumeVersion(r))
 		if err != nil {
 			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 			return
 		}
 		page, err := h.service.ListSnapshotsPage(projectID, app.SnapshotPageOptions{
-			Filter: app.SnapshotFilter{
-				Name: options.filter.Name, Status: options.filter.Status, VolumeID: options.snapshotVolumeID,
-			},
-			Marker: options.marker, Limit: options.limit, Sort: options.sort,
+			Filter: options.snapshotFilter,
+			Marker: options.marker, Limit: options.limit, Offset: options.offset, Sort: options.sort,
 		})
 		if errors.Is(err, app.ErrSnapshotNotFound) {
 			writeFault(w, http.StatusNotFound, "itemNotFound", "The marker snapshot could not be found.")

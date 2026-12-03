@@ -4,7 +4,6 @@ import (
 	"errors"
 	"maps"
 	"slices"
-	"strings"
 	"time"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
@@ -149,18 +148,25 @@ type SnapshotPageOptions struct {
 	Filter SnapshotFilter
 	Marker *string
 	Limit  int
+	Offset int
 	Sort   SortOrder
 }
 
 type SnapshotFilter struct {
-	Name     *string
-	Status   *domain.State
-	VolumeID *string
+	Name             *string
+	Status           *domain.State
+	VolumeID         *string
+	Metadata         map[string]string
+	AvailabilityZone *string
+	ConsumesQuota    *bool
 }
 
 func (f SnapshotFilter) matches(snapshot domain.Snapshot) bool {
 	return ListFilter{Name: f.Name, Status: f.Status}.matches(snapshot.Name, snapshot.State) &&
-		(f.VolumeID == nil || snapshot.VolumeID == *f.VolumeID)
+		(f.VolumeID == nil || snapshot.VolumeID == *f.VolumeID) &&
+		matchesUserMetadata(f.Metadata, snapshot.Metadata) &&
+		(f.AvailabilityZone == nil || *f.AvailabilityZone == StandardAvailabilityZone) &&
+		(f.ConsumesQuota == nil || *f.ConsumesQuota)
 }
 
 // ListSnapshotsPage returns matching snapshots after the marker in the selected order.
@@ -193,6 +199,9 @@ func (s *Service) ListSnapshotsPage(
 	}
 	s.mu.RUnlock()
 	slices.SortFunc(snapshots, func(a, b domain.Snapshot) int { return compareSnapshots(a, b, options.Sort) })
+	if options.Offset > 0 {
+		snapshots = snapshots[min(options.Offset, len(snapshots)):]
+	}
 	var next string
 	if options.Limit > 0 && len(snapshots) >= options.Limit {
 		snapshots = snapshots[:options.Limit:options.Limit]
@@ -205,19 +214,11 @@ func (s *Service) ListSnapshotsPage(
 }
 
 func compareSnapshots(a, b domain.Snapshot, order SortOrder) int {
-	if order == SortCreatedAtAscending {
-		if createdOrder := a.CreatedAt.Compare(b.CreatedAt); createdOrder != 0 {
-			return createdOrder
-		}
-		return strings.Compare(a.ID, b.ID)
-	}
-	if order == SortCreatedAtDescending {
-		if createdOrder := b.CreatedAt.Compare(a.CreatedAt); createdOrder != 0 {
-			return createdOrder
-		}
-		return strings.Compare(b.ID, a.ID)
-	}
-	return strings.Compare(a.ID, b.ID)
+	return compareListed(
+		listedItem{name: a.Name, createdAt: a.CreatedAt, id: a.ID},
+		listedItem{name: b.Name, createdAt: b.CreatedAt, id: b.ID},
+		order,
+	)
 }
 
 func (s *Service) DeleteSnapshot(projectID, snapshotID string) error {

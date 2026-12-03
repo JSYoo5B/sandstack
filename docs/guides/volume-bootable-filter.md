@@ -34,9 +34,9 @@ own validation rules and does not use this query conversion.
 The last repeated `bootable` value determines the selected flag. Pagination
 links retain all original values in their original per-key order, so a
 follow-up request selects the same flag. Other list parameters retain
-their documented validation. Snapshot and backup lists do not accept
-`bootable`. Requesting microversion 3.2 still returns `406`; this filter
-does not enable Cinder's later strict boolean validation.
+their documented validation. Snapshot and backup lists ignore
+`bootable` below API 3.31 and reject it from 3.31. From API 3.2 the volume
+list uses strict boolean validation; see [microversioned list filters](volume-list-filters.md).
 
 ## Sources and verification
 

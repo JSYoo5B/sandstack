@@ -113,11 +113,11 @@ func TestCinderMetadataStringDictionaryFilterWire(t *testing.T) {
 		status int
 	}{
 		{path + "?metadata=%zz", http.StatusBadRequest},
-		{path + "?metadata=%7B%7D&unknown_filter=x", http.StatusBadRequest},
+		{path + "?metadata=%7B%7D&limit=-1", http.StatusBadRequest},
 		{path + "?metadata=%7B%7D&marker=" + missingVolumeMarker, http.StatusNotFound},
 		{path + "?metadata=%7B%7D&marker=" + f.foreign.ID, http.StatusNotFound},
-		{volumePath + "/" + f.primaryID + "/snapshots/detail?metadata=%7B%7D", http.StatusBadRequest},
-		{volumePath + "/" + f.primaryID + "/backups/detail?metadata=%7B%7D", http.StatusBadRequest},
+		{volumePath + "/" + f.primaryID + "/snapshots/detail?metadata=%7B%7D", http.StatusOK},
+		{volumePath + "/" + f.primaryID + "/backups/detail?metadata=%7B%7D", http.StatusOK},
 	} {
 		status, _, body := request(t, f.instance, http.MethodGet, test.target, "", auth)
 		require.Equal(t, test.status, status, "%s", body)

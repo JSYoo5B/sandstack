@@ -4,97 +4,124 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
-	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
 
 const maxDetailPageLimit = 1000
 
 type detailListOptions struct {
-	filter           app.ListFilter
-	snapshotVolumeID *string
-	marker           *string
-	limit            int
-	offset           int
-	sort             app.SortOrder
+	filter         app.ListFilter
+	snapshotFilter app.SnapshotFilter
+	backupFilter   app.BackupFilter
+	marker         *string
+	limit          int
+	offset         int
+	sort           app.SortOrder
 }
 
-func parseDetailListQuery(query url.Values, resource string, version Version) (detailListOptions, error) {
-	options := detailListOptions{limit: maxDetailPageLimit}
-	if resource == "volume" || resource == "snapshot" || resource == "backup" {
-		options.sort = app.SortCreatedAtDescending
+func parseDetailListQuery(rawQuery, resource string, version Version) (detailListOptions, error) {
+	options := detailListOptions{limit: maxDetailPageLimit, sort: app.SortCreatedAtDescending}
+	params := orderedQuery(rawQuery)
+	if err := options.applyListControls(params, resource, version); err != nil {
+		return detailListOptions{}, err
 	}
-	for field, values := range query {
-		if field == "volume_id" && resource == "snapshot" {
-			if len(values) == 0 {
-				return detailListOptions{}, errors.New("the snapshot volume_id filter requires a value")
-			}
-			value := values[len(values)-1]
-			options.snapshotVolumeID = &value
+	filters, err := selectListFilters(generalFilters(params, version), resource, version)
+	if err != nil {
+		return detailListOptions{}, err
+	}
+	values, err := singleFilterValues(filters, resource)
+	if err != nil {
+		return detailListOptions{}, err
+	}
+	switch resource {
+	case "volume":
+		options.filter, err = applyVolumeFilters(values, version)
+	case "snapshot":
+		options.snapshotFilter, err = applySnapshotFilters(values)
+	case "backup":
+		options.backupFilter = applyBackupFilters(values)
+	}
+	if err != nil {
+		return detailListOptions{}, err
+	}
+	return options, nil
+}
+
+func (options *detailListOptions) applyListControls(params []queryParam, resource string, version Version) error {
+	seen := map[string]bool{}
+	for _, param := range params {
+		if !slices.Contains(listControlKeys, param.key) {
 			continue
 		}
-		if field == "metadata" && resource == "volume" {
-			options.filter.Metadata = parseVolumeMetadataFilter(values[len(values)-1])
-			continue
+		if seen[param.key] {
+			return errors.New(resource + " list parameters accept one value each")
 		}
-		if field == "bootable" && resource == "volume" && !version.AtLeast(3, 2) {
-			bootable := parseBootableListFilter(values[len(values)-1])
-			options.filter.Bootable = &bootable
-			continue
-		}
-		if len(values) != 1 {
-			return detailListOptions{}, errors.New(resource + " list parameters accept one value each")
-		}
-		switch field {
-		case "name":
-			options.filter.Name = &values[0]
-		case "status":
-			status := domain.State(values[0])
-			options.filter.Status = &status
+		seen[param.key] = true
+		value := param.value
+		switch param.key {
 		case "marker":
-			options.marker = &values[0]
+			options.marker = &value
 		case "limit":
-			limit, err := strconv.Atoi(strings.TrimSpace(values[0]))
+			limit, err := strconv.Atoi(strings.TrimSpace(value))
 			if err != nil || limit < 0 {
-				return detailListOptions{}, errors.New("the " + resource + " list limit must be a nonnegative integer")
+				return errors.New("the " + resource + " list limit must be a nonnegative integer")
 			}
 			options.limit = min(limit, maxDetailPageLimit)
 		case "offset":
-			if resource != "volume" {
-				return detailListOptions{}, errors.New("the " + resource + " list query contains an unsupported parameter")
-			}
-			offset, err := parseVolumeListOffset(values[0])
+			offset, err := parseVolumeListOffset(value)
 			if err != nil {
-				return detailListOptions{}, err
+				return err
 			}
 			options.offset = offset
 		case "sort":
-			if values[0] == "created_at:desc" &&
-				(resource == "volume" || resource == "snapshot" || resource == "backup") {
-				options.sort = app.SortCreatedAtDescending
-			} else if (resource == "volume" || resource == "snapshot" || resource == "backup") &&
-				values[0] == "created_at:asc" {
-				options.sort = app.SortCreatedAtAscending
-			} else if resource == "volume" && values[0] == "name:asc" {
-				options.sort = app.SortNameAscending
-			} else if resource == "volume" && values[0] == "name:desc" {
-				options.sort = app.SortNameDescending
-			} else if values[0] == "id:asc" {
-				options.sort = app.SortIDAscending
-			} else {
-				if resource == "volume" {
-					return detailListOptions{}, errors.New("the volume list supports id:asc, created_at:asc, created_at:desc, name:asc, or name:desc sorting")
-				}
-				return detailListOptions{}, errors.New("the " + resource + " list supports id:asc, created_at:asc, or created_at:desc sorting")
+			sort, err := parseListSort(value, resource, version)
+			if err != nil {
+				return err
 			}
+			options.sort = sort
 		default:
-			return detailListOptions{}, errors.New("the " + resource + " list query contains an unsupported parameter")
+			return errors.New("the " + resource + " list query contains an unsupported parameter")
 		}
 	}
-	return options, nil
+	return nil
+}
+
+func parseListSort(value, resource string, version Version) (app.SortOrder, error) {
+	switch value {
+	case "created_at:desc":
+		return app.SortCreatedAtDescending, nil
+	case "created_at:asc":
+		return app.SortCreatedAtAscending, nil
+	case "id:asc":
+		return app.SortIDAscending, nil
+	case "name:asc", "name:desc":
+		if !nameSortAllowed(resource, version) {
+			return 0, errors.New("Invalid input received: Invalid sort key")
+		}
+		if value == "name:asc" {
+			return app.SortNameAscending, nil
+		}
+		return app.SortNameDescending, nil
+	}
+	if nameSortAllowed(resource, version) {
+		return 0, errors.New("the " + resource + " list supports id:asc, created_at:asc, created_at:desc, name:asc, or name:desc sorting")
+	}
+	return 0, errors.New("the " + resource + " list supports id:asc, created_at:asc, or created_at:desc sorting")
+}
+
+func nameSortAllowed(resource string, version Version) bool {
+	switch resource {
+	case "snapshot":
+		return version.AtLeast(3, 30)
+	case "backup":
+		return version.AtLeast(3, 37)
+	default:
+		return true
+	}
 }
 
 func (h handler) detailListLinks(r *http.Request, query url.Values, path, nextMarker string) []volumeLink {

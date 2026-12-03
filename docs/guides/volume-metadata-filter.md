@@ -47,7 +47,8 @@ wider Python literal grammar; parity for that wider grammar is not claimed.
 
 The last repeated `metadata` parameter determines the filter. Next links
 preserve all original parameter values and their per-key order. Snapshot
-and backup lists still reject this query parameter.
+lists honor it from API 3.22 and backup lists ignore it below API 3.31; see
+[microversioned list filters](volume-list-filters.md).
 
 URL query parsing and marker validation precede the
 [list failure control](volume-list-fault.md). A malformed URL encoding or

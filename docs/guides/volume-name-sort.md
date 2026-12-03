@@ -43,8 +43,8 @@ volume intact: one GET fails, then an explicit retry returns its baseline.
 The new explicit expressions are exactly `name:asc` and `name:desc` on the
 volume detailed list at API 3.0. The omitted sort remains
 [creation-time/ID descending](volume-newest.md), and explicit `id:asc`
-keeps its existing behavior. This does not add name sorting to snapshot
-or backup lists. Multiple or repeated sort parameters, omitted name-sort
+keeps its existing behavior. Snapshot and backup lists accept name sorting from API 3.30 and
+3.37; see [microversioned list filters](volume-list-filters.md). Multiple or repeated sort parameters, omitted name-sort
 directions, and surrounding whitespace remain outside this expression
 subset and return `400`.
 

@@ -157,7 +157,7 @@ func TestDetailedSnapshotListPaginationWire(t *testing.T) {
 		{"limit=-1", http.StatusBadRequest, "badRequest"},
 		{"limit=1&limit=1", http.StatusBadRequest, "badRequest"},
 		{"sort=id%3Adesc", http.StatusBadRequest, "badRequest"},
-		{"offset=1", http.StatusBadRequest, "badRequest"},
+		{"offset=-1", http.StatusBadRequest, "badRequest"},
 	} {
 		status, headers, body := request(t, instance, http.MethodGet, path+"?"+rejected.query, "", auth)
 		require.Equal(t, rejected.status, status, "%s: %s", rejected.query, body)

@@ -3,7 +3,6 @@ package volume
 import (
 	"encoding/json"
 	"errors"
-	"net/url"
 	"strings"
 	"unicode/utf8"
 
@@ -133,21 +132,4 @@ func trimText(text *string) *string {
 	}
 	trimmed := strings.TrimSpace(*text)
 	return &trimmed
-}
-
-func parseBackupListQuery(query url.Values, version Version) (detailListOptions, *string, error) {
-	var volumeID *string
-	rest := make(url.Values, len(query))
-	for field, values := range query {
-		if field == "volume_id" {
-			if len(values) != 1 {
-				return detailListOptions{}, nil, errors.New("backup list parameters accept one value each")
-			}
-			volumeID = &values[0]
-			continue
-		}
-		rest[field] = values
-	}
-	options, err := parseDetailListQuery(rest, "backup", version)
-	return options, volumeID, err
 }
