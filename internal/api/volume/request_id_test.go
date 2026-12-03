@@ -31,6 +31,7 @@ func TestVolumeRequestIDFactoryRunsAfterAuthenticationVersionAndProjectGuards(t 
 			generated++
 			return fmt.Sprintf("injected-request-%d", generated)
 		},
+		maxVersion: MaxVersion,
 	}
 	router := chi.NewRouter()
 	router.Get(Path+"/{projectID}/volumes/detail", h.withProject(

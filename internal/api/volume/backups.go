@@ -111,7 +111,7 @@ func (h handler) listBackups(detail bool) projectHandler {
 			writeFault(w, http.StatusBadRequest, "badRequest", "The backup list query is malformed.")
 			return
 		}
-		options, volumeID, err := parseBackupListQuery(query)
+		options, volumeID, err := parseBackupListQuery(query, volumeVersion(r))
 		if err != nil {
 			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 			return

@@ -62,6 +62,39 @@ projects](compute.md#projects). Each project [reads its own limits and
 usage](volume-limits.md). SandStack reports Cinder's default quotas but
 does not enforce them.
 
+## Microversions
+
+SandStack implements Block Storage API microversion **3.0** and negotiates
+it as Cinder does. Gophercloud sends the version from
+`ServiceClient.Microversion` in `OpenStack-API-Version: volume X.Y`. A
+request without that header is served at 3.0, and `volume latest` selects
+the maximum. Cinder reads the first comma-separated entry that contains
+`volume` and ignores the legacy `X-OpenStack-Volume-API-Version` header.
+
+| Request header | Status | Fault message |
+| --- | --- | --- |
+| Absent, `volume 3.0`, or `volume latest` | Normal | None |
+| `volume X.Y` outside 3.0 to the maximum | `406` `computeFault` | `Version X.Y is not supported by the API. Minimum is 3.0 and maximum is 3.0.` |
+| `volume` with a value that is not `MajorNum.MinorNum` | `400` `badRequest` | `API Version String ... is of invalid format. Must be of format MajorNum.MinorNum.` |
+| Present without a `volume` entry | `400` `badRequest` | WebOb's generic bad-request explanation |
+| A `volume` entry without exactly one version | `500` `computeFault` | WebOb's generic server-error explanation |
+
+Successful responses and later faults carry `OpenStack-API-Version` with
+the negotiated version and `Vary: OpenStack-API-Version`. A `406` echoes
+the requested version in the same headers unless it contains `1.0` or
+`2.0`; the `400` and `500` negotiation faults carry neither header.
+Authentication and project scope are checked first, and the URL project
+comparison follows negotiation. SandStack does not serve the Block Storage
+version documents at `/volume/` or `/volume/v3/`.
+
+These rules follow Cinder `e44a02bac805e89eacaf0cf0c0837396c1d94f75`,
+verified as the latest upstream commit when added. See the [Cinder
+microversion header parsing], [Cinder version format], [Cinder version
+faults], [Cinder negotiation faults], [Cinder version response headers],
+[Cinder fault version headers], and [Cinder fault wrapper]. The generic
+messages come from [WebOb 1.8.11 exceptions] and [WebOb 1.8.11 server
+errors].
+
 ## Discover the default volume type
 
 See [Discover the default volume type](volume-discovery.md#discover-the-default-volume-type).
@@ -581,6 +614,12 @@ and earlier list results unchanged. These checks follow Cinder
 upstream commit when added. They run against SandStack without a
 reference OpenStack deployment.
 
+Microversion tests parse and negotiate header values against a raised
+test maximum, check `OpenStack-API-Version`, `Vary`, and fault bodies over
+raw HTTP, and list volumes through Gophercloud with no microversion,
+`3.0`, and `latest`. These are source-backed checks against SandStack;
+no reference OpenStack deployment was run.
+
 Action-path regressions exercise the shared encoded-ID lookup through
 typed SDK actions and raw HTTP for all supported volume actions. They
 check canonical state changes, accepted responses, literal JSON
@@ -590,6 +629,15 @@ independence. These checks follow Cinder
 commit when added. They run against SandStack without a reference
 OpenStack deployment.
 
+[Cinder microversion header parsing]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/openstack/wsgi.py#L292-L326
+[Cinder version format]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/openstack/api_version_request.py#L165-L201
+[Cinder version faults]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/exception.py#L280-L291
+[Cinder version response headers]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/openstack/wsgi.py#L959-L964
+[Cinder fault version headers]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/openstack/wsgi.py#L1346-L1377
+[Cinder negotiation faults]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/openstack/wsgi.py#L821-L830
+[Cinder fault wrapper]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/middleware/fault.py#L45-L79
+[WebOb 1.8.11 exceptions]: https://github.com/Pylons/webob/blob/ebf7054032ae2fb93c51c5fd3fc0adb24cc29af3/src/webob/exc.py#L658-L675
+[WebOb 1.8.11 server errors]: https://github.com/Pylons/webob/blob/ebf7054032ae2fb93c51c5fd3fc0adb24cc29af3/src/webob/exc.py#L1040-L1056
 [Cinder project filter]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/db/api.py#L331-L370
 [Cinder volume action controllers]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/contrib/volume_actions.py#L199-L333
 [Cinder image metadata action]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/contrib/volume_image_metadata.py#L123-L127

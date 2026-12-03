@@ -22,7 +22,7 @@ type detailListOptions struct {
 	sort             app.SortOrder
 }
 
-func parseDetailListQuery(query url.Values, resource string) (detailListOptions, error) {
+func parseDetailListQuery(query url.Values, resource string, version Version) (detailListOptions, error) {
 	options := detailListOptions{limit: maxDetailPageLimit}
 	if resource == "volume" || resource == "snapshot" || resource == "backup" {
 		options.sort = app.SortCreatedAtDescending
@@ -40,7 +40,7 @@ func parseDetailListQuery(query url.Values, resource string) (detailListOptions,
 			options.filter.Metadata = parseVolumeMetadataFilter(values[len(values)-1])
 			continue
 		}
-		if field == "bootable" && resource == "volume" {
+		if field == "bootable" && resource == "volume" && !version.AtLeast(3, 2) {
 			bootable := parseBootableListFilter(values[len(values)-1])
 			options.filter.Bootable = &bootable
 			continue

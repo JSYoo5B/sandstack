@@ -135,7 +135,7 @@ func trimText(text *string) *string {
 	return &trimmed
 }
 
-func parseBackupListQuery(query url.Values) (detailListOptions, *string, error) {
+func parseBackupListQuery(query url.Values, version Version) (detailListOptions, *string, error) {
 	var volumeID *string
 	rest := make(url.Values, len(query))
 	for field, values := range query {
@@ -148,6 +148,6 @@ func parseBackupListQuery(query url.Values) (detailListOptions, *string, error) 
 		}
 		rest[field] = values
 	}
-	options, err := parseDetailListQuery(rest, "backup")
+	options, err := parseDetailListQuery(rest, "backup", version)
 	return options, volumeID, err
 }

@@ -23,11 +23,13 @@ type handler struct {
 	userForToken    func(string) (string, error)
 	endpointURL     func(*http.Request, string) string
 	newRequestID    func() string
+	maxVersion      Version
 }
 
 type projectHandler func(http.ResponseWriter, *http.Request, string)
 
-// Register installs the supported project-qualified Block Storage operations.
+// Register installs the supported project-qualified Block Storage operations
+// and negotiates microversions up to maxVersion.
 func Register(
 	router chi.Router,
 	service *app.Service,
@@ -35,6 +37,7 @@ func Register(
 	userForToken func(string) (string, error),
 	endpointURL func(*http.Request, string) string,
 	newRequestID func() string,
+	maxVersion Version,
 ) {
 	h := handler{
 		service:         service,
@@ -42,6 +45,7 @@ func Register(
 		userForToken:    userForToken,
 		endpointURL:     endpointURL,
 		newRequestID:    newRequestID,
+		maxVersion:      maxVersion,
 	}
 	router.Get(Path+"/{projectID}/os-availability-zone", h.withProject(h.listAvailabilityZones))
 	router.Get(Path+"/{projectID}/limits", h.withProject(h.showLimits))
@@ -110,7 +114,8 @@ func (h handler) withProject(next projectHandler) http.HandlerFunc {
 			writeUnauthorized(w)
 			return
 		}
-		if !acceptVersion(w, r) {
+		r, ok := acceptVersion(w, r, h.maxVersion)
+		if !ok {
 			return
 		}
 		if pathParam(r, "projectID") != projectID {

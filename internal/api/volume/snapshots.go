@@ -94,7 +94,7 @@ func (h handler) listSnapshots(detailed bool) projectHandler {
 			writeFault(w, http.StatusBadRequest, "badRequest", "The snapshot list query is malformed.")
 			return
 		}
-		options, err := parseDetailListQuery(query, "snapshot")
+		options, err := parseDetailListQuery(query, "snapshot", volumeVersion(r))
 		if err != nil {
 			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 			return

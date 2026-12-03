@@ -37,7 +37,7 @@ func TestDetailListSortDefaultsAndExplicitOrdersStayResourceSpecific(t *testing.
 		{"backup explicit ID", "backup", url.Values{"sort": {"id:asc"}}, app.SortIDAscending},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			options, err := parseDetailListQuery(test.query, test.resource)
+			options, err := parseDetailListQuery(test.query, test.resource, minVersion)
 
 			require.NoError(t, err)
 			assert.Equal(t, test.want, options.sort)
@@ -45,7 +45,7 @@ func TestDetailListSortDefaultsAndExplicitOrdersStayResourceSpecific(t *testing.
 	}
 	for _, resource := range []string{"snapshot", "backup"} {
 		for _, sort := range []string{"name:asc", "name:desc"} {
-			_, err := parseDetailListQuery(url.Values{"sort": {sort}}, resource)
+			_, err := parseDetailListQuery(url.Values{"sort": {sort}}, resource, minVersion)
 			assert.Error(t, err, resource)
 		}
 	}
