@@ -114,6 +114,7 @@ func (h handler) registerBackupRoutes(router chi.Router) {
 	router.Get(backupsPath+"/detail", h.withProject(h.listBackups(true)))
 	router.Post(backupsPath, h.withProject(withoutQuery(h.createBackup)))
 	router.Get(backupPath, h.withProject(withoutQuery(h.showBackup)))
+	router.Put(backupPath, h.withProject(fromVersion(3, 9, withoutQuery(h.updateBackup))))
 	router.Delete(backupPath, h.withProject(withoutQuery(h.deleteBackup)))
 	router.Post(backupPath+"/restore", h.withProject(withoutQuery(h.restoreBackup)))
 }

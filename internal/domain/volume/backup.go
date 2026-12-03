@@ -11,6 +11,7 @@ type Backup struct {
 	Name             NullableText
 	Description      NullableText
 	Container        NullableText
+	Metadata         map[string]string
 	Size             int
 	State            State
 	FailReason       string

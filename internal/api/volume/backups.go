@@ -17,23 +17,24 @@ type backupSummaryBody struct {
 }
 
 type backupDetailBody struct {
-	ID                  string       `json:"id"`
-	Status              string       `json:"status"`
-	Size                int          `json:"size"`
-	ObjectCount         int          `json:"object_count"`
-	AvailabilityZone    string       `json:"availability_zone"`
-	Container           *string      `json:"container"`
-	CreatedAt           string       `json:"created_at"`
-	UpdatedAt           *string      `json:"updated_at"`
-	Name                *string      `json:"name"`
-	Description         *string      `json:"description"`
-	FailReason          *string      `json:"fail_reason"`
-	VolumeID            string       `json:"volume_id"`
-	Links               []volumeLink `json:"links"`
-	IsIncremental       bool         `json:"is_incremental"`
-	HasDependentBackups bool         `json:"has_dependent_backups"`
-	SnapshotID          *string      `json:"snapshot_id"`
-	DataTimestamp       string       `json:"data_timestamp"`
+	ID                  string             `json:"id"`
+	Status              string             `json:"status"`
+	Size                int                `json:"size"`
+	ObjectCount         int                `json:"object_count"`
+	AvailabilityZone    string             `json:"availability_zone"`
+	Container           *string            `json:"container"`
+	CreatedAt           string             `json:"created_at"`
+	UpdatedAt           *string            `json:"updated_at"`
+	Name                *string            `json:"name"`
+	Description         *string            `json:"description"`
+	FailReason          *string            `json:"fail_reason"`
+	VolumeID            string             `json:"volume_id"`
+	Links               []volumeLink       `json:"links"`
+	IsIncremental       bool               `json:"is_incremental"`
+	HasDependentBackups bool               `json:"has_dependent_backups"`
+	SnapshotID          *string            `json:"snapshot_id"`
+	DataTimestamp       string             `json:"data_timestamp"`
+	Metadata            *map[string]string `json:"metadata,omitempty"`
 }
 
 func (h handler) backupLinks(r *http.Request, backup domain.Backup) []volumeLink {
@@ -70,6 +71,7 @@ func (h handler) describeBackupDetail(r *http.Request, backup domain.Backup) bac
 		HasDependentBackups: backup.DependentBackups > 0,
 		SnapshotID:          optionalText(backup.SnapshotID),
 		DataTimestamp:       backup.DataTimestamp.UTC().Format(timestampLayout),
+		Metadata:            backupMetadataView(r, backup),
 	}
 }
 
@@ -78,7 +80,7 @@ func (h handler) createBackup(w http.ResponseWriter, r *http.Request, projectID 
 	if !ok {
 		return
 	}
-	params, err := parseCreateBackup(data)
+	params, err := parseCreateBackup(data, volumeVersion(r))
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return

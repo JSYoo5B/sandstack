@@ -37,6 +37,7 @@ type BackupCreateOptions struct {
 	Incremental bool
 	Force       bool
 	SnapshotID  string
+	Metadata    map[string]string
 }
 
 type BackupFilter struct {
@@ -114,6 +115,7 @@ func (s *Service) CreateBackup(projectID, volumeID string, options BackupCreateO
 		Name:        optionalText(options.Name),
 		Description: optionalText(options.Description),
 		Container:   optionalText(options.Container),
+		Metadata:    maps.Clone(options.Metadata),
 		Size:        volume.Size,
 		State:       domain.StateCreating,
 		CreatedAt:   now,
@@ -397,5 +399,6 @@ func restoreSource(volume domain.Volume, backup domain.Backup) domain.Volume {
 
 func cloneBackup(backup domain.Backup) domain.Backup {
 	backup.Source.Metadata = maps.Clone(backup.Source.Metadata)
+	backup.Metadata = maps.Clone(backup.Metadata)
 	return backup
 }

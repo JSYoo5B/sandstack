@@ -19,7 +19,7 @@ type createBackupParams struct {
 	options  app.BackupCreateOptions
 }
 
-func parseCreateBackup(data []byte) (createBackupParams, error) {
+func parseCreateBackup(data []byte, version Version) (createBackupParams, error) {
 	fields, err := readEnvelope(data, "backup")
 	if err != nil {
 		return createBackupParams{}, errInvalidBackupObject
@@ -63,6 +63,15 @@ func parseCreateBackup(data []byte) (createBackupParams, error) {
 			} else {
 				params.options.Force = flag
 			}
+		case backupMetadataField:
+			if !version.AtLeast(3, 43) {
+				return createBackupParams{}, errInvalidBackupObject
+			}
+			metadata, message := parseBackupMetadata(value, true)
+			if message != "" {
+				return createBackupParams{}, errors.New(message)
+			}
+			params.options.Metadata = metadata
 		default:
 			return createBackupParams{}, errInvalidBackupObject
 		}
