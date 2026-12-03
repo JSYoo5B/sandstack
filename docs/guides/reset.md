@@ -10,7 +10,9 @@ tokens and restores the original fixture values, timestamps, and
 [server groups](compute-server-groups.md), Glance image members,
 networks, subnets, ports, routers, volumes, volume snapshots, volume
 backups, and volume transfers created by clients, including pending
-backup creations and restores. Reset also restores a deleted fixture server, stops holding
+backup creations and restores. It removes
+[fixtures created through the control](identity.md#manage-fixtures-at-runtime)
+and keeps the configured ones. Reset also restores a deleted fixture server, stops holding
 server builds and [server snapshots](compute-snapshots.md), and clears volume attachments, server locks,
 [server action history](compute-actions.md) except the fixture `create`
 record, replaced [console output](compute-console.md), service faults,

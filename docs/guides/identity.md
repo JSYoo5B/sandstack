@@ -15,9 +15,11 @@ after one hour and live in memory for that server instance.
 
 ## Additional fixtures
 
-Scenarios that cross a project boundary can configure more fixtures with
-numbered variables. Each fixture is one user with the `member` role on its
-own project in the `Default` domain.
+Scenarios that cross a project boundary can add more fixtures through
+numbered variables at startup or through a
+[SandStack control](#manage-fixtures-at-runtime) while the server runs.
+Each fixture is one user with the `member` role on its own project in the
+`Default` domain.
 
 ```sh
 export SANDSTACK_FIXTURE_1_USERNAME=second-user
@@ -32,6 +34,60 @@ including the primary one, and no password may equal the admin token. Other
 project IDs are 32 hexadecimal digits derived from the names, so they stay
 the same across restarts. This configuration is interim, as described in
 [ADR 0010](../decisions/0010-interim-fixture-projects.md).
+
+### Manage fixtures at runtime
+
+Create a fixture with the administrator token:
+
+```sh
+curl --fail -X POST \
+  -H "X-SandStack-Admin-Token: ${SANDSTACK_ADMIN_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d '{"fixture": {"username": "third-user", "password": "third-password", "project_name": "third-project"}}' \
+  http://127.0.0.1:8080/_sandstack/identity/fixtures
+```
+
+The server returns `201` with the new user and project IDs:
+
+```json
+{"fixture": {
+  "user_id": "5c0b6f1e2d3a4b8c9d7e6f5a4b3c2d1e",
+  "username": "third-user",
+  "project_id": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+  "project_name": "third-project",
+  "domain_id": "default",
+  "configured": false
+}}
+```
+
+The request body needs exactly `username`, `password`, and `project_name`
+inside `fixture`. The rules match the variables: the user name and project
+name must not be blank, the password must not be empty or equal the admin
+token, and both names must differ from every existing fixture, configured
+or created. A malformed body, a missing or unknown field, or a rejected
+value returns `400`. A user name or project name already in use returns
+`409`. Each created fixture gets new random IDs of 32 hexadecimal digits,
+including when it reuses the names of a removed fixture.
+
+`GET /_sandstack/identity/fixtures` lists every fixture as `fixtures`, with
+the primary fixture first, then the configured fixtures, then the created
+ones in creation order. `configured` is `true` for the fixtures from the
+configuration. Passwords are not returned.
+
+`DELETE /_sandstack/identity/fixtures/{user_id}` removes a created fixture
+and returns `204`. Its tokens stop working at once, its application
+credentials are deleted, and it can no longer authenticate. Resources its
+project created stay in their services without an owner that can sign in:
+no token can scope to the removed project, and a fixture created later with
+the same project name has a different project ID and does not see them.
+The [sandbox reset](reset.md) removes them with the created fixtures.
+Configured fixtures cannot be removed and return `409`. An unknown user ID
+returns `404`. The user ID is decoded once, like the
+[resource controls](resource-controls.md).
+
+Missing, incorrect, or repeated `X-SandStack-Admin-Token` headers receive
+`401` before any fixture changes. The reset removes every created fixture
+and invalidates its tokens; configured fixtures remain.
 
 A fixture user authenticates unscoped or with its own project scope. Scoping to
 another fixture's project with a correct password returns `401` with the
@@ -98,6 +154,7 @@ the server is running.
 | `GET /identity/v3/domains/{domain_id}` | Returns the `default` domain, which owns the token's project. Any other domain ID returns `403`. See [Project and domain reads](#project-and-domain-reads). |
 | `/identity/v3/users/{user_id}/application_credentials` | Creates, lists, reads, and deletes the token user's application credentials. See [Application credentials](identity-application-credentials.md). |
 | `POST /_sandstack/identity/invalidate-tokens` | Requires `X-SandStack-Admin-Token`. Invalidates all tokens issued by that server, for every fixture, and returns `204`. Application credentials remain. Fresh authentication issues a usable token. |
+| `/_sandstack/identity/fixtures` | Requires `X-SandStack-Admin-Token`. `POST` creates a fixture, `GET` lists fixtures, and `DELETE` with a user ID removes a created fixture. See [Manage fixtures at runtime](#manage-fixtures-at-runtime). |
 | `POST /_sandstack/identity/invalidate-token` | Requires `X-SandStack-Admin-Token` and one nonempty `X-Subject-Token` header. Invalidates the selected token and returns `204`, including when the token is already absent. |
 
 Use a versioned Identity URL. Each fixture has membership in its own project.
@@ -334,7 +391,14 @@ The scoped control check also exercises automatic reauthentication and verifies
 that the other client's original token still works. A second Gophercloud
 client authenticates as an additional fixture and receives a distinct token,
 project, and catalog, an empty view of the primary project's resources, and
-its own application credentials. Each fixture lists only its own project
+its own application credentials. A third Gophercloud client authenticates
+as a fixture created through the control, lists its project through
+`projects.ListAvailable`, receives a catalog for that project, and creates a
+volume the primary project cannot read. After the control removes the
+fixture, the client's token receives `401` and authentication fails. Raw
+HTTP tests check the control's `201`, `204`, `400`, `401`, `404`, and `409`
+responses, the list body, single decoding of the user ID, and that reset
+removes created fixtures. Each fixture lists only its own project
 through `projects.ListAvailable` and `users.ListProjects`, and the primary
 client is refused the second user's project list. Each fixture reads its own
 project, an empty domain scope list, and the `default` domain through

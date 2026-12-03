@@ -6,12 +6,10 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
-	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 	appimage "github.com/JSYoo5B/sandstack/internal/app/image"
 	appnetwork "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/sandbox"
@@ -37,22 +35,6 @@ func registerControlRoutes(
 		for _, route := range register {
 			route(controls)
 		}
-	})
-}
-
-func registerIdentityControls(router chi.Router, service *appidentity.Service) {
-	router.Post("/identity/invalidate-tokens", func(w http.ResponseWriter, r *http.Request) {
-		service.InvalidateTokens()
-		noContent(w, r)
-	})
-	router.Post("/identity/invalidate-token", func(w http.ResponseWriter, r *http.Request) {
-		tokens := r.Header.Values("X-Subject-Token")
-		if len(tokens) != 1 || strings.TrimSpace(tokens[0]) == "" {
-			http.Error(w, "One X-Subject-Token header is required", http.StatusBadRequest)
-			return
-		}
-		service.InvalidateToken(tokens[0])
-		noContent(w, r)
 	})
 }
 

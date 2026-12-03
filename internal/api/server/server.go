@@ -58,7 +58,7 @@ func New(config Config) (http.Handler, error) {
 	identityService := appidentity.New(
 		fixture, config.Password, time.Hour, now, randomID, memoryidentity.New(),
 		memoryidentity.NewApplicationCredentials(), rand.Reader,
-	)
+	).WithFixtureIDs(randomHexID)
 	for _, additional := range config.Fixtures {
 		identityService.WithFixture(identity.Fixture{
 			User: identity.User{
@@ -186,7 +186,7 @@ func New(config Config) (http.Handler, error) {
 		endpointURL, openstackRequestID,
 	)
 	registerControlRoutes(router, state, config.AdminToken,
-		func(r chi.Router) { registerIdentityControls(r, identityService) },
+		func(r chi.Router) { registerIdentityControls(r, identityService, config.AdminToken) },
 		func(r chi.Router) { registerComputeControls(r, computeService, servers) },
 		func(r chi.Router) { registerNetworkControls(r, networkService) },
 		func(r chi.Router) { registerImageControls(r, imageService, identityService.HasProject) },
@@ -245,6 +245,14 @@ func randomIndex(n int) int {
 		return 0
 	}
 	return int(value.Int64())
+}
+
+func randomHexID() string {
+	var entropy [16]byte
+	if _, err := rand.Read(entropy[:]); err != nil {
+		return ""
+	}
+	return hex.EncodeToString(entropy[:])
 }
 
 const transferKeyLength = 16

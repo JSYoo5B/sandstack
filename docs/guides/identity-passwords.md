@@ -1,7 +1,7 @@
 # Change a fixture user's password
 
 Use `POST /identity/v3/users/{user_id}/password` to change an existing
-[configured fixture](identity.md#additional-fixtures). Gophercloud v2.15.0
+[fixture](identity.md#additional-fixtures). Gophercloud v2.15.0
 provides `users.ChangePassword`.
 
 ```go
@@ -39,8 +39,9 @@ Changing to the same password also invalidates the user's old tokens. The
 password update, token invalidation, and concurrent password authentication
 are serialized. A successful authentication using the old password cannot
 leave a live token after the change completes. [Resetting the
-sandbox](reset.md) restores every fixture's originally configured password
-and clears tokens and application credentials.
+sandbox](reset.md) restores every configured fixture's original password,
+removes fixtures created through the control, and clears tokens and
+application credentials.
 
 ## Default password behavior
 

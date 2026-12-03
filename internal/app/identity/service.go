@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"math"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -32,6 +33,7 @@ type account struct {
 	fixture         domain.Fixture
 	password        string
 	initialPassword string
+	configured      bool
 }
 
 type Service struct {
@@ -42,6 +44,7 @@ type Service struct {
 	store       TokenStore
 	credentials ApplicationCredentialStore
 	entropy     io.Reader
+	fixtureIDs  func() string
 
 	mu       sync.Mutex
 	sequence uint64
@@ -63,7 +66,7 @@ func New(
 ) *Service {
 	return &Service{
 		accounts: []account{{
-			fixture: fixture, password: password, initialPassword: password,
+			fixture: fixture, password: password, initialPassword: password, configured: true,
 		}},
 		ttl:         ttl,
 		now:         now,
@@ -79,7 +82,7 @@ func (s *Service) WithFixture(fixture domain.Fixture, password string) *Service 
 	defer s.mu.Unlock()
 
 	s.accounts = append(s.accounts, account{
-		fixture: fixture, password: password, initialPassword: password,
+		fixture: fixture, password: password, initialPassword: password, configured: true,
 	})
 	return s
 }
@@ -237,6 +240,7 @@ func (s *Service) Reset() {
 
 	s.store.Clear()
 	s.credentials.Clear()
+	s.accounts = slices.DeleteFunc(s.accounts, func(existing account) bool { return !existing.configured })
 	for i := range s.accounts {
 		s.accounts[i].password = s.accounts[i].initialPassword
 	}
