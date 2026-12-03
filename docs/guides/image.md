@@ -478,9 +478,12 @@ See [Download the fixture image](image-data.md#download-the-fixture-image).
 
 See [Download one byte range](image-data.md#download-one-byte-range).
 
-## Deactivate and reactivate the fixture image
+## Deactivate and reactivate images
 
-See [Deactivate and reactivate the fixture image](image-data.md#deactivate-and-reactivate-the-fixture-image).
+The owner project can deactivate and reactivate an image through the Glance
+actions. See [Deactivate and reactivate Glance images](image-deactivate.md).
+The fixture image also has a control; see
+[Deactivate and reactivate the fixture image](image-data.md#deactivate-and-reactivate-the-fixture-image).
 
 ## Fail the next image download
 
