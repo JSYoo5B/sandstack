@@ -28,6 +28,18 @@ func (h handler) volumeAction(w http.ResponseWriter, r *http.Request, projectID 
 		h.uploadVolumeImage(w, projectID, volumeID, actions["os-volume_upload_image"])
 	case actions["os-show_image_metadata"] != nil:
 		h.showVolumeImageMetadata(w, projectID, volumeID)
+	case actions["os-reserve"] != nil:
+		h.reserveVolume(w, projectID, volumeID)
+	case actions["os-unreserve"] != nil:
+		h.unreserveVolume(w, projectID, volumeID)
+	case actions["os-begin_detaching"] != nil:
+		h.beginVolumeDetaching(w, projectID, volumeID)
+	case actions["os-roll_detaching"] != nil:
+		h.rollVolumeDetaching(w, projectID, volumeID)
+	case actions[attachAction] != nil:
+		h.attachVolume(w, projectID, volumeID, actions[attachAction])
+	case actions[detachAction] != nil:
+		h.detachVolume(w, projectID, volumeID, actions[detachAction])
 	default:
 		writeFault(w, http.StatusBadRequest, "badRequest", "The volume action is not supported.")
 	}

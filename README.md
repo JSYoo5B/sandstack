@@ -63,7 +63,8 @@ covers provisioning, metadata, and errors, with separate
 [retype](docs/guides/volume-retype.md),
 [backup](docs/guides/volume-backups.md),
 [transfer](docs/guides/volume-transfers.md),
-[limits](docs/guides/volume-limits.md), and
+[limits](docs/guides/volume-limits.md),
+[attach action](docs/guides/volume-attach-actions.md), and
 [image upload](docs/guides/volume-upload-image.md) guides.
 The [resource control guide](docs/guides/resource-controls.md) describes shared
 admin-token and resource-ID behavior for fault controls.

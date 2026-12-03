@@ -1,0 +1,213 @@
+# Reserve, attach, and detach volumes
+
+[Block Storage sandbox](volume.md)
+
+Use the project token and endpoint from the [Block Storage
+sandbox](volume.md) to drive Cinder's volume attach actions directly, as
+a bare-metal or other non-Nova consumer does. Each action is a
+`POST /volumes/{volume_id}/action` at microversion 3.0 and returns `202`
+with an empty body. Behavior follows Cinder
+`e44a02bac805e89eacaf0cf0c0837396c1d94f75`, the latest upstream commit
+when this was added.
+
+| Action | Gophercloud v2.15.0 | Body |
+| --- | --- | --- |
+| `os-reserve` | `volumes.Reserve` | any value |
+| `os-unreserve` | `volumes.Unreserve` | any value |
+| `os-attach` | `volumes.Attach` with `volumes.AttachOpts` | `instance_uuid` or `host_name`, `mountpoint`, optional `mode` |
+| `os-begin_detaching` | `volumes.BeginDetaching` | any value |
+| `os-roll_detaching` | none; use `ServiceClient.Post` with `OkCodes` `202` | any value |
+| `os-detach` | `volumes.Detach` with `volumes.DetachOpts` | optional `attachment_id`, or `null` |
+
+See the [Cinder attach action controllers], [Cinder attach action
+schemas], and [Gophercloud attach actions].
+
+## Reserve and unreserve
+
+`os-reserve` moves an `available` volume to `attaching`. Any other status
+returns `400` with `Invalid volume: Volume status must be available to
+reserve, but the status is {status}.` SandStack volumes are not
+multiattach, so `in-use` volumes cannot be reserved.
+
+`os-unreserve` moves an `attaching` volume back to `available`, or to
+`in-use` if it still has an attachment. In any other status it does
+nothing and still returns `202`. See the [Cinder reserve and unreserve].
+
+## Attach a volume
+
+`os-attach` records an attachment and makes the volume `in-use`. Send
+`mountpoint` with `instance_uuid`, `host_name`, or both. `mode` is `rw` or
+`ro` and defaults to `rw`. The volume can be `available` or `attaching`.
+Volume detail and the detailed list then show the attachment in
+`attachments`, in the same shape as a [Nova
+attachment](volume.md#read-the-attachment-state):
+
+- `server_id` is the `instance_uuid` as sent, or `null` without one.
+- `device` is the `mountpoint`.
+- `host_name` is `null` because the token is not an administrator or
+  service token.
+- `attachment_id` identifies the attachment and `attached_at` records the
+  time.
+
+Cinder stores `host_name` after its host name cleanup: characters outside
+Latin-1 are dropped, spaces and underscores become hyphens, other
+characters except letters, digits, dots, and hyphens are removed, and the
+result is lowercased and stripped of leading and trailing dots and
+hyphens. See the [Cinder attach request], [Cinder attach completion],
+[Cinder host name cleanup], and [Cinder attachment view].
+
+Cinder does not check `instance_uuid` against Nova. Any UUID-like value is
+accepted, including a server in another project or one that does not
+exist. Cinder's UUID check also accepts uppercase, hyphenless, braced, and
+`urn:uuid:` forms. See the [Cinder UUID format].
+
+The attach also records two admin metadata values that volume detail
+shows in `metadata`:
+
+- `readonly` is set to `"False"` if the volume has no read-only flag yet.
+  This happens before any later check, so it stays even when the attach
+  is rejected.
+- `attached_mode` is set to the attachment mode and removed on detach.
+
+See the [Cinder attach mode metadata] and [Cinder detach completion].
+
+### Read-only volumes
+
+When the [read-only flag](volume.md#set-the-volume-read-only-flag) is
+`"True"`, only `mode` `ro` is accepted. Omitting `mode` or sending `rw`
+returns `400` with `Invalid attaching mode '{mode}' for volume
+{volume_id}.`, and the volume is unchanged. See the [Cinder read-only
+attach check] and [Cinder attach mode error].
+
+### Repeated attachments
+
+If the volume is already attached to the same `instance_uuid`, or, without
+an `instance_uuid`, to the same cleaned `host_name`, the attach returns
+`202`, keeps the existing attachment, and sets the volume to `in-use`.
+Otherwise an attached volume returns `400` with `Invalid volume: volume is
+already attached and multiple attachments are not enabled`. Cinder raises
+this in the volume service. Its RPC client re-raises the exception with the
+remote traceback appended to the message, and SandStack returns only the
+message. See the [Cinder RPC exception modules] and [Cinder invalid
+request handling].
+
+## Begin and roll back detaching
+
+`os-begin_detaching` moves an attached `in-use` volume to `detaching`.
+Any other status returns `400` with `Invalid volume: Unable to detach
+volume. Volume status must be 'in-use' and attach_status must be
+'attached' to detach.` The attachment stays visible while detaching.
+
+`os-roll_detaching` moves a `detaching` volume back to `in-use`. In any
+other status it does nothing and still returns `202`. See the [Cinder
+begin and roll back detaching].
+
+## Detach a volume
+
+`os-detach` removes an attachment created by `os-attach`. Name it with
+`attachment_id`, or omit it, send `null`, or send `{"os-detach": null}`
+to use the volume's only attachment. The volume becomes `available`, its
+`attachments` array is empty, and `attached_mode` is removed. Without an
+attachment, `os-detach` sets an `available` or `attaching` volume to
+`available`. See the [Cinder detach request] and [Cinder detach
+completion].
+
+Cinder refuses to delete an attachment that Nova still uses. Each Nova
+attachment, including a boot volume reservation, counts as in use, so
+`os-detach` on it returns `409` with `ConflictNovaUsingAttachment: Detach
+volume from instance {server_id} using the Compute API`. An
+`attachment_id` that does not exist or belongs to another project returns
+the same `409` with an empty server ID. An attachment of another volume in
+the project returns `400` with `Invalid input received: Mismatched volume
+and attachment`. See the [Cinder attachment deletion check], [Cinder
+conflict error], and [Cinder fault wrapper].
+
+## Interaction with Nova attachments
+
+[Nova attachments](compute.md#attach-and-detach-a-cinder-volume) and
+`os-attach` attachments share one attachment per volume:
+
+- Nova cannot attach a volume that is `attaching`, `detaching`, or
+  attached through `os-attach`, and returns `409`.
+- Nova does not list, show, or detach an `os-attach` attachment, even when
+  `instance_uuid` names one of its servers. The server's
+  `os-extended-volumes:volumes_attached` omits it, and server deletion
+  leaves it in place.
+- `os-attach` with the `instance_uuid` of a Nova attachment of the same
+  volume returns `202` and keeps the Nova attachment.
+- `os-begin_detaching` and `os-roll_detaching` work on Nova-attached
+  volumes. A Nova detach of a `detaching` volume still completes, where
+  Nova would fail its own `os-begin_detaching` call.
+- `os-reserve` on a Nova-attached volume returns `400`.
+
+## Errors
+
+| Request | Status |
+| --- | --- |
+| `os-attach` that is not an object, a non-UUID `instance_uuid`, an empty, non-string, or over-255-character `mountpoint`, a non-string or over-255-character `host_name`, a `mode` other than `rw` or `ro`, a missing `mountpoint`, neither `instance_uuid` nor `host_name`, or an extra field | `400` |
+| `os-detach` that is neither an object nor `null`, a non-UUID `attachment_id`, or an extra field | `400` |
+| `rw` attach of a read-only volume | `400` |
+| State errors described above | `400` |
+| `os-attach` on a volume in a state other than `available`, `attaching`, or an attached state, or `os-detach` of an `os-attach` attachment while the volume is `backing-up` | `400` |
+| `os-detach` of a Nova attachment or an unknown `attachment_id` | `409` |
+| Unknown volume or another project's volume | `404` |
+
+Validation messages follow Cinder's format, for example `Invalid input
+for field/attribute os-attach. Value: {'mountpoint': '/dev/vdb'}.
+{'mountpoint': '/dev/vdb'} is not valid under any of the given schemas`.
+They use the jsonschema 4.26.0 wording from the [OpenStack dependency
+constraints], such as `'' should be non-empty`, and report the first
+failing check in schema order. See the [Cinder schema error format].
+
+Upstream Cinder would attach a volume in other states, such as `error`,
+and detach an attachment while the volume is `backing-up`. SandStack
+rejects these with `Invalid volume: Volume status must be available or
+attaching to attach, but the status is {status}.` or `Invalid volume:
+Volume status must be in-use or detaching to detach, but the status is
+{status}.`, because its pending provisioning, extension, and backup
+completions would otherwise overwrite the attachment state. For the same
+reason `os-detach` on a volume without an attachment in a status other
+than `available` or `attaching` returns `400` with `Invalid volume: Volume
+status must be available or attaching to detach, but the status is
+{status}.`, where Cinder would set the volume to `available`.
+
+The [volume fault control](volume.md#inject-and-clear-a-volume-fault)
+returns `409` for `attaching` and `detaching` volumes. A
+[sandbox reset](reset.md) removes all attachments.
+
+## Verification
+
+Application tests cover the reserve, attach, detaching, and detach
+transitions, timestamps, admin metadata, read-only mode, repeated
+attachments, host name cleanup, unknown and mismatched attachment IDs,
+fault-control conflicts, and the separation from Nova attachments.
+Gophercloud tests run the full reserve-to-detach flow, check the volume
+detail attachment, and exercise read-only attach and the Nova interaction
+through `volumeattach`. Raw HTTP tests check validation messages, `404`
+for unknown and foreign volumes, state errors, the `ro` and `rw` modes,
+`null` attachment fields, and the `409` fault. These checks are derived
+from the Cinder source above and run against SandStack without a
+reference OpenStack deployment.
+
+[Cinder attach action controllers]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/contrib/volume_actions.py#L52-L156
+[Cinder attach action schemas]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/schemas/volume_actions.py#L28-L105
+[Gophercloud attach actions]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/volumes/requests.go#L314-L421
+[Cinder reserve and unreserve]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L754-L797
+[Cinder begin and roll back detaching]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L799-L830
+[Cinder attach request]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L832-L864
+[Cinder read-only attach check]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L847-L854
+[Cinder detach request]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L866-L884
+[Cinder attachment deletion check]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L2591-L2664
+[Cinder attach completion]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/manager.py#L1403-L1488
+[Cinder detach completion]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/manager.py#L1490-L1575
+[Cinder attach mode metadata]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/objects/volume.py#L586-L614
+[Cinder host name cleanup]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/volume_utils.py#L1291-L1301
+[Cinder attachment view]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/views/volumes.py#L106-L132
+[Cinder UUID format]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/validation/validators.py#L166-L168
+[Cinder schema error format]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/validation/validators.py#L439-L453
+[Cinder attach mode error]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/exception.py#L185-L187
+[Cinder conflict error]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/exception.py#L1112-L1116
+[Cinder RPC exception modules]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/rpc.py#L52-L54
+[Cinder invalid request handling]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/openstack/wsgi.py#L603-L605
+[Cinder fault wrapper]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/middleware/fault.py#L45-L79
+[OpenStack dependency constraints]: https://github.com/openstack/requirements/blob/5f6b132b62b19dd600725c288d5f59986e0170ee/upper-constraints.txt#L537

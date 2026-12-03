@@ -2,6 +2,7 @@ package volume
 
 import (
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 
@@ -107,7 +108,7 @@ func (s *Service) GetAttachment(projectID, serverID, volumeID string) (domain.At
 	if !ok || volume.ProjectID != projectID {
 		return domain.Attachment{}, ErrVolumeNotFound
 	}
-	if volume.Attachment.ID == "" || volume.Attachment.ServerID != serverID {
+	if !computeAttachment(volume, serverID) {
 		return domain.Attachment{}, ErrAttachmentNotFound
 	}
 	return volume.Attachment, nil
@@ -119,7 +120,7 @@ func (s *Service) ListAttachments(projectID, serverID string) []domain.Attachmen
 	s.mu.RLock()
 	for _, volumeID := range s.attachmentVolumes {
 		volume := s.volumes[volumeID]
-		if volume.ProjectID == projectID && volume.Attachment.ServerID == serverID {
+		if volume.ProjectID == projectID && computeAttachment(volume, serverID) {
 			attachments = append(attachments, volume.Attachment)
 		}
 	}
@@ -138,17 +139,29 @@ func (s *Service) Detach(projectID, serverID, volumeID string) error {
 	if !ok || volume.ProjectID != projectID {
 		return ErrVolumeNotFound
 	}
-	if volume.Attachment.ID == "" || volume.Attachment.ServerID != serverID {
+	if !computeAttachment(volume, serverID) {
 		return ErrAttachmentNotFound
 	}
 	if volume.State == domain.StateBackingUp {
 		return ErrVolumeStateConflict
 	}
-	attachmentID := volume.Attachment.ID
-	volume.Attachment = domain.Attachment{}
-	s.updateState(volume, domain.StateAvailable)
-	delete(s.attachmentVolumes, attachmentID)
+	s.removeAttachment(volume)
 	return nil
+}
+
+func computeAttachment(volume domain.Volume, serverID string) bool {
+	return volume.Attachment.ID != "" && !volume.Attachment.Legacy && volume.Attachment.ServerID == serverID
+}
+
+// removeAttachment runs with the service's write lock held.
+func (s *Service) removeAttachment(volume domain.Volume) {
+	delete(s.attachmentVolumes, volume.Attachment.ID)
+	volume.Attachment = domain.Attachment{}
+	if _, ok := volume.AdminMetadata[AttachedModeAdminMetadataKey]; ok {
+		volume.AdminMetadata = maps.Clone(volume.AdminMetadata)
+		delete(volume.AdminMetadata, AttachedModeAdminMetadataKey)
+	}
+	s.updateState(volume, domain.StateAvailable)
 }
 
 // attachmentDevice runs with the service's write lock held.
@@ -160,9 +173,8 @@ func (s *Service) attachmentDevice(serverID, requested string) (string, error) {
 	}
 	used := make(map[string]bool)
 	for _, volumeID := range s.attachmentVolumes {
-		attachment := s.volumes[volumeID].Attachment
-		if attachment.ServerID == serverID {
-			used[attachment.Device] = true
+		if volume := s.volumes[volumeID]; computeAttachment(volume, serverID) {
+			used[volume.Attachment.Device] = true
 		}
 	}
 	if requested != "" {

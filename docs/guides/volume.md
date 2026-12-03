@@ -242,13 +242,12 @@ required property`. See the [Cinder read-only schema] and the [Cinder
 schema error format]. An unknown volume or another project's volume
 returns `404` with `Volume {volume_id} could not be found.`
 
-SandStack does not apply the flag to attachments. Cinder rejects
-`os-attach` with a mode other than `ro` for a read-only volume, and
-reports `ro` as the attachment `attach_mode` and connection
-`access_mode`. SandStack has neither `os-attach` nor the attachments
-API, and [Nova attaches](compute.md#attach-and-detach-a-cinder-volume)
-a read-only volume as it does any other volume. See the [Cinder
-read-only attach check] and [Cinder read-only attachment mode].
+A read-only volume accepts `os-attach` only with mode `ro`. See [Read-only
+volumes](volume-attach-actions.md#read-only-volumes) and the [Cinder
+read-only attach check]. SandStack has no attachments API, and [Nova
+attaches](compute.md#attach-and-detach-a-cinder-volume) a read-only
+volume as it does any other volume. See the [Cinder read-only attachment
+mode].
 
 ## Read and replace volume metadata
 
@@ -345,8 +344,16 @@ volume ID, assigned device, and attachment timestamp. The `id` is the volume
 ID and `attachment_id` identifies this particular attachment. An `in-use`
 volume returns `400` on Cinder delete and `409` when the volume fault control
 tries to set it to `error`. The fault control also returns `409` for a
-volume in `backing-up`, `restoring-backup`, or `awaiting-transfer`. After detach, the volume
-becomes `available` with an empty `attachments` array. See the [volume details reference].
+volume in `attaching`, `detaching`, `backing-up`, `restoring-backup`, or
+`awaiting-transfer`. After detach, the volume becomes `available` with an
+empty `attachments` array. See the [volume details reference].
+
+## Reserve, attach, and detach a volume
+
+See [Reserve, attach, and detach volumes](volume-attach-actions.md) for
+Cinder's `os-reserve`, `os-unreserve`, `os-attach`, `os-begin_detaching`,
+`os-roll_detaching`, and `os-detach` actions and how they interact with
+Nova attachments.
 
 ## Extend an available volume
 
@@ -556,8 +563,8 @@ OpenStack deployment.
 [Cinder boolean schema]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/validation/parameter_types.py#L137-L143
 [Cinder schema error format]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/validation/validators.py#L439-L453
 [Cinder visible admin metadata]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/api_utils.py#L87-L134
-[Cinder read-only attach check]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/volume/api.py#L847-L854
-[Cinder read-only attachment mode]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/volume/api.py#L2509-L2523
+[Cinder read-only attach check]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L847-L854
+[Cinder read-only attachment mode]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L2509-L2523
 [Cinder volume metadata controller]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/v3/volume_metadata.py#L40-L144
 [Cinder volume metadata schema]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/schemas/volume_metadata.py#L24-L54
 [merge volume metadata reference]: https://docs.openstack.org/api-ref/block-storage/v3/#create-a-volumes-metadata

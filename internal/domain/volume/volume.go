@@ -9,6 +9,8 @@ const (
 	StateCreating         State = "creating"
 	StateError            State = "error"
 	StateInUse            State = "in-use"
+	StateAttaching        State = "attaching"
+	StateDetaching        State = "detaching"
 	StateReserved         State = "reserved"
 	StateExtending        State = "extending"
 	StateErrorExtending   State = "error_extending"

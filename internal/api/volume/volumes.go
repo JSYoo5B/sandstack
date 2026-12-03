@@ -53,7 +53,7 @@ type attachmentBody struct {
 	ID           string  `json:"id"`
 	AttachmentID string  `json:"attachment_id"`
 	VolumeID     string  `json:"volume_id"`
-	ServerID     string  `json:"server_id"`
+	ServerID     *string `json:"server_id"`
 	Device       string  `json:"device"`
 	AttachedAt   string  `json:"attached_at"`
 	HostName     *string `json:"host_name"`
@@ -66,7 +66,7 @@ func (h handler) describeVolume(r *http.Request, volume domain.Volume) volumeBod
 			ID:           attachment.VolumeID,
 			AttachmentID: attachment.ID,
 			VolumeID:     attachment.VolumeID,
-			ServerID:     attachment.ServerID,
+			ServerID:     optionalText(attachment.ServerID),
 			Device:       attachment.Device,
 			AttachedAt:   attachment.AttachedAt.UTC().Format(timestampLayout),
 		})

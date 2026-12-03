@@ -208,7 +208,8 @@ func (s *Service) SetFailed(volumeID string, failed bool) error {
 	switch {
 	case failed && (volume.State == domain.StateInUse || volume.State == domain.StateExtending ||
 		volume.State == domain.StateBackingUp || volume.State == domain.StateRestoringBackup ||
-		volume.State == domain.StateAwaitingTransfer):
+		volume.State == domain.StateAwaitingTransfer || volume.State == domain.StateAttaching ||
+		volume.State == domain.StateDetaching):
 		return ErrVolumeStateConflict
 	case failed && (volume.State == domain.StateCreating || volume.State == domain.StateAvailable):
 		volume.BootableOnProvision = false
