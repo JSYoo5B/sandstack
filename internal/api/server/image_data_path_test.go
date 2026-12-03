@@ -55,6 +55,7 @@ func TestGophercloudTransfersImageDataWithEscapedID(t *testing.T) {
 	want := *baseline
 	want.Status, want.Checksum = images.ImageStatusActive, fmt.Sprintf("%x", md5.Sum(payload))
 	want.SizeBytes, want.UpdatedAt = int64(len(payload)), active.UpdatedAt
+	want.Properties = imageHashProperties(payload)
 	assert.False(t, active.UpdatedAt.Before(baseline.UpdatedAt))
 	assert.Equal(t, &want, active)
 	reader, err = imagedata.Download(ctx, client, created.ID).Extract()

@@ -120,7 +120,9 @@ func TestGlanceQueuedImageCreateWire(t *testing.T) {
 	require.NoError(t, err)
 	assert.JSONEq(t, string(expectedOwner), string(created["owner"]))
 	assert.JSONEq(t, `[]`, string(created["tags"]))
-	for _, field := range []string{"size", "virtual_size", "checksum", "disk_format", "container_format"} {
+	for _, field := range []string{
+		"size", "virtual_size", "checksum", "os_hash_algo", "os_hash_value", "disk_format", "container_format",
+	} {
 		assert.JSONEq(t, `null`, string(created[field]), field)
 	}
 	var createdAt, updatedAt time.Time

@@ -42,8 +42,8 @@ type imageBody struct {
 	Hidden          bool              `json:"os_hidden"`
 	Tags            []string          `json:"tags"`
 	Checksum        *string           `json:"checksum"`
-	HashAlgo        *string           `json:"os_hash_algo,omitempty"`
-	HashValue       *string           `json:"os_hash_value,omitempty"`
+	HashAlgo        *string           `json:"os_hash_algo"`
+	HashValue       *string           `json:"os_hash_value"`
 	Size            *int64            `json:"size"`
 	VirtualSize     *int64            `json:"virtual_size"`
 	Self            string            `json:"self"`

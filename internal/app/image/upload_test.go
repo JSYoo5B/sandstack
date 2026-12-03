@@ -2,6 +2,7 @@ package image_test
 
 import (
 	"crypto/md5"
+	"crypto/sha512"
 	"fmt"
 	"testing"
 	"time"
@@ -63,6 +64,8 @@ func TestConcurrentImageUploadsActivateExactlyOnePayload(t *testing.T) {
 	want.Queued = false
 	want.Size = int64(len(uploaded))
 	want.Checksum = fmt.Sprintf("%x", md5.Sum([]byte(uploaded)))
+	want.HashAlgo = "sha512"
+	want.HashValue = fmt.Sprintf("%x", sha512.Sum512([]byte(uploaded)))
 	want.UpdatedAt = now.UTC()
 	assert.Equal(t, want, active)
 	data, checksum, err := service.Download(seed.ProjectID, queued.ID)
@@ -112,4 +115,6 @@ func TestImageUploadRequiresFormatsAndChecksumsEmptyPayload(t *testing.T) {
 	assert.Equal(t, "active", active.Status())
 	assert.Zero(t, active.Size)
 	assert.Equal(t, "d41d8cd98f00b204e9800998ecf8427e", active.Checksum)
+	assert.Equal(t, "sha512", active.HashAlgo)
+	assert.Equal(t, fmt.Sprintf("%x", sha512.Sum512(nil)), active.HashValue)
 }

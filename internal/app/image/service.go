@@ -44,6 +44,8 @@ func New(seed domain.Image, now func() time.Time, data string, newID func() stri
 	seed.Tags = normalizeTags(seed.Tags)
 	seed.Size = int64(len(data))
 	seed.Checksum = ""
+	seed.HashAlgo = ""
+	seed.HashValue = ""
 	if data != "" {
 		setPayload(&seed, data)
 	}

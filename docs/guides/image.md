@@ -28,8 +28,11 @@ Glance. Set `Visibility` to `private`, `shared`, or `community` to choose
 another. The optional formats are `bare` and `qcow2`. The response is
 `201` with a `queued` image owned by the authenticated project. Its
 `Location` points to the image metadata. Omitted formats, size, virtual
-size, and checksum are `null`. See the [Glance create reference],
-[Glance image defaults], and [Gophercloud image create options].
+size, checksum, `os_hash_algo`, and `os_hash_value` are `null`. Image
+detail and list responses keep these keys with `null` until the image has
+data. Gophercloud v2.15.0 returns both hash keys in `Image.Properties`.
+See the [Glance create reference], [Glance image defaults], [Glance image
+serializer], and [Gophercloud image create options].
 
 Read the new image through `images.Get` and find it in `images.List`.
 Images that Nova creates from [server snapshots](compute-snapshots.md)
@@ -599,6 +602,7 @@ against SandStack without a reference OpenStack deployment.
 [Glance delete reference]: https://docs.openstack.org/api-ref/image/v2/#delete-image
 [Glance protection tests]: https://github.com/openstack/glance/blob/12.0.0/glance/tests/functional/v2/test_images.py#L553-L575
 [Glance protected image error]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/exception.py#L116-L117
+[Glance image serializer]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1756-L1771
 [Glance image defaults]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/domain/__init__.py#L71-L94
 [Glance image visibility check]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/db/utils.py#L44-L74
 [Glance image policy enforcement]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/policy.py#L139-L222
@@ -611,7 +615,7 @@ against SandStack without a reference OpenStack deployment.
 [Gophercloud image protection]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/image/v2/images/requests.go#L377-L390
 [Glance image schema reference]: https://docs.openstack.org/api-ref/image/v2/#show-image-schema
 [Glance collection schema reference]: https://docs.openstack.org/api-ref/image/v2/#show-images-schema
-[Glance schema builders]: https://github.com/openstack/glance/blob/master/glance/api/v2/images.py#L1963-L2008
+[Glance schema builders]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L2125-L2172
 [Gophercloud image result]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/image/v2/images/results.go#L81-L90
 [Glance image schema properties]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1916-L1920
 [Glance hidden list filter]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L528-L534

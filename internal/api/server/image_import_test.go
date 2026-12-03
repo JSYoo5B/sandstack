@@ -52,6 +52,7 @@ func TestGophercloudStagesAndImportsGlanceImage(t *testing.T) {
 	assert.Equal(t, images.ImageStatusUploading, staged.Status)
 	assert.EqualValues(t, len(payload), staged.SizeBytes)
 	assert.Empty(t, staged.Checksum)
+	assert.Equal(t, map[string]any{"os_hash_algo": nil, "os_hash_value": nil}, staged.Properties)
 
 	require.NoError(t, imageimport.Create(ctx, client, created.ID, imageimport.CreateOpts{
 		Name: imageimport.GlanceDirectMethod,
@@ -221,6 +222,7 @@ func TestGlanceImageImportWire(t *testing.T) {
 	assert.EqualValues(t, len("staged"), image["size"])
 	assert.Equal(t, fmt.Sprintf("%x", md5.Sum([]byte("staged"))), image["checksum"])
 	assert.Equal(t, "sha512", image["os_hash_algo"])
+	assert.Equal(t, fmt.Sprintf("%x", sha512.Sum512([]byte("staged"))), image["os_hash_value"])
 	assert.Equal(t, "", image["os_glance_importing_to_stores"])
 	assert.Equal(t, "", image["os_glance_failed_import"])
 	status, text = importImage(formatted, glanceDirect, auth)

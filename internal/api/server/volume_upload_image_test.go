@@ -85,7 +85,7 @@ func TestGophercloudUploadsCinderVolumeToGlanceImage(t *testing.T) {
 	assert.Equal(t, source.SizeBytes, image.SizeBytes)
 	assert.Equal(t, source.Checksum, image.Checksum)
 	assert.Equal(t, 0, image.MinDiskGigabytes)
-	assert.Empty(t, image.Properties)
+	assert.Equal(t, source.Properties, image.Properties)
 	assert.Equal(t, readData(fixtureImageID), readData(uploaded.ImageID))
 	after, err := volumes.Get(ctx, storage, created.ID).Extract()
 	require.NoError(t, err)

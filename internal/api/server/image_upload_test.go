@@ -3,6 +3,8 @@ package server_test
 import (
 	"bytes"
 	"crypto/md5"
+	"crypto/sha512"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -30,6 +32,7 @@ func TestGophercloudUploadsAndDownloadsGlanceImage(t *testing.T) {
 	}).Extract()
 	require.NoError(t, err)
 	require.Equal(t, images.ImageStatusQueued, created.Status)
+	require.Equal(t, map[string]any{"os_hash_algo": nil, "os_hash_value": nil}, created.Properties)
 	payload := []byte{0x51, 0x46, 0x49, 0xfb, 0, 0xff, 0x10, 0x80, 0x7f}
 	checksum := fmt.Sprintf("%x", md5.Sum(payload))
 
@@ -45,6 +48,7 @@ func TestGophercloudUploadsAndDownloadsGlanceImage(t *testing.T) {
 	assert.Equal(t, images.ImageStatusActive, active.Status)
 	assert.Equal(t, checksum, active.Checksum)
 	assert.EqualValues(t, len(payload), active.SizeBytes)
+	assert.Equal(t, imageHashProperties(payload), active.Properties)
 	pages, err := images.List(client, images.ListOpts{Name: created.Name, Status: images.ImageStatusActive}).AllPages(ctx)
 	require.NoError(t, err)
 	listed, err := images.ExtractImages(pages)
@@ -153,6 +157,15 @@ func TestGlanceImageUploadWire(t *testing.T) {
 	assert.Zero(t, active.SizeBytes)
 	const emptyChecksum = "d41d8cd98f00b204e9800998ecf8427e"
 	assert.Equal(t, emptyChecksum, active.Checksum)
+	assert.Equal(t, imageHashProperties(nil), active.Properties)
+	status, _, detail := request(t, instance, http.MethodGet, imagesPath+"/"+prepared.ID, "", map[string]string{
+		"X-Auth-Token": provider.Token(),
+	})
+	require.Equal(t, http.StatusOK, status, "%s", detail)
+	var fields map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(detail, &fields))
+	assert.JSONEq(t, `"sha512"`, string(fields["os_hash_algo"]))
+	assert.JSONEq(t, fmt.Sprintf("%q", fmt.Sprintf("%x", sha512.Sum512(nil))), string(fields["os_hash_value"]))
 	status, headers, body := request(t, instance, http.MethodGet, path, "", map[string]string{
 		"X-Auth-Token": provider.Token(),
 	})
@@ -170,4 +183,11 @@ func TestGlanceImageUploadWire(t *testing.T) {
 		"X-Auth-Token": fresh.Token(),
 	})
 	assert.Equal(t, http.StatusNotFound, status, "%s", body)
+}
+
+func imageHashProperties(payload []byte) map[string]any {
+	return map[string]any{
+		"os_hash_algo":  "sha512",
+		"os_hash_value": fmt.Sprintf("%x", sha512.Sum512(payload)),
+	}
 }

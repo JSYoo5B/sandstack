@@ -1,8 +1,6 @@
 package image
 
 import (
-	"crypto/sha512"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"maps"
@@ -14,7 +12,6 @@ const (
 	ImportMethodGlanceDirect = "glance-direct"
 	ImportingStoresProperty  = "os_glance_importing_to_stores"
 	FailedImportProperty     = "os_glance_failed_import"
-	importHashAlgo           = "sha512"
 )
 
 var (
@@ -74,9 +71,6 @@ func (s *Service) Import(projectID, imageID string) error {
 	data := s.staged[imageID]
 	image.Staged = false
 	setPayload(&image, data)
-	hash := sha512.Sum512([]byte(data))
-	image.HashAlgo = importHashAlgo
-	image.HashValue = hex.EncodeToString(hash[:])
 	image.Properties = maps.Clone(image.Properties)
 	if image.Properties == nil {
 		image.Properties = map[string]string{}

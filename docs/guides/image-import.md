@@ -71,9 +71,10 @@ Glance sets both `os_glance_*` properties when the flow starts and merges
 the target stores into them. Without multiple stores the only target is
 the default store, so both lists stay empty. See the [Glance import store
 lists]. Gophercloud v2.15.0 has no fields for the hash or `os_glance_*`
-values and returns them in `Image.Properties`. Images activated by upload,
-volume upload, or server snapshot keep their recorded baselines and do not
-report these fields.
+values and returns them in `Image.Properties`. An
+[upload](image-data.md#upload-a-queued-image-file) records the same size,
+checksum, and hash values. A staged image reports `null` for both hash
+fields.
 
 Import errors match Glance and are checked in the same order:
 

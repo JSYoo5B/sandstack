@@ -59,6 +59,7 @@ func TestGophercloudCompletesQueuedImageFormatsBeforeUpload(t *testing.T) {
 	active := listed()
 	want.Status, want.SizeBytes = images.ImageStatusActive, int64(len(payload))
 	want.Checksum, want.UpdatedAt = fmt.Sprintf("%x", md5.Sum(payload)), active.UpdatedAt
+	want.Properties = imageHashProperties(payload)
 	assert.Equal(t, want, active)
 	download := func() []byte {
 		t.Helper()

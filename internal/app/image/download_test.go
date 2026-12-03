@@ -1,7 +1,9 @@
 package image_test
 
 import (
+	"crypto/sha512"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -21,6 +23,8 @@ func TestDownloadUsesFixtureMetadataAndRespectsScopeAndState(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, int64(len(data)), metadata.Size)
 	assert.Equal(t, checksum, metadata.Checksum)
+	assert.Equal(t, "sha512", metadata.HashAlgo)
+	assert.Equal(t, fmt.Sprintf("%x", sha512.Sum512([]byte(data))), metadata.HashValue)
 
 	downloaded, digest, err := service.Download(seed.ProjectID, seed.ID)
 	require.NoError(t, err)
@@ -53,12 +57,17 @@ func TestDownloadUsesFixtureMetadataAndRespectsScopeAndState(t *testing.T) {
 }
 
 func TestDownloadWithNoDataReturnsEmptyBodyAndChecksum(t *testing.T) {
-	seed := domain.Image{ID: "image", ProjectID: "owner", Size: 4, Checksum: "old checksum"}
+	seed := domain.Image{
+		ID: "image", ProjectID: "owner", Size: 4, Checksum: "old checksum",
+		HashAlgo: "sha512", HashValue: "old hash",
+	}
 	service := app.New(seed, time.Now, "", nil)
 	metadata, err := service.Get(seed.ProjectID, seed.ID)
 	require.NoError(t, err)
 	assert.Zero(t, metadata.Size)
 	assert.Empty(t, metadata.Checksum)
+	assert.Empty(t, metadata.HashAlgo)
+	assert.Empty(t, metadata.HashValue)
 
 	data, checksum, err := service.Download(seed.ProjectID, seed.ID)
 	require.NoError(t, err)

@@ -2,11 +2,14 @@ package image
 
 import (
 	"crypto/md5"
+	"crypto/sha512"
 	"encoding/hex"
 	"errors"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/image"
 )
+
+const hashAlgo = "sha512"
 
 var (
 	ErrImageUploadState   = errors.New("image must be queued for upload")
@@ -21,7 +24,7 @@ func (s *Service) CheckUpload(projectID, imageID string) error {
 	return err
 }
 
-// Upload activates a queued image and publishes its bytes and checksum together.
+// Upload activates a queued image and publishes its bytes, checksum, and hash together.
 func (s *Service) Upload(projectID, imageID, data string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -54,6 +57,9 @@ func (s *Service) checkUpload(projectID, imageID string) (domain.Image, error) {
 
 func setPayload(image *domain.Image, data string) {
 	checksum := md5.Sum([]byte(data))
+	hash := sha512.Sum512([]byte(data))
 	image.Size = int64(len(data))
 	image.Checksum = hex.EncodeToString(checksum[:])
+	image.HashAlgo = hashAlgo
+	image.HashValue = hex.EncodeToString(hash[:])
 }

@@ -56,6 +56,7 @@ func TestGophercloudSelectsLiveImageStatusMembershipAcrossUpload(t *testing.T) {
 	want := a
 	want.Status, want.SizeBytes = images.ImageStatusActive, int64(len(payload))
 	want.Checksum, want.UpdatedAt = fmt.Sprintf("%x", md5.Sum(payload)), active[0].UpdatedAt
+	want.Properties = imageHashProperties(payload)
 	assert.Equal(t, want, active[0])
 	assert.Equal(t, []images.Image{b}, list("eq:queued"))
 	assert.ElementsMatch(t, []images.Image{want, b}, list("in:queued,active"))

@@ -14,18 +14,39 @@ Create a queued image with `ContainerFormat: "bare"` and
 `DiskFormat: "qcow2"`, then pass its ID and a reader to
 `imagedata.Upload`. It sends `PUT /images/{image_id}/file` with
 `Content-Type: application/octet-stream`. The response has an empty
-`204` body after the image becomes `active`. Read its size and MD5
-checksum through `images.Get` and retrieve the original bytes with
-`imagedata.Download`. See the [Glance upload reference], [Glance upload
-tests], [Glance upload controller], and [Gophercloud image upload].
+`204` body after the image becomes `active`. Read its metadata through
+`images.Get` and retrieve the original bytes with `imagedata.Download`.
+See the [Glance upload reference], [Glance upload tests], [Glance upload
+controller], and [Gophercloud image upload].
+
+The active image records the following values.
+
+| Field | Value |
+| --- | --- |
+| `size` | Uploaded byte count |
+| `checksum` | MD5 of the data |
+| `os_hash_algo` | `sha512`, the default [Glance hashing algorithm] |
+| `os_hash_value` | SHA-512 of the data |
+
+Glance computes these values in its store layer while it writes the data.
+A queued image reports `null` for each of them. Gophercloud v2.15.0 has no
+fields for the hash values and returns them in `Image.Properties`. See the
+[Glance image data writer], [Glance filesystem store], and [Glance image
+serializer].
+
+The images that Nova creates from [server snapshots](compute-snapshots.md)
+and Cinder creates from [volume uploads](volume-upload-image.md) record
+the same values for their data, because Nova and Cinder send that data
+through the same upload. The fixture image is seeded as uploaded data and
+records them too.
 
 The server accepts up to 16 MiB per upload, including chunked bodies.
 A missing or wrong media type returns `415`, missing formats return
 `400`, and an upload to an active image returns `409`. A payload above
 the limit returns `413`. A rejected upload leaves the image and existing
 bytes intact. An uploaded empty file becomes active with size zero and the
-MD5 of an empty payload. Its full download returns `200` with zero bytes.
-See the [Glance filesystem store].
+MD5 and SHA-512 of an empty payload. Its full download returns `200`
+with zero bytes.
 
 ## Download the fixture image
 
@@ -123,7 +144,9 @@ download denial while deactivated. Range tests check the exact bytes and
 headers of a partial response and the rejection statuses.
 The transient download test checks `503`, a byte-identical SDK retry,
 and a ranged retry over HTTP.
-The upload tests check size, checksum, and complete and ranged reads.
+The upload tests check size, checksum, hash, and complete and ranged
+reads. Create and import tests check the `null` hash fields of queued and
+staged images.
 Encoded file-path tests check SDK binary upload and download, activation,
 checksum metadata, and repeated-upload rejection. Raw HTTP checks cover
 queued `204`, complete `200`, ranged `206`, authentication, project scope,
@@ -133,11 +156,16 @@ pending metadata outage untouched. Encoded fixture downloads preserve a
 pending download failure across an invalid range, then return `503` once
 and the original bytes on retry. These source-backed tests run against
 SandStack at the Glance `3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef`
-contract; no reference OpenStack deployment was run for this scenario.
+and glance_store `fd967c46dffb6624176d5462348aa26c5756951c` contract,
+the latest commits when upload hashing was implemented; no reference
+OpenStack deployment was run for this scenario.
 
 [Glance upload reference]: https://docs.openstack.org/api-ref/image/v2/#upload-binary-image-data
-[Glance upload tests]: https://github.com/openstack/glance/blob/12.0.0/glance/tests/functional/v2/test_images.py#L447-L497
-[Glance filesystem store]: https://github.com/openstack/glance_store/blob/0.13.0/glance_store/_drivers/filesystem.py#L592-L638
+[Glance upload tests]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/tests/functional/v2/test_images.py#L971-L989
+[Glance filesystem store]: https://github.com/openstack/glance_store/blob/fd967c46dffb6624176d5462348aa26c5756951c/glance_store/_drivers/filesystem.py#L645-L748
+[Glance hashing algorithm]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/config.py#L220-L221
+[Glance image data writer]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/location.py#L490-L534
+[Glance image serializer]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1756-L1771
 [Gophercloud image upload]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/image/v2/imagedata/requests.go#L10-L18
 [Glance download reference]: https://docs.openstack.org/api-ref/image/v2/#download-binary-image-data
 [Glance download policy]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/image_data.py#L490-L507

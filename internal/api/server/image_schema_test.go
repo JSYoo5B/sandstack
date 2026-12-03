@@ -105,13 +105,13 @@ func checkImageSchemas(
 	assert.Equal(t, "images", imagesSchema.Name)
 	assert.JSONEq(t, `{"type":"string"}`, string(imageSchema.AdditionalProperties))
 
-	// https://github.com/openstack/glance/blob/master/glance/api/v2/images.py#L1962-L1967
+	// https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L2125-L2130
 	assert.ElementsMatch(t, []link{
 		{Rel: "self", Href: "{self}"},
 		{Rel: "enclosure", Href: "{file}"},
 		{Rel: "describedby", Href: "{schema}"},
 	}, imageSchema.Links)
-	// https://github.com/openstack/glance/blob/master/glance/schema.py
+	// https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/schema.py#L123-L150
 	assert.ElementsMatch(t, []link{
 		{Rel: "first", Href: "{first}"},
 		{Rel: "next", Href: "{next}"},
@@ -128,7 +128,7 @@ func checkImageSchemas(
 	assert.Contains(t, imageSchema.Properties, "os_hash_value")
 	assert.Contains(t, imageSchema.Properties, "os_hidden")
 	assert.Contains(t, image, "os_hidden")
-	require.Len(t, imageSchema.Properties, len(image)+2)
+	require.Len(t, imageSchema.Properties, len(image))
 	for field, rawValue := range image {
 		require.Contains(t, imageSchema.Properties, field)
 		declared := imageSchema.Properties[field]

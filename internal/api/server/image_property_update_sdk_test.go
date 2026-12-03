@@ -78,6 +78,7 @@ func TestGophercloudUpdatesImageStringAnnotationsAcrossUpload(t *testing.T) {
 	active := listed()
 	want.Status, want.SizeBytes = images.ImageStatusActive, int64(len(payload))
 	want.Checksum, want.UpdatedAt = fmt.Sprintf("%x", md5.Sum(payload)), active.UpdatedAt
+	maps.Copy(want.Properties, imageHashProperties(payload))
 	assert.Equal(t, want, active)
 	patch(images.AddOp, "active_note", "download%2F+safe")
 	patch(images.RemoveOp, "active_note", "")

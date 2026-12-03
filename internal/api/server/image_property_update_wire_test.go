@@ -3,6 +3,7 @@ package server_test
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"testing"
 
@@ -91,7 +92,7 @@ func TestImagePropertyWireGuardsAndQuota(t *testing.T) {
 	}
 	atLimit, err := images.Get(t.Context(), client, created.ID).Extract()
 	require.NoError(t, err)
-	require.Len(t, atLimit.Properties, 128)
+	require.Len(t, userProperties(atLimit), 128)
 	status, _, body = request(t, instance, http.MethodPut, "/_sandstack/image/images/"+created.ID+"/unavailable-detail", "",
 		map[string]string{"X-SandStack-Admin-Token": adminToken})
 	require.Equal(t, http.StatusNoContent, status, "%s", body)
@@ -114,8 +115,15 @@ func TestImagePropertyWireGuardsAndQuota(t *testing.T) {
 	require.Equal(t, http.StatusServiceUnavailable, status, "%s", body)
 	current, err = images.Get(t.Context(), client, created.ID).Extract()
 	require.NoError(t, err)
-	assert.Len(t, current.Properties, 128)
+	assert.Len(t, userProperties(current), 128)
 	assert.Equal(t, "overwritten", current.Properties["role"])
 	assert.Equal(t, "allowed", current.Properties["one_more"])
 	assert.NotContains(t, current.Properties, "prop_000")
+}
+
+func userProperties(image *images.Image) map[string]any {
+	properties := maps.Clone(image.Properties)
+	delete(properties, "os_hash_algo")
+	delete(properties, "os_hash_value")
+	return properties
 }
