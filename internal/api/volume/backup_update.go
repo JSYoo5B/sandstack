@@ -186,21 +186,6 @@ func unexpectedOrderedFields(path string, raw json.RawMessage, fields []orderedF
 	return invalidActionInput(path, raw, additionalPropertiesMessage(extras))
 }
 
-func additionalPropertiesMessage(extras []string) string {
-	sorted := slices.Clone(extras)
-	slices.Sort(sorted)
-	sorted = slices.Compact(sorted)
-	quoted := make([]string, len(sorted))
-	for i, key := range sorted {
-		quoted[i] = pythonString(key)
-	}
-	verb := "was"
-	if len(sorted) > 1 {
-		verb = "were"
-	}
-	return "Additional properties are not allowed (" + strings.Join(quoted, ", ") + " " + verb + " unexpected)"
-}
-
 func readOrderedObject(data json.RawMessage) ([]orderedField, bool) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	if start, err := decoder.Token(); err != nil || start != json.Delim('{') {

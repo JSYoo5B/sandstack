@@ -55,8 +55,11 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 		Description:    params.description,
 		Size:           params.size,
 		Metadata:       params.metadata,
+		GroupID:        params.groupID,
 	})
 	switch {
+	case errors.Is(err, app.ErrGroupNotFound):
+		writeGroupNotFound(w, *params.groupID)
 	case errors.Is(err, app.ErrVolumeTypeNotFound):
 		writeFault(w, http.StatusNotFound, "itemNotFound", "The volume type could not be found.")
 	case errors.Is(err, app.ErrSnapshotNotFound):

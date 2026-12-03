@@ -28,6 +28,7 @@ type createVolumeParams struct {
 	volumeType     string
 	size           int
 	metadata       map[string]string
+	groupID        *string
 }
 
 func parseCreateVolume(data []byte) (createVolumeParams, error) {
@@ -46,13 +47,14 @@ func parseCreateVolume(data []byte) (createVolumeParams, error) {
 	var params createVolumeParams
 	var requestedZone *string
 	var requestedSize *int
-	var imageRef, imageID, sourceVolumeID *string
+	var imageRef, imageID, sourceVolumeID, groupID, consistencyGroupID *string
 	for field, value := range fields {
 		var target any
 		if bytes.Equal(value, []byte("null")) {
 			if field == "name" || field == "description" || field == "size" ||
 				field == "metadata" || field == "volume_type" || field == "imageRef" ||
-				field == "image_id" || field == "source_volid" {
+				field == "image_id" || field == "source_volid" || field == "group_id" ||
+				field == "consistencygroup_id" {
 				continue
 			}
 			return createVolumeParams{}, errInvalidVolumeObject
@@ -74,6 +76,10 @@ func parseCreateVolume(data []byte) (createVolumeParams, error) {
 			target = &params.description
 		case "volume_type":
 			target = &params.volumeType
+		case "group_id":
+			target = &groupID
+		case "consistencygroup_id":
+			target = &consistencyGroupID
 		case "availability_zone":
 			target = &requestedZone
 		case "metadata":
@@ -91,6 +97,9 @@ func parseCreateVolume(data []byte) (createVolumeParams, error) {
 	}
 	if fields["snapshot_id"] != nil && !resourceUUID.MatchString(params.snapshotID) {
 		return createVolumeParams{}, errors.New("volume snapshot_id must be a UUID")
+	}
+	if consistencyGroupID != nil || groupID != nil {
+		return groupedVolumeParams(params, sourceVolumeID, consistencyGroupID, groupID)
 	}
 	if fields["image_id"] != nil {
 		imageRef = imageID

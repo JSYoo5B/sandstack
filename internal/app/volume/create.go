@@ -136,6 +136,7 @@ type CreateRequest struct {
 	Description    string
 	Size           int
 	Metadata       map[string]string
+	GroupID        *string
 }
 
 // CreateVolume resolves the requested type before selecting the volume source.
@@ -146,6 +147,9 @@ func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) 
 		return domain.Volume{}, err
 	}
 	creator := owner{projectID: projectID, userID: userID}
+	if request.GroupID != nil {
+		return domain.Volume{}, s.checkGroupedVolumeSources(projectID, request)
+	}
 	switch {
 	case request.ImageID != "":
 		return s.createFromImage(creator, typeID, request.ImageID,
@@ -159,4 +163,16 @@ func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) 
 	default:
 		return s.createBlank(creator, typeID, request.Name, request.Description, request.Size, request.Metadata)
 	}
+}
+
+func (s *Service) checkGroupedVolumeSources(projectID string, request CreateRequest) error {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if _, ok := s.ownedSnapshot(projectID, request.SnapshotID); request.SnapshotID != "" && !ok {
+		return ErrSnapshotNotFound
+	}
+	if _, ok := s.ownedVolume(projectID, request.SourceVolumeID); request.SourceVolumeID != "" && !ok {
+		return ErrVolumeSourceNotFound
+	}
+	return ErrGroupNotFound
 }

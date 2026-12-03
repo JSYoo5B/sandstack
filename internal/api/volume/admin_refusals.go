@@ -10,12 +10,12 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 const (
@@ -26,17 +26,15 @@ const (
 )
 
 const (
-	metadataKeySource = `^[a-zA-Z0-9-_:. /]{1,255}$`
-	cinderHostSource  = `^[a-zA-Z0-9-._#@:/+\[\]]*$`
-	hostnameSource    = `^[a-zA-Z0-9-._#@:/+]*$`
-	serviceIDSource   = `^[0-9]*$`
+	cinderHostSource = `^[a-zA-Z0-9-._#@:/+\[\]]*$`
+	hostnameSource   = `^[a-zA-Z0-9-._#@:/+]*$`
+	serviceIDSource  = `^[0-9]*$`
 )
 
 var (
-	metadataKeyPattern = regexp.MustCompile(`^[a-zA-Z0-9\-_:. /]{1,255}\n?$`)
-	cinderHostPattern  = regexp.MustCompile(`^[a-zA-Z0-9\-._#@:/+\[\]]*\n?$`)
-	hostnamePattern    = regexp.MustCompile(`^[a-zA-Z0-9\-._#@:/+]*\n?$`)
-	serviceIDPattern   = regexp.MustCompile(`^[0-9]*\n?$`)
+	cinderHostPattern = regexp.MustCompile(`^[a-zA-Z0-9\-._#@:/+\[\]]*\n?$`)
+	hostnamePattern   = regexp.MustCompile(`^[a-zA-Z0-9\-._#@:/+]*\n?$`)
+	serviceIDPattern  = regexp.MustCompile(`^[0-9]*\n?$`)
 )
 
 func (h handler) registerAdminRefusalRoutes(router chi.Router) {
@@ -69,7 +67,7 @@ func refusePolicy(rule string) projectHandler {
 	}
 }
 
-func refuseValidBody(minor int, schema schemaRule, rule string) projectHandler {
+func refuseValidBody(minor int, schema jsonSchema, rule string) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, _ string) {
 		body, ok := readSchemaBody(w, r)
 		if !ok || !versionAllows(w, r, 3, minor) || !validateBody(w, body, schema) {
@@ -147,404 +145,104 @@ func readSchemaBody(w http.ResponseWriter, r *http.Request) (json.RawMessage, bo
 	return data, true
 }
 
-func validateBody(w http.ResponseWriter, body json.RawMessage, schema schemaRule) bool {
+func validateBody(w http.ResponseWriter, body json.RawMessage, schema jsonSchema) bool {
 	if body == nil {
 		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
 		return false
 	}
-	if failure := schema(body); failure != nil {
-		writeFault(w, http.StatusBadRequest, "badRequest", failure.String())
+	value, ok := decodeValidJSON(bytes.TrimSpace(body))
+	if !ok {
+		writeFault(w, http.StatusBadRequest, "badRequest", "Malformed request body")
+		return false
+	}
+	if fault := schema.validate(value); fault != nil {
+		writeFault(w, http.StatusBadRequest, "badRequest", fault.String())
 		return false
 	}
 	return true
 }
 
 var (
-	nullableText   = allOf(typed("string", "null"), maxLength(255))
-	cinderHostRule = allOf(typed("string", "null"), minLength(1), maxLength(255),
-		matches(cinderHostPattern, cinderHostSource))
-	hostnameRule = allOf(typed("string", "null"), minLength(1), maxLength(255),
-		matches(hostnamePattern, hostnameSource))
-	cinderBooleanRule = allOf(typed("boolean", "string"), enum(cinderBooleanEnum, func(raw json.RawMessage) bool {
-		_, valid := parseCinderBoolean(raw)
-		return valid
-	}))
-	metadataRule  = allOf(typed("object", "null"), metadataEntries(allOf(typed("string"), maxLength(255))))
-	logBinaryRule = allOf(typed("string"),
+	hostnameSchema = schemaOf(typeIs("string", "null"), minLength(1), maxLength(maxVolumeTextLength),
+		matchesPattern(hostnameSource, hostnamePattern))
+	logBinarySchema = schemaOf(typeIs("string"),
 		stringEnum("cinder-scheduler", "cinder-volume", "cinder-backup", "cinder-api", "", "*"))
 )
 
-var enableClusterSchema = object([]schemaField{
-	{"name", allOf(typed("string"), minLength(1), maxLength(255), nameFormat)},
-	{"binary", nullableText},
-}, "name")
+var enableClusterSchema = closedObject([]schemaProperty{
+	property("name", nameSchema),
+	property("binary", optionalTextSchema),
+}, required("name"))
 
-var disableClusterSchema = object([]schemaField{
-	{"name", allOf(typed("string"), minLength(1), maxLength(255), nameFormat)},
-	{"binary", nullableText},
-	{"disabled_reason", allOf(typed("string", "null"), disabledReasonFormat)},
-}, "name")
+var disableClusterSchema = closedObject([]schemaProperty{
+	property("name", nameSchema),
+	property("binary", optionalTextSchema),
+	property("disabled_reason", schemaOf(typeIs("string", "null"),
+		formatIs("disabled_reason", checkDisabledReasonFormat))),
+}, required("name"))
 
-var workerCleanupSchema = object([]schemaField{
-	{"cluster_name", hostnameRule},
-	{"disabled", cinderBooleanRule},
-	{"host", hostnameRule},
-	{"is_up", cinderBooleanRule},
-	{"binary", stringEnum("cinder-volume", "cinder-scheduler")},
-	{"resource_id", oneOf(typed("null"), allOf(typed("string"), uuidFormat))},
-	{"resource_type", allOf(typed("string", "null"), maxLength(40))},
-	{"service_id", allOf(typed("integer", "string", "null"), matches(serviceIDPattern, serviceIDSource),
-		maxLength(11))},
+var workerCleanupSchema = closedObject([]schemaProperty{
+	property("cluster_name", hostnameSchema),
+	property("disabled", booleanSchema),
+	property("host", hostnameSchema),
+	property("is_up", booleanSchema),
+	property("binary", schemaOf(stringEnum("cinder-volume", "cinder-scheduler"))),
+	property("resource_id", schemaOf(oneOf(schemaOf(typeIs("null")), uuidSchema))),
+	property("resource_type", schemaOf(typeIs("string", "null"), maxLength(40))),
+	property("service_id", schemaOf(typeIs("integer", "string", "null"),
+		matchesPattern(serviceIDSource, serviceIDPattern), maxLength(11))),
 })
 
-var setLogSchema = object([]schemaField{
-	{"binary", logBinaryRule},
-	{"server", nullableText},
-	{"prefix", nullableText},
-	{"level", allOf(typed("string", "null"), levelFormat)},
+var setLogSchema = closedObject([]schemaProperty{
+	property("binary", logBinarySchema),
+	property("server", optionalTextSchema),
+	property("prefix", optionalTextSchema),
+	property("level", schemaOf(typeIs("string", "null"), formatIs("level", checkLogLevelFormat))),
 })
 
-var getLogSchema = object([]schemaField{
-	{"binary", logBinaryRule},
-	{"server", nullableText},
-	{"prefix", nullableText},
+var getLogSchema = closedObject([]schemaProperty{
+	property("binary", logBinarySchema),
+	property("server", optionalTextSchema),
+	property("prefix", optionalTextSchema),
 })
 
-var manageVolumeFields = []schemaField{
-	{"description", nullableText},
-	{"availability_zone", nullableText},
-	{"bootable", cinderBooleanRule},
-	{"volume_type", nullableText},
-	{"name", nullableText},
-	{"host", cinderHostRule},
-	{"ref", typed("object", "string")},
-	{"metadata", metadataRule},
+var manageVolumeProperties = []schemaProperty{
+	property("description", optionalTextSchema),
+	property("availability_zone", optionalTextSchema),
+	property("bootable", booleanSchema),
+	property("volume_type", optionalTextSchema),
+	property("name", optionalTextSchema),
+	property("host", schemaOf(typeIs("string", "null"), minLength(1), maxLength(maxVolumeTextLength),
+		matchesPattern(cinderHostSource, cinderHostPattern))),
+	property("ref", schemaOf(typeIs("object", "string"))),
+	property("metadata", metadataAllowsNullSchema),
 }
 
-var manageVolumeSchema = object([]schemaField{
-	{"volume", object(manageVolumeFields, "ref")},
-}, "volume")
+var (
+	manageVolumeSchema        = actionSchema("volume", closedObject(manageVolumeProperties, required("ref")))
+	manageClusterVolumeSchema = actionSchema("volume", closedObject(
+		append(slices.Clone(manageVolumeProperties), property("cluster", optionalTextSchema)), required("ref")))
+)
 
-var manageClusterVolumeSchema = object([]schemaField{
-	{"volume", object(append(slices.Clone(manageVolumeFields), schemaField{"cluster", nullableText}), "ref")},
-}, "volume")
+var manageSnapshotSchema = envelopeSchema("snapshot", closedObject([]schemaProperty{
+	property("description", optionalTextSchema),
+	property("metadata", metadataAllowsNullSchema),
+	property("name", optionalTextSchema),
+	property("volume_id", uuidSchema),
+	property("ref", schemaOf(typeIs("object", "null", "string"))),
+}, required("ref", "volume_id")))
 
-var manageSnapshotSchema = object([]schemaField{
-	{"type", func(json.RawMessage) *schemaFailure { return nil }},
-	{"snapshot", object([]schemaField{
-		{"description", nullableText},
-		{"metadata", metadataRule},
-		{"name", nullableText},
-		{"volume_id", allOf(typed("string"), uuidFormat)},
-		{"ref", typed("object", "null", "string")},
-	}, "ref", "volume_id")},
-}, "snapshot")
-
-type schemaFailure struct {
-	field   string
-	value   json.RawMessage
-	message string
-	detail  string
+func checkDisabledReasonFormat(node schemaNode) (bool, *schemaFault) {
+	if node.value.kind != kindString || node.value.text == "" {
+		return true, nil
+	}
+	length := utf8.RuneCountInString(pythontext.TrimSpace(node.value.text))
+	return length >= 1 && length <= maxVolumeTextLength, nil
 }
 
-func (f schemaFailure) String() string {
-	switch {
-	case f.detail != "":
-		return f.detail
-	case f.field != "":
-		return invalidActionInput(f.field, f.value, f.message)
-	default:
-		return f.message
+func checkLogLevelFormat(node schemaNode) (bool, *schemaFault) {
+	if slices.Contains([]string{"INFO", "WARNING", "ERROR", "DEBUG"}, strings.ToUpper(node.value.text)) {
+		return true, nil
 	}
-}
-
-type schemaRule func(json.RawMessage) *schemaFailure
-
-type schemaField struct {
-	name string
-	rule schemaRule
-}
-
-type jsonMember struct {
-	key   string
-	value json.RawMessage
-}
-
-func failure(raw json.RawMessage, message string) *schemaFailure {
-	return &schemaFailure{value: raw, message: pythonRepr(raw) + " " + message}
-}
-
-func allOf(rules ...schemaRule) schemaRule {
-	return func(raw json.RawMessage) *schemaFailure {
-		for _, rule := range rules {
-			if found := rule(raw); found != nil {
-				return found
-			}
-		}
-		return nil
-	}
-}
-
-func object(fields []schemaField, required ...string) schemaRule {
-	return allOf(typed("object"), properties(fields), requiredFields(required), closedFields(fields))
-}
-
-func typed(types ...string) schemaRule {
-	quoted := make([]string, len(types))
-	for i, name := range types {
-		quoted[i] = pythonString(name)
-	}
-	return func(raw json.RawMessage) *schemaFailure {
-		if slices.Contains(types, jsonKind(raw)) {
-			return nil
-		}
-		return failure(raw, "is not of type "+strings.Join(quoted, ", "))
-	}
-}
-
-func minLength(limit int) schemaRule {
-	return func(raw json.RawMessage) *schemaFailure {
-		if text, ok := jsonString(raw); ok && utf8.RuneCountInString(text) < limit {
-			if limit == 1 {
-				return failure(raw, "should be non-empty")
-			}
-			return failure(raw, "is too short")
-		}
-		return nil
-	}
-}
-
-func maxLength(limit int) schemaRule {
-	return func(raw json.RawMessage) *schemaFailure {
-		if text, ok := jsonString(raw); ok && utf8.RuneCountInString(text) > limit {
-			return failure(raw, "is too long")
-		}
-		return nil
-	}
-}
-
-func matches(pattern *regexp.Regexp, source string) schemaRule {
-	return func(raw json.RawMessage) *schemaFailure {
-		if text, ok := jsonString(raw); ok && !pattern.MatchString(text) {
-			return failure(raw, "does not match "+pythonString(source))
-		}
-		return nil
-	}
-}
-
-func enum(display string, allowed func(json.RawMessage) bool) schemaRule {
-	return func(raw json.RawMessage) *schemaFailure {
-		if allowed(raw) {
-			return nil
-		}
-		return failure(raw, "is not one of "+display)
-	}
-}
-
-func stringEnum(values ...string) schemaRule {
-	quoted := make([]string, len(values))
-	for i, value := range values {
-		quoted[i] = pythonString(value)
-	}
-	return enum("["+strings.Join(quoted, ", ")+"]", func(raw json.RawMessage) bool {
-		text, ok := jsonString(raw)
-		return ok && slices.Contains(values, text)
-	})
-}
-
-func oneOf(rules ...schemaRule) schemaRule {
-	return func(raw json.RawMessage) *schemaFailure {
-		for _, rule := range rules {
-			if rule(raw) == nil {
-				return nil
-			}
-		}
-		return failure(raw, "is not valid under any of the given schemas")
-	}
-}
-
-func nameFormat(raw json.RawMessage) *schemaFailure {
-	if text, ok := jsonString(raw); ok && pythonStrip(text) == "" {
-		return &schemaFailure{detail: "An invalid 'name' value was provided. The 'name' can not be empty."}
-	}
-	return nil
-}
-
-func disabledReasonFormat(raw json.RawMessage) *schemaFailure {
-	text, ok := jsonString(raw)
-	if !ok || text == "" {
-		return nil
-	}
-	if length := utf8.RuneCountInString(pythonStrip(text)); length < 1 || length > 255 {
-		return failure(raw, "is not a 'disabled_reason'")
-	}
-	return nil
-}
-
-func levelFormat(raw json.RawMessage) *schemaFailure {
-	text, _ := jsonString(raw)
-	if slices.Contains([]string{"INFO", "WARNING", "ERROR", "DEBUG"}, strings.ToUpper(text)) {
-		return nil
-	}
-	return &schemaFailure{detail: "Invalid input received: " + text + " is not a valid log level."}
-}
-
-func uuidFormat(raw json.RawMessage) *schemaFailure {
-	if text, ok := jsonString(raw); ok && isUUIDLike(text) {
-		return nil
-	}
-	return failure(raw, "is not a 'uuid'")
-}
-
-func properties(fields []schemaField) schemaRule {
-	return func(raw json.RawMessage) *schemaFailure {
-		members, ok := jsonMembers(raw)
-		if !ok {
-			return nil
-		}
-		for _, field := range fields {
-			index := slices.IndexFunc(members, func(member jsonMember) bool { return member.key == field.name })
-			if index < 0 {
-				continue
-			}
-			if found := field.rule(members[index].value); found != nil {
-				if found.field == "" {
-					found.field = field.name
-				}
-				return found
-			}
-		}
-		return nil
-	}
-}
-
-func requiredFields(names []string) schemaRule {
-	return func(raw json.RawMessage) *schemaFailure {
-		members, ok := jsonMembers(raw)
-		if !ok {
-			return nil
-		}
-		for _, name := range names {
-			if !slices.ContainsFunc(members, func(member jsonMember) bool { return member.key == name }) {
-				return &schemaFailure{value: raw, message: pythonString(name) + " is a required property"}
-			}
-		}
-		return nil
-	}
-}
-
-func closedFields(fields []schemaField) schemaRule {
-	return func(raw json.RawMessage) *schemaFailure {
-		members, _ := jsonMembers(raw)
-		var extras []string
-		for _, member := range members {
-			if !slices.ContainsFunc(fields, func(field schemaField) bool { return field.name == member.key }) {
-				extras = append(extras, member.key)
-			}
-		}
-		if len(extras) == 0 {
-			return nil
-		}
-		slices.Sort(extras)
-		verb := "was"
-		if len(extras) > 1 {
-			verb = "were"
-		}
-		return &schemaFailure{value: raw, message: "Additional properties are not allowed (" +
-			quotedList(extras) + " " + verb + " unexpected)"}
-	}
-}
-
-func metadataEntries(valueRule schemaRule) schemaRule {
-	return func(raw json.RawMessage) *schemaFailure {
-		members, _ := jsonMembers(raw)
-		var extras []string
-		for _, member := range members {
-			if !metadataKeyPattern.MatchString(member.key) {
-				extras = append(extras, member.key)
-				continue
-			}
-			if found := valueRule(member.value); found != nil {
-				if found.field == "" {
-					found.field = member.key
-				}
-				return found
-			}
-		}
-		if len(extras) == 0 {
-			return nil
-		}
-		slices.Sort(extras)
-		verb := "does"
-		if len(extras) > 1 {
-			verb = "do"
-		}
-		return &schemaFailure{value: raw, message: quotedList(extras) + " " + verb +
-			" not match any of the regexes: " + pythonString(metadataKeySource)}
-	}
-}
-
-func quotedList(values []string) string {
-	quoted := make([]string, len(values))
-	for i, value := range values {
-		quoted[i] = pythonString(value)
-	}
-	return strings.Join(quoted, ", ")
-}
-
-func jsonKind(raw json.RawMessage) string {
-	text := bytes.TrimSpace(raw)
-	if len(text) == 0 {
-		return ""
-	}
-	switch text[0] {
-	case '{':
-		return "object"
-	case '[':
-		return "array"
-	case '"':
-		return "string"
-	case 't', 'f':
-		return "boolean"
-	case 'n':
-		return "null"
-	}
-	if bytes.ContainsAny(text, ".eE") {
-		return "number"
-	}
-	return "integer"
-}
-
-func jsonMembers(raw json.RawMessage) ([]jsonMember, bool) {
-	if jsonKind(raw) != "object" {
-		return nil, false
-	}
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	if _, err := decoder.Token(); err != nil {
-		return nil, false
-	}
-	var members []jsonMember
-	for decoder.More() {
-		token, err := decoder.Token()
-		if err != nil {
-			return nil, false
-		}
-		key, _ := token.(string)
-		var value json.RawMessage
-		if err := decoder.Decode(&value); err != nil {
-			return nil, false
-		}
-		if index := slices.IndexFunc(members, func(member jsonMember) bool { return member.key == key }); index >= 0 {
-			members[index].value = value
-			continue
-		}
-		members = append(members, jsonMember{key: key, value: value})
-	}
-	return members, true
-}
-
-func pythonStrip(text string) string {
-	return strings.TrimFunc(text, func(r rune) bool {
-		return unicode.IsSpace(r) || (r >= 0x1c && r <= 0x1f)
-	})
+	return false, directFault("Invalid input received: " + node.value.text + " is not a valid log level.")
 }

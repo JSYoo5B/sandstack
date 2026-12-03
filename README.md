@@ -65,6 +65,7 @@ covers provisioning, metadata, and errors, with separate
 [limits](docs/guides/volume-limits.md),
 [summary](docs/guides/volume-summary.md),
 [list filter](docs/guides/volume-list-filters.md),
+[generic group](docs/guides/volume-groups.md),
 [attach action](docs/guides/volume-attach-actions.md),
 [attachments](docs/guides/volume-attachments.md), and
 [image upload](docs/guides/volume-upload-image.md) guides.

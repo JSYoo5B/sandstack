@@ -210,17 +210,7 @@ func unexpectedActionFields(action string, data json.RawMessage, fields map[stri
 	if len(extras) == 0 {
 		return ""
 	}
-	slices.Sort(extras)
-	quoted := make([]string, len(extras))
-	for i, key := range extras {
-		quoted[i] = pythonString(key)
-	}
-	verb := "was"
-	if len(extras) > 1 {
-		verb = "were"
-	}
-	return invalidActionInput(action, data,
-		"Additional properties are not allowed ("+strings.Join(quoted, ", ")+" "+verb+" unexpected)")
+	return invalidActionInput(action, data, additionalPropertiesMessage(extras))
 }
 
 func invalidActionInput(path string, value json.RawMessage, message string) string {

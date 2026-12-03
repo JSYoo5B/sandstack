@@ -5,8 +5,6 @@ import (
 	"errors"
 	"maps"
 	"net/http"
-	"slices"
-	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 )
@@ -70,17 +68,7 @@ func unexpectedReadOnlyFields(data json.RawMessage, fields map[string]json.RawMe
 	if len(extras) == 0 {
 		return ""
 	}
-	slices.Sort(extras)
-	quoted := make([]string, len(extras))
-	for i, key := range extras {
-		quoted[i] = pythonString(key)
-	}
-	verb := "was"
-	if len(extras) > 1 {
-		verb = "were"
-	}
-	return invalidReadOnlyInput(readOnlyAction, data,
-		"Additional properties are not allowed ("+strings.Join(quoted, ", ")+" "+verb+" unexpected)")
+	return invalidReadOnlyInput(readOnlyAction, data, additionalPropertiesMessage(extras))
 }
 
 func isJSONBooleanOrString(raw json.RawMessage) bool {

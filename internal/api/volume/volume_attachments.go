@@ -376,16 +376,7 @@ func unexpectedAttachmentFields(fields map[string]json.RawMessage) string {
 	if len(extras) == 0 {
 		return ""
 	}
-	slices.Sort(extras)
-	quoted := make([]string, len(extras))
-	for i, key := range extras {
-		quoted[i] = pythonString(key)
-	}
-	verb := "was"
-	if len(extras) > 1 {
-		verb = "were"
-	}
-	return "Additional properties are not allowed (" + strings.Join(quoted, ", ") + " " + verb + " unexpected)"
+	return additionalPropertiesMessage(extras)
 }
 
 func attachmentUUID(field string, raw json.RawMessage) (string, string) {

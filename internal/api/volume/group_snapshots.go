@@ -1,0 +1,72 @@
+package volume
+
+import (
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+)
+
+const (
+	groupSnapshotsPath = projectPath + "/group_snapshots"
+	groupSnapshotPath  = groupSnapshotsPath + "/{groupSnapshotID}"
+)
+
+var groupSnapshotAttributes = []string{
+	"created_at", "updated_at", "deleted_at", "deleted", "id", "group_id", "user_id", "project_id",
+	"name", "description", "status", "group_type_id",
+}
+
+var groupSnapshotActions = []groupAction{
+	{name: "reset_status", major: 3, minor: 19, schema: groupSnapshotResetStatusSchema},
+}
+
+var groupSnapshotList = groupListSpec{
+	resource:     "group_snapshot",
+	attributes:   groupSnapshotAttributes,
+	filtersFirst: true,
+	missingMarker: func(marker string) string {
+		return "GroupSnapshot " + marker + " could not be found."
+	},
+}
+
+func (h handler) registerGroupSnapshotRoutes(router chi.Router) {
+	router.Get(groupSnapshotsPath, h.withProject(fromVersion(3, 14, listGroupSnapshots)))
+	router.Get(groupSnapshotsPath+"/detail", h.withProject(fromVersion(3, 14, listGroupSnapshots)))
+	router.Post(groupSnapshotsPath, h.withProject(withoutQuery(createGroupSnapshot)))
+	router.Get(groupSnapshotPath, h.withProject(fromVersion(3, 14, withoutQuery(findGroupSnapshot))))
+	router.Delete(groupSnapshotPath, h.withProject(fromVersion(3, 14, withoutQuery(findGroupSnapshot))))
+	router.Post(groupSnapshotPath+"/action", h.withProject(withoutQuery(groupSnapshotAction)))
+}
+
+func listGroupSnapshots(w http.ResponseWriter, r *http.Request, _ string) {
+	version := volumeVersion(r)
+	if version.AtLeast(3, 29) {
+		fault := checkGroupListQuery(orderedQuery(r.URL.RawQuery), version, groupSnapshotList)
+		if fault != nil {
+			writeFault(w, fault.status, fault.kind, fault.message)
+			return
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string][]struct{}{"group_snapshots": {}})
+}
+
+func findGroupSnapshot(w http.ResponseWriter, r *http.Request, _ string) {
+	writeGroupSnapshotNotFound(w, pathParam(r, "groupSnapshotID"))
+}
+
+func createGroupSnapshot(w http.ResponseWriter, r *http.Request, _ string) {
+	body, ok := checkGroupBody(w, r, 3, 14, groupSnapshotCreateSchema)
+	if ok {
+		writeGroupNotFound(w, body.fields["group_snapshot"].fields["group_id"].text)
+	}
+}
+
+func groupSnapshotAction(w http.ResponseWriter, r *http.Request, _ string) {
+	if _, ok := checkGroupAction(w, r, groupSnapshotActions, false); ok {
+		writeGroupSnapshotNotFound(w, pathParam(r, "groupSnapshotID"))
+	}
+}
+
+func writeGroupSnapshotNotFound(w http.ResponseWriter, id string) {
+	writeFault(w, http.StatusNotFound, "itemNotFound", "GroupSnapshot "+id+" could not be found.")
+}
