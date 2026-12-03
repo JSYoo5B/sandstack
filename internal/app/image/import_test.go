@@ -25,7 +25,7 @@ func TestGlanceDirectImportActivatesStagedPayload(t *testing.T) {
 		ContainerFormat: domain.ContainerFormatBare, DiskFormat: domain.DiskFormatQCOW2,
 	})
 	require.NoError(t, err)
-	assert.ErrorIs(t, service.Import(seed.ProjectID, queued.ID), app.ErrImportNotStaged)
+	assert.ErrorIs(t, service.Import(seed.ProjectID, queued.ID, app.ImportCaller{}), app.ErrImportNotStaged)
 
 	now = now.Add(time.Minute)
 	assert.ErrorIs(t, service.Stage("foreign", queued.ID, "discard me"), app.ErrImageForbidden)
@@ -40,11 +40,11 @@ func TestGlanceDirectImportActivatesStagedPayload(t *testing.T) {
 	var transition *app.StatusTransitionError
 	require.ErrorAs(t, service.Stage(seed.ProjectID, queued.ID, payload), &transition)
 	assert.Equal(t, "Image status transition from uploading to uploading is not allowed", transition.Error())
-	assert.ErrorIs(t, service.Import("foreign", queued.ID), app.ErrImageForbidden)
+	assert.ErrorIs(t, service.Import("foreign", queued.ID, app.ImportCaller{}), app.ErrImageForbidden)
 	assert.ErrorIs(t, service.Upload(seed.ProjectID, queued.ID, payload), app.ErrImageUploadState)
 
 	now = now.Add(time.Minute)
-	require.NoError(t, service.Import(seed.ProjectID, queued.ID))
+	require.NoError(t, service.Import(seed.ProjectID, queued.ID, app.ImportCaller{}))
 	active, err := service.Get(seed.ProjectID, queued.ID)
 	require.NoError(t, err)
 	data, checksum, err := service.Download("foreign", queued.ID)
@@ -62,7 +62,7 @@ func TestGlanceDirectImportActivatesStagedPayload(t *testing.T) {
 	assert.Equal(t, now, active.UpdatedAt)
 	assert.Equal(t, payload, data)
 	assert.Equal(t, active.Checksum, checksum)
-	assert.ErrorIs(t, service.Import(seed.ProjectID, queued.ID), app.ErrImportActive)
+	assert.ErrorIs(t, service.Import(seed.ProjectID, queued.ID, app.ImportCaller{}), app.ErrImportActive)
 	require.ErrorAs(t, service.Stage(seed.ProjectID, queued.ID, payload), &transition)
 	assert.Equal(t, "active", transition.From)
 }
@@ -76,7 +76,7 @@ func TestGlanceDirectImportRequiresFormats(t *testing.T) {
 	require.NoError(t, err)
 
 	require.NoError(t, service.Stage(seed.ProjectID, queued.ID, "bytes"))
-	err = service.Import(seed.ProjectID, queued.ID)
+	err = service.Import(seed.ProjectID, queued.ID, app.ImportCaller{})
 
 	assert.ErrorIs(t, err, app.ErrImportContainerFormat)
 	staged, getErr := service.Get(seed.ProjectID, queued.ID)

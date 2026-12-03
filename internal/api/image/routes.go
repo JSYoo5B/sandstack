@@ -21,6 +21,7 @@ const (
 type handler struct {
 	service         *app.Service
 	projectForToken func(string) (string, error)
+	userForToken    func(string) (string, error)
 	endpointURL     func(*http.Request, string) string
 	newRequestID    func() string
 }
@@ -30,11 +31,12 @@ func Register(
 	router chi.Router,
 	service *app.Service,
 	projectForToken func(string) (string, error),
+	userForToken func(string) (string, error),
 	endpointURL func(*http.Request, string) string,
 	newRequestID func() string,
 ) {
 	h := handler{
-		service: service, projectForToken: projectForToken,
+		service: service, projectForToken: projectForToken, userForToken: userForToken,
 		endpointURL: endpointURL, newRequestID: newRequestID,
 	}
 	router.Get(CatalogPath, h.versions)
@@ -46,6 +48,7 @@ func Register(
 	router.Get(memberSchemaPath, h.withProject(showSchema(memberSchema)))
 	router.Get(memberListSchemaPath, h.withProject(showSchema(memberListSchema)))
 	router.Get(importInfoPath, h.withProject(h.showImportInfo))
+	registerGoneTasks(router, h)
 	resource := Path + "/images/{imageID}"
 	router.Get(resource, h.withProject(h.showImage))
 	router.Patch(resource, h.withProject(h.updateImage))
@@ -54,6 +57,7 @@ func Register(
 	router.Put(resource+"/file", h.withProject(h.uploadImage))
 	router.Put(resource+"/stage", h.withProject(h.stageImage))
 	router.Post(resource+"/import", h.withProject(h.importImage))
+	router.Get(resource+"/tasks", h.withProject(rejectBody(h.listImageTasks)))
 	router.Post(resource+"/actions/deactivate", h.withProject(h.deactivateImage))
 	router.Post(resource+"/actions/reactivate", h.withProject(h.reactivateImage))
 	router.Put(resource+"/tags/{tag}", h.withProject(h.addTag))

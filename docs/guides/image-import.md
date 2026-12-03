@@ -108,17 +108,18 @@ SandStack enables only `glance-direct`. The `web-download`, `copy-image`,
 and `glance-download` methods return the unknown-method `400`, as Glance
 does when they are absent from `enabled_import_methods`. The import
 detail endpoint `/v2/info/import/detail`, import plugins, multiple
-stores, import task records, and the `os_glance_import_task` lock are not
-implemented. Errors are plain text. See the [Glance import methods
-option] and [Glance import routes].
+stores, and the `os_glance_import_task` lock are not implemented. Each
+successful import records a task; see [Glance tasks](image-tasks.md).
+Errors are plain text. See the [Glance import methods option] and [Glance
+import routes].
 
 ## API version
 
 Glance advertises interoperable import from Image API v2.6. The SandStack
 version document still lists only `v2.0` as `CURRENT`, because a v2.6
 document would also claim the earlier v2 releases, and Glance's v2 router
-serves resources such as metadata definitions and tasks that SandStack
-does not implement. The import routes work without a matching version.
+serves resources such as metadata definitions that SandStack does not
+implement. The import routes work without a matching version.
 Gophercloud does not negotiate the Image API version, but a client that
 gates import on v2.6 discovery does not find import here. See the [Glance
 versions document], the [Glance version history], and the [Glance v2

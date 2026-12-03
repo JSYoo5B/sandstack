@@ -106,7 +106,17 @@ func (h handler) importImage(w http.ResponseWriter, r *http.Request, projectID s
 		http.Error(w, "All_stores_must_succeed can only be set with enabled_backends "+request.uri, http.StatusBadRequest)
 		return
 	}
-	if err := h.service.Import(projectID, imageID); err != nil {
+	userID, err := h.userForToken(r.Header.Get("X-Auth-Token"))
+	if err != nil {
+		writeUnauthorized(w)
+		return
+	}
+	caller := app.ImportCaller{
+		UserID:    userID,
+		RequestID: w.Header().Get("X-Openstack-Request-Id"),
+		Request:   request.body,
+	}
+	if err := h.service.Import(projectID, imageID, caller); err != nil {
 		writeImportError(w, imageID, err)
 		return
 	}
@@ -114,6 +124,7 @@ func (h handler) importImage(w http.ResponseWriter, r *http.Request, projectID s
 }
 
 type importRequest struct {
+	body                 map[string]any
 	uri                  string
 	allStoresMustSucceed bool
 }
@@ -146,7 +157,7 @@ func parseImportRequest(data []byte) (importRequest, error) {
 	if !slices.Contains(app.ImportMethods(), nameText) {
 		return importRequest{}, fmt.Errorf("Unknown import method name '%s'.", pythonString(name))
 	}
-	request := importRequest{uri: "None", allStoresMustSucceed: true}
+	request := importRequest{body: fields, uri: "None", allStoresMustSucceed: true}
 	if value, ok := fields["all_stores_must_succeed"]; ok {
 		flag, isBool := value.(bool)
 		if !isBool {

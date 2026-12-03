@@ -72,6 +72,11 @@ For an image created without formats,
 
 See [Image import in the Glance sandbox](image-import.md).
 
+### Read the tasks of an imported image
+
+See [Glance tasks in the image sandbox](image-tasks.md). The public Tasks
+API returns `410`.
+
 ### Delete an image
 
 Use `images.Delete` on an image owned by the fixture project. It sends

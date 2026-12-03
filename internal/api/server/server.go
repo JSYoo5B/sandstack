@@ -181,7 +181,10 @@ func New(config Config) (http.Handler, error) {
 		identityService.ProjectForToken, identityService.UserForToken, endpointURL, openstackRequestID,
 	)
 	apinetwork.Register(services, networkService, identityService.ProjectForToken, endpointURL, openstackRequestID)
-	apiimage.Register(services, imageService, identityService.ProjectForToken, endpointURL, openstackRequestID)
+	apiimage.Register(
+		services, imageService, identityService.ProjectForToken, identityService.UserForToken,
+		endpointURL, openstackRequestID,
+	)
 	apivolume.Register(
 		services, volumeService, identityService.ProjectForToken, identityService.UserForToken,
 		endpointURL, openstackRequestID,

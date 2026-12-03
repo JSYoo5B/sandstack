@@ -30,6 +30,7 @@ type Service struct {
 	payloads            map[string]string
 	staged              map[string]string
 	members             map[string]map[string]domain.Member
+	tasks               map[string]domain.ImportTask
 	now                 func() time.Time
 	seedData            string
 	newID               func() string
@@ -247,6 +248,7 @@ func (s *Service) Reset() {
 	s.staged = make(map[string]string)
 	s.deletedIDs = make(map[string]struct{})
 	s.members = make(map[string]map[string]domain.Member)
+	s.tasks = make(map[string]domain.ImportTask)
 	s.downloadUnavailable = false
 	s.unavailableDetails = make(map[string]struct{})
 	s.unavailableLists = make(map[string]struct{})

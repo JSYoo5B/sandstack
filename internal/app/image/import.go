@@ -60,8 +60,8 @@ func (s *Service) Stage(projectID, imageID, data string) error {
 	return nil
 }
 
-// Import activates a staged image with its staged payload.
-func (s *Service) Import(projectID, imageID string) error {
+// Import activates a staged image with its staged payload and records the finished task.
+func (s *Service) Import(projectID, imageID string, caller ImportCaller) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	image, err := s.checkImport(projectID, imageID)
@@ -81,6 +81,7 @@ func (s *Service) Import(projectID, imageID string) error {
 	s.images[imageID] = image
 	s.payloads[imageID] = data
 	delete(s.staged, imageID)
+	s.recordImportTask(projectID, imageID, caller)
 	return nil
 }
 
