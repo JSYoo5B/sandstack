@@ -13,9 +13,9 @@ ascending for equal creation times. Their existing fields and extended
 detail attributes remain unchanged. The omitted sort still selects the
 [newest-first default](volume-snapshots.md#filter-and-page-through-the-detailed-snapshot-list).
 Explicit ID and descending creation orders retain their current behavior.
-Creation-time sorting is supported at the advertised Cinder3.0 boundary.
-Snapshot name sorting remains unsupported; see
-[oldest backup selection](volume-backup-oldest.md) for the separate
+Creation-time sorting is supported from Cinder 3.0. Snapshot name sorting
+needs 3.30; see [sorting and offsets](volume-list-filters.md#sorting-and-offsets).
+See [oldest backup selection](volume-backup-oldest.md) for the separate
 backup restore flow.
 
 A marker anchors the full creation-time/ID tuple independently of current

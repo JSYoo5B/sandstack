@@ -9,8 +9,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	apivolume "github.com/JSYoo5B/sandstack/internal/api/volume"
 )
 
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volume_metadata.py#L51-L73
@@ -18,7 +16,7 @@ import (
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/microversions.py#L70
 // https://github.com/Pylons/webob/blob/1.8.11/src/webob/etag.py#L17-L113
 func TestVolumeMetadataETagWire(t *testing.T) {
-	instance := startServerWithVolumeMaxVersion(t, apivolume.Version{Major: 3, Minor: 44})
+	instance := startServer(t, "")
 	provider := authenticate(t, instance)
 	volumes := volumePath + "/" + volumeProjectID(t, provider) + "/volumes"
 	collection := volumes + "/" + fixtureVolumeID + "/metadata"
@@ -194,7 +192,7 @@ func TestVolumeMetadataETagWire(t *testing.T) {
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/policies/volumes.py#L159-L169
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/microversions.py#L86
 func TestVolumeForcedDeleteWire(t *testing.T) {
-	instance := startServerWithVolumeMaxVersion(t, apivolume.Version{Major: 3, Minor: 44})
+	instance := startServer(t, "")
 	provider := authenticate(t, instance)
 	volumes := volumePath + "/" + volumeProjectID(t, provider) + "/volumes"
 	fixture := volumes + "/" + fixtureVolumeID
@@ -295,7 +293,7 @@ func TestVolumeForcedDeleteWire(t *testing.T) {
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volumes.py#L513
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/microversions.py#L66
 func TestVolumeGroupFieldByMicroversionWire(t *testing.T) {
-	instance := startServerWithVolumeMaxVersion(t, apivolume.Version{Major: 3, Minor: 44})
+	instance := startServer(t, "")
 	provider := authenticate(t, instance)
 	volumes := volumePath + "/" + volumeProjectID(t, provider) + "/volumes"
 

@@ -9,8 +9,6 @@ import (
 	"github.com/gophercloud/gophercloud/v2/openstack/blockstorage/v3/backups"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	apivolume "github.com/JSYoo5B/sandstack/internal/api/volume"
 )
 
 type backupUpdateEnvelope backups.UpdateOpts
@@ -24,7 +22,7 @@ func (opts backupUpdateEnvelope) ToBackupUpdateMap() (map[string]any, error) {
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/schemas/backups.py#L59-L78
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/views/backups.py#L24-L40
 func TestGophercloudUpdatesBackupAndKeepsMetadata(t *testing.T) {
-	instance := startServerWithVolumeMaxVersion(t, apivolume.Version{Major: 3, Minor: 44})
+	instance := startServer(t, "")
 	provider := authenticate(t, instance)
 	storage, err := openstack.NewBlockStorageV3(provider, gophercloud.EndpointOpts{
 		Region: "RegionOne", Availability: gophercloud.AvailabilityPublic,

@@ -7,8 +7,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	apivolume "github.com/JSYoo5B/sandstack/internal/api/volume"
 )
 
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/attachments.py#L52-L307
@@ -19,7 +17,7 @@ import (
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/openstack/wsgi.py#L852-L870
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/openstack/wsgi.py#L1000-L1010
 func TestCinderAttachmentsWire(t *testing.T) {
-	instance := startServerWithVolumeMaxVersion(t, apivolume.Version{Major: 3, Minor: 44})
+	instance := startServer(t, "")
 	provider := authenticate(t, instance)
 	project := volumePath + "/" + volumeProjectID(t, provider)
 	collection := project + "/attachments"

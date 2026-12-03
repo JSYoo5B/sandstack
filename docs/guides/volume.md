@@ -65,17 +65,17 @@ From microversion 3.12, [summarize the project's volumes](volume-summary.md).
 
 ## Microversions
 
-SandStack implements Block Storage API microversion **3.0** and negotiates
-it as Cinder does. Gophercloud sends the version from
+SandStack advertises Block Storage API microversions **3.0** to **3.44**
+and negotiates them as Cinder does. Gophercloud sends the version from
 `ServiceClient.Microversion` in `OpenStack-API-Version: volume X.Y`. A
 request without that header is served at 3.0, and `volume latest` selects
-the maximum. Cinder reads the first comma-separated entry that contains
+3.44. Cinder reads the first comma-separated entry that contains
 `volume` and ignores the legacy `X-OpenStack-Volume-API-Version` header.
 
 | Request header | Status | Fault message |
 | --- | --- | --- |
-| Absent, `volume 3.0`, or `volume latest` | Normal | None |
-| `volume X.Y` outside 3.0 to the maximum | `406` `computeFault` | `Version X.Y is not supported by the API. Minimum is 3.0 and maximum is 3.0.` |
+| Absent, `volume 3.0` to `volume 3.44`, or `volume latest` | Normal | None |
+| `volume X.Y` outside 3.0 to 3.44 | `406` `computeFault` | `Version X.Y is not supported by the API. Minimum is 3.0 and maximum is 3.44.` |
 | `volume` with a value that is not `MajorNum.MinorNum` | `400` `badRequest` | `API Version String ... is of invalid format. Must be of format MajorNum.MinorNum.` |
 | Present without a `volume` entry | `400` `badRequest` | WebOb's generic bad-request explanation |
 | A `volume` entry without exactly one version | `500` `computeFault` | WebOb's generic server-error explanation |
@@ -85,8 +85,7 @@ the negotiated version and `Vary: OpenStack-API-Version`. A `406` echoes
 the requested version in the same headers unless it contains `1.0` or
 `2.0`; the `400` and `500` negotiation faults carry neither header.
 Authentication and project scope are checked first, and the URL project
-comparison follows negotiation. SandStack does not serve the Block Storage
-version documents at `/volume/` or `/volume/v3/`.
+comparison follows negotiation.
 
 These rules follow Cinder `e44a02bac805e89eacaf0cf0c0837396c1d94f75`,
 verified as the latest upstream commit when added. See the [Cinder
@@ -96,15 +95,78 @@ faults], [Cinder negotiation faults], [Cinder version response headers],
 messages come from [WebOb 1.8.11 exceptions] and [WebOb 1.8.11 server
 errors].
 
-From 3.3, SandStack serves Cinder's [user messages](volume-messages.md) API with no messages.
+### Discover the microversion range
 
-From 3.27, manage [volume attachments](volume-attachments.md) through Cinder's attachments API.
+`GET /volume/` lists the Block Storage API versions without
+authentication and returns `300`. `GET /volume/v3/` returns `200` with
+the same body for any valid token, including an unscoped one, and `401`
+without one. Both paths also answer without the trailing slash and
+negotiate `OpenStack-API-Version` like the other operations. The body
+has one `versions` entry:
 
-From 3.11, SandStack serves Cinder's [generic volume groups](volume-groups.md) as a default deployment presents them.
+| Field | Value |
+| --- | --- |
+| `id` | `v3.0` |
+| `status` | `CURRENT` |
+| `version` | `3.44`, the advertised maximum |
+| `min_version` | `3.0` |
+| `updated` | `2023-08-31T00:00:00Z`, Cinder's constant at the baseline |
+| `links` | A `describedby` link to `https://docs.openstack.org/` and a `self` link to the `/volume/v3/` endpoint |
+| `media-types` | `application/json` with type `application/vnd.openstack.volume+json;version=3` |
 
-See [Volume changes by microversion](volume-microversion-changes.md) for `group_id`, metadata ETags, and forced deletion.
+The `self` link uses the configured public URL, or the request host
+otherwise, as the catalog does. The catalog endpoint
+`/volume/v3/{project_id}` is not a version document. In Gophercloud
+v2.15.0, pass `utils.BaseVersionedEndpoint(client.Endpoint)` as the
+`Endpoint` of a copy of the Block Storage client, then call
+`utils.GetSupportedMicroversions` or `utils.RequireMicroversion` on that
+copy. `utils.GetServiceVersions` reads the unversioned `/volume/`
+document. See the [Cinder version routes], [Cinder versions controller],
+[Cinder version view], and [Gophercloud version discovery].
 
-See [Admin-only Block Storage APIs](volume-admin-refusals.md) for the member refusals of the 3.7 to 3.32 operator APIs.
+### Changes by microversion
+
+Each microversion from 3.1 to 3.44 is served as described in its guide.
+Requests at a lower microversion keep the earlier behavior.
+
+| Microversion | Change | Guide |
+| --- | --- | --- |
+| 3.1 | Image upload `visibility` and `protected` | [Upload a volume to an image](volume-upload-image.md#visibility-and-protection-at-microversion-31) |
+| 3.2 | Strict `bootable` filter values | [Microversioned list filters](volume-list-filters.md#filter-values) |
+| 3.3, 3.5 | User messages API and its list parameters | [User messages](volume-messages.md) |
+| 3.7, 3.8 | Clusters and manageable resources, refused for members | [Admin-only Block Storage APIs](volume-admin-refusals.md) |
+| 3.9 | Backup name and description update | [Backup updates](volume-backup-updates.md#update-a-backup) |
+| 3.10 | `group_id` volume list filter | [Microversioned list filters](volume-list-filters.md#filters-before-api-331) |
+| 3.11 | Group types and group specs | [Generic volume groups](volume-groups.md#group-types-311) |
+| 3.12 | Volume summary | [Summarize project volumes](volume-summary.md) |
+| 3.13 | Groups and `group_id` in volume details | [Generic volume groups](volume-groups.md#groups-313), [Volume changes by microversion](volume-microversion-changes.md#group-field-in-volume-details) |
+| 3.14 | Group snapshots and `group_snapshot_id` in snapshot details | [Generic volume groups](volume-groups.md#group-snapshots-314), [Snapshot fields by microversion](volume-snapshots.md#snapshot-fields-by-microversion) |
+| 3.15 | Volume metadata ETags | [Volume changes by microversion](volume-microversion-changes.md#volume-metadata-etags) |
+| 3.19, 3.20 | Group snapshot and group status reset | [Generic volume groups](volume-groups.md) |
+| 3.22 | Snapshot `metadata` list filter | [Microversioned list filters](volume-list-filters.md#filters-before-api-331) |
+| 3.23 | Volume deletion with `force` | [Volume changes by microversion](volume-microversion-changes.md#forced-volume-deletion) |
+| 3.24 | Worker cleanup, refused for members | [Admin-only Block Storage APIs](volume-admin-refusals.md) |
+| 3.25 | Group views with `list_volume` | [Generic volume groups](volume-groups.md#volumes-in-a-group) |
+| 3.27 | Attachments API | [Volume attachments](volume-attachments.md) |
+| 3.29 | Group snapshot list filters, sorting, and paging | [Generic volume groups](volume-groups.md#list-queries) |
+| 3.30, 3.37 | Snapshot and backup sorting by name | [Microversioned list filters](volume-list-filters.md#sorting-and-offsets) |
+| 3.31 | Generic list filters | [Microversioned list filters](volume-list-filters.md#filters-from-api-331) |
+| 3.32 | Service log levels, refused for members | [Admin-only Block Storage APIs](volume-admin-refusals.md) |
+| 3.33 | Resource filter listing | [Microversioned list filters](volume-list-filters.md#list-the-configured-filters) |
+| 3.36 | Metadata in the volume summary | [Summarize project volumes](volume-summary.md) |
+| 3.38 | Group replication actions | [Generic volume groups](volume-groups.md) |
+| 3.39 | Limits `project_id`, ignored for members | [Block Storage limits](volume-limits.md) |
+| 3.40 | Revert a volume to its latest snapshot | [Revert a volume](volume-revert.md) |
+| 3.41 | `user_id` in snapshot details | [Snapshot fields by microversion](volume-snapshots.md#snapshot-fields-by-microversion) |
+| 3.42 | Extension of an in-use volume | [Extend an in-use volume](#extend-an-in-use-volume) |
+| 3.43 | Backup metadata | [Backup updates](volume-backup-updates.md#create-a-backup-with-metadata) |
+| 3.44 | Attachment completion | [Volume attachments](volume-attachments.md#complete-an-attachment) |
+
+Microversions 3.4, 3.6, 3.16 to 3.18, 3.21, 3.26, 3.28, 3.34, and 3.35
+change only APIs or fields that SandStack does not serve, that a project
+member cannot reach, or that need configuration a default deployment
+lacks. A request at those microversions behaves as at the previous one.
+See the [Cinder microversion history].
 
 ## Discover the default volume type
 
@@ -502,9 +564,7 @@ restores `in-use`. SandStack does not send the Nova
 `volume-extended` event that Cinder sends to attached servers, and the
 server is unchanged.
 
-SandStack advertises microversion 3.0, so this behavior is reachable once
-the advertised maximum includes 3.42. Until then a `volume 3.42` request
-returns `406`, as described in [Microversions](#microversions). This
+Select 3.42 or later as described in [Microversions](#microversions). This
 behavior follows Cinder `e44a02bac805e89eacaf0cf0c0837396c1d94f75`. See
 the [Cinder 3.42 extend action], [Cinder attached extension], and
 [Cinder extension completion].
@@ -593,8 +653,7 @@ reads, deletion, faults, and reset through Gophercloud. The extension
 tests check `extending` with the original size, both completion outcomes,
 and recovery after a failed extension. `go test ./internal/app/volume -run
 'InUseExtension|FailedInUseExtension' -count=1` and `go test
-./internal/api/server -run InUseVolume -count=1` raise the advertised
-maximum to 3.44 in the test server and check the in-use extension through
+./internal/api/server -run InUseVolume -count=1` check the in-use extension through
 Gophercloud at 3.41 and 3.42 and over raw HTTP: the `400` below 3.42, the
 unchanged size check, `extending` with the attachment kept, the return to
 `in-use`, the failed outcome, the refused deletion, and clearing to
@@ -663,11 +722,16 @@ and earlier list results unchanged. These checks follow Cinder
 upstream commit when added. They run against SandStack without a
 reference OpenStack deployment.
 
-Microversion tests parse and negotiate header values against a raised
-test maximum, check `OpenStack-API-Version`, `Vary`, and fault bodies over
-raw HTTP, and list volumes through Gophercloud with no microversion,
-`3.0`, and `latest`. These are source-backed checks against SandStack;
-no reference OpenStack deployment was run.
+Microversion tests parse and negotiate header values up to 3.44, check
+`OpenStack-API-Version`, `Vary`, and fault bodies over raw HTTP, and list
+volumes through Gophercloud with no microversion, `3.0`, `3.44`, and
+`latest`. Version discovery tests compare both version documents over
+raw HTTP, check authentication and negotiation on them, and read the
+3.0 to 3.44 range through Gophercloud's `utils.GetSupportedMicroversions`,
+`utils.RequireMicroversion`, and `utils.GetServiceVersions`. These are
+source-backed checks against SandStack at Cinder
+`e44a02bac805e89eacaf0cf0c0837396c1d94f75`; no reference OpenStack
+deployment was run.
 
 Action-path regressions exercise the shared encoded-ID lookup through
 typed SDK actions and raw HTTP for all supported volume actions. They
@@ -684,6 +748,11 @@ OpenStack deployment.
 [Cinder version response headers]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/openstack/wsgi.py#L959-L964
 [Cinder fault version headers]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/openstack/wsgi.py#L1346-L1377
 [Cinder negotiation faults]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/openstack/wsgi.py#L821-L830
+[Cinder version routes]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/etc/cinder/api-paste.ini#L5-L17
+[Cinder versions controller]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/versions.py#L35-L92
+[Cinder version view]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/views/versions.py#L50-L81
+[Cinder microversion history]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/openstack/rest_api_version_history.rst
+[Gophercloud version discovery]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/utils/discovery.go
 [Cinder fault wrapper]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/middleware/fault.py#L45-L79
 [WebOb 1.8.11 exceptions]: https://github.com/Pylons/webob/blob/ebf7054032ae2fb93c51c5fd3fc0adb24cc29af3/src/webob/exc.py#L658-L675
 [WebOb 1.8.11 server errors]: https://github.com/Pylons/webob/blob/ebf7054032ae2fb93c51c5fd3fc0adb24cc29af3/src/webob/exc.py#L1040-L1056

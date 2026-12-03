@@ -10,8 +10,6 @@ import (
 	"github.com/gophercloud/gophercloud/v2/openstack/blockstorage/v3/volumes"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	apivolume "github.com/JSYoo5B/sandstack/internal/api/volume"
 )
 
 func revertVolume(t *testing.T, client *gophercloud.ServiceClient, volumeID, snapshotID string) error {
@@ -38,7 +36,7 @@ func createAvailableSnapshot(
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/manager.py#L1158-L1244
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/api.py#L3947-L3961
 func TestGophercloudRevertsVolumeToLatestSnapshot(t *testing.T) {
-	instance := startServerWithVolumeMaxVersion(t, apivolume.Version{Major: 3, Minor: 44})
+	instance := startServer(t, "")
 	provider := authenticate(t, instance)
 	storage, err := openstack.NewBlockStorageV3(provider, gophercloud.EndpointOpts{
 		Region: "RegionOne", Availability: gophercloud.AvailabilityPublic,
@@ -86,7 +84,7 @@ func TestGophercloudRevertsVolumeToLatestSnapshot(t *testing.T) {
 
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L390-L415
 func TestGophercloudRevertToPendingSnapshotLeavesVolumeReverting(t *testing.T) {
-	instance := startServerWithVolumeMaxVersion(t, apivolume.Version{Major: 3, Minor: 44})
+	instance := startServer(t, "")
 	provider := authenticate(t, instance)
 	storage, err := openstack.NewBlockStorageV3(provider, gophercloud.EndpointOpts{
 		Region: "RegionOne", Availability: gophercloud.AvailabilityPublic,

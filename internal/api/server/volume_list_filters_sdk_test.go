@@ -11,8 +11,6 @@ import (
 	"github.com/gophercloud/gophercloud/v2/openstack/blockstorage/v3/volumes"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	apivolume "github.com/JSYoo5B/sandstack/internal/api/volume"
 )
 
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volumes.py#L154-L189
@@ -20,7 +18,7 @@ import (
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/backups.py#L109-L111
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/common.py#L455-L526
 func TestGophercloudListsFilterAndSortByMicroversion(t *testing.T) {
-	instance := startServerWithVolumeMaxVersion(t, apivolume.Version{Major: 3, Minor: 44})
+	instance := startServer(t, "")
 	provider := authenticate(t, instance)
 	storage, err := openstack.NewBlockStorageV3(provider, gophercloud.EndpointOpts{
 		Region: "RegionOne", Availability: gophercloud.AvailabilityPublic,

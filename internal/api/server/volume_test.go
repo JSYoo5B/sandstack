@@ -97,7 +97,7 @@ func TestVolumeWire(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, status, "%s", body)
 	status, _, body = request(t, instance, http.MethodGet, detail, "", map[string]string{
 		"X-Auth-Token":          provider.Token(),
-		"OpenStack-API-Version": "volume 3.4",
+		"OpenStack-API-Version": "volume 3.45",
 	})
 	assert.Equal(t, http.StatusNotAcceptable, status, "%s", body)
 }

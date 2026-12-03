@@ -7,8 +7,7 @@ sandbox](volume.md). `GET /volumes/summary` returns the number of volumes
 in the token's project and their total size. It exists from Block Storage
 microversion 3.12, and from 3.36 the response also lists the distinct
 metadata values of those volumes. Both microversions are served only when
-the request selects them within the [advertised
-maximum](volume.md#microversions). See the [Cinder summary controller]
+the request [selects them](volume.md#microversions). See the [Cinder summary controller]
 and the [Cinder microversion history].
 
 Gophercloud v2.15.0 has no summary helper in

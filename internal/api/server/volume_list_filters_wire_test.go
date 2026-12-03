@@ -9,8 +9,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	apivolume "github.com/JSYoo5B/sandstack/internal/api/volume"
 )
 
 type listFilterWire struct {
@@ -21,7 +19,7 @@ type listFilterWire struct {
 }
 
 func newListFilterWire(t *testing.T) listFilterWire {
-	instance := startServerWithVolumeMaxVersion(t, apivolume.Version{Major: 3, Minor: 44})
+	instance := startServer(t, "")
 	provider := authenticate(t, instance)
 	return listFilterWire{t: t, instance: instance, token: provider.Token(), project: volumeProjectID(t, provider)}
 }

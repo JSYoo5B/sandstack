@@ -123,7 +123,7 @@ func TestCinderSnapshotTransientDetailWireAndControls(t *testing.T) {
 		map[string]string{"X-Auth-Token": unscoped.Token()})
 	assert.Equal(t, http.StatusForbidden, status, "%s", body)
 	status, _, body = request(t, instance, http.MethodGet, detail, "", map[string]string{
-		"X-Auth-Token": provider.Token(), "OpenStack-API-Version": "volume 3.4",
+		"X-Auth-Token": provider.Token(), "OpenStack-API-Version": "volume 3.45",
 	})
 	assert.Equal(t, http.StatusNotAcceptable, status, "%s", body)
 

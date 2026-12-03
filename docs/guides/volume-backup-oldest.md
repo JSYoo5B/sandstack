@@ -10,8 +10,10 @@ sized available target, then finish restore using the existing control.
 Summary responses retain only ID, name and links; detailed responses
 retain their existing full fields. Omitted sorting keeps the newest-first
 default, and explicit descending creation or ascending ID sorting remain
-available. Name sorting, multiple keys and offset remain unsupported in
-this backup-list subset at the advertised Cinder3.0 boundary.
+available. Multiple sort keys remain unsupported in this backup-list
+subset. Name sorting needs 3.37; see [sorting and
+offsets](volume-list-filters.md#sorting-and-offsets) for name order and
+offsets.
 
 A marker uses the complete creation-time/ID tuple independently of current
 filters, but must identify an owned backup. Unknown and foreign markers

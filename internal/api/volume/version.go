@@ -19,7 +19,7 @@ var minVersion = Version{Major: 3, Minor: 0}
 
 // MaxVersion is the highest Block Storage microversion SandStack implements
 // and advertises.
-var MaxVersion = Version{Major: 3, Minor: 0}
+var MaxVersion = Version{Major: 3, Minor: 44}
 
 const (
 	versionHeader  = "OpenStack-API-Version"

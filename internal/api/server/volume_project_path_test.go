@@ -89,7 +89,7 @@ func TestEncodedVolumeProjectGatePreservesOrderingAndTenantIsolation(t *testing.
 		{"missing token before version and project", wrong, "", "volume malformed", 401, ""},
 		{"invalid token before project", wrong, "invalid", "volume 3.0", 401, ""},
 		{"unscoped before version and project", wrong, unscoped.Token(), "volume 3.1", 403, "A project-scoped token is required."},
-		{"version before project mismatch", wrong, provider.Token(), "volume 3.1", 406, "Version 3.1 is not supported by the API. Minimum is 3.0 and maximum is 3.0."},
+		{"version before project mismatch", wrong, provider.Token(), "volume 3.45", 406, "Version 3.45 is not supported by the API. Minimum is 3.0 and maximum is 3.44."},
 		{"malformed version before project mismatch", wrong, provider.Token(), "volume malformed", 400, "API Version String malformed is of invalid format. Must be of format MajorNum.MinorNum."},
 		{"wrong project", wrong, provider.Token(), "volume 3.0", 400, "The URL project does not match the token's project."},
 		{"double encoded project", volumePath + "/" + strings.Replace(encodedProject, "%", "%25", 1) + "/volumes/" + fixtureVolumeID, provider.Token(), "volume 3.0", 400, "The URL project does not match the token's project."},

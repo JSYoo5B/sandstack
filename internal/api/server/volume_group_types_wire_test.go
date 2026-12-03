@@ -8,8 +8,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	apivolume "github.com/JSYoo5B/sandstack/internal/api/volume"
 )
 
 const groupGenericNotFound = `{"itemNotFound":{"code":404,"message":"The resource could not be found."}}`
@@ -21,7 +19,7 @@ type groupWire struct {
 
 func newGroupWire(t *testing.T) groupWire {
 	t.Helper()
-	instance := startServerWithVolumeMaxVersion(t, apivolume.Version{Major: 3, Minor: 44})
+	instance := startServer(t, "")
 	provider := authenticate(t, instance)
 	project := volumePath + "/" + volumeProjectID(t, provider)
 	return groupWire{

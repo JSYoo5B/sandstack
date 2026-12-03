@@ -176,7 +176,7 @@ func TestVolumeListFailureControlsRespectValidationCancellationAndReset(t *testi
 		value  string
 		status int
 	}{
-		{"volume not-a-version", http.StatusBadRequest}, {"volume 3.1", http.StatusNotAcceptable},
+		{"volume not-a-version", http.StatusBadRequest}, {"volume 3.45", http.StatusNotAcceptable},
 	} {
 		status, _, body := request(t, instance, http.MethodGet, listPath, "", map[string]string{
 			"X-Auth-Token": second.Token(), "OpenStack-API-Version": version.value,

@@ -11,8 +11,6 @@ import (
 	"github.com/gophercloud/gophercloud/v2/openstack/image/v2/images"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	apivolume "github.com/JSYoo5B/sandstack/internal/api/volume"
 )
 
 const uploadPublicRefusal = `{"forbidden":{"code":403,"message":` +
@@ -23,7 +21,7 @@ const uploadPublicRefusal = `{"forbidden":{"code":403,"message":` +
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/policies/volume_actions.py#L197-L207
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L1534-L1549
 func TestGophercloudUploadsVolumeImageWithVisibilityAtMicroversion31(t *testing.T) {
-	instance := startServerWithVolumeMaxVersion(t, apivolume.Version{Major: 3, Minor: 44})
+	instance := startServer(t, "")
 	provider := authenticate(t, instance)
 	endpoint := gophercloud.EndpointOpts{Region: "RegionOne", Availability: gophercloud.AvailabilityPublic}
 	storage, err := openstack.NewBlockStorageV3(provider, endpoint)
@@ -77,7 +75,7 @@ func TestGophercloudUploadsVolumeImageWithVisibilityAtMicroversion31(t *testing.
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/openstack/wsgi.py#L599-L600
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L1495-L1506
 func TestCinderVolumeUploadImageVisibilityWire(t *testing.T) {
-	instance := startServerWithVolumeMaxVersion(t, apivolume.Version{Major: 3, Minor: 44})
+	instance := startServer(t, "")
 	provider := authenticate(t, instance)
 	collection := volumePath + "/" + volumeProjectID(t, provider) + "/volumes"
 	action := collection + "/" + fixtureVolumeID + "/action"

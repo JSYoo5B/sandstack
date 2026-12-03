@@ -60,6 +60,7 @@ func Register(
 		maxVersion:      maxVersion,
 	}
 	for _, register := range []func(chi.Router){
+		h.registerVersionRoutes,
 		h.registerCatalogRoutes,
 		h.registerVolumeRoutes,
 		h.registerSnapshotRoutes,

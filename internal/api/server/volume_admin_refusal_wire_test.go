@@ -8,8 +8,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	apivolume "github.com/JSYoo5B/sandstack/internal/api/volume"
 )
 
 const (
@@ -39,7 +37,7 @@ func policyRefusal(rule string) string {
 
 func runAdminRefusalCases(t *testing.T, cases []adminRefusalCase) {
 	t.Helper()
-	instance := startServerWithVolumeMaxVersion(t, apivolume.Version{Major: 3, Minor: 44})
+	instance := startServer(t, "")
 	provider := authenticate(t, instance)
 	base := volumePath + "/" + volumeProjectID(t, provider)
 

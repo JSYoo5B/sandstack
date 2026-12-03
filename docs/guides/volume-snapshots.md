@@ -320,8 +320,7 @@ The detail view is used by the create (`202`), show, update, and
 detailed list responses. The basic `GET /snapshots` list keeps the
 summary fields at every microversion. Below 3.14, responses contain
 neither field, and below 3.41 they omit `user_id`. These fields appear
-only when the request selects a microversion within the
-[advertised maximum](volume.md#microversions).
+only when the request selects their [microversion](volume.md#microversions).
 
 In Gophercloud v2.15.0, set `ServiceClient.Microversion` and read
 `snapshots.Snapshot.UserID` from `snapshots.Create`, `snapshots.Get`,
@@ -408,9 +407,8 @@ field is present only at its microversion and that `group_snapshot_id`
 is `null`. Application tests cover the stored user for direct and
 Nova-created snapshots and after transfer acceptance. These checks
 follow Cinder `e44a02bac805e89eacaf0cf0c0837396c1d94f75`, verified as
-the latest upstream commit when added, and raise the advertised maximum
-in the test server. They run against SandStack without a reference
-OpenStack deployment.
+the latest upstream commit when added. They run against SandStack
+without a reference OpenStack deployment.
 
 [Cinder snapshot v3 view]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/views/snapshots.py#L23-L37
 [Cinder snapshot creation fields]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L1030-L1044

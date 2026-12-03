@@ -7,15 +7,13 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	apivolume "github.com/JSYoo5B/sandstack/internal/api/volume"
 )
 
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volumes.py#L223-L245
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/views/volumes.py#L51-L66
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/openstack/wsgi.py#L1000-L1010
 func TestVolumeSummaryByMicroversionWire(t *testing.T) {
-	instance := startServerWithVolumeMaxVersion(t, apivolume.Version{Major: 3, Minor: 44})
+	instance := startServer(t, "")
 	provider := authenticate(t, instance)
 	collection := volumePath + "/" + volumeProjectID(t, provider) + "/volumes"
 	auth := map[string]string{"X-Auth-Token": provider.Token(), "OpenStack-API-Version": "volume 3.44"}
@@ -81,7 +79,7 @@ func TestVolumeSummaryByMicroversionWire(t *testing.T) {
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/api_utils.py#L69-L84
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L688-L703
 func TestVolumeSummaryIgnoresQueryParametersWire(t *testing.T) {
-	instance := startServerWithVolumeMaxVersion(t, apivolume.Version{Major: 3, Minor: 44})
+	instance := startServer(t, "")
 	provider := authenticate(t, instance)
 	summary := volumePath + "/" + volumeProjectID(t, provider) + "/volumes/summary"
 	headers := map[string]string{"X-Auth-Token": provider.Token(), "OpenStack-API-Version": "volume 3.36"}
@@ -108,7 +106,7 @@ func TestVolumeSummaryIgnoresQueryParametersWire(t *testing.T) {
 
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/api.py#L2757-L2804
 func TestVolumeSummaryCoversOnlyTheTokenProjectWire(t *testing.T) {
-	instance := startServerWithVolumeMaxVersion(t, apivolume.Version{Major: 3, Minor: 44})
+	instance := startServer(t, "")
 	createControlFixture(t, instance, secondFixtureBody)
 	primary := authenticate(t, instance)
 	second := authenticateSecond(t, instance)
@@ -150,7 +148,7 @@ func TestVolumeSummaryCoversOnlyTheTokenProjectWire(t *testing.T) {
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/api.py#L2757-L2804
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/api.py#L2108-L2147
 func TestVolumeSummaryDropsDeletedVolumesWire(t *testing.T) {
-	instance := startServerWithVolumeMaxVersion(t, apivolume.Version{Major: 3, Minor: 44})
+	instance := startServer(t, "")
 	provider := authenticate(t, instance)
 	collection := volumePath + "/" + volumeProjectID(t, provider) + "/volumes"
 	headers := map[string]string{"X-Auth-Token": provider.Token(), "OpenStack-API-Version": "volume 3.36"}
@@ -181,7 +179,7 @@ func TestVolumeSummaryDropsDeletedVolumesWire(t *testing.T) {
 }
 
 func TestVolumeSummaryPathKeepsVolumeMethodsWire(t *testing.T) {
-	instance := startServerWithVolumeMaxVersion(t, apivolume.Version{Major: 3, Minor: 44})
+	instance := startServer(t, "")
 	provider := authenticate(t, instance)
 	summary := volumePath + "/" + volumeProjectID(t, provider) + "/volumes/summary"
 	headers := map[string]string{"X-Auth-Token": provider.Token(), "OpenStack-API-Version": "volume 3.12"}

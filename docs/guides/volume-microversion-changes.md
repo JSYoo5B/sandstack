@@ -2,8 +2,8 @@
 
 [Block Storage sandbox](volume.md)
 
-These behaviors apply when a request selects a microversion within the
-[advertised maximum](volume.md#microversions). Set
+These behaviors apply when a request selects their
+[microversion](volume.md#microversions). Set
 `ServiceClient.Microversion` in Gophercloud v2.15.0 or send
 `OpenStack-API-Version: volume X.Y` in a raw request. Lower
 microversions keep the 3.0 behavior described in the
@@ -106,9 +106,8 @@ own `volumes.DeleteOptsBuilder` whose `ToVolumeDeleteQuery` returns
 
 ## Verification
 
-Gophercloud tests set `ServiceClient.Microversion` against a test server
-whose advertised maximum is raised to 3.44. They read a metadata ETag at
-3.15, update a key with it, receive `412` for a replacement with the now
+Gophercloud tests set `ServiceClient.Microversion`. They read a metadata
+ETag at 3.15, update a key with it, receive `412` for a replacement with the now
 stale ETag, and compare the result through `volumes.Get`. They delete a
 completed volume with `force=false` at 3.23, receive `400` for `force` at
 3.22 and for an invalid value, and receive `403` for `force=true` while

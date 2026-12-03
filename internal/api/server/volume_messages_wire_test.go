@@ -6,8 +6,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	apivolume "github.com/JSYoo5B/sandstack/internal/api/volume"
 )
 
 const emptyMessageList = `{"messages":[]}`
@@ -17,7 +15,7 @@ const emptyMessageList = `{"messages":[]}`
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/openstack/wsgi.py#L1000-L1010
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/exception.py#L339-L340
 func TestVolumeMessagesByMicroversionWire(t *testing.T) {
-	instance := startServerWithVolumeMaxVersion(t, apivolume.Version{Major: 3, Minor: 44})
+	instance := startServer(t, "")
 	provider := authenticate(t, instance)
 	base := volumePath + "/" + volumeProjectID(t, provider) + "/messages"
 	const generic = `{"itemNotFound":{"code":404,"message":"The resource could not be found."}}`
@@ -66,7 +64,7 @@ func TestVolumeMessagesByMicroversionWire(t *testing.T) {
 }
 
 func TestVolumeMessageIDDecodedOnceWire(t *testing.T) {
-	instance := startServerWithVolumeMaxVersion(t, apivolume.Version{Major: 3, Minor: 44})
+	instance := startServer(t, "")
 	provider := authenticate(t, instance)
 	headers := map[string]string{"X-Auth-Token": provider.Token(), "OpenStack-API-Version": "volume 3.3"}
 	base := volumePath + "/" + volumeProjectID(t, provider) + "/messages"
@@ -90,7 +88,7 @@ func TestVolumeMessageIDDecodedOnceWire(t *testing.T) {
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/common/sqlalchemyutils.py#L118-L128
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/etc/cinder/resource_filters.json#L12-L13
 func TestVolumeMessageListQueryWire(t *testing.T) {
-	instance := startServerWithVolumeMaxVersion(t, apivolume.Version{Major: 3, Minor: 44})
+	instance := startServer(t, "")
 	provider := authenticate(t, instance)
 	base := volumePath + "/" + volumeProjectID(t, provider) + "/messages"
 	badRequest := func(message string) string {

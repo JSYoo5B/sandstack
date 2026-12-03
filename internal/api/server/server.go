@@ -35,10 +35,6 @@ import (
 
 // New assembles an independent in-memory sandbox with the primary fixture.
 func New(config Config) (http.Handler, error) {
-	return newSandbox(config, apivolume.MaxVersion)
-}
-
-func newSandbox(config Config, volumeMaxVersion apivolume.Version) (http.Handler, error) {
 	if err := config.validate(); err != nil {
 		return nil, err
 	}
@@ -179,7 +175,7 @@ func newSandbox(config Config, volumeMaxVersion apivolume.Version) (http.Handler
 	)
 	apivolume.Register(
 		services, volumeService, identityService.ProjectForToken, identityService.UserForToken,
-		endpointURL, openstackRequestID, volumeMaxVersion,
+		endpointURL, openstackRequestID, apivolume.MaxVersion,
 	)
 	registerControlRoutes(router, state, config.AdminToken,
 		func(r chi.Router) { registerIdentityControls(r, identityService, config.AdminToken) },

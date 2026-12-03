@@ -45,9 +45,7 @@ image is created. An unknown volume still returns `404` first. See the
 [Cinder 3.1 upload parameters], [Cinder 3.1 upload schema], [Cinder upload
 public policy], and [Cinder policy fault].
 
-SandStack advertises microversion 3.0, so these parameters are reachable
-once the advertised maximum includes 3.1. Until then a `volume 3.1` request
-returns `406`, as described in [Microversions](volume.md#microversions).
+Select 3.1 or later as described in [Microversions](volume.md#microversions).
 This behavior follows Cinder `e44a02bac805e89eacaf0cf0c0837396c1d94f75`.
 
 The response is `202` with an `os-volume_upload_image` object:
@@ -199,9 +197,8 @@ the `shared` image that project owns.
 checks that the requested visibility and protection reach the Glance
 image and that an unset visibility keeps `shared`. `go test
 ./internal/api/server -run 'UploadImageVisibilityWire|VisibilityAtMicroversion31'
--count=1` raises the advertised maximum to 3.44 in the test server. The
-Gophercloud test uploads with `Visibility` `community` and `Protected` at
-3.1, reads the image through Glance, checks the `private` default, and
+-count=1` covers the API. The Gophercloud test uploads with `Visibility`
+`community` and `Protected` at 3.1, reads the image through Glance, checks the `private` default, and
 checks the rejected public upload and the rejected 3.0 request. Raw HTTP
 checks the 3.0 schema rejections, the 3.1 schema rejections, the `404`
 before the `403` policy refusal, the `403` before the state check, the

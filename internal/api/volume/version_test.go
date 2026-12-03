@@ -129,7 +129,7 @@ func TestAcceptVersionEchoesOnlyNonLegacyRejectedVersions(t *testing.T) {
 		requested string
 		echoed    string
 	}{
-		{"volume 3.1", "volume 3.1"},
+		{"volume 3.45", "volume 3.45"},
 		{"volume 4.0", "volume 4.0"},
 		{"volume 2.0", ""},
 		{"volume 1.0", ""},

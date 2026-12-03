@@ -54,7 +54,7 @@ func TestVolumeRequestIDFactoryRunsAfterAuthenticationVersionAndProjectGuards(t 
 		{[]string{"unscoped-token"}, "", "project", http.StatusForbidden},
 		{[]string{"project-token", "project-token"}, "", "project", http.StatusUnauthorized},
 		{[]string{"project-token"}, "volume invalid", "project", http.StatusBadRequest},
-		{[]string{"project-token"}, "volume 3.2", "project", http.StatusNotAcceptable},
+		{[]string{"project-token"}, "volume 3.45", "project", http.StatusNotAcceptable},
 		{[]string{"project-token"}, "volume 3.0", "other", http.StatusBadRequest},
 	} {
 		request := httptest.NewRequest(http.MethodGet, Path+"/"+test.project+"/volumes/detail", nil)
