@@ -18,6 +18,7 @@ type metadataItemTarget struct {
 	notFound       error
 	keyPattern     *regexp.Regexp
 	strictEnvelope bool
+	conditional    bool
 	read           func(projectID, id string) (map[string]string, error)
 	merge          func(projectID, id string, values map[string]string) (map[string]string, error)
 	remove         func(projectID, id, key string) error
@@ -34,6 +35,7 @@ func volumeMetadataItems(service *app.Service) metadataItemTarget {
 		notFound:       app.ErrVolumeNotFound,
 		keyPattern:     cinderMetadataKey,
 		strictEnvelope: true,
+		conditional:    true,
 		read:           service.GetVolumeMetadata,
 		merge:          service.MergeVolumeMetadata,
 		remove:         service.DeleteVolumeMetadataKey,
@@ -84,9 +86,26 @@ func (t metadataItemTarget) update(w http.ResponseWriter, r *http.Request, proje
 		return
 	}
 	id, key := pathParam(r, t.param), pathParam(r, "key")
-	item, err := parseMetadataItemRequest(data, key, t.keyPattern, t.strictEnvelope)
+	item, err := parseMetadataItemRequest(data, t.keyPattern, t.strictEnvelope)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+		return
+	}
+	if t.conditional {
+		matched, err := metadataPreconditionHolds(r, func() (map[string]string, error) {
+			return t.read(projectID, id)
+		})
+		if err != nil {
+			t.write(w, id, key, nil, err)
+			return
+		}
+		if !matched {
+			writePreconditionFailed(w)
+			return
+		}
+	}
+	if _, ok := item[key]; !ok {
+		writeFault(w, http.StatusBadRequest, "badRequest", errMetadataItemMismatch.Error())
 		return
 	}
 	_, err = t.merge(projectID, id, item)
@@ -119,7 +138,6 @@ func (t metadataItemTarget) write(w http.ResponseWriter, id, key string, item ma
 
 func parseMetadataItemRequest(
 	data []byte,
-	key string,
 	keyPattern *regexp.Regexp,
 	strictEnvelope bool,
 ) (map[string]string, error) {
@@ -134,9 +152,6 @@ func parseMetadataItemRequest(
 	item, err := parseMetadataValues(raw, keyPattern)
 	if err != nil || len(item) != 1 {
 		return nil, errInvalidMetadataRequest
-	}
-	if _, ok := item[key]; !ok {
-		return nil, errMetadataItemMismatch
 	}
 	return item, nil
 }

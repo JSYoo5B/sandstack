@@ -84,12 +84,12 @@ func (h handler) registerVolumeRoutes(router chi.Router) {
 	router.Post(volumesPath, h.withProject(withoutQuery(h.createVolume)))
 	router.Get(volumePath, h.withProject(withoutQuery(h.showVolume)))
 	router.Put(volumePath, h.withProject(withoutQuery(h.updateVolume)))
-	router.Delete(volumePath, h.withProject(withoutQuery(h.deleteVolume)))
+	router.Delete(volumePath, h.withProject(h.deleteVolumeByVersion))
 	router.Post(volumePath+"/action", h.withProject(withoutQuery(h.volumeAction)))
 	metadata := volumePath + "/metadata"
 	router.Get(metadata, h.withProject(withoutQuery(h.showVolumeMetadata)))
-	router.Put(metadata, h.withProject(withoutQuery(changeVolumeMetadata(h.service.ReplaceVolumeMetadata))))
-	router.Post(metadata, h.withProject(withoutQuery(changeVolumeMetadata(h.service.MergeVolumeMetadata))))
+	router.Put(metadata, h.withProject(withoutQuery(h.changeVolumeMetadata(h.service.ReplaceVolumeMetadata, true))))
+	router.Post(metadata, h.withProject(withoutQuery(h.changeVolumeMetadata(h.service.MergeVolumeMetadata, false))))
 	h.registerMetadataItems(router, metadata, volumeMetadataItems(h.service))
 }
 
