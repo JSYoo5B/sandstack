@@ -100,6 +100,8 @@ From 3.3, SandStack serves Cinder's [user messages](volume-messages.md) API with
 
 See [Volume changes by microversion](volume-microversion-changes.md) for `group_id`, metadata ETags, and forced deletion.
 
+See [Admin-only Block Storage APIs](volume-admin-refusals.md) for the member refusals of the 3.7 to 3.32 operator APIs.
+
 ## Discover the default volume type
 
 See [Discover the default volume type](volume-discovery.md#discover-the-default-volume-type).
