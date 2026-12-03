@@ -22,6 +22,9 @@ const (
 	ActionRebuild         = "rebuild"
 	ActionAttachInterface = "attach_interface"
 	ActionDetachInterface = "detach_interface"
+	ActionShelve          = "shelve"
+	ActionShelveOffload   = "shelveOffload"
+	ActionUnshelve        = "unshelve"
 )
 
 // Action is a server action record keyed by the request that started it.

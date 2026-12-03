@@ -130,7 +130,7 @@ func (h handler) serverBody(r *http.Request, server appcompute.ServerDetail, pat
 	case domaincompute.StatusShutoff:
 		body.VMState = "stopped"
 		body.PowerState = powerShutdown
-	case domaincompute.StatusSuspended:
+	case domaincompute.StatusSuspended, domaincompute.StatusShelved, domaincompute.StatusShelvedOffloaded:
 		body.PowerState = powerShutdown
 	case domaincompute.StatusPaused:
 		body.PowerState = powerPaused

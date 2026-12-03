@@ -426,6 +426,10 @@ See [Attach and detach interfaces](compute-servers.md#attach-and-detach-interfac
 
 See [Resize servers in the Compute sandbox](compute-resize.md).
 
+## Shelve a server
+
+See [Shelve servers in the Compute sandbox](compute-shelve.md).
+
 ## Manage key pairs
 
 See [Key pairs in the Compute sandbox](compute-keypairs.md).

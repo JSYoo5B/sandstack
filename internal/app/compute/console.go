@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"strings"
 	"unicode/utf8"
+
+	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
 
 // FixtureConsoleOutput is the console log of the seeded server.
@@ -21,6 +23,9 @@ func (s *Service) ConsoleOutput(projectID, serverID string, length *int64) (stri
 	record, ok := s.find(projectID, serverID)
 	if !ok {
 		return "", ErrServerNotFound
+	}
+	if record.server.State == domain.StatusShelvedOffloaded {
+		return "", &NotReadyError{ServerID: record.server.ID}
 	}
 	output := record.console
 	if length != nil {

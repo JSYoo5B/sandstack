@@ -493,6 +493,9 @@ func (s *Servers) Delete(request ActionRequest, serverID string) error {
 	if record.server.PendingImageID != "" {
 		_ = s.images.Delete(projectID, record.server.PendingImageID)
 	}
+	if slices.Contains(shelvedStates, record.server.Status()) && record.server.ShelvedImageID != "" {
+		_ = s.images.Delete(projectID, record.server.ShelvedImageID)
+	}
 	bootVolume := record.server.BootVolume
 	for _, attachment := range s.volumes.ListAttachments(projectID, serverID) {
 		if bootVolume != nil && bootVolume.VolumeID == attachment.VolumeID {

@@ -28,9 +28,12 @@ func (h handler) showConsoleOutput(w http.ResponseWriter, r *http.Request, scope
 	}
 
 	output, err := h.service.ConsoleOutput(scope.projectID, pathParam(r, "serverID"), length)
+	var notReady *appcompute.NotReadyError
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
 		writeFault(w, http.StatusNotFound, "itemNotFound", "The server could not be found.")
+	case errors.As(err, &notReady):
+		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to read the console output.")
 	default:

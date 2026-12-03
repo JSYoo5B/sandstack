@@ -90,17 +90,7 @@ func (s *Servers) CreateImage(
 		return s.snapshotVolumeBacked(request, record, name, metadata, imageMeta)
 	}
 
-	properties := inheritedProperties(imageMeta.Properties)
-	properties["instance_uuid"] = server.ID
-	properties["user_id"] = request.UserID
-	properties["image_type"] = snapshotImageType
-	maps.Copy(properties, metadata)
-	image, err := s.images.CreateSnapshot(projectID, imagedomain.Image{
-		Name:       name,
-		MinDiskGiB: imageMeta.MinDiskGiB,
-		MinRAMMiB:  imageMeta.MinRAMMiB,
-		Properties: properties,
-	})
+	image, err := s.createSnapshotImage(request, *server, name, imageMeta, metadata)
 	if err != nil {
 		return "", err
 	}
@@ -113,6 +103,22 @@ func (s *Servers) CreateImage(
 	}
 	s.completeImage(server, image.ID, imageMeta.ContainerFormat)
 	return image.ID, nil
+}
+
+func (s *Servers) createSnapshotImage(
+	request ActionRequest, server domain.Server, name string, imageMeta domain.ImageMeta, metadata map[string]string,
+) (imagedomain.Image, error) {
+	properties := inheritedProperties(imageMeta.Properties)
+	properties["instance_uuid"] = server.ID
+	properties["user_id"] = request.UserID
+	properties["image_type"] = snapshotImageType
+	maps.Copy(properties, metadata)
+	return s.images.CreateSnapshot(request.ProjectID, imagedomain.Image{
+		Name:       name,
+		MinDiskGiB: imageMeta.MinDiskGiB,
+		MinRAMMiB:  imageMeta.MinRAMMiB,
+		Properties: properties,
+	})
 }
 
 func (s *Servers) FinishImage(serverID string, failed bool) error {

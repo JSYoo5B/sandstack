@@ -10,8 +10,8 @@ import (
 )
 
 const actionFault = "Expected a single os-start, os-stop, reboot, pause, unpause, suspend, resume, lock, unlock, " +
-	"createImage, rebuild, resize, confirmResize, revertResize, addSecurityGroup, removeSecurityGroup, " +
-	"or os-getConsoleOutput action."
+	"createImage, rebuild, resize, confirmResize, revertResize, shelve, shelveOffload, unshelve, " +
+	"addSecurityGroup, removeSecurityGroup, or os-getConsoleOutput action."
 
 func (h handler) changeServerPower(w http.ResponseWriter, r *http.Request, scope requestScope) {
 	data, ok := readRequestBody(w, r, "server action")
@@ -47,6 +47,13 @@ func (h handler) changeServerPower(w http.ResponseWriter, r *http.Request, scope
 	if _, ok := actions["revertResize"]; ok {
 		h.finishServerResize(w, r, scope, true)
 		return
+	}
+
+	for _, action := range []string{"shelve", "shelveOffload", "unshelve"} {
+		if _, ok := actions[action]; ok {
+			h.shelveServer(w, r, scope, action)
+			return
+		}
 	}
 
 	for _, action := range []string{"addSecurityGroup", "removeSecurityGroup"} {

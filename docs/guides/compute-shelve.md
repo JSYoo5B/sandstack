@@ -1,0 +1,172 @@
+# Shelve servers in the Compute sandbox
+
+[Compute sandbox](compute.md)
+
+Use Nova v2.1 `shelve` to release a server's host while keeping the
+server, its ports, and its volumes, then bring it back with `unshelve`.
+Start with a server from [Boot and delete servers](compute-servers.md).
+
+## Shelve a server
+
+Use `servers.Shelve` in Gophercloud v2.15.0. It sends
+`POST /servers/{server_id}/action` with `{"shelve":null}`. Nova v2.1
+accepts any value for `shelve` and returns `202` with an empty body. The
+action requires an `ACTIVE`, `SHUTOFF`, `PAUSED`, or `SUSPENDED` server
+with no task in progress, and records a `shelve`
+[server action](compute-actions.md). See the [Nova shelve handler], the
+[Nova shelve schema], the [Nova shelve API], and [Gophercloud shelve].
+
+For an image-backed server, Nova snapshots the root disk into a Glance
+image named `{server_name}-shelved`. The image follows the
+[snapshot](compute-snapshots.md) rules: it inherits the boot image
+properties, adds `image_type` `snapshot`, `instance_uuid`, and `user_id`,
+is private to the server's project, and becomes `active`. A
+volume-backed server creates no image. See the [Nova image creation] and
+the [Nova shelve on compute].
+
+Nova's default `shelved_offload_time` is `0`, so the compute service
+offloads the server as soon as the snapshot finishes. The server then
+reports `SHELVED_OFFLOADED` with `OS-EXT-STS:vm_state`
+`shelved_offloaded`, power state `4`, and no task state. It no longer
+holds a host, so an anti-affinity server group can place another member.
+`OS-EXT-AZ:availability_zone` keeps the zone of its last host. Ports stay
+on the server with their addresses; Nova clears only their host binding,
+which SandStack does not model. Volumes stay attached and `in-use`. See
+the [Nova offload option], the [Nova offload on compute], and the [Nova
+status mapping].
+
+### Rejected shelve requests
+
+| Condition | Status and message |
+| --- | --- |
+| Unknown server | `404` |
+| Locked server | `409` `Instance {server_id} is locked` |
+| Server in another state | `409` `Cannot 'shelve' instance {server_id} while it is in vm_state {state}` |
+| A task in progress, such as a held snapshot | `409` with `task_state {task}` |
+
+`{state}` is `building`, `error`, `resized`, or `shelved_offloaded`. A
+rejected request creates no image and records no action. See the [Nova
+lock check], the [Nova state check], and the [Nova state conflict].
+
+## Offload a shelved server
+
+`servers.ShelveOffload` sends `{"shelveOffload":null}`. Nova's default
+policy allows it only to administrators, and SandStack tokens carry the
+`member` role. An existing server returns `403` `Policy doesn't allow
+os_compute_api:os-shelve:shelve_offload to be performed.`, and an unknown
+server returns `404`. An administrator would see the state conflict
+instead, because a `SHELVED` server is offloaded at once. See the [Nova
+shelveOffload handler], the [Nova shelveOffload API], and the [Nova shelve
+policies].
+
+## Unshelve a server
+
+Use `servers.Unshelve` with `servers.UnshelveOpts{}`. It sends
+`{"unshelve":null}`. Nova v2.1 accepts any value for `unshelve`, and it
+ignores `availability_zone` because that field takes effect from
+microversion 2.77. The action returns `202` with an empty body and
+records an `unshelve` action. See the [Nova unshelve handler] and
+[Gophercloud unshelve].
+
+The server must be `SHELVED` or `SHELVED_OFFLOADED`. A locked server
+returns `409` `Instance {server_id} is locked`, and a server in another
+state returns `409` `Cannot 'unshelve' instance {server_id} while it is
+in vm_state {state}`. See the [Nova unshelve API].
+
+An accepted unshelve returns the server to `ACTIVE` with power state `1`,
+even if it was stopped before shelving. The `image` field keeps the
+original boot image, and Nova deletes the `-shelved` image. See the [Nova
+unshelve on compute].
+
+Nova's conductor can still fail after it accepts the request:
+
+| Condition | Result |
+| --- | --- |
+| The `-shelved` image no longer exists | `ERROR` with fault code `404` and `Unshelve attempted but the image {image_id} cannot be found.` |
+| Another member of the server's anti-affinity group holds the host | The server stays `SHELVED_OFFLOADED` |
+
+Both cases keep the `unshelve` action record. See the [Nova unshelve
+conductor] and the [Nova fault code].
+
+## Wait for the change
+
+SandStack shelves, offloads, and unshelves before it answers, as it does
+for [builds](compute-servers.md#wait-for-the-server). Wait with
+`servers.WaitForStatus` for `SHELVED_OFFLOADED` or `ACTIVE`. Nova moves
+through the `shelving`, `shelving_image_pending_upload`,
+`shelving_image_uploading`, `shelving_offloading`, `unshelving`, and
+`spawning` task states, and briefly through `SHELVED`. SandStack does not
+report these transient states. See [Gophercloud WaitForStatus].
+
+## Actions while shelved
+
+A `SHELVED_OFFLOADED` server accepts lock and unlock, rename, volume
+detachment, and deletion. `resize`, `createImage`, `rebuild`, another
+`shelve`, and interface changes return `409` with the `vm_state
+shelved_offloaded` message. `os-start`, `os-stop`, `reboot`, `pause`,
+`suspend`, `resume`, and metadata writes return `409`. `os-getConsoleOutput`
+returns `409` `Instance {server_id} is not ready` because the server has
+no host. Use `?status=SHELVED_OFFLOADED` to find shelved servers in lists.
+See the [Nova resize state check], the [Nova console host check], and the
+[Nova console conflict].
+
+Deleting a shelved server also deletes its `-shelved` image. See the
+[Nova shelved image cleanup].
+
+[Reset the sandbox](reset.md) removes created servers.
+
+## Omissions
+
+SandStack does not model compute hosts, port bindings, or the scheduler
+beyond anti-affinity, so a positive or negative `shelved_offload_time`,
+the `SHELVED` state, unshelve to a host or zone from microversions 2.77
+and 2.91, quota checks for unshelving, accelerators, vTPM, and shares are
+absent. Volume attachment to a `SHELVED_OFFLOADED` server, which Nova
+allows without a host connection, returns `409`.
+
+## Verification
+
+Run `go test ./internal/api/server -run 'Shelve' -count=1` and
+`go test ./internal/app/compute -run 'TestServersSuite/.*Shelve' -count=1`.
+The Gophercloud tests shelve an image-backed server, wait for
+`SHELVED_OFFLOADED`, check the power state, ports, `-shelved` image, and
+the `403` for `shelveOffload`, then unshelve and check that the image is
+gone and both actions are recorded. They also shelve a volume-backed
+server and check that no image is created and the root volume stays
+`in-use` until deletion. Raw HTTP checks the `404`, `403`, and `409`
+messages, the empty `202` responses, the detail fields, the status filter,
+the action records, the actions rejected while shelved, the ignored
+`availability_zone` at v2.1, and image deletion with the server. The
+application tests check state and lock order, the paused and stopped
+sources, the missing-image fault, and the anti-affinity conflict.
+
+These checks follow Nova `20e4cd8ba54b624cddadc720573483972b8ff528`,
+verified as the latest upstream commit when added. They run against
+SandStack without a reference OpenStack deployment.
+
+[Nova shelve handler]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/api/openstack/compute/shelve.py#L38-L66
+[Nova shelve schema]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/api/openstack/compute/schemas/shelve.py#L17-L44
+[Nova shelve API]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/api.py#L4566-L4607
+[Gophercloud shelve]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L1325-L1337
+[Nova image creation]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/utils.py#L1253-L1283
+[Nova shelve on compute]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/manager.py#L7239-L7297
+[Nova offload option]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/conf/compute.py#L1227-L1246
+[Nova offload on compute]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/manager.py#L7324-L7393
+[Nova status mapping]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/api/openstack/common.py#L105-L110
+[Nova lock check]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/api.py#L247-L253
+[Nova state check]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/api.py#L142-L180
+[Nova state conflict]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/api/openstack/common.py#L330-L346
+[Nova shelveOffload handler]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/api/openstack/compute/shelve.py#L68-L90
+[Nova shelveOffload API]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/api.py#L4609-L4627
+[Nova shelve policies]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/policies/shelve.py#L23-L68
+[Nova unshelve handler]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/api/openstack/compute/shelve.py#L92-L153
+[Gophercloud unshelve]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L1339-L1377
+[Nova unshelve API]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/api.py#L4729-L4837
+[Nova unshelve on compute]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/manager.py#L7435-L7543
+[Nova unshelve conductor]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/conductor/manager.py#L1033-L1172
+[Nova fault code]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/utils.py#L80-L99
+[Gophercloud WaitForStatus]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/util.go#L11-L30
+[Nova resize state check]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/api.py#L4308-L4310
+[Nova console host check]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/api.py#L5040-L5044
+[Nova console conflict]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/api/openstack/compute/console_output.py#L61-L62
+[Nova shelved image cleanup]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/api.py#L2545-L2563

@@ -67,6 +67,7 @@ A successful request records one of these actions:
 | [`rebuild`](compute-servers.md#rebuild-a-server) | `rebuild` |
 | [`resize`](compute-resize.md) | `resize` |
 | [`confirmResize` and `revertResize`](compute-resize.md#confirm-or-revert) | `confirmResize` and `revertResize` |
+| [`shelve` and `unshelve`](compute-shelve.md) | `shelve` and `unshelve` |
 | [Interface attachment create](compute-servers.md#attach-and-detach-interfaces) | `attach_interface` |
 | [Interface attachment delete](compute-servers.md#attach-and-detach-interfaces) | `detach_interface` |
 

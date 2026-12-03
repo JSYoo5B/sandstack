@@ -5,13 +5,15 @@ import "time"
 type Status string
 
 const (
-	StatusBuild     Status = "build"
-	StatusActive    Status = "active"
-	StatusError     Status = "error"
-	StatusShutoff   Status = "shutoff"
-	StatusPaused    Status = "paused"
-	StatusSuspended Status = "suspended"
-	StatusResized   Status = "verify_resize"
+	StatusBuild            Status = "build"
+	StatusActive           Status = "active"
+	StatusError            Status = "error"
+	StatusShutoff          Status = "shutoff"
+	StatusPaused           Status = "paused"
+	StatusSuspended        Status = "suspended"
+	StatusResized          Status = "verify_resize"
+	StatusShelved          Status = "shelved"
+	StatusShelvedOffloaded Status = "shelved_offloaded"
 )
 
 const TaskImageSnapshotPending = "image_snapshot_pending"
@@ -39,6 +41,7 @@ type Server struct {
 	Resize           *ResizeOrigin
 	Placed           bool
 	AvailabilityZone string
+	ShelvedImageID   string
 }
 
 // ResizeOrigin is the flavor and state a resized server returns to on revert.
