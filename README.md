@@ -63,6 +63,7 @@ covers provisioning, metadata, and errors, with separate
 [backup](docs/guides/volume-backups.md),
 [transfer](docs/guides/volume-transfers.md),
 [limits](docs/guides/volume-limits.md),
+[summary](docs/guides/volume-summary.md),
 [attach action](docs/guides/volume-attach-actions.md), and
 [image upload](docs/guides/volume-upload-image.md) guides.
 The [resource control guide](docs/guides/resource-controls.md) describes shared

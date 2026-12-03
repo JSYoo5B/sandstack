@@ -65,6 +65,7 @@ func Register(
 		h.registerSnapshotRoutes,
 		h.registerBackupRoutes,
 		h.registerTransferRoutes,
+		h.registerSummaryRoutes,
 	} {
 		register(router)
 	}

@@ -61,6 +61,7 @@ boots servers from and attaches its own volumes. See [Compute
 projects](compute.md#projects). Each project [reads its own limits and
 usage](volume-limits.md). SandStack reports Cinder's default quotas but
 does not enforce them.
+From microversion 3.12, [summarize the project's volumes](volume-summary.md).
 
 ## Microversions
 
