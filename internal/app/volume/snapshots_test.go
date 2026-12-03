@@ -24,12 +24,13 @@ func TestSnapshotCreationAndDeletionProtectSourceVolume(t *testing.T) {
 	assert.ErrorIs(t, err, app.ErrVolumeNotFound)
 
 	snapshot, err := service.CreateSnapshot(seed.ProjectID, seed.ID, app.SnapshotCreateOptions{
-		Name: "checkpoint", Description: "initial state",
+		UserID: "creator", Name: "checkpoint", Description: "initial state",
 	})
 	require.NoError(t, err)
 	assert.Equal(t, domain.Snapshot{
 		ID:          createdID,
 		ProjectID:   seed.ProjectID,
+		UserID:      "creator",
 		VolumeID:    seed.ID,
 		Name:        domain.NullableText{Value: "checkpoint", Valid: true},
 		Description: domain.NullableText{Value: "initial state", Valid: true},
@@ -162,4 +163,20 @@ func TestConcurrentSnapshotCreateAndSourceDeletePreserveOwnership(t *testing.T) 
 			assert.Empty(t, service.List(seed.ProjectID, app.ListFilter{}))
 		}
 	}
+}
+
+func TestServerSnapshotRecordsRequestingUser(t *testing.T) {
+	seed := domain.Volume{
+		ID: fixtureID, ProjectID: "project", UserID: "volume-owner", Size: 5, State: domain.StateInUse,
+		Description: domain.NullableText{Value: "root disk", Valid: true},
+	}
+	service := app.New(seed, func() time.Time { return time.Time{} }, func() string { return createdID })
+
+	snapshot, err := service.CreateServerSnapshot(seed.ProjectID, "nova-caller", seed.ID, "snapshot for image")
+
+	require.NoError(t, err)
+	assert.Equal(t, "nova-caller", snapshot.UserID)
+	stored, err := service.GetSnapshot(seed.ProjectID, snapshot.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "nova-caller", stored.UserID)
 }

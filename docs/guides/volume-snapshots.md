@@ -302,6 +302,33 @@ Gophercloud v2.15.0 has no helper for single metadata keys. Use
 `ServiceURL("snapshots", snapshotID, "metadata", key)` and `200` in
 `OkCodes` for `PUT` and `DELETE`.
 
+## Snapshot fields by microversion
+
+Requests at Block Storage microversion 3.14 or later receive
+`group_snapshot_id` in the snapshot detail view. SandStack has no group
+snapshots, so the value is always `null`. At 3.41 or later the detail
+view also contains `user_id`, the ID of the user whose token created the
+snapshot. Snapshots that Nova creates for a
+[volume-backed server image](compute-snapshots.md#volume-backed-servers) record the user who requested
+the image. Accepting a [volume transfer](volume-transfers.md) moves the
+volume's snapshots to the accepting user as well as the new project.
+See the [Cinder snapshot v3 view], [Cinder snapshot creation fields],
+and [Cinder transfer snapshot ownership].
+
+The detail view is used by the create (`202`), show, update, and
+detailed list responses. The basic `GET /snapshots` list keeps the
+summary fields at every microversion. Below 3.14, responses contain
+neither field, and below 3.41 they omit `user_id`. These fields appear
+only when the request selects a microversion within the
+[advertised maximum](volume.md#microversions).
+
+In Gophercloud v2.15.0, set `ServiceClient.Microversion` and read
+`snapshots.Snapshot.UserID` from `snapshots.Create`, `snapshots.Get`,
+`snapshots.Update`, or `snapshots.ListDetail`. The SDK decodes a `null`
+`group_snapshot_id` and an omitted one both as an empty
+`GroupSnapshotID`; use a raw request to tell them apart. See the
+[Gophercloud snapshot result].
+
 ## Verification
 
 Default-order SDK tests compare summary and detailed pages with reverse
@@ -370,6 +397,24 @@ state, and earlier list results unchanged. These checks follow Cinder
 upstream commit when added. They run against SandStack without a
 reference OpenStack deployment.
 
+Microversion field tests create, show, update, and list snapshots
+through Gophercloud at 3.0, 3.40, 3.41, and `latest` and compare the
+decoded `UserID` with the token's user. A Gophercloud test reads the
+snapshot behind a volume-backed Nova server image at 3.41. Raw HTTP
+checks compare the create, show, update, detailed list, and basic list
+bodies at 3.0, 3.13, 3.14, 3.40, 3.41, and `latest`, checking that each
+field is present only at its microversion and that `group_snapshot_id`
+is `null`. Application tests cover the stored user for direct and
+Nova-created snapshots and after transfer acceptance. These checks
+follow Cinder `e44a02bac805e89eacaf0cf0c0837396c1d94f75`, verified as
+the latest upstream commit when added, and raise the advertised maximum
+in the test server. They run against SandStack without a reference
+OpenStack deployment.
+
+[Cinder snapshot v3 view]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/views/snapshots.py#L23-L37
+[Cinder snapshot creation fields]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L1030-L1044
+[Cinder transfer snapshot ownership]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/api.py#L7018-L7034
+[Gophercloud snapshot result]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/snapshots/results.go#L12-L54
 [Cinder pagination parameters]: https://github.com/openstack/cinder/blob/60299d2ecc26cf864bb13a51f10cf3944fd549a0/cinder/api/common.py#L63-L116
 [URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
 [URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4

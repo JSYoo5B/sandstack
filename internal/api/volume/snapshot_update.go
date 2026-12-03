@@ -29,7 +29,7 @@ func (h handler) updateSnapshot(w http.ResponseWriter, r *http.Request, projectI
 	default:
 		// Cinder renders the update response without reloading the database timestamp.
 		snapshot.UpdatedAt = previousUpdatedAt
-		writeJSON(w, http.StatusOK, snapshotResponse{Snapshot: describeSnapshot(snapshot)})
+		writeJSON(w, http.StatusOK, snapshotResponse{Snapshot: describeSnapshotView(snapshot, volumeVersion(r))})
 	}
 }
 

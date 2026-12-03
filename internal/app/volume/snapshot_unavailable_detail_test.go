@@ -87,7 +87,7 @@ func TestSnapshotDetailFailureDoesNotAffectMetadataMutationsOrCloning(t *testing
 	created, err := service.CreateFromSnapshot(seed.ProjectID, seed.UserID, snapshot.ID, "clone", "", 0)
 	require.NoError(t, err)
 	require.NoError(t, service.CompleteCreation(created.ID))
-	_, err = service.CreateServerSnapshot(seed.ProjectID, seed.ID, "nova snapshot")
+	_, err = service.CreateServerSnapshot(seed.ProjectID, seed.UserID, seed.ID, "nova snapshot")
 	require.NoError(t, err)
 	current, err := service.GetSnapshot(seed.ProjectID, snapshot.ID)
 	require.NoError(t, err)

@@ -161,6 +161,7 @@ func (s *Service) AcceptTransfer(projectID, userID, transferID, authKey string) 
 	for id, snapshot := range s.snapshots {
 		if snapshot.VolumeID == volume.ID {
 			snapshot.ProjectID = projectID
+			snapshot.UserID = userID
 			snapshot.UpdatedAt = now
 			s.snapshots[id] = snapshot
 		}

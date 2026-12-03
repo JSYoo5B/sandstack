@@ -218,7 +218,10 @@ func (s *ServersSuite) TestCreateImageSnapshotsVolumeBackedServer() {
 	_, err = attachments.Attach(s.request("req-attach"), serverID, serverVolume, "")
 	s.Require().NoError(err)
 
-	imageID, err := s.servers.CreateImage(s.request("req-image"), serverID, "db-snap",
+	imageRequest := s.request("req-image")
+	imageRequest.UserID = "snapshot-requester"
+
+	imageID, err := s.servers.CreateImage(imageRequest, serverID, "db-snap",
 		map[string]string{"purpose": "backup"})
 
 	s.Require().NoError(err)
@@ -230,6 +233,8 @@ func (s *ServersSuite) TestCreateImageSnapshotsVolumeBackedServer() {
 	rootSnapshot, extraSnapshot := snapshots[rootID], snapshots[serverVolume]
 	s.Equal(volumedomain.NullableText{Value: "snapshot for db-snap", Valid: true}, rootSnapshot.Name)
 	s.Equal(volumedomain.StateCreating, rootSnapshot.State)
+	s.Equal("snapshot-requester", rootSnapshot.UserID)
+	s.Equal("snapshot-requester", extraSnapshot.UserID)
 	image, err := s.images.Get(serverProject, imageID)
 	s.Require().NoError(err)
 	s.Equal("active", image.Status())

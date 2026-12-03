@@ -22,14 +22,28 @@ type snapshotBody struct {
 	Metadata    map[string]string `json:"metadata"`
 }
 
-type snapshotDetailBody struct {
+type snapshotGroupFields struct {
+	GroupSnapshotID *string `json:"group_snapshot_id"`
+}
+
+type snapshotUserFields struct {
+	UserID *string `json:"user_id"`
+}
+
+type snapshotView struct {
 	snapshotBody
+	*snapshotGroupFields
+	*snapshotUserFields
+}
+
+type snapshotDetailBody struct {
+	snapshotView
 	ProjectID string `json:"os-extended-snapshot-attributes:project_id"`
 	Progress  string `json:"os-extended-snapshot-attributes:progress"`
 }
 
 type snapshotResponse struct {
-	Snapshot snapshotBody `json:"snapshot"`
+	Snapshot snapshotView `json:"snapshot"`
 }
 
 func describeSnapshot(snapshot domain.Snapshot) snapshotBody {
@@ -46,13 +60,26 @@ func describeSnapshot(snapshot domain.Snapshot) snapshotBody {
 	}
 }
 
-func describeSnapshotDetail(snapshot domain.Snapshot) snapshotDetailBody {
+func describeSnapshotView(snapshot domain.Snapshot, version Version) snapshotView {
+	view := snapshotView{snapshotBody: describeSnapshot(snapshot)}
+	if version.AtLeast(3, 14) {
+		view.snapshotGroupFields = &snapshotGroupFields{}
+	}
+	if version.AtLeast(3, 41) {
+		view.snapshotUserFields = &snapshotUserFields{UserID: describeNullableText(domain.NullableText{
+			Value: snapshot.UserID, Valid: snapshot.UserID != "",
+		})}
+	}
+	return view
+}
+
+func describeSnapshotDetail(snapshot domain.Snapshot, version Version) snapshotDetailBody {
 	progress := "0%"
 	if snapshot.State == domain.StateAvailable {
 		progress = "100%"
 	}
 	return snapshotDetailBody{
-		snapshotBody: describeSnapshot(snapshot),
+		snapshotView: describeSnapshotView(snapshot, version),
 		ProjectID:    snapshot.ProjectID,
 		Progress:     progress,
 	}
@@ -69,7 +96,13 @@ func (h handler) createSnapshot(w http.ResponseWriter, r *http.Request, projectI
 		return
 	}
 
+	userID, ok := h.requestUser(w, r)
+	if !ok {
+		return
+	}
+
 	snapshot, err := h.service.CreateSnapshot(projectID, params.volumeID, app.SnapshotCreateOptions{
+		UserID:      userID,
 		Name:        params.name,
 		Description: params.description,
 		Force:       params.force,
@@ -83,7 +116,7 @@ func (h handler) createSnapshot(w http.ResponseWriter, r *http.Request, projectI
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to create the snapshot.")
 	default:
-		writeJSON(w, http.StatusAccepted, snapshotResponse{Snapshot: describeSnapshot(snapshot)})
+		writeJSON(w, http.StatusAccepted, snapshotResponse{Snapshot: describeSnapshotView(snapshot, volumeVersion(r))})
 	}
 }
 
@@ -136,7 +169,7 @@ func (h handler) listSnapshots(detailed bool) projectHandler {
 			Links:     h.detailListLinks(r, query, path+"/detail", page.NextMarker),
 		}
 		for i, snapshot := range page.Snapshots {
-			response.Snapshots[i] = describeSnapshotDetail(snapshot)
+			response.Snapshots[i] = describeSnapshotDetail(snapshot, volumeVersion(r))
 		}
 		writeJSON(w, http.StatusOK, response)
 	}
@@ -154,7 +187,7 @@ func (h handler) showSnapshot(w http.ResponseWriter, r *http.Request, projectID 
 	default:
 		writeJSON(w, http.StatusOK, struct {
 			Snapshot snapshotDetailBody `json:"snapshot"`
-		}{Snapshot: describeSnapshotDetail(snapshot)})
+		}{Snapshot: describeSnapshotDetail(snapshot, volumeVersion(r))})
 	}
 }
 

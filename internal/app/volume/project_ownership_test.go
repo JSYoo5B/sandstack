@@ -104,10 +104,11 @@ func TestVolumeTypesAndZonesAreSharedByProjects(t *testing.T) {
 
 // https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/transfer/api.py#L235-L351
 // https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/db/api.py#L6996-L7061
+// https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/api.py#L7018-L7034
 func TestTransferAcceptMovesTheVolumeAndSnapshotsButNotBackups(t *testing.T) {
 	fixture := newOwnershipFixture()
 	service, seed := fixture.service, fixture.seed
-	snapshot, err := service.CreateSnapshot(seed.ProjectID, seed.ID, app.SnapshotCreateOptions{})
+	snapshot, err := service.CreateSnapshot(seed.ProjectID, seed.ID, app.SnapshotCreateOptions{UserID: seed.UserID})
 	require.NoError(t, err)
 	require.NoError(t, service.FinishSnapshotCreation(snapshot.ID, false))
 	backup, err := service.CreateBackup(seed.ProjectID, seed.ID, app.BackupCreateOptions{})
@@ -137,6 +138,7 @@ func TestTransferAcceptMovesTheVolumeAndSnapshotsButNotBackups(t *testing.T) {
 	assert.Equal(t, fixture.now, moved.UpdatedAt)
 	require.NoError(t, movedSnapshotErr)
 	assert.Equal(t, receiverProject, movedSnapshot.ProjectID)
+	assert.Equal(t, receiverUser, movedSnapshot.UserID)
 	assert.Equal(t, fixture.now, movedSnapshot.UpdatedAt)
 	assert.ErrorIs(t, donorVolumeErr, app.ErrVolumeNotFound)
 	assert.ErrorIs(t, donorSnapshotErr, app.ErrSnapshotNotFound)

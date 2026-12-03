@@ -17,6 +17,7 @@ var (
 )
 
 type SnapshotCreateOptions struct {
+	UserID      string
 	Name        string
 	Description string
 	Force       bool
@@ -44,6 +45,7 @@ func (s *Service) CreateSnapshot(
 	snapshot := domain.Snapshot{
 		ID:          id,
 		ProjectID:   projectID,
+		UserID:      options.UserID,
 		VolumeID:    volumeID,
 		Name:        domain.NullableText{Value: options.Name, Valid: options.Name != ""},
 		Description: domain.NullableText{Value: options.Description, Valid: options.Description != ""},
@@ -263,13 +265,13 @@ func (s *Service) FinishSnapshotCreation(snapshotID string, failed bool) error {
 	return nil
 }
 
-func (s *Service) CreateServerSnapshot(projectID, volumeID, name string) (domain.Snapshot, error) {
+func (s *Service) CreateServerSnapshot(projectID, userID, volumeID, name string) (domain.Snapshot, error) {
 	volume, err := s.Lookup(projectID, volumeID)
 	if err != nil {
 		return domain.Snapshot{}, err
 	}
 	return s.CreateSnapshot(projectID, volumeID, SnapshotCreateOptions{
-		Name: name, Description: volume.Description.Value, Force: true,
+		UserID: userID, Name: name, Description: volume.Description.Value, Force: true,
 	})
 }
 

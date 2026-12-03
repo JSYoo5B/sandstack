@@ -74,7 +74,7 @@ type serverVolumes interface {
 	CompleteCreation(volumeID string) error
 	Detach(projectID, serverID, volumeID string) error
 	Delete(projectID, volumeID string) error
-	CreateServerSnapshot(projectID, volumeID, name string) (volumedomain.Snapshot, error)
+	CreateServerSnapshot(projectID, userID, volumeID, name string) (volumedomain.Snapshot, error)
 }
 
 // ServerCreate is a validated server creation request. A nil Networks

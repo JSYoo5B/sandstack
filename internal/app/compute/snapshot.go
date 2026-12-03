@@ -179,7 +179,7 @@ func (s *Servers) snapshotVolumeBacked(
 		if err != nil {
 			return "", err
 		}
-		snapshot, err := s.volumes.CreateServerSnapshot(projectID, volume.ID, "snapshot for "+name)
+		snapshot, err := s.volumes.CreateServerSnapshot(projectID, request.UserID, volume.ID, "snapshot for "+name)
 		if err != nil {
 			return "", err
 		}

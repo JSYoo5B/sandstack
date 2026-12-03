@@ -5,6 +5,7 @@ import "time"
 type Snapshot struct {
 	ID          string
 	ProjectID   string
+	UserID      string
 	VolumeID    string
 	Name        NullableText
 	Description NullableText
