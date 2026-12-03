@@ -69,6 +69,7 @@ func Register(
 		h.registerMessageRoutes,
 		h.registerAdminRefusalRoutes,
 		h.registerResourceFilterRoutes,
+		h.registerAttachmentRoutes,
 	} {
 		register(router)
 	}

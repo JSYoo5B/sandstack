@@ -2,13 +2,26 @@ package volume
 
 import "time"
 
+type AttachStatus string
+
+const (
+	AttachStatusReserved  AttachStatus = "reserved"
+	AttachStatusAttaching AttachStatus = "attaching"
+	AttachStatusAttached  AttachStatus = "attached"
+)
+
 type Attachment struct {
-	ID         string
-	VolumeID   string
-	ServerID   string
-	HostName   string
-	Device     string
-	Mode       string
-	Legacy     bool
-	AttachedAt time.Time
+	ID             string
+	VolumeID       string
+	ServerID       string
+	HostName       string
+	Device         string
+	Mode           string
+	Legacy         bool
+	Managed        bool
+	Status         AttachStatus
+	ConnectionInfo map[string]any
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	AttachedAt     time.Time
 }

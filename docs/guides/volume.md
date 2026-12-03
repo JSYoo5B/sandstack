@@ -98,6 +98,8 @@ errors].
 
 From 3.3, SandStack serves Cinder's [user messages](volume-messages.md) API with no messages.
 
+From 3.27, manage [volume attachments](volume-attachments.md) through Cinder's attachments API.
+
 See [Volume changes by microversion](volume-microversion-changes.md) for `group_id`, metadata ETags, and forced deletion.
 
 See [Admin-only Block Storage APIs](volume-admin-refusals.md) for the member refusals of the 3.7 to 3.32 operator APIs.

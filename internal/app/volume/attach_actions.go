@@ -226,7 +226,7 @@ func (s *Service) LegacyDetach(projectID, volumeID, attachmentID string) error {
 		if attachment.VolumeID != volume.ID {
 			return ErrMismatchedAttachment
 		}
-		if !attachment.Legacy {
+		if !attachment.Legacy && !attachment.Managed {
 			return ComputeAttachmentError{ServerID: attachment.ServerID}
 		}
 		if volume.State != domain.StateInUse && volume.State != domain.StateDetaching {

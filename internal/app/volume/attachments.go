@@ -151,7 +151,8 @@ func (s *Service) Detach(projectID, serverID, volumeID string) error {
 }
 
 func computeAttachment(volume domain.Volume, serverID string) bool {
-	return volume.Attachment.ID != "" && !volume.Attachment.Legacy && volume.Attachment.ServerID == serverID
+	return volume.Attachment.ID != "" && !volume.Attachment.Legacy && !volume.Attachment.Managed &&
+		volume.Attachment.ServerID == serverID
 }
 
 // removeAttachment runs with the service's write lock held.

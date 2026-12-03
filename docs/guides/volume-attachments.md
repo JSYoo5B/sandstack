@@ -1,0 +1,299 @@
+# Manage Cinder volume attachments
+
+[Block Storage sandbox](volume.md)
+
+Cinder's attachments API reserves a volume for a consumer, records its
+host connector, and marks the attachment complete. Nova has used it
+instead of the [attach actions](volume-attach-actions.md) since Queens.
+Use the project token and endpoint from the [Block Storage
+sandbox](volume.md) with `OpenStack-API-Version: volume 3.27` or later,
+and 3.44 or later to complete an attachment. Behavior follows Cinder
+`e44a02bac805e89eacaf0cf0c0837396c1d94f75`, the latest upstream commit
+when this was added.
+
+| Request | Gophercloud v2.15.0 `attachments` | Response |
+| --- | --- | --- |
+| `POST /attachments` | `Create` | `200` with the detailed attachment |
+| `GET /attachments` | none; use `ServiceClient.Get` | `200` with summaries |
+| `GET /attachments/detail` | `List` | `200` with detailed attachments |
+| `GET /attachments/{id}` | `Get` | `200` with the detailed attachment |
+| `PUT /attachments/{id}` | `Update` | `200` with the detailed attachment |
+| `DELETE /attachments/{id}` | `Delete` | `200` with `{"attachments": []}` |
+| `POST /attachments/{id}/action` with `{"os-complete": ...}` | `Complete` | `204` with no body |
+
+Set `ServiceClient.Microversion` on the `block-storage` client. Below
+3.27 every request returns Cinder's generic `404` `itemNotFound` `The
+resource could not be found.`, and `os-complete` does the same below
+3.44. `GET /attachments/summary` always returns that `404`, because
+Cinder routes it to a controller method that does not exist. The create,
+update, delete, and complete policies are member rules, which every
+SandStack project token satisfies. Show, update, delete, and complete
+require an empty query string, as other SandStack Block Storage member
+operations do. See the [Cinder attachments controller], [Cinder
+attachments routes], [Cinder attachment policies], and [Gophercloud
+attachments].
+
+## Attachment fields
+
+A summary has `id`, `status`, `instance`, and `volume_id`. A detailed
+attachment adds `attached_at`, `detached_at`, `attach_mode`, and
+`connection_info`. `instance` is the `instance_uuid` sent at creation,
+or `null`. `attached_at` is set when a connector is recorded and is
+otherwise `""`. `detached_at` is always `""` because a deleted attachment
+is no longer listed. See the [Cinder attachment views].
+
+`status` moves from `reserved` to `attaching` when a connector is
+recorded and to `attached` on completion. The volume follows the same
+steps through `reserved`, `attaching`, and `in-use`, and returns to
+`available` when the attachment is deleted. Volume detail lists the
+attachment in `attachments` only while it is `attached`. Its `device` is
+the connector `mountpoint`, and `device` and `attached_at` are `null` if
+the attachment was completed without a connector. See the [Cinder
+attachment reservation], [Cinder attachment status update], and [Cinder
+volume attachment view].
+
+SandStack has no storage backend. When a connector is recorded it
+returns this fake driver connection info instead of a driver's:
+
+```json
+{
+  "driver_volume_type": "sandstack",
+  "volume_id": "<volume_id>",
+  "attachment_id": "<attachment_id>",
+  "access_mode": "rw",
+  "qos_specs": null,
+  "encrypted": false,
+  "cacheable": false,
+  "enforce_multipath": false
+}
+```
+
+`access_mode` is `ro` when the volume's
+[read-only flag](volume.md#set-the-volume-read-only-flag) is `"True"`.
+`enforce_multipath` copies the connector value and defaults to `false`.
+The other keys are the ones Cinder adds around driver data. No client
+can connect to the volume with this info. See the [Cinder connection
+info].
+
+## Create an attachment
+
+Send `volume_uuid` and optionally `instance_uuid` and `connector`:
+
+```json
+{"attachment": {"volume_uuid": "<volume_id>", "instance_uuid": "<server_id>"}}
+```
+
+The volume must be `available`. Cinder accepts any UUID-like
+`instance_uuid` without checking Nova. Gophercloud's `CreateOpts`
+always sends `instance_uuid`, so leaving `InstanceUUID` empty sends `""`
+and returns `400`. Without a connector, or with `null` or `{}`, the
+attachment is `reserved` with `connection_info` `{}`.
+
+`attach_mode` is the string `"null"`, which Cinder uses to mean that the
+connector chooses the mode. If the volume has any read-only flag, even
+`"False"`, it is `ro`, because Cinder checks only that the flag is
+non-empty. The `mode` field arrives at 3.54 and is rejected here as an
+additional property. See the [Cinder attachment creation].
+
+With a non-empty connector, SandStack records it as an update would and
+leaves the volume `attaching`. The response still shows `status`
+`reserved`, `attached_at` `""`, and the creation `attach_mode`, with the
+new `connection_info`, because Cinder returns the object it read before
+the volume service updated the record. Later reads show the recorded
+`attaching` state.
+
+## Record a connector
+
+```json
+{"attachment": {"connector": {"host": "compute-1", "mountpoint": "/dev/vdb"}}}
+```
+
+The update records the connector `host`, its `mountpoint` (`"na"` if
+absent), and the mode, sets `attached_at`, and moves the attachment and
+the volume to `attaching`. The mode is the attachment's `attach_mode`
+unless that is `"null"`; then it is the connector `mode`, which defaults
+to `rw` and is not validated. Cinder stores connector values in string
+columns, so a `null` value reads back as `null` and SandStack also
+reads an empty `mountpoint` or `mode` back as `null`. The response keeps
+the attachment's earlier `status`, `attached_at`, and `attach_mode` and
+shows the new `connection_info`, for the same reason as creation. An
+update can repeat, for example after completion, and moves the volume
+back to `attaching`. See the [Cinder attachment update] and [Cinder
+volume service update].
+
+## Complete an attachment
+
+`POST /attachments/{id}/action` with `{"os-complete": {}}` or any other
+value marks the attachment `attached` and the volume `in-use`. Cinder
+does not check the attachment status first, so a `reserved` attachment
+can be completed directly. Cinder picks the action from the only key of
+the body:
+
+| Body | Status | Message |
+| --- | --- | --- |
+| Empty, or sent without `Content-Type` | `400` | `There is no such action: None. Verify the request body and Content-Type header and try again.` |
+| Not JSON, an object without exactly one key, or an array or string of other than one element | `400` | `Malformed request body` |
+| A number, boolean, `null`, or an array or string of one element | `404` | `The resource could not be found.` |
+| An object with another key | `400` | `There is no such action: <key>. Verify the request body and Content-Type header and try again.` |
+
+See the [Cinder action dispatch] and [Cinder attachment completion].
+
+## Delete an attachment
+
+Delete removes the attachment, makes the volume `available`, removes the
+`attached_mode` admin metadata, and returns the attachments left on the
+volume, which is always `{"attachments": []}` in SandStack. See the
+[Cinder attachment deletion] and [Cinder volume detach update].
+
+## Nova and os-attach attachments
+
+SandStack keeps one attachment per volume. GET `/attachments` and
+`/attachments/{id}` also show the project's
+[Nova attachments](compute.md#attach-and-detach-a-cinder-volume) and
+[`os-attach` attachments](volume-attach-actions.md#attach-a-volume), as
+Cinder does because both create attachment records:
+
+- A Nova attachment is `attached` with `attach_mode` `rw` (`ro` with a
+  read-only flag) and the fake connection info. A boot volume reserved
+  for a building server is `reserved` with `attach_mode` `"null"`,
+  `attached_at` `""`, and `connection_info` `{}`.
+- An `os-attach` attachment is `attached` with the `os-attach` mode and
+  `connection_info` `null`.
+- Deleting a Nova attachment returns `409` with
+  `ConflictNovaUsingAttachment: Detach volume from instance <server_id>
+  using the Compute API`, as Cinder does when Nova reports the
+  attachment. Deleting an `os-attach` attachment detaches it.
+- Completing either sets the volume to `in-use`, as Cinder does.
+- SandStack refuses to update either with `409` `Resource conflict:
+  Attachments created through os-attach or the Compute API can not be
+  updated.`, because their owner would not see the change.
+
+Attachments created through this API do not appear in Nova's server
+views, because Nova only lists the attachments it created. `os-detach`
+can remove them, as Cinder allows when Nova does not report the
+attachment. A [sandbox reset](reset.md) removes all attachments.
+
+## List queries
+
+`GET /attachments` and `/attachments/detail` list the project's
+attachments. They accept `marker`, `limit`, `offset`, `sort`,
+`sort_key`, and `sort_dir`, plus filters. `limit` defaults to and is
+capped at 1000, and `limit=0` returns an empty list. There is no
+`attachments_links` entry. Only the first of each list control is used;
+a repeated one is a filter.
+
+Below 3.31 Cinder keeps only the `volume_id`, `status`, `instance_id`,
+and `attach_status` filters and drops the rest. From 3.31 the filters
+must be configured for `attachment` in the default
+`resource_filters.json`, which lists the same four keys; `all_tenants`
+is dropped. `instance_id` matches `instance` and `attach_status` matches
+`status`, exactly. `status` is not an attachment column, so any
+`status` filter, including Gophercloud's `ListOpts.Status`, returns an
+empty list, as does `instance_id` with an empty value.
+
+The default order is `created_at` descending, then `id`. Cinder appends
+`created_at` and `id` to any requested sort keys with the first
+direction. The sort keys are attachment columns: `id`, `volume_id`,
+`instance_uuid`, `attached_host`, `mountpoint`, `attach_status`,
+`attach_mode`, `connection_info`, `connector`, `created_at`,
+`updated_at`, `attach_time`, `detach_time`, `deleted_at`, and `deleted`.
+SandStack does not store connectors, deletion times, or the update time
+of Nova and `os-attach` attachments, and sorts them as unset. The
+creation time of those attachments is their attach time.
+
+SandStack checks the query in Cinder's order and returns the first
+error:
+
+| Order | Condition | Status | Message |
+| --- | --- | --- | --- |
+| 1 | `sort` together with `sort_key` or `sort_dir` | `400` | `The 'sort_key' and 'sort_dir' parameters are deprecated and cannot be used with the 'sort' parameter.` |
+| 2 | `limit` is not an integer | `400` | `limit param must be an integer` |
+| 2 | `limit` is negative | `400` | `limit param must be positive` |
+| 3 | `offset` is not an integer, is negative, or exceeds 2147483647 | `400` | `offset must be an integer`, `offset must be >= 0`, or `offset must be <= 2147483647` |
+| 4 | From 3.31, a non-ASCII filter key | `400` | `Filter keys can only contain ASCII characters.` |
+| 4 | From 3.31, a filter that is not configured | `400` | `Invalid filters <keys> are found in query options.` |
+| 5 | A filter that is not an attachment column, such as `status` | `200` | empty list |
+| 6 | A sort direction other than `asc` or `desc` | `400` | `Invalid input received: Unknown sort direction, must be 'desc' or 'asc'.` |
+| 7 | A `marker` that is not an attachment of the project | `404` | `Volume attachment could not be found with filter: attachment_id = <marker>.` |
+| 8 | A sort key that is not an attachment column | `400` | `Invalid input received: Invalid sort key` |
+
+See the [Cinder attachment list], [Cinder sort parameters], [Cinder
+pagination parameters], [Cinder filter rejection], [Cinder filter
+removal], [Cinder default resource filters], [Cinder attachment query],
+[Cinder sort defaults], and [Cinder pagination query].
+
+## Errors
+
+| Request | Status | Message |
+| --- | --- | --- |
+| Create or update with invalid JSON or an empty body | `400` | `Malformed request body` |
+| Create or update that fails the schema | `400` | Cinder's validation message, for example `Invalid input for field/attribute instance_uuid. Value: abc. 'abc' is not a 'uuid'` |
+| Create on a volume whose status contains `error` | `400` | `Invalid volume: Volume attachments can not be created if the volume is in an error state. The Volume <id> currently has a status of: <status> ` |
+| Create on a volume that is not `available` | `400` | `Invalid volume: Volume <id> status must be available or downloading to reserve, but the current status is <status>.` |
+| Update on a volume whose status contains `error` | `409` | `Resource conflict: Volume attachments can not be updated if the volume is in an error state. The Volume <id> currently has a status of: <status> ` |
+| Update, complete, or delete while the volume is not `reserved`, `attaching`, `in-use`, or `detaching` | `400` | `Invalid volume: Volume status must be reserved, attaching, in-use, or detaching to <update the attachment, complete the attachment, or detach>, but the status is <status>.` |
+| Unknown volume or another project's volume | `404` | `Volume <id> could not be found.` |
+| Unknown attachment or another project's attachment | `404` | `Volume attachment could not be found with filter: attachment_id = <id>.` |
+
+The create schema requires `attachment` with a `volume_uuid`. `volume_uuid`
+and `instance_uuid` must be UUID-like strings, `connector` an object or
+`null`, and no other fields are allowed. The update schema requires
+`attachment` with a non-empty `connector` object and nothing else.
+Validation reports the first failing check in schema order with the
+jsonschema 4.26.0 wording from the [OpenStack dependency constraints];
+errors at the top level have no field prefix, for example
+`'attachment' is a required property`. See the [Cinder attachment
+schemas] and [Cinder schema error format].
+
+Cinder fails internally on an empty create or update body and would
+attach the same instance to an `in-use` or `reserved` volume a second
+time to support migration. SandStack returns `400` for both, because
+it keeps one attachment per volume. Cinder also changes attachments
+while the volume is backing up or extending. SandStack refuses this with
+the state error above, because its pending backup and extension
+completions would otherwise overwrite the volume status. The [volume
+fault control](volume.md#inject-and-clear-a-volume-fault) returns `409`
+for `attaching` volumes.
+
+## Verification
+
+Application tests cover reservation, connector updates and their stale
+responses, completion, deletion, the mode rules, state errors, the
+records of Nova and `os-attach` attachments, and list filters, sorting,
+markers, and paging. Gophercloud tests run the create, update, get,
+list, complete, and delete flow at 3.44, the 3.43 and 3.26 refusals, the
+volume detail attachment, and the Nova attachment conflict through
+`volumeattach`. Raw HTTP tests check version gates, validation messages,
+action dispatch errors, missing resources, list query errors, response
+shapes, and volume detail `null` fields. These checks are derived from
+the Cinder source above and run against SandStack without a reference
+OpenStack deployment.
+
+[Cinder attachments controller]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/attachments.py#L39-L305
+[Cinder attachments routes]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/router.py#L308-L312
+[Cinder attachment policies]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/policies/attachments.py#L21-L111
+[Gophercloud attachments]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/attachments/requests.go#L19-L182
+[Cinder attachment views]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/views/attachments.py#L16-L57
+[Cinder attachment reservation]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L2416-L2477
+[Cinder attachment status update]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/api.py#L1946-L1996
+[Cinder volume attachment view]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/views/volumes.py#L106-L132
+[Cinder connection info]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/manager.py#L1849-L1897
+[Cinder attachment creation]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L2479-L2526
+[Cinder attachment update]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L2528-L2589
+[Cinder volume service update]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/manager.py#L4867-L4986
+[Cinder action dispatch]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/openstack/wsgi.py#L852-L870
+[Cinder attachment completion]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/attachments.py#L285-L305
+[Cinder attachment deletion]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L2591-L2706
+[Cinder volume detach update]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/api.py#L2202-L2287
+[Cinder attachment list]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/attachments.py#L64-L106
+[Cinder sort parameters]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/common.py#L141-L187
+[Cinder pagination parameters]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/common.py#L63-L117
+[Cinder filter rejection]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/common.py#L455-L526
+[Cinder filter removal]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/api_utils.py#L69-L84
+[Cinder default resource filters]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/etc/cinder/resource_filters.json#L11
+[Cinder attachment query]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/api.py#L2399-L2590
+[Cinder sort defaults]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/api.py#L3158-L3229
+[Cinder pagination query]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/common/sqlalchemyutils.py#L62-L181
+[Cinder attachment schemas]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/schemas/attachments.py#L25-L73
+[Cinder schema error format]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/validation/validators.py#L439-L453
+[OpenStack dependency constraints]: https://github.com/openstack/requirements/blob/5f6b132b62b19dd600725c288d5f59986e0170ee/upper-constraints.txt#L537

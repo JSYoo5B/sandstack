@@ -1,0 +1,439 @@
+package volume
+
+import (
+	"encoding/json"
+	"errors"
+	"slices"
+	"strings"
+	"time"
+
+	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
+)
+
+const (
+	AttachModeUnset       = "null"
+	FakeDriverVolumeType  = "sandstack"
+	attachmentStatesQuote = "reserved, attaching, in-use, or detaching"
+)
+
+var (
+	ErrUnmanagedAttachmentUpdate = errors.New(
+		"Attachments created through os-attach or the Compute API can not be updated.")
+	ErrInvalidAttachmentSortKey       = errors.New("Invalid sort key")
+	ErrInvalidAttachmentSortDirection = errors.New("Unknown sort direction, must be 'desc' or 'asc'.")
+)
+
+var attachmentColumns = []string{
+	"created_at", "updated_at", "deleted_at", "deleted", "id", "volume_id", "instance_uuid", "attached_host",
+	"mountpoint", "attach_time", "detach_time", "attach_status", "attach_mode", "connection_info", "connector",
+}
+
+var attachmentTimeColumns = []string{"created_at", "updated_at", "deleted_at", "attach_time", "detach_time"}
+
+var attachmentDefaultSortKeys = []string{"created_at", "id"}
+
+type AttachmentNotFoundError struct {
+	ID string
+}
+
+func (e AttachmentNotFoundError) Error() string {
+	return "Volume attachment could not be found with filter: attachment_id = " + e.ID + "."
+}
+
+type AttachmentErrorStateError struct {
+	Operation string
+	VolumeID  string
+	State     domain.State
+}
+
+func (e AttachmentErrorStateError) Error() string {
+	return "Volume attachments can not be " + e.Operation + " if the volume is in an error state. The Volume " +
+		e.VolumeID + " currently has a status of: " + string(e.State) + " "
+}
+
+type AttachmentReserveError struct {
+	VolumeID string
+	State    domain.State
+}
+
+func (e AttachmentReserveError) Error() string {
+	return "Volume " + e.VolumeID + " status must be available or downloading to reserve, but the current status is " +
+		string(e.State) + "."
+}
+
+type AttachmentConnector struct {
+	Host             *string
+	MountPoint       *string
+	Mode             *string
+	EnforceMultipath any
+}
+
+type AttachmentCreateRequest struct {
+	VolumeID     string
+	InstanceUUID string
+	Connector    *AttachmentConnector
+}
+
+type AttachmentListOptions struct {
+	Filters  map[string]string
+	SortKeys []string
+	SortDirs []string
+	Marker   *string
+	Limit    int
+	Offset   int
+}
+
+func (s *Service) CreateAttachment(projectID string, request AttachmentCreateRequest) (domain.Attachment, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	volume, ok := s.ownedVolume(projectID, request.VolumeID)
+	if !ok {
+		return domain.Attachment{}, ErrVolumeNotFound
+	}
+	if strings.Contains(string(volume.State), "error") {
+		return domain.Attachment{}, AttachmentErrorStateError{Operation: "created", VolumeID: volume.ID, State: volume.State}
+	}
+	if volume.State != domain.StateAvailable {
+		return domain.Attachment{}, AttachmentReserveError{VolumeID: volume.ID, State: volume.State}
+	}
+	id, err := s.allocateID()
+	if err != nil {
+		return domain.Attachment{}, err
+	}
+	now := s.now().UTC()
+	attachment := domain.Attachment{
+		ID:             id,
+		VolumeID:       volume.ID,
+		ServerID:       request.InstanceUUID,
+		Mode:           reservedAttachMode(volume),
+		Managed:        true,
+		Status:         domain.AttachStatusReserved,
+		ConnectionInfo: map[string]any{},
+		CreatedAt:      now,
+		UpdatedAt:      now,
+	}
+	response := attachment
+	volume.State = domain.StateReserved
+	if request.Connector != nil {
+		attachment = connectAttachment(volume, attachment, *request.Connector, attachment.Mode, now)
+		response.ConnectionInfo = attachment.ConnectionInfo
+		volume.State = domain.StateAttaching
+	}
+	volume.Attachment = attachment
+	volume.UpdatedAt = now
+	s.volumes[volume.ID] = volume
+	s.attachmentVolumes[id] = volume.ID
+	return response, nil
+}
+
+func (s *Service) UpdateAttachment(
+	projectID, attachmentID string, connector AttachmentConnector,
+) (domain.Attachment, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	volume, ok := s.attachmentVolume(projectID, attachmentID)
+	if !ok {
+		return domain.Attachment{}, AttachmentNotFoundError{ID: attachmentID}
+	}
+	attachment := volume.Attachment
+	if !attachment.Managed {
+		return domain.Attachment{}, ErrUnmanagedAttachmentUpdate
+	}
+	if strings.Contains(string(volume.State), "error") {
+		return domain.Attachment{}, AttachmentErrorStateError{Operation: "updated", VolumeID: volume.ID, State: volume.State}
+	}
+	if !attachmentChangeAllowed(volume.State) {
+		return domain.Attachment{}, ActionStateError{
+			Action: "update the attachment", Expected: attachmentStatesQuote, State: volume.State,
+		}
+	}
+	mode := attachment.Mode
+	if mode == AttachModeUnset {
+		mode = optional(connector.Mode)
+	}
+	now := s.now().UTC()
+	response := attachment
+	attachment = connectAttachment(volume, attachment, connector, mode, now)
+	response.ConnectionInfo = attachment.ConnectionInfo
+	volume.Attachment = attachment
+	volume.State = domain.StateAttaching
+	volume.UpdatedAt = now
+	s.volumes[volume.ID] = volume
+	return response, nil
+}
+
+func (s *Service) CompleteAttachment(projectID, attachmentID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	volume, ok := s.attachmentVolume(projectID, attachmentID)
+	if !ok {
+		return AttachmentNotFoundError{ID: attachmentID}
+	}
+	if !attachmentChangeAllowed(volume.State) {
+		return ActionStateError{Action: "complete the attachment", Expected: attachmentStatesQuote, State: volume.State}
+	}
+	now := s.now().UTC()
+	if volume.Attachment.Managed {
+		volume.Attachment.Status = domain.AttachStatusAttached
+		volume.Attachment.UpdatedAt = now
+	}
+	volume.State = domain.StateInUse
+	volume.UpdatedAt = now
+	s.volumes[volume.ID] = volume
+	return nil
+}
+
+func (s *Service) DeleteAttachment(projectID, attachmentID string) ([]domain.Attachment, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	volume, ok := s.attachmentVolume(projectID, attachmentID)
+	if !ok {
+		return nil, AttachmentNotFoundError{ID: attachmentID}
+	}
+	if attachment := volume.Attachment; !attachment.Legacy && !attachment.Managed {
+		return nil, ComputeAttachmentError{ServerID: attachment.ServerID}
+	}
+	if !attachmentChangeAllowed(volume.State) {
+		return nil, ActionStateError{Action: "detach", Expected: attachmentStatesQuote, State: volume.State}
+	}
+	s.removeAttachment(volume)
+	return []domain.Attachment{}, nil
+}
+
+func (s *Service) ShowAttachment(projectID, attachmentID string) (domain.Attachment, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	volume, ok := s.attachmentVolume(projectID, attachmentID)
+	if !ok {
+		return domain.Attachment{}, AttachmentNotFoundError{ID: attachmentID}
+	}
+	return attachmentRecord(volume), nil
+}
+
+func (s *Service) ListProjectAttachments(projectID string, options AttachmentListOptions) ([]domain.Attachment, error) {
+	for key := range options.Filters {
+		if !slices.Contains(attachmentColumns, strings.TrimRight(key, "~")) {
+			return []domain.Attachment{}, nil
+		}
+	}
+	keys, dirs, err := attachmentSortOrder(options.SortKeys, options.SortDirs)
+	if err != nil {
+		return nil, err
+	}
+	s.mu.RLock()
+	records := make([]domain.Attachment, 0, len(s.attachmentVolumes))
+	var marker *domain.Attachment
+	for attachmentID, volumeID := range s.attachmentVolumes {
+		volume := s.volumes[volumeID]
+		if volume.ProjectID != projectID || volume.Attachment.ID != attachmentID {
+			continue
+		}
+		record := attachmentRecord(volume)
+		if options.Marker != nil && *options.Marker == attachmentID {
+			marker = &record
+		}
+		if attachmentMatches(record, options.Filters) {
+			records = append(records, record)
+		}
+	}
+	s.mu.RUnlock()
+	if options.Marker != nil && marker == nil {
+		return nil, AttachmentNotFoundError{ID: *options.Marker}
+	}
+	for _, key := range keys {
+		if !slices.Contains(attachmentColumns, key) {
+			return nil, ErrInvalidAttachmentSortKey
+		}
+	}
+	order := func(a, b domain.Attachment) int {
+		for i, key := range keys {
+			result := compareAttachmentColumn(a, b, key)
+			if dirs[i] == "desc" {
+				result = -result
+			}
+			if result != 0 {
+				return result
+			}
+		}
+		return 0
+	}
+	slices.SortFunc(records, order)
+	if marker != nil {
+		records = slices.DeleteFunc(records, func(record domain.Attachment) bool {
+			return order(record, *marker) <= 0
+		})
+	}
+	records = records[min(max(options.Offset, 0), len(records)):]
+	return records[:min(max(options.Limit, 0), len(records))], nil
+}
+
+func (s *Service) attachmentVolume(projectID, attachmentID string) (domain.Volume, bool) {
+	volume, ok := s.volumes[s.attachmentVolumes[attachmentID]]
+	return volume, ok && volume.ProjectID == projectID && volume.Attachment.ID == attachmentID
+}
+
+func attachmentChangeAllowed(state domain.State) bool {
+	return state == domain.StateReserved || state == domain.StateAttaching ||
+		state == domain.StateInUse || state == domain.StateDetaching
+}
+
+func reservedAttachMode(volume domain.Volume) string {
+	if volume.AdminMetadata[ReadOnlyAdminMetadataKey] != "" {
+		return AttachModeReadOnly
+	}
+	return AttachModeUnset
+}
+
+func connectAttachment(
+	volume domain.Volume, attachment domain.Attachment, connector AttachmentConnector, mode string, now time.Time,
+) domain.Attachment {
+	attachment.Status = domain.AttachStatusAttaching
+	attachment.HostName = optional(connector.Host)
+	attachment.Device = optional(connector.MountPoint)
+	attachment.Mode = mode
+	attachment.AttachedAt = now
+	attachment.UpdatedAt = now
+	attachment.ConnectionInfo = fakeConnectionInfo(volume, attachment.ID, connector.EnforceMultipath)
+	return attachment
+}
+
+func fakeConnectionInfo(volume domain.Volume, attachmentID string, enforceMultipath any) map[string]any {
+	accessMode := volume.AdminMetadata[AttachedModeAdminMetadataKey]
+	if accessMode == "" {
+		accessMode = AttachModeReadWrite
+		if volume.AdminMetadata[ReadOnlyAdminMetadataKey] == "True" {
+			accessMode = AttachModeReadOnly
+		}
+	}
+	return map[string]any{
+		"driver_volume_type": FakeDriverVolumeType,
+		"volume_id":          volume.ID,
+		"qos_specs":          nil,
+		"access_mode":        accessMode,
+		"encrypted":          false,
+		"cacheable":          false,
+		"attachment_id":      attachmentID,
+		"enforce_multipath":  enforceMultipath,
+	}
+}
+
+func attachmentRecord(volume domain.Volume) domain.Attachment {
+	record := volume.Attachment
+	if record.Managed {
+		return record
+	}
+	record.CreatedAt = record.AttachedAt
+	record.Status = domain.AttachStatusAttached
+	if record.Legacy {
+		return record
+	}
+	if volume.State == domain.StateReserved {
+		record.Status = domain.AttachStatusReserved
+		record.Mode = reservedAttachMode(volume)
+		record.ConnectionInfo = map[string]any{}
+		record.AttachedAt = time.Time{}
+		return record
+	}
+	record.Mode = AttachModeReadWrite
+	if reservedAttachMode(volume) == AttachModeReadOnly {
+		record.Mode = AttachModeReadOnly
+	}
+	record.ConnectionInfo = fakeConnectionInfo(volume, record.ID, false)
+	return record
+}
+
+func attachmentSortOrder(keys, dirs []string) ([]string, []string, error) {
+	for _, dir := range dirs {
+		if dir != "asc" && dir != "desc" {
+			return nil, nil, ErrInvalidAttachmentSortDirection
+		}
+	}
+	defaultDir := "asc"
+	if len(dirs) > 0 {
+		defaultDir = dirs[0]
+	}
+	keys, dirs = slices.Clone(keys), slices.Clone(dirs)
+	for len(dirs) < len(keys) {
+		dirs = append(dirs, defaultDir)
+	}
+	for _, key := range attachmentDefaultSortKeys {
+		if !slices.Contains(keys, key) {
+			keys = append(keys, key)
+			dirs = append(dirs, defaultDir)
+		}
+	}
+	return keys, dirs, nil
+}
+
+func attachmentMatches(record domain.Attachment, filters map[string]string) bool {
+	for key, value := range filters {
+		text, null := attachmentColumnText(record, key)
+		if null || text != value {
+			return false
+		}
+	}
+	return true
+}
+
+func compareAttachmentColumn(a, b domain.Attachment, key string) int {
+	if slices.Contains(attachmentTimeColumns, key) {
+		return attachmentColumnTime(a, key).Compare(attachmentColumnTime(b, key))
+	}
+	left, _ := attachmentColumnText(a, key)
+	right, _ := attachmentColumnText(b, key)
+	return strings.Compare(left, right)
+}
+
+func attachmentColumnTime(record domain.Attachment, key string) time.Time {
+	switch key {
+	case "created_at":
+		return record.CreatedAt
+	case "updated_at":
+		if record.Managed {
+			return record.UpdatedAt
+		}
+	case "attach_time":
+		return record.AttachedAt
+	}
+	return time.Time{}
+}
+
+func attachmentColumnText(record domain.Attachment, key string) (string, bool) {
+	switch key {
+	case "id":
+		return record.ID, false
+	case "volume_id":
+		return record.VolumeID, false
+	case "attach_status":
+		return string(record.Status), false
+	case "deleted":
+		return "0", false
+	case "instance_uuid":
+		return record.ServerID, record.ServerID == ""
+	case "attached_host":
+		return record.HostName, record.HostName == ""
+	case "mountpoint":
+		return record.Device, record.Device == ""
+	case "attach_mode":
+		return record.Mode, record.Mode == ""
+	case "connection_info":
+		if record.ConnectionInfo == nil {
+			return "", true
+		}
+		data, _ := json.Marshal(record.ConnectionInfo)
+		return string(data), false
+	}
+	return "", true
+}
+
+func optional(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
+}
