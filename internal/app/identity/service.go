@@ -46,6 +46,9 @@ type Service struct {
 	entropy     io.Reader
 	fixtureIDs  func() string
 
+	ec2Credentials EC2CredentialStore
+	ec2Keys        func() string
+
 	mu       sync.Mutex
 	sequence uint64
 }
@@ -240,6 +243,9 @@ func (s *Service) Reset() {
 
 	s.store.Clear()
 	s.credentials.Clear()
+	if s.ec2Credentials != nil {
+		s.ec2Credentials.Clear()
+	}
 	s.accounts = slices.DeleteFunc(s.accounts, func(existing account) bool { return !existing.configured })
 	for i := range s.accounts {
 		s.accounts[i].password = s.accounts[i].initialPassword

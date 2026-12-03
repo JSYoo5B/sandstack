@@ -58,7 +58,8 @@ func New(config Config) (http.Handler, error) {
 	identityService := appidentity.New(
 		fixture, config.Password, time.Hour, now, randomID, memoryidentity.New(),
 		memoryidentity.NewApplicationCredentials(), rand.Reader,
-	).WithFixtureIDs(randomHexID)
+	).WithFixtureIDs(randomHexID).
+		WithEC2Credentials(memoryidentity.NewEC2Credentials(), randomUUIDHex)
 	for _, additional := range config.Fixtures {
 		identityService.WithFixture(identity.Fixture{
 			User: identity.User{
@@ -267,6 +268,10 @@ func randomTransferKey() string {
 
 func openstackRequestID() string {
 	return "req-" + randomUUID()
+}
+
+func randomUUIDHex() string {
+	return strings.ReplaceAll(randomUUID(), "-", "")
 }
 
 func randomUUID() string {

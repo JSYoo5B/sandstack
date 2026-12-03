@@ -110,10 +110,15 @@ func (s *Service) RemoveFixture(userID string) error {
 	if s.accounts[i].configured {
 		return ErrFixtureConfigured
 	}
+	projectID := s.accounts[i].fixture.Project.ID
 	s.accounts = slices.Delete(s.accounts, i, i+1)
 	s.store.RemoveUser(userID)
 	for _, credential := range s.credentials.List(userID, "") {
 		s.credentials.Remove(credential.ID)
+	}
+	if s.ec2Credentials != nil {
+		s.ec2Credentials.RemoveUser(userID)
+		s.ec2Credentials.RemoveProject(projectID)
 	}
 	return nil
 }

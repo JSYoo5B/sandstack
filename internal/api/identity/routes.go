@@ -63,6 +63,13 @@ func Register(
 	router.Get(credentialsPath+"/{credentialID}", h.getApplicationCredential)
 	router.Head(credentialsPath+"/{credentialID}", h.getApplicationCredential)
 	router.Delete(credentialsPath+"/{credentialID}", h.deleteApplicationCredential)
+	ec2Path := userPath + "/credentials/OS-EC2"
+	router.Post(ec2Path, h.createEC2Credential)
+	router.Get(ec2Path, h.listEC2Credentials)
+	router.Head(ec2Path, h.listEC2Credentials)
+	router.Get(ec2Path+"/{credentialID}", h.getEC2Credential)
+	router.Head(ec2Path+"/{credentialID}", h.getEC2Credential)
+	router.Delete(ec2Path+"/{credentialID}", h.deleteEC2Credential)
 }
 
 type errorResponse struct {

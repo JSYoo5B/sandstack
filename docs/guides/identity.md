@@ -76,7 +76,8 @@ configuration. Passwords are not returned.
 
 `DELETE /_sandstack/identity/fixtures/{user_id}` removes a created fixture
 and returns `204`. Its tokens stop working at once, its application
-credentials are deleted, and it can no longer authenticate. Resources its
+credentials and [EC2 credentials](identity-ec2-credentials.md) are deleted,
+and it can no longer authenticate. Resources its
 project created stay in their services without an owner that can sign in:
 no token can scope to the removed project, and a fixture created later with
 the same project name has a different project ID and does not see them.
@@ -153,6 +154,7 @@ the server is running.
 | `GET /identity/v3/auth/domains` | Lists the domains the token's user has a role on, which is none for a fixture user. See [Project and domain reads](#project-and-domain-reads). |
 | `GET /identity/v3/domains/{domain_id}` | Returns the `default` domain, which owns the token's project. Any other domain ID returns `403`. See [Project and domain reads](#project-and-domain-reads). |
 | `/identity/v3/users/{user_id}/application_credentials` | Creates, lists, reads, and deletes the token user's application credentials. See [Application credentials](identity-application-credentials.md). |
+| `/identity/v3/users/{user_id}/credentials/OS-EC2` | Creates, lists, reads, and deletes the token user's EC2 credentials. See [EC2 credentials](identity-ec2-credentials.md). |
 | `POST /_sandstack/identity/invalidate-tokens` | Requires `X-SandStack-Admin-Token`. Invalidates all tokens issued by that server, for every fixture, and returns `204`. Application credentials remain. Fresh authentication issues a usable token. |
 | `/_sandstack/identity/fixtures` | Requires `X-SandStack-Admin-Token`. `POST` creates a fixture, `GET` lists fixtures, and `DELETE` with a user ID removes a created fixture. See [Manage fixtures at runtime](#manage-fixtures-at-runtime). |
 | `POST /_sandstack/identity/invalidate-token` | Requires `X-SandStack-Admin-Token` and one nonempty `X-Subject-Token` header. Invalidates the selected token and returns `204`, including when the token is already absent. |
