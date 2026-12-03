@@ -1,0 +1,104 @@
+# Read Block Storage user messages
+
+[Block Storage sandbox](volume.md)
+
+Cinder records user messages when an asynchronous operation fails, such
+as a scheduling or backup error. SandStack's operations do not fail that
+way, so it records no messages. The messages API is served so that a
+client can poll it and handle the empty result and the lookup errors.
+
+Use the project token and endpoint from the [Block Storage
+sandbox](volume.md) with `OpenStack-API-Version: volume 3.3` or later.
+Gophercloud v2.15.0 has no Block Storage messages package; send the
+requests through the `block-storage` service client and set
+`ServiceClient.Microversion`.
+
+## Operations
+
+| Request | Response |
+| --- | --- |
+| `GET /messages` | `200` with `{"messages": []}` |
+| `GET /messages/{message_id}` | `404` `itemNotFound` `Message <id> could not be found.` |
+| `DELETE /messages/{message_id}` | `404` `itemNotFound` `Message <id> could not be found.` |
+
+Below 3.3 all three return Cinder's generic `404` `itemNotFound`
+`The resource could not be found.` The list never has a
+`messages_links` entry, because Cinder only adds a next link after a
+non-empty page. The message ID in the URL is decoded once. Show and
+delete require an empty query string, as other SandStack Block Storage
+member operations do. See the [Cinder messages controller], [Cinder
+messages routes], [Cinder message views], and [Cinder message lookup].
+
+## List query
+
+At 3.3 and 3.4 Cinder ignores list parameters except `limit`, which the
+view still parses. From 3.5 it accepts `marker`, `limit`, `offset`,
+`sort`, `sort_key`, and `sort_dir`, and passes the other parameters to
+the database as filters. From 3.31 the filters must be configured for
+the `message` resource in the default `resource_filters.json`:
+`resource_uuid`, `resource_type`, `event_id`, `request_id`, and
+`message_level`. `all_tenants` is dropped, and `key~` filters stay
+rejected at 3.34 because none are configured. Only the first `limit`,
+`marker`, `offset`, `sort`, `sort_key`, and `sort_dir` are list controls;
+a repeated one is a filter. See the [Cinder pagination parameters],
+[Cinder sort parameters], [Cinder filter rejection], and [Cinder default
+resource filters].
+
+SandStack checks the query in Cinder's order and returns the first error:
+
+| Order | Condition | Status | Message |
+| --- | --- | --- | --- |
+| 1 | `limit` is not an integer | `400` | `limit param must be an integer` |
+| 1 | `limit` is negative | `400` | `limit param must be positive` |
+| 2 | `offset` is not an integer, is negative, or exceeds 2147483647 | `400` | `offset must be an integer`, `offset must be >= 0`, or `offset must be <= 2147483647` |
+| 3 | `sort` together with `sort_key` or `sort_dir` | `400` | `The 'sort_key' and 'sort_dir' parameters are deprecated and cannot be used with the 'sort' parameter.` |
+| 4 | From 3.31, a non-ASCII filter key | `400` | `Filter keys can only contain ASCII characters.` |
+| 4 | From 3.31, a filter that is not configured | `400` | `Invalid filters <keys> are found in query options.` |
+| 5 | A sort direction other than `asc` or `desc` | `400` | `Invalid input received: Unknown sort direction, must be 'desc' or 'asc'.` |
+| 6 | A `marker` is present | `404` | `Message <marker> could not be found.` |
+| 7 | A sort key that is not a message column | `400` | `Invalid input received: Invalid sort key` |
+
+The `limit` rows apply from 3.3 and the other rows from 3.5.
+The default sort is `created_at:desc`, and a key without a direction uses
+`desc`. Between 3.5 and 3.30, a filter whose key is not a message column,
+or a `metadata` filter, makes Cinder return the empty list before the
+marker and sort key checks, so those requests return `200`. A marker can
+never be found because no message exists. See the [Cinder message list
+query], [Cinder model filter check], [Cinder sort direction check], and
+[Cinder sort key check].
+
+Cinder raises an unhandled error for a `key~` filter on an unknown column
+between 3.5 and 3.30 when the other filters are valid. SandStack treats
+that key as an unknown column and returns the empty list.
+
+## Sources and verification
+
+This scenario follows Cinder commit
+`e44a02bac805e89eacaf0cf0c0837396c1d94f75`, verified as the latest
+upstream commit when implemented. The policies `message:get_all` and
+`message:get` allow project readers and `message:delete` allows project
+members, so every fixture token passes them. See the [Cinder message
+policies].
+
+Raw HTTP tests against the assembled server cover the generic `404` below
+3.3, the empty list and the message `404` for show and delete from 3.3,
+the once-decoded message ID, version headers, and every row of the error
+table at the versions where it changes. A Gophercloud v2.15.0 test sends
+the list, show, and delete requests through the `block-storage` service
+client at microversion 3.5 and at the default 3.0. These are
+source-backed checks against SandStack; no reference OpenStack deployment
+was run.
+
+[Cinder messages controller]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/messages.py#L52-L110
+[Cinder messages routes]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/router.py#L180-L182
+[Cinder message views]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/views/messages.py#L22-L69
+[Cinder message lookup]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/api.py#L8303-L8313
+[Cinder pagination parameters]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/common.py#L63-L118
+[Cinder sort parameters]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/common.py#L141-L188
+[Cinder filter rejection]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/common.py#L455-L504
+[Cinder default resource filters]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/etc/cinder/resource_filters.json#L12-L13
+[Cinder message list query]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/api.py#L8323-L8377
+[Cinder model filter check]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/api.py#L7807-L7830
+[Cinder sort direction check]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/api.py#L3158-L3229
+[Cinder sort key check]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/common/sqlalchemyutils.py#L118-L128
+[Cinder message policies]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/policies/messages.py#L40-L81

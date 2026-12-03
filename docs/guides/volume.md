@@ -96,6 +96,8 @@ faults], [Cinder negotiation faults], [Cinder version response headers],
 messages come from [WebOb 1.8.11 exceptions] and [WebOb 1.8.11 server
 errors].
 
+From 3.3, SandStack serves Cinder's [user messages](volume-messages.md) API with no messages.
+
 ## Discover the default volume type
 
 See [Discover the default volume type](volume-discovery.md#discover-the-default-volume-type).
