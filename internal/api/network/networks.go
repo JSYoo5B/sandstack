@@ -31,7 +31,7 @@ type networkResponse struct {
 	Network networkBody `json:"network"`
 }
 
-func (h handler) describeNetwork(network domain.Network) networkBody {
+func (h handler) describeNetwork(network domain.Network, projectID string) networkBody {
 	subnets := network.SubnetIDs
 	if subnets == nil {
 		subnets = []string{}
@@ -44,7 +44,7 @@ func (h handler) describeNetwork(network domain.Network) networkBody {
 		TenantID:              network.ProjectID,
 		Status:                network.Status(),
 		AdminStateUp:          !network.AdminDown,
-		Shared:                false,
+		Shared:                h.service.NetworkShared(projectID, network.ID),
 		External:              network.External,
 		Subnets:               subnets,
 		PortSecurity:          !network.PortSecurityDisabled,
@@ -129,7 +129,7 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 		Links:    h.pageLinks(r, Path+"/networks", query, page.NextMarker, page.PreviousMarker),
 	}
 	for i, network := range page.Items {
-		response.Networks[i] = h.describeNetwork(network)
+		response.Networks[i] = h.describeNetwork(network, projectID)
 	}
 	writeJSON(w, http.StatusOK, response)
 }
@@ -149,7 +149,7 @@ func (h handler) showNetwork(w http.ResponseWriter, r *http.Request, projectID s
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to read the network.")
 		return
 	}
-	writeJSON(w, http.StatusOK, networkResponse{Network: h.describeNetwork(network)})
+	writeJSON(w, http.StatusOK, networkResponse{Network: h.describeNetwork(network, projectID)})
 }
 
 func writeNetworkForbidden(w http.ResponseWriter, action string) {

@@ -82,7 +82,7 @@ func (s *Service) CreatePortWithRequest(
 	defer s.mu.Unlock()
 
 	network, ok := s.networks[networkID]
-	if !ok || network.ProjectID != projectID {
+	if !ok || (network.ProjectID != projectID && !s.networkSharedWith(networkID, projectID)) {
 		return domain.Port{}, ErrNetworkNotFound
 	}
 	enabled := !network.PortSecurityDisabled
@@ -125,7 +125,7 @@ func (s *Service) CreatePortWithRequest(
 	}
 	return s.createPort(domain.Port{
 		NetworkID:            networkID,
-		ProjectID:            network.ProjectID,
+		ProjectID:            projectID,
 		Name:                 request.Name,
 		Description:          request.Description,
 		SubnetID:             subnet.ID,

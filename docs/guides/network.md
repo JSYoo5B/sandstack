@@ -158,8 +158,9 @@ The `project_id` and `tenant_id` filters both match the network's owner.
 Repeated values within each key are alternatives; supplying both keys
 requires both to match. Conflicting aliases return an empty list.
 Owner filters narrow the existing visible set: another project's private
-networks stay hidden, while its visible external network can match its
-owner. Unscoped tokens retain the sandbox's external-only view. Owner
+networks stay hidden, while its visible external network or a network it
+shares with the token's project can match its owner. Unscoped tokens
+retain the sandbox's external-only view. Owner
 query values are literal strings and do not use body length validation.
 Empty owner values match no networks, following the
 `empty-string-filtering` subset described above. See the [Neutron network
@@ -179,17 +180,17 @@ retain repeated IDs. See the [Neutron network ID filter], [Neutron network
 collection filters], and [Neutron description query parsing].
 
 Use a `networks.ListOpts.Shared` pointer to filter by sharing state.
-All currently supported networks report `shared: false`, including the
-external fixture. A pointer to `false` retains matching visible networks;
-a pointer to `true` returns an empty list. External access and sharing
-are separate permissions. This filter adds no shared-network provisioning
-or changes to visibility. See the [Neutron shared network filter] and
-[Neutron shared network matching].
+A network reports `shared: true` only to a project that an
+[RBAC policy](network-rbac.md) shares it with; its owner and other
+projects see `shared: false`. The external fixture reports `shared: false`.
+A pointer to `true` selects networks shared with the token's project, and
+a pointer to `false` selects the other visible networks. External access
+and sharing are separate permissions. See the [Neutron shared network
+filter] and [Neutron shared network matching].
 
 Unlike the other implemented selectors, repeated `shared` values use the
 first converted value. Thus `shared=false&shared=true` selects unshared
-networks, while reversing those values returns an empty list in the
-current sandbox. Every value is converted before selection, so an invalid
+networks, while reversing those values selects shared networks. Every value is converted before selection, so an invalid
 later value still rejects the entire query. Boolean conversion is
 case-insensitive and accepts `1`, `t`, `true`, `on`, `y`, `yes` and `0`,
 `f`, `false`, `off`, `n`, `no`, with surrounding whitespace stripped.
@@ -255,6 +256,11 @@ metadata, list filters, and static routes.
 
 Use the [router gateway guide](network-routers.md#set-an-external-gateway)
 to discover the external network and connect a router to it.
+
+### Share a network with another project
+
+Use the [network RBAC guide](network-rbac.md) to share a network with
+another project, let that project create ports on it, and revoke access.
 
 ### Give a port a floating IP
 

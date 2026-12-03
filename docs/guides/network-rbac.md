@@ -1,0 +1,177 @@
+# Share a network through RBAC policies
+
+[Networking sandbox](network.md)
+
+Use network RBAC policies to test a client that shares a network owned by
+one project with a second project, lets the second project attach ports,
+and then revokes that access. The second project is an
+[additional fixture](../decisions/0010-interim-fixture-projects.md)
+configured with `SANDSTACK_FIXTURE_1_*`. Authenticate each project with
+the [Identity fixture](identity.md) and select the Networking endpoint
+with Gophercloud v2.15.0 `openstack.NewNetworkV2`.
+
+| Request | Behavior |
+| --- | --- |
+| `POST /network/v2.0/rbac-policies` | Shares an owned network with one project. Returns `201`. |
+| `GET /network/v2.0/rbac-policies` | Lists the policies the token's project created. |
+| `GET /network/v2.0/rbac-policies/{id}` | Reads one of the project's policies. |
+| `PUT /network/v2.0/rbac-policies/{id}` | Moves the policy to another target project. Returns `200`. |
+| `DELETE /network/v2.0/rbac-policies/{id}` | Revokes the access. Returns `204` without a body. |
+
+All routes require a project-scoped token. The `rbac-policies` extension
+stays unadvertised because only part of it is implemented; see
+[omitted extensions](network-extensions.md#omissions).
+
+## Share a network
+
+Call `rbacpolicies.Create` from
+`openstack/networking/v2/extensions/rbacpolicies` with `ObjectType:
+"network"`, the network ID as `ObjectID`, `Action:
+rbacpolicies.ActionAccessShared`, and the other project's ID as
+`TargetTenant`. The response wraps one `rbac_policy` object:
+
+```json
+{"rbac_policy":{"id":"<uuid>","project_id":"<owner>","tenant_id":"<owner>","object_type":"network","object_id":"<network>","target_tenant":"<target>","action":"access_as_shared"}}
+```
+
+`object_type` is trimmed and lowercased, so `" NETWORK "` is stored as
+`network`. `target_tenant` must be UUID-like; Keystone's 32-character
+hexadecimal project IDs qualify. Only the network owner can create a
+policy, and a policy that names the owner itself is accepted. A second
+policy with the same network, action, and target returns `409
+DuplicateRbacPolicy`. See the [RBAC attribute map], [RBAC create], and
+[network RBAC validation].
+
+## Use the shared network from the target project
+
+After the policy exists, the target project's token can:
+
+- list and read the network and its subnets;
+- see `shared: true` on the network and select it with
+  `networks.ListOpts{Shared: &true}`;
+- create ports on it with `ports.Create`. The port belongs to the target
+  project and receives an address from the owner's subnet.
+
+`shared` reflects whether the network is shared with the caller. It is
+`true` for the target project or for every project under a `*` policy,
+and `false` for the owner and for projects without a policy. Other
+projects still receive `404` for the network. See the [network shared
+attribute], [network shared filter], and [RBAC visibility query].
+
+The target project can read but not update, delete, or tag the network.
+The owner's port list does not include the target project's ports, and
+Nova's automatic network selection still uses only the project's own
+networks.
+
+## List and read policies
+
+Call `rbacpolicies.List` and `rbacpolicies.Get`. Policies are visible only
+to the project that created them; the target project lists none and
+receives `404 RbacPolicyNotFound` for the ID. The list is ordered by ID.
+
+`id`, `object_type`, `object_id`, `target_tenant`, `action`,
+`project_id`, and `tenant_id` filters are exact and accept repeated
+values as alternatives. `object_type` values are normalized like the
+create field, and an unknown type returns `400 InvalidInput`. Known types
+other than `network` return an empty list. Empty values match nothing.
+`limit`, `marker`, and `page_reverse` are ignored, because Neutron
+registers this collection without pagination. Other keys return
+`400 HTTPBadRequest` naming them, for example
+`['tags'] is invalid attribute for filtering`, which includes the tag
+filters in `rbacpolicies.ListOpts`. `fields`, `sort_key`, and `sort_dir`
+return `400 BadRequest`. See [RBAC list], [filter parsing], and the
+[RBAC controller].
+
+## Move or revoke access
+
+Call `rbacpolicies.Update` with a new `TargetTenant` to move the access,
+or `rbacpolicies.Delete` to revoke it. The previous target loses
+visibility immediately. Updating to the current target is a no-op.
+
+Neither operation may strand ports. While the previous target project
+still has ports on the network, update and delete return `409`:
+
+```json
+{"NeutronError":{"type":"RbacPolicyInUse","message":"RBAC policy on object <network> cannot be removed because other objects depend on it.\nDetails: Unable to reconfigure sharing settings for network <network>. Multiple projects are using it.","detail":""}}
+```
+
+Delete the target project's ports first. Revoking a policy that names
+the owner never conflicts. A `*` policy keeps every project's ports
+reachable, so removing a targeted policy then succeeds. Removing the `*`
+policy fails while ports belong to projects without their own policy.
+Moving a policy onto a target that already has one returns `409
+DuplicateRbacPolicy`. Deleting the network removes its policies; the
+network itself still returns `409 NetworkInUse` while any project has
+ports on it. See [RBAC update and delete], [network RBAC validation],
+[RbacPolicyInUse], and [InvalidSharedSetting].
+
+## Errors
+
+| Case | Response |
+| --- | --- |
+| `target_tenant` is `*`, or `action` is `access_as_external` | `403 PolicyNotAuthorized`. Both require an administrator. |
+| Update to `*` | `403 PolicyNotAuthorized` after the policy lookup. |
+| Unknown, hidden, or foreign policy ID | `404 RbacPolicyNotFound`, `RBAC policy of type unknown with ID <id> not found`. |
+| Unknown or invisible network | `400 InvalidInput`, `Invalid input for operation: Network <id> could not be found.` |
+| Network visible through sharing but not owned | `400 InvalidInput`, `... Only admins can manipulate policies on networks they do not own.` |
+| `object_type` other than `network` | `400 InvalidInput`, `... '<value>' is not a valid RBAC object type.` |
+| Invalid `object_id` | `400 HTTPBadRequest`, `Invalid input for object_id. Reason: '<value>' is not a valid UUID.` |
+| Invalid `target_tenant` | `400 InvalidInput`, `... '<value>' is not a valid target project ID; expected a UUID or '*'.` |
+| Unknown `action` | `400 InvalidActionForType`, listing `('access_as_shared', 'access_as_external')`. |
+| Missing required field, `id` on create, unknown field, foreign `project_id`/`tenant_id` | `400 HTTPBadRequest` with Neutron's body-preparation messages. |
+| Field other than `target_tenant` on update | `400 HTTPBadRequest`, `Cannot update read-only attribute <field>`. |
+
+The `403` messages spell out the composed rule, for example
+`(rule:update_rbac_policy and rule:update_rbac_policy:target_tenant) is
+disallowed by policy`. See the [RBAC policy rules], [policy rule
+composition], and [policy refusal message].
+
+## Omissions
+
+- Object types other than `network`, the `access_as_external` action,
+  and wildcard targets need administrator roles or resources SandStack
+  does not model. The application layer evaluates `*` policies, but the
+  API refuses to create them.
+- Neutron wraps callback failures with the callback name and a
+  process-specific hash. SandStack returns the inner message only.
+- A `null` or missing `object_type`, non-string `object_type`, bulk
+  `rbac_policies` creation, and an update without `target_tenant` return
+  `400`. Upstream behavior in those cases is not a stable contract.
+- Moving a policy onto an existing target reports `DuplicateRbacPolicy`.
+  Neutron reports the database duplicate from its object layer instead.
+
+## Source and verification
+
+The baseline is Neutron `d1f42cc3c03afe83c7b58c7630abb2a3af1c682a`,
+neutron-lib `230215ce9823bcc4fec68adaf4863fed831d6bb4`, and oslo.policy
+`1ba12b667f931073317b6cc5f1b62ef7e6c7af3e`, the latest default-branch
+commits when this scenario was added.
+
+Gophercloud v2.15.0 tests share a network with the second fixture
+project, read it from both projects, compare policy create, get, and
+filtered list results, check `shared` and the shared filter, create a
+port as the target project, and observe `409` on revocation, retargeting,
+and network deletion until the port is gone. Raw HTTP tests check the
+exact policy body, normalization, ignored pagination, filters,
+`shared` from each project, the exact `RbacPolicyInUse`,
+`RbacPolicyNotFound`, `PolicyNotAuthorized`, `DuplicateRbacPolicy`, and
+validation errors. Application tests cover visibility, the shared flag,
+wildcard coverage, retargeting, duplicates, network deletion, quota
+usage, and reset. These source-backed checks run against SandStack
+without a reference OpenStack deployment.
+
+[RBAC attribute map]: https://github.com/openstack/neutron/blob/d1f42cc3c03afe83c7b58c7630abb2a3af1c682a/neutron/extensions/rbac.py#L31-L116
+[RBAC controller]: https://github.com/openstack/neutron/blob/d1f42cc3c03afe83c7b58c7630abb2a3af1c682a/neutron/extensions/rbac.py#L142-L155
+[RBAC create]: https://github.com/openstack/neutron/blob/d1f42cc3c03afe83c7b58c7630abb2a3af1c682a/neutron/db/rbac_db_mixin.py#L36-L72
+[RBAC update and delete]: https://github.com/openstack/neutron/blob/d1f42cc3c03afe83c7b58c7630abb2a3af1c682a/neutron/db/rbac_db_mixin.py#L74-L168
+[RBAC list]: https://github.com/openstack/neutron/blob/d1f42cc3c03afe83c7b58c7630abb2a3af1c682a/neutron/db/rbac_db_mixin.py#L133-L153
+[network RBAC validation]: https://github.com/openstack/neutron/blob/d1f42cc3c03afe83c7b58c7630abb2a3af1c682a/neutron/db/db_base_plugin_v2.py#L244-L334
+[network shared attribute]: https://github.com/openstack/neutron/blob/d1f42cc3c03afe83c7b58c7630abb2a3af1c682a/neutron/db/db_base_plugin_common.py#L343-L357
+[RBAC policy rules]: https://github.com/openstack/neutron/blob/d1f42cc3c03afe83c7b58c7630abb2a3af1c682a/neutron/conf/policies/rbac.py#L28-L226
+[policy rule composition]: https://github.com/openstack/neutron/blob/d1f42cc3c03afe83c7b58c7630abb2a3af1c682a/neutron/policy.py#L200-L252
+[filter parsing]: https://github.com/openstack/neutron/blob/d1f42cc3c03afe83c7b58c7630abb2a3af1c682a/neutron/api/api_common.py#L77-L118
+[RBAC visibility query]: https://github.com/openstack/neutron-lib/blob/230215ce9823bcc4fec68adaf4863fed831d6bb4/neutron_lib/db/model_query.py#L153-L168
+[network shared filter]: https://github.com/openstack/neutron-lib/blob/230215ce9823bcc4fec68adaf4863fed831d6bb4/neutron_lib/db/model_query.py#L253-L288
+[RbacPolicyInUse]: https://github.com/openstack/neutron/blob/d1f42cc3c03afe83c7b58c7630abb2a3af1c682a/neutron/extensions/rbac.py#L35-L37
+[InvalidSharedSetting]: https://github.com/openstack/neutron-lib/blob/230215ce9823bcc4fec68adaf4863fed831d6bb4/neutron_lib/exceptions/__init__.py#L647-L649
+[policy refusal message]: https://github.com/openstack/oslo.policy/blob/1ba12b667f931073317b6cc5f1b62ef7e6c7af3e/oslo_policy/policy.py#L298-L308

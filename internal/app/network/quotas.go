@@ -77,5 +77,10 @@ func (s *Service) quotaUsage(projectID string) QuotaSet {
 			used.SecurityGroupRule += len(group.Rules)
 		}
 	}
+	for _, policy := range s.rbacPolicies {
+		if policy.ProjectID == projectID {
+			used.RBACPolicy++
+		}
+	}
 	return used
 }

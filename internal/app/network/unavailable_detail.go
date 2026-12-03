@@ -15,7 +15,7 @@ func (s *Service) GetDetail(projectID, networkID string) (domain.Network, error)
 	defer s.mu.Unlock()
 
 	network, ok := s.networks[networkID]
-	if !ok || !visibleNetwork(network, projectID) {
+	if !ok || !s.visibleNetwork(network, projectID) {
 		return domain.Network{}, ErrNetworkNotFound
 	}
 	if s.detailUnavailable[networkID] {

@@ -33,6 +33,7 @@ type Service struct {
 	securityGroupRuleGroups map[string]string
 	defaultSecurityGroups   map[string]string
 	floatingIPs             map[string]domain.FloatingIP
+	rbacPolicies            map[string]domain.RBACPolicy
 	fipDetailUnavailable    map[string]struct{}
 	detailUnavailable       map[string]bool
 	staleDetails            map[string]domain.Network
@@ -91,14 +92,11 @@ func (s *Service) restoreFixtures() {
 	s.ports = make(map[string]domain.Port)
 	s.routers = make(map[string]domain.Router)
 	s.floatingIPs = make(map[string]domain.FloatingIP)
+	s.rbacPolicies = make(map[string]domain.RBACPolicy)
 	s.fipDetailUnavailable = make(map[string]struct{})
 	s.detailUnavailable = make(map[string]bool)
 	s.staleDetails = make(map[string]domain.Network)
 	s.resetSecurityGroups()
-}
-
-func visibleNetwork(network domain.Network, projectID string) bool {
-	return network.ProjectID == projectID || network.External
 }
 
 func (s *Service) Get(projectID, networkID string) (domain.Network, error) {
@@ -106,7 +104,7 @@ func (s *Service) Get(projectID, networkID string) (domain.Network, error) {
 	defer s.mu.RUnlock()
 
 	network, ok := s.networks[networkID]
-	if !ok || !visibleNetwork(network, projectID) {
+	if !ok || !s.visibleNetwork(network, projectID) {
 		return domain.Network{}, ErrNetworkNotFound
 	}
 	return snapshot(network), nil
@@ -127,15 +125,15 @@ func (s *Service) ListNetworksPage(
 	s.mu.RLock()
 	if options.Limit > 0 && options.Marker != "" {
 		network, exists := s.networks[options.Marker]
-		if !exists || !visibleNetwork(network, projectID) {
+		if !exists || !s.visibleNetwork(network, projectID) {
 			s.mu.RUnlock()
 			return Page[domain.Network]{}, ErrNetworkNotFound
 		}
 		marker = &network
 	}
 	for _, network := range s.networks {
-		if !visibleNetwork(network, projectID) ||
-			(filter.Shared != nil && *filter.Shared) ||
+		if !s.visibleNetwork(network, projectID) ||
+			(filter.Shared != nil && *filter.Shared != s.networkSharedWith(network.ID, projectID)) ||
 			(len(filter.IDs) > 0 && !slices.Contains(filter.IDs, network.ID)) ||
 			(len(filter.External) > 0 && !slices.Contains(filter.External, network.External)) ||
 			(len(filter.Names) > 0 && !slices.Contains(filter.Names, network.Name)) ||
@@ -249,7 +247,7 @@ func (s *Service) Update(projectID, networkID string, changes NetworkUpdate) (do
 
 func (s *Service) ownedNetwork(projectID, networkID string) (domain.Network, error) {
 	network, ok := s.networks[networkID]
-	if !ok || !visibleNetwork(network, projectID) {
+	if !ok || !s.visibleNetwork(network, projectID) {
 		return domain.Network{}, ErrNetworkNotFound
 	}
 	if network.ProjectID != projectID {
@@ -276,9 +274,10 @@ func (s *Service) allocateID(available func(string) bool) (string, error) {
 		_, groupExists := s.securityGroups[id]
 		_, ruleExists := s.securityGroupRuleGroups[id]
 		_, floatingIPExists := s.floatingIPs[id]
+		_, rbacPolicyExists := s.rbacPolicies[id]
 		if networkExists || subnetExists || portExists || routerExists || id == s.seed.ID ||
 			id == s.external.ID || id == s.externalSubnet.ID ||
-			groupExists || ruleExists || floatingIPExists || isDefaultSecurityGroupID(id) ||
+			groupExists || ruleExists || floatingIPExists || rbacPolicyExists || isDefaultSecurityGroupID(id) ||
 			(available != nil && !available(id)) {
 			continue
 		}
@@ -304,6 +303,7 @@ func (s *Service) Delete(projectID, networkID string) error {
 		delete(s.subnets, subnetID)
 	}
 	delete(s.networks, networkID)
+	s.deleteNetworkRBACPolicies(networkID)
 	delete(s.detailUnavailable, networkID)
 	delete(s.staleDetails, networkID)
 	return nil

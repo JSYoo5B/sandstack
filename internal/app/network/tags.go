@@ -61,7 +61,7 @@ func (s *Service) taggedResource(projectID string, kind TagResource, id string) 
 		network, ok := s.networks[id]
 		return taggedResource{
 			tags:    network.Tags,
-			visible: visibleNetwork(network, projectID),
+			visible: s.visibleNetwork(network, projectID),
 			owned:   network.ProjectID == projectID,
 			store:   func(tags []string) { network.Tags = tags; s.networks[id] = network },
 		}, ok

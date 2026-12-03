@@ -27,7 +27,7 @@ func (s *Service) applyRouterGateway(router *domain.Router, change RouterGateway
 	current := router.Gateway
 	if change.NetworkID != "" {
 		network, ok := s.networks[change.NetworkID]
-		if !ok || !visibleNetwork(network, router.ProjectID) {
+		if !ok || !s.visibleNetwork(network, router.ProjectID) {
 			return nil, &NetworkNotFoundError{ID: change.NetworkID}
 		}
 		if !network.External {

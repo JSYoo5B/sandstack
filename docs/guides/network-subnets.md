@@ -165,8 +165,9 @@ The `project_id` and `tenant_id` filters both match the subnet's owner.
 Repeated values within each key are alternatives; both keys must match
 when supplied together. Conflicting aliases return an empty list.
 Owner filters narrow the existing visible set: another project's private
-subnets remain hidden, while its visible external subnet can match its
-owner. An unscoped token retains the sandbox's external-only view.
+subnets remain hidden, while its visible external subnet or a subnet on a
+network it [shares](network-rbac.md) with the token's project can match
+its owner. An unscoped token retains the sandbox's external-only view.
 Owner query values are literal strings and do not use body length
 validation. Empty owner values match no subnets, following the
 `empty-string-filtering` subset described above. See the [Neutron subnet

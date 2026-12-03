@@ -87,6 +87,7 @@ func Register(
 	h.registerTags(router)
 	router.Get(Path+"/availability_zones", h.withProject(h.listAvailabilityZones))
 	h.registerQuotas(router)
+	h.registerRBACPolicies(router)
 	h.registerExtensions(router)
 }
 

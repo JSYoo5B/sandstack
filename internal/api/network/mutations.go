@@ -65,7 +65,7 @@ func (h handler) createNetwork(w http.ResponseWriter, r *http.Request, projectID
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to create the network.")
 		return
 	}
-	writeJSON(w, http.StatusCreated, networkResponse{Network: h.describeNetwork(network)})
+	writeJSON(w, http.StatusCreated, networkResponse{Network: h.describeNetwork(network, projectID)})
 }
 
 func (h handler) updateNetwork(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -96,7 +96,7 @@ func (h handler) updateNetwork(w http.ResponseWriter, r *http.Request, projectID
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to update the network.")
 		return
 	}
-	writeJSON(w, http.StatusOK, networkResponse{Network: h.describeNetwork(network)})
+	writeJSON(w, http.StatusOK, networkResponse{Network: h.describeNetwork(network, projectID)})
 }
 
 func (h handler) deleteNetwork(w http.ResponseWriter, r *http.Request, projectID string) {

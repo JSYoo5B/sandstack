@@ -46,7 +46,7 @@ func (s *Service) CreateFloatingIP(projectID string, request FloatingIPCreate) (
 	defer s.mu.Unlock()
 
 	network, ok := s.networks[request.NetworkID]
-	if !ok || !visibleNetwork(network, projectID) {
+	if !ok || !s.visibleNetwork(network, projectID) {
 		return domain.FloatingIP{}, &NetworkNotFoundError{ID: request.NetworkID}
 	}
 	if !network.External {
