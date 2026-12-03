@@ -56,9 +56,9 @@ credential creation and deletion.
 
 ## Scope and verification
 
-This flow reads configured fixture users. User listing, creation, updates,
-deletion, and password changes are outside its scope. Fixture configuration
-follows [ADR 0010](../decisions/0010-interim-fixture-projects.md).
+This flow reads fixture users. User listing, creation, updates, deletion,
+and password changes are outside its scope. Fixture identities follow
+[ADR 0012](../decisions/0012-runtime-fixture-identities.md).
 
 The behavior follows Keystone
 `f6ee80e153b7309b04bca598846431fe9c4a7249`, verified as the latest upstream

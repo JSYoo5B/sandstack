@@ -104,9 +104,9 @@ with an empty body. See [Keystone subject enforcement] and
 
 SandStack's opaque fixture token provider uses Keystone's base
 `TokenNotFound` message for invalid subjects. Provider-specific diagnostics
-vary in deployed Keystone installations. Configured fixture users support
-their own project scope and [unscoped authentication](identity-unscoped.md),
-within [ADR 0010](../decisions/0010-interim-fixture-projects.md).
+vary in deployed Keystone installations. Fixture users support their own
+project scope and [unscoped authentication](identity-unscoped.md), within
+[ADR 0012](../decisions/0012-runtime-fixture-identities.md).
 
 ## Verification
 

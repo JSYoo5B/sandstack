@@ -3,7 +3,7 @@
 Reset returns a running sandbox to its starting fixture state so the next
 test case can use the same endpoint. It invalidates all issued Identity
 tokens and restores the original fixture values, timestamps, and
-[configured fixture passwords](identity-passwords.md). It also removes
+[primary fixture password](identity-passwords.md). It also removes
 [application credentials](identity-application-credentials.md),
 [EC2 credentials](identity-ec2-credentials.md),
 [uploaded volume images](volume-upload-image.md),
@@ -13,7 +13,7 @@ networks, subnets, ports, routers, volumes, volume snapshots, volume
 backups, and volume transfers created by clients, including pending
 backup creations and restores. It removes
 [fixtures created through the control](identity.md#manage-fixtures-at-runtime)
-and keeps the configured ones. Reset also restores a deleted fixture server, stops holding
+and keeps the primary fixture. Reset also restores a deleted fixture server, stops holding
 server builds and [server snapshots](compute-snapshots.md), and clears volume attachments, server locks,
 [server action history](compute-actions.md) except the fixture `create`
 record, replaced [console output](compute-console.md), service faults,

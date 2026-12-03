@@ -18,16 +18,22 @@ const secondPassword = "second-password"
 func newMultiFixtureService(t *testing.T) (*app.Service, domain.Fixture, domain.Credentials, domain.Fixture) {
 	t.Helper()
 	primary, credentials := testIdentity()
-	second := domain.Fixture{
-		User:    domain.User{ID: "second-user-id", Name: "second-user", Domain: primary.User.Domain},
-		Project: domain.Project{ID: "second-project-id", Name: "second-project", Domain: primary.Project.Domain},
-		Role:    primary.Role,
-	}
 	service := app.New(primary, credentials.Password, time.Hour, time.Now,
 		func() string { return "entropy" }, store.New(), store.NewApplicationCredentials(),
 		bytes.NewReader(sequentialBytes(1024)),
-	).WithFixture(second, secondPassword)
+	)
+	second := createSecondFixture(t, service)
 	return service, primary, credentials, second
+}
+
+func createSecondFixture(t *testing.T, service *app.Service) domain.Fixture {
+	t.Helper()
+	service.WithFixtureIDs(idSequence("second-user-id", "second-project-id"))
+	second, err := service.CreateFixture(app.FixtureRequest{
+		Username: "second-user", Password: secondPassword, ProjectName: "second-project",
+	})
+	require.NoError(t, err)
+	return second
 }
 
 func TestAuthenticateAdditionalFixture(t *testing.T) {

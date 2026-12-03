@@ -81,15 +81,15 @@ func TestCreateFixtureRejectsInvalidAndDuplicateRequests(t *testing.T) {
 		request app.FixtureRequest
 		err     error
 	}{
-		"blank username":      {request(" ", "p", "p"), app.ErrInvalidFixture},
-		"missing password":    {request("u", "", "p"), app.ErrInvalidFixture},
-		"blank project":       {request("u", "p", "\t"), app.ErrInvalidFixture},
-		"primary username":    {request("user", "p", "p"), app.ErrFixtureUserExists},
-		"configured username": {request("second-user", "p", "p"), app.ErrFixtureUserExists},
-		"created username":    {request("control-user", "p", "p"), app.ErrFixtureUserExists},
-		"primary project":     {request("u", "p", "project"), app.ErrFixtureProjectExists},
-		"configured project":  {request("u", "p", "second-project"), app.ErrFixtureProjectExists},
-		"created project":     {request("u", "p", "control-project"), app.ErrFixtureProjectExists},
+		"blank username":   {request(" ", "p", "p"), app.ErrInvalidFixture},
+		"missing password": {request("u", "", "p"), app.ErrInvalidFixture},
+		"blank project":    {request("u", "p", "\t"), app.ErrInvalidFixture},
+		"primary username": {request("user", "p", "p"), app.ErrFixtureUserExists},
+		"second username":  {request("second-user", "p", "p"), app.ErrFixtureUserExists},
+		"created username": {request("control-user", "p", "p"), app.ErrFixtureUserExists},
+		"primary project":  {request("u", "p", "project"), app.ErrFixtureProjectExists},
+		"second project":   {request("u", "p", "second-project"), app.ErrFixtureProjectExists},
+		"created project":  {request("u", "p", "control-project"), app.ErrFixtureProjectExists},
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -127,18 +127,14 @@ func TestCreateFixtureRequiresDistinctGeneratedIDs(t *testing.T) {
 	}
 }
 
-func TestListFixturesMarksConfiguredFixtures(t *testing.T) {
+func TestListFixturesStartsWithThePrimaryFixture(t *testing.T) {
 	service, primary, second := newFixtureControlService(t, idSequence("control-user-id", "control-project-id"))
 	created, err := service.CreateFixture(controlRequest)
 	require.NoError(t, err)
 
-	entries := service.ListFixtures()
+	fixtures := service.ListFixtures()
 
-	assert.Equal(t, []app.FixtureEntry{
-		{Fixture: primary, Configured: true},
-		{Fixture: second, Configured: true},
-		{Fixture: created, Configured: false},
-	}, entries)
+	assert.Equal(t, []domain.Fixture{primary, second, created}, fixtures)
 }
 
 func TestRemoveFixtureInvalidatesItsTokensAndCredentials(t *testing.T) {
@@ -171,16 +167,16 @@ func TestRemoveFixtureInvalidatesItsTokensAndCredentials(t *testing.T) {
 	assert.Len(t, service.ListFixtures(), 2)
 }
 
-func TestRemoveFixtureRefusesConfiguredAndUnknownFixtures(t *testing.T) {
+func TestRemoveFixtureRefusesPrimaryAndUnknownFixtures(t *testing.T) {
 	service, primary, second := newFixtureControlService(t, idSequence())
 	tests := map[string]struct {
 		userID string
 		err    error
 	}{
-		"primary":    {primary.User.ID, app.ErrFixtureConfigured},
-		"configured": {second.User.ID, app.ErrFixtureConfigured},
-		"unknown":    {"unknown-user-id", app.ErrFixtureNotFound},
-		"project ID": {second.Project.ID, app.ErrFixtureNotFound},
+		"primary":            {primary.User.ID, app.ErrPrimaryFixture},
+		"unknown":            {"unknown-user-id", app.ErrFixtureNotFound},
+		"primary project ID": {primary.Project.ID, app.ErrFixtureNotFound},
+		"project ID":         {second.Project.ID, app.ErrFixtureNotFound},
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -207,7 +203,7 @@ func TestRemovedFixtureNamesCanBeReused(t *testing.T) {
 	assert.NoError(t, err)
 }
 
-func TestResetRemovesCreatedFixturesAndKeepsConfiguredOnes(t *testing.T) {
+func TestResetRemovesCreatedFixturesAndKeepsThePrimary(t *testing.T) {
 	primary, credentials := testIdentity()
 	service := app.New(primary, credentials.Password, time.Hour, time.Now,
 		func() string { return "entropy" }, store.New(), store.NewApplicationCredentials(),
@@ -220,7 +216,7 @@ func TestResetRemovesCreatedFixturesAndKeepsConfiguredOnes(t *testing.T) {
 
 	service.Reset()
 
-	assert.Equal(t, []app.FixtureEntry{{Fixture: primary, Configured: true}}, service.ListFixtures())
+	assert.Equal(t, []domain.Fixture{primary}, service.ListFixtures())
 	assert.ErrorIs(t, service.Validate(token.ID), app.ErrInvalidToken)
 	assert.False(t, service.HasProject(created.Project.ID))
 	_, err = service.Authenticate(credentials)

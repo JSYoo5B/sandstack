@@ -39,7 +39,7 @@ Changing to the same password also invalidates the user's old tokens. The
 password update, token invalidation, and concurrent password authentication
 are serialized. A successful authentication using the old password cannot
 leave a live token after the change completes. [Resetting the
-sandbox](reset.md) restores every configured fixture's original password,
+sandbox](reset.md) restores the primary fixture's original password,
 removes fixtures created through the control, and clears tokens and
 application credentials.
 

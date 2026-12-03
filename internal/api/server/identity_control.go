@@ -29,17 +29,15 @@ type fixtureView struct {
 	ProjectID   string `json:"project_id"`
 	ProjectName string `json:"project_name"`
 	DomainID    string `json:"domain_id"`
-	Configured  bool   `json:"configured"`
 }
 
-func newFixtureView(fixture identity.Fixture, configured bool) fixtureView {
+func newFixtureView(fixture identity.Fixture) fixtureView {
 	return fixtureView{
 		UserID:      fixture.User.ID,
 		Username:    fixture.User.Name,
 		ProjectID:   fixture.Project.ID,
 		ProjectName: fixture.Project.Name,
 		DomainID:    fixture.Project.Domain.ID,
-		Configured:  configured,
 	}
 }
 
@@ -58,12 +56,12 @@ func registerIdentityControls(router chi.Router, service *appidentity.Service, a
 		noContent(w, r)
 	})
 	router.Get("/identity/fixtures", func(w http.ResponseWriter, _ *http.Request) {
-		entries := service.ListFixtures()
+		fixtures := service.ListFixtures()
 		response := struct {
 			Fixtures []fixtureView `json:"fixtures"`
-		}{Fixtures: make([]fixtureView, len(entries))}
-		for i, entry := range entries {
-			response.Fixtures[i] = newFixtureView(entry.Fixture, entry.Configured)
+		}{Fixtures: make([]fixtureView, len(fixtures))}
+		for i, fixture := range fixtures {
+			response.Fixtures[i] = newFixtureView(fixture)
 		}
 		writeControlJSON(w, http.StatusOK, response)
 	})
@@ -93,7 +91,7 @@ func registerIdentityControls(router chi.Router, service *appidentity.Service, a
 		default:
 			writeControlJSON(w, http.StatusCreated, struct {
 				Fixture fixtureView `json:"fixture"`
-			}{Fixture: newFixtureView(fixture, false)})
+			}{Fixture: newFixtureView(fixture)})
 		}
 	})
 	router.Delete("/identity/fixtures/{userID}", func(w http.ResponseWriter, r *http.Request) {
@@ -101,8 +99,8 @@ func registerIdentityControls(router chi.Router, service *appidentity.Service, a
 		switch {
 		case errors.Is(err, appidentity.ErrFixtureNotFound):
 			http.Error(w, "Fixture not found", http.StatusNotFound)
-		case errors.Is(err, appidentity.ErrFixtureConfigured):
-			http.Error(w, "Configured fixtures cannot be removed", http.StatusConflict)
+		case errors.Is(err, appidentity.ErrPrimaryFixture):
+			http.Error(w, "The primary fixture cannot be removed", http.StatusConflict)
 		case err != nil:
 			http.Error(w, "Unable to remove the fixture", http.StatusInternalServerError)
 		default:

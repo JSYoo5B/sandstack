@@ -13,7 +13,7 @@ var (
 	ErrFixtureUserExists    = errors.New("fixture username already exists")
 	ErrFixtureProjectExists = errors.New("fixture project name already exists")
 	ErrFixtureNotFound      = errors.New("fixture not found")
-	ErrFixtureConfigured    = errors.New("configured fixture cannot be removed")
+	ErrPrimaryFixture       = errors.New("primary fixture cannot be removed")
 	ErrFixtureGeneration    = errors.New("fixture ID generation failed")
 )
 
@@ -21,11 +21,6 @@ type FixtureRequest struct {
 	Username    string
 	Password    string
 	ProjectName string
-}
-
-type FixtureEntry struct {
-	Fixture    domain.Fixture
-	Configured bool
 }
 
 func (s *Service) WithFixtureIDs(generate func() string) *Service {
@@ -86,15 +81,15 @@ func (s *Service) newFixtureIDs() (string, string, error) {
 	return userID, projectID, nil
 }
 
-func (s *Service) ListFixtures() []FixtureEntry {
+func (s *Service) ListFixtures() []domain.Fixture {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	entries := make([]FixtureEntry, len(s.accounts))
+	fixtures := make([]domain.Fixture, len(s.accounts))
 	for i, existing := range s.accounts {
-		entries[i] = FixtureEntry{Fixture: existing.fixture, Configured: existing.configured}
+		fixtures[i] = existing.fixture
 	}
-	return entries
+	return fixtures
 }
 
 func (s *Service) RemoveFixture(userID string) error {
@@ -107,8 +102,8 @@ func (s *Service) RemoveFixture(userID string) error {
 	if i < 0 {
 		return ErrFixtureNotFound
 	}
-	if s.accounts[i].configured {
-		return ErrFixtureConfigured
+	if i == 0 {
+		return ErrPrimaryFixture
 	}
 	projectID := s.accounts[i].fixture.Project.ID
 	s.accounts = slices.Delete(s.accounts, i, i+1)

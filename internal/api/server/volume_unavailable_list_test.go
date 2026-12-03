@@ -140,7 +140,7 @@ func TestVolumeListFailureControlsRespectValidationCancellationAndReset(t *testi
 		unauthorized(http.MethodPut, mode)
 	}
 	assertEmptyList(listPath)
-	// A configured project can arm a failure even before it owns any volumes.
+	// A created project can arm a failure even before it owns any volumes.
 	for range 2 {
 		control(http.MethodPut, encoded)
 	}
@@ -220,6 +220,8 @@ func TestVolumeListFailureControlsRespectValidationCancellationAndReset(t *testi
 		status, _, body := request(t, instance, http.MethodGet, listPath, "", map[string]string{"X-Auth-Token": oldToken})
 		require.Equal(t, http.StatusUnauthorized, status, "%s", body)
 	}
+	assert.Len(t, listControlFixtures(t, instance), 1)
+	createControlFixture(t, instance, secondFixtureBody)
 	for i, fresh := range []*gophercloud.ProviderClient{authenticate(t, instance), authenticateSecond(t, instance)} {
 		client, err := openstack.NewBlockStorageV3(fresh, gophercloud.EndpointOpts{Region: "RegionOne"})
 		require.NoError(t, err)

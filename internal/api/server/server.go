@@ -2,7 +2,6 @@ package server
 
 import (
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
@@ -34,7 +33,7 @@ import (
 	memoryidentity "github.com/JSYoo5B/sandstack/internal/store/memory/identity"
 )
 
-// New assembles an independent in-memory sandbox with the configured fixture.
+// New assembles an independent in-memory sandbox with the primary fixture.
 func New(config Config) (http.Handler, error) {
 	if err := config.validate(); err != nil {
 		return nil, err
@@ -60,17 +59,6 @@ func New(config Config) (http.Handler, error) {
 		memoryidentity.NewApplicationCredentials(), rand.Reader,
 	).WithFixtureIDs(randomHexID).
 		WithEC2Credentials(memoryidentity.NewEC2Credentials(), randomUUIDHex)
-	for _, additional := range config.Fixtures {
-		identityService.WithFixture(identity.Fixture{
-			User: identity.User{
-				ID: fixtureID("user", additional.Username), Name: additional.Username, Domain: domain,
-			},
-			Project: identity.Project{
-				ID: fixtureID("project", additional.ProjectName), Name: additional.ProjectName, Domain: domain,
-			},
-			Role: fixture.Role,
-		}, additional.Password)
-	}
 	created := now().UTC()
 	imageFixture := image.Image{
 		ID:              "962a0750-d2e0-4400-88e0-a9ad35758eac",
@@ -198,11 +186,6 @@ func New(config Config) (http.Handler, error) {
 		func(r chi.Router) { registerRequestJournal(r, journal) },
 	)
 	return router, nil
-}
-
-func fixtureID(kind, name string) string {
-	digest := sha256.Sum256([]byte("sandstack-fixture-" + kind + "\x00" + name))
-	return hex.EncodeToString(digest[:16])
 }
 
 func resolveEndpointURL(origin *url.URL, r *http.Request, path string) string {

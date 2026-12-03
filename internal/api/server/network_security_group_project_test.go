@@ -138,6 +138,7 @@ func TestNeutronDefaultSecurityGroupPerProjectWire(t *testing.T) {
 		"", auth, http.StatusConflict), "SecurityGroupCannotRemoveDefault")
 
 	send(http.MethodPost, "/_sandstack/reset", "", admin, http.StatusNoContent)
+	createControlFixture(t, instance, secondFixtureBody)
 	renewed := map[string]string{"X-Auth-Token": authenticateSecond(t, instance).Token()}
 	send(http.MethodGet, securityGroupsPath+"/"+defaultGroup.ID, "", renewed, http.StatusNotFound)
 }

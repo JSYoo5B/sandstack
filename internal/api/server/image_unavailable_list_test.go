@@ -139,7 +139,7 @@ func TestImageListFailureControlsRespectValidationCancellationAndReset(t *testin
 		unauthorized(http.MethodPut, mode)
 	}
 	assertEmptyList(imagesPath)
-	// The configured secondary project is known even though it owns no images.
+	// The created secondary project is known even though it owns no images.
 	for range 2 {
 		control(http.MethodPut, encoded)
 	}
@@ -194,6 +194,8 @@ func TestImageListFailureControlsRespectValidationCancellationAndReset(t *testin
 		status, _, body := request(t, instance, http.MethodGet, imagesPath, "", map[string]string{"X-Auth-Token": oldToken})
 		require.Equal(t, http.StatusUnauthorized, status, "%s", body)
 	}
+	assert.Len(t, listControlFixtures(t, instance), 1)
+	createControlFixture(t, instance, secondFixtureBody)
 	fresh := imageClients(t, authenticate(t, instance), authenticateSecond(t, instance))
 	for i, client := range fresh {
 		pages, err := images.List(client, images.ListOpts{}).AllPages(ctx)

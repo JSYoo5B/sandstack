@@ -1,6 +1,6 @@
 # Discover a project from an unscoped token
 
-Authenticate with a [configured fixture](identity.md) without selecting a
+Authenticate with a [fixture](identity.md) without selecting a
 project. The user has no default project attribute, so Keystone's default
 scoping behavior produces an unscoped token. Use the Identity endpoint to
 discover the user's project, then exchange the token for that scope. See
@@ -20,7 +20,7 @@ pages, err := projects.ListAvailable(identity).AllPages(ctx)
 available, err := projects.ExtractProjects(pages)
 ```
 
-Each fixture discovers its own configured project. Select its ID and request
+Each fixture discovers its own project. Select its ID and request
 the scope explicitly.
 
 ```go

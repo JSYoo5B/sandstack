@@ -197,7 +197,7 @@ func TestPasswordsMatchTheFirst72UTF8BytesForInitialAndChangedValues(t *testing.
 	assert.ErrorIs(t, changedDifferentErr, app.ErrInvalidCredentials)
 }
 
-func TestResetRestoresEveryConfiguredFixturePassword(t *testing.T) {
+func TestResetRestoresThePrimaryPasswordAndRemovesCreatedFixtures(t *testing.T) {
 	service, primary, credentials, second := newMultiFixtureService(t)
 	require.NoError(t, service.ChangePassword(primary.User.ID, credentials.Password, "changed-primary"))
 	require.NoError(t, service.ChangePassword(second.User.ID, secondPassword, "changed-secondary"))
@@ -206,18 +206,16 @@ func TestResetRestoresEveryConfiguredFixturePassword(t *testing.T) {
 
 	_, primaryErr := service.Authenticate(credentials)
 	assert.NoError(t, primaryErr)
-	secondCredentials := domain.Credentials{
-		User: domain.Selector{ID: second.User.ID}, Project: domain.Selector{ID: second.Project.ID},
-		Password: secondPassword,
-	}
-	_, secondErr := service.Authenticate(secondCredentials)
-	assert.NoError(t, secondErr)
 	credentials.Password = "changed-primary"
 	_, changedPrimaryErr := service.Authenticate(credentials)
 	assert.ErrorIs(t, changedPrimaryErr, app.ErrInvalidCredentials)
-	secondCredentials.Password = "changed-secondary"
-	_, changedSecondErr := service.Authenticate(secondCredentials)
-	assert.ErrorIs(t, changedSecondErr, app.ErrInvalidCredentials)
+	for _, secret := range []string{secondPassword, "changed-secondary"} {
+		_, secondErr := service.Authenticate(domain.Credentials{
+			User: domain.Selector{ID: second.User.ID}, Project: domain.Selector{ID: second.Project.ID},
+			Password: secret,
+		})
+		assert.ErrorIs(t, secondErr, app.ErrInvalidCredentials)
+	}
 }
 
 func TestConcurrentPasswordAuthenticationCannotOutliveTheChangeUsingOldProof(t *testing.T) {

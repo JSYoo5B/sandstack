@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Interim until superseded as described below.
+Superseded by [ADR 0012](0012-runtime-fixture-identities.md).
 
 ## Context
 

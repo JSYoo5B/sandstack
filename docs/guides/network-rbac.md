@@ -5,8 +5,8 @@
 Use network RBAC policies to test a client that shares a network owned by
 one project with a second project, lets the second project attach ports,
 and then revokes that access. The second project is an
-[additional fixture](../decisions/0010-interim-fixture-projects.md)
-configured with `SANDSTACK_FIXTURE_1_*`. Authenticate each project with
+[additional fixture](identity.md#additional-fixtures) created through the
+SandStack control. Authenticate each project with
 the [Identity fixture](identity.md) and select the Networking endpoint
 with Gophercloud v2.15.0 `openstack.NewNetworkV2`.
 

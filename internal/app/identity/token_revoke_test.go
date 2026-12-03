@@ -65,12 +65,13 @@ func TestRevokeTokenChecksAuthenticationAndSubjectBeforeOwnerPolicy(t *testing.T
 
 // https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/token/provider.py#L406-L410
 func TestRevokeTokenUsesGraceForPolicyButRequiresLiveSubjectForRemoval(t *testing.T) {
-	_, primary, credentials, second := newMultiFixtureService(t)
+	primary, credentials := testIdentity()
 	now := time.Date(2026, time.December, 1, 0, 0, 0, 0, time.UTC)
 	service := app.New(primary, credentials.Password, time.Hour,
 		func() time.Time { return now }, func() string { return "entropy" },
 		store.New(), store.NewApplicationCredentials(), nil,
-	).WithFixture(second, secondPassword)
+	)
+	second := createSecondFixture(t, service)
 	own, err := service.Authenticate(credentials)
 	require.NoError(t, err)
 	foreign, err := service.Authenticate(domain.Credentials{

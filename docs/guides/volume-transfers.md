@@ -16,7 +16,7 @@ part of an acceptance key does not produce the original key. See
 [URI equivalence] and [URI decoding].
 
 A transfer hands a volume from the project that created the transfer to
-the project whose token accepts it. Configure an [additional
+the project whose token accepts it. Create an [additional
 fixture](identity.md#additional-fixtures) to accept with another project.
 The accepting project becomes the owner of the volume and its snapshots.
 Cinder does not reject a transfer accepted by the project that created

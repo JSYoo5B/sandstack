@@ -40,7 +40,6 @@ type fixtureControlView struct {
 	ProjectID   string `json:"project_id"`
 	ProjectName string `json:"project_name"`
 	DomainID    string `json:"domain_id"`
-	Configured  bool   `json:"configured"`
 }
 
 func fixtureBody(username, secret, project string) string {
@@ -81,8 +80,8 @@ func controlAuthOptions(instance *httptest.Server) gophercloud.AuthOptions {
 
 func TestFixtureControlCreatesListsAndRemovesFixtures(t *testing.T) {
 	instance := startServerWithSecondFixture(t, "")
-	configured := listControlFixtures(t, instance)
-	require.Len(t, configured, 2)
+	baseline := listControlFixtures(t, instance)
+	require.Len(t, baseline, 2)
 
 	created := createControlFixture(t, instance, controlFixtureBody)
 
@@ -92,25 +91,25 @@ func TestFixtureControlCreatesListsAndRemovesFixtures(t *testing.T) {
 	assert.Equal(t, fixtureControlView{
 		UserID: created.UserID, Username: controlUsername,
 		ProjectID: created.ProjectID, ProjectName: controlProjectName,
-		DomainID: "default", Configured: false,
+		DomainID: "default",
 	}, created)
 	listed := listControlFixtures(t, instance)
-	assert.Equal(t, append(configured, created), listed)
+	assert.Equal(t, append(baseline, created), listed)
 	assert.Equal(t, username, listed[0].Username)
 	assert.Equal(t, projectName, listed[0].ProjectName)
-	assert.True(t, listed[0].Configured)
 	assert.Equal(t, secondUsername, listed[1].Username)
-	assert.True(t, listed[1].Configured)
+	assert.Equal(t, secondProjectName, listed[1].ProjectName)
 	status, _, body := request(t, instance, http.MethodGet, fixturesPath, "", adminHeaders)
 	require.Equal(t, http.StatusOK, status)
 	assert.NotContains(t, string(body), controlPassword)
 	assert.NotContains(t, string(body), secondPassword)
+	assert.NotContains(t, string(body), "configured")
 
 	status, _, body = request(t, instance, http.MethodDelete, fixturesPath+"/"+created.UserID, "", adminHeaders)
 
 	require.Equal(t, http.StatusNoContent, status, "%s", body)
 	assert.Empty(t, body)
-	assert.Equal(t, configured, listControlFixtures(t, instance))
+	assert.Equal(t, baseline, listControlFixtures(t, instance))
 	status, _, body = request(t, instance, http.MethodDelete, fixturesPath+"/"+created.UserID, "", adminHeaders)
 	assert.Equal(t, http.StatusNotFound, status)
 	assert.Equal(t, "Fixture not found\n", string(body))
@@ -214,7 +213,7 @@ func TestFixtureControlRejectsInvalidRequests(t *testing.T) {
 		"primary username": {
 			fixtureBody(username, "p", "p"), http.StatusConflict, "Fixture username already exists\n",
 		},
-		"configured username": {
+		"second username": {
 			fixtureBody(secondUsername, "p", "p"), http.StatusConflict, "Fixture username already exists\n",
 		},
 		"created username": {
@@ -223,7 +222,7 @@ func TestFixtureControlRejectsInvalidRequests(t *testing.T) {
 		"primary project": {
 			fixtureBody("u", "p", projectName), http.StatusConflict, "Fixture project name already exists\n",
 		},
-		"configured project": {
+		"second project": {
 			fixtureBody("u", "p", secondProjectName), http.StatusConflict, "Fixture project name already exists\n",
 		},
 		"created project": {
@@ -241,25 +240,22 @@ func TestFixtureControlRejectsInvalidRequests(t *testing.T) {
 	}
 }
 
-func TestFixtureControlRefusesToRemoveConfiguredFixtures(t *testing.T) {
-	instance := startServerWithSecondFixture(t, "")
+func TestFixtureControlRefusesToRemoveThePrimaryFixture(t *testing.T) {
+	instance := startServer(t, "")
 	baseline := listControlFixtures(t, instance)
-	require.Len(t, baseline, 2)
-	second := authenticateSecond(t, instance)
-	secondClient := identityClient(t, second, instance.URL)
+	require.Len(t, baseline, 1)
+	primaryClient := identityClient(t, authenticate(t, instance), instance.URL)
 
-	for _, fixture := range baseline {
-		status, _, body := request(t, instance, http.MethodDelete, fixturesPath+"/"+fixture.UserID, "", adminHeaders)
+	status, _, body := request(t, instance, http.MethodDelete, fixturesPath+"/"+baseline[0].UserID, "", adminHeaders)
 
-		assert.Equal(t, http.StatusConflict, status)
-		assert.Equal(t, "Configured fixtures cannot be removed\n", string(body))
-	}
-	status, _, body := request(
-		t, instance, http.MethodDelete, fixturesPath+"/"+baseline[1].ProjectID, "", adminHeaders,
+	assert.Equal(t, http.StatusConflict, status)
+	assert.Equal(t, "The primary fixture cannot be removed\n", string(body))
+	status, _, body = request(
+		t, instance, http.MethodDelete, fixturesPath+"/"+baseline[0].ProjectID, "", adminHeaders,
 	)
 	assert.Equal(t, http.StatusNotFound, status, "%s", body)
 	assert.Equal(t, baseline, listControlFixtures(t, instance))
-	checkClientCatalog(t, secondClient, instance.URL)
+	checkClientCatalog(t, primaryClient, instance.URL)
 }
 
 func TestGophercloudUsesControlFixtureUntilRemoved(t *testing.T) {
@@ -334,8 +330,8 @@ func TestControlFixtureNamesGetNewIDsAfterRemoval(t *testing.T) {
 }
 
 func TestResetRemovesControlFixtures(t *testing.T) {
-	instance := startServerWithSecondFixture(t, "")
-	configured := listControlFixtures(t, instance)
+	instance := startServer(t, "")
+	baseline := listControlFixtures(t, instance)
 	createControlFixture(t, instance, controlFixtureBody)
 	provider, err := openstack.AuthenticatedClient(t.Context(), controlAuthOptions(instance))
 	require.NoError(t, err)
@@ -345,9 +341,11 @@ func TestResetRemovesControlFixtures(t *testing.T) {
 	status, _, body := request(t, instance, http.MethodPost, resetControlPath, "", adminHeaders)
 
 	require.Equal(t, http.StatusNoContent, status, "%s", body)
-	assert.Equal(t, configured, listControlFixtures(t, instance))
+	assert.Equal(t, baseline, listControlFixtures(t, instance))
 	assertClientUnauthorized(t, identity)
 	_, err = openstack.AuthenticatedClient(t.Context(), controlAuthOptions(instance))
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusUnauthorized), "%v", err)
-	checkClientCatalog(t, identityClient(t, authenticateSecond(t, instance), instance.URL), instance.URL)
+	checkClientCatalog(t, identityClient(t, authenticate(t, instance), instance.URL), instance.URL)
+	created := createControlFixture(t, instance, controlFixtureBody)
+	assert.Equal(t, append(baseline, created), listControlFixtures(t, instance))
 }

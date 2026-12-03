@@ -19,8 +19,6 @@ import (
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/networks"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/JSYoo5B/sandstack/internal/api/server"
 )
 
 const (
@@ -29,15 +27,13 @@ const (
 	secondProjectName = "second-test-project"
 )
 
-var secondFixture = server.Fixture{
-	Username:    secondUsername,
-	Password:    secondPassword,
-	ProjectName: secondProjectName,
-}
+var secondFixtureBody = fixtureBody(secondUsername, secondPassword, secondProjectName)
 
 func startServerWithSecondFixture(t *testing.T, publicURL string) *httptest.Server {
 	t.Helper()
-	return startServer(t, publicURL, secondFixture)
+	instance := startServer(t, publicURL)
+	createControlFixture(t, instance, secondFixtureBody)
+	return instance
 }
 
 func secondAuthOptions(instance *httptest.Server) gophercloud.AuthOptions {
@@ -61,40 +57,6 @@ func passwordRequest(user, secret, project string) string {
   "identity":{"methods":["password"],"password":{"user":{"name":%q,"domain":{"name":"Default"},"password":%q}}},
   "scope":{"project":{"name":%q,"domain":{"name":"Default"}}}
 }}`, user, secret, project)
-}
-
-func TestServerConfigValidatesAdditionalFixtures(t *testing.T) {
-	tests := map[string]server.Fixture{
-		"missing username":          {Password: secondPassword, ProjectName: secondProjectName},
-		"blank username":            {Username: " ", Password: secondPassword, ProjectName: secondProjectName},
-		"missing password":          {Username: secondUsername, ProjectName: secondProjectName},
-		"missing project":           {Username: secondUsername, Password: secondPassword},
-		"admin token password":      {Username: secondUsername, Password: adminToken, ProjectName: secondProjectName},
-		"primary username":          {Username: username, Password: secondPassword, ProjectName: secondProjectName},
-		"primary project name":      {Username: secondUsername, Password: secondPassword, ProjectName: projectName},
-		"repeated additional user":  secondFixture,
-		"repeated additional scope": {Username: "third-reader", Password: "third", ProjectName: secondProjectName},
-	}
-	for name, fixture := range tests {
-		t.Run(name, func(t *testing.T) {
-			fixtures := []server.Fixture{fixture}
-			if strings.HasPrefix(name, "repeated") {
-				fixtures = []server.Fixture{secondFixture, fixture}
-			}
-
-			handler, err := server.New(testConfig("", fixtures...))
-
-			assert.Error(t, err)
-			assert.Nil(t, handler)
-		})
-	}
-
-	handler, err := server.New(testConfig("", secondFixture, server.Fixture{
-		Username: "third-reader", Password: password, ProjectName: "third-test-project",
-	}))
-
-	assert.NoError(t, err)
-	assert.NotNil(t, handler)
 }
 
 func TestGophercloudAuthenticatesSeparateFixtures(t *testing.T) {
@@ -252,20 +214,6 @@ func TestAdditionalFixtureTokenWire(t *testing.T) {
 	require.Len(t, issued.Roles, 1)
 	assert.Equal(t, "member", issued.Roles[0].Name)
 	assertCatalog(t, issued.Catalog, publicOrigin, issued.Project.ID)
-
-	restarted := startServerWithSecondFixture(t, publicOrigin)
-	status, _, body = request(t, restarted, http.MethodPost, tokensPath,
-		passwordRequest(secondUsername, secondPassword, secondProjectName), nil)
-	require.Equal(t, http.StatusCreated, status, "%s", body)
-	var again struct {
-		Token struct {
-			User    namedResource `json:"user"`
-			Project namedResource `json:"project"`
-		} `json:"token"`
-	}
-	require.NoError(t, json.Unmarshal(body, &again))
-	assert.Equal(t, issued.User, again.Token.User)
-	assert.Equal(t, issued.Project, again.Token.Project)
 
 	// https://docs.openstack.org/api-ref/identity/v3/?expanded=get-service-catalog-detail
 	status, _, body = request(t, instance, http.MethodGet, catalogPath, "", map[string]string{
