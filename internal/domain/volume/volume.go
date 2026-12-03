@@ -19,6 +19,7 @@ const (
 	StateRestoringBackup  State = "restoring-backup"
 	StateErrorRestoring   State = "error_restoring"
 	StateAwaitingTransfer State = "awaiting-transfer"
+	StateReverting        State = "reverting"
 )
 
 type Volume struct {

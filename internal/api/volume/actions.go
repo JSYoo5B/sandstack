@@ -40,6 +40,11 @@ func (h handler) volumeAction(w http.ResponseWriter, r *http.Request, projectID 
 		h.attachVolume(w, projectID, volumeID, actions[attachAction])
 	case actions[detachAction] != nil:
 		h.detachVolume(w, projectID, volumeID, actions[detachAction])
+	case actions[revertAction] != nil:
+		if !versionAllows(w, r, 3, 40) {
+			return
+		}
+		h.revertVolume(w, projectID, volumeID, actions[revertAction])
 	default:
 		writeFault(w, http.StatusBadRequest, "badRequest", "The volume action is not supported.")
 	}

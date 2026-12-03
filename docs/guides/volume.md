@@ -503,6 +503,7 @@ the [Cinder 3.42 extend action], [Cinder attached extension], and
 ## Change the volume type
 
 See [Change a volume type](volume-retype.md).
+See [Revert a volume to its latest snapshot](volume-revert.md) at microversion 3.40.
 
 ## Inject and clear a volume fault
 
