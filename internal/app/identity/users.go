@@ -2,6 +2,7 @@ package identity
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
@@ -29,7 +30,7 @@ func (s *Service) GetUser(token, userID string) (domain.UserRecord, error) {
 	return user, nil
 }
 
-func (s *Service) ListUserGroups(token, userID string) ([]domain.GroupRecord, error) {
+func (s *Service) ListUserGroups(token, userID string, filter GroupFilter) ([]domain.GroupRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -41,13 +42,17 @@ func (s *Service) ListUserGroups(token, userID string) ([]domain.GroupRecord, er
 		Action:     "identity:list_groups_for_user",
 		PathParams: map[string]string{"user_id": userID},
 		Target:     s.userTarget(userID),
+		Filters:    GroupFilter{Names: filter.Names}.values(),
 	}); err != nil {
 		return nil, err
 	}
 	if _, found := s.resources.GetUser(userID); !found {
 		return nil, NotFoundError{Kind: "user", ID: userID}
 	}
-	groups := s.resources.ListUserGroups(userID)
+	groups := slices.DeleteFunc(s.resources.ListUserGroups(userID), func(group domain.GroupRecord) bool {
+		return !GroupFilter{Names: filter.Names}.matches(group) ||
+			(current.domain != nil && group.DomainID != current.domain.ID)
+	})
 	if groups == nil {
 		groups = []domain.GroupRecord{}
 	}

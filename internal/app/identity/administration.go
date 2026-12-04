@@ -74,10 +74,3 @@ func (s *Service) Catalog() []domain.CatalogEntry {
 
 	return slices.Clone(s.catalog)
 }
-
-func (s *Service) LookupGroup(groupID string) (domain.GroupRecord, bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	return s.resources.GetGroup(groupID)
-}

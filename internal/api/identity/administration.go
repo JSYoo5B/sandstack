@@ -25,8 +25,6 @@ var placeholders = []placeholder{
 	{method: http.MethodGet, path: "/domains", action: "identity:list_domains"},
 	{method: http.MethodGet, path: "/projects", action: "identity:list_projects", domainTarget: true},
 	{method: http.MethodGet, path: "/users", action: "identity:list_users", domainTarget: true},
-	{method: http.MethodGet, path: "/groups", action: "identity:list_groups"},
-	{method: http.MethodGet, path: "/groups/{groupID}", action: "identity:get_group", member: lookupGroup},
 	{method: http.MethodGet, path: "/services", action: "identity:list_services"},
 	{method: http.MethodGet, path: "/services/{serviceID}", action: "identity:get_service", member: lookupService},
 	{method: http.MethodGet, path: "/endpoints", action: "identity:list_endpoints"},
@@ -61,12 +59,6 @@ func (h handler) placeholder(route placeholder) http.HandlerFunc {
 		}
 		h.writeServiceError(w, r, err, route.action, "Unable to authorize the request.")
 	}
-}
-
-func lookupGroup(h handler, r *http.Request) (string, bool) {
-	groupID := pathParam(r, "groupID")
-	_, found := h.service.LookupGroup(groupID)
-	return "Could not find group: " + groupID + ".", found
 }
 
 func lookupService(h handler, r *http.Request) (string, bool) {

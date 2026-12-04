@@ -43,6 +43,7 @@ func Register(
 		registerProjects,
 		registerDomains,
 		registerUsers,
+		registerGroups,
 		registerApplicationCredentials,
 		registerCredentials,
 		registerRegions,

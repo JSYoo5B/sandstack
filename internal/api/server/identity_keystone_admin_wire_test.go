@@ -91,7 +91,7 @@ func TestKeystoneAdminPlaceholdersAreAllowedButNotImplemented(t *testing.T) {
 	instance := startServer(t, "")
 	admin := issueAdminToken(t, instance, "").ID
 
-	for _, path := range []string{"/users", "/groups", "/services", "/endpoints", "/roles/" + memberRoleID} {
+	for _, path := range []string{"/users", "/services", "/endpoints", "/roles/" + memberRoleID} {
 		t.Run(path, func(t *testing.T) {
 			status, data := keystoneRequest(t, instance, admin, http.MethodGet, path, "")
 
@@ -100,11 +100,6 @@ func TestKeystoneAdminPlaceholdersAreAllowedButNotImplemented(t *testing.T) {
 				`"message":"The action you have requested has not been implemented."}}`, string(data))
 		})
 	}
-
-	status, data := keystoneRequest(t, instance, admin, http.MethodGet, "/groups/missing", "")
-	assert.Equal(t, http.StatusNotFound, status, "%s", data)
-	assert.JSONEq(t, `{"error":{"code":404,"title":"Not Found","message":"Could not find group: missing."}}`,
-		string(data))
 }
 
 func TestKeystoneAdminGrantTargetsAreLookedUpBeforePolicy(t *testing.T) {

@@ -148,6 +148,7 @@ type schema struct {
 	items                *schema
 	minItems, maxItems   int
 	uniqueItems          bool
+	minProperties        int
 }
 
 type property struct {
@@ -233,6 +234,13 @@ func (s schema) check(instance any, path []string, found *[]schemaError) {
 	for _, property := range s.properties {
 		if value, present := members.get(property.name); present {
 			property.schema.check(value, append(slices.Clone(path), property.name), found)
+		}
+	}
+	if s.minProperties > 0 && len(members.keys) < s.minProperties {
+		if s.minProperties == 1 {
+			fail(pythonRepr(members) + " should be non-empty")
+		} else {
+			fail(pythonRepr(members) + " does not have enough properties")
 		}
 	}
 	for _, name := range s.required {

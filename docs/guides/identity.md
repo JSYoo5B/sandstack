@@ -193,11 +193,12 @@ the server is running.
 | `/identity/v3/credentials` | Lists, reads, and deletes the token user's EC2 credentials as Identity credentials. See [Credentials](#credentials). |
 | `GET /identity/v3/auth/system` | Lists the system scopes the token's user holds, which is none. See [Member reads](#member-reads). |
 | `GET /identity/v3/regions` | Lists `RegionOne`, the region of every catalog endpoint, and reads it by ID. See [Member reads](#member-reads). |
-| `GET /identity/v3/users/{user_id}/groups` | Lists the token user's groups, which is none. See [Member reads](#member-reads). |
+| `GET /identity/v3/users/{user_id}/groups` | Lists a user's groups with the `name` filter under Keystone's policy. See [Groups](identity-groups.md#list-a-users-groups). |
 | `GET /identity/v3/projects/{project_id}/tags` | Lists the token project's tags, which is none. See [Member reads](#member-reads). |
 | `POST /identity/v3/projects`, `DELETE /identity/v3/projects/{project_id}` | Create and delete projects under Keystone's policy. See [Projects, users, and grants](#projects-users-and-grants). |
 | `POST /identity/v3/users`, `DELETE /identity/v3/users/{user_id}` | Create and delete users under Keystone's policy. See [Projects, users, and grants](#projects-users-and-grants). |
 | `PUT`, `DELETE /identity/v3/projects/{project_id}/users/{user_id}/roles/{role_id}` | Grant and revoke a user's role on a project under Keystone's policy. See [Projects, users, and grants](#projects-users-and-grants). |
+| `/identity/v3/groups` | Creates, lists, reads, updates, and deletes groups, and adds, checks, lists, and removes members under Keystone's policy. See [Groups](identity-groups.md). |
 | Administrative reads | Enforce Keystone's policy: `403` for members, `501` for allowed callers. See [Administrative operations](#administrative-operations). |
 | `POST /_sandstack/identity/invalidate-tokens` | Requires `X-SandStack-Admin-Token`. Invalidates all tokens issued by that server, for every fixture, and returns `204`. Application credentials remain. Fresh authentication issues a usable token. |
 | `POST /_sandstack/identity/admin-token` | Requires `X-SandStack-Admin-Token`. Issues a token for the bootstrap `admin` user. See [Administrator tokens](#administrator-tokens). |
@@ -459,9 +460,10 @@ receive `401`.
   used by project discovery. `GET /identity/v3/regions/RegionOne` returns it
   as `region`; any other region ID returns `404` with
   `Could not find region: {region_id}.`.
-- `GET /identity/v3/users/{user_id}/groups` returns an empty `groups` list for
-  the token's user. Another or unknown user ID returns `403` with the
-  `identity:list_groups_for_user` action.
+- `GET /identity/v3/users/{user_id}/groups` returns the token user's groups,
+  which is none until an administrator adds the user to a group. Another or
+  unknown user ID returns `403` with the `identity:list_groups_for_user`
+  action. See [Groups](identity-groups.md#list-a-users-groups).
 - `GET /identity/v3/projects/{project_id}/tags` returns
   `{"links": {"self": "<identity v3 URL>"}, "tags": []}` for the token's
   project. Another or unknown project ID returns `403` with the
@@ -530,18 +532,18 @@ Keystone's message, and a schema violation returns `400` with the message
 ## Administrative operations
 
 Listing roles, role inference rules, role assignments, domains, projects,
-users, groups, services, endpoints, and policies, and reading a role, group,
-service, or endpoint follow Keystone's default policy, which reserves them
-for administrators and readers with system scope. A fixture token receives
+users, services, endpoints, and policies, and reading a role, service, or
+endpoint follow Keystone's default policy, which reserves them for
+administrators and readers with system scope. A fixture token receives
 `403` with the action in the [Keystone ForbiddenAction message], such as
 `You are not authorized to perform the requested action: identity:list_roles.`.
 A caller the policy allows, such as the bootstrap `admin`, receives `501`
 with `The action you have requested has not been implemented.`.
 `GET /identity/v3/roles/{role_id}` returns `404` with
 `Could not find role: {role_id}.` for an ID that no role has, as Keystone
-looks the role up before the policy check. An unknown group, service, or
-endpoint returns `404` only to an allowed caller. Without a valid token
-these requests return `401`. Other administrative operations are not routed.
+looks the role up before the policy check. An unknown service or endpoint
+returns `404` only to an allowed caller. Without a valid token these
+requests return `401`. Other administrative operations are not routed.
 
 [Keystone security errors]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/exception.py#L254-L317
 

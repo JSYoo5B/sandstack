@@ -55,33 +55,17 @@ func (h handler) userBody(r *http.Request, user domainidentity.UserRecord) map[s
 	return body
 }
 
-type groupBody struct {
-	ID          string       `json:"id"`
-	Name        string       `json:"name"`
-	DomainID    string       `json:"domain_id"`
-	Description *string      `json:"description"`
-	Links       projectLinks `json:"links"`
-}
-
 func (h handler) listUserGroups(w http.ResponseWriter, r *http.Request) {
 	token, ok := h.requireToken(w, r)
 	if !ok {
 		return
 	}
-	groups, err := h.service.ListUserGroups(token, pathParam(r, "userID"))
+	groups, err := h.service.ListUserGroups(token, pathParam(r, "userID"), appidentity.GroupFilter{
+		Names: r.URL.Query()["name"],
+	})
 	if err != nil {
 		h.writeServiceError(w, r, err, "identity:list_groups_for_user", "Unable to list groups.")
 		return
 	}
-	bodies := make([]groupBody, 0, len(groups))
-	for _, group := range groups {
-		bodies = append(bodies, groupBody{
-			ID: group.ID, Name: group.Name, DomainID: group.DomainID, Description: group.Description,
-			Links: projectLinks{Self: h.endpointURL(r, identityPath+"/groups/"+group.ID)},
-		})
-	}
-	writeJSON(w, r, http.StatusOK, struct {
-		Groups []groupBody      `json:"groups"`
-		Links  projectListLinks `json:"links"`
-	}{Groups: bodies, Links: projectListLinks{Self: h.requestURL(r)}})
+	h.writeGroupList(w, r, groups, map[string]any{"membership_expires_at": nil})
 }
