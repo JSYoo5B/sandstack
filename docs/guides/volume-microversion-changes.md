@@ -95,10 +95,14 @@ volume:force_delete to be performed.` Cinder's default policy limits
 administrators, so the volume stays unchanged. See the [Cinder force
 delete policy].
 
-Below 3.23, and for any query parameter other than `force`, deletion
-keeps the 3.0 rule that the query string must be empty. This includes
-`cascade`, which Cinder reads at every microversion; SandStack does not
-implement cascading snapshot deletion and returns `400`.
+Below 3.23, `force` is ignored, as are query parameters other than
+`force` and `cascade`. Cinder reads `cascade` at every microversion: a
+value that is not a boolean word returns `400` with `Value '<value>' for
+'cascade' is not a boolean.` before `force` is read, and `cascade=true`
+also deletes the volume's snapshots when each is `available` or `error`
+and belongs to the volume's project. Otherwise the volume and its
+snapshots stay unchanged and the usual deletion `400` is returned. See
+the [Cinder volume delete checks](https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L476-L536).
 
 Gophercloud v2.15.0 `volumes.DeleteOpts` has only `Cascade`. Pass your
 own `volumes.DeleteOptsBuilder` whose `ToVolumeDeleteQuery` returns
@@ -109,8 +113,9 @@ own `volumes.DeleteOptsBuilder` whose `ToVolumeDeleteQuery` returns
 Gophercloud tests set `ServiceClient.Microversion`. They read a metadata
 ETag at 3.15, update a key with it, receive `412` for a replacement with the now
 stale ETag, and compare the result through `volumes.Get`. They delete a
-completed volume with `force=false` at 3.23, receive `400` for `force` at
-3.22 and for an invalid value, and receive `403` for `force=true` while
+completed volume with `force=false` at 3.23, receive `404` for an
+ignored invalid `force` at 3.22, `400` for an invalid value at 3.23, and
+`403` for `force=true` while
 the fixture volume remains. They read `group_id` through
 `volumes.GetResult.ExtractInto` at 3.12, 3.13, and `latest`.
 

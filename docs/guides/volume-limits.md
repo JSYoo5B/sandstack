@@ -50,6 +50,40 @@ microversion 3.39 and for any non-admin token. SandStack serves only
 v3.0 and project tokens, so it ignores every query parameter and reports
 the token's project. See the [Cinder microversion history].
 
+## Quota sets
+
+`GET /os-quota-sets/{project_id}` returns `200` with a `quota_set` object
+for the token's own project. It has one key per Cinder quota resource and
+`id`, the project ID from the URL:
+
+| Key | Value |
+|---|---|
+| `volumes`, `snapshots`, `backups`, `groups` | 10 |
+| `gigabytes`, `backup_gigabytes` | 1000 |
+| `per_volume_gigabytes` | -1 |
+| `volumes_<type>`, `gigabytes_<type>`, `snapshots_<type>` | -1 for each volume type, `standard` and `__DEFAULT__` |
+
+With `usage` set to a true boolean word, each value becomes an object
+with `limit`, `in_use`, and `reserved`. `in_use` uses the same counts as
+the limits above, split by volume type for the per-type keys, and
+`reserved` is 0. A `usage` value that is not a boolean word returns `400`
+`Value '<value>' for 'usage' is not a boolean.`
+`GET /os-quota-sets/{project_id}/defaults` returns the same keys with the
+default values.
+
+Cinder's default policy lets a project reader show only its own project.
+Any other project ID returns `403` `Policy doesn't allow
+volume_extension:quotas:show to be performed.` `PUT` is limited to
+administrators: Cinder validates the body first, so a missing or empty
+`quota_set` returns the schema `400`, an unknown key returns `Invalid
+input received: Bad key(s) in quota set: <keys>`, and a value that is not
+an integer from -1 to 2147483647 returns `<key> must be an integer`,
+`<key> must be >= -1`, or `<key> must be <= 2147483647`. A valid body
+returns `403` for `volume_extension:quotas:update`. `DELETE` returns `403`
+for `volume_extension:quotas:delete`. See the [Cinder quota sets
+controller], [Cinder quota resources], [Cinder quota set validator], and
+[Cinder quota policies].
+
 ## Enforcement
 
 SandStack reports the limits but does not enforce them. Creating a
@@ -63,7 +97,9 @@ and their sizes, release usage on deletion, and create past a limit. A
 Gophercloud test reads the usage of a second project after it creates a
 volume, snapshot, and backup, and checks that the primary project's usage
 is unchanged. An HTTP test checks the exact key set and that a
-`project_id` query parameter does not change the project.
+`project_id` query parameter does not change the project. Quota set
+HTTP tests compare the exact default set, usage objects after a volume
+and snapshot are created, the defaults, and the `400` and `403` faults.
 
 [Cinder limits controller]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/v3/limits.py#L27-L49
 [Cinder limits view]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/views/limits.py#L35-L54
@@ -73,4 +109,8 @@ is unchanged. An HTTP test checks the exact key set and that a
 [Cinder usage counts]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/db/api.py#L579-L668
 [Cinder snapshot gigabytes]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/common/config.py#L127-L131
 [Cinder microversion history]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/microversions.py#L116-L118
+[Cinder quota sets controller]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/contrib/quotas.py#L56-L160
+[Cinder quota resources]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/quota.py#L851-L922
+[Cinder quota set validator]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/validation/validators.py#L241-L261
+[Cinder quota policies]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/policies/quotas.py#L20-L70
 [Gophercloud limits]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/limits/requests.go

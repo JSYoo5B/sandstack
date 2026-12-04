@@ -80,14 +80,15 @@ func TestGophercloudDeletesVolumesWithForceByMicroversion(t *testing.T) {
 		map[string]string{"X-SandStack-Admin-Token": adminToken})
 	require.Equal(t, http.StatusNoContent, status, "%s", body)
 
-	legacyErr := volumes.Delete(ctx, legacy, fixtureVolumeID, forcedDeleteOpts{force: "true"}).ExtractErr()
+	legacyErr := volumes.Delete(ctx, legacy, "00000000-0000-0000-0000-000000000000",
+		forcedDeleteOpts{force: "maybe"}).ExtractErr()
 	forcedErr := volumes.Delete(ctx, current, fixtureVolumeID, forcedDeleteOpts{force: "true"}).ExtractErr()
 	invalidErr := volumes.Delete(ctx, current, created.ID, forcedDeleteOpts{force: "maybe"}).ExtractErr()
 	unforcedErr := volumes.Delete(ctx, current, created.ID, forcedDeleteOpts{force: "false"}).ExtractErr()
 	_, fixtureErr := volumes.Get(ctx, current, fixtureVolumeID).Extract()
 	_, deletedErr := volumes.Get(ctx, current, created.ID).Extract()
 
-	assert.True(t, gophercloud.ResponseCodeIs(legacyErr, http.StatusBadRequest), "%v", legacyErr)
+	assert.True(t, gophercloud.ResponseCodeIs(legacyErr, http.StatusNotFound), "%v", legacyErr)
 	assert.True(t, gophercloud.ResponseCodeIs(forcedErr, http.StatusForbidden), "%v", forcedErr)
 	assert.True(t, gophercloud.ResponseCodeIs(invalidErr, http.StatusBadRequest), "%v", invalidErr)
 	require.NoError(t, unforcedErr)

@@ -32,10 +32,10 @@ var groupSnapshotList = groupListSpec{
 func (h handler) registerGroupSnapshotRoutes(router chi.Router) {
 	router.Get(groupSnapshotsPath, h.withProject(fromVersion(3, 14, listGroupSnapshots)))
 	router.Get(groupSnapshotsPath+"/detail", h.withProject(fromVersion(3, 14, listGroupSnapshots)))
-	router.Post(groupSnapshotsPath, h.withProject(withoutQuery(createGroupSnapshot)))
-	router.Get(groupSnapshotPath, h.withProject(fromVersion(3, 14, withoutQuery(findGroupSnapshot))))
-	router.Delete(groupSnapshotPath, h.withProject(fromVersion(3, 14, withoutQuery(findGroupSnapshot))))
-	router.Post(groupSnapshotPath+"/action", h.withProject(withoutQuery(groupSnapshotAction)))
+	router.Post(groupSnapshotsPath, h.withProject(createGroupSnapshot))
+	router.Get(groupSnapshotPath, h.withProject(fromVersion(3, 14, findGroupSnapshot)))
+	router.Delete(groupSnapshotPath, h.withProject(fromVersion(3, 14, findGroupSnapshot)))
+	router.Post(groupSnapshotPath+"/action", h.withProject(groupSnapshotAction))
 }
 
 func listGroupSnapshots(w http.ResponseWriter, r *http.Request, _ string) {

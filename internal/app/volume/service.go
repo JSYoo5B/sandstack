@@ -131,6 +131,16 @@ func (s *Service) allocateID() (string, error) {
 }
 
 func (s *Service) Delete(projectID, volumeID string) error {
+	return s.deleteVolume(projectID, volumeID, false)
+}
+
+// DeleteCascade also deletes the volume's snapshots when each is
+// available or in error and belongs to the volume's project.
+func (s *Service) DeleteCascade(projectID, volumeID string) error {
+	return s.deleteVolume(projectID, volumeID, true)
+}
+
+func (s *Service) deleteVolume(projectID, volumeID string, cascade bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -138,15 +148,26 @@ func (s *Service) Delete(projectID, volumeID string) error {
 	if !ok {
 		return ErrVolumeNotFound
 	}
-	for _, snapshot := range s.snapshots {
-		if snapshot.VolumeID == volumeID {
+	var snapshotIDs []string
+	for id, snapshot := range s.snapshots {
+		if snapshot.VolumeID != volumeID {
+			continue
+		}
+		cascadable := snapshot.ProjectID == projectID &&
+			(snapshot.State == domain.StateAvailable || snapshot.State == domain.StateError)
+		if !cascade || !cascadable {
 			return ErrVolumeHasSnapshots
 		}
+		snapshotIDs = append(snapshotIDs, id)
 	}
 	deletable := volume.State == domain.StateAvailable || volume.State == domain.StateError ||
 		volume.State == domain.StateErrorExtending || volume.State == domain.StateErrorRestoring
 	if !deletable || volume.Attachment.ID != "" {
 		return ErrVolumeStateConflict
+	}
+	for _, id := range snapshotIDs {
+		delete(s.snapshots, id)
+		delete(s.unavailableSnapshotDetails, id)
 	}
 	delete(s.volumes, volumeID)
 	s.unavailableDetails.Delete(volumeID)

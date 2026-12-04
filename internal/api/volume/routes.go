@@ -72,6 +72,7 @@ func Register(
 		h.registerResourceFilterRoutes,
 		h.registerAttachmentRoutes,
 		h.registerGroupRoutes,
+		h.registerQuotaRoutes,
 	} {
 		register(router)
 	}
@@ -81,7 +82,7 @@ func (h handler) registerCatalogRoutes(router chi.Router) {
 	router.Get(projectPath+"/os-availability-zone", h.withProject(h.listAvailabilityZones))
 	router.Get(projectPath+"/limits", h.withProject(h.showLimits))
 	router.Get(projectPath+"/types", h.withProject(h.listVolumeTypes))
-	router.Get(projectPath+"/types/{typeID}", h.withProject(withoutQuery(h.showVolumeType)))
+	router.Get(projectPath+"/types/{typeID}", h.withProject(h.showVolumeType))
 	router.Get(projectPath+"/types/{typeID}/extra_specs", h.withProject(h.listVolumeTypeExtraSpecs))
 	router.Get(projectPath+"/types/{typeID}/extra_specs/{key}", h.withProject(h.showVolumeTypeExtraSpec))
 	router.Post(projectPath+"/types/{typeID}/extra_specs",
@@ -93,57 +94,58 @@ func (h handler) registerCatalogRoutes(router chi.Router) {
 }
 
 func (h handler) registerVolumeRoutes(router chi.Router) {
-	router.Get(volumesPath+"/detail", h.withProject(h.listVolumes))
-	router.Post(volumesPath, h.withProject(withoutQuery(h.createVolume)))
-	router.Get(volumePath, h.withProject(withoutQuery(h.showVolume)))
-	router.Put(volumePath, h.withProject(withoutQuery(h.updateVolume)))
+	router.Get(volumesPath, h.withProject(h.listVolumes(false)))
+	router.Get(volumesPath+"/detail", h.withProject(h.listVolumes(true)))
+	router.Post(volumesPath, h.withProject(h.createVolume))
+	router.Get(volumePath, h.withProject(h.showVolume))
+	router.Put(volumePath, h.withProject(h.updateVolume))
 	router.Delete(volumePath, h.withProject(h.deleteVolumeByVersion))
-	router.Post(volumePath+"/action", h.withProject(withoutQuery(h.volumeAction)))
+	router.Post(volumePath+"/action", h.withProject(h.volumeAction))
 	metadata := volumePath + "/metadata"
-	router.Get(metadata, h.withProject(withoutQuery(h.showVolumeMetadata)))
-	router.Put(metadata, h.withProject(withoutQuery(h.changeVolumeMetadata(h.service.ReplaceVolumeMetadata, true))))
-	router.Post(metadata, h.withProject(withoutQuery(h.changeVolumeMetadata(h.service.MergeVolumeMetadata, false))))
+	router.Get(metadata, h.withProject(h.showVolumeMetadata))
+	router.Put(metadata, h.withProject(h.changeVolumeMetadata(h.service.ReplaceVolumeMetadata, true)))
+	router.Post(metadata, h.withProject(h.changeVolumeMetadata(h.service.MergeVolumeMetadata, false)))
 	h.registerMetadataItems(router, metadata, volumeMetadataItems(h.service))
 }
 
 func (h handler) registerSnapshotRoutes(router chi.Router) {
 	router.Get(snapshotsPath, h.withProject(h.listSnapshots(false)))
 	router.Get(snapshotsPath+"/detail", h.withProject(h.listSnapshots(true)))
-	router.Post(snapshotsPath, h.withProject(withoutQuery(h.createSnapshot)))
-	router.Get(snapshotPath, h.withProject(withoutQuery(h.showSnapshot)))
-	router.Put(snapshotPath, h.withProject(withoutQuery(h.updateSnapshot)))
-	router.Delete(snapshotPath, h.withProject(withoutQuery(h.deleteSnapshot)))
+	router.Post(snapshotsPath, h.withProject(h.createSnapshot))
+	router.Get(snapshotPath, h.withProject(h.showSnapshot))
+	router.Put(snapshotPath, h.withProject(h.updateSnapshot))
+	router.Delete(snapshotPath, h.withProject(h.deleteSnapshot))
 	metadata := snapshotPath + "/metadata"
-	router.Get(metadata, h.withProject(withoutQuery(h.showSnapshotMetadata)))
-	router.Put(metadata, h.withProject(withoutQuery(changeSnapshotMetadata(h.service.ReplaceSnapshotMetadata))))
-	router.Post(metadata, h.withProject(withoutQuery(changeSnapshotMetadata(h.service.MergeSnapshotMetadata))))
+	router.Get(metadata, h.withProject(h.showSnapshotMetadata))
+	router.Put(metadata, h.withProject(changeSnapshotMetadata(h.service.ReplaceSnapshotMetadata)))
+	router.Post(metadata, h.withProject(changeSnapshotMetadata(h.service.MergeSnapshotMetadata)))
 	h.registerMetadataItems(router, metadata, snapshotMetadataItems(h.service))
 }
 
 func (h handler) registerBackupRoutes(router chi.Router) {
 	router.Get(backupsPath, h.withProject(h.listBackups(false)))
 	router.Get(backupsPath+"/detail", h.withProject(h.listBackups(true)))
-	router.Post(backupsPath, h.withProject(withoutQuery(h.createBackup)))
-	router.Get(backupPath, h.withProject(withoutQuery(h.showBackup)))
-	router.Put(backupPath, h.withProject(fromVersion(3, 9, withoutQuery(h.updateBackup))))
-	router.Delete(backupPath, h.withProject(withoutQuery(h.deleteBackup)))
-	router.Post(backupPath+"/restore", h.withProject(withoutQuery(h.restoreBackup)))
+	router.Post(backupsPath, h.withProject(h.createBackup))
+	router.Get(backupPath, h.withProject(h.showBackup))
+	router.Put(backupPath, h.withProject(fromVersion(3, 9, h.updateBackup)))
+	router.Delete(backupPath, h.withProject(h.deleteBackup))
+	router.Post(backupPath+"/restore", h.withProject(h.restoreBackup))
 }
 
 func (h handler) registerTransferRoutes(router chi.Router) {
-	router.Get(transfersPath, h.withProject(withoutQuery(h.listTransfers(false))))
-	router.Get(transfersPath+"/detail", h.withProject(withoutQuery(h.listTransfers(true))))
-	router.Post(transfersPath, h.withProject(withoutQuery(h.createTransfer)))
-	router.Get(transferPath, h.withProject(withoutQuery(h.showTransfer)))
-	router.Delete(transferPath, h.withProject(withoutQuery(h.deleteTransfer)))
-	router.Post(transferPath+"/accept", h.withProject(withoutQuery(h.acceptTransfer)))
+	router.Get(transfersPath, h.withProject(h.listTransfers(false)))
+	router.Get(transfersPath+"/detail", h.withProject(h.listTransfers(true)))
+	router.Post(transfersPath, h.withProject(h.createTransfer))
+	router.Get(transferPath, h.withProject(h.showTransfer))
+	router.Delete(transferPath, h.withProject(h.deleteTransfer))
+	router.Post(transferPath+"/accept", h.withProject(h.acceptTransfer))
 }
 
 func (h handler) registerMetadataItems(router chi.Router, collection string, items metadataItemTarget) {
 	item := collection + "/{key}"
-	router.Get(item, withRoutableMetadataKey(h.withProject(withoutQuery(items.show))))
-	router.Put(item, withRoutableMetadataKey(h.withProject(withoutQuery(items.update))))
-	router.Delete(item, withRoutableMetadataKey(h.withProject(withoutQuery(items.delete))))
+	router.Get(item, withRoutableMetadataKey(h.withProject(items.show)))
+	router.Put(item, withRoutableMetadataKey(h.withProject(items.update)))
+	router.Delete(item, withRoutableMetadataKey(h.withProject(items.delete)))
 }
 
 func (h handler) withProject(next projectHandler) http.HandlerFunc {
@@ -184,16 +186,6 @@ func (h handler) requestUser(w http.ResponseWriter, r *http.Request) (string, bo
 		return "", false
 	}
 	return userID, true
-}
-
-func withoutQuery(next projectHandler) projectHandler {
-	return func(w http.ResponseWriter, r *http.Request, projectID string) {
-		if r.URL.RawQuery != "" {
-			writeFault(w, http.StatusBadRequest, "badRequest", "Block Storage operations require an empty query string.")
-			return
-		}
-		next(w, r, projectID)
-	}
 }
 
 type httpFault struct {

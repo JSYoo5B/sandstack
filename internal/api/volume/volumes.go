@@ -121,44 +121,69 @@ func optionalTimestamp(value time.Time) *string {
 	return &stamp
 }
 
-func (h handler) listVolumes(w http.ResponseWriter, r *http.Request, projectID string) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
-	if err != nil {
-		writeFault(w, http.StatusBadRequest, "badRequest", "The volume list query is malformed.")
-		return
+type volumeSummaryBody struct {
+	ID    string       `json:"id"`
+	Name  *string      `json:"name"`
+	Links []volumeLink `json:"links"`
+}
+
+func (h handler) listVolumes(detail bool) projectHandler {
+	return func(w http.ResponseWriter, r *http.Request, projectID string) {
+		query, err := url.ParseQuery(r.URL.RawQuery)
+		if err != nil {
+			writeFault(w, http.StatusBadRequest, "badRequest", "The volume list query is malformed.")
+			return
+		}
+		options, err := parseDetailListQuery(r.URL.RawQuery, "volume", volumeVersion(r))
+		if err != nil {
+			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+			return
+		}
+		page, err := h.service.GetListPage(projectID, app.PageOptions{
+			Filter: options.filter, Marker: options.marker,
+			Limit: options.limit, Offset: options.offset, Sort: options.sort,
+		})
+		if errors.Is(err, app.ErrListUnavailable) {
+			writeFault(w, http.StatusServiceUnavailable, "serviceUnavailable", "Volume list is temporarily unavailable.")
+			return
+		}
+		if errors.Is(err, app.ErrVolumeNotFound) {
+			writeVolumeNotFound(w, *options.marker)
+			return
+		}
+		if err != nil {
+			writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to list volumes.")
+			return
+		}
+		path := Path + "/" + projectID + "/volumes"
+		if detail {
+			path += "/detail"
+		}
+		volumes := make([]any, len(page.Volumes))
+		for i, volume := range page.Volumes {
+			if detail {
+				volumes[i] = h.describeDetailedVolume(r, volume)
+			} else {
+				volumes[i] = h.describeVolumeSummary(r, volume)
+			}
+		}
+		writeJSON(w, http.StatusOK, struct {
+			Volumes []any        `json:"volumes"`
+			Links   []volumeLink `json:"volumes_links,omitempty"`
+		}{Volumes: volumes, Links: h.detailListLinks(r, query, path, page.NextMarker)})
 	}
-	options, err := parseDetailListQuery(r.URL.RawQuery, "volume", volumeVersion(r))
-	if err != nil {
-		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
-		return
+}
+
+func (h handler) describeVolumeSummary(r *http.Request, volume domain.Volume) volumeSummaryBody {
+	resourcePath := "/" + volume.ProjectID + "/volumes/" + volume.ID
+	return volumeSummaryBody{
+		ID:   volume.ID,
+		Name: describeNullableText(volume.Name),
+		Links: []volumeLink{
+			{Href: h.endpointURL(r, Path+resourcePath), Rel: "self"},
+			{Href: h.endpointURL(r, serviceRoot+resourcePath), Rel: "bookmark"},
+		},
 	}
-	page, err := h.service.GetListPage(projectID, app.PageOptions{
-		Filter: options.filter, Marker: options.marker,
-		Limit: options.limit, Offset: options.offset, Sort: options.sort,
-	})
-	if errors.Is(err, app.ErrListUnavailable) {
-		writeFault(w, http.StatusServiceUnavailable, "serviceUnavailable", "Volume list is temporarily unavailable.")
-		return
-	}
-	if errors.Is(err, app.ErrVolumeNotFound) {
-		writeVolumeNotFound(w, *options.marker)
-		return
-	}
-	if err != nil {
-		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to list volumes.")
-		return
-	}
-	response := struct {
-		Volumes []volumeBody `json:"volumes"`
-		Links   []volumeLink `json:"volumes_links,omitempty"`
-	}{
-		Volumes: make([]volumeBody, len(page.Volumes)),
-		Links:   h.detailListLinks(r, query, Path+"/"+projectID+"/volumes/detail", page.NextMarker),
-	}
-	for i, volume := range page.Volumes {
-		response.Volumes[i] = h.describeDetailedVolume(r, volume)
-	}
-	writeJSON(w, http.StatusOK, response)
 }
 
 func (h handler) showVolume(w http.ResponseWriter, r *http.Request, projectID string) {

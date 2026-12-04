@@ -49,7 +49,7 @@ func TestAcceptedCinderV3ResponsesCarryDistinctRequestIDs(t *testing.T) {
 		probe(http.MethodGet, path, "", http.StatusOK)
 	}
 	probe(http.MethodGet, collection+"/"+missingNetworkMarker, "", http.StatusNotFound)
-	probe(http.MethodGet, detail+"?unsupported=x", "", http.StatusBadRequest)
+	probe(http.MethodGet, detail+"?unsupported=x", "", http.StatusOK)
 	probe(http.MethodPost, detail+"/action", `{"unsupported":{}}`, http.StatusBadRequest)
 
 	createdBody := probe(http.MethodPost, collection,

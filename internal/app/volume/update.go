@@ -7,7 +7,13 @@ type TextUpdate struct {
 	Description *domain.NullableText
 }
 
-func (s *Service) Update(projectID, volumeID string, changes TextUpdate) (domain.Volume, error) {
+// VolumeUpdate replaces the volume's user metadata when Metadata is non-nil.
+type VolumeUpdate struct {
+	TextUpdate
+	Metadata map[string]string
+}
+
+func (s *Service) Update(projectID, volumeID string, changes VolumeUpdate) (domain.Volume, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -24,7 +30,10 @@ func (s *Service) Update(projectID, volumeID string, changes TextUpdate) (domain
 	}
 	if volume.Name != before.Name || volume.Description != before.Description {
 		volume.UpdatedAt = s.now().UTC()
-		s.volumes[volumeID] = volume
 	}
+	if changes.Metadata != nil {
+		volume.Metadata = copyMetadata(changes.Metadata)
+	}
+	s.volumes[volumeID] = volume
 	return cloneVolume(volume), nil
 }

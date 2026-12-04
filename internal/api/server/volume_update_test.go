@@ -177,7 +177,8 @@ func TestVolumeMetadataUpdateWire(t *testing.T) {
 		`{"volume":{"name":"one","name":"two"}}`,
 		`{"volume":{"name":"must-not-change","size":3}}`,
 		`{"volume":{"status":"in-use"}}`,
-		`{"volume":{"metadata":{"test":"unsupported"}}}`,
+		`{"volume":{"metadata":{"test":1}}}`,
+		`{"volume":{"metadata":null}}`,
 	} {
 		status, headers, body := request(t, instance, http.MethodPut, detail, invalid, auth)
 		require.Equal(t, http.StatusBadRequest, status, "%s: %s", invalid, body)

@@ -7,6 +7,13 @@ in `RegionOne`. The catalog endpoint is `/volume/v3/{project_id}`.
 
 Use `volumes.List` for `GET /volumes/detail` and `volumes.Get` for
 `GET /volumes/{volume_id}` on that endpoint. Use the project's `X-Auth-Token`.
+`GET /volumes` lists the same volumes with only `id`, `name`, and
+`links`, and accepts the detailed list's filters, sorting, and
+pagination. Its `next` link points at `/volumes`. See the [Cinder volume
+summary view](https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/views/volumes.py#L29-L49).
+
+Only list requests read query parameters. Show, update, delete, action,
+and metadata requests ignore unknown query parameters, as Cinder does.
 The sandbox starts with an unattached `fixture-volume` of 1 GiB and uses
 baseline Cinder v3 metadata.
 
@@ -59,8 +66,8 @@ volumes to images it owns. See [Image visibility across
 projects](image.md#image-visibility-across-projects). Each project
 boots servers from and attaches its own volumes. See [Compute
 projects](compute.md#projects). Each project [reads its own limits and
-usage](volume-limits.md). SandStack reports Cinder's default quotas but
-does not enforce them.
+usage](volume-limits.md) and its [quota set](volume-limits.md#quota-sets).
+SandStack reports Cinder's default quotas but does not enforce them.
 From microversion 3.12, [summarize the project's volumes](volume-summary.md).
 
 ## Microversions
@@ -293,7 +300,12 @@ comply with the request since it is either malformed or otherwise
 incorrect.`, a malformed or unknown `imageRef` returns `Invalid image
 identifier or unable to access requested image.`, `multiattach: true`
 returns Cinder's removal message, and another availability zone returns
-`Availability zone '<zone>' is invalid.`. See the [Cinder request schemas]
+`Availability zone '<zone>' is invalid.`. A request that names more than
+one of `snapshot_id`, `source_volid`, and `imageRef` first looks up each
+named source, so an unknown one returns its `404` or image `400`, and
+then returns `400` `Invalid input received: May specify only one of
+backup, imageRef, snapshot, source volume`. See the [Cinder exclusive
+sources](https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/flows/api/create_volume.py#L448-L451). See the [Cinder request schemas]
 and [Cinder validators].
 
 The create and update responses omit `os-vol-tenant-attr:tenant_id`.
@@ -337,11 +349,15 @@ initial fixture.
 See the [Cinder volume delete controller] and [Cinder volume delete checks]
 for the response and rejection rules.
 
-## Update a volume name or description
+## Update a volume name, description, or metadata
 
 Send `PUT /volumes/{volume_id}` on the project endpoint with a `volume`
-object. The sandbox accepts `name` and `description` and returns `200`
-with the updated volume. Each field accepts a string of up to 255
+object. The sandbox accepts `name`, `description`, and `metadata` and
+returns `200` with the updated volume. `metadata` follows the [volume
+metadata key and value rules](#read-and-replace-volume-metadata) and
+replaces all user metadata, as Cinder saves it with deletion of omitted
+keys; it does not change `updated_at`. See the [Cinder volume metadata
+save](https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/objects/volume.py#L420-L426). Each field accepts a string of up to 255
 characters. SandStack trims surrounding whitespace. Omit a field to keep
 its value. An empty `volume` object is a no-op. A raw request can set a
 field to JSON `null` to clear it to `null`. See the [update volume
@@ -717,7 +733,11 @@ unchanged size check, `extending` with the attachment kept, the return to
 `in-use`. The HTTP tests use the
 [create volume reference] and [delete volume reference].
 The volume update tests check field omission, explicit clearing, validation,
-and preservation of an existing attachment.
+metadata replacement, and preservation of an existing attachment. HTTP
+tests in `internal/api/server/volume_cinder_parity_test.go` cover the
+summary list, ignored query parameters, transfer list filters, quota
+sets, create with several sources, the snapshot source status message,
+and cascading deletion.
 Detailed list tests exercise Gophercloud filters after volume updates and
 check empty results and invalid queries over HTTP.
 The transient detail outage test checks the Cinder `503` response and
@@ -829,6 +849,13 @@ and the fault and validation messages above. Remaining differences are
 deployment values: the demo project's raised quotas in `/limits`, usage
 totals that count volumes the scenario did not create, and
 `Vary: Accept-Encoding` that the web server adds to the empty `200` `text/html` metadata item deletions.
+
+The `volume-summary-list`, `volume-quota-sets`, and
+`volume-queries-sources` scenarios cover the summary list, quota sets,
+ignored query parameters, volume update with metadata, create with
+several sources, the snapshot source status message, and cascading
+deletion. Their behavior follows the Cinder `e44a02ba` sources linked
+above; they have not yet been run against the reference deployment.
 
 [Cinder request schemas]: https://github.com/openstack/cinder/tree/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/schemas
 [Cinder validators]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/validation/validators.py#L98-L238

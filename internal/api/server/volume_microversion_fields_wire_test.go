@@ -200,7 +200,6 @@ func TestVolumeForcedDeleteWire(t *testing.T) {
 	auth := func(version string) map[string]string {
 		return map[string]string{"X-Auth-Token": provider.Token(), "OpenStack-API-Version": "volume " + version}
 	}
-	const emptyQuery = "Block Storage operations require an empty query string."
 
 	for _, test := range []struct {
 		name    string
@@ -210,12 +209,21 @@ func TestVolumeForcedDeleteWire(t *testing.T) {
 		kind    string
 		message string
 	}{
-		{"force below 3.23", "3.22", fixture + "?force=true", http.StatusBadRequest, "badRequest", emptyQuery},
-		{"cascade below 3.23", "3.0", fixture + "?cascade=true", http.StatusBadRequest, "badRequest", emptyQuery},
-		{"cascade at 3.23", "3.23", fixture + "?cascade=true", http.StatusBadRequest, "badRequest", emptyQuery},
+		{
+			"force below 3.23", "3.22", missing + "?force=maybe",
+			http.StatusNotFound, "itemNotFound", "Volume 00000000-0000-0000-0000-000000000000 could not be found.",
+		},
+		{
+			"cascade below 3.23", "3.0", missing + "?cascade=true&unknown=1",
+			http.StatusNotFound, "itemNotFound", "Volume 00000000-0000-0000-0000-000000000000 could not be found.",
+		},
+		{
+			"invalid cascade before force", "3.23", missing + "?force=maybe&cascade=maybe",
+			http.StatusBadRequest, "badRequest", "Value 'maybe' for 'cascade' is not a boolean.",
+		},
 		{
 			"force with cascade", "3.23", fixture + "?force=true&cascade=true",
-			http.StatusBadRequest, "badRequest", emptyQuery,
+			http.StatusForbidden, "forbidden", "Policy doesn't allow volume:force_delete to be performed.",
 		},
 		{
 			"invalid force", "3.23", fixture + "?force=maybe",

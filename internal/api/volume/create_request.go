@@ -131,15 +131,6 @@ func parseCreateVolume(data []byte) (createVolumeParams, error) {
 	if sourceVolumeID != nil {
 		params.sourceVolumeID = *sourceVolumeID
 	}
-	sourceCount := 0
-	for _, id := range []string{params.snapshotID, params.imageID, params.sourceVolumeID} {
-		if id != "" {
-			sourceCount++
-		}
-	}
-	if sourceCount > 1 {
-		return createVolumeParams{}, errors.New("volume creation accepts only one source")
-	}
 	inheritsSize := params.snapshotID != "" || params.sourceVolumeID != ""
 	if requestedSize != nil {
 		params.size = *requestedSize

@@ -25,8 +25,7 @@ Below 3.3 all three return Cinder's generic `404` `itemNotFound`
 `The resource could not be found.` The list never has a
 `messages_links` entry, because Cinder only adds a next link after a
 non-empty page. The message ID in the URL is decoded once. Show and
-delete require an empty query string, as other SandStack Block Storage
-member operations do. See the [Cinder messages controller], [Cinder
+delete ignore query parameters, as Cinder does. See the [Cinder messages controller], [Cinder
 messages routes], [Cinder message views], and [Cinder message lookup].
 
 ## List query

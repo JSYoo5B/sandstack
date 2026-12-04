@@ -75,7 +75,7 @@ func TestVolumeMetadataItemWire(t *testing.T) {
 	status, _, _ = request(t, instance, http.MethodPut, collection+"/stage", `{"meta":{"stage":"ready"}}`, nil)
 	assert.Equal(t, http.StatusUnauthorized, status)
 	status, _, _ = request(t, instance, http.MethodGet, collection+"/stage?verbose=1", "", auth)
-	assert.Equal(t, http.StatusBadRequest, status)
+	assert.Equal(t, http.StatusOK, status)
 	status, headers, body = request(t, instance, http.MethodGet, collection+"/team%2Fowner", "", auth)
 	assert.Equal(t, http.StatusNotFound, status, "%s", body)
 	mediaType, _, _ := mime.ParseMediaType(headers.Get("Content-Type"))

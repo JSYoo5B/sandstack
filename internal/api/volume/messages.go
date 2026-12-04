@@ -28,8 +28,8 @@ type messageFault struct {
 
 func (h handler) registerMessageRoutes(router chi.Router) {
 	router.Get(messagesPath, h.withProject(fromVersion(3, 3, h.listMessages)))
-	router.Get(messagePath, h.withProject(fromVersion(3, 3, withoutQuery(h.findMessage))))
-	router.Delete(messagePath, h.withProject(fromVersion(3, 3, withoutQuery(h.findMessage))))
+	router.Get(messagePath, h.withProject(fromVersion(3, 3, h.findMessage)))
+	router.Delete(messagePath, h.withProject(fromVersion(3, 3, h.findMessage)))
 }
 
 func (h handler) listMessages(w http.ResponseWriter, r *http.Request, _ string) {

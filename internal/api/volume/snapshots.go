@@ -115,7 +115,7 @@ func (h handler) createSnapshot(w http.ResponseWriter, r *http.Request, projectI
 	case errors.Is(err, app.ErrVolumeNotFound):
 		writeVolumeNotFound(w, params.volumeID)
 	case errors.Is(err, app.ErrVolumeStateConflict):
-		writeFault(w, http.StatusBadRequest, "badRequest", "The source volume must be available or in use with force enabled.")
+		writeFault(w, http.StatusBadRequest, "badRequest", snapshotSourceStateMessage(err))
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to create the snapshot.")
 	default:
@@ -210,4 +210,20 @@ func (h handler) deleteSnapshot(w http.ResponseWriter, r *http.Request, projectI
 	default:
 		writeEmptyBody(w, http.StatusAccepted)
 	}
+}
+
+func snapshotSourceStateMessage(err error) string {
+	var stateErr app.SnapshotSourceStateError
+	if !errors.As(err, &stateErr) {
+		return "Invalid volume: The source volume state does not permit a snapshot."
+	}
+	if stateErr.State == domain.StateError {
+		return "Invalid volume: The snapshot cannot be created when the volume is in error status."
+	}
+	allowed := "available"
+	if stateErr.Force {
+		allowed = "available, in-use"
+	}
+	return "Invalid volume: Volume " + stateErr.VolumeID + " status must be " + allowed +
+		", but current status is: " + string(stateErr.State) + "."
 }

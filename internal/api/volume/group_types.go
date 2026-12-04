@@ -39,23 +39,23 @@ type groupTypesResponse struct {
 
 func (h handler) registerGroupTypeRoutes(router chi.Router) {
 	router.Get(groupTypesPath, h.withProject(fromVersion(3, 11, h.listGroupTypes)))
-	router.Post(groupTypesPath, h.withProject(withoutQuery(
-		refuseGroupChange(groupTypeCreateSchema, "group:group_types:create"))))
-	router.Get(groupTypePath, h.withProject(fromVersion(3, 11, withoutQuery(h.showGroupType))))
-	router.Put(groupTypePath, h.withProject(withoutQuery(
-		refuseGroupChange(groupTypeUpdateSchema, "group:group_types:update"))))
-	router.Delete(groupTypePath, h.withProject(fromVersion(3, 11, withoutQuery(
-		refuseGroupRequest("group:group_types:delete")))))
-	router.Get(groupSpecsPath, h.withProject(fromVersion(3, 11, withoutQuery(
-		refuseGroupRequest("group:group_types_specs:get_all")))))
-	router.Post(groupSpecsPath, h.withProject(withoutQuery(
-		refuseGroupChange(groupSpecsCreateSchema, "group:group_types_specs:create"))))
-	router.Get(groupSpecPath, h.withProject(fromVersion(3, 11, withoutQuery(
-		refuseGroupRequest("group:group_types_specs:get")))))
-	router.Put(groupSpecPath, h.withProject(withoutQuery(
-		refuseGroupChange(groupSpecUpdateSchema, "group:group_types_specs:update"))))
-	router.Delete(groupSpecPath, h.withProject(fromVersion(3, 11, withoutQuery(
-		refuseGroupRequest("group:group_types_specs:delete")))))
+	router.Post(groupTypesPath, h.withProject(
+		refuseGroupChange(groupTypeCreateSchema, "group:group_types:create")))
+	router.Get(groupTypePath, h.withProject(fromVersion(3, 11, h.showGroupType)))
+	router.Put(groupTypePath, h.withProject(
+		refuseGroupChange(groupTypeUpdateSchema, "group:group_types:update")))
+	router.Delete(groupTypePath, h.withProject(fromVersion(3, 11,
+		refuseGroupRequest("group:group_types:delete"))))
+	router.Get(groupSpecsPath, h.withProject(fromVersion(3, 11,
+		refuseGroupRequest("group:group_types_specs:get_all"))))
+	router.Post(groupSpecsPath, h.withProject(
+		refuseGroupChange(groupSpecsCreateSchema, "group:group_types_specs:create")))
+	router.Get(groupSpecPath, h.withProject(fromVersion(3, 11,
+		refuseGroupRequest("group:group_types_specs:get"))))
+	router.Put(groupSpecPath, h.withProject(
+		refuseGroupChange(groupSpecUpdateSchema, "group:group_types_specs:update")))
+	router.Delete(groupSpecPath, h.withProject(fromVersion(3, 11,
+		refuseGroupRequest("group:group_types_specs:delete"))))
 }
 
 func refuseGroupRequest(rule string) projectHandler {

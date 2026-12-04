@@ -3,6 +3,7 @@ package conformance
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -825,4 +826,206 @@ func volumeValidation(t *testing.T, env *Env) {
 	}
 
 	deleteVolume(t, env, client, created.ID)
+}
+
+func volumeSummaryList(t *testing.T, env *Env) {
+	client := env.Primary().Volume()
+	tag := map[string]string{"run": env.Name("summary")}
+	first := createAvailableVolume(t, env, client, volumes.CreateOpts{Name: env.Name("first"), Size: 1, Metadata: tag})
+	second := createAvailableVolume(t, env, client, volumes.CreateOpts{Name: env.Name("second"), Size: 1, Metadata: tag})
+	metadataFilter := url.QueryEscape(`{"run":"` + env.Name("summary") + `"}`)
+	var listed struct {
+		Volumes []map[string]any `json:"volumes"`
+		Links   []map[string]any `json:"volumes_links"`
+	}
+
+	_, err := client.Get(env.Ctx(), client.ServiceURL("volumes")+"?metadata="+metadataFilter+"&sort=name:asc",
+		&listed, nil)
+	require.NoError(t, err)
+
+	require.Len(t, listed.Volumes, 2)
+	assert.Equal(t, first.ID, listed.Volumes[0]["id"])
+	assert.Equal(t, second.ID, listed.Volumes[1]["id"])
+	assert.Len(t, listed.Volumes[0], 3)
+
+	listed.Volumes, listed.Links = nil, nil
+	_, err = client.Get(env.Ctx(), client.ServiceURL("volumes")+"?metadata="+metadataFilter+"&sort=name:desc&limit=1",
+		&listed, nil)
+	require.NoError(t, err)
+
+	require.Len(t, listed.Volumes, 1)
+	assert.Equal(t, second.ID, listed.Volumes[0]["id"])
+	assert.Len(t, listed.Links, 1)
+
+	listed.Volumes = nil
+	_, err = client.Get(env.Ctx(), client.ServiceURL("volumes")+"?name="+url.QueryEscape(env.Name("first")), &listed, nil)
+	require.NoError(t, err)
+
+	require.Len(t, listed.Volumes, 1)
+	assert.Equal(t, first.ID, listed.Volumes[0]["id"])
+
+	for _, query := range []string{"limit=abc", "offset=x", "sort=unknown_key:asc"} {
+		_, err = client.Get(env.Ctx(), client.ServiceURL("volumes")+"?"+query, nil, nil)
+
+		assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusBadRequest), "%s: %v", query, err)
+	}
+
+	deleteVolume(t, env, client, first.ID)
+	deleteVolume(t, env, client, second.ID)
+}
+
+func volumeQuotaSets(t *testing.T, env *Env) {
+	client := env.Primary().Volume()
+	projectID := env.Primary().ProjectID()
+	quotaURL := client.ServiceURL("os-quota-sets", projectID)
+	var quotas struct {
+		QuotaSet map[string]any `json:"quota_set"`
+	}
+
+	_, err := client.Get(env.Ctx(), quotaURL, &quotas, nil)
+	require.NoError(t, err)
+
+	assert.Equal(t, projectID, quotas.QuotaSet["id"])
+	assert.Contains(t, quotas.QuotaSet, "per_volume_gigabytes")
+	assert.Contains(t, quotas.QuotaSet, "groups")
+
+	quotas.QuotaSet = nil
+	_, err = client.Get(env.Ctx(), quotaURL+"?usage=True", &quotas, nil)
+	require.NoError(t, err)
+
+	assert.Contains(t, quotas.QuotaSet["volumes"], "in_use")
+	assert.Contains(t, quotas.QuotaSet["volumes"], "reserved")
+
+	quotas.QuotaSet = nil
+	_, err = client.Get(env.Ctx(), quotaURL+"/defaults", &quotas, nil)
+	require.NoError(t, err)
+
+	assert.Equal(t, projectID, quotas.QuotaSet["id"])
+
+	_, err = client.Get(env.Ctx(), quotaURL+"?usage=maybe", nil, nil)
+
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusBadRequest), "%v", err)
+
+	_, err = client.Get(env.Ctx(), client.ServiceURL("os-quota-sets", absentVolumeResourceID), nil, nil)
+
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusForbidden), "%v", err)
+
+	_, err = client.Put(env.Ctx(), quotaURL, map[string]any{"quota_set": map[string]any{"volumes": 20}}, nil,
+		&gophercloud.RequestOpts{OkCodes: []int{http.StatusOK}})
+
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusForbidden), "%v", err)
+
+	for _, body := range []map[string]any{
+		{"quota_set": map[string]any{"unknown": 1}},
+		{"quota_set": map[string]any{"volumes": -2}},
+		{"quota_set": map[string]any{}},
+	} {
+		_, err = client.Put(env.Ctx(), quotaURL, body, nil, &gophercloud.RequestOpts{OkCodes: []int{http.StatusOK}})
+
+		assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusBadRequest), "%v: %v", body, err)
+	}
+
+	_, err = client.Delete(env.Ctx(), quotaURL, nil)
+
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusForbidden), "%v", err)
+}
+
+func volumeQueriesAndSources(t *testing.T, env *Env) {
+	client := env.Primary().Volume()
+	created := createAvailableVolume(t, env, client, volumes.CreateOpts{
+		Name: env.Name("volume"), Size: 1, Metadata: map[string]string{"stage": "created", "drop": "me"},
+	})
+	volumeURL := client.ServiceURL("volumes", created.ID)
+
+	_, err := client.Get(env.Ctx(), volumeURL+"?unknown=1", nil, nil)
+	require.NoError(t, err)
+	_, err = client.Get(env.Ctx(), volumeURL+"/metadata?unknown=1", nil, nil)
+	require.NoError(t, err)
+
+	var updated struct {
+		Volume map[string]any `json:"volume"`
+	}
+	_, err = client.Put(env.Ctx(), volumeURL+"?unknown=1", map[string]any{
+		"volume": map[string]any{"name": env.Name("renamed"), "metadata": map[string]string{"stage": "updated"}},
+	}, &updated, &gophercloud.RequestOpts{OkCodes: []int{http.StatusOK}})
+	require.NoError(t, err)
+
+	assert.Equal(t, map[string]any{"stage": "updated"}, updated.Volume["metadata"])
+
+	fetched, err := volumes.Get(env.Ctx(), client, created.ID).Extract()
+	require.NoError(t, err)
+
+	assert.Equal(t, map[string]string{"stage": "updated"}, fetched.Metadata)
+
+	_, err = client.Get(env.Ctx(), client.ServiceURL("os-volume-transfer", absentVolumeResourceID)+"?unknown=1",
+		nil, nil)
+
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)
+
+	err = volumes.Reserve(env.Ctx(), client, created.ID).ExtractErr()
+	require.NoError(t, err)
+	for _, force := range []bool{false, true} {
+		_, err = snapshots.Create(env.Ctx(), client, snapshots.CreateOpts{
+			VolumeID: created.ID, Name: env.Name("attaching"), Force: force,
+		}).Extract()
+
+		assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusBadRequest), "force %t: %v", force, err)
+	}
+	err = volumes.Unreserve(env.Ctx(), client, created.ID).ExtractErr()
+	require.NoError(t, err)
+
+	snapshot := createAvailableSnapshot(t, env, client, created.ID)
+
+	_, err = volumes.Create(env.Ctx(), client, volumes.CreateOpts{
+		Name: env.Name("sources"), SnapshotID: snapshot.ID, SourceVolID: created.ID,
+	}, nil).Extract()
+
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusBadRequest), "%v", err)
+
+	_, err = volumes.Create(env.Ctx(), client, volumes.CreateOpts{
+		Name: env.Name("sources"), Size: 1, SnapshotID: snapshot.ID, SourceVolID: absentVolumeResourceID,
+	}, nil).Extract()
+
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)
+
+	err = volumes.Delete(env.Ctx(), client, created.ID, nil).ExtractErr()
+
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusBadRequest), "%v", err)
+
+	_, err = client.Delete(env.Ctx(), volumeURL+"?cascade=maybe", nil)
+
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusBadRequest), "%v", err)
+
+	_, err = client.Delete(env.Ctx(), volumeURL+"?cascade=true", nil)
+	require.NoError(t, err)
+	env.PollUntilGone("cascaded snapshot", func(ctx context.Context) error {
+		return snapshots.Get(ctx, client, snapshot.ID).Err
+	})
+	env.PollUntilGone("cascaded volume", func(ctx context.Context) error {
+		return volumes.Get(ctx, client, created.ID).Err
+	})
+}
+
+func createAvailableSnapshot(
+	t *testing.T, env *Env, client *gophercloud.ServiceClient, volumeID string,
+) *snapshots.Snapshot {
+	t.Helper()
+	snapshot, err := snapshots.Create(env.Ctx(), client, snapshots.CreateOpts{
+		VolumeID: volumeID, Name: env.Name("snapshot"),
+	}).Extract()
+	require.NoError(t, err)
+	env.Cleanup("snapshot "+snapshot.ID, func(ctx context.Context) error {
+		err := snapshots.Delete(ctx, client, snapshot.ID).ExtractErr()
+		if err != nil {
+			return err
+		}
+		return waitUntilGone(ctx, func(ctx context.Context) error {
+			return snapshots.Get(ctx, client, snapshot.ID).Err
+		})
+	})
+	env.Complete(SnapshotCreate, snapshot.ID)
+	env.Poll("available snapshot", func(ctx context.Context) error {
+		return snapshots.WaitForStatus(ctx, client, snapshot.ID, "available")
+	})
+	return snapshot
 }

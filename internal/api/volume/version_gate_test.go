@@ -60,12 +60,12 @@ func TestFromVersionRunsAfterAuthenticationNegotiationAndProjectCheck(t *testing
 		maxVersion:   Version{Major: 3, Minor: 44},
 	}
 	router := chi.NewRouter()
-	router.Get(Path+"/{projectID}/gated", h.withProject(fromVersion(3, 40, withoutQuery(
+	router.Get(Path+"/{projectID}/gated", h.withProject(fromVersion(3, 40,
 		func(w http.ResponseWriter, _ *http.Request, _ string) {
 			handled++
 			w.WriteHeader(http.StatusNoContent)
 		},
-	))))
+	)))
 
 	for _, test := range []struct {
 		name    string

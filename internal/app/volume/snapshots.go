@@ -23,6 +23,22 @@ type SnapshotCreateOptions struct {
 	Metadata    map[string]string
 }
 
+// SnapshotSourceStateError reports a source volume whose state does not
+// permit a snapshot with the requested force flag.
+type SnapshotSourceStateError struct {
+	VolumeID string
+	State    domain.State
+	Force    bool
+}
+
+func (e SnapshotSourceStateError) Error() string {
+	return "volume " + e.VolumeID + " status " + string(e.State) + " does not permit a snapshot"
+}
+
+func (e SnapshotSourceStateError) Is(target error) bool {
+	return target == ErrVolumeStateConflict
+}
+
 func (s *Service) CreateSnapshot(
 	projectID, volumeID string,
 	options SnapshotCreateOptions,
@@ -35,7 +51,7 @@ func (s *Service) CreateSnapshot(
 		return domain.Snapshot{}, ErrVolumeNotFound
 	}
 	if volume.State != domain.StateAvailable && !(options.Force && volume.State == domain.StateInUse) {
-		return domain.Snapshot{}, ErrVolumeStateConflict
+		return domain.Snapshot{}, SnapshotSourceStateError{VolumeID: volumeID, State: volume.State, Force: options.Force}
 	}
 	id, err := s.allocateID()
 	if err != nil {

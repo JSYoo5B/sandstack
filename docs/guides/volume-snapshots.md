@@ -66,7 +66,13 @@ snapshot to [create a new volume](volume-sources.md#create-a-volume-from-a-snaps
 For a volume attached to a Nova server, set `Force: true` in Gophercloud
 v2.15.0 `snapshots.CreateOpts`, or send the JSON boolean `force: true` in
 the raw `snapshot` object. SandStack uses the Cinder v3.0 behavior. An
-`in-use` source with `force` omitted or set to `false` returns `400`.
+`in-use` source with `force` omitted or set to `false` returns `400`
+`Invalid volume: Volume <volume_id> status must be available, but current
+status is: in-use.` With `force: true`, a source in another state returns
+the same message with `available, in-use`, and an `error` source returns
+`Invalid volume: The snapshot cannot be created when the volume is in
+error status.` See the [Cinder snapshot state
+check](https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L1112-L1140).
 Cinder microversion 3.66 allows snapshots of attached volumes without
 the flag. See the [create snapshot reference], [Cinder snapshot force
 handling], and [Cinder snapshot microversion].

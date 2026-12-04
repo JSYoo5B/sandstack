@@ -28,8 +28,7 @@ resource could not be found.`, and `os-complete` does the same below
 Cinder routes it to a controller method that does not exist. The create,
 update, delete, and complete policies are member rules, which every
 SandStack project token satisfies. Show, update, delete, and complete
-require an empty query string, as other SandStack Block Storage member
-operations do. See the [Cinder attachments controller], [Cinder
+ignore query parameters, as Cinder does. See the [Cinder attachments controller], [Cinder
 attachments routes], [Cinder attachment policies], and [Gophercloud
 attachments].
 

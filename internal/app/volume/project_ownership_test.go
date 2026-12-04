@@ -46,7 +46,7 @@ func TestProjectsSeeOnlyTheirOwnResources(t *testing.T) {
 	_, crossSnapshotErr := service.GetSnapshot(seed.ProjectID, snapshot.ID)
 	_, crossBackupErr := service.GetBackup(seed.ProjectID, backup.ID)
 	_, crossMetadataErr := service.GetVolumeMetadata(seed.ProjectID, owned.ID)
-	_, crossUpdateErr := service.Update(seed.ProjectID, owned.ID, app.TextUpdate{})
+	_, crossUpdateErr := service.Update(seed.ProjectID, owned.ID, app.VolumeUpdate{})
 	crossExtendErr := service.StartExtension(seed.ProjectID, owned.ID, 2)
 	crossDeleteErr := service.Delete(seed.ProjectID, owned.ID)
 	_, crossSnapshotCreateErr := service.CreateSnapshot(seed.ProjectID, owned.ID, app.SnapshotCreateOptions{})

@@ -49,11 +49,11 @@ func (h handler) registerGroupRoutes(router chi.Router) {
 	h.registerGroupTypeRoutes(router)
 	router.Get(groupsPath, h.withProject(fromVersion(3, 13, listGroups)))
 	router.Get(groupsPath+"/detail", h.withProject(fromVersion(3, 13, listGroups)))
-	router.Post(groupsPath, h.withProject(withoutQuery(h.createGroup)))
-	router.Post(groupsPath+"/action", h.withProject(withoutQuery(groupCollectionAction)))
-	router.Get(groupPath, h.withProject(fromVersion(3, 13, withoutQuery(findGroup))))
-	router.Put(groupPath, h.withProject(withoutQuery(updateGroup)))
-	router.Post(groupPath+"/action", h.withProject(withoutQuery(groupMemberAction)))
+	router.Post(groupsPath, h.withProject(h.createGroup))
+	router.Post(groupsPath+"/action", h.withProject(groupCollectionAction))
+	router.Get(groupPath, h.withProject(fromVersion(3, 13, findGroup)))
+	router.Put(groupPath, h.withProject(updateGroup))
+	router.Post(groupPath+"/action", h.withProject(groupMemberAction))
 	h.registerGroupSnapshotRoutes(router)
 }
 

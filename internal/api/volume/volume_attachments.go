@@ -46,11 +46,11 @@ func (h handler) registerAttachmentRoutes(router chi.Router) {
 	router.Get(attachmentsPath, h.withProject(fromVersion(3, 27, h.listAttachments(false))))
 	router.Get(attachmentsPath+"/detail", h.withProject(fromVersion(3, 27, h.listAttachments(true))))
 	router.Get(attachmentsPath+"/summary", h.withProject(fromVersion(3, 27, writeResourceNotFound)))
-	router.Post(attachmentsPath, h.withProject(fromVersion(3, 27, withoutQuery(h.createAttachment))))
-	router.Get(attachmentPath, h.withProject(fromVersion(3, 27, withoutQuery(h.showAttachment))))
-	router.Put(attachmentPath, h.withProject(fromVersion(3, 27, withoutQuery(h.updateAttachment))))
-	router.Delete(attachmentPath, h.withProject(fromVersion(3, 27, withoutQuery(h.deleteAttachment))))
-	router.Post(attachmentPath+"/action", h.withProject(fromVersion(3, 27, withoutQuery(h.attachmentAction))))
+	router.Post(attachmentsPath, h.withProject(fromVersion(3, 27, h.createAttachment)))
+	router.Get(attachmentPath, h.withProject(fromVersion(3, 27, h.showAttachment)))
+	router.Put(attachmentPath, h.withProject(fromVersion(3, 27, h.updateAttachment)))
+	router.Delete(attachmentPath, h.withProject(fromVersion(3, 27, h.deleteAttachment)))
+	router.Post(attachmentPath+"/action", h.withProject(fromVersion(3, 27, h.attachmentAction)))
 }
 
 func writeResourceNotFound(w http.ResponseWriter, _ *http.Request, _ string) {

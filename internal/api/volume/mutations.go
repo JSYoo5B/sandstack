@@ -78,6 +78,9 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 		writeSnapshotNotFound(w, params.snapshotID)
 	case errors.Is(err, app.ErrVolumeSourceNotFound):
 		writeVolumeNotFound(w, params.sourceVolumeID)
+	case errors.Is(err, app.ErrMultipleVolumeSources):
+		writeFault(w, http.StatusBadRequest, "badRequest",
+			"Invalid input received: May specify only one of backup, imageRef, snapshot, source volume")
 	case errors.Is(err, app.ErrSnapshotStateConflict):
 		writeFault(w, http.StatusBadRequest, "badRequest", "The source snapshot must be available.")
 	case errors.Is(err, app.ErrVolumeSourceImageUnavailable):
@@ -95,14 +98,18 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 	}
 }
 
-func (h handler) deleteVolume(w http.ResponseWriter, r *http.Request, projectID string) {
+func (h handler) deleteVolume(w http.ResponseWriter, r *http.Request, projectID string, cascade bool) {
 	var firstByte [1]byte
 	if _, err := io.ReadFull(r.Body, firstByte[:]); err != io.EOF {
 		writeFault(w, http.StatusBadRequest, "badRequest", "Volume deletion requires an empty request body.")
 		return
 	}
 
-	err := h.service.Delete(projectID, pathParam(r, "volumeID"))
+	deleteVolume := h.service.Delete
+	if cascade {
+		deleteVolume = h.service.DeleteCascade
+	}
+	err := deleteVolume(projectID, pathParam(r, "volumeID"))
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):
 		writeVolumeNotFound(w, pathParam(r, "volumeID"))

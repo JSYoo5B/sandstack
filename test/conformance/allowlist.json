@@ -137,5 +137,26 @@
     "field": "response.body.usage.*",
     "kind": "missing-field",
     "reason": "Deployment option: DevStack sets use_keystone_limits, so Glance reports unified-limit usage; SandStack has no limits and returns the empty usage Glance returns without them"
+  },
+  {
+    "scenario": "volume-quota-sets",
+    "exchange": "GET volume /os-quota-sets/*",
+    "field": "response.body.quota_set.*_standard*",
+    "kind": "extra-field",
+    "reason": "Deployment volume types: Cinder adds volumes_, gigabytes_, and snapshots_ quota resources per volume type, and SandStack's deployment type is standard"
+  },
+  {
+    "scenario": "volume-quota-sets",
+    "exchange": "GET volume /os-quota-sets/*",
+    "field": "response.body.quota_set.*_lvmdriver-1*",
+    "kind": "missing-field",
+    "reason": "Deployment volume types: Cinder adds volumes_, gigabytes_, and snapshots_ quota resources per volume type, and DevStack's LVM type is lvmdriver-1"
+  },
+  {
+    "scenario": "volume-quota-sets",
+    "exchange": "GET volume /os-quota-sets/*",
+    "field": "response.body.quota_set.*",
+    "kind": "value",
+    "reason": "Deployment configuration and project contents: DevStack raises the demo project's Block Storage quotas above Cinder's defaults, which SandStack reports, and usage counts resources the scenario did not create"
   }
 ]

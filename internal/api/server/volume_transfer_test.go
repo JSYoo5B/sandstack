@@ -241,10 +241,12 @@ func TestCinderVolumeTransferWire(t *testing.T) {
 	for _, field := range []string{"id", "name", "volume_id", "links"} {
 		assert.Equal(t, createdFields["transfer"][field], summarized["transfers"][0][field], field)
 	}
-	for _, path := range []string{collection + "?limit=1", collection + "/detail?all_tenants=1"} {
-		status, _, body = request(t, instance, http.MethodGet, path, "", auth)
-		assert.Equal(t, http.StatusBadRequest, status, "%s", body)
-	}
+	status, _, body = request(t, instance, http.MethodGet, collection+"?limit=1", "", auth)
+	assert.Equal(t, http.StatusOK, status, "%s", body)
+	assert.JSONEq(t, `{"transfers":[]}`, string(body))
+	status, _, body = request(t, instance, http.MethodGet, collection+"/detail?all_tenants=1", "", auth)
+	assert.Equal(t, http.StatusOK, status, "%s", body)
+	assert.Contains(t, string(body), string(createdFields["transfer"]["id"]))
 	status, _, body = request(t, instance, http.MethodGet, collection+"/"+missingVolumeMarker, "", auth)
 	assert.Equal(t, http.StatusNotFound, status, "%s", body)
 	requireFault(t, body, http.StatusNotFound, "itemNotFound", "Transfer "+missingVolumeMarker+" could not be found.")

@@ -114,7 +114,12 @@ func (h handler) createTransfer(w http.ResponseWriter, r *http.Request, projectI
 
 func (h handler) listTransfers(detail bool) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
-		transfers := h.service.ListTransfers(projectID)
+		query, err := parseTransferListQuery(r.URL.RawQuery)
+		if err != nil {
+			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+			return
+		}
+		transfers := query.apply(h.service.ListTransfers(projectID))
 		bodies := make([]any, len(transfers))
 		for i, transfer := range transfers {
 			if detail {

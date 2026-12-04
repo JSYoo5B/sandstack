@@ -36,23 +36,30 @@ func (h handler) updateVolume(w http.ResponseWriter, r *http.Request, projectID 
 	}
 }
 
-func parseUpdateVolume(data []byte) (app.TextUpdate, error) {
+func parseUpdateVolume(data []byte) (app.VolumeUpdate, error) {
 	if !utf8.Valid(data) {
-		return app.TextUpdate{}, errInvalidVolumeObject
+		return app.VolumeUpdate{}, errInvalidVolumeObject
 	}
 	envelope, err := readUniqueObject(data)
 	if err != nil || len(envelope) != 1 {
-		return app.TextUpdate{}, errInvalidVolumeObject
+		return app.VolumeUpdate{}, errInvalidVolumeObject
 	}
 	fields, err := readUniqueObject(envelope["volume"])
 	if err != nil {
-		return app.TextUpdate{}, errInvalidVolumeObject
+		return app.VolumeUpdate{}, errInvalidVolumeObject
 	}
-	var changes app.TextUpdate
+	var changes app.VolumeUpdate
 	for field, value := range fields {
+		if field == "metadata" {
+			changes.Metadata, err = parseMetadataValues(value, cinderMetadataKey)
+			if err != nil {
+				return app.VolumeUpdate{}, err
+			}
+			continue
+		}
 		text, err := decodeNullableText(value)
 		if err != nil {
-			return app.TextUpdate{}, errInvalidVolumeObject
+			return app.VolumeUpdate{}, errInvalidVolumeObject
 		}
 		text.Value = pythontext.TrimSpace(text.Value)
 		switch field {
@@ -69,7 +76,7 @@ func parseUpdateVolume(data []byte) (app.TextUpdate, error) {
 				changes.Description = text
 			}
 		default:
-			return app.TextUpdate{}, errInvalidVolumeObject
+			return app.VolumeUpdate{}, errInvalidVolumeObject
 		}
 	}
 	return changes, nil

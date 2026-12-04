@@ -181,8 +181,6 @@ create] and [Cinder volume create schema].
 - List filters and sort keys are checked against model columns only.
 - Route-level operations that Cinder dispatches to a missing method, such
   as `DELETE /groups/{id}` and `PUT /group_snapshots/{id}`, are not served.
-- Show, mutation, and action routes require an empty query string, as
-  other SandStack Block Storage member operations do.
 
 ## Sources and verification
 

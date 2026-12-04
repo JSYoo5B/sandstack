@@ -150,6 +150,9 @@ func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) 
 	if request.GroupID != nil {
 		return domain.Volume{}, s.checkGroupedVolumeSources(projectID, request)
 	}
+	if err := s.checkExclusiveSources(projectID, request); err != nil {
+		return domain.Volume{}, err
+	}
 	switch {
 	case request.ImageID != "":
 		return s.createFromImage(creator, typeID, request.ImageID,
@@ -163,6 +166,41 @@ func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) 
 	default:
 		return s.createBlank(creator, typeID, request.Name, request.Description, request.Size, request.Metadata)
 	}
+}
+
+// ErrMultipleVolumeSources reports a create that names more than one source
+// after each named source has been found.
+var ErrMultipleVolumeSources = errors.New("volume creation accepts only one source")
+
+func (s *Service) checkExclusiveSources(projectID string, request CreateRequest) error {
+	named := 0
+	for _, id := range []string{request.SnapshotID, request.SourceVolumeID, request.ImageID} {
+		if id != "" {
+			named++
+		}
+	}
+	if named < 2 {
+		return nil
+	}
+	s.mu.RLock()
+	_, snapshotFound := s.ownedSnapshot(projectID, request.SnapshotID)
+	_, volumeFound := s.ownedVolume(projectID, request.SourceVolumeID)
+	s.mu.RUnlock()
+	switch {
+	case request.SnapshotID != "" && !snapshotFound:
+		return ErrSnapshotNotFound
+	case request.SourceVolumeID != "" && !volumeFound:
+		return ErrVolumeSourceNotFound
+	}
+	if request.ImageID != "" {
+		if s.images == nil {
+			return ErrVolumeSourceImageUnavailable
+		}
+		if image, err := s.images.Get(projectID, request.ImageID); err != nil || image.ID != request.ImageID {
+			return ErrVolumeSourceImageUnavailable
+		}
+	}
+	return ErrMultipleVolumeSources
 }
 
 func (s *Service) checkGroupedVolumeSources(projectID string, request CreateRequest) error {

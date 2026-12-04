@@ -69,9 +69,18 @@ through the project that owns its volume, so the accepting project also
 receives `404` before it accepts. See the [Cinder transfer reads] and the
 [Cinder transfer lookup].
 
-SandStack's lists take no query parameters and never include
-`transfers_links`. A query string returns `400`. Pass `nil` or empty
-`transfers.ListOpts` in Gophercloud.
+Through 3.44 the lists never include `transfers_links`. Cinder passes
+every query parameter except `all_tenants` to the database as an exact
+filter, with `name` matching the transfer name. `id`, `volume_id`, and
+`name` select matching transfers. A key that is not a transfer column,
+including `limit`, `offset`, `marker`, and `sort`, returns an empty list.
+`limit` and `offset` are still validated afterwards: a non-integer
+`limit` returns `400` `limit param must be an integer`, and an invalid
+`offset` returns the same messages as the volume list. Pass `nil` or
+empty `transfers.ListOpts` in Gophercloud to list every transfer. Show,
+delete, and accept ignore query parameters. See the [Cinder transfer
+list](https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volume_transfer.py#L33-L67) and the
+[Cinder transfer filters](https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/api.py#L6796-L6810).
 
 ## Accept a transfer
 
