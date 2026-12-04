@@ -62,10 +62,15 @@ through the same managers the API uses.
 - The bootstrap then creates the primary fixture from the existing
   configuration as ordinary resources: a project and a user in the
   `default` domain and a `member` grant on that project.
+- A `/_sandstack` control authenticated by the SandStack administrator
+  token issues a Keystone token for the bootstrap admin, scoped to the
+  admin project or to the system. SandStack is a test tool, so this
+  control is the supported way for a test to obtain cloud administrator
+  privileges. SandStack does not manage further control identities or
+  rotate the administrator token.
 - The bootstrap admin's password comes from an optional environment
-  setting. Without it the bootstrap admin exists without a password and
-  cannot authenticate by password, as Keystone allows. The password must
-  differ from the SandStack administrator token.
+  setting, for clients that must authenticate by password. Without it the
+  bootstrap admin exists without a password, as Keystone allows.
 - `/_sandstack/identity/fixtures` is removed. Additional projects, users,
   and grants are created through the Keystone API by an identity that
   policy allows, such as the bootstrap admin. The primary fixture remains
@@ -111,11 +116,13 @@ through the same managers the API uses.
 - Domain, system, and admin tokens become possible. Other services still
   derive only the token's project and user, so they treat an admin token
   as a member of its project until each service adopts role-aware policy
-  through its own scenarios. Guides record this omission.
+  through the shared policy evaluator. Guides record this omission until
+  administrator privileges hold across the cloud.
 - The fixed `403` refusals, the fixture list inside the Identity service,
   and the fixture control are removed. Clients of the control, including
-  the conformance harness's second identity on SandStack, create their
-  identities through the Keystone API with the bootstrap admin.
+  the conformance harness's second identity on SandStack, obtain an admin
+  token from the control and create their identities through the Keystone
+  API.
 - Conformance runs need an admin identity on the reference cloud for
   administrative units, and those units create and remove uniquely named
   resources there. Member-only scenarios keep refusing admin identities.
