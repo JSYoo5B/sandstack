@@ -30,10 +30,10 @@ func TestGophercloudPollsUpdatedImagesAcrossSDKSecondBoundary(t *testing.T) {
 		return *current
 	}
 	a, b, c := create("poll-a"), create("poll-b"), create("poll-c")
-	require.True(t, a.CreatedAt.Before(b.CreatedAt))
-	require.True(t, b.CreatedAt.Before(c.CreatedAt))
-	require.True(t, a.UpdatedAt.Before(b.UpdatedAt))
-	require.True(t, b.UpdatedAt.Before(c.UpdatedAt))
+	require.False(t, b.CreatedAt.Before(a.CreatedAt))
+	require.False(t, c.CreatedAt.Before(b.CreatedAt))
+	require.False(t, b.UpdatedAt.Before(a.UpdatedAt))
+	require.False(t, c.UpdatedAt.Before(b.UpdatedAt))
 	list := func(checkpoint time.Time) []images.Image {
 		t.Helper()
 		pages, err := images.List(client, images.ListOpts{

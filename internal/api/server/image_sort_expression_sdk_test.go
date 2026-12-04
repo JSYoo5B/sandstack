@@ -27,9 +27,9 @@ func TestGophercloudPagesImagesWithSingleSortExpressions(t *testing.T) {
 	}
 	zulu, alphaFirst := create("zulu"), create("alpha")
 	bravo, alphaLater := create("bravo"), create("alpha")
-	require.True(t, zulu.CreatedAt.Before(alphaFirst.CreatedAt))
-	require.True(t, alphaFirst.CreatedAt.Before(bravo.CreatedAt))
-	require.True(t, bravo.CreatedAt.Before(alphaLater.CreatedAt))
+	require.False(t, alphaFirst.CreatedAt.Before(zulu.CreatedAt))
+	require.False(t, bravo.CreatedAt.Before(alphaFirst.CreatedAt))
+	require.False(t, alphaLater.CreatedAt.Before(bravo.CreatedAt))
 	list := func(expression, marker string) []images.Image {
 		t.Helper()
 		pages, err := images.List(client, images.ListOpts{

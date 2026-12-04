@@ -9,8 +9,9 @@ Send `PUT` to
 `/_sandstack/image/projects/{project_id}/unavailable-list` with
 `X-SandStack-Admin-Token` set to the configured `SANDSTACK_ADMIN_TOKEN`.
 The next valid `GET /image/v2/images` using that project's token returns
-`503`, `Cache-Control: no-store`, and `Content-Type: text/plain; charset=utf-8`.
-The body is `Image list is temporarily unavailable.` followed by a newline.
+`503` and `Cache-Control: no-store`. The explanation is
+`Image list is temporarily unavailable.`, rendered in the
+[error format](image.md#error-responses).
 There is no `Retry-After` header.
 
 After observing the error, construct a fresh `images.List(client, options)`

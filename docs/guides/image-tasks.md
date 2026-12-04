@@ -12,7 +12,8 @@ project reads those records with `GET /image/v2/images/{image_id}/tasks`.
 
 `tasks.Create` sends `POST /image/v2/tasks`, `tasks.Get` sends
 `GET /image/v2/tasks/{task_id}`, and `tasks.List` sends `GET /image/v2/tasks`
-with its query. Each receives `410` with this plain-text message:
+with its query. Each receives `410` in the [error format](image.md#error-responses) with this
+explanation:
 
 ```text
 The Tasks API is no longer available. Use the interoperable image import API and GET /v2/images/{image_id}/tasks instead.
@@ -91,7 +92,7 @@ A task stays listed until 48 hours after it succeeds, the default
 `task_time_to_live`, and disappears after that. A [sandbox reset](reset.md)
 removes all tasks. See the [Glance task time to live].
 
-Errors are plain text:
+Error explanations, in the [error format](image.md#error-responses):
 
 | Condition | Status | Message |
 | --- | --- | --- |

@@ -5,6 +5,7 @@ import (
 	"crypto/sha512"
 	"encoding/hex"
 	"errors"
+	"fmt"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/image"
 )
@@ -47,7 +48,8 @@ func (s *Service) checkUpload(projectID, imageID string) (domain.Image, error) {
 		return domain.Image{}, err
 	}
 	if !image.Queued || image.Deactivated {
-		return domain.Image{}, ErrImageUploadState
+		return domain.Image{}, fmt.Errorf("%w: %w", ErrImageUploadState,
+			&StatusTransitionError{From: image.Status(), To: "saving"})
 	}
 	if image.ContainerFormat == "" || image.DiskFormat == "" {
 		return domain.Image{}, ErrImageUploadFormats
@@ -59,6 +61,7 @@ func setPayload(image *domain.Image, data string) {
 	checksum := md5.Sum([]byte(data))
 	hash := sha512.Sum512([]byte(data))
 	image.Size = int64(len(data))
+	image.VirtualSize = domain.VirtualSize(image.ContainerFormat, image.DiskFormat, data)
 	image.Checksum = hex.EncodeToString(checksum[:])
 	image.HashAlgo = hashAlgo
 	image.HashValue = hex.EncodeToString(hash[:])

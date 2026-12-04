@@ -78,8 +78,8 @@ func TestImageFormatUpdatesClearQueuedValuesAndRejectOtherStates(t *testing.T) {
 		} {
 			status, wireHeaders, body := patch(id, test.field, test.value)
 			require.Equal(t, http.StatusForbidden, status, "%s", body)
-			assert.Equal(t, "text/plain; charset=utf-8", wireHeaders.Get("Content-Type"))
-			assert.Equal(t, "Attribute "+test.field+" can be only replaced for a queued image.\n", string(body))
+			assert.Equal(t, glancePlainErrorType, wireHeaders.Get("Content-Type"))
+			assert.Equal(t, "Attribute "+test.field+" can be only replaced for a queued image.", glanceErrorMessage(t, body))
 		}
 	}
 	assertImmutable(created.ID)

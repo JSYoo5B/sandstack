@@ -33,15 +33,15 @@ func rejectBody(
 ) func(http.ResponseWriter, *http.Request, string) {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
 		if r.ContentLength != 0 {
-			http.Error(w, "A body is not expected with this request.", http.StatusBadRequest)
+			writeError(w, r, "A body is not expected with this request.", http.StatusBadRequest)
 			return
 		}
 		next(w, r, projectID)
 	}
 }
 
-func writeTasksGone(w http.ResponseWriter, _ *http.Request, _ string) {
-	http.Error(w, tasksGoneMessage, http.StatusGone)
+func writeTasksGone(w http.ResponseWriter, r *http.Request, _ string) {
+	writeError(w, r, tasksGoneMessage, http.StatusGone)
 }
 
 type imageTaskBody struct {
@@ -72,10 +72,10 @@ func (h handler) listImageTasks(w http.ResponseWriter, r *http.Request, projectI
 	tasks, err := h.service.ImageTasks(projectID, pathParam(r, "imageID"))
 	switch {
 	case errors.Is(err, app.ErrImageNotFound):
-		http.Error(w, "The resource could not be found.", http.StatusNotFound)
+		writeError(w, r, "The resource could not be found.", http.StatusNotFound)
 		return
 	case err != nil:
-		http.Error(w, "Unable to list the image tasks.", http.StatusInternalServerError)
+		writeError(w, r, "Unable to list the image tasks.", http.StatusInternalServerError)
 		return
 	}
 	bodies := make([]imageTaskBody, 0, len(tasks))

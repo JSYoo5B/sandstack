@@ -14,7 +14,8 @@ Create a queued image with `ContainerFormat: "bare"` and
 `DiskFormat: "qcow2"`, then pass its ID and a reader to
 `imagedata.Upload`. It sends `PUT /images/{image_id}/file` with
 `Content-Type: application/octet-stream`. The response has an empty
-`204` body after the image becomes `active`. Read its metadata through
+`204` body with `Content-Type: text/html; charset=UTF-8`, as WebOb sends
+it, after the image becomes `active`. Read its metadata through
 `images.Get` and retrieve the original bytes with `imagedata.Download`.
 See the [Glance upload reference], [Glance upload tests], [Glance upload
 controller], and [Gophercloud image upload].
@@ -27,6 +28,16 @@ The active image records the following values.
 | `checksum` | MD5 of the data |
 | `os_hash_algo` | `sha512`, the default [Glance hashing algorithm] |
 | `os_hash_value` | SHA-512 of the data |
+| `virtual_size` | Disk size declared by the data, or `null` |
+
+For a `bare` container, Glance inspects the data while it stores it. A
+`qcow2` image whose data starts with a complete QCOW2 header records the
+header's virtual size; the blank fixture records `1048576`. A `raw` image
+records its byte count, and an empty one records `null`. Other formats
+and containers record `null`. Glance rejects data that does not match the
+declared `qcow2` format, and checks QCOW2 safety features; SandStack
+stores such data with a `null` virtual size instead. See the [Glance
+format inspection] and the [oslo.utils QCOW2 inspector].
 
 Glance computes these values in its store layer while it writes the data.
 A queued image reports `null` for each of them. Gophercloud v2.15.0 has no
@@ -164,6 +175,8 @@ OpenStack deployment was run for this scenario.
 [Glance upload tests]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/tests/functional/v2/test_images.py#L971-L989
 [Glance filesystem store]: https://github.com/openstack/glance_store/blob/fd967c46dffb6624176d5462348aa26c5756951c/glance_store/_drivers/filesystem.py#L645-L748
 [Glance hashing algorithm]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/config.py#L220-L221
+[Glance format inspection]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/location.py#L597-L697
+[oslo.utils QCOW2 inspector]: https://opendev.org/openstack/oslo.utils/src/tag/10.3.0/oslo_utils/imageutils/format_inspector.py
 [Glance image data writer]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/location.py#L490-L534
 [Glance image serializer]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1756-L1771
 [Gophercloud image upload]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/image/v2/imagedata/requests.go#L10-L18

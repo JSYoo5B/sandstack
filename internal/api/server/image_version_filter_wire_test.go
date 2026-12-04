@@ -90,7 +90,7 @@ func TestImageVersionLiteralConjunctionAndDuplicateLinks(t *testing.T) {
 		all = append(all, ids(page)...)
 		first, err := url.Parse(page.First)
 		require.NoError(t, err)
-		assert.Equal(t, imagesPath, first.Path)
+		assert.Equal(t, "/v2/images", first.Path)
 		assert.Equal(t, []string{"ubuntu"}, first.Query()["os_distro"])
 		assert.Equal(t, []string{"22.04"}, first.Query()["os_version"])
 		assert.Empty(t, first.Query().Get("marker"))
@@ -128,6 +128,6 @@ func TestImageVersionLiteralConjunctionAndDuplicateLinks(t *testing.T) {
 	status, headers, body := request(t, instance, http.MethodGet, missing, "", auth)
 	require.Equal(t, http.StatusServiceUnavailable, status, "%s", body)
 	assert.Equal(t, "no-store", headers.Get("Cache-Control"))
-	assert.Equal(t, "Image list is temporarily unavailable.\n", string(body))
+	assert.Equal(t, "Image list is temporarily unavailable.", glanceErrorMessage(t, body))
 	assert.Empty(t, read(missing).Images)
 }

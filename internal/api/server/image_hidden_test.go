@@ -129,7 +129,7 @@ func TestGlanceHiddenImageListWire(t *testing.T) {
 			status, _, body := request(t, instance, http.MethodGet, imagesPath+query, "", auth)
 
 			assert.Equal(t, http.StatusBadRequest, status)
-			assert.Equal(t, message+"\n", string(body))
+			assert.Equal(t, message, glanceErrorMessage(t, body))
 		})
 	}
 

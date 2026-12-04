@@ -23,32 +23,32 @@ func (h handler) createImage(w http.ResponseWriter, r *http.Request, projectID s
 	if contentType := r.Header.Get("Content-Type"); contentType != "" {
 		mediaType, _, err := mime.ParseMediaType(contentType)
 		if err != nil || mediaType != "application/json" {
-			http.Error(w, "Image creation requires application/json.", http.StatusUnsupportedMediaType)
+			writeError(w, r, "Image creation requires application/json.", http.StatusUnsupportedMediaType)
 			return
 		}
 	}
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxImageCreateBody))
 	var sizeError *http.MaxBytesError
 	if errors.As(err, &sizeError) {
-		http.Error(w, "The image create request is too large.", http.StatusRequestEntityTooLarge)
+		writeError(w, r, "The image create request is too large.", http.StatusRequestEntityTooLarge)
 		return
 	}
 	if err != nil {
-		http.Error(w, "Unable to read the image create request.", http.StatusBadRequest)
+		writeError(w, r, "Unable to read the image create request.", http.StatusBadRequest)
 		return
 	}
 	options, err := parseImageCreate(data)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeError(w, r, err.Error(), http.StatusBadRequest)
 		return
 	}
 
 	image, err := h.service.Create(projectID, options)
 	switch {
 	case errors.Is(err, app.ErrImagePublicize):
-		http.Error(w, "The project member cannot create a public image.", http.StatusForbidden)
+		writeError(w, r, "You are not authorized to complete publicize_image action.", http.StatusForbidden)
 	case err != nil:
-		http.Error(w, "Unable to create the image.", http.StatusInternalServerError)
+		writeError(w, r, "Unable to create the image.", http.StatusInternalServerError)
 	default:
 		body := describeImage(image)
 		w.Header().Set("Location", h.endpointURL(r, body.Self))

@@ -27,31 +27,31 @@ func (h handler) updateImage(w http.ResponseWriter, r *http.Request, projectID s
 	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || mediaType != imagePatchType {
 		w.Header().Set("Accept-Patch", imagePatchType)
-		http.Error(w, "Image PATCH requires "+imagePatchType+".", http.StatusUnsupportedMediaType)
+		writeError(w, r, "Image PATCH requires "+imagePatchType+".", http.StatusUnsupportedMediaType)
 		return
 	}
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxImagePatchBody))
 	var sizeError *http.MaxBytesError
 	if errors.As(err, &sizeError) {
-		http.Error(w, "The image patch is too large.", http.StatusRequestEntityTooLarge)
+		writeError(w, r, "The image patch is too large.", http.StatusRequestEntityTooLarge)
 		return
 	}
 	if err != nil {
-		http.Error(w, "Unable to read the image patch.", http.StatusBadRequest)
+		writeError(w, r, "Unable to read the image patch.", http.StatusBadRequest)
 		return
 	}
 	changes, err := parseImagePatch(data)
 	var permission *imagePatchPermissionError
 	if errors.As(err, &permission) {
-		http.Error(w, err.Error(), http.StatusForbidden)
+		writeError(w, r, err.Error(), http.StatusForbidden)
 		return
 	}
 	if errors.Is(err, errImageTagLimit) {
-		http.Error(w, err.Error(), http.StatusRequestEntityTooLarge)
+		writeError(w, r, err.Error(), http.StatusRequestEntityTooLarge)
 		return
 	}
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeError(w, r, err.Error(), http.StatusBadRequest)
 		return
 	}
 
@@ -60,21 +60,21 @@ func (h handler) updateImage(w http.ResponseWriter, r *http.Request, projectID s
 	var propertyQuota *app.PropertyQuotaError
 	switch {
 	case errors.As(err, &propertyMissing):
-		http.Error(w, err.Error(), http.StatusConflict)
+		writeError(w, r, err.Error(), http.StatusConflict)
 	case errors.As(err, &propertyQuota):
-		http.Error(w, err.Error(), http.StatusRequestEntityTooLarge)
+		writeError(w, r, err.Error(), http.StatusRequestEntityTooLarge)
 	case errors.Is(err, app.ErrImageNotFound):
-		http.Error(w, "Image not found.", http.StatusNotFound)
+		writeError(w, r, "Image not found.", http.StatusNotFound)
 	case errors.Is(err, app.ErrImageForbidden):
-		http.Error(w, "You are not permitted to modify this image.", http.StatusForbidden)
+		writeError(w, r, "You are not authorized to complete modify_image action.", http.StatusForbidden)
 	case errors.Is(err, app.ErrContainerFormatImmutable):
-		http.Error(w, "Attribute container_format can be only replaced for a queued image.", http.StatusForbidden)
+		writeError(w, r, "Attribute container_format can be only replaced for a queued image.", http.StatusForbidden)
 	case errors.Is(err, app.ErrDiskFormatImmutable):
-		http.Error(w, "Attribute disk_format can be only replaced for a queued image.", http.StatusForbidden)
+		writeError(w, r, "Attribute disk_format can be only replaced for a queued image.", http.StatusForbidden)
 	case errors.Is(err, app.ErrImagePublicize):
-		http.Error(w, "The project member cannot make an image public.", http.StatusForbidden)
+		writeError(w, r, "The project member cannot make an image public.", http.StatusForbidden)
 	case err != nil:
-		http.Error(w, "Unable to update image.", http.StatusInternalServerError)
+		writeError(w, r, "Unable to update image.", http.StatusInternalServerError)
 	default:
 		writeJSON(w, http.StatusOK, describeImage(image))
 	}

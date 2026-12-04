@@ -143,11 +143,11 @@ func TestGlanceStageAndImportRoutesDecodeIDOnce(t *testing.T) {
 				status, _, body := request(t, instance, method, encoded+"/import",
 					`{"method":{"name":"glance%2Ddirect"}}`, auth)
 				require.Equal(t, http.StatusBadRequest, status, "%s", body)
-				assert.Equal(t, "Unknown import method name 'glance%2Ddirect'.\n", string(body))
+				assert.Equal(t, "Unknown import method name 'glance%2Ddirect'.", glanceErrorMessage(t, body))
 				status, _, body = request(t, instance, method, encoded+"/import",
 					`{"method":{"name":"glance-direct","uri":"literal%2F-uri"},"all_stores_must_succeed":false}`, auth)
 				assert.Equal(t, http.StatusBadRequest, status, "%s", body)
-				assert.Equal(t, "All_stores_must_succeed can only be set with enabled_backends literal%2F-uri\n", string(body))
+				assert.Equal(t, "All_stores_must_succeed can only be set with enabled_backends literal%2F-uri", glanceErrorMessage(t, body))
 			}
 			retained, err := images.Get(ctx, client, created.ID).Extract()
 			require.NoError(t, err)

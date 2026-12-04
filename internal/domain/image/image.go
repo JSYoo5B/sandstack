@@ -22,6 +22,7 @@ type Image struct {
 	ProjectID       string
 	Visibility      string
 	Size            int64
+	VirtualSize     int64
 	Checksum        string
 	HashAlgo        string
 	HashValue       string

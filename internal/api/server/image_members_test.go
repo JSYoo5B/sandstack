@@ -22,8 +22,8 @@ import (
 )
 
 const (
-	memberSchemaPath      = "/image/v2/schemas/member"
-	memberListSchemaPath  = "/image/v2/schemas/members"
+	memberSchemaPath      = "/v2/schemas/member"
+	memberListSchemaPath  = "/v2/schemas/members"
 	memberTimestampLayout = "2006-01-02T15:04:05Z"
 )
 
@@ -374,12 +374,12 @@ func TestGlanceMemberSchemasWire(t *testing.T) {
 	provider := authenticate(t, instance)
 	auth := map[string]string{"X-Auth-Token": provider.Token()}
 
-	status, _, body := request(t, instance, http.MethodGet, memberSchemaPath, "", nil)
+	status, _, body := request(t, instance, http.MethodGet, imagePath+memberSchemaPath, "", nil)
 	require.Equal(t, http.StatusUnauthorized, status, "%s", body)
-	status, headers, singular := request(t, instance, http.MethodGet, memberSchemaPath, "", auth)
+	status, headers, singular := request(t, instance, http.MethodGet, imagePath+memberSchemaPath, "", auth)
 	require.Equal(t, http.StatusOK, status, "%s", singular)
 	requireJSON(t, headers)
-	status, headers, collection := request(t, instance, http.MethodGet, memberListSchemaPath, "", auth)
+	status, headers, collection := request(t, instance, http.MethodGet, imagePath+memberListSchemaPath, "", auth)
 	require.Equal(t, http.StatusOK, status, "%s", collection)
 	requireJSON(t, headers)
 

@@ -109,13 +109,13 @@ func TestImageListFiltersWire(t *testing.T) {
 			require.NoError(t, json.Unmarshal(body, &fields))
 			assert.Len(t, fields, 3)
 			assert.NotContains(t, fields, "next")
-			assert.JSONEq(t, `"/image/v2/schemas/images"`, string(fields["schema"]))
+			assert.JSONEq(t, `"/v2/schemas/images"`, string(fields["schema"]))
 			var first string
 			require.NoError(t, json.Unmarshal(fields["first"], &first))
 			u, err := url.Parse(first)
 			require.NoError(t, err)
 			assert.False(t, u.IsAbs())
-			assert.Equal(t, imagesPath, u.Path)
+			assert.Equal(t, "/v2/images", u.Path)
 			assert.Equal(t, test.query, u.Query())
 			if test.match {
 				var items []json.RawMessage

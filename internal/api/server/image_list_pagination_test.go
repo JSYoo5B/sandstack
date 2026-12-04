@@ -80,7 +80,7 @@ func TestGlanceImageListPaginationWire(t *testing.T) {
 		requireJSON(t, headers)
 		var fields map[string]json.RawMessage
 		require.NoError(t, json.Unmarshal(body, &fields))
-		assert.JSONEq(t, `"/image/v2/schemas/images"`, string(fields["schema"]))
+		assert.JSONEq(t, `"/v2/schemas/images"`, string(fields["schema"]))
 		return fields
 	}
 	link := func(raw json.RawMessage, path string, want url.Values) {
@@ -92,13 +92,13 @@ func TestGlanceImageListPaginationWire(t *testing.T) {
 		assert.Empty(t, parsed.Host)
 		assert.Empty(t, parsed.Scheme)
 		assert.Equal(t, path, parsed.Path)
-		assert.Equal(t, want, parsed.Query())
+		assert.Equal(t, glanceLinkQuery(want), parsed.Query())
 	}
 
 	first := readPage(imagesPath + "?" + query.Encode())
 	assert.Len(t, first, 4)
 	assert.JSONEq(t, "["+detail+"]", string(first["images"]))
-	link(first["first"], imagesPath, query)
+	link(first["first"], "/v2/images", query)
 	withMarker := query.Encode() + "&marker=" + fixtureImageID
 	nextQuery, err := url.ParseQuery(withMarker)
 	require.NoError(t, err)
@@ -108,7 +108,7 @@ func TestGlanceImageListPaginationWire(t *testing.T) {
 	assert.Len(t, terminal, 3)
 	assert.NotContains(t, terminal, "next")
 	assert.JSONEq(t, "[]", string(terminal["images"]))
-	link(terminal["first"], imagesPath, query)
+	link(terminal["first"], "/v2/images", query)
 
 	mismatched := readPage(imagesPath + "?limit=1&name=no-match&marker=" + fixtureImageID)
 	assert.JSONEq(t, "[]", string(mismatched["images"]))
@@ -117,7 +117,7 @@ func TestGlanceImageListPaginationWire(t *testing.T) {
 	zero := readPage(imagesPath + "?limit=0")
 	assert.JSONEq(t, "[]", string(zero["images"]))
 	assert.NotContains(t, zero, "next")
-	link(zero["first"], imagesPath, url.Values{"limit": {"0"}})
+	link(zero["first"], "/v2/images", url.Values{"limit": {"0"}})
 
 	for _, rejected := range []string{
 		"limit=-1", "limit=wrong", "limit=1&limit=1", "limit=",

@@ -65,7 +65,7 @@ func TestGophercloudSelectsCreatedImageRangeThenBootsSelectedImage(t *testing.T)
 	}
 	a, b := create("created-a"), create("created-b")
 	require.False(t, a.CreatedAt.Before(checkpoint))
-	require.True(t, a.CreatedAt.Before(b.CreatedAt))
+	require.False(t, b.CreatedAt.Before(a.CreatedAt))
 	assert.Equal(t, []images.Image{b, a}, list())
 	status, _, body := request(t, instance, http.MethodPut,
 		"/_sandstack/image/images/"+b.ID+"/unavailable-detail", "",

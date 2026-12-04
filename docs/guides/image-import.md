@@ -110,7 +110,7 @@ does when they are absent from `enabled_import_methods`. The import
 detail endpoint `/v2/info/import/detail`, import plugins, multiple
 stores, and the `os_glance_import_task` lock are not implemented. Each
 successful import records a task; see [Glance tasks](image-tasks.md).
-Errors are plain text. See the [Glance import methods option] and [Glance
+Errors use the [error format](image.md#error-responses). See the [Glance import methods option] and [Glance
 import routes].
 
 ## API version
@@ -121,7 +121,11 @@ document would also claim the earlier v2 releases, and Glance's v2 router
 serves resources such as metadata definitions that SandStack does not
 implement. The import routes work without a matching version.
 Gophercloud does not negotiate the Image API version, but a client that
-gates import on v2.6 discovery does not find import here. See the [Glance
+gates import on v2.6 discovery does not find import here. A DevStack
+reference run of the same Glance commit, with an image cache directory
+and without multiple stores, lists `v2.18` as `CURRENT` and `v2.17` to
+`v2.14`, `v2.9`, and `v2.7` to `v2.0` as `SUPPORTED`. That difference in
+the version document is expected. See the [Glance
 versions document], the [Glance version history], and the [Glance v2
 router].
 

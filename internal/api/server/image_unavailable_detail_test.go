@@ -107,11 +107,11 @@ func TestGlanceMetadataTransientFailureWireAndControls(t *testing.T) {
 	status, headers, body := request(t, instance, http.MethodGet, detail, "", auth)
 
 	assert.Equal(t, http.StatusServiceUnavailable, status, "%s", body)
-	assert.Equal(t, "text/plain; charset=utf-8", headers.Get("Content-Type"))
+	assert.Equal(t, glancePlainErrorType, headers.Get("Content-Type"))
 	assert.Equal(t, "no-store", headers.Get("Cache-Control"))
 	assert.Empty(t, headers.Get("Retry-After"))
 	assert.Empty(t, headers.Get("WWW-Authenticate"))
-	assert.Equal(t, "Image metadata is temporarily unavailable.\n", string(body))
+	assert.Equal(t, "Image metadata is temporarily unavailable.", glanceErrorMessage(t, body))
 	status, _, body = request(t, instance, http.MethodGet, detail, "", auth)
 	require.Equal(t, http.StatusOK, status, "%s", body)
 	assert.JSONEq(t, baseline, string(body))

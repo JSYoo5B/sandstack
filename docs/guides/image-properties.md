@@ -72,8 +72,7 @@ slot. Rejected operations leave all image state unchanged. Property changes,
 failed changes, lists, uploads, and downloads leave the
 [metadata failure](image.md#fail-the-next-image-metadata-read) pending.
 
-Error responses use SandStack's plain-text explanation followed by a
-newline. Native WebOb's full negotiated error rendering is not emulated.
+Error responses use the [error format](image.md#error-responses).
 This scenario does not add property filtering, custom schemas, configurable
 property protections or quota, additional properties on image creation, or
 arbitrary JSON Patch operations.

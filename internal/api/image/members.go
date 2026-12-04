@@ -15,7 +15,6 @@ const (
 	memberSchemaPath     = Path + "/schemas/member"
 	memberListSchemaPath = Path + "/schemas/members"
 	maxMemberBody        = 64 * 1024
-	memberTimeLayout     = "2006-01-02T15:04:05Z"
 )
 
 var (
@@ -37,22 +36,22 @@ func describeMember(member domain.Member) memberBody {
 		ImageID:   member.ImageID,
 		MemberID:  member.MemberID,
 		Status:    member.Status,
-		CreatedAt: member.CreatedAt.UTC().Format(memberTimeLayout),
-		UpdatedAt: member.UpdatedAt.UTC().Format(memberTimeLayout),
-		Schema:    memberSchemaPath,
+		CreatedAt: formatImageTime(member.CreatedAt),
+		UpdatedAt: formatImageTime(member.UpdatedAt),
+		Schema:    apiLink(memberSchemaPath),
 	}
 }
 
 func (h handler) listMembers(w http.ResponseWriter, r *http.Request, projectID string) {
 	members, err := h.service.ListMembers(projectID, pathParam(r, "imageID"))
 	if err != nil {
-		writeMemberError(w, err)
+		writeMemberError(w, r, err, "", "get_members")
 		return
 	}
 	body := struct {
 		Members []memberBody `json:"members"`
 		Schema  string       `json:"schema"`
-	}{Members: make([]memberBody, 0, len(members)), Schema: memberListSchemaPath}
+	}{Members: make([]memberBody, 0, len(members)), Schema: apiLink(memberListSchemaPath)}
 	for _, member := range members {
 		body.Members = append(body.Members, describeMember(member))
 	}
@@ -67,13 +66,17 @@ func (h handler) addMember(w http.ResponseWriter, r *http.Request, projectID str
 	var memberID *string
 	if raw, found := fields["member"]; !found || json.Unmarshal(raw, &memberID) != nil ||
 		memberID == nil || *memberID == "" {
-		http.Error(w, errMemberBody.Error(), http.StatusBadRequest)
+		writeError(w, r, errMemberBody.Error(), http.StatusBadRequest)
 		return
 	}
 
 	member, err := h.service.AddMember(projectID, pathParam(r, "imageID"), *memberID)
+	if errors.Is(err, app.ErrMemberVisibility) {
+		writeError(w, r, "Not allowed to create members for image "+pathParam(r, "imageID")+".", http.StatusForbidden)
+		return
+	}
 	if err != nil {
-		writeMemberError(w, err)
+		writeMemberError(w, r, err, *memberID, "add_member")
 		return
 	}
 	writeJSON(w, http.StatusOK, describeMember(member))
@@ -82,11 +85,11 @@ func (h handler) addMember(w http.ResponseWriter, r *http.Request, projectID str
 func (h handler) showMember(w http.ResponseWriter, r *http.Request, projectID string) {
 	member, err := h.service.GetMember(projectID, pathParam(r, "imageID"), pathParam(r, "memberID"))
 	if errors.Is(err, app.ErrMemberVisibility) {
-		http.Error(w, "Only shared images have members.", http.StatusNotFound)
+		writeError(w, r, "Only shared images have members.", http.StatusNotFound)
 		return
 	}
 	if err != nil {
-		writeMemberError(w, err)
+		writeMemberError(w, r, err, pathParam(r, "memberID"), "get_member")
 		return
 	}
 	writeJSON(w, http.StatusOK, describeMember(member))
@@ -99,7 +102,7 @@ func (h handler) updateMember(w http.ResponseWriter, r *http.Request, projectID 
 	}
 	raw, found := fields["status"]
 	if !found {
-		http.Error(w, errMemberStatus.Error(), http.StatusBadRequest)
+		writeError(w, r, errMemberStatus.Error(), http.StatusBadRequest)
 		return
 	}
 	var status string
@@ -109,7 +112,7 @@ func (h handler) updateMember(w http.ResponseWriter, r *http.Request, projectID 
 		projectID, pathParam(r, "imageID"), pathParam(r, "memberID"), status,
 	)
 	if err != nil {
-		writeMemberError(w, err)
+		writeMemberError(w, r, err, pathParam(r, "memberID"), "modify_member")
 		return
 	}
 	writeJSON(w, http.StatusOK, describeMember(member))
@@ -118,7 +121,7 @@ func (h handler) updateMember(w http.ResponseWriter, r *http.Request, projectID 
 func (h handler) removeMember(w http.ResponseWriter, r *http.Request, projectID string) {
 	err := h.service.RemoveMember(projectID, pathParam(r, "imageID"), pathParam(r, "memberID"))
 	if err != nil {
-		writeMemberError(w, err)
+		writeMemberError(w, r, err, pathParam(r, "memberID"), "delete_member")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -128,34 +131,35 @@ func readMemberRequest(w http.ResponseWriter, r *http.Request) (map[string]json.
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxMemberBody))
 	var sizeError *http.MaxBytesError
 	if errors.As(err, &sizeError) {
-		http.Error(w, "The image member request is too large.", http.StatusRequestEntityTooLarge)
+		writeError(w, r, "The image member request is too large.", http.StatusRequestEntityTooLarge)
 		return nil, false
 	}
 	var fields map[string]json.RawMessage
 	if err != nil || !utf8.Valid(data) || json.Unmarshal(data, &fields) != nil || fields == nil {
-		http.Error(w, "Body expected in request.", http.StatusBadRequest)
+		writeError(w, r, "Body expected in request.", http.StatusBadRequest)
 		return nil, false
 	}
 	return fields, true
 }
 
-func writeMemberError(w http.ResponseWriter, err error) {
+func writeMemberError(w http.ResponseWriter, r *http.Request, err error, memberID, action string) {
+	imageID := pathParam(r, "imageID")
 	switch {
 	case errors.Is(err, app.ErrImageNotFound):
-		http.Error(w, "Image not found.", http.StatusNotFound)
+		writeError(w, r, "Image not found.", http.StatusNotFound)
 	case errors.Is(err, app.ErrMemberNotFound):
-		http.Error(w, "The member was not found in the member list of the image.", http.StatusNotFound)
+		writeError(w, r, memberID+" not found in the member list of the image "+imageID+".", http.StatusNotFound)
 	case errors.Is(err, app.ErrMemberExists):
-		http.Error(w, "The member is already associated with the image.", http.StatusConflict)
+		writeError(w, r, "Member "+memberID+" is duplicated for image "+imageID, http.StatusConflict)
 	case errors.Is(err, app.ErrMemberLimit):
-		http.Error(w, "The image member count exceeds the limit of 128.", http.StatusRequestEntityTooLarge)
+		writeError(w, r, "The image member count exceeds the limit of 128.", http.StatusRequestEntityTooLarge)
 	case errors.Is(err, app.ErrMemberVisibility):
-		http.Error(w, "Only shared images have members.", http.StatusForbidden)
+		writeError(w, r, "Only shared images have members.", http.StatusForbidden)
 	case errors.Is(err, app.ErrMemberForbidden):
-		http.Error(w, "Not allowed to change members for the image.", http.StatusForbidden)
+		writeError(w, r, "You are not authorized to complete "+action+" action.", http.StatusForbidden)
 	case errors.Is(err, app.ErrMemberStatus):
-		http.Error(w, `Status must be "pending", "accepted" or "rejected".`, http.StatusBadRequest)
+		writeError(w, r, `Incorrect request: Status must be "pending", "accepted" or "rejected".`, http.StatusBadRequest)
 	default:
-		http.Error(w, "Unable to process the image member request.", http.StatusInternalServerError)
+		writeError(w, r, "Unable to process the image member request.", http.StatusInternalServerError)
 	}
 }

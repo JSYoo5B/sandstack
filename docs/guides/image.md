@@ -16,7 +16,12 @@ The unversioned `/image/` URL returns the v2 discovery document. Use
 Metadata GET, PATCH, and DELETE decode the image ID path segment once.
 Escaping an unreserved character in the ID addresses the same image; a
 double-escaped ID does not. Responses retain canonical `self`, `file`, and
-`schema` links. PATCH values, such as a name containing `%2F`, remain literal.
+`schema` links. As in Glance, these links start at `/v2/` and omit the
+endpoint's `/image` path, because Glance does not know where it is mounted.
+Resolve them against the Image endpoint, as Gophercloud does for `next`.
+Image `created_at` and `updated_at` are UTC with second precision, such as
+`2026-11-28T01:02:03Z`. Filters and ordering still use the stored
+sub-second time. PATCH values, such as a name containing `%2F`, remain literal.
 See the [Glance metadata show controller] and [Glance update serializer].
 
 ## Create a queued image
@@ -27,7 +32,8 @@ token of any fixture project. It sends `POST /images` with an
 Glance. Set `Visibility` to `private`, `shared`, or `community` to choose
 another. The optional formats are `bare` and `qcow2`. The response is
 `201` with a `queued` image owned by the authenticated project. Its
-`Location` points to the image metadata. Omitted formats, size, virtual
+`Location` is the request origin followed by `/v2/images/{image_id}`, as
+Glance builds it from the request host. Omitted formats, size, virtual
 size, checksum, `os_hash_algo`, and `os_hash_value` are `null`. Image
 detail and list responses keep these keys with `null` until the image has
 data. Gophercloud v2.15.0 returns both hash keys in `Image.Properties`.
@@ -180,9 +186,9 @@ malformed quotes, and repeated `id` parameters return `400`. See the
 [Glance ID filters] and [Glance filter operands].
 
 The response includes `images`, a `first` link that preserves the filters,
-including repeated tag values, and a `schema` link. Glance builds its
-links from one value per query key, so SandStack keeps more tag values
-than Glance does. A query with no matches returns `images: []`. SandStack
+and a `schema` link. As in Glance, the links keep one value per query key,
+the last one, in the order the keys first appear in the request, so a
+repeated `tag` keeps only its final value. A query with no matches returns `images: []`. SandStack
 accepts one value each for `visibility` and
 `member_status`. Repeating any of these keys, using an unsupported query
 key, or using a name or status operator other than `eq:` or `in:`
@@ -363,7 +369,7 @@ filters exclude it. An unknown or empty marker returns `400`. See the
 [Glance image pagination] and [Glance marker lookup].
 
 The `first` link omits the marker. Both links retain the other parameters,
-including every tag value. SandStack emits `next` relative to the Image
+and `next` appends the marker last. SandStack emits `next` relative to the Image
 catalog endpoint, as expected by Gophercloud v2.15.0. See the [Glance image
 list serializer] and [Gophercloud image next links].
 
@@ -386,16 +392,18 @@ See [Image members in the Glance sandbox](image-members.md).
 ## Discover image schemas
 
 Follow the `schema` link in an image detail or list response using the
-same project token. An image links to `GET /image/v2/schemas/image`. The
-list links to `GET /image/v2/schemas/images`. Both return `200` with a
+same project token. An image links to `/v2/schemas/image`, served at
+`GET /image/v2/schemas/image`. The list links to `/v2/schemas/images`,
+served at `GET /image/v2/schemas/images`. Both return `200` with a
 Glance-style JSON schema document. The item schema describes fixture
 properties such as `id`, `status`, `tags`, `size`, and `checksum`. The
 collection schema describes the `images` array and its item schema.
 See the [Glance image schema reference], [Glance collection schema reference],
 and [Glance schema builders].
 
-With Gophercloud v2.15.0, resolve the returned path against the Image
-endpoint's origin and fetch the resulting URL with `ServiceClient.Get`.
+With Gophercloud v2.15.0, append the returned path without its leading
+`/` to `ServiceClient.Endpoint` and fetch the resulting URL with
+`ServiceClient.Get`.
 Decode the response into a JSON object. The SDK exposes the detail link
 as `Image.Schema` and the list link is in the raw response envelope.
 See the [Gophercloud image result].
@@ -448,7 +456,7 @@ request, so `updated_at` changes even when an added tag already exists.
 See the [Glance image tag controller] and [Glance image tag routes].
 
 Only the owner project may change tags. The errors match Glance with the
-default policies and `enforce_new_defaults` enabled, as plain text:
+default policies and `enforce_new_defaults` enabled, in the [error format](#error-responses):
 
 | Condition | Status | Message |
 | --- | --- | --- |
@@ -499,10 +507,9 @@ See [Fail the next image download](image-data.md#fail-the-next-image-download).
 Send `PUT` to `/_sandstack/image/images/{image_id}/unavailable-detail`
 with `X-SandStack-Admin-Token`. The control returns `204` and schedules
 one failure for that existing image. The next authorized
-`GET /image/v2/images/{image_id}` returns `503` with the plain-text body
-`Image metadata is temporarily unavailable.` followed by a newline.
-The response has `Content-Type: text/plain; charset=utf-8` and
-`Cache-Control: no-store`, with no `Retry-After` header. This injected
+`GET /image/v2/images/{image_id}` returns `503` with the explanation
+`Image metadata is temporarily unavailable.` in the [error format](#error-responses).
+The response has `Cache-Control: no-store`, with no `Retry-After` header. This injected
 response is part of the SandStack control.
 
 Retry `images.Get` through the same Gophercloud client to read the original
@@ -530,6 +537,25 @@ Normal metadata visibility follows Glance
 commit when this control was added. See [Glance metadata show controller]
 and [Glance image visibility].
 
+## Error responses
+
+Image API errors follow WebOb's rendering of the exception Glance raises.
+The response format follows the `Accept` header:
+
+| `Accept` | `Content-Type` | Body |
+| --- | --- | --- |
+| `application/json`, as Gophercloud sends | `application/json` | `{"message": "<explanation><br /><br />\n\n\n", "code": "404 Not Found", "title": "Not Found"}` |
+| `*/*` or `text/html` | `text/html; charset=UTF-8` | An HTML page with the status and explanation |
+| Absent or other | `text/plain; charset=UTF-8` | `404 Not Found`, a blank line, and the explanation |
+
+For example, a detail request for an unknown or invisible image explains
+`No image found with ID <image_id>`. Successful `204` responses to upload,
+stage, tag, activation, and delete requests carry
+`Content-Type: text/html; charset=UTF-8` and an empty body, as WebOb sends
+them; the `202` import response does too. A `204` download of a queued
+image and a member deletion carry no content type. See the [WebOb
+exception rendering].
+
 ## Verification
 
 Run `go test ./...` to resolve the Nova image reference and read its
@@ -552,8 +578,8 @@ Visibility tests check reads, lists, filters, markers, and owner-only
 changes for each visibility and membership status in the application,
 and the cross-project `403` and `404` cases over HTTP.
 Metadata outage tests use Gophercloud for failure and retry, verify that
-other operations leave the failure pending, and check the injected plain
-text response over HTTP. Application tests cover concurrent consumption,
+other operations leave the failure pending, and check the injected
+response over HTTP. Application tests cover concurrent consumption,
 visibility, cancellation, and deletion/reset cleanup. These checks run
 against SandStack; no reference OpenStack deployment was observed for the
 metadata outage scenario.
@@ -568,6 +594,20 @@ reference OpenStack deployment was run for this scenario.
 Hidden image tests check the default exclusion, both filter values, reads
 by ID, and owner-only changes in the application and through Gophercloud,
 and the filter errors over HTTP.
+
+Wire-format tests check, over HTTP, the `/v2/` links and `Location`
+header, second-precision timestamps, the QCOW2 virtual size, the list
+link query order and values, the `204` content types, and the error
+rendering for each `Accept` case. The conformance scenarios
+`image-lifecycle`, `image-update`, `image-tags`, `image-list`,
+`image-actions`, and `image-sharing` were compared against a DevStack
+reference run on 2026-12-04: DevStack `42fbe375`, Keystone `f6ee80e1`,
+Glance `3db7567f` with the file store, an image cache directory, and no
+multiple stores, requirements `5f6b132b` (WebOb `1.8.11`, oslo.utils
+`10.3.0`), and the default policies. The remaining differences are the
+version document, described in the [import API
+version](image-import.md#api-version) section, and the order of image
+tags, which Glance returns from an unordered set.
 
 Owner-filter tests use Gophercloud and raw HTTP for private, community,
 and accepted shared-image visibility, literal values, duplicate last-value
@@ -610,6 +650,7 @@ against SandStack without a reference OpenStack deployment.
 [Glance delete reference]: https://docs.openstack.org/api-ref/image/v2/#delete-image
 [Glance protection tests]: https://github.com/openstack/glance/blob/12.0.0/glance/tests/functional/v2/test_images.py#L553-L575
 [Glance protected image error]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/exception.py#L116-L117
+[WebOb exception rendering]: https://github.com/Pylons/webob/blob/1.8.11/src/webob/exc.py#L232-L377
 [Glance image serializer]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1756-L1771
 [Glance image defaults]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/domain/__init__.py#L71-L94
 [Glance image visibility check]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/db/utils.py#L44-L74

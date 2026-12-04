@@ -58,7 +58,7 @@ func TestImageDistroFilterLiteralValuesLinksAndVisibility(t *testing.T) {
 		require.NoError(t, json.Unmarshal(body, &page))
 		require.NotNil(t, page.Images)
 		require.NotEmpty(t, page.First)
-		assert.Equal(t, "/image/v2/schemas/images", page.Schema)
+		assert.Equal(t, "/v2/schemas/images", page.Schema)
 		return page
 	}
 	base := func(value string) url.Values {
@@ -86,7 +86,7 @@ func TestImageDistroFilterLiteralValuesLinksAndVisibility(t *testing.T) {
 		all = append(all, imageIDs(page)...)
 		first, err := url.Parse(page.First)
 		require.NoError(t, err)
-		assert.Equal(t, imagesPath, first.Path)
+		assert.Equal(t, "/v2/images", first.Path)
 		assert.Equal(t, []string{"ubuntu"}, first.Query()["os_distro"])
 		assert.Empty(t, first.Query().Get("marker"))
 		if page.Next == "" {
@@ -151,6 +151,6 @@ func TestImageDistroFilterLiteralValuesLinksAndVisibility(t *testing.T) {
 	status, headers, body := request(t, instance, http.MethodGet, missingQuery, "", auth)
 	require.Equal(t, http.StatusServiceUnavailable, status, "%s", body)
 	assert.Equal(t, "no-store", headers.Get("Cache-Control"))
-	assert.Equal(t, "Image list is temporarily unavailable.\n", string(body))
+	assert.Equal(t, "Image list is temporarily unavailable.", glanceErrorMessage(t, body))
 	assert.Empty(t, read(missingQuery).Images)
 }

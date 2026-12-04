@@ -9,6 +9,11 @@ import (
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
+var glanceSortKeys = map[string]bool{
+	"name": true, "status": true, "container_format": true, "disk_format": true,
+	"size": true, "id": true, "created_at": true, "updated_at": true,
+}
+
 func trimImageSortValue(value string) string {
 	return pythontext.TrimSpace(value)
 }
@@ -48,6 +53,10 @@ func parseImageSort(query url.Values) (app.SortOrder, error) {
 			}
 			direction = trimImageSortValue(directions[0])
 		}
+	}
+	if !glanceSortKeys[key] {
+		return 0, errors.New("Invalid sort key: " + key + ". It must be one of the following: " +
+			"name, status, container_format, disk_format, size, id, created_at, updated_at.")
 	}
 	if key != "created_at" && key != "name" {
 		return 0, errors.New("the image list supports only sort_key=created_at or name")

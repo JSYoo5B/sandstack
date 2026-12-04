@@ -102,7 +102,7 @@ func TestImageSortExpressionsWireLinksConflictsAndListFailure(t *testing.T) {
 	} {
 		status, _, body := request(t, instance, http.MethodGet, imagesPath+"?"+query.Encode(), "", auth)
 		assert.Equal(t, http.StatusBadRequest, status)
-		assert.Equal(t, "Old and new sorting syntax cannot be combined\n", string(body))
+		assert.Equal(t, "Old and new sorting syntax cannot be combined", glanceErrorMessage(t, body))
 	}
 	for _, query := range []url.Values{
 		{"sort": {""}}, {"sort": {"size:asc"}}, {"sort": {"name:ASC"}},
@@ -117,6 +117,6 @@ func TestImageSortExpressionsWireLinksConflictsAndListFailure(t *testing.T) {
 	status, headers, body := request(t, instance, http.MethodGet, imagesPath+"?"+query.Encode(), "", auth)
 	require.Equal(t, http.StatusServiceUnavailable, status, "%s", body)
 	assert.Equal(t, "no-store", headers.Get("Cache-Control"))
-	assert.Equal(t, "Image list is temporarily unavailable.\n", string(body))
+	assert.Equal(t, "Image list is temporarily unavailable.", glanceErrorMessage(t, body))
 	assert.Empty(t, read(query).Images)
 }

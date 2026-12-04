@@ -48,8 +48,8 @@ check], [Nova image status check], and [Nova create error mapping].
 
 ## Errors
 
-Errors are plain text and match Glance with the default policies and
-`enforce_new_defaults` enabled:
+Error explanations use the [error format](image.md#error-responses) and match Glance with the
+default policies and `enforce_new_defaults` enabled:
 
 | Condition | Status | Message |
 | --- | --- | --- |

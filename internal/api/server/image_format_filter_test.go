@@ -104,7 +104,7 @@ func TestGlanceFormatFiltersParseLastOperandsAndPreserveCanonicalPageQueries(t *
 		var page imagePage
 		require.NoError(t, json.Unmarshal(body, &page))
 		require.NotNil(t, page.Images)
-		assert.Equal(t, imagePath+"/v2/schemas/images", page.Schema)
+		assert.Equal(t, "/v2/schemas/images", page.Schema)
 		return page
 	}
 	for _, test := range []struct {
@@ -162,7 +162,7 @@ func TestGlanceFormatFiltersParseLastOperandsAndPreserveCanonicalPageQueries(t *
 				status, _, body := request(t, f.instance, http.MethodGet,
 					imagesPath+"?"+url.Values{field: values}.Encode(), "", map[string]string{"X-Auth-Token": f.primaryToken})
 				require.Equal(t, http.StatusBadRequest, status, "%s", body)
-				assert.Equal(t, invalid.message+"\n", string(body))
+				assert.Equal(t, invalid.message, glanceErrorMessage(t, body))
 			}
 		}
 	}
@@ -184,14 +184,14 @@ func TestGlanceFormatFiltersParseLastOperandsAndPreserveCanonicalPageQueries(t *
 		assert.Empty(t, parsed.Scheme)
 		assert.Empty(t, parsed.Host)
 		assert.Equal(t, path, parsed.Path)
-		assert.Equal(t, expected, parsed.Query())
+		assert.Equal(t, glanceLinkQuery(expected), parsed.Query())
 	}
 	path := imagesPath + "?" + query.Encode()
 	matched := []images.Image{}
 	terminal := false
 	for range 4 {
 		page := read(t, f.primaryToken, path)
-		checkLink(page.First, imagesPath, canonical)
+		checkLink(page.First, "/v2/images", canonical)
 		matched = append(matched, page.Images...)
 		if page.Next == "" {
 			assert.Empty(t, page.Images)

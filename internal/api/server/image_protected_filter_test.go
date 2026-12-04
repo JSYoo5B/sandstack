@@ -56,7 +56,7 @@ func TestGlanceProtectedFiltersValidateOnlyLastExactBooleanAndPreservePageQuerie
 		var page imagePage
 		require.NoError(t, json.Unmarshal(body, &page))
 		require.NotNil(t, page.Images)
-		assert.Equal(t, imagePath+"/v2/schemas/images", page.Schema)
+		assert.Equal(t, "/v2/schemas/images", page.Schema)
 		return page
 	}
 	protected := []images.Image{f.protected, f.community, f.shared}
@@ -87,7 +87,7 @@ func TestGlanceProtectedFiltersValidateOnlyLastExactBooleanAndPreservePageQuerie
 			expected.Set("protected", values[len(values)-1])
 			first, err := url.Parse(page.First)
 			require.NoError(t, err)
-			assert.Equal(t, expected, first.Query())
+			assert.Equal(t, glanceLinkQuery(expected), first.Query())
 		})
 	}
 	for _, invalid := range []string{"", "TRUE", "1", " true ", "eq:true"} {
@@ -98,7 +98,7 @@ func TestGlanceProtectedFiltersValidateOnlyLastExactBooleanAndPreservePageQuerie
 			status, _, body := request(t, f.instance, http.MethodGet,
 				imagesPath+"?"+url.Values{"protected": values}.Encode(), "", map[string]string{"X-Auth-Token": f.primaryToken})
 			require.Equal(t, http.StatusBadRequest, status, "%s", body)
-			assert.Equal(t, "Invalid value '"+invalid+"' for 'protected' filter. Valid values are 'true' or 'false'.\n", string(body))
+			assert.Equal(t, "Invalid value '"+invalid+"' for 'protected' filter. Valid values are 'true' or 'false'.", glanceErrorMessage(t, body))
 		}
 	}
 	query := url.Values{
@@ -116,14 +116,14 @@ func TestGlanceProtectedFiltersValidateOnlyLastExactBooleanAndPreservePageQuerie
 		assert.Empty(t, parsed.Scheme)
 		assert.Empty(t, parsed.Host)
 		assert.Equal(t, path, parsed.Path)
-		assert.Equal(t, expected, parsed.Query())
+		assert.Equal(t, glanceLinkQuery(expected), parsed.Query())
 	}
 	path := imagesPath + "?" + query.Encode()
 	matched := []images.Image{}
 	terminal := false
 	for range 4 {
 		page := read(t, f.primaryToken, path)
-		checkLink(page.First, imagesPath, canonical)
+		checkLink(page.First, "/v2/images", canonical)
 		matched = append(matched, page.Images...)
 		if page.Next == "" {
 			assert.Empty(t, page.Images)
@@ -189,7 +189,7 @@ func TestGophercloudSelectsUnprotectedImagesForCleanupWithoutConsumingMetadataFa
 	status, _, body = request(t, f.instance, http.MethodGet, imagesPath+"?protected=TRUE", "",
 		map[string]string{"X-Auth-Token": f.primaryToken})
 	require.Equal(t, http.StatusBadRequest, status, "%s", body)
-	assert.Equal(t, "Invalid value 'TRUE' for 'protected' filter. Valid values are 'true' or 'false'.\n", string(body))
+	assert.Equal(t, "Invalid value 'TRUE' for 'protected' filter. Valid values are 'true' or 'false'.", glanceErrorMessage(t, body))
 	protected, err := images.Update(t.Context(), f.owner, f.clear.ID, images.UpdateOpts{
 		images.ReplaceImageProtected{NewProtected: true},
 	}).Extract()

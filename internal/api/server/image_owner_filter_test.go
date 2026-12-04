@@ -99,7 +99,7 @@ func TestGlanceOwnerFiltersUseLastLiteralValueAndCanonicalPageQueries(t *testing
 		var page imagePage
 		require.NoError(t, json.Unmarshal(body, &page))
 		require.NotNil(t, page.Images)
-		assert.Equal(t, imagePath+"/v2/schemas/images", page.Schema)
+		assert.Equal(t, "/v2/schemas/images", page.Schema)
 		return page
 	}
 	owned := []images.Image{f.fixture, f.private, f.community, f.shared}
@@ -128,7 +128,7 @@ func TestGlanceOwnerFiltersUseLastLiteralValueAndCanonicalPageQueries(t *testing
 			expected.Set("owner", owners[len(owners)-1])
 			first, err := url.Parse(page.First)
 			require.NoError(t, err)
-			assert.Equal(t, imagesPath, first.Path)
+			assert.Equal(t, "/v2/images", first.Path)
 			assert.Equal(t, expected, first.Query())
 		})
 	}
@@ -154,14 +154,14 @@ func TestGlanceOwnerFiltersUseLastLiteralValueAndCanonicalPageQueries(t *testing
 		assert.Empty(t, parsed.Scheme)
 		assert.Empty(t, parsed.Host)
 		assert.Equal(t, path, parsed.Path)
-		assert.Equal(t, expected, parsed.Query())
+		assert.Equal(t, glanceLinkQuery(expected), parsed.Query())
 	}
 	path := imagesPath + "?" + query.Encode()
 	matched := []images.Image{}
 	terminal := false
 	for range 4 {
 		page := read(t, f.primaryToken, path)
-		checkLink(page.First, imagesPath, canonical)
+		checkLink(page.First, "/v2/images", canonical)
 		matched = append(matched, page.Images...)
 		if page.Next == "" {
 			assert.Empty(t, page.Images)

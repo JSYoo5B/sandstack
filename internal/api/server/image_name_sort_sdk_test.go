@@ -29,7 +29,7 @@ func TestGophercloudPagesImagesByNameAndReordersAfterRename(t *testing.T) {
 	}
 	zulu, alphaFirst := create("zulu"), create("alpha")
 	bravo, alphaLater := create("bravo"), create("alpha")
-	require.True(t, alphaFirst.CreatedAt.Before(alphaLater.CreatedAt))
+	require.False(t, alphaLater.CreatedAt.Before(alphaFirst.CreatedAt))
 	opts := images.ListOpts{
 		Owner: zulu.Owner, Name: "in:alpha,bravo,delta,zulu", Status: images.ImageStatusQueued,
 		SortKey: "name", SortDir: "asc", Limit: 1,

@@ -42,6 +42,7 @@ func TestImageActivationWire(t *testing.T) {
 	fixture := imagesPath + "/" + fixtureImageID
 	baseline := read(fixtureImageID)
 	require.Equal(t, "active", baseline.Status)
+	waitForImageSecond(t)
 
 	// https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/image_actions.py#L46-L111
 	status, _, body := request(t, instance, http.MethodPost, actionPath(fixtureImageID, "deactivate"), "", auth)
@@ -117,7 +118,7 @@ func TestImageActivationWire(t *testing.T) {
 			status, _, body := request(t, instance, http.MethodPost, test.path, test.body, test.headers)
 
 			assert.Equal(t, test.status, status, "%s", body)
-			assert.Equal(t, test.message+"\n", string(body))
+			assert.Equal(t, test.message, glanceErrorMessage(t, body))
 		})
 	}
 	assert.Equal(t, reactivated, read(fixtureImageID))

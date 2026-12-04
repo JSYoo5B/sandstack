@@ -69,8 +69,8 @@ func TestImagePropertyWireGuardsAndQuota(t *testing.T) {
 		for _, op := range []string{"add", "replace", "remove"} {
 			status, wireHeaders, body := patch(op, test.name, "blocked", op != "remove")
 			require.Equal(t, http.StatusForbidden, status, "%s: %s", test.name, body)
-			assert.Equal(t, "text/plain; charset=utf-8", wireHeaders.Get("Content-Type"))
-			assert.Equal(t, fmt.Sprintf("Attribute '%s' is %s.\n", test.name, test.reason), string(body))
+			assert.Equal(t, glancePlainErrorType, wireHeaders.Get("Content-Type"))
+			assert.Equal(t, fmt.Sprintf("Attribute '%s' is %s.", test.name, test.reason), glanceErrorMessage(t, body))
 		}
 	}
 	current, err := images.Get(t.Context(), client, created.ID).Extract()
@@ -98,8 +98,8 @@ func TestImagePropertyWireGuardsAndQuota(t *testing.T) {
 	require.Equal(t, http.StatusNoContent, status, "%s", body)
 	status, wireHeaders, body := patch("add", "one_more", "blocked", true)
 	require.Equal(t, http.StatusRequestEntityTooLarge, status, "%s", body)
-	assert.Equal(t, "text/plain; charset=utf-8", wireHeaders.Get("Content-Type"))
-	assert.Equal(t, "The limit has been exceeded on the number of allowed image properties. Attempted: 129, Maximum: 128\n", string(body))
+	assert.Equal(t, glancePlainErrorType, wireHeaders.Get("Content-Type"))
+	assert.Equal(t, "The limit has been exceeded on the number of allowed image properties. Attempted: 129, Maximum: 128", glanceErrorMessage(t, body))
 	pages, err := images.List(client, images.ListOpts{ID: created.ID}).AllPages(t.Context())
 	require.NoError(t, err)
 	listed, err := images.ExtractImages(pages)

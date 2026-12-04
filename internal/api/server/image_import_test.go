@@ -156,7 +156,7 @@ func TestGlanceImageImportWire(t *testing.T) {
 			status, body := importImage(test.path, test.body, test.headers)
 
 			assert.Equal(t, test.status, status, "%s", body)
-			assert.Equal(t, test.message+"\n", body)
+			assert.Equal(t, test.message, glanceErrorMessage(t, []byte(body)))
 		})
 	}
 
@@ -182,12 +182,12 @@ func TestGlanceImageImportWire(t *testing.T) {
 			status, body := stage(test.path, test.contentType, test.headers)
 
 			assert.Equal(t, test.status, status, "%s", body)
-			assert.Equal(t, test.message+"\n", body)
+			assert.Equal(t, test.message, glanceErrorMessage(t, []byte(body)))
 		})
 	}
 	status, _, body = request(t, instance, http.MethodPut, formatted+"/stage", "", auth)
 	assert.Equal(t, http.StatusUnsupportedMediaType, status, "%s", body)
-	assert.Equal(t, "Invalid content type None\n", string(body))
+	assert.Equal(t, "Invalid content type None", glanceErrorMessage(t, body))
 
 	status, text := stage(formatted, binary, auth)
 	require.Equal(t, http.StatusNoContent, status, "%s", text)
@@ -197,19 +197,19 @@ func TestGlanceImageImportWire(t *testing.T) {
 	assert.Empty(t, body)
 	status, text = stage(formatted, binary, auth)
 	assert.Equal(t, http.StatusConflict, status, "%s", text)
-	assert.Equal(t, "Image status transition from uploading to uploading is not allowed\n", text)
+	assert.Equal(t, "Image status transition from uploading to uploading is not allowed", glanceErrorMessage(t, []byte(text)))
 	status, text = importImage(formatted, glanceDirect, otherAuth)
 	assert.Equal(t, http.StatusForbidden, status, "%s", text)
-	assert.Equal(t, "You are not authorized to complete modify_image action.\n", text)
+	assert.Equal(t, "You are not authorized to complete modify_image action.", glanceErrorMessage(t, []byte(text)))
 	status, text = importImage(formatted, `{"method":{"name":"glance-direct"},"all_stores_must_succeed":false}`, auth)
 	assert.Equal(t, http.StatusBadRequest, status, "%s", text)
-	assert.Equal(t, "All_stores_must_succeed can only be set with enabled_backends None\n", text)
+	assert.Equal(t, "All_stores_must_succeed can only be set with enabled_backends None", glanceErrorMessage(t, []byte(text)))
 
 	status, text = stage(noFormats, binary, auth)
 	require.Equal(t, http.StatusNoContent, status, "%s", text)
 	status, text = importImage(noFormats, glanceDirect, auth)
 	assert.Equal(t, http.StatusConflict, status, "%s", text)
-	assert.Equal(t, "'container_format' needs to be set before import\n", text)
+	assert.Equal(t, "'container_format' needs to be set before import", glanceErrorMessage(t, []byte(text)))
 
 	status, text = importImage(formatted, `{"method":{"name":"glance-direct"},"stores":["unknown"],"all_stores":true}`, auth)
 	require.Equal(t, http.StatusAccepted, status, "%s", text)
@@ -227,5 +227,5 @@ func TestGlanceImageImportWire(t *testing.T) {
 	assert.Equal(t, "", image["os_glance_failed_import"])
 	status, text = importImage(formatted, glanceDirect, auth)
 	assert.Equal(t, http.StatusConflict, status, "%s", text)
-	assert.Equal(t, "Image with status active cannot be target for import\n", text)
+	assert.Equal(t, "Image with status active cannot be target for import", glanceErrorMessage(t, []byte(text)))
 }

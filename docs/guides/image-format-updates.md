@@ -37,9 +37,10 @@ type and single-operation rules are the same as for
 
 Set formats before staging or uploading data. In the local `uploading`,
 `active`, or `deactivated` states, replacement returns `403`, including
-when assigning the current value or null. The plain-text body is
-`Attribute disk_format can be only replaced for a queued image.` followed
-by a newline, or the same message with `container_format` for that field.
+when assigning the current value or null. The explanation is
+`Attribute disk_format can be only replaced for a queued image.`, or the
+same message with `container_format` for that field, in the
+[error format](image.md#error-responses).
 No image metadata or bytes change on rejection. This does not add an
 `importing` state workflow.
 

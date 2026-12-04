@@ -18,19 +18,19 @@ func (h handler) addTag(w http.ResponseWriter, r *http.Request, projectID string
 		return
 	}
 	if utf8.RuneCountInString(tag) > maxImageTextLength {
-		http.Error(w, tagTooLongMessage(tag), http.StatusBadRequest)
+		writeError(w, r, tagTooLongMessage(tag), http.StatusBadRequest)
 		return
 	}
 	err := h.service.AddTag(projectID, imageID, tag)
 	var limit *app.TagLimitError
 	switch {
 	case err == nil:
-		w.WriteHeader(http.StatusNoContent)
+		writeNoContent(w)
 	case errors.As(err, &limit):
-		http.Error(w, "Image tag limit exceeded for image "+imageID+": "+limit.Error()+":",
+		writeError(w, r, "Image tag limit exceeded for image "+imageID+": "+limit.Error()+":",
 			http.StatusRequestEntityTooLarge)
 	default:
-		writeImageTagError(w, imageID, err)
+		writeImageTagError(w, r, imageID, err)
 	}
 }
 
@@ -42,11 +42,11 @@ func (h handler) removeTag(w http.ResponseWriter, r *http.Request, projectID str
 	err := h.service.RemoveTag(projectID, imageID, tag)
 	switch {
 	case err == nil:
-		w.WriteHeader(http.StatusNoContent)
+		writeNoContent(w)
 	case errors.Is(err, app.ErrImageTagNotFound):
-		http.Error(w, "The resource could not be found.", http.StatusNotFound)
+		writeError(w, r, "The resource could not be found.", http.StatusNotFound)
 	default:
-		writeImageTagError(w, imageID, err)
+		writeImageTagError(w, r, imageID, err)
 	}
 }
 
@@ -60,7 +60,7 @@ func imageTagParams(w http.ResponseWriter, r *http.Request) (string, string, boo
 		imageID, err = url.PathUnescape(imageID)
 	}
 	if err != nil {
-		http.Error(w, "The image tag path is not valid.", http.StatusBadRequest)
+		writeError(w, r, "The image tag path is not valid.", http.StatusBadRequest)
 		return "", "", false
 	}
 	return imageID, tag, true
@@ -76,13 +76,13 @@ func tagTooLongMessage(tag string) string {
 		"    " + instance
 }
 
-func writeImageTagError(w http.ResponseWriter, imageID string, err error) {
+func writeImageTagError(w http.ResponseWriter, r *http.Request, imageID string, err error) {
 	switch {
 	case errors.Is(err, app.ErrImageNotFound):
-		http.Error(w, "Image "+imageID+" not found.", http.StatusNotFound)
+		writeError(w, r, "Image "+imageID+" not found.", http.StatusNotFound)
 	case errors.Is(err, app.ErrImageForbidden):
-		http.Error(w, "You are not authorized to complete modify_image action.", http.StatusForbidden)
+		writeError(w, r, "You are not authorized to complete modify_image action.", http.StatusForbidden)
 	default:
-		http.Error(w, "Unable to update image tags.", http.StatusInternalServerError)
+		writeError(w, r, "Unable to update image tags.", http.StatusInternalServerError)
 	}
 }

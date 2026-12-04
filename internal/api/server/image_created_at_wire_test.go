@@ -19,6 +19,7 @@ func TestImageCreatedAtComparisonsPrecisionAndLastQueryValue(t *testing.T) {
 	clients := imageClients(t, provider, authenticateSecond(t, instance))
 	var fixture []images.Image
 	for _, name := range []string{"date-one", "date-two", "date-three"} {
+		waitForImageSecond(t)
 		item, err := images.Create(t.Context(), clients[0], images.CreateOpts{Name: name}).Extract()
 		require.NoError(t, err)
 		_, err = images.Update(t.Context(), clients[0], item.ID, images.UpdateOpts{
@@ -35,9 +36,9 @@ func TestImageCreatedAtComparisonsPrecisionAndLastQueryValue(t *testing.T) {
 		images.ReplaceImageTags{NewTags: []string{"date-poll"}},
 	}).Extract()
 	require.NoError(t, err)
-	checkpoint := fixture[1].CreatedAt.UTC().Truncate(time.Microsecond)
-	require.True(t, fixture[0].CreatedAt.Truncate(time.Microsecond).Before(checkpoint))
-	require.True(t, fixture[2].CreatedAt.Truncate(time.Microsecond).After(checkpoint))
+	checkpoint := fixture[1].CreatedAt.UTC()
+	require.True(t, fixture[0].CreatedAt.Before(checkpoint))
+	require.True(t, fixture[2].CreatedAt.After(checkpoint))
 	auth := map[string]string{"X-Auth-Token": provider.Token()}
 	type imagePage struct {
 		Images []struct {
@@ -66,21 +67,21 @@ func TestImageCreatedAtComparisonsPrecisionAndLastQueryValue(t *testing.T) {
 		}
 		return result
 	}
-	// Both stored time and checkpoint compare at native microsecond precision.
-	date := checkpoint.Add(999 * time.Nanosecond).Format(time.RFC3339Nano)
+	date := checkpoint.Format(time.RFC3339Nano)
 	for _, tc := range []struct {
 		operator string
 		want     []string
 	}{
-		{"", []string{fixture[1].ID}}, {"eq:", []string{fixture[1].ID}},
-		{"neq:", []string{fixture[2].ID, fixture[0].ID}}, {"gt:", []string{fixture[2].ID}},
+		{"", []string{}}, {"eq:", []string{}},
+		{"neq:", []string{fixture[2].ID, fixture[1].ID, fixture[0].ID}},
+		{"gt:", []string{fixture[2].ID, fixture[1].ID}},
 		{"gte:", []string{fixture[2].ID, fixture[1].ID}}, {"lt:", []string{fixture[0].ID}},
-		{"lte:", []string{fixture[1].ID, fixture[0].ID}},
+		{"lte:", []string{fixture[0].ID}},
 	} {
 		query := url.Values{"tag": {"date-poll"}, "created_at": {tc.operator + date}}
 		assert.Equal(t, tc.want, ids(read(imagesPath+"?"+query.Encode())), tc.operator)
 	}
-	offset := checkpoint.Add(999 * time.Nanosecond).In(time.FixedZone("offset", 9*60*60)).Format(time.RFC3339Nano)
+	offset := checkpoint.In(time.FixedZone("offset", 9*60*60)).Format(time.RFC3339Nano)
 	operand := "gte:" + offset
 	query := url.Values{"tag": {"date-poll"}, "created_at": {"invalid earlier value", operand}, "limit": {"1"}}
 	path := imagesPath + "?" + query.Encode()
@@ -107,7 +108,7 @@ func TestImageCreatedAtComparisonsPrecisionAndLastQueryValue(t *testing.T) {
 	// The two independent date predicates are conjunctive.
 	paired := url.Values{
 		"tag":        {"date-poll"},
-		"created_at": {"lte:" + checkpoint.Format(time.RFC3339Nano)},
+		"created_at": {"lt:" + fixture[2].CreatedAt.Format(time.RFC3339Nano)},
 		"updated_at": {"gte:" + fixture[1].UpdatedAt.Format(time.RFC3339Nano)},
 	}
 	assert.Equal(t, []string{fixture[1].ID}, ids(read(imagesPath+"?"+paired.Encode())))
@@ -121,6 +122,6 @@ func TestImageCreatedAtComparisonsPrecisionAndLastQueryValue(t *testing.T) {
 		query.Set("created_at", tc.value)
 		status, _, body := request(t, instance, http.MethodGet, imagesPath+"?"+query.Encode(), "", auth)
 		assert.Equal(t, http.StatusBadRequest, status)
-		assert.Equal(t, tc.want+"\n", string(body))
+		assert.Equal(t, tc.want, glanceErrorMessage(t, body))
 	}
 }

@@ -111,10 +111,10 @@ func TestImageListFailureControlsRespectValidationCancellationAndReset(t *testin
 		status, headers, body := request(t, instance, http.MethodGet, path, "", secondaryAuth)
 		require.Equal(t, http.StatusServiceUnavailable, status, "%s", body)
 		assert.Equal(t, "no-store", headers.Get("Cache-Control"))
-		assert.Equal(t, "text/plain; charset=utf-8", headers.Get("Content-Type"))
+		assert.Equal(t, glancePlainErrorType, headers.Get("Content-Type"))
 		assert.Empty(t, headers.Get("Retry-After"))
 		assert.Empty(t, headers.Get("WWW-Authenticate"))
-		assert.Equal(t, "Image list is temporarily unavailable.\n", string(body))
+		assert.Equal(t, "Image list is temporarily unavailable.", glanceErrorMessage(t, body))
 	}
 	unauthorized := func(method, mode string) {
 		t.Helper()

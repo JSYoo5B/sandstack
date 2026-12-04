@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -75,7 +76,7 @@ func (h handler) withProject(next func(http.ResponseWriter, *http.Request, strin
 		w.Header().Set("Cache-Control", "no-store")
 		tokens := r.Header.Values("X-Auth-Token")
 		if len(tokens) != 1 || tokens[0] == "" {
-			writeUnauthorized(w)
+			writeUnauthorized(w, r)
 			return
 		}
 		projectID, err := h.projectForToken(tokens[0])
@@ -84,7 +85,7 @@ func (h handler) withProject(next func(http.ResponseWriter, *http.Request, strin
 			return
 		}
 		if err != nil || projectID == "" {
-			writeUnauthorized(w)
+			writeUnauthorized(w, r)
 			return
 		}
 		w.Header().Set("X-Openstack-Request-Id", h.newRequestID())
@@ -113,6 +114,10 @@ func (h handler) versions(w http.ResponseWriter, r *http.Request) {
 	}}})
 }
 
+func apiLink(path string) string {
+	return strings.TrimPrefix(path, CatalogPath)
+}
+
 func writeJSON(w http.ResponseWriter, code int, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
@@ -120,7 +125,7 @@ func writeJSON(w http.ResponseWriter, code int, body any) {
 	_ = json.NewEncoder(w).Encode(body)
 }
 
-func writeUnauthorized(w http.ResponseWriter) {
+func writeUnauthorized(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("WWW-Authenticate", "Keystone")
-	http.Error(w, "A valid authentication token is required.", http.StatusUnauthorized)
+	writeError(w, r, unauthorizedExplanation, http.StatusUnauthorized)
 }

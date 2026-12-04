@@ -8,17 +8,18 @@ import (
 )
 
 func (h handler) deleteImage(w http.ResponseWriter, r *http.Request, projectID string) {
-	err := h.service.Delete(projectID, pathParam(r, "imageID"))
+	imageID := pathParam(r, "imageID")
+	err := h.service.Delete(projectID, imageID)
 	switch {
 	case errors.Is(err, app.ErrImageNotFound):
-		http.Error(w, "Image not found.", http.StatusNotFound)
+		writeError(w, r, "Failed to find image "+imageID+" to delete", http.StatusNotFound)
 	case errors.Is(err, app.ErrImageForbidden):
-		http.Error(w, "You are not permitted to delete this image.", http.StatusForbidden)
+		writeError(w, r, "You are not authorized to complete delete_image action.", http.StatusForbidden)
 	case errors.Is(err, app.ErrImageProtected):
-		http.Error(w, "The image is protected and cannot be deleted.", http.StatusForbidden)
+		writeError(w, r, "Image "+imageID+" is protected and cannot be deleted.", http.StatusForbidden)
 	case err != nil:
-		http.Error(w, "Unable to delete the image.", http.StatusInternalServerError)
+		writeError(w, r, "Unable to delete the image.", http.StatusInternalServerError)
 	default:
-		w.WriteHeader(http.StatusNoContent)
+		writeNoContent(w)
 	}
 }

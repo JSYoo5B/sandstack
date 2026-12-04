@@ -99,7 +99,7 @@ func TestImageNameOperandsLastValueAndCanonicalPageQueries(t *testing.T) {
 		all = append(all, pageIDs(page)...)
 		first, err := url.Parse(page.First)
 		require.NoError(t, err)
-		assert.Equal(t, imagesPath, first.Path)
+		assert.Equal(t, "/v2/images", first.Path)
 		assert.Equal(t, []string{operand}, first.Query()["name"])
 		assert.Empty(t, first.Query().Get("marker"))
 		if page.Next == "" {
@@ -129,6 +129,6 @@ func TestImageNameOperandsLastValueAndCanonicalPageQueries(t *testing.T) {
 		query := url.Values{"name": {"guest two", test.raw}}
 		status, _, body := request(t, instance, http.MethodGet, imagesPath+"?"+query.Encode(), "", auth)
 		assert.Equal(t, http.StatusBadRequest, status)
-		assert.Equal(t, test.want+"\n", string(body))
+		assert.Equal(t, test.want, glanceErrorMessage(t, body))
 	}
 }

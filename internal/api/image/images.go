@@ -14,6 +14,7 @@ import (
 const (
 	fixtureContainerFormat = domain.ContainerFormatBare
 	fixtureDiskFormat      = domain.DiskFormatQCOW2
+	imageTimeLayout        = "2006-01-02T15:04:05Z"
 )
 
 var (
@@ -32,8 +33,8 @@ type imageBody struct {
 	Owner           string            `json:"owner"`
 	Status          string            `json:"status"`
 	Visibility      string            `json:"visibility"`
-	CreatedAt       time.Time         `json:"created_at"`
-	UpdatedAt       time.Time         `json:"updated_at"`
+	CreatedAt       string            `json:"created_at"`
+	UpdatedAt       string            `json:"updated_at"`
 	ContainerFormat *string           `json:"container_format"`
 	DiskFormat      *string           `json:"disk_format"`
 	MinDisk         int               `json:"min_disk"`
@@ -77,15 +78,15 @@ func (b imageBody) MarshalJSON() ([]byte, error) {
 }
 
 func describeImage(image domain.Image) imageBody {
-	self := Path + "/images/" + url.PathEscape(image.ID)
+	self := apiLink(Path + "/images/" + url.PathEscape(image.ID))
 	body := imageBody{
 		ID:              image.ID,
 		Name:            image.Name,
 		Owner:           image.ProjectID,
 		Status:          image.Status(),
 		Visibility:      image.Visibility,
-		CreatedAt:       image.CreatedAt,
-		UpdatedAt:       image.UpdatedAt,
+		CreatedAt:       formatImageTime(image.CreatedAt),
+		UpdatedAt:       formatImageTime(image.UpdatedAt),
 		ContainerFormat: optionalImageFormat(image.ContainerFormat),
 		DiskFormat:      optionalImageFormat(image.DiskFormat),
 		MinDisk:         image.MinDiskGiB,
@@ -95,7 +96,7 @@ func describeImage(image domain.Image) imageBody {
 		Tags:            append([]string{}, image.Tags...),
 		Self:            self,
 		File:            self + "/file",
-		Schema:          imageSchemaPath,
+		Schema:          apiLink(imageSchemaPath),
 		Properties:      image.Properties,
 	}
 	if image.Checksum != "" {
@@ -104,11 +105,18 @@ func describeImage(image domain.Image) imageBody {
 	if image.HasKnownSize() {
 		body.Size = &image.Size
 	}
+	if image.VirtualSize != 0 {
+		body.VirtualSize = &image.VirtualSize
+	}
 	if image.HashAlgo != "" {
 		body.HashAlgo = &image.HashAlgo
 		body.HashValue = &image.HashValue
 	}
 	return body
+}
+
+func formatImageTime(value time.Time) string {
+	return value.UTC().Format(imageTimeLayout)
 }
 
 func optionalImageFormat(value string) *string {
@@ -119,17 +127,18 @@ func optionalImageFormat(value string) *string {
 }
 
 func (h handler) showImage(w http.ResponseWriter, r *http.Request, projectID string) {
-	image, err := h.service.GetDetail(projectID, pathParam(r, "imageID"))
+	imageID := pathParam(r, "imageID")
+	image, err := h.service.GetDetail(projectID, imageID)
 	if errors.Is(err, app.ErrDetailUnavailable) {
-		http.Error(w, "Image metadata is temporarily unavailable.", http.StatusServiceUnavailable)
+		writeError(w, r, "Image metadata is temporarily unavailable.", http.StatusServiceUnavailable)
 		return
 	}
 	if errors.Is(err, app.ErrImageNotFound) {
-		http.Error(w, "Image not found.", http.StatusNotFound)
+		writeError(w, r, "No image found with ID "+imageID, http.StatusNotFound)
 		return
 	}
 	if err != nil {
-		http.Error(w, "Unable to read image.", http.StatusInternalServerError)
+		writeError(w, r, "Unable to read image.", http.StatusInternalServerError)
 		return
 	}
 	writeJSON(w, http.StatusOK, describeImage(image))

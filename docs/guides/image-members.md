@@ -31,7 +31,7 @@ with `{"member": "<project_id>"}`. The response is `200` with a `pending`
 membership. The body contains `image_id`, `member_id`, `status`,
 `created_at`, `updated_at`, and `schema`. Timestamps are UTC with second
 precision, such as `2026-11-28T01:02:03Z`. The schema link is
-`/image/v2/schemas/member`. See the [Glance member serializer].
+`/v2/schemas/member`, relative to the Image endpoint. See the [Glance member serializer].
 
 SandStack does not check that the member project exists. Adding the same
 project again returns `409`. An image accepts up to 128 members, and the
@@ -58,7 +58,7 @@ image visibility check].
 
 Use `members.List` with the SDK pager and `members.ExtractMembers`. It
 sends `GET /images/{image_id}/members` and receives `200` with `members`
-and `schema: "/image/v2/schemas/members"`. The owner sees every member,
+and `schema: "/v2/schemas/members"`. The owner sees every member,
 and a member project sees only its own membership. The list has one page
 and is ordered by creation time and then member ID.
 

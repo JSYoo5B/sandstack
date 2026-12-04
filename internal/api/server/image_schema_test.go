@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/gophercloud/gophercloud/v2"
@@ -14,8 +15,8 @@ import (
 )
 
 const (
-	singularImageSchemaPath   = "/image/v2/schemas/image"
-	collectionImageSchemaPath = "/image/v2/schemas/images"
+	singularImageSchemaPath   = "/v2/schemas/image"
+	collectionImageSchemaPath = "/v2/schemas/images"
 )
 
 func TestGophercloudFollowsGlanceSchemaLinks(t *testing.T) {
@@ -41,7 +42,7 @@ func TestGophercloudFollowsGlanceSchemaLinks(t *testing.T) {
 	follow := func(path string) json.RawMessage {
 		t.Helper()
 		var doc json.RawMessage
-		response, err := client.Get(ctx, instance.URL+path, &doc, nil)
+		response, err := client.Get(ctx, client.Endpoint+strings.TrimPrefix(path, "/"), &doc, nil)
 		require.NoError(t, err)
 		require.Equal(t, http.StatusOK, response.StatusCode)
 		requireJSON(t, response.Header)
@@ -66,10 +67,10 @@ func TestGlanceImageSchemasWire(t *testing.T) {
 		{collectionImageSchemaPath, "images"},
 	} {
 		t.Run(schema.name, func(t *testing.T) {
-			status, headers, body := request(t, instance, http.MethodGet, schema.path, "", nil)
+			status, headers, body := request(t, instance, http.MethodGet, imagePath+schema.path, "", nil)
 			require.Equal(t, http.StatusUnauthorized, status, "%s", body)
 			assert.Equal(t, "Keystone", headers.Get("WWW-Authenticate"))
-			status, headers, body = request(t, instance, http.MethodGet, schema.path, "", auth)
+			status, headers, body = request(t, instance, http.MethodGet, imagePath+schema.path, "", auth)
 			require.Equal(t, http.StatusOK, status, "%s", body)
 			requireJSON(t, headers)
 			var doc map[string]json.RawMessage

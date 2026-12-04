@@ -166,8 +166,8 @@ func TestImageTagPatchAndFiltersWire(t *testing.T) {
 		require.NoError(t, json.Unmarshal(body, &page))
 		first, err := url.Parse(page.First)
 		require.NoError(t, err)
-		assert.Equal(t, imagesPath, first.Path)
-		assert.Equal(t, query, first.Query())
+		assert.Equal(t, "/v2/images", first.Path)
+		assert.Equal(t, glanceLinkQuery(query), first.Query())
 		require.NotNil(t, page.Images)
 		if test.match {
 			require.Len(t, page.Images, 1)

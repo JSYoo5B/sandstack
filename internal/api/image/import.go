@@ -38,38 +38,38 @@ func (h handler) showImportInfo(w http.ResponseWriter, _ *http.Request, _ string
 func (h handler) stageImage(w http.ResponseWriter, r *http.Request, projectID string) {
 	contentType := r.Header.Values("Content-Type")
 	if len(contentType) == 0 {
-		http.Error(w, "Invalid content type None", http.StatusUnsupportedMediaType)
+		writeError(w, r, "Invalid content type None", http.StatusUnsupportedMediaType)
 		return
 	}
 	mediaType, _, err := mime.ParseMediaType(contentType[0])
 	if err != nil || mediaType != "application/octet-stream" {
-		http.Error(w, "Invalid content type "+mediaTypeOf(contentType[0]), http.StatusUnsupportedMediaType)
+		writeError(w, r, "Invalid content type "+mediaTypeOf(contentType[0]), http.StatusUnsupportedMediaType)
 		return
 	}
 	imageID := pathParam(r, "imageID")
 	if err := h.service.CheckStage(projectID, imageID); err != nil {
-		writeImportError(w, imageID, err)
+		writeImportError(w, r, imageID, err)
 		return
 	}
 	if r.ContentLength > maxImageUploadBytes {
-		writeStageTooLarge(w)
+		writeStageTooLarge(w, r)
 		return
 	}
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxImageUploadBytes))
 	var sizeError *http.MaxBytesError
 	if errors.As(err, &sizeError) {
-		writeStageTooLarge(w)
+		writeStageTooLarge(w, r)
 		return
 	}
 	if err != nil {
-		http.Error(w, "Unable to read the staged image data.", http.StatusBadRequest)
+		writeError(w, r, "Unable to read the staged image data.", http.StatusBadRequest)
 		return
 	}
 	if err := h.service.Stage(projectID, imageID, string(data)); err != nil {
-		writeImportError(w, imageID, err)
+		writeImportError(w, r, imageID, err)
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
+	writeNoContent(w)
 }
 
 func mediaTypeOf(contentType string) string {
@@ -77,38 +77,38 @@ func mediaTypeOf(contentType string) string {
 	return strings.ToLower(strings.TrimSpace(mediaType))
 }
 
-func writeStageTooLarge(w http.ResponseWriter) {
-	http.Error(w, "The incoming image is too large: The provided image is too large.", http.StatusRequestEntityTooLarge)
+func writeStageTooLarge(w http.ResponseWriter, r *http.Request) {
+	writeError(w, r, "The incoming image is too large: The provided image is too large.", http.StatusRequestEntityTooLarge)
 }
 
 func (h handler) importImage(w http.ResponseWriter, r *http.Request, projectID string) {
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxImportBody))
 	var sizeError *http.MaxBytesError
 	if errors.As(err, &sizeError) {
-		http.Error(w, "The image import request is too large.", http.StatusRequestEntityTooLarge)
+		writeError(w, r, "The image import request is too large.", http.StatusRequestEntityTooLarge)
 		return
 	}
 	if err != nil {
-		http.Error(w, "Unable to read the image import request.", http.StatusBadRequest)
+		writeError(w, r, "Unable to read the image import request.", http.StatusBadRequest)
 		return
 	}
 	request, err := parseImportRequest(data)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeError(w, r, err.Error(), http.StatusBadRequest)
 		return
 	}
 	imageID := pathParam(r, "imageID")
 	if err := h.service.CheckImport(projectID, imageID); err != nil {
-		writeImportError(w, imageID, err)
+		writeImportError(w, r, imageID, err)
 		return
 	}
 	if !request.allStoresMustSucceed {
-		http.Error(w, "All_stores_must_succeed can only be set with enabled_backends "+request.uri, http.StatusBadRequest)
+		writeError(w, r, "All_stores_must_succeed can only be set with enabled_backends "+request.uri, http.StatusBadRequest)
 		return
 	}
 	userID, err := h.userForToken(r.Header.Get("X-Auth-Token"))
 	if err != nil {
-		writeUnauthorized(w)
+		writeUnauthorized(w, r)
 		return
 	}
 	caller := app.ImportCaller{
@@ -117,9 +117,10 @@ func (h handler) importImage(w http.ResponseWriter, r *http.Request, projectID s
 		Request:   request.body,
 	}
 	if err := h.service.Import(projectID, imageID, caller); err != nil {
-		writeImportError(w, imageID, err)
+		writeImportError(w, r, imageID, err)
 		return
 	}
+	w.Header().Set("Content-Type", noContentType)
 	w.WriteHeader(http.StatusAccepted)
 }
 
@@ -193,24 +194,24 @@ func pythonString(value any) string {
 	}
 }
 
-func writeImportError(w http.ResponseWriter, imageID string, err error) {
+func writeImportError(w http.ResponseWriter, r *http.Request, imageID string, err error) {
 	var transition *app.StatusTransitionError
 	switch {
 	case errors.Is(err, app.ErrImageNotFound):
-		http.Error(w, "No image found with ID "+imageID, http.StatusNotFound)
+		writeError(w, r, "No image found with ID "+imageID, http.StatusNotFound)
 	case errors.Is(err, app.ErrImageForbidden):
-		http.Error(w, "You are not authorized to complete modify_image action.", http.StatusForbidden)
+		writeError(w, r, "You are not authorized to complete modify_image action.", http.StatusForbidden)
 	case errors.As(err, &transition):
-		http.Error(w, transition.Error(), http.StatusConflict)
+		writeError(w, r, transition.Error(), http.StatusConflict)
 	case errors.Is(err, app.ErrImportActive):
-		http.Error(w, "Image with status active cannot be target for import", http.StatusConflict)
+		writeError(w, r, "Image with status active cannot be target for import", http.StatusConflict)
 	case errors.Is(err, app.ErrImportNotStaged):
-		http.Error(w, "Image needs to be staged before 'glance-direct' method can be used", http.StatusConflict)
+		writeError(w, r, "Image needs to be staged before 'glance-direct' method can be used", http.StatusConflict)
 	case errors.Is(err, app.ErrImportContainerFormat):
-		http.Error(w, "'container_format' needs to be set before import", http.StatusConflict)
+		writeError(w, r, "'container_format' needs to be set before import", http.StatusConflict)
 	case errors.Is(err, app.ErrImportDiskFormat):
-		http.Error(w, "'disk_format' needs to be set before import", http.StatusConflict)
+		writeError(w, r, "'disk_format' needs to be set before import", http.StatusConflict)
 	default:
-		http.Error(w, "Unable to import the image.", http.StatusInternalServerError)
+		writeError(w, r, "Unable to import the image.", http.StatusInternalServerError)
 	}
 }

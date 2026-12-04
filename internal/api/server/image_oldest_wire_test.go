@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/gophercloud/gophercloud/v2/openstack/image/v2/images"
@@ -26,12 +25,6 @@ func TestImageAscendingSortWireLinksAndVisibleMarkers(t *testing.T) {
 	}
 	anchor := create("excluded marker")
 	candidates := []images.Image{create("oldest wire"), create("oldest wire"), create("oldest wire")}
-	slices.SortFunc(candidates, func(a, b images.Image) int {
-		if order := a.CreatedAt.Compare(b.CreatedAt); order != 0 {
-			return order
-		}
-		return strings.Compare(a.ID, b.ID)
-	})
 	want := []string{candidates[0].ID, candidates[1].ID, candidates[2].ID}
 	private := images.ImageVisibilityPrivate
 	foreign, err := images.Create(t.Context(), clients[1], images.CreateOpts{Name: "oldest wire", Visibility: &private}).Extract()
@@ -67,7 +60,7 @@ func TestImageAscendingSortWireLinksAndVisibleMarkers(t *testing.T) {
 		all = append(all, ids(page)...)
 		first, err := url.Parse(page.First)
 		require.NoError(t, err)
-		assert.Equal(t, imagesPath, first.Path)
+		assert.Equal(t, "/v2/images", first.Path)
 		assert.Empty(t, first.Query().Get("marker"))
 		assert.Equal(t, query["sort_key"], first.Query()["sort_key"])
 		assert.Equal(t, query["sort_dir"], first.Query()["sort_dir"])
@@ -123,6 +116,6 @@ func TestImageAscendingSortWireLinksAndVisibleMarkers(t *testing.T) {
 	status, headers, body := request(t, instance, http.MethodGet, imagesPath+"?"+base.Encode(), "", auth)
 	require.Equal(t, http.StatusServiceUnavailable, status, "%s", body)
 	assert.Equal(t, "no-store", headers.Get("Cache-Control"))
-	assert.Equal(t, "Image list is temporarily unavailable.\n", string(body))
+	assert.Equal(t, "Image list is temporarily unavailable.", glanceErrorMessage(t, body))
 	assert.Empty(t, read(base).Images)
 }

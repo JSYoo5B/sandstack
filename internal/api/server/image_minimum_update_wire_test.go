@@ -62,8 +62,8 @@ func TestImageMinimumUpdatesWireValidationAndOwnership(t *testing.T) {
 			payload := fmt.Sprintf(`[{"op":"replace","path":"/%s","value":%s}]`, field, test.raw)
 			status, headers, body := request(t, instance, http.MethodPatch, detail, payload, patchHeaders)
 			require.Equal(t, http.StatusBadRequest, status, "%s", body)
-			assert.Equal(t, "text/plain; charset=utf-8", headers.Get("Content-Type"))
-			assert.Equal(t, fmt.Sprintf("Invalid value '%s' for parameter '%s': Cannot be a negative value\n", test.repr, field), string(body))
+			assert.Equal(t, glancePlainErrorType, headers.Get("Content-Type"))
+			assert.Equal(t, fmt.Sprintf("Invalid value '%s' for parameter '%s': Cannot be a negative value", test.repr, field), glanceErrorMessage(t, body))
 		}
 	}
 	expected, _ := json.Marshal(current)

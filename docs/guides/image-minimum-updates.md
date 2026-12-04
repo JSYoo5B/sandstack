@@ -39,7 +39,7 @@ fractional values, and numbers outside the sandbox's integer range return
 `400`. Extreme database or runtime limits are outside this scenario.
 This addition does not change the image creation parser.
 
-A negative whole value returns `400` as plain text. For example, setting
+A negative whole value returns `400` in the [error format](image.md#error-responses). For example, setting
 `min_disk` to `-1` returns
 `Invalid value '-1' for parameter 'min_disk': Cannot be a negative value`
 followed by a newline. Other invalid values receive SandStack's bounded

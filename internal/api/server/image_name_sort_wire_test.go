@@ -70,7 +70,7 @@ func TestImageNameSortWireTupleMarkersDefaultsAndRawPageQueries(t *testing.T) {
 		all = append(all, ids(page)...)
 		first, err := url.Parse(page.First)
 		require.NoError(t, err)
-		assert.Equal(t, imagesPath, first.Path)
+		assert.Equal(t, "/v2/images", first.Path)
 		assert.Equal(t, base["sort_key"], first.Query()["sort_key"])
 		assert.Equal(t, base["sort_dir"], first.Query()["sort_dir"])
 		assert.Empty(t, first.Query().Get("marker"))

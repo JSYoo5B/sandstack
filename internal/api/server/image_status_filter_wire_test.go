@@ -99,7 +99,7 @@ func TestGlanceStatusOperandsFollowLifecycleAndCanonicalPageQueries(t *testing.T
 	query = url.Values{"status": {"active", "neq:queued"}}
 	status, _, body := request(t, instance, http.MethodGet, imagesPath+"?"+query.Encode(), "", auth)
 	assert.Equal(t, http.StatusBadRequest, status)
-	assert.Equal(t, "Unable to filter by unknown operator 'neq'.\n", string(body))
+	assert.Equal(t, "Unable to filter by unknown operator 'neq'.", glanceErrorMessage(t, body))
 
 	control := "/_sandstack/image/images/" + fixtureImageID + "/deactivated"
 	admin := map[string]string{"X-SandStack-Admin-Token": adminToken}

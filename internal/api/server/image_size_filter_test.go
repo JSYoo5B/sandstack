@@ -86,7 +86,7 @@ func TestGophercloudFiltersKnownImageSizesWithoutConsumingMetadataFailure(t *tes
 	status, _, body = request(t, f.instance, http.MethodGet, imagesPath+"?size_min=abc", "",
 		map[string]string{"X-Auth-Token": f.primaryToken})
 	require.Equal(t, http.StatusBadRequest, status, "%s", body)
-	assert.Equal(t, "Unable to filter on a range with a non-numeric value.\n", string(body))
+	assert.Equal(t, "Unable to filter on a range with a non-numeric value.", glanceErrorMessage(t, body))
 	_, err := images.Get(t.Context(), f.owner, f.short.ID).Extract()
 	require.True(t, gophercloud.ResponseCodeIs(err, http.StatusServiceUnavailable), "%v", err)
 	recovered, err := images.Get(t.Context(), f.owner, f.short.ID).Extract()
@@ -130,7 +130,7 @@ func TestGlanceSizeFiltersDistinguishZeroFromUnknownAndUseLastBounds(t *testing.
 		var page imagePage
 		require.NoError(t, json.Unmarshal(body, &page))
 		require.NotNil(t, page.Images)
-		assert.Equal(t, imagePath+"/v2/schemas/images", page.Schema)
+		assert.Equal(t, "/v2/schemas/images", page.Schema)
 		return page
 	}
 	known := []images.Image{f.short, f.long, f.empty, f.staged}
@@ -176,7 +176,7 @@ func TestGlanceSizeFiltersDistinguishZeroFromUnknownAndUseLastBounds(t *testing.
 				status, _, body := request(t, f.instance, http.MethodGet,
 					imagesPath+"?"+url.Values{field: values}.Encode(), "", map[string]string{"X-Auth-Token": f.primaryToken})
 				require.Equal(t, http.StatusBadRequest, status, "%s", body)
-				assert.Equal(t, "Unable to filter on a range with a non-numeric value.\n", string(body))
+				assert.Equal(t, "Unable to filter on a range with a non-numeric value.", glanceErrorMessage(t, body))
 			}
 		}
 	}
@@ -196,14 +196,14 @@ func TestGlanceSizeFiltersDistinguishZeroFromUnknownAndUseLastBounds(t *testing.
 		assert.Empty(t, parsed.Scheme)
 		assert.Empty(t, parsed.Host)
 		assert.Equal(t, path, parsed.Path)
-		assert.Equal(t, expected, parsed.Query())
+		assert.Equal(t, glanceLinkQuery(expected), parsed.Query())
 		return parsed
 	}
 	matched := []images.Image{}
 	terminal := false
 	for range 4 {
 		page := read(t, f.primaryToken, query)
-		checkLink(page.First, imagesPath, canonical)
+		checkLink(page.First, "/v2/images", canonical)
 		matched = append(matched, page.Images...)
 		if page.Next == "" {
 			assert.Empty(t, page.Images)

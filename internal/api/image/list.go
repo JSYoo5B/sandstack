@@ -21,12 +21,12 @@ type imageListBody struct {
 func (h handler) listImages(w http.ResponseWriter, r *http.Request, projectID string) {
 	query, err := url.ParseQuery(r.URL.RawQuery)
 	if err != nil {
-		http.Error(w, "The image list query is malformed.", http.StatusBadRequest)
+		writeError(w, r, "The image list query is malformed.", http.StatusBadRequest)
 		return
 	}
 	options, err := parseImageListQuery(query)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeError(w, r, err.Error(), http.StatusBadRequest)
 		return
 	}
 
@@ -36,44 +36,70 @@ func (h handler) listImages(w http.ResponseWriter, r *http.Request, projectID st
 	switch {
 	case errors.Is(err, app.ErrListUnavailable):
 		w.Header().Set("Cache-Control", "no-store")
-		http.Error(w, "Image list is temporarily unavailable.", http.StatusServiceUnavailable)
+		writeError(w, r, "Image list is temporarily unavailable.", http.StatusServiceUnavailable)
 		return
 	case errors.Is(err, app.ErrImageNotFound):
-		http.Error(w, "The image list marker could not be found.", http.StatusBadRequest)
+		writeError(w, r, "No image found with ID "+*options.marker, http.StatusBadRequest)
 		return
 	case errors.Is(err, app.ErrImageMarkerForbidden):
-		http.Error(w, "The image list marker is not accessible.", http.StatusForbidden)
+		writeError(w, r, "The image list marker is not accessible.", http.StatusForbidden)
 		return
 	case err != nil:
-		http.Error(w, "Unable to list images.", http.StatusInternalServerError)
+		writeError(w, r, "Unable to list images.", http.StatusInternalServerError)
 		return
 	}
 
-	for _, field := range []string{
-		"name", "status", "owner", "container_format", "disk_format", "protected",
-		"size_min", "size_max", "os_distro", "os_version", "updated_at", "created_at",
-	} {
-		if values := query[field]; len(values) > 0 {
-			query.Set(field, values[len(values)-1])
-		}
-	}
-	query.Del("marker")
-	first := imageListPath
-	if encoded := query.Encode(); encoded != "" {
+	links := newListLinkQuery(r.URL.RawQuery)
+	first := apiLink(imageListPath)
+	if encoded := links.encode(""); encoded != "" {
 		first += "?" + encoded
 	}
 	response := imageListBody{
 		Images: make([]imageBody, len(page.Images)),
 		First:  first,
-		Schema: imageListSchemaPath,
+		Schema: apiLink(imageListSchemaPath),
 	}
 	if page.NextMarker != "" {
-		query.Set("marker", page.NextMarker)
-		// Glance next links are relative to the Image endpoint's unversioned base.
-		response.Next = strings.TrimPrefix(imageListPath, CatalogPath) + "?" + query.Encode()
+		response.Next = apiLink(imageListPath) + "?" + links.encode(page.NextMarker)
 	}
 	for i, image := range page.Images {
 		response.Images[i] = describeImage(image)
 	}
 	writeJSON(w, http.StatusOK, response)
+}
+
+type listLinkQuery struct {
+	keys   []string
+	values map[string]string
+}
+
+func newListLinkQuery(raw string) listLinkQuery {
+	links := listLinkQuery{values: map[string]string{}}
+	for _, pair := range strings.Split(raw, "&") {
+		if pair == "" {
+			continue
+		}
+		rawKey, rawValue, _ := strings.Cut(pair, "=")
+		key, keyErr := url.QueryUnescape(rawKey)
+		value, valueErr := url.QueryUnescape(rawValue)
+		if keyErr != nil || valueErr != nil || key == "marker" {
+			continue
+		}
+		if _, seen := links.values[key]; !seen {
+			links.keys = append(links.keys, key)
+		}
+		links.values[key] = value
+	}
+	return links
+}
+
+func (q listLinkQuery) encode(marker string) string {
+	parts := make([]string, 0, len(q.keys)+1)
+	for _, key := range q.keys {
+		parts = append(parts, url.QueryEscape(key)+"="+url.QueryEscape(q.values[key]))
+	}
+	if marker != "" {
+		parts = append(parts, "marker="+url.QueryEscape(marker))
+	}
+	return strings.Join(parts, "&")
 }

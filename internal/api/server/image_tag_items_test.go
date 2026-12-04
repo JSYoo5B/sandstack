@@ -133,7 +133,7 @@ func TestImageTagItemWire(t *testing.T) {
 			status, _, body := request(t, instance, test.method, test.path, "", test.headers)
 
 			assert.Equal(t, test.status, status, "%s", body)
-			assert.Equal(t, test.message+"\n", string(body))
+			assert.Equal(t, strings.ReplaceAll(test.message, "\n", " "), glanceErrorMessage(t, body))
 		})
 	}
 	assert.Equal(t, before, read(community))
@@ -144,14 +144,14 @@ func TestImageTagItemWire(t *testing.T) {
 	require.Equal(t, http.StatusNoContent, status, "%s", body)
 	status, _, body = request(t, instance, http.MethodPut, tagPath(community, longTag), "", auth)
 	assert.Equal(t, http.StatusBadRequest, status, "%s", body)
-	assert.Equal(t, "Provided object does not match schema 'image': '"+longTag+"' is too long\n\n"+
+	assert.Equal(t, strings.ReplaceAll("Provided object does not match schema 'image': '"+longTag+"' is too long\n\n"+
 		"Failed validating 'maxLength' in schema['properties']['tags']['items']:\n"+
 		"    {'type': 'string', 'maxLength': 255}\n\n"+
 		"On instance['tags'][0]:\n"+
 		"    ('"+strings.Repeat("단어 ", 23)+"'\n"+
 		"     '"+strings.Repeat("단어 ", 23)+"'\n"+
 		"     '"+strings.Repeat("단어 ", 23)+"'\n"+
-		"     '"+strings.Repeat("단어 ", 16)+"끝')\n", string(body))
+		"     '"+strings.Repeat("단어 ", 16)+"끝')", "\n", " "), glanceErrorMessage(t, body))
 
 	for i := 2; i < 128; i++ {
 		status, _, body = request(t, instance, http.MethodPut, tagPath(community, fmt.Sprintf("tag-%03d", i)), "", auth)
@@ -164,7 +164,7 @@ func TestImageTagItemWire(t *testing.T) {
 	status, _, body = request(t, instance, http.MethodPut, tagPath(community, "one-more"), "", auth)
 	assert.Equal(t, http.StatusRequestEntityTooLarge, status, "%s", body)
 	assert.Equal(t, "Image tag limit exceeded for image "+community+": The limit has been exceeded on the "+
-		"number of allowed image tags. Attempted: 129, Maximum: 128:\n", string(body))
+		"number of allowed image tags. Attempted: 129, Maximum: 128:", glanceErrorMessage(t, body))
 	assert.ElementsMatch(t, full.Tags, read(community).Tags)
 
 	status, _, body = request(t, instance, http.MethodDelete, tagPath(community, "kept"), "", auth)

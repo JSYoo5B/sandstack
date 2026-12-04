@@ -136,9 +136,9 @@ func TestGlanceImageRoutesDecodeIDOnce(t *testing.T) {
 			assert.JSONEq(t, `"`+created.ID+`"`, string(expected["id"]))
 			assert.JSONEq(t, `"queued"`, string(expected["status"]))
 			assert.JSONEq(t, `"private"`, string(expected["visibility"]))
-			assert.JSONEq(t, `"`+canonical+`"`, string(expected["self"]))
-			assert.JSONEq(t, `"`+canonical+`/file"`, string(expected["file"]))
-			assert.JSONEq(t, `"/image/v2/schemas/image"`, string(expected["schema"]))
+			assert.JSONEq(t, `"/v2/images/`+created.ID+`"`, string(expected["self"]))
+			assert.JSONEq(t, `"/v2/images/`+created.ID+`/file"`, string(expected["file"]))
+			assert.JSONEq(t, `"/v2/schemas/image"`, string(expected["schema"]))
 
 			status, headers, body := request(t, instance, method, encoded, payload, auth)
 

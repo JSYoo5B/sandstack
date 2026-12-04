@@ -20,7 +20,7 @@ func (h handler) changeActivation(
 	change func(projectID, imageID string) error,
 ) {
 	if r.ContentLength != 0 {
-		http.Error(w, "A body is not expected with this request.", http.StatusBadRequest)
+		writeError(w, r, "A body is not expected with this request.", http.StatusBadRequest)
 		return
 	}
 	imageID := pathParam(r, "imageID")
@@ -28,14 +28,14 @@ func (h handler) changeActivation(
 	var status *app.ActivationStatusError
 	switch {
 	case err == nil:
-		w.WriteHeader(http.StatusNoContent)
+		writeNoContent(w)
 	case errors.Is(err, app.ErrImageNotFound):
-		http.Error(w, "No image found with ID "+imageID, http.StatusNotFound)
+		writeError(w, r, "No image found with ID "+imageID, http.StatusNotFound)
 	case errors.Is(err, app.ErrImageForbidden):
-		http.Error(w, "You are not authorized to complete "+action+" action.", http.StatusForbidden)
+		writeError(w, r, "You are not authorized to complete "+action+" action.", http.StatusForbidden)
 	case errors.As(err, &status):
-		http.Error(w, status.Error(), http.StatusForbidden)
+		writeError(w, r, status.Error(), http.StatusForbidden)
 	default:
-		http.Error(w, "Unable to "+action+" the image.", http.StatusInternalServerError)
+		writeError(w, r, "Unable to "+action+" the image.", http.StatusInternalServerError)
 	}
 }

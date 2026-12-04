@@ -35,7 +35,7 @@ func TestImageTasksGoneWire(t *testing.T) {
 		status, headers, body := request(t, instance, route.method, route.path, route.body, auth)
 
 		assert.Equal(t, http.StatusGone, status, "%s %s", route.method, route.path)
-		assert.Equal(t, tasksGoneMessage+"\n", string(body), "%s %s", route.method, route.path)
+		assert.Equal(t, tasksGoneMessage, glanceErrorMessage(t, body), "%s %s", route.method, route.path)
 		assert.Regexp(t, `^req-[0-9a-f-]{36}$`, headers.Get("X-Openstack-Request-Id"))
 	}
 
@@ -53,7 +53,7 @@ func TestImageTasksGoneWire(t *testing.T) {
 		status, _, body := request(t, instance, route.method, route.path, `{}`, auth)
 
 		assert.Equal(t, http.StatusBadRequest, status, "%s %s", route.method, route.path)
-		assert.Equal(t, "A body is not expected with this request.\n", string(body))
+		assert.Equal(t, "A body is not expected with this request.", glanceErrorMessage(t, body))
 	}
 
 	// https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/router.py#L564-L591
@@ -153,13 +153,13 @@ func TestImageTaskInfoWire(t *testing.T) {
 		status, _, body := request(t, instance, http.MethodGet, imagesPath+"/"+id+"/tasks", "", otherAuth)
 
 		assert.Equal(t, http.StatusNotFound, status, id)
-		assert.Equal(t, "The resource could not be found.\n", string(body))
+		assert.Equal(t, "The resource could not be found.", glanceErrorMessage(t, body))
 	}
 
 	status, _, body := request(t, instance, http.MethodGet, imagesPath+"/"+community+"/tasks", `{}`, auth)
 
 	assert.Equal(t, http.StatusBadRequest, status)
-	assert.Equal(t, "A body is not expected with this request.\n", string(body))
+	assert.Equal(t, "A body is not expected with this request.", glanceErrorMessage(t, body))
 
 	status, _, _ = request(t, instance, http.MethodGet, imagesPath+"/"+community+"/tasks", "", nil)
 
