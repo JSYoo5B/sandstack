@@ -2,12 +2,14 @@ package conformance
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"net/http"
 	"sync"
 )
 
 type Raw struct {
+	Identity        string
 	Method          string
 	URL             string
 	RequestHeader   http.Header
@@ -97,7 +99,9 @@ func (r *Recorder) RoundTrip(req *http.Request) (*http.Response, error) {
 		return r.base.RoundTrip(req)
 	}
 
+	identity, _ := req.Context().Value(identityKey{}).(string)
 	raw := Raw{
+		Identity:      identity,
 		Method:        req.Method,
 		URL:           req.URL.String(),
 		RequestHeader: req.Header.Clone(),
@@ -142,4 +146,15 @@ func (r *Recorder) append(raw Raw) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.exchanges = append(r.exchanges, raw)
+}
+
+type identityKey struct{}
+
+type IdentityTransport struct {
+	Identity string
+	Base     http.RoundTripper
+}
+
+func (t IdentityTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	return t.Base.RoundTrip(req.WithContext(context.WithValue(req.Context(), identityKey{}, t.Identity)))
 }

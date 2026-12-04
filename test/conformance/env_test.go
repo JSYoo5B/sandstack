@@ -6,11 +6,13 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/gophercloud/gophercloud/v2"
 	"github.com/gophercloud/gophercloud/v2/openstack"
+	"github.com/gophercloud/gophercloud/v2/openstack/identity/v3/domains"
 	"github.com/gophercloud/gophercloud/v2/openstack/identity/v3/tokens"
 	"github.com/stretchr/testify/require"
 )
@@ -21,15 +23,17 @@ const (
 )
 
 type Env struct {
-	t          *testing.T
-	scenario   string
-	target     *target
-	recorder   *Recorder
-	normalizer *Normalizer
-	run        string
-	primary    *Session
-	alt        *Session
-	volumeType bool
+	t           *testing.T
+	scenario    string
+	target      *target
+	recorder    *Recorder
+	normalizer  *Normalizer
+	run         string
+	primary     *Session
+	alt         *Session
+	admin       *Session
+	adminSystem *Session
+	volumeType  bool
 }
 
 type Session struct {
@@ -60,38 +64,70 @@ func newEnv(t *testing.T, scenario string, target *target) *Env {
 			env.normalizer.Scrub(host, "auth-host")
 		}
 	}
-	env.primary = env.session(target.primary, "primary")
+	env.primary = env.session(target.primary, primaryIdentity)
 	return env
 }
 
-func (e *Env) session(credentials Credentials, role string) *Session {
+type identity struct {
+	label         string
+	alias         string
+	administrator bool
+}
+
+var (
+	primaryIdentity     = identity{label: "primary", alias: "primary"}
+	altIdentity         = identity{label: "alt", alias: "alt"}
+	adminIdentity       = identity{label: "admin", alias: "admin", administrator: true}
+	adminSystemIdentity = identity{label: "admin-system", alias: "admin", administrator: true}
+)
+
+type authResult interface {
+	ExtractUser() (*tokens.User, error)
+	ExtractProject() (*tokens.Project, error)
+	ExtractRoles() ([]tokens.Role, error)
+	ExtractServiceCatalog() (*tokens.ServiceCatalog, error)
+}
+
+func (e *Env) session(credentials Credentials, who identity) *Session {
 	e.t.Helper()
 	provider, err := openstack.NewClient(credentials.Auth.IdentityEndpoint)
 	require.NoError(e.t, err)
-	provider.HTTPClient = http.Client{Transport: e.recorder}
+	provider.HTTPClient = http.Client{Transport: IdentityTransport{Identity: who.label, Base: e.recorder}}
 
 	resume := e.recorder.Pause()
 	err = openstack.Authenticate(e.Ctx(), provider, credentials.Auth)
 	resume()
-	require.NoError(e.t, err, "authenticate the %s identity", role)
+	require.NoError(e.t, err, "authenticate the %s identity", who.label)
 
 	session := &Session{env: e, provider: provider, credentials: credentials}
-	if result, ok := provider.GetAuthResult().(tokens.CreateResult); ok {
+	if result, ok := provider.GetAuthResult().(authResult); ok {
 		user, err := result.ExtractUser()
 		require.NoError(e.t, err)
 		project, err := result.ExtractProject()
 		require.NoError(e.t, err)
 		roles, err := result.ExtractRoles()
 		require.NoError(e.t, err)
+		admin := false
 		for _, granted := range roles {
-			require.NotEqual(e.t, "admin", granted.Name, "the %s identity must not hold the admin role", role)
+			admin = admin || granted.Name == "admin"
+		}
+		if who.administrator {
+			require.True(e.t, admin, "the %s identity must hold the admin role", who.label)
+		} else {
+			require.False(e.t, admin, "the %s identity must not hold the admin role", who.label)
 		}
 		session.userID = user.ID
-		session.projectID = project.ID
-		e.normalizer.Alias(user.ID, role+"-user")
-		e.normalizer.Alias(project.ID, role+"-project")
-		e.normalizer.Alias(user.Name, role+"-name")
-		e.normalizer.Alias(project.Name, role+"-name")
+		e.normalizer.Alias(user.ID, who.alias+"-user")
+		if project != nil {
+			session.projectID = project.ID
+			e.normalizer.Alias(project.ID, who.alias+"-project")
+		}
+		if !who.administrator {
+			e.normalizer.Alias(user.Name, who.alias+"-name")
+			if project != nil {
+				e.normalizer.Alias(project.Name, who.alias+"-name")
+			}
+		}
 		catalog, err := result.ExtractServiceCatalog()
 		require.NoError(e.t, err)
 		e.normalizer.Catalog(catalog.Entries, string(credentials.Endpoint.Availability), credentials.Endpoint.Region)
@@ -128,8 +164,71 @@ func (e *Env) Alt() *Session {
 			e.t.Errorf("remove the second identity: %v", err)
 		}
 	})
-	e.alt = e.session(credentials, "alt")
+	e.alt = e.session(credentials, altIdentity)
 	return e.alt
+}
+
+func (e *Env) Admin() *Session {
+	e.t.Helper()
+	if e.admin == nil {
+		e.admin = e.administrator(adminProjectScope, adminIdentity)
+	}
+	return e.admin
+}
+
+func (e *Env) AdminSystem() *Session {
+	e.t.Helper()
+	if e.adminSystem == nil {
+		e.adminSystem = e.administrator(adminSystemScope, adminSystemIdentity)
+	}
+	return e.adminSystem
+}
+
+func (e *Env) administrator(scope adminScope, who identity) *Session {
+	e.t.Helper()
+	var credentials Credentials
+	var ok bool
+	var err error
+	e.Quietly(func() {
+		credentials, ok, err = e.target.adminCredentials(e.Ctx(), scope)
+	})
+	require.NoError(e.t, err, "obtain the %s identity", who.label)
+	if !ok {
+		variables := "SANDSTACK_CONFORMANCE_" + strings.ToUpper(e.target.config.Side) + "_ADMIN_CLOUD"
+		if scope == adminSystemScope {
+			variables += " or " + strings.TrimSuffix(variables, "_CLOUD") + "_SYSTEM_CLOUD"
+		}
+		e.t.Skipf("%s has no %s-scoped administrator; set %s", e.target.config.Label(), scope, variables)
+	}
+	return e.session(credentials, who)
+}
+
+func (e *Env) AdminDomain(suffix string) *domains.Domain {
+	e.t.Helper()
+	client := e.AdminSystem().Identity()
+	var domain *domains.Domain
+	var err error
+	e.Quietly(func() {
+		domain, err = createDomain(e.Ctx(), client, e.Name(suffix))
+	})
+	require.NoError(e.t, err, "create the %s domain", suffix)
+	e.Cleanup("domain "+domain.ID, func(ctx context.Context) error {
+		return removeDomain(ctx, client, domain.ID)
+	})
+	e.Alias(domain.ID, suffix+"-domain")
+	return domain
+}
+
+func createDomain(ctx context.Context, client *gophercloud.ServiceClient, name string) (*domains.Domain, error) {
+	return domains.Create(ctx, client, domains.CreateOpts{Name: name}).Extract()
+}
+
+func removeDomain(ctx context.Context, client *gophercloud.ServiceClient, id string) error {
+	disabled := false
+	if _, err := domains.Update(ctx, client, id, domains.UpdateOpts{Enabled: &disabled}).Extract(); err != nil {
+		return err
+	}
+	return domains.Delete(ctx, client, id).ExtractErr()
 }
 
 func (e *Env) Alias(value, label string) {

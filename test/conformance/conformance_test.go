@@ -86,8 +86,11 @@ func TestConformance(t *testing.T) {
 			continue
 		}
 		t.Run(current.name, func(t *testing.T) {
-			subjectTranscript := runSide(t, current, subject)
-			referenceTranscript := runSide(t, current, reference)
+			subjectTranscript, subjectSkipped := runSide(t, current, subject)
+			referenceTranscript, referenceSkipped := runSide(t, current, reference)
+			if subjectSkipped || referenceSkipped {
+				t.Skipf("%s skipped on at least one side", current.name)
+			}
 
 			differences := allowList.Apply(current.name, Compare(subjectTranscript, referenceTranscript))
 			report := Report(current.name, subjectConfig.Label(), referenceConfig.Label(), differences)
@@ -103,20 +106,23 @@ func TestConformance(t *testing.T) {
 	}
 }
 
-func runSide(t *testing.T, current scenario, opened *target) Transcript {
+func runSide(t *testing.T, current scenario, opened *target) (Transcript, bool) {
 	t.Helper()
 	var env *Env
+	skipped := false
 	t.Run(opened.config.Side, func(t *testing.T) {
 		env = newEnv(t, current.name, opened)
 		env.recorder.Start()
 		defer env.recorder.Stop()
 
+		defer func() { skipped = t.Skipped() }()
+
 		current.run(t, env)
 	})
 	if env == nil {
-		return Transcript{Scenario: current.name, Target: opened.config.Side}
+		return Transcript{Scenario: current.name, Target: opened.config.Side}, skipped
 	}
-	return env.transcript()
+	return env.transcript(), skipped
 }
 
 func allowListPath() string {

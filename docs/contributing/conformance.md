@@ -50,6 +50,8 @@ addresses, so the in-process subject is unaffected.
 | `SANDSTACK_CONFORMANCE_SCENARIOS` | Comma-separated scenario names to run. All run when unset |
 | `SANDSTACK_CONFORMANCE_<SIDE>_CLOUD` | `clouds.yaml` entry for the primary identity. Unset starts SandStack in-process |
 | `SANDSTACK_CONFORMANCE_<SIDE>_ALT_CLOUD` | `clouds.yaml` entry for the second identity |
+| `SANDSTACK_CONFORMANCE_<SIDE>_ADMIN_CLOUD` | `clouds.yaml` entry for a project-scoped cloud administrator |
+| `SANDSTACK_CONFORMANCE_<SIDE>_ADMIN_SYSTEM_CLOUD` | `clouds.yaml` entry for a system-scoped cloud administrator. Defaults to `ADMIN_CLOUD` with system scope |
 | `SANDSTACK_CONFORMANCE_<SIDE>_ADMIN_TOKEN` | Marks a running SandStack and gives its control token |
 | `SANDSTACK_CONFORMANCE_<SIDE>_SCRUB` | Comma-separated literal strings, such as host names, replaced in transcripts |
 
@@ -74,6 +76,22 @@ through the Keystone API, as in
 [Additional identities](../guides/identity.md#additional-identities), and
 deletes the user and project after the scenario. Another cloud
 uses the identity named by `ALT_CLOUD`, such as DevStack's `alt_demo`.
+
+Scenarios that call Keystone administrator APIs use `env.Admin()` for a
+project-scoped administrator or `env.AdminSystem()` for a system-scoped one,
+which many Keystone rules require under `enforce_scope`. Both identities must
+hold `admin`. A target with `ADMIN_CLOUD` or `ADMIN_SYSTEM_CLOUD` authenticates
+that entry. When only `ADMIN_CLOUD` is set, `env.AdminSystem()` authenticates
+it with `system_scope: all`. Otherwise a SandStack target takes a token from
+[Administrator tokens](../guides/identity.md#administrator-tokens), and
+another cloud skips the scenario on both sides with a message that names the
+missing variable. For DevStack, describe the `admin` user in the `admin`
+project as `ADMIN_CLOUD`.
+
+Administrator scenarios isolate their resources. `env.AdminDomain(suffix)`
+creates a domain named with the run ID through `env.AdminSystem()`, and
+disables and deletes it after the scenario, as Keystone requires. It needs
+`POST /v3/domains` on both targets.
 
 SandStack holds asynchronous operations until a control completes them, as
 described in the [volume guide](../guides/volume.md#create-and-provision-a-volume).
@@ -104,8 +122,9 @@ GET network /v2.0/ports/{uuid#3} (subject #7, reference #7)
 | `value` | Same type, different value |
 | `message` | A `message`, `faultstring`, or `detail` text differs |
 
-Transcripts record the method, the path, the query, the `Content-Type`
-and microversion request headers, the JSON request body, the status, and
+Transcripts record the identity that sent each request (`primary`, `alt`,
+`admin`, or `admin-system`), the method, the path, the query, the
+`Content-Type` and microversion request headers, the JSON request body, the status, and
 the `Content-Type`, `Location`, microversion, `Vary`, request ID, and
 `X-Subject-Token` response headers. Other bodies are reduced to their
 media type and length, and `text/*` bodies are kept as text.
@@ -118,6 +137,9 @@ deployment:
   primary and second identities' user and project IDs become
   `{primary-user}`, `{primary-project}`, `{alt-user}`, and `{alt-project}`.
   Their user and project names become `{primary-name}` and `{alt-name}`.
+  Administrator user and project IDs become `{admin-user}` and
+  `{admin-project}`. Administrator names stay literal, because the bootstrap
+  `admin` user, project, and role share one name.
 - URLs are rewritten relative to each target's own catalog, as described in
   [Endpoint layout](#endpoint-layout). Request IDs become `req-{uuid}` and
   timestamps keep only their shape, such as `{time:0000-00-00T00:00:00Z}`.
@@ -240,6 +262,8 @@ Write one function per scenario in the matching
 `scenarios` table in `conformance_test.go`. Each function receives an `Env`:
 
 - `env.Primary()` and `env.Alt()` return identities with service clients.
+- `env.Admin()` and `env.AdminSystem()` return administrator identities, and
+  `env.AdminDomain` creates a domain that the scenario owns.
 - `env.Name` builds a resource name with the run ID.
 - `env.Cleanup` registers deletion right after a create. Cleanup runs after
   recording stops, ignores `404`, and runs when the scenario fails.

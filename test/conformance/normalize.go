@@ -23,6 +23,7 @@ type Transcript struct {
 
 type Exchange struct {
 	Sequence        int               `json:"sequence"`
+	Identity        string            `json:"identity,omitempty"`
 	Method          string            `json:"method"`
 	Service         string            `json:"service"`
 	Path            string            `json:"path"`
@@ -268,7 +269,7 @@ func (n *Normalizer) restore(state normalizerState) {
 }
 
 func (n *Normalizer) exchange(raw Raw) Exchange {
-	exchange := Exchange{Method: raw.Method, Status: raw.Status}
+	exchange := Exchange{Identity: raw.Identity, Method: raw.Method, Status: raw.Status}
 	if parsed, err := url.Parse(raw.URL); err == nil {
 		exchange.Service, exchange.Path = n.location(parsed)
 		exchange.Query = n.query(parsed.Query())

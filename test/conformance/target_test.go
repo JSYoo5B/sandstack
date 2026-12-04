@@ -207,6 +207,61 @@ func (t *target) secondIdentity(ctx context.Context, run string) (Credentials, f
 	return credentials, remove, nil
 }
 
+type adminScope string
+
+const (
+	adminProjectScope adminScope = "project"
+	adminSystemScope  adminScope = "system"
+)
+
+func (t *target) adminCredentials(ctx context.Context, scope adminScope) (Credentials, bool, error) {
+	cloud := t.config.AdminCloud
+	if scope == adminSystemScope && t.config.AdminSystemCloud != "" {
+		cloud = t.config.AdminSystemCloud
+	}
+	if cloud != "" {
+		credentials, err := CloudCredentials(cloud)
+		if err != nil {
+			return Credentials{}, false, err
+		}
+		if scope == adminSystemScope && cloud == t.config.AdminCloud {
+			credentials.Auth.TenantID = ""
+			credentials.Auth.TenantName = ""
+			credentials.Auth.Scope = &gophercloud.AuthScope{System: true}
+		}
+		return credentials, true, nil
+	}
+	if t.control == nil {
+		return Credentials{}, false, nil
+	}
+
+	var payload any
+	if scope == adminSystemScope {
+		payload = map[string]string{"scope": string(adminSystemScope)}
+	}
+	body, err := t.control.send(ctx, http.MethodPost, "/_sandstack/identity/admin-token", payload, http.StatusCreated)
+	if err != nil {
+		return Credentials{}, false, err
+	}
+	var issued struct {
+		Token struct {
+			ID string `json:"id"`
+		} `json:"token"`
+	}
+	if err := json.Unmarshal(body, &issued); err != nil {
+		return Credentials{}, false, err
+	}
+	if issued.Token.ID == "" {
+		return Credentials{}, false, errors.New("SandStack issued an administrator token without an ID")
+	}
+	credentials := t.primary
+	credentials.Auth = gophercloud.AuthOptions{
+		IdentityEndpoint: t.primary.Auth.IdentityEndpoint,
+		TokenID:          issued.Token.ID,
+	}
+	return credentials, true, nil
+}
+
 func (c *sandstackControl) send(ctx context.Context, method, path string, payload any, expected int) ([]byte, error) {
 	return c.do(ctx, method, c.origin+path, "X-SandStack-Admin-Token", c.token, payload, expected)
 }
