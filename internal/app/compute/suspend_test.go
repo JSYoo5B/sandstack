@@ -113,6 +113,10 @@ func (r *recordedAttachments) Attach(_, _, volumeID, _ string) (volumedomain.Att
 	return volumedomain.Attachment{VolumeID: volumeID}, nil
 }
 
+func (r *recordedAttachments) Lookup(_, volumeID string) (volumedomain.Volume, error) {
+	return volumedomain.Volume{ID: volumeID}, nil
+}
+
 func (r *recordedAttachments) GetAttachment(_, _, volumeID string) (volumedomain.Attachment, error) {
 	for _, attachment := range r.seededAttachments {
 		if attachment.VolumeID == volumeID {

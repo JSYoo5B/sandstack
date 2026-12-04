@@ -55,7 +55,7 @@ func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, scope 
 		scope.actionRequest(), pathParam(r, "serverID"), request.volumeID, request.device,
 	)
 	if err != nil {
-		writeAttachmentError(w, r, err)
+		writeAttachmentError(w, r, err, request.volumeID)
 		return
 	}
 	writeJSON(w, http.StatusOK, attachmentResponse{Attachment: describeAttachment(attachment)})
@@ -63,8 +63,11 @@ func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, scope 
 
 func (h handler) showAttachment(w http.ResponseWriter, r *http.Request, scope requestScope) {
 	attachment, err := h.attachments.Get(scope.projectID, pathParam(r, "serverID"), pathParam(r, "volumeID"))
+	if errors.Is(err, appvolume.ErrVolumeNotFound) {
+		err = appvolume.ErrAttachmentNotFound
+	}
 	if err != nil {
-		writeAttachmentError(w, r, err)
+		writeAttachmentError(w, r, err, pathParam(r, "volumeID"))
 		return
 	}
 	writeJSON(w, http.StatusOK, attachmentResponse{Attachment: describeAttachment(attachment)})
@@ -73,7 +76,7 @@ func (h handler) showAttachment(w http.ResponseWriter, r *http.Request, scope re
 func (h handler) listAttachments(w http.ResponseWriter, r *http.Request, scope requestScope) {
 	attachments, err := h.attachments.List(scope.projectID, pathParam(r, "serverID"))
 	if err != nil {
-		writeAttachmentError(w, r, err)
+		writeAttachmentError(w, r, err, "")
 		return
 	}
 	response := struct {
@@ -94,25 +97,27 @@ func (h handler) deleteAttachment(w http.ResponseWriter, r *http.Request, scope 
 	if err := h.attachments.Detach(
 		scope.actionRequest(), pathParam(r, "serverID"), pathParam(r, "volumeID"),
 	); err != nil {
-		writeAttachmentError(w, r, err)
+		writeAttachmentError(w, r, err, pathParam(r, "volumeID"))
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeEmpty(w, http.StatusAccepted)
 }
 
-func writeAttachmentError(w http.ResponseWriter, r *http.Request, err error) {
+func writeAttachmentError(w http.ResponseWriter, r *http.Request, err error, volumeID string) {
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
 		writeServerNotFound(w, r)
 	case errors.Is(err, appvolume.ErrVolumeNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The volume could not be found.")
+		writeFault(w, http.StatusNotFound, "itemNotFound", "Volume "+volumeID+" could not be found.")
 	case errors.Is(err, appvolume.ErrAttachmentNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The volume attachment could not be found.")
+		writeFault(w, http.StatusNotFound, "itemNotFound",
+			"Instance "+pathParam(r, "serverID")+" is not attached to volume "+volumeID)
 	case errors.Is(err, appvolume.ErrVolumeStateConflict), errors.Is(err, appvolume.ErrAttachmentDeviceConflict),
 		errors.Is(err, appcompute.ErrServerAttachmentState), errors.Is(err, appcompute.ErrServerLocked):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
-	case errors.Is(err, appvolume.ErrInvalidAttachmentDevice), errors.Is(err, appcompute.ErrRootVolumeDetach):
+	case errors.As(err, new(*appcompute.InvalidVolumeError)), errors.Is(err, appvolume.ErrInvalidAttachmentDevice),
+		errors.Is(err, appcompute.ErrRootVolumeDetach):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	default:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to process the attachment request.")

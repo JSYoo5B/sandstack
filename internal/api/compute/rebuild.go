@@ -50,6 +50,7 @@ func (h handler) rebuildServer(w http.ResponseWriter, r *http.Request, scope req
 			AdminPass:  rebuilt.AdminPass,
 		}
 		body.Progress = &progress
+		body.Status = "REBUILD"
 		w.Header().Set("Location", body.Links[0].Href)
 		writeJSON(w, http.StatusAccepted, struct {
 			Server rebuiltServerBody `json:"server"`

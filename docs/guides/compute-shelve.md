@@ -29,7 +29,9 @@ offloads the server as soon as the snapshot finishes. The server then
 reports `SHELVED_OFFLOADED` with `OS-EXT-STS:vm_state`
 `shelved_offloaded`, power state `4`, and no task state. It no longer
 holds a host, so an anti-affinity server group can place another member.
-`OS-EXT-AZ:availability_zone` keeps the zone of its last host. Ports stay
+`OS-EXT-AZ:availability_zone` is empty, because Nova clears the zone with
+the host, and returns to `nova` after unshelve. See the [Nova host
+release]. Ports stay
 on the server with their addresses; Nova clears only their host binding,
 which SandStack does not model. Volumes stay attached and `in-use`. See
 the [Nova offload option], the [Nova offload on compute], and the [Nova
@@ -170,3 +172,4 @@ SandStack without a reference OpenStack deployment.
 [Nova console host check]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/api.py#L5040-L5044
 [Nova console conflict]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/api/openstack/compute/console_output.py#L61-L62
 [Nova shelved image cleanup]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/api.py#L2545-L2563
+[Nova host release]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/manager.py#L748-L766

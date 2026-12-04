@@ -206,7 +206,7 @@ func TestGophercloudAttachesAndDetachesVolumeAcrossServices(t *testing.T) {
 
 	_, err = volumeattach.Create(t.Context(), compute, fixtureServerID, opts).Extract()
 	require.Error(t, err)
-	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusConflict), "%v", err)
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusBadRequest), "%v", err)
 	err = volumes.Delete(t.Context(), storage, created.ID, nil).ExtractErr()
 	require.Error(t, err)
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusBadRequest), "%v", err)

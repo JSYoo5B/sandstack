@@ -21,7 +21,8 @@ server; double-encoded text retains its literal percent sequence and
 returns `404`. Percent sequences in JSON names and metadata values stay
 literal. See [URI equivalence] and [URI decoding].
 
-Nova v2.1 answers `202` with an empty body and a `Location` header that
+Nova v2.1 answers `202` with an empty body, the bare response's
+`Content-Type` `text/html; charset=UTF-8`, and a `Location` header that
 points to the image under the catalog's Glance endpoint, such as
 `http://127.0.0.1:8080/image/images/{image_id}`. Nova returns the
 `image_id` body only from microversion 2.45. `ExtractImageID` reads the

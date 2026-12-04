@@ -154,7 +154,7 @@ func TestNovaRebuildWire(t *testing.T) {
 	require.NoError(t, json.Unmarshal(body, &struct {
 		Server any `json:"server"`
 	}{Server: &server}))
-	assert.Equal(t, "SHUTOFF", server.Status)
+	assert.Equal(t, "REBUILD", server.Status)
 	assert.Len(t, server.AdminPass, 12)
 	assert.Equal(t, "AUTO", server.DiskConfig)
 	assert.Equal(t, 0, server.Progress)

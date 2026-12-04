@@ -3,6 +3,7 @@ package compute
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -10,6 +11,10 @@ import (
 
 var errAttachmentRequest = errors.New("expected one volumeAttachment object with a volume UUID and optional device")
 var attachmentVolumeUUID = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
+
+const attachmentDevicePattern = `(^/dev/x{0,1}[a-z]{0,1}d{0,1})([a-z]+)[0-9]*$`
+
+var attachmentDevice = regexp.MustCompile(attachmentDevicePattern)
 
 type attachmentRequest struct {
 	volumeID string
@@ -45,6 +50,10 @@ func parseAttachmentRequest(data []byte) (attachmentRequest, error) {
 	}
 	if !attachmentVolumeUUID.MatchString(request.volumeID) {
 		return attachmentRequest{}, errAttachmentRequest
+	}
+	if request.device != "" && !attachmentDevice.MatchString(request.device) {
+		return attachmentRequest{}, fmt.Errorf("Invalid input for field/attribute device. Value: %s. %s does not match %s",
+			request.device, pythonRepr(request.device), pythonRepr(attachmentDevicePattern))
 	}
 	request.volumeID = strings.ToLower(request.volumeID)
 	return request, nil

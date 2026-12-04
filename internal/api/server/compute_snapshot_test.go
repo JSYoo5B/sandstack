@@ -219,6 +219,7 @@ func TestNovaCreateImageWire(t *testing.T) {
 
 	require.Equal(t, http.StatusAccepted, status, "%s", body)
 	assert.Empty(t, body)
+	assert.Equal(t, "text/html; charset=UTF-8", headers.Get("Content-Type"))
 	location := headers.Get("Location")
 	assert.Regexp(t, "^"+instance.URL+"/image/images/[0-9a-f-]{36}$", location)
 	imageReadStatus, state := imageStatus(location)

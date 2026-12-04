@@ -3,11 +3,14 @@ package compute
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"net/http"
 	"net/url"
 	"regexp"
 	"strconv"
+	"strings"
+	"unicode"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
@@ -142,9 +145,12 @@ func parseServerGroupRequest(data []byte) (string, string, error) {
 		return "", "", errors.New("Invalid input for field 'policies'.")
 	}
 	var policy string
-	if json.Unmarshal(items[0], &policy) != nil || items[0][0] != '"' ||
-		(policy != domaincompute.PolicyAffinity && policy != domaincompute.PolicyAntiAffinity) {
+	if json.Unmarshal(items[0], &policy) != nil || items[0][0] != '"' {
 		return "", "", errors.New("Invalid input for field 'policies'.")
+	}
+	if policy != domaincompute.PolicyAffinity && policy != domaincompute.PolicyAntiAffinity {
+		return "", "", fmt.Errorf("Invalid input for field/attribute 0. Value: %s. %s is not one of "+
+			"['anti-affinity', 'affinity']", policy, pythonRepr(policy))
 	}
 	return name, policy, nil
 }
@@ -172,4 +178,36 @@ func serverGroupPage(query url.Values) (int, int, error) {
 		}
 	}
 	return offset, limit, nil
+}
+
+func pythonRepr(text string) string {
+	quote := '\''
+	if strings.ContainsRune(text, '\'') && !strings.ContainsRune(text, '"') {
+		quote = '"'
+	}
+	var out strings.Builder
+	out.WriteRune(quote)
+	for _, r := range text {
+		switch {
+		case r == quote || r == '\\':
+			out.WriteRune('\\')
+			out.WriteRune(r)
+		case r == '\n':
+			out.WriteString(`\n`)
+		case r == '\r':
+			out.WriteString(`\r`)
+		case r == '\t':
+			out.WriteString(`\t`)
+		case r < 0x100 && !unicode.IsPrint(r):
+			fmt.Fprintf(&out, `\x%02x`, r)
+		case !unicode.IsPrint(r) && r < 0x10000:
+			fmt.Fprintf(&out, `\u%04x`, r)
+		case !unicode.IsPrint(r):
+			fmt.Fprintf(&out, `\U%08x`, r)
+		default:
+			out.WriteRune(r)
+		}
+	}
+	out.WriteRune(quote)
+	return out.String()
 }

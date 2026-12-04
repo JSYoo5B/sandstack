@@ -487,7 +487,7 @@ func (s *Servers) Delete(request ActionRequest, serverID string) error {
 		return ErrServerNotFound
 	}
 	if record.server.Locked {
-		return ErrServerLocked
+		return &LockedError{ServerID: record.server.ID}
 	}
 	delete(s.compute.servers, serverID)
 	s.compute.deleted[serverID] = true

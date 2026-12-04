@@ -2,6 +2,7 @@ package compute
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 
 	computedomain "github.com/JSYoo5B/sandstack/internal/domain/compute"
@@ -17,8 +18,16 @@ var attachStates = []computedomain.Status{
 
 var detachRefusedStates = []computedomain.Status{computedomain.StatusSuspended, computedomain.StatusRescued}
 
+// InvalidVolumeError carries Nova's message for a volume rejected with 400.
+type InvalidVolumeError struct {
+	Reason string
+}
+
+func (e *InvalidVolumeError) Error() string { return "Invalid volume: " + e.Reason }
+
 type attachmentVolumes interface {
 	attachmentLookup
+	Lookup(projectID, volumeID string) (volumedomain.Volume, error)
 	Attach(projectID, serverID, volumeID, device string) (volumedomain.Attachment, error)
 	GetAttachment(projectID, serverID, volumeID string) (volumedomain.Attachment, error)
 	Detach(projectID, serverID, volumeID string) error
@@ -45,10 +54,16 @@ func (a *Attachments) Attach(
 		return volumedomain.Attachment{}, ErrServerNotFound
 	}
 	if record.server.Locked {
-		return volumedomain.Attachment{}, ErrServerLocked
+		return volumedomain.Attachment{}, &LockedError{ServerID: record.server.ID}
 	}
 	if !slices.Contains(attachStates, record.server.Status()) {
 		return volumedomain.Attachment{}, ErrServerAttachmentState
+	}
+	if volume, err := a.volumes.Lookup(request.ProjectID, volumeID); err == nil {
+		if attachment := volume.Attachment; attachment.ID != "" && !attachment.Legacy && !attachment.Managed {
+			return volumedomain.Attachment{}, &InvalidVolumeError{Reason: fmt.Sprintf(
+				"volume %s is already attached to instances: %s", volume.ID, attachment.ServerID)}
+		}
 	}
 	attachment, err := a.volumes.Attach(request.ProjectID, serverID, volumeID, device)
 	if err != nil {
@@ -92,7 +107,7 @@ func (a *Attachments) Detach(request ActionRequest, serverID, volumeID string) e
 			return err
 		}
 		if server.Locked {
-			return ErrServerLocked
+			return &LockedError{ServerID: record.server.ID}
 		}
 		return ErrServerAttachmentState
 	}

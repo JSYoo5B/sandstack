@@ -64,7 +64,7 @@ func (s *Service) transition(
 	}
 	server := &record.server
 	if server.Locked {
-		return ErrServerLocked
+		return &LockedError{ServerID: record.server.ID}
 	}
 	if err := checkInstanceState(action, *server, allowed...); err != nil {
 		return &PowerStateError{Message: err.Error()}

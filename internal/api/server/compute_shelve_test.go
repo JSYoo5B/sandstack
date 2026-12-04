@@ -188,7 +188,8 @@ func TestNovaShelveWire(t *testing.T) {
 	assert.Equal(t, "shelved_offloaded", shelved["OS-EXT-STS:vm_state"])
 	assert.Equal(t, float64(4), shelved["OS-EXT-STS:power_state"])
 	assert.Nil(t, shelved["OS-EXT-STS:task_state"])
-	assert.Equal(t, "nova", shelved["OS-EXT-AZ:availability_zone"])
+	// https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/manager.py#L748-L766
+	assert.Equal(t, "", shelved["OS-EXT-AZ:availability_zone"])
 	requestID := headers.Get("X-Openstack-Request-Id")
 	status, _, body = request(t, instance, http.MethodGet,
 		computePath+"/servers/"+serverID+"/os-instance-actions/"+requestID, "", auth)

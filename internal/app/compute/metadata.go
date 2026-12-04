@@ -53,7 +53,7 @@ func (s *Service) writeMetadata(
 	}
 	server := &record.server
 	if server.Locked {
-		return nil, ErrServerLocked
+		return nil, &LockedError{ServerID: server.ID}
 	}
 	if !slices.Contains(metadataWriteStates, server.Status()) {
 		return nil, ErrServerMetadataState

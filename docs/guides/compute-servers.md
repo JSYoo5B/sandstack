@@ -368,13 +368,12 @@ size instead of the flavor. A rejected request leaves the server unchanged
 and records no action. See the [Nova rebuild errors], [Nova state check],
 [Nova rebuild checks], and [Nova rebuild image checks].
 
-SandStack completes the rebuild before it answers, as it does for
-[builds](#wait-for-the-server) and [resizes](compute-resize.md). The
-response and later reads report the final `ACTIVE` or `SHUTOFF` status.
-Nova reports `REBUILD` with task state `rebuilding` while its compute
-service works, so its response shows `REBUILD`. SandStack does not report
-this transient status. Wait with `servers.WaitForStatus` for `ACTIVE` or
-`SHUTOFF`.
+The response reports `status` `REBUILD`, because Nova renders the server
+with task state `rebuilding` before its compute service starts. SandStack
+completes the rebuild before it answers, as it does for
+[builds](#wait-for-the-server) and [resizes](compute-resize.md), so later
+reads report the final `ACTIVE` or `SHUTOFF` status. Wait with
+`servers.WaitForStatus` for `ACTIVE` or `SHUTOFF`.
 
 ## Change a server's security groups
 
@@ -640,6 +639,42 @@ database-assigned key pair `id`, both allow-listed as deployment values.
 
 The raw HTTP regressions are `go test ./internal/api/server -run
 'TestNovaServerViewWireFields|TestNovaServerDeleteAndNotFoundWire|TestNovaComputeNotFoundMessagesWire|TestNovaPowerActionConflictAndMappingWire|TestNovaKeyPairConflictAndFlavorFactorWire' -count=1`.
+
+The scenarios `compute-server-states`, `compute-server-resize-rebuild`,
+`compute-server-networking`, `compute-server-groups-limits`, and
+`compute-server-volumes` were compared with the same deployment, which
+also runs Cinder with LVM. They pause, suspend, lock, and rescue a server
+and reverse each action, with the repeated-action, wrong-state, locked,
+second-project, and unknown-server errors; read console output and the
+action list; reject resizes to the same or an unknown flavor, then resize
+and revert, resize and confirm, rebuild with a new name and metadata,
+reject an unknown rebuild image, snapshot the server, and shelve and
+unshelve it. They attach and detach an existing port through
+`os-interface`, add and remove a Neutron security group, create an
+anti-affinity server group, boot a member into it, read limits, reject an
+unknown policy, and probe volume attachment errors for unattached,
+unknown, and second-project requests and an invalid device.
+
+Observations that shaped this behavior: locked servers return `Instance
+{server_id} is locked`; a rebuild response reports `REBUILD`; `createImage`
+answers with the bare `text/html; charset=UTF-8` response; a
+`SHELVED_OFFLOADED` server reports an empty availability zone; an unknown
+server group policy and an invalid attachment device return Nova's schema
+messages; and attachment lookups return `Instance {server_id} is not
+attached to volume {volume_id}` or `Volume {volume_id} could not be found.`
+The remaining differences are allow-listed: the fake driver's power states
+for paused, suspended, and rescued servers and its fixed console text,
+DevStack's `NoopQuotaDriver` limits of `-1`, and the `//images` snapshot
+`Location` from its Glance endpoint. The fake driver never uploads snapshot
+data, so the scenario checks the snapshot's properties without waiting for
+`active`. DevStack's LVM backend failed to export volumes over iSCSI, so a
+successful attachment and boot from volume were not observed; the duplicate
+attachment `400` follows the Nova source.
+
+The raw HTTP regressions for these scenarios are `go test
+./internal/api/server -run
+'TestNovaLockedServerConflictMessagesWire|TestNovaDuplicateVolumeAttachmentWire|TestNovaVolumeAttachmentErrorMessagesWire|TestNovaServerGroupPolicyEnumMessageWire|TestNovaRebuildWire|TestNovaShelveWire|TestNovaCreateImageWire'
+-count=1`.
 
 ### Unit and HTTP checks
 

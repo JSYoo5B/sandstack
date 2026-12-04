@@ -47,5 +47,33 @@
     "field": "response.body.user.email",
     "kind": "missing-field",
     "reason": "Deployment fixture: DevStack creates its demo user with an email address; SandStack fixture users have none, and Keystone omits unset extra attributes"
+  },
+  {
+    "scenario": "compute-server-states",
+    "exchange": "GET compute /servers/*",
+    "field": "response.body.server.OS-EXT-STS:power_state",
+    "kind": "value",
+    "reason": "Virt driver: DevStack's fake driver keeps RUNNING through pause and suspend and powers off for rescue; SandStack reports the libvirt power states"
+  },
+  {
+    "scenario": "compute-server-states",
+    "exchange": "POST compute /servers/*/action",
+    "field": "response.body.output",
+    "kind": "value",
+    "reason": "Virt driver: DevStack's fake driver returns fixed console text; SandStack servers start with an empty console log"
+  },
+  {
+    "scenario": "compute-server-resize-rebuild",
+    "exchange": "POST compute /servers/*/action",
+    "field": "response.header.Location",
+    "kind": "header",
+    "reason": "Deployment configuration: DevStack's Glance endpoint for Nova ends with a slash, so the createImage Location contains //images"
+  },
+  {
+    "scenario": "compute-server-groups-limits",
+    "exchange": "GET compute /limits",
+    "field": "response.body.limits.absolute.*",
+    "kind": "value",
+    "reason": "Deployment configuration: DevStack sets nova.quota.NoopQuotaDriver, which reports -1 for every limit and usage"
   }
 ]

@@ -44,6 +44,11 @@ var scenarios = []scenario{
 	{name: "network-lifecycle", run: networkLifecycle},
 	{name: "compute-server-lifecycle", run: computeServerLifecycle},
 	{name: "compute-flavors-keypairs", run: computeFlavorsAndKeypairs},
+	{name: "compute-server-states", run: computeServerStates},
+	{name: "compute-server-resize-rebuild", run: computeServerResizeRebuild},
+	{name: "compute-server-networking", run: computeServerNetworking},
+	{name: "compute-server-groups-limits", run: computeServerGroupsLimits},
+	{name: "compute-server-volumes", run: computeServerVolumes},
 }
 
 func TestConformance(t *testing.T) {

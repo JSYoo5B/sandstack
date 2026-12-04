@@ -42,7 +42,7 @@ func (s *ServersSuite) TestShelveSnapshotsImageBackedServerAndUnshelveDeletesIma
 	s.Empty(shelved.TaskState)
 	s.Equal(before.Ports, shelved.Ports)
 	s.Equal(before.Networks, shelved.Networks)
-	s.Equal(app.DefaultAvailabilityZone, shelved.AvailabilityZone)
+	s.Empty(shelved.AvailabilityZone)
 	images := s.shelvedImages()
 	s.Require().Len(images, 1)
 	image := images[0]

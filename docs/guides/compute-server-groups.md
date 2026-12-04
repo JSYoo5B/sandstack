@@ -24,7 +24,10 @@ from microversion 2.15 and replaces `policies` with `policy` and `rules`
 at 2.64, so at v2.1 those policies and fields return `400`. Leave
 `CreateOpts.Policy` and `CreateOpts.Rules` empty. A missing name, a
 missing or empty `policies` array, more than one policy, an unknown policy,
-and any other field return `400`. See the [Nova server group schema].
+and any other field return `400`. An unknown policy names the array index
+and the allowed values, such as `Invalid input for field/attribute 0.
+Value: spread. 'spread' is not one of ['anti-affinity', 'affinity']`. See
+the [Nova server group schema] and [Nova schema errors].
 
 Each project can hold Nova's default quota of 10 server groups. Creating
 one more returns `403` with `Quota exceeded, too many server groups.` See
@@ -144,3 +147,4 @@ observed.
 [Nova scheduler failure]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/scheduler/manager.py#L542-L572
 [Nova build failure cleanup]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/manager.py#L2594-L2610
 [Nova default filters]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/conf/scheduler.py#L323-L333
+[Nova schema errors]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/api/validation/validators.py#L292-L301

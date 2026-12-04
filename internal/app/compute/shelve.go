@@ -48,6 +48,7 @@ func (s *Servers) Shelve(request ActionRequest, serverID string) error {
 	}
 	server.State = domain.StatusShelvedOffloaded
 	server.Placed = false
+	server.AvailabilityZone = ""
 	server.UpdatedAt = s.compute.now().UTC()
 	s.compute.recordAction(record, request, domain.ActionShelve)
 	return nil
@@ -102,6 +103,7 @@ func (s *Servers) Unshelve(request ActionRequest, serverID string) error {
 	}
 	server.State = domain.StatusActive
 	server.Placed = true
+	server.AvailabilityZone = DefaultAvailabilityZone
 	server.LaunchedAt = now
 	return nil
 }

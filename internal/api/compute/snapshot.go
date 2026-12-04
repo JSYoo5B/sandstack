@@ -34,6 +34,8 @@ func (h handler) createServerImage(w http.ResponseWriter, r *http.Request, scope
 	default:
 		w.Header().Set("Location", h.endpointURL(r, imageCatalogPath+"/images/"+url.PathEscape(imageID)))
 		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Content-Type", "text/html; charset=UTF-8")
+		w.Header().Set("Content-Length", "0")
 		w.WriteHeader(http.StatusAccepted)
 	}
 }

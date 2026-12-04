@@ -42,7 +42,7 @@ func (s *Service) DeleteMetadatum(projectID, serverID, key string) error {
 		return ErrServerMetadatumNotFound
 	}
 	if server.Locked {
-		return ErrServerLocked
+		return &LockedError{ServerID: record.server.ID}
 	}
 	if !slices.Contains(metadataWriteStates, server.Status()) {
 		return ErrServerMetadataState

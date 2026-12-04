@@ -348,7 +348,8 @@ server and updates the server timestamp each time it runs. Lock updates
 the timestamp when it locks the server. See the [Nova lock operations].
 
 A locked server rejects requests from the fixture project with `409`
-`conflictingRequest`. The lock applies to stop, start, reboot, pause,
+`conflictingRequest` and the message `Instance {server_id} is locked`.
+The lock applies to stop, start, reboot, pause,
 unpause, suspend, resume, metadata writes, and volume attachment and
 detachment. Nova checks the lock before the server state. Deleting a
 missing metadata item or detaching a volume that is not attached returns
@@ -386,7 +387,11 @@ The fixture server must be `ACTIVE`, `PAUSED`, `SHUTOFF`, or
 volume can have one attachment. The device can be `/dev/vdb` through
 `/dev/vdz`. Omitting it picks the first free device on the server. An
 unavailable volume, server reporting `ERROR`, or occupied device returns
-`409`. Server and volume IDs are scoped to the authenticated project.
+`409`. A volume that a server already attached returns `400` `Invalid
+volume: volume {volume_id} is already attached to instances: {server_id}`,
+because Nova finds its block device mapping before it asks Cinder. See the
+[Nova duplicate attachment check]. Server and volume IDs are scoped to the
+authenticated project.
 
 The fixture completes attachment immediately in either supported state and
 shows the corresponding `in-use` state in Cinder. A stopped server stays
@@ -617,3 +622,4 @@ The raw HTTP checks follow the [Compute list reference] and
 [Nova attachment state checks]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L5225-L5230
 [Nova attachment representation]: https://github.com/openstack/nova/blob/master/nova/api/openstack/compute/views/servers.py#L709-L727
 [Nova power action handlers]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/servers.py#L1536-L1575
+[Nova duplicate attachment check]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/api.py#L5129-L5175
