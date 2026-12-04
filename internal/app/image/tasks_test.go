@@ -21,7 +21,7 @@ func TestImportRecordsFinishedTaskForOwnerProject(t *testing.T) {
 		ContainerFormat: domain.ContainerFormatBare, DiskFormat: domain.DiskFormatQCOW2,
 	})
 	require.NoError(t, err)
-	require.NoError(t, service.Stage(seed.ProjectID, queued.ID, "bytes"))
+	require.NoError(t, service.Stage(seed.ProjectID, queued.ID, qcow2Data("bytes")))
 	request := map[string]any{"method": map[string]any{"name": "glance-direct", "uri": ""}}
 	before, err := service.ImageTasks(seed.ProjectID, queued.ID)
 	require.NoError(t, err)
@@ -60,7 +60,7 @@ func TestImageTasksExpireAfterTimeToLive(t *testing.T) {
 		Name: "import", ContainerFormat: domain.ContainerFormatBare, DiskFormat: domain.DiskFormatQCOW2,
 	})
 	require.NoError(t, err)
-	require.NoError(t, service.Stage(seed.ProjectID, queued.ID, "bytes"))
+	require.NoError(t, service.Stage(seed.ProjectID, queued.ID, qcow2Data("bytes")))
 	require.NoError(t, service.Import(seed.ProjectID, queued.ID, app.ImportCaller{}))
 
 	now = now.Add(app.TaskTimeToLive)

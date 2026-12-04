@@ -33,7 +33,7 @@ func TestGophercloudStagesAndImportsImageWithEscapedID(t *testing.T) {
 	baseline, err := images.Get(ctx, client, created.ID).Extract()
 	require.NoError(t, err)
 	escaped := strings.Replace(created.ID, "-", "%2D", 1)
-	payload := []byte{0, 0xff, 0x51, 0x46, 0x49, 0xfb, 0x10}
+	payload := qcow2Bytes(0, 0xff, 0x51, 0x46, 0x49, 0xfb, 0x10)
 	armDetailFailure := func() {
 		t.Helper()
 		status, _, body := request(t, instance, http.MethodPut,
@@ -71,6 +71,7 @@ func TestGophercloudStagesAndImportsImageWithEscapedID(t *testing.T) {
 	active := retryDetail()
 	want.Status, want.Checksum = images.ImageStatusActive, fmt.Sprintf("%x", md5.Sum(payload))
 	want.UpdatedAt = active.UpdatedAt
+	want.VirtualSize = qcow2VirtualSize
 	want.Properties = map[string]any{
 		"os_hash_algo": "sha512", "os_hash_value": fmt.Sprintf("%x", sha512.Sum512(payload)),
 		"os_glance_importing_to_stores": "", "os_glance_failed_import": "",
@@ -106,7 +107,7 @@ func TestGlanceStageAndImportRoutesDecodeIDOnce(t *testing.T) {
 			escaped := strings.Replace(created.ID, "-", "%2D", 1)
 			canonical, encoded := imagesPath+"/"+created.ID, imagesPath+"/"+escaped
 			method, mediaType := http.MethodPut, "application/octet-stream"
-			payload, code := "staged%2F-data", http.StatusNoContent
+			payload, code := qcow2Text("staged%2F-data"), http.StatusNoContent
 			if operation == "import" {
 				require.NoError(t, imagedata.Stage(ctx, client, created.ID, strings.NewReader(payload)).ExtractErr())
 				method, mediaType = http.MethodPost, "application/json"
@@ -163,13 +164,13 @@ func TestGlanceStageAndImportRoutesDecodeIDOnce(t *testing.T) {
 			assert.Equal(t, baseline.ID, current.ID)
 			assert.Equal(t, baseline.Name, current.Name)
 			assert.Equal(t, baseline.Owner, current.Owner)
-			assert.EqualValues(t, len("staged%2F-data"), current.SizeBytes)
+			assert.EqualValues(t, len(qcow2Text("staged%2F-data")), current.SizeBytes)
 			if operation == "stage" {
 				assert.Equal(t, images.ImageStatusUploading, current.Status)
 				assert.Empty(t, current.Checksum)
 			} else {
 				assert.Equal(t, images.ImageStatusActive, current.Status)
-				assert.Equal(t, fmt.Sprintf("%x", md5.Sum([]byte("staged%2F-data"))), current.Checksum)
+				assert.Equal(t, fmt.Sprintf("%x", md5.Sum([]byte(qcow2Text("staged%2F-data")))), current.Checksum)
 			}
 		})
 	}
@@ -187,7 +188,7 @@ func TestGlanceEscapedStageAndImportPreserveVisibleForeignPermissions(t *testing
 	escaped := strings.Replace(created.ID, "-", "%2D", 1)
 	err = imagedata.Stage(ctx, clients[1], escaped, strings.NewReader("denied")).ExtractErr()
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusForbidden), "%v", err)
-	require.NoError(t, imagedata.Stage(ctx, clients[0], created.ID, strings.NewReader("owned bytes")).ExtractErr())
+	require.NoError(t, imagedata.Stage(ctx, clients[0], created.ID, strings.NewReader(qcow2Text("owned bytes"))).ExtractErr())
 	baseline, err := images.Get(ctx, clients[0], created.ID).Extract()
 	require.NoError(t, err)
 	err = imageimport.Create(ctx, clients[1], escaped, imageimport.CreateOpts{

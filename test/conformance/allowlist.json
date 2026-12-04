@@ -117,5 +117,31 @@
     "field": "response.body.volume-summary.total_*",
     "kind": "value",
     "reason": "Project contents: the summary counts volumes the scenario did not create, such as the SandStack fixture volume or resources other clients keep in the reference project"
+  },
+  {
+    "scenario": "image-*",
+    "exchange": "GET image /",
+    "field": "response.body.versions*",
+    "reason": "Deployment option and unimplemented APIs: DevStack sets image_cache_dir, so Glance also lists the administrator cache API versions v2.14, v2.16, and v2.18 with v2.18 CURRENT; SandStack serves no cache API and no v2.17 location API, which needs a service role or the http store, so it lists v2.15 CURRENT, v2.9, and v2.7 to v2.0"
+  },
+  {
+    "scenario": "image-discovery",
+    "exchange": "GET image /v2/info/import",
+    "field": "response.body.import-methods.value[*",
+    "kind": "missing-field",
+    "reason": "Deployment option: DevStack enables the web-download and copy-image import methods; SandStack enables glance-direct only"
+  },
+  {
+    "scenario": "image-discovery",
+    "exchange": "GET image /v2/info/usage",
+    "field": "response.body.usage.*",
+    "kind": "missing-field",
+    "reason": "Deployment option: DevStack sets use_keystone_limits, so Glance reports unified-limit usage; SandStack has no limits and returns the empty usage Glance returns without them"
+  },
+  {
+    "scenario": "image-discovery",
+    "exchange": "GET image /v2/schemas/image*",
+    "field": "*_format.enum*",
+    "reason": "Deployment option: SandStack's image_format configuration accepts only the bare container and qcow2 disk formats; DevStack keeps the Glance defaults"
   }
 ]

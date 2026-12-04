@@ -45,7 +45,7 @@ func parseImagePropertyPatch(op, path string, raw json.RawMessage) (app.ImageUpd
 	if strings.HasPrefix(name, "_") || imageImplementationProperties[name] {
 		return app.ImageUpdate{}, errImagePatch
 	}
-	if _, core := imageSchema.Properties[name]; core || name == "locations" || name == "stores" {
+	if imageCoreProperties[name] {
 		return app.ImageUpdate{}, errImagePatch
 	}
 	change := &app.PropertyChange{Name: name}

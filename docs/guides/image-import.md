@@ -56,6 +56,14 @@ completes it before the response, as it does for an upload, so the next
 `imagedata.Download`. See the [Glance import controller] and the [Glance
 import flow].
 
+The import inspects the staged data as an
+[upload](image-data.md#upload-a-queued-image-file) does. When the data
+fails inspection, the response is still `202`, and the image stays
+`importing` with the staged size, a `null` checksum, and empty
+`os_glance_*` properties. Its [task](image-tasks.md) reports `failure`
+with the message `Task failed due to Internal Error`, as observed on
+DevStack.
+
 The imported image records the following values.
 
 | Field | Value |
@@ -106,28 +114,40 @@ import body validation].
 
 SandStack enables only `glance-direct`. The `web-download`, `copy-image`,
 and `glance-download` methods return the unknown-method `400`, as Glance
-does when they are absent from `enabled_import_methods`. The import
-detail endpoint `/v2/info/import/detail`, import plugins, multiple
-stores, and the `os_glance_import_task` lock are not implemented. Each
-successful import records a task; see [Glance tasks](image-tasks.md).
+does when they are absent from `enabled_import_methods`. The
+administrator import detail endpoint `/v2/info/import/detail` returns
+`403` to project members, as in Glance. Import plugins, multiple stores,
+and the `os_glance_import_task` lock are not implemented. Each import
+records a task; see [Glance tasks](image-tasks.md).
 Errors use the [error format](image.md#error-responses). See the [Glance import methods option] and [Glance
 import routes].
 
 ## API version
 
-Glance advertises interoperable import from Image API v2.6. The SandStack
-version document still lists only `v2.0` as `CURRENT`, because a v2.6
-document would also claim the earlier v2 releases, and Glance's v2 router
-serves resources such as metadata definitions that SandStack does not
-implement. The import routes work without a matching version.
-Gophercloud does not negotiate the Image API version, but a client that
-gates import on v2.6 discovery does not find import here. A DevStack
-reference run of the same Glance commit, with an image cache directory
-and without multiple stores, lists `v2.18` as `CURRENT` and `v2.17` to
-`v2.14`, `v2.9`, and `v2.7` to `v2.0` as `SUPPORTED`. That difference in
-the version document is expected. See the [Glance
-versions document], the [Glance version history], and the [Glance v2
-router].
+The unversioned `/image/` document lists `v2.15` as `CURRENT` and `v2.9`
+and `v2.7` to `v2.0` as `SUPPORTED`. These are the versions whose
+member-usable additions SandStack serves:
+
+| Version | Addition |
+| --- | --- |
+| `v2.1` to `v2.5` | Members, the gone Tasks API, deactivation, and community visibility |
+| `v2.6` | Interoperable import and `/v2/info/import` |
+| `v2.7` | Hidden images and multihash values |
+| `v2.9` | Import without multiple stores |
+| `v2.15` | `/v2/info/usage`, and the administrator stores detail, which returns `404` without multiple stores |
+
+Glance lists `v2.8` and `v2.10` to `v2.13` only with multiple stores.
+`v2.14`, `v2.16`, and `v2.18` add the administrator image cache API and
+appear only with an image cache directory. `v2.17` adds the location API,
+whose reads need a service role and whose writes need the `http` store.
+SandStack implements neither, so it stops at `v2.15`. Metadata
+definitions, which Glance's router also serves, are not implemented.
+
+A DevStack reference run of the same Glance commit, with an image cache
+directory and without multiple stores, lists `v2.18` as `CURRENT` and
+`v2.17` to `v2.14`, `v2.9`, and `v2.7` to `v2.0` as `SUPPORTED`. The
+conformance allow-list records that difference. See the [Glance versions
+document], the [Glance version history], and the [Glance v2 router].
 
 ## Baseline
 
@@ -150,9 +170,12 @@ verify that staging and import leave a pending metadata outage untouched.
 Raw HTTP tests cover both encoded routes, single decoding, authentication,
 project scope, foreign private images, and owner-only mutations of visible
 community images. Rejected import requests preserve staged state, and
-errors retain literal method and URI values. These checks run against
-SandStack using the recorded source baseline; no reference OpenStack
-deployment was run for this scenario.
+errors retain literal method and URI values. Application and HTTP tests
+import mismatched data and check the `202`, the `importing` image, and
+the failed task. The `image-data` and `image-discovery` conformance
+scenarios ran against the DevStack reference described in the [image
+verification](image.md#verification). Its other enabled import methods,
+`web-download` and `copy-image`, are an allowed difference.
 
 [Glance import discovery]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/discovery.py#L47-L57
 [Glance create serializer]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1829-L1843
@@ -167,6 +190,6 @@ deployment was run for this scenario.
 [Glance import body validation]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1696-L1727
 [Glance import methods option]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/config.py#L569-L578
 [Glance import routes]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/router.py#L438-L445
-[Glance versions document]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/versions.py#L114
+[Glance versions document]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/versions.py#L79-L128
 [Glance v2 router]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/router.py#L243-L250
 [Glance version history]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/api-ref/source/versions/index.rst

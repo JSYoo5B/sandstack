@@ -88,7 +88,7 @@ func (h handler) listImageTasks(w http.ResponseWriter, r *http.Request, projectI
 }
 
 func newImageTaskBody(task domain.ImportTask) imageTaskBody {
-	return imageTaskBody{
+	body := imageTaskBody{
 		ID:        task.ID,
 		Type:      domain.TaskTypeImageImport,
 		Status:    task.Status,
@@ -104,8 +104,13 @@ func newImageTaskBody(task domain.ImportTask) imageTaskBody {
 			ImportReq: task.Request,
 			Backend:   []*string{nil},
 		},
-		Result: map[string]string{"image_id": task.ImageID},
 	}
+	if task.Status == domain.TaskStatusFailure {
+		body.Message = &task.Message
+	} else {
+		body.Result = map[string]string{"image_id": task.ImageID}
+	}
+	return body
 }
 
 func formatTaskTime(value time.Time) string {

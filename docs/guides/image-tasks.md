@@ -79,6 +79,11 @@ After a successful `glance-direct` import, the array holds one task:
 stores. See the [Glance import task input], [Glance task factory], [Glance
 task result], and [Glance task format].
 
+An import whose staged data fails [format
+inspection](image-data.md#upload-a-queued-image-file) records a task with
+`status` `failure`, `message` `Task failed due to Internal Error`, and
+`result` `null`. The other fields are the same.
+
 Glance runs the import asynchronously, so its task moves through
 `pending` and `processing` first. SandStack completes the import before
 the `202`, as described in the import guide, so the task is already
@@ -102,8 +107,8 @@ Error explanations, in the [error format](image.md#error-responses):
 
 ## Omissions
 
-SandStack records only successful `glance-direct` imports. Failed imports,
-`location_import` tasks, and administrator visibility of other projects'
+SandStack records `glance-direct` imports that succeed or fail format
+inspection. Other failures, `location_import` tasks, and administrator visibility of other projects'
 tasks are not implemented. Expired tasks are hidden rather than
 soft-deleted, so they never appear with `deleted: true`.
 
@@ -116,7 +121,9 @@ when tasks were implemented, with the default configuration and policies and
 
 ## Verification
 
-Run `go test ./...`. Application tests check the recorded task, its
+Run `go test ./...`. Application and HTTP tests check the failed task of
+a mismatched import. The `image-data` conformance scenario reads that task
+from DevStack. Application tests check the recorded task, its
 project scope, its expiry at 48 hours, and the visibility errors. The
 Gophercloud test receives `410` from `tasks.Create`, `tasks.Get`, and
 `tasks.List`, imports a staged image, and reads its task. Raw HTTP tests

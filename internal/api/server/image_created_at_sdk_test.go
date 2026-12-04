@@ -30,7 +30,7 @@ func TestGophercloudSelectsCreatedImageRangeThenBootsSelectedImage(t *testing.T)
 			images.ReplaceImageTags{NewTags: []string{"created-poll"}},
 		}).Extract()
 		require.NoError(t, err)
-		require.NoError(t, imagedata.Upload(t.Context(), client, created.ID, strings.NewReader(name+" bytes")).ExtractErr())
+		require.NoError(t, imagedata.Upload(t.Context(), client, created.ID, strings.NewReader(qcow2Text(name+" bytes"))).ExtractErr())
 		current, err := images.Get(t.Context(), client, created.ID).Extract()
 		require.NoError(t, err)
 		require.Equal(t, images.ImageStatusActive, current.Status)

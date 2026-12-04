@@ -2,52 +2,59 @@ package image
 
 import (
 	"errors"
+	"fmt"
+	"math"
+	"regexp"
 	"strconv"
-	"strings"
 )
 
-// parseByteRange returns inclusive bounds within a nonempty representation.
-func parseByteRange(value string, size int) (start, end int, ok bool) {
-	const spaces = " \t"
-	unit, spec, ok := strings.Cut(value, "=")
-	if size == 0 || !ok || !strings.EqualFold(strings.Trim(unit, spaces), "bytes") {
-		return 0, 0, false
+var (
+	byteRangePattern = regexp.MustCompile(`(?i)^bytes *= *(\d*) *- *(\d*)`)
+
+	errInvalidRangeHeader = errors.New("Invalid Range header.")
+)
+
+// parseByteRange returns inclusive bounds as Glance derives them from a WebOb byte range.
+func parseByteRange(value string, size int) (start, end int, err error) {
+	match := byteRangePattern.FindStringSubmatch(value)
+	if match == nil || (match[1] == "" && match[2] == "") {
+		return 0, 0, errInvalidRangeHeader
 	}
-	first, last, ok := strings.Cut(spec, "-")
-	if !ok {
-		return 0, 0, false
-	}
-	first = strings.Trim(first, spaces)
-	last = strings.Trim(last, spaces)
+	first, last := match[1], match[2]
 	if first == "" {
-		suffix, ok := boundedRangeNumber(last, size)
-		if !ok || suffix == 0 {
-			return 0, 0, false
+		if size == 0 {
+			return 0, 0, startPositionError(size)
 		}
-		return size - suffix, size - 1, true
+		suffix := boundedRangeNumber(last)
+		if suffix > 0 && suffix < size {
+			start = size - suffix
+		}
+		return start, size - 1, nil
 	}
-	start, ok = boundedRangeNumber(first, size)
-	if !ok || start == size {
-		return 0, 0, false
+	start = boundedRangeNumber(first)
+	end = size - 1
+	if last != "" {
+		stop := boundedRangeNumber(last)
+		if start > stop {
+			return 0, 0, errInvalidRangeHeader
+		}
+		end = min(stop, size-1)
 	}
-	if last == "" {
-		return start, size - 1, true
+	if start >= size {
+		return 0, 0, startPositionError(size)
 	}
-	end, ok = boundedRangeNumber(last, size-1)
-	if !ok || end < start {
-		return 0, 0, false
-	}
-	return start, end, true
+	return start, end, nil
 }
 
-// Clamp valid decimals to the relevant limit before converting to int.
-func boundedRangeNumber(text string, limit int) (int, bool) {
-	if text == "" || strings.Trim(text, "0123456789") != "" {
-		return 0, false
+func startPositionError(size int) error {
+	return fmt.Errorf("Invalid start position in Range header. "+
+		"Start position MUST be in the inclusive range [0, %d].", size-1)
+}
+
+func boundedRangeNumber(text string) int {
+	n, err := strconv.ParseUint(text, 10, 63)
+	if err != nil {
+		return math.MaxInt64
 	}
-	n, err := strconv.ParseUint(text, 10, 64)
-	if errors.Is(err, strconv.ErrRange) {
-		return limit, true
-	}
-	return int(min(n, uint64(limit))), err == nil
+	return int(n)
 }

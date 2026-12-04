@@ -53,24 +53,24 @@ func TestGophercloudFiltersKnownImageSizesWithoutConsumingMetadataFailure(t *tes
 		opts   images.ListOpts
 		want   []images.Image
 	}{
-		{"inclusive range includes staged", f.owner, images.ListOpts{SizeMin: 3, SizeMax: 5}, []images.Image{f.short, f.staged}},
-		{"maximum includes empty upload", f.owner, images.ListOpts{SizeMax: 3}, []images.Image{f.empty, f.short}},
-		{"minimum", f.owner, images.ListOpts{SizeMin: 5}, []images.Image{f.staged, f.long}},
-		{"negative minimum allowed", f.owner, images.ListOpts{SizeMin: -1, SizeMax: 3}, []images.Image{f.empty, f.short}},
+		{"inclusive range includes staged", f.owner, images.ListOpts{SizeMin: 515, SizeMax: 517}, []images.Image{f.short, f.staged}},
+		{"maximum includes empty upload", f.owner, images.ListOpts{SizeMax: 515}, []images.Image{f.empty, f.short}},
+		{"minimum", f.owner, images.ListOpts{SizeMin: 517}, []images.Image{f.staged, f.long}},
+		{"negative minimum allowed", f.owner, images.ListOpts{SizeMin: -1, SizeMax: 515}, []images.Image{f.empty, f.short}},
 		{"negative maximum", f.owner, images.ListOpts{SizeMax: -1}, []images.Image{}},
-		{"reversed bounds", f.owner, images.ListOpts{SizeMin: 7, SizeMax: 3}, []images.Image{}},
+		{"reversed bounds", f.owner, images.ListOpts{SizeMin: 519, SizeMax: 515}, []images.Image{}},
 		{
 			"other selectors across pages", f.owner, images.ListOpts{
-				SizeMin: 3, SizeMax: 7, ContainerFormat: "bare", DiskFormat: "qcow2", Limit: 1,
+				SizeMin: 515, SizeMax: 519, ContainerFormat: "bare", DiskFormat: "qcow2", Limit: 1,
 			}, []images.Image{f.short, f.staged, f.long},
 		},
 		{
-			"foreign shared empty visible", f.consumer, images.ListOpts{SizeMax: 1},
+			"foreign shared empty visible", f.consumer, images.ListOpts{SizeMax: 513},
 			[]images.Image{f.empty},
 		},
 		{
 			"community explicitly visible", f.consumer,
-			images.ListOpts{SizeMin: 1, SizeMax: 7, Visibility: images.ImageVisibility("all")},
+			images.ListOpts{SizeMin: 513, SizeMax: 519, Visibility: images.ImageVisibility("all")},
 			[]images.Image{f.long},
 		},
 	} {
@@ -92,13 +92,13 @@ func TestGophercloudFiltersKnownImageSizesWithoutConsumingMetadataFailure(t *tes
 	recovered, err := images.Get(t.Context(), f.owner, f.short.ID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, &f.short, recovered)
-	require.NoError(t, imagedata.Upload(t.Context(), f.owner, f.unknown.ID, strings.NewReader("xx")).ExtractErr())
+	require.NoError(t, imagedata.Upload(t.Context(), f.owner, f.unknown.ID, strings.NewReader(qcow2Text("xx"))).ExtractErr())
 	known, err := images.Get(t.Context(), f.owner, f.unknown.ID).Extract()
 	require.NoError(t, err)
-	assert.Equal(t, int64(2), known.SizeBytes)
+	assert.Equal(t, int64(514), known.SizeBytes)
 	assert.NotEmpty(t, known.Checksum)
 	pages, err := images.List(f.owner, imageSizeListOpts{images.ListOpts{
-		SizeMin: 1, SizeMax: 2, Owner: f.short.Owner, Tags: f.short.Tags,
+		SizeMin: 513, SizeMax: 514, Owner: f.short.Owner, Tags: f.short.Tags,
 	}}).AllPages(t.Context())
 	require.NoError(t, err)
 	listed, err := images.ExtractImages(pages)
@@ -113,7 +113,7 @@ func TestGophercloudFiltersKnownImageSizesWithoutConsumingMetadataFailure(t *tes
 
 // https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L574-L578
 // https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1855-L1871
-func TestGlanceSizeFiltersDistinguishZeroFromUnknownAndUseLastBounds(t *testing.T) {
+func TestGlanceSizeFiltersDistinguishKnownFromUnknownAndUseLastBounds(t *testing.T) {
 	f := createImageSizeFixtures(t)
 	type imagePage struct {
 		Images []images.Image `json:"images"`
@@ -140,13 +140,13 @@ func TestGlanceSizeFiltersDistinguishZeroFromUnknownAndUseLastBounds(t *testing.
 		token string
 		want  []images.Image
 	}{
-		{"known zero", url.Values{"size_min": {"0"}, "size_max": {"0"}}, f.primaryToken, []images.Image{f.empty}},
+		{"known minimum", url.Values{"size_min": {"512"}, "size_max": {"512"}}, f.primaryToken, []images.Image{f.empty}},
 		{"negative min excludes unknown", url.Values{"size_min": {"-1"}}, f.primaryToken, known},
 		{"negative max", url.Values{"size_max": {"-1"}}, f.primaryToken, []images.Image{}},
-		{"reversed bounds", url.Values{"size_min": {"7"}, "size_max": {"3"}}, f.primaryToken, []images.Image{}},
-		{"secondary shared known zero", url.Values{"size_max": {"0"}}, f.secondaryToken, []images.Image{f.empty}},
+		{"reversed bounds", url.Values{"size_min": {"519"}, "size_max": {"515"}}, f.primaryToken, []images.Image{}},
+		{"secondary shared known minimum", url.Values{"size_max": {"512"}}, f.secondaryToken, []images.Image{f.empty}},
 		{
-			"secondary explicit community", url.Values{"size_min": {"1"}, "size_max": {"7"}, "visibility": {"all"}},
+			"secondary explicit community", url.Values{"size_min": {"513"}, "size_max": {"519"}, "visibility": {"all"}},
 			f.secondaryToken, []images.Image{f.long},
 		},
 	} {
@@ -157,22 +157,22 @@ func TestGlanceSizeFiltersDistinguishZeroFromUnknownAndUseLastBounds(t *testing.
 			assert.ElementsMatch(t, test.want, page.Images)
 		})
 	}
-	for _, literal := range []string{"3", "+003", " \t3\n", "0_3", "٣"} {
+	for _, literal := range []string{"515", "+0515", " \t515\n", "5_15", "٥١٥"} {
 		page := read(t, f.primaryToken, url.Values{
-			"size_min": {literal}, "size_max": {"3"}, "owner": {f.short.Owner}, "tag": f.short.Tags,
+			"size_min": {literal}, "size_max": {"515"}, "owner": {f.short.Owner}, "tag": f.short.Tags,
 		})
 		assert.Equal(t, []images.Image{f.short}, page.Images)
 	}
 	for _, field := range []string{"size_min", "size_max"} {
 		for _, invalid := range []string{"", "abc", "3.0", "0x3", "eq:3"} {
-			query := url.Values{field: {invalid, "3"}, "tag": f.short.Tags, "owner": {f.short.Owner}}
+			query := url.Values{field: {invalid, "515"}, "tag": f.short.Tags, "owner": {f.short.Owner}}
 			page := read(t, f.primaryToken, query)
 			want := []images.Image{f.short, f.long, f.staged}
 			if field == "size_max" {
 				want = []images.Image{f.empty, f.short}
 			}
 			assert.ElementsMatch(t, want, page.Images)
-			for _, values := range [][]string{{invalid}, {"3", invalid}} {
+			for _, values := range [][]string{{invalid}, {"515", invalid}} {
 				status, _, body := request(t, f.instance, http.MethodGet,
 					imagesPath+"?"+url.Values{field: values}.Encode(), "", map[string]string{"X-Auth-Token": f.primaryToken})
 				require.Equal(t, http.StatusBadRequest, status, "%s", body)
@@ -181,14 +181,14 @@ func TestGlanceSizeFiltersDistinguishZeroFromUnknownAndUseLastBounds(t *testing.
 		}
 	}
 	query := url.Values{
-		"size_min": {"abc", "+003"}, "size_max": {"", " 0_7 "},
+		"size_min": {"abc", "+0515"}, "size_max": {"", " 5_19 "},
 		"owner": {f.short.Owner}, "container_format": {"bare"}, "disk_format": {"qcow2"},
 		"tag": f.short.Tags, "limit": {"1"},
 	}
 	canonical, err := url.ParseQuery(query.Encode())
 	require.NoError(t, err)
-	canonical.Set("size_min", "+003")
-	canonical.Set("size_max", " 0_7 ")
+	canonical.Set("size_min", "+0515")
+	canonical.Set("size_max", " 5_19 ")
 	checkLink := func(href, path string, expected url.Values) *url.URL {
 		t.Helper()
 		parsed, err := url.Parse(href)
@@ -224,7 +224,7 @@ func TestGlanceSizeFiltersDistinguishZeroFromUnknownAndUseLastBounds(t *testing.
 		size         string
 		checksumNull bool
 	}{
-		{f.short, "3", false}, {f.empty, "0", false}, {f.staged, "5", true}, {f.unknown, "null", true},
+		{f.short, "515", false}, {f.empty, "512", false}, {f.staged, "517", true}, {f.unknown, "null", true},
 	} {
 		status, headers, body := request(t, f.instance, http.MethodGet, imagesPath+"/"+projection.image.ID, "",
 			map[string]string{"X-Auth-Token": f.primaryToken})
@@ -282,12 +282,12 @@ func createImageSizeFixtures(t *testing.T) imageSizeFixtures {
 		client   *gophercloud.ServiceClient
 		id, data string
 	}{
-		{f.owner, f.short.ID, "abc"}, {f.owner, f.long.ID, "1234567"},
-		{f.owner, f.empty.ID, ""}, {f.consumer, f.foreign.ID, "xyz"},
+		{f.owner, f.short.ID, qcow2Text("abc")}, {f.owner, f.long.ID, qcow2Text("1234567")},
+		{f.owner, f.empty.ID, qcow2Text("")}, {f.consumer, f.foreign.ID, qcow2Text("xyz")},
 	} {
 		require.NoError(t, imagedata.Upload(t.Context(), upload.client, upload.id, strings.NewReader(upload.data)).ExtractErr())
 	}
-	require.NoError(t, imagedata.Stage(t.Context(), f.owner, f.staged.ID, strings.NewReader("stage")).ExtractErr())
+	require.NoError(t, imagedata.Stage(t.Context(), f.owner, f.staged.ID, strings.NewReader(qcow2Text("stage"))).ExtractErr())
 	_, err := members.Create(t.Context(), f.owner, f.empty.ID, f.foreign.Owner).Extract()
 	require.NoError(t, err)
 	_, err = members.Update(t.Context(), f.consumer, f.empty.ID, f.foreign.Owner, members.UpdateOpts{Status: "accepted"}).Extract()
@@ -303,9 +303,9 @@ func createImageSizeFixtures(t *testing.T) imageSizeFixtures {
 		require.NoError(t, err)
 		*item.image = *image
 	}
-	assert.Equal(t, int64(0), f.empty.SizeBytes)
+	assert.Equal(t, int64(512), f.empty.SizeBytes)
 	assert.NotEmpty(t, f.empty.Checksum)
-	assert.Equal(t, int64(5), f.staged.SizeBytes)
+	assert.Equal(t, int64(517), f.staged.SizeBytes)
 	assert.Empty(t, f.staged.Checksum)
 	assert.Equal(t, images.ImageStatusUploading, f.staged.Status)
 	assert.Equal(t, images.ImageStatusQueued, f.unknown.Status)

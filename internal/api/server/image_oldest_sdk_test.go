@@ -37,7 +37,7 @@ func TestGophercloudDeletesOldestOwnedQueuedUnprotectedImage(t *testing.T) {
 	require.False(t, oldest.CreatedAt.Before(visibleForeign.CreatedAt))
 	require.False(t, oldest.CreatedAt.Before(protected.CreatedAt))
 	require.False(t, remaining.CreatedAt.Before(oldest.CreatedAt))
-	require.NoError(t, imagedata.Upload(t.Context(), client, active.ID, strings.NewReader("active data")).ExtractErr())
+	require.NoError(t, imagedata.Upload(t.Context(), client, active.ID, strings.NewReader(qcow2Text("active data"))).ExtractErr())
 	activeView, err := images.Get(t.Context(), client, active.ID).Extract()
 	require.NoError(t, err)
 	unprotected := false

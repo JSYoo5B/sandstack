@@ -5,10 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"mime"
 	"net/http"
 	"slices"
-	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/image"
 )
@@ -36,14 +34,7 @@ func (h handler) showImportInfo(w http.ResponseWriter, _ *http.Request, _ string
 }
 
 func (h handler) stageImage(w http.ResponseWriter, r *http.Request, projectID string) {
-	contentType := r.Header.Values("Content-Type")
-	if len(contentType) == 0 {
-		writeError(w, r, "Invalid content type None", http.StatusUnsupportedMediaType)
-		return
-	}
-	mediaType, _, err := mime.ParseMediaType(contentType[0])
-	if err != nil || mediaType != "application/octet-stream" {
-		writeError(w, r, "Invalid content type "+mediaTypeOf(contentType[0]), http.StatusUnsupportedMediaType)
+	if !acceptsImageData(w, r) {
 		return
 	}
 	imageID := pathParam(r, "imageID")
@@ -70,11 +61,6 @@ func (h handler) stageImage(w http.ResponseWriter, r *http.Request, projectID st
 		return
 	}
 	writeNoContent(w)
-}
-
-func mediaTypeOf(contentType string) string {
-	mediaType, _, _ := strings.Cut(contentType, ";")
-	return strings.ToLower(strings.TrimSpace(mediaType))
 }
 
 func writeStageTooLarge(w http.ResponseWriter, r *http.Request) {

@@ -39,7 +39,7 @@ func TestGophercloudCreatesBootableCinderVolumeFromGlanceImage(t *testing.T) {
 
 	_, err = volumes.Create(ctx, storage, volumes.CreateOpts{Size: 2, ImageID: queued.ID}, nil).Extract()
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusBadRequest), "queued source: %v", err)
-	payload := []byte{0x51, 0x46, 0x49, 0xfb, 0x00, 0xff}
+	payload := qcow2Bytes(0x51, 0x46, 0x49, 0xfb, 0x00, 0xff)
 	require.NoError(t, imagedata.Upload(ctx, imageClient, queued.ID, bytes.NewReader(payload)).ExtractErr())
 	source, err := images.Get(ctx, imageClient, queued.ID).Extract()
 	require.NoError(t, err)

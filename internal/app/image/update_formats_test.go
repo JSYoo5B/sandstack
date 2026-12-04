@@ -22,9 +22,9 @@ func TestImageFormatStateChecksPreserveAllMetadataAndPendingFailures(t *testing.
 			}
 			service := app.New(seed, time.Now, "", nil)
 			if state == "uploading" {
-				require.NoError(t, service.Stage(seed.ProjectID, seed.ID, "staged bytes"))
+				require.NoError(t, service.Stage(seed.ProjectID, seed.ID, qcow2Data("staged bytes")))
 			} else {
-				require.NoError(t, service.Upload(seed.ProjectID, seed.ID, "image bytes"))
+				require.NoError(t, service.Upload(seed.ProjectID, seed.ID, qcow2Data("image bytes")))
 				if state == "deactivated" {
 					require.NoError(t, service.SetDeactivated(seed.ID, true))
 				}
@@ -77,7 +77,7 @@ func TestQueuedImageFormatsCanBeSetAndClearedBeforeUpload(t *testing.T) {
 	assert.ErrorIs(t, service.CheckUpload(seed.ProjectID, seed.ID), app.ErrImageUploadFormats)
 	_, err = service.Update(seed.ProjectID, seed.ID, app.ImageUpdate{DiskFormat: &qcow2})
 	require.NoError(t, err)
-	require.NoError(t, service.Upload(seed.ProjectID, seed.ID, "payload"))
+	require.NoError(t, service.Upload(seed.ProjectID, seed.ID, qcow2Data("payload")))
 	active, err := service.Get(seed.ProjectID, seed.ID)
 	require.NoError(t, err)
 	assert.Equal(t, "active", active.Status())

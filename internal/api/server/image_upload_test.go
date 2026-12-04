@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -33,7 +34,7 @@ func TestGophercloudUploadsAndDownloadsGlanceImage(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, images.ImageStatusQueued, created.Status)
 	require.Equal(t, map[string]any{"os_hash_algo": nil, "os_hash_value": nil}, created.Properties)
-	payload := []byte{0x51, 0x46, 0x49, 0xfb, 0, 0xff, 0x10, 0x80, 0x7f}
+	payload := qcow2Bytes(0x51, 0x46, 0x49, 0xfb, 0, 0xff, 0x10, 0x80, 0x7f)
 	checksum := fmt.Sprintf("%x", md5.Sum(payload))
 
 	stream := io.LimitReader(bytes.NewReader(payload), int64(len(payload)))
@@ -48,6 +49,7 @@ func TestGophercloudUploadsAndDownloadsGlanceImage(t *testing.T) {
 	assert.Equal(t, images.ImageStatusActive, active.Status)
 	assert.Equal(t, checksum, active.Checksum)
 	assert.EqualValues(t, len(payload), active.SizeBytes)
+	assert.EqualValues(t, qcow2VirtualSize, active.VirtualSize)
 	assert.Equal(t, imageHashProperties(payload), active.Properties)
 	pages, err := images.List(client, images.ListOpts{Name: created.Name, Status: images.ImageStatusActive}).AllPages(ctx)
 	require.NoError(t, err)
@@ -69,7 +71,7 @@ func TestGophercloudUploadsAndDownloadsGlanceImage(t *testing.T) {
 		"X-Auth-Token": provider.Token(), "Range": "bytes=3-6",
 	})
 	require.Equal(t, http.StatusPartialContent, status, "%s", body)
-	assert.Equal(t, "bytes 3-6/9", headers.Get("Content-Range"))
+	assert.Equal(t, "bytes 3-6/"+strconv.Itoa(len(payload)), headers.Get("Content-Range"))
 	assert.Equal(t, "4", headers.Get("Content-Length"))
 	assert.Equal(t, checksum, headers.Get("Content-MD5"))
 	assert.Equal(t, payload[3:7], body)
@@ -146,33 +148,46 @@ func TestGlanceImageUploadWire(t *testing.T) {
 		assert.Equal(t, &expected, detail)
 	}
 
+	// https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/location.py#L597-L697
 	status, body = send(path, binary, provider.Token(), "")
-	require.Equal(t, http.StatusNoContent, status, "%s", body)
-	assert.Empty(t, body)
-	status, body = send(path, binary, provider.Token(), "second upload")
-	assert.Equal(t, http.StatusConflict, status, "%s", body)
-	active, err := images.Get(t.Context(), client, prepared.ID).Extract()
-	require.NoError(t, err)
-	assert.Equal(t, images.ImageStatusActive, active.Status)
-	assert.Zero(t, active.SizeBytes)
+	require.Equal(t, http.StatusUnsupportedMediaType, status, "%s", body)
+	assert.Equal(t, "Image disk_format qcow2 does not match stream data raw",
+		glanceUnsupportedMediaDetail(t, binary, body))
 	const emptyChecksum = "d41d8cd98f00b204e9800998ecf8427e"
-	assert.Equal(t, emptyChecksum, active.Checksum)
-	assert.Equal(t, imageHashProperties(nil), active.Properties)
 	status, _, detail := request(t, instance, http.MethodGet, imagesPath+"/"+prepared.ID, "", map[string]string{
 		"X-Auth-Token": provider.Token(),
 	})
 	require.Equal(t, http.StatusOK, status, "%s", detail)
 	var fields map[string]json.RawMessage
 	require.NoError(t, json.Unmarshal(detail, &fields))
+	assert.JSONEq(t, `"queued"`, string(fields["status"]))
+	assert.JSONEq(t, "null", string(fields["size"]))
+	assert.JSONEq(t, "null", string(fields["virtual_size"]))
+	assert.JSONEq(t, `"`+emptyChecksum+`"`, string(fields["checksum"]))
 	assert.JSONEq(t, `"sha512"`, string(fields["os_hash_algo"]))
 	assert.JSONEq(t, fmt.Sprintf("%q", fmt.Sprintf("%x", sha512.Sum512(nil))), string(fields["os_hash_value"]))
+
+	payload := qcow2Text("")
+	status, body = send(path, binary, provider.Token(), payload)
+	require.Equal(t, http.StatusNoContent, status, "%s", body)
+	assert.Empty(t, body)
+	status, body = send(path, binary, provider.Token(), qcow2Text("second upload"))
+	assert.Equal(t, http.StatusConflict, status, "%s", body)
+	active, err := images.Get(t.Context(), client, prepared.ID).Extract()
+	require.NoError(t, err)
+	assert.Equal(t, images.ImageStatusActive, active.Status)
+	assert.EqualValues(t, len(payload), active.SizeBytes)
+	assert.EqualValues(t, qcow2VirtualSize, active.VirtualSize)
+	checksum := fmt.Sprintf("%x", md5.Sum([]byte(payload)))
+	assert.Equal(t, checksum, active.Checksum)
+	assert.Equal(t, imageHashProperties([]byte(payload)), active.Properties)
 	status, headers, body := request(t, instance, http.MethodGet, path, "", map[string]string{
 		"X-Auth-Token": provider.Token(),
 	})
 	require.Equal(t, http.StatusOK, status, "%s", body)
-	assert.Equal(t, "0", headers.Get("Content-Length"))
-	assert.Equal(t, emptyChecksum, headers.Get("Content-MD5"))
-	assert.Empty(t, body)
+	assert.Equal(t, strconv.Itoa(len(payload)), headers.Get("Content-Length"))
+	assert.Equal(t, checksum, headers.Get("Content-MD5"))
+	assert.Equal(t, payload, string(body))
 
 	status, _, body = request(t, instance, http.MethodPost, "/_sandstack/reset", "", map[string]string{
 		"X-SandStack-Admin-Token": adminToken,

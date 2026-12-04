@@ -31,6 +31,7 @@ type Image struct {
 	Deactivated     bool
 	Queued          bool
 	Staged          bool
+	Importing       bool
 	Protected       bool
 	Hidden          bool
 	ContainerFormat string
@@ -41,12 +42,15 @@ type Image struct {
 }
 
 func (i Image) HasKnownSize() bool {
-	return i.Checksum != "" || i.Staged
+	return !i.Queued
 }
 
 func (i Image) Status() string {
 	if i.Staged {
 		return "uploading"
+	}
+	if i.Importing {
+		return "importing"
 	}
 	if i.Queued {
 		return "queued"

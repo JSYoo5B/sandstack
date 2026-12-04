@@ -46,7 +46,7 @@ func prepareSecondProjectBoot(t *testing.T, clients projectClients) (imageID, ne
 		Name: "second image", ContainerFormat: "bare", DiskFormat: "qcow2",
 	}).Extract()
 	require.NoError(t, err)
-	require.NoError(t, imagedata.Upload(ctx, clients.image, image.ID, strings.NewReader("second bytes")).ExtractErr())
+	require.NoError(t, imagedata.Upload(ctx, clients.image, image.ID, strings.NewReader(qcow2Text("second bytes"))).ExtractErr())
 	network, err := networks.Create(ctx, clients.network, networks.CreateOpts{Name: "second-network"}).Extract()
 	require.NoError(t, err)
 	_, err = subnets.Create(ctx, clients.network, subnets.CreateOpts{
@@ -147,7 +147,7 @@ func TestGophercloudBootsServerWithoutNetworkInAnotherProject(t *testing.T) {
 		Name: "second image", ContainerFormat: "bare", DiskFormat: "qcow2",
 	}).Extract()
 	require.NoError(t, err)
-	require.NoError(t, imagedata.Upload(ctx, second.image, image.ID, strings.NewReader("second bytes")).ExtractErr())
+	require.NoError(t, imagedata.Upload(ctx, second.image, image.ID, strings.NewReader(qcow2Text("second bytes"))).ExtractErr())
 
 	created, err := servers.Create(ctx, second.compute, servers.CreateOpts{
 		Name: "isolated", ImageRef: image.ID, FlavorRef: "1",

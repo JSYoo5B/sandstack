@@ -31,6 +31,8 @@ var scenarios = []scenario{
 	{name: "image-list", run: imageListing},
 	{name: "image-actions", run: imageActions},
 	{name: "image-sharing", run: imageSharing},
+	{name: "image-discovery", run: imageDiscovery},
+	{name: "image-data", run: imageData},
 	{name: "volume-lifecycle", run: volumeLifecycle},
 	{name: "volume-microversion-3.13", run: volumeMicroversionGroupField},
 	{name: "volume-update-metadata", run: volumeUpdateAndMetadata},

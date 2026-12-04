@@ -117,7 +117,7 @@ func (s *ServersSuite) TestBootFromVolumeRejectsRequestsInNovaOrder() {
 		Name: "large", ContainerFormat: "bare", DiskFormat: "qcow2", MinDiskGiB: 2,
 	})
 	s.Require().NoError(err)
-	s.Require().NoError(s.images.Upload(serverProject, largeImage.ID, "image"))
+	s.Require().NoError(s.images.Upload(serverProject, largeImage.ID, qcow2Data("image")))
 	queued, err := s.images.Create(serverProject, appimage.CreateOptions{Name: "queued"})
 	s.Require().NoError(err)
 	volume := func(id string, index *int) app.BlockDevice {

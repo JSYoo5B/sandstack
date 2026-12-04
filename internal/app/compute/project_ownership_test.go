@@ -23,7 +23,7 @@ func (s *ServersSuite) prepareOtherProject() (imageID, networkID string) {
 		Name: "other-image", ContainerFormat: "bare", DiskFormat: "qcow2",
 	})
 	s.Require().NoError(err)
-	s.Require().NoError(s.images.Upload(otherProject, image.ID, "other bytes"))
+	s.Require().NoError(s.images.Upload(otherProject, image.ID, qcow2Data("other bytes")))
 	network, err := s.network.Create(otherProject, "other-network", false)
 	s.Require().NoError(err)
 	_, err = s.network.CreateSubnet(otherProject, network.ID, appnetwork.SubnetCreate{

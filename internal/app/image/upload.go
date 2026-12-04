@@ -17,6 +17,19 @@ var (
 	ErrImageUploadFormats = errors.New("image container and disk formats are required for upload")
 )
 
+// InvalidImageDataError reports uploaded data that Glance's format inspection rejects.
+type InvalidImageDataError struct {
+	Reason error
+}
+
+func (e *InvalidImageDataError) Error() string {
+	return e.Reason.Error()
+}
+
+func (e *InvalidImageDataError) Unwrap() error {
+	return e.Reason
+}
+
 // CheckUpload checks upload eligibility before reading the payload.
 func (s *Service) CheckUpload(projectID, imageID string) error {
 	s.mu.RLock()
@@ -32,6 +45,12 @@ func (s *Service) Upload(projectID, imageID, data string) error {
 	image, err := s.checkUpload(projectID, imageID)
 	if err != nil {
 		return err
+	}
+	if _, err := domain.InspectData(image.ContainerFormat, image.DiskFormat, data); err != nil {
+		setHashes(&image, data)
+		image.UpdatedAt = s.now().UTC()
+		s.images[imageID] = image
+		return &InvalidImageDataError{Reason: err}
 	}
 	image.Queued = false
 	setPayload(&image, data)
@@ -58,10 +77,14 @@ func (s *Service) checkUpload(projectID, imageID string) (domain.Image, error) {
 }
 
 func setPayload(image *domain.Image, data string) {
-	checksum := md5.Sum([]byte(data))
-	hash := sha512.Sum512([]byte(data))
 	image.Size = int64(len(data))
 	image.VirtualSize = domain.VirtualSize(image.ContainerFormat, image.DiskFormat, data)
+	setHashes(image, data)
+}
+
+func setHashes(image *domain.Image, data string) {
+	checksum := md5.Sum([]byte(data))
+	hash := sha512.Sum512([]byte(data))
 	image.Checksum = hex.EncodeToString(checksum[:])
 	image.HashAlgo = hashAlgo
 	image.HashValue = hex.EncodeToString(hash[:])

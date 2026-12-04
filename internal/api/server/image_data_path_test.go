@@ -35,7 +35,7 @@ func TestGophercloudTransfersImageDataWithEscapedID(t *testing.T) {
 		map[string]string{"X-SandStack-Admin-Token": adminToken})
 	require.Equal(t, http.StatusNoContent, status, "%s", body)
 	escaped := strings.Replace(created.ID, "-", "%2D", 1)
-	payload := []byte{0x51, 0x46, 0x49, 0xfb, 0, 0xff, 0x10, 0x80, 0x7f}
+	payload := qcow2Bytes(0x51, 0x46, 0x49, 0xfb, 0, 0xff, 0x10, 0x80, 0x7f)
 
 	require.NoError(t, imagedata.Upload(ctx, client, escaped, bytes.NewReader(payload)).ExtractErr())
 
@@ -55,6 +55,7 @@ func TestGophercloudTransfersImageDataWithEscapedID(t *testing.T) {
 	want := *baseline
 	want.Status, want.Checksum = images.ImageStatusActive, fmt.Sprintf("%x", md5.Sum(payload))
 	want.SizeBytes, want.UpdatedAt = int64(len(payload)), active.UpdatedAt
+	want.VirtualSize = qcow2VirtualSize
 	want.Properties = imageHashProperties(payload)
 	assert.False(t, active.UpdatedAt.Before(baseline.UpdatedAt))
 	assert.Equal(t, &want, active)
@@ -85,7 +86,7 @@ func TestGlanceImageDataRoutesDecodeIDOnce(t *testing.T) {
 			escaped := strings.Replace(created.ID, "-", "%2D", 1)
 			canonical := imagesPath + "/" + created.ID + "/file"
 			encoded := imagesPath + "/" + escaped + "/file"
-			payload := string([]byte{0, 0xff, 0x51, 0x46, 0x49, 0xfb, 0x10})
+			payload := string(qcow2Bytes(0, 0xff, 0x51, 0x46, 0x49, 0xfb, 0x10))
 			auth := map[string]string{"X-Auth-Token": provider.Token(), "Content-Type": "application/octet-stream"}
 			unscoped, _ := newUnscopedIdentityClient(t, instance.URL+identityPath)
 			for _, denied := range []struct {
@@ -131,7 +132,7 @@ func TestGlanceImageDataRoutesDecodeIDOnce(t *testing.T) {
 			status, headers, body = request(t, instance, http.MethodGet, encoded, "",
 				map[string]string{"X-Auth-Token": provider.Token(), "Range": "bytes=1-3"})
 			require.Equal(t, http.StatusPartialContent, status, "%s", body)
-			assert.Equal(t, "bytes 1-3/7", headers.Get("Content-Range"))
+			assert.Equal(t, "bytes 1-3/"+strconv.Itoa(len(payload)), headers.Get("Content-Range"))
 			assert.Equal(t, "3", headers.Get("Content-Length"))
 			assert.Equal(t, fmt.Sprintf("%x", md5.Sum([]byte(payload))), headers.Get("Content-MD5"))
 			assert.Equal(t, []byte(payload[1:4]), body)
@@ -156,7 +157,7 @@ func TestGlanceEscapedImageDataPreservesVisibleForeignPermissions(t *testing.T) 
 	require.NoError(t, err)
 	assert.Equal(t, images.ImageStatusQueued, queued.Status)
 	assert.Empty(t, queued.Checksum)
-	payload := []byte{0, 0xff, 0x51, 0x46}
+	payload := qcow2Bytes(0, 0xff, 0x51, 0x46)
 	require.NoError(t, imagedata.Upload(ctx, clients[0], created.ID, bytes.NewReader(payload)).ExtractErr())
 	reader, err := imagedata.Download(ctx, clients[1], escaped).Extract()
 	require.NoError(t, err)
@@ -199,7 +200,7 @@ func TestGophercloudRetriesEscapedImageDownloadAfterTransientFailure(t *testing.
 	status, headers, body := request(t, instance, http.MethodGet, imagesPath+"/"+escaped+"/file", "",
 		map[string]string{"X-Auth-Token": provider.Token(), "Range": "bytes=3-0"})
 	require.Equal(t, http.StatusRequestedRangeNotSatisfiable, status, "%s", body)
-	assert.Equal(t, "bytes */1792", headers.Get("Content-Range"))
+	assert.Empty(t, headers.Get("Content-Range"))
 
 	_, err = imagedata.Download(ctx, client, escaped).Extract()
 

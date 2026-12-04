@@ -29,7 +29,7 @@ func TestGophercloudStagesAndImportsGlanceImage(t *testing.T) {
 	})
 	require.NoError(t, err)
 	ctx := t.Context()
-	payload := []byte{0x51, 0x46, 0x49, 0xfb, 0, 0xff, 0x10, 0x80, 0x7f, 0x01}
+	payload := qcow2Bytes(0x51, 0x46, 0x49, 0xfb, 0, 0xff, 0x10, 0x80, 0x7f, 0x01)
 
 	info, err := imageimport.Get(ctx, client).Extract()
 	require.NoError(t, err)
@@ -101,7 +101,7 @@ func TestGlanceImageImportWire(t *testing.T) {
 		for name, value := range headers {
 			merged[name] = value
 		}
-		status, _, body := request(t, instance, http.MethodPut, path+"/stage", "staged", merged)
+		status, _, body := request(t, instance, http.MethodPut, path+"/stage", qcow2Text("staged"), merged)
 		return status, string(body)
 	}
 	importImage := func(path, body string, headers map[string]string) (int, string) {
@@ -182,12 +182,16 @@ func TestGlanceImageImportWire(t *testing.T) {
 			status, body := stage(test.path, test.contentType, test.headers)
 
 			assert.Equal(t, test.status, status, "%s", body)
-			assert.Equal(t, test.message, glanceErrorMessage(t, []byte(body)))
+			if status == http.StatusUnsupportedMediaType {
+				assert.Equal(t, test.message, glanceUnsupportedMediaDetail(t, test.contentType, []byte(body)))
+			} else {
+				assert.Equal(t, test.message, glanceErrorMessage(t, []byte(body)))
+			}
 		})
 	}
 	status, _, body = request(t, instance, http.MethodPut, formatted+"/stage", "", auth)
 	assert.Equal(t, http.StatusUnsupportedMediaType, status, "%s", body)
-	assert.Equal(t, "Invalid content type None", glanceErrorMessage(t, body))
+	assert.Equal(t, "Invalid content type None", glanceUnsupportedMediaDetail(t, "${CONTENT_TYPE}", body))
 
 	status, text := stage(formatted, binary, auth)
 	require.Equal(t, http.StatusNoContent, status, "%s", text)
@@ -219,10 +223,10 @@ func TestGlanceImageImportWire(t *testing.T) {
 	var image map[string]any
 	require.NoError(t, json.Unmarshal(body, &image))
 	assert.Equal(t, "active", image["status"])
-	assert.EqualValues(t, len("staged"), image["size"])
-	assert.Equal(t, fmt.Sprintf("%x", md5.Sum([]byte("staged"))), image["checksum"])
+	assert.EqualValues(t, len(qcow2Text("staged")), image["size"])
+	assert.Equal(t, fmt.Sprintf("%x", md5.Sum([]byte(qcow2Text("staged")))), image["checksum"])
 	assert.Equal(t, "sha512", image["os_hash_algo"])
-	assert.Equal(t, fmt.Sprintf("%x", sha512.Sum512([]byte("staged"))), image["os_hash_value"])
+	assert.Equal(t, fmt.Sprintf("%x", sha512.Sum512([]byte(qcow2Text("staged")))), image["os_hash_value"])
 	assert.Equal(t, "", image["os_glance_importing_to_stores"])
 	assert.Equal(t, "", image["os_glance_failed_import"])
 	status, text = importImage(formatted, glanceDirect, auth)

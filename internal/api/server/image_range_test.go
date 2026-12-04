@@ -1,6 +1,7 @@
 package server_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -31,7 +32,7 @@ func TestImageSingleByteRangeWire(t *testing.T) {
 	}
 	const tooLargeForUint64 = "18446744073709551616"
 
-	// https://github.com/openstack/glance/blob/master/glance/api/v2/image_data.py#L608-L651
+	// https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/image_data.py#L625-L670
 	for _, example := range []struct {
 		name  string
 		value string
@@ -47,6 +48,7 @@ func TestImageSingleByteRangeWire(t *testing.T) {
 		{"oversized suffix length", "bytes=-" + tooLargeForUint64, 0, fixtureImageDataSize},
 		{"case-insensitive range unit", "BYTES=0-0", 0, 1},
 		{"last byte", "bytes=1791-1791", 1791, fixtureImageDataSize},
+		{"empty suffix", "bytes=-0", 0, fixtureImageDataSize},
 	} {
 		t.Run(example.name, func(t *testing.T) {
 			status, headers, body := requestRange(example.value)
@@ -61,24 +63,39 @@ func TestImageSingleByteRangeWire(t *testing.T) {
 		})
 	}
 
-	// https://github.com/openstack/glance/blob/master/glance/common/wsgi.py#L292-L314
+	// https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/wsgi.py#L325-L349
+	const (
+		unavailable = "The Range requested is not available.<br /><br />\n"
+		startPast   = "Invalid start position in Range header. Start position MUST be in the inclusive range [0, 1791].\n\n"
+	)
 	for _, invalid := range []struct {
-		name   string
-		value  string
-		status int
+		name    string
+		value   string
+		status  int
+		message string
 	}{
-		{"multiple ranges", "bytes=0-3,7-9", http.StatusBadRequest},
-		{"unknown range unit", "items=0-3", http.StatusRequestedRangeNotSatisfiable},
-		{"reversed range", "bytes=9-3", http.StatusRequestedRangeNotSatisfiable},
-		{"start past image", "bytes=1792-", http.StatusRequestedRangeNotSatisfiable},
-		{"oversized start value", "bytes=" + tooLargeForUint64 + "-", http.StatusRequestedRangeNotSatisfiable},
+		{"multiple ranges", "bytes=0-3,7-9", http.StatusBadRequest, "Requests with multiple ranges are not " +
+			"supported in Glance. You may make multiple single-range requests instead.<br /><br />\n\n\n"},
+		{"unknown range unit", "items=0-3", http.StatusRequestedRangeNotSatisfiable,
+			unavailable + "Invalid Range header.\n\n"},
+		{"reversed range", "bytes=9-3", http.StatusRequestedRangeNotSatisfiable,
+			unavailable + "Invalid Range header.\n\n"},
+		{"start past image", "bytes=1792-", http.StatusRequestedRangeNotSatisfiable, unavailable + startPast},
+		{"oversized start value", "bytes=" + tooLargeForUint64 + "-", http.StatusRequestedRangeNotSatisfiable,
+			unavailable + startPast},
 	} {
 		t.Run(invalid.name, func(t *testing.T) {
-			status, headers, body := requestRange(invalid.value)
+			status, headers, body := request(t, instance, http.MethodGet, path, "", map[string]string{
+				"X-Auth-Token": provider.Token(), "Range": invalid.value, "Accept": "application/json",
+			})
+
 			assert.Equal(t, invalid.status, status, "%s", body)
-			if invalid.status == http.StatusRequestedRangeNotSatisfiable {
-				assert.Equal(t, "bytes */"+strconv.Itoa(fixtureImageDataSize), headers.Get("Content-Range"))
+			assert.Empty(t, headers.Get("Content-Range"))
+			var fault struct {
+				Message string `json:"message"`
 			}
+			require.NoError(t, json.Unmarshal(body, &fault))
+			assert.Equal(t, invalid.message, fault.Message)
 		})
 	}
 	repeated, err := http.NewRequestWithContext(t.Context(), http.MethodGet, instance.URL+path, nil)

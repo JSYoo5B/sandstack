@@ -132,7 +132,7 @@ func TestGophercloudCreatesVolumeFromImageSharedByAnotherProject(t *testing.T) {
 		Name: "shared source", ContainerFormat: "bare", DiskFormat: "qcow2",
 	}).Extract()
 	require.NoError(t, err)
-	require.NoError(t, imagedata.Upload(ctx, owner, source.ID, strings.NewReader("shared bytes")).ExtractErr())
+	require.NoError(t, imagedata.Upload(ctx, owner, source.ID, strings.NewReader(qcow2Text("shared bytes"))).ExtractErr())
 	_, err = members.Create(ctx, owner, source.ID, consumerID).Extract()
 	require.NoError(t, err)
 
@@ -152,7 +152,7 @@ func TestGophercloudCreatesVolumeFromImageSharedByAnotherProject(t *testing.T) {
 	assert.True(t, gophercloud.ResponseCodeIs(fixtureErr, http.StatusBadRequest), "%v", fixtureErr)
 	assert.Empty(t, created.TenantID)
 	assert.Equal(t, consumerID, detail.TenantID)
-	assert.Equal(t, "shared bytes", bytes.String())
+	assert.Equal(t, qcow2Text("shared bytes"), bytes.String())
 }
 
 func fixtureVisibility(t *testing.T, client *gophercloud.ServiceClient) images.ImageVisibility {
@@ -405,7 +405,8 @@ func TestGlanceMemberSchemasWire(t *testing.T) {
 	assert.ElementsMatch(t,
 		[]string{"image_id", "member_id", "status", "created_at", "updated_at", "schema"},
 		slices.Collect(maps.Keys(member.Properties)))
-	assert.JSONEq(t, `{"type":"string","enum":["pending","accepted","rejected"]}`,
+	assert.JSONEq(t, `{"type":"string","description":"The status of this image member",`+
+		`"enum":["pending","accepted","rejected"]}`,
 		string(member.Properties["status"]))
 	assert.Nil(t, member.Links)
 	assert.Equal(t, "members", members.Name)

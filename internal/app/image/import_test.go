@@ -16,7 +16,7 @@ import (
 
 func TestGlanceDirectImportActivatesStagedPayload(t *testing.T) {
 	const id = "00000001-0000-4000-8000-000000000000"
-	const payload = "staged bytes"
+	payload := qcow2Data("staged bytes")
 	seed := domain.Image{ID: "seed", ProjectID: "owner"}
 	now := time.Date(2026, time.November, 30, 1, 2, 3, 0, time.UTC)
 	service := app.New(seed, func() time.Time { return now }, "seed bytes", func() string { return id })
@@ -82,4 +82,40 @@ func TestGlanceDirectImportRequiresFormats(t *testing.T) {
 	staged, getErr := service.Get(seed.ProjectID, queued.ID)
 	require.NoError(t, getErr)
 	assert.Equal(t, "uploading", staged.Status())
+}
+
+// https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/location.py#L653-L665
+func TestGlanceDirectImportOfMismatchedDataFailsItsTask(t *testing.T) {
+	newID := sequentialIDs("00000001-0000-4000-8000-000000000000", "00000002-0000-4000-8000-000000000000")
+	seed := domain.Image{ID: "seed", ProjectID: "owner"}
+	now := time.Date(2026, time.December, 4, 1, 2, 3, 0, time.UTC)
+	service := app.New(seed, func() time.Time { return now }, "", newID)
+	queued, err := service.Create(seed.ProjectID, app.CreateOptions{
+		Name: "import", ContainerFormat: domain.ContainerFormatBare, DiskFormat: domain.DiskFormatQCOW2,
+	})
+	require.NoError(t, err)
+	require.NoError(t, service.Stage(seed.ProjectID, queued.ID, "hello"))
+
+	require.NoError(t, service.Import(seed.ProjectID, queued.ID, app.ImportCaller{}))
+	importing, err := service.Get(seed.ProjectID, queued.ID)
+	require.NoError(t, err)
+	tasks, err := service.ImageTasks(seed.ProjectID, queued.ID)
+	require.NoError(t, err)
+	data, _, err := service.Download(seed.ProjectID, queued.ID)
+	require.NoError(t, err)
+
+	assert.Equal(t, "importing", importing.Status())
+	assert.EqualValues(t, 5, importing.Size)
+	assert.True(t, importing.HasKnownSize())
+	assert.Empty(t, importing.Checksum)
+	assert.Zero(t, importing.VirtualSize)
+	assert.Equal(t, map[string]string{
+		"os_glance_importing_to_stores": "",
+		"os_glance_failed_import":       "",
+	}, importing.Properties)
+	require.Len(t, tasks, 1)
+	assert.Equal(t, domain.TaskStatusFailure, tasks[0].Status)
+	assert.Equal(t, "Task failed due to Internal Error", tasks[0].Message)
+	assert.Empty(t, data)
+	assert.ErrorIs(t, service.Import(seed.ProjectID, queued.ID, app.ImportCaller{}), app.ErrImportNotStaged)
 }

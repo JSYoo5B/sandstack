@@ -49,6 +49,10 @@ func Register(
 	router.Get(memberSchemaPath, h.withProject(showSchema(memberSchema)))
 	router.Get(memberListSchemaPath, h.withProject(showSchema(memberListSchema)))
 	router.Get(importInfoPath, h.withProject(h.showImportInfo))
+	router.Get(importDetailInfoPath, h.withProject(showImportDetailInfo))
+	router.Get(storesInfoPath, h.withProject(showStoresInfo))
+	router.Get(storesDetailInfoPath, h.withProject(showStoresInfo))
+	router.Get(usageInfoPath, h.withProject(showUsageInfo))
 	registerGoneTasks(router, h)
 	resource := Path + "/images/{imageID}"
 	router.Get(resource, h.withProject(h.showImage))
@@ -102,16 +106,6 @@ type versionInfo struct {
 type versionLink struct {
 	Rel  string `json:"rel"`
 	Href string `json:"href"`
-}
-
-func (h handler) versions(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusMultipleChoices, struct {
-		Versions []versionInfo `json:"versions"`
-	}{Versions: []versionInfo{{
-		ID:     "v2.0",
-		Status: "CURRENT",
-		Links:  []versionLink{{Rel: "self", Href: h.endpointURL(r, Path+"/")}},
-	}}})
 }
 
 func apiLink(path string) string {

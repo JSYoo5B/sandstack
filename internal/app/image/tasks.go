@@ -43,11 +43,16 @@ func (s *Service) ImageTasks(projectID, imageID string) ([]domain.ImportTask, er
 }
 
 // recordImportTask runs with the lock held.
-func (s *Service) recordImportTask(projectID, imageID string, caller ImportCaller) {
+func (s *Service) recordImportTask(projectID, imageID string, caller ImportCaller, failure string) {
 	finished := s.now().UTC().Truncate(time.Second)
+	status := domain.TaskStatusSuccess
+	if failure != "" {
+		status = domain.TaskStatusFailure
+	}
 	task := domain.ImportTask{
 		ID:        s.newID(),
-		Status:    domain.TaskStatusSuccess,
+		Status:    status,
+		Message:   failure,
 		Owner:     projectID,
 		ImageID:   imageID,
 		UserID:    caller.UserID,

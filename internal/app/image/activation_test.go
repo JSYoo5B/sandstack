@@ -64,7 +64,7 @@ func TestActivationRejectsImagesWithoutData(t *testing.T) {
 		Name: "staged", ContainerFormat: domain.ContainerFormatBare, DiskFormat: domain.DiskFormatQCOW2,
 	})
 	require.NoError(t, err)
-	require.NoError(t, service.Stage(seed.ProjectID, staged.ID, "staged"))
+	require.NoError(t, service.Stage(seed.ProjectID, staged.ID, qcow2Data("staged")))
 
 	for _, test := range []struct {
 		name    string

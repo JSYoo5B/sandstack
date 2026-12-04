@@ -66,7 +66,7 @@ func TestGophercloudReadsImportTaskOfImage(t *testing.T) {
 		Name: "task image", DiskFormat: "qcow2", ContainerFormat: "bare",
 	}).Extract()
 	require.NoError(t, err)
-	require.NoError(t, imagedata.Stage(ctx, client, created.ID, bytes.NewReader([]byte("data"))).ExtractErr())
+	require.NoError(t, imagedata.Stage(ctx, client, created.ID, bytes.NewReader(qcow2Bytes([]byte("data")...))).ExtractErr())
 	type imageTask struct {
 		ID        string         `json:"id"`
 		Type      string         `json:"type"`

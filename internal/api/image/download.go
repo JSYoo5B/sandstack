@@ -54,13 +54,14 @@ func resolveDownloadRange(w http.ResponseWriter, r *http.Request, ranges []strin
 		return nil, true
 	}
 	if len(ranges) > 1 || strings.Contains(ranges[0], ",") {
-		writeError(w, r, "Image downloads accept one byte range per request.", http.StatusBadRequest)
+		writeError(w, r, "Requests with multiple ranges are not supported in Glance. "+
+			"You may make multiple single-range requests instead.", http.StatusBadRequest)
 		return nil, false
 	}
-	start, end, ok := parseByteRange(ranges[0], size)
-	if !ok {
-		w.Header().Set("Content-Range", "bytes */"+strconv.Itoa(size))
-		writeError(w, r, "Invalid or unsatisfiable byte range.", http.StatusRequestedRangeNotSatisfiable)
+	start, end, err := parseByteRange(ranges[0], size)
+	if err != nil {
+		writeErrorDetail(w, r, "The Range requested is not available.", err.Error(),
+			http.StatusRequestedRangeNotSatisfiable)
 		return nil, false
 	}
 	return &downloadRange{start: start, end: end}, true

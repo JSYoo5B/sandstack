@@ -5,6 +5,7 @@ import "time"
 const (
 	TaskTypeImageImport = "api_image_import"
 	TaskStatusSuccess   = "success"
+	TaskStatusFailure   = "failure"
 )
 
 type ImportTask struct {
@@ -15,6 +16,7 @@ type ImportTask struct {
 	UserID    string
 	RequestID string
 	Request   map[string]any
+	Message   string
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	ExpiresAt time.Time

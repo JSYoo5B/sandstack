@@ -87,7 +87,7 @@ func TestImageTaskInfoWire(t *testing.T) {
 	}
 	importImage := func(id, body string) string {
 		t.Helper()
-		status, _, data := request(t, instance, http.MethodPut, imagesPath+"/"+id+"/stage", "",
+		status, _, data := request(t, instance, http.MethodPut, imagesPath+"/"+id+"/stage", qcow2Text(""),
 			map[string]string{"X-Auth-Token": auth["X-Auth-Token"], "Content-Type": "application/octet-stream"})
 		require.Equal(t, http.StatusNoContent, status, "%s", data)
 		status, headers, data := request(t, instance, http.MethodPost, imagesPath+"/"+id+"/import", body, auth)

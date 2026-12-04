@@ -40,7 +40,7 @@ func TestConcurrentImageUploadsActivateExactlyOnePayload(t *testing.T) {
 	for i := range attempts {
 		go func() {
 			<-begin
-			payload := fmt.Sprintf("image bytes %d", i)
+			payload := qcow2Data(fmt.Sprintf("image bytes %d", i))
 			results <- result{payload: payload, err: service.Upload(seed.ProjectID, queued.ID, payload)}
 		}()
 	}
@@ -63,6 +63,7 @@ func TestConcurrentImageUploadsActivateExactlyOnePayload(t *testing.T) {
 	want := queued
 	want.Queued = false
 	want.Size = int64(len(uploaded))
+	want.VirtualSize = 1 << 20
 	want.Checksum = fmt.Sprintf("%x", md5.Sum([]byte(uploaded)))
 	want.HashAlgo = "sha512"
 	want.HashValue = fmt.Sprintf("%x", sha512.Sum512([]byte(uploaded)))
@@ -89,7 +90,7 @@ func TestConcurrentImageUploadsActivateExactlyOnePayload(t *testing.T) {
 	assert.Equal(t, "seed bytes", data)
 }
 
-func TestImageUploadRequiresFormatsAndChecksumsEmptyPayload(t *testing.T) {
+func TestImageUploadRequiresFormatsAndRejectsUninspectablePayload(t *testing.T) {
 	seed := domain.Image{ID: "seed", ProjectID: "owner"}
 	ids := []string{"00000001-0000-4000-8000-000000000000", "00000002-0000-4000-8000-000000000000"}
 	service := app.New(seed, time.Now, "", func() string {
@@ -109,12 +110,19 @@ func TestImageUploadRequiresFormatsAndChecksumsEmptyPayload(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	require.NoError(t, service.Upload(seed.ProjectID, formatted.ID, ""))
-	active, err := service.Get(seed.ProjectID, formatted.ID)
+	err = service.Upload(seed.ProjectID, formatted.ID, "")
+	var invalid *app.InvalidImageDataError
+	require.ErrorAs(t, err, &invalid)
+	assert.Equal(t, "Image disk_format qcow2 does not match stream data raw", invalid.Error())
+	rejected, err := service.Get(seed.ProjectID, formatted.ID)
 	require.NoError(t, err)
-	assert.Equal(t, "active", active.Status())
-	assert.Zero(t, active.Size)
-	assert.Equal(t, "d41d8cd98f00b204e9800998ecf8427e", active.Checksum)
-	assert.Equal(t, "sha512", active.HashAlgo)
-	assert.Equal(t, fmt.Sprintf("%x", sha512.Sum512(nil)), active.HashValue)
+	assert.Equal(t, "queued", rejected.Status())
+	assert.False(t, rejected.HasKnownSize())
+	assert.Equal(t, "d41d8cd98f00b204e9800998ecf8427e", rejected.Checksum)
+	assert.Equal(t, "sha512", rejected.HashAlgo)
+	assert.Equal(t, fmt.Sprintf("%x", sha512.Sum512(nil)), rejected.HashValue)
+	require.NoError(t, service.CheckUpload(seed.ProjectID, formatted.ID))
+	data, _, err := service.Download(seed.ProjectID, formatted.ID)
+	require.NoError(t, err)
+	assert.Empty(t, data)
 }

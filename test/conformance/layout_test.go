@@ -1,6 +1,7 @@
 package conformance
 
 import (
+	"net/http"
 	"testing"
 
 	"github.com/gophercloud/gophercloud/v2/openstack/identity/v3/tokens"
@@ -139,4 +140,17 @@ func TestDefaultVolumeTypeIsAliased(t *testing.T) {
 	env.Primary().Volume()
 
 	assert.Equal(t, "{default-volume-type}", env.normalizer.text("standard", "volume_type"))
+}
+
+func TestTagListsAreComparedAsSets(t *testing.T) {
+	image := func(tags string) Transcript {
+		return NewNormalizer().Transcript("image", "test", []Raw{rawExchange(http.MethodGet,
+			"http://192.0.2.10/image/v2/images", http.StatusOK, `{"images":[{"tags":`+tags+`}]}`)})
+	}
+	subject := image(`["sscf-first","sscf-second"]`)
+	reference := image(`["sscf-second","sscf-first"]`)
+	changed := image(`["sscf-first","sscf-third"]`)
+
+	assert.Empty(t, Compare(subject, reference))
+	assert.NotEmpty(t, Compare(subject, changed))
 }

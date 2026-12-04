@@ -62,7 +62,7 @@ func TestAuthenticatedImageV2ResponsesCarryDistinctRequestIDs(t *testing.T) {
 	probe(http.MethodGet, createdPath+"/file", "", nil, http.StatusNoContent)
 	upload := maps.Clone(auth)
 	upload["Content-Type"] = "application/octet-stream"
-	payload := "diagnostic-image-payload"
+	payload := qcow2Text("diagnostic-image-payload")
 	probe(http.MethodPut, createdPath+"/file", payload, upload, http.StatusNoContent)
 	_, download := probe(http.MethodGet, createdPath+"/file", "", nil, http.StatusOK)
 	assert.Equal(t, payload, string(download))

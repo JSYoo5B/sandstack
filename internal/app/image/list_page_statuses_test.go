@@ -41,7 +41,7 @@ func TestImageStatusMembershipTracksUploadAndDeactivation(t *testing.T) {
 	unrestricted.Statuses = nil
 	assert.Equal(t, []domain.Image{queued}, service.List(seed.ProjectID, unrestricted))
 
-	require.NoError(t, service.Upload(seed.ProjectID, queued.ID, "payload"))
+	require.NoError(t, service.Upload(seed.ProjectID, queued.ID, qcow2Data("payload")))
 	active, err := service.Get(seed.ProjectID, queued.ID)
 	require.NoError(t, err)
 	require.Equal(t, "active", active.Status())

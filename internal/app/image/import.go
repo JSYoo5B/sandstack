@@ -12,6 +12,7 @@ const (
 	ImportMethodGlanceDirect = "glance-direct"
 	ImportingStoresProperty  = "os_glance_importing_to_stores"
 	FailedImportProperty     = "os_glance_failed_import"
+	ImportTaskFailureMessage = "Task failed due to Internal Error"
 )
 
 var (
@@ -70,7 +71,6 @@ func (s *Service) Import(projectID, imageID string, caller ImportCaller) error {
 	}
 	data := s.staged[imageID]
 	image.Staged = false
-	setPayload(&image, data)
 	image.Properties = maps.Clone(image.Properties)
 	if image.Properties == nil {
 		image.Properties = map[string]string{}
@@ -78,10 +78,17 @@ func (s *Service) Import(projectID, imageID string, caller ImportCaller) error {
 	image.Properties[ImportingStoresProperty] = ""
 	image.Properties[FailedImportProperty] = ""
 	image.UpdatedAt = s.now().UTC()
+	delete(s.staged, imageID)
+	if _, err := domain.InspectData(image.ContainerFormat, image.DiskFormat, data); err != nil {
+		image.Importing = true
+		s.images[imageID] = image
+		s.recordImportTask(projectID, imageID, caller, ImportTaskFailureMessage)
+		return nil
+	}
+	setPayload(&image, data)
 	s.images[imageID] = image
 	s.payloads[imageID] = data
-	delete(s.staged, imageID)
-	s.recordImportTask(projectID, imageID, caller)
+	s.recordImportTask(projectID, imageID, caller, "")
 	return nil
 }
 

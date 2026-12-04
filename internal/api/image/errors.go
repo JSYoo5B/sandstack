@@ -33,19 +33,35 @@ var (
 )
 
 func writeError(w http.ResponseWriter, r *http.Request, explanation string, code int) {
+	writeErrorDetail(w, r, explanation, "", code)
+}
+
+func writeErrorDetail(w http.ResponseWriter, r *http.Request, explanation, detail string, code int) {
+	const separator = "<br /><br />\n"
+	tail := "\n\n"
+	writeErrorBody(w, r, code, explanation+separator+detail+tail,
+		escapeErrorHTML(explanation)+separator+escapeErrorHTML(detail)+tail)
+}
+
+func writeUnsupportedMedia(w http.ResponseWriter, r *http.Request, mediaType, detail string) {
+	const prefix, middle = "The request media type ", " is not supported by this server.\n<br /><br />\n"
+	writeErrorBody(w, r, http.StatusUnsupportedMediaType, prefix+mediaType+middle+detail,
+		prefix+escapeErrorHTML(mediaType)+middle+escapeErrorHTML(detail))
+}
+
+func writeErrorBody(w http.ResponseWriter, r *http.Request, code int, message, htmlMessage string) {
 	title := errorTitles[code]
 	if title == "" {
 		title = http.StatusText(code)
 	}
 	status := strconv.Itoa(code) + " " + title
-	message := explanation + "<br /><br />\n\n\n"
 
 	var contentType, body string
 	switch negotiateErrorMedia(r.Header.Values("Accept")) {
 	case errorMediaHTML:
 		contentType = "text/html; charset=UTF-8"
 		body = "<html>\n <head>\n  <title>" + status + "</title>\n </head>\n <body>\n  <h1>" + status +
-			"</h1>\n  " + escapeErrorHTML(explanation) + "<br /><br />\n\n\n\n </body>\n</html>"
+			"</h1>\n  " + htmlMessage + "\n </body>\n</html>"
 	case errorMediaJSON:
 		contentType = "application/json"
 		body = "{\"message\": " + encodeErrorString(message) + ", \"code\": " + encodeErrorString(status) +

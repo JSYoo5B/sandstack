@@ -73,10 +73,11 @@ func TestGophercloudUpdatesImageStringAnnotationsAcrossUpload(t *testing.T) {
 		assert.Equal(t, want, listed())
 	}
 
-	payload := []byte{0x51, 0x46, 0x49, 0xfb, 0, 0xff, 0x10}
+	payload := qcow2Bytes(0x51, 0x46, 0x49, 0xfb, 0, 0xff, 0x10)
 	require.NoError(t, imagedata.Upload(t.Context(), client, created.ID, bytes.NewReader(payload)).ExtractErr())
 	active := listed()
 	want.Status, want.SizeBytes = images.ImageStatusActive, int64(len(payload))
+	want.VirtualSize = qcow2VirtualSize
 	want.Checksum, want.UpdatedAt = fmt.Sprintf("%x", md5.Sum(payload)), active.UpdatedAt
 	maps.Copy(want.Properties, imageHashProperties(payload))
 	assert.Equal(t, want, active)

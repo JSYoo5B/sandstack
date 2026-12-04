@@ -7,10 +7,13 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/gophercloud/gophercloud/v2"
 	"github.com/gophercloud/gophercloud/v2/openstack/image/v2/imagedata"
+	"github.com/gophercloud/gophercloud/v2/openstack/image/v2/imageimport"
 	"github.com/gophercloud/gophercloud/v2/openstack/image/v2/images"
 	"github.com/gophercloud/gophercloud/v2/openstack/image/v2/members"
 	"github.com/stretchr/testify/assert"
@@ -384,6 +387,144 @@ func imageAction(env *Env, client *gophercloud.ServiceClient, id, action string)
 	_, err := client.Post(env.Ctx(), client.ServiceURL("images", id, "actions", action), nil, nil,
 		&gophercloud.RequestOpts{OkCodes: []int{http.StatusNoContent}})
 	return err
+}
+
+func imageDiscovery(t *testing.T, env *Env) {
+	client := env.Primary().Image()
+
+	var info struct {
+		ImportMethods struct {
+			Value []string `json:"value"`
+		} `json:"import-methods"`
+	}
+	_, err := client.Get(env.Ctx(), client.ServiceURL("info", "import"), &info, nil)
+	require.NoError(t, err)
+
+	assert.Contains(t, info.ImportMethods.Value, "glance-direct")
+
+	_, err = client.Get(env.Ctx(), client.ServiceURL("info", "stores"), nil, nil)
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)
+	_, err = client.Get(env.Ctx(), client.ServiceURL("info", "stores", "detail"), nil, nil)
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)
+	_, err = client.Get(env.Ctx(), client.ServiceURL("info", "import", "detail"), nil, nil)
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusForbidden), "%v", err)
+	_, err = client.Get(env.Ctx(), client.ServiceURL("info", "usage"), nil, nil)
+	require.NoError(t, err)
+	_, err = client.Get(env.Ctx(), client.ServiceURL("tasks"), nil, nil)
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusGone), "%v", err)
+
+	for _, schema := range []string{"image", "images", "member", "members"} {
+		var body map[string]any
+		_, err = client.Get(env.Ctx(), client.ServiceURL("schemas", schema), &body, nil)
+		require.NoError(t, err)
+
+		assert.Equal(t, schema, body["name"])
+	}
+}
+
+func imageData(t *testing.T, env *Env) {
+	client := env.Primary().Image()
+	payload := imagePayload(t)
+	created := createImage(t, env, client, env.Name("data"), nil)
+
+	queuedResponse, err := imageFileRequest(env, client, created.ID, nil, http.StatusNoContent)
+	require.NoError(t, err)
+
+	assert.Empty(t, queuedResponse.body)
+
+	require.NoError(t, imagedata.Upload(env.Ctx(), client, created.ID, bytes.NewReader(payload)).ExtractErr())
+	env.Poll("active image", func(ctx context.Context) error {
+		return waitForImage(ctx, client, created.ID)
+	})
+	active, err := images.Get(env.Ctx(), client, created.ID).Extract()
+	require.NoError(t, err)
+	full, err := imageFileRequest(env, client, created.ID, nil, http.StatusOK)
+	require.NoError(t, err)
+
+	assert.Equal(t, payload, full.body)
+	assert.Equal(t, "application/octet-stream", full.header.Get("Content-Type"))
+	assert.Equal(t, active.Checksum, full.header.Get("Content-MD5"))
+
+	ranged, err := imageFileRequest(env, client, created.ID, map[string]string{"Range": "bytes=0-3"},
+		http.StatusPartialContent)
+	require.NoError(t, err)
+
+	assert.Equal(t, payload[:4], ranged.body)
+	assert.Equal(t, "bytes 0-3/"+strconv.Itoa(len(payload)), ranged.header.Get("Content-Range"))
+	assert.Equal(t, "4", ranged.header.Get("Content-Length"))
+
+	_, err = imageFileRequest(env, client, created.ID, map[string]string{"Range": "bytes=999999-"},
+		http.StatusPartialContent)
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusRequestedRangeNotSatisfiable), "%v", err)
+
+	mismatched := createImage(t, env, client, env.Name("raw-data"), nil)
+	err = imagedata.Upload(env.Ctx(), client, mismatched.ID, strings.NewReader("sscf raw bytes")).ExtractErr()
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusUnsupportedMediaType), "%v", err)
+	rejected, err := images.Get(env.Ctx(), client, mismatched.ID).Extract()
+	require.NoError(t, err)
+
+	assert.Equal(t, images.ImageStatusQueued, rejected.Status)
+	assert.Zero(t, rejected.SizeBytes)
+	assert.NotEmpty(t, rejected.Checksum)
+
+	wrongType := createImage(t, env, client, env.Name("wrong-type"), nil)
+	_, err = client.Request(env.Ctx(), http.MethodPut, client.ServiceURL("images", wrongType.ID, "file"),
+		&gophercloud.RequestOpts{
+			RawBody:     strings.NewReader("sscf"),
+			MoreHeaders: map[string]string{"Content-Type": "text/plain"},
+			OkCodes:     []int{http.StatusNoContent},
+		})
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusUnsupportedMediaType), "%v", err)
+
+	importing := createImage(t, env, client, env.Name("raw-import"), nil)
+	require.NoError(t, imagedata.Stage(env.Ctx(), client, importing.ID, strings.NewReader("sscf raw bytes")).ExtractErr())
+	require.NoError(t, imageimport.Create(env.Ctx(), client, importing.ID, imageimport.CreateOpts{
+		Name: imageimport.GlanceDirectMethod,
+	}).ExtractErr())
+	var failed map[string]any
+	env.Poll("failed import task", func(ctx context.Context) error {
+		return gophercloud.WaitFor(ctx, func(ctx context.Context) (bool, error) {
+			tasks, err := imageTasks(ctx, client, importing.ID)
+			if err != nil || len(tasks) == 0 {
+				return false, err
+			}
+			failed = tasks[0]
+			return failed["status"] != "pending" && failed["status"] != "processing", nil
+		})
+	})
+	stuck, err := images.Get(env.Ctx(), client, importing.ID).Extract()
+	require.NoError(t, err)
+
+	assert.Equal(t, "failure", failed["status"])
+	assert.Equal(t, "Task failed due to Internal Error", failed["message"])
+	assert.Equal(t, images.ImageStatusImporting, stuck.Status)
+	assert.Empty(t, stuck.Checksum)
+}
+
+type imageFileResponse struct {
+	header http.Header
+	body   []byte
+}
+
+func imageFileRequest(
+	env *Env, client *gophercloud.ServiceClient, id string, headers map[string]string, ok int,
+) (imageFileResponse, error) {
+	response, err := client.Request(env.Ctx(), http.MethodGet, client.ServiceURL("images", id, "file"),
+		&gophercloud.RequestOpts{MoreHeaders: headers, OkCodes: []int{ok}, KeepResponseBody: true})
+	if err != nil {
+		return imageFileResponse{}, err
+	}
+	defer response.Body.Close()
+	body, err := io.ReadAll(response.Body)
+	return imageFileResponse{header: response.Header, body: body}, err
+}
+
+func imageTasks(ctx context.Context, client *gophercloud.ServiceClient, id string) ([]map[string]any, error) {
+	var body struct {
+		Tasks []map[string]any `json:"tasks"`
+	}
+	_, err := client.Get(ctx, client.ServiceURL("images", id, "tasks"), &body, nil)
+	return body.Tasks, err
 }
 
 func waitForImage(ctx context.Context, client *gophercloud.ServiceClient, id string) error {

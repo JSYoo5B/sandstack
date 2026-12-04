@@ -49,12 +49,13 @@ func TestGophercloudSelectsLiveImageStatusMembershipAcrossUpload(t *testing.T) {
 		map[string]string{"X-SandStack-Admin-Token": adminToken})
 	require.Equal(t, http.StatusNoContent, status, "%s", body)
 	assert.ElementsMatch(t, []images.Image{a, b}, list("in:active,queued"))
-	payload := []byte{0x51, 0x46, 0x49, 0xfb, 0, 0xff, 0x10}
+	payload := qcow2Bytes(0x51, 0x46, 0x49, 0xfb, 0, 0xff, 0x10)
 	require.NoError(t, imagedata.Upload(t.Context(), client, a.ID, bytes.NewReader(payload)).ExtractErr())
 	active := list("eq:active")
 	require.Len(t, active, 1)
 	want := a
 	want.Status, want.SizeBytes = images.ImageStatusActive, int64(len(payload))
+	want.VirtualSize = qcow2VirtualSize
 	want.Checksum, want.UpdatedAt = fmt.Sprintf("%x", md5.Sum(payload)), active[0].UpdatedAt
 	want.Properties = imageHashProperties(payload)
 	assert.Equal(t, want, active[0])

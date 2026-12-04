@@ -10,8 +10,23 @@ Authenticate with the [Identity fixture](identity.md), read the
 See [Glance response request IDs](image-request-ids.md) to distinguish a
 metadata read, an injected failure, and an explicit retry.
 
-The unversioned `/image/` URL returns the v2 discovery document. Use
-`GET /image/v2/images/{image_id}` with `X-Auth-Token` for metadata.
+The unversioned `/image/` URL returns the v2 discovery document, with
+`v2.15` as `CURRENT`; see the [API version](image-import.md#api-version)
+section. Use `GET /image/v2/images/{image_id}` with `X-Auth-Token` for
+metadata.
+
+The discovery endpoints answer a project member as Glance does without
+multiple stores, unified limits, or administrator rights:
+
+| Request | Status | Response |
+| --- | --- | --- |
+| `GET /image/v2/info/import` | `200` | `glance-direct` as the only import method |
+| `GET /image/v2/info/stores` | `404` | `Multi backend is not supported at this site.` |
+| `GET /image/v2/info/stores/detail` | `404` | `Multi backend is not supported at this site.` |
+| `GET /image/v2/info/import/detail` | `403` | `You are not authorized to complete import_info_detail action.` |
+| `GET /image/v2/info/usage` | `200` | `{"usage": {}}` |
+
+See the [Glance discovery controller].
 
 Metadata GET, PATCH, and DELETE decode the image ID path segment once.
 Escaping an unreserved character in the ID addresses the same image; a
@@ -345,12 +360,10 @@ filter combines with the visibility and other filters. Detail, download,
 and member requests by ID still work for hidden images. See the [Glance
 hidden list filter] and [Glance hidden list query].
 
-Glance added `os_hidden` in Image API v2.7. The SandStack version
-document still lists only `v2.0`, for the reasons given in the [import
-API version](image-import.md#api-version) section. Gophercloud v2.15.0
-sends and reads `os_hidden` without version negotiation, but a client
-that gates hidden images on v2.7 discovery does not find them here. See
-the [Glance hidden image parameters].
+Glance added `os_hidden` in Image API v2.7, which the SandStack version
+document lists; see the [API version](image-import.md#api-version)
+section. Gophercloud v2.15.0 sends and reads `os_hidden` without version
+negotiation. See the [Glance hidden image parameters].
 
 The hidden image behavior follows `openstack/glance` commit
 `3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef`.
@@ -395,11 +408,15 @@ Follow the `schema` link in an image detail or list response using the
 same project token. An image links to `/v2/schemas/image`, served at
 `GET /image/v2/schemas/image`. The list links to `/v2/schemas/images`,
 served at `GET /image/v2/schemas/images`. Both return `200` with a
-Glance-style JSON schema document. The item schema describes fixture
-properties such as `id`, `status`, `tags`, `size`, and `checksum`. The
+Glance JSON schema document. The item schema holds Glance's base image
+properties and the optional properties of its default `schema-image.json`,
+such as `os_distro`, which carry `is_base: false`. The `disk_format` and
+`container_format` enums list only `qcow2` and `bare`, the formats
+SandStack accepts, as Glance's `image_format` options would. The
 collection schema describes the `images` array and its item schema.
+`/v2/schemas/member` and `/v2/schemas/members` describe image members.
 See the [Glance image schema reference], [Glance collection schema reference],
-and [Glance schema builders].
+[Glance schema builders], and [Glance optional image properties].
 
 With Gophercloud v2.15.0, append the returned path without its leading
 `/` to `ServiceClient.Endpoint` and fetch the resulting URL with
@@ -606,8 +623,13 @@ Glance `3db7567f` with the file store, an image cache directory, and no
 multiple stores, requirements `5f6b132b` (WebOb `1.8.11`, oslo.utils
 `10.3.0`), and the default policies. The remaining differences are the
 version document, described in the [import API
-version](image-import.md#api-version) section, and the order of image
-tags, which Glance returns from an unordered set.
+version](image-import.md#api-version) section. The harness compares
+image `tags` as sets, because Glance returns them from an unordered set.
+The `image-discovery` scenario adds the discovery endpoints, the gone
+Tasks API, and the four schemas. Its remaining differences are the
+`web-download` and `copy-image` import methods and the unified-limit
+usage that DevStack enables, and the format enums described above. The
+allow-list records each of them.
 
 Owner-filter tests use Gophercloud and raw HTTP for private, community,
 and accepted shared-image visibility, literal values, duplicate last-value
@@ -707,3 +729,5 @@ against SandStack without a reference OpenStack deployment.
 [Glance format comparisons]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/db/sqlalchemy/api.py#L556-L568
 [Glance format operands]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/utils.py#L749-L822
 [Glance protected list filter]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L536-L543
+[Glance discovery controller]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/discovery.py#L47-L311
+[Glance optional image properties]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/etc/schema-image.json

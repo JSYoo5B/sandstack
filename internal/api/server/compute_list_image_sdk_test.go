@@ -25,7 +25,7 @@ func TestGophercloudFiltersServerImageAndObservesRebuildMembership(t *testing.T)
 		Name: "second server source", Visibility: &private, ContainerFormat: "bare", DiskFormat: "qcow2",
 	}).Extract()
 	require.NoError(t, err)
-	require.NoError(t, imagedata.Upload(t.Context(), imageClient, image.ID, strings.NewReader("second image data")).ExtractErr())
+	require.NoError(t, imagedata.Upload(t.Context(), imageClient, image.ID, strings.NewReader(qcow2Text("second image data"))).ExtractErr())
 	create := func(name, imageID string) servers.Server {
 		t.Helper()
 		id := bootImageServer(t, clients.compute, name, imageID)

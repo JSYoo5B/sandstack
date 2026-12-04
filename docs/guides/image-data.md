@@ -30,14 +30,29 @@ The active image records the following values.
 | `os_hash_value` | SHA-512 of the data |
 | `virtual_size` | Disk size declared by the data, or `null` |
 
-For a `bare` container, Glance inspects the data while it stores it. A
-`qcow2` image whose data starts with a complete QCOW2 header records the
-header's virtual size; the blank fixture records `1048576`. A `raw` image
-records its byte count, and an empty one records `null`. Other formats
-and containers record `null`. Glance rejects data that does not match the
-declared `qcow2` format, and checks QCOW2 safety features; SandStack
-stores such data with a `null` virtual size instead. See the [Glance
-format inspection] and the [oslo.utils QCOW2 inspector].
+For a `bare` container, Glance inspects the data while it stores it, with
+`require_image_format_match` enabled by default. The inspector detects
+QCOW2, VHD, VHDX, VMDK, VDI, QED, ISO, GPT, and LUKS signatures, and
+treats data that matches none of them as `raw`. A `qcow2` image whose data
+is QCOW2 records the header's virtual size; the blank fixture records
+`1048576`. A `raw` image accepts any data and records its byte count.
+
+The upload returns `415` when the detected format differs from the
+declared `disk_format`, or when QCOW2 data fails the safety checks: a
+backing file, an external data file, unknown incompatible features, or a
+version other than 2 or 3. The detail is one of the following.
+
+| Condition | Detail |
+| --- | --- |
+| Detected format differs | `Image disk_format qcow2 does not match stream data raw` |
+| More than one format matches | `Multiple formats detected: <formats>` |
+| Safety check fails | `Image failed safety checks` |
+
+The rejected image stays `queued` with `null` size and virtual size, but
+records the checksum and hash of the rejected data, as DevStack does.
+Glance's file store then refuses a second upload to that image with
+`500`, because the rejected file remains; SandStack accepts a retry. See
+the [Glance format inspection] and the [oslo.utils format inspector].
 
 Glance computes these values in its store layer while it writes the data.
 A queued image reports `null` for each of them. Gophercloud v2.15.0 has no
@@ -53,7 +68,11 @@ records them too.
 
 The server accepts up to 16 MiB per upload, including chunked bodies.
 A missing or wrong media type returns `415`, missing formats return
-`400`, and an upload to an active image returns `409`. A payload above
+`400`, and an upload to an active image returns `409`. The `415` body is
+WebOb's unsupported media type text, `The request media type <type> is
+not supported by this server.`, followed by the detail `Invalid content
+type <type>`. A missing type renders `${CONTENT_TYPE}` in the first part
+and `None` in the detail, as Glance does. A payload above
 the limit returns `413`. A rejected upload leaves the image and existing
 bytes intact. An uploaded empty file becomes active with size zero and the
 MD5 and SHA-512 of an empty payload. Its full download returns `200`
@@ -88,9 +107,18 @@ bytes. For the seeded image the following requests each return four bytes.
 offset past the file is clipped to the final byte. A suffix at least as
 large as the file returns all bytes with `206`.
 
-Multiple ranges or repeated `Range` headers receive `400`. A malformed
-range or a start offset at or past the end receives `416` with
-`Content-Range: bytes */1792` for this fixture. See the [Glance range parser],
+`bytes=-0` returns all bytes. Errors carry no `Content-Range` header and
+use the [error format](image.md#error-responses):
+
+| Request `Range` | Status | Explanation and detail |
+| --- | --- | --- |
+| Multiple ranges | `400` | `Requests with multiple ranges are not supported in Glance. You may make multiple single-range requests instead.` |
+| Malformed or reversed range | `416` | `The Range requested is not available.`, `Invalid Range header.` |
+| Start at or past the end | `416` | `The Range requested is not available.`, `Invalid start position in Range header. Start position MUST be in the inclusive range [0, 1791].` |
+
+Repeated `Range` headers also receive `400`. A full download of a
+DevStack deployment is chunked, without `Content-Length`, because of its
+web server; SandStack sends the length. See the [Glance range parser],
 [Glance download serializer], and [HTTP range semantics].
 
 Use a low-level Gophercloud request to send the range and accept `206`.
@@ -168,15 +196,27 @@ pending download failure across an invalid range, then return `503` once
 and the original bytes on retry. These source-backed tests run against
 SandStack at the Glance `3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef`
 and glance_store `fd967c46dffb6624176d5462348aa26c5756951c` contract,
-the latest commits when upload hashing was implemented; no reference
-OpenStack deployment was run for this scenario.
+the latest commits when upload hashing was implemented.
+
+Format inspection tests check the accepted virtual sizes and each
+rejection in the domain, and the exact `415` JSON, HTML, and plain bodies
+over HTTP, with the rejected image left queued with its checksum. The
+`image-data` conformance scenario was compared against a DevStack
+reference run on 2026-12-04: DevStack `42fbe375`, Glance `3db7567f` with
+the file store, requirements `5f6b132b` (oslo.utils `10.3.0`), and the
+default policies. It covers the queued `204`, upload and full download
+headers, a `206` range, a `416` range, the mismatched-format `415`, the
+wrong media type `415`, and a failed import task. The only remaining
+difference is the [version document](image-import.md#api-version). The
+reference run also showed the chunked full download and the `500` retry
+upload described above, which the scenario does not record.
 
 [Glance upload reference]: https://docs.openstack.org/api-ref/image/v2/#upload-binary-image-data
 [Glance upload tests]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/tests/functional/v2/test_images.py#L971-L989
 [Glance filesystem store]: https://github.com/openstack/glance_store/blob/fd967c46dffb6624176d5462348aa26c5756951c/glance_store/_drivers/filesystem.py#L645-L748
 [Glance hashing algorithm]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/config.py#L220-L221
 [Glance format inspection]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/location.py#L597-L697
-[oslo.utils QCOW2 inspector]: https://opendev.org/openstack/oslo.utils/src/tag/10.3.0/oslo_utils/imageutils/format_inspector.py
+[oslo.utils format inspector]: https://opendev.org/openstack/oslo.utils/src/tag/10.3.0/oslo_utils/imageutils/format_inspector.py
 [Glance image data writer]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/location.py#L490-L534
 [Glance image serializer]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1756-L1771
 [Gophercloud image upload]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/image/v2/imagedata/requests.go#L10-L18

@@ -54,7 +54,7 @@ func TestGophercloudPreservesGlanceImageCapacityRequirements(t *testing.T) {
 	checkCapacity(created, images.ImageStatusQueued)
 	readAndList(images.ImageStatusQueued)
 
-	err = imagedata.Upload(ctx, client, created.ID, strings.NewReader("opaque image bytes")).ExtractErr()
+	err = imagedata.Upload(ctx, client, created.ID, strings.NewReader(qcow2Text("opaque image bytes"))).ExtractErr()
 	require.NoError(t, err)
 	readAndList(images.ImageStatusActive)
 }

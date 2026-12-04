@@ -30,7 +30,7 @@ func TestGophercloudProtectsGlanceImageFromDeletion(t *testing.T) {
 	}).Extract()
 	require.NoError(t, err)
 	require.True(t, created.Protected)
-	payload := []byte{0x51, 0x46, 0x49, 0xfb, 0x00, 0xff}
+	payload := qcow2Bytes(0x51, 0x46, 0x49, 0xfb, 0x00, 0xff)
 	require.NoError(t, imagedata.Upload(ctx, client, created.ID, bytes.NewReader(payload)).ExtractErr())
 	active, err := images.Get(ctx, client, created.ID).Extract()
 	require.NoError(t, err)

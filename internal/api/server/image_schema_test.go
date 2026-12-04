@@ -82,6 +82,35 @@ func TestGlanceImageSchemasWire(t *testing.T) {
 	}
 }
 
+// https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1886-L2077
+// https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/etc/schema-image.json
+func TestGlanceImageSchemaDescribesGlancePropertiesWire(t *testing.T) {
+	instance := startServer(t, "")
+	provider := authenticate(t, instance)
+
+	status, _, body := request(t, instance, http.MethodGet, imagePath+singularImageSchemaPath, "",
+		map[string]string{"X-Auth-Token": provider.Token()})
+
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	var schema struct {
+		Properties map[string]json.RawMessage `json:"properties"`
+	}
+	require.NoError(t, json.Unmarshal(body, &schema))
+	assert.JSONEq(t, `{"type":"string","description":"An identifier for the image",`+
+		`"pattern":"^([0-9a-fA-F]){8}-([0-9a-fA-F]){4}-([0-9a-fA-F]){4}-([0-9a-fA-F]){4}-([0-9a-fA-F]){12}$"}`,
+		string(schema.Properties["id"]))
+	assert.JSONEq(t, `{"type":"string","readOnly":true,"description":"Status of the image",`+
+		`"enum":["queued","saving","active","killed","deleted","uploading","importing","pending_delete","deactivated"]}`,
+		string(schema.Properties["status"]))
+	assert.JSONEq(t, `{"type":["null","string"],"description":"Format of the disk","enum":[null,"qcow2"]}`,
+		string(schema.Properties["disk_format"]))
+	assert.JSONEq(t, `{"type":"string","is_base":false,"description":"Common name of operating system `+
+		`distribution as specified in https://docs.openstack.org/python-glanceclient/latest/cli/property-keys.html"}`,
+		string(schema.Properties["os_distro"]))
+	assert.Contains(t, schema.Properties, "locations")
+	assert.Contains(t, schema.Properties, "direct_url")
+}
+
 func checkImageSchemas(
 	t *testing.T, singular, collection json.RawMessage, image map[string]json.RawMessage,
 ) {
@@ -129,7 +158,7 @@ func checkImageSchemas(
 	assert.Contains(t, imageSchema.Properties, "os_hash_value")
 	assert.Contains(t, imageSchema.Properties, "os_hidden")
 	assert.Contains(t, image, "os_hidden")
-	require.Len(t, imageSchema.Properties, len(image))
+	assert.Contains(t, imageSchema.Properties, "os_distro")
 	for field, rawValue := range image {
 		require.Contains(t, imageSchema.Properties, field)
 		declared := imageSchema.Properties[field]

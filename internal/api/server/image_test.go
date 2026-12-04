@@ -41,13 +41,48 @@ func TestImageVersionDiscoveryWire(t *testing.T) {
 		} `json:"versions"`
 	}
 	require.NoError(t, json.Unmarshal(body, &discovery))
-	require.Len(t, discovery.Versions, 1)
-	version := discovery.Versions[0]
-	assert.Equal(t, "v2.0", version.ID)
-	assert.Equal(t, "CURRENT", version.Status)
-	require.Len(t, version.Links, 1)
-	assert.Equal(t, "self", version.Links[0].Rel)
-	assert.Equal(t, publicOrigin+imagePath+"/v2/", version.Links[0].Href)
+	var ids, statuses []string
+	for _, version := range discovery.Versions {
+		ids = append(ids, version.ID)
+		statuses = append(statuses, version.Status)
+		require.Len(t, version.Links, 1)
+		assert.Equal(t, "self", version.Links[0].Rel)
+		assert.Equal(t, publicOrigin+imagePath+"/v2/", version.Links[0].Href)
+	}
+	// https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/versions.py#L83-L121
+	assert.Equal(t, []string{"v2.15", "v2.9", "v2.7", "v2.6", "v2.5", "v2.4", "v2.3", "v2.2", "v2.1", "v2.0"}, ids)
+	assert.Equal(t, "CURRENT", statuses[0])
+	for _, status := range statuses[1:] {
+		assert.Equal(t, "SUPPORTED", status)
+	}
+}
+
+// https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/discovery.py#L86-L283
+func TestImageDiscoveryInfoWire(t *testing.T) {
+	instance := startServer(t, "")
+	provider := authenticate(t, instance)
+	auth := map[string]string{"X-Auth-Token": provider.Token()}
+	for _, test := range []struct {
+		path, message string
+		status        int
+	}{
+		{"/info/stores", "Multi backend is not supported at this site.", http.StatusNotFound},
+		{"/info/stores/detail", "Multi backend is not supported at this site.", http.StatusNotFound},
+		{"/info/import/detail", "You are not authorized to complete import_info_detail action.", http.StatusForbidden},
+	} {
+		t.Run(test.path, func(t *testing.T) {
+			status, _, body := request(t, instance, http.MethodGet, imagePath+"/v2"+test.path, "", auth)
+
+			assert.Equal(t, test.status, status, "%s", body)
+			assert.Equal(t, test.message, glanceErrorMessage(t, body))
+		})
+	}
+
+	status, headers, body := request(t, instance, http.MethodGet, imagePath+"/v2/info/usage", "", auth)
+
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	requireJSON(t, headers)
+	assert.JSONEq(t, `{"usage":{}}`, string(body))
 }
 
 func TestImageDetailsWire(t *testing.T) {

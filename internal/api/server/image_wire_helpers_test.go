@@ -21,6 +21,15 @@ func glanceErrorMessage(t *testing.T, body []byte) string {
 	return message
 }
 
+func glanceUnsupportedMediaDetail(t *testing.T, mediaType string, body []byte) string {
+	t.Helper()
+	prefix := "415 Unsupported Media Type\n\nThe request media type " + mediaType +
+		" is not supported by this server. \n\n "
+	detail, found := strings.CutPrefix(string(body), prefix)
+	require.True(t, found, "%q", body)
+	return detail
+}
+
 func waitForImageSecond(t *testing.T) {
 	t.Helper()
 	timer := time.NewTimer(time.Until(time.Now().Truncate(time.Second).Add(time.Second)))

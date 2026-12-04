@@ -82,6 +82,7 @@ var (
 		"endpoints": true,
 		"projects":  true,
 		"roles":     true,
+		"tags":      true,
 	}
 	catalogServices = map[string]string{
 		"block-storage": "volume",
