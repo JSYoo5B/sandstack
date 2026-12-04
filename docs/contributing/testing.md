@@ -15,6 +15,9 @@ test reaches the affected behavior and fails with the defect present.
 Remove any temporary fault used to check the test and retain the regression
 assertion.
 
+To compare client scenarios against a reference OpenStack deployment, use
+the [conformance harness](conformance.md). It is skipped by `go test ./...`.
+
 ## Reporting results
 
 Report what ran and what it established. Identify compilation, tests using

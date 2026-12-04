@@ -1,0 +1,120 @@
+package conformance
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+type scenario struct {
+	name string
+	run  func(t *testing.T, env *Env)
+}
+
+var scenarios = []scenario{
+	{name: "identity-token-catalog", run: identityTokenCatalog},
+	{name: "image-lifecycle", run: imageLifecycle},
+	{name: "volume-lifecycle", run: volumeLifecycle},
+	{name: "volume-microversion-3.13", run: volumeMicroversionGroupField},
+	{name: "network-lifecycle", run: networkLifecycle},
+	{name: "compute-server-lifecycle", run: computeServerLifecycle},
+}
+
+func TestConformance(t *testing.T) {
+	if os.Getenv(EnvEnable) == "" {
+		t.Skipf("set %s=1 to compare client scenarios between two targets", EnvEnable)
+	}
+	subjectConfig, err := LoadTargetConfig(SideSubject, getenv)
+	require.NoError(t, err)
+	referenceConfig, err := LoadTargetConfig(SideReference, getenv)
+	require.NoError(t, err)
+	allowList, err := LoadAllowList(allowListPath())
+	require.NoError(t, err)
+	reportDir := reportDirectory(t)
+	subject := openTarget(t, subjectConfig)
+	reference := openTarget(t, referenceConfig)
+	selected := selectedScenarios()
+
+	for _, current := range scenarios {
+		if len(selected) > 0 && !selected[current.name] {
+			continue
+		}
+		t.Run(current.name, func(t *testing.T) {
+			subjectTranscript := runSide(t, current, subject)
+			referenceTranscript := runSide(t, current, reference)
+
+			differences := allowList.Apply(current.name, Compare(subjectTranscript, referenceTranscript))
+			report := Report(current.name, subjectConfig.Label(), referenceConfig.Label(), differences)
+			directory := filepath.Join(reportDir, current.name)
+			writeTranscript(t, filepath.Join(directory, SideSubject+".json"), subjectTranscript)
+			writeTranscript(t, filepath.Join(directory, SideReference+".json"), referenceTranscript)
+			require.NoError(t, os.WriteFile(filepath.Join(directory, "report.txt"), []byte(report), 0o644))
+
+			unallowed := Unallowed(differences)
+			assert.Zerof(t, len(unallowed), "%d differences without an allow-list entry; see %s",
+				len(unallowed), filepath.Join(directory, "report.txt"))
+		})
+	}
+}
+
+func runSide(t *testing.T, current scenario, opened *target) Transcript {
+	t.Helper()
+	var env *Env
+	t.Run(opened.config.Side, func(t *testing.T) {
+		env = newEnv(t, current.name, opened)
+		env.recorder.Start()
+		defer env.recorder.Stop()
+
+		current.run(t, env)
+	})
+	if env == nil {
+		return Transcript{Scenario: current.name, Target: opened.config.Side}
+	}
+	return env.transcript()
+}
+
+func allowListPath() string {
+	if path := os.Getenv(EnvAllowList); path != "" {
+		return path
+	}
+	return "allowlist.json"
+}
+
+func reportDirectory(t *testing.T) string {
+	t.Helper()
+	directory := os.Getenv(EnvReportDir)
+	if directory == "" {
+		created, err := os.MkdirTemp("", "sandstack-conformance-")
+		require.NoError(t, err)
+		directory = created
+	}
+	t.Logf("conformance reports: %s", directory)
+	return directory
+}
+
+func selectedScenarios() map[string]bool {
+	selected := map[string]bool{}
+	for _, name := range strings.Split(os.Getenv(EnvScenarios), ",") {
+		if name = strings.TrimSpace(name); name != "" {
+			selected[name] = true
+		}
+	}
+	return selected
+}
+
+func writeTranscript(t *testing.T, path string, transcript Transcript) {
+	t.Helper()
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+	var encoded bytes.Buffer
+	encoder := json.NewEncoder(&encoded)
+	encoder.SetEscapeHTML(false)
+	encoder.SetIndent("", "  ")
+	require.NoError(t, encoder.Encode(transcript))
+	require.NoError(t, os.WriteFile(path, encoded.Bytes(), 0o644))
+}
