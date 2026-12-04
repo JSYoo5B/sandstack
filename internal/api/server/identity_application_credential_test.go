@@ -306,7 +306,8 @@ func TestApplicationCredentialWire(t *testing.T) {
 			`{"application_credential":{"name":"x","access_rules":[{"path":"/v2.1/servers","method":"GET","service":"compute"}]}}`,
 			http.StatusBadRequest,
 		},
-		"unknown role name": {`{"application_credential":{"name":"x","roles":[{"name":"admin"}]}}`, http.StatusNotFound},
+		"unknown role name": {`{"application_credential":{"name":"x","roles":[{"name":"auditor"}]}}`, http.StatusNotFound},
+		"unheld role name":  {`{"application_credential":{"name":"x","roles":[{"name":"admin"}]}}`, http.StatusBadRequest},
 		"duplicate name":    {`{"application_credential":{"name":"monitoring"}}`, http.StatusConflict},
 	} {
 		t.Run(name, func(t *testing.T) {

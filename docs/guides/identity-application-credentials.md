@@ -52,8 +52,10 @@ they imply, so `member` records `member` and `reader`, and `reader` records
 only `reader`. An [unscoped creator](identity-unscoped.md) records
 `project_id: null` and an empty roles array. A role that is not in the
 token returns `400` with `Invalid application credential: Cannot create an
-application credential with unassigned role`, and an unknown role name
-returns `404` with `Role {name} is not defined`. `expires_at` is an ISO 8601 time in UTC, with or without a trailing
+application credential with unassigned role`. This includes the bootstrap
+roles `admin`, `manager`, and `service`, which exist but are not assigned to
+fixture users, and any role ID. A role name that no role has returns `404`
+with `Role {name} is not defined`. `expires_at` is an ISO 8601 time in UTC, with or without a trailing
 `Z`, such as `2026-12-31T00:00:00.000000`. A time that cannot be parsed or
 that has already passed returns `400`, the latter with Keystone's
 `The 'expires_at' must not be before now.` message. Responses write it in UTC with

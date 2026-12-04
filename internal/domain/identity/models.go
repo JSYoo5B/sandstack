@@ -25,6 +25,12 @@ type Role struct {
 	Name string
 }
 
+type Group struct {
+	ID       string
+	Name     string
+	DomainID string
+}
+
 type Fixture struct {
 	User    User
 	Project Project
@@ -66,14 +72,16 @@ type Selector struct {
 }
 
 type Credentials struct {
-	User     Selector
-	Project  Selector
-	Password string
+	User             Selector
+	Project          Selector
+	Password         string
+	UnavailableScope bool
 }
 
 type TokenAuth struct {
-	ID      string
-	Project Selector
+	ID               string
+	Project          Selector
+	UnavailableScope bool
 }
 
 type ApplicationCredential struct {

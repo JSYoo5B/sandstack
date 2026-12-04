@@ -42,6 +42,16 @@ func (h handler) listTokenDomains(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, r, http.StatusOK, domainList{Domains: bodies, Links: projectListLinks{Self: h.requestURL(r)}})
 }
 
+func (h handler) listTokenSystem(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requireToken(w, r); !ok {
+		return
+	}
+	writeJSON(w, r, http.StatusOK, struct {
+		System []struct{}   `json:"system"`
+		Links  catalogLinks `json:"links"`
+	}{System: []struct{}{}, Links: catalogLinks{Self: h.requestURL(r)}})
+}
+
 func (h handler) getDomain(w http.ResponseWriter, r *http.Request) {
 	token, ok := h.requireToken(w, r)
 	if !ok {

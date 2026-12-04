@@ -75,7 +75,7 @@ func TestKeystoneUserRoutesDecodeIDOnce(t *testing.T) {
 				if method == http.MethodHead {
 					assert.Empty(t, body)
 				} else {
-					assert.JSONEq(t, `{"error":{"code":401,"title":"Unauthorized","message":"A valid authentication token is required."}}`, string(body))
+					assert.JSONEq(t, `{"error":{"code":401,"title":"Unauthorized","message":"The request you have made requires authentication."}}`, string(body))
 				}
 			}
 			for _, denied := range []string{

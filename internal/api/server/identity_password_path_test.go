@@ -82,7 +82,7 @@ func TestKeystonePasswordRouteDecodesUserIDOnce(t *testing.T) {
 			fmt.Sprintf(`{"user":{"original_password":%q,"password":%q}}`, rejected.original, nextPassword), nil)
 		require.Equal(t, http.StatusUnauthorized, status, "%s", body)
 		requireJSON(t, headers)
-		assert.JSONEq(t, `{"error":{"code":401,"title":"Unauthorized","message":"Error when changing user password: Invalid user / password"}}`, string(body))
+		assert.JSONEq(t, `{"error":{"code":401,"title":"Unauthorized","message":"The request you have made requires authentication."}}`, string(body))
 		assert.Equal(t, `Keystone uri="`+instance.URL+identityPath+`"`, headers.Get("WWW-Authenticate"))
 		assert.NotContains(t, string(body), nextPassword)
 		assert.NotContains(t, string(body), rejected.original)

@@ -39,8 +39,10 @@ Each issuance gets a new ID, issuance time, and own audit ID. The expiry
 remains exactly the proof token's expiry. A proof must be within its ordinary
 lifetime. Expired-token inspection grace does not authorize a new issuance.
 
-The new token's `methods` contains `password` and `token`, with no specified
-ordering. Its `audit_ids` contains its own audit ID followed by the chain
+The new token's `methods` lists `token` and then `password`. Keystone builds
+the issue response from a set and lists a Fernet token's methods in reverse
+configuration order on inspection, which gives this order for the default
+method list, as observed on DevStack. Its `audit_ids` contains its own audit ID followed by the chain
 root's audit ID. In a chain `A → B → C`, both B and C refer to A's audit ID.
 The chain has two audit IDs at each descendant and retains the original
 expiry. [Token inspection](identity-tokens.md) exposes the same metadata as

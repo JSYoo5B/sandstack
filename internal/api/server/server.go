@@ -54,13 +54,21 @@ func New(config Config) (http.Handler, error) {
 		Role: identity.Role{ID: "4fdb10632d69421daf2048a40930eccb", Name: "member"},
 	}
 	reader := identity.Role{ID: "8a8ab9a8e9d04a6a9f2c38e1b7d0c5f4", Name: "reader"}
+	manager := identity.Role{ID: "1c3f4d6e8a0b4c2d9e7f5a3b1c0d2e4f", Name: "manager"}
+	admin := identity.Role{ID: "5e2a9c7b3d1f4e8a0b6c4d2e9f7a1b3c", Name: "admin"}
+	serviceRole := identity.Role{ID: "9b1d3f5a7c9e4b2d8f6a0c4e2b8d6f0a", Name: "service"}
 	now := time.Now
 	identityService := appidentity.New(
 		fixture, config.Password, time.Hour, now, randomID, memoryidentity.New(),
 		memoryidentity.NewApplicationCredentials(), rand.Reader,
 	).WithFixtureIDs(randomHexID).
 		WithEC2Credentials(memoryidentity.NewEC2Credentials(), randomUUIDHex).
-		WithRoleImplications(identity.RoleImplications{fixture.Role.ID: {reader}})
+		WithRoles(admin, manager, fixture.Role, reader, serviceRole).
+		WithRoleImplications(identity.RoleImplications{
+			admin.ID:        {manager},
+			manager.ID:      {fixture.Role},
+			fixture.Role.ID: {reader},
+		})
 	created := now().UTC()
 	imageFixture := image.Image{
 		ID:              "962a0750-d2e0-4400-88e0-a9ad35758eac",

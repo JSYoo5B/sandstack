@@ -60,12 +60,25 @@ func (h handler) issueToken(w http.ResponseWriter, r *http.Request) {
 	grant, err := readTokenRequest(w, r)
 	if err != nil {
 		var tooLarge *http.MaxBytesError
+		var incompleteScope incompleteScopeError
 		switch {
 		case errors.As(err, &tooLarge):
 			h.writeError(w, r, http.StatusRequestEntityTooLarge, "The authentication request is too large.")
 		case errors.Is(err, errScopedApplicationCredentialAuth):
-			h.writeError(w, r, http.StatusUnauthorized,
+			h.writeAuthenticationError(w, r,
 				"Error authenticating with application credential: Application credentials cannot request a scope.")
+		case errors.Is(err, errAmbiguousTokenScope):
+			h.writeError(w, r, http.StatusBadRequest,
+				"Expecting to find system, project, domain, OS-TRUST:trust or unscoped in scope. "+
+					"The server could not comply with the request since it is either malformed or otherwise incorrect. "+
+					"The client is assumed to be in error.")
+		case errors.As(err, &incompleteScope):
+			h.writeError(w, r, http.StatusBadRequest,
+				"Invalid input for field scope/"+incompleteScope.field+": id or name must be present.")
+		case errors.Is(err, errMissingTrustID):
+			h.writeError(w, r, http.StatusBadRequest, "Expecting to find trust_id in trust. "+
+				"The server could not comply with the request since it is either malformed or otherwise incorrect. "+
+				"The client is assumed to be in error.")
 		default:
 			h.writeError(w, r, http.StatusBadRequest,
 				"Expected a password, token, or application credential authentication request.")
@@ -92,7 +105,7 @@ func (h handler) issueToken(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, r, http.StatusForbidden, "Using a delegated token to create another token is not allowed.")
 		return
 	case errors.Is(err, appidentity.ErrInvalidCredentials), errors.Is(err, appidentity.ErrNoProjectAccess):
-		h.writeError(w, r, http.StatusUnauthorized, "The request you have made requires authentication.")
+		h.writeError(w, r, http.StatusUnauthorized, unauthorizedMessage)
 		return
 	case errors.Is(err, appidentity.ErrApplicationCredentialNotFound):
 		h.writeError(w, r, http.StatusNotFound,
@@ -136,7 +149,7 @@ func (h handler) describeToken(r *http.Request, token domainidentity.Token) toke
 	}
 	if token.AuditChainID != "" {
 		response.Token.AuditIDs = append(response.Token.AuditIDs, token.AuditChainID)
-		response.Token.Methods = []string{"password", "token"}
+		response.Token.Methods = []string{"token", "password"}
 	}
 	if credential := token.ApplicationCredential; credential != nil {
 		response.Token.Methods = []string{"application_credential"}

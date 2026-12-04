@@ -84,10 +84,26 @@ func (h handler) getProject(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, r, http.StatusOK, projectResponse{Project: h.projectBody(r, project)})
 }
 
+func (h handler) listProjectTags(w http.ResponseWriter, r *http.Request) {
+	token, ok := h.requireToken(w, r)
+	if !ok {
+		return
+	}
+	tags, err := h.service.ListProjectTags(token, pathParam(r, "projectID"))
+	if err != nil {
+		h.writeReadError(w, r, err, "identity:list_project_tags", "Unable to list project tags.")
+		return
+	}
+	writeJSON(w, r, http.StatusOK, struct {
+		Links projectLinks `json:"links"`
+		Tags  []string     `json:"tags"`
+	}{Links: projectLinks{Self: h.endpointURL(r, identityPath)}, Tags: tags})
+}
+
 func (h handler) writeReadError(w http.ResponseWriter, r *http.Request, err error, action, failure string) {
 	switch {
 	case errors.Is(err, appidentity.ErrInvalidToken):
-		h.writeError(w, r, http.StatusUnauthorized, "A valid authentication token is required.")
+		h.writeError(w, r, http.StatusUnauthorized, unauthorizedMessage)
 	case errors.Is(err, appidentity.ErrForbidden):
 		h.writeError(w, r, http.StatusForbidden,
 			"You are not authorized to perform the requested action: "+action+".")

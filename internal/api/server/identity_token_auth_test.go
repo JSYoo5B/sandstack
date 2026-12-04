@@ -230,7 +230,6 @@ func TestKeystoneScopedTokenProofErrors(t *testing.T) {
 		})
 	}
 	for _, invalid := range []struct{ name, body string }{
-		{"empty scope", fmt.Sprintf(`{"auth":{"identity":{"methods":["token"],"token":{"id":%q}},"scope":{}}}`, parent.Token())},
 		{"missing token", fmt.Sprintf(`{"auth":{"identity":{"methods":["token"]},"scope":{"project":{"id":%q}}}}`, projectID)},
 		{"missing proof ID", fmt.Sprintf(`{"auth":{"identity":{"methods":["token"],"token":{}},"scope":{"project":{"id":%q}}}}`, projectID)},
 		{"null proof", bodyFor(`null`, projectID)},

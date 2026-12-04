@@ -10,8 +10,11 @@ invalidates the issued tokens.
 Start the server with the fixture variables shown in the
 [README](../../README.md#run-the-sandbox). The server provides one
 user and one project in the `Default` domain (`default`), with one member
-role. As after `keystone-manage bootstrap`, `member` implies `reader`, so
-project-scoped tokens list both roles. Use disposable credentials and a
+role. The server defines the roles `keystone-manage bootstrap` creates:
+`admin`, `manager`, `member`, `reader`, and `service`, where `admin` implies
+`manager`, `manager` implies `member`, and `member` implies `reader`.
+Fixture users are assigned only `member`, so project-scoped tokens list
+`member` and `reader`. Use disposable credentials and a
 separate admin token. Tokens expire after one hour and live in memory for
 that server instance.
 
@@ -152,6 +155,12 @@ the server is running.
 | `GET /identity/v3/domains/{domain_id}` | Returns the `default` domain, which owns the token's project. Any other domain ID returns `403`. See [Project and domain reads](#project-and-domain-reads). |
 | `/identity/v3/users/{user_id}/application_credentials` | Creates, lists, reads, and deletes the token user's application credentials. See [Application credentials](identity-application-credentials.md). |
 | `/identity/v3/users/{user_id}/credentials/OS-EC2` | Creates, lists, reads, and deletes the token user's EC2 credentials. See [EC2 credentials](identity-ec2-credentials.md). |
+| `/identity/v3/credentials` | Lists, reads, and deletes the token user's EC2 credentials as Identity credentials. See [Credentials](#credentials). |
+| `GET /identity/v3/auth/system` | Lists the system scopes the token's user holds, which is none. See [Member reads](#member-reads). |
+| `GET /identity/v3/regions` | Lists `RegionOne`, the region of every catalog endpoint, and reads it by ID. See [Member reads](#member-reads). |
+| `GET /identity/v3/users/{user_id}/groups` | Lists the token user's groups, which is none. See [Member reads](#member-reads). |
+| `GET /identity/v3/projects/{project_id}/tags` | Lists the token project's tags, which is none. See [Member reads](#member-reads). |
+| Administrative reads | Return `403` for every fixture user. See [Administrative operations](#administrative-operations). |
 | `POST /_sandstack/identity/invalidate-tokens` | Requires `X-SandStack-Admin-Token`. Invalidates all tokens issued by that server, for every fixture, and returns `204`. Application credentials remain. Fresh authentication issues a usable token. |
 | `/_sandstack/identity/fixtures` | Requires `X-SandStack-Admin-Token`. `POST` creates a fixture, `GET` lists fixtures, and `DELETE` with a user ID removes a created fixture. See [Manage fixtures at runtime](#manage-fixtures-at-runtime). |
 | `POST /_sandstack/identity/invalidate-token` | Requires `X-SandStack-Admin-Token` and one nonempty `X-Subject-Token` header. Invalidates the selected token and returns `204`, including when the token is already absent. |
@@ -374,12 +383,96 @@ discovery retains its recorded source pin.
 [keeps for a domain]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/resource/core.py#L831-L858
 [bootstrapped default domain]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/cmd/bootstrap.py#L81-L87
 
+## Scopes fixture users do not hold
+
+Keystone accepts project, domain, system, and trust scopes. Fixture users
+hold only a project role, so after the password or proof token is accepted a
+domain scope (by ID or name), the system scope, or a trust scope returns
+`401` with `The request you have made requires authentication.`, the same
+response as another fixture's project. The scope shape is checked first:
+
+| Scope | Response |
+| --- | --- |
+| `{}`, an unknown key, or two keys | `400` with `Expecting to find system, project, domain, OS-TRUST:trust or unscoped in scope.` and Keystone's validation suffix. |
+| `{"project":{}}` or `{"domain":{}}` | `400` with `Invalid input for field scope/project: id or name must be present.` or the `scope/domain` equivalent. |
+| `{"OS-TRUST:trust":{}}` | `400` with `Expecting to find trust_id in trust.` and Keystone's validation suffix. |
+
+Application credentials cannot request any scope and return `401` with
+`Error authenticating with application credential: Application credentials
+cannot request a scope.` and an empty `identity` object, as Keystone does.
+Every other Identity `401` uses `The request you have made requires
+authentication.`, and the unscoped catalog `403` uses `You are not
+authorized to perform the requested action.`: Keystone replaces the detail
+of its security errors with these messages unless `insecure_debug` is set.
+See the [Keystone security errors].
+
+## Member reads
+
+Keystone's default policy lets a project member read these resources about
+itself. They accept `HEAD`, and missing, expired, and invalidated tokens
+receive `401`.
+
+- `GET /identity/v3/auth/system` returns `{"system": [], "links": {"self": ...}}`.
+- `GET /identity/v3/regions` returns `RegionOne` with an empty description,
+  `parent_region_id: null`, and a self link, inside the collection links
+  used by project discovery. `GET /identity/v3/regions/RegionOne` returns it
+  as `region`; any other region ID returns `404` with
+  `Could not find region: {region_id}.`.
+- `GET /identity/v3/users/{user_id}/groups` returns an empty `groups` list for
+  the token's user. Another or unknown user ID returns `403` with the
+  `identity:list_groups_for_user` action.
+- `GET /identity/v3/projects/{project_id}/tags` returns
+  `{"links": {"self": "<identity v3 URL>"}, "tags": []}` for the token's
+  project. Another or unknown project ID returns `403` with the
+  `identity:list_project_tags` action.
+
+Gophercloud clients use `regions.List`, `regions.Get`, `users.ListGroups`, and
+`projects.ListTags`.
+
+## Credentials
+
+Keystone stores an EC2 credential as an Identity credential of type `ec2`
+whose ID is the SHA-256 hex digest of the access key, and whose `blob` is the
+JSON string `{"access": "...", "secret": "...", "trust_id": null}`. SandStack
+exposes the [EC2 credentials](identity-ec2-credentials.md) of the token's user
+the same way:
+
+- `GET /identity/v3/credentials` lists them with `id`, `user_id`,
+  `project_id`, `type`, `blob`, and a self link. The exact `user_id` and
+  `type` filters apply. Other users' credentials are never listed, and a
+  token from an application credential lists none.
+- `GET /identity/v3/credentials/{credential_id}` reads one.
+  `DELETE` removes it and the EC2 credential with it, returning `204`.
+  Another user's credential and an unknown ID return `403` with the
+  `identity:get_credential` or `identity:delete_credential` action, because
+  Keystone checks ownership before existence.
+
+Creating and updating other credential types is not implemented. Gophercloud
+clients use `credentials.List`, `credentials.Get`, and `credentials.Delete`.
+
+## Administrative operations
+
+Keystone's default policy reserves listing roles, role inference rules, role
+assignments, domains, projects, users, groups, services, endpoints, and
+policies, reading a role, group, service, or endpoint, and creating a project
+for administrators and readers with system scope. No fixture user holds
+such a role, so these requests return `403` with the action in the
+[Keystone ForbiddenAction message], such as
+`You are not authorized to perform the requested action: identity:list_roles.`.
+`GET /identity/v3/roles/{role_id}` returns `404` with
+`Could not find role: {role_id}.` for an ID that no bootstrap role has, as
+Keystone looks the role up before the policy check. Without a valid token
+these requests return `401`. Other administrative operations are not routed.
+
+[Keystone security errors]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/exception.py#L254-L317
+
 ## Verification
 
 ### Reference run
 
 The `identity-token-catalog`, `identity-application-credentials`,
-`identity-ec2-credentials`, and `identity-errors` scenarios in the
+`identity-ec2-credentials`, `identity-errors`, `identity-token-scopes`,
+`identity-member-policy`, and `identity-credentials` scenarios in the
 [conformance harness](../contributing/conformance.md) were run against
 DevStack `42fbe375` with Keystone `f6ee80e1` (Fernet tokens, uWSGI under
 `/identity`) on 2026-12-04, using the `demo` and `alt_demo` member
@@ -403,6 +496,29 @@ on the `demo` user. Observations used for the expectations:
 - A wrong password and a foreign project scope return `401` with
   `The request you have made requires authentication.` A revoked subject
   token returns `404` with `Failed to validate token`.
+- Domain (by ID or name), system, and trust scopes for `demo`, by password
+  or by token proof, return `401` with the same message. `{}`, two scope
+  keys, an empty project or domain selector, and a trust without an ID return
+  `400` with the messages listed above.
+- An unscoped token reads its user, lists projects, `auth/domains`, and
+  `auth/system`, and receives `403` for its project and the catalog. A token
+  rescoped from it lists `methods` as `token`, `password` on issue and on
+  inspection with `nocatalog` and `allow_expired`.
+- `demo` lists `RegionOne`, its empty groups, and its project's empty tags,
+  and receives `403` for `alt_demo`'s groups and tags. Listing roles, role
+  assignments, role inferences, domains, projects, users, groups, services,
+  endpoints, and policies, reading a held role, group, or service, and
+  creating a project return `403` with the policy action. An unknown role ID
+  returns `404`.
+- Keystone's bootstrap created `admin`, `manager`, `member`, `reader`, and
+  `service`, with `admin` implying `manager`, `manager` implying `member`,
+  and `member` implying `reader`. An application credential naming
+  `admin`, `manager`, or `service` returns `400`, and an undefined role name
+  `404`.
+- An EC2 credential appears in `GET /v3/credentials` with the SHA-256 of its
+  access key as ID and the blob shown above. `alt_demo` lists none and
+  receives `403` reading or deleting it, as for an unknown ID. Deleting it
+  through `/v3/credentials` removes the EC2 credential.
 
 Encoded discovery-path tests compare SDK user-project lists and project
 and domain detail for both fixtures with their canonical reads. Raw

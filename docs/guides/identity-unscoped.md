@@ -43,9 +43,10 @@ preserves the original expiry and audit root through the exchange.
 
 For password or token proof authentication, omit `scope`, send
 `"scope":"unscoped"`, or use the legacy `"scope":{"unscoped":{}}` form.
-An explicit `null` scope and an empty scope object return `400`. A project
-selector continues to request that project scope. Domain and system scopes
-are outside these fixture modes. See [Keystone scope schema] and
+An explicit `null` scope returns `400`. A project selector continues to
+request that project scope. Fixture users hold no domain or system role, so
+a domain, system, or trust scope returns `401`; see
+[Scopes fixture users do not hold](identity.md#scopes-fixture-users-do-not-hold). See [Keystone scope schema] and
 [Keystone scope normalization].
 
 An unscoped response includes the ID header, audit IDs, methods, user,
@@ -65,7 +66,8 @@ IDs receive the same ownership errors as scoped callers. A project or domain
 detail read requires the relevant scope.
 
 `GET` and `HEAD /identity/v3/auth/catalog` return `403` with
-`A project-scoped token is required to produce a service catalog.`. See
+`You are not authorized to perform the requested action.`, because
+Keystone renders its security errors without detail. See
 [Keystone catalog scope check].
 
 An owning unscoped caller can create, list, read, and delete application

@@ -15,7 +15,22 @@ const maxTokenRequestBytes = 64 * 1024
 var (
 	errInvalidTokenRequest             = errors.New("expected a password, token, or application credential request")
 	errScopedApplicationCredentialAuth = errors.New("application credentials cannot request a scope")
+	errAmbiguousTokenScope             = errors.New("expected exactly one scope")
+	errMissingTrustID                  = errors.New("trust scope needs an id")
 )
+
+type incompleteScopeError struct {
+	field string
+}
+
+func (e incompleteScopeError) Error() string {
+	return e.field + " scope needs an id or a name"
+}
+
+type tokenScope struct {
+	project     domainidentity.Selector
+	unavailable bool
+}
 
 type tokenRequest struct {
 	Auth struct {
@@ -84,12 +99,16 @@ func readTokenRequest(w http.ResponseWriter, r *http.Request) (tokenGrant, error
 			return tokenGrant{}, errInvalidTokenRequest
 		}
 		user := identity.Password.User
-		project, err := parseTokenScope(scope)
-		if err != nil || user.Password == nil || !user.valid() {
+		if user.Password == nil || !user.valid() {
 			return tokenGrant{}, errInvalidTokenRequest
 		}
+		requested, err := parseTokenScope(scope)
+		if err != nil {
+			return tokenGrant{}, err
+		}
 		return tokenGrant{password: &domainidentity.Credentials{
-			User: user.selector(), Project: project, Password: *user.Password,
+			User: user.selector(), Project: requested.project, Password: *user.Password,
+			UnavailableScope: requested.unavailable,
 		}}, nil
 	case "application_credential":
 		credential := identity.ApplicationCredential
@@ -113,42 +132,87 @@ func readTokenRequest(w http.ResponseWriter, r *http.Request) (tokenGrant, error
 			identity.ApplicationCredential != nil {
 			return tokenGrant{}, errInvalidTokenRequest
 		}
-		project, err := parseTokenScope(scope)
+		requested, err := parseTokenScope(scope)
 		if err != nil {
-			return tokenGrant{}, errInvalidTokenRequest
+			return tokenGrant{}, err
 		}
 		return tokenGrant{token: &domainidentity.TokenAuth{
-			ID: *identity.Token.ID, Project: project,
+			ID: *identity.Token.ID, Project: requested.project, UnavailableScope: requested.unavailable,
 		}}, nil
 	}
 	return tokenGrant{}, errInvalidTokenRequest
 }
 
-func parseTokenScope(value json.RawMessage) (domainidentity.Selector, error) {
+func parseTokenScope(value json.RawMessage) (tokenScope, error) {
 	if len(value) == 0 {
-		return domainidentity.Selector{}, nil
+		return tokenScope{}, nil
 	}
 	var mode string
 	if json.Unmarshal(value, &mode) == nil {
 		if mode == "unscoped" {
-			return domainidentity.Selector{}, nil
+			return tokenScope{}, nil
 		}
-		return domainidentity.Selector{}, errInvalidTokenRequest
+		return tokenScope{}, errInvalidTokenRequest
 	}
 	var scope map[string]json.RawMessage
-	if json.Unmarshal(value, &scope) != nil || len(scope) != 1 {
-		return domainidentity.Selector{}, errInvalidTokenRequest
+	if json.Unmarshal(value, &scope) != nil {
+		return tokenScope{}, errInvalidTokenRequest
+	}
+	if len(scope) != 1 {
+		return tokenScope{}, errAmbiguousTokenScope
 	}
 	if _, unscoped := scope["unscoped"]; unscoped {
-		return domainidentity.Selector{}, nil
+		return tokenScope{}, nil
+	}
+	if raw, found := scope["domain"]; found {
+		var domain struct {
+			ID   string `json:"id"`
+			Name string `json:"name"`
+		}
+		if json.Unmarshal(raw, &domain) != nil {
+			return tokenScope{}, errInvalidTokenRequest
+		}
+		if domain.ID == "" && domain.Name == "" {
+			return tokenScope{}, incompleteScopeError{field: "domain"}
+		}
+		return tokenScope{unavailable: true}, nil
+	}
+	if raw, found := scope["system"]; found {
+		var system map[string]json.RawMessage
+		if json.Unmarshal(raw, &system) != nil || system == nil {
+			return tokenScope{}, errInvalidTokenRequest
+		}
+		return tokenScope{unavailable: true}, nil
+	}
+	if raw, found := scope["OS-TRUST:trust"]; found {
+		var trust struct {
+			ID string `json:"id"`
+		}
+		if json.Unmarshal(raw, &trust) != nil {
+			return tokenScope{}, errInvalidTokenRequest
+		}
+		if trust.ID == "" {
+			return tokenScope{}, errMissingTrustID
+		}
+		return tokenScope{unavailable: true}, nil
+	}
+	raw, found := scope["project"]
+	if !found {
+		return tokenScope{}, errAmbiguousTokenScope
 	}
 	var project selectorRequest
-	decoder := json.NewDecoder(bytes.NewReader(scope["project"]))
+	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
-	if decoder.Decode(&project) != nil || !project.valid() {
-		return domainidentity.Selector{}, errInvalidTokenRequest
+	if decoder.Decode(&project) != nil {
+		return tokenScope{}, errInvalidTokenRequest
 	}
-	return project.selector(), nil
+	if project.ID == "" && project.Name == "" {
+		return tokenScope{}, incompleteScopeError{field: "project"}
+	}
+	if !project.valid() {
+		return tokenScope{}, errInvalidTokenRequest
+	}
+	return tokenScope{project: project.selector()}, nil
 }
 
 func (r selectorRequest) valid() bool {

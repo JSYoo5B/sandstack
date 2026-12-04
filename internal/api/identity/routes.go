@@ -45,9 +45,13 @@ func Register(
 	router.Head(authPath+"/projects", h.listTokenProjects)
 	router.Get(authPath+"/domains", h.listTokenDomains)
 	router.Head(authPath+"/domains", h.listTokenDomains)
+	router.Get(authPath+"/system", h.listTokenSystem)
+	router.Head(authPath+"/system", h.listTokenSystem)
 	projectPath := identityPath + "/projects/{projectID}"
 	router.Get(projectPath, h.getProject)
 	router.Head(projectPath, h.getProject)
+	router.Get(projectPath+"/tags", h.listProjectTags)
+	router.Head(projectPath+"/tags", h.listProjectTags)
 	domainPath := identityPath + "/domains/{domainID}"
 	router.Get(domainPath, h.getDomain)
 	router.Head(domainPath, h.getDomain)
@@ -55,6 +59,8 @@ func Register(
 	router.Get(userPath, h.getUser)
 	router.Head(userPath, h.getUser)
 	router.Post(userPath+"/password", h.changePassword)
+	router.Get(userPath+"/groups", h.listUserGroups)
+	router.Head(userPath+"/groups", h.listUserGroups)
 	userProjectsPath := userPath + "/projects"
 	router.Get(userProjectsPath, h.listUserProjects)
 	router.Head(userProjectsPath, h.listUserProjects)
@@ -72,6 +78,25 @@ func Register(
 	router.Get(ec2Path+"/{credentialID}", h.getEC2Credential)
 	router.Head(ec2Path+"/{credentialID}", h.getEC2Credential)
 	router.Delete(ec2Path+"/{credentialID}", h.deleteEC2Credential)
+	credentialPath := identityPath + "/credentials"
+	router.Get(credentialPath, h.listCredentials)
+	router.Head(credentialPath, h.listCredentials)
+	router.Get(credentialPath+"/{credentialID}", h.getCredential)
+	router.Head(credentialPath+"/{credentialID}", h.getCredential)
+	router.Delete(credentialPath+"/{credentialID}", h.deleteCredential)
+	regionPath := identityPath + "/regions"
+	router.Get(regionPath, h.listRegions)
+	router.Head(regionPath, h.listRegions)
+	router.Get(regionPath+"/{regionID}", h.getRegion)
+	router.Head(regionPath+"/{regionID}", h.getRegion)
+	router.Get(identityPath+"/roles/{roleID}", h.getRole)
+	router.Head(identityPath+"/roles/{roleID}", h.getRole)
+	for _, operation := range administrativeOperations {
+		router.Method(operation.method, identityPath+operation.path, h.refuseAdministration(operation.action))
+		if operation.method == http.MethodGet {
+			router.Method(http.MethodHead, identityPath+operation.path, h.refuseAdministration(operation.action))
+		}
+	}
 }
 
 func keystoneResponseHeaders(newRequestID func() string) func(http.Handler) http.Handler {
@@ -89,10 +114,13 @@ type errorResponse struct {
 }
 
 type errorDetail struct {
-	Code    int    `json:"code"`
-	Title   string `json:"title"`
-	Message string `json:"message"`
+	Code     int       `json:"code"`
+	Title    string    `json:"title"`
+	Message  string    `json:"message"`
+	Identity *struct{} `json:"identity,omitempty"`
 }
+
+const unauthorizedMessage = "The request you have made requires authentication."
 
 func (h handler) writeError(w http.ResponseWriter, r *http.Request, status int, message string) {
 	if status == http.StatusUnauthorized {
@@ -100,6 +128,14 @@ func (h handler) writeError(w http.ResponseWriter, r *http.Request, status int, 
 	}
 	writeJSON(w, r, status, errorResponse{Error: errorDetail{
 		Code: status, Title: http.StatusText(status), Message: message,
+	}})
+}
+
+func (h handler) writeAuthenticationError(w http.ResponseWriter, r *http.Request, message string) {
+	w.Header().Set("WWW-Authenticate", "Keystone uri=\""+h.endpointURL(r, identityPath)+"\"")
+	writeJSON(w, r, http.StatusUnauthorized, errorResponse{Error: errorDetail{
+		Code: http.StatusUnauthorized, Title: http.StatusText(http.StatusUnauthorized), Message: message,
+		Identity: &struct{}{},
 	}})
 }
 

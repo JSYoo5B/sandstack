@@ -158,7 +158,7 @@ func TestKeystoneUnscopedTokenWireAndIdentityReads(t *testing.T) {
 	requireJSON(t, headers)
 	assert.Equal(t, http.StatusForbidden, status, "%s", body)
 	assert.JSONEq(t, `{"error":{"code":403,"title":"Forbidden",`+
-		`"message":"A project-scoped token is required to produce a service catalog."}}`, string(body))
+		`"message":"You are not authorized to perform the requested action."}}`, string(body))
 	headStatus, _, headBody := request(t, instance, http.MethodHead, catalogPath, "", auth)
 	assert.Equal(t, http.StatusForbidden, headStatus)
 	assert.Empty(t, headBody)

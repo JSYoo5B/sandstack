@@ -181,7 +181,7 @@ func (h handler) deleteApplicationCredential(w http.ResponseWriter, r *http.Requ
 func (h handler) requireToken(w http.ResponseWriter, r *http.Request) (string, bool) {
 	tokens := r.Header.Values("X-Auth-Token")
 	if len(tokens) != 1 || tokens[0] == "" {
-		h.writeError(w, r, http.StatusUnauthorized, "A valid authentication token is required.")
+		h.writeError(w, r, http.StatusUnauthorized, unauthorizedMessage)
 		return "", false
 	}
 	if err := h.service.Validate(tokens[0]); err != nil {
@@ -195,7 +195,7 @@ func (h handler) writeApplicationCredentialError(w http.ResponseWriter, r *http.
 	var unknownRole appidentity.UnknownRoleError
 	switch {
 	case errors.Is(err, appidentity.ErrInvalidToken):
-		h.writeError(w, r, http.StatusUnauthorized, "A valid authentication token is required.")
+		h.writeError(w, r, http.StatusUnauthorized, unauthorizedMessage)
 	case errors.Is(err, appidentity.ErrRestrictedApplicationCredential):
 		h.writeError(w, r, http.StatusForbidden, "You are not authorized to perform the requested action: "+
 			"Using method 'application_credential' is not allowed for managing additional application credentials..")

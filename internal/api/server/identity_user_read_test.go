@@ -129,7 +129,7 @@ func TestKeystoneOwnUserDetailWire(t *testing.T) {
 		assert.Equal(t, http.StatusUnauthorized, status, "%s", body)
 		assert.Equal(t, `Keystone uri="`+publicOrigin+identityPath+`"`, headers.Get("WWW-Authenticate"))
 		assert.JSONEq(t, `{"error":{"code":401,"title":"Unauthorized",`+
-			`"message":"A valid authentication token is required."}}`, string(body))
+			`"message":"The request you have made requires authentication."}}`, string(body))
 		assert.Equal(t, http.StatusUnauthorized, headStatus)
 		assert.Empty(t, headBody)
 	}

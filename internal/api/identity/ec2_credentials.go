@@ -2,8 +2,6 @@ package identity
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -129,7 +127,7 @@ func (h handler) writeEC2CredentialError(
 ) {
 	switch {
 	case errors.Is(err, appidentity.ErrInvalidToken):
-		h.writeError(w, r, http.StatusUnauthorized, "A valid authentication token is required.")
+		h.writeError(w, r, http.StatusUnauthorized, unauthorizedMessage)
 	case errors.Is(err, appidentity.ErrForbidden):
 		h.writeError(w, r, http.StatusForbidden,
 			"You are not authorized to perform the requested action: "+action+".")
@@ -140,8 +138,8 @@ func (h handler) writeEC2CredentialError(
 	case errors.Is(err, appidentity.ErrUserNotFound):
 		h.writeError(w, r, http.StatusNotFound, "Could not find user: "+pathParam(r, "userID")+".")
 	case errors.Is(err, appidentity.ErrEC2CredentialNotFound):
-		digest := sha256.Sum256([]byte(pathParam(r, "credentialID")))
-		h.writeError(w, r, http.StatusNotFound, "Could not find credential: "+hex.EncodeToString(digest[:])+".")
+		missing := domainidentity.EC2Credential{Access: pathParam(r, "credentialID")}
+		h.writeError(w, r, http.StatusNotFound, "Could not find credential: "+missing.CredentialID()+".")
 	default:
 		h.writeError(w, r, http.StatusInternalServerError, "Unable to process the EC2 credential.")
 	}

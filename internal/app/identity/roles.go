@@ -36,7 +36,7 @@ func (s *Service) credentialRoles(current session, known domain.Role, selectors 
 	if len(selectors) == 0 {
 		return granted, nil
 	}
-	knownRoles := s.roleImplications.Effective(known)
+	knownRoles := s.knownRoles(known)
 	var requested []domain.Role
 	for _, selector := range selectors {
 		if selector.ID != "" {
@@ -62,4 +62,32 @@ func (s *Service) credentialRoles(current session, known domain.Role, selectors 
 
 func sameRole(role domain.Role) func(domain.Role) bool {
 	return func(candidate domain.Role) bool { return candidate.ID == role.ID }
+}
+
+func (s *Service) WithRoles(roles ...domain.Role) *Service {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.roles = slices.Clone(roles)
+	return s
+}
+
+func (s *Service) GetRole(token, roleID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	current, err := s.session(token)
+	if err != nil {
+		return err
+	}
+	owner, _ := s.accountForUserID(current.userID)
+	if !slices.ContainsFunc(s.knownRoles(owner.fixture.Role), sameRole(domain.Role{ID: roleID})) {
+		return ErrRoleNotFound
+	}
+	return ErrForbidden
+}
+
+// knownRoles runs with the service mutex held.
+func (s *Service) knownRoles(assigned domain.Role) []domain.Role {
+	return append(s.roleImplications.Effective(assigned), s.roles...)
 }

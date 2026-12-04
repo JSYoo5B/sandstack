@@ -38,3 +38,33 @@ func (h handler) getUser(w http.ResponseWriter, r *http.Request) {
 		Links:    projectLinks{Self: h.endpointURL(r, identityPath+"/users/"+user.ID)},
 	}})
 }
+
+type groupBody struct {
+	ID       string       `json:"id"`
+	Name     string       `json:"name"`
+	DomainID string       `json:"domain_id"`
+	Links    projectLinks `json:"links"`
+}
+
+func (h handler) listUserGroups(w http.ResponseWriter, r *http.Request) {
+	token, ok := h.requireToken(w, r)
+	if !ok {
+		return
+	}
+	groups, err := h.service.ListUserGroups(token, pathParam(r, "userID"))
+	if err != nil {
+		h.writeReadError(w, r, err, "identity:list_groups_for_user", "Unable to list groups.")
+		return
+	}
+	bodies := make([]groupBody, 0, len(groups))
+	for _, group := range groups {
+		bodies = append(bodies, groupBody{
+			ID: group.ID, Name: group.Name, DomainID: group.DomainID,
+			Links: projectLinks{Self: h.endpointURL(r, identityPath+"/groups/"+group.ID)},
+		})
+	}
+	writeJSON(w, r, http.StatusOK, struct {
+		Groups []groupBody      `json:"groups"`
+		Links  projectListLinks `json:"links"`
+	}{Groups: bodies, Links: projectListLinks{Self: h.requestURL(r)}})
+}

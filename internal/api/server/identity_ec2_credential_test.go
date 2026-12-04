@@ -244,7 +244,7 @@ func TestEC2CredentialWire(t *testing.T) {
 		"bad json":   {collection, `{"tenant_id":`, auth, http.StatusBadRequest, malformedEC2JSON},
 		"no token": {
 			collection, fmt.Sprintf(`{"tenant_id":%q}`, projectID), nil, http.StatusUnauthorized,
-			"A valid authentication token is required.",
+			"The request you have made requires authentication.",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

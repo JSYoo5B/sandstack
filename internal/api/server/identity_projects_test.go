@@ -169,7 +169,7 @@ func TestProjectListWire(t *testing.T) {
 				assert.JSONEq(t, `{"error":{
   "code":401,
   "title":"Unauthorized",
-  "message":"A valid authentication token is required."
+  "message":"The request you have made requires authentication."
 }}`, string(body))
 			})
 		}

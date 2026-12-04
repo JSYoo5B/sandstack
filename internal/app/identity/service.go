@@ -48,6 +48,7 @@ type Service struct {
 	ec2Keys        func() string
 
 	roleImplications domain.RoleImplications
+	roles            []domain.Role
 
 	mu       sync.Mutex
 	sequence uint64
@@ -85,6 +86,9 @@ func (s *Service) Authenticate(credentials domain.Credentials) (domain.Token, er
 	current, found := s.accountForUser(credentials.User)
 	if !found || !passwordMatches(credentials.Password, current.password) {
 		return domain.Token{}, ErrInvalidCredentials
+	}
+	if credentials.UnavailableScope {
+		return domain.Token{}, ErrNoProjectAccess
 	}
 	unscoped := credentials.Project == (domain.Selector{})
 	if !unscoped {

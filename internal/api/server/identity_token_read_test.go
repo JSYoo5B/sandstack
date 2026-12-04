@@ -166,16 +166,16 @@ func TestKeystoneTokenIntrospectionErrors(t *testing.T) {
 		}{
 			{
 				name: "missing caller", headers: map[string]string{"X-Subject-Token": subject.Token()},
-				status: http.StatusUnauthorized, message: "A valid authentication token is required.",
+				status: http.StatusUnauthorized, message: "The request you have made requires authentication.",
 			},
 			{
 				name: "invalid caller before missing subject", headers: map[string]string{"X-Auth-Token": "invalid"},
-				status: http.StatusUnauthorized, message: "A valid authentication token is required.",
+				status: http.StatusUnauthorized, message: "The request you have made requires authentication.",
 			},
 			{
 				name:    "invalid caller before unknown subject",
 				headers: map[string]string{"X-Auth-Token": "invalid", "X-Subject-Token": "unknown-subject"},
-				status:  http.StatusUnauthorized, message: "A valid authentication token is required.",
+				status:  http.StatusUnauthorized, message: "The request you have made requires authentication.",
 			},
 			{
 				name: "missing subject", headers: map[string]string{"X-Auth-Token": caller.Token()},

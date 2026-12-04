@@ -70,7 +70,7 @@ lost on reset or process restart.
 
 | Condition | Response |
 | --- | --- |
-| Wrong original password or unknown user ID | `401` with `Error when changing user password: Invalid user / password`. |
+| Wrong original password or unknown user ID | `401` with `The request you have made requires authentication.`, as Keystone renders its security errors without detail. |
 | Missing, null, or non-string password fields, or extra fields inside `user` | `400` with `Expected a user object with original_password and password strings.` |
 | Request body larger than 64 KiB | `413` with `The password change request is too large.` |
 
