@@ -16,7 +16,7 @@ func TestListTokenProjectsReturnsOnlyTheUsersProject(t *testing.T) {
 	require.NoError(t, err)
 	secondToken, err := service.Authenticate(domain.Credentials{
 		User:     domain.Selector{ID: second.User.ID},
-		Project:  domain.Selector{ID: second.Project.ID},
+		Scope:    projectScope(domain.Selector{ID: second.Project.ID}),
 		Password: secondPassword,
 	})
 	require.NoError(t, err)
@@ -26,8 +26,8 @@ func TestListTokenProjectsReturnsOnlyTheUsersProject(t *testing.T) {
 
 	require.NoError(t, primaryErr)
 	require.NoError(t, secondErr)
-	assert.Equal(t, []domain.Project{primary.Project}, primaryProjects)
-	assert.Equal(t, []domain.Project{second.Project}, secondProjects)
+	assert.Equal(t, []string{primary.Project.ID}, projectIDs(primaryProjects))
+	assert.Equal(t, []string{second.Project.ID}, projectIDs(secondProjects))
 }
 
 func TestListTokenProjectsRequiresLiveToken(t *testing.T) {
@@ -52,7 +52,7 @@ func TestListUserProjectsAllowsOnlyTheTokenUser(t *testing.T) {
 	unknown, unknownErr := service.ListUserProjects(token.ID, "unknown-user", app.ProjectFilter{})
 
 	require.NoError(t, ownErr)
-	assert.Equal(t, []domain.Project{primary.Project}, own)
+	assert.Equal(t, []string{primary.Project.ID}, projectIDs(own))
 	assert.ErrorIs(t, otherErr, app.ErrForbidden)
 	assert.Nil(t, other)
 	assert.ErrorIs(t, unknownErr, app.ErrForbidden)
@@ -85,7 +85,7 @@ func TestListUserProjectsFilters(t *testing.T) {
 
 			require.NoError(t, err)
 			if test.listed {
-				assert.Equal(t, []domain.Project{primary.Project}, projects)
+				assert.Equal(t, []string{primary.Project.ID}, projectIDs(projects))
 			} else {
 				assert.Empty(t, projects)
 			}
@@ -103,7 +103,7 @@ func TestGetProjectAllowsOnlyTheTokenProject(t *testing.T) {
 	unknown, unknownErr := service.GetProject(token.ID, "unknown-project")
 
 	require.NoError(t, ownErr)
-	assert.Equal(t, primary.Project, own)
+	assert.Equal(t, primary.Project.ID, own.ID)
 	assert.ErrorIs(t, otherErr, app.ErrForbidden)
 	assert.Zero(t, other)
 	assert.ErrorIs(t, unknownErr, app.ErrForbidden)
@@ -118,7 +118,8 @@ func TestListTokenDomainsIsEmptyForProjectRoles(t *testing.T) {
 	domains, err := service.ListTokenDomains(token.ID)
 
 	require.NoError(t, err)
-	assert.Equal(t, []domain.Domain{}, domains)
+	assert.Empty(t, domains)
+	assert.NotNil(t, domains)
 }
 
 func TestGetDomainAllowsOnlyTheTokenProjectDomain(t *testing.T) {
@@ -131,7 +132,7 @@ func TestGetDomainAllowsOnlyTheTokenProjectDomain(t *testing.T) {
 	unknown, unknownErr := service.GetDomain(token.ID, "unknown-domain")
 
 	require.NoError(t, ownErr)
-	assert.Equal(t, primary.Project.Domain, own)
+	assert.Equal(t, primary.Project.Domain.ID, own.ID)
 	assert.ErrorIs(t, userDomainErr, app.ErrForbidden)
 	assert.Zero(t, userDomain)
 	assert.ErrorIs(t, unknownErr, app.ErrForbidden)

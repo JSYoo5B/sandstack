@@ -18,7 +18,7 @@ func TestAuthenticateSelectors(t *testing.T) {
 	fixture, credentials := testIdentity()
 	expiresIn := time.Hour
 	now := time.Date(2026, time.November, 25, 0, 0, 0, 0, time.UTC)
-	service := app.New(fixture, "password", expiresIn,
+	service := newService(fixture, "password", expiresIn,
 		func() time.Time { return now }, func() string { return "entropy" }, store.New(), store.NewApplicationCredentials(), nil,
 	)
 
@@ -26,12 +26,12 @@ func TestAuthenticateSelectors(t *testing.T) {
 		"IDs": credentials,
 		"names and domain IDs": {
 			User:     domain.Selector{Name: fixture.User.Name, DomainID: fixture.User.Domain.ID},
-			Project:  domain.Selector{Name: fixture.Project.Name, DomainID: fixture.Project.Domain.ID},
+			Scope:    projectScope(domain.Selector{Name: fixture.Project.Name, DomainID: fixture.Project.Domain.ID}),
 			Password: credentials.Password,
 		},
 		"names and domain names": {
 			User:     domain.Selector{Name: fixture.User.Name, DomainName: fixture.User.Domain.Name},
-			Project:  domain.Selector{Name: fixture.Project.Name, DomainName: fixture.Project.Domain.Name},
+			Scope:    projectScope(domain.Selector{Name: fixture.Project.Name, DomainName: fixture.Project.Domain.Name}),
 			Password: credentials.Password,
 		},
 	}
@@ -44,7 +44,7 @@ func TestAuthenticateSelectors(t *testing.T) {
 			issuedCount++
 			assert.NotEmpty(t, token.ID)
 			assert.Equal(t, "entropy."+strconv.Itoa(issuedCount), token.AuditID)
-			assert.Equal(t, fixture, token.Fixture)
+			assert.Equal(t, fixture, tokenFixture(token))
 			assert.Equal(t, now, token.IssuedAt)
 			assert.Equal(t, now.Add(expiresIn), token.ExpiresAt)
 			assert.NoError(t, service.Validate(token.ID))
@@ -54,7 +54,7 @@ func TestAuthenticateSelectors(t *testing.T) {
 
 func TestAuthenticateRejectsInvalidCredentials(t *testing.T) {
 	fixture, credentials := testIdentity()
-	service := app.New(fixture, "password", time.Hour, time.Now,
+	service := newService(fixture, "password", time.Hour, time.Now,
 		func() string {
 			t.Fatal("invalid credentials reached token generation")
 			return ""
@@ -65,45 +65,45 @@ func TestAuthenticateRejectsInvalidCredentials(t *testing.T) {
 	tests := map[string]domain.Credentials{
 		"wrong password": {
 			User:     credentials.User,
-			Project:  credentials.Project,
+			Scope:    credentials.Scope,
 			Password: "wrong",
 		},
 		"missing password": {
-			User:    credentials.User,
-			Project: credentials.Project,
+			User:  credentials.User,
+			Scope: credentials.Scope,
 		},
 		"unknown user": {
 			User:     domain.Selector{ID: "unknown"},
-			Project:  credentials.Project,
+			Scope:    credentials.Scope,
 			Password: credentials.Password,
 		},
 		"unknown project": {
 			User:     credentials.User,
-			Project:  domain.Selector{ID: "unknown-project"},
+			Scope:    projectScope(domain.Selector{ID: "unknown-project"}),
 			Password: credentials.Password,
 		},
 		"ambiguous user": {
 			User:     domain.Selector{ID: fixture.User.ID, Name: fixture.User.Name},
-			Project:  credentials.Project,
+			Scope:    credentials.Scope,
 			Password: credentials.Password,
 		},
 		"missing user domain": {
 			User:     domain.Selector{Name: fixture.User.Name},
-			Project:  credentials.Project,
+			Scope:    credentials.Scope,
 			Password: credentials.Password,
 		},
 		"wrong project domain": {
 			User:     credentials.User,
-			Project:  domain.Selector{Name: fixture.Project.Name, DomainID: fixture.User.Domain.ID},
+			Scope:    projectScope(domain.Selector{Name: fixture.Project.Name, DomainID: fixture.User.Domain.ID}),
 			Password: credentials.Password,
 		},
 		"ambiguous domain": {
 			User: credentials.User,
-			Project: domain.Selector{
+			Scope: projectScope(domain.Selector{
 				Name:       fixture.Project.Name,
 				DomainID:   fixture.Project.Domain.ID,
 				DomainName: fixture.Project.Domain.Name,
-			},
+			}),
 			Password: credentials.Password,
 		},
 	}
@@ -119,7 +119,7 @@ func TestAuthenticateRejectsInvalidCredentials(t *testing.T) {
 func TestTokenExpiresAtTTLBoundary(t *testing.T) {
 	fixture, credentials := testIdentity()
 	now := time.Date(2026, time.November, 25, 0, 0, 0, 0, time.UTC)
-	service := app.New(fixture, "password", time.Hour,
+	service := newService(fixture, "password", time.Hour,
 		func() time.Time { return now }, func() string { return "entropy" }, store.New(), store.NewApplicationCredentials(), nil,
 	)
 	token, err := service.Authenticate(credentials)
@@ -139,7 +139,7 @@ func TestTokenExpiresAtTTLBoundary(t *testing.T) {
 
 func TestInvalidateTokensDoesNotReuseTokenIDs(t *testing.T) {
 	fixture, credentials := testIdentity()
-	service := app.New(fixture, "password", time.Hour, time.Now,
+	service := newService(fixture, "password", time.Hour, time.Now,
 		func() string { return "repeated entropy" }, store.New(), store.NewApplicationCredentials(), nil,
 	)
 	first, err := service.Authenticate(credentials)
@@ -158,7 +158,7 @@ func TestInvalidateTokensDoesNotReuseTokenIDs(t *testing.T) {
 
 func TestConcurrentAuthenticationIssuesDistinctTokens(t *testing.T) {
 	fixture, credentials := testIdentity()
-	service := app.New(fixture, "password", time.Hour, time.Now,
+	service := newService(fixture, "password", time.Hour, time.Now,
 		func() string { return "repeated entropy" }, store.New(), store.NewApplicationCredentials(), nil,
 	)
 	const attempts = 20
@@ -180,26 +180,5 @@ func TestConcurrentAuthenticationIssuesDistinctTokens(t *testing.T) {
 		assert.NoError(t, service.Validate(token.ID))
 		ids[token.ID] = true
 		auditIDs[token.AuditID] = true
-	}
-}
-
-func testIdentity() (domain.Fixture, domain.Credentials) {
-	fixture := domain.Fixture{
-		User: domain.User{
-			ID:     "user-id",
-			Name:   "user",
-			Domain: domain.Domain{ID: "users-id", Name: "users"},
-		},
-		Project: domain.Project{
-			ID:     "project-id",
-			Name:   "project",
-			Domain: domain.Domain{ID: "projects-id", Name: "projects"},
-		},
-		Role: domain.Role{ID: "role-id", Name: "member"},
-	}
-	return fixture, domain.Credentials{
-		User:     domain.Selector{ID: fixture.User.ID},
-		Project:  domain.Selector{ID: fixture.Project.ID},
-		Password: "password",
 	}
 }

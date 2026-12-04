@@ -23,7 +23,7 @@ in [List and filter images](image.md#list-and-filter-images).
 ## Scope and consumption
 
 The target is the requesting token's project, independently of an `owner`
-filter. Any [fixture project](identity.md#additional-fixtures) can be
+filter. Any [fixture project](identity.md#additional-identities) can be
 targeted, including a project with no images. Other projects' list
 requests leave the failure pending. A valid empty result or `limit=0`
 request consumes the failure too.

@@ -20,7 +20,7 @@ func TestChangePasswordRevokesUserTokensAndPreservesOtherUsersAndCredentials(t *
 	original, err := service.Authenticate(credentials)
 	require.NoError(t, err)
 	secondCredentials := domain.Credentials{
-		User: domain.Selector{ID: second.User.ID}, Project: domain.Selector{ID: second.Project.ID},
+		User: domain.Selector{ID: second.User.ID}, Scope: projectScope(domain.Selector{ID: second.Project.ID}),
 		Password: secondPassword,
 	}
 	otherUser, err := service.Authenticate(secondCredentials)
@@ -85,7 +85,7 @@ func TestChangePasswordRemovesRetainedExpiredUserTokens(t *testing.T) {
 	credentials.Password = "changed"
 	fresh, err := f.service.Authenticate(credentials)
 	require.NoError(t, err)
-	_, oldErr := f.service.GetToken(fresh.ID, f.password.ID, true)
+	_, oldErr := getToken(f.service, fresh.ID, f.password.ID, true)
 
 	assert.ErrorIs(t, oldErr, app.ErrSubjectTokenNotFound)
 }
@@ -177,7 +177,7 @@ func TestPasswordsMatchTheFirst72UTF8BytesForInitialAndChangedValues(t *testing.
 	initial := prefix + "é" + "initial suffix"
 	equivalent := prefix + "ê" + "different suffix"
 	require.Equal(t, []byte(initial)[:72], []byte(equivalent)[:72])
-	service := app.New(fixture, initial, time.Hour, time.Now, func() string { return "entropy" },
+	service := newService(fixture, initial, time.Hour, time.Now, func() string { return "entropy" },
 		store.New(), store.NewApplicationCredentials(), nil)
 	credentials.Password = equivalent
 
@@ -211,7 +211,7 @@ func TestResetRestoresThePrimaryPasswordAndRemovesCreatedFixtures(t *testing.T) 
 	assert.ErrorIs(t, changedPrimaryErr, app.ErrInvalidCredentials)
 	for _, secret := range []string{secondPassword, "changed-secondary"} {
 		_, secondErr := service.Authenticate(domain.Credentials{
-			User: domain.Selector{ID: second.User.ID}, Project: domain.Selector{ID: second.Project.ID},
+			User: domain.Selector{ID: second.User.ID}, Scope: projectScope(domain.Selector{ID: second.Project.ID}),
 			Password: secret,
 		})
 		assert.ErrorIs(t, secondErr, app.ErrInvalidCredentials)

@@ -11,9 +11,10 @@ tokens and restores the original fixture values, timestamps, and
 [server groups](compute-server-groups.md), Glance image members,
 networks, subnets, ports, routers, volumes, volume snapshots, volume
 backups, and volume transfers created by clients, including pending
-backup creations and restores. It removes
-[fixtures created through the control](identity.md#manage-fixtures-at-runtime)
-and keeps the primary fixture. Reset also restores a deleted fixture server, stops holding
+backup creations and restores. It discards every
+[project, user, and grant created through the Identity API](identity.md#additional-identities)
+and reruns the [Identity bootstrap](identity.md#bootstrap), which restores
+the bootstrap resources and the primary fixture with their fixed IDs. Reset also restores a deleted fixture server, stops holding
 server builds and [server snapshots](compute-snapshots.md), and clears volume attachments, server locks,
 [server action history](compute-actions.md) except the fixture `create`
 record, replaced [console output](compute-console.md), service faults,

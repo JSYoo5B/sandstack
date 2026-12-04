@@ -6,12 +6,14 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/gophercloud/gophercloud/v2"
@@ -127,42 +129,91 @@ func (t *target) secondIdentity(ctx context.Context, run string) (Credentials, f
 		return Credentials{}, nil, fmt.Errorf("target %s has no way to provide a second identity", t.config.Label())
 	}
 
-	password := hex.EncodeToString(randomBytes(16))
-	request := map[string]any{"fixture": map[string]string{
-		"username":     "conformance-alt-" + run,
-		"password":     password,
-		"project_name": "conformance-alt-" + run,
-	}}
-	body, err := t.control.send(ctx, http.MethodPost, "/_sandstack/identity/fixtures", request, http.StatusCreated)
+	body, err := t.control.send(ctx, http.MethodPost, "/_sandstack/identity/admin-token", nil, http.StatusCreated)
 	if err != nil {
 		return Credentials{}, nil, err
 	}
-	var created struct {
-		Fixture struct {
-			UserID string `json:"user_id"`
-		} `json:"fixture"`
+	var admin struct {
+		Token struct {
+			ID    string `json:"id"`
+			Roles []struct {
+				ID   string `json:"id"`
+				Name string `json:"name"`
+			} `json:"roles"`
+		} `json:"token"`
 	}
-	if err := json.Unmarshal(body, &created); err != nil {
+	if err := json.Unmarshal(body, &admin); err != nil {
 		return Credentials{}, nil, err
+	}
+	identity := strings.TrimSuffix(t.primary.Auth.IdentityEndpoint, "/")
+	keystone := func(ctx context.Context, method, path string, payload any, expected int) ([]byte, error) {
+		return t.control.do(ctx, method, identity+path, "X-Auth-Token", admin.Token.ID, payload, expected)
+	}
+
+	name := "conformance-alt-" + run
+	password := hex.EncodeToString(randomBytes(16))
+	var project, user struct {
+		ID string `json:"id"`
+	}
+	body, err = keystone(ctx, http.MethodPost, "/projects",
+		map[string]any{"project": map[string]any{"name": name, "domain_id": "default"}}, http.StatusCreated)
+	if err != nil {
+		return Credentials{}, nil, err
+	}
+	if err := json.Unmarshal(body, &struct {
+		Project any `json:"project"`
+	}{Project: &project}); err != nil {
+		return Credentials{}, nil, err
+	}
+	removeProject := func(ctx context.Context) error {
+		_, err := keystone(ctx, http.MethodDelete, "/projects/"+url.PathEscape(project.ID), nil, http.StatusNoContent)
+		return err
+	}
+	body, err = keystone(ctx, http.MethodPost, "/users", map[string]any{"user": map[string]any{
+		"name": name, "domain_id": "default", "password": password, "default_project_id": project.ID,
+	}}, http.StatusCreated)
+	if err != nil {
+		return Credentials{}, nil, errors.Join(err, removeProject(ctx))
+	}
+	if err := json.Unmarshal(body, &struct {
+		User any `json:"user"`
+	}{User: &user}); err != nil {
+		return Credentials{}, nil, errors.Join(err, removeProject(ctx))
+	}
+	remove := func(ctx context.Context) error {
+		_, err := keystone(ctx, http.MethodDelete, "/users/"+url.PathEscape(user.ID), nil, http.StatusNoContent)
+		return errors.Join(err, removeProject(ctx))
+	}
+	member := ""
+	for _, role := range admin.Token.Roles {
+		if role.Name == "member" {
+			member = role.ID
+		}
+	}
+	_, err = keystone(ctx, http.MethodPut, "/projects/"+url.PathEscape(project.ID)+"/users/"+
+		url.PathEscape(user.ID)+"/roles/"+url.PathEscape(member), nil, http.StatusNoContent)
+	if err != nil {
+		return Credentials{}, nil, errors.Join(err, remove(ctx))
 	}
 
 	credentials := t.primary
-	credentials.Auth.Username = "conformance-alt-" + run
+	credentials.Auth.Username = name
 	credentials.Auth.UserID = ""
 	credentials.Auth.Password = password
-	credentials.Auth.TenantName = "conformance-alt-" + run
+	credentials.Auth.TenantName = name
 	credentials.Auth.TenantID = ""
 	credentials.Auth.DomainName = ""
 	credentials.Auth.DomainID = "default"
-	remove := func(ctx context.Context) error {
-		_, err := t.control.send(ctx, http.MethodDelete,
-			"/_sandstack/identity/fixtures/"+url.PathEscape(created.Fixture.UserID), nil, http.StatusNoContent)
-		return err
-	}
 	return credentials, remove, nil
 }
 
 func (c *sandstackControl) send(ctx context.Context, method, path string, payload any, expected int) ([]byte, error) {
+	return c.do(ctx, method, c.origin+path, "X-SandStack-Admin-Token", c.token, payload, expected)
+}
+
+func (c *sandstackControl) do(
+	ctx context.Context, method, target, header, token string, payload any, expected int,
+) ([]byte, error) {
 	var body io.Reader
 	if payload != nil {
 		encoded, err := json.Marshal(payload)
@@ -171,11 +222,11 @@ func (c *sandstackControl) send(ctx context.Context, method, path string, payloa
 		}
 		body = bytes.NewReader(encoded)
 	}
-	request, err := http.NewRequestWithContext(ctx, method, c.origin+path, body)
+	request, err := http.NewRequestWithContext(ctx, method, target, body)
 	if err != nil {
 		return nil, err
 	}
-	request.Header.Set("X-SandStack-Admin-Token", c.token)
+	request.Header.Set(header, token)
 	if payload != nil {
 		request.Header.Set("Content-Type", "application/json")
 	}
@@ -189,7 +240,7 @@ func (c *sandstackControl) send(ctx context.Context, method, path string, payloa
 		return nil, err
 	}
 	if response.StatusCode != expected {
-		return nil, fmt.Errorf("SandStack control %s %s returned %d", method, path, response.StatusCode)
+		return nil, fmt.Errorf("SandStack %s %s returned %d", method, target, response.StatusCode)
 	}
 	return data, nil
 }

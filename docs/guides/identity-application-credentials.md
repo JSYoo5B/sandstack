@@ -7,7 +7,7 @@ fixture user's password. The job creates a credential with its
 password-authenticated token, authenticates with the credential ID or name
 and secret, and the credential can later be revoked. Credentials belong to
 the fixture user who created them and live in memory for that server
-instance. Each [additional fixture](identity.md#additional-fixtures) user
+instance. Each [additional fixture](identity.md#additional-identities) user
 manages only their own credentials. A token from a credential follows the
 scope recorded on that credential.
 

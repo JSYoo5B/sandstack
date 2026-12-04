@@ -16,11 +16,10 @@ import (
 // https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/users.py#L704-L739
 func TestRoleImplicationsExpandTokenAndApplicationCredentialRoles(t *testing.T) {
 	f := newCredentialFixture(t, sequentialBytes(512))
-	reader := domain.Role{ID: "reader-id", Name: "reader"}
-	f.service.WithRoleImplications(domain.RoleImplications{f.fixture.Role.ID: {reader}})
+	reader := readerRole
 	owned := []domain.Role{f.fixture.Role, reader}
 
-	token, err := f.service.GetToken(f.password.ID, f.password.ID, false)
+	token, err := getToken(f.service, f.password.ID, f.password.ID, false)
 	require.NoError(t, err)
 	defaulted, _, err := f.service.CreateApplicationCredential(f.password.ID, f.fixture.User.ID,
 		domain.ApplicationCredentialRequest{Name: "default"})
@@ -35,7 +34,7 @@ func TestRoleImplicationsExpandTokenAndApplicationCredentialRoles(t *testing.T) 
 		domain.ApplicationCredentialAuth{ID: readerOnly.ID, Secret: secret})
 	require.NoError(t, err)
 	_, _, unassigned := f.service.CreateApplicationCredential(f.password.ID, f.fixture.User.ID,
-		domain.ApplicationCredentialRequest{Name: "unassigned", Roles: []domain.Selector{{ID: "admin-id"}}})
+		domain.ApplicationCredentialRequest{Name: "unassigned", Roles: []domain.Selector{{ID: app.AdminRoleID}}})
 
 	assert.Equal(t, owned, token.Roles)
 	assert.Equal(t, owned, defaulted.Roles)

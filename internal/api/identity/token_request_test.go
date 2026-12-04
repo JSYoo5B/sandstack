@@ -30,7 +30,7 @@ func TestTokenRequestBodyBoundaries(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, grant.password)
 		assert.Equal(t, "fixture-user", grant.password.User.ID)
-		assert.Equal(t, "fixture-project", grant.password.Project.ID)
+		assert.Equal(t, "fixture-project", grant.password.Scope.Project.ID)
 	})
 
 	t.Run("padding exceeds size limit", func(t *testing.T) {

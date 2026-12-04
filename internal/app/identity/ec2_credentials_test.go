@@ -37,7 +37,7 @@ func (f ec2Fixture) authenticate(t *testing.T, credentials domain.Credentials) d
 func (f ec2Fixture) secondToken(t *testing.T) domain.Token {
 	t.Helper()
 	return f.authenticate(t, domain.Credentials{
-		User: domain.Selector{ID: f.second.User.ID}, Project: domain.Selector{ID: f.second.Project.ID},
+		User: domain.Selector{ID: f.second.User.ID}, Scope: projectScope(domain.Selector{ID: f.second.Project.ID}),
 		Password: secondPassword,
 	})
 }
@@ -216,21 +216,26 @@ func TestEC2CredentialsRejectApplicationCredentialTokens(t *testing.T) {
 // credentials with the project.
 // https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/core.py#L1407-L1424
 // https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/resource/core.py#L524-L537
-func TestRemoveFixtureRemovesEC2CredentialsForItsUserAndProject(t *testing.T) {
+func TestDeletingUserAndProjectRemovesTheirEC2Credentials(t *testing.T) {
 	f := newEC2Fixture(t, "control-access", "control-secret", "primary-own", "primary-own-secret",
 		"primary-control", "primary-control-secret")
-	f.service.WithFixtureIDs(idSequence("control-user-id", "control-project-id"))
-	created, err := f.service.CreateFixture(controlRequest)
-	require.NoError(t, err)
-	controlToken := f.authenticate(t, controlCredentials(created))
-	_, err = f.service.CreateEC2Credential(controlToken.ID, created.User.ID, projectID(created.Project.ID))
+	created := createIdentity(t, f.service, "control-user", controlPassword, "control-project",
+		f.primary.User.Domain, f.primary.Project.Domain, "control-project-id", "control-user-id")
+	controlToken := f.authenticate(t, domain.Credentials{
+		User: domain.Selector{ID: created.User.ID}, Scope: projectScope(domain.Selector{ID: created.Project.ID}),
+		Password: controlPassword,
+	})
+	_, err := f.service.CreateEC2Credential(controlToken.ID, created.User.ID, projectID(created.Project.ID))
 	require.NoError(t, err)
 	kept, err := f.service.CreateEC2Credential(f.token.ID, f.primary.User.ID, projectID(f.primary.Project.ID))
 	require.NoError(t, err)
 	_, err = f.service.CreateEC2Credential(f.token.ID, f.primary.User.ID, projectID(created.Project.ID))
 	require.NoError(t, err)
 
-	require.NoError(t, f.service.RemoveFixture(created.User.ID))
+	admin, err := f.service.IssueAdminToken(false)
+	require.NoError(t, err)
+	require.NoError(t, f.service.DeleteUser(admin.ID, created.User.ID))
+	require.NoError(t, f.service.DeleteProject(admin.ID, created.Project.ID))
 
 	listed, err := f.service.ListEC2Credentials(f.token.ID, f.primary.User.ID)
 	require.NoError(t, err)
@@ -247,7 +252,7 @@ func TestResetRemovesEC2Credentials(t *testing.T) {
 	f.service.Reset()
 
 	token := f.authenticate(t, domain.Credentials{
-		User: domain.Selector{ID: f.primary.User.ID}, Project: domain.Selector{ID: f.primary.Project.ID},
+		User: domain.Selector{ID: f.primary.User.ID}, Scope: projectScope(domain.Selector{ID: f.primary.Project.ID}),
 		Password: "password",
 	})
 	listed, err := f.service.ListEC2Credentials(token.ID, f.primary.User.ID)

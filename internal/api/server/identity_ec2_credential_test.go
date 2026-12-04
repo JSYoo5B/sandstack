@@ -103,7 +103,7 @@ func TestGophercloudManagesEC2Credentials(t *testing.T) {
 // a removed project.
 // https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/core.py#L1407-L1424
 // https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/resource/core.py#L524-L537
-func TestFixtureRemovalRemovesEC2Credentials(t *testing.T) {
+func TestIdentityRemovalRemovesEC2Credentials(t *testing.T) {
 	instance := startServer(t, "")
 	ctx := t.Context()
 	provider := authenticate(t, instance)
@@ -124,9 +124,8 @@ func TestFixtureRemovalRemovesEC2Credentials(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, listEC2Credentials(t, identity, userID), 2)
 
-	status, _, body := request(t, instance, http.MethodDelete, fixturesPath+"/"+created.UserID, "", adminHeaders)
+	removeControlFixture(t, instance, created)
 
-	require.Equal(t, http.StatusNoContent, status, "%s", body)
 	assert.Equal(t, []ec2credentials.Credential{*kept}, listEC2Credentials(t, identity, userID))
 	_, err = ec2credentials.Get(ctx, identity, userID, controlCredential.Access).Extract()
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)

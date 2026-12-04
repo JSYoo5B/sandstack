@@ -4,7 +4,7 @@
 
 Share a `shared` image owned by one fixture project with another project.
 Authenticate the owner with the [Identity fixture](identity.md) and the
-member with an [additional fixture](identity.md#additional-fixtures).
+member with an [additional fixture](identity.md#additional-identities).
 The owner adds and removes members. Only the member project accepts or
 rejects the share. Members apply only to images with `shared` visibility,
 which is the default for [created images](image.md#create-a-queued-image).

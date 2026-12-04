@@ -20,7 +20,7 @@ func (s *Service) ListCredentials(token string, filter domain.CredentialFilter) 
 	if current.credential != nil {
 		return []domain.EC2Credential{}, nil
 	}
-	return slices.DeleteFunc(s.ec2Credentials.ListForUser(current.userID), func(credential domain.EC2Credential) bool {
+	return slices.DeleteFunc(s.ec2Credentials.ListForUser(current.userID()), func(credential domain.EC2Credential) bool {
 		return !filter.Matches(credential)
 	}), nil
 }
@@ -52,7 +52,7 @@ func (s *Service) ownedEC2CredentialByID(token, credentialID string) (domain.EC2
 	if err != nil {
 		return domain.EC2Credential{}, err
 	}
-	owned := s.ec2Credentials.ListForUser(current.userID)
+	owned := s.ec2Credentials.ListForUser(current.userID())
 	i := slices.IndexFunc(owned, func(credential domain.EC2Credential) bool {
 		return credential.CredentialID() == credentialID
 	})

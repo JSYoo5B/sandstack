@@ -30,7 +30,7 @@ and [URI decoding].
 Every server belongs to the project that created it and records the
 creating user. The fixture server belongs to the primary
 [Identity fixture](identity.md) project. An
-[additional fixture](identity.md#additional-fixtures) project uses its own
+[additional fixture](identity.md#additional-identities) project uses its own
 token and endpoint to list the same flavors and to boot, operate, and
 delete its own servers. That covers actions, metadata, console output,
 snapshots, resize, rebuild, security groups, interfaces, server groups,

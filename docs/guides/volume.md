@@ -45,7 +45,7 @@ See the [Cinder URL project check] and the URI rules above.
 Every volume, snapshot, backup, and transfer belongs to the project that
 created it, and a volume records the creating user as `user_id`. The
 fixture volume belongs to the primary [Identity fixture](identity.md)
-project. An [additional fixture](identity.md#additional-fixtures) project
+project. An [additional fixture](identity.md#additional-identities) project
 can create and manage its own Block Storage resources with its own token
 and endpoint. Volume types and the `nova` availability zone are shared by
 all projects, as Cinder's volume types are public by default. See the

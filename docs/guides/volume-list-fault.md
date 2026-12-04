@@ -28,7 +28,7 @@ for supported normal queries and ordering.
 
 The target is the requesting token's project. The URL project must match
 that token as for ordinary Block Storage requests. The control accepts any
-[fixture project](identity.md#additional-fixtures), including one with no
+[fixture project](identity.md#additional-identities), including one with no
 volumes. Other projects' lists and
 [image list failures](image-list-fault.md) are independent.
 

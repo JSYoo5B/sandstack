@@ -4,12 +4,12 @@ import "net/http"
 
 func (h handler) revokeToken(w http.ResponseWriter, r *http.Request) {
 	const action = "identity:revoke_token"
-	caller, subject, ok := h.tokenSubject(w, r, action)
+	request, ok := h.subjectRequest(w, r, action)
 	if !ok {
 		return
 	}
 	cascade := tokenQueryFlag(r.URL.Query().Get("cascade"), true)
-	if err := h.service.RevokeTokenWithCascade(caller, subject, allowExpiredSubject(r), cascade); err != nil {
+	if err := h.service.RevokeToken(request, cascade); err != nil {
 		h.writeTokenError(w, r, action, err)
 		return
 	}

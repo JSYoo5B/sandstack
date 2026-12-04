@@ -137,7 +137,7 @@ or when the image is `shared` and the project is a
 requests for an image the project cannot see return `404`, and a list
 marker that names it returns `403`. The startup image stays `private` to the
 primary [Identity fixture](identity.md) project, so an [additional
-fixture](identity.md#additional-fixtures) project cannot read it. See the
+fixture](identity.md#additional-identities) project cannot read it. See the
 [Glance image visibility check].
 
 Only the owner changes an image. Update, delete, and upload requests from

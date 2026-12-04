@@ -60,7 +60,7 @@ instance records. A resource without a counter reports zero usage. See
 [Nova instance counts] and [Nova usage default].
 
 Every project reads only its own usage. A server booted by an
-[additional fixture](identity.md#additional-fixtures) project changes
+[additional fixture](identity.md#additional-identities) project changes
 that project's counts and leaves the primary project's counts unchanged.
 
 ## Read another project's limits

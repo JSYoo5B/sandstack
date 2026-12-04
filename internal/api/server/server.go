@@ -43,7 +43,7 @@ func New(config Config) (http.Handler, error) {
 		return nil, err
 	}
 
-	domain := identity.Domain{ID: "default", Name: "Default", Description: "The default domain"}
+	domain := identity.Domain{ID: appidentity.DefaultDomainID, Name: appidentity.DefaultDomainName}
 	fixture := identity.Fixture{
 		User: identity.User{
 			ID: "3f6112f0567a4d82b94ecc2e7398cae1", Name: config.Username, Domain: domain,
@@ -51,24 +51,47 @@ func New(config Config) (http.Handler, error) {
 		Project: identity.Project{
 			ID: "b61cd510a075482f8b00e527107a6496", Name: config.ProjectName, Domain: domain,
 		},
-		Role: identity.Role{ID: "4fdb10632d69421daf2048a40930eccb", Name: "member"},
+		Role: identity.Role{ID: appidentity.MemberRoleID, Name: "member"},
 	}
-	reader := identity.Role{ID: "8a8ab9a8e9d04a6a9f2c38e1b7d0c5f4", Name: "reader"}
-	manager := identity.Role{ID: "1c3f4d6e8a0b4c2d9e7f5a3b1c0d2e4f", Name: "manager"}
-	admin := identity.Role{ID: "5e2a9c7b3d1f4e8a0b6c4d2e9f7a1b3c", Name: "admin"}
-	serviceRole := identity.Role{ID: "9b1d3f5a7c9e4b2d8f6a0c4e2b8d6f0a", Name: "service"}
 	now := time.Now
-	identityService := appidentity.New(
-		fixture, config.Password, time.Hour, now, randomID, memoryidentity.New(),
-		memoryidentity.NewApplicationCredentials(), rand.Reader,
-	).WithFixtureIDs(randomHexID).
-		WithEC2Credentials(memoryidentity.NewEC2Credentials(), randomUUIDHex).
-		WithRoles(admin, manager, fixture.Role, reader, serviceRole).
-		WithRoleImplications(identity.RoleImplications{
-			admin.ID:        {manager},
-			manager.ID:      {fixture.Role},
-			fixture.Role.ID: {reader},
-		})
+	identityService, err := appidentity.New(appidentity.Bootstrap{
+		AdminPassword:   config.AdminPassword,
+		Fixture:         fixture,
+		FixturePassword: config.Password,
+		Catalog: []identity.CatalogEntry{apiidentity.KeystoneCatalogEntry(), {
+			ServiceID:     "f1746a2a9de3473aa728b42dd5da3c7d",
+			EndpointID:    "8adbd297bb4a4551a7fe5676a5fece03",
+			Type:          "compute",
+			Name:          "nova",
+			Path:          apicompute.Path,
+			ProjectScoped: true,
+		}, {
+			ServiceID:  "930ac12606054fe897303ea77383770c",
+			EndpointID: "6fd74ac16c5246e1bc9a765172237049",
+			Type:       "network",
+			Name:       "neutron",
+			Path:       apinetwork.CatalogPath,
+		}, {
+			ServiceID:  "fa5eee918aad4975b49e8ffa7010629f",
+			EndpointID: "a2fbad23b2084836bff2ecf5f6ca4ed2",
+			Type:       "image",
+			Name:       "glance",
+			Path:       apiimage.CatalogPath,
+		}, {
+			ServiceID:     "2913d077918c4299aac9f4bbdbe7d993",
+			EndpointID:    "0f336234de5b4d42b7fd18b895c21438",
+			Type:          "block-storage",
+			Name:          "cinder",
+			Path:          apivolume.Path,
+			ProjectScoped: true,
+		}},
+	}, time.Hour, now, randomID, memoryidentity.NewResources(), memoryidentity.New(),
+		memoryidentity.NewApplicationCredentials(), rand.Reader)
+	if err != nil {
+		return nil, err
+	}
+	identityService.WithResourceIDs(randomHexID).
+		WithEC2Credentials(memoryidentity.NewEC2Credentials(), randomUUIDHex)
 	created := now().UTC()
 	imageFixture := image.Image{
 		ID:              "962a0750-d2e0-4400-88e0-a9ad35758eac",
@@ -88,7 +111,7 @@ func New(config Config) (http.Handler, error) {
 	}, network.Network{
 		ID:        "6c5a1e4f-0d3b-4f0e-9a76-2b8f1c3d9e10",
 		Name:      "public",
-		ProjectID: "d0c1b2a39e8f4c7d8b6a5f4e3d2c1b0a",
+		ProjectID: appidentity.AdminProjectID,
 	}, network.Subnet{
 		ID:      "9e7d3c2b-1a0f-4e8d-b7c6-5a4f3e2d1c0b",
 		Name:    "public-subnet",
@@ -144,33 +167,7 @@ func New(config Config) (http.Handler, error) {
 	endpointURL := func(r *http.Request, path string) string {
 		return resolveEndpointURL(publicURL, r, path)
 	}
-	apiidentity.Register(services, identityService, endpointURL, openstackRequestID, apiidentity.CatalogEntry{
-		ServiceID:     "f1746a2a9de3473aa728b42dd5da3c7d",
-		EndpointID:    "8adbd297bb4a4551a7fe5676a5fece03",
-		Type:          "compute",
-		Name:          "nova",
-		Path:          apicompute.Path,
-		ProjectScoped: true,
-	}, apiidentity.CatalogEntry{
-		ServiceID:  "930ac12606054fe897303ea77383770c",
-		EndpointID: "6fd74ac16c5246e1bc9a765172237049",
-		Type:       "network",
-		Name:       "neutron",
-		Path:       apinetwork.CatalogPath,
-	}, apiidentity.CatalogEntry{
-		ServiceID:  "fa5eee918aad4975b49e8ffa7010629f",
-		EndpointID: "a2fbad23b2084836bff2ecf5f6ca4ed2",
-		Type:       "image",
-		Name:       "glance",
-		Path:       apiimage.CatalogPath,
-	}, apiidentity.CatalogEntry{
-		ServiceID:     "2913d077918c4299aac9f4bbdbe7d993",
-		EndpointID:    "0f336234de5b4d42b7fd18b895c21438",
-		Type:          "block-storage",
-		Name:          "cinder",
-		Path:          apivolume.Path,
-		ProjectScoped: true,
-	})
+	apiidentity.Register(services, identityService, endpointURL, openstackRequestID)
 	servers := appcompute.NewServers(
 		computeService, imageService, networkService, volumeService, keyPairs, randomUUID, randomPassword,
 	)
@@ -189,7 +186,7 @@ func New(config Config) (http.Handler, error) {
 		endpointURL, openstackRequestID, apivolume.MaxVersion,
 	)
 	registerControlRoutes(router, state, config.AdminToken,
-		func(r chi.Router) { registerIdentityControls(r, identityService, config.AdminToken) },
+		func(r chi.Router) { registerIdentityControls(r, identityService) },
 		func(r chi.Router) { registerComputeControls(r, computeService, servers) },
 		func(r chi.Router) { registerNetworkControls(r, networkService) },
 		func(r chi.Router) { registerImageControls(r, imageService, identityService.HasProject) },

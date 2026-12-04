@@ -1,8 +1,10 @@
 package identity
 
-import "net/http"
+import (
+	"net/http"
 
-const regionID = "RegionOne"
+	domainidentity "github.com/JSYoo5B/sandstack/internal/domain/identity"
+)
 
 type regionBody struct {
 	ID             string       `json:"id"`
@@ -15,11 +17,16 @@ func (h handler) listRegions(w http.ResponseWriter, r *http.Request) {
 	if _, ok := h.requireToken(w, r); !ok {
 		return
 	}
+	regions := h.service.Regions()
+	bodies := make([]regionBody, 0, len(regions))
+	for _, region := range regions {
+		bodies = append(bodies, h.regionBody(r, region))
+	}
 	writeJSON(w, r, http.StatusOK, struct {
 		Regions []regionBody     `json:"regions"`
 		Links   projectListLinks `json:"links"`
 	}{
-		Regions: []regionBody{h.regionBody(r)},
+		Regions: bodies,
 		Links:   projectListLinks{Self: h.requestURL(r)},
 	})
 }
@@ -28,18 +35,27 @@ func (h handler) getRegion(w http.ResponseWriter, r *http.Request) {
 	if _, ok := h.requireToken(w, r); !ok {
 		return
 	}
-	if requested := pathParam(r, "regionID"); requested != regionID {
-		h.writeError(w, r, http.StatusNotFound, "Could not find region: "+requested+".")
-		return
+	requested := pathParam(r, "regionID")
+	for _, region := range h.service.Regions() {
+		if region.ID == requested {
+			writeJSON(w, r, http.StatusOK, struct {
+				Region regionBody `json:"region"`
+			}{Region: h.regionBody(r, region)})
+			return
+		}
 	}
-	writeJSON(w, r, http.StatusOK, struct {
-		Region regionBody `json:"region"`
-	}{Region: h.regionBody(r)})
+	h.writeError(w, r, http.StatusNotFound, "Could not find region: "+requested+".")
 }
 
-func (h handler) regionBody(r *http.Request) regionBody {
-	return regionBody{
-		ID:    regionID,
-		Links: projectLinks{Self: h.endpointURL(r, identityPath+"/regions/"+regionID)},
+func (h handler) regionBody(r *http.Request, region domainidentity.Region) regionBody {
+	body := regionBody{
+		ID:          region.ID,
+		Description: region.Description,
+		Links:       projectLinks{Self: h.endpointURL(r, identityPath+"/regions/"+region.ID)},
 	}
+	if region.ParentRegionID != "" {
+		parent := region.ParentRegionID
+		body.ParentRegionID = &parent
+	}
+	return body
 }

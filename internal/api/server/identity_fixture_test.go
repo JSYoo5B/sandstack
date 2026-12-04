@@ -27,7 +27,7 @@ const (
 	secondProjectName = "second-test-project"
 )
 
-var secondFixtureBody = fixtureBody(secondUsername, secondPassword, secondProjectName)
+var secondFixtureBody = fixtureSpec{username: secondUsername, password: secondPassword, project: secondProjectName}
 
 func startServerWithSecondFixture(t *testing.T, publicURL string) *httptest.Server {
 	t.Helper()

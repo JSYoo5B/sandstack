@@ -7,7 +7,7 @@ pair for an S3- or EC2-compatible service. The client creates the pair with
 its password-authenticated token, lists or reads it, and deletes it when it
 is no longer needed. Credentials belong to the fixture user who created
 them and live in memory for that server instance. Each [additional
-fixture](identity.md#additional-fixtures) user manages only their own
+user](identity.md#additional-identities) manages only their own
 credentials.
 
 SandStack implements the management endpoints only. It does not implement
@@ -112,11 +112,11 @@ above take precedence. See the [Keystone delegation check] and the
 
 ## Removal
 
-Deleting a credential removes it at once. Removing a fixture through
-[`DELETE /_sandstack/identity/fixtures/{user_id}`](identity.md#manage-fixtures-at-runtime)
-deletes the fixture user's EC2 credentials and every EC2 credential scoped
-to its project, including those other users created, as Keystone does when
-it deletes a user and a project. [Reset](reset.md) removes all EC2
+Deleting a credential removes it at once. Deleting a user through
+[`DELETE /identity/v3/users/{user_id}`](identity.md#projects-users-and-grants)
+deletes its EC2 credentials, and deleting a project through
+`DELETE /identity/v3/projects/{project_id}` deletes every EC2 credential
+scoped to it, including those other users created, as Keystone does. [Reset](reset.md) removes all EC2
 credentials. Token invalidation controls keep them. See the [Keystone user
 deletion] and the [Keystone project deletion].
 
@@ -126,7 +126,7 @@ Run `go test ./...`. The Gophercloud test creates credentials for the
 token's project and another fixture's project, lists, reads, and deletes
 them, and checks the `403` and `404` outcomes for other users, unknown
 projects, and deleted credentials, and the reset. A second Gophercloud
-test checks the removal of the credentials of a removed fixture user and
+test checks the removal of the credentials of a deleted user and
 project. Raw HTTP tests check the field sets, `null` `trust_id`, self and
 collection links, `HEAD`, every error status and message above, and the
 delegated-token refusal against the pinned Keystone source. Application

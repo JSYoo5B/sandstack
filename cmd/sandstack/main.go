@@ -26,11 +26,12 @@ func main() {
 
 func run(ctx context.Context) error {
 	handler, err := server.New(server.Config{
-		Username:    os.Getenv("SANDSTACK_USERNAME"),
-		Password:    os.Getenv("SANDSTACK_PASSWORD"),
-		ProjectName: os.Getenv("SANDSTACK_PROJECT"),
-		AdminToken:  os.Getenv("SANDSTACK_ADMIN_TOKEN"),
-		PublicURL:   os.Getenv("SANDSTACK_PUBLIC_URL"),
+		Username:      os.Getenv("SANDSTACK_USERNAME"),
+		Password:      os.Getenv("SANDSTACK_PASSWORD"),
+		ProjectName:   os.Getenv("SANDSTACK_PROJECT"),
+		AdminToken:    os.Getenv("SANDSTACK_ADMIN_TOKEN"),
+		AdminPassword: os.Getenv("SANDSTACK_ADMIN_PASSWORD"),
+		PublicURL:     os.Getenv("SANDSTACK_PUBLIC_URL"),
 	})
 	if err != nil {
 		return err

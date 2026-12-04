@@ -1,25 +1,11 @@
 package identity
 
 import (
-	"errors"
 	"net/http"
 
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 	domainidentity "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
-
-type projectBody struct {
-	ID          string         `json:"id"`
-	Name        string         `json:"name"`
-	DomainID    string         `json:"domain_id"`
-	Description string         `json:"description"`
-	Enabled     bool           `json:"enabled"`
-	ParentID    string         `json:"parent_id"`
-	IsDomain    bool           `json:"is_domain"`
-	Tags        []string       `json:"tags"`
-	Options     map[string]any `json:"options"`
-	Links       projectLinks   `json:"links"`
-}
 
 type projectLinks struct {
 	Self string `json:"self"`
@@ -32,12 +18,12 @@ type projectListLinks struct {
 }
 
 type projectList struct {
-	Projects []projectBody    `json:"projects"`
+	Projects []map[string]any `json:"projects"`
 	Links    projectListLinks `json:"links"`
 }
 
 type projectResponse struct {
-	Project projectBody `json:"project"`
+	Project map[string]any `json:"project"`
 }
 
 func (h handler) listTokenProjects(w http.ResponseWriter, r *http.Request) {
@@ -47,7 +33,7 @@ func (h handler) listTokenProjects(w http.ResponseWriter, r *http.Request) {
 	}
 	projects, err := h.service.ListTokenProjects(token)
 	if err != nil {
-		h.writeReadError(w, r, err, "identity:get_auth_projects", "Unable to list projects.")
+		h.writeServiceError(w, r, err, "identity:get_auth_projects", "Unable to list projects.")
 		return
 	}
 	writeJSON(w, r, http.StatusOK, h.projectList(r, projects))
@@ -65,7 +51,7 @@ func (h handler) listUserProjects(w http.ResponseWriter, r *http.Request) {
 		Names:     query["name"],
 	})
 	if err != nil {
-		h.writeReadError(w, r, err, "identity:list_user_projects", "Unable to list projects.")
+		h.writeServiceError(w, r, err, "identity:list_user_projects", "Unable to list projects.")
 		return
 	}
 	writeJSON(w, r, http.StatusOK, h.projectList(r, projects))
@@ -78,10 +64,35 @@ func (h handler) getProject(w http.ResponseWriter, r *http.Request) {
 	}
 	project, err := h.service.GetProject(token, pathParam(r, "projectID"))
 	if err != nil {
-		h.writeReadError(w, r, err, "identity:get_project", "Unable to get the project.")
+		h.writeServiceError(w, r, err, "identity:get_project", "Unable to get the project.")
 		return
 	}
 	writeJSON(w, r, http.StatusOK, projectResponse{Project: h.projectBody(r, project)})
+}
+
+func (h handler) createProject(w http.ResponseWriter, r *http.Request) {
+	token, ok := h.bodyToken(w, r)
+	if !ok {
+		return
+	}
+	body, ok := h.readBody(w, r, projectCreateSchema)
+	if !ok {
+		return
+	}
+	project, err := h.service.CreateProject(token, body)
+	if err != nil {
+		h.writeServiceError(w, r, err, "identity:create_project", "Unable to create the project.")
+		return
+	}
+	writeJSON(w, r, http.StatusCreated, projectResponse{Project: h.projectBody(r, project)})
+}
+
+func (h handler) deleteProject(w http.ResponseWriter, r *http.Request) {
+	if err := h.service.DeleteProject(authToken(r), pathParam(r, "projectID")); err != nil {
+		h.writeServiceError(w, r, err, "identity:delete_project", "Unable to delete the project.")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h handler) listProjectTags(w http.ResponseWriter, r *http.Request) {
@@ -91,7 +102,7 @@ func (h handler) listProjectTags(w http.ResponseWriter, r *http.Request) {
 	}
 	tags, err := h.service.ListProjectTags(token, pathParam(r, "projectID"))
 	if err != nil {
-		h.writeReadError(w, r, err, "identity:list_project_tags", "Unable to list project tags.")
+		h.writeServiceError(w, r, err, "identity:list_project_tags", "Unable to list project tags.")
 		return
 	}
 	writeJSON(w, r, http.StatusOK, struct {
@@ -100,33 +111,38 @@ func (h handler) listProjectTags(w http.ResponseWriter, r *http.Request) {
 	}{Links: projectLinks{Self: h.endpointURL(r, identityPath)}, Tags: tags})
 }
 
-func (h handler) writeReadError(w http.ResponseWriter, r *http.Request, err error, action, failure string) {
-	switch {
-	case errors.Is(err, appidentity.ErrInvalidToken):
-		h.writeError(w, r, http.StatusUnauthorized, unauthorizedMessage)
-	case errors.Is(err, appidentity.ErrForbidden):
-		h.writeError(w, r, http.StatusForbidden,
-			"You are not authorized to perform the requested action: "+action+".")
-	default:
-		h.writeError(w, r, http.StatusInternalServerError, failure)
+func (h handler) createProjectUserGrant(w http.ResponseWriter, r *http.Request) {
+	if err := h.service.CreateProjectUserGrant(authToken(r), projectUserGrant(r)); err != nil {
+		h.writeServiceError(w, r, err, "identity:create_grant", "Unable to create the grant.")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h handler) deleteProjectUserGrant(w http.ResponseWriter, r *http.Request) {
+	if err := h.service.DeleteProjectUserGrant(authToken(r), projectUserGrant(r)); err != nil {
+		h.writeServiceError(w, r, err, "identity:revoke_grant", "Unable to revoke the grant.")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func projectUserGrant(r *http.Request) appidentity.ProjectUserGrant {
+	return appidentity.ProjectUserGrant{
+		ProjectID: pathParam(r, "projectID"),
+		UserID:    pathParam(r, "userID"),
+		RoleID:    pathParam(r, "roleID"),
 	}
 }
 
-func (h handler) projectBody(r *http.Request, project domainidentity.Project) projectBody {
-	return projectBody{
-		ID:       project.ID,
-		Name:     project.Name,
-		DomainID: project.Domain.ID,
-		Enabled:  true,
-		ParentID: project.Domain.ID,
-		Tags:     []string{},
-		Options:  map[string]any{},
-		Links:    projectLinks{Self: h.endpointURL(r, identityPath+"/projects/"+project.ID)},
-	}
+func (h handler) projectBody(r *http.Request, project domainidentity.ProjectRecord) map[string]any {
+	body := appidentity.ProjectTarget(project)
+	body["links"] = projectLinks{Self: h.endpointURL(r, identityPath+"/projects/"+project.ID)}
+	return body
 }
 
-func (h handler) projectList(r *http.Request, projects []domainidentity.Project) projectList {
-	bodies := make([]projectBody, 0, len(projects))
+func (h handler) projectList(r *http.Request, projects []domainidentity.ProjectRecord) projectList {
+	bodies := make([]map[string]any, 0, len(projects))
 	for _, project := range projects {
 		bodies = append(bodies, h.projectBody(r, project))
 	}
@@ -139,4 +155,37 @@ func (h handler) requestURL(r *http.Request) string {
 		self += "?" + r.URL.RawQuery
 	}
 	return self
+}
+
+func authToken(r *http.Request) string {
+	tokens := r.Header.Values("X-Auth-Token")
+	if len(tokens) != 1 {
+		return ""
+	}
+	return tokens[0]
+}
+
+func (h handler) bodyToken(w http.ResponseWriter, r *http.Request) (string, bool) {
+	token := authToken(r)
+	if token == "" && len(r.Header.Values("X-Auth-Token")) == 0 {
+		return "", true
+	}
+	if err := h.service.Validate(token); err != nil {
+		h.writeError(w, r, http.StatusUnauthorized, unauthorizedMessage)
+		return "", false
+	}
+	return token, true
+}
+
+func (h handler) readBody(w http.ResponseWriter, r *http.Request, requestSchema schema) (map[string]any, bool) {
+	body, message := readJSONObject(w, r)
+	if message != "" {
+		h.writeError(w, r, http.StatusBadRequest, message)
+		return nil, false
+	}
+	if detail, valid := requestSchema.validate(body); !valid {
+		h.writeError(w, r, http.StatusBadRequest, detail)
+		return nil, false
+	}
+	return plain(body).(map[string]any), true
 }

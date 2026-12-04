@@ -20,12 +20,18 @@ type tokenBody struct {
 	IssuedAt  string           `json:"issued_at"`
 	ExpiresAt string           `json:"expires_at"`
 	User      tokenUser        `json:"user"`
+	Domain    *namedResource   `json:"domain,omitempty"`
 	Project   *scopedResource  `json:"project,omitempty"`
+	System    *systemScope     `json:"system,omitempty"`
 	IsDomain  *bool            `json:"is_domain,omitempty"`
 	Roles     []namedResource  `json:"roles,omitempty"`
 	Catalog   []catalogService `json:"catalog,omitempty"`
 
 	ApplicationCredential *tokenApplicationCredential `json:"application_credential,omitempty"`
+}
+
+type systemScope struct {
+	All bool `json:"all"`
 }
 
 type tokenApplicationCredential struct {
@@ -121,43 +127,52 @@ func (h handler) issueToken(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handler) describeToken(r *http.Request, token domainidentity.Token) tokenResponse {
-	user, project := token.Fixture.User, token.Fixture.Project
+	user := token.User
 	response := tokenResponse{Token: tokenBody{
 		AuditIDs:  []string{token.AuditID},
-		Methods:   []string{"password"},
+		Methods:   token.Methods,
 		IssuedAt:  tokenTime(token.IssuedAt),
 		ExpiresAt: tokenTime(token.ExpiresAt),
 		User: tokenUser{scopedResource: scopedResource{
 			namedResource: namedResource{ID: user.ID, Name: user.Name},
 			Domain:        namedResource{ID: user.Domain.ID, Name: user.Domain.Name},
-		}},
+		}, PasswordExpiresAt: token.PasswordExpiresAt},
 	}}
-	if !token.Unscoped {
+	if token.AuditChainID != "" {
+		response.Token.AuditIDs = append(response.Token.AuditIDs, token.AuditChainID)
+	}
+	switch {
+	case token.System:
+		response.Token.System = &systemScope{All: true}
+	case token.Domain != nil:
+		response.Token.Domain = &namedResource{ID: token.Domain.ID, Name: token.Domain.Name}
+	case token.Project != nil:
 		isDomain := false
+		project := token.Project
 		response.Token.Project = &scopedResource{
 			namedResource: namedResource{ID: project.ID, Name: project.Name},
 			Domain:        namedResource{ID: project.Domain.ID, Name: project.Domain.Name},
 		}
 		response.Token.IsDomain = &isDomain
+	}
+	if !token.Unscoped() {
 		response.Token.Roles = make([]namedResource, 0, len(token.Roles))
 		for _, role := range token.Roles {
 			response.Token.Roles = append(response.Token.Roles, namedResource{ID: role.ID, Name: role.Name})
 		}
 		if !r.URL.Query().Has("nocatalog") {
-			response.Token.Catalog = h.catalog(r, project.ID)
+			projectID := ""
+			if token.Project != nil {
+				projectID = token.Project.ID
+			}
+			response.Token.Catalog = h.catalog(r, projectID)
 		}
 	}
-	if token.AuditChainID != "" {
-		response.Token.AuditIDs = append(response.Token.AuditIDs, token.AuditChainID)
-		response.Token.Methods = []string{"token", "password"}
-	}
 	if credential := token.ApplicationCredential; credential != nil {
-		response.Token.Methods = []string{"application_credential"}
 		response.Token.ApplicationCredential = &tokenApplicationCredential{
 			ID: credential.ID, Name: credential.Name, Restricted: credential.Restricted(),
 		}
 	}
-
 	return response
 }
 

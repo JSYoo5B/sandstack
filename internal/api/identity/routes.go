@@ -2,101 +2,128 @@ package identity
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
+	domainidentity "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
 
 const identityPath = "/identity/v3"
 
-type handler struct {
-	service     *appidentity.Service
-	endpointURL func(*http.Request, string) string
-	entries     []CatalogEntry
-}
+type CatalogEntry = domainidentity.CatalogEntry
 
-// Register installs the supported Identity v3 endpoints on the root router.
-func Register(
-	router chi.Router,
-	service *appidentity.Service,
-	endpointURL func(*http.Request, string) string,
-	newRequestID func() string,
-	additionalEntries ...CatalogEntry,
-) {
-	router = router.With(keystoneResponseHeaders(newRequestID))
-	entries := append([]CatalogEntry{{
+func KeystoneCatalogEntry() CatalogEntry {
+	return CatalogEntry{
 		ServiceID:  "f67f532d68cc4616bc5b81a6eb84ab7f",
 		EndpointID: "9a077ab4b7f0463b95f1baccde36b964",
 		Type:       "identity",
 		Name:       "keystone",
 		Path:       identityPath,
-	}}, additionalEntries...)
-	h := handler{service: service, endpointURL: endpointURL, entries: entries}
+	}
+}
+
+type handler struct {
+	service     *appidentity.Service
+	endpointURL func(*http.Request, string) string
+}
+
+func Register(
+	router chi.Router,
+	service *appidentity.Service,
+	endpointURL func(*http.Request, string) string,
+	newRequestID func() string,
+) {
+	router = router.With(keystoneResponseHeaders(newRequestID))
+	h := handler{service: service, endpointURL: endpointURL}
+	for _, register := range []func(chi.Router, handler){
+		registerAuth,
+		registerProjects,
+		registerDomains,
+		registerUsers,
+		registerApplicationCredentials,
+		registerCredentials,
+		registerRegions,
+		registerRoles,
+		registerPlaceholders,
+	} {
+		register(router, h)
+	}
+}
+
+func getAndHead(router chi.Router, path string, handle http.HandlerFunc) {
+	router.Get(path, handle)
+	router.Head(path, handle)
+}
+
+func registerAuth(router chi.Router, h handler) {
 	authPath := identityPath + "/auth"
 	router.Post(authPath+"/tokens", h.issueToken)
-	router.Get(authPath+"/tokens", h.getToken)
-	router.Head(authPath+"/tokens", h.getToken)
+	getAndHead(router, authPath+"/tokens", h.getToken)
 	router.Delete(authPath+"/tokens", h.revokeToken)
-	router.Get(authPath+"/catalog", h.getCatalog)
-	router.Head(authPath+"/catalog", h.getCatalog)
-	router.Get(authPath+"/projects", h.listTokenProjects)
-	router.Head(authPath+"/projects", h.listTokenProjects)
-	router.Get(authPath+"/domains", h.listTokenDomains)
-	router.Head(authPath+"/domains", h.listTokenDomains)
-	router.Get(authPath+"/system", h.listTokenSystem)
-	router.Head(authPath+"/system", h.listTokenSystem)
-	projectPath := identityPath + "/projects/{projectID}"
-	router.Get(projectPath, h.getProject)
-	router.Head(projectPath, h.getProject)
-	router.Get(projectPath+"/tags", h.listProjectTags)
-	router.Head(projectPath+"/tags", h.listProjectTags)
-	domainPath := identityPath + "/domains/{domainID}"
-	router.Get(domainPath, h.getDomain)
-	router.Head(domainPath, h.getDomain)
-	userPath := identityPath + "/users/{userID}"
-	router.Get(userPath, h.getUser)
-	router.Head(userPath, h.getUser)
+	getAndHead(router, authPath+"/catalog", h.getCatalog)
+	getAndHead(router, authPath+"/projects", h.listTokenProjects)
+	getAndHead(router, authPath+"/domains", h.listTokenDomains)
+	getAndHead(router, authPath+"/system", h.listTokenSystem)
+}
+
+func registerProjects(router chi.Router, h handler) {
+	projectsPath := identityPath + "/projects"
+	projectPath := projectsPath + "/{projectID}"
+	router.Post(projectsPath, h.createProject)
+	getAndHead(router, projectPath, h.getProject)
+	router.Delete(projectPath, h.deleteProject)
+	getAndHead(router, projectPath+"/tags", h.listProjectTags)
+	grantPath := projectPath + "/users/{userID}/roles/{roleID}"
+	router.Put(grantPath, h.createProjectUserGrant)
+	router.Delete(grantPath, h.deleteProjectUserGrant)
+}
+
+func registerDomains(router chi.Router, h handler) {
+	getAndHead(router, identityPath+"/domains/{domainID}", h.getDomain)
+}
+
+func registerUsers(router chi.Router, h handler) {
+	usersPath := identityPath + "/users"
+	userPath := usersPath + "/{userID}"
+	router.Post(usersPath, h.createUser)
+	getAndHead(router, userPath, h.getUser)
+	router.Delete(userPath, h.deleteUser)
 	router.Post(userPath+"/password", h.changePassword)
-	router.Get(userPath+"/groups", h.listUserGroups)
-	router.Head(userPath+"/groups", h.listUserGroups)
-	userProjectsPath := userPath + "/projects"
-	router.Get(userProjectsPath, h.listUserProjects)
-	router.Head(userProjectsPath, h.listUserProjects)
+	getAndHead(router, userPath+"/groups", h.listUserGroups)
+	getAndHead(router, userPath+"/projects", h.listUserProjects)
+}
+
+func registerApplicationCredentials(router chi.Router, h handler) {
 	credentialsPath := identityPath + "/users/{userID}/application_credentials"
 	router.Post(credentialsPath, h.createApplicationCredential)
-	router.Get(credentialsPath, h.listApplicationCredentials)
-	router.Head(credentialsPath, h.listApplicationCredentials)
-	router.Get(credentialsPath+"/{credentialID}", h.getApplicationCredential)
-	router.Head(credentialsPath+"/{credentialID}", h.getApplicationCredential)
+	getAndHead(router, credentialsPath, h.listApplicationCredentials)
+	getAndHead(router, credentialsPath+"/{credentialID}", h.getApplicationCredential)
 	router.Delete(credentialsPath+"/{credentialID}", h.deleteApplicationCredential)
-	ec2Path := userPath + "/credentials/OS-EC2"
+}
+
+func registerCredentials(router chi.Router, h handler) {
+	ec2Path := identityPath + "/users/{userID}/credentials/OS-EC2"
 	router.Post(ec2Path, h.createEC2Credential)
-	router.Get(ec2Path, h.listEC2Credentials)
-	router.Head(ec2Path, h.listEC2Credentials)
-	router.Get(ec2Path+"/{credentialID}", h.getEC2Credential)
-	router.Head(ec2Path+"/{credentialID}", h.getEC2Credential)
+	getAndHead(router, ec2Path, h.listEC2Credentials)
+	getAndHead(router, ec2Path+"/{credentialID}", h.getEC2Credential)
 	router.Delete(ec2Path+"/{credentialID}", h.deleteEC2Credential)
 	credentialPath := identityPath + "/credentials"
-	router.Get(credentialPath, h.listCredentials)
-	router.Head(credentialPath, h.listCredentials)
-	router.Get(credentialPath+"/{credentialID}", h.getCredential)
-	router.Head(credentialPath+"/{credentialID}", h.getCredential)
+	getAndHead(router, credentialPath, h.listCredentials)
+	getAndHead(router, credentialPath+"/{credentialID}", h.getCredential)
 	router.Delete(credentialPath+"/{credentialID}", h.deleteCredential)
+}
+
+func registerRegions(router chi.Router, h handler) {
 	regionPath := identityPath + "/regions"
-	router.Get(regionPath, h.listRegions)
-	router.Head(regionPath, h.listRegions)
-	router.Get(regionPath+"/{regionID}", h.getRegion)
-	router.Head(regionPath+"/{regionID}", h.getRegion)
-	router.Get(identityPath+"/roles/{roleID}", h.getRole)
-	router.Head(identityPath+"/roles/{roleID}", h.getRole)
-	for _, operation := range administrativeOperations {
-		router.Method(operation.method, identityPath+operation.path, h.refuseAdministration(operation.action))
-		if operation.method == http.MethodGet {
-			router.Method(http.MethodHead, identityPath+operation.path, h.refuseAdministration(operation.action))
-		}
-	}
+	getAndHead(router, regionPath, h.listRegions)
+	getAndHead(router, regionPath+"/{regionID}", h.getRegion)
+}
+
+func registerRoles(router chi.Router, h handler) {
+	getAndHead(router, identityPath+"/roles/{roleID}", h.getRole)
 }
 
 func keystoneResponseHeaders(newRequestID func() string) func(http.Handler) http.Handler {
@@ -120,7 +147,11 @@ type errorDetail struct {
 	Identity *struct{} `json:"identity,omitempty"`
 }
 
-const unauthorizedMessage = "The request you have made requires authentication."
+const (
+	unauthorizedMessage   = "The request you have made requires authentication."
+	notImplementedMessage = "The action you have requested has not been implemented."
+	unexpectedMessage     = "An unexpected error prevented the server from fulfilling your request."
+)
 
 func (h handler) writeError(w http.ResponseWriter, r *http.Request, status int, message string) {
 	if status == http.StatusUnauthorized {
@@ -137,6 +168,37 @@ func (h handler) writeAuthenticationError(w http.ResponseWriter, r *http.Request
 		Code: http.StatusUnauthorized, Title: http.StatusText(http.StatusUnauthorized), Message: message,
 		Identity: &struct{}{},
 	}})
+}
+
+func (h handler) writeServiceError(w http.ResponseWriter, r *http.Request, err error, action, failure string) {
+	var forbidden appidentity.ForbiddenActionError
+	var refused appidentity.RefusedError
+	var notFound appidentity.NotFoundError
+	var invalid appidentity.ValidationError
+	var conflict appidentity.ConflictError
+	switch {
+	case errors.Is(err, appidentity.ErrInvalidToken):
+		h.writeError(w, r, http.StatusUnauthorized, unauthorizedMessage)
+	case errors.As(err, &forbidden):
+		h.writeError(w, r, http.StatusForbidden, forbidden.Error())
+	case errors.As(err, &refused):
+		h.writeError(w, r, http.StatusForbidden, refused.Error())
+	case errors.Is(err, appidentity.ErrForbidden):
+		h.writeError(w, r, http.StatusForbidden,
+			"You are not authorized to perform the requested action: "+action+".")
+	case errors.As(err, &notFound):
+		h.writeError(w, r, http.StatusNotFound, notFound.Error())
+	case errors.As(err, &invalid):
+		h.writeError(w, r, http.StatusBadRequest, invalid.Error())
+	case errors.As(err, &conflict):
+		h.writeError(w, r, http.StatusConflict, conflict.Error())
+	case errors.Is(err, appidentity.ErrNotImplemented):
+		h.writeError(w, r, http.StatusNotImplemented, notImplementedMessage)
+	case errors.Is(err, appidentity.ErrUnexpected):
+		h.writeError(w, r, http.StatusInternalServerError, unexpectedMessage)
+	default:
+		h.writeError(w, r, http.StatusInternalServerError, failure)
+	}
 }
 
 func writeJSON(w http.ResponseWriter, r *http.Request, status int, body any) {

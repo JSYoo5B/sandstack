@@ -18,7 +18,7 @@ func TestGetTokenReturnsTheSubjectsOriginalMetadataForSameUser(t *testing.T) {
 	fixture, credentials := testIdentity()
 	now := time.Date(2026, time.December, 1, 0, 0, 0, 0, time.UTC)
 	sequence := 0
-	service := app.New(fixture, credentials.Password, time.Hour,
+	service := newService(fixture, credentials.Password, time.Hour,
 		func() time.Time { return now }, func() string {
 			sequence++
 			return fmt.Sprintf("entropy-%d", sequence)
@@ -32,10 +32,10 @@ func TestGetTokenReturnsTheSubjectsOriginalMetadataForSameUser(t *testing.T) {
 	require.NotEqual(t, subject.AuditID, caller.AuditID)
 	require.NotEqual(t, subject.IssuedAt, caller.IssuedAt)
 
-	first, firstErr := service.GetToken(caller.ID, subject.ID, false)
+	first, firstErr := getToken(service, caller.ID, subject.ID, false)
 	now = now.Add(time.Minute)
-	repeated, repeatErr := service.GetToken(caller.ID, subject.ID, false)
-	self, selfErr := service.GetToken(subject.ID, subject.ID, false)
+	repeated, repeatErr := getToken(service, caller.ID, subject.ID, false)
+	self, selfErr := getToken(service, subject.ID, subject.ID, false)
 
 	require.NoError(t, firstErr)
 	require.NoError(t, repeatErr)
@@ -50,25 +50,25 @@ func TestGetTokenValidatesCallerThenSubjectBeforeCheckingOwnership(t *testing.T)
 	caller, err := service.Authenticate(credentials)
 	require.NoError(t, err)
 	foreign, err := service.Authenticate(domain.Credentials{
-		User: domain.Selector{ID: second.User.ID}, Project: domain.Selector{ID: second.Project.ID},
+		User: domain.Selector{ID: second.User.ID}, Scope: projectScope(domain.Selector{ID: second.Project.ID}),
 		Password: secondPassword,
 	})
 	require.NoError(t, err)
 
-	_, foreignErr := service.GetToken(caller.ID, foreign.ID, false)
-	_, missingErr := service.GetToken(caller.ID, "unknown-token", false)
-	_, emptyErr := service.GetToken(caller.ID, "", false)
+	_, foreignErr := getToken(service, caller.ID, foreign.ID, false)
+	_, missingErr := getToken(service, caller.ID, "unknown-token", false)
+	_, emptyErr := getToken(service, caller.ID, "", false)
 	assert.ErrorIs(t, foreignErr, app.ErrForbidden)
 	assert.ErrorIs(t, missingErr, app.ErrSubjectTokenNotFound)
 	assert.ErrorIs(t, emptyErr, app.ErrEmptySubjectToken)
 
 	service.InvalidateToken(foreign.ID)
-	_, revokedForeignErr := service.GetToken(caller.ID, foreign.ID, true)
+	_, revokedForeignErr := getToken(service, caller.ID, foreign.ID, true)
 	assert.ErrorIs(t, revokedForeignErr, app.ErrSubjectTokenNotFound)
 	service.InvalidateToken(caller.ID)
 	for _, invalidCaller := range []string{"", "unknown-token", caller.ID} {
 		for _, subject := range []string{"", "unknown-token", foreign.ID} {
-			result, invalidErr := service.GetToken(invalidCaller, subject, true)
+			result, invalidErr := getToken(service, invalidCaller, subject, true)
 
 			assert.ErrorIs(t, invalidErr, app.ErrInvalidToken)
 			assert.Zero(t, result)
@@ -85,23 +85,23 @@ func TestGetTokenAllowsExpiredSubjectsOnlyWithinTheGraceWindow(t *testing.T) {
 	caller, err := f.service.Authenticate(credentials)
 	require.NoError(t, err)
 
-	_, normalErr := f.service.GetToken(caller.ID, f.password.ID, false)
+	_, normalErr := getToken(f.service, caller.ID, f.password.ID, false)
 	assert.ErrorIs(t, normalErr, app.ErrSubjectTokenNotFound)
 	assert.ErrorIs(t, f.service.Validate(f.password.ID), app.ErrInvalidToken)
-	inGrace, graceErr := f.service.GetToken(caller.ID, f.password.ID, true)
+	inGrace, graceErr := getToken(f.service, caller.ID, f.password.ID, true)
 	require.NoError(t, graceErr)
 	assert.Equal(t, f.password, inGrace)
-	_, expiredCallerErr := f.service.GetToken(f.password.ID, caller.ID, true)
+	_, expiredCallerErr := getToken(f.service, f.password.ID, caller.ID, true)
 	assert.ErrorIs(t, expiredCallerErr, app.ErrInvalidToken)
 
 	*f.now = f.password.ExpiresAt.Add(domain.AllowExpiredTokenWindow - time.Nanosecond)
 	lastCaller, err := f.service.Authenticate(credentials)
 	require.NoError(t, err)
-	last, lastErr := f.service.GetToken(lastCaller.ID, f.password.ID, true)
+	last, lastErr := getToken(f.service, lastCaller.ID, f.password.ID, true)
 	require.NoError(t, lastErr)
 	assert.Equal(t, f.password, last)
 	*f.now = f.password.ExpiresAt.Add(domain.AllowExpiredTokenWindow)
-	_, boundaryErr := f.service.GetToken(lastCaller.ID, f.password.ID, true)
+	_, boundaryErr := getToken(f.service, lastCaller.ID, f.password.ID, true)
 	assert.ErrorIs(t, boundaryErr, app.ErrSubjectTokenNotFound)
 }
 
@@ -120,8 +120,8 @@ func TestGetTokenAcceptsApplicationCredentialSubjectsAndCallersWithoutExposingSt
 	})
 	require.NoError(t, err)
 
-	read, readErr := f.service.GetToken(f.password.ID, subject.ID, false)
-	password, passwordErr := f.service.GetToken(subject.ID, f.password.ID, false)
+	read, readErr := getToken(f.service, f.password.ID, subject.ID, false)
+	password, passwordErr := getToken(f.service, subject.ID, f.password.ID, false)
 
 	require.NoError(t, readErr)
 	require.NoError(t, passwordErr)
@@ -135,7 +135,7 @@ func TestGetTokenAcceptsApplicationCredentialSubjectsAndCallersWithoutExposingSt
 	*read.ApplicationCredential.ExpiresAt = time.Time{}
 	*read.ApplicationCredential.Unrestricted = true
 
-	again, err := f.service.GetToken(f.password.ID, subject.ID, false)
+	again, err := getToken(f.service, f.password.ID, subject.ID, false)
 	require.NoError(t, err)
 	assert.Equal(t, credential, *again.ApplicationCredential)
 	_, err = f.service.AuthenticateApplicationCredential(domain.ApplicationCredentialAuth{ID: credential.ID, Secret: secret})
@@ -153,15 +153,15 @@ func TestGetTokenCannotReviveDeletedCredentialsOrResetTokens(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, f.service.DeleteApplicationCredential(f.password.ID, f.fixture.User.ID, credential.ID))
 
-	_, subjectErr := f.service.GetToken(f.password.ID, subject.ID, true)
-	_, callerErr := f.service.GetToken(subject.ID, f.password.ID, true)
+	_, subjectErr := getToken(f.service, f.password.ID, subject.ID, true)
+	_, callerErr := getToken(f.service, subject.ID, f.password.ID, true)
 	assert.ErrorIs(t, subjectErr, app.ErrSubjectTokenNotFound)
 	assert.ErrorIs(t, callerErr, app.ErrInvalidToken)
 	f.service.Reset()
 	_, credentials := testIdentity()
 	fresh, err := f.service.Authenticate(credentials)
 	require.NoError(t, err)
-	_, resetErr := f.service.GetToken(fresh.ID, f.password.ID, true)
+	_, resetErr := getToken(f.service, fresh.ID, f.password.ID, true)
 	assert.ErrorIs(t, resetErr, app.ErrSubjectTokenNotFound)
 }
 
@@ -178,8 +178,8 @@ func TestGetTokenCanReadAnExpiredApplicationCredentialTokenDuringGrace(t *testin
 	require.Equal(t, expiresAt, subject.ExpiresAt)
 	*f.now = expiresAt
 
-	_, normalErr := f.service.GetToken(f.password.ID, subject.ID, false)
-	grace, graceErr := f.service.GetToken(f.password.ID, subject.ID, true)
+	_, normalErr := getToken(f.service, f.password.ID, subject.ID, false)
+	grace, graceErr := getToken(f.service, f.password.ID, subject.ID, true)
 
 	assert.ErrorIs(t, normalErr, app.ErrSubjectTokenNotFound)
 	require.NoError(t, graceErr)

@@ -14,15 +14,15 @@ import (
 
 func TestUnscopedPasswordAuthenticationCanDiscoverAndExchangeForItsProject(t *testing.T) {
 	service, primary, credentials, _ := newMultiFixtureService(t)
-	credentials.Project = domain.Selector{}
+	credentials.Scope.Project = domain.Selector{}
 
 	unscoped, err := service.Authenticate(credentials)
 
 	require.NoError(t, err)
-	assert.True(t, unscoped.Unscoped)
-	assert.Equal(t, primary.User, unscoped.Fixture.User)
-	assert.Zero(t, unscoped.Fixture.Project)
-	assert.Zero(t, unscoped.Fixture.Role)
+	assert.True(t, unscoped.Unscoped())
+	assert.Equal(t, primary.User, tokenFixture(unscoped).User)
+	assert.Zero(t, tokenFixture(unscoped).Project)
+	assert.Zero(t, tokenFixture(unscoped).Role)
 	assert.NoError(t, service.Validate(unscoped.ID))
 	userID, userErr := service.UserForToken(unscoped.ID)
 	require.NoError(t, userErr)
@@ -31,33 +31,33 @@ func TestUnscopedPasswordAuthenticationCanDiscoverAndExchangeForItsProject(t *te
 	assert.ErrorIs(t, projectErr, app.ErrProjectScopeRequired)
 	projects, projectsErr := service.ListTokenProjects(unscoped.ID)
 	require.NoError(t, projectsErr)
-	require.Equal(t, []domain.Project{primary.Project}, projects)
+	require.Equal(t, []string{primary.Project.ID}, projectIDs(projects))
 
 	scoped, scopeErr := service.AuthenticateToken(domain.TokenAuth{
-		ID: unscoped.ID, Project: domain.Selector{ID: projects[0].ID},
+		ID: unscoped.ID, Scope: projectScope(domain.Selector{ID: projects[0].ID}),
 	})
 
 	require.NoError(t, scopeErr)
-	assert.False(t, scoped.Unscoped)
-	assert.Equal(t, primary, scoped.Fixture)
+	assert.False(t, scoped.Unscoped())
+	assert.Equal(t, primary, tokenFixture(scoped))
 	assert.Equal(t, unscoped.ExpiresAt, scoped.ExpiresAt)
 	assert.Equal(t, unscoped.AuditID, scoped.AuditChainID)
 	projectID, projectErr := service.ProjectForToken(scoped.ID)
 	require.NoError(t, projectErr)
 	assert.Equal(t, primary.Project.ID, projectID)
-	read, readErr := service.GetToken(unscoped.ID, scoped.ID, false)
+	read, readErr := getToken(service, unscoped.ID, scoped.ID, false)
 	require.NoError(t, readErr)
 	assert.Equal(t, scoped, read)
 }
 
 func TestUnscopedSessionsKeepOwnerReadsAndDenyProjectRoleReads(t *testing.T) {
 	service, primary, credentials, second := newMultiFixtureService(t)
-	credentials.Project = domain.Selector{}
+	credentials.Scope.Project = domain.Selector{}
 	token, err := service.Authenticate(credentials)
 	require.NoError(t, err)
 
 	user, userErr := service.GetUser(token.ID, primary.User.ID)
-	self, selfErr := service.GetToken(token.ID, token.ID, false)
+	self, selfErr := getToken(service, token.ID, token.ID, false)
 	projects, projectsErr := service.ListUserProjects(token.ID, primary.User.ID, app.ProjectFilter{})
 	domains, domainsErr := service.ListTokenDomains(token.ID)
 	_, foreignErr := service.GetUser(token.ID, second.User.ID)
@@ -65,18 +65,19 @@ func TestUnscopedSessionsKeepOwnerReadsAndDenyProjectRoleReads(t *testing.T) {
 	_, domainErr := service.GetDomain(token.ID, primary.Project.Domain.ID)
 
 	require.NoError(t, userErr)
-	assert.Equal(t, primary.User, user)
+	assert.Equal(t, primary.User.ID, user.ID)
 	require.NoError(t, selfErr)
 	assert.Equal(t, token, self)
 	require.NoError(t, projectsErr)
-	assert.Equal(t, []domain.Project{primary.Project}, projects)
+	assert.Equal(t, []string{primary.Project.ID}, projectIDs(projects))
 	require.NoError(t, domainsErr)
-	assert.Equal(t, []domain.Domain{}, domains)
+	assert.Empty(t, domains)
+	assert.NotNil(t, domains)
 	assert.ErrorIs(t, foreignErr, app.ErrForbidden)
 	assert.ErrorIs(t, projectErr, app.ErrForbidden)
 	assert.ErrorIs(t, domainErr, app.ErrForbidden)
 
-	require.NoError(t, service.RevokeToken(token.ID, token.ID, false))
+	require.NoError(t, revokeToken(service, token.ID, token.ID, false, true))
 	assert.ErrorIs(t, service.Validate(token.ID), app.ErrInvalidToken)
 	_, invalidProjectErr := service.ProjectForToken(token.ID)
 	assert.ErrorIs(t, invalidProjectErr, app.ErrInvalidToken)
@@ -88,31 +89,31 @@ func TestTokenAuthenticationCanReturnToUnscopedWithoutLosingRootAuditLineage(t *
 	unscoped, err := f.service.AuthenticateToken(domain.TokenAuth{ID: f.password.ID})
 	require.NoError(t, err)
 	scoped, scopeErr := f.service.AuthenticateToken(domain.TokenAuth{
-		ID: unscoped.ID, Project: domain.Selector{ID: f.fixture.Project.ID},
+		ID: unscoped.ID, Scope: projectScope(domain.Selector{ID: f.fixture.Project.ID}),
 	})
 	require.NoError(t, scopeErr)
-	assert.True(t, unscoped.Unscoped)
-	assert.Zero(t, unscoped.Fixture.Project)
-	assert.Zero(t, unscoped.Fixture.Role)
-	assert.Equal(t, f.fixture.User, unscoped.Fixture.User)
-	assert.False(t, scoped.Unscoped)
-	assert.Equal(t, f.fixture, scoped.Fixture)
+	assert.True(t, unscoped.Unscoped())
+	assert.Zero(t, tokenFixture(unscoped).Project)
+	assert.Zero(t, tokenFixture(unscoped).Role)
+	assert.Equal(t, f.fixture.User, tokenFixture(unscoped).User)
+	assert.False(t, scoped.Unscoped())
+	assert.Equal(t, f.fixture, tokenFixture(scoped))
 	assert.Equal(t, f.password.ExpiresAt, unscoped.ExpiresAt)
 	assert.Equal(t, f.password.ExpiresAt, scoped.ExpiresAt)
 	assert.Equal(t, f.password.AuditID, unscoped.AuditChainID)
 	assert.Equal(t, f.password.AuditID, scoped.AuditChainID)
-	read, readErr := f.service.GetToken(scoped.ID, unscoped.ID, false)
+	read, readErr := getToken(f.service, scoped.ID, unscoped.ID, false)
 	require.NoError(t, readErr)
 	assert.Equal(t, unscoped, read)
 
-	require.NoError(t, f.service.RevokeToken(f.password.ID, f.password.ID, false))
+	require.NoError(t, revokeToken(f.service, f.password.ID, f.password.ID, false, true))
 	assert.ErrorIs(t, f.service.Validate(unscoped.ID), app.ErrInvalidToken)
 	assert.ErrorIs(t, f.service.Validate(scoped.ID), app.ErrInvalidToken)
 }
 
 func TestEachUnscopedFixtureCanDiscoverOnlyItsOwnProject(t *testing.T) {
 	service, primary, credentials, second := newMultiFixtureService(t)
-	credentials.Project = domain.Selector{}
+	credentials.Scope.Project = domain.Selector{}
 	primaryToken, err := service.Authenticate(credentials)
 	require.NoError(t, err)
 	secondToken, err := service.Authenticate(domain.Credentials{
@@ -123,13 +124,13 @@ func TestEachUnscopedFixtureCanDiscoverOnlyItsOwnProject(t *testing.T) {
 	primaryProjects, primaryErr := service.ListTokenProjects(primaryToken.ID)
 	secondProjects, secondErr := service.ListTokenProjects(secondToken.ID)
 	_, foreignScopeErr := service.AuthenticateToken(domain.TokenAuth{
-		ID: primaryToken.ID, Project: domain.Selector{ID: second.Project.ID},
+		ID: primaryToken.ID, Scope: projectScope(domain.Selector{ID: second.Project.ID}),
 	})
-	_, foreignTokenErr := service.GetToken(primaryToken.ID, secondToken.ID, false)
+	_, foreignTokenErr := getToken(service, primaryToken.ID, secondToken.ID, false)
 	require.NoError(t, primaryErr)
 	require.NoError(t, secondErr)
-	assert.Equal(t, []domain.Project{primary.Project}, primaryProjects)
-	assert.Equal(t, []domain.Project{second.Project}, secondProjects)
+	assert.Equal(t, []string{primary.Project.ID}, projectIDs(primaryProjects))
+	assert.Equal(t, []string{second.Project.ID}, projectIDs(secondProjects))
 	assert.ErrorIs(t, foreignScopeErr, app.ErrNoProjectAccess)
 	assert.ErrorIs(t, foreignTokenErr, app.ErrForbidden)
 }
@@ -137,7 +138,7 @@ func TestEachUnscopedFixtureCanDiscoverOnlyItsOwnProject(t *testing.T) {
 func TestExpiredUnscopedTokensRetainScopeStateOnlyForGraceIntrospection(t *testing.T) {
 	f := newCredentialFixture(t, nil)
 	_, credentials := testIdentity()
-	credentials.Project = domain.Selector{}
+	credentials.Scope.Project = domain.Selector{}
 	subject, err := f.service.Authenticate(credentials)
 	require.NoError(t, err)
 	*f.now = subject.ExpiresAt
@@ -145,17 +146,17 @@ func TestExpiredUnscopedTokensRetainScopeStateOnlyForGraceIntrospection(t *testi
 	require.NoError(t, err)
 
 	assert.ErrorIs(t, f.service.Validate(subject.ID), app.ErrInvalidToken)
-	_, expiredErr := f.service.GetToken(caller.ID, subject.ID, false)
+	_, expiredErr := getToken(f.service, caller.ID, subject.ID, false)
 	assert.ErrorIs(t, expiredErr, app.ErrSubjectTokenNotFound)
-	retained, retainedErr := f.service.GetToken(caller.ID, subject.ID, true)
+	retained, retainedErr := getToken(f.service, caller.ID, subject.ID, true)
 	require.NoError(t, retainedErr)
 	assert.Equal(t, subject, retained)
-	assert.True(t, retained.Unscoped)
-	assert.Zero(t, retained.Fixture.Project)
-	assert.Zero(t, retained.Fixture.Role)
+	assert.True(t, retained.Unscoped())
+	assert.Zero(t, tokenFixture(retained).Project)
+	assert.Zero(t, tokenFixture(retained).Role)
 	_, proofErr := f.service.AuthenticateToken(domain.TokenAuth{ID: subject.ID})
 	assert.ErrorIs(t, proofErr, app.ErrSubjectTokenNotFound)
-	assert.ErrorIs(t, f.service.RevokeToken(caller.ID, subject.ID, true), app.ErrSubjectTokenNotFound)
+	assert.ErrorIs(t, revokeToken(f.service, caller.ID, subject.ID, true, true), app.ErrSubjectTokenNotFound)
 }
 
 func TestUnscopedApplicationCredentialsStayRolelessAndCannotEscalate(t *testing.T) {
@@ -167,7 +168,7 @@ func TestUnscopedApplicationCredentialsStayRolelessAndCannotEscalate(t *testing.
 		t.Run(name, func(t *testing.T) {
 			f := newCredentialFixture(t, sequentialBytes(256))
 			_, credentials := testIdentity()
-			credentials.Project = domain.Selector{}
+			credentials.Scope.Project = domain.Selector{}
 			owner, err := f.service.Authenticate(credentials)
 			require.NoError(t, err)
 			credential, secret, err := f.service.CreateApplicationCredential(owner.ID, f.fixture.User.ID,
@@ -180,9 +181,9 @@ func TestUnscopedApplicationCredentialsStayRolelessAndCannotEscalate(t *testing.
 			})
 			require.NoError(t, err)
 
-			assert.True(t, token.Unscoped)
-			assert.Zero(t, token.Fixture.Project)
-			assert.Zero(t, token.Fixture.Role)
+			assert.True(t, token.Unscoped())
+			assert.Zero(t, tokenFixture(token).Project)
+			assert.Zero(t, tokenFixture(token).Role)
 			assert.NoError(t, f.service.Validate(token.ID))
 			_, projectErr := f.service.ProjectForToken(token.ID)
 			assert.ErrorIs(t, projectErr, app.ErrProjectScopeRequired)
@@ -191,11 +192,11 @@ func TestUnscopedApplicationCredentialsStayRolelessAndCannotEscalate(t *testing.
 			assert.Equal(t, []domain.ApplicationCredential{credential}, listed)
 			_, ownReadErr := f.service.GetApplicationCredential(token.ID, f.fixture.User.ID, credential.ID)
 			assert.NoError(t, ownReadErr)
-			read, readErr := f.service.GetToken(owner.ID, token.ID, false)
+			read, readErr := getToken(f.service, owner.ID, token.ID, false)
 			require.NoError(t, readErr)
 			assert.Equal(t, token, read)
 			for _, scope := range []domain.Selector{{}, {ID: f.fixture.Project.ID}} {
-				_, delegatedErr := f.service.AuthenticateToken(domain.TokenAuth{ID: token.ID, Project: scope})
+				_, delegatedErr := f.service.AuthenticateToken(domain.TokenAuth{ID: token.ID, Scope: projectScope(scope)})
 				assert.ErrorIs(t, delegatedErr, app.ErrDelegatedToken)
 			}
 			_, _, createErr := f.service.CreateApplicationCredential(token.ID, f.fixture.User.ID,
@@ -216,7 +217,7 @@ func TestUnscopedApplicationCredentialsStayRolelessAndCannotEscalate(t *testing.
 func TestUnscopedApplicationCredentialRoleRequestsCannotUseMembershipRoles(t *testing.T) {
 	f := newCredentialFixture(t, sequentialBytes(96))
 	_, credentials := testIdentity()
-	credentials.Project = domain.Selector{}
+	credentials.Scope.Project = domain.Selector{}
 	owner, err := f.service.Authenticate(credentials)
 	require.NoError(t, err)
 
@@ -246,7 +247,7 @@ func TestUnscopedApplicationCredentialRoleRequestsCannotUseMembershipRoles(t *te
 func TestUnscopedCredentialAuthenticationDoesNotExposeStoredCredentialData(t *testing.T) {
 	f := newCredentialFixture(t, sequentialBytes(96))
 	_, credentials := testIdentity()
-	credentials.Project = domain.Selector{}
+	credentials.Scope.Project = domain.Selector{}
 	owner, err := f.service.Authenticate(credentials)
 	require.NoError(t, err)
 	description := "unscoped credential"

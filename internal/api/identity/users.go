@@ -2,21 +2,13 @@ package identity
 
 import (
 	"net/http"
-	"time"
+
+	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
+	domainidentity "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
 
-type userBody struct {
-	ID                string         `json:"id"`
-	Name              string         `json:"name"`
-	DomainID          string         `json:"domain_id"`
-	Enabled           bool           `json:"enabled"`
-	Options           map[string]any `json:"options"`
-	PasswordExpiresAt *time.Time     `json:"password_expires_at"`
-	Links             projectLinks   `json:"links"`
-}
-
 type userResponse struct {
-	User userBody `json:"user"`
+	User map[string]any `json:"user"`
 }
 
 func (h handler) getUser(w http.ResponseWriter, r *http.Request) {
@@ -26,24 +18,49 @@ func (h handler) getUser(w http.ResponseWriter, r *http.Request) {
 	}
 	user, err := h.service.GetUser(token, pathParam(r, "userID"))
 	if err != nil {
-		h.writeReadError(w, r, err, "identity:get_user", "Unable to get the user.")
+		h.writeServiceError(w, r, err, "identity:get_user", "Unable to get the user.")
 		return
 	}
-	writeJSON(w, r, http.StatusOK, userResponse{User: userBody{
-		ID:       user.ID,
-		Name:     user.Name,
-		DomainID: user.Domain.ID,
-		Enabled:  true,
-		Options:  map[string]any{},
-		Links:    projectLinks{Self: h.endpointURL(r, identityPath+"/users/"+user.ID)},
-	}})
+	writeJSON(w, r, http.StatusOK, userResponse{User: h.userBody(r, user)})
+}
+
+func (h handler) createUser(w http.ResponseWriter, r *http.Request) {
+	token, ok := h.bodyToken(w, r)
+	if !ok {
+		return
+	}
+	body, ok := h.readBody(w, r, userCreateSchema)
+	if !ok {
+		return
+	}
+	user, err := h.service.CreateUser(token, body)
+	if err != nil {
+		h.writeServiceError(w, r, err, "identity:create_user", "Unable to create the user.")
+		return
+	}
+	writeJSON(w, r, http.StatusCreated, userResponse{User: h.userBody(r, user)})
+}
+
+func (h handler) deleteUser(w http.ResponseWriter, r *http.Request) {
+	if err := h.service.DeleteUser(authToken(r), pathParam(r, "userID")); err != nil {
+		h.writeServiceError(w, r, err, "identity:delete_user", "Unable to delete the user.")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h handler) userBody(r *http.Request, user domainidentity.UserRecord) map[string]any {
+	body := appidentity.UserTarget(user)
+	body["links"] = projectLinks{Self: h.endpointURL(r, identityPath+"/users/"+user.ID)}
+	return body
 }
 
 type groupBody struct {
-	ID       string       `json:"id"`
-	Name     string       `json:"name"`
-	DomainID string       `json:"domain_id"`
-	Links    projectLinks `json:"links"`
+	ID          string       `json:"id"`
+	Name        string       `json:"name"`
+	DomainID    string       `json:"domain_id"`
+	Description *string      `json:"description"`
+	Links       projectLinks `json:"links"`
 }
 
 func (h handler) listUserGroups(w http.ResponseWriter, r *http.Request) {
@@ -53,13 +70,13 @@ func (h handler) listUserGroups(w http.ResponseWriter, r *http.Request) {
 	}
 	groups, err := h.service.ListUserGroups(token, pathParam(r, "userID"))
 	if err != nil {
-		h.writeReadError(w, r, err, "identity:list_groups_for_user", "Unable to list groups.")
+		h.writeServiceError(w, r, err, "identity:list_groups_for_user", "Unable to list groups.")
 		return
 	}
 	bodies := make([]groupBody, 0, len(groups))
 	for _, group := range groups {
 		bodies = append(bodies, groupBody{
-			ID: group.ID, Name: group.Name, DomainID: group.DomainID,
+			ID: group.ID, Name: group.Name, DomainID: group.DomainID, Description: group.Description,
 			Links: projectLinks{Self: h.endpointURL(r, identityPath+"/groups/"+group.ID)},
 		})
 	}

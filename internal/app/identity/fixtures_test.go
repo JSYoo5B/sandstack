@@ -1,52 +1,26 @@
 package identity_test
 
 import (
-	"bytes"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/identity"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
-	store "github.com/JSYoo5B/sandstack/internal/store/memory/identity"
 )
-
-const secondPassword = "second-password"
-
-func newMultiFixtureService(t *testing.T) (*app.Service, domain.Fixture, domain.Credentials, domain.Fixture) {
-	t.Helper()
-	primary, credentials := testIdentity()
-	service := app.New(primary, credentials.Password, time.Hour, time.Now,
-		func() string { return "entropy" }, store.New(), store.NewApplicationCredentials(),
-		bytes.NewReader(sequentialBytes(1024)),
-	)
-	second := createSecondFixture(t, service)
-	return service, primary, credentials, second
-}
-
-func createSecondFixture(t *testing.T, service *app.Service) domain.Fixture {
-	t.Helper()
-	service.WithFixtureIDs(idSequence("second-user-id", "second-project-id"))
-	second, err := service.CreateFixture(app.FixtureRequest{
-		Username: "second-user", Password: secondPassword, ProjectName: "second-project",
-	})
-	require.NoError(t, err)
-	return second
-}
 
 func TestAuthenticateAdditionalFixture(t *testing.T) {
 	service, primary, _, second := newMultiFixtureService(t)
 	tests := map[string]domain.Credentials{
 		"IDs": {
 			User:     domain.Selector{ID: second.User.ID},
-			Project:  domain.Selector{ID: second.Project.ID},
+			Scope:    projectScope(domain.Selector{ID: second.Project.ID}),
 			Password: secondPassword,
 		},
 		"names and domain names": {
 			User:     domain.Selector{Name: second.User.Name, DomainName: second.User.Domain.Name},
-			Project:  domain.Selector{Name: second.Project.Name, DomainName: second.Project.Domain.Name},
+			Scope:    projectScope(domain.Selector{Name: second.Project.Name, DomainName: second.Project.Domain.Name}),
 			Password: secondPassword,
 		},
 	}
@@ -55,7 +29,7 @@ func TestAuthenticateAdditionalFixture(t *testing.T) {
 			token, err := service.Authenticate(credentials)
 
 			require.NoError(t, err)
-			assert.Equal(t, second, token.Fixture)
+			assert.Equal(t, second, tokenFixture(token))
 			projectID, err := service.ProjectForToken(token.ID)
 			require.NoError(t, err)
 			assert.Equal(t, second.Project.ID, projectID)
@@ -78,7 +52,7 @@ func TestAuthenticateRefusesAnotherFixtureProject(t *testing.T) {
 		"primary user on second project": {
 			domain.Credentials{
 				User:     credentials.User,
-				Project:  domain.Selector{ID: second.Project.ID},
+				Scope:    projectScope(domain.Selector{ID: second.Project.ID}),
 				Password: credentials.Password,
 			},
 			app.ErrNoProjectAccess,
@@ -86,7 +60,7 @@ func TestAuthenticateRefusesAnotherFixtureProject(t *testing.T) {
 		"second user on primary project by name": {
 			domain.Credentials{
 				User:     domain.Selector{Name: second.User.Name, DomainID: second.User.Domain.ID},
-				Project:  domain.Selector{Name: primary.Project.Name, DomainID: primary.Project.Domain.ID},
+				Scope:    projectScope(domain.Selector{Name: primary.Project.Name, DomainID: primary.Project.Domain.ID}),
 				Password: secondPassword,
 			},
 			app.ErrNoProjectAccess,
@@ -94,7 +68,7 @@ func TestAuthenticateRefusesAnotherFixtureProject(t *testing.T) {
 		"second user with primary password": {
 			domain.Credentials{
 				User:     domain.Selector{ID: second.User.ID},
-				Project:  domain.Selector{ID: second.Project.ID},
+				Scope:    projectScope(domain.Selector{ID: second.Project.ID}),
 				Password: credentials.Password,
 			},
 			app.ErrInvalidCredentials,
@@ -102,7 +76,7 @@ func TestAuthenticateRefusesAnotherFixtureProject(t *testing.T) {
 		"second user with wrong password on primary project": {
 			domain.Credentials{
 				User:     domain.Selector{ID: second.User.ID},
-				Project:  credentials.Project,
+				Scope:    credentials.Scope,
 				Password: "wrong",
 			},
 			app.ErrInvalidCredentials,
@@ -110,7 +84,7 @@ func TestAuthenticateRefusesAnotherFixtureProject(t *testing.T) {
 		"second user on unknown project": {
 			domain.Credentials{
 				User:     domain.Selector{ID: second.User.ID},
-				Project:  domain.Selector{ID: "unknown"},
+				Scope:    projectScope(domain.Selector{ID: "unknown"}),
 				Password: secondPassword,
 			},
 			app.ErrInvalidCredentials,
@@ -132,7 +106,7 @@ func TestApplicationCredentialsBelongToTheirFixture(t *testing.T) {
 	require.NoError(t, err)
 	secondToken, err := service.Authenticate(domain.Credentials{
 		User:     domain.Selector{ID: second.User.ID},
-		Project:  domain.Selector{ID: second.Project.ID},
+		Scope:    projectScope(domain.Selector{ID: second.Project.ID}),
 		Password: secondPassword,
 	})
 	require.NoError(t, err)
@@ -144,7 +118,7 @@ func TestApplicationCredentialsBelongToTheirFixture(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, second.User.ID, credential.UserID)
 	assert.Equal(t, second.Project.ID, credential.ProjectID)
-	assert.Equal(t, []domain.Role{second.Role}, credential.Roles)
+	assert.Equal(t, []domain.Role{second.Role, readerRole}, credential.Roles)
 
 	_, _, err = service.CreateApplicationCredential(
 		primaryToken.ID, second.User.ID, domain.ApplicationCredentialRequest{Name: "other"},
@@ -164,7 +138,7 @@ func TestApplicationCredentialsBelongToTheirFixture(t *testing.T) {
 		domain.ApplicationCredentialAuth{ID: credential.ID, Secret: secret},
 	)
 	require.NoError(t, err)
-	assert.Equal(t, second, byID.Fixture)
+	assert.Equal(t, second, tokenFixture(byID))
 	projectID, err := service.ProjectForToken(byID.ID)
 	require.NoError(t, err)
 	assert.Equal(t, second.Project.ID, projectID)
@@ -173,7 +147,7 @@ func TestApplicationCredentialsBelongToTheirFixture(t *testing.T) {
 		Name: "ci", User: domain.Selector{Name: second.User.Name, DomainName: second.User.Domain.Name}, Secret: secret,
 	})
 	require.NoError(t, err)
-	assert.Equal(t, second, byName.Fixture)
+	assert.Equal(t, second, tokenFixture(byName))
 
 	_, err = service.AuthenticateApplicationCredential(domain.ApplicationCredentialAuth{
 		Name: "ci", User: domain.Selector{ID: primary.User.ID}, Secret: secret,
@@ -185,7 +159,7 @@ func TestTokenInvalidationCoversEveryFixture(t *testing.T) {
 	service, _, credentials, second := newMultiFixtureService(t)
 	secondCredentials := domain.Credentials{
 		User:     domain.Selector{ID: second.User.ID},
-		Project:  domain.Selector{ID: second.Project.ID},
+		Scope:    projectScope(domain.Selector{ID: second.Project.ID}),
 		Password: secondPassword,
 	}
 	primaryToken, err := service.Authenticate(credentials)

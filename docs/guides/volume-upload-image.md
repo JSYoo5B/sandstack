@@ -190,7 +190,7 @@ compression rejection and its `queued` image, the deleted image after a
 `null` container format, and reset, all against the pinned Cinder and Glance
 sources. `go test ./internal/api/server -run CinderCrossProjectWire
 -count=1` uploads a volume owned by an [additional
-fixture](identity.md#additional-fixtures) project over raw HTTP and reads
+fixture](identity.md#additional-identities) project over raw HTTP and reads
 the `shared` image that project owns.
 
 `go test ./internal/app/volume -run 'UploadImage(Passes|Without)' -count=1`

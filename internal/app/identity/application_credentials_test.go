@@ -25,7 +25,7 @@ func newCredentialFixture(t *testing.T, entropy []byte) credentialFixture {
 	t.Helper()
 	fixture, credentials := testIdentity()
 	now := time.Date(2026, time.November, 28, 0, 0, 0, 0, time.UTC)
-	service := app.New(fixture, "password", time.Hour,
+	service := newService(fixture, "password", time.Hour,
 		func() time.Time { return now }, func() string { return "entropy" },
 		store.New(), store.NewApplicationCredentials(), bytes.NewReader(entropy),
 	)
@@ -61,7 +61,7 @@ func TestCreateApplicationCredentialGeneratesSecretAndInheritsTokenScope(t *test
 	assert.Len(t, credential.SecretHash, 64)
 	assert.Equal(t, f.fixture.User.ID, credential.UserID)
 	assert.Equal(t, f.fixture.Project.ID, credential.ProjectID)
-	assert.Equal(t, []domain.Role{f.fixture.Role}, credential.Roles)
+	assert.Equal(t, []domain.Role{f.fixture.Role, readerRole}, credential.Roles)
 	assert.Equal(t, &expiresAt, credential.ExpiresAt)
 	assert.True(t, credential.Restricted())
 }
@@ -89,7 +89,7 @@ func TestCreateApplicationCredentialRejectsInvalidRequests(t *testing.T) {
 		},
 		"unknown role name": {
 			f.fixture.User.ID,
-			domain.ApplicationCredentialRequest{Name: "role", Roles: []domain.Selector{{Name: "admin"}}},
+			domain.ApplicationCredentialRequest{Name: "role", Roles: []domain.Selector{{Name: "unknown-role"}}},
 			app.ErrRoleNotFound,
 		},
 		"already expired": {
@@ -123,7 +123,7 @@ func TestCreateApplicationCredentialAcceptsAssignedRoleSelectors(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "provided", secret)
-	assert.Equal(t, []domain.Role{f.fixture.Role}, credential.Roles)
+	assert.Equal(t, []domain.Role{f.fixture.Role, readerRole}, credential.Roles)
 }
 
 func TestCreateApplicationCredentialFailsWithoutEntropy(t *testing.T) {
@@ -264,7 +264,7 @@ func TestRestrictedApplicationCredentialTokenCannotManageCredentials(t *testing.
 
 	require.NoError(t, err)
 	assert.Equal(t, f.fixture.Project.ID, child.ProjectID)
-	assert.Equal(t, []domain.Role{f.fixture.Role}, child.Roles)
+	assert.Equal(t, []domain.Role{f.fixture.Role, readerRole}, child.Roles)
 	assert.NoError(t, f.service.DeleteApplicationCredential(parentToken.ID, f.fixture.User.ID, child.ID))
 }
 

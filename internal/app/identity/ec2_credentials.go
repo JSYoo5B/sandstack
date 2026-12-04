@@ -47,14 +47,14 @@ func (s *Service) CreateEC2Credential(token, userID string, projectID *string) (
 	if err != nil {
 		return domain.EC2Credential{}, err
 	}
-	if userID != current.userID || current.role.Name != ec2CredentialRole {
+	if userID != current.userID() || !current.hasRole(ec2CredentialRole) {
 		return domain.EC2Credential{}, ErrForbidden
 	}
 	if projectID == nil {
 		return domain.EC2Credential{}, ErrProjectNotFound
 	}
-	project, found := s.projectByID(*projectID)
-	if !found {
+	project, found := s.resources.GetProject(*projectID)
+	if !found || project.IsDomain {
 		return domain.EC2Credential{}, ErrProjectNotFound
 	}
 	if current.credential != nil {
@@ -66,7 +66,7 @@ func (s *Service) CreateEC2Credential(token, userID string, projectID *string) (
 		return domain.EC2Credential{}, ErrEC2CredentialGeneration
 	}
 	credential := domain.EC2Credential{
-		Access: access, Secret: secret, UserID: current.userID, ProjectID: project.ID,
+		Access: access, Secret: secret, UserID: current.userID(), ProjectID: project.ID,
 	}
 	if !s.ec2Credentials.Add(credential) {
 		return domain.EC2Credential{}, ErrEC2CredentialGeneration
@@ -85,7 +85,7 @@ func (s *Service) ListEC2Credentials(token, userID string) ([]domain.EC2Credenti
 	if err != nil {
 		return nil, err
 	}
-	if userID != current.userID {
+	if userID != current.userID() {
 		return nil, ErrForbidden
 	}
 	if current.credential != nil {
@@ -127,10 +127,10 @@ func (s *Service) ownedEC2Credential(
 	if !exists {
 		return domain.EC2Credential{}, ErrEC2CredentialNotFound
 	}
-	if credential.UserID != current.userID || (requireRole && current.role.Name != ec2CredentialRole) {
+	if credential.UserID != current.userID() || (requireRole && !current.hasRole(ec2CredentialRole)) {
 		return domain.EC2Credential{}, ErrForbidden
 	}
-	if _, found := s.accountForUserID(userID); !found {
+	if _, found := s.resources.GetUser(userID); !found {
 		return domain.EC2Credential{}, ErrUserNotFound
 	}
 	if current.credential != nil {

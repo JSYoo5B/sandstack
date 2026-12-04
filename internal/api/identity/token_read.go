@@ -13,11 +13,11 @@ func (h handler) getToken(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodHead {
 		action = "identity:check_token"
 	}
-	caller, subject, ok := h.tokenSubject(w, r, action)
+	request, ok := h.subjectRequest(w, r, action)
 	if !ok {
 		return
 	}
-	token, err := h.service.GetToken(caller, subject, allowExpiredSubject(r))
+	token, err := h.service.GetToken(request)
 	if err != nil {
 		h.writeTokenError(w, r, action, err)
 		return
@@ -26,16 +26,19 @@ func (h handler) getToken(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, r, http.StatusOK, h.describeToken(r, token))
 }
 
-func (h handler) tokenSubject(w http.ResponseWriter, r *http.Request, action string) (string, string, bool) {
+func (h handler) subjectRequest(
+	w http.ResponseWriter, r *http.Request, action string,
+) (appidentity.SubjectTokenRequest, bool) {
 	caller, ok := h.requireToken(w, r)
 	if !ok {
-		return "", "", false
+		return appidentity.SubjectTokenRequest{}, false
 	}
-	if len(r.Header.Values("X-Subject-Token")) == 0 {
-		h.writeReadError(w, r, appidentity.ErrForbidden, action, "Unable to validate the subject token.")
-		return "", "", false
+	request := appidentity.SubjectTokenRequest{Caller: caller, AllowExpired: allowExpiredSubject(r), Action: action}
+	if len(r.Header.Values("X-Subject-Token")) > 0 {
+		subject := r.Header.Get("X-Subject-Token")
+		request.Subject = &subject
 	}
-	return caller, r.Header.Get("X-Subject-Token"), true
+	return request, true
 }
 
 const tokenValidationFailed = "Failed to validate token"
@@ -56,12 +59,15 @@ func tokenQueryFlag(value string, defaultValue bool) bool {
 }
 
 func (h handler) writeTokenError(w http.ResponseWriter, r *http.Request, action string, err error) {
+	var dependency appidentity.SubjectTokenError
 	switch {
 	case errors.Is(err, appidentity.ErrEmptySubjectToken):
 		h.writeError(w, r, http.StatusNotFound, "No token in the request")
 	case errors.Is(err, appidentity.ErrSubjectTokenNotFound):
 		h.writeError(w, r, http.StatusNotFound, tokenValidationFailed)
+	case errors.As(err, &dependency):
+		h.writeError(w, r, http.StatusNotFound, dependency.Message)
 	default:
-		h.writeReadError(w, r, err, action, "Unable to validate the subject token.")
+		h.writeServiceError(w, r, err, action, "Unable to validate the subject token.")
 	}
 }

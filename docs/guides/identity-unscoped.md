@@ -46,7 +46,7 @@ For password or token proof authentication, omit `scope`, send
 An explicit `null` scope returns `400`. A project selector continues to
 request that project scope. Fixture users hold no domain or system role, so
 a domain, system, or trust scope returns `401`; see
-[Scopes fixture users do not hold](identity.md#scopes-fixture-users-do-not-hold). See [Keystone scope schema] and
+[Domain, system, and trust scopes](identity.md#domain-system-and-trust-scopes). See [Keystone scope schema] and
 [Keystone scope normalization].
 
 An unscoped response includes the ID header, audit IDs, methods, user,

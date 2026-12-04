@@ -63,14 +63,13 @@ func (s *Service) CreateApplicationCredential(
 	if err != nil {
 		return domain.ApplicationCredential{}, "", err
 	}
-	if userID != session.userID {
+	if userID != session.userID() {
 		return domain.ApplicationCredential{}, "", ErrForbidden
 	}
 	if session.restricted() {
 		return domain.ApplicationCredential{}, "", ErrRestrictedApplicationCredential
 	}
-	owner, _ := s.accountForUserID(session.userID)
-	roles, err := s.credentialRoles(session, owner.fixture.Role, request.Roles)
+	roles, err := s.credentialRoles(session, request.Roles)
 	if err != nil {
 		return domain.ApplicationCredential{}, "", err
 	}
@@ -105,8 +104,8 @@ func (s *Service) CreateApplicationCredential(
 		ID:           hex.EncodeToString(id),
 		Name:         request.Name,
 		Description:  request.Description,
-		UserID:       session.userID,
-		ProjectID:    session.projectID,
+		UserID:       session.userID(),
+		ProjectID:    session.projectID(),
 		Roles:        roles,
 		ExpiresAt:    request.ExpiresAt,
 		Unrestricted: request.Unrestricted,
@@ -127,7 +126,7 @@ func (s *Service) ListApplicationCredentials(token, userID, name string) ([]doma
 	if err != nil {
 		return nil, err
 	}
-	if userID != session.userID {
+	if userID != session.userID() {
 		return nil, ErrForbidden
 	}
 	return s.credentials.List(userID, name), nil
@@ -168,7 +167,7 @@ func (s *Service) ownedCredential(token, userID, id string) (session, domain.App
 	if exists {
 		userID = credential.UserID
 	}
-	if userID != current.userID {
+	if userID != current.userID() {
 		return session{}, domain.ApplicationCredential{}, ErrForbidden
 	}
 	if !exists {

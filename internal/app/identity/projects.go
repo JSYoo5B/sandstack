@@ -1,11 +1,17 @@
 package identity
 
 import (
+	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
+
+const maxProjectTreeDepth = 5
+
+var ErrResourceGeneration = errors.New("identity resource ID generation failed")
 
 type ProjectFilter struct {
 	DomainIDs []string
@@ -13,7 +19,7 @@ type ProjectFilter struct {
 	Names     []string
 }
 
-func (s *Service) ListTokenProjects(token string) ([]domain.Project, error) {
+func (s *Service) ListTokenProjects(token string) ([]domain.ProjectRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -21,10 +27,13 @@ func (s *Service) ListTokenProjects(token string) ([]domain.Project, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s.projectsForUser(current.userID), nil
+	if err := s.enforce(current, PolicyRequest{Action: "identity:get_auth_projects"}); err != nil {
+		return nil, err
+	}
+	return s.projectsForUser(current.user.ID), nil
 }
 
-func (s *Service) ListUserProjects(token, userID string, filter ProjectFilter) ([]domain.Project, error) {
+func (s *Service) ListUserProjects(token, userID string, filter ProjectFilter) ([]domain.ProjectRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -32,86 +41,275 @@ func (s *Service) ListUserProjects(token, userID string, filter ProjectFilter) (
 	if err != nil {
 		return nil, err
 	}
-	if userID != current.userID {
-		return nil, ErrForbidden
+	if err := s.enforce(current, PolicyRequest{
+		Action:     "identity:list_user_projects",
+		PathParams: map[string]string{"user_id": userID},
+		Target:     s.userTarget(userID),
+		Filters:    filter.values(),
+	}); err != nil {
+		return nil, err
 	}
-	projects := s.projectsForUser(userID)
-	return slices.DeleteFunc(projects, func(project domain.Project) bool {
+	return slices.DeleteFunc(s.projectsForUser(userID), func(project domain.ProjectRecord) bool {
 		return !filter.matches(project)
 	}), nil
 }
 
-func (s *Service) projectsForUser(userID string) []domain.Project {
-	projects := make([]domain.Project, 0, 1)
-	for _, candidate := range s.accounts {
-		if candidate.fixture.User.ID == userID {
-			projects = append(projects, candidate.fixture.Project)
+func (s *Service) projectsForUser(userID string) []domain.ProjectRecord {
+	projects := []domain.ProjectRecord{}
+	for _, projectID := range s.resources.AssignmentGraph().ProjectIDsForUser(userID) {
+		if project, found := s.resources.GetProject(projectID); found {
+			projects = append(projects, project)
 		}
 	}
 	return projects
 }
 
-func (s *Service) GetProject(token, projectID string) (domain.Project, error) {
+func (s *Service) GetProject(token, projectID string) (domain.ProjectRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	return s.readProject(token, "identity:get_project", projectID)
+}
+
+func (s *Service) ListProjectTags(token, projectID string) ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	project, err := s.readProject(token, "identity:list_project_tags", projectID)
+	if err != nil {
+		return nil, err
+	}
+	tags := slices.Clone(project.Tags)
+	if tags == nil {
+		tags = []string{}
+	}
+	return tags, nil
+}
+
+func (s *Service) readProject(token, action, projectID string) (domain.ProjectRecord, error) {
 	current, err := s.session(token)
 	if err != nil {
-		return domain.Project{}, err
+		return domain.ProjectRecord{}, err
 	}
-	project, found := s.projectByID(current.projectID)
-	if !found || projectID != project.ID {
-		return domain.Project{}, ErrForbidden
+	if err := s.enforce(current, PolicyRequest{
+		Action:     action,
+		PathParams: map[string]string{"project_id": projectID},
+		Target:     s.projectTarget(projectID),
+	}); err != nil {
+		return domain.ProjectRecord{}, err
+	}
+	project, found := s.resources.GetProject(projectID)
+	if !found {
+		return domain.ProjectRecord{}, NotFoundError{Kind: "project", ID: projectID}
 	}
 	return project, nil
 }
 
-func (s *Service) ListTokenDomains(token string) ([]domain.Domain, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	if _, err := s.session(token); err != nil {
-		return nil, err
+func (s *Service) projectTarget(projectID string) map[string]any {
+	project, found := s.resources.GetProject(projectID)
+	if !found {
+		return map[string]any{}
 	}
-	return []domain.Domain{}, nil
+	return map[string]any{"project": ProjectTarget(project)}
 }
 
-func (s *Service) GetDomain(token, domainID string) (domain.Domain, error) {
+func (s *Service) CreateProject(token string, request map[string]any) (domain.ProjectRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	current, err := s.session(token)
 	if err != nil {
-		return domain.Domain{}, err
+		return domain.ProjectRecord{}, err
 	}
-	project, found := s.projectByID(current.projectID)
-	if !found || domainID != project.Domain.ID {
-		return domain.Domain{}, ErrForbidden
+	body, given := request["project"].(map[string]any)
+	if !given {
+		body = map[string]any{}
 	}
-	return project.Domain, nil
+	if err := s.enforce(current, PolicyRequest{
+		Action: "identity:create_project",
+		Target: map[string]any{"project": body},
+		Body:   request,
+	}); err != nil {
+		return domain.ProjectRecord{}, err
+	}
+	if _, named := body["name"].(string); !named {
+		return domain.ProjectRecord{}, ErrUnexpected
+	}
+	id, err := s.newResourceID()
+	if err != nil {
+		return domain.ProjectRecord{}, err
+	}
+
+	description := ""
+	project := domain.ProjectRecord{
+		ID: id, Description: &description, Enabled: true, Tags: []string{}, Options: domain.Attributes{},
+	}
+	extra := domain.Attributes{}
+	for key, value := range body {
+		switch key {
+		case "id":
+		case "name":
+			project.Name = strings.TrimSpace(value.(string))
+		case "domain_id":
+			project.DomainID, _ = value.(string)
+		case "parent_id":
+			project.ParentID, _ = value.(string)
+		case "description":
+			project.Description = nil
+			if given, ok := value.(string); ok {
+				project.Description = &given
+			}
+		case "enabled":
+			project.Enabled = boolValue(value, true)
+		case "is_domain":
+			project.IsDomain = boolValue(value, false)
+		case "tags":
+			for _, tag := range value.([]any) {
+				project.Tags = append(project.Tags, tag.(string))
+			}
+		case "options":
+			project.Options = attributesOf(value)
+		default:
+			extra[key] = value
+		}
+	}
+	project.Extra = extra
+	if project.IsDomain {
+		return s.createDomainProject(project)
+	}
+	if project.DomainID == "" {
+		project.DomainID = DefaultDomainID
+		if current.domain != nil {
+			project.DomainID = current.domain.ID
+		}
+	}
+	if project.ParentID == "" {
+		project.ParentID = project.DomainID
+	}
+	if err := s.checkProjectPlacement(project); err != nil {
+		return domain.ProjectRecord{}, err
+	}
+	if !s.resources.CreateProject(project) {
+		return domain.ProjectRecord{}, ConflictError{Kind: "project", Details: fmt.Sprintf(
+			"it is not permitted to have two projects with either the same name or same id in the same domain: "+
+				"name is %s, project id %s", project.Name, project.ID)}
+	}
+	created, _ := s.resources.GetProject(project.ID)
+	return created, nil
 }
 
-// HasProject reports whether a fixture defines this project.
-func (s *Service) HasProject(projectID string) bool {
+func (s *Service) createDomainProject(project domain.ProjectRecord) (domain.ProjectRecord, error) {
+	if project.ParentID != "" {
+		return domain.ProjectRecord{}, ValidationError{Message: "only root projects are allowed to act as domains."}
+	}
+	project.DomainID = ""
+	if !s.resources.CreateDomain(project.Domain()) {
+		return domain.ProjectRecord{}, ConflictError{Kind: "project", Details: "it is not permitted to have two " +
+			"projects acting as domains with the same name: " + project.Name}
+	}
+	created, _ := s.resources.GetProject(project.ID)
+	return created, nil
+}
+
+func (s *Service) checkProjectPlacement(project domain.ProjectRecord) error {
+	namespace, found := s.resources.GetDomain(project.DomainID)
+	if !found {
+		return ValidationError{Message: NotFoundError{Kind: "domain", ID: project.DomainID}.Error()}
+	}
+	parent, found := s.resources.GetProject(project.ParentID)
+	if !found {
+		return ValidationError{Message: NotFoundError{Kind: "project", ID: project.ParentID}.Error()}
+	}
+	if parent.IsDomain && parent.ID != namespace.ID {
+		return ValidationError{Message: fmt.Sprintf("Cannot create project, the parent (%s) is acting as a domain, "+
+			"but this project's domain id (%s) does not match the parent's id.", parent.ID, namespace.ID)}
+	}
+	if !parent.IsDomain && parent.DomainID != namespace.ID {
+		return ValidationError{Message: fmt.Sprintf("Cannot create project, since it specifies its domain_id %s, "+
+			"but specifies a parent in a different domain (%s).", namespace.ID, parent.DomainID)}
+	}
+	lineage := append(s.resources.ListProjectParents(parent.ID), parent)
+	for _, ancestor := range lineage {
+		if !ancestor.Enabled {
+			return ValidationError{
+				Message: "cannot create a project in a branch containing a disabled project: " + ancestor.ID,
+			}
+		}
+	}
+	if len(lineage) > maxProjectTreeDepth {
+		return RefusedError{Message: "Max hierarchy depth reached for " + parent.ID + " branch."}
+	}
+	return nil
+}
+
+func (s *Service) DeleteProject(token, projectID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	_, found := s.projectByID(projectID)
-	return found
-}
-
-func (s *Service) projectByID(projectID string) (domain.Project, bool) {
-	for _, candidate := range s.accounts {
-		if candidate.fixture.Project.ID == projectID {
-			return candidate.fixture.Project, true
-		}
+	current, err := s.session(token)
+	if err != nil {
+		return err
 	}
-	return domain.Project{}, false
+	if err := s.enforce(current, PolicyRequest{
+		Action:     "identity:delete_project",
+		PathParams: map[string]string{"project_id": projectID},
+		Target:     s.projectTarget(projectID),
+	}); err != nil {
+		return err
+	}
+	project, found := s.resources.GetProject(projectID)
+	if !found {
+		return NotFoundError{Kind: "project", ID: projectID}
+	}
+	if project.Immutable() {
+		return RefusedError{Message: "Unable to delete immutable project resource: `" + projectID +
+			". Set resource option \"immutable\" to false first."}
+	}
+	if project.IsDomain && project.Enabled {
+		return ValidationError{Message: "cannot delete an enabled project acting as a domain. " +
+			"Please disable the project " + projectID + " first."}
+	}
+	if !project.IsDomain && len(s.resources.ListProjectSubtree(projectID)) > 0 {
+		return RefusedError{Message: "Cannot delete the project " + projectID + " since it is not a leaf in the " +
+			"hierarchy. Use the cascade option if you want to delete a whole subtree."}
+	}
+	if !s.resources.DeleteProject(projectID) {
+		return NotFoundError{Kind: "project", ID: projectID}
+	}
+	if s.ec2Credentials != nil {
+		s.ec2Credentials.RemoveProject(projectID)
+	}
+	return nil
 }
 
-func (f ProjectFilter) matches(project domain.Project) bool {
+func (s *Service) newResourceID() (string, error) {
+	if s.resourceIDs == nil {
+		return "", ErrResourceGeneration
+	}
+	id := s.resourceIDs()
+	if id == "" {
+		return "", ErrResourceGeneration
+	}
+	return id, nil
+}
+
+func (f ProjectFilter) values() map[string]string {
+	values := map[string]string{}
+	if len(f.DomainIDs) > 0 {
+		values["domain_id"] = f.DomainIDs[0]
+	}
+	if len(f.Enabled) > 0 {
+		values["enabled"] = f.Enabled[0]
+	}
+	if len(f.Names) > 0 {
+		values["name"] = f.Names[0]
+	}
+	return values
+}
+
+func (f ProjectFilter) matches(project domain.ProjectRecord) bool {
 	for _, domainID := range f.DomainIDs {
-		if domainID != project.Domain.ID {
+		if domainID != project.DomainID {
 			return false
 		}
 	}
@@ -121,7 +319,7 @@ func (f ProjectFilter) matches(project domain.Project) bool {
 		}
 	}
 	for _, enabled := range f.Enabled {
-		if falseString(enabled) {
+		if falseString(enabled) == project.Enabled {
 			return false
 		}
 	}
@@ -134,4 +332,28 @@ func falseString(value string) bool {
 		return true
 	}
 	return false
+}
+
+func boolValue(value any, defaultValue bool) bool {
+	switch typed := value.(type) {
+	case bool:
+		return typed
+	case string:
+		switch strings.ToLower(typed) {
+		case "true", "1", "t", "on", "y", "yes":
+			return true
+		case "false", "0", "f", "off", "n", "no":
+			return false
+		}
+	}
+	return defaultValue
+}
+
+func attributesOf(value any) domain.Attributes {
+	mapping, _ := value.(map[string]any)
+	attributes := domain.Attributes{}
+	for key, item := range mapping {
+		attributes[key] = item
+	}
+	return attributes
 }

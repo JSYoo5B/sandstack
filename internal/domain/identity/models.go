@@ -38,16 +38,24 @@ type Fixture struct {
 }
 
 type Token struct {
-	ID           string
-	AuditID      string
-	AuditChainID string
-	Unscoped     bool
-	IssuedAt     time.Time
-	ExpiresAt    time.Time
-	Fixture      Fixture
-	Roles        []Role
+	ID                string
+	AuditID           string
+	AuditChainID      string
+	Methods           []string
+	IssuedAt          time.Time
+	ExpiresAt         time.Time
+	User              User
+	PasswordExpiresAt *time.Time
+	Project           *Project
+	Domain            *Domain
+	System            bool
+	Roles             []Role
 
 	ApplicationCredential *ApplicationCredential
+}
+
+func (t Token) Unscoped() bool {
+	return t.Project == nil && t.Domain == nil && !t.System
 }
 
 // AllowExpiredTokenWindow matches Keystone's default introspection grace period.
@@ -57,11 +65,19 @@ type TokenRecord struct {
 	ID           string
 	AuditID      string
 	AuditChainID string
-	Unscoped     bool
+	Methods      []string
 	IssuedAt     time.Time
 	ExpiresAt    time.Time
 	UserID       string
 	CredentialID string
+	ProjectID    string
+	DomainID     string
+	System       bool
+	TrustID      string
+}
+
+func (r TokenRecord) Unscoped() bool {
+	return r.ProjectID == "" && r.DomainID == "" && !r.System && r.TrustID == ""
 }
 
 type Selector struct {
@@ -71,17 +87,27 @@ type Selector struct {
 	DomainName string
 }
 
+type Scope struct {
+	Project  Selector
+	Domain   Selector
+	System   bool
+	TrustID  string
+	Unscoped bool
+}
+
+func (s Scope) Requested() bool {
+	return s.Project != (Selector{}) || s.Domain != (Selector{}) || s.System || s.TrustID != "" || s.Unscoped
+}
+
 type Credentials struct {
-	User             Selector
-	Project          Selector
-	Password         string
-	UnavailableScope bool
+	User     Selector
+	Password string
+	Scope    Scope
 }
 
 type TokenAuth struct {
-	ID               string
-	Project          Selector
-	UnavailableScope bool
+	ID    string
+	Scope Scope
 }
 
 type ApplicationCredential struct {

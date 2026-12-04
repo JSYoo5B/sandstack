@@ -22,16 +22,16 @@ func TestRevokeTokenRemovesOnlyTheOwnedSubjectAndAllowsSelfRevocation(t *testing
 	unrelated, err := f.service.Authenticate(credentials)
 	require.NoError(t, err)
 
-	require.NoError(t, f.service.RevokeToken(f.password.ID, subject.ID, false))
+	require.NoError(t, revokeToken(f.service, f.password.ID, subject.ID, false, true))
 
 	assert.ErrorIs(t, f.service.Validate(subject.ID), app.ErrInvalidToken)
 	assert.NoError(t, f.service.Validate(f.password.ID))
 	assert.NoError(t, f.service.Validate(unrelated.ID))
-	_, removedErr := f.service.GetToken(f.password.ID, subject.ID, true)
+	_, removedErr := getToken(f.service, f.password.ID, subject.ID, true)
 	assert.ErrorIs(t, removedErr, app.ErrSubjectTokenNotFound)
-	assert.ErrorIs(t, f.service.RevokeToken(f.password.ID, subject.ID, true), app.ErrSubjectTokenNotFound)
+	assert.ErrorIs(t, revokeToken(f.service, f.password.ID, subject.ID, true, true), app.ErrSubjectTokenNotFound)
 
-	require.NoError(t, f.service.RevokeToken(f.password.ID, f.password.ID, false))
+	require.NoError(t, revokeToken(f.service, f.password.ID, f.password.ID, false, true))
 
 	assert.ErrorIs(t, f.service.Validate(f.password.ID), app.ErrInvalidToken)
 	assert.NoError(t, f.service.Validate(unrelated.ID))
@@ -42,14 +42,14 @@ func TestRevokeTokenChecksAuthenticationAndSubjectBeforeOwnerPolicy(t *testing.T
 	caller, err := service.Authenticate(credentials)
 	require.NoError(t, err)
 	foreign, err := service.Authenticate(domain.Credentials{
-		User: domain.Selector{ID: second.User.ID}, Project: domain.Selector{ID: second.Project.ID},
+		User: domain.Selector{ID: second.User.ID}, Scope: projectScope(domain.Selector{ID: second.Project.ID}),
 		Password: secondPassword,
 	})
 	require.NoError(t, err)
 
-	foreignErr := service.RevokeToken(caller.ID, foreign.ID, false)
-	emptyErr := service.RevokeToken(caller.ID, "", false)
-	missingErr := service.RevokeToken(caller.ID, "missing-subject", false)
+	foreignErr := revokeToken(service, caller.ID, foreign.ID, false, true)
+	emptyErr := revokeToken(service, caller.ID, "", false, true)
+	missingErr := revokeToken(service, caller.ID, "missing-subject", false, true)
 
 	assert.ErrorIs(t, foreignErr, app.ErrForbidden)
 	assert.ErrorIs(t, emptyErr, app.ErrEmptySubjectToken)
@@ -58,7 +58,7 @@ func TestRevokeTokenChecksAuthenticationAndSubjectBeforeOwnerPolicy(t *testing.T
 	assert.NoError(t, service.Validate(foreign.ID))
 	service.InvalidateToken(caller.ID)
 	for _, subject := range []string{foreign.ID, "", "missing-subject"} {
-		assert.ErrorIs(t, service.RevokeToken(caller.ID, subject, true), app.ErrInvalidToken)
+		assert.ErrorIs(t, revokeToken(service, caller.ID, subject, true, true), app.ErrInvalidToken)
 	}
 	assert.NoError(t, service.Validate(foreign.ID))
 }
@@ -67,7 +67,7 @@ func TestRevokeTokenChecksAuthenticationAndSubjectBeforeOwnerPolicy(t *testing.T
 func TestRevokeTokenUsesGraceForPolicyButRequiresLiveSubjectForRemoval(t *testing.T) {
 	primary, credentials := testIdentity()
 	now := time.Date(2026, time.December, 1, 0, 0, 0, 0, time.UTC)
-	service := app.New(primary, credentials.Password, time.Hour,
+	service := newService(primary, credentials.Password, time.Hour,
 		func() time.Time { return now }, func() string { return "entropy" },
 		store.New(), store.NewApplicationCredentials(), nil,
 	)
@@ -75,7 +75,7 @@ func TestRevokeTokenUsesGraceForPolicyButRequiresLiveSubjectForRemoval(t *testin
 	own, err := service.Authenticate(credentials)
 	require.NoError(t, err)
 	foreign, err := service.Authenticate(domain.Credentials{
-		User: domain.Selector{ID: second.User.ID}, Project: domain.Selector{ID: second.Project.ID},
+		User: domain.Selector{ID: second.User.ID}, Scope: projectScope(domain.Selector{ID: second.Project.ID}),
 		Password: secondPassword,
 	})
 	require.NoError(t, err)
@@ -83,12 +83,12 @@ func TestRevokeTokenUsesGraceForPolicyButRequiresLiveSubjectForRemoval(t *testin
 	caller, err := service.Authenticate(credentials)
 	require.NoError(t, err)
 
-	assert.ErrorIs(t, service.RevokeToken(caller.ID, own.ID, false), app.ErrSubjectTokenNotFound)
-	assert.ErrorIs(t, service.RevokeToken(caller.ID, own.ID, true), app.ErrSubjectTokenNotFound)
-	assert.ErrorIs(t, service.RevokeToken(caller.ID, foreign.ID, false), app.ErrSubjectTokenNotFound)
-	assert.ErrorIs(t, service.RevokeToken(caller.ID, foreign.ID, true), app.ErrForbidden)
-	assert.ErrorIs(t, service.RevokeToken(own.ID, caller.ID, true), app.ErrInvalidToken)
-	preserved, graceErr := service.GetToken(caller.ID, own.ID, true)
+	assert.ErrorIs(t, revokeToken(service, caller.ID, own.ID, false, true), app.ErrSubjectTokenNotFound)
+	assert.ErrorIs(t, revokeToken(service, caller.ID, own.ID, true, true), app.ErrSubjectTokenNotFound)
+	assert.ErrorIs(t, revokeToken(service, caller.ID, foreign.ID, false, true), app.ErrSubjectTokenNotFound)
+	assert.ErrorIs(t, revokeToken(service, caller.ID, foreign.ID, true, true), app.ErrForbidden)
+	assert.ErrorIs(t, revokeToken(service, own.ID, caller.ID, true, true), app.ErrInvalidToken)
+	preserved, graceErr := getToken(service, caller.ID, own.ID, true)
 	require.NoError(t, graceErr)
 	assert.Equal(t, own, preserved)
 }
@@ -104,8 +104,8 @@ func TestRestrictedApplicationCredentialCanRevokeOwnedTokensWithoutDeletingCrede
 	subject, err := f.service.AuthenticateApplicationCredential(auth)
 	require.NoError(t, err)
 
-	require.NoError(t, f.service.RevokeToken(caller.ID, subject.ID, false))
-	require.NoError(t, f.service.RevokeToken(caller.ID, f.password.ID, false))
+	require.NoError(t, revokeToken(f.service, caller.ID, subject.ID, false, true))
+	require.NoError(t, revokeToken(f.service, caller.ID, f.password.ID, false, true))
 
 	assert.ErrorIs(t, f.service.Validate(subject.ID), app.ErrInvalidToken)
 	assert.ErrorIs(t, f.service.Validate(f.password.ID), app.ErrInvalidToken)
@@ -132,7 +132,7 @@ func TestConcurrentTokenRevocationsRemoveTheSubjectOnce(t *testing.T) {
 		go func() {
 			defer workers.Done()
 			<-start
-			results <- f.service.RevokeToken(f.password.ID, subject.ID, false)
+			results <- revokeToken(f.service, f.password.ID, subject.ID, false, true)
 		}()
 	}
 

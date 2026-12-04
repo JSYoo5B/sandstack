@@ -29,12 +29,15 @@ export SANDSTACK_ADMIN_TOKEN=fixture-admin-token
 go run ./cmd/sandstack
 ```
 
+Optionally set `SANDSTACK_ADMIN_PASSWORD` to give the bootstrap `admin` user
+a password, as described in the [Identity bootstrap](docs/guides/identity.md#bootstrap).
+
 It listens on `127.0.0.1:8080` by default. Use
 `http://127.0.0.1:8080/identity/v3` as the Identity URL with domain `Default`
 for the user and project. For scenarios that cross a project boundary,
-create users with their own projects at runtime with the administrator
-token, as described in
-[Additional fixtures](docs/guides/identity.md#additional-fixtures).
+create projects, users, and grants through the Keystone API with an
+administrator token from the SandStack control, as described in
+[Additional identities](docs/guides/identity.md#additional-identities).
 The [Identity guide](docs/guides/identity.md)
 covers token invalidation, reauthentication, and
 [application credentials](docs/guides/identity-application-credentials.md). The

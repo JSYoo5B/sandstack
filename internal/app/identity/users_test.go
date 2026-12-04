@@ -18,7 +18,7 @@ func TestGetUserAllowsOnlyTheTokenOwner(t *testing.T) {
 	require.NoError(t, err)
 	secondToken, err := service.Authenticate(domain.Credentials{
 		User:     domain.Selector{ID: second.User.ID},
-		Project:  domain.Selector{ID: second.Project.ID},
+		Scope:    projectScope(domain.Selector{ID: second.Project.ID}),
 		Password: secondPassword,
 	})
 	require.NoError(t, err)
@@ -38,7 +38,9 @@ func TestGetUserAllowsOnlyTheTokenOwner(t *testing.T) {
 			missing, missingErr := service.GetUser(principal.token, "missing-user")
 
 			require.NoError(t, ownErr)
-			assert.Equal(t, principal.own, own)
+			assert.Equal(t, principal.own.ID, own.ID)
+			assert.Equal(t, principal.own.Name, own.Name)
+			assert.Equal(t, principal.own.Domain.ID, own.DomainID)
 			assert.ErrorIs(t, foreignErr, app.ErrForbidden)
 			assert.Zero(t, foreign)
 			assert.ErrorIs(t, missingErr, app.ErrForbidden)
@@ -68,7 +70,7 @@ func TestGetUserHonorsTokenExpiry(t *testing.T) {
 	user, liveErr := f.service.GetUser(f.password.ID, f.fixture.User.ID)
 
 	require.NoError(t, liveErr)
-	assert.Equal(t, f.fixture.User, user)
+	assert.Equal(t, f.fixture.User.ID, user.ID)
 	*f.now = f.password.ExpiresAt
 	expired, expiredErr := f.service.GetUser(f.password.ID, f.fixture.User.ID)
 
@@ -91,7 +93,7 @@ func TestGetUserAcceptsLiveApplicationCredentialOwner(t *testing.T) {
 	other, otherErr := f.service.GetUser(token.ID, "other-user")
 
 	require.NoError(t, ownErr)
-	assert.Equal(t, f.fixture.User, user)
+	assert.Equal(t, f.fixture.User.ID, user.ID)
 	assert.ErrorIs(t, otherErr, app.ErrForbidden)
 	assert.Zero(t, other)
 	require.NoError(t, f.service.DeleteApplicationCredential(f.password.ID, f.fixture.User.ID, credential.ID))

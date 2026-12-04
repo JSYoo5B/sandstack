@@ -68,8 +68,11 @@ A target is either SandStack or another OpenStack cloud:
 - Another cloud needs `<SIDE>_CLOUD` and `<SIDE>_ALT_CLOUD`.
 
 Scenarios that cross a project boundary call `env.Alt()`. A SandStack target
-without `ALT_CLOUD` creates a [runtime fixture](../guides/identity.md#manage-fixtures-at-runtime)
-with a generated password and removes it after the scenario. Another cloud
+without `ALT_CLOUD` takes an administrator token from the SandStack control,
+creates a project, a user with a generated password, and a `member` grant
+through the Keystone API, as in
+[Additional identities](../guides/identity.md#additional-identities), and
+deletes the user and project after the scenario. Another cloud
 uses the identity named by `ALT_CLOUD`, such as DevStack's `alt_demo`.
 
 SandStack holds asynchronous operations until a control completes them, as

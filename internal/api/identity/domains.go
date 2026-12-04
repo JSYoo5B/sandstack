@@ -3,26 +3,17 @@ package identity
 import (
 	"net/http"
 
+	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 	domainidentity "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
 
-type domainBody struct {
-	ID          string         `json:"id"`
-	Name        string         `json:"name"`
-	Description string         `json:"description"`
-	Enabled     bool           `json:"enabled"`
-	Tags        []string       `json:"tags"`
-	Options     map[string]any `json:"options"`
-	Links       projectLinks   `json:"links"`
-}
-
 type domainList struct {
-	Domains []domainBody     `json:"domains"`
+	Domains []map[string]any `json:"domains"`
 	Links   projectListLinks `json:"links"`
 }
 
 type domainResponse struct {
-	Domain domainBody `json:"domain"`
+	Domain map[string]any `json:"domain"`
 }
 
 func (h handler) listTokenDomains(w http.ResponseWriter, r *http.Request) {
@@ -32,10 +23,10 @@ func (h handler) listTokenDomains(w http.ResponseWriter, r *http.Request) {
 	}
 	domains, err := h.service.ListTokenDomains(token)
 	if err != nil {
-		h.writeReadError(w, r, err, "identity:get_auth_domains", "Unable to list domains.")
+		h.writeServiceError(w, r, err, "identity:get_auth_domains", "Unable to list domains.")
 		return
 	}
-	bodies := make([]domainBody, 0, len(domains))
+	bodies := make([]map[string]any, 0, len(domains))
 	for _, domain := range domains {
 		bodies = append(bodies, h.domainBody(r, domain))
 	}
@@ -43,13 +34,23 @@ func (h handler) listTokenDomains(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handler) listTokenSystem(w http.ResponseWriter, r *http.Request) {
-	if _, ok := h.requireToken(w, r); !ok {
+	token, ok := h.requireToken(w, r)
+	if !ok {
 		return
 	}
+	access, err := h.service.HasSystemAccess(token)
+	if err != nil {
+		h.writeServiceError(w, r, err, "identity:get_auth_system", "Unable to list system scopes.")
+		return
+	}
+	system := []systemScope{}
+	if access {
+		system = append(system, systemScope{All: true})
+	}
 	writeJSON(w, r, http.StatusOK, struct {
-		System []struct{}   `json:"system"`
-		Links  catalogLinks `json:"links"`
-	}{System: []struct{}{}, Links: catalogLinks{Self: h.requestURL(r)}})
+		System []systemScope `json:"system"`
+		Links  catalogLinks  `json:"links"`
+	}{System: system, Links: catalogLinks{Self: h.endpointURL(r, identityPath+"/auth/system")}})
 }
 
 func (h handler) getDomain(w http.ResponseWriter, r *http.Request) {
@@ -59,20 +60,15 @@ func (h handler) getDomain(w http.ResponseWriter, r *http.Request) {
 	}
 	domain, err := h.service.GetDomain(token, pathParam(r, "domainID"))
 	if err != nil {
-		h.writeReadError(w, r, err, "identity:get_domain", "Unable to get the domain.")
+		h.writeServiceError(w, r, err, "identity:get_domain", "Unable to get the domain.")
 		return
 	}
 	writeJSON(w, r, http.StatusOK, domainResponse{Domain: h.domainBody(r, domain)})
 }
 
-func (h handler) domainBody(r *http.Request, domain domainidentity.Domain) domainBody {
-	return domainBody{
-		ID:          domain.ID,
-		Name:        domain.Name,
-		Description: domain.Description,
-		Enabled:     true,
-		Tags:        []string{},
-		Options:     map[string]any{},
-		Links:       projectLinks{Self: h.endpointURL(r, identityPath+"/domains/"+domain.ID)},
-	}
+func (h handler) domainBody(r *http.Request, domain domainidentity.DomainRecord) map[string]any {
+	body := appidentity.DomainTarget(domain)
+	body["tags"] = []string{}
+	body["links"] = projectLinks{Self: h.endpointURL(r, identityPath+"/domains/"+domain.ID)}
+	return body
 }

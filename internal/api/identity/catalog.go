@@ -7,16 +7,6 @@ import (
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 )
 
-// CatalogEntry describes a public service endpoint registered in this server.
-type CatalogEntry struct {
-	ServiceID     string
-	EndpointID    string
-	Type          string
-	Name          string
-	Path          string
-	ProjectScoped bool
-}
-
 type catalogService struct {
 	ID        string            `json:"id"`
 	Type      string            `json:"type"`
@@ -42,24 +32,26 @@ type catalogLinks struct {
 }
 
 func (h handler) catalog(r *http.Request, projectID string) []catalogService {
-	services := make([]catalogService, 0, len(h.entries))
-	for _, entry := range h.entries {
+	entries := h.service.Catalog()
+	services := make([]catalogService, 0, len(entries))
+	for _, entry := range entries {
+		service := catalogService{
+			ID: entry.ServiceID, Type: entry.Type, Name: entry.Name, Endpoints: []catalogEndpoint{},
+		}
 		path := entry.Path
 		if entry.ProjectScoped {
 			path += "/" + projectID
 		}
-		services = append(services, catalogService{
-			ID:   entry.ServiceID,
-			Type: entry.Type,
-			Name: entry.Name,
-			Endpoints: []catalogEndpoint{{
+		if !entry.ProjectScoped || projectID != "" {
+			service.Endpoints = append(service.Endpoints, catalogEndpoint{
 				ID:        entry.EndpointID,
 				Interface: "public",
-				Region:    regionID,
-				RegionID:  regionID,
+				Region:    entry.RegionID,
+				RegionID:  entry.RegionID,
 				URL:       h.endpointURL(r, path),
-			}},
-		})
+			})
+		}
+		services = append(services, service)
 	}
 	return services
 }

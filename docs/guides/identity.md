@@ -8,78 +8,113 @@ invalidates the issued tokens.
 ## Configuration
 
 Start the server with the fixture variables shown in the
-[README](../../README.md#run-the-sandbox). The server provides one
-user and one project in the `Default` domain (`default`), with one member
-role. The server defines the roles `keystone-manage bootstrap` creates:
-`admin`, `manager`, `member`, `reader`, and `service`, where `admin` implies
-`manager`, `manager` implies `member`, and `member` implies `reader`.
-Fixture users are assigned only `member`, so project-scoped tokens list
-`member` and `reader`. Use disposable credentials and a
+[README](../../README.md#run-the-sandbox). Use disposable credentials and a
 separate admin token. Tokens expire after one hour and live in memory for
 that server instance.
 
-## Additional fixtures
+## Bootstrap
 
-Scenarios that cross a project boundary create more fixtures while the
-server runs, with the administrator token. Each fixture is one user with the
-`member` role on its own project in the `Default` domain, and so the
-implied `reader` role. Fixtures have no other domains, roles, role
-assignments, or project hierarchy. The decision is
-recorded in [ADR 0012](../decisions/0012-runtime-fixture-identities.md).
+At startup and on every [sandbox reset](reset.md), SandStack runs the
+equivalent of `keystone-manage bootstrap` through the Identity service, as
+recorded in [ADR 0013](../decisions/0013-keystone-data-service.md). It
+creates, with fixed IDs:
 
-### Manage fixtures at runtime
+- the `Default` domain (`default`);
+- the roles `admin`, `manager`, `member`, `reader`, and `service`, where
+  `admin` implies `manager`, `manager` implies `member`, and `member`
+  implies `reader`;
+- the `admin` project and the `admin` user in the `default` domain, with
+  `admin` on that project and on the system;
+- `RegionOne` and a catalog entry with public endpoints for Identity,
+  Compute, Networking, Image, and Block Storage.
 
-Create a fixture with the administrator token:
+The bootstrap then creates the primary fixture from the configuration as
+ordinary resources: a project and a user in the `default` domain and a
+`member` grant on that project. Project-scoped fixture tokens therefore list
+`member` and the implied `reader`. The fixture user name and project name
+must differ from `admin`.
+
+Set `SANDSTACK_ADMIN_PASSWORD` to give the bootstrap `admin` user a password,
+for clients that must authenticate by password. It must differ from
+`SANDSTACK_ADMIN_TOKEN`. Without it the `admin` user has no password and is
+reached only through the [administrator token control](#administrator-tokens).
+
+Other services still derive only the token's project and user. They treat an
+`admin` token as a member of the `admin` project.
+
+## Administrator tokens
+
+`POST /_sandstack/identity/admin-token` issues a Keystone token for the
+bootstrap `admin` user. It requires `X-SandStack-Admin-Token`. An empty body
+or `{"scope": "project"}` scopes the token to the `admin` project, and
+`{"scope": "system"}` scopes it to the system:
 
 ```sh
 curl --fail -X POST \
   -H "X-SandStack-Admin-Token: ${SANDSTACK_ADMIN_TOKEN}" \
-  -H "Content-Type: application/json" \
-  -d '{"fixture": {"username": "second-user", "password": "second-password", "project_name": "second-project"}}' \
-  http://127.0.0.1:8080/_sandstack/identity/fixtures
+  http://127.0.0.1:8080/_sandstack/identity/admin-token
 ```
 
-The server returns `201` with the new user and project IDs:
+The server returns `201` with the token in `X-Subject-Token` and a summary
+body:
 
 ```json
-{"fixture": {
-  "user_id": "5c0b6f1e2d3a4b8c9d7e6f5a4b3c2d1e",
-  "username": "second-user",
-  "project_id": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
-  "project_name": "second-project",
-  "domain_id": "default"
+{"token": {
+  "id": "<token>",
+  "expires_at": "2026-12-05T05:00:00.000000Z",
+  "user": {"id": "7f3c2a1b9d8e4f6a8b0c1d2e3f4a5b6c", "name": "admin",
+           "domain": {"id": "default", "name": "Default"}},
+  "project": {"id": "d0c1b2a39e8f4c7d8b6a5f4e3d2c1b0a", "name": "admin",
+              "domain": {"id": "default", "name": "Default"}},
+  "roles": [{"id": "5e2a9c7b3d1f4e8a0b6c4d2e9f7a1b3c", "name": "admin"}, ...]
 }}
 ```
 
-The request body needs exactly `username`, `password`, and `project_name`
-inside `fixture`. The user name and project name must not be blank, the
-password must not be empty or equal the admin token, and both names must
-differ from every existing fixture, including the primary one. A malformed
-body, a missing or unknown field, or a rejected value returns `400`. A user
-name or project name already in use returns `409`. Each created fixture gets
-new random IDs of 32 hexadecimal digits, including when it reuses the names
-of a removed fixture.
+A system token has `"system": {"all": true}` instead of `project`. The token
+is an ordinary Keystone token: `GET /identity/v3/auth/tokens` describes it,
+and the invalidation controls and a reset revoke it. Any other body returns
+`400`. A missing, incorrect, or repeated `X-SandStack-Admin-Token` header
+returns `401`.
 
-`GET /_sandstack/identity/fixtures` lists every fixture as `fixtures`, with
-the primary fixture first and the created ones in creation order. Passwords
-are not returned.
+## Additional identities
 
-`DELETE /_sandstack/identity/fixtures/{user_id}` removes a created fixture
-and returns `204`. Its tokens stop working at once, its application
-credentials and [EC2 credentials](identity-ec2-credentials.md) are deleted,
-and it can no longer authenticate. Resources its
-project created stay in their services without an owner that can sign in:
-no token can scope to the removed project, and a fixture created later with
-the same project name has a different project ID and does not see them.
-The [sandbox reset](reset.md) removes them with the created fixtures.
-The primary fixture cannot be removed and returns `409`. An unknown user ID
-returns `404`. The user ID is decoded once, like the
-[resource controls](resource-controls.md).
+Scenarios that cross a project boundary create more projects, users, and
+grants through the Keystone API with an administrator token. The same test
+code runs against a real cloud with an administrator's credentials:
 
-Missing, incorrect, or repeated `X-SandStack-Admin-Token` headers receive
-`401` before any fixture changes. The reset removes every created fixture
-and invalidates its tokens; only the primary fixture remains, so a scenario
-that needs another project after a reset creates it again.
+```sh
+admin=$(curl --fail -s -D - -o /dev/null -X POST \
+  -H "X-SandStack-Admin-Token: ${SANDSTACK_ADMIN_TOKEN}" \
+  http://127.0.0.1:8080/_sandstack/identity/admin-token |
+  awk 'tolower($1) == "x-subject-token:" {print $2}' | tr -d '\r')
+identity=http://127.0.0.1:8080/identity/v3
+
+project=$(curl --fail -s -X POST -H "X-Auth-Token: $admin" \
+  -H "Content-Type: application/json" \
+  -d '{"project": {"name": "second-project", "domain_id": "default"}}' \
+  "$identity/projects" | jq -r .project.id)
+user=$(curl --fail -s -X POST -H "X-Auth-Token: $admin" \
+  -H "Content-Type: application/json" \
+  -d '{"user": {"name": "second-user", "domain_id": "default", "password": "second-password"}}' \
+  "$identity/users" | jq -r .user.id)
+curl --fail -X PUT -H "X-Auth-Token: $admin" \
+  "$identity/projects/$project/users/$user/roles/4fdb10632d69421daf2048a40930eccb"
+```
+
+`4fdb10632d69421daf2048a40930eccb` is the bootstrap `member` role. Created
+projects and users get new random IDs of 32 hexadecimal digits, including
+when they reuse the names of deleted ones. See [Projects, users, and
+grants](#projects-users-and-grants) for the validation and errors.
+
+Removing the grant, the user, or the project revokes the tokens that depend
+on it. Deleting a user also deletes its application credentials and
+[EC2 credentials](identity-ec2-credentials.md). Deleting a project deletes
+the EC2 credentials bound to it, and removing a grant deletes the user's
+application credentials for that project. Resources the project created
+stay in their services without an owner that can sign in: no token can scope
+to the deleted project, and a project created later with the same name has a
+different ID and does not see them. The [sandbox reset](reset.md) discards
+every created identity and its resources and reruns the bootstrap.
 
 A fixture user authenticates unscoped or with its own project scope. Scoping to
 another fixture's project with a correct password returns `401` with the
@@ -141,7 +176,7 @@ the server is running.
 
 | Request | Behavior |
 | --- | --- |
-| `POST /identity/v3/auth/tokens` | Password, token proof, or application credential authentication for any fixture user. Success returns `201` and `X-Subject-Token`. Password and token proof support project scope or [unscoped discovery](identity-unscoped.md). Wrong passwords and another fixture's project return `401`. The `nocatalog` parameter omits the catalog. See [Token proof authentication](identity-token-auth.md). |
+| `POST /identity/v3/auth/tokens` | Password, token proof, or application credential authentication for any stored user, selected by ID or by name with its domain ID or name. Success returns `201` and `X-Subject-Token`. Password and token proof support project, domain, and system scope where the user holds a role, or [unscoped discovery](identity-unscoped.md). Wrong passwords and another fixture's project return `401`. The `nocatalog` parameter omits the catalog. See [Token proof authentication](identity-token-auth.md). |
 | `GET /identity/v3/auth/catalog` | Returns the public endpoints of the implemented services in `RegionOne` for a valid project-scoped `X-Auth-Token`, with project-specific endpoints for the token's project. Unscoped tokens receive `403`. Missing, expired, and invalidated tokens receive `401`. |
 | `HEAD /identity/v3/auth/catalog` | Returns the catalog request status and headers with an empty body. |
 | `GET /identity/v3/auth/projects` | Lists the projects the token's user has a role on, which is that fixture's own project. See [Project discovery](#project-discovery). |
@@ -160,9 +195,12 @@ the server is running.
 | `GET /identity/v3/regions` | Lists `RegionOne`, the region of every catalog endpoint, and reads it by ID. See [Member reads](#member-reads). |
 | `GET /identity/v3/users/{user_id}/groups` | Lists the token user's groups, which is none. See [Member reads](#member-reads). |
 | `GET /identity/v3/projects/{project_id}/tags` | Lists the token project's tags, which is none. See [Member reads](#member-reads). |
-| Administrative reads | Return `403` for every fixture user. See [Administrative operations](#administrative-operations). |
+| `POST /identity/v3/projects`, `DELETE /identity/v3/projects/{project_id}` | Create and delete projects under Keystone's policy. See [Projects, users, and grants](#projects-users-and-grants). |
+| `POST /identity/v3/users`, `DELETE /identity/v3/users/{user_id}` | Create and delete users under Keystone's policy. See [Projects, users, and grants](#projects-users-and-grants). |
+| `PUT`, `DELETE /identity/v3/projects/{project_id}/users/{user_id}/roles/{role_id}` | Grant and revoke a user's role on a project under Keystone's policy. See [Projects, users, and grants](#projects-users-and-grants). |
+| Administrative reads | Enforce Keystone's policy: `403` for members, `501` for allowed callers. See [Administrative operations](#administrative-operations). |
 | `POST /_sandstack/identity/invalidate-tokens` | Requires `X-SandStack-Admin-Token`. Invalidates all tokens issued by that server, for every fixture, and returns `204`. Application credentials remain. Fresh authentication issues a usable token. |
-| `/_sandstack/identity/fixtures` | Requires `X-SandStack-Admin-Token`. `POST` creates a fixture, `GET` lists fixtures, and `DELETE` with a user ID removes a created fixture. See [Manage fixtures at runtime](#manage-fixtures-at-runtime). |
+| `POST /_sandstack/identity/admin-token` | Requires `X-SandStack-Admin-Token`. Issues a token for the bootstrap `admin` user. See [Administrator tokens](#administrator-tokens). |
 | `POST /_sandstack/identity/invalidate-token` | Requires `X-SandStack-Admin-Token` and one nonempty `X-Subject-Token` header. Invalidates the selected token and returns `204`, including when the token is already absent. |
 
 Use a versioned Identity URL. Each fixture has membership in its own project.
@@ -383,13 +421,16 @@ discovery retains its recorded source pin.
 [keeps for a domain]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/resource/core.py#L831-L858
 [bootstrapped default domain]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/cmd/bootstrap.py#L81-L87
 
-## Scopes fixture users do not hold
+## Domain, system, and trust scopes
 
-Keystone accepts project, domain, system, and trust scopes. Fixture users
-hold only a project role, so after the password or proof token is accepted a
-domain scope (by ID or name), the system scope, or a trust scope returns
-`401` with `The request you have made requires authentication.`, the same
-response as another fixture's project. The scope shape is checked first:
+Keystone accepts project, domain, system, and trust scopes. A token takes
+the scope only when the user holds a role on it: the bootstrap `admin` user
+holds `admin` on the system, so it can request the system scope. Fixture
+users hold only a project role, so after the password or proof token is
+accepted a domain scope (by ID or name) or the system scope returns `401`
+with `The request you have made requires authentication.`, the same
+response as another project. Trusts are not implemented, and a trust scope
+returns the same `401`. The scope shape is checked first:
 
 | Scope | Response |
 | --- | --- |
@@ -450,18 +491,56 @@ the same way:
 Creating and updating other credential types is not implemented. Gophercloud
 clients use `credentials.List`, `credentials.Get`, and `credentials.Delete`.
 
+## Projects, users, and grants
+
+These operations follow the Keystone handlers and the default policy at
+Keystone `f6ee80e153b7309b04bca598846431fe9c4a7249`. An administrator token,
+such as one from the [administrator token control](#administrator-tokens),
+passes the policy. A member receives `403` with the action in the
+[Keystone ForbiddenAction message].
+
+- `POST /identity/v3/projects` takes `project` with `name` and optional
+  `domain_id`, `parent_id`, `description`, `enabled`, `is_domain`, `tags`,
+  and `options`. Without `domain_id` the project goes to the domain of a
+  domain-scoped token, otherwise to `default`. It returns `201` with the project body shown in
+  [Project discovery](#project-discovery). A name already used in the
+  domain returns `409`, and an unknown domain or parent returns `400`.
+- `POST /identity/v3/users` takes `user` with `name` and optional
+  `domain_id`, `password`, `default_project_id`, `enabled`, `description`,
+  and `options`. It returns `201` with the user body described in
+  [User reads](identity-users.md). A name already used in the domain returns
+  `409`, and an unknown domain returns `404`.
+- `PUT /identity/v3/projects/{project_id}/users/{user_id}/roles/{role_id}`
+  returns `204`. Keystone looks up the role, the user, and the project
+  before the policy check, so an unknown one returns `404` with
+  `Could not find role: {role_id}.` or the user or project equivalent.
+- `DELETE` on the same path returns `204`, or `404` with
+  `Could not find role assignment with role: {role_id}, user or group:
+  {user_id}, project, domain, or system: {project_id}.` when the grant does
+  not exist.
+- `DELETE /identity/v3/projects/{project_id}` and
+  `DELETE /identity/v3/users/{user_id}` return `204`. A project with
+  children returns `403`.
+
+Request bodies follow Keystone's JSON body checks: a body that is not JSON,
+not an object, or not sent as `application/json` returns `400` with
+Keystone's message, and a schema violation returns `400` with the message
+`Invalid input for field/attribute {field}. Value: {value}. {reason}`.
+
 ## Administrative operations
 
-Keystone's default policy reserves listing roles, role inference rules, role
-assignments, domains, projects, users, groups, services, endpoints, and
-policies, reading a role, group, service, or endpoint, and creating a project
-for administrators and readers with system scope. No fixture user holds
-such a role, so these requests return `403` with the action in the
-[Keystone ForbiddenAction message], such as
+Listing roles, role inference rules, role assignments, domains, projects,
+users, groups, services, endpoints, and policies, and reading a role, group,
+service, or endpoint follow Keystone's default policy, which reserves them
+for administrators and readers with system scope. A fixture token receives
+`403` with the action in the [Keystone ForbiddenAction message], such as
 `You are not authorized to perform the requested action: identity:list_roles.`.
+A caller the policy allows, such as the bootstrap `admin`, receives `501`
+with `The action you have requested has not been implemented.`.
 `GET /identity/v3/roles/{role_id}` returns `404` with
-`Could not find role: {role_id}.` for an ID that no bootstrap role has, as
-Keystone looks the role up before the policy check. Without a valid token
+`Could not find role: {role_id}.` for an ID that no role has, as Keystone
+looks the role up before the policy check. An unknown group, service, or
+endpoint returns `404` only to an allowed caller. Without a valid token
 these requests return `401`. Other administrative operations are not routed.
 
 [Keystone security errors]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/exception.py#L254-L317
@@ -532,16 +611,27 @@ Gophercloud v2.15.0. The client scenario authenticates, selects the catalog
 endpoint, observes the failure after invalidation, and authenticates again.
 The scoped control check also exercises automatic reauthentication and verifies
 that the other client's original token still works. A second Gophercloud
-client authenticates as a fixture created through the control and receives a
-distinct token, project, and catalog, an empty view of the primary project's
-resources, and its own application credentials. Another Gophercloud client
-authenticates as a created fixture, lists its project through
-`projects.ListAvailable`, receives a catalog for that project, and creates a
-volume the primary project cannot read. After the control removes the
-fixture, the client's token receives `401` and authentication fails. Raw
-HTTP tests check the control's `201`, `204`, `400`, `401`, `404`, and `409`
-responses, the list body, single decoding of the user ID, the refusal to
-remove the primary fixture, and that reset removes created fixtures. Each fixture lists only its own project
+client authenticates as a user created through the Keystone API with an
+administrator token and receives a distinct token, project, and catalog, an
+empty view of the primary project's resources, and its own application
+credentials. Another Gophercloud client authenticates as a created user,
+lists its project through `projects.ListAvailable`, receives a catalog for
+that project, and creates a volume the primary project cannot read. After
+the user and project are deleted, the client's token receives `401` and
+authentication fails; revoking only the grant also invalidates the token.
+Raw HTTP tests check the administrator token control's `201`, `400`, and
+`401` responses and its project and system scopes, the bootstrap `admin`
+password setting, the removed fixture control, and that reset discards
+created identities and reruns the bootstrap. Raw HTTP tests also check the
+JSON body and schema errors of project and user creation, the `409` for a
+duplicate project, the `404` lookups before the grant policy, and the `501`
+of administrative operations for an administrator. Application tests check
+the bootstrap resources and admin scopes, the policy refusals for members,
+duplicate and unknown-domain errors, and token invalidation when a grant or
+user is removed. These checks follow the Keystone source at
+`f6ee80e153b7309b04bca598846431fe9c4a7249`; no reference OpenStack
+deployment was run for project, user, and grant management or for the
+bootstrap admin. Each fixture lists only its own project
 through `projects.ListAvailable` and `users.ListProjects`, and the primary
 client is refused the second user's project list. Each fixture reads its own
 project, an empty domain scope list, and the `default` domain through

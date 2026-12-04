@@ -27,11 +27,6 @@ func (e incompleteScopeError) Error() string {
 	return e.field + " scope needs an id or a name"
 }
 
-type tokenScope struct {
-	project     domainidentity.Selector
-	unavailable bool
-}
-
 type tokenRequest struct {
 	Auth struct {
 		Identity struct {
@@ -107,8 +102,7 @@ func readTokenRequest(w http.ResponseWriter, r *http.Request) (tokenGrant, error
 			return tokenGrant{}, err
 		}
 		return tokenGrant{password: &domainidentity.Credentials{
-			User: user.selector(), Project: requested.project, Password: *user.Password,
-			UnavailableScope: requested.unavailable,
+			User: user.selector(), Password: *user.Password, Scope: requested,
 		}}, nil
 	case "application_credential":
 		credential := identity.ApplicationCredential
@@ -136,33 +130,31 @@ func readTokenRequest(w http.ResponseWriter, r *http.Request) (tokenGrant, error
 		if err != nil {
 			return tokenGrant{}, err
 		}
-		return tokenGrant{token: &domainidentity.TokenAuth{
-			ID: *identity.Token.ID, Project: requested.project, UnavailableScope: requested.unavailable,
-		}}, nil
+		return tokenGrant{token: &domainidentity.TokenAuth{ID: *identity.Token.ID, Scope: requested}}, nil
 	}
 	return tokenGrant{}, errInvalidTokenRequest
 }
 
-func parseTokenScope(value json.RawMessage) (tokenScope, error) {
+func parseTokenScope(value json.RawMessage) (domainidentity.Scope, error) {
 	if len(value) == 0 {
-		return tokenScope{}, nil
+		return domainidentity.Scope{}, nil
 	}
 	var mode string
 	if json.Unmarshal(value, &mode) == nil {
 		if mode == "unscoped" {
-			return tokenScope{}, nil
+			return domainidentity.Scope{Unscoped: true}, nil
 		}
-		return tokenScope{}, errInvalidTokenRequest
+		return domainidentity.Scope{}, errInvalidTokenRequest
 	}
 	var scope map[string]json.RawMessage
 	if json.Unmarshal(value, &scope) != nil {
-		return tokenScope{}, errInvalidTokenRequest
+		return domainidentity.Scope{}, errInvalidTokenRequest
 	}
 	if len(scope) != 1 {
-		return tokenScope{}, errAmbiguousTokenScope
+		return domainidentity.Scope{}, errAmbiguousTokenScope
 	}
 	if _, unscoped := scope["unscoped"]; unscoped {
-		return tokenScope{}, nil
+		return domainidentity.Scope{Unscoped: true}, nil
 	}
 	if raw, found := scope["domain"]; found {
 		var domain struct {
@@ -170,49 +162,49 @@ func parseTokenScope(value json.RawMessage) (tokenScope, error) {
 			Name string `json:"name"`
 		}
 		if json.Unmarshal(raw, &domain) != nil {
-			return tokenScope{}, errInvalidTokenRequest
+			return domainidentity.Scope{}, errInvalidTokenRequest
 		}
 		if domain.ID == "" && domain.Name == "" {
-			return tokenScope{}, incompleteScopeError{field: "domain"}
+			return domainidentity.Scope{}, incompleteScopeError{field: "domain"}
 		}
-		return tokenScope{unavailable: true}, nil
+		return domainidentity.Scope{Domain: domainidentity.Selector{ID: domain.ID, Name: domain.Name}}, nil
 	}
 	if raw, found := scope["system"]; found {
 		var system map[string]json.RawMessage
 		if json.Unmarshal(raw, &system) != nil || system == nil {
-			return tokenScope{}, errInvalidTokenRequest
+			return domainidentity.Scope{}, errInvalidTokenRequest
 		}
-		return tokenScope{unavailable: true}, nil
+		return domainidentity.Scope{System: true}, nil
 	}
 	if raw, found := scope["OS-TRUST:trust"]; found {
 		var trust struct {
 			ID string `json:"id"`
 		}
 		if json.Unmarshal(raw, &trust) != nil {
-			return tokenScope{}, errInvalidTokenRequest
+			return domainidentity.Scope{}, errInvalidTokenRequest
 		}
 		if trust.ID == "" {
-			return tokenScope{}, errMissingTrustID
+			return domainidentity.Scope{}, errMissingTrustID
 		}
-		return tokenScope{unavailable: true}, nil
+		return domainidentity.Scope{TrustID: trust.ID}, nil
 	}
 	raw, found := scope["project"]
 	if !found {
-		return tokenScope{}, errAmbiguousTokenScope
+		return domainidentity.Scope{}, errAmbiguousTokenScope
 	}
 	var project selectorRequest
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(&project) != nil {
-		return tokenScope{}, errInvalidTokenRequest
+		return domainidentity.Scope{}, errInvalidTokenRequest
 	}
 	if project.ID == "" && project.Name == "" {
-		return tokenScope{}, incompleteScopeError{field: "project"}
+		return domainidentity.Scope{}, incompleteScopeError{field: "project"}
 	}
 	if !project.valid() {
-		return tokenScope{}, errInvalidTokenRequest
+		return domainidentity.Scope{}, errInvalidTokenRequest
 	}
-	return tokenScope{project: project.selector()}, nil
+	return domainidentity.Scope{Project: project.selector()}, nil
 }
 
 func (r selectorRequest) valid() bool {

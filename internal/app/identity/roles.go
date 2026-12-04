@@ -1,78 +1,51 @@
 package identity
 
 import (
-	"maps"
 	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
 
-func (s *Service) WithRoleImplications(implications domain.RoleImplications) *Service {
+func (s *Service) GetRole(token, roleID string) (domain.RoleRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	s.roleImplications = maps.Clone(implications)
-	return s
+	current, err := s.session(token)
+	if err != nil {
+		return domain.RoleRecord{}, err
+	}
+	role, found := s.resources.GetRole(roleID)
+	if !found {
+		return domain.RoleRecord{}, NotFoundError{Kind: "role", ID: roleID}
+	}
+	if err := s.enforce(current, PolicyRequest{
+		Action:     "identity:get_role",
+		PathParams: map[string]string{"role_id": roleID},
+		Target:     map[string]any{"role": RoleTarget(role)},
+	}); err != nil {
+		return domain.RoleRecord{}, err
+	}
+	return role, ErrNotImplemented
 }
 
-// tokenRoles runs with the service mutex held.
-func (s *Service) tokenRoles(assigned domain.Role, credential *domain.ApplicationCredential) []domain.Role {
-	effective := s.roleImplications.Effective(assigned)
-	if credential == nil {
-		return effective
-	}
-	roles := make([]domain.Role, 0, len(credential.Roles))
-	for _, role := range credential.Roles {
-		if slices.ContainsFunc(effective, sameRole(role)) {
-			roles = append(roles, role)
-		}
-	}
-	return roles
+type ProjectUserGrant struct {
+	ProjectID string
+	UserID    string
+	RoleID    string
 }
 
-// credentialRoles runs with the service mutex held.
-func (s *Service) credentialRoles(current session, known domain.Role, selectors []domain.Selector) ([]domain.Role, error) {
-	granted := s.tokenRoles(current.role, current.credential)
-	if len(selectors) == 0 {
-		return granted, nil
+func (g ProjectUserGrant) assignment() domain.Assignment {
+	return domain.Assignment{
+		RoleID: g.RoleID, ActorKind: domain.ActorUser, ActorID: g.UserID,
+		TargetKind: domain.TargetProject, TargetID: g.ProjectID,
 	}
-	knownRoles := s.knownRoles(known)
-	var requested []domain.Role
-	for _, selector := range selectors {
-		if selector.ID != "" {
-			requested = append(requested, domain.Role{ID: selector.ID})
-			continue
-		}
-		i := slices.IndexFunc(knownRoles, func(role domain.Role) bool { return role.Name == selector.Name })
-		if i < 0 {
-			return nil, UnknownRoleError{Name: selector.Name}
-		}
-		requested = append(requested, knownRoles[i])
-	}
-	roles := s.roleImplications.Effective(requested...)
-	for i, role := range roles {
-		j := slices.IndexFunc(granted, sameRole(role))
-		if j < 0 {
-			return nil, ErrUnassignedRole
-		}
-		roles[i] = granted[j]
-	}
-	return roles, nil
 }
 
-func sameRole(role domain.Role) func(domain.Role) bool {
-	return func(candidate domain.Role) bool { return candidate.ID == role.ID }
+func (g ProjectUserGrant) pathParams() map[string]string {
+	return map[string]string{"project_id": g.ProjectID, "user_id": g.UserID, "role_id": g.RoleID}
 }
 
-func (s *Service) WithRoles(roles ...domain.Role) *Service {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	s.roles = slices.Clone(roles)
-	return s
-}
-
-func (s *Service) GetRole(token, roleID string) error {
+func (s *Service) CreateProjectUserGrant(token string, grant ProjectUserGrant) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -80,14 +53,119 @@ func (s *Service) GetRole(token, roleID string) error {
 	if err != nil {
 		return err
 	}
-	owner, _ := s.accountForUserID(current.userID)
-	if !slices.ContainsFunc(s.knownRoles(owner.fixture.Role), sameRole(domain.Role{ID: roleID})) {
-		return ErrRoleNotFound
+	target, role, project, err := s.grantTarget(grant, false)
+	if err != nil {
+		return err
 	}
-	return ErrForbidden
+	if err := s.enforce(current, PolicyRequest{
+		Action: "identity:create_grant", PathParams: grant.pathParams(), Target: target,
+	}); err != nil {
+		return err
+	}
+	if role.DomainID != "" && project.DomainID != role.DomainID {
+		return RefusedError{Message: "Project " + grant.ProjectID + " must be in the same domain as the role " +
+			grant.RoleID + " being assigned."}
+	}
+	s.resources.AddAssignment(grant.assignment())
+	return nil
 }
 
-// knownRoles runs with the service mutex held.
-func (s *Service) knownRoles(assigned domain.Role) []domain.Role {
-	return append(s.roleImplications.Effective(assigned), s.roles...)
+func (s *Service) DeleteProjectUserGrant(token string, grant ProjectUserGrant) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	current, err := s.session(token)
+	if err != nil {
+		return err
+	}
+	target, _, _, err := s.grantTarget(grant, true)
+	if err != nil {
+		return err
+	}
+	if err := s.enforce(current, PolicyRequest{
+		Action: "identity:revoke_grant", PathParams: grant.pathParams(), Target: target,
+	}); err != nil {
+		return err
+	}
+	if !s.resources.RemoveAssignment(grant.assignment()) {
+		return NotFoundError{
+			Kind: "role assignment with role",
+			ID: grant.RoleID + ", user or group: " + grant.UserID + ", project, domain, or system: " +
+				grant.ProjectID,
+		}
+	}
+	for _, credential := range s.credentials.List(grant.UserID, "") {
+		if credential.ProjectID == grant.ProjectID {
+			s.credentials.Remove(credential.ID)
+		}
+	}
+	return nil
+}
+
+func (s *Service) grantTarget(
+	grant ProjectUserGrant, allowMissingUser bool,
+) (map[string]any, domain.RoleRecord, domain.ProjectRecord, error) {
+	target := map[string]any{}
+	role, found := s.resources.GetRole(grant.RoleID)
+	if !found {
+		return nil, domain.RoleRecord{}, domain.ProjectRecord{}, NotFoundError{Kind: "role", ID: grant.RoleID}
+	}
+	target["role"] = RoleTarget(role)
+	if user, found := s.resources.GetUser(grant.UserID); found {
+		target["user"] = UserTarget(user)
+	} else if !allowMissingUser {
+		return nil, domain.RoleRecord{}, domain.ProjectRecord{}, NotFoundError{Kind: "user", ID: grant.UserID}
+	}
+	project, found := s.resources.GetProject(grant.ProjectID)
+	if !found {
+		return nil, domain.RoleRecord{}, domain.ProjectRecord{}, NotFoundError{Kind: "project", ID: grant.ProjectID}
+	}
+	target["project"] = ProjectTarget(project)
+	return target, role, project, nil
+}
+
+// credentialRoles runs with the service mutex held.
+func (s *Service) credentialRoles(current session, selectors []domain.Selector) ([]domain.Role, error) {
+	granted := current.roles
+	if len(selectors) == 0 {
+		return slices.Clone(granted), nil
+	}
+	var requested []string
+	for _, selector := range selectors {
+		if selector.ID != "" {
+			requested = append(requested, selector.ID)
+			continue
+		}
+		role, found := s.resources.FindRole("", selector.Name)
+		if !found {
+			return nil, UnknownRoleError{Name: selector.Name}
+		}
+		requested = append(requested, role.ID)
+	}
+	var roles []domain.Role
+	for _, id := range s.impliedRoleIDs(requested) {
+		i := slices.IndexFunc(granted, func(role domain.Role) bool { return role.ID == id })
+		if i < 0 {
+			return nil, ErrUnassignedRole
+		}
+		roles = append(roles, granted[i])
+	}
+	return roles, nil
+}
+
+func (s *Service) impliedRoleIDs(ids []string) []string {
+	var expanded []string
+	pending := slices.Clone(ids)
+	for len(pending) > 0 {
+		id := pending[0]
+		pending = pending[1:]
+		if slices.Contains(expanded, id) {
+			continue
+		}
+		expanded = append(expanded, id)
+		for _, implication := range s.resources.ListImpliedRoles(id) {
+			pending = append(pending, implication.ImpliedRoleID)
+		}
+	}
+	return expanded
 }

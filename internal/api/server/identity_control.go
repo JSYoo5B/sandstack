@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -13,35 +14,47 @@ import (
 	"github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
 
-const maxFixtureRequest = 64 << 10
+const maxAdminTokenRequest = 4 << 10
 
-type fixtureRequest struct {
-	Fixture *struct {
-		Username    *string `json:"username"`
-		Password    *string `json:"password"`
-		ProjectName *string `json:"project_name"`
-	} `json:"fixture"`
+type adminTokenRequest struct {
+	Scope *string `json:"scope"`
 }
 
-type fixtureView struct {
-	UserID      string `json:"user_id"`
-	Username    string `json:"username"`
-	ProjectID   string `json:"project_id"`
-	ProjectName string `json:"project_name"`
-	DomainID    string `json:"domain_id"`
+type adminTokenResponse struct {
+	Token adminTokenBody `json:"token"`
 }
 
-func newFixtureView(fixture identity.Fixture) fixtureView {
-	return fixtureView{
-		UserID:      fixture.User.ID,
-		Username:    fixture.User.Name,
-		ProjectID:   fixture.Project.ID,
-		ProjectName: fixture.Project.Name,
-		DomainID:    fixture.Project.Domain.ID,
-	}
+type adminTokenBody struct {
+	ID        string             `json:"id"`
+	ExpiresAt string             `json:"expires_at"`
+	User      adminTokenUser     `json:"user"`
+	Project   *adminTokenProject `json:"project,omitempty"`
+	System    *adminTokenSystem  `json:"system,omitempty"`
+	Roles     []adminTokenRole   `json:"roles"`
 }
 
-func registerIdentityControls(router chi.Router, service *appidentity.Service, adminToken string) {
+type adminTokenUser struct {
+	ID     string         `json:"id"`
+	Name   string         `json:"name"`
+	Domain adminTokenRole `json:"domain"`
+}
+
+type adminTokenProject struct {
+	ID     string         `json:"id"`
+	Name   string         `json:"name"`
+	Domain adminTokenRole `json:"domain"`
+}
+
+type adminTokenSystem struct {
+	All bool `json:"all"`
+}
+
+type adminTokenRole struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+func registerIdentityControls(router chi.Router, service *appidentity.Service) {
 	router.Post("/identity/invalidate-tokens", func(w http.ResponseWriter, r *http.Request) {
 		service.InvalidateTokens()
 		noContent(w, r)
@@ -55,79 +68,72 @@ func registerIdentityControls(router chi.Router, service *appidentity.Service, a
 		service.InvalidateToken(tokens[0])
 		noContent(w, r)
 	})
-	router.Get("/identity/fixtures", func(w http.ResponseWriter, _ *http.Request) {
-		fixtures := service.ListFixtures()
-		response := struct {
-			Fixtures []fixtureView `json:"fixtures"`
-		}{Fixtures: make([]fixtureView, len(fixtures))}
-		for i, fixture := range fixtures {
-			response.Fixtures[i] = newFixtureView(fixture)
-		}
-		writeControlJSON(w, http.StatusOK, response)
-	})
-	router.Post("/identity/fixtures", func(w http.ResponseWriter, r *http.Request) {
-		request, ok := decodeFixtureRequest(w, r)
+	router.Post("/identity/admin-token", func(w http.ResponseWriter, r *http.Request) {
+		system, ok := decodeAdminTokenScope(w, r)
 		if !ok {
-			http.Error(
-				w, "Request body must be a JSON object with a fixture username, password, and project_name",
-				http.StatusBadRequest,
-			)
+			http.Error(w, `Request body must be empty or {"scope": "project"} or {"scope": "system"}`,
+				http.StatusBadRequest)
 			return
 		}
-		if request.Password == adminToken {
-			http.Error(w, "Fixture password must differ from the SandStack admin token", http.StatusBadRequest)
+		token, err := service.IssueAdminToken(system)
+		if err != nil {
+			http.Error(w, "Unable to issue the admin token", http.StatusInternalServerError)
 			return
 		}
-		fixture, err := service.CreateFixture(request)
-		switch {
-		case errors.Is(err, appidentity.ErrInvalidFixture):
-			http.Error(w, "Fixture username, password, and project name are required", http.StatusBadRequest)
-		case errors.Is(err, appidentity.ErrFixtureUserExists):
-			http.Error(w, "Fixture username already exists", http.StatusConflict)
-		case errors.Is(err, appidentity.ErrFixtureProjectExists):
-			http.Error(w, "Fixture project name already exists", http.StatusConflict)
-		case err != nil:
-			http.Error(w, "Unable to create the fixture", http.StatusInternalServerError)
-		default:
-			writeControlJSON(w, http.StatusCreated, struct {
-				Fixture fixtureView `json:"fixture"`
-			}{Fixture: newFixtureView(fixture)})
-		}
-	})
-	router.Delete("/identity/fixtures/{userID}", func(w http.ResponseWriter, r *http.Request) {
-		err := service.RemoveFixture(controlPathParam(r, "userID"))
-		switch {
-		case errors.Is(err, appidentity.ErrFixtureNotFound):
-			http.Error(w, "Fixture not found", http.StatusNotFound)
-		case errors.Is(err, appidentity.ErrPrimaryFixture):
-			http.Error(w, "The primary fixture cannot be removed", http.StatusConflict)
-		case err != nil:
-			http.Error(w, "Unable to remove the fixture", http.StatusInternalServerError)
-		default:
-			noContent(w, r)
-		}
+		w.Header().Set("X-Subject-Token", token.ID)
+		writeControlJSON(w, http.StatusCreated, adminTokenResponse{Token: newAdminTokenBody(token)})
 	})
 }
 
-func decodeFixtureRequest(w http.ResponseWriter, r *http.Request) (appidentity.FixtureRequest, bool) {
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxFixtureRequest))
+func decodeAdminTokenScope(w http.ResponseWriter, r *http.Request) (bool, bool) {
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxAdminTokenRequest))
+	if err != nil {
+		return false, false
+	}
+	if len(strings.TrimSpace(string(data))) == 0 {
+		return false, true
+	}
+	decoder := json.NewDecoder(strings.NewReader(string(data)))
 	decoder.DisallowUnknownFields()
-	var body fixtureRequest
-	if err := decoder.Decode(&body); err != nil {
-		return appidentity.FixtureRequest{}, false
+	var request adminTokenRequest
+	if err := decoder.Decode(&request); err != nil {
+		return false, false
 	}
 	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
-		return appidentity.FixtureRequest{}, false
+		return false, false
 	}
-	fixture := body.Fixture
-	if fixture == nil || fixture.Username == nil || fixture.Password == nil || fixture.ProjectName == nil {
-		return appidentity.FixtureRequest{}, false
+	switch {
+	case request.Scope == nil || *request.Scope == "project":
+		return false, true
+	case *request.Scope == "system":
+		return true, true
 	}
-	return appidentity.FixtureRequest{
-		Username:    *fixture.Username,
-		Password:    *fixture.Password,
-		ProjectName: *fixture.ProjectName,
-	}, true
+	return false, false
+}
+
+func newAdminTokenBody(token identity.Token) adminTokenBody {
+	body := adminTokenBody{
+		ID:        token.ID,
+		ExpiresAt: token.ExpiresAt.UTC().Truncate(time.Second).Format("2006-01-02T15:04:05.000000Z"),
+		User: adminTokenUser{
+			ID: token.User.ID, Name: token.User.Name,
+			Domain: adminTokenRole{ID: token.User.Domain.ID, Name: token.User.Domain.Name},
+		},
+		Roles: make([]adminTokenRole, 0, len(token.Roles)),
+	}
+	if token.Project != nil {
+		body.Project = &adminTokenProject{
+			ID: token.Project.ID, Name: token.Project.Name,
+			Domain: adminTokenRole{ID: token.Project.Domain.ID, Name: token.Project.Domain.Name},
+		}
+	}
+	if token.System {
+		body.System = &adminTokenSystem{All: true}
+	}
+	for _, role := range token.Roles {
+		body.Roles = append(body.Roles, adminTokenRole{ID: role.ID, Name: role.Name})
+	}
+	return body
 }
 
 func writeControlJSON(w http.ResponseWriter, status int, body any) {

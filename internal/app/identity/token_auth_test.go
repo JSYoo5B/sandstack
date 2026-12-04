@@ -15,7 +15,7 @@ import (
 func deriveToken(t *testing.T, service *app.Service, proof domain.Token) domain.Token {
 	t.Helper()
 	token, err := service.AuthenticateToken(domain.TokenAuth{
-		ID: proof.ID, Project: domain.Selector{ID: proof.Fixture.Project.ID},
+		ID: proof.ID, Scope: projectScope(domain.Selector{ID: tokenFixture(proof).Project.ID}),
 	})
 	require.NoError(t, err)
 	return token
@@ -28,11 +28,11 @@ func TestTokenAuthenticationPreservesProofExpiryAndRootAuditChain(t *testing.T) 
 	child := deriveToken(t, f.service, f.password)
 	*f.now = f.now.Add(time.Minute)
 	grandchild := deriveToken(t, f.service, child)
-	read, err := f.service.GetToken(f.password.ID, grandchild.ID, false)
+	read, err := getToken(f.service, f.password.ID, grandchild.ID, false)
 
 	require.NoError(t, err)
-	assert.Equal(t, f.password.Fixture, child.Fixture)
-	assert.Equal(t, f.password.Fixture, grandchild.Fixture)
+	assert.Equal(t, tokenFixture(f.password), tokenFixture(child))
+	assert.Equal(t, tokenFixture(f.password), tokenFixture(grandchild))
 	assert.Equal(t, f.password.ExpiresAt, child.ExpiresAt)
 	assert.Equal(t, f.password.ExpiresAt, grandchild.ExpiresAt)
 	assert.Equal(t, f.password.IssuedAt.Add(time.Minute), child.IssuedAt)
@@ -89,7 +89,7 @@ func TestTokenAuthenticationValidatesScopeBeforeProofAndProjectGrantAfterProof(t
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			token, authErr := service.AuthenticateToken(domain.TokenAuth{ID: test.proofID, Project: test.scope})
+			token, authErr := service.AuthenticateToken(domain.TokenAuth{ID: test.proofID, Scope: projectScope(test.scope)})
 
 			assert.ErrorIs(t, authErr, test.want)
 			assert.Zero(t, token)
@@ -100,10 +100,10 @@ func TestTokenAuthenticationValidatesScopeBeforeProofAndProjectGrantAfterProof(t
 		{Name: primary.Project.Name, DomainID: primary.Project.Domain.ID},
 		{Name: primary.Project.Name, DomainName: primary.Project.Domain.Name},
 	} {
-		token, authErr := service.AuthenticateToken(domain.TokenAuth{ID: proof.ID, Project: scope})
+		token, authErr := service.AuthenticateToken(domain.TokenAuth{ID: proof.ID, Scope: projectScope(scope)})
 
 		require.NoError(t, authErr)
-		assert.Equal(t, primary, token.Fixture)
+		assert.Equal(t, primary, tokenFixture(token))
 		assert.Equal(t, proof.ExpiresAt, token.ExpiresAt)
 	}
 }
@@ -116,16 +116,16 @@ func TestTokenAuthenticationRejectsExpiredAndRevokedProofs(t *testing.T) {
 	f.service.InvalidateToken(revoked.ID)
 	project := domain.Selector{ID: f.fixture.Project.ID}
 
-	_, revokedErr := f.service.AuthenticateToken(domain.TokenAuth{ID: revoked.ID, Project: project})
+	_, revokedErr := f.service.AuthenticateToken(domain.TokenAuth{ID: revoked.ID, Scope: projectScope(project)})
 	assert.ErrorIs(t, revokedErr, app.ErrSubjectTokenNotFound)
 	*f.now = f.password.ExpiresAt
-	_, expiredErr := f.service.AuthenticateToken(domain.TokenAuth{ID: f.password.ID, Project: project})
+	_, expiredErr := f.service.AuthenticateToken(domain.TokenAuth{ID: f.password.ID, Scope: projectScope(project)})
 	assert.ErrorIs(t, expiredErr, app.ErrSubjectTokenNotFound)
 	freshCaller, err := f.service.Authenticate(credentials)
 	require.NoError(t, err)
-	_, graceErr := f.service.GetToken(freshCaller.ID, f.password.ID, true)
+	_, graceErr := getToken(f.service, freshCaller.ID, f.password.ID, true)
 	assert.NoError(t, graceErr)
-	_, stillExpiredErr := f.service.AuthenticateToken(domain.TokenAuth{ID: f.password.ID, Project: project})
+	_, stillExpiredErr := f.service.AuthenticateToken(domain.TokenAuth{ID: f.password.ID, Scope: projectScope(project)})
 	assert.ErrorIs(t, stillExpiredErr, app.ErrSubjectTokenNotFound)
 }
 
@@ -146,10 +146,10 @@ func TestTokenAuthenticationRejectsRestrictedAndUnrestrictedApplicationCredentia
 			require.NoError(t, err)
 
 			token, delegatedErr := f.service.AuthenticateToken(domain.TokenAuth{
-				ID: proof.ID, Project: domain.Selector{ID: f.fixture.Project.ID},
+				ID: proof.ID, Scope: projectScope(domain.Selector{ID: f.fixture.Project.ID}),
 			})
 			_, unknownScopeErr := f.service.AuthenticateToken(domain.TokenAuth{
-				ID: proof.ID, Project: domain.Selector{ID: "missing-project"},
+				ID: proof.ID, Scope: projectScope(domain.Selector{ID: "missing-project"}),
 			})
 
 			assert.ErrorIs(t, delegatedErr, app.ErrDelegatedToken)
@@ -185,7 +185,7 @@ func TestRevokingRootTokenCascadesToDerivedTokensOnly(t *testing.T) {
 	caller, err := service.Authenticate(credentials)
 	require.NoError(t, err)
 	foreign, err := service.Authenticate(domain.Credentials{
-		User: domain.Selector{ID: second.User.ID}, Project: domain.Selector{ID: second.Project.ID},
+		User: domain.Selector{ID: second.User.ID}, Scope: projectScope(domain.Selector{ID: second.Project.ID}),
 		Password: secondPassword,
 	})
 	require.NoError(t, err)
@@ -193,11 +193,11 @@ func TestRevokingRootTokenCascadesToDerivedTokensOnly(t *testing.T) {
 	grandchild := deriveToken(t, service, child)
 	sibling := deriveToken(t, service, root)
 
-	require.NoError(t, service.RevokeToken(caller.ID, root.ID, false))
+	require.NoError(t, revokeToken(service, caller.ID, root.ID, false, true))
 
 	for _, revoked := range []domain.Token{root, child, grandchild, sibling} {
 		assert.ErrorIs(t, service.Validate(revoked.ID), app.ErrInvalidToken)
-		_, lookupErr := service.GetToken(caller.ID, revoked.ID, true)
+		_, lookupErr := getToken(service, caller.ID, revoked.ID, true)
 		assert.ErrorIs(t, lookupErr, app.ErrSubjectTokenNotFound)
 	}
 	assert.NoError(t, service.Validate(caller.ID))
@@ -212,7 +212,7 @@ func TestNonCascadingRootRevocationAllowsSurvivingChildToMintWithoutRoot(t *test
 	child := deriveToken(t, f.service, f.password)
 	grandchild := deriveToken(t, f.service, child)
 
-	require.NoError(t, f.service.RevokeTokenWithCascade(caller.ID, f.password.ID, false, false))
+	require.NoError(t, revokeToken(f.service, caller.ID, f.password.ID, false, false))
 
 	assert.ErrorIs(t, f.service.Validate(f.password.ID), app.ErrInvalidToken)
 	assert.NoError(t, f.service.Validate(child.ID))
@@ -228,7 +228,7 @@ func TestChildRevocationKeepsGrandchildrenWhoseAuditChainPointsAtRoot(t *testing
 	grandchild := deriveToken(t, f.service, child)
 	sibling := deriveToken(t, f.service, f.password)
 
-	require.NoError(t, f.service.RevokeToken(f.password.ID, child.ID, false))
+	require.NoError(t, revokeToken(f.service, f.password.ID, child.ID, false, true))
 
 	assert.ErrorIs(t, f.service.Validate(child.ID), app.ErrInvalidToken)
 	assert.NoError(t, f.service.Validate(f.password.ID))
@@ -253,13 +253,13 @@ func TestConcurrentTokenAuthenticationCannotOutliveRootCascadeRevocation(t *test
 		workers.Go(func() {
 			<-start
 			tokens[i], results[i] = f.service.AuthenticateToken(domain.TokenAuth{
-				ID: f.password.ID, Project: domain.Selector{ID: f.fixture.Project.ID},
+				ID: f.password.ID, Scope: projectScope(domain.Selector{ID: f.fixture.Project.ID}),
 			})
 		})
 	}
 	workers.Go(func() {
 		<-start
-		revokeErr = f.service.RevokeToken(caller.ID, f.password.ID, false)
+		revokeErr = revokeToken(f.service, caller.ID, f.password.ID, false, true)
 	})
 
 	close(start)

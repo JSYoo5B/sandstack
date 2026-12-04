@@ -4,16 +4,19 @@ import (
 	"errors"
 	"net/url"
 	"strings"
+
+	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 )
 
 // Config describes the primary project-scoped fixture and the control
 // endpoint. PublicURL, if set, is the externally reachable HTTP or HTTPS origin.
 type Config struct {
-	Username    string
-	Password    string
-	ProjectName string
-	AdminToken  string
-	PublicURL   string
+	Username      string
+	Password      string
+	ProjectName   string
+	AdminToken    string
+	AdminPassword string
+	PublicURL     string
 }
 
 func (c Config) validate() error {
@@ -28,6 +31,12 @@ func (c Config) validate() error {
 	}
 	if c.AdminToken == c.Password {
 		return errors.New("SandStack admin token must differ from the fixture password")
+	}
+	if c.AdminPassword != "" && c.AdminPassword == c.AdminToken {
+		return errors.New("SandStack admin token must differ from the bootstrap admin password")
+	}
+	if c.Username == appidentity.AdminUsername || c.ProjectName == appidentity.AdminProjectName {
+		return errors.New("fixture username and project name must differ from the bootstrap admin's")
 	}
 	return nil
 }
