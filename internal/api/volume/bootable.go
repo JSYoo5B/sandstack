@@ -19,12 +19,11 @@ func (h handler) setVolumeBootable(w http.ResponseWriter, projectID, volumeID st
 	err = h.service.SetBootable(projectID, volumeID, bootable)
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The volume could not be found.")
+		writeVolumeNotFound(w, volumeID)
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to update the volume bootable flag.")
 	default:
-		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(http.StatusOK)
+		writeEmptyJSON(w, http.StatusOK)
 	}
 }
 

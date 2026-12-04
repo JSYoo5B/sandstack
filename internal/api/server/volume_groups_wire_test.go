@@ -364,13 +364,13 @@ func TestVolumeCreateLooksUpTheRequestedGroupWire(t *testing.T) {
 		{"consistency group first", "3.13", `{"volume":{"size":1,"group_id":"g1","consistencygroup_id":"` +
 			absentGroupID + `"}}`, http.StatusNotFound, missingGroup(absentGroupID)},
 		{"null group", "3.13", `{"volume":{"size":1,"group_id":null,"volume_type":"missing"}}`, http.StatusNotFound,
-			groupFault(t, http.StatusNotFound, "itemNotFound", "The volume type could not be found.")},
+			groupFault(t, http.StatusNotFound, "itemNotFound", "Volume type with name missing could not be found.")},
 		{"volume type first", "3.13", `{"volume":{"size":1,"volume_type":"missing","group_id":"g1"}}`,
-			http.StatusNotFound, groupFault(t, http.StatusNotFound, "itemNotFound", "The volume type could not be found.")},
+			http.StatusNotFound, groupFault(t, http.StatusNotFound, "itemNotFound", "Volume type with name missing could not be found.")},
 		{"snapshot first", "3.13", `{"volume":{"snapshot_id":"` + absentGroupSnapshotID + `","group_id":"g1"}}`,
-			http.StatusNotFound, groupFault(t, http.StatusNotFound, "itemNotFound", "The source snapshot could not be found.")},
+			http.StatusNotFound, groupFault(t, http.StatusNotFound, "itemNotFound", "Snapshot "+absentGroupSnapshotID+" could not be found.")},
 		{"source volume first", "3.13", `{"volume":{"source_volid":"` + absentGroupSnapshotID + `","group_id":"g1"}}`,
-			http.StatusNotFound, groupFault(t, http.StatusNotFound, "itemNotFound", "The source volume could not be found.")},
+			http.StatusNotFound, groupFault(t, http.StatusNotFound, "itemNotFound", "Volume "+absentGroupSnapshotID+" could not be found.")},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			status, _, body := wire.call(http.MethodPost, "/volumes", test.version, test.body)

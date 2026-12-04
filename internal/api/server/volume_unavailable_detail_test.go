@@ -35,12 +35,12 @@ func TestGophercloudRetriesCinderDetailAfterOneTransientFailure(t *testing.T) {
 
 	otherDetail, err := volumes.Get(ctx, client, other.ID).Extract()
 	require.NoError(t, err)
-	assert.Equal(t, other, otherDetail)
+	assert.Equal(t, withVolumeTenant(other, volumeProjectID(t, provider)), otherDetail)
 	pages, err := volumes.List(client, nil).AllPages(ctx)
 	require.NoError(t, err)
 	items, err := volumes.ExtractVolumes(pages)
 	require.NoError(t, err)
-	assert.ElementsMatch(t, []volumes.Volume{*baseline, *other}, items)
+	assert.ElementsMatch(t, []volumes.Volume{*baseline, *withVolumeTenant(other, volumeProjectID(t, provider))}, items)
 	detail := volumePath + "/" + volumeProjectID(t, provider) + "/volumes/" + fixtureVolumeID
 	status, _, body := request(t, instance, http.MethodGet, detail, "", map[string]string{
 		"X-Auth-Token": "invalid-token",
@@ -61,7 +61,7 @@ func TestGophercloudRetriesCinderDetailAfterOneTransientFailure(t *testing.T) {
 
 	recovered, err := volumes.Get(ctx, client, fixtureVolumeID).Extract()
 	require.NoError(t, err)
-	assert.Equal(t, updated, recovered)
+	assert.Equal(t, withVolumeTenant(updated, volumeProjectID(t, provider)), recovered)
 	repeated, err := volumes.Get(ctx, client, fixtureVolumeID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, recovered, repeated)

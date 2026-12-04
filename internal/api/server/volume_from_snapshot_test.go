@@ -165,9 +165,9 @@ func TestGophercloudCreatesIndependentVolumesFromSnapshot(t *testing.T) {
 	for _, created := range []*volumes.Volume{inherited, larger} {
 		assert.Equal(t, "creating", created.Status)
 		assert.Equal(t, source.ID, created.SnapshotID)
-		assert.Equal(t, created, read(created.ID))
+		assert.Equal(t, withVolumeTenant(created, volumeProjectID(t, provider)), read(created.ID))
 	}
-	wantList := append(slices.Clone(before), *inherited, *larger)
+	wantList := append(slices.Clone(before), *withVolumeTenant(inherited, volumeProjectID(t, provider)), *withVolumeTenant(larger, volumeProjectID(t, provider)))
 	assert.ElementsMatch(t, wantList, listVolumes())
 
 	control(http.MethodPut, volumeCompleteCreatePath(inherited.ID))
@@ -181,11 +181,11 @@ func TestGophercloudCreatesIndependentVolumesFromSnapshot(t *testing.T) {
 	require.Error(t, err)
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)
 	assert.Equal(t, available, read(inherited.ID))
-	assert.Equal(t, larger, read(larger.ID))
+	assert.Equal(t, withVolumeTenant(larger, volumeProjectID(t, provider)), read(larger.ID))
 	control(http.MethodPut, "/_sandstack/volume/volumes/"+inherited.ID+"/fault")
 	faulted := read(inherited.ID)
 	assert.Equal(t, "error", faulted.Status)
 	assert.Equal(t, source.ID, faulted.SnapshotID)
 	assert.Equal(t, 5, faulted.Size)
-	assert.Equal(t, larger, read(larger.ID))
+	assert.Equal(t, withVolumeTenant(larger, volumeProjectID(t, provider)), read(larger.ID))
 }

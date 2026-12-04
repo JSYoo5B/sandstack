@@ -23,13 +23,15 @@ import (
 type Operation string
 
 const (
-	VolumeCreate Operation = "volume-create"
-	VolumeExtend Operation = "volume-extend"
+	VolumeCreate   Operation = "volume-create"
+	VolumeExtend   Operation = "volume-extend"
+	SnapshotCreate Operation = "snapshot-create"
 )
 
 var sandstackCompletions = map[Operation]string{
-	VolumeCreate: "/_sandstack/volume/volumes/%s/complete-create",
-	VolumeExtend: "/_sandstack/volume/volumes/%s/complete-extend",
+	VolumeCreate:   "/_sandstack/volume/volumes/%s/complete-create",
+	VolumeExtend:   "/_sandstack/volume/volumes/%s/complete-extend",
+	SnapshotCreate: "/_sandstack/volume/snapshots/%s/complete-create",
 }
 
 type target struct {

@@ -133,7 +133,7 @@ func TestVolumeActionPathsDecodeOnlyTheVolumeID(t *testing.T) {
 	status, _, body := request(t, instance, http.MethodPost, path,
 		`{"os-retype":{"new_type":"%70erformance"}}`, auth)
 	assert.Equal(t, http.StatusNotFound, status, "%s", body)
-	assert.Contains(t, string(body), "The volume type could not be found.")
+	assert.Contains(t, string(body), "Volume type with name %70erformance could not be found.")
 	for _, unknown := range []string{strings.Replace(id, "-", "%252D", 1), "missing%2Dvolume"} {
 		for _, operation := range operations {
 			status, _, body := request(t, instance, http.MethodPost,

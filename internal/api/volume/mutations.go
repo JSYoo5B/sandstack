@@ -9,7 +9,12 @@ import (
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 )
 
-const maxJSONBody = 64 * 1024
+const (
+	maxJSONBody                 = 64 * 1024
+	volumeDeleteConflictMessage = "Invalid volume: Volume status must be available or error or error_restoring or " +
+		"error_extending or error_managing and must not be migrating, attached, belong to a group, have snapshots, " +
+		"awaiting a transfer, or be disassociated from snapshots after volume transfer."
+)
 
 func readJSONBody(w http.ResponseWriter, r *http.Request, resource string) ([]byte, bool) {
 	if contentType := r.Header.Get("Content-Type"); contentType != "" {
@@ -61,11 +66,11 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 	case errors.Is(err, app.ErrGroupNotFound):
 		writeGroupNotFound(w, *params.groupID)
 	case errors.Is(err, app.ErrVolumeTypeNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The volume type could not be found.")
+		writeVolumeTypeNotFound(w, params.volumeType)
 	case errors.Is(err, app.ErrSnapshotNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The source snapshot could not be found.")
+		writeSnapshotNotFound(w, params.snapshotID)
 	case errors.Is(err, app.ErrVolumeSourceNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The source volume could not be found.")
+		writeVolumeNotFound(w, params.sourceVolumeID)
 	case errors.Is(err, app.ErrSnapshotStateConflict):
 		writeFault(w, http.StatusBadRequest, "badRequest", "The source snapshot must be available.")
 	case errors.Is(err, app.ErrVolumeSourceImageUnavailable), errors.Is(err, app.ErrVolumeSourceImageSize):
@@ -91,15 +96,12 @@ func (h handler) deleteVolume(w http.ResponseWriter, r *http.Request, projectID 
 	err := h.service.Delete(projectID, pathParam(r, "volumeID"))
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The volume could not be found.")
-	case errors.Is(err, app.ErrVolumeHasSnapshots):
-		writeFault(w, http.StatusBadRequest, "badRequest", "The volume has snapshots.")
-	case errors.Is(err, app.ErrVolumeStateConflict):
-		writeFault(w, http.StatusBadRequest, "badRequest", "Volume deletion requires the available, error, error_extending, or error_restoring state.")
+		writeVolumeNotFound(w, pathParam(r, "volumeID"))
+	case errors.Is(err, app.ErrVolumeHasSnapshots), errors.Is(err, app.ErrVolumeStateConflict):
+		writeFault(w, http.StatusBadRequest, "badRequest", volumeDeleteConflictMessage)
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to delete the volume.")
 	default:
-		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(http.StatusAccepted)
+		writeEmptyBody(w, http.StatusAccepted)
 	}
 }

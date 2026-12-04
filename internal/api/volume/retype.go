@@ -46,9 +46,9 @@ func (h handler) retypeVolume(w http.ResponseWriter, projectID, volumeID string,
 	err = h.service.Retype(projectID, volumeID, newType)
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The volume could not be found.")
+		writeVolumeNotFound(w, volumeID)
 	case errors.Is(err, app.ErrVolumeTypeNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The volume type could not be found.")
+		writeVolumeTypeNotFound(w, newType)
 	case errors.Is(err, app.ErrVolumeStateConflict):
 		writeFault(w, http.StatusBadRequest, "badRequest", "Retype requires the available or in-use state.")
 	case errors.Is(err, app.ErrVolumeTypeUnchanged):
@@ -56,7 +56,6 @@ func (h handler) retypeVolume(w http.ResponseWriter, projectID, volumeID string,
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to retype the volume.")
 	default:
-		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(http.StatusAccepted)
+		writeEmptyJSON(w, http.StatusAccepted)
 	}
 }

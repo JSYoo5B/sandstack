@@ -106,6 +106,7 @@ func TestGophercloudSelectsOldestSnapshotThenRestoresItsImageProvenance(t *testi
 	want := *createdVolume
 	want.Status, want.Bootable = "available", "true"
 	want.VolumeImageMetadata, want.UpdatedAt = sourceBaseline.VolumeImageMetadata, available.UpdatedAt
+	want.TenantID = volumeProjectID(t, provider)
 	assert.Equal(t, &want, available)
 	assert.Equal(t, summary, list(t, false))
 	assert.Equal(t, creationOrder, list(t, true))

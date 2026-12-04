@@ -145,9 +145,13 @@ func TestGophercloudCreatesVolumeFromImageSharedByAnotherProject(t *testing.T) {
 	_, err = io.Copy(&bytes, data)
 	require.NoError(t, err)
 
+	detail, err := volumes.Get(ctx, storage, created.ID).Extract()
+	require.NoError(t, err)
+
 	assert.Equal(t, images.ImageVisibilityPrivate, fixtureVisibility(t, owner))
 	assert.True(t, gophercloud.ResponseCodeIs(fixtureErr, http.StatusBadRequest), "%v", fixtureErr)
-	assert.Equal(t, consumerID, created.TenantID)
+	assert.Empty(t, created.TenantID)
+	assert.Equal(t, consumerID, detail.TenantID)
 	assert.Equal(t, "shared bytes", bytes.String())
 }
 

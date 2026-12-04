@@ -11,7 +11,7 @@ func (h handler) volumeAction(w http.ResponseWriter, r *http.Request, projectID 
 	}
 	actions, err := readUniqueObject(data)
 	if err != nil || len(actions) != 1 {
-		writeFault(w, http.StatusBadRequest, "badRequest", "Expected a single volume action.")
+		writeFault(w, http.StatusBadRequest, "badRequest", malformedRequestBody)
 		return
 	}
 	volumeID := pathParam(r, "volumeID")
@@ -46,6 +46,8 @@ func (h handler) volumeAction(w http.ResponseWriter, r *http.Request, projectID 
 		}
 		h.revertVolume(w, projectID, volumeID, actions[revertAction])
 	default:
-		writeFault(w, http.StatusBadRequest, "badRequest", "The volume action is not supported.")
+		for action := range actions {
+			writeNoSuchAction(w, action)
+		}
 	}
 }

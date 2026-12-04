@@ -37,10 +37,12 @@ func TestGophercloudUpdatesAttachedVolumeMetadata(t *testing.T) {
 		assert.False(t, got.UpdatedAt.Before(want.UpdatedAt))
 		expected := *want
 		expected.UpdatedAt = got.UpdatedAt
+		expected.TenantID = ""
 		assert.Equal(t, &expected, got)
 	}
 	checkReads := func(want *volumes.Volume) {
 		t.Helper()
+		want = withVolumeTenant(want, volumeProjectID(t, provider))
 		detail, err := volumes.Get(ctx, storage, fixtureVolumeID).Extract()
 		require.NoError(t, err)
 		assert.Equal(t, want, detail)
@@ -139,6 +141,7 @@ func TestVolumeMetadataUpdateWire(t *testing.T) {
 	requireJSON(t, headers)
 	assert.Equal(t, "volume 3.0", headers.Get("OpenStack-API-Version"))
 	updated := read(body)
+	assert.NotContains(t, updated, "os-vol-tenant-attr:tenant_id")
 	assert.JSONEq(t, `"new-volume"`, string(updated["name"]))
 	assert.JSONEq(t, `"keep-description"`, string(updated["description"]))
 	assert.JSONEq(t, `"available"`, string(updated["status"]))
@@ -184,7 +187,7 @@ func TestVolumeMetadataUpdateWire(t *testing.T) {
 	status, headers, body = request(t, instance, http.MethodGet, detail, "", auth)
 	require.Equal(t, http.StatusOK, status, "%s", body)
 	requireJSON(t, headers)
-	assert.JSONEq(t, expected, string(body))
+	assert.JSONEq(t, expected, withoutVolumeTenant(t, body))
 
 	const missing = "00000000-0000-0000-0000-000000000000"
 	status, headers, body = request(t, instance, http.MethodPut, collection+"/"+missing, setText, auth)

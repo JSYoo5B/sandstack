@@ -73,7 +73,7 @@ func TestGophercloudRestoresCinderSnapshotWithImageProvenance(t *testing.T) {
 		assert.Equal(t, sourceSnapshot.ID, restoring.SnapshotID)
 		assert.Equal(t, populated.Size, restoring.Size)
 		assert.Equal(t, restoreMetadata, restoring.Metadata)
-		assert.Equal(t, restoring, read(restoring.ID))
+		assert.Equal(t, withVolumeTenant(restoring, volumeProjectID(t, provider)), read(restoring.ID))
 		return restoring
 	}
 

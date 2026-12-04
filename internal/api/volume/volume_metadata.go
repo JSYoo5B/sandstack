@@ -8,12 +8,13 @@ import (
 )
 
 func (h handler) showVolumeMetadata(w http.ResponseWriter, r *http.Request, projectID string) {
-	metadata, err := h.service.GetVolumeMetadata(projectID, pathParam(r, "volumeID"))
+	volumeID := pathParam(r, "volumeID")
+	metadata, err := h.service.GetVolumeMetadata(projectID, volumeID)
 	if err == nil && volumeVersion(r).AtLeast(3, 15) {
 		writeMetadataDocument(w, metadata)
 		return
 	}
-	writeVolumeMetadata(w, metadata, err)
+	writeVolumeMetadata(w, volumeID, metadata, err)
 }
 
 func (h handler) changeVolumeMetadata(
@@ -36,7 +37,7 @@ func (h handler) changeVolumeMetadata(
 				return h.service.GetVolumeMetadata(projectID, volumeID)
 			})
 			if err != nil {
-				writeVolumeMetadata(w, nil, err)
+				writeVolumeMetadata(w, volumeID, nil, err)
 				return
 			}
 			if !matched {
@@ -45,14 +46,14 @@ func (h handler) changeVolumeMetadata(
 			}
 		}
 		metadata, err := change(projectID, volumeID, values)
-		writeVolumeMetadata(w, metadata, err)
+		writeVolumeMetadata(w, volumeID, metadata, err)
 	}
 }
 
-func writeVolumeMetadata(w http.ResponseWriter, values map[string]string, err error) {
+func writeVolumeMetadata(w http.ResponseWriter, volumeID string, values map[string]string, err error) {
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The volume could not be found.")
+		writeVolumeNotFound(w, volumeID)
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to access volume metadata.")
 	default:

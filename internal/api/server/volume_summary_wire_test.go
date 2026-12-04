@@ -196,7 +196,7 @@ func TestVolumeSummaryPathKeepsVolumeMethodsWire(t *testing.T) {
 
 			require.Equal(t, http.StatusNotFound, status, "%s", body)
 			requireJSON(t, responseHeaders)
-			assert.JSONEq(t, `{"itemNotFound":{"code":404,"message":"The volume could not be found."}}`, string(body))
+			assert.JSONEq(t, `{"itemNotFound":{"code":404,"message":"Volume summary could not be found."}}`, string(body))
 		})
 	}
 }

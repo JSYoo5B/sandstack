@@ -139,7 +139,7 @@ func (h handler) uploadVolumeImage(
 	}
 	if params.request.Visibility == "public" {
 		if _, err := h.service.Lookup(projectID, volumeID); err != nil {
-			writeFault(w, http.StatusNotFound, "itemNotFound", "The volume could not be found.")
+			writeVolumeNotFound(w, volumeID)
 			return
 		}
 		writeFault(w, http.StatusForbidden, "forbidden", uploadPublicPolicyMessage)
@@ -147,7 +147,7 @@ func (h handler) uploadVolumeImage(
 	}
 	if params.invalidFormats {
 		if _, err := h.service.Lookup(projectID, volumeID); err != nil {
-			writeFault(w, http.StatusNotFound, "itemNotFound", "The volume could not be found.")
+			writeVolumeNotFound(w, volumeID)
 			return
 		}
 		writeFault(w, http.StatusBadRequest, "badRequest", "The image service rejected the container_format.")
@@ -156,7 +156,7 @@ func (h handler) uploadVolumeImage(
 	uploaded, err := h.service.UploadImage(projectID, volumeID, params.request)
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The volume could not be found.")
+		writeVolumeNotFound(w, volumeID)
 	case errors.Is(err, app.ErrVolumeStateConflict):
 		writeFault(w, http.StatusBadRequest, "badRequest",
 			"Invalid volume: Volume "+volumeID+" status must be available")

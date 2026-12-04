@@ -22,7 +22,7 @@ type volumeResponse struct {
 type volumeBody struct {
 	ID                 string            `json:"id"`
 	Name               *string           `json:"name"`
-	ProjectID          string            `json:"os-vol-tenant-attr:tenant_id"`
+	ProjectID          *string           `json:"os-vol-tenant-attr:tenant_id,omitempty"`
 	UserID             string            `json:"user_id"`
 	Size               int               `json:"size"`
 	Status             string            `json:"status"`
@@ -40,7 +40,7 @@ type volumeBody struct {
 	Links              []volumeLink      `json:"links"`
 	Bootable           string            `json:"bootable"`
 	Encrypted          bool              `json:"encrypted"`
-	ReplicationStatus  string            `json:"replication_status"`
+	ReplicationStatus  *string           `json:"replication_status"`
 	Multiattach        bool              `json:"multiattach"`
 	*volumeGroupFields
 }
@@ -76,23 +76,21 @@ func (h handler) describeVolume(r *http.Request, volume domain.Volume) volumeBod
 	metadata := visibleMetadata(volume.Metadata, volume.AdminMetadata)
 	resourcePath := "/" + volume.ProjectID + "/volumes/" + volume.ID
 	return volumeBody{
-		ID:                volume.ID,
-		Name:              describeNullableText(volume.Name),
-		Description:       describeNullableText(volume.Description),
-		ProjectID:         volume.ProjectID,
-		UserID:            volume.UserID,
-		Size:              volume.Size,
-		Status:            string(volume.State),
-		CreatedAt:         volume.CreatedAt.UTC().Format(timestampLayout),
-		UpdatedAt:         optionalTimestamp(volume.UpdatedAt),
-		AvailabilityZone:  app.StandardAvailabilityZone,
-		VolumeType:        app.VolumeTypeName(volume.TypeID),
-		SnapshotID:        optionalText(volume.SnapshotID),
-		SourceVolumeID:    optionalText(volume.SourceVolumeID),
-		Attachments:       attachments,
-		Metadata:          metadata,
-		Bootable:          strconv.FormatBool(volume.Bootable),
-		ReplicationStatus: "disabled",
+		ID:               volume.ID,
+		Name:             describeNullableText(volume.Name),
+		Description:      describeNullableText(volume.Description),
+		UserID:           volume.UserID,
+		Size:             volume.Size,
+		Status:           string(volume.State),
+		CreatedAt:        volume.CreatedAt.UTC().Format(timestampLayout),
+		UpdatedAt:        optionalTimestamp(volume.UpdatedAt),
+		AvailabilityZone: app.StandardAvailabilityZone,
+		VolumeType:       app.VolumeTypeName(volume.TypeID),
+		SnapshotID:       optionalText(volume.SnapshotID),
+		SourceVolumeID:   optionalText(volume.SourceVolumeID),
+		Attachments:      attachments,
+		Metadata:         metadata,
+		Bootable:         strconv.FormatBool(volume.Bootable),
 		Links: []volumeLink{
 			{Href: h.endpointURL(r, Path+resourcePath), Rel: "self"},
 			{Href: h.endpointURL(r, serviceRoot+resourcePath), Rel: "bookmark"},
@@ -170,7 +168,7 @@ func (h handler) showVolume(w http.ResponseWriter, r *http.Request, projectID st
 		return
 	}
 	if errors.Is(err, app.ErrVolumeNotFound) {
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The volume could not be found.")
+		writeVolumeNotFound(w, pathParam(r, "volumeID"))
 		return
 	}
 	if err != nil {

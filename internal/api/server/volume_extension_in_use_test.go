@@ -116,11 +116,13 @@ func TestCinderExtendInUseVolumeWire(t *testing.T) {
 	}{
 		{
 			name: "in-use below 3.42", version: "3.41", body: `{"os-extend":{"new_size":3}}`,
-			fault: `{"badRequest":{"code":400,"message":"Volume extension requires the available state."}}`,
+			fault: `{"badRequest":{"code":400,"message":"Invalid volume: Volume ` + fixtureVolumeID +
+				` status must be '{'status': 'available'}' to extend, currently in-use."}}`,
 		},
 		{
 			name: "same size at 3.42", version: "3.42", body: `{"os-extend":{"new_size":1}}`,
-			fault: `{"badRequest":{"code":400,"message":"The new size must be greater than the current volume size."}}`,
+			fault: `{"badRequest":{"code":400,"message":"Invalid input received: New size for extend must be greater ` +
+				`than current size. (current: 1, extended: 1)."}}`,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

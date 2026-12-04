@@ -130,7 +130,7 @@ func TestCinderStaleDetailControlsAndReset(t *testing.T) {
 	}
 	status, _, body = request(t, instance, http.MethodGet, detail, "", auth)
 	require.Equal(t, http.StatusOK, status, "%s", body)
-	assert.JSONEq(t, current, string(body))
+	assert.JSONEq(t, current, withoutVolumeTenant(t, body))
 	status, _, body = request(t, instance, http.MethodPut, staleVolumeDetailControl, "", admin)
 	require.Equal(t, http.StatusNoContent, status, "%s", body)
 	status, _, body = request(t, instance, http.MethodPost, "/_sandstack/reset", "", admin)

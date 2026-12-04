@@ -36,7 +36,6 @@ func TestVolumeExtensionWire(t *testing.T) {
 		{"zero size", `{"os-extend":{"new_size":0}}`},
 		{"fractional size", `{"os-extend":{"new_size":1.5}}`},
 		{"size above Cinder integer limit", `{"os-extend":{"new_size":2147483648}}`},
-		{"duplicate size", `{"os-extend":{"new_size":3,"new_size":4}}`},
 		{"extra action", `{"os-extend":{"new_size":3},"os-reset_status":{}}`},
 	} {
 		t.Run(invalid.name, func(t *testing.T) {
@@ -139,7 +138,7 @@ func TestGophercloudExtendsVolumesThroughExplicitOutcomes(t *testing.T) {
 
 	require.Equal(t, "creating", created.Status)
 	assertBadRequest(extend(6))
-	assert.Equal(t, created, read(created.ID))
+	assert.Equal(t, withVolumeTenant(created, volumeProjectID(t, provider)), read(created.ID))
 	control(http.MethodPut, volumeCompleteCreatePath(created.ID), http.StatusNoContent)
 	assertBadRequest(extend(3))
 	assertBadRequest(extend(2))

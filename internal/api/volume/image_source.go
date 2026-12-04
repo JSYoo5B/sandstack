@@ -11,6 +11,7 @@ import (
 
 func (h handler) describeDetailedVolume(r *http.Request, volume domain.Volume) volumeBody {
 	body := h.describeVolume(r, volume)
+	body.ProjectID = &volume.ProjectID
 	if volume.ImageMetadataReady {
 		body.ImageMetadata = describeVolumeImageMetadata(volume.ImageSource)
 	}
@@ -23,7 +24,7 @@ func (h handler) showVolumeImageMetadata(w http.ResponseWriter, projectID, volum
 		writeFault(w, http.StatusNotFound, "itemNotFound", err.Error())
 		return
 	}
-	writeVolumeMetadata(w, describeVolumeImageMetadata(source), err)
+	writeVolumeMetadata(w, volumeID, describeVolumeImageMetadata(source), err)
 }
 
 func describeVolumeImageMetadata(source domain.ImageSource) map[string]string {

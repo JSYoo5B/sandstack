@@ -202,6 +202,19 @@ func writeFault(w http.ResponseWriter, code int, kind, message string) {
 	writeJSON(w, code, map[string]httpFault{kind: {Code: code, Message: message}})
 }
 
+func writeEmptyJSON(w http.ResponseWriter, status int) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+}
+
+func writeEmptyBody(w http.ResponseWriter, status int) {
+	w.Header().Set("Content-Type", "text/html; charset=UTF-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Del("X-Compute-Request-Id")
+	w.WriteHeader(status)
+}
+
 func writeJSON(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")

@@ -23,7 +23,7 @@ func (h handler) updateSnapshot(w http.ResponseWriter, r *http.Request, projectI
 	snapshot, previousUpdatedAt, err := h.service.UpdateSnapshot(projectID, pathParam(r, "snapshotID"), changes)
 	switch {
 	case errors.Is(err, app.ErrSnapshotNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The snapshot could not be found.")
+		writeSnapshotNotFound(w, pathParam(r, "snapshotID"))
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to update the snapshot.")
 	default:

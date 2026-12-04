@@ -118,8 +118,7 @@ func (t metadataItemTarget) delete(w http.ResponseWriter, r *http.Request, proje
 		t.write(w, id, key, nil, err)
 		return
 	}
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(http.StatusOK)
+	writeEmptyBody(w, http.StatusOK)
 }
 
 func (t metadataItemTarget) write(w http.ResponseWriter, id, key string, item map[string]string, err error) {

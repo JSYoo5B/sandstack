@@ -175,8 +175,7 @@ func (h handler) attachmentAction(w http.ResponseWriter, r *http.Request, projec
 		writeAttachmentError(w, err)
 		return
 	}
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(http.StatusNoContent)
+	writeEmptyJSON(w, http.StatusNoContent)
 }
 
 func writeNoSuchAction(w http.ResponseWriter, action string) {

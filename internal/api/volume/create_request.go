@@ -61,7 +61,11 @@ func parseCreateVolume(data []byte) (createVolumeParams, error) {
 		}
 		switch field {
 		case "size":
-			target = &requestedSize
+			requestedSize, err = parseVolumeSize("size", value, nullableVolumeSizeSchema)
+			if err != nil {
+				return createVolumeParams{}, err
+			}
+			continue
 		case "snapshot_id":
 			target = &params.snapshotID
 		case "imageRef":

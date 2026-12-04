@@ -31,7 +31,11 @@ func TestAcceptedCinderV3ResponsesCarryDistinctRequestIDs(t *testing.T) {
 			`^req-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`, id)
 		assert.False(t, seen[id], "each response has a fresh request ID")
 		seen[id] = true
-		assert.Equal(t, []string{id}, headers.Values("X-Compute-Request-Id"))
+		if method == http.MethodDelete {
+			assert.Empty(t, headers.Values("X-Compute-Request-Id"))
+		} else {
+			assert.Equal(t, []string{id}, headers.Values("X-Compute-Request-Id"))
+		}
 		assert.Equal(t, "volume 3.0", headers.Get("OpenStack-API-Version"))
 		return data
 	}

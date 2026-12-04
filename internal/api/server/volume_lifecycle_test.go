@@ -58,7 +58,6 @@ func TestVolumeCreateAndDeleteWire(t *testing.T) {
 			Description string          `json:"description"`
 			Size        int             `json:"size"`
 			Status      string          `json:"status"`
-			ProjectID   string          `json:"os-vol-tenant-attr:tenant_id"`
 			CreatedAt   string          `json:"created_at"`
 			UpdatedAt   json.RawMessage `json:"updated_at"`
 		} `json:"volume"`
@@ -71,7 +70,11 @@ func TestVolumeCreateAndDeleteWire(t *testing.T) {
 	assert.Equal(t, "blank volume", created.Description)
 	assert.Equal(t, 3, created.Size)
 	assert.Equal(t, "creating", created.Status)
-	assert.Equal(t, projectID, created.ProjectID)
+	var raw map[string]map[string]any
+	require.NoError(t, json.Unmarshal(body, &raw))
+	assert.NotContains(t, raw["volume"], "os-vol-tenant-attr:tenant_id")
+	assert.Contains(t, raw["volume"], "replication_status")
+	assert.Nil(t, raw["volume"]["replication_status"])
 	assert.NotEmpty(t, created.CreatedAt)
 	assert.JSONEq(t, "null", string(created.UpdatedAt))
 
@@ -145,11 +148,12 @@ func TestGophercloudCreatesCompletesAndDeletesVolume(t *testing.T) {
 	assert.Equal(t, "sdk-volume", created.Name)
 	assert.Equal(t, "temporary test disk", created.Description)
 	assert.Equal(t, "creating", created.Status)
-	assert.Equal(t, volumeProjectID(t, provider), created.TenantID)
+	assert.Empty(t, created.TenantID)
+	detailed := withVolumeTenant(created, volumeProjectID(t, provider))
 	assert.False(t, created.CreatedAt.IsZero())
 	assert.True(t, created.UpdatedAt.IsZero())
-	assert.Equal(t, created, read(created.ID))
-	assert.ElementsMatch(t, []volumes.Volume{baseline[0], *created}, list(service))
+	assert.Equal(t, detailed, read(created.ID))
+	assert.ElementsMatch(t, []volumes.Volume{baseline[0], *detailed}, list(service))
 
 	err := volumes.Delete(t.Context(), service, created.ID, nil).ExtractErr()
 	require.Error(t, err)
@@ -158,8 +162,8 @@ func TestGophercloudCreatesCompletesAndDeletesVolume(t *testing.T) {
 		status, _, body := request(t, instance, http.MethodPut, volumeCompleteCreatePath(created.ID), "", credentials)
 		assert.Equal(t, http.StatusUnauthorized, status, "%s", body)
 	}
-	assert.Equal(t, created, read(created.ID))
-	assert.ElementsMatch(t, []volumes.Volume{baseline[0], *created}, list(service))
+	assert.Equal(t, detailed, read(created.ID))
+	assert.ElementsMatch(t, []volumes.Volume{baseline[0], *detailed}, list(service))
 
 	admin := map[string]string{"X-SandStack-Admin-Token": adminToken}
 	status, _, body := request(t, instance, http.MethodPut, volumeCompleteCreatePath(created.ID), "", admin)

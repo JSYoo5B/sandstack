@@ -89,9 +89,9 @@ func (h handler) createBackup(w http.ResponseWriter, r *http.Request, projectID 
 	backup, err := h.service.CreateBackup(projectID, params.volumeID, params.options)
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The volume could not be found.")
+		writeVolumeNotFound(w, params.volumeID)
 	case errors.Is(err, app.ErrSnapshotNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The snapshot could not be found.")
+		writeSnapshotNotFound(w, params.options.SnapshotID)
 	case errors.Is(err, app.ErrSnapshotStateConflict):
 		writeFault(w, http.StatusBadRequest, "badRequest", "The snapshot to back up must be available.")
 	case errors.Is(err, app.ErrBackupVolumeState), errors.Is(err, app.ErrBackupSnapshotMismatch),
@@ -153,7 +153,7 @@ func (h handler) showBackup(w http.ResponseWriter, r *http.Request, projectID st
 	backup, err := h.service.GetBackup(projectID, pathParam(r, "backupID"))
 	switch {
 	case errors.Is(err, app.ErrBackupNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The backup could not be found.")
+		writeBackupNotFound(w, pathParam(r, "backupID"))
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to read the backup.")
 	default:
@@ -173,7 +173,7 @@ func (h handler) deleteBackup(w http.ResponseWriter, r *http.Request, projectID 
 	err := h.service.DeleteBackup(projectID, pathParam(r, "backupID"))
 	switch {
 	case errors.Is(err, app.ErrBackupNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The backup could not be found.")
+		writeBackupNotFound(w, pathParam(r, "backupID"))
 	case errors.Is(err, app.ErrBackupStateConflict):
 		writeFault(w, http.StatusBadRequest, "badRequest", "Backup status must be available or error.")
 	case errors.Is(err, app.ErrBackupHasDependents):
@@ -181,8 +181,7 @@ func (h handler) deleteBackup(w http.ResponseWriter, r *http.Request, projectID 
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to delete the backup.")
 	default:
-		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(http.StatusAccepted)
+		writeEmptyJSON(w, http.StatusAccepted)
 	}
 }
 
@@ -206,9 +205,9 @@ func (h handler) restoreBackup(w http.ResponseWriter, r *http.Request, projectID
 	)
 	switch {
 	case errors.Is(err, app.ErrBackupNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The backup could not be found.")
+		writeBackupNotFound(w, pathParam(r, "backupID"))
 	case errors.Is(err, app.ErrVolumeNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The volume could not be found.")
+		writeVolumeNotFound(w, params.volumeID)
 	case errors.Is(err, app.ErrBackupStateConflict):
 		writeFault(w, http.StatusBadRequest, "badRequest", "Backup status must be available.")
 	case errors.Is(err, app.ErrRestoreVolumeState), errors.Is(err, app.ErrRestoreVolumeTooSmall):

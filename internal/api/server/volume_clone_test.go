@@ -85,7 +85,7 @@ func TestGophercloudClonesCinderVolumeWithoutCopyingAttachments(t *testing.T) {
 	assert.Equal(t, fields, clone.Metadata)
 	pending, err := volumes.Get(ctx, storage, clone.ID).Extract()
 	require.NoError(t, err)
-	assert.Equal(t, clone, pending)
+	assert.Equal(t, withVolumeTenant(clone, volumeProjectID(t, provider)), pending)
 
 	control(volumeCompleteCreatePath(clone.ID))
 

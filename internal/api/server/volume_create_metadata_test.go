@@ -64,7 +64,7 @@ func TestGophercloudCreatesVolumesWithMetadata(t *testing.T) {
 			assert.Equal(t, test.opts.Metadata, created.Metadata)
 			pending, err := volumes.Get(t.Context(), storage, created.ID).Extract()
 			require.NoError(t, err)
-			assert.Equal(t, created, pending)
+			assert.Equal(t, withVolumeTenant(created, volumeProjectID(t, provider)), pending)
 
 			status, _, body := request(t, instance, http.MethodPut,
 				volumeCompleteCreatePath(created.ID), "", admin)

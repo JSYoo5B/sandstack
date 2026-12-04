@@ -260,6 +260,23 @@ creation path. Without it, a volume created from a snapshot or source
 volume inherits that source's type. See the [Cinder volume type
 resolution].
 
+`size` follows Cinder's `volume_size` schema: an integer or a string of
+digits from 1 to 2147483647. A violation returns `400` with Cinder's
+validation message, for example `Invalid input for field/attribute size.
+Value: 0. 0 is less than the minimum of 1`. An unknown `volume_type`
+returns `404` `Volume type with name <name> could not be found.`, or
+`Volume type <id> could not be found.` for a UUID-like value. An unknown
+`snapshot_id` or `source_volid` returns `404` `Snapshot <id> could not be
+found.` or `Volume <id> could not be found.`. See the [Cinder volume size
+type] and [Cinder volume type resolution].
+
+The create and update responses omit `os-vol-tenant-attr:tenant_id`.
+Volume detail and the detailed list add it, because Cinder's tenant
+attribute extension extends only those views. `replication_status` is
+`null`, because Cinder's volume entry creation does not store the
+replication status it computes. See the [Cinder tenant attribute
+extension] and [Cinder volume entry creation].
+
 To make the volume available, take the ID from the create response and
 call the SandStack control with the admin token.
 
@@ -280,9 +297,15 @@ repeated admin headers receive `401`, leaving the volume unchanged.
 Use `volumes.Delete` for `DELETE /volumes/{volume_id}`. Deleting a volume
 in `creating` or `extending` returns `400`. An `available`, `error`,
 `error_extending`, or `error_restoring` volume can be deleted once its
-dependent snapshots are removed and it has no attachment. Backups do not block deletion. The
-response is `202` with an empty body and the volume is absent from
-subsequent reads. Reset discards created volumes and restores the
+dependent snapshots are removed and it has no attachment. Backups do not block deletion.
+Otherwise the request returns `400` with Cinder's single message `Invalid
+volume: Volume status must be available or error or error_restoring or
+error_extending or error_managing and must not be migrating, attached,
+belong to a group, have snapshots, awaiting a transfer, or be
+disassociated from snapshots after volume transfer.` An unknown volume
+returns `404` `Volume <id> could not be found.`. The response is `202`
+with an empty body and `Content-Type: text/html; charset=UTF-8`, and the
+volume is absent from subsequent reads. Reset discards created volumes and restores the
 initial fixture.
 
 See the [Cinder volume delete controller] and [Cinder volume delete checks]
@@ -517,7 +540,14 @@ Nova attachments.
 Use `volumes.ExtendSize` with `volumes.ExtendSizeOpts{NewSize: sizeGiB}`.
 The client sends `POST /volumes/{volume_id}/action` with the `os-extend`
 action. Start with an `available` volume and request an integer size in GiB
-larger than its current size. The request returns `202` with an empty body.
+larger than its current size. The request returns `202` with an empty body
+and `Content-Type: application/json`. `new_size` follows the same
+`volume_size` schema as creation. A size that is not larger returns `400`
+`Invalid input received: New size for extend must be greater than current
+size. (current: <size>, extended: <new_size>).`, checked before the
+state. A volume that is not `available` returns `400` `Invalid volume:
+Volume <id> status must be '{'status': 'available'}' to extend, currently
+<status>.`. See the [Cinder extend checks].
 Volume detail and detailed list show `extending` with the original size
 until the test drives an outcome.
 
@@ -546,7 +576,8 @@ The fixture covers offline extension and its metadata transitions. See the
 ### Extend an in-use volume
 
 Below microversion 3.42, extending an `in-use` volume returns `400` with
-`Volume extension requires the available state.`. From 3.42 Cinder
+`Invalid volume: Volume <id> status must be '{'status': 'available'}' to
+extend, currently in-use.`. From 3.42 Cinder
 extends an `in-use` volume through the `volume:extend_attached_volume`
 policy, which allows project members. Set `ServiceClient.Microversion` to
 `3.42` or later before `volumes.ExtendSize`. The size checks and the `202`
@@ -742,6 +773,37 @@ independence. These checks follow Cinder
 commit when added. They run against SandStack without a reference
 OpenStack deployment.
 
+### Reference run
+
+The conformance harness ran the `volume-lifecycle`,
+`volume-microversion-3.13`, `volume-update-metadata`, `volume-list-filters`,
+`volume-actions`, `volume-snapshots`, `volume-transfers`,
+`volume-project-isolation`, `volume-errors`, and `volume-types-attachments`
+scenarios in `test/conformance/volume_scenarios_test.go` against a
+DevStack deployment on 2026-12-04: DevStack `42fbe375`, Cinder `e44a02ba`
+with the LVM driver (`lvmdriver-1` as the default type), no `cinder-backup`
+service, and `alt_demo` as the second project. The scenarios cover
+creation, detail and lists, extension, update, volume metadata, metadata
+and status filters with sorting and pagination, read-only, bootable,
+reserve and unreserve actions, snapshots and volumes created from them,
+transfers accepted by another project, cross-project `404`s, fault
+messages, volume types, attachments at 3.27 and 3.44, and an empty group
+list at 3.13. Backups were not run, because the deployment has no backup
+service.
+
+The run matched SandStack for the omitted create and update tenant
+attribute, `null` `replication_status`, the `application/json` empty
+action responses with both request ID headers, the `text/html;
+charset=UTF-8` deletions without `X-Compute-Request-Id`, and the fault
+messages above. Remaining differences are deployment values: the volume
+type names and descriptions of the fixture, bookmark links that follow
+the catalog layout, and `Vary: Accept-Encoding` that the web server adds
+to the empty `text/html` metadata deletion.
+
+[Cinder volume size type]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/validation/parameter_types.py#L220-L227
+[Cinder tenant attribute extension]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/contrib/volume_tenant_attribute.py#L20-L37
+[Cinder volume entry creation]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/flows/api/create_volume.py#L548-L555
+[Cinder extend checks]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L1576-L1600
 [Cinder microversion header parsing]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/openstack/wsgi.py#L292-L326
 [Cinder version format]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/openstack/api_version_request.py#L165-L201
 [Cinder version faults]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/exception.py#L280-L291

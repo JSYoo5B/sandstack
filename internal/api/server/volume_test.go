@@ -193,6 +193,23 @@ func volumeProjectID(t *testing.T, provider *gophercloud.ProviderClient) string 
 	return project.ID
 }
 
+func withVolumeTenant(volume *volumes.Volume, projectID string) *volumes.Volume {
+	detail := *volume
+	detail.TenantID = projectID
+	return &detail
+}
+
+func withoutVolumeTenant(t *testing.T, body []byte) string {
+	t.Helper()
+	var document map[string]map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(body, &document))
+	require.Contains(t, document["volume"], "os-vol-tenant-attr:tenant_id")
+	delete(document["volume"], "os-vol-tenant-attr:tenant_id")
+	encoded, err := json.Marshal(document)
+	require.NoError(t, err)
+	return string(encoded)
+}
+
 type wireVolume struct {
 	ID               string            `json:"id"`
 	Name             string            `json:"name"`

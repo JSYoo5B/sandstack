@@ -36,8 +36,7 @@ func (h handler) updateVolumeReadOnly(w http.ResponseWriter, projectID, volumeID
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to update the volume readonly flag.")
 	default:
-		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(http.StatusAccepted)
+		writeEmptyJSON(w, http.StatusAccepted)
 	}
 }
 

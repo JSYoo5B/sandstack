@@ -11,8 +11,9 @@ import (
 var snapshotMetadataKey = regexp.MustCompile(`^[a-zA-Z0-9_.: -]{1,255}$`)
 
 func (h handler) showSnapshotMetadata(w http.ResponseWriter, r *http.Request, projectID string) {
-	snapshot, err := h.service.GetSnapshot(projectID, pathParam(r, "snapshotID"))
-	writeSnapshotMetadata(w, snapshot.Metadata, err)
+	snapshotID := pathParam(r, "snapshotID")
+	snapshot, err := h.service.GetSnapshot(projectID, snapshotID)
+	writeSnapshotMetadata(w, snapshotID, snapshot.Metadata, err)
 }
 
 func changeSnapshotMetadata(
@@ -28,15 +29,16 @@ func changeSnapshotMetadata(
 			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 			return
 		}
-		metadata, err := change(projectID, pathParam(r, "snapshotID"), values)
-		writeSnapshotMetadata(w, metadata, err)
+		snapshotID := pathParam(r, "snapshotID")
+		metadata, err := change(projectID, snapshotID, values)
+		writeSnapshotMetadata(w, snapshotID, metadata, err)
 	}
 }
 
-func writeSnapshotMetadata(w http.ResponseWriter, values map[string]string, err error) {
+func writeSnapshotMetadata(w http.ResponseWriter, snapshotID string, values map[string]string, err error) {
 	switch {
 	case errors.Is(err, app.ErrSnapshotNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The snapshot could not be found.")
+		writeSnapshotNotFound(w, snapshotID)
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to access snapshot metadata.")
 	default:

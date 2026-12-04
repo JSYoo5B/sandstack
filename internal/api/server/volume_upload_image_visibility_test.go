@@ -146,7 +146,7 @@ func TestCinderVolumeUploadImageVisibilityWire(t *testing.T) {
 			name: "public on missing volume", version: "3.1", status: http.StatusNotFound,
 			path:  collection + "/" + missingVolumeMarker + "/action",
 			body:  `{"os-volume_upload_image":{"image_name":"i","visibility":"public"}}`,
-			fault: `{"itemNotFound":{"code":404,"message":"The volume could not be found."}}`,
+			fault: `{"itemNotFound":{"code":404,"message":"Volume ` + missingVolumeMarker + ` could not be found."}}`,
 		},
 		{
 			name: "public on available volume", version: "3.1", path: action, status: http.StatusForbidden,

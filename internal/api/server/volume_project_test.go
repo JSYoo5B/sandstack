@@ -57,8 +57,10 @@ func TestGophercloudTransfersVolumeToAnotherProject(t *testing.T) {
 		"/_sandstack/volume/volumes/"+own.ID+"/complete-create", "", admin)
 	require.Equal(t, http.StatusNoContent, status, "%s", body)
 	_, crossReadErr := volumes.Get(ctx, donor, own.ID).Extract()
+	ownDetail, err := volumes.Get(ctx, receiver, own.ID).Extract()
+	require.NoError(t, err)
 
-	assert.Equal(t, volumeProjectID(t, second), own.TenantID)
+	assert.Equal(t, volumeProjectID(t, second), ownDetail.TenantID)
 	assert.Equal(t, fixtureUserID(t, second), own.UserID)
 	assert.Equal(t, []string{own.ID}, listIDs(receiver))
 	assert.Equal(t, []string{fixtureVolumeID}, listIDs(donor))
@@ -135,17 +137,17 @@ func TestCinderCrossProjectWire(t *testing.T) {
 		method, path, body, kind, message string
 	}{
 		"read volume": {http.MethodGet, receiverProject + "/volumes/" + fixtureVolumeID, "",
-			"itemNotFound", "The volume could not be found."},
+			"itemNotFound", "Volume " + fixtureVolumeID + " could not be found."},
 		"read snapshot": {http.MethodGet, receiverProject + "/snapshots/" + snapshotID, "",
-			"itemNotFound", "The snapshot could not be found."},
+			"itemNotFound", "Snapshot " + snapshotID + " could not be found."},
 		"read backup": {http.MethodGet, receiverProject + "/backups/" + backupID, "",
-			"itemNotFound", "The backup could not be found."},
+			"itemNotFound", "Backup " + backupID + " could not be found."},
 		"clone volume": {http.MethodPost, receiverProject + "/volumes",
 			`{"volume":{"size":1,"source_volid":"` + fixtureVolumeID + `"}}`,
-			"itemNotFound", "The source volume could not be found."},
+			"itemNotFound", "Volume " + fixtureVolumeID + " could not be found."},
 		"snapshot volume": {http.MethodPost, receiverProject + "/snapshots",
 			`{"snapshot":{"volume_id":"` + fixtureVolumeID + `"}}`,
-			"itemNotFound", "The source volume could not be found."},
+			"itemNotFound", "Volume " + fixtureVolumeID + " could not be found."},
 		"transfer volume": {http.MethodPost, receiverProject + "/os-volume-transfer",
 			`{"transfer":{"volume_id":"` + fixtureVolumeID + `"}}`,
 			"itemNotFound", "Volume " + fixtureVolumeID + " could not be found."},

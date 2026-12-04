@@ -110,7 +110,7 @@ func (h handler) createSnapshot(w http.ResponseWriter, r *http.Request, projectI
 	})
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The source volume could not be found.")
+		writeVolumeNotFound(w, params.volumeID)
 	case errors.Is(err, app.ErrVolumeStateConflict):
 		writeFault(w, http.StatusBadRequest, "badRequest", "The source volume must be available or in use with force enabled.")
 	case err != nil:
@@ -179,7 +179,7 @@ func (h handler) showSnapshot(w http.ResponseWriter, r *http.Request, projectID 
 	case errors.Is(err, app.ErrSnapshotDetailUnavailable):
 		writeFault(w, http.StatusServiceUnavailable, "serviceUnavailable", "Snapshot details are temporarily unavailable.")
 	case errors.Is(err, app.ErrSnapshotNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The snapshot could not be found.")
+		writeSnapshotNotFound(w, pathParam(r, "snapshotID"))
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to read the snapshot.")
 	default:
@@ -199,13 +199,12 @@ func (h handler) deleteSnapshot(w http.ResponseWriter, r *http.Request, projectI
 	err := h.service.DeleteSnapshot(projectID, pathParam(r, "snapshotID"))
 	switch {
 	case errors.Is(err, app.ErrSnapshotNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The snapshot could not be found.")
+		writeSnapshotNotFound(w, pathParam(r, "snapshotID"))
 	case errors.Is(err, app.ErrSnapshotStateConflict):
 		writeFault(w, http.StatusBadRequest, "badRequest", "Snapshot deletion requires an available or error state.")
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to delete the snapshot.")
 	default:
-		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(http.StatusAccepted)
+		writeEmptyBody(w, http.StatusAccepted)
 	}
 }

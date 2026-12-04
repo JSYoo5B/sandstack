@@ -41,7 +41,7 @@ func (h handler) deleteVolumeByVersion(w http.ResponseWriter, r *http.Request, p
 	_, err = h.service.Lookup(projectID, pathParam(r, "volumeID"))
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The volume could not be found.")
+		writeVolumeNotFound(w, pathParam(r, "volumeID"))
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to delete the volume.")
 	default:

@@ -60,8 +60,7 @@ func (h handler) writeAttachResult(w http.ResponseWriter, volumeID string, err e
 	var computeErr app.ComputeAttachmentError
 	switch {
 	case err == nil:
-		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(http.StatusAccepted)
+		writeEmptyJSON(w, http.StatusAccepted)
 	case errors.Is(err, app.ErrVolumeNotFound):
 		writeFault(w, http.StatusNotFound, "itemNotFound", "Volume "+volumeID+" could not be found.")
 	case errors.As(err, &modeErr):

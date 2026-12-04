@@ -8,6 +8,31 @@ import (
 
 var ErrInvalidExtensionSize = errors.New("new volume size must be larger than the current size")
 
+type ExtensionSizeError struct {
+	Current   int
+	Requested int
+}
+
+func (e ExtensionSizeError) Error() string {
+	return ErrInvalidExtensionSize.Error()
+}
+
+func (e ExtensionSizeError) Is(target error) bool {
+	return target == ErrInvalidExtensionSize
+}
+
+type ExtensionStateError struct {
+	State domain.State
+}
+
+func (e ExtensionStateError) Error() string {
+	return "volume status " + string(e.State) + " does not permit extension"
+}
+
+func (e ExtensionStateError) Is(target error) bool {
+	return target == ErrVolumeStateConflict
+}
+
 // StartExtension records the requested size of an available volume without
 // changing the current size.
 func (s *Service) StartExtension(projectID, volumeID string, newSize int) error {
@@ -28,10 +53,10 @@ func (s *Service) startExtension(projectID, volumeID string, newSize int, allowI
 		return ErrVolumeNotFound
 	}
 	if newSize <= 0 || newSize <= volume.Size {
-		return ErrInvalidExtensionSize
+		return ExtensionSizeError{Current: volume.Size, Requested: newSize}
 	}
 	if volume.State != domain.StateAvailable && !(allowInUse && volume.State == domain.StateInUse) {
-		return ErrVolumeStateConflict
+		return ExtensionStateError{State: volume.State}
 	}
 	s.updateState(volume, domain.StateExtending)
 	s.extensions[volumeID] = newSize

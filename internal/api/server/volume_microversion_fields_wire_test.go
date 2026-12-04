@@ -102,7 +102,7 @@ func TestVolumeMetadataETagWire(t *testing.T) {
 		{
 			name: "missing volume with tag", method: http.MethodPut, path: volumes + "/" + missingVolumeID + "/metadata",
 			version: "3.15", ifMatch: etag, body: `{"metadata":{"stage":"ready"}}`, status: http.StatusNotFound,
-			fault: "The volume could not be found.",
+			fault: "Volume 00000000-0000-0000-0000-000000000000 could not be found.",
 		},
 		{
 			name: "missing volume item with tag", method: http.MethodPut,
@@ -132,7 +132,7 @@ func TestVolumeMetadataETagWire(t *testing.T) {
 	status, _, body = request(t, instance, http.MethodGet, volumes+"/"+missingVolumeID+"/metadata", "",
 		headers("3.15", ""))
 	assert.Equal(t, http.StatusNotFound, status)
-	requireFault(t, body, http.StatusNotFound, "itemNotFound", "The volume could not be found.")
+	requireFault(t, body, http.StatusNotFound, "itemNotFound", "Volume 00000000-0000-0000-0000-000000000000 could not be found.")
 
 	for _, step := range []struct {
 		name    string
@@ -235,7 +235,7 @@ func TestVolumeForcedDeleteWire(t *testing.T) {
 		},
 		{
 			"forced missing volume", "3.23", missing + "?force=true",
-			http.StatusNotFound, "itemNotFound", "The volume could not be found.",
+			http.StatusNotFound, "itemNotFound", "Volume 00000000-0000-0000-0000-000000000000 could not be found.",
 		},
 		{
 			"forced delete refused", "3.23", fixture + "?force=TRUE",
@@ -272,7 +272,9 @@ func TestVolumeForcedDeleteWire(t *testing.T) {
 			status, _, body = request(t, instance, http.MethodDelete, detail+query, "", auth("3.23"))
 			require.Equal(t, http.StatusBadRequest, status, "%s", body)
 			requireFault(t, body, http.StatusBadRequest, "badRequest",
-				"Volume deletion requires the available, error, error_extending, or error_restoring state.")
+				"Invalid volume: Volume status must be available or error or error_restoring or "+
+					"error_extending or error_managing and must not be migrating, attached, belong to a group, "+
+					"have snapshots, awaiting a transfer, or be disassociated from snapshots after volume transfer.")
 			status, _, body = request(t, instance, http.MethodPut, volumeCompleteCreatePath(created.Volume.ID), "",
 				map[string]string{"X-SandStack-Admin-Token": adminToken})
 			require.Equal(t, http.StatusNoContent, status, "%s", body)

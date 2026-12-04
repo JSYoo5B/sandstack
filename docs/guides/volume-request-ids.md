@@ -28,6 +28,18 @@ errors retain both headers, including the sandbox's injected detail
 failure. The [request journal](requests.md) records the standard response
 header as `request_id`; the equal compatibility alias adds no extra field.
 
+Cinder adds `X-Compute-Request-Id` only while serializing a controller
+result. Controllers that return a bare WebOb response skip that step:
+deletion of a volume, snapshot, or transfer, and deletion of one volume or
+snapshot metadata key. These responses carry only
+`X-Openstack-Request-Id` and WebOb's default `Content-Type: text/html;
+charset=UTF-8`. Empty action results, such as `os-extend` or
+`os-set_bootable`, are serialized and carry both headers with
+`Content-Type: application/json`. See the [Cinder result serialization]
+and [Cinder volume delete response]. A DevStack run at Cinder
+`e44a02bac805e89eacaf0cf0c0837396c1d94f75` showed the same headers; see
+the [Block Storage reference run](volume.md#reference-run).
+
 This scenario sends no incoming request ID. Inbound and global request-ID
 propagation, discovery, authentication and scope errors, rejected API
 versions, mismatched URL projects, unknown routes, and unsupported methods
@@ -70,3 +82,5 @@ this scenario.
 [response serialization]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/openstack/wsgi.py#L915-L927
 [fault serialization]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/openstack/wsgi.py#L1345-L1361
 [UUID4 generator]: https://github.com/openstack/oslo.context/blob/43e577f6742ec36e15419235be347f74d32f0bea/oslo_context/context.py#L67-L69
+[Cinder result serialization]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/openstack/wsgi.py#L525-L549
+[Cinder volume delete response]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volumes.py#L68-L95

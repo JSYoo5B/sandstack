@@ -123,6 +123,9 @@ func TestGophercloudFiltersSnapshotsBySourceVolumeThenRestoresSelected(t *testin
 	want := *createdVolume
 	want.Status, want.Bootable = "available", "true"
 	want.VolumeImageMetadata, want.UpdatedAt = source.VolumeImageMetadata, available.UpdatedAt
+	assert.Empty(t, want.TenantID)
+	assert.NotEmpty(t, available.TenantID)
+	want.TenantID = available.TenantID
 	assert.Equal(t, &want, available)
 	for _, detailed := range []bool{false, true} {
 		assert.Equal(t, projection([]snapshots.Snapshot{aFirst, aLater}, detailed), list(t, detailed, a.ID))

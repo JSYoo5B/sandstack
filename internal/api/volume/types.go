@@ -22,7 +22,7 @@ func (h handler) showVolumeType(w http.ResponseWriter, r *http.Request, _ string
 	volumeType, err := h.service.GetVolumeType(typeID)
 	switch {
 	case errors.Is(err, app.ErrVolumeTypeNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The volume type could not be found.")
+		writeFault(w, http.StatusNotFound, "itemNotFound", "Volume type "+typeID+" could not be found.")
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to read the volume type.")
 	default:

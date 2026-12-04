@@ -94,7 +94,7 @@ func TestEncodedVolumeProjectGatePreservesOrderingAndTenantIsolation(t *testing.
 		{"wrong project", wrong, provider.Token(), "volume 3.0", 400, "The URL project does not match the token's project."},
 		{"double encoded project", volumePath + "/" + strings.Replace(encodedProject, "%", "%25", 1) + "/volumes/" + fixtureVolumeID, provider.Token(), "volume 3.0", 400, "The URL project does not match the token's project."},
 		{"foreign token mismatched prefix", equivalent, secondary.Token(), "volume 3.0", 400, "The URL project does not match the token's project."},
-		{"foreign volume under own encoded prefix", volumePath + "/" + encodedSecond + "/volumes/" + fixtureVolumeID, secondary.Token(), "volume 3.0", 404, "The volume could not be found."},
+		{"foreign volume under own encoded prefix", volumePath + "/" + encodedSecond + "/volumes/" + fixtureVolumeID, secondary.Token(), "volume 3.0", 404, "Volume " + fixtureVolumeID + " could not be found."},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			status, _, body := request(t, instance, http.MethodGet, test.path, "", map[string]string{

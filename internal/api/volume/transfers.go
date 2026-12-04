@@ -156,8 +156,7 @@ func (h handler) deleteTransfer(w http.ResponseWriter, r *http.Request, projectI
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to delete the transfer.")
 	default:
-		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(http.StatusAccepted)
+		writeEmptyBody(w, http.StatusAccepted)
 	}
 }
 
