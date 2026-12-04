@@ -4,16 +4,19 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"strings"
 	"unicode/utf8"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 func (h handler) updateVolume(w http.ResponseWriter, r *http.Request, projectID string) {
 	data, ok := readJSONBody(w, r, "volume")
 	if !ok {
+		return
+	}
+	if !checkRequestSchema(w, data, volumeUpdateSchema) {
 		return
 	}
 	changes, err := parseUpdateVolume(data)
@@ -51,15 +54,20 @@ func parseUpdateVolume(data []byte) (app.TextUpdate, error) {
 		if err != nil {
 			return app.TextUpdate{}, errInvalidVolumeObject
 		}
-		text.Value = strings.TrimSpace(text.Value)
-		if utf8.RuneCountInString(text.Value) > maxVolumeTextLength {
-			return app.TextUpdate{}, errors.New("volume name and description may contain up to 255 characters")
-		}
+		text.Value = pythontext.TrimSpace(text.Value)
 		switch field {
 		case "name":
 			changes.Name = text
 		case "description":
 			changes.Description = text
+		case "display_name":
+			if fields["name"] == nil {
+				changes.Name = text
+			}
+		case "display_description":
+			if fields["description"] == nil {
+				changes.Description = text
+			}
 		default:
 			return app.TextUpdate{}, errInvalidVolumeObject
 		}

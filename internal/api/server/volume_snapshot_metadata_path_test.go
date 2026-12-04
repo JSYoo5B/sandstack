@@ -127,7 +127,7 @@ func TestCinderSnapshotMetadataRoutesDecodeIDOnce(t *testing.T) {
 			if method != http.MethodGet {
 				for _, invalid := range []string{
 					`{"metadata":{"source/key":"cannot change"}}`, `{"metadata":{"keep":null}}`,
-					`{"metadata":{"keep":1}}`, `{"metadata":{"keep":"changed"},"extra":true}`,
+					`{"metadata":{"keep":1}}`,
 				} {
 					status, headers, body := request(t, instance, method, encoded, invalid, auth)
 					requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)

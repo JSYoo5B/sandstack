@@ -133,7 +133,6 @@ func TestSnapshotMetadataReplacementWire(t *testing.T) {
 		`{"metadata":{"field":{"nested":"invalid"}}}`,
 		`{"metadata":{"repeated":"one","repeated":"two"}}`,
 		`{"metadata":{},"metadata":{"role":"unexpected"}}`,
-		`{"metadata":{"role":"must-not-change"},"extra":true}`,
 		fmt.Sprintf(`{"metadata":{%q:"too long"}}`, long),
 		fmt.Sprintf(`{"metadata":{"field":%q}}`, long),
 	} {

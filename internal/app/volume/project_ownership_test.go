@@ -89,15 +89,14 @@ func TestProjectsSeeOnlyTheirOwnResources(t *testing.T) {
 func TestVolumeTypesAndZonesAreSharedByProjects(t *testing.T) {
 	service := newOwnershipFixture().service
 
-	types, err := service.ListVolumeTypesPage(nil, -1)
-	require.NoError(t, err)
+	types := service.ListVolumeTypesPage(nil, -1, 0)
 	created, err := service.CreateVolume(receiverProject, receiverUser, app.CreateRequest{
-		VolumeType: app.PerformanceVolumeTypeName, Size: 1,
+		VolumeType: app.CinderDefaultVolumeTypeName, Size: 1,
 	})
 
 	require.NoError(t, err)
 	assert.Len(t, types.Types, 2)
-	assert.Equal(t, app.PerformanceVolumeTypeName, app.VolumeTypeName(created.TypeID))
+	assert.Equal(t, app.CinderDefaultVolumeTypeName, app.VolumeTypeName(created.TypeID))
 	assert.Equal(t, []domain.AvailabilityZone{{Name: app.StandardAvailabilityZone, Available: true}},
 		service.ListAvailabilityZones())
 }

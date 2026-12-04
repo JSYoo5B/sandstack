@@ -6,17 +6,23 @@ import (
 	"errors"
 	"io"
 	"regexp"
-	"strings"
 	"unicode/utf8"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 const maxVolumeTextLength = 255
 
 var (
-	errInvalidVolumeObject = errors.New("expected one volume object with valid fields")
-	resourceUUID           = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
+	errInvalidVolumeObject      = errors.New("expected one volume object with valid fields")
+	errInvalidImageReference    = errors.New("Invalid image identifier or unable to access requested image.")
+	errVolumeRequestNotComplied = errors.New("The server could not comply with the request since it is either " +
+		"malformed or otherwise incorrect.")
+	errMultiattachRemoved = errors.New("multiattach parameter has been removed. The default behavior is to use " +
+		"multiattach enabled volume types. Contact your administrator to create a multiattach enabled volume " +
+		"type and use it to create multiattach volumes.")
+	resourceUUID = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
 )
 
 type createVolumeParams struct {
@@ -36,7 +42,7 @@ func parseCreateVolume(data []byte) (createVolumeParams, error) {
 		return createVolumeParams{}, errInvalidVolumeObject
 	}
 	envelope, err := readUniqueObject(data)
-	if err != nil || len(envelope) != 1 {
+	if err != nil {
 		return createVolumeParams{}, errInvalidVolumeObject
 	}
 	fields, err := readUniqueObject(envelope["volume"])
@@ -47,17 +53,12 @@ func parseCreateVolume(data []byte) (createVolumeParams, error) {
 	var params createVolumeParams
 	var requestedZone *string
 	var requestedSize *int
-	var imageRef, imageID, sourceVolumeID, groupID, consistencyGroupID *string
+	var imageRef, imageID, sourceVolumeID, groupID, consistencyGroupID, displayName, displayDescription *string
+	var multiattach json.RawMessage
 	for field, value := range fields {
 		var target any
 		if bytes.Equal(value, []byte("null")) {
-			if field == "name" || field == "description" || field == "size" ||
-				field == "metadata" || field == "volume_type" || field == "imageRef" ||
-				field == "image_id" || field == "source_volid" || field == "group_id" ||
-				field == "consistencygroup_id" {
-				continue
-			}
-			return createVolumeParams{}, errInvalidVolumeObject
+			continue
 		}
 		switch field {
 		case "size":
@@ -86,6 +87,13 @@ func parseCreateVolume(data []byte) (createVolumeParams, error) {
 			target = &consistencyGroupID
 		case "availability_zone":
 			target = &requestedZone
+		case "display_name":
+			target = &displayName
+		case "display_description":
+			target = &displayDescription
+		case "multiattach":
+			multiattach = value
+			continue
 		case "metadata":
 			params.metadata, err = parseMetadataValues(value, cinderMetadataKey)
 			if err != nil {
@@ -93,14 +101,17 @@ func parseCreateVolume(data []byte) (createVolumeParams, error) {
 			}
 			continue
 		default:
-			return createVolumeParams{}, errInvalidVolumeObject
+			continue
 		}
 		if err := json.Unmarshal(value, target); err != nil {
 			return createVolumeParams{}, errInvalidVolumeObject
 		}
 	}
-	if fields["snapshot_id"] != nil && !resourceUUID.MatchString(params.snapshotID) {
-		return createVolumeParams{}, errors.New("volume snapshot_id must be a UUID")
+	if fields["name"] == nil && displayName != nil {
+		params.name = *displayName
+	}
+	if fields["description"] == nil && displayDescription != nil {
+		params.description = *displayDescription
 	}
 	if consistencyGroupID != nil || groupID != nil {
 		return groupedVolumeParams(params, sourceVolumeID, consistencyGroupID, groupID)
@@ -110,14 +121,14 @@ func parseCreateVolume(data []byte) (createVolumeParams, error) {
 	}
 	if imageRef != nil {
 		if !resourceUUID.MatchString(*imageRef) {
-			return createVolumeParams{}, errors.New("volume imageRef must be an image UUID")
+			return createVolumeParams{}, errInvalidImageReference
 		}
 		params.imageID = *imageRef
 	}
+	if enabled, _ := parseCinderBoolean(multiattach); enabled {
+		return createVolumeParams{}, errMultiattachRemoved
+	}
 	if sourceVolumeID != nil {
-		if !resourceUUID.MatchString(*sourceVolumeID) {
-			return createVolumeParams{}, errors.New("volume source_volid must be a UUID")
-		}
 		params.sourceVolumeID = *sourceVolumeID
 	}
 	sourceCount := 0
@@ -131,28 +142,15 @@ func parseCreateVolume(data []byte) (createVolumeParams, error) {
 	}
 	inheritsSize := params.snapshotID != "" || params.sourceVolumeID != ""
 	if requestedSize != nil {
-		if inheritsSize && *requestedSize <= 0 {
-			return createVolumeParams{}, errors.New("volume size must be positive")
-		}
 		params.size = *requestedSize
 	} else if !inheritsSize {
-		if fields["size"] != nil {
-			return createVolumeParams{}, errInvalidVolumeObject
-		}
-		return createVolumeParams{}, errors.New("volume size is required")
-	}
-	if utf8.RuneCountInString(params.volumeType) > maxVolumeTextLength {
-		return createVolumeParams{}, errors.New("volume type may contain up to 255 characters")
+		return createVolumeParams{}, errVolumeRequestNotComplied
 	}
 	if requestedZone != nil && *requestedZone != app.StandardAvailabilityZone {
-		return createVolumeParams{}, errors.New("this endpoint supports the nova availability zone")
+		return createVolumeParams{}, errors.New("Availability zone '" + *requestedZone + "' is invalid.")
 	}
-	params.name = strings.TrimSpace(params.name)
-	params.description = strings.TrimSpace(params.description)
-	if utf8.RuneCountInString(params.name) > maxVolumeTextLength ||
-		utf8.RuneCountInString(params.description) > maxVolumeTextLength {
-		return createVolumeParams{}, errors.New("volume name and description may contain up to 255 characters")
-	}
+	params.name = pythontext.TrimSpace(params.name)
+	params.description = pythontext.TrimSpace(params.description)
 	return params, nil
 }
 

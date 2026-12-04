@@ -141,7 +141,7 @@ func (h handler) listVolumes(w http.ResponseWriter, r *http.Request, projectID s
 		return
 	}
 	if errors.Is(err, app.ErrVolumeNotFound) {
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The marker volume could not be found.")
+		writeVolumeNotFound(w, *options.marker)
 		return
 	}
 	if err != nil {

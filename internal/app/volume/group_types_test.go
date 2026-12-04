@@ -47,7 +47,7 @@ func TestValidateGroupCreateFollowsCinderLookupOrder(t *testing.T) {
 			app.VolumeTypeNotFoundError{Selector: "missing", ByName: true}},
 		{"missing volume type ID", absentGroupTypeID, []string{absentGroupTypeID},
 			app.VolumeTypeNotFoundError{Selector: absentGroupTypeID}},
-		{"missing group type ID", absentGroupTypeID, []string{"standard", performanceTypeID},
+		{"missing group type ID", absentGroupTypeID, []string{"standard", cinderDefaultTypeID},
 			app.GroupTypeNotFoundError{Selector: absentGroupTypeID}},
 	} {
 		t.Run(test.name, func(t *testing.T) {

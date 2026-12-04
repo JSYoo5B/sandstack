@@ -42,6 +42,13 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 	if !ok {
 		return
 	}
+	schema := volumeCreateSchema
+	if volumeVersion(r).AtLeast(3, 13) {
+		schema = volumeCreateV313Schema
+	}
+	if !checkRequestSchema(w, data, schema) {
+		return
+	}
 	params, err := parseCreateVolume(data)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
@@ -73,7 +80,9 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 		writeVolumeNotFound(w, params.sourceVolumeID)
 	case errors.Is(err, app.ErrSnapshotStateConflict):
 		writeFault(w, http.StatusBadRequest, "badRequest", "The source snapshot must be available.")
-	case errors.Is(err, app.ErrVolumeSourceImageUnavailable), errors.Is(err, app.ErrVolumeSourceImageSize):
+	case errors.Is(err, app.ErrVolumeSourceImageUnavailable):
+		writeFault(w, http.StatusBadRequest, "badRequest", errInvalidImageReference.Error())
+	case errors.Is(err, app.ErrVolumeSourceImageSize):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case errors.Is(err, app.ErrVolumeSourceState), errors.Is(err, app.ErrVolumeSmallerThanSource):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())

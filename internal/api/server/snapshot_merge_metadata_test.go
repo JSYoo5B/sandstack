@@ -94,7 +94,6 @@ func TestSnapshotMergeMetadataWire(t *testing.T) {
 		`{"metadata":{"keep":null}}`,
 		`{"metadata":{"keep":12}}`,
 		`{"metadata":{"keep":"one","keep":"two"}}`,
-		`{"metadata":{"keep":"must not change"},"extra":"unsupported"}`,
 		`{"metadata":null}`,
 	} {
 		status, headers, body := request(t, instance, http.MethodPost, metadata, invalid, auth)

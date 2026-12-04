@@ -32,8 +32,8 @@ func TestRetypeAcceptsAvailableAndInUseVolumesWithSnapshots(t *testing.T) {
 	require.NoError(t, service.FinishSnapshotCreation(snapshot.ID, false))
 
 	now = start.Add(time.Minute)
-	foreignErr := service.Retype("foreign", seed.ID, "performance")
-	missingErr := service.Retype(seed.ProjectID, "missing", "performance")
+	foreignErr := service.Retype("foreign", seed.ID, "__DEFAULT__")
+	missingErr := service.Retype(seed.ProjectID, "missing", "__DEFAULT__")
 	unknownTypeErr := service.Retype(seed.ProjectID, seed.ID, "missing")
 	aliasErr := service.Retype(seed.ProjectID, seed.ID, "default")
 	sameErr := service.Retype(seed.ProjectID, seed.ID, standardTypeID)
@@ -47,19 +47,19 @@ func TestRetypeAcceptsAvailableAndInUseVolumesWithSnapshots(t *testing.T) {
 	assert.ErrorIs(t, sameErr, app.ErrVolumeTypeUnchanged)
 	assert.Equal(t, seed, unchanged)
 
-	require.NoError(t, service.Retype(seed.ProjectID, seed.ID, "performance"))
+	require.NoError(t, service.Retype(seed.ProjectID, seed.ID, "__DEFAULT__"))
 	retyped, err := service.Get(seed.ProjectID, seed.ID)
 	require.NoError(t, err)
 	clone, err := service.CreateFromSnapshot(seed.ProjectID, seed.UserID, snapshot.ID, "", "", 0)
 	require.NoError(t, err)
-	sameAgainErr := service.Retype(seed.ProjectID, seed.ID, performanceTypeID)
+	sameAgainErr := service.Retype(seed.ProjectID, seed.ID, cinderDefaultTypeID)
 
 	want := seed
-	want.TypeID = performanceTypeID
+	want.TypeID = cinderDefaultTypeID
 	want.UpdatedAt = now
 	assert.Equal(t, want, retyped)
-	assert.Equal(t, "performance", app.VolumeTypeName(retyped.TypeID))
-	assert.Equal(t, performanceTypeID, clone.TypeID)
+	assert.Equal(t, "__DEFAULT__", app.VolumeTypeName(retyped.TypeID))
+	assert.Equal(t, cinderDefaultTypeID, clone.TypeID)
 	assert.ErrorIs(t, sameAgainErr, app.ErrVolumeTypeUnchanged)
 
 	require.NoError(t, service.Retype(seed.ProjectID, seed.ID, "standard"))
@@ -81,8 +81,8 @@ func TestRetypeRejectsTransitionalStates(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, service.StartExtension(seed.ProjectID, seed.ID, 2))
 
-	creatingErr := service.Retype(seed.ProjectID, creating.ID, "performance")
-	extendingErr := service.Retype(seed.ProjectID, seed.ID, "performance")
+	creatingErr := service.Retype(seed.ProjectID, creating.ID, "__DEFAULT__")
+	extendingErr := service.Retype(seed.ProjectID, seed.ID, "__DEFAULT__")
 
 	assert.ErrorIs(t, creatingErr, app.ErrVolumeStateConflict)
 	assert.ErrorIs(t, extendingErr, app.ErrVolumeStateConflict)
@@ -97,7 +97,7 @@ func TestCreateVolumeSelectsOrInheritsVolumeType(t *testing.T) {
 		return fmt.Sprintf("%08x-0000-4000-8000-000000000000", id)
 	})
 
-	byName, err := service.CreateVolume(seed.ProjectID, seed.UserID, app.CreateRequest{VolumeType: "performance", Size: 1})
+	byName, err := service.CreateVolume(seed.ProjectID, seed.UserID, app.CreateRequest{VolumeType: "__DEFAULT__", Size: 1})
 	require.NoError(t, err)
 	require.NoError(t, service.CompleteCreation(byName.ID))
 	inherited, err := service.CreateVolume(seed.ProjectID, seed.UserID, app.CreateRequest{SourceVolumeID: byName.ID})
@@ -110,8 +110,8 @@ func TestCreateVolumeSelectsOrInheritsVolumeType(t *testing.T) {
 	require.NoError(t, err)
 	_, unknownErr := service.CreateVolume(seed.ProjectID, seed.UserID, app.CreateRequest{VolumeType: "missing", Size: 1})
 
-	assert.Equal(t, performanceTypeID, byName.TypeID)
-	assert.Equal(t, performanceTypeID, inherited.TypeID)
+	assert.Equal(t, cinderDefaultTypeID, byName.TypeID)
+	assert.Equal(t, cinderDefaultTypeID, inherited.TypeID)
 	assert.Equal(t, standardTypeID, explicit.TypeID)
 	assert.Equal(t, "standard", app.VolumeTypeName(defaulted.TypeID))
 	assert.ErrorIs(t, unknownErr, app.ErrVolumeTypeNotFound)

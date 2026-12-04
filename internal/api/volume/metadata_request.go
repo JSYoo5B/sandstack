@@ -19,7 +19,7 @@ func parseMetadataRequest(data []byte, keyPattern *regexp.Regexp) (map[string]st
 		return nil, errInvalidMetadataRequest
 	}
 	envelope, err := readUniqueObject(data)
-	if err != nil || len(envelope) != 1 {
+	if err != nil {
 		return nil, errInvalidMetadataRequest
 	}
 	return parseMetadataValues(envelope["metadata"], keyPattern)

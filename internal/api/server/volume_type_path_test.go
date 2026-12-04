@@ -22,7 +22,7 @@ func TestGophercloudDiscoversEscapedVolumeTypesBeforeCreation(t *testing.T) {
 	assert.Equal(t, fixtureVolumeTypeID, defaultType.ID)
 	assert.Equal(t, "standard", defaultType.Name)
 	assert.False(t, defaultType.PublicAccess)
-	for _, id := range []string{defaultType.ID, performanceVolumeTypeID} {
+	for _, id := range []string{defaultType.ID, cinderDefaultVolumeTypeID} {
 		escaped := fmt.Sprintf("%%%02x%s", id[0], id[1:])
 		canonical, err := volumetypes.Get(ctx, clients.volume, id).Extract()
 		require.NoError(t, err)
@@ -59,9 +59,9 @@ func TestCinderVolumeTypeRouteDecodesSelectorOnce(t *testing.T) {
 		id, escaped, name, description string
 		legacy                         bool
 	}{
-		{"default", "%64efault", "standard", "Standard SandStack volume type", false},
-		{fixtureVolumeTypeID, "%33" + fixtureVolumeTypeID[1:], "standard", "Standard SandStack volume type", true},
-		{performanceVolumeTypeID, "%36" + performanceVolumeTypeID[1:], "performance", "Performance SandStack volume type", true},
+		{"default", "%64efault", "standard", "null", false},
+		{fixtureVolumeTypeID, "%33" + fixtureVolumeTypeID[1:], "standard", "null", true},
+		{cinderDefaultVolumeTypeID, "%36" + cinderDefaultVolumeTypeID[1:], "__DEFAULT__", `"Default Volume Type"`, true},
 	} {
 		t.Run(fixture.id, func(t *testing.T) {
 			status, _, canonical := request(t, instance, http.MethodGet, base+fixture.id, "", auth)
@@ -74,7 +74,7 @@ func TestCinderVolumeTypeRouteDecodesSelectorOnce(t *testing.T) {
 			if fixture.legacy {
 				legacy = `,"os-volume-type-access:is_public":true`
 			}
-			expected := fmt.Sprintf(`{"volume_type":{"id":%q,"name":%q,"description":%q,"is_public":true,"extra_specs":{}%s}}`,
+			expected := fmt.Sprintf(`{"volume_type":{"id":%q,"name":%q,"description":%s,"is_public":true,"extra_specs":{}%s}}`,
 				id, fixture.name, fixture.description, legacy)
 			assert.JSONEq(t, expected, string(canonical))
 
@@ -94,8 +94,8 @@ func TestCinderVolumeTypeRouteDecodesSelectorOnce(t *testing.T) {
 		})
 	}
 	for _, unknown := range []string{
-		"standard", "performance", "%73tandard", "%70erformance",
-		"%2564efault", "%2533" + fixtureVolumeTypeID[1:], "%2536" + performanceVolumeTypeID[1:],
+		"standard", "__DEFAULT__", "%73tandard", "%5F_DEFAULT__",
+		"%2564efault", "%2533" + fixtureVolumeTypeID[1:], "%2536" + cinderDefaultVolumeTypeID[1:],
 	} {
 		status, headers, body := request(t, instance, http.MethodGet, base+unknown, "", auth)
 		requireNovaFault(t, http.StatusNotFound, "itemNotFound", status, headers, body)

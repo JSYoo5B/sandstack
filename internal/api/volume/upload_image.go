@@ -47,7 +47,7 @@ type uploadImageBody struct {
 type uploadVolumeTypeBody struct {
 	ID          string            `json:"id"`
 	Name        string            `json:"name"`
-	Description string            `json:"description"`
+	Description *string           `json:"description"`
 	IsPublic    bool              `json:"is_public"`
 	ExtraSpecs  map[string]string `json:"extra_specs"`
 	QOSSpecsID  *string           `json:"qos_specs_id"`

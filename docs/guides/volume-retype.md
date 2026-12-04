@@ -4,13 +4,13 @@
 
 Use the project token and endpoint from the [Block Storage
 sandbox](volume.md) to move a volume between the fixture's two public
-volume types, `standard` and `performance`. Find both through
+volume types, `standard` and `__DEFAULT__`. Find both through
 [volume type discovery](volume-discovery.md#list-visible-volume-types).
 
 ## Retype a volume
 
 Use `volumes.ChangeType` in Gophercloud v2.15.0 with
-`volumes.ChangeTypeOpts{NewType: "performance"}`. It sends
+`volumes.ChangeTypeOpts{NewType: "__DEFAULT__"}`. It sends
 `POST /volumes/{volume_id}/action` with an `os-retype` object. Pass
 the type name or ID in `new_type`. The optional `migration_policy` is
 `never` or `on-demand`. The request returns `202` with an empty body.

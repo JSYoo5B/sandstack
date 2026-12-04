@@ -15,6 +15,9 @@ func (h handler) updateSnapshot(w http.ResponseWriter, r *http.Request, projectI
 	if !ok {
 		return
 	}
+	if !checkRequestSchema(w, data, snapshotUpdateSchema) {
+		return
+	}
 	changes, err := parseUpdateSnapshot(data)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
@@ -59,6 +62,14 @@ func parseUpdateSnapshot(data []byte) (app.TextUpdate, error) {
 				return app.TextUpdate{}, errInvalidSnapshotObject
 			}
 			changes.Description = text
+		case "display_name":
+			if fields["name"] == nil {
+				changes.Name = text
+			}
+		case "display_description":
+			if fields["description"] == nil {
+				changes.Description = text
+			}
 		default:
 			return app.TextUpdate{}, errInvalidSnapshotObject
 		}

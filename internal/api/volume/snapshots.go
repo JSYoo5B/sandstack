@@ -90,6 +90,9 @@ func (h handler) createSnapshot(w http.ResponseWriter, r *http.Request, projectI
 	if !ok {
 		return
 	}
+	if !checkRequestSchema(w, data, snapshotCreateSchema) {
+		return
+	}
 	params, err := parseCreateSnapshot(data)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
@@ -137,7 +140,7 @@ func (h handler) listSnapshots(detailed bool) projectHandler {
 			Marker: options.marker, Limit: options.limit, Offset: options.offset, Sort: options.sort,
 		})
 		if errors.Is(err, app.ErrSnapshotNotFound) {
-			writeFault(w, http.StatusNotFound, "itemNotFound", "The marker snapshot could not be found.")
+			writeSnapshotNotFound(w, *options.marker)
 			return
 		}
 		if err != nil {

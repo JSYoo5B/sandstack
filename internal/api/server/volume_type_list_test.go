@@ -25,10 +25,10 @@ func TestGophercloudListsCinderVolumeTypes(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "standard", byID.Name)
 	require.True(t, byID.IsPublic)
-	performance, err := volumetypes.Get(ctx, service, performanceVolumeTypeID).Extract()
+	cinderDefault, err := volumetypes.Get(ctx, service, cinderDefaultVolumeTypeID).Extract()
 	require.NoError(t, err)
-	require.Equal(t, "performance", performance.Name)
-	all := []volumetypes.VolumeType{*byID, *performance}
+	require.Equal(t, "__DEFAULT__", cinderDefault.Name)
+	all := []volumetypes.VolumeType{*byID, *cinderDefault}
 
 	list := func(opts volumetypes.ListOptsBuilder) []volumetypes.VolumeType {
 		t.Helper()
@@ -66,9 +66,9 @@ func TestGophercloudListsCinderVolumeTypes(t *testing.T) {
 		}
 	}
 	assert.Equal(t, []int{200, 200, 200, 200, 200}, typeListStatuses)
-	assert.Equal(t, []volumetypes.VolumeType{*performance},
+	assert.Equal(t, []volumetypes.VolumeType{*cinderDefault},
 		list(volumetypes.ListOpts{Limit: 1, Marker: fixtureVolumeTypeID}))
-	assert.Empty(t, list(volumetypes.ListOpts{Limit: 1, Marker: performanceVolumeTypeID}))
+	assert.Empty(t, list(volumetypes.ListOpts{Limit: 1, Marker: cinderDefaultVolumeTypeID}))
 }
 
 func TestCinderVolumeTypeListWire(t *testing.T) {
@@ -78,12 +78,12 @@ func TestCinderVolumeTypeListWire(t *testing.T) {
 	auth := map[string]string{"X-Auth-Token": provider.Token(), "OpenStack-API-Version": "volume 3.0"}
 	const standardType = `{
         "id":"` + fixtureVolumeTypeID + `","name":"standard",
-        "description":"Standard SandStack volume type","is_public":true,
+        "description":null,"is_public":true,
         "os-volume-type-access:is_public":true,"extra_specs":{}
     }`
-	const performanceType = `{
-        "id":"` + performanceVolumeTypeID + `","name":"performance",
-        "description":"Performance SandStack volume type","is_public":true,
+	const cinderDefaultType = `{
+        "id":"` + cinderDefaultVolumeTypeID + `","name":"__DEFAULT__",
+        "description":"Default Volume Type","is_public":true,
         "os-volume-type-access:is_public":true,"extra_specs":{}
     }`
 	read := func(query, wantTypes string) map[string]json.RawMessage {
@@ -119,27 +119,38 @@ func TestCinderVolumeTypeListWire(t *testing.T) {
 	first := read(query.Encode(), standardType)
 	query.Set("marker", fixtureVolumeTypeID)
 	assert.Equal(t, query, nextQuery(first))
-	second := read(query.Encode(), performanceType)
-	query.Set("marker", performanceVolumeTypeID)
+	second := read(query.Encode(), cinderDefaultType)
+	query.Set("marker", cinderDefaultVolumeTypeID)
 	assert.Equal(t, query, nextQuery(second))
 	last := read(query.Encode(), "")
 	assert.Len(t, last, 1)
-	full := read("", standardType+","+performanceType)
+	full := read("", standardType+","+cinderDefaultType)
 	assert.Len(t, full, 1)
 	empty := read("is_public=None&limit=0", "")
 	assert.Len(t, empty, 1)
 
+	offsetPage := read("offset=1&bogus=1", cinderDefaultType)
+	assert.Len(t, offsetPage, 1)
+	for query, message := range map[string]string{
+		"limit=abc": "limit param must be an integer",
+		"limit=-1":  "limit param must be positive",
+		"offset=x":  "offset must be an integer",
+	} {
+		status, _, body := request(t, instance, http.MethodGet, path+"?"+query, "", auth)
+		assert.Equal(t, http.StatusBadRequest, status, "%s: %s", query, body)
+		assert.JSONEq(t, `{"badRequest":{"code":400,"message":"`+message+`"}}`, string(body), query)
+	}
 	for _, invalid := range []string{
-		"offset=1", "limit=1&limit=2", "is_public=None&is_public=false",
+		"limit=1&limit=2", "is_public=None&is_public=false",
 		"name=a&name=b", "description=a&description=b", "marker=a&marker=b",
 	} {
 		status, headers, body := request(t, instance, http.MethodGet, path+"?"+invalid, "", auth)
 		assert.Equal(t, http.StatusBadRequest, status, "%s: %s", invalid, body)
 		requireJSON(t, headers)
 	}
-	status, _, body := request(t, instance, http.MethodGet, path+"?marker="+missingVolumeMarker, "", auth)
-	assert.Equal(t, http.StatusNotFound, status, "%s", body)
-	status, _, body = request(t, instance, http.MethodGet, volumePath+"/"+missingVolumeMarker+"/types", "", auth)
+	unknownMarker := read("marker="+missingVolumeMarker, standardType+","+cinderDefaultType)
+	assert.Len(t, unknownMarker, 1)
+	status, _, body := request(t, instance, http.MethodGet, volumePath+"/"+missingVolumeMarker+"/types", "", auth)
 	assert.Equal(t, http.StatusBadRequest, status, "%s", body)
 	status, _, body = request(t, instance, http.MethodGet, path, "", nil)
 	assert.Equal(t, http.StatusUnauthorized, status, "%s", body)

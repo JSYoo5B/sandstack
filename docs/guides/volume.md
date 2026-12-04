@@ -212,8 +212,13 @@ with `sort=created_at:asc` for creation time and ID ascending. The marker
 must identify a volume
 visible to the token's project, even when current filters exclude it.
 The page starts strictly after that volume in the selected order.
-An unknown or inaccessible marker returns `404`. The default
-and maximum page size are 1,000. A raw `limit=0` returns an empty page.
+An unknown or inaccessible marker returns `404` with Cinder's lookup text,
+`Volume <marker> could not be found.`; snapshot and backup lists use
+`Snapshot` and `Backup`. The default and maximum page size are 1,000. A raw
+`limit=0` returns an empty page. A non-integer limit returns `400`
+`limit param must be an integer`, a negative limit returns
+`limit param must be positive`, and a sort key that is not a Cinder column
+returns `Invalid input received: Invalid sort key`.
 See the [detailed volume list reference] and [Cinder pagination parameters].
 The omitted-sort default follows [Cinder default sorting].
 
@@ -269,6 +274,27 @@ returns `404` `Volume type with name <name> could not be found.`, or
 `snapshot_id` or `source_volid` returns `404` `Snapshot <id> could not be
 found.` or `Volume <id> could not be found.`. See the [Cinder volume size
 type] and [Cinder volume type resolution].
+
+Request bodies are checked against Cinder's JSON schemas before any
+lookup, and a violation returns `400` with the schema validator's message,
+such as `'volume' is a required property` or `Invalid input for
+field/attribute name. Value: 5. 5 is not of type 'string', 'null'`. This
+applies to volume create and update, volume and snapshot metadata,
+snapshot create and update, transfer create and accept, and the
+`os-set_bootable`, `os-retype`, and `os-volume_upload_image` actions.
+Through 3.44, volume create accepts unknown `volume` fields, the legacy
+`display_name` and `display_description` fields, and the top-level
+`OS-SCH-HNT:scheduler_hints` object, as Cinder does below 3.53. Snapshot
+metadata requests may carry other top-level keys. Semantic checks follow
+Cinder's controller: a name or description longer than 255 characters after
+trimming returns `Invalid input received: name has <n> characters, more
+than 255.`, a blank volume without `size` returns `The server could not
+comply with the request since it is either malformed or otherwise
+incorrect.`, a malformed or unknown `imageRef` returns `Invalid image
+identifier or unable to access requested image.`, `multiattach: true`
+returns Cinder's removal message, and another availability zone returns
+`Availability zone '<zone>' is invalid.`. See the [Cinder request schemas]
+and [Cinder validators].
 
 The create and update responses omit `os-vol-tenant-attr:tenant_id`.
 Volume detail and the detailed list add it, because Cinder's tenant
@@ -778,28 +804,34 @@ OpenStack deployment.
 The conformance harness ran the `volume-lifecycle`,
 `volume-microversion-3.13`, `volume-update-metadata`, `volume-list-filters`,
 `volume-actions`, `volume-snapshots`, `volume-transfers`,
-`volume-project-isolation`, `volume-errors`, and `volume-types-attachments`
-scenarios in `test/conformance/volume_scenarios_test.go` against a
-DevStack deployment on 2026-12-04: DevStack `42fbe375`, Cinder `e44a02ba`
-with the LVM driver (`lvmdriver-1` as the default type), no `cinder-backup`
-service, and `alt_demo` as the second project. The scenarios cover
-creation, detail and lists, extension, update, volume metadata, metadata
-and status filters with sorting and pagination, read-only, bootable,
-reserve and unreserve actions, snapshots and volumes created from them,
-transfers accepted by another project, cross-project `404`s, fault
-messages, volume types, attachments at 3.27 and 3.44, and an empty group
-list at 3.13. Backups were not run, because the deployment has no backup
-service.
+`volume-project-isolation`, `volume-errors`, `volume-types-attachments`,
+`volume-catalog`, and `volume-validation` scenarios in
+`test/conformance/volume_scenarios_test.go` against a DevStack deployment
+on 2026-12-04: DevStack `42fbe375`, Cinder `e44a02ba` with the LVM driver
+(`lvmdriver-1` as the default type with a `null` description, beside
+Cinder's `__DEFAULT__` type), no `cinder-backup` service, and `alt_demo` as
+the second project. The scenarios cover creation, detail and lists,
+extension, update, volume metadata, metadata and status filters with
+sorting and pagination, read-only, bootable, reserve and unreserve actions,
+snapshots, snapshot metadata, and volumes created from snapshots,
+transfers listed and accepted by another project, cross-project `404`s,
+fault messages, request schema and list query validation messages, list
+markers, volume types with an unknown marker, extra specs read by a member,
+limits, availability zones, resource filters, messages, group types, the
+volume summary, attachments at 3.27 and 3.44, and an empty group list at
+3.13. Backups were not run, because the deployment has no backup service.
 
-The run matched SandStack for the omitted create and update tenant
-attribute, `null` `replication_status`, the `application/json` empty
-action responses with both request ID headers, the `text/html;
-charset=UTF-8` deletions without `X-Compute-Request-Id`, and the fault
-messages above. Remaining differences are deployment values: the volume
-type names and descriptions of the fixture, bookmark links that follow
-the catalog layout, and `Vary: Accept-Encoding` that the web server adds
-to the empty `text/html` metadata deletion.
+The run matched SandStack for the built-in volume types, the omitted
+create and update tenant attribute, `null` `replication_status`, the
+`application/json` empty action responses with both request ID headers,
+the `text/html; charset=UTF-8` deletions without `X-Compute-Request-Id`,
+and the fault and validation messages above. Remaining differences are
+deployment values: the demo project's raised quotas in `/limits`, usage
+totals that count volumes the scenario did not create, and
+`Vary: Accept-Encoding` that the web server adds to the empty `200` `text/html` metadata item deletions.
 
+[Cinder request schemas]: https://github.com/openstack/cinder/tree/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/schemas
+[Cinder validators]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/validation/validators.py#L98-L238
 [Cinder volume size type]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/validation/parameter_types.py#L220-L227
 [Cinder tenant attribute extension]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/contrib/volume_tenant_attribute.py#L20-L37
 [Cinder volume entry creation]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/flows/api/create_volume.py#L548-L555

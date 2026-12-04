@@ -39,7 +39,7 @@ func TestVolumeFromSnapshotWire(t *testing.T) {
 		status int
 	}{
 		{"blank volume without size", `{"volume":{"size":null}}`, http.StatusBadRequest},
-		{"snapshot ID outside fixture scope", `{"volume":{"size":1,"snapshot_id":null}}`, http.StatusBadRequest},
+		{"null snapshot ID", `{"volume":{"size":1,"snapshot_id":null}}`, http.StatusAccepted},
 		{"missing snapshot", `{"volume":{"snapshot_id":"00000000-0000-0000-0000-000000000000"}}`, http.StatusNotFound},
 		{"explicit zero size", fmt.Sprintf(`{"volume":{"size":0,"snapshot_id":%q}}`, source.Snapshot.ID), http.StatusBadRequest},
 	} {

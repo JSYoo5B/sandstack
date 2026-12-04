@@ -77,6 +77,9 @@ func (h handler) createTransfer(w http.ResponseWriter, r *http.Request, projectI
 	if !ok {
 		return
 	}
+	if !checkRequestSchema(w, data, transferCreateSchema) {
+		return
+	}
 	volumeID, name, err := parseCreateTransfer(data)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
@@ -163,6 +166,9 @@ func (h handler) deleteTransfer(w http.ResponseWriter, r *http.Request, projectI
 func (h handler) acceptTransfer(w http.ResponseWriter, r *http.Request, projectID string) {
 	data, ok := readJSONBody(w, r, "accept")
 	if !ok {
+		return
+	}
+	if !checkRequestSchema(w, data, transferAcceptSchema) {
 		return
 	}
 	authKey, err := parseAcceptTransfer(data)

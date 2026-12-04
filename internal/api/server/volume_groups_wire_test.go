@@ -143,7 +143,7 @@ func TestVolumeGroupCreateCannotSucceedWire(t *testing.T) {
 			missingVolumeType + `"]}}`,
 			http.StatusNotFound, notFound("Volume type " + missingVolumeType + " could not be found.")},
 		{"group type ID", `{"group":{"group_type":"` + absentGroupID +
-			`","volume_types":["standard","performance"],"availability_zone":"elsewhere"}}`,
+			`","volume_types":["standard","__DEFAULT__"],"availability_zone":"elsewhere"}}`,
 			http.StatusNotFound, notFound("Group type " + absentGroupID + " could not be found.")},
 	} {
 		t.Run(test.name, func(t *testing.T) {

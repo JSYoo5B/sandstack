@@ -33,7 +33,7 @@ func TestGophercloudMutatesEncodedVolumeActionsWithoutConsumingDetailFailure(t *
 
 	require.NoError(t, volumes.SetBootable(ctx, clients.volume, encoded, volumes.BootableOpts{Bootable: false}).ExtractErr())
 	require.NoError(t, volumes.ChangeType(ctx, clients.volume, encoded,
-		volumes.ChangeTypeOpts{NewType: "performance", MigrationPolicy: volumes.MigrationPolicyNever}).ExtractErr())
+		volumes.ChangeTypeOpts{NewType: "__DEFAULT__", MigrationPolicy: volumes.MigrationPolicyNever}).ExtractErr())
 	require.NoError(t, volumes.ExtendSize(ctx, clients.volume, encoded, volumes.ExtendSizeOpts{NewSize: 2}).ExtractErr())
 	status, _, body := request(t, instance, http.MethodPut, volumeExtensionControl(id, "complete-extend"), "", admin)
 	require.Equal(t, http.StatusNoContent, status, "%s", body)
@@ -45,7 +45,7 @@ func TestGophercloudMutatesEncodedVolumeActionsWithoutConsumingDetailFailure(t *
 	assert.Equal(t, id, live[0].ID)
 	assert.Equal(t, "available", live[0].Status)
 	assert.Equal(t, 2, live[0].Size)
-	assert.Equal(t, "performance", live[0].VolumeType)
+	assert.Equal(t, "__DEFAULT__", live[0].VolumeType)
 	assert.Equal(t, "false", live[0].Bootable)
 
 	_, err = volumes.Get(ctx, clients.volume, id).Extract()
@@ -77,7 +77,7 @@ func TestVolumeActionPathsDecodeOnlyTheVolumeID(t *testing.T) {
 	}{
 		{"bootable", `{"os-set_bootable":{"bootable":false}}`, http.StatusOK},
 		{"readonly", `{"os-update_readonly_flag":{"readonly":true}}`, http.StatusAccepted},
-		{"retype", `{"os-retype":{"new_type":"performance","migration_policy":"never"}}`, http.StatusAccepted},
+		{"retype", `{"os-retype":{"new_type":"__DEFAULT__","migration_policy":"never"}}`, http.StatusAccepted},
 		{"extend", `{"os-extend":{"new_size":2}}`, http.StatusAccepted},
 		{"image metadata", `{"os-show_image_metadata":{}}`, http.StatusOK},
 		{"upload image", `{"os-volume_upload_image":{"image_name":"export%2Dimage"}}`, http.StatusAccepted},
@@ -131,9 +131,9 @@ func TestVolumeActionPathsDecodeOnlyTheVolumeID(t *testing.T) {
 	encoded := strings.Replace(id, "-", "%2D", 1)
 	path := volumePath + "/" + project + "/volumes/" + encoded + "/action"
 	status, _, body := request(t, instance, http.MethodPost, path,
-		`{"os-retype":{"new_type":"%70erformance"}}`, auth)
+		`{"os-retype":{"new_type":"%5F_DEFAULT__"}}`, auth)
 	assert.Equal(t, http.StatusNotFound, status, "%s", body)
-	assert.Contains(t, string(body), "Volume type with name %70erformance could not be found.")
+	assert.Contains(t, string(body), "Volume type with name %5F_DEFAULT__ could not be found.")
 	for _, unknown := range []string{strings.Replace(id, "-", "%252D", 1), "missing%2Dvolume"} {
 		for _, operation := range operations {
 			status, _, body := request(t, instance, http.MethodPost,

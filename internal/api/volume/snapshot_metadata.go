@@ -24,6 +24,9 @@ func changeSnapshotMetadata(
 		if !ok {
 			return
 		}
+		if !checkRequestSchema(w, data, snapshotMetadataBodySchema) {
+			return
+		}
 		values, err := parseMetadataRequest(data, snapshotMetadataKey)
 		if err != nil {
 			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())

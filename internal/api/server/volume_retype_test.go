@@ -40,12 +40,12 @@ func TestGophercloudRetypesAvailableAndAttachedVolume(t *testing.T) {
 	require.Equal(t, http.StatusNoContent, status, "%s", body)
 
 	err = volumes.ChangeType(ctx, storage, fixtureVolumeID, volumes.ChangeTypeOpts{
-		NewType: "performance", MigrationPolicy: volumes.MigrationPolicyNever,
+		NewType: "__DEFAULT__", MigrationPolicy: volumes.MigrationPolicyNever,
 	}).ExtractErr()
 	require.NoError(t, err)
 	retyped := read()
 	sameErr := volumes.ChangeType(ctx, storage, fixtureVolumeID, volumes.ChangeTypeOpts{
-		NewType: performanceVolumeTypeID,
+		NewType: cinderDefaultVolumeTypeID,
 	}).ExtractErr()
 	unknownErr := volumes.ChangeType(ctx, storage, fixtureVolumeID, volumes.ChangeTypeOpts{
 		NewType: "missing-type",
@@ -53,12 +53,12 @@ func TestGophercloudRetypesAvailableAndAttachedVolume(t *testing.T) {
 	clone, err := volumes.Create(ctx, storage, volumes.CreateOpts{SnapshotID: snapshot.ID}, nil).Extract()
 	require.NoError(t, err)
 
-	assert.Equal(t, "performance", retyped.VolumeType)
+	assert.Equal(t, "__DEFAULT__", retyped.VolumeType)
 	assert.Equal(t, "available", retyped.Status)
 	assert.False(t, retyped.UpdatedAt.Before(baseline.UpdatedAt))
 	assert.True(t, gophercloud.ResponseCodeIs(sameErr, http.StatusBadRequest), "%v", sameErr)
 	assert.True(t, gophercloud.ResponseCodeIs(unknownErr, http.StatusNotFound), "%v", unknownErr)
-	assert.Equal(t, "performance", clone.VolumeType)
+	assert.Equal(t, "__DEFAULT__", clone.VolumeType)
 
 	_, err = volumeattach.Create(ctx, compute, fixtureServerID, volumeattach.CreateOpts{
 		VolumeID: fixtureVolumeID,
@@ -98,13 +98,13 @@ func TestCinderVolumeRetypeWire(t *testing.T) {
 		return response.Volume
 	}
 	status, _, body := request(t, instance, http.MethodPost, collection,
-		`{"volume":{"size":1,"volume_type":"performance"}}`, auth)
+		`{"volume":{"size":1,"volume_type":"__DEFAULT__"}}`, auth)
 	require.Equal(t, http.StatusAccepted, status, "%s", body)
 	var created struct {
 		Volume wireVolume `json:"volume"`
 	}
 	require.NoError(t, json.Unmarshal(body, &created))
-	require.Equal(t, "performance", created.Volume.VolumeType)
+	require.Equal(t, "__DEFAULT__", created.Volume.VolumeType)
 	baseline := read(detail)
 
 	for _, tc := range []struct {
@@ -116,14 +116,14 @@ func TestCinderVolumeRetypeWire(t *testing.T) {
 		{"null action", action, `{"os-retype":null}`, http.StatusBadRequest},
 		{"missing type", action, `{"os-retype":{}}`, http.StatusBadRequest},
 		{"numeric type", action, `{"os-retype":{"new_type":1}}`, http.StatusBadRequest},
-		{"null policy", action, `{"os-retype":{"new_type":"performance","migration_policy":null}}`, http.StatusBadRequest},
-		{"unknown policy", action, `{"os-retype":{"new_type":"performance","migration_policy":"invalid"}}`, http.StatusBadRequest},
-		{"extra field", action, `{"os-retype":{"new_type":"performance","force":true}}`, http.StatusBadRequest},
+		{"null policy", action, `{"os-retype":{"new_type":"__DEFAULT__","migration_policy":null}}`, http.StatusBadRequest},
+		{"unknown policy", action, `{"os-retype":{"new_type":"__DEFAULT__","migration_policy":"invalid"}}`, http.StatusBadRequest},
+		{"extra field", action, `{"os-retype":{"new_type":"__DEFAULT__","force":true}}`, http.StatusBadRequest},
 		{"same type", action, `{"os-retype":{"new_type":"standard"}}`, http.StatusBadRequest},
 		{"creating volume", collection + "/" + created.Volume.ID + "/action", `{"os-retype":{"new_type":"standard"}}`, http.StatusBadRequest},
 		{"unknown type", action, `{"os-retype":{"new_type":"fake_vol_type"}}`, http.StatusNotFound},
 		{"default alias", action, `{"os-retype":{"new_type":"default"}}`, http.StatusNotFound},
-		{"missing volume", collection + "/" + missingVolumeMarker + "/action", `{"os-retype":{"new_type":"performance"}}`, http.StatusNotFound},
+		{"missing volume", collection + "/" + missingVolumeMarker + "/action", `{"os-retype":{"new_type":"__DEFAULT__"}}`, http.StatusNotFound},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			status, headers, body := request(t, instance, http.MethodPost, tc.path, tc.body, auth)
@@ -135,12 +135,12 @@ func TestCinderVolumeRetypeWire(t *testing.T) {
 	assert.Equal(t, baseline, read(detail))
 
 	status, _, body = request(t, instance, http.MethodPost, action,
-		`{"os-retype":{"new_type":"`+performanceVolumeTypeID+`","migration_policy":"on-demand"}}`, auth)
+		`{"os-retype":{"new_type":"`+cinderDefaultVolumeTypeID+`","migration_policy":"on-demand"}}`, auth)
 	require.Equal(t, http.StatusAccepted, status, "%s", body)
 	assert.Empty(t, body)
 	retyped := read(detail)
 
-	assert.Equal(t, "performance", retyped.VolumeType)
+	assert.Equal(t, "__DEFAULT__", retyped.VolumeType)
 	assert.Equal(t, "available", retyped.Status)
 	assert.GreaterOrEqual(t, retyped.UpdatedAt, baseline.UpdatedAt)
 

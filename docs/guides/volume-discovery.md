@@ -9,17 +9,28 @@ and availability zone before [creating a volume](volume.md#create-and-provision-
 
 Use `volumetypes.Get(ctx, client, "default").Extract()` in Gophercloud
 v2.15.0. It sends `GET /types/default` to the project endpoint and
-returns the public `standard` fixture. Pass the returned ID to
-`volumetypes.Get` for its details. The sandbox also provides a public
-`performance` type with ID `6f0c2b8e-4d1a-4e7b-9c35-2a8f1d7e5b90`. Pass
-either type's name or UUID in `volumes.CreateOpts.VolumeType` to create
-a volume of that type. The created volume reports the type name. An
-omitted type, an explicit empty string, or `null` selects `standard` for
-blank and image-backed volumes. A volume created from a snapshot or a
-source volume inherits that source's type instead. An unknown type
-selector returns `404`. See the [Cinder default type reference], [Cinder
-type inheritance], and [Gophercloud volume type lookup]. To change the
-type of an existing volume, see [Change a volume type](volume-retype.md).
+returns the public `standard` type, which SandStack configures as the
+deployment's default volume type. Pass the returned ID to
+`volumetypes.Get` for its details.
+
+The built-in types mirror a Cinder deployment with one backend:
+
+| Name | ID | Description | Role |
+| --- | --- | --- | --- |
+| `standard` | `3190e22a-9606-4cf7-b9bd-4eb5af3dc601` | `null` | Deployment type set as `default_volume_type`, like DevStack's `lvmdriver-1` |
+| `__DEFAULT__` | `6f0c2b8e-4d1a-4e7b-9c35-2a8f1d7e5b90` | `Default Volume Type` | Type that the Cinder database migration creates in every deployment |
+
+Clients that need the configured default should read `GET /types/default`
+instead of relying on a name, because the default type's name is
+deployment configuration. Pass either type's name or UUID in
+`volumes.CreateOpts.VolumeType` to create a volume of that type. The
+created volume reports the type name. An omitted type, an explicit empty
+string, or `null` selects `standard` for blank and image-backed volumes. A
+volume created from a snapshot or a source volume inherits that source's
+type instead. An unknown type selector returns `404`. See the [Cinder
+default type reference], [Cinder type inheritance], [Cinder default type
+migration], and [Gophercloud volume type lookup]. To change the type of an
+existing volume, see [Change a volume type](volume-retype.md).
 
 Both reads return `200` with a `volume_type` object containing the
 ID, name, description, public flag, and an empty `extra_specs` object.
@@ -40,7 +51,7 @@ or alias text. See the [Cinder type show controller], [Cinder type lookup],
 
 Use `volumetypes.List(client, nil).AllPages(ctx)` and
 `volumetypes.ExtractVolumeTypes` in Gophercloud v2.15.0. The
-`GET /types` response contains `standard` and then `performance` in a
+`GET /types` response contains `standard` and then `__DEFAULT__` in a
 `volume_types` array with the same fields as UUID detail. In baseline
 Cinder v3.0, project members see the types available to their project regardless of
 the `is_public` option. `name` and `description` filters have no
@@ -49,11 +60,27 @@ and [Gophercloud volume type list options].
 
 Set `Limit: 1` to exercise pagination. A full page includes a
 `volume_type_links` entry with the last type ID as the next marker. The
-first page returns `standard`, the second returns `performance`, and
-the third is empty. Use a concrete type ID as `Marker`. An unknown
-marker returns `404`. A raw `limit=0` yields an empty array. SandStack
-returns `400` for invalid limits, repeated parameters, and unsupported
-query keys. See the [Cinder collection links].
+first page returns `standard`, the second returns `__DEFAULT__`, and
+the third is empty. `offset` skips types after the marker. As in Cinder,
+a marker that is not a type ID is ignored and the list starts from the
+first type, and unknown query keys are ignored. A raw `limit=0` yields an
+empty array. A non-integer limit returns `400` with
+`limit param must be an integer`, a negative limit returns
+`limit param must be positive`, and a non-integer offset returns
+`offset must be an integer`. SandStack also returns `400` for repeated
+parameters. See the [Cinder collection links] and [Cinder type marker
+lookup].
+
+### Read volume type extra specs
+
+Use `volumetypes.ListExtraSpecs` and `volumetypes.GetExtraSpec`. Project
+members read `GET /types/{id}/extra_specs` as `{"extra_specs":{}}` for
+both types, because Cinder hides backend extra specs such as
+`volume_backend_name` from members. A key read returns `404` with
+`Volume Type {id} has no extra specs with key {key}.`. The `default` alias
+is not resolved here and returns `404`. Creating, updating, or deleting
+extra specs returns `403` with Cinder's policy message. See the [Cinder
+extra specs controller].
 
 ## Discover the storage availability zone
 
@@ -82,6 +109,9 @@ as the latest upstream commit when added. They run against SandStack
 without a reference OpenStack deployment.
 
 [Cinder default type reference]: https://docs.openstack.org/api-ref/block-storage/v3/#show-default-volume-type
+[Cinder default type migration]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/migrations/versions/921e1a36b076_initial.py#L1061-L1074
+[Cinder type marker lookup]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/api.py#L4761-L4771
+[Cinder extra specs controller]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/contrib/types_extra_specs.py
 [Cinder type show controller]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/v3/types.py#L50-L66
 [Cinder type lookup]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/volume/volume_types.py#L172-L184
 [Cinder default type lookup]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/volume/volume_types.py#L214-L240

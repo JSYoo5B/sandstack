@@ -26,6 +26,9 @@ func (h handler) changeVolumeMetadata(
 		if !ok {
 			return
 		}
+		if !checkRequestSchema(w, data, volumeMetadataSchema) {
+			return
+		}
 		values, err := parseMetadataRequest(data, cinderMetadataKey)
 		if err != nil {
 			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())

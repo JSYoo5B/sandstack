@@ -89,5 +89,33 @@
     "field": "*external_fixed_ips[1]",
     "kind": "missing-field",
     "reason": "Deployment fixture: the DevStack public network also has an IPv6 subnet, so a router gateway receives a second external fixed IP"
+  },
+  {
+    "scenario": "volume-*",
+    "exchange": "DELETE volume */metadata/*",
+    "field": "response.header.Vary",
+    "kind": "header",
+    "reason": "Web server: DevStack's Apache mod_deflate appends Accept-Encoding to Vary on 200 text/html responses; Cinder itself sets only OpenStack-API-Version"
+  },
+  {
+    "scenario": "volume-catalog",
+    "exchange": "GET volume /limits",
+    "field": "response.body.limits.absolute.maxTotal*",
+    "kind": "value",
+    "reason": "Deployment configuration: DevStack raises the demo project's Block Storage quotas above Cinder's defaults, which SandStack reports"
+  },
+  {
+    "scenario": "volume-catalog",
+    "exchange": "GET volume /limits",
+    "field": "response.body.limits.absolute.total*Used",
+    "kind": "value",
+    "reason": "Project contents: usage totals count volumes the scenario did not create, such as the SandStack fixture volume or resources other clients keep in the reference project"
+  },
+  {
+    "scenario": "volume-catalog",
+    "exchange": "GET volume /volumes/summary",
+    "field": "response.body.volume-summary.total_*",
+    "kind": "value",
+    "reason": "Project contents: the summary counts volumes the scenario did not create, such as the SandStack fixture volume or resources other clients keep in the reference project"
   }
 ]

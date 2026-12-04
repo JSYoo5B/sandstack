@@ -123,7 +123,7 @@ func (h handler) listBackups(detail bool) projectHandler {
 			Offset: options.offset, Sort: options.sort,
 		})
 		if errors.Is(err, app.ErrBackupNotFound) {
-			writeFault(w, http.StatusNotFound, "itemNotFound", "The marker backup could not be found.")
+			writeBackupNotFound(w, *options.marker)
 			return
 		}
 		if err != nil {

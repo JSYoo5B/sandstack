@@ -32,6 +32,8 @@ func parseCreateSnapshot(data []byte) (createSnapshotParams, error) {
 	}
 
 	var params createSnapshotParams
+	var displayName string
+	params.volumeID = "None"
 	for field, value := range fields {
 		var target *string
 		switch field {
@@ -39,14 +41,16 @@ func parseCreateSnapshot(data []byte) (createSnapshotParams, error) {
 			target = &params.volumeID
 		case "name":
 			target = &params.name
+		case "display_name":
+			target = &displayName
 		case "description":
 			target = &params.description
 		case "force":
-			var force *bool
-			if json.Unmarshal(value, &force) != nil || force == nil {
-				return createSnapshotParams{}, errors.New("snapshot force must be a boolean")
+			force, ok := parseCinderBoolean(value)
+			if !ok {
+				return createSnapshotParams{}, errInvalidSnapshotObject
 			}
-			params.force = *force
+			params.force = force
 			continue
 		case "metadata":
 			if bytes.Equal(value, []byte("null")) {
@@ -64,14 +68,10 @@ func parseCreateSnapshot(data []byte) (createSnapshotParams, error) {
 			return createSnapshotParams{}, errInvalidSnapshotObject
 		}
 	}
-	if !resourceUUID.MatchString(params.volumeID) {
-		return createSnapshotParams{}, errors.New("snapshot volume_id must be a UUID")
+	if fields["name"] == nil {
+		params.name = displayName
 	}
 	params.name = strings.TrimSpace(params.name)
 	params.description = strings.TrimSpace(params.description)
-	if utf8.RuneCountInString(params.name) > maxVolumeTextLength ||
-		utf8.RuneCountInString(params.description) > maxVolumeTextLength {
-		return createSnapshotParams{}, errors.New("snapshot name and description may contain up to 255 characters")
-	}
 	return params, nil
 }

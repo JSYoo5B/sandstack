@@ -14,8 +14,8 @@ import (
 )
 
 const (
-	fixtureVolumeTypeID     = "3190e22a-9606-4cf7-b9bd-4eb5af3dc601"
-	performanceVolumeTypeID = "6f0c2b8e-4d1a-4e7b-9c35-2a8f1d7e5b90"
+	fixtureVolumeTypeID       = "3190e22a-9606-4cf7-b9bd-4eb5af3dc601"
+	cinderDefaultVolumeTypeID = "6f0c2b8e-4d1a-4e7b-9c35-2a8f1d7e5b90"
 )
 
 func TestGophercloudCreatesVolumeWithDiscoveredDefaultType(t *testing.T) {
@@ -33,7 +33,7 @@ func TestGophercloudCreatesVolumeWithDiscoveredDefaultType(t *testing.T) {
 	require.Equal(t, "standard", defaultType.Name)
 	assert.True(t, defaultType.IsPublic)
 	assert.Equal(t, map[string]string{}, defaultType.ExtraSpecs)
-	assert.Equal(t, "Standard SandStack volume type", defaultType.Description)
+	assert.Empty(t, defaultType.Description)
 	assert.False(t, defaultType.PublicAccess)
 
 	byID, err := volumetypes.Get(t.Context(), service, defaultType.ID).Extract()
@@ -84,7 +84,7 @@ func TestCinderVolumeTypeDetailWire(t *testing.T) {
 			expected := map[string]any{
 				"id":          fixtureVolumeTypeID,
 				"name":        "standard",
-				"description": "Standard SandStack volume type",
+				"description": nil,
 				"is_public":   true,
 				"extra_specs": map[string]any{},
 			}

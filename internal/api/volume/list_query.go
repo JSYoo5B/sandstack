@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
+	"github.com/JSYoo5B/sandstack/internal/platform/integers"
 )
 
 const maxDetailPageLimit = 1000
@@ -66,9 +67,9 @@ func (options *detailListOptions) applyListControls(params []queryParam, resourc
 		case "marker":
 			options.marker = &value
 		case "limit":
-			limit, err := strconv.Atoi(strings.TrimSpace(value))
-			if err != nil || limit < 0 {
-				return errors.New("the " + resource + " list limit must be a nonnegative integer")
+			limit, err := parseLimitParam(value)
+			if err != nil {
+				return err
 			}
 			options.limit = min(limit, maxDetailPageLimit)
 		case "offset":
@@ -107,6 +108,10 @@ func parseListSort(value, resource string, version Version) (app.SortOrder, erro
 		}
 		return app.SortNameDescending, nil
 	}
+	key, _, _ := strings.Cut(value, ":")
+	if !slices.Contains(cinderSortColumns, strings.TrimSpace(key)) {
+		return 0, errors.New("Invalid input received: Invalid sort key")
+	}
 	if nameSortAllowed(resource, version) {
 		return 0, errors.New("the " + resource + " list supports id:asc, created_at:asc, created_at:desc, name:asc, or name:desc sorting")
 	}
@@ -130,4 +135,25 @@ func (h handler) detailListLinks(r *http.Request, query url.Values, path, nextMa
 	}
 	query.Set("marker", nextMarker)
 	return []volumeLink{{Rel: "next", Href: h.endpointURL(r, path) + "?" + query.Encode()}}
+}
+
+var cinderSortColumns = []string{
+	"id", "created_at", "updated_at", "deleted_at", "name", "display_name", "description",
+	"display_description", "size", "volume_size", "status", "availability_zone", "bootable",
+	"volume_type_id", "volume_id", "user_id", "project_id", "progress",
+}
+
+func parseLimitParam(value string) (int, error) {
+	canonical, valid := integers.Parse(value)
+	if !valid {
+		return 0, errors.New("limit param must be an integer")
+	}
+	if strings.HasPrefix(canonical, "-") {
+		return 0, errors.New("limit param must be positive")
+	}
+	limit, err := strconv.Atoi(canonical)
+	if err != nil {
+		return maxDetailPageLimit, nil
+	}
+	return limit, nil
 }

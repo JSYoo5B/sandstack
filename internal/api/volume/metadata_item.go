@@ -19,6 +19,7 @@ type metadataItemTarget struct {
 	keyPattern     *regexp.Regexp
 	strictEnvelope bool
 	conditional    bool
+	schema         jsonSchema
 	read           func(projectID, id string) (map[string]string, error)
 	merge          func(projectID, id string, values map[string]string) (map[string]string, error)
 	remove         func(projectID, id, key string) error
@@ -36,6 +37,7 @@ func volumeMetadataItems(service *app.Service) metadataItemTarget {
 		keyPattern:     cinderMetadataKey,
 		strictEnvelope: true,
 		conditional:    true,
+		schema:         volumeMetadataItemSchema,
 		read:           service.GetVolumeMetadata,
 		merge:          service.MergeVolumeMetadata,
 		remove:         service.DeleteVolumeMetadataKey,
@@ -48,6 +50,7 @@ func snapshotMetadataItems(service *app.Service) metadataItemTarget {
 		resource:   "Snapshot",
 		notFound:   app.ErrSnapshotNotFound,
 		keyPattern: snapshotMetadataKey,
+		schema:     snapshotMetadataItemSchema,
 		read: func(projectID, snapshotID string) (map[string]string, error) {
 			snapshot, err := service.GetSnapshot(projectID, snapshotID)
 			return snapshot.Metadata, err
@@ -86,6 +89,9 @@ func (t metadataItemTarget) update(w http.ResponseWriter, r *http.Request, proje
 		return
 	}
 	id, key := pathParam(r, t.param), pathParam(r, "key")
+	if !checkRequestSchema(w, data, t.schema) {
+		return
+	}
 	item, err := parseMetadataItemRequest(data, t.keyPattern, t.strictEnvelope)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())

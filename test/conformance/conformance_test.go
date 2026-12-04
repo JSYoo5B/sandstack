@@ -41,6 +41,8 @@ var scenarios = []scenario{
 	{name: "volume-project-isolation", run: volumeProjectIsolation},
 	{name: "volume-errors", run: volumeErrors},
 	{name: "volume-types-attachments", run: volumeTypesAndAttachments},
+	{name: "volume-catalog", run: volumeCatalog},
+	{name: "volume-validation", run: volumeValidation},
 	{name: "network-lifecycle", run: networkLifecycle},
 	{name: "network-updates", run: networkUpdates},
 	{name: "network-list-queries", run: networkListQueries},

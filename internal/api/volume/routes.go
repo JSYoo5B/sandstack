@@ -82,6 +82,14 @@ func (h handler) registerCatalogRoutes(router chi.Router) {
 	router.Get(projectPath+"/limits", h.withProject(h.showLimits))
 	router.Get(projectPath+"/types", h.withProject(h.listVolumeTypes))
 	router.Get(projectPath+"/types/{typeID}", h.withProject(withoutQuery(h.showVolumeType)))
+	router.Get(projectPath+"/types/{typeID}/extra_specs", h.withProject(h.listVolumeTypeExtraSpecs))
+	router.Get(projectPath+"/types/{typeID}/extra_specs/{key}", h.withProject(h.showVolumeTypeExtraSpec))
+	router.Post(projectPath+"/types/{typeID}/extra_specs",
+		h.withProject(refusePolicy("volume_extension:types_extra_specs:create")))
+	router.Put(projectPath+"/types/{typeID}/extra_specs/{key}",
+		h.withProject(refusePolicy("volume_extension:types_extra_specs:update")))
+	router.Delete(projectPath+"/types/{typeID}/extra_specs/{key}",
+		h.withProject(refusePolicy("volume_extension:types_extra_specs:delete")))
 }
 
 func (h handler) registerVolumeRoutes(router chi.Router) {

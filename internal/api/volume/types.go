@@ -11,7 +11,7 @@ import (
 type volumeTypeBody struct {
 	ID           string            `json:"id"`
 	Name         string            `json:"name"`
-	Description  string            `json:"description"`
+	Description  *string           `json:"description"`
 	IsPublic     bool              `json:"is_public"`
 	LegacyPublic *bool             `json:"os-volume-type-access:is_public,omitempty"`
 	ExtraSpecs   map[string]string `json:"extra_specs"`
@@ -44,4 +44,31 @@ func describeVolumeType(volumeType domain.VolumeType, legacyPublic bool) volumeT
 		body.LegacyPublic = &body.IsPublic
 	}
 	return body
+}
+
+func (h handler) listVolumeTypeExtraSpecs(w http.ResponseWriter, r *http.Request, _ string) {
+	if !h.requireConcreteVolumeType(w, pathParam(r, "typeID")) {
+		return
+	}
+	writeJSON(w, http.StatusOK, struct {
+		ExtraSpecs map[string]string `json:"extra_specs"`
+	}{ExtraSpecs: map[string]string{}})
+}
+
+func (h handler) showVolumeTypeExtraSpec(w http.ResponseWriter, r *http.Request, _ string) {
+	typeID := pathParam(r, "typeID")
+	if !h.requireConcreteVolumeType(w, typeID) {
+		return
+	}
+	writeFault(w, http.StatusNotFound, "itemNotFound",
+		"Volume Type "+typeID+" has no extra specs with key "+pathParam(r, "key")+".")
+}
+
+func (h handler) requireConcreteVolumeType(w http.ResponseWriter, typeID string) bool {
+	volumeType, err := h.service.GetVolumeType(typeID)
+	if err != nil || volumeType.ID != typeID {
+		writeFault(w, http.StatusNotFound, "itemNotFound", "Volume type "+typeID+" could not be found.")
+		return false
+	}
+	return true
 }

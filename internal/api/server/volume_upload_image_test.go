@@ -230,7 +230,7 @@ func TestCinderVolumeUploadImageWire(t *testing.T) {
 	assert.JSONEq(t, `{
 		"id": "`+fixtureVolumeTypeID+`",
 		"name": "standard",
-		"description": "Standard SandStack volume type",
+		"description": null,
 		"is_public": true,
 		"extra_specs": {},
 		"qos_specs_id": null,

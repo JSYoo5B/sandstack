@@ -4,10 +4,6 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"strconv"
-	"strings"
-
-	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 )
 
 type volumeTypesResponse struct {
@@ -22,35 +18,28 @@ func (h handler) listVolumeTypes(w http.ResponseWriter, r *http.Request, project
 		return
 	}
 
-	marker, limit, err := parseVolumeTypeList(query)
+	marker, limit, offset, err := parseVolumeTypeList(query)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
 	}
-	page, err := h.service.ListVolumeTypesPage(marker, limit)
-	switch {
-	case errors.Is(err, app.ErrVolumeTypeNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The volume type marker could not be found.")
-	case err != nil:
-		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to list the volume types.")
-	default:
-		response := volumeTypesResponse{
-			VolumeTypes: make([]volumeTypeBody, len(page.Types)),
-			Links:       h.detailListLinks(r, query, Path+"/"+projectID+"/types", page.NextMarker),
-		}
-		for i, volumeType := range page.Types {
-			response.VolumeTypes[i] = describeVolumeType(volumeType, true)
-		}
-		writeJSON(w, http.StatusOK, response)
+	page := h.service.ListVolumeTypesPage(marker, limit, offset)
+	response := volumeTypesResponse{
+		VolumeTypes: make([]volumeTypeBody, len(page.Types)),
+		Links:       h.detailListLinks(r, query, Path+"/"+projectID+"/types", page.NextMarker),
 	}
+	for i, volumeType := range page.Types {
+		response.VolumeTypes[i] = describeVolumeType(volumeType, true)
+	}
+	writeJSON(w, http.StatusOK, response)
 }
 
-func parseVolumeTypeList(query url.Values) (*string, int, error) {
+func parseVolumeTypeList(query url.Values) (*string, int, int, error) {
 	var marker *string
-	limit := maxDetailPageLimit
+	limit, offset := maxDetailPageLimit, 0
 	for field, values := range query {
 		if len(values) != 1 {
-			return nil, 0, errors.New("volume type list parameters accept one value each")
+			return nil, 0, 0, errors.New("volume type list parameters accept one value each")
 		}
 		switch field {
 		case "is_public", "name", "description":
@@ -58,14 +47,18 @@ func parseVolumeTypeList(query url.Values) (*string, int, error) {
 		case "marker":
 			marker = &values[0]
 		case "limit":
-			value, err := strconv.Atoi(strings.TrimSpace(values[0]))
-			if err != nil || value < 0 {
-				return nil, 0, errors.New("the volume type list limit must be a nonnegative integer")
+			value, err := parseLimitParam(values[0])
+			if err != nil {
+				return nil, 0, 0, err
 			}
 			limit = min(value, maxDetailPageLimit)
-		default:
-			return nil, 0, errors.New("the volume type list query contains an unsupported parameter")
+		case "offset":
+			value, err := parseVolumeListOffset(values[0])
+			if err != nil {
+				return nil, 0, 0, err
+			}
+			offset = value
 		}
 	}
-	return marker, limit, nil
+	return marker, limit, offset, nil
 }

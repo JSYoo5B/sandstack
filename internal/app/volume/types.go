@@ -7,27 +7,28 @@ import (
 )
 
 const (
-	// StandardVolumeTypeName is the fixture's default volume type name.
+	// StandardVolumeTypeName is the deployment type configured as the default volume type.
 	StandardVolumeTypeName = "standard"
 	standardVolumeTypeID   = "3190e22a-9606-4cf7-b9bd-4eb5af3dc601"
-	// PerformanceVolumeTypeName is the fixture's alternative volume type name.
-	PerformanceVolumeTypeName = "performance"
-	performanceVolumeTypeID   = "6f0c2b8e-4d1a-4e7b-9c35-2a8f1d7e5b90"
+	// CinderDefaultVolumeTypeName is the type that the Cinder database migration creates.
+	CinderDefaultVolumeTypeName = "__DEFAULT__"
+	cinderDefaultVolumeTypeID   = "6f0c2b8e-4d1a-4e7b-9c35-2a8f1d7e5b90"
 )
+
+var cinderDefaultVolumeTypeDescription = "Default Volume Type"
 
 var ErrVolumeTypeNotFound = errors.New("volume type not found")
 
 var fixtureVolumeTypes = []domain.VolumeType{
 	{
-		ID:          standardVolumeTypeID,
-		Name:        StandardVolumeTypeName,
-		Description: "Standard SandStack volume type",
-		Public:      true,
+		ID:     standardVolumeTypeID,
+		Name:   StandardVolumeTypeName,
+		Public: true,
 	},
 	{
-		ID:          performanceVolumeTypeID,
-		Name:        PerformanceVolumeTypeName,
-		Description: "Performance SandStack volume type",
+		ID:          cinderDefaultVolumeTypeID,
+		Name:        CinderDefaultVolumeTypeName,
+		Description: &cinderDefaultVolumeTypeDescription,
 		Public:      true,
 	},
 }
