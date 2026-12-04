@@ -115,11 +115,11 @@ deployment:
   primary and second identities' user and project IDs become
   `{primary-user}`, `{primary-project}`, `{alt-user}`, and `{alt-project}`.
   Their user and project names become `{primary-name}` and `{alt-name}`.
-- URLs under a catalog endpoint become `{service}/path`. Other URLs become
-  `{origin}/path`. Request IDs become `req-{uuid}` and timestamps keep only
-  their shape, such as `{time:0000-00-00T00:00:00Z}`. Fractional seconds
-  of any precision become `.f`, so a fraction that is present on only one
-  side remains a difference.
+- URLs are rewritten relative to each target's own catalog, as described in
+  [Endpoint layout](#endpoint-layout). Request IDs become `req-{uuid}` and
+  timestamps keep only their shape, such as `{time:0000-00-00T00:00:00Z}`.
+  Fractional seconds of any precision become `.f`, so a fraction that is
+  present on only one side remains a difference.
 - MAC and IP addresses become `{mac}`, `{ipv4}`, or `{ipv6}`. CIDRs are kept.
 - Passwords, secrets, `adminPass`, issued tokens, audit IDs, and host
   fields become placeholders. Request `X-Auth-Token` headers are never
@@ -127,8 +127,39 @@ deployment:
   everywhere.
 - Resource names contain a per-run ID that becomes `{run}`. Values that a
   scenario discovers, such as the flavor, are registered with `env.Alias`.
-- The `catalog`, `endpoints`, and `roles` arrays are sorted by type,
-  interface, or name before comparison.
+- The first `Volume()` client of a scenario asks the target for
+  `GET /types/default` without recording it. The default volume type's name
+  and ID become `{default-volume-type}` and `{default-volume-type-id}`,
+  because the name is deployment configuration, such as DevStack's
+  `lvmdriver-1`. Other volume types keep their names.
+- The `catalog`, `endpoints`, `projects`, and `roles` arrays are compared
+  as sets keyed by type, interface, or name, so an entry present on one side
+  is reported as `catalog[type=placement]` or `roles[name=reader]`.
+
+### Endpoint layout
+
+Deployments mount the same API at different URLs. DevStack serves Compute at
+`/compute/v2.1` and Networking at `/networking`, while SandStack serves
+Compute at `/compute/v2.1/{project_id}` and Networking at `/network`. The
+harness reads the public endpoints of each identity's token catalog in the
+configured region and derives three bases for every endpoint whose path
+contains a version segment such as `v2.1` or `v3`:
+
+| Base | Example on DevStack | Example on SandStack | Placeholder |
+| --- | --- | --- | --- |
+| Endpoint | `{origin}/compute/v2.1` | `{origin}/compute/v2.1/{project_id}` | `{compute}` |
+| Bookmark: endpoint without its version segment | `{origin}/compute` | `{origin}/compute/{project_id}` | `{compute-bookmark}` |
+| Root: path before the version segment | `{origin}/compute` | `{origin}/compute` | `{compute-root}` |
+
+A URL under an endpoint becomes `{service}/path`, which also covers request
+paths and catalog URLs. Otherwise a URL under a root whose next segment is a
+version, such as a version document link, becomes `{service-root}/path`. A
+URL under a bookmark base becomes `{service-bookmark}/path`. Any other URL
+becomes `{origin}/path`. A link therefore matches only when each target
+builds it from its own endpoint the same way. A bookmark that omits the
+project ID on a target whose endpoint contains it stays `{origin}/...` and is
+reported. Block Storage catalog types map to `{volume}`. The Identity entry
+is skipped because the auth URL already defines `{identity}`.
 
 Requests inside `env.Poll` form a polling group. Consecutive identical
 requests in a group collapse into the last one and are marked `polled`, so
@@ -166,10 +197,38 @@ Fix SandStack, or record the gap in its issue, when the difference is in
 emulated behavior. Keep entries narrow. Do not allow a whole exchange when
 only a field differs.
 
+Prefer normalization when a value follows from the target's own
+configuration that the harness can read, such as catalog endpoints or the
+default volume type. Use an entry when the difference is content that only
+one deployment has. The current entries cover DevStack's `placement` and
+`compute_legacy` catalog services, its `anotherrole` role, and its
+`invisible_to_admin` project. They match only `missing-field` differences,
+so a catalog entry, role, or project that SandStack adds or changes is still
+reported. A missing standard role, such as `reader`, is emulated behavior
+and has no entry.
+
+## Record a reference run
+
 Do not commit transcripts or reports from a deployment to shared fixtures.
-Record the reference release, relevant configuration, and sanitized
-observations in the issue or pull request, as the
-[verification policy](../decisions/0009-verification-policy.md) requires.
+They stay in the report directory of the person who ran them. Record each
+reference run, as the
+[verification policy](../decisions/0009-verification-policy.md) requires, in
+the pull request description, or in the commit message when the change has
+no pull request:
+
+```text
+Reference run: <date>, harness at <commit>
+Reference: DevStack <sha>, Keystone <sha>, Nova <sha>, ... (OpenStack <release>)
+Configuration: VIRT_DRIVER=fake, ML2/OVN, Cinder LVM, endpoints under path prefixes
+Scenarios: <names>
+Result: <scenario>: <N> differences (<M> allowed), ...
+Remaining: <difference> - <fixed in this change | deployment noise: reason | tracked in #issue>
+```
+
+Copy differences from `report.txt`, not from transcripts, and remove host
+names, addresses, and account-specific paths. When a guide describes
+behavior confirmed by a reference run, name the release and the relevant
+configuration in that guide, and leave run details in the pull request.
 
 ## Add a scenario
 

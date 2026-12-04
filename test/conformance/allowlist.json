@@ -1,1 +1,30 @@
-[]
+[
+  {
+    "scenario": "*",
+    "exchange": "* identity /auth/*",
+    "field": "*catalog[type=placement]",
+    "kind": "missing-field",
+    "reason": "Deployment catalog: DevStack registers Placement, which SandStack does not implement"
+  },
+  {
+    "scenario": "*",
+    "exchange": "* identity /auth/*",
+    "field": "*catalog[type=compute_legacy]",
+    "kind": "missing-field",
+    "reason": "Deployment catalog: DevStack registers the deprecated nova_legacy v2 endpoint; SandStack serves Compute v2.1 only"
+  },
+  {
+    "scenario": "*",
+    "exchange": "* identity *",
+    "field": "*[name=anotherrole]",
+    "kind": "missing-field",
+    "reason": "Deployment fixture: DevStack grants its demo users the extra anotherrole role"
+  },
+  {
+    "scenario": "*",
+    "exchange": "* identity *",
+    "field": "*[name=invisible_to_admin]",
+    "kind": "missing-field",
+    "reason": "Deployment fixture: DevStack gives its demo user a role on the invisible_to_admin project"
+  }
+]

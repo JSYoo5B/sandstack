@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/gophercloud/gophercloud/v2/openstack/identity/v3/tokens"
 )
 
 type Transcript struct {
@@ -78,7 +80,14 @@ var (
 	unorderedKeys = map[string]bool{
 		"catalog":   true,
 		"endpoints": true,
+		"projects":  true,
 		"roles":     true,
+	}
+	catalogServices = map[string]string{
+		"block-storage": "volume",
+		"volume":        "volume",
+		"volumev2":      "volume",
+		"volumev3":      "volume",
 	}
 
 	uuidPattern      = regexp.MustCompile(`[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}`)
@@ -88,10 +97,12 @@ var (
 	macPattern       = regexp.MustCompile(`^[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}$`)
 	digitPattern     = regexp.MustCompile(`\d`)
 	fractionPattern  = regexp.MustCompile(`\.\d+`)
+	versionSegment   = regexp.MustCompile(`^v\d+(\.\d+)?$`)
 )
 
 type Normalizer struct {
 	endpoints  []replacement
+	layouts    []layout
 	aliases    map[string]string
 	substrings []replacement
 	ids        map[string]string
@@ -102,6 +113,12 @@ type Normalizer struct {
 type replacement struct {
 	value       string
 	placeholder string
+}
+
+type layout struct {
+	service string
+	root    string
+	tail    string
 }
 
 func NewNormalizer() *Normalizer {
@@ -126,6 +143,66 @@ func (n *Normalizer) Endpoint(service, prefix string) {
 	sort.SliceStable(n.endpoints, func(i, j int) bool {
 		return len(n.endpoints[i].value) > len(n.endpoints[j].value)
 	})
+	n.layout(service, prefix)
+}
+
+func (n *Normalizer) layout(service, prefix string) {
+	parsed, err := url.Parse(prefix)
+	if err != nil || parsed.Host == "" {
+		return
+	}
+	segments := strings.Split(strings.Trim(parsed.Path, "/"), "/")
+	for index, segment := range segments {
+		if !versionSegment.MatchString(segment) {
+			continue
+		}
+		found := layout{
+			service: service,
+			root:    parsed.Scheme + "://" + parsed.Host + joinSegments(segments[:index]),
+			tail:    joinSegments(segments[index+1:]),
+		}
+		for _, existing := range n.layouts {
+			if existing.root == found.root && existing.tail == found.tail {
+				return
+			}
+		}
+		n.layouts = append(n.layouts, found)
+		sort.SliceStable(n.layouts, func(i, j int) bool {
+			return len(n.layouts[i].root+n.layouts[i].tail) > len(n.layouts[j].root+n.layouts[j].tail)
+		})
+		return
+	}
+}
+
+func joinSegments(segments []string) string {
+	if len(segments) == 0 {
+		return ""
+	}
+	return "/" + strings.Join(segments, "/")
+}
+
+func (n *Normalizer) Catalog(entries []tokens.CatalogEntry, availability, region string) {
+	if availability == "" {
+		availability = "public"
+	}
+	for _, entry := range entries {
+		if entry.Type == "identity" {
+			continue
+		}
+		service := entry.Type
+		if mapped, ok := catalogServices[service]; ok {
+			service = mapped
+		}
+		for _, endpoint := range entry.Endpoints {
+			if endpoint.Interface != availability {
+				continue
+			}
+			if region != "" && endpoint.Region != region && endpoint.RegionID != region {
+				continue
+			}
+			n.Endpoint(service, endpoint.URL)
+		}
+	}
 }
 
 func (n *Normalizer) Alias(value, label string) {
@@ -208,12 +285,38 @@ func (n *Normalizer) exchange(raw Raw) Exchange {
 
 func (n *Normalizer) location(parsed *url.URL) (string, string) {
 	full := parsed.Scheme + "://" + parsed.Host + parsed.Path
-	for _, endpoint := range n.endpoints {
-		if full == endpoint.value || strings.HasPrefix(full, endpoint.value+"/") {
-			return endpoint.placeholder, n.path(strings.TrimPrefix(full, endpoint.value))
-		}
+	if service, rest, ok := n.endpoint(full); ok {
+		return service, n.path(rest)
 	}
 	return "{origin}", n.path(parsed.Path)
+}
+
+func (n *Normalizer) endpoint(full string) (string, string, bool) {
+	for _, endpoint := range n.endpoints {
+		if full == endpoint.value || strings.HasPrefix(full, endpoint.value+"/") {
+			return endpoint.placeholder, strings.TrimPrefix(full, endpoint.value), true
+		}
+	}
+	return "", "", false
+}
+
+func (n *Normalizer) unversioned(full string) (string, string, bool) {
+	for _, layout := range n.layouts {
+		if full != layout.root && !strings.HasPrefix(full, layout.root+"/") {
+			continue
+		}
+		rest := strings.TrimPrefix(full, layout.root)
+		first, _, _ := strings.Cut(strings.TrimPrefix(rest, "/"), "/")
+		switch {
+		case first == "" || versionSegment.MatchString(first):
+			return layout.service + "-root", rest, true
+		case layout.tail == "":
+			return layout.service + "-bookmark", rest, true
+		case rest == layout.tail || strings.HasPrefix(rest, layout.tail+"/"):
+			return layout.service + "-bookmark", strings.TrimPrefix(rest, layout.tail), true
+		}
+	}
+	return "", "", false
 }
 
 func (n *Normalizer) path(path string) string {
@@ -450,7 +553,13 @@ func (n *Normalizer) url(value string) (string, bool) {
 	if err != nil || parsed.Host == "" {
 		return "", false
 	}
+	full := parsed.Scheme + "://" + parsed.Host + parsed.Path
 	service, path := n.location(parsed)
+	if _, _, ok := n.endpoint(full); !ok {
+		if unversioned, rest, ok := n.unversioned(full); ok {
+			service, path = unversioned, n.path(rest)
+		}
+	}
 	rewritten := "{" + strings.Trim(service, "{}") + "}" + path
 	if query := n.query(parsed.Query()); query != "" {
 		rewritten += "?" + query

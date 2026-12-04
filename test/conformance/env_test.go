@@ -29,6 +29,7 @@ type Env struct {
 	run        string
 	primary    *Session
 	alt        *Session
+	volumeType bool
 }
 
 type Session struct {
@@ -91,6 +92,9 @@ func (e *Env) session(credentials Credentials, role string) *Session {
 		e.normalizer.Alias(project.ID, role+"-project")
 		e.normalizer.Alias(user.Name, role+"-name")
 		e.normalizer.Alias(project.Name, role+"-name")
+		catalog, err := result.ExtractServiceCatalog()
+		require.NoError(e.t, err)
+		e.normalizer.Catalog(catalog.Entries, string(credentials.Endpoint.Availability), credentials.Endpoint.Region)
 	}
 	e.normalizer.Endpoint("identity", provider.IdentityEndpoint)
 	return session
@@ -213,7 +217,32 @@ func (s *Session) Network() *gophercloud.ServiceClient {
 }
 
 func (s *Session) Volume() *gophercloud.ServiceClient {
-	return s.client("volume", openstack.NewBlockStorageV3)
+	client := s.client("volume", openstack.NewBlockStorageV3)
+	s.env.aliasDefaultVolumeType(client)
+	return client
+}
+
+func (e *Env) aliasDefaultVolumeType(client *gophercloud.ServiceClient) {
+	if e.volumeType {
+		return
+	}
+	e.volumeType = true
+	var body struct {
+		VolumeType struct {
+			ID   string `json:"id"`
+			Name string `json:"name"`
+		} `json:"volume_type"`
+	}
+	var err error
+	e.Quietly(func() {
+		_, err = client.Get(e.Ctx(), client.ServiceURL("types", "default"), &body, nil)
+	})
+	if err != nil {
+		e.t.Logf("default volume type stays unaliased: %v", err)
+		return
+	}
+	e.normalizer.Alias(body.VolumeType.ID, "default-volume-type-id")
+	e.normalizer.Alias(body.VolumeType.Name, "default-volume-type")
 }
 
 func (s *Session) client(
