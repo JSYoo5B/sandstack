@@ -280,7 +280,7 @@ func (h handler) listFloatingIPs(w http.ResponseWriter, r *http.Request, project
 		Links       []pageLink       `json:"floatingips_links,omitempty"`
 	}{
 		FloatingIPs: make([]floatingIPBody, len(page.Items)),
-		Links:       h.pageLinks(r, Path+"/floatingips", query, page.NextMarker, page.PreviousMarker),
+		Links:       h.pageLinks(r, Path+"/floatingips", page.PageLinks),
 	}
 	for i, floatingIP := range page.Items {
 		response.FloatingIPs[i] = h.describeFloatingIP(floatingIP)

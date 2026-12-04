@@ -227,13 +227,11 @@ is treated as omitted, so the request returns the first or last page with
 `200`. See the [Neutron pagination reference], [Neutron subnet paging],
 and [Neutron object marker lookup].
 
-In a nonempty paged response, `subnets_links` contains an absolute `next`
-link when later matches exist and a `previous` link when earlier matches
-exist. Both preserve the page size and all filters, including repeated
-values. `next` uses the last subnet ID and omits `page_reverse`.
-`previous` uses the first subnet ID and sets `page_reverse=True`.
-Omit `limit` or use `0` for an unpaged response. Unpaged and empty
-responses omit navigation links. Repeated pagination keys and invalid
+`subnets_links` holds absolute `next` and `previous` links that preserve
+the page size and all filters, including repeated values. Link presence
+and markers follow the [network page links](network.md#page-links).
+Omit `limit` or use `0` for an unpaged response without links. Repeated
+pagination keys and invalid
 limits return `400`. Only `true`, matched without regard to letter case,
 enables reverse navigation.
 

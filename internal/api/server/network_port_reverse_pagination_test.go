@@ -66,7 +66,8 @@ func TestGophercloudFollowsPreviousAndNextPortPageLinks(t *testing.T) {
 
 	// https://docs.openstack.org/api-ref/network/v2/#pagination
 	terminal := follow(baseURL+"?"+query("3", "", "TrUE").Encode(), b, c, d)
-	require.Len(t, terminal, 1)
+	require.Len(t, terminal, 2)
+	check(terminal["next"], query("3", d, ""))
 	check(terminal["previous"], query("3", b, "True"))
 	first := follow(terminal["previous"], a)
 	require.Len(t, first, 1)
@@ -83,12 +84,15 @@ func TestGophercloudFollowsPreviousAndNextPortPageLinks(t *testing.T) {
 	require.Len(t, terminal, 1)
 	check(terminal["previous"], query("2", d, "True"))
 	assert.Equal(t, middle, follow(terminal["previous"], b, c))
-	assert.Empty(t, follow(baseURL+"?"+query("2", a, "true").Encode()))
+	empty := follow(baseURL + "?" + query("2", a, "true").Encode())
+	require.Len(t, empty, 1)
+	check(empty["next"], query("2", "", ""))
 
 	for _, nonTrue := range []string{"false", "1", "yes", "true "} {
 		forward := follow(baseURL+"?"+query("2", "", nonTrue).Encode(), a, b)
-		require.Len(t, forward, 1)
+		require.Len(t, forward, 2)
 		check(forward["next"], query("2", b, ""))
+		check(forward["previous"], query("2", a, "True"))
 	}
 	assert.Empty(t, follow(baseURL+"?"+query("0", d, "true").Encode(), a, b, c, d))
 }

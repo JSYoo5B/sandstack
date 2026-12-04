@@ -41,10 +41,14 @@ func TestSecurityGroupRulePagesUseGlobalAnchorsAndScopedSnapshots(t *testing.T) 
 
 	page := service.ListSecurityGroupRulesPage("owner", filter, app.PageOptions{Limit: 1})
 	assert.Equal(t, []app.SecurityGroupRuleDetail{first}, page.Items)
-	assert.Equal(t, first.Rule.ID, page.NextMarker)
+	assert.Equal(t, app.PageLinks{
+		Next: true, Previous: true, NextMarker: first.Rule.ID, PreviousMarker: first.Rule.ID,
+	}, page.PageLinks)
 	page = service.ListSecurityGroupRulesPage("owner", filter, app.PageOptions{Marker: first.Rule.ID, Limit: 1})
 	assert.Equal(t, []app.SecurityGroupRuleDetail{second}, page.Items)
-	assert.Empty(t, page.NextMarker)
+	assert.Equal(t, app.PageLinks{
+		Next: true, Previous: true, NextMarker: second.Rule.ID, PreviousMarker: second.Rule.ID,
+	}, page.PageLinks)
 	for _, tc := range []struct {
 		reverse bool
 		want    app.SecurityGroupRuleDetail

@@ -167,7 +167,7 @@ func (h handler) listSubnets(w http.ResponseWriter, r *http.Request, projectID s
 		Links   []pageLink   `json:"subnets_links,omitempty"`
 	}{
 		Subnets: make([]subnetBody, len(page.Items)),
-		Links:   h.pageLinks(r, Path+"/subnets", query, page.NextMarker, page.PreviousMarker),
+		Links:   h.pageLinks(r, Path+"/subnets", page.PageLinks),
 	}
 	for i, subnet := range page.Items {
 		response.Subnets[i] = describeSubnet(subnet)

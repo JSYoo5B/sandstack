@@ -113,12 +113,9 @@ limits return `400`. Only `true`, matched without regard to letter case,
 enables reverse navigation. See the [Neutron pagination reference] and
 [Neutron router marker lookup].
 
-For a nonempty page, `routers_links` contains an absolute `next` link if
-later matches exist and an absolute `previous` link if earlier matches
-exist. Both links preserve the current filters, repeated filter values,
-and the page size. `next` uses the last router ID as the marker and omits
-`page_reverse`. `previous` uses the first router ID and sets
-`page_reverse=True`. Empty and unpaged responses omit navigation links.
+`routers_links` holds absolute `next` and `previous` links that preserve
+the current filters, repeated filter values, and the page size. Link
+presence and markers follow the [network page links](network.md#page-links).
 
 In Gophercloud v2.15.0, set `Limit` and optionally `Marker` in
 `routers.ListOpts`. The pager from `routers.List` follows `next` links

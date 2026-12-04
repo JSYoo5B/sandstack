@@ -340,8 +340,9 @@ func TestFloatingIPWire(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(body, &page))
 	assert.Len(t, page.FloatingIPs, 1)
-	require.Len(t, page.Links, 1)
+	require.Len(t, page.Links, 2)
 	assert.Equal(t, "next", page.Links[0].Rel)
+	assert.Equal(t, "previous", page.Links[1].Rel)
 	next, err := url.Parse(page.Links[0].Href)
 	require.NoError(t, err)
 	assert.Equal(t, "1", next.Query().Get("limit"))

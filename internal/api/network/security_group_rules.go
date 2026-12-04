@@ -96,7 +96,7 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 		Links []pageLink              `json:"security_group_rules_links,omitempty"`
 	}{
 		Rules: items,
-		Links: h.pageLinks(r, Path+"/security-group-rules", query, page.NextMarker, page.PreviousMarker),
+		Links: h.pageLinks(r, Path+"/security-group-rules", page.PageLinks),
 	})
 }
 

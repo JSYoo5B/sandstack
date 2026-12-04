@@ -44,11 +44,9 @@ func TestSecurityGroupNamePagesUseAscendingIDTiesAndCurrentMarkerNames(t *testin
 				page := service.ListSecurityGroupsPage("owner", filter, options)
 				require.Len(t, page.Items, 1)
 				assert.Equal(t, group, page.Items[0])
-				if i < len(tc.want)-1 {
-					assert.Equal(t, group.ID, page.NextMarker)
-				} else {
-					assert.Empty(t, page.NextMarker)
-				}
+				assert.Equal(t, app.PageLinks{
+					Next: true, Previous: true, NextMarker: group.ID, PreviousMarker: group.ID,
+				}, page.PageLinks)
 				if i > 0 {
 					options.Marker = group.ID
 					options.Reverse = true

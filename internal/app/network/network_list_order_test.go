@@ -57,11 +57,9 @@ func TestNetworkNamePagesKeepAscendingIDTiesInBothDirections(t *testing.T) {
 				require.NoError(t, err)
 				require.Len(t, page.Items, 1)
 				assert.Equal(t, id, page.Items[0].ID)
-				if i < len(tc.want)-1 {
-					assert.Equal(t, id, page.NextMarker)
-				} else {
-					assert.Empty(t, page.NextMarker)
-				}
+				assert.Equal(t, app.PageLinks{
+					Next: true, Previous: true, NextMarker: id, PreviousMarker: id,
+				}, page.PageLinks)
 				if i > 0 {
 					previous, err := service.ListNetworksPage("owner", app.ListFilter{}, app.NetworkPageOptions{
 						PageOptions: app.PageOptions{Marker: id, Limit: 1, Reverse: true}, Order: tc.order,

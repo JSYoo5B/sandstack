@@ -136,9 +136,14 @@ func TestNeutronPortSecurityGroupFiltersPreserveLiteralQueriesAndPagination(t *t
 	}
 	checkLink := func(links []portPageLink, rel, marker string) url.Values {
 		t.Helper()
-		require.Len(t, links, 1)
-		assert.Equal(t, rel, links[0].Rel)
-		parsed, err := url.Parse(links[0].Href)
+		require.Len(t, links, 2)
+		assert.Equal(t, "next", links[0].Rel)
+		assert.Equal(t, "previous", links[1].Rel)
+		href := links[0].Href
+		if rel == "previous" {
+			href = links[1].Href
+		}
+		parsed, err := url.Parse(href)
 		require.NoError(t, err)
 		assert.Equal(t, f.instance.URL+portsPath, parsed.Scheme+"://"+parsed.Host+parsed.Path)
 		expected, err := url.ParseQuery(query.Encode())

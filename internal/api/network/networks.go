@@ -140,7 +140,7 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 		Links    []pageLink    `json:"networks_links,omitempty"`
 	}{
 		Networks: make([]networkBody, len(page.Items)),
-		Links:    h.pageLinks(r, Path+"/networks", query, page.NextMarker, page.PreviousMarker),
+		Links:    h.pageLinks(r, Path+"/networks", page.PageLinks),
 	}
 	for i, network := range page.Items {
 		response.Networks[i] = h.describeNetwork(network, projectID)

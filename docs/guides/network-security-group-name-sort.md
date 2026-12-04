@@ -19,8 +19,8 @@ Positive-limit markers use current name and ID tuples independently of
 other list filters. Missing or invisible markers are ignored, preserving
 [security-group pagination](network-security-group-pagination.md).
 Reverse windows preserve the requested presentation order. Page links
-retain the original filters, sorting and repeated query values, and are
-included when matching rows actually remain. Zero or omitted limits
+retain the original filters, sorting and repeated query values, and
+follow the [network page links](network.md#page-links). Zero or omitted limits
 remain unpaginated and ignore markers and reverse navigation.
 
 The default group is initialized as before. This scenario changes no

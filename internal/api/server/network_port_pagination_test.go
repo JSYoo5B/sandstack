@@ -89,6 +89,9 @@ func TestPortForwardPaginationWire(t *testing.T) {
 		expected, err := url.ParseQuery(query.Encode())
 		require.NoError(t, err)
 		expected.Set("marker", marker)
+		if marker == "" {
+			expected.Del("marker")
+		}
 		if rel == "previous" {
 			expected.Set("page_reverse", "True")
 		}
@@ -97,7 +100,7 @@ func TestPortForwardPaginationWire(t *testing.T) {
 	}
 
 	// https://docs.openstack.org/api-ref/network/v2/#pagination
-	// https://github.com/openstack/neutron/blob/master/neutron/api/api_common.py
+	// https://github.com/openstack/neutron/blob/d1f42cc3c03afe83c7b58c7630abb2a3af1c682a/neutron/api/api_common.py#L262-L276
 	links := read(query.Encode(), fixture[2].ID, fixture[3].ID)
 	require.Len(t, links, 2)
 	checkLink(links, "previous", fixture[2].ID)
@@ -108,17 +111,20 @@ func TestPortForwardPaginationWire(t *testing.T) {
 
 	query.Del("marker")
 	links = read(query.Encode(), fixture[0].ID, fixture[2].ID)
-	require.Len(t, links, 1)
+	require.Len(t, links, 2, "a full first page also links to the previous page")
+	checkLink(links, "previous", fixture[0].ID)
 	next = checkLink(links, "next", fixture[2].ID)
 	links = read(next.RawQuery, fixture[3].ID, fixture[4].ID)
-	require.Len(t, links, 1, "a full terminal page has a previous link only")
+	require.Len(t, links, 2, "a full terminal page also links to the next page")
 	checkLink(links, "previous", fixture[3].ID)
+	next = checkLink(links, "next", fixture[4].ID)
+	links = read(next.RawQuery)
+	require.Len(t, links, 1, "an empty forward page links back without a marker")
+	checkLink(links, "previous", "")
 	query.Set("marker", "")
 	links = read(query.Encode(), fixture[0].ID, fixture[2].ID)
-	require.Len(t, links, 1)
+	require.Len(t, links, 2)
 	checkLink(links, "next", fixture[2].ID)
-	query.Set("marker", fixture[4].ID)
-	assert.Empty(t, read(query.Encode()), "a marker at the end produces an empty page")
 
 	const missing = "00000000-0000-0000-0000-000000000000"
 	for _, marker := range []string{missing, "invalid + id"} {

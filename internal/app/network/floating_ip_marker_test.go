@@ -56,8 +56,7 @@ func TestFloatingIPPagesIgnoreMissingAndPrivateMarkersWithoutConsumingDetailFaul
 		})
 		require.NoError(t, err)
 		assert.Equal(t, []domain.FloatingIP{owned[0], owned[2]}, page.Items)
-		assert.Empty(t, page.NextMarker)
-		assert.Empty(t, page.PreviousMarker)
+		assert.Zero(t, page.PageLinks)
 	}
 	require.NoError(t, f.service.DeleteFloatingIP(projectID, owned[1].ID))
 	page, err := f.service.ListFloatingIPsPage(projectID, filter, app.FloatingIPPageOptions{

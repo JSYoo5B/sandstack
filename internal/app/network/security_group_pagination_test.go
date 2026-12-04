@@ -38,11 +38,9 @@ func TestSecurityGroupPagesPreserveDefaultScopeAndDetachedRules(t *testing.T) {
 		})
 		require.Len(t, page.Items, 1)
 		assert.Equal(t, group, page.Items[0])
-		if i < len(baseline)-1 {
-			assert.Equal(t, group.ID, page.NextMarker)
-		} else {
-			assert.Empty(t, page.NextMarker)
-		}
+		assert.Equal(t, app.PageLinks{
+			Next: true, Previous: true, NextMarker: group.ID, PreviousMarker: group.ID,
+		}, page.PageLinks)
 		if i > 0 {
 			previous := service.ListSecurityGroupsPage("owner", app.SecurityGroupFilter{}, app.SecurityGroupPageOptions{
 				PageOptions: app.PageOptions{Marker: group.ID, Limit: 1, Reverse: true},
@@ -68,8 +66,7 @@ func TestSecurityGroupPagesPreserveDefaultScopeAndDetachedRules(t *testing.T) {
 		PageOptions: app.PageOptions{Marker: "missing", Reverse: true},
 	})
 	assert.Equal(t, []domain.SecurityGroup{first, second}, unpaged.Items)
-	assert.Empty(t, unpaged.NextMarker)
-	assert.Empty(t, unpaged.PreviousMarker)
+	assert.Zero(t, unpaged.PageLinks)
 	require.Len(t, unpaged.Items, 2)
 	require.Len(t, unpaged.Items[0].Rules, 2)
 	unpaged.Items[0].Rules[0].Description = "caller mutation"

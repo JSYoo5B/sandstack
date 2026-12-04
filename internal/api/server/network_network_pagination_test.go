@@ -98,6 +98,9 @@ func TestNetworkPaginationWire(t *testing.T) {
 		expected, err := url.ParseQuery(query.Encode())
 		require.NoError(t, err)
 		expected.Set("marker", marker)
+		if marker == "" {
+			expected.Del("marker")
+		}
 		if previous {
 			expected.Set("page_reverse", "True")
 		} else {
@@ -110,10 +113,12 @@ func TestNetworkPaginationWire(t *testing.T) {
 
 	// https://docs.openstack.org/api-ref/network/v2/#pagination
 	terminal := read(query.Encode(), c, d)
-	require.Len(t, terminal, 1)
+	require.Len(t, terminal, 2)
+	check(terminal["next"], d, false)
 	previous := check(terminal["previous"], c, true)
 	first := read(previous.RawQuery, a, b)
-	require.Len(t, first, 1)
+	require.Len(t, first, 2)
+	check(first["previous"], a, true)
 	next := check(first["next"], b, false)
 	assert.Equal(t, terminal, read(next.RawQuery, c, d))
 	query.Set("marker", fixture[1].ID)
@@ -121,7 +126,9 @@ func TestNetworkPaginationWire(t *testing.T) {
 	require.Len(t, reverse, 1)
 	check(reverse["next"], a, false)
 	query.Set("marker", a)
-	assert.Empty(t, read(query.Encode()))
+	empty := read(query.Encode())
+	require.Len(t, empty, 1)
+	check(empty["next"], "", false)
 	query.Set("marker", missingNetworkMarker)
 	query.Set("limit", "0")
 	assert.Empty(t, read(query.Encode(), a, b, c, d))

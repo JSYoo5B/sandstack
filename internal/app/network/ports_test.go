@@ -122,8 +122,9 @@ func TestPortSubnetSelectionAndProjectScope(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Equal(t, []domain.Port{withIP}, page.Items)
-	assert.Empty(t, page.NextMarker)
-	assert.Empty(t, page.PreviousMarker)
+	assert.Equal(t, app.PageLinks{
+		Next: true, Previous: true, NextMarker: withIP.ID, PreviousMarker: withIP.ID,
+	}, page.PageLinks)
 
 	service.Reset()
 	assert.Empty(t, service.ListPorts(seed.ProjectID, app.PortListFilter{}))

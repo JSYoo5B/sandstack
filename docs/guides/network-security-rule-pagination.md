@@ -23,10 +23,8 @@ wrapper. Sorting remains unsupported in this scenario. Empty lists return
 `{"security_group_rules":[]}`.
 
 Next and previous links are absolute and retain the original filters and
-repeated query values. They appear when matching rows remain in those
-directions. Empty and unpaginated responses omit the links field. This is
-SandStack's existing actual-remaining-matches subset; native helpers may
-emit a successor for a final full page.
+repeated query values. Link presence and markers follow the [network page
+links](network.md#page-links). Unpaginated responses omit the links field.
 
 Standalone paged rules retain `belongs_to_default_sg`: true for membership
 in the default group, false for a custom group. Inline group rules retain

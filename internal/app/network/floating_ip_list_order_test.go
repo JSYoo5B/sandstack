@@ -43,11 +43,9 @@ func TestFloatingIPAddressPagesUseTextOrderAndKeepAssociationFaultIndependent(t 
 				page, err := f.service.ListFloatingIPsPage(projectID, app.FloatingIPListFilter{}, options)
 				require.NoError(t, err)
 				assert.Equal(t, []domain.FloatingIP{want}, page.Items)
-				if i < len(tc.want)-1 {
-					assert.Equal(t, want.ID, page.NextMarker)
-				} else {
-					assert.Empty(t, page.NextMarker)
-				}
+				assert.Equal(t, app.PageLinks{
+					Next: true, Previous: true, NextMarker: want.ID, PreviousMarker: want.ID,
+				}, page.PageLinks)
 				if i > 0 {
 					options.Marker = want.ID
 					options.Reverse = true

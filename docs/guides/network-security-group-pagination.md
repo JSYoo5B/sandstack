@@ -22,12 +22,10 @@ and repeated reverse flags return `400 BadRequest` in the `NeutronError`
 wrapper. Name sorting is available through the separately documented name-sorting
 options.
 
-Nonempty pages include absolute next and previous links when matches
-remain in those directions. The links retain filters and repeated query
-values. Empty and unpaginated responses omit `security_groups_links`.
-This preserves SandStack's existing pagination subset: link presence is
-based on actual remaining matches, rather than native helper behavior
-that can emit a successor for a final full page.
+`security_groups_links` holds absolute next and previous links that
+retain filters and repeated query values. Link presence and markers follow
+the [network page links](network.md#page-links), so a final full page
+also links to an empty successor. Unpaginated responses omit the links.
 
 Listing ensures the project's default group exists before selecting a
 page. Repeated paged lists retain the same default group and rules.

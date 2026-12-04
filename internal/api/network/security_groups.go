@@ -103,7 +103,7 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 		Links  []pageLink          `json:"security_groups_links,omitempty"`
 	}{
 		Groups: items,
-		Links:  h.pageLinks(r, Path+"/security-groups", query, page.NextMarker, page.PreviousMarker),
+		Links:  h.pageLinks(r, Path+"/security-groups", page.PageLinks),
 	})
 }
 

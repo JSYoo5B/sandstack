@@ -282,14 +282,11 @@ or omit the marker to read the last page. Both directions return ports
 in the same sort order. SandStack accepts `true` in any letter case and
 treats other values as false. Repeating `page_reverse` returns `400`.
 
-For a nonempty paged result, `ports_links` contains a `next` link if later
-matches exist and a `previous` link if earlier matches exist. Both links
-are absolute and preserve page size, sort settings, and filters,
-including repeated values. The `next` link uses the last returned port
-ID as its marker and omits `page_reverse`. The `previous` link uses the
-first returned port ID as its marker and sets `page_reverse=True`.
-Empty and unpaged results omit navigation links. See the [Neutron page
-links].
+`ports_links` holds absolute `next` and `previous` links that preserve
+page size, sort settings, and filters, including repeated values. Link
+presence and markers follow the [network page links](network.md#page-links):
+a full page links both ways, and a short page links only against its
+direction. See the [Neutron page links].
 
 With Gophercloud v2.15.0, set `Limit` and optionally `Marker` in
 `ports.ListOpts` for forward pagination. The pager from `ports.List`

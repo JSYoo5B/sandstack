@@ -46,11 +46,9 @@ func TestRouterNameSortingPreservesIDTiesAndScopedMarkerValidation(t *testing.T)
 				require.NoError(t, err)
 				require.Len(t, page.Items, 1)
 				assert.Equal(t, want, page.Items[0])
-				if i < len(tc.want)-1 {
-					assert.Equal(t, want.ID, page.NextMarker)
-				} else {
-					assert.Empty(t, page.NextMarker)
-				}
+				assert.Equal(t, app.PageLinks{
+					Next: true, Previous: true, NextMarker: want.ID, PreviousMarker: want.ID,
+				}, page.PageLinks)
 				if i > 0 {
 					options.Marker = want.ID
 					options.Reverse = true

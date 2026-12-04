@@ -164,7 +164,7 @@ func (h handler) listRouters(w http.ResponseWriter, r *http.Request, projectID s
 		Links   []pageLink   `json:"routers_links,omitempty"`
 	}{
 		Routers: make([]routerBody, len(page.Items)),
-		Links:   h.pageLinks(r, Path+"/routers", query, page.NextMarker, page.PreviousMarker),
+		Links:   h.pageLinks(r, Path+"/routers", page.PageLinks),
 	}
 	for i, router := range page.Items {
 		response.Routers[i] = h.describeRouter(router)

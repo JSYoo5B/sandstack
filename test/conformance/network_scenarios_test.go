@@ -2,8 +2,10 @@ package conformance
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"testing"
 
 	"github.com/gophercloud/gophercloud/v2"
@@ -200,6 +202,60 @@ func networkListQueries(t *testing.T, env *Env) {
 	require.NoError(t, err)
 
 	assert.Equal(t, []string{first.ID, second.ID}, paged)
+
+	query := url.Values{
+		"network_id": {network.ID}, "description": {first.Description},
+		"sort_key": {"name"}, "sort_dir": {"asc"}, "limit": {"1"}, "page_reverse": {"True"},
+	}
+	ids, links := listNetworkPage(t, env, client, client.ServiceURL("ports")+"?"+query.Encode(), "ports")
+	assert.Equal(t, []string{second.ID}, ids)
+	require.Contains(t, links, "previous")
+	ids, links = listNetworkPage(t, env, client, links["previous"], "ports")
+	assert.Equal(t, []string{first.ID}, ids)
+	require.Contains(t, links, "previous")
+	ids, links = listNetworkPage(t, env, client, links["previous"], "ports")
+	assert.Empty(t, ids)
+	require.Contains(t, links, "next")
+	ids, _ = listNetworkPage(t, env, client, links["next"], "ports")
+	assert.Equal(t, []string{first.ID}, ids)
+
+	for _, tc := range []struct{ collection, filter, want string }{
+		{"networks", "id=" + url.QueryEscape(network.ID), network.ID},
+		{"subnets", "network_id=" + url.QueryEscape(network.ID), subnet.ID},
+	} {
+		ids, links = listNetworkPage(t, env, client, client.ServiceURL(tc.collection)+"?"+tc.filter+"&limit=1",
+			tc.collection)
+		assert.Equal(t, []string{tc.want}, ids)
+		require.Contains(t, links, "next")
+		ids, _ = listNetworkPage(t, env, client, links["next"], tc.collection)
+		assert.Empty(t, ids)
+	}
+}
+
+func listNetworkPage(
+	t *testing.T, env *Env, client *gophercloud.ServiceClient, href, collection string,
+) ([]string, map[string]string) {
+	t.Helper()
+	var body map[string]json.RawMessage
+	_, err := client.Get(env.Ctx(), href, &body, nil)
+	require.NoError(t, err)
+	var items []struct {
+		ID string `json:"id"`
+	}
+	require.NoError(t, json.Unmarshal(body[collection], &items))
+	ids := make([]string, len(items))
+	for i, item := range items {
+		ids[i] = item.ID
+	}
+	var links []gophercloud.Link
+	if raw, ok := body[collection+"_links"]; ok {
+		require.NoError(t, json.Unmarshal(raw, &links))
+	}
+	byRel := make(map[string]string, len(links))
+	for _, link := range links {
+		byRel[link.Rel] = link.Href
+	}
+	return ids, byRel
 }
 
 func networkSecurityGroups(t *testing.T, env *Env) {

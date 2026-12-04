@@ -79,8 +79,9 @@ func TestPortNameOrderWire(t *testing.T) {
 		"name": {fixture[0].Name, fixture[2].Name}, "admin_state_up": {"true"},
 	}
 	links := read(query.Encode(), fixture[0].ID)
-	require.Len(t, links, 1)
+	require.Len(t, links, 2)
 	assert.Equal(t, "next", links[0].Rel)
+	assert.Equal(t, "previous", links[1].Rel)
 	next, err := url.Parse(links[0].Href)
 	require.NoError(t, err)
 	assert.Equal(t, instance.URL+portsPath, next.Scheme+"://"+next.Host+next.Path)
@@ -88,7 +89,7 @@ func TestPortNameOrderWire(t *testing.T) {
 	assert.Equal(t, query, next.Query())
 	links = read(next.RawQuery, fixture[3].ID)
 	require.Len(t, links, 2)
-	assert.ElementsMatch(t, []string{"previous", "next"}, []string{links[0].Rel, links[1].Rel})
+	assert.Equal(t, []string{"next", "previous"}, []string{links[0].Rel, links[1].Rel})
 
 	for _, invalid := range []string{
 		"sort_key=name", "sort_dir=asc", "sort_key=name&sort_dir=",

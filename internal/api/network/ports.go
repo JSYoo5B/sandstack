@@ -218,7 +218,7 @@ func (h handler) listPorts(w http.ResponseWriter, r *http.Request, projectID str
 		Links []pageLink `json:"ports_links,omitempty"`
 	}{
 		Ports: make([]portBody, len(page.Items)),
-		Links: h.pageLinks(r, Path+"/ports", query, page.NextMarker, page.PreviousMarker),
+		Links: h.pageLinks(r, Path+"/ports", page.PageLinks),
 	}
 	for i, port := range page.Items {
 		response.Ports[i] = describePort(port)

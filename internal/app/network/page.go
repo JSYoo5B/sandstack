@@ -9,7 +9,13 @@ type PageOptions struct {
 }
 
 type Page[T any] struct {
-	Items          []T
+	Items []T
+	PageLinks
+}
+
+type PageLinks struct {
+	Next           bool
+	Previous       bool
 	NextMarker     string
 	PreviousMarker string
 }
@@ -44,13 +50,12 @@ func paginate[T any](
 		end = start + min(options.Limit, end-start)
 	}
 	page := Page[T]{Items: items[start:end]}
+	full := len(page.Items) >= options.Limit
+	page.Next = full || options.Reverse
+	page.Previous = full || !options.Reverse
 	if start < end {
-		if end < len(items) {
-			page.NextMarker = id(items[end-1])
-		}
-		if start > 0 {
-			page.PreviousMarker = id(items[start])
-		}
+		page.NextMarker = id(items[end-1])
+		page.PreviousMarker = id(items[start])
 	}
 	return page
 }

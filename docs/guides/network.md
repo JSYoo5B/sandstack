@@ -262,9 +262,25 @@ Follow the `previous` URL with an authenticated HTTP GET to read the
 preceding page. It uses the first network ID on the current page as the
 marker and sets `page_reverse=True`. With a positive limit and no marker,
 `page_reverse=True` starts at the last page. Reverse requests preserve the requested presentation
-order, including name sorting. Both links retain the filters and page
-size. SandStack includes each link when matching networks remain in that
-direction. See the [Neutron pagination reference].
+order, including name sorting. See the [Neutron pagination reference].
+
+### Page links
+
+Every paginated Neutron list in SandStack (networks, subnets, ports,
+routers, floating IPs, security groups, and security group rules) builds
+its `<collection>_links` with the rules of the [Neutron link helper]:
+
+- A page that holds `limit` items links both `next` and `previous`, even
+  when no further matches exist. Following the `next` link of the last
+  full page returns an empty page.
+- A shorter forward page links only `previous`. A shorter reverse page
+  links only `next`.
+- Each link repeats the request's query parameters in their original
+  order, including repeated values, without `marker` and `page_reverse`.
+  It then appends `marker`: the last returned ID for `next` and the first
+  returned ID for `previous`. An empty page has no marker to append.
+  `previous` finally appends `page_reverse=True`.
+- A response without a positive `limit` omits the links field.
 
 ## Resource guides
 
@@ -440,13 +456,18 @@ after an association.
 Remaining differences are deployment values: the database-assigned
 `standard_attr_id` integers and the IPv6 subnet DevStack adds to its
 public network, both allow-listed, and DevStack's OVN metadata port, which
-the scenarios exclude by filtering ports on description. Neutron also
-links a `previous` page on every forward page and a `next` page on every
-full page, while SandStack links only toward remaining items, so
-`network-list-queries` still reports that pagination difference.
+the scenarios exclude by filtering ports on description.
+
+In the forward port pages of `network-list-queries`, DevStack linked
+`previous` from the first page, linked `next` from the last full page to
+an empty page, and linked that empty page back with `page_reverse=True`
+and no marker. The [page links](#page-links) follow these observations and
+the Neutron source. The scenario now also pages ports in reverse and pages
+networks and subnets. Those added steps have run only against SandStack so
+far, because the reference deployment was unreachable.
 
 The raw HTTP regressions are `go test ./internal/api/server -run
-'TestNeutron(NetworkReports|NetworkAdministrativelyDown|RevisionNumbers|SubnetAndPort|RouterReports|SecurityGroupEmbeds|ErrorsUse)|TestNetworkDiscoveryWire|TestFloatingIPWire|TestNeutronAvailabilityZoneWire' -count=1`.
+'TestNeutron(NetworkReports|NetworkAdministrativelyDown|RevisionNumbers|SubnetAndPort|RouterReports|SecurityGroupEmbeds|ErrorsUse)|TestNetworkDiscoveryWire|TestFloatingIPWire|TestNeutronAvailabilityZoneWire|TestNeutronListsLinkFullPagesBothWaysInRequestOrder' -count=1`.
 
 ### Unit and HTTP checks
 
@@ -545,6 +566,7 @@ OpenStack deployment.
 [Neutron delete reference]: https://docs.openstack.org/api-ref/network/v2/#delete-network
 [Gophercloud network options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/networks/requests.go#L119-L143
 [Neutron pagination reference]: https://docs.openstack.org/api-ref/network/v2/#pagination
+[Neutron link helper]: https://github.com/openstack/neutron/blob/d1f42cc3c03afe83c7b58c7630abb2a3af1c682a/neutron/api/api_common.py#L126-L145
 [Neutron network pagination]: https://github.com/openstack/neutron/blob/master/neutron/db/db_base_plugin_v2.py#L590-L603
 [Neutron network marker lookup]: https://github.com/openstack/neutron/blob/master/neutron/db/db_base_plugin_common.py#L250-L255
 

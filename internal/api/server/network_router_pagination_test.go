@@ -95,6 +95,9 @@ func TestRouterPaginationWire(t *testing.T) {
 		expected, err := url.ParseQuery(query.Encode())
 		require.NoError(t, err)
 		expected.Set("marker", marker)
+		if marker == "" {
+			expected.Del("marker")
+		}
 		if previous {
 			expected.Set("page_reverse", "True")
 		} else {
@@ -107,10 +110,12 @@ func TestRouterPaginationWire(t *testing.T) {
 
 	// https://docs.openstack.org/api-ref/network/v2/#pagination
 	terminal := read(query.Encode(), c, d)
-	require.Len(t, terminal, 1)
+	require.Len(t, terminal, 2)
+	check(terminal["next"], d, false)
 	previous := check(terminal["previous"], c, true)
 	first := read(previous.RawQuery, a, b)
-	require.Len(t, first, 1)
+	require.Len(t, first, 2)
+	check(first["previous"], a, true)
 	next := check(first["next"], b, false)
 	assert.Equal(t, terminal, read(next.RawQuery, c, d))
 
@@ -123,7 +128,9 @@ func TestRouterPaginationWire(t *testing.T) {
 	check(middle["previous"], b, true)
 	check(middle["next"], c, false)
 	query.Set("marker", a)
-	assert.Empty(t, read(query.Encode()))
+	empty := read(query.Encode())
+	require.Len(t, empty, 1)
+	check(empty["next"], "", false)
 
 	query.Set("marker", missingRouterMarker)
 	status, headers, body := request(t, instance, http.MethodGet, routersPath+"?"+query.Encode(), "", auth)

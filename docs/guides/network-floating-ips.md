@@ -246,7 +246,8 @@ Use a positive `limit` with optional `marker` and `page_reverse` to page
 through floating IPs. The default order is ascending floating IP ID.
 Reverse pages preserve the requested presentation order, and
 `floatingips_links` carries absolute `next` and `previous` links that
-retain repeated owner and other filters. A visible
+retain repeated owner and other filters and follow the [network page
+links](network.md#page-links). A visible
 marker anchors the list even when other filters exclude it.
 
 A missing, deleted or private foreign marker is ignored: a forward request

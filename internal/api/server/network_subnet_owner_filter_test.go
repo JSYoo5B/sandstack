@@ -175,9 +175,14 @@ func TestNeutronSubnetOwnerPaginationRetainsVisibleExternalSubnet(t *testing.T) 
 	}
 	link := func(page ownerPage, rel, marker string) *url.URL {
 		t.Helper()
-		require.Len(t, page.Links, 1)
-		assert.Equal(t, rel, page.Links[0].Rel)
-		parsed, err := url.Parse(page.Links[0].Href)
+		require.Len(t, page.Links, 2)
+		assert.Equal(t, "next", page.Links[0].Rel)
+		assert.Equal(t, "previous", page.Links[1].Rel)
+		href := page.Links[0].Href
+		if rel == "previous" {
+			href = page.Links[1].Href
+		}
+		parsed, err := url.Parse(href)
 		require.NoError(t, err)
 		assert.Equal(t, f.instance.URL+subnetsPath, parsed.Scheme+"://"+parsed.Host+parsed.Path)
 		expected, err := url.ParseQuery(query.Encode())
@@ -208,7 +213,8 @@ func TestNeutronSubnetOwnerPaginationRetainsVisibleExternalSubnet(t *testing.T) 
 	var onlyExternal ownerPage
 	require.NoError(t, json.Unmarshal(body, &onlyExternal))
 	assert.Equal(t, []subnets.Subnet{f.external}, onlyExternal.Subnets)
-	assert.Empty(t, onlyExternal.Links)
+	link(onlyExternal, "next", f.external.ID)
+	link(onlyExternal, "previous", f.external.ID)
 }
 
 type subnetOwnerFixtures struct {
