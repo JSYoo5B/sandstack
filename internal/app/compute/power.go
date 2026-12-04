@@ -2,12 +2,20 @@ package compute
 
 import (
 	"errors"
-	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
 
 var ErrServerPowerState = errors.New("the server cannot perform this action in its current state")
+
+// PowerStateError carries Nova's conflict message for a rejected transition.
+type PowerStateError struct {
+	Message string
+}
+
+func (e *PowerStateError) Error() string { return e.Message }
+
+func (e *PowerStateError) Unwrap() error { return ErrServerPowerState }
 
 var hardRebootStates = []domain.Status{
 	domain.StatusActive, domain.StatusShutoff, domain.StatusPaused, domain.StatusSuspended, domain.StatusError,
@@ -58,8 +66,8 @@ func (s *Service) transition(
 	if server.Locked {
 		return ErrServerLocked
 	}
-	if !slices.Contains(allowed, server.Status()) || server.TaskState != "" {
-		return ErrServerPowerState
+	if err := checkInstanceState(action, *server, allowed...); err != nil {
+		return &PowerStateError{Message: err.Error()}
 	}
 	server.State = target
 	server.Fault = nil

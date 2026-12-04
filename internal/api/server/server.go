@@ -109,6 +109,7 @@ func New(config Config) (http.Handler, error) {
 		FlavorID:         appcompute.FixtureFlavorID,
 		CreatedAt:        created,
 		UpdatedAt:        created,
+		LaunchedAt:       created,
 		Placed:           true,
 		AvailabilityZone: appcompute.DefaultAvailabilityZone,
 	}

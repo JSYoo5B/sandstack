@@ -21,24 +21,24 @@ func (h handler) resizeServer(w http.ResponseWriter, r *http.Request, scope requ
 	}
 
 	err = h.servers.Resize(scope.actionRequest(), pathParam(r, "serverID"), flavorID, autoDiskConfig)
-	writeResizeResult(w, err, http.StatusAccepted)
+	writeResizeResult(w, r, err, http.StatusAccepted)
 }
 
 func (h handler) finishServerResize(w http.ResponseWriter, r *http.Request, scope requestScope, revert bool) {
 	serverID := pathParam(r, "serverID")
 	if revert {
-		writeResizeResult(w, h.service.RevertResize(scope.actionRequest(), serverID), http.StatusAccepted)
+		writeResizeResult(w, r, h.service.RevertResize(scope.actionRequest(), serverID), http.StatusAccepted)
 		return
 	}
-	writeResizeResult(w, h.service.ConfirmResize(scope.actionRequest(), serverID), http.StatusNoContent)
+	writeResizeResult(w, r, h.service.ConfirmResize(scope.actionRequest(), serverID), http.StatusNoContent)
 }
 
-func writeResizeResult(w http.ResponseWriter, err error, success int) {
+func writeResizeResult(w http.ResponseWriter, r *http.Request, err error, success int) {
 	var stateErr *appcompute.InvalidStateError
 	var lockedErr *appcompute.LockedError
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The server could not be found.")
+		writeServerNotFound(w, r)
 	case errors.Is(err, appcompute.ErrInvalidResize):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case errors.As(err, &lockedErr), errors.As(err, &stateErr):
@@ -47,7 +47,7 @@ func writeResizeResult(w http.ResponseWriter, err error, success int) {
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to resize the server.")
 	default:
 		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(success)
+		writeEmpty(w, success)
 	}
 }
 

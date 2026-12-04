@@ -24,7 +24,7 @@ func (h handler) createServerImage(w http.ResponseWriter, r *http.Request, scope
 	var stateErr *appcompute.InvalidStateError
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The server could not be found.")
+		writeServerNotFound(w, r)
 	case errors.Is(err, appcompute.ErrImageMetadataQuota):
 		writeFault(w, http.StatusForbidden, "forbidden", err.Error())
 	case errors.As(err, &stateErr):

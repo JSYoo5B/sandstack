@@ -9,6 +9,9 @@ import (
 // DefaultAvailabilityZone is the zone of the single fixture compute host.
 const DefaultAvailabilityZone = "nova"
 
+// ComputeHost names the single compute host that runs placed servers.
+const ComputeHost = "sandstack"
+
 var ErrAvailabilityZoneUnavailable = errors.New("compute availability zone unavailable")
 
 // ListAvailabilityZones returns the zones that hold enabled compute hosts.

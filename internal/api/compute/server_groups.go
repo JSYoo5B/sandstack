@@ -92,7 +92,7 @@ func (h handler) deleteServerGroup(w http.ResponseWriter, r *http.Request, scope
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(http.StatusNoContent)
+	writeEmpty(w, http.StatusNoContent)
 }
 
 func writeServerGroupError(w http.ResponseWriter, err error, groupID string) {

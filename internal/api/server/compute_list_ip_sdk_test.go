@@ -46,7 +46,7 @@ func TestGophercloudFiltersLiveServerIPSubstringsAcrossPortUpdate(t *testing.T) 
 	}
 	a, aPort := create("ip-list-a", "10.20.0.20")
 	b, bPort := create("ip-list-b", "10.20.0.21")
-	require.True(t, a.Created.Before(b.Created))
+	require.False(t, b.Created.Before(a.Created))
 	options := func(ip string) servers.ListOpts {
 		return servers.ListOpts{IP: ip, Name: "^ip-list-", Status: "ACTIVE", Limit: 1}
 	}

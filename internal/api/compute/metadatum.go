@@ -9,7 +9,7 @@ type metadatumResponse struct {
 func (h handler) showServerMetadatum(w http.ResponseWriter, r *http.Request, scope requestScope) {
 	key := metadataPathKey(r)
 	value, err := h.service.GetMetadatum(scope.projectID, pathParam(r, "serverID"), key)
-	writeMetadataResult(w, http.StatusOK, metadatumResponse{Meta: map[string]string{key: value}}, err)
+	writeMetadataResult(w, r, http.StatusOK, metadatumResponse{Meta: map[string]string{key: value}}, err)
 }
 
 func (h handler) writeServerMetadatum(w http.ResponseWriter, r *http.Request, scope requestScope) {
@@ -29,14 +29,14 @@ func (h handler) writeServerMetadatum(w http.ResponseWriter, r *http.Request, sc
 		return
 	}
 	err = h.service.PutMetadatum(scope.projectID, pathParam(r, "serverID"), key, value)
-	writeMetadataResult(w, http.StatusOK, metadatumResponse{Meta: values}, err)
+	writeMetadataResult(w, r, http.StatusOK, metadatumResponse{Meta: values}, err)
 }
 
 func (h handler) deleteServerMetadatum(w http.ResponseWriter, r *http.Request, scope requestScope) {
 	err := h.service.DeleteMetadatum(
 		scope.projectID, pathParam(r, "serverID"), metadataPathKey(r),
 	)
-	writeMetadataResult(w, http.StatusNoContent, nil, err)
+	writeMetadataResult(w, r, http.StatusNoContent, nil, err)
 }
 
 func metadataPathKey(r *http.Request) string {

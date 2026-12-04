@@ -24,7 +24,7 @@ func TestGophercloudPagesNovaSummaryAndDetailWithMarkers(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, "ACTIVE", current.Status)
 		if len(creationOrder) > 0 {
-			require.True(t, creationOrder[len(creationOrder)-1].Created.Before(current.Created))
+			require.False(t, current.Created.Before(creationOrder[len(creationOrder)-1].Created))
 		}
 		creationOrder = append(creationOrder, *current)
 	}

@@ -46,7 +46,7 @@ func (s requestScope) actionRequest() appcompute.ActionRequest {
 func (h handler) listServerActions(w http.ResponseWriter, r *http.Request, scope requestScope) {
 	actions, err := h.service.ListActions(scope.projectID, pathParam(r, "serverID"))
 	if err != nil {
-		writeActionError(w, err)
+		writeActionError(w, r, err)
 		return
 	}
 	response := struct {
@@ -61,7 +61,7 @@ func (h handler) listServerActions(w http.ResponseWriter, r *http.Request, scope
 func (h handler) showServerAction(w http.ResponseWriter, r *http.Request, scope requestScope) {
 	action, err := h.service.GetAction(scope.projectID, pathParam(r, "serverID"), pathParam(r, "requestID"))
 	if err != nil {
-		writeActionError(w, err)
+		writeActionError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, struct {
@@ -80,12 +80,13 @@ func describeAction(action domaincompute.Action) actionBody {
 	}
 }
 
-func writeActionError(w http.ResponseWriter, err error) {
+func writeActionError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The server could not be found.")
+		writeServerNotFound(w, r)
 	case errors.Is(err, appcompute.ErrActionNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The server action could not be found.")
+		writeFault(w, http.StatusNotFound, "itemNotFound", "Action for request_id "+pathParam(r, "requestID")+
+			" on instance "+pathParam(r, "serverID")+" not found")
 	default:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to read the server actions.")
 	}

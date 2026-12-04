@@ -43,7 +43,7 @@ func describeInterface(attached appcompute.ServerInterface) interfaceBody {
 func (h handler) listInterfaces(w http.ResponseWriter, r *http.Request, scope requestScope) {
 	interfaces, err := h.servers.ListInterfaces(scope.projectID, pathParam(r, "serverID"))
 	if err != nil {
-		writeInterfaceError(w, err)
+		writeInterfaceError(w, r, err)
 		return
 	}
 	response := struct {
@@ -58,7 +58,7 @@ func (h handler) listInterfaces(w http.ResponseWriter, r *http.Request, scope re
 func (h handler) showInterface(w http.ResponseWriter, r *http.Request, scope requestScope) {
 	attached, err := h.servers.GetInterface(scope.projectID, pathParam(r, "serverID"), pathParam(r, "portID"))
 	if err != nil {
-		writeInterfaceError(w, err)
+		writeInterfaceError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, interfaceResponse{Interface: describeInterface(attached)})
@@ -77,7 +77,7 @@ func (h handler) attachInterface(w http.ResponseWriter, r *http.Request, scope r
 
 	attached, err := h.servers.AttachInterface(scope.actionRequest(), pathParam(r, "serverID"), spec)
 	if err != nil {
-		writeInterfaceError(w, err)
+		writeInterfaceError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, interfaceResponse{Interface: describeInterface(attached)})
@@ -86,20 +86,20 @@ func (h handler) attachInterface(w http.ResponseWriter, r *http.Request, scope r
 func (h handler) detachInterface(w http.ResponseWriter, r *http.Request, scope requestScope) {
 	err := h.servers.DetachInterface(scope.actionRequest(), pathParam(r, "serverID"), pathParam(r, "portID"))
 	if err != nil {
-		writeInterfaceError(w, err)
+		writeInterfaceError(w, r, err)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(http.StatusAccepted)
+	writeEmpty(w, http.StatusAccepted)
 }
 
-func writeInterfaceError(w http.ResponseWriter, err error) {
+func writeInterfaceError(w http.ResponseWriter, r *http.Request, err error) {
 	var stateErr *appcompute.InvalidStateError
 	var lockedErr *appcompute.LockedError
 	var interfaceErr *appcompute.InterfaceError
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The server could not be found.")
+		writeServerNotFound(w, r)
 	case errors.As(err, &lockedErr), errors.As(err, &stateErr):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case !errors.As(err, &interfaceErr):

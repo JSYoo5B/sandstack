@@ -79,6 +79,7 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 	server.State = domain.StatusResized
 	server.AutoDiskConfig = autoDiskConfig != nil && *autoDiskConfig
 	server.UpdatedAt = s.compute.now().UTC()
+	server.LaunchedAt = server.UpdatedAt
 	s.compute.recordAction(record, request, domain.ActionResize)
 	return nil
 }
@@ -115,6 +116,9 @@ func (s *Service) finishResize(request ActionRequest, serverID, method, action s
 	server.State = server.Resize.State
 	server.Resize = nil
 	server.UpdatedAt = s.now().UTC()
+	if revert {
+		server.LaunchedAt = server.UpdatedAt
+	}
 	s.recordAction(record, request, action)
 	return nil
 }

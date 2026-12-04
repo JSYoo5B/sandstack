@@ -20,13 +20,14 @@ func TestNovaChangesSinceWireInclusiveMicrosecondsOffsetsAndPageQueries(t *testi
 	clients := newBootClients(t, instance)
 	prepareBootNetwork(t, clients.network)
 	a := bootImageServer(t, clients.compute, "since-wire-first", fixtureImageID)
+	waitForNextSecond()
 	b := bootImageServer(t, clients.compute, "since-wire-last", fixtureImageID)
 	first, err := servers.Get(t.Context(), clients.compute, a).Extract()
 	require.NoError(t, err)
 	last, err := servers.Get(t.Context(), clients.compute, b).Extract()
 	require.NoError(t, err)
-	lastMicrosecond := last.Updated.UTC().Truncate(time.Microsecond)
-	require.True(t, first.Updated.Before(lastMicrosecond))
+	lastSecond := last.Updated.UTC()
+	require.True(t, first.Updated.Before(lastSecond))
 	provider := clients.compute.ProviderClient
 	auth := map[string]string{"X-Auth-Token": provider.Token()}
 	for _, detailed := range []bool{false, true} {
@@ -68,14 +69,13 @@ func TestNovaChangesSinceWireInclusiveMicrosecondsOffsetsAndPageQueries(t *testi
 		query := base()
 		assert.Equal(t, []string{b, a}, ids(read(query)))
 		for _, checkpoint := range []string{
-			lastMicrosecond.Format(time.RFC3339Nano),
-			lastMicrosecond.Add(999 * time.Nanosecond).Format(time.RFC3339Nano),
-			lastMicrosecond.In(time.FixedZone("offset", 9*60*60)).Format(time.RFC3339Nano),
+			lastSecond.Format(time.RFC3339Nano),
+			lastSecond.In(time.FixedZone("offset", 9*60*60)).Format(time.RFC3339Nano),
 		} {
 			query.Set("changes-since", checkpoint)
 			assert.Equal(t, []string{b}, ids(read(query)), checkpoint)
 		}
-		query.Set("changes-since", lastMicrosecond.Add(time.Microsecond).Format(time.RFC3339Nano))
+		query.Set("changes-since", lastSecond.Add(time.Second).Format(time.RFC3339Nano))
 		assert.Empty(t, read(query).Servers)
 		checkpoint := first.Updated.UTC().In(time.FixedZone("offset", -5*60*60)).Format(time.RFC3339Nano)
 		query.Set("changes-since", checkpoint)

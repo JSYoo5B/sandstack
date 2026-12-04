@@ -39,7 +39,7 @@ func TestGophercloudObservesDiskConfigurationInLiveAndFrozenServerViews(t *testi
 	live := listComputeServers(t, compute, "")
 	require.Len(t, live, 1)
 	want := *baseline
-	want.DiskConfig, want.Updated = servers.Auto, live[0].Updated
+	want.DiskConfig, want.Updated, want.LaunchedAt = servers.Auto, live[0].Updated, live[0].LaunchedAt
 	assert.Equal(t, want, live[0])
 	frozen, err := servers.Get(t.Context(), compute, fixtureServerID).Extract()
 	require.NoError(t, err)

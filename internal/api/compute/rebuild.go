@@ -17,7 +17,7 @@ var unsupportedRebuildFields = []string{"preserve_ephemeral", "accessIPv4", "acc
 var supportedRebuildFields = []string{"imageRef", "name", "adminPass", "metadata", diskConfigField}
 
 type rebuiltServerBody struct {
-	updatedServerBody
+	serverCore
 	AdminPass string `json:"adminPass"`
 }
 
@@ -34,7 +34,7 @@ func (h handler) rebuildServer(w http.ResponseWriter, r *http.Request, scope req
 	var rebuildErr *appcompute.RebuildError
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The server could not be found.")
+		writeServerNotFound(w, r)
 	case errors.As(err, &lockedErr), errors.As(err, &stateErr):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case errors.Is(err, appcompute.ErrServerMetadataQuota):
@@ -46,16 +46,10 @@ func (h handler) rebuildServer(w http.ResponseWriter, r *http.Request, scope req
 	default:
 		progress := 0
 		body := rebuiltServerBody{
-			updatedServerBody: updatedServerBody{
-				serverCore: h.serverCore(r, rebuilt.Server, scope.pathProject),
-				DiskConfig: "MANUAL",
-				Progress:   &progress,
-			},
-			AdminPass: rebuilt.AdminPass,
+			serverCore: h.serverCore(r, rebuilt.Server, scope.pathProject),
+			AdminPass:  rebuilt.AdminPass,
 		}
-		if rebuilt.Server.AutoDiskConfig {
-			body.DiskConfig = "AUTO"
-		}
+		body.Progress = &progress
 		w.Header().Set("Location", body.Links[0].Href)
 		writeJSON(w, http.StatusAccepted, struct {
 			Server rebuiltServerBody `json:"server"`

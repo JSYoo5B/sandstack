@@ -23,7 +23,7 @@ func (h handler) shelveServer(w http.ResponseWriter, r *http.Request, scope requ
 	var lockedErr *appcompute.LockedError
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The server could not be found.")
+		writeServerNotFound(w, r)
 	case errors.Is(err, appcompute.ErrShelveOffloadForbidden):
 		writeFault(w, http.StatusForbidden, "forbidden", err.Error())
 	case errors.As(err, &lockedErr), errors.As(err, &stateErr):
@@ -32,6 +32,6 @@ func (h handler) shelveServer(w http.ResponseWriter, r *http.Request, scope requ
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to change the server's shelved state.")
 	default:
 		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(http.StatusAccepted)
+		writeEmpty(w, http.StatusAccepted)
 	}
 }

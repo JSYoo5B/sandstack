@@ -55,7 +55,7 @@ func (h handler) createKeyPair(w http.ResponseWriter, r *http.Request, scope req
 		pair, privateKey, err = h.keyPairs.Generate(scope.userID, request.name)
 	}
 	if err != nil {
-		writeKeyPairError(w, err)
+		writeKeyPairError(w, scope, request.name, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, struct {
@@ -80,7 +80,7 @@ func (h handler) listKeyPairs(w http.ResponseWriter, _ *http.Request, scope requ
 func (h handler) showKeyPair(w http.ResponseWriter, r *http.Request, scope requestScope) {
 	pair, err := h.keyPairs.Get(scope.userID, pathParam(r, "keyPairName"))
 	if err != nil {
-		writeKeyPairError(w, err)
+		writeKeyPairError(w, scope, pathParam(r, "keyPairName"), err)
 		return
 	}
 	writeJSON(w, http.StatusOK, struct {
@@ -95,19 +95,21 @@ func (h handler) showKeyPair(w http.ResponseWriter, r *http.Request, scope reque
 
 func (h handler) deleteKeyPair(w http.ResponseWriter, r *http.Request, scope requestScope) {
 	if err := h.keyPairs.Delete(scope.userID, pathParam(r, "keyPairName")); err != nil {
-		writeKeyPairError(w, err)
+		writeKeyPairError(w, scope, pathParam(r, "keyPairName"), err)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(http.StatusAccepted)
+	writeEmpty(w, http.StatusAccepted)
 }
 
-func writeKeyPairError(w http.ResponseWriter, err error) {
+func writeKeyPairError(w http.ResponseWriter, scope requestScope, name string, err error) {
 	switch {
 	case errors.Is(err, appcompute.ErrKeyPairNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The key pair could not be found.")
+		writeFault(w, http.StatusNotFound, "itemNotFound",
+			"Keypair "+name+" not found for user "+scope.userID)
 	case errors.Is(err, appcompute.ErrKeyPairExists):
-		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
+		writeFault(w, http.StatusConflict, "conflictingRequest",
+			"Key pair '"+name+"' already exists.")
 	case errors.Is(err, appcompute.ErrKeyPairQuota):
 		writeFault(w, http.StatusForbidden, "forbidden", err.Error())
 	case errors.Is(err, appcompute.ErrInvalidPublicKey):

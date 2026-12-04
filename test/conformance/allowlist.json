@@ -26,5 +26,19 @@
     "field": "*[name=invisible_to_admin]",
     "kind": "missing-field",
     "reason": "Deployment fixture: DevStack gives its demo user a role on the invisible_to_admin project"
+  },
+  {
+    "scenario": "compute-flavors-keypairs",
+    "exchange": "GET compute /flavors/*/os-extra_specs",
+    "field": "response.body.extra_specs.hw_rng:allowed",
+    "kind": "missing-field",
+    "reason": "Deployment configuration: DevStack sets hw_rng:allowed on its default flavors; SandStack fixture flavors have no extra specs"
+  },
+  {
+    "scenario": "compute-flavors-keypairs",
+    "exchange": "GET compute /os-keypairs/*",
+    "field": "response.body.keypair.id",
+    "kind": "value",
+    "reason": "Database sequence: Nova key pair IDs are deployment-wide auto-increment integers"
   }
 ]

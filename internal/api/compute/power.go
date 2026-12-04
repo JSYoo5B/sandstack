@@ -102,15 +102,18 @@ func (h handler) changeServerPower(w http.ResponseWriter, r *http.Request, scope
 		return
 	}
 	switch {
+	case errors.Is(err, appcompute.ErrServerNotFound) && (actions["os-start"] != nil || actions["os-stop"] != nil) &&
+		!h.service.Mapped(serverID):
+		writeFault(w, http.StatusNotFound, "itemNotFound", "Instance "+serverID+" has no mapping to a cell.")
 	case errors.Is(err, appcompute.ErrServerNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The server could not be found.")
+		writeServerNotFound(w, r)
 	case errors.Is(err, appcompute.ErrServerPowerState), errors.Is(err, appcompute.ErrServerLocked):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to change the server's power state.")
 	default:
 		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(http.StatusAccepted)
+		writeEmpty(w, http.StatusAccepted)
 	}
 }
 

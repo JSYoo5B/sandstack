@@ -44,7 +44,7 @@ func (h handler) changeServerSecurityGroup(
 	var groupErr *appcompute.SecurityGroupError
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The server could not be found.")
+		writeServerNotFound(w, r)
 	case errors.Is(err, appcompute.ErrSecurityGroupNotFound) && errors.As(err, &groupErr):
 		writeFault(w, http.StatusNotFound, "itemNotFound", groupErr.Message)
 	case errors.Is(err, appcompute.ErrSecurityGroupAmbiguous) && errors.As(err, &groupErr),
@@ -56,7 +56,7 @@ func (h handler) changeServerSecurityGroup(
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to change the server's security groups.")
 	default:
 		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(http.StatusAccepted)
+		writeEmpty(w, http.StatusAccepted)
 	}
 }
 
@@ -85,7 +85,7 @@ func (h handler) listServerSecurityGroups(w http.ResponseWriter, r *http.Request
 	groups, err := h.servers.ListSecurityGroups(scope.projectID, pathParam(r, "serverID"))
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The server could not be found.")
+		writeServerNotFound(w, r)
 		return
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to list the server's security groups.")

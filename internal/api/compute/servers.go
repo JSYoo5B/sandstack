@@ -1,10 +1,11 @@
 package compute
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"net/http"
 	"strings"
-	"time"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
@@ -17,6 +18,8 @@ const (
 	powerPaused   = 3
 	powerShutdown = 4
 	powerCrashed  = 6
+	isoTimeLayout = "2006-01-02T15:04:05Z"
+	usageLayout   = "2006-01-02T15:04:05.000000"
 )
 
 type serverResponse struct {
@@ -26,7 +29,9 @@ type serverResponse struct {
 type serverBody struct {
 	serverCore
 	AvailabilityZone string              `json:"OS-EXT-AZ:availability_zone"`
-	DiskConfig       string              `json:"OS-DCF:diskConfig"`
+	ConfigDrive      string              `json:"config_drive"`
+	LaunchedAt       *string             `json:"OS-SRV-USG:launched_at"`
+	TerminatedAt     *string             `json:"OS-SRV-USG:terminated_at"`
 	KeyName          *string             `json:"key_name"`
 	SecurityGroups   []securityGroupName `json:"security_groups,omitempty"`
 	VMState          string              `json:"OS-EXT-STS:vm_state"`
@@ -36,19 +41,24 @@ type serverBody struct {
 }
 
 type serverCore struct {
-	ID        string                     `json:"id"`
-	Name      string                     `json:"name"`
-	ProjectID string                     `json:"tenant_id"`
-	UserID    string                     `json:"user_id"`
-	Created   time.Time                  `json:"created"`
-	Updated   time.Time                  `json:"updated"`
-	Status    string                     `json:"status"`
-	Fault     *instanceFault             `json:"fault,omitempty"`
-	Links     []resourceLink             `json:"links"`
-	Flavor    resourceRef                `json:"flavor"`
-	Image     any                        `json:"image"`
-	Metadata  map[string]string          `json:"metadata"`
-	Addresses map[string][]serverAddress `json:"addresses"`
+	ID         string                     `json:"id"`
+	Name       string                     `json:"name"`
+	ProjectID  string                     `json:"tenant_id"`
+	UserID     string                     `json:"user_id"`
+	Created    string                     `json:"created"`
+	Updated    string                     `json:"updated"`
+	Status     string                     `json:"status"`
+	Progress   *int                       `json:"progress,omitempty"`
+	HostID     string                     `json:"hostId"`
+	AccessIPv4 string                     `json:"accessIPv4"`
+	AccessIPv6 string                     `json:"accessIPv6"`
+	DiskConfig string                     `json:"OS-DCF:diskConfig"`
+	Fault      *instanceFault             `json:"fault,omitempty"`
+	Links      []resourceLink             `json:"links"`
+	Flavor     resourceRef                `json:"flavor"`
+	Image      any                        `json:"image"`
+	Metadata   map[string]string          `json:"metadata"`
+	Addresses  map[string][]serverAddress `json:"addresses"`
 }
 
 type securityGroupName struct {
@@ -67,9 +77,9 @@ type attachedVolume struct {
 }
 
 type instanceFault struct {
-	Code    int       `json:"code"`
-	Message string    `json:"message"`
-	Created time.Time `json:"created"`
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+	Created string `json:"created"`
 }
 
 type resourceLink struct {
@@ -90,7 +100,7 @@ func (h handler) showServer(w http.ResponseWriter, r *http.Request, scope reques
 		return
 	}
 	if errors.Is(err, appcompute.ErrServerNotFound) {
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The server could not be found.")
+		writeServerNotFound(w, r)
 		return
 	}
 	if err != nil {
@@ -110,13 +120,13 @@ func (h handler) serverBody(r *http.Request, server appcompute.ServerDetail, pat
 	body := serverBody{
 		serverCore:       h.serverCore(r, server, pathProject),
 		AvailabilityZone: server.AvailabilityZone,
-		DiskConfig:       "MANUAL",
 		VMState:          string(status),
 		PowerState:       powerRunning,
 		Volumes:          volumes,
 	}
-	if server.AutoDiskConfig {
-		body.DiskConfig = "AUTO"
+	if !server.LaunchedAt.IsZero() {
+		launchedAt := server.LaunchedAt.UTC().Format(usageLayout)
+		body.LaunchedAt = &launchedAt
 	}
 	body.Addresses = serverAddresses(server.Networks, true)
 	if server.KeyName != "" {
@@ -165,14 +175,16 @@ func (h handler) serverCore(r *http.Request, server appcompute.ServerDetail, pat
 		metadata = map[string]string{}
 	}
 	body := serverCore{
-		ID:        server.ID,
-		Name:      server.Name,
-		ProjectID: server.ProjectID,
-		UserID:    server.UserID,
-		Created:   server.CreatedAt.UTC(),
-		Updated:   server.UpdatedAt.UTC(),
-		Status:    strings.ToUpper(string(status)),
-		Links:     h.serverLinks(r, server.ID, projectPath),
+		ID:         server.ID,
+		Name:       server.Name,
+		ProjectID:  server.ProjectID,
+		UserID:     server.UserID,
+		Created:    server.CreatedAt.UTC().Format(isoTimeLayout),
+		Updated:    server.UpdatedAt.UTC().Format(isoTimeLayout),
+		Status:     strings.ToUpper(string(status)),
+		HostID:     hostID(server.Server),
+		DiskConfig: "MANUAL",
+		Links:      h.serverLinks(r, server.ID, projectPath),
 		Flavor: resourceRef{
 			ID: server.FlavorID,
 			Links: []resourceLink{{
@@ -195,10 +207,38 @@ func (h handler) serverCore(r *http.Request, server appcompute.ServerDetail, pat
 		body.Fault = &instanceFault{
 			Code:    server.Fault.Code,
 			Message: server.Fault.Message,
-			Created: server.Fault.CreatedAt.UTC(),
+			Created: server.Fault.CreatedAt.UTC().Format(isoTimeLayout),
 		}
 	}
+	if server.AutoDiskConfig {
+		body.DiskConfig = "AUTO"
+	}
+	if showsProgress(status) {
+		progress := 0
+		body.Progress = &progress
+	}
 	return body
+}
+
+func showsProgress(status domaincompute.Status) bool {
+	switch status {
+	case domaincompute.StatusActive, domaincompute.StatusBuild, domaincompute.StatusResized:
+		return true
+	}
+	return false
+}
+
+func hostID(server domaincompute.Server) string {
+	if !server.Placed {
+		return ""
+	}
+	sum := sha256.Sum224([]byte(server.ProjectID + appcompute.ComputeHost))
+	return hex.EncodeToString(sum[:])
+}
+
+func writeServerNotFound(w http.ResponseWriter, r *http.Request) {
+	writeFault(w, http.StatusNotFound, "itemNotFound",
+		"Instance "+pathParam(r, "serverID")+" could not be found.")
 }
 
 func computeProjectPath(projectID string) string {

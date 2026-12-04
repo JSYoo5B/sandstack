@@ -55,7 +55,7 @@ func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, scope 
 		scope.actionRequest(), pathParam(r, "serverID"), request.volumeID, request.device,
 	)
 	if err != nil {
-		writeAttachmentError(w, err)
+		writeAttachmentError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, attachmentResponse{Attachment: describeAttachment(attachment)})
@@ -64,7 +64,7 @@ func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, scope 
 func (h handler) showAttachment(w http.ResponseWriter, r *http.Request, scope requestScope) {
 	attachment, err := h.attachments.Get(scope.projectID, pathParam(r, "serverID"), pathParam(r, "volumeID"))
 	if err != nil {
-		writeAttachmentError(w, err)
+		writeAttachmentError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, attachmentResponse{Attachment: describeAttachment(attachment)})
@@ -73,7 +73,7 @@ func (h handler) showAttachment(w http.ResponseWriter, r *http.Request, scope re
 func (h handler) listAttachments(w http.ResponseWriter, r *http.Request, scope requestScope) {
 	attachments, err := h.attachments.List(scope.projectID, pathParam(r, "serverID"))
 	if err != nil {
-		writeAttachmentError(w, err)
+		writeAttachmentError(w, r, err)
 		return
 	}
 	response := struct {
@@ -94,17 +94,17 @@ func (h handler) deleteAttachment(w http.ResponseWriter, r *http.Request, scope 
 	if err := h.attachments.Detach(
 		scope.actionRequest(), pathParam(r, "serverID"), pathParam(r, "volumeID"),
 	); err != nil {
-		writeAttachmentError(w, err)
+		writeAttachmentError(w, r, err)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(http.StatusAccepted)
+	writeEmpty(w, http.StatusAccepted)
 }
 
-func writeAttachmentError(w http.ResponseWriter, err error) {
+func writeAttachmentError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The server could not be found.")
+		writeServerNotFound(w, r)
 	case errors.Is(err, appvolume.ErrVolumeNotFound):
 		writeFault(w, http.StatusNotFound, "itemNotFound", "The volume could not be found.")
 	case errors.Is(err, appvolume.ErrAttachmentNotFound):

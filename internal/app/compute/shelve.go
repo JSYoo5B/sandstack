@@ -102,5 +102,6 @@ func (s *Servers) Unshelve(request ActionRequest, serverID string) error {
 	}
 	server.State = domain.StatusActive
 	server.Placed = true
+	server.LaunchedAt = now
 	return nil
 }

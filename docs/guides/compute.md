@@ -256,7 +256,8 @@ Stop changes `ACTIVE` or `ERROR` to `SHUTOFF` and clears the current
 instance fault. Live reads report `OS-EXT-STS:vm_state` as `stopped` and
 `OS-EXT-STS:power_state` as `4`. Start changes `SHUTOFF` to `ACTIVE`.
 Repeating either action or calling it in an unsupported state returns
-`409`. SandStack completes each accepted transition before it responds.
+`409` `Cannot '{action}' instance {server_id} while it is in vm_state
+{vm_state}`, as do reboot, pause, unpause, suspend, and resume. SandStack completes each accepted transition before it responds.
 Check the new state on the same server through detail or the detailed
 list. Both actions preserve existing Cinder volume attachments. The stale
 detail snapshot and the next-detail-read outage controls still apply to

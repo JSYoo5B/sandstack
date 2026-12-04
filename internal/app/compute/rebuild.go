@@ -113,6 +113,7 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	}
 	server.Fault = nil
 	server.UpdatedAt = s.compute.now().UTC()
+	server.LaunchedAt = server.UpdatedAt
 	s.compute.recordAction(record, request, domain.ActionRebuild)
 	return s.compute.liveDetail(record), nil
 }

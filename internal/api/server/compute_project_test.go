@@ -163,6 +163,7 @@ func TestGophercloudBootsServerWithoutNetworkInAnotherProject(t *testing.T) {
 
 // https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/api/openstack/common.py#L463-L471
 // https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/db/main/api.py#L1435-L1442
+// https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/api/openstack/compute/servers.py#L1524-L1539
 func TestNovaCrossProjectServerWire(t *testing.T) {
 	instance := startServerWithSecondFixture(t, "")
 	primaryProvider, secondProvider := authenticate(t, instance), authenticateSecond(t, instance)
@@ -208,7 +209,11 @@ func TestNovaCrossProjectServerWire(t *testing.T) {
 				primaryProject+"/servers/"+serverID+tc.path, tc.body, primaryAuth)
 
 			requireNovaFault(t, http.StatusNotFound, "itemNotFound", status, headers, body)
-			assert.Equal(t, strings.ReplaceAll(string(missingBody), missingID, serverID), string(body))
+			assert.JSONEq(t,
+				`{"itemNotFound":{"code":404,"message":"Instance `+serverID+` could not be found."}}`, string(body))
+			if name != "stop" {
+				assert.Equal(t, strings.ReplaceAll(string(missingBody), missingID, serverID), string(body))
+			}
 		})
 	}
 	status, _, body = request(t, instance, http.MethodGet, secondProject+"/servers/"+fixtureServerID, "", secondAuth)

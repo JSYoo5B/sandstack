@@ -279,6 +279,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		server.State = domain.StatusBuild
 	default:
 		server.Placed = true
+		server.LaunchedAt = now
 	}
 	record := &serverRecord{server: server, console: []byte{}}
 	s.compute.servers[serverID] = record
@@ -489,6 +490,7 @@ func (s *Servers) Delete(request ActionRequest, serverID string) error {
 		return ErrServerLocked
 	}
 	delete(s.compute.servers, serverID)
+	s.compute.deleted[serverID] = true
 	s.compute.leaveGroups(serverID)
 	if record.server.PendingImageID != "" {
 		_ = s.images.Delete(projectID, record.server.PendingImageID)

@@ -93,14 +93,14 @@ func (h handler) deleteServer(w http.ResponseWriter, r *http.Request, scope requ
 	err := h.servers.Delete(scope.actionRequest(), pathParam(r, "serverID"))
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "Instance could not be found")
+		writeServerNotFound(w, r)
 	case errors.Is(err, appcompute.ErrServerLocked):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to delete the server.")
 	default:
 		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(http.StatusNoContent)
+		writeEmpty(w, http.StatusNoContent)
 	}
 }
 

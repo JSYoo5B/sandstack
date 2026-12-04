@@ -19,7 +19,7 @@ type metadataResponse struct {
 
 func (h handler) showServerMetadata(w http.ResponseWriter, r *http.Request, scope requestScope) {
 	values, err := h.service.GetMetadata(scope.projectID, pathParam(r, "serverID"))
-	writeMetadataResult(w, http.StatusOK, metadataResponse{Metadata: values}, err)
+	writeMetadataResult(w, r, http.StatusOK, metadataResponse{Metadata: values}, err)
 }
 
 func changeServerMetadata(
@@ -36,16 +36,16 @@ func changeServerMetadata(
 			return
 		}
 		saved, err := change(scope.projectID, pathParam(r, "serverID"), values)
-		writeMetadataResult(w, http.StatusOK, metadataResponse{Metadata: saved}, err)
+		writeMetadataResult(w, r, http.StatusOK, metadataResponse{Metadata: saved}, err)
 	}
 }
 
-func writeMetadataResult(w http.ResponseWriter, status int, body any, err error) {
+func writeMetadataResult(w http.ResponseWriter, r *http.Request, status int, body any, err error) {
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The server could not be found.")
+		writeServerNotFound(w, r)
 	case errors.Is(err, appcompute.ErrServerMetadatumNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The metadata item could not be found.")
+		writeFault(w, http.StatusNotFound, "itemNotFound", "Metadata item was not found")
 	case errors.Is(err, appcompute.ErrServerMetadataState), errors.Is(err, appcompute.ErrServerLocked):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case errors.Is(err, appcompute.ErrServerMetadataQuota):
@@ -54,7 +54,7 @@ func writeMetadataResult(w http.ResponseWriter, status int, body any, err error)
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to access server metadata.")
 	case status == http.StatusNoContent:
 		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(status)
+		writeEmpty(w, status)
 	default:
 		writeJSON(w, status, body)
 	}

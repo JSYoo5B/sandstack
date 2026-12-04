@@ -36,7 +36,7 @@ func (h handler) readServerAddresses(
 ) (map[string][]serverAddress, bool) {
 	networks, err := h.servers.Addresses(scope.projectID, pathParam(r, "serverID"))
 	if errors.Is(err, appcompute.ErrServerNotFound) {
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The server could not be found.")
+		writeServerNotFound(w, r)
 		return nil, false
 	}
 	if err != nil {

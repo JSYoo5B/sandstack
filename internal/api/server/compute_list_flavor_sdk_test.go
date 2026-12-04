@@ -28,8 +28,8 @@ func TestGophercloudFiltersServerFlavorAndObservesConfirmedResize(t *testing.T) 
 	}
 	a, b := create("flavor-list-a", "1"), create("flavor-list-b", "1")
 	c := create("flavor-list-c", "2")
-	require.True(t, a.Created.Before(b.Created))
-	require.True(t, b.Created.Before(c.Created))
+	require.False(t, b.Created.Before(a.Created))
+	require.False(t, c.Created.Before(b.Created))
 	list := func(t *testing.T, detailed bool, flavorID string) []servers.Server {
 		t.Helper()
 		opts := servers.ListOpts{Flavor: flavorID, Name: "^flavor-list-", Status: "ACTIVE", Limit: 1}
@@ -76,7 +76,7 @@ func TestGophercloudFiltersServerFlavorAndObservesConfirmedResize(t *testing.T) 
 	confirmed, err := servers.Get(t.Context(), clients.compute, a.ID).Extract()
 	require.NoError(t, err)
 	want := a
-	want.Flavor, want.Updated = confirmed.Flavor, confirmed.Updated
+	want.Flavor, want.Updated, want.LaunchedAt = confirmed.Flavor, confirmed.Updated, confirmed.LaunchedAt
 	assert.Equal(t, &want, confirmed)
 	assert.Equal(t, "2", confirmed.Flavor["id"])
 	for _, detailed := range []bool{false, true} {

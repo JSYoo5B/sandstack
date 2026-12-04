@@ -120,9 +120,10 @@ func TestNovaNameUpdateWire(t *testing.T) {
 	assert.JSONEq(t, `"ACTIVE"`, string(updated["status"]))
 	assert.JSONEq(t, `"MANUAL"`, string(updated["OS-DCF:diskConfig"]))
 	assert.JSONEq(t, "0", string(updated["progress"]))
-	for _, field := range []string{"hostId", "accessIPv4", "accessIPv6"} {
+	for _, field := range []string{"accessIPv4", "accessIPv6"} {
 		assert.JSONEq(t, `""`, string(updated[field]), "%s", field)
 	}
+	assert.Regexp(t, `^"[0-9a-f]{56}"$`, string(updated["hostId"]))
 	extensions := []string{
 		"OS-EXT-STS:vm_state", "OS-EXT-STS:power_state", "OS-EXT-STS:task_state",
 		"os-extended-volumes:volumes_attached",

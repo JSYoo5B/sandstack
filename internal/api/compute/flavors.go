@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
@@ -20,7 +21,7 @@ type flavorBody struct {
 	Ephemeral  int            `json:"OS-FLV-EXT-DATA:ephemeral"`
 	Disabled   bool           `json:"OS-FLV-DISABLED:disabled"`
 	Public     bool           `json:"os-flavor-access:is_public"`
-	RxTxFactor float64        `json:"rxtx_factor"`
+	RxTxFactor pythonFloat    `json:"rxtx_factor"`
 	Links      []resourceLink `json:"links"`
 }
 
@@ -37,7 +38,7 @@ func (h handler) showFlavor(w http.ResponseWriter, r *http.Request, scope reques
 	}
 	flavor, err := h.service.GetFlavor(pathParam(r, "flavorID"))
 	if errors.Is(err, appcompute.ErrFlavorNotFound) {
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The flavor could not be found.")
+		writeFault(w, http.StatusNotFound, "itemNotFound", "Flavor "+pathParam(r, "flavorID")+" could not be found.")
 		return
 	}
 	if err != nil {
@@ -123,7 +124,7 @@ func (h handler) describeFlavor(r *http.Request, flavor domaincompute.Flavor, pa
 		Ephemeral:  flavor.EphemeralGiB,
 		Disabled:   flavor.Disabled,
 		Public:     flavor.Public,
-		RxTxFactor: flavor.RxTxFactor,
+		RxTxFactor: pythonFloat(flavor.RxTxFactor),
 		Links:      h.flavorLinks(r, flavor.ID, pathProject),
 	}
 }
@@ -138,4 +139,14 @@ func (h handler) flavorLinks(r *http.Request, flavorID, pathProject string) []re
 		{Rel: "self", Href: h.endpointURL(r, Path+resourcePath)},
 		{Rel: "bookmark", Href: h.endpointURL(r, computeRoot+resourcePath)},
 	}
+}
+
+type pythonFloat float64
+
+func (f pythonFloat) MarshalJSON() ([]byte, error) {
+	text := strconv.FormatFloat(float64(f), 'f', -1, 64)
+	if !strings.Contains(text, ".") {
+		text += ".0"
+	}
+	return []byte(text), nil
 }

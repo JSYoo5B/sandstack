@@ -193,12 +193,30 @@ type httpFault struct {
 	Message string `json:"message"`
 }
 
+const (
+	jsonMediaType  = "application/json"
+	faultMediaType = "application/json; charset=UTF-8"
+)
+
 func writeFault(w http.ResponseWriter, code int, kind string, message string) {
-	writeJSON(w, code, map[string]httpFault{kind: {Code: code, Message: message}})
+	mediaType := faultMediaType
+	if code == http.StatusUnauthorized {
+		mediaType = jsonMediaType
+	}
+	writeBody(w, code, mediaType, map[string]httpFault{kind: {Code: code, Message: message}})
 }
 
 func writeJSON(w http.ResponseWriter, code int, body any) {
-	w.Header().Set("Content-Type", "application/json")
+	writeBody(w, code, jsonMediaType, body)
+}
+
+func writeEmpty(w http.ResponseWriter, code int) {
+	w.Header().Set("Content-Type", jsonMediaType)
+	w.WriteHeader(code)
+}
+
+func writeBody(w http.ResponseWriter, code int, mediaType string, body any) {
+	w.Header().Set("Content-Type", mediaType)
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(code)
 	_ = json.NewEncoder(w).Encode(body)

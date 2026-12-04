@@ -9,19 +9,9 @@ import (
 	"unicode/utf8"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
-	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
 
 var errInvalidServerUpdate = errors.New("expected a server object containing only an optional valid name")
-
-type updatedServerBody struct {
-	serverCore
-	AccessIPv4 string `json:"accessIPv4"`
-	AccessIPv6 string `json:"accessIPv6"`
-	HostID     string `json:"hostId"`
-	DiskConfig string `json:"OS-DCF:diskConfig"`
-	Progress   *int   `json:"progress,omitempty"`
-}
 
 func (h handler) updateServer(w http.ResponseWriter, r *http.Request, scope requestScope) {
 	data, ok := readRequestBody(w, r, "server update")
@@ -36,21 +26,13 @@ func (h handler) updateServer(w http.ResponseWriter, r *http.Request, scope requ
 	server, err := h.servers.UpdateName(scope.projectID, pathParam(r, "serverID"), name)
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The server could not be found.")
+		writeServerNotFound(w, r)
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to update the server.")
 	default:
-		body := updatedServerBody{
-			serverCore: h.serverCore(r, server, scope.pathProject),
-			DiskConfig: "MANUAL",
-		}
-		if server.Status() == domaincompute.StatusActive {
-			progress := 0
-			body.Progress = &progress
-		}
 		writeJSON(w, http.StatusOK, struct {
-			Server updatedServerBody `json:"server"`
-		}{Server: body})
+			Server serverCore `json:"server"`
+		}{Server: h.serverCore(r, server, scope.pathProject)})
 	}
 }
 

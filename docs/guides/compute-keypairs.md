@@ -37,7 +37,8 @@ A name has 1 to 255 ASCII letters, digits, spaces, `-`, or `_`, with no
 leading or trailing space. The body accepts only `name` and `public_key`.
 `type` and `user_id` require later microversions and return `400` at v2.1,
 so leave `CreateOpts.Type` and `CreateOpts.UserID` empty. A name already
-used by the same user returns `409`. Each user can hold Nova's default
+used by the same user returns `409` `Key pair '{name}' already exists.`
+Each user can hold Nova's default
 quota of 100 key pairs. Creating one more returns `403` before the key is
 checked. See the [Nova key pair schema], [Nova key pair name], [Nova key
 pair quota], and [Nova key pair conflict].
@@ -57,7 +58,8 @@ has no pagination and the query is ignored, including `user_id`. See the
 `2026-11-28T01:02:03.000000`. `deleted` is `false`, and `updated_at` and
 `deleted_at` are `null`. Gophercloud reads the public fields. Delete
 returns `202` with an empty body. A missing name returns `404` on read or
-delete. See the [Nova key pair read and delete].
+delete with `Keypair {name} not found for user {user_id}`, also for a key
+pair of another user. See the [Nova key pair read and delete].
 
 SandStack compares names exactly. Nova stores key pairs in its database,
 where the collation can make name comparisons ignore case. Reset removes

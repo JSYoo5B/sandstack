@@ -31,7 +31,7 @@ func (h handler) showConsoleOutput(w http.ResponseWriter, r *http.Request, scope
 	var notReady *appcompute.NotReadyError
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The server could not be found.")
+		writeServerNotFound(w, r)
 	case errors.As(err, &notReady):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case err != nil:

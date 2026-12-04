@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"regexp"
 	"testing"
+	"time"
 
 	"github.com/gophercloud/gophercloud/v2"
 	"github.com/gophercloud/gophercloud/v2/openstack"
@@ -62,7 +63,8 @@ func TestGophercloudFindsNovaServerActionsByRequestID(t *testing.T) {
 	assert.Equal(t, fixtureServerID, created.InstanceUUID)
 	assert.Equal(t, server.TenantID, created.ProjectID)
 	assert.Equal(t, server.UserID, created.UserID)
-	assert.True(t, created.StartTime.Equal(server.Created), "%v != %v", created.StartTime, server.Created)
+	assert.True(t, created.StartTime.Truncate(time.Second).Equal(server.Created),
+		"%v != %v", created.StartTime, server.Created)
 	assert.Regexp(t, novaRequestIDPattern, created.RequestID)
 	assert.True(t, gophercloud.ResponseCodeIs(paused, http.StatusConflict), "%v", paused)
 	assert.Regexp(t, novaRequestIDPattern, stopID)

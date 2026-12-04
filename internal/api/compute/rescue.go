@@ -24,7 +24,7 @@ func (h handler) rescueServer(w http.ResponseWriter, r *http.Request, scope requ
 	var rescueErr *appcompute.RescueError
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The server could not be found.")
+		writeServerNotFound(w, r)
 	case errors.As(err, &lockedErr), errors.As(err, &stateErr):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case errors.As(err, &rescueErr):
@@ -44,14 +44,14 @@ func (h handler) unrescueServer(w http.ResponseWriter, r *http.Request, scope re
 	var lockedErr *appcompute.LockedError
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "The server could not be found.")
+		writeServerNotFound(w, r)
 	case errors.As(err, &lockedErr), errors.As(err, &stateErr):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to unrescue the server.")
 	default:
 		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(http.StatusAccepted)
+		writeEmpty(w, http.StatusAccepted)
 	}
 }
 

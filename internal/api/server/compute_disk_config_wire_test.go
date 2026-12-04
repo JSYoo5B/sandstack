@@ -85,6 +85,7 @@ func TestNovaImageDiskConfigNormalizationWire(t *testing.T) {
 		require.NoError(t, json.Unmarshal(body, &current))
 		expected := maps.Clone(original.Server)
 		expected["updated"] = current.Server["updated"]
+		expected["OS-SRV-USG:launched_at"] = current.Server["OS-SRV-USG:launched_at"]
 		modeJSON, err := json.Marshal(want)
 		require.NoError(t, err)
 		expected["OS-DCF:diskConfig"] = modeJSON

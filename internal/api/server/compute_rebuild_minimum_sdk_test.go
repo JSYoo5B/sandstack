@@ -83,6 +83,7 @@ func TestGophercloudRebuildChecksUpdatedMinimumRAMForSameImage(t *testing.T) {
 	require.NoError(t, err)
 	wantServer := *baseline
 	wantServer.Updated = current.Updated
+	wantServer.LaunchedAt = current.LaunchedAt
 	assert.Equal(t, &wantServer, current)
 	actionsAfter := listActions()
 	require.Len(t, actionsAfter, len(actionsBefore)+1)

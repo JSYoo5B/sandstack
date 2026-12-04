@@ -259,6 +259,18 @@ addition to the [fixture server fields](compute.md):
 - `security_groups` lists `{"name": ...}` for each group on each port.
   Nova omits it when the ports have no groups.
 - `key_name` is the key pair name, or `null`.
+- `created` and `updated` are UTC seconds with a `Z` designator, such as
+  `2026-12-04T02:46:55Z`.
+- `OS-SRV-USG:launched_at` is the UTC time of the last build, rebuild,
+  unshelve, rescue, resize, or revert, with six fractional digits and no
+  zone, such as `2026-12-04T02:46:55.353982`. It is `null` until the build
+  completes. `OS-SRV-USG:terminated_at` is always `null`.
+- `hostId` is the SHA-224 hex digest of the project ID followed by the
+  compute host name `sandstack`, or `""` while the server has no host:
+  during a held build, after a failed build, and when shelved offloaded.
+- `progress` is `0` for `ACTIVE`, `BUILD`, and `VERIFY_RESIZE` servers and
+  absent otherwise. `accessIPv4`, `accessIPv6`, and `config_drive` are
+  `""`.
 
 SandStack reads the ports when it answers, so a floating IP associated in
 Neutron appears immediately. Nova reads its cached network information,
@@ -525,9 +537,15 @@ interface exceptions] and [Nova invalid state conflict].
 ## Delete a server
 
 Use `servers.Delete`, which sends `DELETE /servers/{server_id}`. Nova
-v2.1 returns `204` with an empty body in any server state, including
-`BUILD` and `ERROR`. A locked server returns `409` and an unknown server
-returns `404`. See the [Nova delete handler] and [Nova delete checks].
+v2.1 returns `204` with an empty body and `Content-Type: application/json`
+in any server state, including `BUILD` and `ERROR`. A locked server
+returns `409` and an unknown server returns `404` `Instance {server_id}
+could not be found.`, the message every server-scoped request uses.
+`os-start` and `os-stop` on an ID that no server ever had return `404`
+`Instance {server_id} has no mapping to a cell.` instead, because Nova
+looks up the instance mapping first and keeps the mappings of deleted
+servers. Fault responses use `application/json; charset=UTF-8`, as
+Nova's fault wrapper does; other responses use `application/json`. See the [Nova delete handler] and [Nova delete checks].
 
 The URL's server ID is decoded once. An equivalent encoded UUID deletes
 the same server and performs the cleanup below. Double-encoded ID text
@@ -565,9 +583,7 @@ snapshots, blank volumes, swap, ephemeral disks, extra volumes, and
 `device_name` are not supported. A failed compute build keeps no block
 device record, so `volumes_attached` omits the released root volume.
 Server reads while a volume-backed build is held list the reserved root
-volume, which has not been checked against a reference deployment. Server detail does not include
-`OS-EXT-AZ:availability_zone`, `config_drive`, `OS-SRV-USG` timestamps,
-`OS-DCF:diskConfig`, `hostId`, or the access IP fields.
+volume, which has not been checked against a reference deployment.
 
 Rebuild does not support `preserve_ephemeral`, `accessIPv4`,
 `accessIPv6`, or `personality`. These fields return `400`. Fields added
@@ -579,9 +595,7 @@ check image architecture, NUMA, or trusted certificates on rebuild.
 The security group actions answer the duplicate and connection state
 cases with the Neutron message alone. Nova appends the Neutron request IDs
 to these messages, which SandStack omits because no separate Neutron
-request takes place. An unknown server returns `404` with SandStack's
-usual Compute message rather than Nova's `Instance {server_id} could not
-be found.` Schema errors return `400` without Nova's JSON Schema message
+request takes place. Schema errors return `400` without Nova's JSON Schema message
 text. Neutron groups shared from other projects are not modeled, so the
 lookup and the list see only the project's groups.
 
@@ -599,6 +613,35 @@ requests, port binding failures, DNS names, and port quotas are not
 modeled.
 
 ## Verification
+
+### Reference run
+
+The conformance scenarios `compute-server-lifecycle` and
+`compute-flavors-keypairs` were compared with DevStack (Nova
+`20e4cd8ba54b624cddadc720573483972b8ff528`, `VIRT_DRIVER=fake`, Neutron
+ML2/OVN) at the default microversion 2.1 through Gophercloud v2.15.0. They
+boot a server with a key pair and metadata, read it through detail, the
+detailed list with name and status filters, the summary list, and its
+addresses, rename it, merge, read, write, delete, and replace metadata,
+stop, start, and soft reboot it with the wrong-state conflicts, list its
+actions, reject an unknown flavor and image, hide it from the second
+project's show, delete, stop, and list, and delete it. They also read the
+`m1.tiny` flavor and its extra specs, the availability zones, and import,
+read, list, duplicate, hide from the second user, and delete a key pair.
+
+Observations that shaped this behavior: server detail at 2.1 carries
+`OS-SRV-USG:launched_at` with six fractional digits and no zone,
+`OS-SRV-USG:terminated_at` `null`, empty access IPs and `config_drive`,
+a 56-digit `hostId`, and `progress` `0`; `created` and `updated` have no
+fraction; an empty `204` carries `application/json`; faults carry
+`charset=UTF-8`; and `rxtx_factor` is `1.0`. The remaining differences
+are DevStack's `hw_rng:allowed` extra spec on its default flavors and the
+database-assigned key pair `id`, both allow-listed as deployment values.
+
+The raw HTTP regressions are `go test ./internal/api/server -run
+'TestNovaServerViewWireFields|TestNovaServerDeleteAndNotFoundWire|TestNovaComputeNotFoundMessagesWire|TestNovaPowerActionConflictAndMappingWire|TestNovaKeyPairConflictAndFlavorFactorWire' -count=1`.
+
+### Unit and HTTP checks
 
 Run `go test ./internal/api/server -run 'Boots|ServerCreateAndDelete|BuildControls|BootFromVolume|HeldVolume' -count=1`
 and `go test ./internal/app/compute -run TestServers -count=1`. The

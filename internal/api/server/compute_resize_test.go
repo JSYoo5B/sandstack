@@ -236,7 +236,7 @@ func TestNovaResizeWire(t *testing.T) {
 
 	require.Equal(t, http.StatusNoContent, status, "%s", body)
 	assert.Empty(t, body)
-	assert.Empty(t, headers.Get("Content-Type"))
+	assert.Equal(t, "application/json", headers.Get("Content-Type"))
 	confirmed := detail()
 	assert.Equal(t, "ACTIVE", confirmed["status"])
 	assert.Equal(t, "2", confirmed["flavor"].(map[string]any)["id"])

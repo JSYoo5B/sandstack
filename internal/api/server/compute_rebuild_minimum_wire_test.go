@@ -93,6 +93,7 @@ func TestNovaRebuildUsesCurrentImageRAMAndAcceptsExactFlavorCapacity(t *testing.
 	require.NoError(t, json.Unmarshal(body, &current))
 	expected := maps.Clone(original.Server)
 	expected["updated"] = current.Server["updated"]
+	expected["OS-SRV-USG:launched_at"] = current.Server["OS-SRV-USG:launched_at"]
 	wanted, err := json.Marshal(map[string]any{"server": expected})
 	require.NoError(t, err)
 	assert.JSONEq(t, string(wanted), string(body), "successful same-image rebuild retains other server fields")

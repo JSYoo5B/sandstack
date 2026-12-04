@@ -63,6 +63,7 @@ func (s *Servers) rescue(request ActionRequest, serverID, imageID string) error 
 	server.State = domain.StatusRescued
 	server.Fault = nil
 	server.UpdatedAt = s.compute.now().UTC()
+	server.LaunchedAt = server.UpdatedAt
 	s.compute.recordAction(record, request, domain.ActionRescue)
 	return nil
 }

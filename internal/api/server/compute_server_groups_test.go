@@ -251,7 +251,7 @@ func TestNovaServerGroupWire(t *testing.T) {
 
 	assert.Equal(t, http.StatusNoContent, status, "%s", body)
 	assert.Empty(t, body)
-	assert.Empty(t, headers.Get("Content-Type"))
+	assert.Equal(t, "application/json", headers.Get("Content-Type"))
 	status, _, _ = request(t, instance, http.MethodGet, groupsPath+"/"+groupID, "", auth)
 	assert.Equal(t, http.StatusNotFound, status)
 

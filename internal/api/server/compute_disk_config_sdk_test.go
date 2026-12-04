@@ -82,6 +82,7 @@ func TestGophercloudRebuildUsesCurrentImageAutomaticDiskConfiguration(t *testing
 		want := *baseline
 		want.DiskConfig = expected
 		want.Updated = current.Updated
+		want.LaunchedAt = current.LaunchedAt
 		assert.Equal(t, &want, current)
 		completed++
 		actions := listActions()

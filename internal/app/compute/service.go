@@ -24,6 +24,7 @@ type Service struct {
 	seed        domain.Server
 	seedActions []domain.Action
 	servers     map[string]*serverRecord
+	deleted     map[string]bool
 	groups      []*domain.ServerGroup
 	holdBuilds  bool
 	holdImages  bool
@@ -74,9 +75,20 @@ func (s *Service) restoreSeed() {
 			console: []byte(FixtureConsoleOutput),
 		},
 	}
+	s.deleted = map[string]bool{}
 	s.groups = nil
 	s.holdBuilds = false
 	s.holdImages = false
+}
+
+// Mapped reports whether a server with the ID was ever created in any
+// project, as Nova keeps instance mappings of deleted servers.
+func (s *Service) Mapped(serverID string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	_, exists := s.servers[serverID]
+	return exists || s.deleted[serverID]
 }
 
 // find returns the project's server with the compute lock already held.

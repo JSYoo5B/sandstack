@@ -24,6 +24,7 @@ var scenarios = []scenario{
 	{name: "volume-microversion-3.13", run: volumeMicroversionGroupField},
 	{name: "network-lifecycle", run: networkLifecycle},
 	{name: "compute-server-lifecycle", run: computeServerLifecycle},
+	{name: "compute-flavors-keypairs", run: computeFlavorsAndKeypairs},
 }
 
 func TestConformance(t *testing.T) {

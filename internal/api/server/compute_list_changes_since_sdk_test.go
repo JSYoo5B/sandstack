@@ -18,6 +18,7 @@ func TestGophercloudPollsUpdatedActiveServersWithInclusiveChangesSince(t *testin
 	prepareBootNetwork(t, clients.network)
 	create := func(name string) servers.Server {
 		t.Helper()
+		waitForNextSecond()
 		id := bootImageServer(t, clients.compute, name, fixtureImageID)
 		current, err := servers.Get(t.Context(), clients.compute, id).Extract()
 		require.NoError(t, err)
@@ -62,7 +63,8 @@ func TestGophercloudPollsUpdatedActiveServersWithInclusiveChangesSince(t *testin
 		assert.Equal(t, projection([]servers.Server{c, b, a}, detailed),
 			list(t, detailed, a.Updated.Format(time.RFC3339Nano)))
 	}
-	checkpoint := c.Updated.UTC().Truncate(time.Microsecond).Add(time.Microsecond)
+	checkpoint := c.Updated.UTC().Add(time.Second)
+	waitForNextSecond()
 	_, err := servers.Update(t.Context(), clients.compute, a.ID, servers.UpdateOpts{Name: "since-list-renamed"}).Extract()
 	require.NoError(t, err)
 	updated, err := servers.Get(t.Context(), clients.compute, a.ID).Extract()
@@ -88,4 +90,8 @@ func TestGophercloudPollsUpdatedActiveServersWithInclusiveChangesSince(t *testin
 		require.NoError(t, err)
 		assert.Equal(t, &expected, current)
 	}
+}
+
+func waitForNextSecond() {
+	time.Sleep(time.Until(time.Now().Truncate(time.Second).Add(time.Second)))
 }

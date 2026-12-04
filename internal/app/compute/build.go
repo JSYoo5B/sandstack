@@ -66,5 +66,6 @@ func (s *Servers) FinishBuild(serverID string, failed bool) error {
 		return nil
 	}
 	server.Placed = true
+	server.LaunchedAt = now
 	return nil
 }

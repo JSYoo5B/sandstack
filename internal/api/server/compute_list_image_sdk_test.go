@@ -36,8 +36,8 @@ func TestGophercloudFiltersServerImageAndObservesRebuildMembership(t *testing.T)
 	a := create("image-list-a", fixtureImageID)
 	b := create("image-list-b", fixtureImageID)
 	c := create("image-list-c", image.ID)
-	require.True(t, a.Created.Before(b.Created))
-	require.True(t, b.Created.Before(c.Created))
+	require.False(t, b.Created.Before(a.Created))
+	require.False(t, c.Created.Before(b.Created))
 	list := func(t *testing.T, detailed bool, imageID string) []servers.Server {
 		t.Helper()
 		opts := servers.ListOpts{Image: imageID, Name: "^image-list-", Status: "ACTIVE", Limit: 1}
@@ -78,7 +78,7 @@ func TestGophercloudFiltersServerImageAndObservesRebuildMembership(t *testing.T)
 	rebuilt, err := servers.Get(t.Context(), clients.compute, a.ID).Extract()
 	require.NoError(t, err)
 	want := a
-	want.Image, want.Updated = rebuilt.Image, rebuilt.Updated
+	want.Image, want.Updated, want.LaunchedAt = rebuilt.Image, rebuilt.Updated, rebuilt.LaunchedAt
 	assert.Equal(t, &want, rebuilt)
 	assert.Equal(t, image.ID, rebuilt.Image["id"])
 	for _, detailed := range []bool{false, true} {

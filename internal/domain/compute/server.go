@@ -30,6 +30,7 @@ type Server struct {
 	AutoDiskConfig   bool
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
+	LaunchedAt       time.Time
 	State            Status
 	Locked           bool
 	Fault            *Fault

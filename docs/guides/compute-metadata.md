@@ -55,7 +55,8 @@ returns `200` with a single-pair `meta` object. The key in the `PUT`
 body must match the decoded URL key. It adds or replaces only that item
 and follows the same state and quota rules as a collection update.
 
-A missing item returns `404` on `GET` or `DELETE`. An accepted `DELETE`
+A missing item returns `404` `Metadata item was not found` on `GET` or
+`DELETE`. An accepted `DELETE`
 returns `204` with an empty body and leaves the server timestamp intact.
 Deleting an existing item while the server reports an injected `ERROR`
 returns `409`. See the [Nova metadata item operations] and [Gophercloud
