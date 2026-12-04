@@ -1,0 +1,2472 @@
+{
+  "keystone_commit": "f6ee80e153b7309b04bca598846431fe9c4a7249",
+  "rules": [
+    {
+      "name": "admin_required",
+      "check_str": "role:admin or is_admin:1",
+      "scope_types": [],
+      "source": "keystone/common/policies/base.py"
+    },
+    {
+      "name": "service_role",
+      "check_str": "role:service",
+      "scope_types": [],
+      "source": "keystone/common/policies/base.py"
+    },
+    {
+      "name": "service_or_admin",
+      "check_str": "rule:admin_required or rule:service_role",
+      "scope_types": [],
+      "source": "keystone/common/policies/base.py"
+    },
+    {
+      "name": "owner",
+      "check_str": "user_id:%(user_id)s",
+      "scope_types": [],
+      "source": "keystone/common/policies/base.py"
+    },
+    {
+      "name": "admin_or_owner",
+      "check_str": "rule:admin_required or rule:owner",
+      "scope_types": [],
+      "source": "keystone/common/policies/base.py"
+    },
+    {
+      "name": "token_subject",
+      "check_str": "user_id:%(target.token.user_id)s",
+      "scope_types": [],
+      "source": "keystone/common/policies/base.py"
+    },
+    {
+      "name": "admin_or_token_subject",
+      "check_str": "rule:admin_required or rule:token_subject",
+      "scope_types": [],
+      "source": "keystone/common/policies/base.py"
+    },
+    {
+      "name": "service_admin_or_token_subject",
+      "check_str": "rule:service_or_admin or rule:token_subject",
+      "scope_types": [],
+      "source": "keystone/common/policies/base.py"
+    },
+    {
+      "name": "domain_managed_target_role",
+      "check_str": "'manager':%(target.role.name)s or 'member':%(target.role.name)s or 'reader':%(target.role.name)s",
+      "scope_types": [],
+      "source": "keystone/common/policies/base.py"
+    },
+    {
+      "name": "identity:get_access_rule",
+      "check_str": "(role:reader and system_scope:all) or user_id:%(target.user.id)s",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/access_rule.py"
+    },
+    {
+      "name": "identity:list_access_rules",
+      "check_str": "(role:reader and system_scope:all) or user_id:%(target.user.id)s",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/access_rule.py"
+    },
+    {
+      "name": "identity:delete_access_rule",
+      "check_str": "(role:admin and system_scope:all) or user_id:%(target.user.id)s",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/access_rule.py"
+    },
+    {
+      "name": "identity:authorize_request_token",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "project"
+      ],
+      "source": "keystone/common/policies/access_token.py"
+    },
+    {
+      "name": "identity:get_access_token",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "project"
+      ],
+      "source": "keystone/common/policies/access_token.py"
+    },
+    {
+      "name": "identity:get_access_token_role",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "project"
+      ],
+      "source": "keystone/common/policies/access_token.py"
+    },
+    {
+      "name": "identity:list_access_tokens",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "project"
+      ],
+      "source": "keystone/common/policies/access_token.py"
+    },
+    {
+      "name": "identity:list_access_token_roles",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "project"
+      ],
+      "source": "keystone/common/policies/access_token.py"
+    },
+    {
+      "name": "identity:delete_access_token",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "project"
+      ],
+      "source": "keystone/common/policies/access_token.py"
+    },
+    {
+      "name": "identity:get_application_credential",
+      "check_str": "(rule:admin_required) or (role:reader and system_scope:all) or rule:owner",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/application_credential.py",
+      "deprecated": {
+        "name": "identity:get_application_credential",
+        "check_str": "rule:admin_or_owner"
+      }
+    },
+    {
+      "name": "identity:list_application_credentials",
+      "check_str": "(rule:admin_required) or (role:reader and system_scope:all) or rule:owner",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/application_credential.py",
+      "deprecated": {
+        "name": "identity:list_application_credentials",
+        "check_str": "rule:admin_or_owner"
+      }
+    },
+    {
+      "name": "identity:create_application_credential",
+      "check_str": "user_id:%(user_id)s",
+      "scope_types": [
+        "project"
+      ],
+      "source": "keystone/common/policies/application_credential.py"
+    },
+    {
+      "name": "identity:delete_application_credential",
+      "check_str": "rule:admin_or_owner",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/application_credential.py",
+      "deprecated": {
+        "name": "identity:delete_application_credential",
+        "check_str": "rule:admin_or_owner"
+      }
+    },
+    {
+      "name": "identity:get_auth_catalog",
+      "check_str": "",
+      "scope_types": [],
+      "source": "keystone/common/policies/auth.py"
+    },
+    {
+      "name": "identity:get_auth_projects",
+      "check_str": "",
+      "scope_types": [],
+      "source": "keystone/common/policies/auth.py"
+    },
+    {
+      "name": "identity:get_auth_domains",
+      "check_str": "",
+      "scope_types": [],
+      "source": "keystone/common/policies/auth.py"
+    },
+    {
+      "name": "identity:get_auth_system",
+      "check_str": "",
+      "scope_types": [],
+      "source": "keystone/common/policies/auth.py"
+    },
+    {
+      "name": "identity:get_consumer",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/consumer.py",
+      "deprecated": {
+        "name": "identity:get_consumer",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_consumers",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/consumer.py",
+      "deprecated": {
+        "name": "identity:list_consumers",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:create_consumer",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/consumer.py",
+      "deprecated": {
+        "name": "identity:create_consumer",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:update_consumer",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/consumer.py",
+      "deprecated": {
+        "name": "identity:update_consumer",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:delete_consumer",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/consumer.py",
+      "deprecated": {
+        "name": "identity:delete_consumer",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:get_credential",
+      "check_str": "(rule:admin_required) or (role:reader and system_scope:all) or user_id:%(target.credential.user_id)s",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/credential.py",
+      "deprecated": {
+        "name": "identity:get_credential",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_credentials",
+      "check_str": "(rule:admin_required) or (role:reader and system_scope:all) or user_id:%(target.credential.user_id)s",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/credential.py",
+      "deprecated": {
+        "name": "identity:list_credentials",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:create_credential",
+      "check_str": "(rule:admin_required) or user_id:%(target.credential.user_id)s",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/credential.py",
+      "deprecated": {
+        "name": "identity:create_credential",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:update_credential",
+      "check_str": "(rule:admin_required) or user_id:%(target.credential.user_id)s",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/credential.py",
+      "deprecated": {
+        "name": "identity:update_credential",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:delete_credential",
+      "check_str": "(rule:admin_required) or user_id:%(target.credential.user_id)s",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/credential.py",
+      "deprecated": {
+        "name": "identity:delete_credential",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:get_domain",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all) or token.domain.id:%(target.domain.id)s or token.project.domain.id:%(target.domain.id)s",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/domain.py",
+      "deprecated": {
+        "name": "identity:get_domain",
+        "check_str": "rule:admin_required or token.project.domain.id:%(target.domain.id)s"
+      }
+    },
+    {
+      "name": "identity:list_domains",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all) or (role:reader and domain_id:%(target.domain.id)s)",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/domain.py",
+      "deprecated": {
+        "name": "identity:list_domains",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:create_domain",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/domain.py",
+      "deprecated": {
+        "name": "identity:create_domain",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:update_domain",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/domain.py",
+      "deprecated": {
+        "name": "identity:update_domain",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:delete_domain",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/domain.py",
+      "deprecated": {
+        "name": "identity:delete_domain",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:create_domain_config",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/domain_config.py",
+      "deprecated": {
+        "name": "identity:create_domain_config",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:get_domain_config",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/domain_config.py",
+      "deprecated": {
+        "name": "identity:get_domain_config",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:get_security_compliance_domain_config",
+      "check_str": "",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/domain_config.py"
+    },
+    {
+      "name": "identity:update_domain_config",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/domain_config.py",
+      "deprecated": {
+        "name": "identity:update_domain_config",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:delete_domain_config",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/domain_config.py",
+      "deprecated": {
+        "name": "identity:delete_domain_config",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:get_domain_config_default",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/domain_config.py",
+      "deprecated": {
+        "name": "identity:get_domain_config_default",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:ec2_get_credential",
+      "check_str": "(rule:admin_required) or (role:reader and system_scope:all) or user_id:%(target.credential.user_id)s",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/ec2_credential.py",
+      "deprecated": {
+        "name": "identity:ec2_get_credential",
+        "check_str": "rule:admin_required or (rule:owner and user_id:%(target.credential.user_id)s)"
+      }
+    },
+    {
+      "name": "identity:ec2_list_credentials",
+      "check_str": "(rule:admin_required) or (role:reader and system_scope:all) or rule:owner",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/ec2_credential.py",
+      "deprecated": {
+        "name": "identity:ec2_list_credentials",
+        "check_str": "rule:admin_or_owner"
+      }
+    },
+    {
+      "name": "identity:ec2_create_credential",
+      "check_str": "(rule:admin_required) or (role:member and user_id:%(target.credential.user_id)s)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/ec2_credential.py",
+      "deprecated": {
+        "name": "identity:ec2_create_credential",
+        "check_str": "rule:admin_or_owner"
+      }
+    },
+    {
+      "name": "identity:ec2_delete_credential",
+      "check_str": "(rule:admin_required) or (role:member and user_id:%(target.credential.user_id)s)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/ec2_credential.py",
+      "deprecated": {
+        "name": "identity:ec2_delete_credential",
+        "check_str": "rule:admin_required or (rule:owner and user_id:%(target.credential.user_id)s)"
+      }
+    },
+    {
+      "name": "identity:get_endpoint",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/endpoint.py",
+      "deprecated": {
+        "name": "identity:get_endpoint",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_endpoints",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/endpoint.py",
+      "deprecated": {
+        "name": "identity:list_endpoints",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:create_endpoint",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/endpoint.py",
+      "deprecated": {
+        "name": "identity:create_endpoint",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:update_endpoint",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/endpoint.py",
+      "deprecated": {
+        "name": "identity:update_endpoint",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:delete_endpoint",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/endpoint.py",
+      "deprecated": {
+        "name": "identity:delete_endpoint",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:create_endpoint_group",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/endpoint_group.py",
+      "deprecated": {
+        "name": "identity:create_endpoint_group",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_endpoint_groups",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/endpoint_group.py",
+      "deprecated": {
+        "name": "identity:list_endpoint_groups",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:get_endpoint_group",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/endpoint_group.py",
+      "deprecated": {
+        "name": "identity:get_endpoint_group",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:update_endpoint_group",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/endpoint_group.py",
+      "deprecated": {
+        "name": "identity:update_endpoint_group",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:delete_endpoint_group",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/endpoint_group.py",
+      "deprecated": {
+        "name": "identity:delete_endpoint_group",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_projects_associated_with_endpoint_group",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/endpoint_group.py",
+      "deprecated": {
+        "name": "identity:list_projects_associated_with_endpoint_group",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_endpoints_associated_with_endpoint_group",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/endpoint_group.py",
+      "deprecated": {
+        "name": "identity:list_endpoints_associated_with_endpoint_group",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:get_endpoint_group_in_project",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/endpoint_group.py",
+      "deprecated": {
+        "name": "identity:get_endpoint_group_in_project",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_endpoint_groups_for_project",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/endpoint_group.py",
+      "deprecated": {
+        "name": "identity:list_endpoint_groups_for_project",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:add_endpoint_group_to_project",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/endpoint_group.py",
+      "deprecated": {
+        "name": "identity:add_endpoint_group_to_project",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:remove_endpoint_group_from_project",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/endpoint_group.py",
+      "deprecated": {
+        "name": "identity:remove_endpoint_group_from_project",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:check_grant",
+      "check_str": "(rule:admin_required) or ((role:reader and system_scope:all) or ((role:reader and domain_id:%(target.user.domain_id)s and domain_id:%(target.project.domain_id)s) or (role:reader and domain_id:%(target.user.domain_id)s and domain_id:%(target.domain.id)s) or (role:reader and domain_id:%(target.group.domain_id)s and domain_id:%(target.project.domain_id)s) or (role:reader and domain_id:%(target.group.domain_id)s and domain_id:%(target.domain.id)s)) and (domain_id:%(target.role.domain_id)s or None:%(target.role.domain_id)s))",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/grant.py",
+      "deprecated": {
+        "name": "identity:check_grant",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_grants",
+      "check_str": "(rule:admin_required) or ((role:reader and system_scope:all) or (role:reader and domain_id:%(target.user.domain_id)s and domain_id:%(target.project.domain_id)s) or (role:reader and domain_id:%(target.user.domain_id)s and domain_id:%(target.domain.id)s) or (role:reader and domain_id:%(target.group.domain_id)s and domain_id:%(target.project.domain_id)s) or (role:reader and domain_id:%(target.group.domain_id)s and domain_id:%(target.domain.id)s))",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/grant.py",
+      "deprecated": {
+        "name": "identity:list_grants",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:create_grant",
+      "check_str": "(rule:admin_required) or ((role:admin and domain_id:%(target.user.domain_id)s and domain_id:%(target.project.domain_id)s) or (role:admin and domain_id:%(target.user.domain_id)s and domain_id:%(target.domain.id)s) or (role:admin and domain_id:%(target.group.domain_id)s and domain_id:%(target.project.domain_id)s) or (role:admin and domain_id:%(target.group.domain_id)s and domain_id:%(target.domain.id)s)) and (domain_id:%(target.role.domain_id)s or None:%(target.role.domain_id)s) or ((role:manager and domain_id:%(target.user.domain_id)s and domain_id:%(target.project.domain_id)s) or (role:manager and domain_id:%(target.user.domain_id)s and domain_id:%(target.domain.id)s) or (role:manager and domain_id:%(target.group.domain_id)s and domain_id:%(target.project.domain_id)s) or (role:manager and domain_id:%(target.group.domain_id)s and domain_id:%(target.domain.id)s)) and rule:domain_managed_target_role",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/grant.py",
+      "deprecated": {
+        "name": "identity:create_grant",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:revoke_grant",
+      "check_str": "(rule:admin_required) or ((role:admin and domain_id:%(target.user.domain_id)s and domain_id:%(target.project.domain_id)s) or (role:admin and domain_id:%(target.user.domain_id)s and domain_id:%(target.domain.id)s) or (role:admin and domain_id:%(target.group.domain_id)s and domain_id:%(target.project.domain_id)s) or (role:admin and domain_id:%(target.group.domain_id)s and domain_id:%(target.domain.id)s)) and (domain_id:%(target.role.domain_id)s or None:%(target.role.domain_id)s) or ((role:manager and domain_id:%(target.user.domain_id)s and domain_id:%(target.project.domain_id)s) or (role:manager and domain_id:%(target.user.domain_id)s and domain_id:%(target.domain.id)s) or (role:manager and domain_id:%(target.group.domain_id)s and domain_id:%(target.project.domain_id)s) or (role:manager and domain_id:%(target.group.domain_id)s and domain_id:%(target.domain.id)s)) and rule:domain_managed_target_role",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/grant.py",
+      "deprecated": {
+        "name": "identity:revoke_grant",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_system_grants_for_user",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/grant.py",
+      "deprecated": {
+        "name": "identity:list_system_grants_for_user",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:check_system_grant_for_user",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/grant.py",
+      "deprecated": {
+        "name": "identity:check_system_grant_for_user",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:create_system_grant_for_user",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/grant.py",
+      "deprecated": {
+        "name": "identity:create_system_grant_for_user",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:revoke_system_grant_for_user",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/grant.py",
+      "deprecated": {
+        "name": "identity:revoke_system_grant_for_user",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_system_grants_for_group",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/grant.py",
+      "deprecated": {
+        "name": "identity:list_system_grants_for_group",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:check_system_grant_for_group",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/grant.py",
+      "deprecated": {
+        "name": "identity:check_system_grant_for_group",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:create_system_grant_for_group",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/grant.py",
+      "deprecated": {
+        "name": "identity:create_system_grant_for_group",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:revoke_system_grant_for_group",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/grant.py",
+      "deprecated": {
+        "name": "identity:revoke_system_grant_for_group",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:get_group",
+      "check_str": "(rule:admin_required) or (role:reader and system_scope:all) or (role:reader and domain_id:%(target.group.domain_id)s)",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/group.py",
+      "deprecated": {
+        "name": "identity:get_group",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_groups",
+      "check_str": "(rule:admin_required) or (role:reader and system_scope:all) or (role:reader and domain_id:%(target.group.domain_id)s)",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/group.py",
+      "deprecated": {
+        "name": "identity:list_groups",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_groups_for_user",
+      "check_str": "(rule:admin_required) or (role:reader and system_scope:all) or (role:reader and domain_id:%(target.user.domain_id)s) or user_id:%(user_id)s",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/group.py",
+      "deprecated": {
+        "name": "identity:list_groups_for_user",
+        "check_str": "rule:admin_or_owner"
+      }
+    },
+    {
+      "name": "identity:create_group",
+      "check_str": "(rule:admin_required) or (role:manager and domain_id:%(target.group.domain_id)s)",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/group.py",
+      "deprecated": {
+        "name": "identity:create_group",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:update_group",
+      "check_str": "(rule:admin_required) or (role:manager and domain_id:%(target.group.domain_id)s)",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/group.py",
+      "deprecated": {
+        "name": "identity:update_group",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:delete_group",
+      "check_str": "(rule:admin_required) or (role:manager and domain_id:%(target.group.domain_id)s)",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/group.py",
+      "deprecated": {
+        "name": "identity:delete_group",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_users_in_group",
+      "check_str": "(rule:admin_required) or (role:reader and system_scope:all) or (role:reader and domain_id:%(target.group.domain_id)s)",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/group.py",
+      "deprecated": {
+        "name": "identity:list_users_in_group",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:remove_user_from_group",
+      "check_str": "(rule:admin_required) or (role:manager and domain_id:%(target.group.domain_id)s and domain_id:%(target.user.domain_id)s)",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/group.py",
+      "deprecated": {
+        "name": "identity:remove_user_from_group",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:check_user_in_group",
+      "check_str": "(rule:admin_required) or (role:reader and system_scope:all) or (role:reader and domain_id:%(target.group.domain_id)s and domain_id:%(target.user.domain_id)s)",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/group.py",
+      "deprecated": {
+        "name": "identity:check_user_in_group",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:add_user_to_group",
+      "check_str": "(rule:admin_required) or (role:manager and domain_id:%(target.group.domain_id)s and domain_id:%(target.user.domain_id)s)",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/group.py",
+      "deprecated": {
+        "name": "identity:add_user_to_group",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:create_identity_provider",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/identity_provider.py",
+      "deprecated": {
+        "name": "identity:create_identity_provider",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_identity_providers",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/identity_provider.py",
+      "deprecated": {
+        "name": "identity:list_identity_providers",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:get_identity_provider",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/identity_provider.py",
+      "deprecated": {
+        "name": "identity:get_identity_provider",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:update_identity_provider",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/identity_provider.py",
+      "deprecated": {
+        "name": "identity:update_identity_provider",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:delete_identity_provider",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/identity_provider.py",
+      "deprecated": {
+        "name": "identity:delete_identity_provider",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:get_implied_role",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/implied_role.py",
+      "deprecated": {
+        "name": "identity:get_implied_role",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_implied_roles",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/implied_role.py",
+      "deprecated": {
+        "name": "identity:list_implied_roles",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:create_implied_role",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/implied_role.py",
+      "deprecated": {
+        "name": "identity:create_implied_role",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:delete_implied_role",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/implied_role.py",
+      "deprecated": {
+        "name": "identity:delete_implied_role",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_role_inference_rules",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/implied_role.py",
+      "deprecated": {
+        "name": "identity:list_role_inference_rules",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:check_implied_role",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/implied_role.py",
+      "deprecated": {
+        "name": "identity:check_implied_role",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:get_limit_model",
+      "check_str": "",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/limit.py"
+    },
+    {
+      "name": "identity:get_limit",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all) or (domain_id:%(target.limit.domain.id)s or domain_id:%(target.limit.project.domain_id)s) or (project_id:%(target.limit.project_id)s and not None:%(target.limit.project_id)s)",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/limit.py"
+    },
+    {
+      "name": "identity:list_limits",
+      "check_str": "",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/limit.py"
+    },
+    {
+      "name": "identity:create_limits",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/limit.py"
+    },
+    {
+      "name": "identity:update_limit",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/limit.py"
+    },
+    {
+      "name": "identity:delete_limit",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/limit.py"
+    },
+    {
+      "name": "identity:create_mapping",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/mapping.py",
+      "deprecated": {
+        "name": "identity:create_mapping",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:get_mapping",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/mapping.py",
+      "deprecated": {
+        "name": "identity:get_mapping",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_mappings",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/mapping.py",
+      "deprecated": {
+        "name": "identity:list_mappings",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:delete_mapping",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/mapping.py",
+      "deprecated": {
+        "name": "identity:delete_mapping",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:update_mapping",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/mapping.py",
+      "deprecated": {
+        "name": "identity:update_mapping",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:get_policy",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/policy.py",
+      "deprecated": {
+        "name": "identity:get_policy",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_policies",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/policy.py",
+      "deprecated": {
+        "name": "identity:list_policies",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:create_policy",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/policy.py",
+      "deprecated": {
+        "name": "identity:create_policy",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:update_policy",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/policy.py",
+      "deprecated": {
+        "name": "identity:update_policy",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:delete_policy",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/policy.py",
+      "deprecated": {
+        "name": "identity:delete_policy",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:create_policy_association_for_endpoint",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/policy_association.py",
+      "deprecated": {
+        "name": "identity:create_policy_association_for_endpoint",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:check_policy_association_for_endpoint",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/policy_association.py",
+      "deprecated": {
+        "name": "identity:check_policy_association_for_endpoint",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:delete_policy_association_for_endpoint",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/policy_association.py",
+      "deprecated": {
+        "name": "identity:delete_policy_association_for_endpoint",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:create_policy_association_for_service",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/policy_association.py",
+      "deprecated": {
+        "name": "identity:create_policy_association_for_service",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:check_policy_association_for_service",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/policy_association.py",
+      "deprecated": {
+        "name": "identity:check_policy_association_for_service",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:delete_policy_association_for_service",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/policy_association.py",
+      "deprecated": {
+        "name": "identity:delete_policy_association_for_service",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:create_policy_association_for_region_and_service",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/policy_association.py",
+      "deprecated": {
+        "name": "identity:create_policy_association_for_region_and_service",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:check_policy_association_for_region_and_service",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/policy_association.py",
+      "deprecated": {
+        "name": "identity:check_policy_association_for_region_and_service",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:delete_policy_association_for_region_and_service",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/policy_association.py",
+      "deprecated": {
+        "name": "identity:delete_policy_association_for_region_and_service",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:get_policy_for_endpoint",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/policy_association.py",
+      "deprecated": {
+        "name": "identity:get_policy_for_endpoint",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_endpoints_for_policy",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/policy_association.py",
+      "deprecated": {
+        "name": "identity:list_endpoints_for_policy",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:get_project",
+      "check_str": "(rule:admin_required) or (role:reader and system_scope:all) or (role:reader and domain_id:%(target.project.domain_id)s and not None:%(target.project.domain_id)s) or project_id:%(target.project.id)s",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/project.py",
+      "deprecated": {
+        "name": "identity:get_project",
+        "check_str": "rule:admin_required or project_id:%(target.project.id)s"
+      }
+    },
+    {
+      "name": "identity:list_projects",
+      "check_str": "(rule:admin_required) or (role:reader and system_scope:all) or (role:reader and domain_id:%(target.domain_id)s)",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/project.py",
+      "deprecated": {
+        "name": "identity:list_projects",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_user_projects",
+      "check_str": "(rule:admin_required) or (role:reader and system_scope:all) or (role:reader and domain_id:%(target.user.domain_id)s) or user_id:%(target.user.id)s",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/project.py",
+      "deprecated": {
+        "name": "identity:list_user_projects",
+        "check_str": "rule:admin_or_owner"
+      }
+    },
+    {
+      "name": "identity:create_project",
+      "check_str": "(rule:admin_required) or (role:manager and domain_id:%(target.project.domain_id)s and not None:%(target.project.domain_id)s)",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/project.py",
+      "deprecated": {
+        "name": "identity:create_project",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:update_project",
+      "check_str": "(rule:admin_required) or (role:manager and domain_id:%(target.project.domain_id)s and not None:%(target.project.domain_id)s)",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/project.py",
+      "deprecated": {
+        "name": "identity:update_project",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:delete_project",
+      "check_str": "(rule:admin_required) or (role:manager and domain_id:%(target.project.domain_id)s and not None:%(target.project.domain_id)s)",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/project.py",
+      "deprecated": {
+        "name": "identity:delete_project",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_project_tags",
+      "check_str": "(rule:admin_required) or (role:reader and system_scope:all) or (role:reader and domain_id:%(target.project.domain_id)s and not None:%(target.project.domain_id)s) or project_id:%(target.project.id)s",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/project.py",
+      "deprecated": {
+        "name": "identity:list_project_tags",
+        "check_str": "rule:admin_required or project_id:%(target.project.id)s"
+      }
+    },
+    {
+      "name": "identity:get_project_tag",
+      "check_str": "(rule:admin_required) or (role:reader and system_scope:all) or (role:reader and domain_id:%(target.project.domain_id)s and not None:%(target.project.domain_id)s) or project_id:%(target.project.id)s",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/project.py",
+      "deprecated": {
+        "name": "identity:get_project_tag",
+        "check_str": "rule:admin_required or project_id:%(target.project.id)s"
+      }
+    },
+    {
+      "name": "identity:update_project_tags",
+      "check_str": "(rule:admin_required) or (role:manager and domain_id:%(target.project.domain_id)s and not None:%(target.project.domain_id)s)",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/project.py",
+      "deprecated": {
+        "name": "identity:update_project_tags",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:create_project_tag",
+      "check_str": "(rule:admin_required) or (role:manager and domain_id:%(target.project.domain_id)s and not None:%(target.project.domain_id)s)",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/project.py",
+      "deprecated": {
+        "name": "identity:create_project_tag",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:delete_project_tags",
+      "check_str": "(rule:admin_required) or (role:manager and domain_id:%(target.project.domain_id)s and not None:%(target.project.domain_id)s)",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/project.py",
+      "deprecated": {
+        "name": "identity:delete_project_tags",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:delete_project_tag",
+      "check_str": "(rule:admin_required) or (role:manager and domain_id:%(target.project.domain_id)s and not None:%(target.project.domain_id)s)",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/project.py",
+      "deprecated": {
+        "name": "identity:delete_project_tag",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_projects_for_endpoint",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/project_endpoint.py",
+      "deprecated": {
+        "name": "identity:list_projects_for_endpoint",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:add_endpoint_to_project",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/project_endpoint.py",
+      "deprecated": {
+        "name": "identity:add_endpoint_to_project",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:check_endpoint_in_project",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/project_endpoint.py",
+      "deprecated": {
+        "name": "identity:check_endpoint_in_project",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_endpoints_for_project",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/project_endpoint.py",
+      "deprecated": {
+        "name": "identity:list_endpoints_for_project",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:remove_endpoint_from_project",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/project_endpoint.py",
+      "deprecated": {
+        "name": "identity:remove_endpoint_from_project",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:create_protocol",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/protocol.py",
+      "deprecated": {
+        "name": "identity:create_protocol",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:update_protocol",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/protocol.py",
+      "deprecated": {
+        "name": "identity:update_protocol",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:get_protocol",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/protocol.py",
+      "deprecated": {
+        "name": "identity:get_protocol",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_protocols",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/protocol.py",
+      "deprecated": {
+        "name": "identity:list_protocols",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:delete_protocol",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/protocol.py",
+      "deprecated": {
+        "name": "identity:delete_protocol",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:get_region",
+      "check_str": "",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/region.py"
+    },
+    {
+      "name": "identity:list_regions",
+      "check_str": "",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/region.py"
+    },
+    {
+      "name": "identity:create_region",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/region.py",
+      "deprecated": {
+        "name": "identity:create_region",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:update_region",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/region.py",
+      "deprecated": {
+        "name": "identity:update_region",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:delete_region",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/region.py",
+      "deprecated": {
+        "name": "identity:delete_region",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:get_registered_limit",
+      "check_str": "",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/registered_limit.py"
+    },
+    {
+      "name": "identity:list_registered_limits",
+      "check_str": "",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/registered_limit.py"
+    },
+    {
+      "name": "identity:create_registered_limits",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/registered_limit.py"
+    },
+    {
+      "name": "identity:update_registered_limit",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/registered_limit.py"
+    },
+    {
+      "name": "identity:delete_registered_limit",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/registered_limit.py"
+    },
+    {
+      "name": "identity:list_revoke_events",
+      "check_str": "rule:service_or_admin",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/revoke_event.py"
+    },
+    {
+      "name": "identity:get_role",
+      "check_str": "(rule:admin_required or (role:reader and system_scope:all)) or (role:manager and rule:domain_managed_target_role)",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/role.py",
+      "deprecated": {
+        "name": "identity:get_role",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_roles",
+      "check_str": "(rule:admin_required or (role:reader and system_scope:all)) or (role:manager and not domain_id:None)",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/role.py",
+      "deprecated": {
+        "name": "identity:list_roles",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:create_role",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/role.py",
+      "deprecated": {
+        "name": "identity:create_role",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:update_role",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/role.py",
+      "deprecated": {
+        "name": "identity:update_role",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:delete_role",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/role.py",
+      "deprecated": {
+        "name": "identity:delete_role",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:get_domain_role",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/role.py",
+      "deprecated": {
+        "name": "identity:get_domain_role",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_domain_roles",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/role.py",
+      "deprecated": {
+        "name": "identity:list_domain_roles",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:create_domain_role",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/role.py",
+      "deprecated": {
+        "name": "identity:create_domain_role",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:update_domain_role",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/role.py",
+      "deprecated": {
+        "name": "identity:update_domain_role",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:delete_domain_role",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/role.py",
+      "deprecated": {
+        "name": "identity:delete_domain_role",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_role_assignments",
+      "check_str": "(rule:admin_required) or (role:reader and system_scope:all) or (role:reader and domain_id:%(target.domain_id)s and not None:%(target.domain_id)s)",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/role_assignment.py",
+      "deprecated": {
+        "name": "identity:list_role_assignments",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_role_assignments_for_tree",
+      "check_str": "(rule:admin_required) or (role:reader and system_scope:all) or (role:reader and domain_id:%(target.domain_id)s and not None:%(target.domain_id)s)",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/role_assignment.py",
+      "deprecated": {
+        "name": "identity:list_role_assignments_for_tree",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:s3tokens_validate",
+      "check_str": "rule:service_or_admin",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/s3tokens.py"
+    },
+    {
+      "name": "identity:ec2tokens_validate",
+      "check_str": "rule:service_or_admin",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/ec2tokens.py"
+    },
+    {
+      "name": "identity:get_service",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/service.py",
+      "deprecated": {
+        "name": "identity:get_service",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_services",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/service.py",
+      "deprecated": {
+        "name": "identity:list_services",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:create_service",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/service.py",
+      "deprecated": {
+        "name": "identity:create_service",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:update_service",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/service.py",
+      "deprecated": {
+        "name": "identity:update_service",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:delete_service",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/service.py",
+      "deprecated": {
+        "name": "identity:delete_service",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:create_service_provider",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/service_provider.py",
+      "deprecated": {
+        "name": "identity:create_service_provider",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_service_providers",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/service_provider.py",
+      "deprecated": {
+        "name": "identity:list_service_providers",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:get_service_provider",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/service_provider.py",
+      "deprecated": {
+        "name": "identity:get_service_provider",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:update_service_provider",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/service_provider.py",
+      "deprecated": {
+        "name": "identity:update_service_provider",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:delete_service_provider",
+      "check_str": "rule:admin_required",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/service_provider.py",
+      "deprecated": {
+        "name": "identity:delete_service_provider",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:revocation_list",
+      "check_str": "rule:service_or_admin",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/token_revocation.py"
+    },
+    {
+      "name": "identity:check_token",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all) or rule:token_subject",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/token.py",
+      "deprecated": {
+        "name": "identity:check_token",
+        "check_str": "rule:admin_or_token_subject"
+      }
+    },
+    {
+      "name": "identity:validate_token",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all) or rule:service_role or rule:token_subject",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/token.py",
+      "deprecated": {
+        "name": "identity:validate_token",
+        "check_str": "rule:service_admin_or_token_subject"
+      }
+    },
+    {
+      "name": "identity:revoke_token",
+      "check_str": "rule:admin_required or rule:token_subject",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/token.py",
+      "deprecated": {
+        "name": "identity:revoke_token",
+        "check_str": "rule:admin_or_token_subject"
+      }
+    },
+    {
+      "name": "identity:create_trust",
+      "check_str": "user_id:%(target.trust.trustor_user_id)s",
+      "scope_types": [
+        "project"
+      ],
+      "source": "keystone/common/policies/trust.py"
+    },
+    {
+      "name": "identity:list_trusts",
+      "check_str": "rule:admin_required or (role:reader and system_scope:all)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/trust.py",
+      "deprecated": {
+        "name": "identity:list_trusts",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_trusts_for_trustor",
+      "check_str": "(rule:admin_required) or (role:reader and system_scope:all or user_id:%(target.trust.trustor_user_id)s)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/trust.py"
+    },
+    {
+      "name": "identity:list_trusts_for_trustee",
+      "check_str": "(rule:admin_required) or (role:reader and system_scope:all or user_id:%(target.trust.trustee_user_id)s)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/trust.py"
+    },
+    {
+      "name": "identity:list_roles_for_trust",
+      "check_str": "(rule:admin_required) or (role:reader and system_scope:all or user_id:%(target.trust.trustor_user_id)s or user_id:%(target.trust.trustee_user_id)s)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/trust.py",
+      "deprecated": {
+        "name": "identity:list_roles_for_trust",
+        "check_str": "user_id:%(target.trust.trustor_user_id)s or user_id:%(target.trust.trustee_user_id)s"
+      }
+    },
+    {
+      "name": "identity:get_role_for_trust",
+      "check_str": "(rule:admin_required) or (role:reader and system_scope:all or user_id:%(target.trust.trustor_user_id)s or user_id:%(target.trust.trustee_user_id)s)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/trust.py",
+      "deprecated": {
+        "name": "identity:get_role_for_trust",
+        "check_str": "user_id:%(target.trust.trustor_user_id)s or user_id:%(target.trust.trustee_user_id)s"
+      }
+    },
+    {
+      "name": "identity:delete_trust",
+      "check_str": "rule:admin_required or user_id:%(target.trust.trustor_user_id)s",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/trust.py",
+      "deprecated": {
+        "name": "identity:delete_trust",
+        "check_str": "user_id:%(target.trust.trustor_user_id)s"
+      }
+    },
+    {
+      "name": "identity:get_trust",
+      "check_str": "(rule:admin_required) or (role:reader and system_scope:all or user_id:%(target.trust.trustor_user_id)s or user_id:%(target.trust.trustee_user_id)s)",
+      "scope_types": [
+        "system",
+        "project"
+      ],
+      "source": "keystone/common/policies/trust.py",
+      "deprecated": {
+        "name": "identity:get_trust",
+        "check_str": "user_id:%(target.trust.trustor_user_id)s or user_id:%(target.trust.trustee_user_id)s"
+      }
+    },
+    {
+      "name": "identity:get_user",
+      "check_str": "(rule:admin_required) or (role:reader and system_scope:all) or (role:reader and token.domain.id:%(target.user.domain_id)s) or user_id:%(target.user.id)s",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/user.py",
+      "deprecated": {
+        "name": "identity:get_user",
+        "check_str": "rule:admin_or_owner"
+      }
+    },
+    {
+      "name": "identity:list_users",
+      "check_str": "(rule:admin_required) or (role:reader and system_scope:all) or (role:reader and domain_id:%(target.domain_id)s)",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/user.py",
+      "deprecated": {
+        "name": "identity:list_users",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:list_projects_for_user",
+      "check_str": "",
+      "scope_types": [],
+      "source": "keystone/common/policies/user.py"
+    },
+    {
+      "name": "identity:list_domains_for_user",
+      "check_str": "",
+      "scope_types": [],
+      "source": "keystone/common/policies/user.py"
+    },
+    {
+      "name": "identity:create_user",
+      "check_str": "(rule:admin_required) or (role:manager and token.domain.id:%(target.user.domain_id)s)",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/user.py",
+      "deprecated": {
+        "name": "identity:create_user",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:update_user",
+      "check_str": "(rule:admin_required) or (role:manager and token.domain.id:%(target.user.domain_id)s)",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/user.py",
+      "deprecated": {
+        "name": "identity:update_user",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:delete_user",
+      "check_str": "(rule:admin_required) or (role:manager and token.domain.id:%(target.user.domain_id)s)",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/user.py",
+      "deprecated": {
+        "name": "identity:delete_user",
+        "check_str": "rule:admin_required"
+      }
+    },
+    {
+      "name": "identity:revoke_tokens_for_user",
+      "check_str": "rule:admin_or_owner",
+      "scope_types": [
+        "system",
+        "domain",
+        "project"
+      ],
+      "source": "keystone/common/policies/user.py"
+    }
+  ]
+}
