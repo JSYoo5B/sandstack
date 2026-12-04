@@ -17,7 +17,8 @@ changes through a new record that supersedes the old one.
 | [0009](0009-verification-policy.md) | Verification policy | Accepted |
 | [0010](0010-interim-fixture-projects.md) | Interim fixture projects from configuration | Superseded by [0012](0012-runtime-fixture-identities.md) |
 | [0011](0011-upstream-baseline.md) | Latest upstream source as the baseline for new work | Accepted |
-| [0012](0012-runtime-fixture-identities.md) | Runtime fixture identities through SandStack controls | Accepted |
+| [0012](0012-runtime-fixture-identities.md) | Runtime fixture identities through SandStack controls | Superseded by [0013](0013-keystone-data-service.md) |
+| [0013](0013-keystone-data-service.md) | Keystone as a complete data service | Accepted |
 
 ## Not Carried Over
 

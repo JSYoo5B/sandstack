@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Supersedes [ADR 0010](0010-interim-fixture-projects.md).
+Superseded by [ADR 0013](0013-keystone-data-service.md).
 
 ## Context
 
