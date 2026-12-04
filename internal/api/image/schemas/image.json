@@ -107,7 +107,14 @@
       "description": "Format of the container",
       "enum": [
         null,
-        "bare"
+        "ami",
+        "ari",
+        "aki",
+        "bare",
+        "ovf",
+        "ova",
+        "docker",
+        "compressed"
       ]
     },
     "disk_format": {
@@ -118,7 +125,17 @@
       "description": "Format of the disk",
       "enum": [
         null,
-        "qcow2"
+        "ami",
+        "ari",
+        "aki",
+        "vhd",
+        "vhdx",
+        "vmdk",
+        "raw",
+        "qcow2",
+        "vdi",
+        "iso",
+        "ploop"
       ]
     },
     "created_at": {

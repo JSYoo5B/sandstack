@@ -15,7 +15,7 @@ import (
 const maxImageCreateBody = 64 * 1024
 
 var (
-	errImageCreate  = errors.New("expected a named image with optional bare container and qcow2 disk formats")
+	errImageCreate  = errors.New("expected a named image with optional supported container and disk formats")
 	errImageMinimum = errors.New("image capacity minimums must be nonnegative integers")
 )
 
@@ -87,6 +87,17 @@ func parseImageCreate(data []byte) (app.CreateOptions, error) {
 				options.MinRAMMiB = *minimum
 			}
 			continue
+		case "container_format", "disk_format":
+			format, err := parseImageFormat(raw, field)
+			if err != nil {
+				return app.CreateOptions{}, err
+			}
+			if format != nil && field == "container_format" {
+				options.ContainerFormat = *format
+			} else if format != nil {
+				options.DiskFormat = *format
+			}
+			continue
 		}
 		var value *string
 		if err := json.Unmarshal(raw, &value); err != nil {
@@ -103,20 +114,6 @@ func parseImageCreate(data []byte) (app.CreateOptions, error) {
 				return app.CreateOptions{}, errImageVisibility
 			}
 			options.Visibility = *value
-		case "container_format":
-			if value != nil && *value != fixtureContainerFormat {
-				return app.CreateOptions{}, errImageCreate
-			}
-			if value != nil {
-				options.ContainerFormat = *value
-			}
-		case "disk_format":
-			if value != nil && *value != fixtureDiskFormat {
-				return app.CreateOptions{}, errImageCreate
-			}
-			if value != nil {
-				options.DiskFormat = *value
-			}
 		default:
 			return app.CreateOptions{}, errImageCreate
 		}

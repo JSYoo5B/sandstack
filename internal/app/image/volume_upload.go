@@ -9,16 +9,11 @@ import (
 
 var ErrImageFormat = errors.New("image container or disk format is not supported")
 
-var (
-	supportedContainerFormats = []string{"ami", "ari", "aki", "bare", "ovf", "ova", "docker", "compressed"}
-	supportedDiskFormats      = []string{"ami", "ari", "aki", "vhd", "vhdx", "vmdk", "raw", "qcow2", "vdi", "iso", "ploop"}
-)
-
 func (s *Service) CreateVolumeImage(projectID string, template domain.Image) (domain.Image, error) {
-	if template.ContainerFormat != "" && !slices.Contains(supportedContainerFormats, template.ContainerFormat) {
+	if template.ContainerFormat != "" && !slices.Contains(domain.ContainerFormats(), template.ContainerFormat) {
 		return domain.Image{}, ErrImageFormat
 	}
-	if template.DiskFormat != "" && !slices.Contains(supportedDiskFormats, template.DiskFormat) {
+	if template.DiskFormat != "" && !slices.Contains(domain.DiskFormats(), template.DiskFormat) {
 		return domain.Image{}, ErrImageFormat
 	}
 	if template.Visibility == "" {

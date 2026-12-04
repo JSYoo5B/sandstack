@@ -1,12 +1,32 @@
 package image
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 const (
 	ContainerFormatBare = "bare"
 	DiskFormatQCOW2     = "qcow2"
 	DiskFormatRaw       = "raw"
 )
+
+var (
+	containerFormats = []string{"ami", "ari", "aki", ContainerFormatBare, "ovf", "ova", "docker", "compressed"}
+	diskFormats      = []string{
+		"ami", "ari", "aki", "vhd", "vhdx", "vmdk", DiskFormatRaw, DiskFormatQCOW2, "vdi", "iso", "ploop",
+	}
+)
+
+// ContainerFormats returns the container formats Glance accepts by default, in its configuration order.
+func ContainerFormats() []string {
+	return slices.Clone(containerFormats)
+}
+
+// DiskFormats returns the disk formats Glance accepts by default, in its configuration order.
+func DiskFormats() []string {
+	return slices.Clone(diskFormats)
+}
 
 const (
 	VisibilityPublic    = "public"

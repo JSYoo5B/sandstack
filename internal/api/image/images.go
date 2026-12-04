@@ -12,9 +12,7 @@ import (
 )
 
 const (
-	fixtureContainerFormat = domain.ContainerFormatBare
-	fixtureDiskFormat      = domain.DiskFormatQCOW2
-	imageTimeLayout        = "2006-01-02T15:04:05Z"
+	imageTimeLayout = "2006-01-02T15:04:05Z"
 )
 
 var (

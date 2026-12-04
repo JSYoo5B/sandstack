@@ -20,8 +20,9 @@ not add a file codec validator.
 
 ## Values and lifecycle
 
-The supported container format is `bare` and the supported disk format is
-`qcow2`, matching the existing schema and creation subset. A raw single
+Either field accepts the default Glance
+[image formats](image-data.md#image-formats), the same values that
+creation and the image schema accept. A raw single
 `replace` operation can also set either field to JSON `null` while queued:
 
 ```json
@@ -31,7 +32,8 @@ The supported container format is `bare` and the supported disk format is
 Null clears the field and blocks upload until it is supplied again. The
 SDK's `UpdateImageProperty.Value` is a string, so use a raw PATCH for null.
 Empty strings, other format values, and non-string/non-null values return
-`400`; broader format coverage is outside this scenario. The PATCH media
+`400` with the schema validation detail described in
+[Image formats](image-data.md#image-formats). The PATCH media
 type and single-operation rules are the same as for
 [other image updates](image.md#rename-the-fixture-image).
 

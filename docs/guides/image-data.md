@@ -30,29 +30,29 @@ The active image records the following values.
 | `os_hash_value` | SHA-512 of the data |
 | `virtual_size` | Disk size declared by the data, or `null` |
 
-For a `bare` container, Glance inspects the data while it stores it, with
-`require_image_format_match` enabled by default. The inspector detects
-QCOW2, VHD, VHDX, VMDK, VDI, QED, ISO, GPT, and LUKS signatures, and
-treats data that matches none of them as `raw`. A `qcow2` image whose data
-is QCOW2 records the header's virtual size; the blank fixture records
-`1048576`. A `raw` image accepts any data and records its byte count.
-
-The upload returns `415` when the detected format differs from the
-declared `disk_format`, or when QCOW2 data fails the safety checks: a
-backing file, an external data file, unknown incompatible features, or a
-version other than 2 or 3. The detail is one of the following.
+For a `bare` container, Glance inspects the data while it stores it, as
+described in [Image formats](#image-formats). A matching upload records
+the virtual size declared by the data, such as `1048576` for the blank
+QCOW2 fixture. A rejected upload returns `415` with one of the
+following details.
 
 | Condition | Detail |
 | --- | --- |
-| Detected format differs | `Image disk_format qcow2 does not match stream data raw` |
+| Detected format differs | `Image disk_format <disk_format> does not match stream data <detected>` |
 | More than one format matches | `Multiple formats detected: <formats>` |
-| Safety check fails | `Image failed safety checks` |
+| A safety check fails | `Image failed safety checks` |
+| The data ends before a structure the checks read | `Incomplete file cannot be safety checked` |
+| The matched inspector cannot read its virtual size | `Image format inspection failed` |
 
 The rejected image stays `queued` with `null` size and virtual size, but
 records the checksum and hash of the rejected data, as DevStack does.
-Glance's file store then refuses a second upload to that image with
-`500`, because the rejected file remains; SandStack accepts a retry. See
-the [Glance format inspection] and the [oslo.utils format inspector].
+On DevStack, a second upload to that image returns `500`, because the
+file store keeps the rejected file and then refuses to overwrite it.
+SandStack does not reproduce this: the leftover file is a store cleanup
+defect rather than an API contract, and the image is still `queued`, a
+state from which Glance's upload accepts data. SandStack accepts the
+retry. See the [Glance format inspection] and the [oslo.utils format
+inspector].
 
 Glance computes these values in its store layer while it writes the data.
 A queued image reports `null` for each of them. Gophercloud v2.15.0 has no
@@ -77,6 +77,48 @@ the limit returns `413`. A rejected upload leaves the image and existing
 bytes intact. An uploaded empty file becomes active with size zero and the
 MD5 and SHA-512 of an empty payload. Its full download returns `200`
 with zero bytes.
+
+## Image formats
+
+Creation, format updates, and the image schema accept Glance's default
+`image_format` options. DevStack keeps these defaults.
+
+| Field | Values, in schema order |
+| --- | --- |
+| `container_format` | `ami`, `ari`, `aki`, `bare`, `ovf`, `ova`, `docker`, `compressed` |
+| `disk_format` | `ami`, `ari`, `aki`, `vhd`, `vhdx`, `vmdk`, `raw`, `qcow2`, `vdi`, `iso`, `ploop` |
+
+Another value returns `400` with Glance's JSON schema detail, for example
+`Provided object does not match schema 'image': 'qcow3' is not one of
+[None, 'ami', ...]`, followed by the failed `enum` rule and the instance.
+A non-string value fails the `type` rule instead, as
+`5 is not of type 'null', 'string'`. The comparison is case-sensitive.
+
+Glance inspects uploaded and imported data only for the `bare` container.
+Other containers store the data without inspection, and the image
+records no virtual size. For `bare`, the oslo.utils `10.3.0` inspectors
+read the data in the 64 KiB chunks of the file store: QCOW2, VHD, VHDX,
+VMDK, VDI, QED, ISO, GPT (MBR), and LUKS. Data that matches none of them
+is `raw`. ISO data with a GPT boot record counts as ISO.
+
+| Declared `disk_format` | Accepted data | Recorded virtual size |
+| --- | --- | --- |
+| `qcow2`, `vhd`, `vhdx`, `vmdk`, `vdi`, `iso` | The same format | Declared by the data, or `null` when absent |
+| `raw` | Any data | Byte count |
+| `ami`, `ari`, `aki`, `ploop` | Data that matches no inspector | `null` |
+
+The matched format must then pass its safety checks. QCOW2 rejects a
+backing file, an external data file, unknown incompatible features, and
+versions other than 2 and 3. VMDK accepts only the `monolithicSparse`
+and `streamOptimized` create types, with a descriptor of comments, `ddb`
+lines, header fields, and extent lines without a `/`; a stream-optimized
+footer must repeat the header. An MBR must define a valid partition, LUKS
+must be version 1, and QED is always rejected. VHD, VHDX, VDI, and ISO
+only need complete headers. A text-only VMDK descriptor is also
+recognized as VMDK. When such text is ASCII in its first 512 bytes but
+not in the rest of its first 64 KiB, Glance's inspection stops with an
+attribute error that it ignores, so the upload is accepted without a
+virtual size.
 
 ## Download the fixture image
 
@@ -200,7 +242,17 @@ the latest commits when upload hashing was implemented.
 
 Format inspection tests check the accepted virtual sizes and each
 rejection in the domain, and the exact `415` JSON, HTML, and plain bodies
-over HTTP, with the rejected image left queued with its checksum. The
+over HTTP, with the rejected image left queued with its checksum.
+Domain tests build VHD, VHDX, VMDK (sparse, stream-optimized, and text),
+VDI, ISO, LUKS, and QED data from the oslo.utils `10.3.0` layouts, and
+check each virtual size, safety rejection, incomplete header, and
+uninspected container. HTTP tests create and update images with every
+default format, check the exact `enum` and `type` schema details, and
+upload VHD, raw, and uninspected data. These format checks are
+source-backed against Glance `3db7567f` and oslo.utils `10.3.0`. The
+`image-formats` conformance scenario covers these uploads and the
+`400` responses, but the DevStack reference was unreachable when it was
+added, so it has run only with SandStack as both subject and reference. The
 `image-data` conformance scenario was compared against a DevStack
 reference run on 2026-12-04: DevStack `42fbe375`, Glance `3db7567f` with
 the file store, requirements `5f6b132b` (oslo.utils `10.3.0`), and the

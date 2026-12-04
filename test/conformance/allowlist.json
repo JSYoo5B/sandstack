@@ -137,11 +137,5 @@
     "field": "response.body.usage.*",
     "kind": "missing-field",
     "reason": "Deployment option: DevStack sets use_keystone_limits, so Glance reports unified-limit usage; SandStack has no limits and returns the empty usage Glance returns without them"
-  },
-  {
-    "scenario": "image-discovery",
-    "exchange": "GET image /v2/schemas/image*",
-    "field": "*_format.enum*",
-    "reason": "Deployment option: SandStack's image_format configuration accepts only the bare container and qcow2 disk formats; DevStack keeps the Glance defaults"
   }
 ]

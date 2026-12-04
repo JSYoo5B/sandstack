@@ -45,7 +45,9 @@ Use `images.Create` in Gophercloud v2.15.0 with a nonempty `Name` and the
 token of any fixture project. It sends `POST /images` with an
 `application/json` body. The image defaults to `shared` visibility, as in
 Glance. Set `Visibility` to `private`, `shared`, or `community` to choose
-another. The optional formats are `bare` and `qcow2`. The response is
+another. The optional `container_format` and `disk_format` accept the
+default Glance `image_format` values listed in
+[Image formats](image-data.md#image-formats). The response is
 `201` with a `queued` image owned by the authenticated project. Its
 `Location` is the request origin followed by `/v2/images/{image_id}`, as
 Glance builds it from the request host. Omitted formats, size, virtual
@@ -411,8 +413,8 @@ served at `GET /image/v2/schemas/images`. Both return `200` with a
 Glance JSON schema document. The item schema holds Glance's base image
 properties and the optional properties of its default `schema-image.json`,
 such as `os_distro`, which carry `is_base: false`. The `disk_format` and
-`container_format` enums list only `qcow2` and `bare`, the formats
-SandStack accepts, as Glance's `image_format` options would. The
+`container_format` enums list `null` followed by the default Glance
+[image formats](image-data.md#image-formats) in configuration order. The
 collection schema describes the `images` array and its item schema.
 `/v2/schemas/member` and `/v2/schemas/members` describe image members.
 See the [Glance image schema reference], [Glance collection schema reference],
@@ -628,8 +630,13 @@ image `tags` as sets, because Glance returns them from an unordered set.
 The `image-discovery` scenario adds the discovery endpoints, the gone
 Tasks API, and the four schemas. Its remaining differences are the
 `web-download` and `copy-image` import methods and the unified-limit
-usage that DevStack enables, and the format enums described above. The
-allow-list records each of them.
+usage that DevStack enables. The allow-list records each of them.
+SandStack does not advertise these: `web-download` would fetch an
+arbitrary URL from the sandbox, `copy-image` needs multiple stores and the
+administrator `copy_image` policy, and unified-limit usage needs quota
+enforcement that the sandbox does not implement. The version document
+keeps its difference for the same reason, because the cache API versions
+need the administrator cache API and v2.17 needs the location API.
 
 Owner-filter tests use Gophercloud and raw HTTP for private, community,
 and accepted shared-image visibility, literal values, duplicate last-value

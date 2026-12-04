@@ -84,6 +84,7 @@ func TestGlanceImageSchemasWire(t *testing.T) {
 
 // https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1886-L2077
 // https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/etc/schema-image.json
+// https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/config.py#L94-L107
 func TestGlanceImageSchemaDescribesGlancePropertiesWire(t *testing.T) {
 	instance := startServer(t, "")
 	provider := authenticate(t, instance)
@@ -102,8 +103,12 @@ func TestGlanceImageSchemaDescribesGlancePropertiesWire(t *testing.T) {
 	assert.JSONEq(t, `{"type":"string","readOnly":true,"description":"Status of the image",`+
 		`"enum":["queued","saving","active","killed","deleted","uploading","importing","pending_delete","deactivated"]}`,
 		string(schema.Properties["status"]))
-	assert.JSONEq(t, `{"type":["null","string"],"description":"Format of the disk","enum":[null,"qcow2"]}`,
+	assert.JSONEq(t, `{"type":["null","string"],"description":"Format of the disk",`+
+		`"enum":[null,"ami","ari","aki","vhd","vhdx","vmdk","raw","qcow2","vdi","iso","ploop"]}`,
 		string(schema.Properties["disk_format"]))
+	assert.JSONEq(t, `{"type":["null","string"],"description":"Format of the container",`+
+		`"enum":[null,"ami","ari","aki","bare","ovf","ova","docker","compressed"]}`,
+		string(schema.Properties["container_format"]))
 	assert.JSONEq(t, `{"type":"string","is_base":false,"description":"Common name of operating system `+
 		`distribution as specified in https://docs.openstack.org/python-glanceclient/latest/cli/property-keys.html"}`,
 		string(schema.Properties["os_distro"]))

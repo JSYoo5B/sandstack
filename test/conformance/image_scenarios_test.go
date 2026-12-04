@@ -3,6 +3,7 @@ package conformance
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"io"
 	"net/http"
 	"os"
@@ -535,4 +536,59 @@ func waitForImage(ctx context.Context, client *gophercloud.ServiceClient, id str
 		}
 		return image.Status == images.ImageStatusActive, nil
 	})
+}
+
+func imageFormats(t *testing.T, env *Env) {
+	client := env.Primary().Image()
+	vhd := make([]byte, 1024)
+	copy(vhd, "conectix")
+	binary.BigEndian.PutUint64(vhd[40:48], 1<<30)
+
+	for _, test := range []struct {
+		name, containerFormat, diskFormat string
+		data                              []byte
+		status                            int
+	}{
+		{"vhd", "bare", "vhd", vhd, http.StatusNoContent},
+		{"ami", "ami", "ami", []byte("sscf kernel"), http.StatusNoContent},
+		{"ovf", "ovf", "vmdk", []byte("sscf ovf"), http.StatusNoContent},
+		{"raw", "bare", "raw", []byte("sscf raw"), http.StatusNoContent},
+		{"vhd-mismatch", "bare", "vhd", []byte("sscf raw bytes"), http.StatusUnsupportedMediaType},
+		{"vhd-short", "bare", "vhd", []byte("conectix"), http.StatusUnsupportedMediaType},
+	} {
+		created, err := images.Create(env.Ctx(), client, images.CreateOpts{
+			Name:            env.Name("format-" + test.name),
+			ContainerFormat: test.containerFormat,
+			DiskFormat:      test.diskFormat,
+		}).Extract()
+		require.NoError(t, err)
+		env.Cleanup("image "+created.ID, func(ctx context.Context) error {
+			return images.Delete(ctx, client, created.ID).ExtractErr()
+		})
+
+		err = imagedata.Upload(env.Ctx(), client, created.ID, bytes.NewReader(test.data)).ExtractErr()
+		if test.status == http.StatusNoContent {
+			require.NoError(t, err)
+		} else {
+			assert.True(t, gophercloud.ResponseCodeIs(err, test.status), "%s: %v", test.name, err)
+		}
+		_, err = images.Get(env.Ctx(), client, created.ID).Extract()
+		require.NoError(t, err)
+	}
+
+	queued := createImage(t, env, client, env.Name("format-update"), nil)
+	updated := updateImage(t, env, client, queued.ID, images.UpdateImageProperty{
+		Op: images.ReplaceOp, Name: "disk_format", Value: "iso",
+	})
+
+	assert.Equal(t, "iso", updated.DiskFormat)
+
+	_, err := images.Update(env.Ctx(), client, queued.ID, images.UpdateOpts{
+		images.UpdateImageProperty{Op: images.ReplaceOp, Name: "disk_format", Value: "qcow3"},
+	}).Extract()
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusBadRequest), "%v", err)
+	_, err = images.Create(env.Ctx(), client, images.CreateOpts{
+		Name: env.Name("format-invalid"), ContainerFormat: "BARE", DiskFormat: "qcow2",
+	}).Extract()
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusBadRequest), "%v", err)
 }
