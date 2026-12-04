@@ -1,0 +1,79 @@
+package identity
+
+import domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
+
+type DomainRepository interface {
+	CreateDomain(record domain.DomainRecord) bool
+	GetDomain(id string) (domain.DomainRecord, bool)
+	FindDomain(name string) (domain.DomainRecord, bool)
+	ListDomains() []domain.DomainRecord
+	UpdateDomain(record domain.DomainRecord) bool
+	DeleteDomain(id string) bool
+}
+
+type ProjectRepository interface {
+	CreateProject(record domain.ProjectRecord) bool
+	GetProject(id string) (domain.ProjectRecord, bool)
+	FindProject(domainID, name string) (domain.ProjectRecord, bool)
+	ListProjects() []domain.ProjectRecord
+	ListProjectParents(id string) []domain.ProjectRecord
+	ListProjectSubtree(id string) []domain.ProjectRecord
+	UpdateProject(record domain.ProjectRecord) bool
+	DeleteProject(id string) bool
+}
+
+type UserRepository interface {
+	CreateUser(record domain.UserRecord) bool
+	GetUser(id string) (domain.UserRecord, bool)
+	FindUser(domainID, name string) (domain.UserRecord, bool)
+	ListUsers() []domain.UserRecord
+	UpdateUser(record domain.UserRecord) bool
+	DeleteUser(id string) bool
+}
+
+type GroupRepository interface {
+	CreateGroup(record domain.GroupRecord) bool
+	GetGroup(id string) (domain.GroupRecord, bool)
+	FindGroup(domainID, name string) (domain.GroupRecord, bool)
+	ListGroups() []domain.GroupRecord
+	UpdateGroup(record domain.GroupRecord) bool
+	DeleteGroup(id string) bool
+
+	AddGroupMember(groupID, userID string) bool
+	RemoveGroupMember(groupID, userID string) bool
+	IsGroupMember(groupID, userID string) bool
+	ListGroupMembers(groupID string) []domain.UserRecord
+	ListUserGroups(userID string) []domain.GroupRecord
+}
+
+type RoleRepository interface {
+	CreateRole(record domain.RoleRecord) bool
+	GetRole(id string) (domain.RoleRecord, bool)
+	FindRole(domainID, name string) (domain.RoleRecord, bool)
+	ListRoles() []domain.RoleRecord
+	UpdateRole(record domain.RoleRecord) bool
+	DeleteRole(id string) bool
+
+	CreateImpliedRole(implication domain.ImpliedRole) bool
+	HasImpliedRole(implication domain.ImpliedRole) bool
+	DeleteImpliedRole(implication domain.ImpliedRole) bool
+	ListImpliedRoles(priorRoleID string) []domain.ImpliedRole
+	ListRoleInferences() []domain.ImpliedRole
+}
+
+type AssignmentRepository interface {
+	AddAssignment(assignment domain.Assignment) bool
+	HasAssignment(assignment domain.Assignment) bool
+	RemoveAssignment(assignment domain.Assignment) bool
+	AssignmentGraph() domain.AssignmentGraph
+}
+
+type ResourceRepository interface {
+	DomainRepository
+	ProjectRepository
+	UserRepository
+	GroupRepository
+	RoleRepository
+	AssignmentRepository
+	Clear()
+}

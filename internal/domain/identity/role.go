@@ -21,3 +21,45 @@ func (implications RoleImplications) Effective(assigned ...Role) []Role {
 	}
 	return effective
 }
+
+type RoleRecord struct {
+	ID          string
+	Name        string
+	DomainID    string
+	Description *string
+	Options     Attributes
+	Extra       Attributes
+}
+
+func (r RoleRecord) Clone() RoleRecord {
+	r.Description = cloneString(r.Description)
+	r.Options = r.Options.Clone()
+	r.Extra = r.Extra.Clone()
+	return r
+}
+
+func (r RoleRecord) Immutable() bool {
+	return r.Options.Flag(ImmutableOption)
+}
+
+func (r RoleRecord) Global() bool {
+	return r.DomainID == ""
+}
+
+func (r RoleRecord) Reference() Role {
+	return Role{ID: r.ID, Name: r.Name}
+}
+
+func (r RoleRecord) Node() RoleNode {
+	return RoleNode{ID: r.ID, DomainID: r.DomainID}
+}
+
+type RoleNode struct {
+	ID       string
+	DomainID string
+}
+
+type ImpliedRole struct {
+	PriorRoleID   string
+	ImpliedRoleID string
+}
