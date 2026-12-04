@@ -79,11 +79,12 @@ func (s *Service) CreateFloatingIP(projectID string, request FloatingIPCreate) (
 	}
 
 	floatingIP := domain.FloatingIP{
-		ProjectID:         projectID,
-		Description:       request.Description,
-		FloatingNetworkID: network.ID,
-		FloatingAddress:   address,
-		Status:            domain.FloatingIPStatusDown,
+		ProjectID:          projectID,
+		Description:        request.Description,
+		FloatingNetworkID:  network.ID,
+		FloatingAddress:    address,
+		Status:             domain.FloatingIPStatusDown,
+		StandardAttributes: s.newStandardAttributes(0),
 	}
 	portID := request.PortID
 	if err := s.associateFloatingIP(&floatingIP, &portID, request.FixedIP, request.RouterID); err != nil {
@@ -164,6 +165,7 @@ func (s *Service) UpdateFloatingIP(
 	if !ok || floatingIP.ProjectID != projectID {
 		return domain.FloatingIP{}, ErrFloatingIPNotFound
 	}
+	original := cloneFloatingIP(floatingIP)
 	requestedRouterID := ""
 	if changes.RouterID != nil {
 		requestedRouterID = *changes.RouterID
@@ -174,6 +176,7 @@ func (s *Service) UpdateFloatingIP(
 	if changes.Description != nil {
 		floatingIP.Description = *changes.Description
 	}
+	s.reviseIfChanged(original, floatingIP, &floatingIP.StandardAttributes)
 	s.storeFloatingIP(floatingIP)
 	return cloneFloatingIP(floatingIP), nil
 }
@@ -351,9 +354,13 @@ func (s *Service) floatingIPRouter(port domain.Port, externalNetworkID string) (
 }
 
 func (s *Service) storeFloatingIP(floatingIP domain.FloatingIP) {
+	previous := floatingIP.Status
 	floatingIP.Status = domain.FloatingIPStatusDown
 	if floatingIP.PortID != "" {
 		floatingIP.Status = domain.FloatingIPStatusActive
+	}
+	if floatingIP.Status != previous {
+		s.revise(&floatingIP.StandardAttributes)
 	}
 	s.floatingIPs[floatingIP.ID] = floatingIP
 }
@@ -362,7 +369,9 @@ func (s *Service) disassociatePortFloatingIPs(portID string) {
 	for _, floatingIP := range s.floatingIPs {
 		if floatingIP.PortID == portID {
 			floatingIP.PortID, floatingIP.FixedIP, floatingIP.RouterID = "", netip.Addr{}, ""
-			s.storeFloatingIP(floatingIP)
+			floatingIP.Status = domain.FloatingIPStatusDown
+			s.revise(&floatingIP.StandardAttributes)
+			s.floatingIPs[floatingIP.ID] = floatingIP
 		}
 	}
 }

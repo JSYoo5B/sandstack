@@ -31,6 +31,7 @@ func TestRouterRouteActionsOperateOnExactPairsAndValidateAtomically(t *testing.T
 	require.NoError(t, err)
 	want := router
 	want.Routes = []domain.RouterRoute{first, second, overlap}
+	want.StandardAttributes = added.StandardAttributes
 	require.Equal(t, want, added)
 	retried, err := service.AddRouterRoutes(router.ProjectID, router.ID, input)
 	require.NoError(t, err)
@@ -56,6 +57,7 @@ func TestRouterRouteActionsOperateOnExactPairsAndValidateAtomically(t *testing.T
 	})
 	require.NoError(t, err)
 	want.Routes = []domain.RouterRoute{first, overlap}
+	want.StandardAttributes = removed.StandardAttributes
 	assert.Equal(t, want, removed)
 	retried, err = service.RemoveRouterRoutes(router.ProjectID, router.ID, []domain.RouterRoute{second})
 	require.NoError(t, err)

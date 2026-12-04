@@ -17,6 +17,7 @@ func TestListFiltersNamesAdministrativeStateAndLiveStatusWithinProject(t *testin
 		id--
 		return fixtureID(id)
 	})
+	seed = storedNetwork(t, service, seed)
 	worker, err := service.Create(seed.ProjectID, "worker", false)
 	require.NoError(t, err)
 	unnamed, err := service.Create(seed.ProjectID, "", true)
@@ -36,20 +37,23 @@ func TestListFiltersNamesAdministrativeStateAndLiveStatusWithinProject(t *testin
 	assert.Empty(t, service.List(seed.ProjectID, app.ListFilter{Statuses: []string{""}}))
 
 	filter := app.ListFilter{Names: []string{"worker", ""}, Statuses: []string{"DOWN"}}
-	assert.Equal(t, []domain.Network{unnamed}, service.List(seed.ProjectID, filter))
+	assert.Empty(t, service.List(seed.ProjectID, filter))
 	require.NoError(t, service.SetDown(worker.ID, true))
 	worker.Down = true
-	assert.Equal(t, []domain.Network{unnamed, worker}, service.List(seed.ProjectID, filter))
+	assert.Equal(t, []domain.Network{worker}, service.List(seed.ProjectID, filter))
 	filter.AdminStates = []bool{true}
 	assert.Equal(t, []domain.Network{worker}, service.List(seed.ProjectID, filter))
 	filter.AdminStates = []bool{false}
-	assert.Equal(t, []domain.Network{unnamed}, service.List(seed.ProjectID, filter))
-	filter.AdminStates = nil
+	assert.Empty(t, service.List(seed.ProjectID, filter))
+	assert.Equal(t, []domain.Network{seed, unnamed}, service.List(seed.ProjectID, app.ListFilter{
+		Statuses: []string{"ACTIVE"},
+	}))
 	assert.Equal(t, []domain.Network{seed, unnamed, worker}, service.List(seed.ProjectID, app.ListFilter{
 		Names:    []string{},
 		Statuses: []string{"DOWN", "ACTIVE"},
 	}))
 
 	require.NoError(t, service.SetDown(worker.ID, false))
-	assert.Equal(t, []domain.Network{unnamed}, service.List(seed.ProjectID, filter))
+	filter.AdminStates = nil
+	assert.Empty(t, service.List(seed.ProjectID, filter))
 }

@@ -66,19 +66,19 @@ func TestGophercloudManagesPortDescriptionWithoutChangingBindings(t *testing.T) 
 	require.NoError(t, err)
 	want := *created
 	want.Description = updatedDescription
-	assert.Equal(t, &want, updated)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(updated))
 	assert.Empty(t, list(description))
-	assert.Equal(t, []ports.Port{want}, list(updatedDescription))
+	assert.Equal(t, withoutRevisionState([]ports.Port{want}), withoutRevisionState(list(updatedDescription)))
 	name := "renamed port"
 	retained, err := ports.Update(ctx, client, created.ID, ports.UpdateOpts{Name: &name}).Extract()
 	require.NoError(t, err)
 	want.Name = name
-	assert.Equal(t, &want, retained)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(retained))
 	empty := ""
 	cleared, err := ports.Update(ctx, client, created.ID, ports.UpdateOpts{Description: &empty}).Extract()
 	require.NoError(t, err)
 	want.Description = ""
-	assert.Equal(t, &want, cleared)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(cleared))
 	status, headers, body := request(t, instance, http.MethodGet,
 		portsPath+"?network_id="+resources.networkID+"&description=", "",
 		map[string]string{"X-Auth-Token": provider.Token()})
@@ -88,7 +88,7 @@ func TestGophercloudManagesPortDescriptionWithoutChangingBindings(t *testing.T) 
 		Ports []ports.Port `json:"ports"`
 	}
 	require.NoError(t, json.Unmarshal(body, &listed))
-	assert.Equal(t, []ports.Port{want}, listed.Ports)
+	assert.Equal(t, withoutRevisionState([]ports.Port{want}), withoutRevisionState(listed.Ports))
 	require.NoError(t, ports.Delete(ctx, client, created.ID).ExtractErr())
 	reused, err := ports.Create(ctx, client, ports.CreateOpts{NetworkID: resources.networkID, FixedIPs: fixedIPs}).Extract()
 	require.NoError(t, err)
@@ -113,7 +113,7 @@ func TestGophercloudUpdatesExistingPortDescription(t *testing.T) {
 	require.NoError(t, err)
 	want := *created
 	want.Description = description
-	assert.Equal(t, &want, updated)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(updated))
 	read, err := ports.Get(t.Context(), resources.service, created.ID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, updated, read)
@@ -202,7 +202,7 @@ func TestNeutronPortDescriptionWireValidationPreservesState(t *testing.T) {
 		require.NoError(t, err)
 		want := *baseline
 		want.Description = description
-		assert.Equal(t, &want, read)
+		assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(read))
 		status, headers, shown := request(t, instance, http.MethodGet, path, "", auth)
 		require.Equal(t, http.StatusOK, status, "%s", shown)
 		requireJSON(t, headers)

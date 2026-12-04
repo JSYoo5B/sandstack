@@ -19,6 +19,7 @@ func TestNetworkLifecycleKeepsProjectsAndOperationalFaultsSeparate(t *testing.T)
 		id -= 2
 		return fixtureID(id)
 	})
+	seed = storedNetwork(t, service, seed)
 
 	other, err := service.Create("another-project", "other", false)
 	require.NoError(t, err)
@@ -60,6 +61,7 @@ func TestCreateRetriesReservedSeedIDAfterDeletion(t *testing.T) {
 		id++
 		return fixtureID(id)
 	})
+	seed = storedNetwork(t, service, seed)
 	require.NoError(t, service.Delete(seed.ProjectID, seed.ID))
 
 	network, err := service.Create(seed.ProjectID, "created", false)
@@ -78,6 +80,7 @@ func TestCreateRejectsCollisionsWithoutOverwriting(t *testing.T) {
 		}
 		return fixtureID(2)
 	})
+	seed = storedNetwork(t, service, seed)
 	first, err := service.Create(seed.ProjectID, "original", false)
 	require.NoError(t, err)
 
@@ -95,6 +98,7 @@ func TestCreateRejectsInvalidGeneratorOutputs(t *testing.T) {
 		func() string { return "not-a-uuid" },
 	} {
 		service := app.New(seed, generate)
+		seed = storedNetwork(t, service, seed)
 
 		_, err := service.Create(seed.ProjectID, "created", false)
 
@@ -110,6 +114,7 @@ func TestConcurrentCreatesProduceUniqueNetworks(t *testing.T) {
 		id++
 		return fixtureID(id)
 	})
+	seed = storedNetwork(t, service, seed)
 
 	const attempts = 20
 	var wait sync.WaitGroup
@@ -128,4 +133,11 @@ func TestConcurrentCreatesProduceUniqueNetworks(t *testing.T) {
 
 func fixtureID(id int) string {
 	return fmt.Sprintf("%08x-0000-4000-8000-000000000000", id)
+}
+
+func storedNetwork(t *testing.T, service *app.Service, network domain.Network) domain.Network {
+	t.Helper()
+	stored, err := service.Get(network.ProjectID, network.ID)
+	require.NoError(t, err)
+	return stored
 }

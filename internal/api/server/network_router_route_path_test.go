@@ -78,7 +78,7 @@ func TestEncodedRouterRouteActionsPreserveWireAndBodyBoundaries(t *testing.T) {
 			if action == "add_extraroutes" {
 				want.Routes = []routers.Route{{DestinationCIDR: "192.0.2.0/24", NextHop: "10.66.0.2"}}
 			}
-			assert.Equal(t, want, result.Router)
+			assert.Equal(t, withoutRevisionState(want), withoutRevisionState(result.Router))
 		}
 		for _, denied := range []struct {
 			token string

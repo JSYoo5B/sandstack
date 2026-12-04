@@ -33,6 +33,7 @@ func (s *Service) UpdatePort(projectID, portID string, changes PortUpdate) (doma
 	if !ok || port.ProjectID != projectID {
 		return domain.Port{}, ErrPortNotFound
 	}
+	original := clonePort(port)
 	if changes.FixedIPs != nil {
 		if port.DeviceOwner == domain.DeviceOwnerRouterInterface {
 			return domain.Port{}, ErrServicePortInUse
@@ -76,6 +77,7 @@ func (s *Service) UpdatePort(projectID, portID string, changes PortUpdate) (doma
 	if changes.PortSecurityEnabled != nil {
 		port.PortSecurityDisabled = !*changes.PortSecurityEnabled
 	}
+	s.reviseIfChanged(original, port, &port.StandardAttributes)
 	s.ports[portID] = port
 	return clonePort(port), nil
 }

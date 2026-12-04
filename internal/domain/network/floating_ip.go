@@ -10,6 +10,7 @@ const (
 )
 
 type FloatingIP struct {
+	StandardAttributes
 	ID                string
 	ProjectID         string
 	Description       string

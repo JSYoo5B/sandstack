@@ -58,41 +58,42 @@ func TestGophercloudUpdatesNetworkIndependentlyOfOutage(t *testing.T) {
 	}
 	require.True(t, initial.AdminStateUp)
 	require.Equal(t, "ACTIVE", initial.Status)
-	assert.Equal(t, &want, lookup())
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(lookup()))
 
 	fault(http.MethodPut)
 	want.Status = "DOWN"
-	assert.Equal(t, &want, lookup())
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(lookup()))
 	renamed := "renamed-network"
 	want.Name = renamed
-	assert.Equal(t, &want, update(networks.UpdateOpts{Name: &renamed}))
-	assert.Equal(t, []networks.Network{want}, list(renamed, "DOWN"))
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(update(networks.UpdateOpts{Name: &renamed})))
+	assert.Equal(t, withoutRevisionState([]networks.Network{want}), withoutRevisionState(list(renamed, "DOWN")))
 	assert.Empty(t, list(initial.Name, "DOWN"))
 	assert.Empty(t, list(renamed, "ACTIVE"))
 
 	disabled := false
 	enabled := true
 	want.AdminStateUp = false
-	assert.Equal(t, &want, update(networks.UpdateOpts{AdminStateUp: &disabled}))
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(update(networks.UpdateOpts{AdminStateUp: &disabled})))
 	want.AdminStateUp = true
-	assert.Equal(t, &want, update(networks.UpdateOpts{AdminStateUp: &enabled}))
-	assert.Equal(t, &want, lookup())
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(update(networks.UpdateOpts{AdminStateUp: &enabled})))
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(lookup()))
 	want.AdminStateUp = false
-	assert.Equal(t, &want, update(networks.UpdateOpts{AdminStateUp: &disabled}))
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(update(networks.UpdateOpts{AdminStateUp: &disabled})))
 
 	fault(http.MethodDelete)
-	assert.Equal(t, &want, lookup())
-	assert.Equal(t, []networks.Network{want}, list(renamed, "DOWN"))
 	want.Status = "ACTIVE"
-	want.AdminStateUp = true
-	assert.Equal(t, &want, update(networks.UpdateOpts{AdminStateUp: &enabled}))
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(lookup()))
+	assert.Equal(t, withoutRevisionState([]networks.Network{want}), withoutRevisionState(list(renamed, "ACTIVE")))
 	assert.Empty(t, list(renamed, "DOWN"))
-	assert.Equal(t, []networks.Network{want}, list(renamed, "ACTIVE"))
+	want.AdminStateUp = true
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(update(networks.UpdateOpts{AdminStateUp: &enabled})))
+	assert.Empty(t, list(renamed, "DOWN"))
+	assert.Equal(t, withoutRevisionState([]networks.Network{want}), withoutRevisionState(list(renamed, "ACTIVE")))
 
 	empty := ""
 	want.Name = ""
-	assert.Equal(t, &want, update(networks.UpdateOpts{Name: &empty}))
-	assert.Equal(t, &want, lookup())
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(update(networks.UpdateOpts{Name: &empty})))
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(lookup()))
 	assert.Empty(t, list(renamed, "ACTIVE"))
 }
 
@@ -124,10 +125,9 @@ func TestNetworkUpdateWire(t *testing.T) {
 	require.Equal(t, http.StatusOK, status, "%s", body)
 	requireJSON(t, headers)
 	want.Name = "wire-update"
-	want.Status = "DOWN"
 	disabled := false
 	want.AdminStateUp = &disabled
-	assert.Equal(t, want, read(body))
+	assert.Equal(t, withoutRevisionState(want), withoutRevisionState(read(body)))
 	expected := string(body)
 
 	status, headers, body = request(t, instance, http.MethodPut, path, `{"network":{}}`, auth)

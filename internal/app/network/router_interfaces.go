@@ -45,7 +45,7 @@ func (s *Service) AddRouterInterface(projectID, routerID, subnetID string) (doma
 		return domain.Port{}, ErrRouterGatewayInUse
 	}
 
-	return s.createPort(domain.Port{
+	port, err := s.createPort(domain.Port{
 		NetworkID:            subnet.NetworkID,
 		ProjectID:            projectID,
 		DeviceID:             routerID,
@@ -54,6 +54,16 @@ func (s *Service) AddRouterInterface(projectID, routerID, subnetID string) (doma
 		FixedIP:              subnet.Gateway,
 		PortSecurityDisabled: true,
 	}, usedMACs)
+	if err == nil {
+		s.reviseRouter(routerID)
+	}
+	return port, err
+}
+
+func (s *Service) reviseRouter(routerID string) {
+	router := s.routers[routerID]
+	s.revise(&router.StandardAttributes)
+	s.routers[routerID] = router
 }
 
 func (s *Service) RemoveRouterInterface(projectID, routerID, subnetID string) (domain.Port, error) {
@@ -72,6 +82,7 @@ func (s *Service) RemoveRouterInterface(projectID, routerID, subnetID string) (d
 				return domain.Port{}, ErrRouterInterfaceInUseByFloatingIP
 			}
 			delete(s.ports, id)
+			s.reviseRouter(routerID)
 			return clonePort(port), nil
 		}
 	}

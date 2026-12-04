@@ -146,7 +146,17 @@ rule ID with `rules.Get`. The Neutron v2.0 routes are
 `GET /security-group-rules` and `GET /security-group-rules/{rule_id}`.
 They return `200` and include the same rule fields as group detail. These
 standalone reads also expose `belongs_to_default_sg`. A missing rule
-returns `404`. Deleting a custom group removes its rules from both
+returns `404` `SecurityGroupRuleNotFound` with
+`Security group rule {rule_id} does not exist`, and a missing group returns
+`404` `SecurityGroupNotFound` with `Security group {group_id} does not exist`.
+A duplicate rule returns `409` `SecurityGroupRuleExists` with
+`Security group rule already exists. Rule id is {rule_id}.`
+
+Group responses embed their rules ordered by rule ID. Embedded rules also
+carry `standard_attr_id` and `tags`. Their `belongs_to_default_sg` is a
+boolean in group detail, create, and update responses and `null` in group
+lists. Rules that Neutron creates with a group have a `null` description;
+rules created through the API without one have `""`. Deleting a custom group removes its rules from both
 standalone reads. See the [Neutron rule lookups] and [Gophercloud rule operations].
 
 Standalone rule detail and deletion decode the rule ID in the URL once.

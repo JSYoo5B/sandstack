@@ -70,7 +70,7 @@ func TestGophercloudSelectsPortByIPSubstringThenBindsItToServer(t *testing.T) {
 	require.NoError(t, err)
 	want := a
 	want.DeviceID, want.DeviceOwner, want.UpdatedAt = server.ID, "compute:nova", bound.UpdatedAt
-	assert.Equal(t, &want, bound)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(bound))
 	assert.Equal(t, []ports.Port{*bound}, list([]ports.FixedIPOpts{{IPAddressSubstr: "0.10"}}))
 	_, err = networks.Get(t.Context(), client, resources.networkID).Extract()
 	require.True(t, gophercloud.ResponseCodeIs(err, http.StatusServiceUnavailable), "%v", err)

@@ -109,7 +109,7 @@ func TestGophercloudFiltersLiveServerIPSubstringsAcrossPortUpdate(t *testing.T) 
 	require.NoError(t, err)
 	wantPort := aPort
 	wantPort.FixedIPs, wantPort.UpdatedAt = newFixed, updatedPort.UpdatedAt
-	assert.Equal(t, &wantPort, updatedPort)
+	assert.Equal(t, withoutRevisionState(&wantPort), withoutRevisionState(updatedPort))
 	addresses, ok := want.Addresses["fixture-network"].([]any)
 	require.True(t, ok)
 	require.Len(t, addresses, 1)

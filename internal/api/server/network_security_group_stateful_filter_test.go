@@ -52,7 +52,7 @@ func TestGophercloudFiltersLiveSecurityGroupStatefulness(t *testing.T) {
 	require.NoError(t, err)
 	want := f.switchable
 	want.Stateful = false
-	assert.Equal(t, &want, updated)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(updated))
 	t.Run("updated stateful list", func(t *testing.T) {
 		list(t, f.client, groups.ListOpts{Stateful: &up}, []groups.SecGroup{f.defaultGroup, f.boundTrue})
 	})

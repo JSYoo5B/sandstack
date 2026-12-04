@@ -17,6 +17,7 @@ const (
 )
 
 type Port struct {
+	StandardAttributes
 	ID                   string
 	NetworkID            string
 	ProjectID            string
@@ -34,7 +35,12 @@ type Port struct {
 	Tags                 []string
 }
 
-func (p Port) Status() string { return "DOWN" }
+func (p Port) Status() string {
+	if p.DeviceOwner == DeviceOwnerRouterInterface {
+		return "ACTIVE"
+	}
+	return "DOWN"
+}
 
 type AddressPair struct {
 	IPAddress  string

@@ -61,6 +61,9 @@ func (s *Service) changeRouterRoutes(
 	if err := s.validateRouterRoutes(routerID, updated); err != nil {
 		return domain.Router{}, err
 	}
+	if !slices.Equal(router.Routes, updated) {
+		s.revise(&router.StandardAttributes)
+	}
 	router.Routes = updated
 	s.routers[routerID] = router
 	return cloneRouter(router), nil

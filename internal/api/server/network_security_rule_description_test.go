@@ -75,7 +75,7 @@ func TestGophercloudManagesSecurityRuleDescriptionsWithoutChangingBindings(t *te
 	assert.Empty(t, list())
 	remaining, err := groups.Get(ctx, client, group.ID).Extract()
 	require.NoError(t, err)
-	assert.Equal(t, group, remaining)
+	assert.Equal(t, withoutRevisionState(group), withoutRevisionState(remaining))
 	recreated, err := rules.Create(ctx, client, opts).Extract()
 	require.NoError(t, err)
 	assert.NotEqual(t, single.ID, recreated.ID)
@@ -246,7 +246,7 @@ func TestNeutronSecurityRuleDescriptionValidationIsAtomic(t *testing.T) {
 				requireJSON(t, headers)
 				assert.JSONEq(t, expected, string(body))
 				for i, current := range readState() {
-					assert.JSONEq(t, baseline[i], current)
+					assert.JSONEq(t, withoutRevisionJSON(t, baseline[i]), withoutRevisionJSON(t, current))
 				}
 			}
 			for _, wrapped := range []bool{false, true} {
@@ -269,7 +269,7 @@ func TestNeutronSecurityRuleDescriptionValidationIsAtomic(t *testing.T) {
 					require.NoError(t, rules.Delete(ctx, client, rule.ID).ExtractErr())
 				}
 				for i, current := range readState() {
-					assert.JSONEq(t, baseline[i], current)
+					assert.JSONEq(t, withoutRevisionJSON(t, baseline[i]), withoutRevisionJSON(t, current))
 				}
 			}
 		})

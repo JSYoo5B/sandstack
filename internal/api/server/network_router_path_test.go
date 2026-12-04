@@ -32,7 +32,7 @@ func TestGophercloudManagesRouterAndInterfaceWithEscapedID(t *testing.T) {
 	require.NoError(t, err)
 	want := *baseline
 	want.Name = "literal%31-router"
-	assert.Equal(t, &want, updated)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(updated))
 	added, err := routers.AddInterface(ctx, resources.service, escaped, routers.AddInterfaceOpts{SubnetID: resources.subnetID}).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, resources.routerID, added.ID)
@@ -46,7 +46,7 @@ func TestGophercloudManagesRouterAndInterfaceWithEscapedID(t *testing.T) {
 	require.True(t, gophercloud.ResponseCodeIs(err, http.StatusConflict), "%v", err)
 	unchanged, err := routers.Get(ctx, resources.service, resources.routerID).Extract()
 	require.NoError(t, err)
-	assert.Equal(t, updated, unchanged)
+	assert.Equal(t, withoutRevisionState(updated), withoutRevisionState(unchanged))
 	removed, err := routers.RemoveInterface(ctx, resources.service, escaped, routers.RemoveInterfaceOpts{
 		PortID: added.PortID, SubnetID: resources.subnetID,
 	}).Extract()
@@ -162,9 +162,9 @@ func TestNeutronRouterRoutesDecodeIDOnce(t *testing.T) {
 			}
 			require.NoError(t, json.Unmarshal(body, &response))
 			require.NotEmpty(t, response.PortID)
-			assert.JSONEq(t, fmt.Sprintf(`{"id":%q,"port_id":%q,"network_id":%q,"subnet_id":%q,"subnet_ids":[%q],"project_id":%q,"tenant_id":%q,"tags":[]}`,
+			assert.JSONEq(t, fmt.Sprintf(`{"id":%q,"port_id":%q,"network_id":%q,"subnet_id":%q,"subnet_ids":[%q],"project_id":%q}`,
 				resources.routerID, response.PortID, resources.networkID, resources.subnetID, resources.subnetID,
-				tokenProjectID(t, provider), tokenProjectID(t, provider)), string(body))
+				tokenProjectID(t, provider)), string(body))
 		})
 	}
 }

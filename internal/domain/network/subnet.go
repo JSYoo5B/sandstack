@@ -3,9 +3,11 @@ package network
 import "net/netip"
 
 type Subnet struct {
+	StandardAttributes
 	ID              string
 	NetworkID       string
 	ProjectID       string
+	External        bool
 	Name            string
 	Description     string
 	CIDR            netip.Prefix

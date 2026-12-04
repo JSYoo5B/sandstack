@@ -105,6 +105,7 @@ func TestRouterGatewayRejectsUnusableNetworksWithoutChanges(t *testing.T) {
 
 	_, err = service.AddRouterInterface(seed.ProjectID, router.ID, overlapping.ID)
 	require.NoError(t, err)
+	router.RevisionNumber++
 	gateway := app.RouterGatewayUpdate{NetworkID: external.ID}
 	_, err = service.UpdateRouter(seed.ProjectID, router.ID, app.RouterUpdate{Gateway: &gateway})
 

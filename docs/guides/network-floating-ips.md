@@ -296,7 +296,12 @@ Neutron returns
 `InvalidIpForSubnet` when `floating_ip_address` lies outside `subnet_id`,
 but its policy rejects `floating_ip_address` from the fixture's `member`
 role first, so SandStack returns `403` for that request. Floating IP responses
-omit timestamps, revision numbers, DNS fields, QoS policies, and port details.
+report `dns_name` and `dns_domain` as empty strings, and `port_details`
+with the associated port's `name`, `network_id`, `mac_address`,
+`admin_state_up`, `status`, `device_id`, and `device_owner`, or `null`
+without a port. They omit QoS policies. A missing floating IP returns `404`
+`FloatingIPNotFound` with `Floating IP {floatingip_id} could not be found`,
+without a final period.
 Port forwarding and
 packet forwarding are outside this scope.
 

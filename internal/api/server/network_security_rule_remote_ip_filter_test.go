@@ -54,7 +54,7 @@ func TestGophercloudFiltersLiveRemoteIPPrefixesWithoutMaskingHostBits(t *testing
 	}
 	current, err := groups.Get(t.Context(), f.client, f.parent.ID).Extract()
 	require.NoError(t, err)
-	assert.Equal(t, &want, current)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(current))
 	port, err := ports.Get(t.Context(), f.client, f.port.ID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, &f.port, port)

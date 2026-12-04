@@ -92,6 +92,7 @@ func (s *Service) CreateRBACPolicy(projectID string, request RBACPolicyCreate) (
 		Action:        request.Action,
 	}
 	s.rbacPolicies[id] = policy
+	s.reviseNetwork(network.ID)
 	return policy, nil
 }
 
@@ -143,6 +144,7 @@ func (s *Service) UpdateRBACPolicyTarget(projectID, policyID, targetProject stri
 	}
 	policy.TargetProject = targetProject
 	s.rbacPolicies[policyID] = policy
+	s.reviseNetwork(network.ID)
 	return policy, nil
 }
 
@@ -158,6 +160,7 @@ func (s *Service) DeleteRBACPolicy(projectID, policyID string) error {
 		return err
 	}
 	delete(s.rbacPolicies, policyID)
+	s.reviseNetwork(policy.ObjectID)
 	return nil
 }
 
@@ -235,5 +238,12 @@ func (s *Service) deleteNetworkRBACPolicies(networkID string) {
 		if policy.ObjectID == networkID {
 			delete(s.rbacPolicies, id)
 		}
+	}
+}
+
+func (s *Service) reviseNetwork(networkID string) {
+	if network, ok := s.networks[networkID]; ok {
+		s.revise(&network.StandardAttributes)
+		s.networks[networkID] = network
 	}
 }

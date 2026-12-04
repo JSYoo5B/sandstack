@@ -86,13 +86,13 @@ func TestGophercloudSelectsNameSortedRouterForInterfaceAndRename(t *testing.T) {
 	assert.Equal(t, selected.ID, port.DeviceID)
 	assert.Equal(t, "network:router_interface", port.DeviceOwner)
 	assert.Equal(t, []ports.IP{{SubnetID: subnet.ID, IPAddress: subnet.GatewayIP}}, port.FixedIPs)
-	assert.Equal(t, []routers.Router{selected, otherAlpha, bravo, zulu}, list(opts))
+	assert.Equal(t, withoutRevisionState([]routers.Router{selected, otherAlpha, bravo, zulu}), withoutRevisionState(list(opts)))
 	name := "delta"
 	renamed, err := routers.Update(t.Context(), client, selected.ID, routers.UpdateOpts{Name: name}).Extract()
 	require.NoError(t, err)
 	want := selected
 	want.Name = name
-	assert.Equal(t, &want, renamed)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(renamed))
 	assert.Equal(t, []routers.Router{otherAlpha, bravo, *renamed, zulu}, list(opts))
 	assert.Equal(t, []routers.Router{zulu, *renamed, bravo, otherAlpha}, list(descending))
 	currentPort, err := ports.Get(t.Context(), client, port.ID).Extract()
@@ -117,6 +117,6 @@ func TestGophercloudSelectsNameSortedRouterForInterfaceAndRename(t *testing.T) {
 	for _, expected := range []routers.Router{otherAlpha, bravo, zulu, *renamed} {
 		current, err := routers.Get(t.Context(), client, expected.ID).Extract()
 		require.NoError(t, err)
-		assert.Equal(t, &expected, current)
+		assert.Equal(t, withoutRevisionState(&expected), withoutRevisionState(current))
 	}
 }

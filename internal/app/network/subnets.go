@@ -10,10 +10,24 @@ import (
 )
 
 var (
-	ErrSubnetNotFound  = errors.New("subnet not found")
-	ErrSubnetCIDR      = errors.New("subnet requires an IPv4 prefix from /1 through /30")
-	ErrSubnetOverlap   = errors.New("subnet CIDR overlaps another subnet on the network")
-	ErrSubnetInUse     = errors.New("subnet has allocated port addresses")
+	ErrSubnetNotFound = errors.New("subnet not found")
+	ErrSubnetCIDR     = errors.New("subnet requires an IPv4 prefix from /1 through /30")
+	ErrSubnetOverlap  = errors.New("subnet CIDR overlaps another subnet on the network")
+	ErrSubnetInUse    = errors.New("subnet has allocated port addresses")
+)
+
+type SubnetOverlapError struct {
+	CIDR      netip.Prefix
+	NetworkID string
+}
+
+func (e *SubnetOverlapError) Error() string {
+	return ErrSubnetOverlap.Error() + ": " + e.CIDR.String()
+}
+
+func (e *SubnetOverlapError) Unwrap() error { return ErrSubnetOverlap }
+
+var (
 	ErrSubnetForbidden = errors.New("subnet is owned by another project")
 )
 
@@ -44,7 +58,7 @@ func (s *Service) CreateSubnet(projectID, networkID string, options SubnetCreate
 	prefix = prefix.Masked()
 	for _, subnetID := range network.SubnetIDs {
 		if s.subnets[subnetID].CIDR.Overlaps(prefix) {
-			return domain.Subnet{}, ErrSubnetOverlap
+			return domain.Subnet{}, &SubnetOverlapError{CIDR: prefix, NetworkID: networkID}
 		}
 	}
 
@@ -61,21 +75,23 @@ func (s *Service) CreateSubnet(projectID, networkID string, options SubnetCreate
 		return domain.Subnet{}, err
 	}
 	subnet := domain.Subnet{
-		ID:              id,
-		NetworkID:       networkID,
-		ProjectID:       network.ProjectID,
-		Name:            options.Name,
-		Description:     options.Description,
-		CIDR:            prefix,
-		EnableDHCP:      options.EnableDHCP,
-		DNSNameservers:  slices.Clone(options.DNSNameservers),
-		HostRoutes:      slices.Clone(options.HostRoutes),
-		Gateway:         gateway,
-		AllocationPools: pools,
+		ID:                 id,
+		NetworkID:          networkID,
+		ProjectID:          network.ProjectID,
+		Name:               options.Name,
+		Description:        options.Description,
+		CIDR:               prefix,
+		EnableDHCP:         options.EnableDHCP,
+		DNSNameservers:     slices.Clone(options.DNSNameservers),
+		HostRoutes:         slices.Clone(options.HostRoutes),
+		Gateway:            gateway,
+		AllocationPools:    pools,
+		StandardAttributes: s.newStandardAttributes(0),
 	}
 	s.subnets[id] = subnet
 	network.SubnetIDs = append(network.SubnetIDs, id)
 	slices.Sort(network.SubnetIDs)
+	s.revise(&network.StandardAttributes)
 	s.networks[networkID] = network
 	return copySubnet(subnet), nil
 }
@@ -132,6 +148,7 @@ func (s *Service) UpdateSubnet(projectID, subnetID string, changes SubnetUpdate)
 	if err != nil {
 		return domain.Subnet{}, err
 	}
+	original := subnet
 	originalGateway := subnet.Gateway
 	if changes.Gateway != nil {
 		gateway, err := s.validateSubnetGatewayChange(subnet, changes.Gateway)
@@ -166,6 +183,12 @@ func (s *Service) UpdateSubnet(projectID, subnetID string, changes SubnetUpdate)
 	}
 	if changes.HostRoutes != nil {
 		subnet.HostRoutes = slices.Clone(changes.HostRoutes)
+	}
+	if subnetCoreAttributes(original) != subnetCoreAttributes(subnet) {
+		s.revise(&subnet.StandardAttributes)
+		network := s.networks[subnet.NetworkID]
+		s.revise(&network.StandardAttributes)
+		s.networks[network.ID] = network
 	}
 	s.subnets[subnetID] = subnet
 	return copySubnet(subnet), nil
@@ -256,7 +279,20 @@ func (s *Service) DeleteSubnet(projectID, subnetID string) error {
 	}
 	network := s.networks[subnet.NetworkID]
 	network.SubnetIDs = slices.DeleteFunc(network.SubnetIDs, func(id string) bool { return id == subnetID })
+	s.revise(&network.StandardAttributes)
 	s.networks[network.ID] = network
 	delete(s.subnets, subnetID)
 	return nil
+}
+
+type subnetCore struct {
+	name, description string
+	enableDHCP        bool
+	gateway           netip.Addr
+}
+
+func subnetCoreAttributes(subnet domain.Subnet) subnetCore {
+	return subnetCore{
+		name: subnet.Name, description: subnet.Description, enableDHCP: subnet.EnableDHCP, gateway: subnet.Gateway,
+	}
 }

@@ -27,24 +27,38 @@ func (e floatingIPFieldError) Error() string {
 }
 
 type floatingIPBody struct {
-	ID                string   `json:"id"`
-	ProjectID         string   `json:"project_id"`
-	TenantID          string   `json:"tenant_id"`
-	Description       string   `json:"description"`
-	FloatingNetworkID string   `json:"floating_network_id"`
-	FloatingIPAddress string   `json:"floating_ip_address"`
-	RouterID          *string  `json:"router_id"`
-	PortID            *string  `json:"port_id"`
-	FixedIPAddress    *string  `json:"fixed_ip_address"`
-	Status            string   `json:"status"`
-	Tags              []string `json:"tags"`
+	ID                string                 `json:"id"`
+	ProjectID         string                 `json:"project_id"`
+	TenantID          string                 `json:"tenant_id"`
+	Description       string                 `json:"description"`
+	FloatingNetworkID string                 `json:"floating_network_id"`
+	FloatingIPAddress string                 `json:"floating_ip_address"`
+	RouterID          *string                `json:"router_id"`
+	PortID            *string                `json:"port_id"`
+	FixedIPAddress    *string                `json:"fixed_ip_address"`
+	Status            string                 `json:"status"`
+	Tags              []string               `json:"tags"`
+	DNSDomain         string                 `json:"dns_domain"`
+	DNSName           string                 `json:"dns_name"`
+	PortDetails       *floatingIPPortDetails `json:"port_details"`
+	standardAttributesBody
+}
+
+type floatingIPPortDetails struct {
+	AdminStateUp bool   `json:"admin_state_up"`
+	DeviceID     string `json:"device_id"`
+	DeviceOwner  string `json:"device_owner"`
+	MACAddress   string `json:"mac_address"`
+	Name         string `json:"name"`
+	NetworkID    string `json:"network_id"`
+	Status       string `json:"status"`
 }
 
 type floatingIPResponse struct {
 	FloatingIP floatingIPBody `json:"floatingip"`
 }
 
-func describeFloatingIP(floatingIP domain.FloatingIP) floatingIPBody {
+func (h handler) describeFloatingIP(floatingIP domain.FloatingIP) floatingIPBody {
 	optional := func(value string) *string {
 		if value == "" {
 			return nil
@@ -56,17 +70,38 @@ func describeFloatingIP(floatingIP domain.FloatingIP) floatingIPBody {
 		fixedIP = optional(floatingIP.FixedIP.String())
 	}
 	return floatingIPBody{
-		ID:                floatingIP.ID,
-		ProjectID:         floatingIP.ProjectID,
-		TenantID:          floatingIP.ProjectID,
-		Description:       floatingIP.Description,
-		FloatingNetworkID: floatingIP.FloatingNetworkID,
-		FloatingIPAddress: floatingIP.FloatingAddress.String(),
-		RouterID:          optional(floatingIP.RouterID),
-		PortID:            optional(floatingIP.PortID),
-		FixedIPAddress:    fixedIP,
-		Status:            floatingIP.Status,
-		Tags:              describeTags(floatingIP.Tags),
+		ID:                     floatingIP.ID,
+		ProjectID:              floatingIP.ProjectID,
+		TenantID:               floatingIP.ProjectID,
+		Description:            floatingIP.Description,
+		FloatingNetworkID:      floatingIP.FloatingNetworkID,
+		FloatingIPAddress:      floatingIP.FloatingAddress.String(),
+		RouterID:               optional(floatingIP.RouterID),
+		PortID:                 optional(floatingIP.PortID),
+		FixedIPAddress:         fixedIP,
+		Status:                 floatingIP.Status,
+		Tags:                   describeTags(floatingIP.Tags),
+		PortDetails:            h.floatingIPPortDetails(floatingIP),
+		standardAttributesBody: describeStandardAttributes(floatingIP.StandardAttributes),
+	}
+}
+
+func (h handler) floatingIPPortDetails(floatingIP domain.FloatingIP) *floatingIPPortDetails {
+	if floatingIP.PortID == "" {
+		return nil
+	}
+	port, err := h.service.GetPort(floatingIP.ProjectID, floatingIP.PortID)
+	if err != nil {
+		return nil
+	}
+	return &floatingIPPortDetails{
+		AdminStateUp: !port.AdminDown,
+		DeviceID:     port.DeviceID,
+		DeviceOwner:  port.DeviceOwner,
+		MACAddress:   port.MACAddress,
+		Name:         port.Name,
+		NetworkID:    port.NetworkID,
+		Status:       port.Status(),
 	}
 }
 
@@ -190,7 +225,7 @@ func (h handler) createFloatingIP(w http.ResponseWriter, r *http.Request, projec
 		writeFloatingIPCreateError(w, request, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, floatingIPResponse{FloatingIP: describeFloatingIP(floatingIP)})
+	writeJSON(w, http.StatusCreated, floatingIPResponse{FloatingIP: h.describeFloatingIP(floatingIP)})
 }
 
 func (h handler) listFloatingIPs(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -248,7 +283,7 @@ func (h handler) listFloatingIPs(w http.ResponseWriter, r *http.Request, project
 		Links:       h.pageLinks(r, Path+"/floatingips", query, page.NextMarker, page.PreviousMarker),
 	}
 	for i, floatingIP := range page.Items {
-		response.FloatingIPs[i] = describeFloatingIP(floatingIP)
+		response.FloatingIPs[i] = h.describeFloatingIP(floatingIP)
 	}
 	writeJSON(w, http.StatusOK, response)
 }
@@ -264,7 +299,7 @@ func (h handler) showFloatingIP(w http.ResponseWriter, r *http.Request, projectI
 		writeFloatingIPError(w, floatingIPID, "", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, floatingIPResponse{FloatingIP: describeFloatingIP(floatingIP)})
+	writeJSON(w, http.StatusOK, floatingIPResponse{FloatingIP: h.describeFloatingIP(floatingIP)})
 }
 
 func (h handler) updateFloatingIP(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -293,7 +328,7 @@ func (h handler) updateFloatingIP(w http.ResponseWriter, r *http.Request, projec
 		writeFloatingIPError(w, floatingIPID, portID, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, floatingIPResponse{FloatingIP: describeFloatingIP(floatingIP)})
+	writeJSON(w, http.StatusOK, floatingIPResponse{FloatingIP: h.describeFloatingIP(floatingIP)})
 }
 
 func (h handler) deleteFloatingIP(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -358,7 +393,7 @@ func writeFloatingIPError(w http.ResponseWriter, floatingIPID, portID string, er
 	switch {
 	case errors.Is(err, app.ErrFloatingIPNotFound):
 		writeError(w, http.StatusNotFound, "FloatingIPNotFound",
-			fmt.Sprintf("Floating IP %s could not be found.", floatingIPID))
+			fmt.Sprintf("Floating IP %s could not be found", floatingIPID))
 	case errors.As(err, &missingNetwork):
 		writeNetworkNotFound(w, missingNetwork.ID)
 	case errors.Is(err, app.ErrPortNotFound):

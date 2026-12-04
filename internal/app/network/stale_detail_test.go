@@ -136,6 +136,7 @@ func TestNetworkDetailOutagePrecedesStaleSnapshotAfterVisibilityChecks(t *testin
 func TestNetworkStaleDetailIsClearedOnDeletionIDReuseAndReset(t *testing.T) {
 	seed := domain.Network{ID: fixtureID(1), ProjectID: "owner", Name: "fixture"}
 	service := app.New(seed, func() string { return fixtureID(2) })
+	seed = storedNetwork(t, service, seed)
 	created, err := service.Create(seed.ProjectID, "old resource", false)
 	require.NoError(t, err)
 	require.NoError(t, service.SetStaleDetail(created.ID, true))

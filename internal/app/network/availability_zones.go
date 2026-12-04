@@ -61,12 +61,12 @@ func (s *Service) ListAvailabilityZones(filter AvailabilityZoneFilter) []domain.
 	return zones
 }
 
-func (s *Service) NetworkAvailabilityZones(domain.Network) []string {
-	return []string{domain.AgentAvailabilityZone}
+func (s *Service) NetworkAvailabilityZones(network domain.Network) []string {
+	return append([]string{}, network.AvailabilityZoneHints...)
 }
 
-func (s *Service) RouterAvailabilityZones(domain.Router) []string {
-	return []string{domain.AgentAvailabilityZone}
+func (s *Service) RouterAvailabilityZones(router domain.Router) []string {
+	return append([]string{}, router.AvailabilityZoneHints...)
 }
 
 func normalizeAvailabilityZoneHints(resource string, hints []string) ([]string, error) {

@@ -57,18 +57,18 @@ func TestGophercloudManagesSecurityGroupDescriptionWithoutChangingRules(t *testi
 	require.NoError(t, err)
 	want := *baseline
 	want.Description = next
-	assert.Equal(t, &want, updated)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(updated))
 	assert.Empty(t, list(description))
-	assert.Equal(t, []groups.SecGroup{want}, list(next))
+	assert.Equal(t, withoutRevisionState([]groups.SecGroup{want}), withoutRevisionState(list(next)))
 	updated, err = groups.Update(ctx, client, baseline.ID, groups.UpdateOpts{Name: "renamed group"}).Extract()
 	require.NoError(t, err)
 	want.Name = "renamed group"
-	assert.Equal(t, &want, updated)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(updated))
 	empty := ""
 	updated, err = groups.Update(ctx, client, baseline.ID, groups.UpdateOpts{Description: &empty}).Extract()
 	require.NoError(t, err)
 	want.Description = ""
-	assert.Equal(t, &want, updated)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(updated))
 	read, err := groups.Get(ctx, client, baseline.ID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, updated, read)
@@ -171,10 +171,10 @@ func TestNeutronSecurityGroupDescriptionValidationPreservesRules(t *testing.T) {
 		require.NoError(t, json.Unmarshal(body, &response))
 		want := *baseline
 		want.Description = description
-		assert.Equal(t, want, response.Group)
+		assert.Equal(t, withoutRevisionState(want), withoutRevisionState(response.Group))
 		current, err := groups.Get(ctx, client, baseline.ID).Extract()
 		require.NoError(t, err)
-		assert.Equal(t, &want, current)
+		assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(current))
 		assert.ElementsMatch(t, initialPorts, allPorts())
 		for _, rule := range baseline.Rules {
 			current, err := rules.Get(ctx, client, rule.ID).Extract()

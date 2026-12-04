@@ -115,7 +115,7 @@ func (h handler) showSecurityGroupRule(w http.ResponseWriter, r *http.Request, p
 	detail, err := h.service.GetSecurityGroupRule(projectID, pathParam(r, "ruleID"))
 	switch {
 	case errors.Is(err, app.ErrSecurityGroupRuleNotFound):
-		writeError(w, http.StatusNotFound, "SecurityGroupRuleNotFound", "The security group rule could not be found.")
+		writeSecurityGroupRuleNotFound(w, pathParam(r, "ruleID"))
 	case err != nil:
 		writeError(w, http.StatusInternalServerError, "NeutronError", "Unable to read the security group rule.")
 	default:

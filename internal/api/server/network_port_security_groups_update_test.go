@@ -118,12 +118,12 @@ func TestGophercloudUpdatesNeutronPortSecurityGroups(t *testing.T) {
 	require.NoError(t, groups.Delete(ctx, client, custom.ID).ExtractErr())
 	_, err = groups.Get(ctx, client, custom.ID).Extract()
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)
-	assert.Equal(t, cleared, read())
+	assert.Equal(t, withoutRevisionState(cleared), withoutRevisionState(read()))
 	pages, err := ports.List(client, ports.ListOpts{NetworkID: resources.networkID}).AllPages(ctx)
 	require.NoError(t, err)
 	listed, err := ports.ExtractPorts(pages)
 	require.NoError(t, err)
-	assert.ElementsMatch(t, []ports.Port{*cleared, *candidate}, listed)
+	assert.ElementsMatch(t, withoutRevisionState([]ports.Port{*cleared, *candidate}), withoutRevisionState(listed))
 }
 
 func TestGophercloudUpdatesSecurityGroupsOnlyOnCapableNeutronRouterPorts(t *testing.T) {

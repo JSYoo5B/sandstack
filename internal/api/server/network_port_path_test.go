@@ -47,11 +47,11 @@ func TestGophercloudUsesEncodedPortPathsAndReleasesAddresses(t *testing.T) {
 	require.NoError(t, err)
 	want := *original
 	want.Name = name
-	assert.Equal(t, &want, renamed)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(renamed))
 	updated, err := ports.Update(ctx, client, encoded, ports.UpdateOpts{FixedIPs: address("10.66.0.50")}).Extract()
 	require.NoError(t, err)
 	want.FixedIPs = address("10.66.0.50")
-	assert.Equal(t, &want, updated)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(updated))
 	current, err := ports.Get(ctx, client, original.ID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, updated, current)

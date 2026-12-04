@@ -38,7 +38,10 @@ func (s *Service) AddRouterInterfaceByPort(projectID, routerID, portID string) (
 	}
 	port.DeviceID = routerID
 	port.DeviceOwner = domain.DeviceOwnerRouterInterface
+	s.revise(&port.StandardAttributes)
+	s.revise(&port.StandardAttributes)
 	s.ports[portID] = port
+	s.reviseRouter(routerID)
 	return clonePort(port), nil
 }
 
@@ -63,5 +66,6 @@ func (s *Service) RemoveRouterInterfaceByPort(projectID, routerID, portID, subne
 		return domain.Port{}, ErrRouterInterfaceInUseByFloatingIP
 	}
 	delete(s.ports, portID)
+	s.reviseRouter(routerID)
 	return clonePort(port), nil
 }

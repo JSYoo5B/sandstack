@@ -49,8 +49,12 @@ func TestNetworkListFilterWire(t *testing.T) {
 			query: "status=DOWN&status=ACTIVE",
 			want:  []string{fixtureNetworkID, externalNetworkID, active, disabled, red, unnamed},
 		},
-		{name: "one matching status", query: "status=unknown&status=DOWN", want: []string{disabled, red}},
-		{name: "name and status use AND", query: blueFilter + "&status=DOWN", want: []string{disabled}},
+		{
+			name:  "one matching status",
+			query: "status=unknown&status=ACTIVE",
+			want:  []string{fixtureNetworkID, externalNetworkID, active, disabled, red, unnamed},
+		},
+		{name: "name and status use AND", query: blueFilter + "&status=ACTIVE", want: []string{active, disabled}},
 		{
 			name:  "repeated admin states use OR within a name",
 			query: blueFilter + "&admin_state_up=false&admin_state_up=yes&admin_state_up=false",
@@ -58,10 +62,10 @@ func TestNetworkListFilterWire(t *testing.T) {
 		},
 		{
 			name:  "administrative state combines with name and status",
-			query: blueFilter + "&status=DOWN&admin_state_up=off",
+			query: blueFilter + "&status=ACTIVE&admin_state_up=off",
 			want:  []string{disabled},
 		},
-		{name: "incompatible admin state and status", query: "status=ACTIVE&admin_state_up=0"},
+		{name: "administrative state does not report DOWN", query: "status=DOWN&admin_state_up=0"},
 		{name: "empty name matches unnamed", query: "name=", want: []string{unnamed}},
 		{name: "partial name", query: "name=blue"},
 		{name: "missing name", query: "name=missing"},
@@ -136,18 +140,18 @@ func TestGophercloudFiltersNetworksAcrossOperationalFault(t *testing.T) {
 	require.NotEmpty(t, disabled.ID)
 	require.NotEqual(t, active.ID, disabled.ID)
 	assert.Equal(t, "ACTIVE", active.Status)
-	assert.Equal(t, "DOWN", disabled.Status)
+	assert.Equal(t, "ACTIVE", disabled.Status)
 
 	// https://docs.openstack.org/api-ref/network/v2/#list-networks
 	activeFilter := networks.ListOpts{Name: networkName, Status: "ACTIVE"}
 	downFilter := networks.ListOpts{Name: networkName, Status: "DOWN"}
-	administrativelyDown := downFilter
+	administrativelyDown := activeFilter
 	administrativelyDown.AdminStateUp = &adminUp
 	enabled := true
 	faultedAndEnabled := downFilter
 	faultedAndEnabled.AdminStateUp = &enabled
-	assert.Equal(t, []networks.Network{*active}, readList(activeFilter))
-	assert.Equal(t, []networks.Network{*disabled}, readList(downFilter))
+	assert.ElementsMatch(t, []networks.Network{*active, *disabled}, readList(activeFilter))
+	assert.Empty(t, readList(downFilter))
 	assert.Equal(t, []networks.Network{*disabled}, readList(administrativelyDown))
 	assert.Empty(t, readList(faultedAndEnabled))
 	assert.Empty(t, readList(networks.ListOpts{Name: "sdk + FILTER"}))
@@ -158,16 +162,16 @@ func TestGophercloudFiltersNetworksAcrossOperationalFault(t *testing.T) {
 	require.Equal(t, http.StatusNoContent, status, "%s", body)
 	down := *active
 	down.Status = "DOWN"
-	assert.Empty(t, readList(activeFilter))
-	assert.ElementsMatch(t, []networks.Network{down, *disabled}, readList(downFilter))
+	assert.Equal(t, []networks.Network{*disabled}, readList(activeFilter))
+	assert.Equal(t, []networks.Network{down}, readList(downFilter))
 	assert.Equal(t, []networks.Network{*disabled}, readList(administrativelyDown))
 	assert.Equal(t, []networks.Network{down}, readList(faultedAndEnabled))
 
 	status, _, body = request(t, instance, http.MethodDelete, path, "", control)
 
 	require.Equal(t, http.StatusNoContent, status, "%s", body)
-	assert.Equal(t, []networks.Network{*active}, readList(activeFilter))
-	assert.Equal(t, []networks.Network{*disabled}, readList(downFilter))
+	assert.ElementsMatch(t, []networks.Network{*active, *disabled}, readList(activeFilter))
+	assert.Empty(t, readList(downFilter))
 	assert.Equal(t, []networks.Network{*disabled}, readList(administrativelyDown))
 	assert.Empty(t, readList(faultedAndEnabled))
 }

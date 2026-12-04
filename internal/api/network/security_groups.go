@@ -2,8 +2,11 @@ package network
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
+	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
@@ -19,24 +22,28 @@ type securityGroupBody struct {
 	Shared      bool                    `json:"shared"`
 	Rules       []securityGroupRuleBody `json:"security_group_rules"`
 	Tags        []string                `json:"tags"`
+	standardAttributesBody
 }
 
 type securityGroupRuleBody struct {
-	ID                   string  `json:"id"`
-	Description          string  `json:"description"`
-	SecurityGroupID      string  `json:"security_group_id"`
-	ProjectID            string  `json:"project_id"`
-	TenantID             string  `json:"tenant_id"`
-	Direction            string  `json:"direction"`
-	EtherType            string  `json:"ethertype"`
-	Protocol             *string `json:"protocol"`
-	PortRangeMin         *int    `json:"port_range_min"`
-	PortRangeMax         *int    `json:"port_range_max"`
-	RemoteGroupID        *string `json:"remote_group_id"`
-	RemoteIPPrefix       *string `json:"remote_ip_prefix"`
-	RemoteAddressGroupID *string `json:"remote_address_group_id"`
-	NormalizedCIDR       *string `json:"normalized_cidr"`
-	BelongsToDefault     *bool   `json:"belongs_to_default_sg,omitempty"`
+	ID                   string    `json:"id"`
+	Description          *string   `json:"description"`
+	SecurityGroupID      string    `json:"security_group_id"`
+	ProjectID            string    `json:"project_id"`
+	TenantID             string    `json:"tenant_id"`
+	Direction            string    `json:"direction"`
+	EtherType            string    `json:"ethertype"`
+	Protocol             *string   `json:"protocol"`
+	PortRangeMin         *int      `json:"port_range_min"`
+	PortRangeMax         *int      `json:"port_range_max"`
+	RemoteGroupID        *string   `json:"remote_group_id"`
+	RemoteIPPrefix       *string   `json:"remote_ip_prefix"`
+	RemoteAddressGroupID *string   `json:"remote_address_group_id"`
+	NormalizedCIDR       *string   `json:"normalized_cidr"`
+	BelongsToDefault     *bool     `json:"belongs_to_default_sg"`
+	StandardAttrID       *int64    `json:"standard_attr_id,omitempty"`
+	Tags                 *[]string `json:"tags,omitempty"`
+	standardAttributesBody
 }
 
 type securityGroupResponse struct {
@@ -89,7 +96,7 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 	}, app.SecurityGroupPageOptions{PageOptions: options, Order: order})
 	items := make([]securityGroupBody, len(page.Items))
 	for i, group := range page.Items {
-		items[i] = describeSecurityGroup(group)
+		items[i] = describeListedSecurityGroup(group)
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Groups []securityGroupBody `json:"security_groups"`
@@ -100,11 +107,20 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 	})
 }
 
+func writeSecurityGroupNotFound(w http.ResponseWriter, groupID string) {
+	writeError(w, http.StatusNotFound, "SecurityGroupNotFound", fmt.Sprintf("Security group %s does not exist", groupID))
+}
+
+func writeSecurityGroupRuleNotFound(w http.ResponseWriter, ruleID string) {
+	writeError(w, http.StatusNotFound, "SecurityGroupRuleNotFound",
+		fmt.Sprintf("Security group rule %s does not exist", ruleID))
+}
+
 func (h handler) showSecurityGroup(w http.ResponseWriter, r *http.Request, projectID string) {
 	group, err := h.service.GetSecurityGroup(projectID, pathParam(r, "groupID"))
 	switch {
 	case errors.Is(err, app.ErrSecurityGroupNotFound):
-		writeError(w, http.StatusNotFound, "SecurityGroupNotFound", "The security group could not be found.")
+		writeSecurityGroupNotFound(w, pathParam(r, "groupID"))
 	case err != nil:
 		writeError(w, http.StatusInternalServerError, "NeutronError", "Unable to read the security group.")
 	default:
@@ -113,31 +129,50 @@ func (h handler) showSecurityGroup(w http.ResponseWriter, r *http.Request, proje
 }
 
 func describeSecurityGroup(group domain.SecurityGroup) securityGroupBody {
-	rules := make([]securityGroupRuleBody, len(group.Rules))
-	for i, rule := range group.Rules {
+	belongsToDefault := group.Name == "default"
+	return describeSecurityGroupWithRules(group, &belongsToDefault)
+}
+
+func describeListedSecurityGroup(group domain.SecurityGroup) securityGroupBody {
+	return describeSecurityGroupWithRules(group, nil)
+}
+
+func describeSecurityGroupWithRules(group domain.SecurityGroup, belongsToDefault *bool) securityGroupBody {
+	ordered := slices.SortedFunc(slices.Values(group.Rules), func(a, b domain.SecurityGroupRule) int {
+		return strings.Compare(a.ID, b.ID)
+	})
+	rules := make([]securityGroupRuleBody, len(ordered))
+	for i, rule := range ordered {
 		rules[i] = describeSecurityGroupRule(rule, group.ID, group.ProjectID)
+		rules[i].BelongsToDefault = belongsToDefault
+		rules[i].StandardAttrID = &rule.StandardAttrID
+		rules[i].Tags = &[]string{}
 	}
 	return securityGroupBody{
-		ID:          group.ID,
-		Name:        group.Name,
-		Description: group.Description,
-		ProjectID:   group.ProjectID,
-		TenantID:    group.ProjectID,
-		Stateful:    group.Stateful,
-		Rules:       rules,
-		Tags:        describeTags(group.Tags),
+		ID:                     group.ID,
+		Name:                   group.Name,
+		Description:            group.Description,
+		ProjectID:              group.ProjectID,
+		TenantID:               group.ProjectID,
+		Stateful:               group.Stateful,
+		Rules:                  rules,
+		Tags:                   describeTags(group.Tags),
+		standardAttributesBody: describeStandardAttributes(group.StandardAttributes),
 	}
 }
 
 func describeSecurityGroupRule(rule domain.SecurityGroupRule, groupID, projectID string) securityGroupRuleBody {
 	body := securityGroupRuleBody{
-		ID:              rule.ID,
-		SecurityGroupID: groupID,
-		ProjectID:       projectID,
-		TenantID:        projectID,
-		Direction:       rule.Direction,
-		EtherType:       rule.EtherType,
-		Description:     rule.Description,
+		ID:                     rule.ID,
+		SecurityGroupID:        groupID,
+		ProjectID:              projectID,
+		TenantID:               projectID,
+		Direction:              rule.Direction,
+		EtherType:              rule.EtherType,
+		standardAttributesBody: describeStandardAttributes(rule.StandardAttributes),
+	}
+	if !rule.NullDescription {
+		body.Description = &rule.Description
 	}
 	if rule.RemoteGroupID != "" {
 		body.RemoteGroupID = &rule.RemoteGroupID

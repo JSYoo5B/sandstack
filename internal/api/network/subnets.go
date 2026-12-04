@@ -26,6 +26,12 @@ type subnetBody struct {
 	DNSNameservers  []string         `json:"dns_nameservers"`
 	HostRoutes      []hostRouteBody  `json:"host_routes"`
 	Tags            []string         `json:"tags"`
+	IPv6AddressMode *string          `json:"ipv6_address_mode"`
+	IPv6RAMode      *string          `json:"ipv6_ra_mode"`
+	External        bool             `json:"router:external"`
+	ServiceTypes    []string         `json:"service_types"`
+	SubnetPoolID    *string          `json:"subnetpool_id"`
+	standardAttributesBody
 }
 
 type hostRouteBody struct {
@@ -61,20 +67,23 @@ func describeSubnet(subnet domain.Subnet) subnetBody {
 		pools[i] = allocationPool{Start: pool.Start.String(), End: pool.End.String()}
 	}
 	return subnetBody{
-		ID:              subnet.ID,
-		Name:            subnet.Name,
-		Description:     subnet.Description,
-		NetworkID:       subnet.NetworkID,
-		ProjectID:       subnet.ProjectID,
-		TenantID:        subnet.ProjectID,
-		CIDR:            subnet.CIDR.String(),
-		GatewayIP:       gateway,
-		IPVersion:       4,
-		EnableDHCP:      subnet.EnableDHCP,
-		AllocationPools: pools,
-		DNSNameservers:  nameservers,
-		HostRoutes:      hostRoutes,
-		Tags:            describeTags(subnet.Tags),
+		ID:                     subnet.ID,
+		Name:                   subnet.Name,
+		Description:            subnet.Description,
+		NetworkID:              subnet.NetworkID,
+		ProjectID:              subnet.ProjectID,
+		TenantID:               subnet.ProjectID,
+		CIDR:                   subnet.CIDR.String(),
+		GatewayIP:              gateway,
+		IPVersion:              4,
+		EnableDHCP:             subnet.EnableDHCP,
+		External:               subnet.External,
+		ServiceTypes:           []string{},
+		standardAttributesBody: describeStandardAttributes(subnet.StandardAttributes),
+		AllocationPools:        pools,
+		DNSNameservers:         nameservers,
+		HostRoutes:             hostRoutes,
+		Tags:                   describeTags(subnet.Tags),
 	}
 }
 
@@ -98,7 +107,8 @@ func (h handler) createSubnet(w http.ResponseWriter, r *http.Request, projectID 
 	}
 	prefix, err := netip.ParsePrefix(params.cidr)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "InvalidInput", "Expected a valid IPv4 CIDR.")
+		writeError(w, http.StatusBadRequest, "InvalidInput",
+			fmt.Sprintf("Invalid input for operation: %s is not in a CIDR format.", params.cidr))
 		return
 	}
 
@@ -227,14 +237,21 @@ func (h handler) deleteSubnet(w http.ResponseWriter, r *http.Request, projectID 
 }
 
 func writeSubnetError(w http.ResponseWriter, subnetID string, err error) {
+	var overlap *app.SubnetOverlapError
 	switch {
 	case errors.Is(err, app.ErrSubnetNotFound):
 		writeError(w, http.StatusNotFound, "SubnetNotFound", fmt.Sprintf("Subnet %s could not be found.", subnetID))
 	case errors.Is(err, app.ErrSubnetForbidden):
 		writeError(w, http.StatusForbidden, "PolicyNotAuthorized", "The subnet is owned by another project.")
 	case errors.Is(err, app.ErrSubnetInUse):
-		writeError(w, http.StatusConflict, "SubnetInUse", "The subnet still has ports allocated to it.")
-	case errors.Is(err, app.ErrSubnetCIDR), errors.Is(err, app.ErrSubnetOverlap), errors.Is(err, app.ErrSubnetGateway):
+		writeError(w, http.StatusConflict, "SubnetInUse", fmt.Sprintf(
+			"Unable to complete operation on subnet %s: One or more ports have an IP allocation from this subnet.",
+			subnetID))
+	case errors.As(err, &overlap):
+		writeError(w, http.StatusBadRequest, "InvalidInput", fmt.Sprintf(
+			"Invalid input for operation: Requested subnet with cidr: %s for network: %s overlaps with another subnet.",
+			overlap.CIDR, overlap.NetworkID))
+	case errors.Is(err, app.ErrSubnetCIDR), errors.Is(err, app.ErrSubnetGateway):
 		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
 	case errors.Is(err, app.ErrSubnetAllocationPool):
 		writeError(w, http.StatusBadRequest, "InvalidAllocationPool", err.Error())

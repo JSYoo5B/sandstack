@@ -173,8 +173,10 @@ func TestConcurrentPortAllocationsNeverDuplicateFixedIPs(t *testing.T) {
 func newPortFixture() (domain.Network, *app.Service) {
 	seed := domain.Network{ID: fixtureID(1), ProjectID: "owner"}
 	id := 1
-	return seed, app.New(seed, func() string {
+	service := app.New(seed, func() string {
 		id++
 		return fixtureID(id)
 	})
+	stored, _ := service.Get(seed.ProjectID, seed.ID)
+	return stored, service
 }

@@ -44,7 +44,7 @@ func TestGophercloudManagesSecurityGroupWithEscapedID(t *testing.T) {
 	require.NoError(t, err)
 	want := *created
 	want.Name, want.Description = "literal%31-name", description
-	assert.Equal(t, &want, updated)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(updated))
 	canonical, err := groups.Get(ctx, client, created.ID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, updated, canonical)
@@ -56,7 +56,7 @@ func TestGophercloudManagesSecurityGroupWithEscapedID(t *testing.T) {
 		require.NoError(t, err)
 		return listed
 	}
-	assert.Equal(t, []groups.SecGroup{want}, list())
+	assert.Equal(t, withoutRevisionState([]groups.SecGroup{want}), withoutRevisionState(list()))
 	bound := []string{created.ID}
 	port, err := ports.Create(ctx, client, ports.CreateOpts{
 		NetworkID: resources.networkID, SecurityGroups: &bound,
@@ -167,7 +167,7 @@ func TestNeutronSecurityGroupRoutesDecodeIDOnce(t *testing.T) {
 				Group groups.SecGroup `json:"security_group"`
 			}
 			require.NoError(t, json.Unmarshal(body, &updated))
-			assert.Equal(t, expected, updated)
+			assert.Equal(t, withoutRevisionState(expected), withoutRevisionState(updated))
 			status, _, canonicalBody := request(t, instance, http.MethodGet, canonical, "", auth)
 			require.Equal(t, http.StatusOK, status, "%s", canonicalBody)
 			assert.JSONEq(t, string(body), string(canonicalBody))

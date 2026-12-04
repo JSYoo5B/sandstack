@@ -65,15 +65,15 @@ func TestGophercloudReplacesAllocationPoolsAndPreservesPorts(t *testing.T) {
 	renamed, err := subnets.Update(ctx, client, created.ID, subnets.UpdateOpts{Name: &name}).Extract()
 	require.NoError(t, err)
 	want.Name = name
-	assert.Equal(t, &want, renamed)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(renamed))
 	detail, err := subnets.Get(ctx, client, created.ID).Extract()
 	require.NoError(t, err)
-	assert.Equal(t, &want, detail)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(detail))
 	pages, err := subnets.List(client, subnets.ListOpts{NetworkID: fixtureNetworkID}).AllPages(ctx)
 	require.NoError(t, err)
 	listed, err := subnets.ExtractSubnets(pages)
 	require.NoError(t, err)
-	assert.Equal(t, []subnets.Subnet{want}, listed)
+	assert.Equal(t, withoutRevisionState([]subnets.Subnet{want}), withoutRevisionState(listed))
 }
 
 func TestSubnetAllocationPoolUpdateWire(t *testing.T) {

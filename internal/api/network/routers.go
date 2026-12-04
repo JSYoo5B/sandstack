@@ -11,18 +11,29 @@ import (
 )
 
 type routerBody struct {
-	ID                    string             `json:"id"`
-	Name                  string             `json:"name"`
-	Description           string             `json:"description"`
-	ProjectID             string             `json:"project_id"`
-	TenantID              string             `json:"tenant_id"`
-	AdminStateUp          bool               `json:"admin_state_up"`
-	Status                string             `json:"status"`
-	ExternalGatewayInfo   *routerGatewayBody `json:"external_gateway_info"`
-	Routes                []routerRouteBody  `json:"routes"`
-	Tags                  []string           `json:"tags"`
-	AvailabilityZoneHints []string           `json:"availability_zone_hints"`
-	AvailabilityZones     []string           `json:"availability_zones"`
+	ID                     string               `json:"id"`
+	Name                   string               `json:"name"`
+	Description            string               `json:"description"`
+	ProjectID              string               `json:"project_id"`
+	TenantID               string               `json:"tenant_id"`
+	AdminStateUp           bool                 `json:"admin_state_up"`
+	Status                 string               `json:"status"`
+	ExternalGatewayInfo    *routerGatewayBody   `json:"external_gateway_info"`
+	Routes                 []routerRouteBody    `json:"routes"`
+	Tags                   []string             `json:"tags"`
+	AvailabilityZoneHints  []string             `json:"availability_zone_hints"`
+	AvailabilityZones      []string             `json:"availability_zones"`
+	EnableDefaultRouteBFD  bool                 `json:"enable_default_route_bfd"`
+	EnableDefaultRouteECMP bool                 `json:"enable_default_route_ecmp"`
+	EnableSNAT             bool                 `json:"enable_snat"`
+	ExternalGateways       []routerGatewaysBody `json:"external_gateways"`
+	FlavorID               *string              `json:"flavor_id"`
+	standardAttributesBody
+}
+
+type routerGatewaysBody struct {
+	NetworkID        string                `json:"network_id"`
+	ExternalFixedIPs []externalFixedIPBody `json:"external_fixed_ips"`
 }
 
 type routerGatewayBody struct {
@@ -63,19 +74,28 @@ func (h handler) describeRouter(router domain.Router) routerBody {
 			})
 		}
 	}
+	externalGateways := []routerGatewaysBody{}
+	if gateway != nil {
+		externalGateways = append(externalGateways, routerGatewaysBody{
+			NetworkID: gateway.NetworkID, ExternalFixedIPs: gateway.ExternalFixedIPs,
+		})
+	}
 	return routerBody{
-		ID:                    router.ID,
-		Name:                  router.Name,
-		Description:           router.Description,
-		ProjectID:             router.ProjectID,
-		TenantID:              router.ProjectID,
-		AdminStateUp:          router.AdminStateUp,
-		Status:                "ACTIVE",
-		ExternalGatewayInfo:   gateway,
-		Routes:                routes,
-		Tags:                  describeTags(router.Tags),
-		AvailabilityZoneHints: describeAvailabilityZoneHints(router.AvailabilityZoneHints),
-		AvailabilityZones:     h.service.RouterAvailabilityZones(router),
+		ID:                     router.ID,
+		Name:                   router.Name,
+		Description:            router.Description,
+		ProjectID:              router.ProjectID,
+		TenantID:               router.ProjectID,
+		AdminStateUp:           router.AdminStateUp,
+		Status:                 "ACTIVE",
+		ExternalGatewayInfo:    gateway,
+		Routes:                 routes,
+		Tags:                   describeTags(router.Tags),
+		AvailabilityZoneHints:  describeAvailabilityZoneHints(router.AvailabilityZoneHints),
+		AvailabilityZones:      h.service.RouterAvailabilityZones(router),
+		EnableSNAT:             router.Gateway == nil || router.Gateway.EnableSNAT,
+		ExternalGateways:       externalGateways,
+		standardAttributesBody: describeStandardAttributes(router.StandardAttributes),
 	}
 }
 
@@ -206,7 +226,7 @@ func writeRouterRequestError(w http.ResponseWriter, err error) {
 
 func writeRouterError(w http.ResponseWriter, routerID string, err error) {
 	if errors.Is(err, app.ErrRouterNotFound) {
-		writeError(w, http.StatusNotFound, "RouterNotFound", fmt.Sprintf("Router %s could not be found.", routerID))
+		writeError(w, http.StatusNotFound, "RouterNotFound", fmt.Sprintf("Router %s could not be found", routerID))
 		return
 	}
 	if errors.Is(err, app.ErrRouterInUse) {

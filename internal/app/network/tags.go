@@ -3,6 +3,8 @@ package network
 import (
 	"errors"
 	"slices"
+
+	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
 const MaxResourceTags = 50
@@ -63,7 +65,11 @@ func (s *Service) taggedResource(projectID string, kind TagResource, id string) 
 			tags:    network.Tags,
 			visible: s.visibleNetwork(network, projectID),
 			owned:   network.ProjectID == projectID,
-			store:   func(tags []string) { network.Tags = tags; s.networks[id] = network },
+			store: func(tags []string) {
+				s.reviseTags(&network.StandardAttributes, network.Tags, tags)
+				network.Tags = tags
+				s.networks[id] = network
+			},
 		}, ok
 	case TagSubnet:
 		subnet, ok := s.subnets[id]
@@ -71,7 +77,11 @@ func (s *Service) taggedResource(projectID string, kind TagResource, id string) 
 			tags:    subnet.Tags,
 			visible: ok && s.visibleSubnet(subnet, projectID),
 			owned:   subnet.ProjectID == projectID,
-			store:   func(tags []string) { subnet.Tags = tags; s.subnets[id] = subnet },
+			store: func(tags []string) {
+				s.reviseTags(&subnet.StandardAttributes, subnet.Tags, tags)
+				subnet.Tags = tags
+				s.subnets[id] = subnet
+			},
 		}, ok
 	case TagPort:
 		port, ok := s.ports[id]
@@ -79,7 +89,11 @@ func (s *Service) taggedResource(projectID string, kind TagResource, id string) 
 			tags:    port.Tags,
 			visible: port.ProjectID == projectID,
 			owned:   port.ProjectID == projectID,
-			store:   func(tags []string) { port.Tags = tags; s.ports[id] = port },
+			store: func(tags []string) {
+				s.reviseTags(&port.StandardAttributes, port.Tags, tags)
+				port.Tags = tags
+				s.ports[id] = port
+			},
 		}, ok
 	case TagRouter:
 		router, ok := s.routers[id]
@@ -87,7 +101,11 @@ func (s *Service) taggedResource(projectID string, kind TagResource, id string) 
 			tags:    router.Tags,
 			visible: router.ProjectID == projectID,
 			owned:   router.ProjectID == projectID,
-			store:   func(tags []string) { router.Tags = tags; s.routers[id] = router },
+			store: func(tags []string) {
+				s.reviseTags(&router.StandardAttributes, router.Tags, tags)
+				router.Tags = tags
+				s.routers[id] = router
+			},
 		}, ok
 	case TagSecurityGroup:
 		group, ok := s.securityGroups[id]
@@ -95,7 +113,11 @@ func (s *Service) taggedResource(projectID string, kind TagResource, id string) 
 			tags:    group.Tags,
 			visible: group.ProjectID == projectID,
 			owned:   group.ProjectID == projectID,
-			store:   func(tags []string) { group.Tags = tags; s.securityGroups[id] = group },
+			store: func(tags []string) {
+				s.reviseTags(&group.StandardAttributes, group.Tags, tags)
+				group.Tags = tags
+				s.securityGroups[id] = group
+			},
 		}, ok
 	case TagFloatingIP:
 		floatingIP, ok := s.floatingIPs[id]
@@ -103,7 +125,11 @@ func (s *Service) taggedResource(projectID string, kind TagResource, id string) 
 			tags:    floatingIP.Tags,
 			visible: floatingIP.ProjectID == projectID,
 			owned:   floatingIP.ProjectID == projectID,
-			store:   func(tags []string) { floatingIP.Tags = tags; s.floatingIPs[id] = floatingIP },
+			store: func(tags []string) {
+				s.reviseTags(&floatingIP.StandardAttributes, floatingIP.Tags, tags)
+				floatingIP.Tags = tags
+				s.floatingIPs[id] = floatingIP
+			},
 		}, ok
 	}
 	return taggedResource{}, false
@@ -241,4 +267,10 @@ func normalizeTags(tags []string) []string {
 		return nil
 	}
 	return unique
+}
+
+func (s *Service) reviseTags(attributes *domain.StandardAttributes, before, after []string) {
+	if !slices.Equal(slices.Sorted(slices.Values(before)), slices.Sorted(slices.Values(after))) {
+		s.revise(attributes)
+	}
 }

@@ -57,10 +57,11 @@ func TestGophercloudDiscoversRouterPortsByDeviceFilters(t *testing.T) {
 	bound := *candidate
 	bound.DeviceID = resources.routerID
 	bound.DeviceOwner = routerInterfaceOwner
-	assert.Equal(t, []ports.Port{bound}, list(byDevice))
-	assert.Equal(t, []ports.Port{bound}, list(byOwner))
-	assert.Equal(t, []ports.Port{bound}, list(allFilters))
-	assert.ElementsMatch(t, []ports.Port{bound, *unbound}, list(byNetwork))
+	bound.Status = "ACTIVE"
+	assert.Equal(t, withoutRevisionState([]ports.Port{bound}), withoutRevisionState(list(byDevice)))
+	assert.Equal(t, withoutRevisionState([]ports.Port{bound}), withoutRevisionState(list(byOwner)))
+	assert.Equal(t, withoutRevisionState([]ports.Port{bound}), withoutRevisionState(list(allFilters)))
+	assert.ElementsMatch(t, withoutRevisionState([]ports.Port{bound, *unbound}), withoutRevisionState(list(byNetwork)))
 	allFilters.NetworkID = fixtureNetworkID
 	assert.Empty(t, list(allFilters))
 

@@ -141,6 +141,7 @@ func (s *Service) CreateSecurityGroup(projectID, name, description string, state
 		Stateful:    stateful,
 		Rules:       egressSecurityGroupRules(ids[1], ids[2]),
 	}
+	s.stampSecurityGroup(&group)
 	s.securityGroups[group.ID] = group
 	for _, rule := range group.Rules {
 		s.securityGroupRuleGroups[rule.ID] = group.ID
@@ -206,6 +207,7 @@ func (s *Service) ensureDefaultSecurityGroup(projectID string) (string, error) {
 }
 
 func (s *Service) publishDefaultSecurityGroup(group domain.SecurityGroup) {
+	s.stampSecurityGroup(&group)
 	s.securityGroups[group.ID] = group
 	s.defaultSecurityGroups[group.ProjectID] = group.ID
 	for _, rule := range group.Rules {
@@ -222,11 +224,11 @@ func defaultSecurityGroup(projectID string, ids [5]string) domain.SecurityGroup 
 		Stateful:    true,
 		Rules: append(egressSecurityGroupRules(ids[1], ids[2]),
 			domain.SecurityGroupRule{
-				ID: ids[3], Direction: "ingress",
+				ID: ids[3], Direction: "ingress", NullDescription: true,
 				EtherType: "IPv4", RemoteGroupID: ids[0],
 			},
 			domain.SecurityGroupRule{
-				ID: ids[4], Direction: "ingress",
+				ID: ids[4], Direction: "ingress", NullDescription: true,
 				EtherType: "IPv6", RemoteGroupID: ids[0],
 			},
 		),
@@ -235,8 +237,15 @@ func defaultSecurityGroup(projectID string, ids [5]string) domain.SecurityGroup 
 
 func egressSecurityGroupRules(ipv4ID, ipv6ID string) []domain.SecurityGroupRule {
 	return []domain.SecurityGroupRule{
-		{ID: ipv4ID, Direction: "egress", EtherType: "IPv4"},
-		{ID: ipv6ID, Direction: "egress", EtherType: "IPv6"},
+		{ID: ipv4ID, Direction: "egress", EtherType: "IPv4", NullDescription: true},
+		{ID: ipv6ID, Direction: "egress", EtherType: "IPv6", NullDescription: true},
+	}
+}
+
+func (s *Service) stampSecurityGroup(group *domain.SecurityGroup) {
+	group.StandardAttributes = s.newStandardAttributes(1)
+	for i := range group.Rules {
+		group.Rules[i].StandardAttributes = s.newStandardAttributes(0)
 	}
 }
 

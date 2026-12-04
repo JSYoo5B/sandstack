@@ -18,6 +18,7 @@ func TestSubnetAddressDefaultsAndDetachedNetworkProjection(t *testing.T) {
 		id--
 		return fixtureID(id)
 	})
+	seed = storedNetwork(t, service, seed)
 
 	first, err := service.CreateSubnet(
 		seed.ProjectID, seed.ID, app.SubnetCreate{
@@ -27,14 +28,16 @@ func TestSubnetAddressDefaultsAndDetachedNetworkProjection(t *testing.T) {
 		},
 	)
 	require.NoError(t, err)
+	assert.Equal(t, 0, first.RevisionNumber)
 	assert.Equal(t, domain.Subnet{
-		ID:         fixtureID(3),
-		NetworkID:  seed.ID,
-		ProjectID:  seed.ProjectID,
-		Name:       "first",
-		CIDR:       netip.MustParsePrefix("192.168.0.64/26"),
-		EnableDHCP: true,
-		Gateway:    netip.MustParseAddr("192.168.0.65"),
+		StandardAttributes: first.StandardAttributes,
+		ID:                 fixtureID(3),
+		NetworkID:          seed.ID,
+		ProjectID:          seed.ProjectID,
+		Name:               "first",
+		CIDR:               netip.MustParsePrefix("192.168.0.64/26"),
+		EnableDHCP:         true,
+		Gateway:            netip.MustParseAddr("192.168.0.65"),
 		AllocationPools: []domain.AllocationPool{{
 			Start: netip.MustParseAddr("192.168.0.66"),
 			End:   netip.MustParseAddr("192.168.0.126"),
@@ -85,6 +88,7 @@ func TestSubnetOwnershipAndNetworkScopedOverlap(t *testing.T) {
 		id++
 		return fixtureID(id)
 	})
+	seed = storedNetwork(t, service, seed)
 	prefix := netip.MustParsePrefix("10.2.0.0/24")
 	_, err := service.CreateSubnet("other-project", seed.ID, app.SubnetCreate{
 		Name:       "foreign",
@@ -161,6 +165,7 @@ func TestNetworkDeletionAndResetRemoveChildSubnets(t *testing.T) {
 		ids = ids[1:]
 		return id
 	})
+	seed = storedNetwork(t, service, seed)
 	prefix := netip.MustParsePrefix("10.2.0.0/24")
 	seedSubnet, err := service.CreateSubnet(seed.ProjectID, seed.ID, app.SubnetCreate{
 		Name:       "seed subnet",

@@ -44,7 +44,7 @@ func TestGophercloudFiltersLiveSecurityRuleRemoteGroups(t *testing.T) {
 	}
 	current, err := groups.Get(t.Context(), f.client, f.parent.ID).Extract()
 	require.NoError(t, err)
-	assert.Equal(t, &want, current)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(current))
 	for _, peer := range []groups.SecGroup{f.peerA, f.peerB} {
 		current, err := groups.Get(t.Context(), f.client, peer.ID).Extract()
 		require.NoError(t, err)

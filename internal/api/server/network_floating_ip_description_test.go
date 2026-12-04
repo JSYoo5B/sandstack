@@ -58,22 +58,22 @@ func TestGophercloudManagesFloatingIPDescriptionWithoutChangingAssociation(t *te
 	require.NoError(t, err)
 	want := *baseline
 	want.Description = next
-	assert.Equal(t, &want, updated)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(updated))
 	assert.Empty(t, list(description))
-	assert.Equal(t, []floatingips.FloatingIP{want}, list(next))
+	assert.Equal(t, withoutRevisionState([]floatingips.FloatingIP{want}), withoutRevisionState(list(next)))
 	_, err = floatingips.Get(ctx, client, baseline.ID).Extract()
 	require.True(t, gophercloud.ResponseCodeIs(err, http.StatusServiceUnavailable), "%v", err)
 	read, err := floatingips.Get(ctx, client, baseline.ID).Extract()
 	require.NoError(t, err)
-	assert.Equal(t, &want, read)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(read))
 	updated, err = floatingips.Update(ctx, client, baseline.ID, floatingips.UpdateOpts{PortID: &resources.portID}).Extract()
 	require.NoError(t, err)
-	assert.Equal(t, &want, updated)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(updated))
 	empty := ""
 	updated, err = floatingips.Update(ctx, client, baseline.ID, floatingips.UpdateOpts{Description: &empty}).Extract()
 	require.NoError(t, err)
 	want.Description = ""
-	assert.Equal(t, &want, updated)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(updated))
 	read, err = floatingips.Get(ctx, client, baseline.ID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, updated, read)
@@ -333,9 +333,9 @@ func TestNeutronFloatingIPDescriptionValidationPreservesLeases(t *testing.T) {
 		require.NoError(t, json.Unmarshal(body, &response))
 		want := *baseline
 		want.Description = description
-		assert.Equal(t, want, response.FloatingIP)
+		assert.Equal(t, withoutRevisionState(want), withoutRevisionState(response.FloatingIP))
 		current, err := floatingips.Get(ctx, client, baseline.ID).Extract()
 		require.NoError(t, err)
-		assert.Equal(t, &want, current)
+		assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(current))
 	}
 }

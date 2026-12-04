@@ -3,7 +3,6 @@ package server_test
 import (
 	"encoding/json"
 	"net/http"
-	"strings"
 	"testing"
 
 	"github.com/gophercloud/gophercloud/v2"
@@ -46,7 +45,7 @@ func TestNetworkDiscoveryWire(t *testing.T) {
 	assert.Equal(t, "CURRENT", version.Status)
 	require.Len(t, version.Links, 1)
 	assert.Equal(t, "self", version.Links[0].Rel)
-	assert.Equal(t, publicOrigin+networkPath+"/v2.0", strings.TrimSuffix(version.Links[0].Href, "/"))
+	assert.Equal(t, publicOrigin+networkPath+"/v2.0/", version.Links[0].Href)
 }
 
 func TestNetworkWire(t *testing.T) {

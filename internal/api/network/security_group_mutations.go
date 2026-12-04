@@ -47,7 +47,7 @@ func (h handler) updateSecurityGroup(w http.ResponseWriter, r *http.Request, pro
 	case errors.Is(err, app.ErrSecurityGroupDefaultName):
 		writeError(w, http.StatusConflict, "SecurityGroupDefaultAlreadyExists", "Default security group already exists.")
 	case errors.Is(err, app.ErrSecurityGroupNotFound):
-		writeError(w, http.StatusNotFound, "SecurityGroupNotFound", "The security group could not be found.")
+		writeSecurityGroupNotFound(w, pathParam(r, "groupID"))
 	case errors.Is(err, app.ErrSecurityGroupInUse):
 		writeError(w, http.StatusConflict, "SecurityGroupInUse", "The security group is bound to a port.")
 	case errors.Is(err, app.ErrSecurityGroupDefaultUpdate):
@@ -67,7 +67,7 @@ func (h handler) deleteSecurityGroup(w http.ResponseWriter, r *http.Request, pro
 	err := h.service.DeleteSecurityGroup(projectID, pathParam(r, "groupID"))
 	switch {
 	case errors.Is(err, app.ErrSecurityGroupNotFound):
-		writeError(w, http.StatusNotFound, "SecurityGroupNotFound", "The security group could not be found.")
+		writeSecurityGroupNotFound(w, pathParam(r, "groupID"))
 	case errors.Is(err, app.ErrSecurityGroupDefaultDelete):
 		writeError(w, http.StatusConflict, "SecurityGroupCannotRemoveDefault", "Insufficient rights for removing default security group.")
 	case errors.Is(err, app.ErrSecurityGroupInUse):

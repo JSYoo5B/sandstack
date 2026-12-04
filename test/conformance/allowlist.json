@@ -75,5 +75,19 @@
     "field": "response.body.limits.absolute.*",
     "kind": "value",
     "reason": "Deployment configuration: DevStack sets nova.quota.NoopQuotaDriver, which reports -1 for every limit and usage"
+  },
+  {
+    "scenario": "network-*",
+    "exchange": "* network *",
+    "field": "*.standard_attr_id",
+    "kind": "value",
+    "reason": "Database sequence: Neutron standard attribute IDs are deployment-wide auto-increment integers"
+  },
+  {
+    "scenario": "network-*",
+    "exchange": "* network /v2.0/routers*",
+    "field": "*external_fixed_ips[1]",
+    "kind": "missing-field",
+    "reason": "Deployment fixture: the DevStack public network also has an IPv6 subnet, so a router gateway receives a second external fixed IP"
   }
 ]

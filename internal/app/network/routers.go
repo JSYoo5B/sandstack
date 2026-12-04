@@ -49,6 +49,7 @@ func (s *Service) CreateRouterWithHints(
 		Description:           description,
 		AdminStateUp:          adminStateUp,
 		AvailabilityZoneHints: hints,
+		StandardAttributes:    s.newStandardAttributes(1),
 	}
 	s.routers[id] = router
 	if gateway.NetworkID != "" {
@@ -56,6 +57,7 @@ func (s *Service) CreateRouterWithHints(
 			delete(s.routers, id)
 			return domain.Router{}, err
 		}
+		s.revise(&router.StandardAttributes)
 	}
 	s.routers[id] = router
 	return cloneRouter(router), nil
@@ -88,6 +90,7 @@ func (s *Service) UpdateRouter(projectID, routerID string, changes RouterUpdate)
 	if !ok || router.ProjectID != projectID {
 		return domain.Router{}, ErrRouterNotFound
 	}
+	original := cloneRouter(router)
 	undo := func() {}
 	if changes.Gateway != nil {
 		var err error
@@ -99,6 +102,9 @@ func (s *Service) UpdateRouter(projectID, routerID string, changes RouterUpdate)
 		routes := router.Routes
 		if changes.Routes != nil {
 			routes = slices.Clone(changes.Routes)
+		}
+		if len(routes) == 0 {
+			routes = nil
 		}
 		if err := s.validateRouterRoutes(routerID, routes); err != nil {
 			undo()
@@ -114,6 +120,10 @@ func (s *Service) UpdateRouter(projectID, routerID string, changes RouterUpdate)
 	}
 	if changes.AdminStateUp != nil {
 		router.AdminStateUp = *changes.AdminStateUp
+	}
+	s.reviseIfChanged(original, router, &router.StandardAttributes)
+	if original.Gateway != nil && router.Gateway == nil {
+		s.revise(&router.StandardAttributes)
 	}
 	s.routers[routerID] = router
 	return cloneRouter(router), nil

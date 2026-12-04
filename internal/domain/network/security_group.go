@@ -9,6 +9,7 @@ var ErrSecurityGroupConflict = errors.New(
 	"cannot apply both stateful and stateless security groups on the same port")
 
 type SecurityGroup struct {
+	StandardAttributes
 	ID          string
 	Name        string
 	Description string
@@ -19,13 +20,15 @@ type SecurityGroup struct {
 }
 
 type SecurityGroupRule struct {
-	ID             string
-	Description    string
-	Direction      string
-	EtherType      string
-	Protocol       string
-	PortRangeMin   *int
-	PortRangeMax   *int
-	RemoteGroupID  string
-	RemoteIPPrefix netip.Prefix
+	StandardAttributes
+	ID              string
+	Description     string
+	NullDescription bool
+	Direction       string
+	EtherType       string
+	Protocol        string
+	PortRangeMin    *int
+	PortRangeMax    *int
+	RemoteGroupID   string
+	RemoteIPPrefix  netip.Prefix
 }

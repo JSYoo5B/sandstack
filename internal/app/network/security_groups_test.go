@@ -63,8 +63,14 @@ func TestCustomSecurityGroupsShareFiltersAndRemainProjectOwned(t *testing.T) {
 	assert.False(t, first.Stateful)
 	assert.Equal(t, "stateful disabled", first.Description)
 	assert.Equal(t, []domain.SecurityGroupRule{
-		{ID: fixtureID(2), Direction: "egress", EtherType: "IPv4"},
-		{ID: fixtureID(3), Direction: "egress", EtherType: "IPv6"},
+		{
+			StandardAttributes: first.Rules[0].StandardAttributes, ID: fixtureID(2),
+			Direction: "egress", EtherType: "IPv4", NullDescription: true,
+		},
+		{
+			StandardAttributes: first.Rules[1].StandardAttributes, ID: fixtureID(3),
+			Direction: "egress", EtherType: "IPv6", NullDescription: true,
+		},
 	}, first.Rules)
 	filter := app.SecurityGroupFilter{Names: []string{"custom"}}
 	assert.Equal(t, []domain.SecurityGroup{first, second}, service.ListSecurityGroups(projectID, filter))
@@ -139,11 +145,14 @@ func TestAdditionalProjectGetsItsOwnDefaultSecurityGroup(t *testing.T) {
 	assert.True(t, group.Stateful)
 	assert.Equal(t, []string{group.ID}, port.SecurityGroups)
 	require.Len(t, group.Rules, 4)
+	for i := range group.Rules {
+		group.Rules[i].StandardAttributes = domain.StandardAttributes{}
+	}
 	assert.Equal(t, []domain.SecurityGroupRule{
-		{ID: group.Rules[0].ID, Direction: "egress", EtherType: "IPv4"},
-		{ID: group.Rules[1].ID, Direction: "egress", EtherType: "IPv6"},
-		{ID: group.Rules[2].ID, Direction: "ingress", EtherType: "IPv4", RemoteGroupID: group.ID},
-		{ID: group.Rules[3].ID, Direction: "ingress", EtherType: "IPv6", RemoteGroupID: group.ID},
+		{ID: group.Rules[0].ID, Direction: "egress", EtherType: "IPv4", NullDescription: true},
+		{ID: group.Rules[1].ID, Direction: "egress", EtherType: "IPv6", NullDescription: true},
+		{ID: group.Rules[2].ID, Direction: "ingress", EtherType: "IPv4", RemoteGroupID: group.ID, NullDescription: true},
+		{ID: group.Rules[3].ID, Direction: "ingress", EtherType: "IPv6", RemoteGroupID: group.ID, NullDescription: true},
 	}, group.Rules)
 	require.Len(t, rules, 4)
 	for _, rule := range rules {

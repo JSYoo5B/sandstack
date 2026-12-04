@@ -40,22 +40,22 @@ func TestGophercloudUpdatesSubnetMetadataWithoutChangingAllocations(t *testing.T
 	require.NoError(t, err)
 	want := *initial
 	want.Name = name
-	assert.Equal(t, &want, renamed)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(renamed))
 
 	disabled := false
 	updated, err := subnets.Update(ctx, service, subnetID, subnets.UpdateOpts{EnableDHCP: &disabled}).Extract()
 
 	require.NoError(t, err)
 	want.EnableDHCP = false
-	assert.Equal(t, &want, updated)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(updated))
 	detail, err := subnets.Get(ctx, service, subnetID).Extract()
 	require.NoError(t, err)
-	assert.Equal(t, &want, detail)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(detail))
 	pages, err := subnets.List(service, subnets.ListOpts{NetworkID: resources.networkID}).AllPages(ctx)
 	require.NoError(t, err)
 	listed, err := subnets.ExtractSubnets(pages)
 	require.NoError(t, err)
-	assert.Equal(t, []subnets.Subnet{want}, listed)
+	assert.Equal(t, withoutRevisionState([]subnets.Subnet{want}), withoutRevisionState(listed))
 	for _, existing := range []*ports.Port{interfacePort, userPort} {
 		current, err := ports.Get(ctx, service, existing.ID).Extract()
 		require.NoError(t, err)
@@ -70,7 +70,7 @@ func TestGophercloudUpdatesSubnetMetadataWithoutChangingAllocations(t *testing.T
 	enabled := true
 	cleared, err := subnets.Update(ctx, service, subnetID, subnets.UpdateOpts{Name: &empty, EnableDHCP: &enabled}).Extract()
 	require.NoError(t, err)
-	assert.Equal(t, initial, cleared)
+	assert.Equal(t, withoutRevisionState(initial), withoutRevisionState(cleared))
 }
 
 func TestSubnetMetadataUpdateWire(t *testing.T) {

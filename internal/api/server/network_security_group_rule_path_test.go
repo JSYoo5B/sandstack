@@ -55,7 +55,7 @@ func TestGophercloudManagesSecurityGroupRuleWithEscapedID(t *testing.T) {
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)
 	remaining, err := groups.Get(ctx, client, group.ID).Extract()
 	require.NoError(t, err)
-	assert.Equal(t, group, remaining)
+	assert.Equal(t, withoutRevisionState(group), withoutRevisionState(remaining))
 	pages, err = rules.List(client, rules.ListOpts{ID: created.ID}).AllPages(ctx)
 	require.NoError(t, err)
 	listed, err = rules.ExtractRules(pages)
@@ -114,12 +114,13 @@ func TestNeutronSecurityGroupRuleRoutesDecodeIDOnce(t *testing.T) {
 				"description":"wire%%2D-description","direction":"ingress","ethertype":"IPv4",
 				"protocol":"tcp","port_range_min":22,"port_range_max":22,
 				"remote_ip_prefix":"192.0.2.7/24","normalized_cidr":"192.0.2.0/24",
-				"remote_group_id":null,"remote_address_group_id":null,"belongs_to_default_sg":false
+				"remote_group_id":null,"remote_address_group_id":null,"belongs_to_default_sg":false,
+				"revision_number":0
 			}}`, created.ID, group.ID, tokenProjectID(t, provider), tokenProjectID(t, provider))
 			status, headers, baseline := request(t, instance, http.MethodGet, canonical, "", auth)
 			require.Equal(t, http.StatusOK, status, "%s", baseline)
 			requireJSON(t, headers)
-			assert.JSONEq(t, expected, string(baseline))
+			assert.JSONEq(t, expected, withoutTimestamps(t, string(baseline)))
 
 			status, headers, body = request(t, instance, method, encoded, "", auth)
 
@@ -127,7 +128,7 @@ func TestNeutronSecurityGroupRuleRoutesDecodeIDOnce(t *testing.T) {
 			if method == http.MethodGet {
 				require.Equal(t, http.StatusOK, status, "%s", body)
 				requireJSON(t, headers)
-				assert.JSONEq(t, expected, string(body))
+				assert.JSONEq(t, expected, withoutTimestamps(t, string(body)))
 				return
 			}
 			require.Equal(t, http.StatusNoContent, status, "%s", body)

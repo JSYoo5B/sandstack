@@ -62,7 +62,7 @@ func TestGophercloudFiltersLiveSecurityRulePortEndpoints(t *testing.T) {
 	}
 	current, err := groups.Get(t.Context(), f.client, f.parent.ID).Extract()
 	require.NoError(t, err)
-	assert.Equal(t, &want, current)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(current))
 	for _, rule := range []rules.SecGroupRule{f.https, f.icmp8, f.icmp0, f.unbounded} {
 		current, err := rules.Get(t.Context(), f.client, rule.ID).Extract()
 		require.NoError(t, err)

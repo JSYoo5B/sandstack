@@ -150,6 +150,10 @@ func (s *Service) createPort(port domain.Port, usedMACs map[string]bool) (domain
 	if err != nil {
 		return domain.Port{}, err
 	}
+	port.StandardAttributes = s.newStandardAttributes(1)
+	if port.Status() == "ACTIVE" {
+		s.revise(&port.StandardAttributes)
+	}
 	s.ports[id] = port
 	return clonePort(port), nil
 }

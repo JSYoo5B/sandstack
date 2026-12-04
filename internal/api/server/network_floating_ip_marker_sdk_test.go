@@ -75,11 +75,11 @@ func TestGophercloudRestartsFloatingIPPagesFromDeletedMarkerAndAssociatesFirst(t
 	require.NoError(t, err)
 	want := selected
 	want.PortID, want.FixedIP, want.RouterID = resources.portID, resources.fixedIP, resources.routerID
-	assert.Equal(t, &want, associated)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(associated))
 	// Mutation responses retain the prior status; the live read becomes ACTIVE.
 	want.Status = "ACTIVE"
 	candidates[0] = want
-	assert.Equal(t, candidates, list())
+	assert.Equal(t, withoutRevisionState(candidates), withoutRevisionState(list()))
 	portAfter, err := ports.Get(t.Context(), client, resources.portID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, portBefore, portAfter)
@@ -88,6 +88,6 @@ func TestGophercloudRestartsFloatingIPPagesFromDeletedMarkerAndAssociatesFirst(t
 	for _, expected := range candidates {
 		current, err := floatingips.Get(t.Context(), client, expected.ID).Extract()
 		require.NoError(t, err)
-		assert.Equal(t, &expected, current)
+		assert.Equal(t, withoutRevisionState(&expected), withoutRevisionState(current))
 	}
 }

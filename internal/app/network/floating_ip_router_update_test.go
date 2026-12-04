@@ -123,6 +123,9 @@ func TestUpdateFloatingIPRouterSelection(t *testing.T) {
 				wantStatus = domain.FloatingIPStatusActive
 			}
 			assert.Equal(t, wantStatus, read.Status)
+			if updated.Status != wantStatus {
+				updated.RevisionNumber++
+			}
 			updated.Status = wantStatus
 			assert.Equal(t, updated, read)
 		})

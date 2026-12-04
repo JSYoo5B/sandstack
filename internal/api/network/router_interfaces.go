@@ -17,8 +17,6 @@ type routerInterfaceBody struct {
 	SubnetID  string   `json:"subnet_id"`
 	SubnetIDs []string `json:"subnet_ids"`
 	ProjectID string   `json:"project_id"`
-	TenantID  string   `json:"tenant_id"`
-	Tags      []string `json:"tags"`
 }
 
 type routerInterfaceAction int
@@ -66,8 +64,6 @@ func (h handler) changeRouterInterface(action routerInterfaceAction) projectHand
 			SubnetID:  port.SubnetID,
 			SubnetIDs: []string{port.SubnetID},
 			ProjectID: port.ProjectID,
-			TenantID:  port.ProjectID,
-			Tags:      []string{},
 		})
 	}
 }

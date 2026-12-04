@@ -68,13 +68,15 @@ storage], and [Neutron zone check].
 ## Read zone fields
 
 Networks and routers report `availability_zone_hints`, the stored hints or
-`[]`, and `availability_zones`, the zones of the agents that host the
-resource. SandStack treats every network and router as hosted by its single
-agent and reports `["nova"]`. The `default_availability_zones` option is
+`[]`, and `availability_zones`. SandStack reports the stored hints as the
+zones, as the ML2/OVN mechanism driver and OVN L3 plugin do: they read the
+hints back from the OVN logical switch or router instead of asking agents.
+An unhinted network or router therefore reports `[]`, and a network hinted
+with `nova` reports `["nova"]`. The `default_availability_zones` option is
 empty by default, so unhinted resources keep `[]` hints. Gophercloud
 extracts the hints into `AvailabilityZoneHints` but does not extract
-`availability_zones`. See the [Neutron network zones], [Neutron router
-zones], and [Neutron default zone hints].
+`availability_zones`. See the [OVN network zones], [OVN router zones], and
+[Neutron default zone hints].
 
 ## Update hints
 
@@ -88,10 +90,10 @@ Both attributes are read-only after creation. A `PUT` that includes
 - The list returns `400` for `fields`, `sort_key`, `sort_dir`, `limit`,
   `marker`, and `page_reverse` instead of selecting columns or pages.
 - Agents, unavailable zones, and the agent API are not modeled.
-- Networks report `["nova"]` before any DHCP-enabled subnet exists, where an
-  agent-based Neutron reports `[]` until it schedules the network.
-- The ML2/OVN driver derives zones from chassis options instead of agents.
-  SandStack follows the agent-based derivation.
+- The zone list follows the agent-based model with one `nova` zone for each
+  resource. ML2/OVN lists only `router` zones taken from gateway chassis
+  options, so a deployment without configured chassis zones lists none and
+  rejects every hint.
 
 ## Verification
 
@@ -101,8 +103,13 @@ creation without recording either. A Gophercloud test lists the zones,
 creates a network and a router with hints, and checks the `404` for unknown
 hints. A raw HTTP test checks the exact list bodies, filter errors, network
 and router bodies with the new fields, hint validation errors, and
-read-only updates against the pinned Neutron source. No reference
-deployment was observed.
+read-only updates against the pinned Neutron source.
+
+A DevStack reference run with ML2/OVN, recorded in the [Networking
+verification](network.md#reference-run), reported `availability_zones` as
+`[]` for unhinted networks and routers and listed no zones, because its
+chassis have no zone configured. SandStack keeps its `nova` zone so that
+hints remain usable.
 
 [Neutron zone collection]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/agents_db.py#L87-L177
 [Neutron agent zone option]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/conf/agent/common.py#L143-L148
@@ -116,6 +123,6 @@ deployment was observed.
 [Neutron network hint storage]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/plugins/ml2/plugin.py#L1274-L1279
 [Neutron router hint storage]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/availability_zone/router.py#L43-L52
 [Neutron zone check]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/agents_db.py#L161-L177
-[Neutron network zones]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/agentschedulers_db.py#L518-L520
-[Neutron router zones]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/l3_agentschedulers_db.py#L543-L544
+[OVN network zones]: https://github.com/openstack/neutron/blob/d1f42cc3c03afe83c7b58c7630abb2a3af1c682a/neutron/plugins/ml2/drivers/ovn/mech_driver/mech_driver.py#L1752-L1758
+[OVN router zones]: https://github.com/openstack/neutron/blob/d1f42cc3c03afe83c7b58c7630abb2a3af1c682a/neutron/services/ovn_l3/plugin.py#L501-L506
 [Neutron default zone hints]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/conf/common.py#L50-L59

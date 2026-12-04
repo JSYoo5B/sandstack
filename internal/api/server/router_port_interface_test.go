@@ -51,14 +51,15 @@ func TestGophercloudUsesExistingPortAsRouterInterface(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, &routers.InterfaceInfo{
-		ID: routerID, PortID: port.ID, SubnetID: resources.subnetID, TenantID: port.TenantID,
+		ID: routerID, PortID: port.ID, SubnetID: resources.subnetID,
 	}, added)
 	wantBound := *port
 	wantBound.DeviceID = routerID
 	wantBound.DeviceOwner = "network:router_interface"
+	wantBound.Status = "ACTIVE"
 	bound, err := ports.Get(ctx, service, port.ID).Extract()
 	require.NoError(t, err)
-	assert.Equal(t, &wantBound, bound)
+	assert.Equal(t, withoutRevisionState(&wantBound), withoutRevisionState(bound))
 
 	_, err = routers.AddInterface(ctx, service, routerID, add).Extract()
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusConflict), "bind an attached port: %v", err)
@@ -70,7 +71,7 @@ func TestGophercloudUsesExistingPortAsRouterInterface(t *testing.T) {
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusBadRequest), "detach with the wrong subnet: %v", err)
 	remaining, err := ports.Get(ctx, service, port.ID).Extract()
 	require.NoError(t, err)
-	assert.Equal(t, &wantBound, remaining)
+	assert.Equal(t, withoutRevisionState(&wantBound), withoutRevisionState(remaining))
 
 	remove := routers.RemoveInterfaceOpts{PortID: port.ID}
 	removed, err := routers.RemoveInterface(ctx, service, routerID, remove).Extract()
@@ -120,9 +121,9 @@ func TestRouterPortInterfaceWire(t *testing.T) {
 	both := fmt.Sprintf(`{"port_id":%q,"subnet_id":%q}`, port.ID, resources.subnetID)
 	want := fmt.Sprintf(`{
 		"id":%q,"network_id":%q,"port_id":%q,
-		"subnet_id":%q,"subnet_ids":[%q],"project_id":%q,"tenant_id":%q,"tags":[]
+		"subnet_id":%q,"subnet_ids":[%q],"project_id":%q
 	}`, resources.routerID, resources.networkID, port.ID, resources.subnetID,
-		resources.subnetID, projectID, projectID)
+		resources.subnetID, projectID)
 
 	// https://docs.openstack.org/api-ref/network/v2/#add-interface-to-router
 	status, headers, body := request(t, instance, http.MethodPut, add, both, auth)

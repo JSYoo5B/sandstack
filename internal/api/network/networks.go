@@ -25,6 +25,13 @@ type networkBody struct {
 	Tags                  []string `json:"tags"`
 	AvailabilityZoneHints []string `json:"availability_zone_hints"`
 	AvailabilityZones     []string `json:"availability_zones"`
+	IPv4AddressScope      *string  `json:"ipv4_address_scope"`
+	IPv6AddressScope      *string  `json:"ipv6_address_scope"`
+	IsDefault             *bool    `json:"is_default,omitempty"`
+	MTU                   int      `json:"mtu"`
+	QinQ                  bool     `json:"qinq"`
+	VLANTransparent       bool     `json:"vlan_transparent"`
+	standardAttributesBody
 }
 
 type networkResponse struct {
@@ -36,21 +43,28 @@ func (h handler) describeNetwork(network domain.Network, projectID string) netwo
 	if subnets == nil {
 		subnets = []string{}
 	}
+	var isDefault *bool
+	if network.External {
+		isDefault = new(bool)
+	}
 	return networkBody{
-		ID:                    network.ID,
-		Name:                  network.Name,
-		Description:           network.Description,
-		ProjectID:             network.ProjectID,
-		TenantID:              network.ProjectID,
-		Status:                network.Status(),
-		AdminStateUp:          !network.AdminDown,
-		Shared:                h.service.NetworkShared(projectID, network.ID),
-		External:              network.External,
-		Subnets:               subnets,
-		PortSecurity:          !network.PortSecurityDisabled,
-		Tags:                  describeTags(network.Tags),
-		AvailabilityZoneHints: describeAvailabilityZoneHints(network.AvailabilityZoneHints),
-		AvailabilityZones:     h.service.NetworkAvailabilityZones(network),
+		ID:                     network.ID,
+		Name:                   network.Name,
+		Description:            network.Description,
+		ProjectID:              network.ProjectID,
+		TenantID:               network.ProjectID,
+		Status:                 network.Status(),
+		AdminStateUp:           !network.AdminDown,
+		Shared:                 h.service.NetworkShared(projectID, network.ID),
+		External:               network.External,
+		Subnets:                subnets,
+		PortSecurity:           !network.PortSecurityDisabled,
+		Tags:                   describeTags(network.Tags),
+		AvailabilityZoneHints:  describeAvailabilityZoneHints(network.AvailabilityZoneHints),
+		AvailabilityZones:      h.service.NetworkAvailabilityZones(network),
+		IsDefault:              isDefault,
+		MTU:                    network.MTU(),
+		standardAttributesBody: describeStandardAttributes(network.StandardAttributes),
 	}
 }
 

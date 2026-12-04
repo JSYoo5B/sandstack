@@ -113,7 +113,7 @@ func TestNetworkCreateAndDeleteWire(t *testing.T) {
 		{body: enabledBody, name: "wire-network", status: "ACTIVE", adminUp: true},
 		{
 			body: fmt.Sprintf(`{"network":{"name":"disabled-network","admin_state_up":false,"shared":false,"project_id":%q,"tenant_id":%q}}`, project.ID, project.ID),
-			name: "disabled-network", status: "DOWN", adminUp: false,
+			name: "disabled-network", status: "ACTIVE", adminUp: false,
 		},
 	} {
 		status, headers, body := request(t, instance, http.MethodPost, networksPath, example.body, auth)

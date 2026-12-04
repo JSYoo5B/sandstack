@@ -52,7 +52,7 @@ func TestGophercloudRetriesFloatingIPDetailAfterTransientFailure(t *testing.T) {
 	require.NoError(t, err)
 	expected := *updated
 	expected.Status = "ACTIVE"
-	assert.Equal(t, []floatingips.FloatingIP{expected}, listed)
+	assert.Equal(t, withoutRevisionState([]floatingips.FloatingIP{expected}), withoutRevisionState(listed))
 	tags, err := attributestags.List(ctx, clients.network, "floatingips", created.ID).Extract()
 	require.NoError(t, err)
 	assert.Empty(t, tags)
@@ -69,7 +69,7 @@ func TestGophercloudRetriesFloatingIPDetailAfterTransientFailure(t *testing.T) {
 	require.True(t, gophercloud.ResponseCodeIs(err, http.StatusServiceUnavailable), "%v", err)
 	recovered, err := floatingips.Get(ctx, clients.network, created.ID).Extract()
 	require.NoError(t, err)
-	assert.Equal(t, &expected, recovered)
+	assert.Equal(t, withoutRevisionState(&expected), withoutRevisionState(recovered))
 	repeated, err := floatingips.Get(ctx, clients.network, created.ID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, recovered, repeated)

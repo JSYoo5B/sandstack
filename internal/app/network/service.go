@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"slices"
 	"sync"
+	"time"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
@@ -38,6 +39,8 @@ type Service struct {
 	detailUnavailable       map[string]bool
 	staleDetails            map[string]domain.Network
 	newID                   func() string
+	now                     func() time.Time
+	standardAttrIDs         int64
 }
 
 type ListFilter struct {
@@ -66,6 +69,7 @@ func NewWithExternalNetwork(seed, external domain.Network, subnet domain.Subnet,
 	if external.External && subnet.ID != "" {
 		subnet.NetworkID = external.ID
 		subnet.ProjectID = external.ProjectID
+		subnet.External = true
 		external.SubnetIDs = []string{subnet.ID}
 	} else {
 		subnet = domain.Subnet{}
@@ -81,13 +85,23 @@ func NewWithExternalNetwork(seed, external domain.Network, subnet domain.Subnet,
 }
 
 func (s *Service) restoreFixtures() {
-	s.networks = map[string]domain.Network{s.seed.ID: s.seed}
+	s.standardAttrIDs = 0
+	seed := snapshot(s.seed)
+	seed.StandardAttributes = s.newStandardAttributes(1)
+	s.networks = map[string]domain.Network{seed.ID: seed}
 	s.subnets = make(map[string]domain.Subnet)
 	if s.external.External {
-		s.networks[s.external.ID] = snapshot(s.external)
+		external := snapshot(s.external)
+		external.StandardAttributes = s.newStandardAttributes(1)
+		s.networks[external.ID] = external
 	}
 	if s.externalSubnet.ID != "" {
-		s.subnets[s.externalSubnet.ID] = copySubnet(s.externalSubnet)
+		subnet := copySubnet(s.externalSubnet)
+		subnet.StandardAttributes = s.newStandardAttributes(0)
+		s.subnets[subnet.ID] = subnet
+		external := s.networks[s.external.ID]
+		s.revise(&external.StandardAttributes)
+		s.networks[external.ID] = external
 	}
 	s.ports = make(map[string]domain.Port)
 	s.routers = make(map[string]domain.Router)
@@ -209,6 +223,7 @@ func (s *Service) CreateNetworkWithRequest(projectID string, request NetworkCrea
 		AdminDown:             request.AdminDown,
 		PortSecurityDisabled:  request.PortSecurityDisabled,
 		AvailabilityZoneHints: hints,
+		StandardAttributes:    s.newStandardAttributes(1),
 	}
 	s.networks[id] = network
 	return snapshot(network), nil
@@ -229,6 +244,7 @@ func (s *Service) Update(projectID, networkID string, changes NetworkUpdate) (do
 	if err != nil {
 		return domain.Network{}, err
 	}
+	original := snapshot(network)
 	if changes.Name != nil {
 		network.Name = *changes.Name
 	}
@@ -241,6 +257,7 @@ func (s *Service) Update(projectID, networkID string, changes NetworkUpdate) (do
 	if changes.PortSecurityEnabled != nil {
 		network.PortSecurityDisabled = !*changes.PortSecurityEnabled
 	}
+	s.reviseIfChanged(original, network, &network.StandardAttributes)
 	s.networks[networkID] = network
 	return snapshot(network), nil
 }
@@ -294,10 +311,15 @@ func (s *Service) Delete(projectID, networkID string) error {
 	if err != nil {
 		return err
 	}
+	var inUse []string
 	for _, port := range s.ports {
 		if port.NetworkID == networkID {
-			return ErrNetworkInUse
+			inUse = append(inUse, port.ID)
 		}
+	}
+	if len(inUse) > 0 {
+		slices.Sort(inUse)
+		return &NetworkInUseError{PortIDs: inUse}
 	}
 	for _, subnetID := range network.SubnetIDs {
 		delete(s.subnets, subnetID)

@@ -35,12 +35,12 @@ func TestGophercloudManagesSubnetDNSNameservers(t *testing.T) {
 		t.Helper()
 		found, err := subnets.Get(ctx, client, created.ID).Extract()
 		require.NoError(t, err)
-		assert.Equal(t, &want, found)
+		assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(found))
 		pages, err := subnets.List(client, subnets.ListOpts{NetworkID: fixtureNetworkID}).AllPages(ctx)
 		require.NoError(t, err)
 		listed, err := subnets.ExtractSubnets(pages)
 		require.NoError(t, err)
-		assert.Equal(t, []subnets.Subnet{want}, listed)
+		assert.Equal(t, withoutRevisionState([]subnets.Subnet{want}), withoutRevisionState(listed))
 	}
 	checkRead(*created)
 
@@ -61,7 +61,7 @@ func TestGophercloudManagesSubnetDNSNameservers(t *testing.T) {
 	revised, err = subnets.Update(ctx, client, created.ID, subnets.UpdateOpts{Name: &name}).Extract()
 	require.NoError(t, err)
 	want.Name = name
-	assert.Equal(t, &want, revised)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(revised))
 
 	bad := []string{"192.0.2.54", "2001:db8::53"}
 	unappliedName := "must-not-change"
@@ -78,7 +78,7 @@ func TestGophercloudManagesSubnetDNSNameservers(t *testing.T) {
 
 	require.NoError(t, err)
 	want.DNSNameservers = empty
-	assert.Equal(t, &want, cleared)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(cleared))
 	checkRead(want)
 }
 

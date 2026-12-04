@@ -66,10 +66,12 @@ func (s *Service) CreateSecurityGroupRules(
 		reserved[id] = struct{}{}
 		prepared[i] = cloneSecurityGroupRule(rule)
 		prepared[i].ID = id
+		prepared[i].StandardAttributes = s.newStandardAttributes(0)
 	}
 
 	group = cloneSecurityGroup(group)
 	group.Rules = append(group.Rules, prepared...)
+	s.revise(&group.StandardAttributes)
 	s.securityGroups[group.ID] = group
 	details := make([]SecurityGroupRuleDetail, len(prepared))
 	for i, rule := range prepared {

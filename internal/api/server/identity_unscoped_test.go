@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"testing"
 
 	"github.com/gophercloud/gophercloud/v2"
@@ -81,11 +82,16 @@ func TestGophercloudBootstrapsProjectScopeFromUnscopedToken(t *testing.T) {
 	require.NoError(t, err)
 	listed, err := networks.ExtractNetworks(networkPages)
 	require.NoError(t, err)
-	assert.Contains(t, listed, networks.Network{
+	index := slices.IndexFunc(listed, func(network networks.Network) bool { return network.ID == fixtureNetworkID })
+	require.GreaterOrEqual(t, index, 0)
+	fixture := listed[index]
+	assert.Equal(t, networks.Network{
 		ID: fixtureNetworkID, Name: "fixture-network", AdminStateUp: true, Status: "ACTIVE",
 		Subnets: []string{}, TenantID: available[0].ID, ProjectID: available[0].ID,
 		AvailabilityZoneHints: []string{}, Tags: []string{},
-	})
+		CreatedAt: fixture.CreatedAt, UpdatedAt: fixture.CreatedAt, RevisionNumber: 1,
+	}, fixture)
+	assert.False(t, fixture.CreatedAt.IsZero())
 }
 
 func TestKeystoneUnscopedTokenWireAndIdentityReads(t *testing.T) {

@@ -93,14 +93,14 @@ func TestGophercloudSelectsNameSortedSubnetForPortAllocationAndRename(t *testing
 	require.NoError(t, err)
 	want := selected
 	want.Name = name
-	assert.Equal(t, &want, renamed)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(renamed))
 	assert.Equal(t, []subnets.Subnet{otherAlpha, bravo, *renamed, zulu}, list(opts))
 	assert.Equal(t, []subnets.Subnet{zulu, *renamed, bravo, otherAlpha}, list(descending))
 	_, err = networks.Get(t.Context(), client, network.ID).Extract()
 	require.True(t, gophercloud.ResponseCodeIs(err, http.StatusServiceUnavailable), "%v", err)
 	recovered, err := networks.Get(t.Context(), client, network.ID).Extract()
 	require.NoError(t, err)
-	assert.Equal(t, parent, recovered)
+	assert.Equal(t, withoutRevisionState(parent), withoutRevisionState(recovered))
 	for _, expected := range []subnets.Subnet{otherAlpha, bravo, zulu, *renamed} {
 		current, err := subnets.Get(t.Context(), client, expected.ID).Extract()
 		require.NoError(t, err)

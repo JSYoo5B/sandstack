@@ -19,6 +19,6 @@ func (h handler) listVersions(w http.ResponseWriter, r *http.Request) {
 	}{Versions: []version{{
 		ID:     "v2.0",
 		Status: "CURRENT",
-		Links:  []versionLink{{Href: h.endpointURL(r, Path), Rel: "self"}},
+		Links:  []versionLink{{Href: h.endpointURL(r, Path) + "/", Rel: "self"}},
 	}}})
 }

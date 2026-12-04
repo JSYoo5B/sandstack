@@ -69,19 +69,19 @@ func TestGophercloudManagesSubnetDescriptionWithoutChangingAllocations(t *testin
 	require.NoError(t, err)
 	want := *baseline
 	want.Description = nextDescription
-	assert.Equal(t, &want, updated)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(updated))
 	assert.Empty(t, list(description))
-	assert.Equal(t, []subnets.Subnet{want}, list(nextDescription))
+	assert.Equal(t, withoutRevisionState([]subnets.Subnet{want}), withoutRevisionState(list(nextDescription)))
 	name := "renamed subnet"
 	retained, err := subnets.Update(ctx, client, created.ID, subnets.UpdateOpts{Name: &name}).Extract()
 	require.NoError(t, err)
 	want.Name = name
-	assert.Equal(t, &want, retained)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(retained))
 	empty := ""
 	cleared, err := subnets.Update(ctx, client, created.ID, subnets.UpdateOpts{Description: &empty}).Extract()
 	require.NoError(t, err)
 	want.Description = ""
-	assert.Equal(t, &want, cleared)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(cleared))
 	current, err := subnets.Get(ctx, client, created.ID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, cleared, current)
@@ -94,7 +94,7 @@ func TestGophercloudManagesSubnetDescriptionWithoutChangingAllocations(t *testin
 	require.True(t, gophercloud.ResponseCodeIs(err, http.StatusServiceUnavailable), "%v", err)
 	recovered, err := networks.Get(ctx, client, parent.ID).Extract()
 	require.NoError(t, err)
-	assert.Equal(t, parentBaseline, recovered)
+	assert.Equal(t, withoutRevisionState(parentBaseline), withoutRevisionState(recovered))
 }
 
 func TestGophercloudUpdatesExistingSubnetDescription(t *testing.T) {
@@ -110,7 +110,7 @@ func TestGophercloudUpdatesExistingSubnetDescription(t *testing.T) {
 	require.NoError(t, err)
 	want := *baseline
 	want.Description = description
-	assert.Equal(t, &want, updated)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(updated))
 	read, err := subnets.Get(t.Context(), resources.service, resources.subnetID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, updated, read)
@@ -191,7 +191,7 @@ func TestNeutronSubnetDescriptionValidationPreservesAllocations(t *testing.T) {
 				assert.Equal(t, port, unchangedPort)
 				currentParent, err := networks.Get(ctx, client, parent.ID).Extract()
 				require.NoError(t, err)
-				assert.Equal(t, parentBaseline, currentParent)
+				assert.Equal(t, withoutRevisionState(parentBaseline), withoutRevisionState(currentParent))
 				subnetIDs, networkIDs := listIDs()
 				assert.ElementsMatch(t, initialSubnets, subnetIDs)
 				assert.ElementsMatch(t, initialNetworks, networkIDs)
@@ -225,7 +225,7 @@ func TestNeutronSubnetDescriptionValidationPreservesAllocations(t *testing.T) {
 		require.NoError(t, err)
 		want := *baseline
 		want.Description = description
-		assert.Equal(t, &want, current)
+		assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(current))
 		status, _, shown := request(t, instance, http.MethodGet, subnetsPath+"/"+id, "", auth)
 		require.Equal(t, http.StatusOK, status, "%s", shown)
 		assert.JSONEq(t, string(body), string(shown))

@@ -75,9 +75,9 @@ func TestGophercloudManagesNetworkDescriptionWithStaleDetail(t *testing.T) {
 
 	want := baseline
 	want.Description = nextDescription
-	assert.Equal(t, want, updated)
+	assert.Equal(t, withoutRevisionState(want), withoutRevisionState(updated))
 	assert.Empty(t, list(description))
-	assert.Equal(t, []networks.Network{want.Network}, list(nextDescription))
+	assert.Equal(t, withoutRevisionState([]networks.Network{want.Network}), withoutRevisionState(list(nextDescription)))
 	_, err = networks.Get(ctx, client, created.ID).Extract()
 	require.True(t, gophercloud.ResponseCodeIs(err, http.StatusServiceUnavailable), "%v", err)
 	var stale securedNetwork
@@ -92,12 +92,12 @@ func TestGophercloudManagesNetworkDescriptionWithStaleDetail(t *testing.T) {
 	var retained securedNetwork
 	require.NoError(t, networks.Update(ctx, client, created.ID, networks.UpdateOpts{Name: &name}).ExtractInto(&retained))
 	want.Name = name
-	assert.Equal(t, want, retained)
+	assert.Equal(t, withoutRevisionState(want), withoutRevisionState(retained))
 	empty := ""
 	var cleared securedNetwork
 	require.NoError(t, networks.Update(ctx, client, created.ID, networks.UpdateOpts{Description: &empty}).ExtractInto(&cleared))
 	want.Description = ""
-	assert.Equal(t, want, cleared)
+	assert.Equal(t, withoutRevisionState(want), withoutRevisionState(cleared))
 	var latest securedNetwork
 	require.NoError(t, networks.Get(ctx, client, created.ID).ExtractInto(&latest))
 	assert.Equal(t, cleared, latest)
@@ -121,7 +121,7 @@ func TestGophercloudUpdatesExistingNetworkDescription(t *testing.T) {
 	require.NoError(t, err)
 	want := *created
 	want.Description = description
-	assert.Equal(t, &want, updated)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(updated))
 	read, err := networks.Get(t.Context(), client, created.ID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, updated, read)
@@ -217,7 +217,7 @@ func TestNeutronNetworkDescriptionValidationPreservesResources(t *testing.T) {
 		require.NoError(t, err)
 		want := *baseline
 		want.Description = description
-		assert.Equal(t, &want, current)
+		assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(current))
 		status, _, shown := request(t, instance, http.MethodGet, path, "", auth)
 		require.Equal(t, http.StatusOK, status, "%s", shown)
 		assert.JSONEq(t, string(body), string(shown))

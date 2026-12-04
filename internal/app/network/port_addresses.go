@@ -68,7 +68,7 @@ func isUsableIPv4(subnet domain.Subnet, address netip.Addr) bool {
 func selectPortAddress(subnet domain.Subnet, requested *netip.Addr, used map[netip.Addr]bool) (netip.Addr, error) {
 	if requested != nil {
 		if used[*requested] {
-			return netip.Addr{}, ErrPortIPAlreadyAllocated
+			return netip.Addr{}, &PortIPAllocatedError{Address: *requested, SubnetID: subnet.ID}
 		}
 		return *requested, nil
 	}

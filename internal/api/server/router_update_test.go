@@ -39,29 +39,29 @@ func TestGophercloudUpdatesRouterWithAttachedInterface(t *testing.T) {
 	want := *initial
 	want.Name = "renamed-router"
 	want.Description = description
-	assert.Equal(t, &want, revised)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(revised))
 
 	adminUp := false
 	revised, err = routers.Update(ctx, service, routerID, routers.UpdateOpts{AdminStateUp: &adminUp}).Extract()
 
 	require.NoError(t, err)
 	want.AdminStateUp = false
-	assert.Equal(t, &want, revised)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(revised))
 
 	emptyDescription := ""
 	revised, err = routers.Update(ctx, service, routerID, routers.UpdateOpts{Description: &emptyDescription}).Extract()
 
 	require.NoError(t, err)
 	want.Description = ""
-	assert.Equal(t, &want, revised)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(revised))
 	detail, err := routers.Get(ctx, service, routerID).Extract()
 	require.NoError(t, err)
-	assert.Equal(t, &want, detail)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(detail))
 	pages, err := routers.List(service, nil).AllPages(ctx)
 	require.NoError(t, err)
 	listed, err := routers.ExtractRouters(pages)
 	require.NoError(t, err)
-	assert.Equal(t, []routers.Router{want}, listed)
+	assert.Equal(t, withoutRevisionState([]routers.Router{want}), withoutRevisionState(listed))
 	remaining, err := ports.Get(ctx, service, port.ID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, port, remaining)

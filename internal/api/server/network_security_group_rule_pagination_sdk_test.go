@@ -119,7 +119,7 @@ func TestGophercloudPagesOwnedSecurityRulesAndDeletesSelectedRule(t *testing.T) 
 	}
 	currentGroup, err := groups.Get(t.Context(), client, group.ID).Extract()
 	require.NoError(t, err)
-	assert.Equal(t, &wantGroup, currentGroup)
+	assert.Equal(t, withoutRevisionState(&wantGroup), withoutRevisionState(currentGroup))
 	currentPort, err := ports.Get(t.Context(), client, port.ID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, port, currentPort)

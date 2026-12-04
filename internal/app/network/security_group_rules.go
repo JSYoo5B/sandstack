@@ -130,6 +130,7 @@ func (s *Service) DeleteSecurityGroupRule(projectID, ruleID string) error {
 		return ErrSecurityGroupRuleNotFound
 	}
 	group.Rules = slices.Delete(group.Rules, index, index+1)
+	s.revise(&group.StandardAttributes)
 	s.securityGroups[group.ID] = group
 	delete(s.securityGroupRuleGroups, ruleID)
 	return nil

@@ -190,9 +190,10 @@ both aliases and repeated values. See the [Neutron port collection filters],
 parsing], and [Neutron project visibility].
 
 Use `ports.ListOpts.Status` for an exact operational status filter.
-SandStack currently reports every port as `DOWN`, including
-administratively disabled and router-managed ports. `status=DOWN` selects
-matching visible ports; `ACTIVE` and unknown values match none. Repeated
+Router interface ports report `ACTIVE`, as ML2/OVN reports them once the
+logical router port is up. Every other port, including administratively
+disabled ports, reports `DOWN`. `status=DOWN` and `status=ACTIVE` select
+matching visible ports; unknown values match none. Repeated
 raw status values are alternatives and combine with other selectors.
 Status query values are literal strings and do not use body validation;
 `status=` matches no ports under the supported empty-string filtering
@@ -304,7 +305,8 @@ can also include `subnet_id` to select a subnet on the project's network.
 If you omit it, SandStack selects the subnet on that network that contains
 the address. A network address, broadcast address, or address outside the
 selected subnet receives `400`. An already allocated address receives
-`409`. See the [port create reference] and [Neutron IP allocation validation].
+`409` `IpAddressAlreadyAllocated` with the message
+`IP address 192.0.2.10 already allocated in subnet {subnet_id}`. See the [port create reference] and [Neutron IP allocation validation].
 
 For a subnet containing `192.0.2.10`, use `ports.Create` with
 `ports.CreateOpts.FixedIPs` in Gophercloud.

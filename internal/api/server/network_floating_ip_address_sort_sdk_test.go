@@ -86,12 +86,12 @@ func TestGophercloudSelectsTextuallySortedFloatingIPAddressForAssociation(t *tes
 	require.NoError(t, err)
 	want := selected
 	want.PortID, want.FixedIP, want.RouterID = resources.portID, resources.fixedIP, resources.routerID
-	assert.Equal(t, &want, associated)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(associated))
 	// The live view changes status after the association response's prior status.
 	want.Status = "ACTIVE"
 	ascending[0], descending[3] = want, want
-	assert.Equal(t, ascending, list(opts))
-	assert.Equal(t, descending, list(descOpts))
+	assert.Equal(t, withoutRevisionState(ascending), withoutRevisionState(list(opts)))
+	assert.Equal(t, withoutRevisionState(descending), withoutRevisionState(list(descOpts)))
 	portAfter, err := ports.Get(t.Context(), client, resources.portID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, portBefore, portAfter)
@@ -103,6 +103,6 @@ func TestGophercloudSelectsTextuallySortedFloatingIPAddressForAssociation(t *tes
 		}
 		current, err := floatingips.Get(t.Context(), client, expected.ID).Extract()
 		require.NoError(t, err)
-		assert.Equal(t, &expected, current)
+		assert.Equal(t, withoutRevisionState(&expected), withoutRevisionState(current))
 	}
 }

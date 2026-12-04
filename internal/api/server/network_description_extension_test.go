@@ -75,7 +75,7 @@ func TestGophercloudDiscoversDescriptionsOnSupportedNetworkResources(t *testing.
 	require.NoError(t, err)
 	readNetwork, err := networks.Get(ctx, client, network.ID).Extract()
 	require.NoError(t, err)
-	assert.Equal(t, network, readNetwork)
+	assert.Equal(t, withoutRevisionState(network), withoutRevisionState(readNetwork))
 	readSubnet, err := subnets.Get(ctx, client, subnet.ID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, subnet, readSubnet)

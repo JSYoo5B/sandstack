@@ -96,7 +96,7 @@ func TestGophercloudSelectsNameSortedSecurityGroupAndPreservesPortAssignment(t *
 	require.NoError(t, err)
 	want := selected
 	want.Name = "delta"
-	assert.Equal(t, &want, renamed)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(renamed))
 	assert.Equal(t, []groups.SecGroup{otherAlpha, bravo, *renamed, zulu}, list(opts))
 	assert.Equal(t, []groups.SecGroup{zulu, *renamed, bravo, otherAlpha}, list(descending))
 	currentPort, err := ports.Get(t.Context(), client, port.ID).Extract()

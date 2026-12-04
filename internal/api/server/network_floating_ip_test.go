@@ -77,7 +77,7 @@ func TestGophercloudAssociatesFloatingIPWithServerPort(t *testing.T) {
 	listed, err := floatingips.ExtractFloatingIPs(pages)
 	require.NoError(t, err)
 
-	assert.Equal(t, floatingips.FloatingIP{
+	assert.Equal(t, withoutRevisionState(floatingips.FloatingIP{
 		ID:                created.ID,
 		Description:       "web",
 		FloatingNetworkID: resources.externalNetworkID,
@@ -89,11 +89,14 @@ func TestGophercloudAssociatesFloatingIPWithServerPort(t *testing.T) {
 		Status:            "DOWN",
 		RouterID:          resources.routerID,
 		Tags:              []string{},
-	}, *created)
+		CreatedAt:         created.CreatedAt,
+	}), withoutRevisionState(*created))
+	assert.Equal(t, 0, created.RevisionNumber)
+	assert.Equal(t, 1, read.RevisionNumber)
 	active := *created
 	active.Status = "ACTIVE"
-	assert.Equal(t, active, *read)
-	assert.Equal(t, []floatingips.FloatingIP{active}, listed)
+	assert.Equal(t, withoutRevisionState(active), withoutRevisionState(*read))
+	assert.Equal(t, withoutRevisionState([]floatingips.FloatingIP{active}), withoutRevisionState(listed))
 
 	// https://docs.openstack.org/api-ref/network/v2/#update-floating-ip
 	empty := ""
@@ -107,6 +110,8 @@ func TestGophercloudAssociatesFloatingIPWithServerPort(t *testing.T) {
 	assert.Empty(t, disassociated.RouterID)
 	assert.Equal(t, "ACTIVE", disassociated.Status)
 	assert.Equal(t, "DOWN", idle.Status)
+	assert.Equal(t, 2, disassociated.RevisionNumber)
+	assert.Equal(t, 3, idle.RevisionNumber)
 
 	reassociated, err := floatingips.Update(ctx, client, created.ID, floatingips.UpdateOpts{
 		PortID: &resources.portID, FixedIP: resources.fixedIP,
@@ -114,6 +119,7 @@ func TestGophercloudAssociatesFloatingIPWithServerPort(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, resources.routerID, reassociated.RouterID)
 	assert.Equal(t, "DOWN", reassociated.Status)
+	assert.Equal(t, 4, reassociated.RevisionNumber)
 
 	_, err = subnets.Create(ctx, client, subnets.CreateOpts{
 		NetworkID: fixtureNetworkID, CIDR: "10.77.0.0/24", IPVersion: gophercloud.IPv4,
@@ -256,15 +262,21 @@ func TestFloatingIPWire(t *testing.T) {
 	require.NoError(t, json.Unmarshal(body, &created))
 	var floatingIPID string
 	require.NoError(t, json.Unmarshal(created.FloatingIP["id"], &floatingIPID))
-	expected := func(status string) string {
+	port, err := ports.Get(t.Context(), resources.service, resources.portID).Extract()
+	require.NoError(t, err)
+	expected := func(status string, revision int) string {
 		return fmt.Sprintf(`{"floatingip":{
 			"id":%q,"project_id":%q,"tenant_id":%q,"description":"",
 			"floating_network_id":%q,"floating_ip_address":"203.0.113.3",
-			"router_id":%q,"port_id":%q,"fixed_ip_address":%q,"status":%q,"tags":[]
+			"router_id":%q,"port_id":%q,"fixed_ip_address":%q,"status":%q,"tags":[],
+			"dns_domain":"","dns_name":"","revision_number":%d,
+			"port_details":{"admin_state_up":true,"device_id":"","device_owner":"","mac_address":%q,
+				"name":%q,"network_id":%q,"status":"DOWN"}
 		}}`, floatingIPID, projectID, projectID, resources.externalNetworkID,
-			resources.routerID, resources.portID, resources.fixedIP, status)
+			resources.routerID, resources.portID, resources.fixedIP, status, revision,
+			port.MACAddress, port.Name, port.NetworkID)
 	}
-	assert.JSONEq(t, expected("DOWN"), string(body))
+	assert.JSONEq(t, expected("DOWN", 0), withoutTimestamps(t, string(body)))
 	status, body = send(http.MethodPost, floatingIPsPath, createBody)
 	assert.Equal(t, http.StatusConflict, status, "%s", body)
 	assertPortNeutronError(t, body, "FloatingIPPortAlreadyAssociated")
@@ -273,7 +285,7 @@ func TestFloatingIPWire(t *testing.T) {
 	path := floatingIPsPath + "/" + floatingIPID
 	status, body = send(http.MethodGet, path, "")
 	require.Equal(t, http.StatusOK, status, "%s", body)
-	assert.JSONEq(t, expected("ACTIVE"), string(body))
+	assert.JSONEq(t, expected("ACTIVE", 1), withoutTimestamps(t, string(body)))
 
 	// https://docs.openstack.org/api-ref/network/v2/#list-floating-ips
 	idle, idleBody := send(http.MethodPost, floatingIPsPath,
@@ -361,8 +373,9 @@ func TestFloatingIPWire(t *testing.T) {
 	assert.JSONEq(t, fmt.Sprintf(`{"floatingip":{
 		"id":%q,"project_id":%q,"tenant_id":%q,"description":"idle",
 		"floating_network_id":%q,"floating_ip_address":"203.0.113.3",
-		"router_id":null,"port_id":null,"fixed_ip_address":null,"status":"ACTIVE","tags":[]
-	}}`, floatingIPID, projectID, projectID, resources.externalNetworkID), string(body))
+		"router_id":null,"port_id":null,"fixed_ip_address":null,"status":"ACTIVE","tags":[],
+		"dns_domain":"","dns_name":"","port_details":null,"revision_number":2
+	}}`, floatingIPID, projectID, projectID, resources.externalNetworkID), withoutTimestamps(t, string(body)))
 	status, body = send(http.MethodGet, path, "")
 	require.Equal(t, http.StatusOK, status, "%s", body)
 	assert.Contains(t, string(body), `"status":"DOWN"`)

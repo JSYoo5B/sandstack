@@ -60,7 +60,7 @@ func TestGophercloudUpdatesAndReleasesPortAddresses(t *testing.T) {
 	require.NoError(t, err)
 	want := *current
 	want.Name, want.AdminStateUp, want.FixedIPs = rename, disabled, address("10.66.0.50")
-	assert.Equal(t, &want, revised)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(revised))
 	reclaimed := create("reuses-old-address", "10.66.0.2")
 	assert.Equal(t, current.FixedIPs, reclaimed.FixedIPs)
 
@@ -68,25 +68,25 @@ func TestGophercloudUpdatesAndReleasesPortAddresses(t *testing.T) {
 		FixedIPs: []ports.IP{{SubnetID: resources.subnetID}},
 	}).Extract()
 	require.NoError(t, err)
-	assert.Equal(t, &want, revised)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(revised))
 	clearName := ""
 	revised, err = ports.Update(ctx, service, current.ID, ports.UpdateOpts{Name: &clearName}).Extract()
 	require.NoError(t, err)
 	want.Name = ""
-	assert.Equal(t, &want, revised)
-	assert.Equal(t, &want, get(current.ID))
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(revised))
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(get(current.ID)))
 	pages, err := ports.List(service, ports.ListOpts{NetworkID: resources.networkID}).AllPages(ctx)
 	require.NoError(t, err)
 	listed, err := ports.ExtractPorts(pages)
 	require.NoError(t, err)
-	assert.ElementsMatch(t, []ports.Port{want, *occupied, *reclaimed}, listed)
+	assert.ElementsMatch(t, withoutRevisionState([]ports.Port{want, *occupied, *reclaimed}), withoutRevisionState(listed))
 
 	revised, err = ports.Update(ctx, service, current.ID, ports.UpdateOpts{FixedIPs: []ports.IP{}}).Extract()
 
 	require.NoError(t, err)
 	want.FixedIPs = []ports.IP{}
-	assert.Equal(t, &want, revised)
-	assert.Equal(t, &want, get(current.ID))
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(revised))
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(get(current.ID)))
 	released := create("reuses-replacement-address", "10.66.0.50")
 	assert.Equal(t, address("10.66.0.50"), released.FixedIPs)
 }

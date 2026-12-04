@@ -57,7 +57,7 @@ func TestGophercloudFiltersStoredRuleProtocolsWithoutCreationAliases(t *testing.
 	}
 	current, err := groups.Get(t.Context(), f.client, f.parent.ID).Extract()
 	require.NoError(t, err)
-	assert.Equal(t, &want, current)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(current))
 	for _, rule := range []rules.SecGroupRule{f.numeric, f.icmp6, f.any} {
 		current, err := rules.Get(t.Context(), f.client, rule.ID).Extract()
 		require.NoError(t, err)

@@ -257,9 +257,15 @@ SandStack follows Neutron's implementation. `SubnetMismatchForPort`
 inherits from `BadRequest`, which maps to HTTP `400`. See the
 [Neutron subnet mismatch exception] and [Neutron HTTP fault mapping].
 
-Both actions return `200` with an unwrapped interface object. Its `id`
-is the router's ID, `port_id` identifies the interface port, and
-`subnet_ids` contains the affected subnet's ID.
+Both actions return `200` with an unwrapped interface object that has
+only `id`, `network_id`, `port_id`, `subnet_id`, `subnet_ids`, and
+`project_id`. Its `id` is the router's ID, `port_id` identifies the
+interface port, and `subnet_ids` contains the affected subnet's ID.
+Router bodies also report `enable_default_route_bfd` and
+`enable_default_route_ecmp` as `false`, `enable_snat` from the gateway
+or `true` without one, `external_gateways` as the gateway list, and
+`flavor_id` as `null`. A missing router returns `404` `RouterNotFound`
+with `Router {router_id} could not be found`, without a final period.
 
 ### Attach by subnet ID
 

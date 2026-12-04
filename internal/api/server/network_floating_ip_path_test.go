@@ -43,13 +43,13 @@ func TestGophercloudManagesFloatingIPWithEscapedID(t *testing.T) {
 	want := *created
 	want.Description, want.PortID = description, resources.portID
 	want.RouterID, want.FixedIP = resources.routerID, resources.fixedIP
-	assert.Equal(t, &want, updated)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(updated))
 	_, err = floatingips.Get(ctx, client, escaped).Extract()
 	require.True(t, gophercloud.ResponseCodeIs(err, http.StatusServiceUnavailable), "%v", err)
 	recovered, err := floatingips.Get(ctx, client, escaped).Extract()
 	require.NoError(t, err)
 	want.Status = "ACTIVE"
-	assert.Equal(t, &want, recovered)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(recovered))
 	canonical, err := floatingips.Get(ctx, client, created.ID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, recovered, canonical)
@@ -57,23 +57,23 @@ func TestGophercloudManagesFloatingIPWithEscapedID(t *testing.T) {
 	require.NoError(t, err)
 	listed, err := floatingips.ExtractFloatingIPs(pages)
 	require.NoError(t, err)
-	assert.Equal(t, []floatingips.FloatingIP{want}, listed)
+	assert.Equal(t, withoutRevisionState([]floatingips.FloatingIP{want}), withoutRevisionState(listed))
 
 	empty := ""
 	unbound, err := floatingips.Update(ctx, client, escaped, floatingips.UpdateOpts{PortID: &empty}).Extract()
 	require.NoError(t, err)
 	want.PortID, want.FixedIP, want.RouterID = "", "", ""
-	assert.Equal(t, &want, unbound)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(unbound))
 	idle, err := floatingips.Get(ctx, client, created.ID).Extract()
 	require.NoError(t, err)
 	want.Status = "DOWN"
-	assert.Equal(t, &want, idle)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(idle))
 	rebound, err := floatingips.Update(ctx, client, escaped, floatingips.UpdateOpts{
 		PortID: &resources.portID, FixedIP: resources.fixedIP,
 	}).Extract()
 	require.NoError(t, err)
 	want.PortID, want.FixedIP, want.RouterID = resources.portID, resources.fixedIP, resources.routerID
-	assert.Equal(t, &want, rebound)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(rebound))
 
 	require.NoError(t, floatingips.Delete(ctx, client, escaped).ExtractErr())
 	_, err = floatingips.Get(ctx, client, created.ID).Extract()
@@ -145,7 +145,7 @@ func TestNeutronFloatingIPRoutesDecodeIDOnce(t *testing.T) {
 			require.NoError(t, json.Unmarshal(baseline, &expected))
 			want := *created
 			want.Status = "ACTIVE"
-			assert.Equal(t, want, expected.FloatingIP)
+			assert.Equal(t, withoutRevisionState(want), withoutRevisionState(expected.FloatingIP))
 
 			status, headers, body := request(t, instance, method, encoded, payload, auth)
 
@@ -169,7 +169,7 @@ func TestNeutronFloatingIPRoutesDecodeIDOnce(t *testing.T) {
 				FloatingIP floatingips.FloatingIP `json:"floatingip"`
 			}
 			require.NoError(t, json.Unmarshal(body, &updated))
-			assert.Equal(t, expected, updated)
+			assert.Equal(t, withoutRevisionState(expected), withoutRevisionState(updated))
 			status, _, canonicalBody := request(t, instance, http.MethodGet, canonical, "", auth)
 			require.Equal(t, http.StatusOK, status, "%s", canonicalBody)
 			assert.JSONEq(t, string(body), string(canonicalBody))

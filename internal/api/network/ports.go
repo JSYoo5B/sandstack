@@ -28,6 +28,9 @@ type portBody struct {
 	PortSecurity   bool          `json:"port_security_enabled"`
 	AddressPairs   []addressPair `json:"allowed_address_pairs"`
 	Tags           []string      `json:"tags"`
+	VNICType       string        `json:"binding:vnic_type"`
+	ExtraDHCPOpts  []struct{}    `json:"extra_dhcp_opts"`
+	standardAttributesBody
 }
 
 type addressPair struct {
@@ -58,22 +61,25 @@ func describePort(port domain.Port) portBody {
 		addressPairs[i] = addressPair{IPAddress: pair.IPAddress, MACAddress: pair.MACAddress}
 	}
 	return portBody{
-		ID:             port.ID,
-		Name:           port.Name,
-		Description:    port.Description,
-		NetworkID:      port.NetworkID,
-		ProjectID:      port.ProjectID,
-		TenantID:       port.ProjectID,
-		MACAddress:     port.MACAddress,
-		AdminStateUp:   !port.AdminDown,
-		Status:         port.Status(),
-		DeviceID:       port.DeviceID,
-		DeviceOwner:    port.DeviceOwner,
-		FixedIPs:       fixedIPs,
-		SecurityGroups: securityGroups,
-		PortSecurity:   !port.PortSecurityDisabled,
-		AddressPairs:   addressPairs,
-		Tags:           describeTags(port.Tags),
+		ID:                     port.ID,
+		Name:                   port.Name,
+		Description:            port.Description,
+		NetworkID:              port.NetworkID,
+		ProjectID:              port.ProjectID,
+		TenantID:               port.ProjectID,
+		MACAddress:             port.MACAddress,
+		AdminStateUp:           !port.AdminDown,
+		Status:                 port.Status(),
+		DeviceID:               port.DeviceID,
+		DeviceOwner:            port.DeviceOwner,
+		FixedIPs:               fixedIPs,
+		SecurityGroups:         securityGroups,
+		PortSecurity:           !port.PortSecurityDisabled,
+		AddressPairs:           addressPairs,
+		Tags:                   describeTags(port.Tags),
+		VNICType:               "normal",
+		ExtraDHCPOpts:          []struct{}{},
+		standardAttributesBody: describeStandardAttributes(port.StandardAttributes),
 	}
 }
 

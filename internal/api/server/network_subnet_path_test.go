@@ -38,7 +38,7 @@ func TestGophercloudManagesSubnetWithEscapedID(t *testing.T) {
 	require.NoError(t, err)
 	want := *baseline
 	want.Name, want.EnableDHCP = name, false
-	assert.Equal(t, &want, updated)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(updated))
 	observedPort, err := ports.Get(ctx, clients.network, userPort.ID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, userPort, observedPort)

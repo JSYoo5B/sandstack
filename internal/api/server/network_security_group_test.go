@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/gophercloud/gophercloud/v2"
@@ -109,7 +110,8 @@ func TestNeutronDefaultSecurityGroupWire(t *testing.T) {
 		} {
 			assert.JSONEq(t, "null", string(rule[field]), field)
 		}
-		assert.JSONEq(t, `""`, string(rule["description"]))
+		assert.JSONEq(t, "null", string(rule["description"]))
+		assert.JSONEq(t, "null", string(rule["belongs_to_default_sg"]))
 		if string(rule["direction"]) == `"egress"` {
 			assert.JSONEq(t, "null", string(rule["remote_group_id"]))
 		} else {
@@ -123,7 +125,8 @@ func TestNeutronDefaultSecurityGroupWire(t *testing.T) {
 	status, headers, body = request(t, instance, http.MethodGet, path, "", auth)
 	require.Equal(t, http.StatusOK, status, "%s", body)
 	requireJSON(t, headers)
-	assert.JSONEq(t, `{"security_group":`+string(list.Groups[0])+`}`, string(body))
+	shown := strings.ReplaceAll(string(list.Groups[0]), `"belongs_to_default_sg":null`, `"belongs_to_default_sg":true`)
+	assert.JSONEq(t, `{"security_group":`+shown+`}`, string(body))
 
 	query.Set("tenant_id", "not-the-project")
 	status, _, body = request(t, instance, http.MethodGet, securityGroupsPath+"?"+query.Encode(), "", auth)

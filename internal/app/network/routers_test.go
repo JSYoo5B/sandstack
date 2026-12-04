@@ -18,12 +18,15 @@ func TestScopedRouterLifecycleUsesSharedNetworkIDs(t *testing.T) {
 		ids = ids[1:]
 		return fixtureID(id)
 	})
+	seed = storedNetwork(t, service, seed)
 	assert.Equal(t, []domain.Router{}, service.ListRouters(seed.ProjectID, app.RouterListFilter{}))
 
 	first, err := service.CreateRouter(seed.ProjectID, "private router", "description", false)
 	require.NoError(t, err)
+	assert.Equal(t, 1, first.RevisionNumber)
 	assert.Equal(t, domain.Router{
-		ID: fixtureID(8), ProjectID: seed.ProjectID, Name: "private router", Description: "description",
+		StandardAttributes: first.StandardAttributes,
+		ID:                 fixtureID(8), ProjectID: seed.ProjectID, Name: "private router", Description: "description",
 	}, first)
 	network, err := service.Create(seed.ProjectID, "network", false)
 	require.NoError(t, err)

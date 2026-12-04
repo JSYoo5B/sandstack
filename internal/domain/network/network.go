@@ -1,6 +1,7 @@
 package network
 
 type Network struct {
+	StandardAttributes
 	ID                    string
 	Name                  string
 	Description           string
@@ -14,8 +15,20 @@ type Network struct {
 	AvailabilityZoneHints []string
 }
 
+const (
+	ExternalNetworkMTU = 1500
+	TenantNetworkMTU   = 1442
+)
+
+func (n Network) MTU() int {
+	if n.External {
+		return ExternalNetworkMTU
+	}
+	return TenantNetworkMTU
+}
+
 func (n Network) Status() string {
-	if n.Down || n.AdminDown {
+	if n.Down {
 		return "DOWN"
 	}
 	return "ACTIVE"

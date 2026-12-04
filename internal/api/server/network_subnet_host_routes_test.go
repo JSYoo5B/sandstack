@@ -40,7 +40,7 @@ func TestGophercloudManagesSubnetHostRoutes(t *testing.T) {
 		assert.ElementsMatch(t, want.HostRoutes, got.HostRoutes)
 		actual := *got
 		actual.HostRoutes = want.HostRoutes
-		assert.Equal(t, want, actual)
+		assert.Equal(t, withoutRevisionState(want), withoutRevisionState(actual))
 	}
 	read := func(want subnets.Subnet) {
 		t.Helper()

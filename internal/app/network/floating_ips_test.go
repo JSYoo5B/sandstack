@@ -50,14 +50,16 @@ func TestFloatingIPAssociationConvergesAfterEachResponse(t *testing.T) {
 	unassociated, err := f.service.GetFloatingIP(projectID, created.ID)
 	require.NoError(t, err)
 
+	assert.Equal(t, 0, created.RevisionNumber)
 	assert.Equal(t, domain.FloatingIP{
-		ID:                created.ID,
-		ProjectID:         projectID,
-		Description:       "web",
-		FloatingNetworkID: f.external.ID,
-		FloatingAddress:   netip.MustParseAddr("203.0.113.3"),
-		FloatingPortID:    created.FloatingPortID,
-		Status:            domain.FloatingIPStatusDown,
+		StandardAttributes: created.StandardAttributes,
+		ID:                 created.ID,
+		ProjectID:          projectID,
+		Description:        "web",
+		FloatingNetworkID:  f.external.ID,
+		FloatingAddress:    netip.MustParseAddr("203.0.113.3"),
+		FloatingPortID:     created.FloatingPortID,
+		Status:             domain.FloatingIPStatusDown,
 	}, created)
 	assert.Equal(t, created, unassociated)
 	_, err = f.service.GetPort(projectID, created.FloatingPortID)

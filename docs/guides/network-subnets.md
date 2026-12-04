@@ -20,7 +20,11 @@ Create a subnet on a network owned by the token's project. Send `network_id`,
 `ip_version: 4`, and an IPv4 `cidr` with a prefix length from 1 through 30.
 The optional name defaults to an empty string and `enable_dhcp` defaults to
 `true`. SandStack normalizes the prefix and uses the first usable address
-as the default gateway. Overlapping subnets on one network receive `400`.
+as the default gateway. A `cidr` that is not an address and prefix
+returns `400` `InvalidInput` with
+`Invalid input for operation: 192.0.2.0/33 is not in a CIDR format.`
+Overlapping subnets on one network receive `400` `InvalidInput` with
+`Invalid input for operation: Requested subnet with cidr: {cidr} for network: {network_id} overlaps with another subnet.`
 
 Set `dns_nameservers` to an ordered array of up to five distinct IPv4
 addresses when creating a subnet. The default is an empty array. With
@@ -30,6 +34,11 @@ the [subnet create reference] and [Gophercloud subnet options].
 
 Network reads include the IDs of their subnets. Deleting a subnet removes
 its ID from the network. Deleting a network with no ports also deletes its subnets.
+Deleting a subnet with allocated addresses returns `409` `SubnetInUse` with
+`Unable to complete operation on subnet {subnet_id}: One or more ports have an IP allocation from this subnet.`
+Deleting a network with ports returns `409` `NetworkInUse` with
+`Unable to complete operation on network {network_id}. There are one or more ports still in use on the network, id for these ports is: {port_ids}.`,
+where the port IDs are sorted and joined with commas.
 A sandbox reset clears created subnets.
 
 ### Describe a subnet

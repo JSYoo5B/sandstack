@@ -216,7 +216,7 @@ func TestFloatingIPHostingRouterUpdateWire(t *testing.T) {
 	requireJSON(t, headers)
 	assert.Equal(t, http.StatusNotFound, status, "%s", body)
 	assert.JSONEq(t, errorBody("FloatingIPNotFound",
-		fmt.Sprintf("Floating IP %s could not be found.", created.ID)), string(body))
+		fmt.Sprintf("Floating IP %s could not be found", created.ID)), string(body))
 	after, err := floatingips.Get(ctx, client, created.ID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, before, after)

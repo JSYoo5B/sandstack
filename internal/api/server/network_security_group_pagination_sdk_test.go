@@ -102,7 +102,7 @@ func TestGophercloudPagesSecurityGroupsThenAssignsSelectedGroupToPort(t *testing
 	require.NoError(t, err)
 	want := selected
 	want.Description = description
-	assert.Equal(t, &want, updated)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(updated))
 	candidates[0] = *updated
 	assert.Equal(t, candidates, list(opts))
 	currentPort, err := ports.Get(t.Context(), client, port.ID).Extract()

@@ -81,7 +81,7 @@ func TestGophercloudTagsNetworkWithEscapedParentID(t *testing.T) {
 	require.NoError(t, err)
 	wantNetwork := *baseline
 	wantNetwork.Tags = want
-	assert.Equal(t, &wantNetwork, current)
+	assert.Equal(t, withoutRevisionState(&wantNetwork), withoutRevisionState(current))
 
 	require.NoError(t, attributestags.DeleteAll(ctx, client, "networks", escaped).ExtractErr())
 	cleared, err := attributestags.List(ctx, client, "networks", id).Extract()
@@ -89,7 +89,7 @@ func TestGophercloudTagsNetworkWithEscapedParentID(t *testing.T) {
 	assert.Equal(t, []string{}, cleared)
 	current, err = networks.Get(ctx, client, id).Extract()
 	require.NoError(t, err)
-	assert.Equal(t, baseline, current)
+	assert.Equal(t, withoutRevisionState(baseline), withoutRevisionState(current))
 }
 
 // https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/tagging.py#L144-L320

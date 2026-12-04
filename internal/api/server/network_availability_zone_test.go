@@ -132,14 +132,18 @@ func TestNeutronAvailabilityZoneWire(t *testing.T) {
 		"id":%q,"name":"zoned","description":"","project_id":%q,"tenant_id":%q,"status":"ACTIVE",
 		"admin_state_up":true,"shared":false,"router:external":false,"subnets":[],
 		"port_security_enabled":true,"tags":[],
-		"availability_zone_hints":["nova"],"availability_zones":["nova"]
-	}}`, networkID, projectID, projectID), network)
-	assert.Contains(t, plain, `"availability_zone_hints":[],"availability_zones":["nova"]`)
+		"availability_zone_hints":["nova"],"availability_zones":["nova"],
+		"ipv4_address_scope":null,"ipv6_address_scope":null,"is_default":false,"mtu":1442,
+		"qinq":false,"vlan_transparent":false,"revision_number":1
+	}}`, networkID, projectID, projectID), withoutTimestamps(t, network))
+	assert.Contains(t, plain, `"availability_zone_hints":[],"availability_zones":[]`)
 	assert.JSONEq(t, fmt.Sprintf(`{"router":{
 		"id":%q,"name":"zoned","description":"","project_id":%q,"tenant_id":%q,
 		"admin_state_up":true,"status":"ACTIVE","external_gateway_info":null,"routes":[],"tags":[],
-		"availability_zone_hints":["nova"],"availability_zones":["nova"]
-	}}`, routerID, projectID, projectID), router)
+		"availability_zone_hints":["nova"],"availability_zones":["nova"],
+		"enable_default_route_bfd":false,"enable_default_route_ecmp":false,"enable_snat":true,
+		"external_gateways":[],"flavor_id":null,"revision_number":1
+	}}`, routerID, projectID, projectID), withoutTimestamps(t, router))
 	assert.JSONEq(t, neutronError("AvailabilityZoneNotFound", "AvailabilityZone zone-a could not be found."),
 		unknownNetwork)
 	assert.JSONEq(t, neutronError("AvailabilityZoneNotFound", "AvailabilityZone zone-b could not be found."),

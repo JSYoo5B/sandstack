@@ -36,6 +36,7 @@ func (s *Service) UpdateSecurityGroup(projectID, groupID string, changes Securit
 	if changes.Name != nil && group.Name == defaultSecurityGroupName {
 		return domain.SecurityGroup{}, ErrSecurityGroupDefaultUpdate
 	}
+	original := cloneSecurityGroup(group)
 	if changes.Name != nil {
 		group.Name = *changes.Name
 	}
@@ -45,6 +46,7 @@ func (s *Service) UpdateSecurityGroup(projectID, groupID string, changes Securit
 	if changes.Stateful != nil {
 		group.Stateful = *changes.Stateful
 	}
+	s.reviseIfChanged(original, group, &group.StandardAttributes)
 	s.securityGroups[groupID] = group
 	return cloneSecurityGroup(group), nil
 }

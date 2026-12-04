@@ -2,6 +2,7 @@ package network
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
@@ -30,13 +31,15 @@ func (h handler) createSecurityGroupRule(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	detail, err := h.service.CreateSecurityGroupRule(projectID, params.groupID, params.rule)
+	var existing *app.SecurityGroupRuleExistsError
 	switch {
 	case errors.Is(err, app.ErrSecurityGroupNotFound):
-		writeError(w, http.StatusNotFound, "SecurityGroupNotFound", "The security group could not be found.")
+		writeSecurityGroupNotFound(w, params.groupID)
 	case errors.Is(err, app.ErrSecurityGroupRuleForbidden):
 		writeError(w, http.StatusForbidden, "PolicyNotAuthorized", "The security group is owned by another project.")
-	case errors.Is(err, app.ErrSecurityGroupRuleExists):
-		writeError(w, http.StatusConflict, "SecurityGroupRuleExists", err.Error())
+	case errors.As(err, &existing):
+		writeError(w, http.StatusConflict, "SecurityGroupRuleExists",
+			fmt.Sprintf("Security group rule already exists. Rule id is %s.", existing.RuleID))
 	case err != nil:
 		writeError(w, http.StatusInternalServerError, "NeutronError", "Unable to create the security group rule.")
 	default:
@@ -52,7 +55,7 @@ func (h handler) deleteSecurityGroupRule(w http.ResponseWriter, r *http.Request,
 	err := h.service.DeleteSecurityGroupRule(projectID, pathParam(r, "ruleID"))
 	switch {
 	case errors.Is(err, app.ErrSecurityGroupRuleNotFound):
-		writeError(w, http.StatusNotFound, "SecurityGroupRuleNotFound", "The security group rule could not be found.")
+		writeSecurityGroupRuleNotFound(w, pathParam(r, "ruleID"))
 	case err != nil:
 		writeError(w, http.StatusInternalServerError, "NeutronError", "Unable to delete the security group rule.")
 	default:

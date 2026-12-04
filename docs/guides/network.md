@@ -75,7 +75,8 @@ Send a `network` object with `name` and `admin_state_up` as needed. A name
 may be empty or contain up to 255 printable characters with no surrounding
 whitespace. The administrative state defaults to up. You can also pass
 `shared: false` and set `project_id` or `tenant_id` to the token's project.
-A network created with `admin_state_up: false` reports `DOWN`.
+A network created with `admin_state_up: false` still reports `ACTIVE`,
+because ML2 does not derive network status from the administrative state.
 The `port_security_enabled` boolean defaults to `true` and sets the
 default for new ports on the network. See
 [Disable port security and allow address pairs](network-ports.md#disable-port-security-and-allow-address-pairs).
@@ -113,6 +114,39 @@ network attributes] and [Neutron description response]. Description fields
 are supported on the implemented networking resources. See
 [extension discovery](network-extensions.md) for advertised aliases.
 
+## Read standard and reference attributes
+
+Networks, subnets, ports, routers, security groups, security group rules,
+and floating IPs carry Neutron's standard attributes: `created_at` and
+`updated_at` as second-precision UTC times such as `2026-12-04T05:06:07Z`,
+and `revision_number`. A revision increases by one for each change that
+Neutron's revision plugin records, and stays the same for a no-op update:
+
+| Resource | Starting revision | Later increments |
+| --- | --- | --- |
+| Network | `1` | Each attribute change, subnet create or delete, subnet name, description, DHCP, or gateway change, tag set change, and RBAC policy change |
+| Subnet | `0` | Each name, description, DHCP, or gateway change, and each tag set change |
+| Port | `1` | Each attribute change and device binding; a router interface port also becomes `ACTIVE` |
+| Router | `1`, or `2` with a gateway | Each attribute change, interface addition or removal, and route change; clearing the gateway adds two |
+| Security group | `1` | Each attribute change and rule creation or deletion |
+| Security group rule | `0` | None |
+| Floating IP | `0` | Each attribute change and status change |
+
+Networks also report `mtu`, `ipv4_address_scope`, `ipv6_address_scope`,
+`qinq`, and `vlan_transparent`. Project networks report an MTU of `1442`,
+the ML2/OVN default for Geneve tenant networks on a 1500-byte underlay. The
+seeded external network reports `1500`, as a flat provider network does.
+Address scopes are `null`, and `qinq` and `vlan_transparent` are `false`.
+Only a network create response includes `is_default`, set to `false`; the
+external network carries it in every response. Network and router
+`availability_zones` repeat the stored hints, as the OVN mechanism driver
+does. See [network availability zones](network-availability-zones.md).
+
+Subnets report `ipv6_address_mode`, `ipv6_ra_mode`, and `subnetpool_id` as
+`null`, `service_types` as an empty list, and `router:external` from their
+network. Ports report `binding:vnic_type` as `normal` and `extra_dhcp_opts`
+as an empty list.
+
 ## Update network metadata
 
 Send `PUT /network/v2.0/networks/{network_id}` with a `network` object
@@ -125,11 +159,9 @@ pass `Name`, `Description`, or `AdminStateUp` pointers in
 `networks.UpdateOpts` to `networks.Update`. Nil pointers omit their fields. See the [Neutron
 update reference] and [Gophercloud network options].
 
-The network reports `DOWN` when it is administratively disabled or has
-an injected outage. Re-enabling it during an outage keeps the status
-`DOWN`. Clearing an outage while the network is disabled also keeps the
-status `DOWN`. The network reports `ACTIVE` once it is enabled and the
-outage is clear.
+The network reports `DOWN` only while it has an injected outage. The
+administrative state changes `admin_state_up` alone, so a disabled network
+without an outage reports `ACTIVE`, as ML2 does.
 
 ## Filter the network list
 
@@ -143,10 +175,9 @@ matches no networks. A list without matches returns `{"networks":[]}`.
 The [tag filters](network-tags.md#filter-lists-by-tag) also apply.
 See the [Neutron list reference] and [Neutron network filter schema].
 
-`?status=DOWN&admin_state_up=false` selects administratively disabled
-networks, including any that also have an injected outage. Use
-`?status=DOWN&admin_state_up=true` to find enabled networks with an
-injected outage. With Gophercloud v2.15.0, set `ID`, `Name`, `Description`,
+`?admin_state_up=false` selects administratively disabled networks, and
+`?status=DOWN` selects networks with an injected outage. Combine them to
+narrow either set. With Gophercloud v2.15.0, set `ID`, `Name`, `Description`,
 `ProjectID`, `TenantID`, `Status`, `AdminStateUp`, or `Shared` in
 `networks.ListOpts`.
 Pass a pointer to `false` to select disabled networks. A nil pointer omits the filter. To filter by
@@ -380,6 +411,44 @@ follow neutron-lib `e80ebb3510605e7f703abffad23f2b7a8d0a9c1b` and Neutron
 exception], [Neutron exception status mapping], and [Neutron error body].
 
 ## Verification
+
+### Reference run
+
+The conformance scenarios `network-lifecycle`, `network-updates`,
+`network-list-queries`, `network-security-groups`, `network-routers`,
+`network-floating-ips`, `network-project-isolation`, and `network-errors`
+were compared on 2026-12-04 with DevStack `42fbe375` running Neutron
+`d1f42cc3c03afe83c7b58c7630abb2a3af1c682a` and neutron-lib `5.2.0` with
+ML2/OVN, Geneve tenant networks, the `ovn-router` service plugin, and the
+`port_security` and `qos` extension drivers. The scenarios create, update,
+tag, filter, sort, and page networks, subnets, and ports; manage security
+groups and rules; attach router interfaces and gateways; associate,
+move, and release floating IPs; hide resources from a second project; and
+check error responses.
+
+Observations that shaped this behavior: an administratively disabled
+network stays `ACTIVE`; router interface ports are `ACTIVE`; tenant
+networks report MTU `1442` and the external flat network `1500`;
+`availability_zones` equals the hints because no zone is configured;
+revisions follow the table in [standard attributes](#read-standard-and-reference-attributes);
+the router interface response carries only identifiers; embedded rules are
+ordered by ID and carry `standard_attr_id` and `tags`; and floating IPs
+report `port_details`, `dns_name`, and `dns_domain`. OVN reports
+floating IP status asynchronously, so the reference stores `ACTIVE`
+after an association.
+
+Remaining differences are deployment values: the database-assigned
+`standard_attr_id` integers and the IPv6 subnet DevStack adds to its
+public network, both allow-listed, and DevStack's OVN metadata port, which
+the scenarios exclude by filtering ports on description. Neutron also
+links a `previous` page on every forward page and a `next` page on every
+full page, while SandStack links only toward remaining items, so
+`network-list-queries` still reports that pagination difference.
+
+The raw HTTP regressions are `go test ./internal/api/server -run
+'TestNeutron(NetworkReports|NetworkAdministrativelyDown|RevisionNumbers|SubnetAndPort|RouterReports|SecurityGroupEmbeds|ErrorsUse)|TestNetworkDiscoveryWire|TestFloatingIPWire|TestNeutronAvailabilityZoneWire' -count=1`.
+
+### Unit and HTTP checks
 
 Description tests use Gophercloud create, read, update, filtering, and
 clear flows with port security, tags, availability hints, and existing

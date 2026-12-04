@@ -98,7 +98,7 @@ func New(config Config) (http.Handler, error) {
 			Start: netip.MustParseAddr("203.0.113.2"),
 			End:   netip.MustParseAddr("203.0.113.254"),
 		}},
-	}, randomUUID)
+	}, randomUUID).WithClock(now)
 	volumeService := appvolume.NewWithImageLookup(volume.Volume{
 		ID:        "7b37635e-be9b-4bfb-bc2e-d163b75921e6",
 		Name:      volume.NullableText{Value: "fixture-volume", Valid: true},

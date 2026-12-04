@@ -52,7 +52,7 @@ func TestGophercloudFiltersPortsByLiveSecurityGroupMembership(t *testing.T) {
 	require.NoError(t, err)
 	want := f.ab
 	want.SecurityGroups = remaining
-	assert.Equal(t, &want, updated)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(updated))
 	for _, test := range []struct {
 		name string
 		ids  []string

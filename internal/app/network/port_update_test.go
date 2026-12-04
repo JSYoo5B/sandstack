@@ -70,6 +70,7 @@ func TestPortUpdatePreservesAndReplacesFixedAddressAtomically(t *testing.T) {
 	expected.AdminDown = true
 	expected.SubnetID = second.ID
 	expected.FixedIP = occupied.FixedIP.Next()
+	expected.RevisionNumber++
 	assert.Equal(t, expected, moved)
 	_, err = service.CreatePortWithFixedIP(seed.ProjectID, seed.ID, "", false, &first.ID, port.FixedIP)
 	assert.NoError(t, err)
@@ -78,6 +79,7 @@ func TestPortUpdatePreservesAndReplacesFixedAddressAtomically(t *testing.T) {
 	require.NoError(t, err)
 	expected.SubnetID = ""
 	expected.FixedIP = netip.Addr{}
+	expected.RevisionNumber++
 	assert.Equal(t, expected, cleared)
 	_, err = service.CreatePortWithFixedIP(seed.ProjectID, seed.ID, "", false, &second.ID, moved.FixedIP)
 	assert.NoError(t, err)
@@ -89,6 +91,7 @@ func TestManagedPortMetadataCanChangeWithoutChangingItsAddress(t *testing.T) {
 	expected := port
 	expected.Name = name
 	expected.AdminDown = true
+	expected.RevisionNumber++
 	updated, err := service.UpdatePort(router.ProjectID, port.ID, app.PortUpdate{
 		Name: &name, AdminStateUp: &adminUp,
 	})
@@ -149,6 +152,7 @@ func TestConcurrentPortUpdatesCannotClaimSameAddress(t *testing.T) {
 	}
 	winner.Name = name
 	winner.FixedIP = address
+	winner.RevisionNumber++
 	loaded, err := service.GetPort(seed.ProjectID, winner.ID)
 	require.NoError(t, err)
 	assert.Equal(t, winner, loaded)

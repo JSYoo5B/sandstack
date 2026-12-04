@@ -28,7 +28,9 @@ func TestRouterInterfaceOwnsOnlyItsManagedGatewayPort(t *testing.T) {
 
 	managed, err := service.AddRouterInterface(seed.ProjectID, router.ID, subnet.ID)
 	require.NoError(t, err)
+	assert.Equal(t, 2, managed.RevisionNumber)
 	assert.Equal(t, domain.Port{
+		StandardAttributes:   managed.StandardAttributes,
 		ID:                   managed.ID,
 		NetworkID:            seed.ID,
 		ProjectID:            seed.ProjectID,

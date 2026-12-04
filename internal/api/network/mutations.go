@@ -2,9 +2,11 @@ package network
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"mime"
 	"net/http"
+	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 )
@@ -65,7 +67,9 @@ func (h handler) createNetwork(w http.ResponseWriter, r *http.Request, projectID
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to create the network.")
 		return
 	}
-	writeJSON(w, http.StatusCreated, networkResponse{Network: h.describeNetwork(network, projectID)})
+	body := h.describeNetwork(network, projectID)
+	body.IsDefault = new(bool)
+	writeJSON(w, http.StatusCreated, networkResponse{Network: body})
 }
 
 func (h handler) updateNetwork(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -114,8 +118,11 @@ func (h handler) deleteNetwork(w http.ResponseWriter, r *http.Request, projectID
 		writeNetworkForbidden(w, "delete")
 		return
 	}
-	if errors.Is(err, app.ErrNetworkInUse) {
-		writeError(w, http.StatusConflict, "NetworkInUse", "The network still has ports allocated to it.")
+	var inUse *app.NetworkInUseError
+	if errors.As(err, &inUse) {
+		writeError(w, http.StatusConflict, "NetworkInUse", fmt.Sprintf(
+			"Unable to complete operation on network %s. There are one or more ports still in use on the network, "+
+				"id for these ports is: %s.", networkID, strings.Join(inUse.PortIDs, ",")))
 		return
 	}
 	if err != nil {

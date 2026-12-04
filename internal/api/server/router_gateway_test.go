@@ -150,8 +150,10 @@ func TestRouterExternalGatewayWire(t *testing.T) {
 		"id":%q,"name":"public","description":"","project_id":%q,"tenant_id":%q,"status":"ACTIVE",
 		"admin_state_up":true,"shared":false,"router:external":true,"subnets":[%q],
 		"port_security_enabled":true,"tags":[],
-		"availability_zone_hints":[],"availability_zones":["nova"]
-	}]}`, externalNetworkID, externalProjectID, externalProjectID, externalSubnetID), string(body))
+		"availability_zone_hints":[],"availability_zones":[],
+		"ipv4_address_scope":null,"ipv6_address_scope":null,"is_default":false,"mtu":1500,
+		"qinq":false,"vlan_transparent":false,"revision_number":2
+	}]}`, externalNetworkID, externalProjectID, externalProjectID, externalSubnetID), withoutTimestamps(t, string(body)))
 	status, body = send(http.MethodGet, networksPath+"?router:external=maybe", "")
 	assert.Equal(t, http.StatusBadRequest, status, "%s", body)
 	assertPortNeutronError(t, body, "InvalidInput")

@@ -93,7 +93,7 @@ func TestNeutronRejectsSecurityResourceDeleteBodies(t *testing.T) {
 						assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)
 						remaining, err := groups.Get(ctx, client, group.ID).Extract()
 						require.NoError(t, err)
-						assert.Equal(t, group, remaining)
+						assert.Equal(t, withoutRevisionState(group), withoutRevisionState(remaining))
 					case "network":
 						retained, err := networks.Get(ctx, client, network.ID).Extract()
 						require.NoError(t, err)

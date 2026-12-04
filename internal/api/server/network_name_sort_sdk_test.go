@@ -70,7 +70,7 @@ func TestGophercloudSelectsNameSortedNetworkForPortCreationAndRename(t *testing.
 	require.NoError(t, err)
 	want := selected
 	want.Subnets = []string{subnet.ID}
-	assert.Equal(t, &want, baseline)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(baseline))
 	status, _, body := request(t, instance, http.MethodPut,
 		"/_sandstack/network/networks/"+selected.ID+"/unavailable-detail", "",
 		map[string]string{"X-SandStack-Admin-Token": adminToken})
@@ -89,7 +89,7 @@ func TestGophercloudSelectsNameSortedNetworkForPortCreationAndRename(t *testing.
 	require.NoError(t, err)
 	want = *baseline
 	want.Name = name
-	assert.Equal(t, &want, renamed)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(renamed))
 	assert.Equal(t, []networks.Network{otherAlpha, bravo, *renamed, zulu}, list(opts))
 	assert.Equal(t, []networks.Network{zulu, *renamed, bravo, otherAlpha}, list(descending))
 	_, err = networks.Get(t.Context(), client, selected.ID).Extract()

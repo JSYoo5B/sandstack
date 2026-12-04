@@ -42,7 +42,7 @@ func TestGophercloudUpdatesSubnetGatewayWithoutChangingPools(t *testing.T) {
 		require.NoError(t, err)
 		expected := *baseline
 		expected.GatewayIP = gateway
-		assert.Equal(t, &expected, revised)
+		assert.Equal(t, withoutRevisionState(&expected), withoutRevisionState(revised))
 		assert.Equal(t, revised, read())
 		return revised
 	}

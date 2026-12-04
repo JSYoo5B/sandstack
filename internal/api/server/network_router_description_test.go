@@ -59,18 +59,18 @@ func TestGophercloudManagesRouterDescriptionWithoutChangingRouting(t *testing.T)
 	require.NoError(t, err)
 	want := *baseline
 	want.Description = next
-	assert.Equal(t, &want, updated)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(updated))
 	assert.Equal(t, []routers.Router{*created}, list(description))
-	assert.Equal(t, []routers.Router{want}, list(next))
+	assert.Equal(t, withoutRevisionState([]routers.Router{want}), withoutRevisionState(list(next)))
 	updated, err = routers.Update(ctx, client, baseline.ID, routers.UpdateOpts{Name: "renamed router"}).Extract()
 	require.NoError(t, err)
 	want.Name = "renamed router"
-	assert.Equal(t, &want, updated)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(updated))
 	empty := ""
 	updated, err = routers.Update(ctx, client, baseline.ID, routers.UpdateOpts{Description: &empty}).Extract()
 	require.NoError(t, err)
 	want.Description = ""
-	assert.Equal(t, &want, updated)
+	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(updated))
 	read, err := routers.Get(ctx, client, baseline.ID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, updated, read)
@@ -318,9 +318,9 @@ func TestNeutronRouterDescriptionValidationPreservesRouting(t *testing.T) {
 		require.NoError(t, json.Unmarshal(body, &response))
 		want := *baseline
 		want.Description = description
-		assert.Equal(t, want, response.Router)
+		assert.Equal(t, withoutRevisionState(want), withoutRevisionState(response.Router))
 		current, err := routers.Get(ctx, client, baseline.ID).Extract()
 		require.NoError(t, err)
-		assert.Equal(t, &want, current)
+		assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(current))
 	}
 }
