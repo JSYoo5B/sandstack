@@ -2,7 +2,6 @@ package identity
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"strings"
 
@@ -20,7 +19,7 @@ func (h handler) getToken(w http.ResponseWriter, r *http.Request) {
 	}
 	token, err := h.service.GetToken(caller, subject, allowExpiredSubject(r))
 	if err != nil {
-		h.writeTokenError(w, r, subject, action, err)
+		h.writeTokenError(w, r, action, err)
 		return
 	}
 	w.Header().Set("X-Subject-Token", token.ID)
@@ -39,6 +38,8 @@ func (h handler) tokenSubject(w http.ResponseWriter, r *http.Request, action str
 	return caller, r.Header.Get("X-Subject-Token"), true
 }
 
+const tokenValidationFailed = "Failed to validate token"
+
 func allowExpiredSubject(r *http.Request) bool {
 	return tokenQueryFlag(r.URL.Query().Get("allow_expired"), false)
 }
@@ -54,12 +55,12 @@ func tokenQueryFlag(value string, defaultValue bool) bool {
 	}
 }
 
-func (h handler) writeTokenError(w http.ResponseWriter, r *http.Request, subject, action string, err error) {
+func (h handler) writeTokenError(w http.ResponseWriter, r *http.Request, action string, err error) {
 	switch {
 	case errors.Is(err, appidentity.ErrEmptySubjectToken):
 		h.writeError(w, r, http.StatusNotFound, "No token in the request")
 	case errors.Is(err, appidentity.ErrSubjectTokenNotFound):
-		h.writeError(w, r, http.StatusNotFound, fmt.Sprintf("Could not find token: %s.", subject))
+		h.writeError(w, r, http.StatusNotFound, tokenValidationFailed)
 	default:
 		h.writeReadError(w, r, err, action, "Unable to validate the subject token.")
 	}

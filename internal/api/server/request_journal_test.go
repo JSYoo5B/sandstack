@@ -10,6 +10,7 @@ import (
 	"github.com/gophercloud/gophercloud/v2"
 	"github.com/gophercloud/gophercloud/v2/openstack"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/servers"
+	"github.com/gophercloud/gophercloud/v2/openstack/identity/v3/tokens"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -76,15 +77,22 @@ func TestRequestJournalRecordsRoutesWithoutRequestData(t *testing.T) {
 	})
 	require.Equal(t, http.StatusBadRequest, status)
 	wrongPassword := strings.Replace(scopedPasswordRequest, password, bodySentinel, 1)
-	status, _, _ = request(t, instance, http.MethodPost, tokensPath, wrongPassword, nil)
+	status, rejectedHeaders, _ := request(t, instance, http.MethodPost, tokensPath, wrongPassword, nil)
 	require.Equal(t, http.StatusUnauthorized, status)
+	issued, ok := provider.GetAuthResult().(tokens.CreateResult)
+	require.True(t, ok)
 
 	entries, raw := readJournal()
 	require.NotEmpty(t, serverResult.Header.Get("X-Openstack-Request-Id"))
 	require.NotEmpty(t, invalidHeaders.Get("X-Openstack-Request-Id"))
+	require.NotEmpty(t, issued.Header.Get("X-Openstack-Request-Id"))
+	require.NotEmpty(t, rejectedHeaders.Get("X-Openstack-Request-Id"))
 
 	assert.Equal(t, []journalEntry{
-		{Sequence: 1, Method: http.MethodPost, Route: tokensPath, Status: http.StatusCreated},
+		{
+			Sequence: 1, Method: http.MethodPost, Route: tokensPath,
+			Status: http.StatusCreated, RequestID: issued.Header.Get("X-Openstack-Request-Id"),
+		},
 		{
 			Sequence: 2, Method: http.MethodGet, Route: computePath + "/{projectID}/servers/{serverID}",
 			Status: http.StatusOK, RequestID: serverResult.Header.Get("X-Openstack-Request-Id"),
@@ -93,7 +101,10 @@ func TestRequestJournalRecordsRoutesWithoutRequestData(t *testing.T) {
 			Sequence: 3, Method: http.MethodGet, Route: computePath + "/{projectID}/servers/detail",
 			Status: http.StatusBadRequest, RequestID: invalidHeaders.Get("X-Openstack-Request-Id"),
 		},
-		{Sequence: 4, Method: http.MethodPost, Route: tokensPath, Status: http.StatusUnauthorized},
+		{
+			Sequence: 4, Method: http.MethodPost, Route: tokensPath,
+			Status: http.StatusUnauthorized, RequestID: rejectedHeaders.Get("X-Openstack-Request-Id"),
+		},
 	}, entries)
 	for _, value := range []string{
 		adminToken, provider.Token(), server.TenantID, server.ID, password,
@@ -101,12 +112,6 @@ func TestRequestJournalRecordsRoutesWithoutRequestData(t *testing.T) {
 	} {
 		assert.NotContains(t, raw, value)
 	}
-	var rawRecords struct {
-		Requests []map[string]json.RawMessage `json:"requests"`
-	}
-	require.NoError(t, json.Unmarshal([]byte(raw), &rawRecords))
-	assert.NotContains(t, rawRecords.Requests[0], "request_id", "headerless token responses omit the optional field")
-	assert.NotContains(t, rawRecords.Requests[3], "request_id")
 
 	status, _, body := request(t, instance, http.MethodPost, "/_sandstack/reset", "", admin)
 

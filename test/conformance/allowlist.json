@@ -40,5 +40,12 @@
     "field": "response.body.keypair.id",
     "kind": "value",
     "reason": "Database sequence: Nova key pair IDs are deployment-wide auto-increment integers"
+  },
+  {
+    "scenario": "identity-*",
+    "exchange": "GET identity /users/{primary-user}",
+    "field": "response.body.user.email",
+    "kind": "missing-field",
+    "reason": "Deployment fixture: DevStack creates its demo user with an email address; SandStack fixture users have none, and Keystone omits unset extra attributes"
   }
 ]

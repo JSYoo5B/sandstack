@@ -19,6 +19,9 @@ type scenario struct {
 
 var scenarios = []scenario{
 	{name: "identity-token-catalog", run: identityTokenCatalog},
+	{name: "identity-application-credentials", run: identityApplicationCredentials},
+	{name: "identity-ec2-credentials", run: identityEC2Credentials},
+	{name: "identity-errors", run: identityErrors},
 	{name: "image-lifecycle", run: imageLifecycle},
 	{name: "volume-lifecycle", run: volumeLifecycle},
 	{name: "volume-microversion-3.13", run: volumeMicroversionGroupField},

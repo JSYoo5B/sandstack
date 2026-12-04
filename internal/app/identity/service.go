@@ -47,6 +47,8 @@ type Service struct {
 	ec2Credentials EC2CredentialStore
 	ec2Keys        func() string
 
+	roleImplications domain.RoleImplications
+
 	mu       sync.Mutex
 	sequence uint64
 }
@@ -184,6 +186,7 @@ func (s *Service) issue(
 		IssuedAt:              issuedAt,
 		ExpiresAt:             expiresAt,
 		Fixture:               fixture,
+		Roles:                 s.tokenRoles(fixture.Role, credential),
 		ApplicationCredential: credential,
 	}, nil
 }

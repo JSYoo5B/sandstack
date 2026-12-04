@@ -33,7 +33,11 @@ one of which is not whitespace. Each role names exactly one of `id` or
 `name`. Unknown fields return `400`. See the [Keystone create schema].
 
 Success returns `201` with `id`, `name`, `description`, `expires_at`,
-`project_id`, `roles`, `unrestricted`, `links`, and `secret`. The ID is a
+`project_id`, `roles`, `unrestricted`, `links`, `user_id`, `system`, and
+`secret`. `links.self` is `/identity/v3/application_credentials/{id}`, as
+Keystone renders it. Each role has `id`, `name`, `domain_id` and
+`description` set to `null`, and `options` with `immutable: true`, as for
+bootstrap roles. The ID is a
 32-digit hexadecimal UUID. The secret appears only in this response, and
 SandStack stores a salted PBKDF2-SHA512 hash of it. Without a secret, the
 generated secret is 64 random bytes in unpadded URL-safe base64, which is
@@ -43,15 +47,20 @@ storage].
 
 The credential takes its project from the token scope. Without `roles` it
 receives the token's roles. Project-scoped fixture tokens have the `member`
-role. An [unscoped creator](identity-unscoped.md) records `project_id: null`
-and an empty roles array. A role ID
-that is not in the token returns `400`, and an unknown role name returns
-`404`. `expires_at` is an ISO 8601 time in UTC, with or without a trailing
+role and the `reader` role it implies. Requested roles also gain the roles
+they imply, so `member` records `member` and `reader`, and `reader` records
+only `reader`. An [unscoped creator](identity-unscoped.md) records
+`project_id: null` and an empty roles array. A role that is not in the
+token returns `400` with `Invalid application credential: Cannot create an
+application credential with unassigned role`, and an unknown role name
+returns `404` with `Role {name} is not defined`. `expires_at` is an ISO 8601 time in UTC, with or without a trailing
 `Z`, such as `2026-12-31T00:00:00.000000`. A time that cannot be parsed or
-that has already passed returns `400`. Responses write it in UTC with
+that has already passed returns `400`, the latter with Keystone's
+`The 'expires_at' must not be before now.` message. Responses write it in UTC with
 microseconds and no zone, or `null` when the credential does not expire.
 `description` and `unrestricted` are `null` when they are omitted. A name
-the user already uses returns `409`. See the [Keystone role selection] and
+the user already uses returns `409` with `Conflict occurred attempting to
+store application_credential - Duplicate entry found with name {name}.` See the [Keystone role selection] and
 [Keystone expiration parsing].
 
 SandStack returns `400` for non-empty `access_rules` and for a non-null
@@ -64,12 +73,15 @@ applies none.
 Use `applicationcredentials.List`, `applicationcredentials.Get`, and
 `applicationcredentials.Delete`. `GET` and `HEAD` on the collection return
 `200` with `application_credentials` in creation order and `links` with
-`self`, and `previous` and `next` set to `null`. `ListOpts.Name` filters by
+`self`, which repeats the request path and query, and `previous` and
+`next` set to `null`. `ListOpts.Name` filters by
 exact name. A user ID other than the token's user returns `403`. See the
 [Keystone list handler].
 
 `GET` and `HEAD` on a credential return `200` with the create fields
-except `secret`, plus `user_id` and `system`, which is `null`. `DELETE`
+except `secret`. `system` is `null`. A `403` for another user names the
+policy action, such as `You are not authorized to perform the requested
+action: identity:list_application_credentials.` `DELETE`
 returns `204`. As in Keystone, the owner check uses the stored
 credential's user, so a user ID in the path is checked only when the
 credential does not exist. A missing credential returns `404` for the

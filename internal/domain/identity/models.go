@@ -39,6 +39,7 @@ type Token struct {
 	IssuedAt     time.Time
 	ExpiresAt    time.Time
 	Fixture      Fixture
+	Roles        []Role
 
 	ApplicationCredential *ApplicationCredential
 }

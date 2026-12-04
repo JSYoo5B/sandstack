@@ -129,7 +129,7 @@ func TestKeystoneTokenRevocationWire(t *testing.T) {
 		},
 		{
 			name: "unknown subject", headers: map[string]string{"X-Auth-Token": caller.Token(), "X-Subject-Token": "unknown-subject"},
-			status: http.StatusNotFound, message: "Could not find token: unknown-subject.",
+			status: http.StatusNotFound, message: "Failed to validate token",
 		},
 		{
 			name: "foreign subject", headers: map[string]string{"X-Auth-Token": caller.Token(), "X-Subject-Token": foreign.Token()},
@@ -138,7 +138,7 @@ func TestKeystoneTokenRevocationWire(t *testing.T) {
 		},
 		{
 			name: "revoked foreign subject", headers: map[string]string{"X-Auth-Token": caller.Token(), "X-Subject-Token": revokedForeign.Token()},
-			status: http.StatusNotFound, message: "Could not find token: " + revokedForeign.Token() + ".",
+			status: http.StatusNotFound, message: "Failed to validate token",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -175,7 +175,7 @@ func TestKeystoneTokenRevocationWire(t *testing.T) {
 			status, _, body = request(t, instance, http.MethodDelete, tokensPath, "", auth)
 			assert.Equal(t, http.StatusNotFound, status, "%s", body)
 			assert.JSONEq(t, fmt.Sprintf(`{"error":{"code":404,"title":"Not Found","message":%q}}`,
-				"Could not find token: "+subject.Token()+"."), string(body))
+				"Failed to validate token"), string(body))
 			valid, err = tokens.Validate(t.Context(), client, caller.Token())
 			require.NoError(t, err)
 			assert.True(t, valid)

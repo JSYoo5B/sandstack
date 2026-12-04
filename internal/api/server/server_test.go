@@ -293,6 +293,14 @@ type catalogService struct {
 	} `json:"endpoints"`
 }
 
+func roleNames(roles []namedResource) []string {
+	names := make([]string, 0, len(roles))
+	for _, role := range roles {
+		names = append(names, role.Name)
+	}
+	return names
+}
+
 func assertResource(t *testing.T, resource namedResource, name string) {
 	t.Helper()
 	assert.Equal(t, name, resource.Name)

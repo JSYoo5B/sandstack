@@ -75,6 +75,7 @@ func (s *Service) subjectToken(subjectID string, allowExpired bool) (domain.Toke
 		IssuedAt:              record.IssuedAt,
 		ExpiresAt:             record.ExpiresAt,
 		Fixture:               fixture,
+		Roles:                 s.tokenRoles(fixture.Role, credential),
 		ApplicationCredential: credential,
 	}, nil
 }

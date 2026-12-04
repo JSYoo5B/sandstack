@@ -53,12 +53,14 @@ func New(config Config) (http.Handler, error) {
 		},
 		Role: identity.Role{ID: "4fdb10632d69421daf2048a40930eccb", Name: "member"},
 	}
+	reader := identity.Role{ID: "8a8ab9a8e9d04a6a9f2c38e1b7d0c5f4", Name: "reader"}
 	now := time.Now
 	identityService := appidentity.New(
 		fixture, config.Password, time.Hour, now, randomID, memoryidentity.New(),
 		memoryidentity.NewApplicationCredentials(), rand.Reader,
 	).WithFixtureIDs(randomHexID).
-		WithEC2Credentials(memoryidentity.NewEC2Credentials(), randomUUIDHex)
+		WithEC2Credentials(memoryidentity.NewEC2Credentials(), randomUUIDHex).
+		WithRoleImplications(identity.RoleImplications{fixture.Role.ID: {reader}})
 	created := now().UTC()
 	imageFixture := image.Image{
 		ID:              "962a0750-d2e0-4400-88e0-a9ad35758eac",
@@ -134,7 +136,7 @@ func New(config Config) (http.Handler, error) {
 	endpointURL := func(r *http.Request, path string) string {
 		return resolveEndpointURL(publicURL, r, path)
 	}
-	apiidentity.Register(services, identityService, endpointURL, apiidentity.CatalogEntry{
+	apiidentity.Register(services, identityService, endpointURL, openstackRequestID, apiidentity.CatalogEntry{
 		ServiceID:     "f1746a2a9de3473aa728b42dd5da3c7d",
 		EndpointID:    "8adbd297bb4a4551a7fe5676a5fece03",
 		Type:          "compute",

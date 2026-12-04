@@ -84,7 +84,7 @@ unrecognized values use the upstream default of `true`.
 | --- | --- |
 | Missing, null, or non-string `token.id`, conflicting identity methods, or invalid project selector shape | `400` with the authentication request diagnostic. |
 | Empty proof ID | `404` with `No token in the request`. |
-| Unknown, revoked, or expired proof | `404` with the fixture provider's `Could not find token: {id}.` diagnostic. |
+| Unknown, revoked, or expired proof | `404` with `Failed to validate token`. |
 | Application credential proof | `403` with the delegated-token message above. |
 | Unknown project or a project the proof user cannot access | `401`. |
 

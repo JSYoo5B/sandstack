@@ -22,8 +22,10 @@ func Register(
 	router chi.Router,
 	service *appidentity.Service,
 	endpointURL func(*http.Request, string) string,
+	newRequestID func() string,
 	additionalEntries ...CatalogEntry,
 ) {
+	router = router.With(keystoneResponseHeaders(newRequestID))
 	entries := append([]CatalogEntry{{
 		ServiceID:  "f67f532d68cc4616bc5b81a6eb84ab7f",
 		EndpointID: "9a077ab4b7f0463b95f1baccde36b964",
@@ -70,6 +72,16 @@ func Register(
 	router.Get(ec2Path+"/{credentialID}", h.getEC2Credential)
 	router.Head(ec2Path+"/{credentialID}", h.getEC2Credential)
 	router.Delete(ec2Path+"/{credentialID}", h.deleteEC2Credential)
+}
+
+func keystoneResponseHeaders(newRequestID func() string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Vary", "X-Auth-Token")
+			w.Header().Set("X-Openstack-Request-Id", newRequestID())
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 type errorResponse struct {

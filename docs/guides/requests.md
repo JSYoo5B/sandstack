@@ -31,7 +31,8 @@ registered route and status. For example, a normal detail read, an injected
 `503`, and an explicit retry have three distinct IDs and three records in
 completion order. The journal records the standard response header once;
 Nova and Cinder's equal `X-Compute-Request-Id` alias does not add another
-field or record. See the [Glance](image-request-ids.md),
+field or record. Keystone responses carry the header too. See the
+[Glance](image-request-ids.md),
 [Cinder](volume-request-ids.md), and [Neutron](network-request-ids.md)
 response-ID guides for their supported boundaries.
 

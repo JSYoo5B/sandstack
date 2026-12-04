@@ -38,7 +38,7 @@ func TestGophercloudManagesApplicationCredentialWithEscapedIDs(t *testing.T) {
 	read, err := applicationcredentials.Get(ctx, client, escapedUser, escapedCredential).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, &stored, read)
-	assert.Equal(t, instance.URL+identityPath+"/users/"+userID+"/application_credentials/"+created.ID, read.Links["self"])
+	assert.Equal(t, instance.URL+identityPath+"/application_credentials/"+created.ID, read.Links["self"])
 	list := func(identity *gophercloud.ServiceClient, filter string) []applicationcredentials.ApplicationCredential {
 		t.Helper()
 		pages, err := applicationcredentials.List(identity, escapedUser, applicationcredentials.ListOpts{Name: filter}).AllPages(ctx)
@@ -154,7 +154,8 @@ func TestKeystoneApplicationCredentialRoutesDecodeIDsOnce(t *testing.T) {
 				require.NoError(t, json.Unmarshal(wrapper["application_credentials"], &listed))
 				require.Len(t, listed, 1)
 				credential = listed[0]
-				assert.JSONEq(t, fmt.Sprintf(`{"self":%q,"previous":null,"next":null}`, instance.URL+collection), string(wrapper["links"]))
+				assert.JSONEq(t, fmt.Sprintf(`{"self":%q,"previous":null,"next":null}`,
+					instance.URL+collection+"?name="+url.QueryEscape(name)), string(wrapper["links"]))
 			} else {
 				require.NoError(t, json.Unmarshal(wrapper["application_credential"], &credential))
 			}
@@ -163,16 +164,16 @@ func TestKeystoneApplicationCredentialRoutesDecodeIDsOnce(t *testing.T) {
 				require.NoError(t, json.Unmarshal(credential["id"], &id))
 				expectedName = "created%2F+name"
 				assert.JSONEq(t, `"created%2F+secret"`, string(credential["secret"]))
-				assert.NotContains(t, credential, "user_id")
 			} else {
 				assert.NotContains(t, credential, "secret")
-				assert.JSONEq(t, fmt.Sprintf("%q", userID), string(credential["user_id"]))
-				assert.JSONEq(t, "null", string(credential["system"]))
 			}
+			assert.JSONEq(t, fmt.Sprintf("%q", userID), string(credential["user_id"]))
+			assert.JSONEq(t, "null", string(credential["system"]))
 			assert.JSONEq(t, fmt.Sprintf("%q", id), string(credential["id"]))
 			assert.JSONEq(t, fmt.Sprintf("%q", expectedName), string(credential["name"]))
 			assert.JSONEq(t, fmt.Sprintf("%q", tokenProjectID(t, provider)), string(credential["project_id"]))
-			assert.JSONEq(t, fmt.Sprintf(`{"self":%q}`, instance.URL+collection+"/"+id), string(credential["links"]))
+			assert.JSONEq(t, fmt.Sprintf(`{"self":%q}`, instance.URL+identityPath+"/application_credentials/"+id),
+				string(credential["links"]))
 		})
 	}
 }

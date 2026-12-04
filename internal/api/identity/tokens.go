@@ -17,8 +17,8 @@ type tokenResponse struct {
 type tokenBody struct {
 	AuditIDs  []string         `json:"audit_ids"`
 	Methods   []string         `json:"methods"`
-	IssuedAt  time.Time        `json:"issued_at"`
-	ExpiresAt time.Time        `json:"expires_at"`
+	IssuedAt  string           `json:"issued_at"`
+	ExpiresAt string           `json:"expires_at"`
 	User      tokenUser        `json:"user"`
 	Project   *scopedResource  `json:"project,omitempty"`
 	IsDomain  *bool            `json:"is_domain,omitempty"`
@@ -86,15 +86,12 @@ func (h handler) issueToken(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, r, http.StatusNotFound, "No token in the request")
 		return
 	case errors.Is(err, appidentity.ErrSubjectTokenNotFound):
-		h.writeError(w, r, http.StatusNotFound, "Could not find token: "+grant.token.ID+".")
+		h.writeError(w, r, http.StatusNotFound, tokenValidationFailed)
 		return
 	case errors.Is(err, appidentity.ErrDelegatedToken):
 		h.writeError(w, r, http.StatusForbidden, "Using a delegated token to create another token is not allowed.")
 		return
-	case errors.Is(err, appidentity.ErrInvalidCredentials):
-		h.writeError(w, r, http.StatusUnauthorized, "Invalid authentication credentials or project scope.")
-		return
-	case errors.Is(err, appidentity.ErrNoProjectAccess):
+	case errors.Is(err, appidentity.ErrInvalidCredentials), errors.Is(err, appidentity.ErrNoProjectAccess):
 		h.writeError(w, r, http.StatusUnauthorized, "The request you have made requires authentication.")
 		return
 	case errors.Is(err, appidentity.ErrApplicationCredentialNotFound):
@@ -111,12 +108,12 @@ func (h handler) issueToken(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handler) describeToken(r *http.Request, token domainidentity.Token) tokenResponse {
-	user, project, role := token.Fixture.User, token.Fixture.Project, token.Fixture.Role
+	user, project := token.Fixture.User, token.Fixture.Project
 	response := tokenResponse{Token: tokenBody{
 		AuditIDs:  []string{token.AuditID},
 		Methods:   []string{"password"},
-		IssuedAt:  token.IssuedAt.UTC(),
-		ExpiresAt: token.ExpiresAt.UTC(),
+		IssuedAt:  tokenTime(token.IssuedAt),
+		ExpiresAt: tokenTime(token.ExpiresAt),
 		User: tokenUser{scopedResource: scopedResource{
 			namedResource: namedResource{ID: user.ID, Name: user.Name},
 			Domain:        namedResource{ID: user.Domain.ID, Name: user.Domain.Name},
@@ -129,7 +126,10 @@ func (h handler) describeToken(r *http.Request, token domainidentity.Token) toke
 			Domain:        namedResource{ID: project.Domain.ID, Name: project.Domain.Name},
 		}
 		response.Token.IsDomain = &isDomain
-		response.Token.Roles = []namedResource{{ID: role.ID, Name: role.Name}}
+		response.Token.Roles = make([]namedResource, 0, len(token.Roles))
+		for _, role := range token.Roles {
+			response.Token.Roles = append(response.Token.Roles, namedResource{ID: role.ID, Name: role.Name})
+		}
 		if !r.URL.Query().Has("nocatalog") {
 			response.Token.Catalog = h.catalog(r, project.ID)
 		}
@@ -146,4 +146,10 @@ func (h handler) describeToken(r *http.Request, token domainidentity.Token) toke
 	}
 
 	return response
+}
+
+const tokenTimeLayout = "2006-01-02T15:04:05.000000Z"
+
+func tokenTime(at time.Time) string {
+	return at.UTC().Truncate(time.Second).Format(tokenTimeLayout)
 }

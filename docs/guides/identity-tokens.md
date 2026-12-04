@@ -92,7 +92,7 @@ chains, surviving descendants, and accepted query values.
 | Missing, invalid, expired, or revoked caller token | `401`, checked before the subject. |
 | Missing `X-Subject-Token` header | `403` with `identity:validate_token` for GET, `identity:check_token` for HEAD, or `identity:revoke_token` for DELETE. |
 | Present but empty subject header | `404` with `No token in the request`. |
-| Unknown or revoked subject, or a subject outside the lifetime used by the operation | `404` with `Could not find token: {subject_id}.` |
+| Unknown or revoked subject, or a subject outside the lifetime used by the operation | `404` with `Failed to validate token`. |
 | Live subject belonging to another fixture user | `403` with the operation's policy action. |
 
 Subject validation precedes the ownership policy. A revoked subject belonging
@@ -102,9 +102,10 @@ other Identity endpoints. HEAD returns the corresponding status and headers
 with an empty body. See [Keystone subject enforcement] and
 [Keystone token-not-found error].
 
-SandStack's opaque fixture token provider uses Keystone's base
-`TokenNotFound` message for invalid subjects. Provider-specific diagnostics
-vary in deployed Keystone installations. Fixture users support their own
+SandStack uses the message Keystone's Fernet provider returns for a
+revoked or expired token. Keystone reports `Could not recognize Fernet
+token` for a string that is not a Fernet token, which SandStack's opaque
+tokens do not distinguish. Fixture users support their own
 project scope and [unscoped authentication](identity-unscoped.md), within
 [ADR 0012](../decisions/0012-runtime-fixture-identities.md).
 

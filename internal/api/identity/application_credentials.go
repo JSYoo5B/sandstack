@@ -56,7 +56,7 @@ type applicationCredentialBody struct {
 }
 
 type createdApplicationCredential struct {
-	applicationCredentialBody
+	storedApplicationCredential
 	Secret string `json:"secret"`
 }
 
@@ -67,9 +67,11 @@ type storedApplicationCredential struct {
 }
 
 type credentialRole struct {
-	ID       string  `json:"id"`
-	Name     string  `json:"name"`
-	DomainID *string `json:"domain_id"`
+	ID          string          `json:"id"`
+	Name        string          `json:"name"`
+	DomainID    *string         `json:"domain_id"`
+	Description *string         `json:"description"`
+	Options     map[string]bool `json:"options"`
 }
 
 type credentialLinks struct {
@@ -104,14 +106,19 @@ func (h handler) createApplicationCredential(w http.ResponseWriter, r *http.Requ
 
 	userID := pathParam(r, "userID")
 	credential, secret, err := h.service.CreateApplicationCredential(token, userID, request)
+	if errors.Is(err, appidentity.ErrApplicationCredentialExists) {
+		h.writeError(w, r, http.StatusConflict, "Conflict occurred attempting to store application_credential - "+
+			"Duplicate entry found with name "+request.Name+".")
+		return
+	}
 	if err != nil {
-		h.writeApplicationCredentialError(w, r, err)
+		h.writeApplicationCredentialError(w, r, "identity:create_application_credential", err)
 		return
 	}
 	writeJSON(w, r, http.StatusCreated, map[string]createdApplicationCredential{
 		"application_credential": {
-			applicationCredentialBody: h.applicationCredentialBody(r, credential),
-			Secret:                    secret,
+			storedApplicationCredential: h.storedApplicationCredential(r, credential),
+			Secret:                      secret,
 		},
 	})
 }
@@ -124,7 +131,7 @@ func (h handler) listApplicationCredentials(w http.ResponseWriter, r *http.Reque
 	userID := pathParam(r, "userID")
 	credentials, err := h.service.ListApplicationCredentials(token, userID, r.URL.Query().Get("name"))
 	if err != nil {
-		h.writeApplicationCredentialError(w, r, err)
+		h.writeApplicationCredentialError(w, r, "identity:list_application_credentials", err)
 		return
 	}
 
@@ -137,7 +144,7 @@ func (h handler) listApplicationCredentials(w http.ResponseWriter, r *http.Reque
 		Links                  applicationCredentialListLinks `json:"links"`
 	}{
 		ApplicationCredentials: bodies,
-		Links:                  applicationCredentialListLinks{Self: h.endpointURL(r, h.applicationCredentialsPath(userID))},
+		Links:                  applicationCredentialListLinks{Self: h.requestURL(r)},
 	})
 }
 
@@ -150,7 +157,7 @@ func (h handler) getApplicationCredential(w http.ResponseWriter, r *http.Request
 		token, pathParam(r, "userID"), pathParam(r, "credentialID"),
 	)
 	if err != nil {
-		h.writeApplicationCredentialError(w, r, err)
+		h.writeApplicationCredentialError(w, r, "identity:get_application_credential", err)
 		return
 	}
 	writeJSON(w, r, http.StatusOK, map[string]storedApplicationCredential{
@@ -165,7 +172,7 @@ func (h handler) deleteApplicationCredential(w http.ResponseWriter, r *http.Requ
 	}
 	err := h.service.DeleteApplicationCredential(token, pathParam(r, "userID"), pathParam(r, "credentialID"))
 	if err != nil {
-		h.writeApplicationCredentialError(w, r, err)
+		h.writeApplicationCredentialError(w, r, "identity:delete_application_credential", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -178,23 +185,34 @@ func (h handler) requireToken(w http.ResponseWriter, r *http.Request) (string, b
 		return "", false
 	}
 	if err := h.service.Validate(tokens[0]); err != nil {
-		h.writeApplicationCredentialError(w, r, err)
+		h.writeApplicationCredentialError(w, r, "", err)
 		return "", false
 	}
 	return tokens[0], true
 }
 
-func (h handler) writeApplicationCredentialError(w http.ResponseWriter, r *http.Request, err error) {
+func (h handler) writeApplicationCredentialError(w http.ResponseWriter, r *http.Request, action string, err error) {
+	var unknownRole appidentity.UnknownRoleError
 	switch {
 	case errors.Is(err, appidentity.ErrInvalidToken):
 		h.writeError(w, r, http.StatusUnauthorized, "A valid authentication token is required.")
+	case errors.Is(err, appidentity.ErrRestrictedApplicationCredential):
+		h.writeError(w, r, http.StatusForbidden, "You are not authorized to perform the requested action: "+
+			"Using method 'application_credential' is not allowed for managing additional application credentials..")
 	case errors.Is(err, appidentity.ErrForbidden):
-		h.writeError(w, r, http.StatusForbidden, "You are not authorized to perform the requested action.")
+		h.writeError(w, r, http.StatusForbidden, "You are not authorized to perform the requested action: "+action+".")
 	case errors.Is(err, appidentity.ErrApplicationCredentialNotFound):
 		h.writeError(w, r, http.StatusNotFound, "Could not find Application Credential: "+
 			pathParam(r, "credentialID")+".")
-	case errors.Is(err, appidentity.ErrRoleNotFound):
-		h.writeError(w, r, http.StatusNotFound, "Could not find role.")
+	case errors.As(err, &unknownRole):
+		h.writeError(w, r, http.StatusNotFound, "Role "+unknownRole.Name+" is not defined")
+	case errors.Is(err, appidentity.ErrUnassignedRole):
+		h.writeError(w, r, http.StatusBadRequest,
+			"Invalid application credential: Cannot create an application credential with unassigned role")
+	case errors.Is(err, appidentity.ErrExpiredApplicationCredential):
+		h.writeError(w, r, http.StatusBadRequest, "The 'expires_at' must not be before now. "+
+			"The server could not comply with the request since it is either malformed or otherwise incorrect. "+
+			"The client is assumed to be in error.")
 	case errors.Is(err, appidentity.ErrInvalidApplicationCredential):
 		h.writeError(w, r, http.StatusBadRequest, "Invalid application credential request.")
 	case errors.Is(err, appidentity.ErrApplicationCredentialExists):
@@ -210,7 +228,9 @@ func (h handler) applicationCredentialBody(
 ) applicationCredentialBody {
 	roles := make([]credentialRole, 0, len(credential.Roles))
 	for _, role := range credential.Roles {
-		roles = append(roles, credentialRole{ID: role.ID, Name: role.Name})
+		roles = append(roles, credentialRole{
+			ID: role.ID, Name: role.Name, Options: map[string]bool{"immutable": true},
+		})
 	}
 	var expiresAt *string
 	if credential.ExpiresAt != nil {
@@ -230,7 +250,7 @@ func (h handler) applicationCredentialBody(
 		Roles:        roles,
 		Unrestricted: credential.Unrestricted,
 		Links: credentialLinks{
-			Self: h.endpointURL(r, h.applicationCredentialsPath(credential.UserID)+"/"+credential.ID),
+			Self: h.endpointURL(r, identityPath+"/application_credentials/"+credential.ID),
 		},
 	}
 }

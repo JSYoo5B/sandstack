@@ -226,7 +226,7 @@ func TestGophercloudManagesUnscopedApplicationCredential(t *testing.T) {
 	require.True(t, ok)
 	memberRoles, err := scopedResult.ExtractRoles()
 	require.NoError(t, err)
-	require.Len(t, memberRoles, 1)
+	require.NotEmpty(t, memberRoles)
 	for _, role := range []applicationcredentials.Role{{ID: memberRoles[0].ID}, {Name: "member"}} {
 		_, err := applicationcredentials.Create(ctx, identity, userID, applicationcredentials.CreateOpts{
 			Name: "escalated", Roles: []applicationcredentials.Role{role},
@@ -330,8 +330,8 @@ func TestGophercloudExchangesScopedProofForUnscopedTokenAndBack(t *testing.T) {
 	assert.Equal(t, parentDetails.AuditIDs[0], rescopedDetails.AuditIDs[1])
 	roles, err := rescopedResult.ExtractRoles()
 	require.NoError(t, err)
-	require.Len(t, roles, 1)
-	assert.Equal(t, "member", roles[0].Name)
+	require.Len(t, roles, 2)
+	assert.ElementsMatch(t, []string{"member", "reader"}, []string{roles[0].Name, roles[1].Name})
 	catalog, err := rescopedResult.ExtractServiceCatalog()
 	require.NoError(t, err)
 	assert.NotEmpty(t, catalog.Entries)

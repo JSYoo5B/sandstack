@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"slices"
 
@@ -22,12 +23,27 @@ const (
 
 var (
 	ErrForbidden                       = errors.New("identity action is forbidden")
+	ErrRestrictedApplicationCredential = fmt.Errorf("%w: restricted application credential", ErrForbidden)
 	ErrApplicationCredentialNotFound   = errors.New("application credential not found")
 	ErrApplicationCredentialExists     = errors.New("application credential name already exists")
 	ErrInvalidApplicationCredential    = errors.New("invalid application credential")
 	ErrRoleNotFound                    = errors.New("role not found")
+	ErrUnassignedRole                  = fmt.Errorf("%w: unassigned role", ErrInvalidApplicationCredential)
+	ErrExpiredApplicationCredential    = fmt.Errorf("%w: expiration in the past", ErrInvalidApplicationCredential)
 	ErrApplicationCredentialGeneration = errors.New("application credential generation failed")
 )
+
+type UnknownRoleError struct {
+	Name string
+}
+
+func (e UnknownRoleError) Error() string {
+	return "role " + e.Name + " not found"
+}
+
+func (e UnknownRoleError) Is(target error) bool {
+	return target == ErrRoleNotFound
+}
 
 type ApplicationCredentialStore interface {
 	Add(credential domain.ApplicationCredential) bool
@@ -47,16 +63,19 @@ func (s *Service) CreateApplicationCredential(
 	if err != nil {
 		return domain.ApplicationCredential{}, "", err
 	}
-	if userID != session.userID || session.restricted() {
+	if userID != session.userID {
 		return domain.ApplicationCredential{}, "", ErrForbidden
 	}
+	if session.restricted() {
+		return domain.ApplicationCredential{}, "", ErrRestrictedApplicationCredential
+	}
 	owner, _ := s.accountForUserID(session.userID)
-	roles, err := credentialRoles(session.role, owner.fixture.Role, request.Roles)
+	roles, err := s.credentialRoles(session, owner.fixture.Role, request.Roles)
 	if err != nil {
 		return domain.ApplicationCredential{}, "", err
 	}
 	if request.ExpiresAt != nil && request.ExpiresAt.Before(s.now()) {
-		return domain.ApplicationCredential{}, "", ErrInvalidApplicationCredential
+		return domain.ApplicationCredential{}, "", ErrExpiredApplicationCredential
 	}
 
 	secret := request.Secret
@@ -131,7 +150,7 @@ func (s *Service) DeleteApplicationCredential(token, userID, id string) error {
 		return err
 	}
 	if session.restricted() {
-		return ErrForbidden
+		return ErrRestrictedApplicationCredential
 	}
 	if err != nil {
 		return err
@@ -156,23 +175,6 @@ func (s *Service) ownedCredential(token, userID, id string) (session, domain.App
 		return current, domain.ApplicationCredential{}, ErrApplicationCredentialNotFound
 	}
 	return current, credential, nil
-}
-
-func credentialRoles(role, knownRole domain.Role, selectors []domain.Selector) ([]domain.Role, error) {
-	for _, selector := range selectors {
-		switch {
-		case selector.ID != "" && selector.ID != role.ID:
-			return nil, ErrInvalidApplicationCredential
-		case selector.ID == "" && selector.Name != knownRole.Name:
-			return nil, ErrRoleNotFound
-		case role.ID == "":
-			return nil, ErrInvalidApplicationCredential
-		}
-	}
-	if role.ID == "" {
-		return []domain.Role{}, nil
-	}
-	return []domain.Role{role}, nil
 }
 
 func verifySecret(credential domain.ApplicationCredential, secret string) bool {

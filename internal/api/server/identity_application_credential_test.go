@@ -57,8 +57,8 @@ func TestGophercloudAuthenticatesWithApplicationCredentials(t *testing.T) {
 	assert.Equal(t, "CI deploy job", created.Description)
 	assert.False(t, created.Unrestricted)
 	assert.Equal(t, expiresAt, created.ExpiresAt)
-	require.Len(t, created.Roles, 1)
-	assert.Equal(t, "member", created.Roles[0].Name)
+	require.Len(t, created.Roles, 2)
+	assert.ElementsMatch(t, []string{"member", "reader"}, []string{created.Roles[0].Name, created.Roles[1].Name})
 	assert.NotEmpty(t, created.ProjectID)
 	assert.Equal(t, "provided-secret", rotated.Secret)
 	assert.True(t, rotated.Unrestricted)
@@ -117,7 +117,7 @@ func TestGophercloudAuthenticatesWithApplicationCredentials(t *testing.T) {
 	assert.Equal(t, projectName, project.Name)
 	token, err := byName.ExtractToken()
 	require.NoError(t, err)
-	assert.Equal(t, expiresAt, token.ExpiresAt)
+	assert.Equal(t, expiresAt.Truncate(time.Second), token.ExpiresAt)
 	catalog, err := byName.ExtractServiceCatalog()
 	require.NoError(t, err)
 	assert.Len(t, catalog.Entries, 5)
@@ -246,6 +246,7 @@ func TestApplicationCredentialWire(t *testing.T) {
 	created := decode(body)
 	assert.ElementsMatch(t, []string{
 		"id", "name", "description", "expires_at", "project_id", "roles", "unrestricted", "links", "secret",
+		"user_id", "system",
 	}, keys(created))
 	var id, secret string
 	require.NoError(t, json.Unmarshal(created["id"], &id))
@@ -257,11 +258,17 @@ func TestApplicationCredentialWire(t *testing.T) {
 	assert.JSONEq(t, `false`, string(created["unrestricted"]))
 	var roles []map[string]any
 	require.NoError(t, json.Unmarshal(created["roles"], &roles))
-	require.Len(t, roles, 1)
-	assert.Equal(t, "member", roles[0]["name"])
-	assert.Contains(t, roles[0], "domain_id")
-	assert.Nil(t, roles[0]["domain_id"])
-	assert.JSONEq(t, fmt.Sprintf(`{"self":%q}`, instance.URL+collection+"/"+id), string(created["links"]))
+	require.Len(t, roles, 2)
+	assert.ElementsMatch(t, []any{"member", "reader"}, []any{roles[0]["name"], roles[1]["name"]})
+	for _, role := range roles {
+		assert.Contains(t, role, "domain_id")
+		assert.Nil(t, role["domain_id"])
+		assert.Contains(t, role, "description")
+		assert.Nil(t, role["description"])
+		assert.Equal(t, map[string]any{"immutable": true}, role["options"])
+	}
+	assert.JSONEq(t, fmt.Sprintf(`{"self":%q}`, instance.URL+identityPath+"/application_credentials/"+id),
+		string(created["links"]))
 
 	status, _, body = request(t, instance, http.MethodGet, collection+"/"+id, "", auth)
 
@@ -279,7 +286,7 @@ func TestApplicationCredentialWire(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, status, "%s", body)
 	assert.JSONEq(t, fmt.Sprintf(`{"application_credentials":[],"links":{"self":%q,"previous":null,"next":null}}`,
-		instance.URL+collection), string(body))
+		instance.URL+collection+"?name=missing"), string(body))
 
 	// Request bodies follow the Keystone create schema and the unsupported
 	// fields documented in the guide are rejected.
@@ -339,8 +346,7 @@ func TestApplicationCredentialWire(t *testing.T) {
 	require.NoError(t, json.Unmarshal(body, &issued))
 	assert.Equal(t, []string{"application_credential"}, issued.Token.Methods)
 	assertResource(t, issued.Token.Project, projectName)
-	require.Len(t, issued.Token.Roles, 1)
-	assert.Equal(t, "member", issued.Token.Roles[0].Name)
+	assert.ElementsMatch(t, []string{"member", "reader"}, roleNames(issued.Token.Roles))
 	assertCatalog(t, issued.Token.Catalog, instance.URL, issued.Token.Project.ID)
 	assert.Equal(t, map[string]any{"id": id, "name": "monitoring", "restricted": true},
 		issued.Token.ApplicationCredential)

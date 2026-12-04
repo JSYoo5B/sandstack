@@ -211,8 +211,7 @@ func TestAdditionalFixtureTokenWire(t *testing.T) {
 	assert.Len(t, issued.Project.ID, 32)
 	assert.NotEqual(t, primary.Token.User.ID, issued.User.ID)
 	assert.NotEqual(t, primary.Token.Project.ID, issued.Project.ID)
-	require.Len(t, issued.Roles, 1)
-	assert.Equal(t, "member", issued.Roles[0].Name)
+	assert.ElementsMatch(t, []string{"member", "reader"}, roleNames(issued.Roles))
 	assertCatalog(t, issued.Catalog, publicOrigin, issued.Project.ID)
 
 	// https://docs.openstack.org/api-ref/identity/v3/?expanded=get-service-catalog-detail

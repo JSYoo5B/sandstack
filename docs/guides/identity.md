@@ -10,15 +10,18 @@ invalidates the issued tokens.
 Start the server with the fixture variables shown in the
 [README](../../README.md#run-the-sandbox). The server provides one
 user and one project in the `Default` domain (`default`), with one member
-role. Use disposable credentials and a separate admin token. Tokens expire
-after one hour and live in memory for that server instance.
+role. As after `keystone-manage bootstrap`, `member` implies `reader`, so
+project-scoped tokens list both roles. Use disposable credentials and a
+separate admin token. Tokens expire after one hour and live in memory for
+that server instance.
 
 ## Additional fixtures
 
 Scenarios that cross a project boundary create more fixtures while the
 server runs, with the administrator token. Each fixture is one user with the
-`member` role on its own project in the `Default` domain. Fixtures have no
-other domains, roles, role assignments, or project hierarchy. The decision is
+`member` role on its own project in the `Default` domain, and so the
+implied `reader` role. Fixtures have no other domains, roles, role
+assignments, or project hierarchy. The decision is
 recorded in [ADR 0012](../decisions/0012-runtime-fixture-identities.md).
 
 ### Manage fixtures at runtime
@@ -84,6 +87,15 @@ without a role on the project. See the [Keystone project scope check], the
 credentials and unknown projects keep the `401` described below.
 
 The token's user, project, and roles name the authenticated fixture. The
+roles are `member` and the `reader` role it implies, following the
+[Keystone bootstrap implications] and the [Keystone effective roles]. Token
+`issued_at` and `expires_at` are truncated to the second and written with
+six zero fraction digits, such as `2026-12-04T03:47:11.000000Z`, as the
+[Keystone token time format] does. Every Identity response carries
+`Vary: X-Auth-Token`, as the [Keystone Vary hook] adds, and an
+`X-Openstack-Request-Id` of `req-` followed by a UUID4, which the request
+ID middleware in Keystone's pipeline adds. The
+[request journal](requests.md) records it as `request_id`. The
 Compute and Block Storage catalog endpoints end with the token's project ID,
 as Keystone substitutes `$(project_id)s` in endpoint URLs. See the
 [Keystone catalog substitution].
@@ -364,6 +376,34 @@ discovery retains its recorded source pin.
 
 ## Verification
 
+### Reference run
+
+The `identity-token-catalog`, `identity-application-credentials`,
+`identity-ec2-credentials`, and `identity-errors` scenarios in the
+[conformance harness](../contributing/conformance.md) were run against
+DevStack `42fbe375` with Keystone `f6ee80e1` (Fernet tokens, uWSGI under
+`/identity`) on 2026-12-04, using the `demo` and `alt_demo` member
+identities. They cover password and application credential token issuance,
+the catalog, token inspection, validation, and revocation, user, project,
+and membership reads, application and EC2 credential lifecycles, and the
+`401`, `403`, `404`, and `409` refusals. After the fixes recorded here no
+unallowed difference remained. The allowed differences are DevStack's
+extra catalog entries (Placement, `nova_legacy`), its extra `anotherrole`
+role and `invisible_to_admin` project for `demo`, and the `email` it sets
+on the `demo` user. Observations used for the expectations:
+
+- Every response, including `401` and `404` errors and `HEAD`, has
+  `Vary: X-Auth-Token` and one `x-openstack-request-id: req-<uuid>`.
+- `issued_at` and `expires_at` end in `.000000Z`. An application
+  credential token's `expires_at` is the credential expiry truncated to the
+  second.
+- A `member` token lists `member` and `reader`. A credential created with
+  `member` lists both roles, one created with `reader` lists only `reader`,
+  and its token lists only `reader`.
+- A wrong password and a foreign project scope return `401` with
+  `The request you have made requires authentication.` A revoked subject
+  token returns `404` with `Failed to validate token`.
+
 Encoded discovery-path tests compare SDK user-project lists and project
 and domain detail for both fixtures with their canonical reads. Raw
 GET/HEAD checks cover authentication, project scope, single decoding,
@@ -411,3 +451,7 @@ pinned to commit `ffeba71ada0492f95c0e370b65d324005130000b`, the latest
 [Keystone error rendering]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/server/flask/application.py#L150-L172
 [Keystone catalog substitution]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/catalog/backends/sql.py#L276-L325
 [Gophercloud's request handling]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/provider_client.go
+[Keystone bootstrap implications]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/cmd/bootstrap.py#L182-L199
+[Keystone effective roles]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/assignment/core.py#L701-L750
+[Keystone token time format]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/utils.py#L317-L358
+[Keystone Vary hook]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/application.py#L106-L110

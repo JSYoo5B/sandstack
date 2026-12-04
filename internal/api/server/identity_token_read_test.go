@@ -188,7 +188,7 @@ func TestKeystoneTokenIntrospectionErrors(t *testing.T) {
 			},
 			{
 				name: "unknown subject", headers: map[string]string{"X-Auth-Token": caller.Token(), "X-Subject-Token": "unknown-subject"},
-				status: http.StatusNotFound, message: "Could not find token: unknown-subject.",
+				status: http.StatusNotFound, message: "Failed to validate token",
 			},
 			{
 				name: "foreign subject", headers: map[string]string{"X-Auth-Token": caller.Token(), "X-Subject-Token": foreign.Token()},
@@ -197,7 +197,7 @@ func TestKeystoneTokenIntrospectionErrors(t *testing.T) {
 			},
 			{
 				name: "revoked foreign subject", headers: map[string]string{"X-Auth-Token": caller.Token(), "X-Subject-Token": revokedForeign.Token()},
-				status: http.StatusNotFound, message: "Could not find token: " + revokedForeign.Token() + ".",
+				status: http.StatusNotFound, message: "Failed to validate token",
 			},
 		} {
 			t.Run(method+" "+tc.name, func(t *testing.T) {
