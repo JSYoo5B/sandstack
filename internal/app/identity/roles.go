@@ -12,94 +12,16 @@ type ProjectUserGrant struct {
 	RoleID    string
 }
 
-func (g ProjectUserGrant) assignment() domain.Assignment {
-	return domain.Assignment{
-		RoleID: g.RoleID, ActorKind: domain.ActorUser, ActorID: g.UserID,
-		TargetKind: domain.TargetProject, TargetID: g.ProjectID,
-	}
-}
-
-func (g ProjectUserGrant) pathParams() map[string]string {
-	return map[string]string{"project_id": g.ProjectID, "user_id": g.UserID, "role_id": g.RoleID}
+func (g ProjectUserGrant) grant() Grant {
+	return Grant{ProjectID: g.ProjectID, UserID: g.UserID, RoleID: g.RoleID}
 }
 
 func (s *Service) CreateProjectUserGrant(token string, grant ProjectUserGrant) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	current, err := s.session(token)
-	if err != nil {
-		return err
-	}
-	target, role, project, err := s.grantTarget(grant, false)
-	if err != nil {
-		return err
-	}
-	if err := s.enforce(current, PolicyRequest{
-		Action: "identity:create_grant", PathParams: grant.pathParams(), Target: target,
-	}); err != nil {
-		return err
-	}
-	if role.DomainID != "" && project.DomainID != role.DomainID {
-		return RefusedError{Message: "Project " + grant.ProjectID + " must be in the same domain as the role " +
-			grant.RoleID + " being assigned."}
-	}
-	s.resources.AddAssignment(grant.assignment())
-	return nil
+	return s.CreateGrant(token, grant.grant())
 }
 
 func (s *Service) DeleteProjectUserGrant(token string, grant ProjectUserGrant) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	current, err := s.session(token)
-	if err != nil {
-		return err
-	}
-	target, _, _, err := s.grantTarget(grant, true)
-	if err != nil {
-		return err
-	}
-	if err := s.enforce(current, PolicyRequest{
-		Action: "identity:revoke_grant", PathParams: grant.pathParams(), Target: target,
-	}); err != nil {
-		return err
-	}
-	if !s.resources.RemoveAssignment(grant.assignment()) {
-		return NotFoundError{
-			Kind: "role assignment with role",
-			ID: grant.RoleID + ", user or group: " + grant.UserID + ", project, domain, or system: " +
-				grant.ProjectID,
-		}
-	}
-	for _, credential := range s.credentials.List(grant.UserID, "") {
-		if credential.ProjectID == grant.ProjectID {
-			s.credentials.Remove(credential.ID)
-		}
-	}
-	return nil
-}
-
-func (s *Service) grantTarget(
-	grant ProjectUserGrant, allowMissingUser bool,
-) (map[string]any, domain.RoleRecord, domain.ProjectRecord, error) {
-	target := map[string]any{}
-	role, found := s.resources.GetRole(grant.RoleID)
-	if !found {
-		return nil, domain.RoleRecord{}, domain.ProjectRecord{}, NotFoundError{Kind: "role", ID: grant.RoleID}
-	}
-	target["role"] = RoleTarget(role)
-	if user, found := s.resources.GetUser(grant.UserID); found {
-		target["user"] = UserTarget(user)
-	} else if !allowMissingUser {
-		return nil, domain.RoleRecord{}, domain.ProjectRecord{}, NotFoundError{Kind: "user", ID: grant.UserID}
-	}
-	project, found := s.resources.GetProject(grant.ProjectID)
-	if !found {
-		return nil, domain.RoleRecord{}, domain.ProjectRecord{}, NotFoundError{Kind: "project", ID: grant.ProjectID}
-	}
-	target["project"] = ProjectTarget(project)
-	return target, role, project, nil
+	return s.RevokeGrant(token, grant.grant())
 }
 
 // credentialRoles runs with the service mutex held.

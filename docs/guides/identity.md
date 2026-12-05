@@ -109,8 +109,9 @@ grants](#projects-users-and-grants) for the validation and errors.
 Removing the grant, the user, or the project revokes the tokens that depend
 on it. Deleting a user also deletes its application credentials and
 [EC2 credentials](identity-ec2-credentials.md). Deleting a project deletes
-the EC2 credentials bound to it, and removing a grant deletes the user's
-application credentials for that project. Resources the project created
+the EC2 credentials bound to it. Removing a grant keeps the user's
+application credentials, which authenticate again once the role is granted
+back. Resources the project created
 stay in their services without an owner that can sign in: no token can scope
 to the deleted project, and a project created later with the same name has a
 different ID and does not see them. The [sandbox reset](reset.md) discards
@@ -190,13 +191,13 @@ the server is running.
 | `/identity/v3/users/{user_id}/application_credentials` | Creates, lists, reads, and deletes the token user's application credentials. See [Application credentials](identity-application-credentials.md). |
 | `/identity/v3/users/{user_id}/credentials/OS-EC2` | Creates, lists, reads, and deletes the token user's EC2 credentials. See [EC2 credentials](identity-ec2-credentials.md). |
 | `/identity/v3/credentials` | Lists, reads, and deletes the token user's EC2 credentials as Identity credentials. See [Credentials](#credentials). |
-| `GET /identity/v3/auth/system` | Lists the system scopes the token's user holds, which is none. See [Member reads](#member-reads). |
+| `GET /identity/v3/auth/system` | Lists the system scope when the token's user holds a direct system grant. See [Member reads](#member-reads) and [Grants](identity-grants.md#system-grants). |
 | `GET /identity/v3/regions` | Lists `RegionOne`, the region of every catalog endpoint, and reads it by ID. See [Member reads](#member-reads). |
 | `GET /identity/v3/users/{user_id}/groups` | Lists a user's groups with the `name` filter under Keystone's policy. See [Groups](identity-groups.md#list-a-users-groups). |
 | `GET /identity/v3/projects/{project_id}/tags` | Lists the token project's tags, which is none. See [Member reads](#member-reads). |
 | `POST /identity/v3/projects`, `DELETE /identity/v3/projects/{project_id}` | Create and delete projects under Keystone's policy. See [Projects, users, and grants](#projects-users-and-grants). |
 | `/identity/v3/users` | Lists, creates, reads, updates, and deletes users, revokes a user's tokens, and changes stored users' passwords under Keystone's policy. See [Users](identity-users.md). |
-| `PUT`, `DELETE /identity/v3/projects/{project_id}/users/{user_id}/roles/{role_id}` | Grant and revoke a user's role on a project under Keystone's policy. See [Projects, users, and grants](#projects-users-and-grants). |
+| `/identity/v3/{projects,domains}/{id}/{users,groups}/{id}/roles`, `/identity/v3/OS-INHERIT/...`, `/identity/v3/system/{users,groups}/{id}/roles` | Lists, checks, grants, and revokes project, domain, inherited, and system role grants for users and groups under Keystone's policy, including grants delegated by domain managers. See [Grants](identity-grants.md). |
 | `/identity/v3/groups` | Creates, lists, reads, updates, and deletes groups, and adds, checks, lists, and removes members under Keystone's policy. See [Groups](identity-groups.md). |
 | `/identity/v3/roles`, `/identity/v3/role_inferences` | Creates, lists, reads, updates, and deletes global and domain-specific roles, and creates, checks, lists, and deletes implied roles under Keystone's policy. See [Roles and implied roles](identity-roles.md). |
 | Administrative reads | Enforce Keystone's policy: `403` for members, `501` for allowed callers. See [Administrative operations](#administrative-operations). |
@@ -454,7 +455,9 @@ Keystone's default policy lets a project member read these resources about
 itself. They accept `HEAD`, and missing, expired, and invalidated tokens
 receive `401`.
 
-- `GET /identity/v3/auth/system` returns `{"system": [], "links": {"self": ...}}`.
+- `GET /identity/v3/auth/system` returns `{"system": [], "links": {"self": ...}}`
+  for a user without a direct system grant. See
+  [Grants](identity-grants.md#system-grants).
 - `GET /identity/v3/regions` returns `RegionOne` with an empty description,
   `parent_region_id: null`, and a self link, inside the collection links
   used by project discovery. `GET /identity/v3/regions/RegionOne` returns it
@@ -513,13 +516,8 @@ passes the policy. A member receives `403` with the action in the
   [User reads](identity-users.md). A name already used in the domain returns
   `409`, and an unknown domain returns `404`.
 - `PUT /identity/v3/projects/{project_id}/users/{user_id}/roles/{role_id}`
-  returns `204`. Keystone looks up the role, the user, and the project
-  before the policy check, so an unknown one returns `404` with
-  `Could not find role: {role_id}.` or the user or project equivalent.
-- `DELETE` on the same path returns `204`, or `404` with
-  `Could not find role assignment with role: {role_id}, user or group:
-  {user_id}, project, domain, or system: {project_id}.` when the grant does
-  not exist.
+  returns `204`. [Grants](identity-grants.md) describes this route and the
+  other grant routes, their lookup order, and their errors.
 - `DELETE /identity/v3/projects/{project_id}` and
   `DELETE /identity/v3/users/{user_id}` return `204`. A project with
   children returns `403`.

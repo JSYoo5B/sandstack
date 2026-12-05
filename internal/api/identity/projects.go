@@ -111,30 +111,6 @@ func (h handler) listProjectTags(w http.ResponseWriter, r *http.Request) {
 	}{Links: projectLinks{Self: h.endpointURL(r, identityPath)}, Tags: tags})
 }
 
-func (h handler) createProjectUserGrant(w http.ResponseWriter, r *http.Request) {
-	if err := h.service.CreateProjectUserGrant(authToken(r), projectUserGrant(r)); err != nil {
-		h.writeServiceError(w, r, err, "identity:create_grant", "Unable to create the grant.")
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
-
-func (h handler) deleteProjectUserGrant(w http.ResponseWriter, r *http.Request) {
-	if err := h.service.DeleteProjectUserGrant(authToken(r), projectUserGrant(r)); err != nil {
-		h.writeServiceError(w, r, err, "identity:revoke_grant", "Unable to revoke the grant.")
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
-
-func projectUserGrant(r *http.Request) appidentity.ProjectUserGrant {
-	return appidentity.ProjectUserGrant{
-		ProjectID: pathParam(r, "projectID"),
-		UserID:    pathParam(r, "userID"),
-		RoleID:    pathParam(r, "roleID"),
-	}
-}
-
 func (h handler) projectBody(r *http.Request, project domainidentity.ProjectRecord) map[string]any {
 	body := appidentity.ProjectTarget(project)
 	body["links"] = projectLinks{Self: h.endpointURL(r, identityPath+"/projects/"+project.ID)}

@@ -48,6 +48,7 @@ func Register(
 		registerCredentials,
 		registerRegions,
 		registerRoles,
+		registerGrants,
 		registerPlaceholders,
 	} {
 		register(router, h)
@@ -77,9 +78,6 @@ func registerProjects(router chi.Router, h handler) {
 	getAndHead(router, projectPath, h.getProject)
 	router.Delete(projectPath, h.deleteProject)
 	getAndHead(router, projectPath+"/tags", h.listProjectTags)
-	grantPath := projectPath + "/users/{userID}/roles/{roleID}"
-	router.Put(grantPath, h.createProjectUserGrant)
-	router.Delete(grantPath, h.deleteProjectUserGrant)
 }
 
 func registerUsers(router chi.Router, h handler) {
