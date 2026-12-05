@@ -55,6 +55,12 @@ type catalog struct {
 	regions   records[domain.Region]
 	services  records[domain.Service]
 	endpoints records[domain.Endpoint]
+
+	endpointGroups        records[domain.EndpointGroup]
+	projectEndpoints      []domain.ProjectEndpoint
+	projectEndpointGroups []domain.ProjectEndpointGroup
+	policies              records[domain.Policy]
+	policyAssociations    []domain.PolicyAssociation
 }
 
 func newCatalog() catalog {
@@ -62,6 +68,10 @@ func newCatalog() catalog {
 		regions:   records[domain.Region]{id: func(r domain.Region) string { return r.ID }, clone: domain.Region.Clone},
 		services:  records[domain.Service]{id: func(s domain.Service) string { return s.ID }, clone: domain.Service.Clone},
 		endpoints: records[domain.Endpoint]{id: func(e domain.Endpoint) string { return e.ID }, clone: domain.Endpoint.Clone},
+		endpointGroups: records[domain.EndpointGroup]{
+			id: func(g domain.EndpointGroup) string { return g.ID }, clone: domain.EndpointGroup.Clone,
+		},
+		policies: records[domain.Policy]{id: func(p domain.Policy) string { return p.ID }, clone: domain.Policy.Clone},
 	}
 }
 

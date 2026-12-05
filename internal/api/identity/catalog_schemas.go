@@ -107,4 +107,49 @@ var (
 			{name: "service_id", schema: schema{types: []string{"string"}}},
 		},
 	}
+
+	endpointGroupNameSchema = schema{types: []string{"string"}, minLength: 1, maxLength: 255, pattern: `[\S]+`}
+
+	endpointGroupProperties = []property{
+		{name: "description", schema: schema{types: []string{"string", "null"}}},
+		{name: "filters", schema: schema{
+			types: []string{"object"},
+			properties: []property{
+				{name: "interface", schema: interfaceSchema},
+				{name: "service_id", schema: schema{types: []string{"string"}}},
+				{name: "region_id", schema: schema{types: []string{"string", "null"}}},
+				{name: "enabled", schema: strictBooleanSchema},
+			},
+		}},
+		{name: "name", schema: endpointGroupNameSchema},
+	}
+
+	endpointGroupCreateSchema = schema{
+		types: []string{"object"},
+		properties: []property{{name: "endpoint_group", schema: schema{
+			types:                []string{"object"},
+			properties:           endpointGroupProperties,
+			required:             []string{"name", "filters"},
+			additionalProperties: &closed,
+		}}},
+		additionalProperties: &closed,
+	}
+
+	endpointGroupUpdateSchema = schema{
+		types: []string{"object"},
+		properties: []property{{name: "endpoint_group", schema: schema{
+			types:                []string{"object"},
+			properties:           endpointGroupProperties,
+			minProperties:        1,
+			additionalProperties: &closed,
+		}}},
+		required:             []string{"endpoint_group"},
+		additionalProperties: &closed,
+	}
+
+	endpointGroupListQuerySchema = schema{
+		types:                []string{"object"},
+		properties:           []property{{name: "name", schema: endpointGroupNameSchema}},
+		additionalProperties: &closed,
+	}
 )

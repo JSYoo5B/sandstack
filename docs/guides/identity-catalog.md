@@ -124,8 +124,9 @@ A token or catalog read lists each enabled service with `id`, `type`,
 project, so endpoints that need one are left out while their service stays
 listed. An endpoint whose URL cannot be substituted, such as one updated to
 `$(compute_host)s`, is left out. Keystone logs these cases and builds the
-rest of the catalog. See the [Keystone catalog builder] and the [Keystone
-URL formatter].
+rest of the catalog. A project with associated endpoints receives only
+those; see [Endpoint filtering](identity-endpoint-filter.md). See the
+[Keystone catalog builder] and the [Keystone URL formatter].
 
 ## Not implemented
 

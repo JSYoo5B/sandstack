@@ -76,5 +76,7 @@ type ResourceRepository interface {
 	RoleRepository
 	AssignmentRepository
 	CatalogRepository
+	EndpointFilterRepository
+	PolicyRepository
 	Clear()
 }

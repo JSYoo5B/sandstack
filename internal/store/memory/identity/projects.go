@@ -205,6 +205,7 @@ func (r *Resources) subtreeIndexes(id string) []int {
 
 func (r *Resources) deleteProject(id string) {
 	r.projects = slices.DeleteFunc(r.projects, func(p domain.ProjectRecord) bool { return p.ID == id })
+	r.catalog.forgetProject(id)
 	r.assignments = slices.DeleteFunc(r.assignments, func(a domain.Assignment) bool {
 		return a.TargetKind == domain.TargetProject && a.TargetID == id
 	})

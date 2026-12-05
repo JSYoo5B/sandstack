@@ -87,21 +87,6 @@ func TestKeystoneAdminRequestBodyErrors(t *testing.T) {
 	}
 }
 
-func TestKeystoneAdminPlaceholdersAreAllowedButNotImplemented(t *testing.T) {
-	instance := startServer(t, "")
-	admin := issueAdminToken(t, instance, "").ID
-
-	for _, path := range []string{"/policies"} {
-		t.Run(path, func(t *testing.T) {
-			status, data := keystoneRequest(t, instance, admin, http.MethodGet, path, "")
-
-			assert.Equal(t, http.StatusNotImplemented, status, "%s", data)
-			assert.JSONEq(t, `{"error":{"code":501,"title":"Not Implemented",`+
-				`"message":"The action you have requested has not been implemented."}}`, string(data))
-		})
-	}
-}
-
 func TestKeystoneAdminGrantTargetsAreLookedUpBeforePolicy(t *testing.T) {
 	instance := startServer(t, "")
 	admin := issueAdminToken(t, instance, "").ID

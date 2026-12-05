@@ -52,7 +52,8 @@ func Register(
 		registerRoles,
 		registerGrants,
 		registerRoleAssignments,
-		registerPlaceholders,
+		registerEndpointFilter,
+		registerPolicies,
 	} {
 		register(router, h)
 	}
@@ -139,9 +140,8 @@ type errorDetail struct {
 }
 
 const (
-	unauthorizedMessage   = "The request you have made requires authentication."
-	notImplementedMessage = "The action you have requested has not been implemented."
-	unexpectedMessage     = "An unexpected error prevented the server from fulfilling your request."
+	unauthorizedMessage = "The request you have made requires authentication."
+	unexpectedMessage   = "An unexpected error prevented the server from fulfilling your request."
 )
 
 func (h handler) writeError(w http.ResponseWriter, r *http.Request, status int, message string) {
@@ -165,6 +165,7 @@ func (h handler) writeServiceError(w http.ResponseWriter, r *http.Request, err e
 	var forbidden appidentity.ForbiddenActionError
 	var refused appidentity.RefusedError
 	var notFound appidentity.NotFoundError
+	var missing appidentity.MissingError
 	var invalid appidentity.ValidationError
 	var conflict appidentity.ConflictError
 	switch {
@@ -179,12 +180,12 @@ func (h handler) writeServiceError(w http.ResponseWriter, r *http.Request, err e
 			"You are not authorized to perform the requested action: "+action+".")
 	case errors.As(err, &notFound):
 		h.writeError(w, r, http.StatusNotFound, notFound.Error())
+	case errors.As(err, &missing):
+		h.writeError(w, r, http.StatusNotFound, missing.Error())
 	case errors.As(err, &invalid):
 		h.writeError(w, r, http.StatusBadRequest, invalid.Error())
 	case errors.As(err, &conflict):
 		h.writeError(w, r, http.StatusConflict, conflict.Error())
-	case errors.Is(err, appidentity.ErrNotImplemented):
-		h.writeError(w, r, http.StatusNotImplemented, notImplementedMessage)
 	case errors.Is(err, appidentity.ErrUnexpected):
 		h.writeError(w, r, http.StatusInternalServerError, unexpectedMessage)
 	default:

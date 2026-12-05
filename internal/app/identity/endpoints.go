@@ -114,6 +114,7 @@ func (s *Service) DeleteEndpoint(token, endpointID string) error {
 	if !s.resources.DeleteEndpoint(endpointID) {
 		return NotFoundError{Kind: "endpoint", ID: endpointID}
 	}
+	s.resources.RemoveEndpointProjects(endpointID)
 	return nil
 }
 

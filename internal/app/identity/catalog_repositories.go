@@ -21,3 +21,32 @@ type CatalogRepository interface {
 	UpdateEndpoint(record domain.Endpoint) bool
 	DeleteEndpoint(id string) bool
 }
+
+type EndpointFilterRepository interface {
+	AddProjectEndpoint(association domain.ProjectEndpoint) bool
+	RemoveProjectEndpoint(association domain.ProjectEndpoint) bool
+	RemoveEndpointProjects(endpointID string)
+	ListProjectEndpoints() []domain.ProjectEndpoint
+
+	CreateEndpointGroup(record domain.EndpointGroup) bool
+	GetEndpointGroup(id string) (domain.EndpointGroup, bool)
+	ListEndpointGroups() []domain.EndpointGroup
+	UpdateEndpointGroup(record domain.EndpointGroup) bool
+	DeleteEndpointGroup(id string) bool
+
+	AddProjectEndpointGroup(association domain.ProjectEndpointGroup) bool
+	RemoveProjectEndpointGroup(association domain.ProjectEndpointGroup) bool
+	ListProjectEndpointGroups() []domain.ProjectEndpointGroup
+}
+
+type PolicyRepository interface {
+	CreatePolicy(record domain.Policy) bool
+	GetPolicy(id string) (domain.Policy, bool)
+	ListPolicies() []domain.Policy
+	UpdatePolicy(record domain.Policy) bool
+	DeletePolicy(id string) bool
+
+	SetPolicyAssociation(association domain.PolicyAssociation)
+	RemovePolicyAssociation(association domain.PolicyAssociation)
+	ListPolicyAssociations() []domain.PolicyAssociation
+}

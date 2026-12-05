@@ -78,10 +78,6 @@ func (s *Service) catalogFor(userID, projectID string) []domain.CatalogService {
 	return s.filterCatalog(catalog, projectID)
 }
 
-func (s *Service) filterCatalog(catalog []domain.CatalogService, projectID string) []domain.CatalogService {
-	return catalog
-}
-
 func (s *Service) bootstrapCatalog() error {
 	if !s.resources.CreateRegion(domain.Region{ID: BootstrapRegionID, Extra: domain.Attributes{}}) {
 		return fmt.Errorf("%w: region %s", ErrBootstrap, BootstrapRegionID)

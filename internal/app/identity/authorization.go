@@ -1,14 +1,11 @@
 package identity
 
 import (
-	"errors"
 	"maps"
 
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
-
-var ErrNotImplemented = errors.New("identity action is not implemented")
 
 type ForbiddenActionError struct {
 	Action string
@@ -29,24 +26,6 @@ type PolicyRequest struct {
 	Body         map[string]any
 	Filters      map[string]string
 	DomainTarget bool
-}
-
-func (s *Service) Authorize(token string, request PolicyRequest) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	current, err := s.session(token)
-	if err != nil {
-		return err
-	}
-	return s.enforce(current, request)
-}
-
-func (s *Service) AuthorizePlaceholder(token string, request PolicyRequest) error {
-	if err := s.Authorize(token, request); err != nil {
-		return err
-	}
-	return ErrNotImplemented
 }
 
 func (s *Service) enforce(current session, request PolicyRequest) error {

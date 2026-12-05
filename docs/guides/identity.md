@@ -202,7 +202,8 @@ the server is running.
 | `/identity/v3/groups` | Creates, lists, reads, updates, and deletes groups, and adds, checks, lists, and removes members under Keystone's policy. See [Groups](identity-groups.md). |
 | `/identity/v3/roles`, `/identity/v3/role_inferences` | Creates, lists, reads, updates, and deletes global and domain-specific roles, and creates, checks, lists, and deletes implied roles under Keystone's policy. See [Roles and implied roles](identity-roles.md). |
 | `GET /identity/v3/role_assignments` | Lists direct or effective role assignments with Keystone's filters, names, and subtree listing under Keystone's policy. See [Role assignments](identity-role-assignments.md). |
-| Administrative reads | Enforce Keystone's policy: `403` for members, `501` for allowed callers. See [Administrative operations](#administrative-operations). |
+| `/identity/v3/OS-EP-FILTER` | Associates endpoints and endpoint groups with projects, manages endpoint groups, and limits an associated project's token catalog to its endpoints under Keystone's policy. See [Endpoint filtering](identity-endpoint-filter.md). |
+| `/identity/v3/policies`, `OS-ENDPOINT-POLICY` | Creates, lists, reads, updates, and deletes stored policy blobs, associates them with endpoints, services, and service regions, and resolves an endpoint's policy under Keystone's policy. See [Policies](identity-policies.md). |
 | `POST /_sandstack/identity/invalidate-tokens` | Requires `X-SandStack-Admin-Token`. Invalidates all tokens issued by that server, for every fixture, and returns `204`. Application credentials remain. Fresh authentication issues a usable token. |
 | `POST /_sandstack/identity/admin-token` | Requires `X-SandStack-Admin-Token`. Issues a token for the bootstrap `admin` user. See [Administrator tokens](#administrator-tokens). |
 | `POST /_sandstack/identity/invalidate-token` | Requires `X-SandStack-Admin-Token` and one nonempty `X-Subject-Token` header. Invalidates the selected token and returns `204`, including when the token is already absent. |
@@ -530,16 +531,6 @@ not an object, or not sent as `application/json` returns `400` with
 Keystone's message, and a schema violation returns `400` with the message
 `Invalid input for field/attribute {field}. Value: {value}. {reason}`.
 
-## Administrative operations
-
-Listing policies follows Keystone's default policy, which reserves it for
-administrators and readers with system scope. A fixture token receives
-`403` with the action in the [Keystone ForbiddenAction message], such as
-`You are not authorized to perform the requested action: identity:list_policies.`.
-A caller the policy allows, such as the bootstrap `admin`, receives `501`
-with `The action you have requested has not been implemented.`. Without a valid token these
-requests return `401`. Other administrative operations are not routed.
-
 [Keystone security errors]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/exception.py#L254-L317
 
 ## Verification
@@ -621,11 +612,10 @@ Raw HTTP tests check the administrator token control's `201`, `400`, and
 password setting, the removed fixture control, and that reset discards
 created identities and reruns the bootstrap. Raw HTTP tests also check the
 JSON body and schema errors of project and user creation, the `409` for a
-duplicate project, the `404` lookups before the grant policy, and the `501`
-of administrative operations for an administrator. Application tests check
-the bootstrap resources and admin scopes, the policy refusals for members,
-duplicate and unknown-domain errors, and token invalidation when a grant or
-user is removed. These checks follow the Keystone source at
+duplicate project, and the `404` lookups before the grant policy.
+Application tests check the bootstrap resources and admin scopes, the
+policy refusals for members, duplicate and unknown-domain errors, and token
+invalidation when a grant or user is removed. These checks follow the Keystone source at
 `f6ee80e153b7309b04bca598846431fe9c4a7249`; no reference OpenStack
 deployment was run for project, user, and grant management or for the
 bootstrap admin. Each fixture lists only its own project
