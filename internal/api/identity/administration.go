@@ -3,7 +3,6 @@ package identity
 import (
 	"errors"
 	"net/http"
-	"slices"
 
 	"github.com/go-chi/chi/v5"
 
@@ -19,10 +18,6 @@ type placeholder struct {
 }
 
 var placeholders = []placeholder{
-	{method: http.MethodGet, path: "/services", action: "identity:list_services"},
-	{method: http.MethodGet, path: "/services/{serviceID}", action: "identity:get_service", member: lookupService},
-	{method: http.MethodGet, path: "/endpoints", action: "identity:list_endpoints"},
-	{method: http.MethodGet, path: "/endpoints/{endpointID}", action: "identity:get_endpoint", member: lookupEndpoint},
 	{method: http.MethodGet, path: "/policies", action: "identity:list_policies"},
 }
 
@@ -53,20 +48,4 @@ func (h handler) placeholder(route placeholder) http.HandlerFunc {
 		}
 		h.writeServiceError(w, r, err, route.action, "Unable to authorize the request.")
 	}
-}
-
-func lookupService(h handler, r *http.Request) (string, bool) {
-	serviceID := pathParam(r, "serviceID")
-	found := slices.ContainsFunc(h.service.Catalog(), func(entry CatalogEntry) bool {
-		return entry.ServiceID == serviceID
-	})
-	return "Could not find service: " + serviceID + ".", found
-}
-
-func lookupEndpoint(h handler, r *http.Request) (string, bool) {
-	endpointID := pathParam(r, "endpointID")
-	found := slices.ContainsFunc(h.service.Catalog(), func(entry CatalogEntry) bool {
-		return entry.EndpointID == endpointID
-	})
-	return "Could not find endpoint: " + endpointID + ".", found
 }

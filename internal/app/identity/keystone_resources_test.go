@@ -62,7 +62,9 @@ func TestBootstrapAdminAuthenticatesWithProjectAndSystemScope(t *testing.T) {
 	assert.ElementsMatch(t,
 		[]string{app.AdminRoleID, app.ManagerRoleID, app.MemberRoleID, app.ReaderRoleID},
 		roleIDs(system.Roles))
-	assert.Equal(t, []domain.Region{{ID: app.BootstrapRegionID}}, service.Regions())
+	regions, regionsErr := service.ListRegions(project.ID, app.ListFilters{})
+	require.NoError(t, regionsErr)
+	assert.Equal(t, []domain.Region{{ID: app.BootstrapRegionID, Extra: domain.Attributes{}}}, regions)
 }
 
 func TestBootstrapAdminWithoutPasswordCannotAuthenticate(t *testing.T) {

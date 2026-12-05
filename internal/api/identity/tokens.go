@@ -165,7 +165,7 @@ func (h handler) describeToken(r *http.Request, token domainidentity.Token) toke
 			if token.Project != nil {
 				projectID = token.Project.ID
 			}
-			response.Token.Catalog = h.catalog(r, projectID)
+			response.Token.Catalog = h.catalog(r, h.service.Catalog(token.User.ID, projectID))
 		}
 	}
 	if credential := token.ApplicationCredential; credential != nil {

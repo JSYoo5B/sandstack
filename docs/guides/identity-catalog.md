@@ -1,0 +1,148 @@
+# Manage services and endpoints
+
+Create, read, list, update, and delete Keystone services and endpoints with
+an [administrator token](identity.md#administrator-tokens). The token
+catalog and `GET /identity/v3/auth/catalog` are built from the stored
+services and endpoints, so a created endpoint appears in the next token or
+catalog read. In Gophercloud v2.15.0, use
+`openstack/identity/v3/services`, `openstack/identity/v3/endpoints`, and
+`openstack/identity/v3/catalog`.
+
+| Request | Result |
+| --- | --- |
+| `GET /identity/v3/services` | `200` with the services, in creation order. Accepts `HEAD` too. |
+| `POST /identity/v3/services` | `201` with the created service. |
+| `GET /identity/v3/services/{service_id}` | `200` with the service. Accepts `HEAD` too. |
+| `PATCH /identity/v3/services/{service_id}` | `200` with the updated service. |
+| `DELETE /identity/v3/services/{service_id}` | `204` after deleting the service and its endpoints. |
+| `GET /identity/v3/endpoints` | `200` with the endpoints, in creation order. Accepts `HEAD` too. |
+| `POST /identity/v3/endpoints` | `201` with the created endpoint. |
+| `GET /identity/v3/endpoints/{endpoint_id}` | `200` with the endpoint. Accepts `HEAD` too. |
+| `PATCH /identity/v3/endpoints/{endpoint_id}` | `200` with the updated endpoint. |
+| `DELETE /identity/v3/endpoints/{endpoint_id}` | `204`. |
+
+## Policy
+
+Reads (`identity:list_services`, `identity:get_service`,
+`identity:list_endpoints`, `identity:get_endpoint`) admit the `admin` role
+or a system-scoped `reader`. Writes require the `admin` role. Every route
+checks the policy before it looks up the resource, so a member receives
+`403` for an unknown ID and an administrator receives `404` with
+`Could not find service: {service_id}.` or
+`Could not find endpoint: {endpoint_id}.`. Request bodies are validated
+before the policy. See the [Keystone service routes], [Keystone endpoint
+routes], [Keystone service policy], and [Keystone endpoint policy].
+
+## Bootstrap entries
+
+The [bootstrap](identity.md#bootstrap) stores a service and one `public`
+endpoint in `RegionOne` for Identity, Compute, Networking, Image, and Block
+Storage, with fixed IDs. Their URLs are kept as paths and joined to
+`SANDSTACK_PUBLIC_URL` or the request's scheme and host whenever they are
+returned, so they follow the address a client uses. The Compute and Block
+Storage endpoints keep Keystone's `$(project_id)s` template:
+
+```json
+{"endpoint": {
+  "id": "8adbd297bb4a4551a7fe5676a5fece03",
+  "interface": "public",
+  "region": "RegionOne",
+  "region_id": "RegionOne",
+  "service_id": "f1746a2a9de3473aa728b42dd5da3c7d",
+  "url": "http://127.0.0.1:8080/compute/v2.1/$(project_id)s",
+  "enabled": true,
+  "links": {"self": "http://127.0.0.1:8080/identity/v3/endpoints/8adbd297bb4a4551a7fe5676a5fece03"}
+}}
+```
+
+Setting `url` on a bootstrap endpoint stores the new URL literally, like
+any endpoint created through the API. Changing or deleting a bootstrap
+entry changes the catalog only; the SandStack service keeps serving at its
+path. A [sandbox reset](reset.md) restores the bootstrap entries.
+
+## Services
+
+`POST` takes `{"service": {...}}` with a required `type` (1 to 255
+characters) and optional `name` (1 to 255 characters) and `enabled`
+(a JSON boolean). Any other field, such as `description`, is stored and
+returned as an extra attribute, with `:` and `-` in its name replaced by
+`_`. Defaults are `enabled: true` and `name: ""`. A body without `service`
+returns `500`, as Keystone fails on it.
+
+```json
+{"service": {
+  "id": "<32 hex digits>",
+  "type": "object-store",
+  "name": "swift",
+  "enabled": true,
+  "description": "Object storage",
+  "links": {"self": "http://127.0.0.1:8080/identity/v3/services/<service_id>"}
+}}
+```
+
+`PATCH` takes at least one field; an `id` other than the path ID returns
+`400` with `Cannot change ID`. `GET /identity/v3/services` filters by
+`type` and `name`, exactly or with the `__contains`, `__startswith`, and
+`__endswith` comparators and their case-insensitive `__i` forms. Other
+query parameters are ignored. Deleting a service deletes its endpoints.
+
+## Endpoints
+
+`POST` takes `{"endpoint": {...}}` with required `interface` (`admin`,
+`internal`, or `public`), `service_id`, and `url` (up to 225 characters,
+starting with a scheme), and optional `region_id`, `region`, `enabled`,
+`name`, and `description`. Other fields are stored as extra attributes. A
+given `id` is ignored; the endpoint gets 32 random hexadecimal digits. The
+checks run in Keystone's order:
+
+1. A URL substitution other than `$(tenant_id)s`, `$(project_id)s`,
+   `$(user_id)s`, `$(compute_host)s`, or `$(public_endpoint)s`, or a
+   malformed `%` sequence, returns `400` with
+   `Cannot create an endpoint with an invalid URL: {url}.` followed by
+   Keystone's client error sentence.
+2. `region` without `region_id` becomes `region_id`, and a region of that
+   ID is created when it does not exist, as Gophercloud's `Region` option
+   relies on.
+3. An unknown `region_id` or `service_id` returns `400` with
+   `Expecting to find endpoint region_id in region table.` or
+   `Expecting to find endpoint service_id in service table.`, followed by
+   the client error sentence.
+
+Responses add `region`, equal to `region_id`. `PATCH` applies the same
+region and service checks before it looks up the endpoint, and does not
+check the URL. `GET /identity/v3/endpoints` filters by `interface`,
+`service_id`, and `region_id`; an `interface` outside the enumeration
+returns `400`.
+
+## Catalog
+
+A token or catalog read lists each enabled service with `id`, `type`,
+`name`, and its enabled endpoints. Each endpoint has `id`, `interface`,
+`region`, `region_id`, `url`, and its extra attributes. URLs substitute
+`$(project_id)s` and `$(tenant_id)s` with the token's project and
+`$(user_id)s` with its user. A domain- or system-scoped token has no
+project, so endpoints that need one are left out while their service stays
+listed. An endpoint whose URL cannot be substituted, such as one updated to
+`$(compute_host)s`, is left out. Keystone logs these cases and builds the
+rest of the catalog. See the [Keystone catalog builder] and the [Keystone
+URL formatter].
+
+## Not implemented
+
+- `limit` and `marker` on service and endpoint lists are ignored.
+- `$(public_endpoint)s` becomes `None`, Keystone's value when
+  `[DEFAULT] public_endpoint` is unset.
+- Python formatting flags and conversions other than `s`, such as
+  `$(project_id)10s`, make the URL malformed.
+- An empty `region` returns the region-table `400`; Keystone would create a
+  region with an empty ID.
+- Exact filters compare case-sensitively; a MySQL-backed Keystone may
+  compare `type` case-insensitively.
+- Catalog changes send no notifications.
+
+[Keystone service routes]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/services.py
+[Keystone endpoint routes]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/endpoints.py
+[Keystone service policy]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/policies/service.py
+[Keystone endpoint policy]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/policies/endpoint.py
+[Keystone catalog builder]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/catalog/backends/sql.py
+[Keystone URL formatter]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/utils.py#L418-L481

@@ -75,5 +75,6 @@ type ResourceRepository interface {
 	GroupRepository
 	RoleRepository
 	AssignmentRepository
+	CatalogRepository
 	Clear()
 }

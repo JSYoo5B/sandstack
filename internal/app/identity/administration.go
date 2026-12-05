@@ -1,8 +1,6 @@
 package identity
 
 import (
-	"slices"
-
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
 
@@ -67,11 +65,4 @@ func (s *Service) GetDomain(token, domainID string) (domain.DomainRecord, error)
 		return domain.DomainRecord{}, NotFoundError{Kind: "domain", ID: domainID}
 	}
 	return found, nil
-}
-
-func (s *Service) Catalog() []domain.CatalogEntry {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	return slices.Clone(s.catalog)
 }

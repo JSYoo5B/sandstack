@@ -48,6 +48,7 @@ func Register(
 		registerApplicationCredentials,
 		registerCredentials,
 		registerRegions,
+		registerCatalog,
 		registerRoles,
 		registerGrants,
 		registerRoleAssignments,
@@ -114,12 +115,6 @@ func registerCredentials(router chi.Router, h handler) {
 	getAndHead(router, credentialPath, h.listCredentials)
 	getAndHead(router, credentialPath+"/{credentialID}", h.getCredential)
 	router.Delete(credentialPath+"/{credentialID}", h.deleteCredential)
-}
-
-func registerRegions(router chi.Router, h handler) {
-	regionPath := identityPath + "/regions"
-	getAndHead(router, regionPath, h.listRegions)
-	getAndHead(router, regionPath+"/{regionID}", h.getRegion)
 }
 
 func keystoneResponseHeaders(newRequestID func() string) func(http.Handler) http.Handler {

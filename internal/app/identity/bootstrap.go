@@ -3,7 +3,6 @@ package identity
 import (
 	"errors"
 	"fmt"
-	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
@@ -113,12 +112,8 @@ func (s *Service) runBootstrap() error {
 			return fmt.Errorf("%w: step %d", ErrBootstrap, i+1)
 		}
 	}
-	s.regions = []domain.Region{{ID: BootstrapRegionID}}
-	s.catalog = slices.Clone(s.bootstrap.Catalog)
-	for i := range s.catalog {
-		if s.catalog[i].RegionID == "" {
-			s.catalog[i].RegionID = BootstrapRegionID
-		}
+	if err := s.bootstrapCatalog(); err != nil {
+		return err
 	}
 	return s.bootstrapFixture()
 }
@@ -171,11 +166,4 @@ func (s *Service) IssueAdminToken(system bool) (domain.Token, error) {
 		scope = domain.TokenRecord{System: true}
 	}
 	return s.issue(issuance{userID: AdminUserID, methods: []string{"password"}, scope: scope})
-}
-
-func (s *Service) Regions() []domain.Region {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	return slices.Clone(s.regions)
 }

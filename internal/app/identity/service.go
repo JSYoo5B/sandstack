@@ -43,9 +43,6 @@ type Service struct {
 	ec2Credentials EC2CredentialStore
 	ec2Keys        func() string
 
-	regions []domain.Region
-	catalog []domain.CatalogEntry
-
 	mu       sync.Mutex
 	sequence uint64
 }

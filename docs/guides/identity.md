@@ -178,7 +178,7 @@ the server is running.
 | Request | Behavior |
 | --- | --- |
 | `POST /identity/v3/auth/tokens` | Password, token proof, or application credential authentication for any stored user, selected by ID or by name with its domain ID or name. Success returns `201` and `X-Subject-Token`. Password and token proof support project, domain, and system scope where the user holds a role, or [unscoped discovery](identity-unscoped.md). Wrong passwords and another fixture's project return `401`. The `nocatalog` parameter omits the catalog. See [Token proof authentication](identity-token-auth.md). |
-| `GET /identity/v3/auth/catalog` | Returns the public endpoints of the implemented services in `RegionOne` for a valid project-scoped `X-Auth-Token`, with project-specific endpoints for the token's project. Unscoped tokens receive `403`. Missing, expired, and invalidated tokens receive `401`. |
+| `GET /identity/v3/auth/catalog` | Returns the catalog built from the stored services and endpoints for a valid project-scoped `X-Auth-Token`, with `$(project_id)s` substituted by the token's project. See [Services and endpoints](identity-catalog.md#catalog). Unscoped tokens receive `403`. Missing, expired, and invalidated tokens receive `401`. |
 | `HEAD /identity/v3/auth/catalog` | Returns the catalog request status and headers with an empty body. |
 | `GET /identity/v3/auth/projects` | Lists the projects the token's user has a role on, which is that fixture's own project. See [Project discovery](#project-discovery). |
 | `GET /identity/v3/users/{user_id}/projects` | Lists the token user's own projects with the `domain_id`, `enabled`, and `name` filters. Any other user ID returns `403`. See [Project discovery](#project-discovery). |
@@ -192,7 +192,8 @@ the server is running.
 | `/identity/v3/users/{user_id}/credentials/OS-EC2` | Creates, lists, reads, and deletes the token user's EC2 credentials. See [EC2 credentials](identity-ec2-credentials.md). |
 | `/identity/v3/credentials` | Lists, reads, and deletes the token user's EC2 credentials as Identity credentials. See [Credentials](#credentials). |
 | `GET /identity/v3/auth/system` | Lists the system scope when the token's user holds a direct system grant. See [Member reads](#member-reads) and [Grants](identity-grants.md#system-grants). |
-| `GET /identity/v3/regions` | Lists `RegionOne`, the region of every catalog endpoint, and reads it by ID. See [Member reads](#member-reads). |
+| `/identity/v3/regions` | Lists and reads regions for any token, and creates (including with a chosen ID through `PUT`), updates, and deletes region hierarchies under Keystone's policy. See [Regions](identity-regions.md). |
+| `/identity/v3/services`, `/identity/v3/endpoints` | Creates, lists, reads, updates, and deletes services and endpoints under Keystone's policy; the token catalog follows them. See [Services and endpoints](identity-catalog.md). |
 | `GET /identity/v3/users/{user_id}/groups` | Lists a user's groups with the `name` filter under Keystone's policy. See [Groups](identity-groups.md#list-a-users-groups). |
 | `GET /identity/v3/projects/{project_id}/tags` | Lists the token project's tags, which is none. See [Member reads](#member-reads). |
 | `/identity/v3/projects` | Creates, lists with Keystone's exact, inexact, and tag filters, reads with the `parents_as_*` and `subtree_as_*` views, updates, and deletes projects, and lists, replaces, adds, checks, and removes project tags under Keystone's policy. A project with children cannot be deleted. See [Projects and project tags](identity-projects.md). |
@@ -531,15 +532,12 @@ Keystone's message, and a schema violation returns `400` with the message
 
 ## Administrative operations
 
-Listing services, endpoints, and policies,
-and reading a service or endpoint follow Keystone's default
-policy, which reserves them for administrators and readers with system
-scope. A fixture token receives `403` with the action in the [Keystone
-ForbiddenAction message], such as
-`You are not authorized to perform the requested action: identity:list_services.`.
+Listing policies follows Keystone's default policy, which reserves it for
+administrators and readers with system scope. A fixture token receives
+`403` with the action in the [Keystone ForbiddenAction message], such as
+`You are not authorized to perform the requested action: identity:list_policies.`.
 A caller the policy allows, such as the bootstrap `admin`, receives `501`
-with `The action you have requested has not been implemented.`. An unknown
-service or endpoint returns `404` only to an allowed caller. Without a valid token these
+with `The action you have requested has not been implemented.`. Without a valid token these
 requests return `401`. Other administrative operations are not routed.
 
 [Keystone security errors]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/exception.py#L254-L317
