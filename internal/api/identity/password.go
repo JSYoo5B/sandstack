@@ -51,9 +51,15 @@ func (h handler) changePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	err = h.service.ChangePassword(pathParam(r, "userID"), originalPassword, newPassword)
+	var disabled appidentity.UserDisabledError
+	var invalid appidentity.ValidationError
 	switch {
 	case errors.Is(err, appidentity.ErrInvalidCredentials):
 		h.writeError(w, r, http.StatusUnauthorized, unauthorizedMessage)
+	case errors.As(err, &disabled):
+		h.writeError(w, r, http.StatusUnauthorized, disabled.Error())
+	case errors.As(err, &invalid):
+		h.writeError(w, r, http.StatusBadRequest, invalid.Error())
 	case err != nil:
 		h.writeError(w, r, http.StatusInternalServerError, "Unable to change the password.")
 	default:

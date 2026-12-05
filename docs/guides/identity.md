@@ -181,10 +181,8 @@ the server is running.
 | `HEAD /identity/v3/auth/catalog` | Returns the catalog request status and headers with an empty body. |
 | `GET /identity/v3/auth/projects` | Lists the projects the token's user has a role on, which is that fixture's own project. See [Project discovery](#project-discovery). |
 | `GET /identity/v3/users/{user_id}/projects` | Lists the token user's own projects with the `domain_id`, `enabled`, and `name` filters. Any other user ID returns `403`. See [Project discovery](#project-discovery). |
-| `GET /identity/v3/users/{user_id}` | Reads the token owner's user. Accepts `HEAD` too. See [User reads](identity-users.md). |
 | `GET /identity/v3/auth/tokens` | Inspects a token belonging to the same user. `HEAD` validates it. See [Token inspection](identity-tokens.md). |
 | `DELETE /identity/v3/auth/tokens` | Revokes a live token belonging to the same user. See [Token revocation](identity-tokens.md#revoke-one-token). |
-| `POST /identity/v3/users/{user_id}/password` | Changes a fixture user's password with its original password as proof. See [Password changes](identity-passwords.md). |
 | `GET /identity/v3/projects/{project_id}` | Returns the token's project. Any other project ID returns `403`. See [Project and domain reads](#project-and-domain-reads). |
 | `GET /identity/v3/auth/domains` | Lists the domains the token's user has a role on, which is none for a fixture user. See [Project and domain reads](#project-and-domain-reads). |
 | `GET /identity/v3/domains/{domain_id}` | Returns the `default` domain, which owns the token's project. Any other domain ID returns `403`. See [Project and domain reads](#project-and-domain-reads). |
@@ -197,7 +195,7 @@ the server is running.
 | `GET /identity/v3/users/{user_id}/groups` | Lists a user's groups with the `name` filter under Keystone's policy. See [Groups](identity-groups.md#list-a-users-groups). |
 | `GET /identity/v3/projects/{project_id}/tags` | Lists the token project's tags, which is none. See [Member reads](#member-reads). |
 | `POST /identity/v3/projects`, `DELETE /identity/v3/projects/{project_id}` | Create and delete projects under Keystone's policy. See [Projects, users, and grants](#projects-users-and-grants). |
-| `POST /identity/v3/users`, `DELETE /identity/v3/users/{user_id}` | Create and delete users under Keystone's policy. See [Projects, users, and grants](#projects-users-and-grants). |
+| `/identity/v3/users` | Lists, creates, reads, updates, and deletes users, revokes a user's tokens, and changes stored users' passwords under Keystone's policy. See [Users](identity-users.md). |
 | `PUT`, `DELETE /identity/v3/projects/{project_id}/users/{user_id}/roles/{role_id}` | Grant and revoke a user's role on a project under Keystone's policy. See [Projects, users, and grants](#projects-users-and-grants). |
 | `/identity/v3/groups` | Creates, lists, reads, updates, and deletes groups, and adds, checks, lists, and removes members under Keystone's policy. See [Groups](identity-groups.md). |
 | `/identity/v3/roles`, `/identity/v3/role_inferences` | Creates, lists, reads, updates, and deletes global and domain-specific roles, and creates, checks, lists, and deletes implied roles under Keystone's policy. See [Roles and implied roles](identity-roles.md). |
@@ -533,12 +531,12 @@ Keystone's message, and a schema violation returns `400` with the message
 
 ## Administrative operations
 
-Listing role assignments, projects, users, services, endpoints, and
-policies, and reading a service or endpoint follow Keystone's default
+Listing role assignments, projects, services, endpoints, and policies,
+and reading a service or endpoint follow Keystone's default
 policy, which reserves them for administrators and readers with system
 scope. A fixture token receives `403` with the action in the [Keystone
 ForbiddenAction message], such as
-`You are not authorized to perform the requested action: identity:list_users.`.
+`You are not authorized to perform the requested action: identity:list_projects.`.
 A caller the policy allows, such as the bootstrap `admin`, receives `501`
 with `The action you have requested has not been implemented.`. An unknown
 service or endpoint returns `404` only to an allowed caller. Without a valid token these

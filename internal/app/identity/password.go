@@ -10,6 +10,9 @@ import (
 )
 
 const (
+	passwordSelfServiceDisabledMessage = "You cannot change your password at this time due to password policy " +
+		"disallowing password changes. Please contact your administrator to reset your password."
+
 	bcryptPasswordLimit = 72
 	passwordHashRounds  = 1000
 )
@@ -19,15 +22,30 @@ func (s *Service) ChangePassword(userID, originalPassword, replacement string) e
 	defer s.mu.Unlock()
 
 	user, found := s.resources.GetUser(userID)
-	if !found || !passwordMatches(user, originalPassword) || !user.Enabled {
+	if !found || !passwordMatches(user, originalPassword) {
 		return ErrInvalidCredentials
 	}
-	user.Passwords = append(user.Passwords, newPassword(user.ID, replacement, s.now(), true))
+	if !user.Enabled {
+		return UserDisabledError{UserID: userID}
+	}
+	if user.Options.Flag(domain.LockPasswordOption) {
+		return ValidationError{Message: passwordSelfServiceDisabledMessage}
+	}
+	now := s.now()
+	user.SetPassword(newPassword(user.ID, replacement, now, true), now)
 	if !s.resources.UpdateUser(user) {
 		return ErrInvalidCredentials
 	}
 	s.store.RemoveUser(userID)
 	return nil
+}
+
+type UserDisabledError struct {
+	UserID string
+}
+
+func (e UserDisabledError) Error() string {
+	return "The account is disabled for user: " + e.UserID + "."
 }
 
 func newPassword(userID, password string, now time.Time, selfService bool) domain.Password {

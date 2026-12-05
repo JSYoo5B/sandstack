@@ -56,7 +56,10 @@ var (
 			{name: "ignore_user_inactivity", schema: schema{types: []string{"boolean", "null"}}},
 			{name: "multi_factor_auth_rules", schema: schema{
 				types: []string{"array", "null"},
-				items: &schema{types: []string{"array"}, items: &schema{types: []string{"string"}}},
+				items: &schema{
+					types: []string{"array"}, items: &schema{types: []string{"string"}}, minItems: 1, uniqueItems: true,
+				},
+				uniqueItems: true,
 			}},
 			{name: "multi_factor_auth_enabled", schema: schema{types: []string{"boolean", "null"}}},
 		},

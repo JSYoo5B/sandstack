@@ -29,6 +29,7 @@ var scenarios = []scenario{
 	{name: "identity-admin-groups", run: identityAdminGroups},
 	{name: "identity-admin-roles", run: identityAdminRoles},
 	{name: "identity-implied-roles", run: identityImpliedRoles},
+	{name: "identity-admin-users", run: identityAdminUsers},
 	{name: "image-lifecycle", run: imageLifecycle},
 	{name: "image-update", run: imageUpdate},
 	{name: "image-tags", run: imageTags},

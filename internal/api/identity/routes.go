@@ -86,8 +86,11 @@ func registerUsers(router chi.Router, h handler) {
 	usersPath := identityPath + "/users"
 	userPath := usersPath + "/{userID}"
 	router.Post(usersPath, h.createUser)
+	getAndHead(router, usersPath, h.listUsers)
 	getAndHead(router, userPath, h.getUser)
+	router.Patch(userPath, h.updateUser)
 	router.Delete(userPath, h.deleteUser)
+	router.Delete(userPath+"/tokens", h.revokeUserTokens)
 	router.Post(userPath+"/password", h.changePassword)
 	getAndHead(router, userPath+"/groups", h.listUserGroups)
 	getAndHead(router, userPath+"/projects", h.listUserProjects)

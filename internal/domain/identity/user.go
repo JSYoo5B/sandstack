@@ -76,3 +76,26 @@ func cloneTime(value *time.Time) *time.Time {
 	clone := *value
 	return &clone
 }
+
+const (
+	LockPasswordOption = "lock_password"
+
+	UniqueLastPasswordCount = 0
+)
+
+func (u *UserRecord) SetPassword(password Password, now time.Time) {
+	keep := UniqueLastPasswordCount
+	if keep == 0 {
+		keep = 1
+	}
+	if len(u.Passwords) > keep {
+		u.Passwords = slices.Clone(u.Passwords[len(u.Passwords)-keep:])
+	}
+	for i := range u.Passwords {
+		if expiresAt := u.Passwords[i].ExpiresAt; expiresAt == nil || expiresAt.After(now) {
+			expired := now
+			u.Passwords[i].ExpiresAt = &expired
+		}
+	}
+	u.Passwords = append(u.Passwords, password)
+}
