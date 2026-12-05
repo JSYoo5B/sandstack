@@ -2,6 +2,8 @@ package identity
 
 import (
 	"errors"
+	"strconv"
+	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
@@ -16,6 +18,7 @@ type SubjectTokenRequest struct {
 	Subject      *string
 	AllowExpired bool
 	Action       string
+	AccessRules  string
 }
 
 func (s *Service) GetToken(request SubjectTokenRequest) (domain.Token, error) {
@@ -44,6 +47,14 @@ func (s *Service) RevokeToken(request SubjectTokenRequest, cascade bool) error {
 	return nil
 }
 
+func accessRulesSupported(subject session, header string) bool {
+	if subject.credential == nil || len(subject.credential.AccessRules) == 0 {
+		return true
+	}
+	version, err := strconv.ParseFloat(strings.TrimSpace(header), 64)
+	return err == nil && version >= 1.0
+}
+
 func (s *Service) authorizeSubject(request SubjectTokenRequest) (session, error) {
 	caller, err := s.session(request.Caller)
 	if err != nil {
@@ -54,6 +65,9 @@ func (s *Service) authorizeSubject(request SubjectTokenRequest) (session, error)
 	if request.Subject != nil {
 		if subject, err = s.subject(*request.Subject, request.AllowExpired); err != nil {
 			return session{}, err
+		}
+		if !accessRulesSupported(subject, request.AccessRules) {
+			return session{}, ErrSubjectTokenNotFound
 		}
 		policy.Target = map[string]any{"token": map[string]any{
 			"user_id": subject.user.ID,

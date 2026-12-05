@@ -91,7 +91,7 @@ func New(config Config) (http.Handler, error) {
 		return nil, err
 	}
 	identityService.WithResourceIDs(randomHexID).
-		WithEC2Credentials(memoryidentity.NewEC2Credentials(), randomUUIDHex)
+		WithCredentials(memoryidentity.NewCredentials(), randomUUIDHex)
 	created := now().UTC()
 	imageFixture := image.Image{
 		ID:              "962a0750-d2e0-4400-88e0-a9ad35758eac",

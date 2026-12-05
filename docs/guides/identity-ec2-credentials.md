@@ -5,10 +5,11 @@
 Use EC2 credentials to test a client that provisions an access and secret
 pair for an S3- or EC2-compatible service. The client creates the pair with
 its password-authenticated token, lists or reads it, and deletes it when it
-is no longer needed. Credentials belong to the fixture user who created
-them and live in memory for that server instance. Each [additional
+is no longer needed. Credentials belong to the user they were created for
+and live in memory for that server instance. Each [additional
 user](identity.md#additional-identities) manages only their own
-credentials.
+credentials; administrators may create, list, read, and delete any user's
+EC2 credentials, and system readers may list and read them.
 
 SandStack implements the management endpoints only. It does not implement
 `/identity/v3/ec2tokens` or `/identity/v3/s3tokens`, so an EC2 credential
@@ -40,7 +41,8 @@ object:
 
 `access` and `secret` are each a UUID4 in 32 hexadecimal digits, as
 Keystone generates them, and SandStack draws them from an injected
-generator. `trust_id` is always `null` because SandStack has no trusts.
+generator. `trust_id` is always `null` because trust-scoped tokens are
+refused.
 The self link uses the credential's owner and its `access` value, which
 also identifies the credential in the read and delete URLs. See the
 [Keystone credential conversion] and the [Keystone EC2 self link].
@@ -96,8 +98,16 @@ Keystone resolves the stored credential before it applies the policy, so:
 - Deletion also requires the `member` role, so an unscoped token can read
   but not delete a credential.
 
-See the [Keystone read and delete handlers], the [Keystone stored owner
-lookup], and the [Keystone missing credential error].
+- A credential stored through
+  [`/identity/v3/credentials`](identity-credentials.md) with a type other
+  than `ec2`, such as `EC2`, returns `401` with `The request you have made
+  requires authentication.`, as Keystone's `EC2 access key not found.`
+  error is reported.
+
+EC2 credentials created through `/identity/v3/credentials` appear here with
+the `access`, `secret`, and `trust_id` members of their blob. See the
+[Keystone read and delete handlers], the [Keystone stored owner lookup],
+and the [Keystone missing credential error].
 
 ## Delegated tokens
 
@@ -106,8 +116,9 @@ a token issued from an [application
 credential](identity-application-credentials.md), restricted or not, is
 delegated and receives `403` with `You are not authorized to perform the
 requested action: Delegated tokens cannot access credentials directly.`
-The check runs last, so the policy, project, user, and credential errors
-above take precedence. See the [Keystone delegation check] and the
+A token from a [trust](identity-trusts.md) receives the same `403`. The
+check follows the policy check, and on create and read also the project,
+user, and credential checks. See the [Keystone delegation check] and the
 [Keystone primary auth methods].
 
 ## Removal

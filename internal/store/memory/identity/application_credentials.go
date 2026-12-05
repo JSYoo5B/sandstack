@@ -10,6 +10,7 @@ import (
 type ApplicationCredentials struct {
 	mu          sync.Mutex
 	credentials []domain.ApplicationCredential
+	accessRules []domain.AccessRule
 }
 
 func NewApplicationCredentials() *ApplicationCredentials {
@@ -68,4 +69,51 @@ func (a *ApplicationCredentials) Clear() {
 	defer a.mu.Unlock()
 
 	a.credentials = nil
+	a.accessRules = nil
+}
+
+func (a *ApplicationCredentials) AddAccessRule(rule domain.AccessRule) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	if slices.ContainsFunc(a.accessRules, func(existing domain.AccessRule) bool {
+		return existing.ID == rule.ID || existing.SameRule(rule)
+	}) {
+		return false
+	}
+	a.accessRules = append(a.accessRules, rule)
+	return true
+}
+
+func (a *ApplicationCredentials) GetAccessRule(id string) (domain.AccessRule, bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	i := slices.IndexFunc(a.accessRules, func(rule domain.AccessRule) bool { return rule.ID == id })
+	if i < 0 {
+		return domain.AccessRule{}, false
+	}
+	return a.accessRules[i], true
+}
+
+func (a *ApplicationCredentials) ListAccessRules(userID string) []domain.AccessRule {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	rules := []domain.AccessRule{}
+	for _, rule := range a.accessRules {
+		if rule.UserID == userID {
+			rules = append(rules, rule)
+		}
+	}
+	return rules
+}
+
+func (a *ApplicationCredentials) RemoveAccessRule(id string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	before := len(a.accessRules)
+	a.accessRules = slices.DeleteFunc(a.accessRules, func(rule domain.AccessRule) bool { return rule.ID == id })
+	return len(a.accessRules) != before
 }

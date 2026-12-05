@@ -5,6 +5,7 @@ import "slices"
 // Clone returns a credential whose mutable fields are independent of the original.
 func (c ApplicationCredential) Clone() ApplicationCredential {
 	c.Roles = slices.Clone(c.Roles)
+	c.AccessRules = slices.Clone(c.AccessRules)
 	c.SecretSalt = slices.Clone(c.SecretSalt)
 	c.SecretHash = slices.Clone(c.SecretHash)
 	if c.Description != nil {

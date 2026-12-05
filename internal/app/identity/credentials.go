@@ -1,66 +1,219 @@
 package identity
 
 import (
-	"slices"
+	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
 
-func (s *Service) ListCredentials(token string, filter domain.CredentialFilter) ([]domain.EC2Credential, error) {
+const invalidBlobMessage = "Invalid blob in credential"
+
+var credentialScopeKeys = []string{"trust_id", "app_cred_id", "access_token_id", "access_id"}
+
+func (s *Service) ListCredentials(token string, filter domain.CredentialFilter) ([]domain.CredentialRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if s.ec2Credentials == nil {
+	if s.credentialRecords == nil {
 		return nil, ErrEC2CredentialsUnavailable
 	}
 	current, err := s.session(token)
 	if err != nil {
 		return nil, err
 	}
-	if current.credential != nil {
-		return []domain.EC2Credential{}, nil
+	request := PolicyRequest{Action: "identity:list_credentials"}
+	if !current.record.System {
+		request.Target = map[string]any{"credential": map[string]any{"user_id": current.userID()}}
 	}
-	return slices.DeleteFunc(s.ec2Credentials.ListForUser(current.userID()), func(credential domain.EC2Credential) bool {
-		return !filter.Matches(credential)
-	}), nil
+	if err := s.enforce(current, request); err != nil {
+		return nil, err
+	}
+	credentials := []domain.CredentialRecord{}
+	for _, record := range s.credentialRecords.List() {
+		if !filter.Matches(record) || current.delegated() {
+			continue
+		}
+		if s.enforce(current, PolicyRequest{
+			Action: "identity:get_credential",
+			Target: map[string]any{"credential": CredentialTarget(record)},
+		}) == nil {
+			credentials = append(credentials, record)
+		}
+	}
+	return credentials, nil
 }
 
-func (s *Service) GetCredential(token, credentialID string) (domain.EC2Credential, error) {
+func (s *Service) GetCredential(token, credentialID string) (domain.CredentialRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	return s.ownedEC2CredentialByID(token, credentialID)
+	_, record, err := s.authorizeCredential(token, credentialID, "identity:get_credential")
+	return record, err
+}
+
+func (s *Service) CreateCredential(token string, request map[string]any) (domain.CredentialRecord, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.credentialRecords == nil {
+		return domain.CredentialRecord{}, ErrEC2CredentialsUnavailable
+	}
+	current, err := s.session(token)
+	if err != nil {
+		return domain.CredentialRecord{}, err
+	}
+	body, _ := request["credential"].(map[string]any)
+	if err := s.enforce(current, PolicyRequest{
+		Action: "identity:create_credential",
+		Target: map[string]any{"credential": body},
+	}); err != nil {
+		return domain.CredentialRecord{}, err
+	}
+	if current.delegated() {
+		return domain.CredentialRecord{}, ErrDelegatedCredentialAccess
+	}
+	record := domain.CredentialRecord{Extra: domain.Attributes{}}
+	for key, value := range body {
+		key = strings.NewReplacer(":", "_", "-", "_").Replace(key)
+		switch key {
+		case "user_id":
+			record.UserID, _ = value.(string)
+		case "project_id":
+			record.ProjectID, _ = value.(string)
+		case "type":
+			record.Type, _ = value.(string)
+		case "blob":
+			record.Blob, _ = value.(string)
+		case "id", "links", "encrypted_blob", "key_hash":
+		default:
+			record.Extra[key] = value
+		}
+	}
+	if strings.EqualFold(record.Type, domain.EC2CredentialType) {
+		blob, err := ec2Blob(record.Blob)
+		if err != nil {
+			return domain.CredentialRecord{}, err
+		}
+		access, _ := blob.get("access")
+		accessKey, ok := access.(string)
+		if !ok {
+			return domain.CredentialRecord{}, ErrUnexpected
+		}
+		record.ID = domain.EC2CredentialID(accessKey)
+		record.Blob = encodeBlob(blob.without("trust_id", "app_cred_id", "access_token_id"))
+	} else if record.ID, err = s.newResourceID(); err != nil {
+		return domain.CredentialRecord{}, err
+	}
+	if !s.credentialRecords.Add(record) {
+		return domain.CredentialRecord{}, ConflictError{
+			Kind: "credential", Details: "Duplicate entry found with ID " + record.ID,
+		}
+	}
+	return record, nil
+}
+
+func (s *Service) UpdateCredential(token, credentialID string, request map[string]any) (domain.CredentialRecord, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	current, record, err := s.authorizeCredential(token, credentialID, "identity:update_credential")
+	if err != nil {
+		return domain.CredentialRecord{}, err
+	}
+	body, _ := request["credential"].(map[string]any)
+	blob, _ := body["blob"].(string)
+	if strings.EqualFold(record.Type, domain.EC2CredentialType) {
+		updated, err := ec2Blob(blob)
+		if err != nil {
+			return domain.CredentialRecord{}, err
+		}
+		stored, _ := decodeBlob(record.Blob)
+		previous, _ := stored.(blobObject)
+		for _, key := range credentialScopeKeys {
+			before, _ := previous.get(key)
+			after, _ := updated.get(key)
+			if encodeBlob(before) != encodeBlob(after) {
+				return domain.CredentialRecord{}, ValidationError{Message: key + " can not be updated for credential"}
+			}
+		}
+	}
+	target := CredentialTarget(record)
+	target["blob"] = blob
+	if err := s.enforce(current, PolicyRequest{
+		Action: "identity:update_credential",
+		Target: map[string]any{"credential": target},
+	}); err != nil {
+		return domain.CredentialRecord{}, err
+	}
+	record.Blob = blob
+	s.credentialRecords.Update(record)
+	return record, nil
 }
 
 func (s *Service) DeleteCredential(token, credentialID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	credential, err := s.ownedEC2CredentialByID(token, credentialID)
+	_, record, err := s.authorizeCredential(token, credentialID, "identity:delete_credential")
 	if err != nil {
 		return err
 	}
-	s.ec2Credentials.Remove(credential.Access)
+	s.credentialRecords.Remove(record.ID)
 	return nil
 }
 
-func (s *Service) ownedEC2CredentialByID(token, credentialID string) (domain.EC2Credential, error) {
-	if s.ec2Credentials == nil {
-		return domain.EC2Credential{}, ErrEC2CredentialsUnavailable
+func (s *Service) authorizeCredential(
+	token, credentialID, action string,
+) (session, domain.CredentialRecord, error) {
+	if s.credentialRecords == nil {
+		return session{}, domain.CredentialRecord{}, ErrEC2CredentialsUnavailable
 	}
 	current, err := s.session(token)
 	if err != nil {
-		return domain.EC2Credential{}, err
+		return session{}, domain.CredentialRecord{}, err
 	}
-	owned := s.ec2Credentials.ListForUser(current.userID())
-	i := slices.IndexFunc(owned, func(credential domain.EC2Credential) bool {
-		return credential.CredentialID() == credentialID
-	})
-	if i < 0 {
-		return domain.EC2Credential{}, ErrForbidden
+	record, found := s.credentialRecords.Get(credentialID)
+	request := PolicyRequest{Action: action, PathParams: map[string]string{"credential_id": credentialID}}
+	if found {
+		request.Target = map[string]any{"credential": CredentialTarget(record)}
 	}
-	if current.credential != nil {
-		return domain.EC2Credential{}, ErrDelegatedCredentialAccess
+	if err := s.enforce(current, request); err != nil {
+		return session{}, domain.CredentialRecord{}, err
 	}
-	return owned[i], nil
+	if !found {
+		return session{}, domain.CredentialRecord{}, NotFoundError{Kind: "credential", ID: credentialID}
+	}
+	if current.delegated() {
+		return session{}, domain.CredentialRecord{}, ErrDelegatedCredentialAccess
+	}
+	return current, record, nil
+}
+
+func ec2Blob(text string) (blobObject, error) {
+	decoded, err := decodeBlob(text)
+	if err != nil {
+		return nil, ValidationError{Message: invalidBlobMessage}
+	}
+	blob, ok := decoded.(blobObject)
+	if !ok || len(blob) == 0 {
+		return nil, ValidationError{Message: expectingMessage("blob", "credential")}
+	}
+	if access, _ := blob.get("access"); access == nil {
+		return nil, ValidationError{Message: expectingMessage("access", "credential")}
+	}
+	return blob, nil
+}
+
+func expectingMessage(attribute, target string) string {
+	return "Expecting to find " + attribute + " in " + target + "." + clientErrorSuffix
+}
+
+func CredentialTarget(record domain.CredentialRecord) map[string]any {
+	target := attributes(record.Extra)
+	target["id"] = record.ID
+	target["user_id"] = record.UserID
+	target["project_id"] = nilIfEmpty(record.ProjectID)
+	target["type"] = record.Type
+	target["blob"] = record.Blob
+	return target
 }

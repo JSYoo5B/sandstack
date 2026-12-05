@@ -39,6 +39,20 @@ type applicationCredentialRequest struct {
 	} `json:"application_credential"`
 }
 
+type accessRuleRequest struct {
+	ID      *string `json:"id"`
+	Service *string `json:"service"`
+	Path    *string `json:"path"`
+	Method  *string `json:"method"`
+}
+
+type accessRuleBody struct {
+	ID      string  `json:"id"`
+	Service *string `json:"service"`
+	Path    *string `json:"path"`
+	Method  *string `json:"method"`
+}
+
 type roleSelector struct {
 	ID   *string `json:"id"`
 	Name *string `json:"name"`
@@ -52,6 +66,7 @@ type applicationCredentialBody struct {
 	ProjectID    *string          `json:"project_id"`
 	Roles        []credentialRole `json:"roles"`
 	Unrestricted *bool            `json:"unrestricted"`
+	AccessRules  []accessRuleBody `json:"access_rules,omitempty"`
 	Links        credentialLinks  `json:"links"`
 }
 
@@ -193,12 +208,18 @@ func (h handler) requireToken(w http.ResponseWriter, r *http.Request) (string, b
 
 func (h handler) writeApplicationCredentialError(w http.ResponseWriter, r *http.Request, action string, err error) {
 	var unknownRole appidentity.UnknownRoleError
+	var refused appidentity.RefusedError
+	var notFound appidentity.NotFoundError
 	switch {
 	case errors.Is(err, appidentity.ErrInvalidToken):
 		h.writeError(w, r, http.StatusUnauthorized, unauthorizedMessage)
 	case errors.Is(err, appidentity.ErrRestrictedApplicationCredential):
 		h.writeError(w, r, http.StatusForbidden, "You are not authorized to perform the requested action: "+
 			"Using method 'application_credential' is not allowed for managing additional application credentials..")
+	case errors.As(err, &refused):
+		h.writeError(w, r, http.StatusForbidden, refused.Error())
+	case errors.As(err, &notFound):
+		h.writeError(w, r, http.StatusNotFound, notFound.Error())
 	case errors.Is(err, appidentity.ErrForbidden):
 		h.writeError(w, r, http.StatusForbidden, "You are not authorized to perform the requested action: "+action+".")
 	case errors.Is(err, appidentity.ErrApplicationCredentialNotFound):
@@ -249,6 +270,7 @@ func (h handler) applicationCredentialBody(
 		ProjectID:    projectID,
 		Roles:        roles,
 		Unrestricted: credential.Unrestricted,
+		AccessRules:  accessRuleBodies(credential.AccessRules),
 		Links: credentialLinks{
 			Self: h.endpointURL(r, identityPath+"/application_credentials/"+credential.ID),
 		},
@@ -282,7 +304,7 @@ func readApplicationCredentialRequest(
 
 	body := request.ApplicationCredential
 	if body == nil || body.Name == nil || !validName(*body.Name) ||
-		(body.ID != nil && *body.ID == "") || body.System != nil || len(body.AccessRules) > 0 {
+		(body.ID != nil && *body.ID == "") || body.System != nil {
 		return domainidentity.ApplicationCredentialRequest{}, errInvalidApplicationCredentialRequest
 	}
 	parsed := domainidentity.ApplicationCredentialRequest{
@@ -302,6 +324,13 @@ func readApplicationCredentialRequest(
 		default:
 			return domainidentity.ApplicationCredentialRequest{}, errInvalidApplicationCredentialRequest
 		}
+	}
+	for _, raw := range body.AccessRules {
+		rule, valid := parseAccessRule(raw)
+		if !valid {
+			return domainidentity.ApplicationCredentialRequest{}, errInvalidApplicationCredentialRequest
+		}
+		parsed.AccessRules = append(parsed.AccessRules, rule)
 	}
 	if body.ExpiresAt != nil && *body.ExpiresAt != "" {
 		expiresAt, err := parseExpiration(*body.ExpiresAt)

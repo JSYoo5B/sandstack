@@ -15,8 +15,6 @@ const (
 	maxEC2CredentialRequestBytes = 64 * 1024
 	malformedJSONMessage         = "Expecting to find valid JSON in request body. The server could not comply " +
 		"with the request since it is either malformed or otherwise incorrect. The client is assumed to be in error."
-	delegatedCredentialMessage = "You are not authorized to perform the requested action: " +
-		"Delegated tokens cannot access credentials directly."
 )
 
 var errInvalidEC2CredentialRequest = errors.New("invalid EC2 credential request")
@@ -126,13 +124,13 @@ func (h handler) writeEC2CredentialError(
 	w http.ResponseWriter, r *http.Request, err error, action, projectID string,
 ) {
 	switch {
-	case errors.Is(err, appidentity.ErrInvalidToken):
+	case errors.Is(err, appidentity.ErrInvalidToken), errors.Is(err, appidentity.ErrEC2AccessKeyNotFound):
 		h.writeError(w, r, http.StatusUnauthorized, unauthorizedMessage)
+	case errors.Is(err, appidentity.ErrDelegatedCredentialAccess):
+		h.writeError(w, r, http.StatusForbidden, appidentity.ErrDelegatedCredentialAccess.Error())
 	case errors.Is(err, appidentity.ErrForbidden):
 		h.writeError(w, r, http.StatusForbidden,
 			"You are not authorized to perform the requested action: "+action+".")
-	case errors.Is(err, appidentity.ErrDelegatedCredentialAccess):
-		h.writeError(w, r, http.StatusForbidden, delegatedCredentialMessage)
 	case errors.Is(err, appidentity.ErrProjectNotFound):
 		h.writeError(w, r, http.StatusNotFound, "Could not find project: "+projectID+".")
 	case errors.Is(err, appidentity.ErrUserNotFound):

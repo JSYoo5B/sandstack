@@ -39,7 +39,7 @@ func (s *DomainSuite) SetupTest() {
 		store.NewApplicationCredentials(), nil)
 	s.Require().NoError(err)
 	service.WithResourceIDs(idSequence(generatedIDs(64)...))
-	s.service = service.WithEC2Credentials(store.NewEC2Credentials(), idSequence("ec2-access", "ec2-secret"))
+	s.service = service.WithCredentials(store.NewCredentials(), idSequence("ec2-access", "ec2-secret"))
 	admin, err := s.service.IssueAdminToken(false)
 	s.Require().NoError(err)
 	s.admin = admin.ID

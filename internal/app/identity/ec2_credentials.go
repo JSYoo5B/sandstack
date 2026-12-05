@@ -6,32 +6,35 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
 
-const ec2CredentialRole = "member"
-
 var (
 	ErrEC2CredentialNotFound     = errors.New("EC2 credential not found")
+	ErrEC2AccessKeyNotFound      = errors.New("EC2 access key not found")
 	ErrEC2CredentialGeneration   = errors.New("EC2 credential generation failed")
 	ErrEC2CredentialsUnavailable = errors.New("EC2 credentials are not configured")
-	ErrDelegatedCredentialAccess = errors.New("delegated tokens cannot access credentials directly")
-	ErrProjectNotFound           = errors.New("project not found")
-	ErrUserNotFound              = errors.New("user not found")
+	ErrDelegatedCredentialAccess = RefusedError{
+		Message: "You are not authorized to perform the requested action: " +
+			"Delegated tokens cannot access credentials directly.",
+	}
+	ErrProjectNotFound = errors.New("project not found")
+	ErrUserNotFound    = errors.New("user not found")
 )
 
-type EC2CredentialStore interface {
-	Add(credential domain.EC2Credential) bool
-	Get(access string) (domain.EC2Credential, bool)
-	ListForUser(userID string) []domain.EC2Credential
-	Remove(access string) bool
+type CredentialStore interface {
+	Add(credential domain.CredentialRecord) bool
+	Get(id string) (domain.CredentialRecord, bool)
+	List() []domain.CredentialRecord
+	Update(credential domain.CredentialRecord) bool
+	Remove(id string) bool
 	RemoveUser(userID string)
 	RemoveProject(projectID string)
 	Clear()
 }
 
-func (s *Service) WithEC2Credentials(store EC2CredentialStore, keys func() string) *Service {
+func (s *Service) WithCredentials(store CredentialStore, keys func() string) *Service {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	s.ec2Credentials = store
+	s.credentialRecords = store
 	s.ec2Keys = keys
 	return s
 }
@@ -40,15 +43,22 @@ func (s *Service) CreateEC2Credential(token, userID string, projectID *string) (
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if s.ec2Credentials == nil || s.ec2Keys == nil {
+	if s.credentialRecords == nil || s.ec2Keys == nil {
 		return domain.EC2Credential{}, ErrEC2CredentialsUnavailable
 	}
 	current, err := s.session(token)
 	if err != nil {
 		return domain.EC2Credential{}, err
 	}
-	if userID != current.userID() || !current.hasRole(ec2CredentialRole) {
-		return domain.EC2Credential{}, ErrForbidden
+	if err := s.enforce(current, PolicyRequest{
+		Action:     "identity:ec2_create_credential",
+		PathParams: map[string]string{"user_id": userID},
+		Target:     map[string]any{"credential": map[string]any{"user_id": userID}},
+	}); err != nil {
+		return domain.EC2Credential{}, err
+	}
+	if _, found := s.resources.GetUser(userID); !found {
+		return domain.EC2Credential{}, ErrUserNotFound
 	}
 	if projectID == nil {
 		return domain.EC2Credential{}, ErrProjectNotFound
@@ -57,7 +67,7 @@ func (s *Service) CreateEC2Credential(token, userID string, projectID *string) (
 	if !found || project.IsDomain {
 		return domain.EC2Credential{}, ErrProjectNotFound
 	}
-	if current.credential != nil {
+	if current.delegated() {
 		return domain.EC2Credential{}, ErrDelegatedCredentialAccess
 	}
 
@@ -65,76 +75,113 @@ func (s *Service) CreateEC2Credential(token, userID string, projectID *string) (
 	if access == "" || secret == "" || access == secret {
 		return domain.EC2Credential{}, ErrEC2CredentialGeneration
 	}
-	credential := domain.EC2Credential{
-		Access: access, Secret: secret, UserID: current.userID(), ProjectID: project.ID,
+	record := domain.CredentialRecord{
+		ID:        domain.EC2CredentialID(access),
+		UserID:    userID,
+		ProjectID: project.ID,
+		Type:      domain.EC2CredentialType,
+		Blob: encodeBlob(blobObject{
+			{key: "access", value: access}, {key: "secret", value: secret}, {key: "trust_id", value: nil},
+		}),
 	}
-	if !s.ec2Credentials.Add(credential) {
+	if !s.credentialRecords.Add(record) {
 		return domain.EC2Credential{}, ErrEC2CredentialGeneration
 	}
-	return credential, nil
+	return ec2View(record), nil
 }
 
 func (s *Service) ListEC2Credentials(token, userID string) ([]domain.EC2Credential, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if s.ec2Credentials == nil {
+	if s.credentialRecords == nil {
 		return nil, ErrEC2CredentialsUnavailable
 	}
 	current, err := s.session(token)
 	if err != nil {
 		return nil, err
 	}
-	if userID != current.userID() {
-		return nil, ErrForbidden
+	if err := s.enforce(current, PolicyRequest{
+		Action:     "identity:ec2_list_credentials",
+		PathParams: map[string]string{"user_id": userID},
+	}); err != nil {
+		return nil, err
 	}
-	if current.credential != nil {
+	if current.delegated() {
 		return nil, ErrDelegatedCredentialAccess
 	}
-	return s.ec2Credentials.ListForUser(userID), nil
+	if _, found := s.resources.GetUser(userID); !found {
+		return nil, ErrUserNotFound
+	}
+	credentials := []domain.EC2Credential{}
+	for _, record := range s.credentialRecords.List() {
+		if record.UserID == userID && record.Type == domain.EC2CredentialType {
+			credentials = append(credentials, ec2View(record))
+		}
+	}
+	return credentials, nil
 }
 
 func (s *Service) GetEC2Credential(token, userID, access string) (domain.EC2Credential, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	return s.ownedEC2Credential(token, userID, access, false)
+	record, err := s.ec2Credential(token, userID, access, "identity:ec2_get_credential")
+	return ec2View(record), err
 }
 
 func (s *Service) DeleteEC2Credential(token, userID, access string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	credential, err := s.ownedEC2Credential(token, userID, access, true)
+	record, err := s.ec2Credential(token, userID, access, "identity:ec2_delete_credential")
 	if err != nil {
 		return err
 	}
-	s.ec2Credentials.Remove(credential.Access)
+	s.credentialRecords.Remove(record.ID)
 	return nil
 }
 
-func (s *Service) ownedEC2Credential(
-	token, userID, access string, requireRole bool,
-) (domain.EC2Credential, error) {
-	if s.ec2Credentials == nil {
-		return domain.EC2Credential{}, ErrEC2CredentialsUnavailable
+func (s *Service) ec2Credential(token, userID, access, action string) (domain.CredentialRecord, error) {
+	if s.credentialRecords == nil {
+		return domain.CredentialRecord{}, ErrEC2CredentialsUnavailable
 	}
 	current, err := s.session(token)
 	if err != nil {
-		return domain.EC2Credential{}, err
+		return domain.CredentialRecord{}, err
 	}
-	credential, exists := s.ec2Credentials.Get(access)
-	if !exists {
-		return domain.EC2Credential{}, ErrEC2CredentialNotFound
+	record, found := s.credentialRecords.Get(domain.EC2CredentialID(access))
+	if !found {
+		return domain.CredentialRecord{}, ErrEC2CredentialNotFound
 	}
-	if credential.UserID != current.userID() || (requireRole && !current.hasRole(ec2CredentialRole)) {
-		return domain.EC2Credential{}, ErrForbidden
+	if err := s.enforce(current, PolicyRequest{
+		Action:     action,
+		PathParams: map[string]string{"user_id": userID, "credential_id": access},
+		Target:     map[string]any{"credential": CredentialTarget(record)},
+	}); err != nil {
+		return domain.CredentialRecord{}, err
 	}
 	if _, found := s.resources.GetUser(userID); !found {
-		return domain.EC2Credential{}, ErrUserNotFound
+		return domain.CredentialRecord{}, ErrUserNotFound
 	}
-	if current.credential != nil {
-		return domain.EC2Credential{}, ErrDelegatedCredentialAccess
+	if record.Type != domain.EC2CredentialType {
+		return domain.CredentialRecord{}, ErrEC2AccessKeyNotFound
 	}
-	return credential, nil
+	if current.delegated() {
+		return domain.CredentialRecord{}, ErrDelegatedCredentialAccess
+	}
+	return record, nil
+}
+
+func ec2View(record domain.CredentialRecord) domain.EC2Credential {
+	view := domain.EC2Credential{UserID: record.UserID, ProjectID: record.ProjectID}
+	if blob, err := decodeBlob(record.Blob); err == nil {
+		if object, ok := blob.(blobObject); ok {
+			access, _ := object.get("access")
+			secret, _ := object.get("secret")
+			view.Access, _ = access.(string)
+			view.Secret, _ = secret.(string)
+		}
+	}
+	return view
 }

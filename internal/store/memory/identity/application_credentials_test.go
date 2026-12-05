@@ -55,3 +55,26 @@ func applicationCredentialFixture() domain.ApplicationCredential {
 		SecretSalt: []byte{1, 2}, SecretHash: []byte{3, 4},
 	}
 }
+
+func TestAccessRulesAreUniquePerUserAndRemovable(t *testing.T) {
+	store := NewApplicationCredentials()
+	rule := domain.AccessRule{ID: "rule", UserID: "user", Service: "compute", Path: "/servers", Method: "GET"}
+	require.True(t, store.AddAccessRule(rule))
+
+	sameID := store.AddAccessRule(domain.AccessRule{ID: "rule", UserID: "other"})
+	sameRule := store.AddAccessRule(domain.AccessRule{ID: "copy", UserID: "user", Service: "compute",
+		Path: "/servers", Method: "GET"})
+	read, found := store.GetAccessRule("rule")
+
+	assert.False(t, sameID)
+	assert.False(t, sameRule)
+	require.True(t, found)
+	assert.Equal(t, rule, read)
+	assert.Equal(t, []domain.AccessRule{rule}, store.ListAccessRules("user"))
+	assert.Equal(t, []domain.AccessRule{}, store.ListAccessRules("other"))
+	assert.True(t, store.RemoveAccessRule("rule"))
+	assert.False(t, store.RemoveAccessRule("rule"))
+	require.True(t, store.AddAccessRule(rule))
+	store.Clear()
+	assert.Empty(t, store.ListAccessRules("user"))
+}

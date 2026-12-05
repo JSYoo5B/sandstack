@@ -47,9 +47,10 @@ type systemScope struct {
 }
 
 type tokenApplicationCredential struct {
-	ID         string `json:"id"`
-	Name       string `json:"name"`
-	Restricted bool   `json:"restricted"`
+	ID          string           `json:"id"`
+	Name        string           `json:"name"`
+	Restricted  bool             `json:"restricted"`
+	AccessRules []accessRuleBody `json:"access_rules,omitempty"`
 }
 
 type namedResource struct {
@@ -199,6 +200,7 @@ func (h handler) describeToken(r *http.Request, token domainidentity.Token) toke
 	if credential := token.ApplicationCredential; credential != nil {
 		response.Token.ApplicationCredential = &tokenApplicationCredential{
 			ID: credential.ID, Name: credential.Name, Restricted: credential.Restricted(),
+			AccessRules: accessRuleBodies(credential.AccessRules),
 		}
 	}
 	return response

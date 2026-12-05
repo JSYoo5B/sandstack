@@ -46,6 +46,7 @@ func Register(
 		registerUsers,
 		registerGroups,
 		registerApplicationCredentials,
+		registerAccessRules,
 		registerCredentials,
 		registerRegions,
 		registerCatalog,
@@ -114,8 +115,10 @@ func registerCredentials(router chi.Router, h handler) {
 	getAndHead(router, ec2Path+"/{credentialID}", h.getEC2Credential)
 	router.Delete(ec2Path+"/{credentialID}", h.deleteEC2Credential)
 	credentialPath := identityPath + "/credentials"
+	router.Post(credentialPath, h.createCredential)
 	getAndHead(router, credentialPath, h.listCredentials)
 	getAndHead(router, credentialPath+"/{credentialID}", h.getCredential)
+	router.Patch(credentialPath+"/{credentialID}", h.updateCredential)
 	router.Delete(credentialPath+"/{credentialID}", h.deleteCredential)
 }
 

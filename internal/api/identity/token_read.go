@@ -33,7 +33,10 @@ func (h handler) subjectRequest(
 	if !ok {
 		return appidentity.SubjectTokenRequest{}, false
 	}
-	request := appidentity.SubjectTokenRequest{Caller: caller, AllowExpired: allowExpiredSubject(r), Action: action}
+	request := appidentity.SubjectTokenRequest{
+		Caller: caller, AllowExpired: allowExpiredSubject(r), Action: action,
+		AccessRules: r.Header.Get("OpenStack-Identity-Access-Rules"),
+	}
 	if len(r.Header.Values("X-Subject-Token")) > 0 {
 		subject := r.Header.Get("X-Subject-Token")
 		request.Subject = &subject

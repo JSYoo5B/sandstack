@@ -40,8 +40,8 @@ type Service struct {
 	entropy     io.Reader
 	resourceIDs func() string
 
-	ec2Credentials EC2CredentialStore
-	ec2Keys        func() string
+	credentialRecords CredentialStore
+	ec2Keys           func() string
 
 	mu       sync.Mutex
 	sequence uint64
@@ -180,8 +180,8 @@ func (s *Service) Reset() {
 
 	s.store.Clear()
 	s.credentials.Clear()
-	if s.ec2Credentials != nil {
-		s.ec2Credentials.Clear()
+	if s.credentialRecords != nil {
+		s.credentialRecords.Clear()
 	}
 	s.resources.Clear()
 	_ = s.runBootstrap()

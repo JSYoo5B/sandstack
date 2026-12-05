@@ -188,9 +188,9 @@ the server is running.
 | `GET /identity/v3/auth/domains` | Lists the domains the token's user has a role on, which is none for a fixture user. See [Project and domain reads](#project-and-domain-reads). |
 | `GET /identity/v3/domains/{domain_id}` | Returns the `default` domain, which owns the token's project. Any other domain ID returns `403`. See [Project and domain reads](#project-and-domain-reads). |
 | `/identity/v3/domains` | Creates, lists with the `name` and `enabled` filters, reads, updates, and deletes domains under Keystone's policy. Disabling a domain invalidates its tokens; deleting a disabled domain deletes its projects, users, and groups. See [Domains](identity-domains.md). |
-| `/identity/v3/users/{user_id}/application_credentials` | Creates, lists, reads, and deletes the token user's application credentials. See [Application credentials](identity-application-credentials.md). |
-| `/identity/v3/users/{user_id}/credentials/OS-EC2` | Creates, lists, reads, and deletes the token user's EC2 credentials. See [EC2 credentials](identity-ec2-credentials.md). |
-| `/identity/v3/credentials` | Lists, reads, and deletes the token user's EC2 credentials as Identity credentials. See [Credentials](#credentials). |
+| `/identity/v3/users/{user_id}/application_credentials`, `/identity/v3/users/{user_id}/access_rules` | Creates, lists, reads, and deletes application credentials with access rules, and lists, reads, and deletes access rules under Keystone's policy. See [Application credentials](identity-application-credentials.md). |
+| `/identity/v3/users/{user_id}/credentials/OS-EC2` | Creates, lists, reads, and deletes EC2 credentials under Keystone's policy. See [EC2 credentials](identity-ec2-credentials.md). |
+| `/identity/v3/credentials` | Creates, lists, reads, updates, and deletes credentials of any type under Keystone's policy, with EC2 ID derivation and blob checks. See [Credentials](identity-credentials.md). |
 | `GET /identity/v3/auth/system` | Lists the system scope when the token's user holds a direct system grant. See [Member reads](#member-reads) and [Grants](identity-grants.md#system-grants). |
 | `/identity/v3/regions` | Lists and reads regions for any token, and creates (including with a chosen ID through `PUT`), updates, and deletes region hierarchies under Keystone's policy. See [Regions](identity-regions.md). |
 | `/identity/v3/services`, `/identity/v3/endpoints` | Creates, lists, reads, updates, and deletes services and endpoints under Keystone's policy; the token catalog follows them. See [Services and endpoints](identity-catalog.md). |
@@ -486,22 +486,9 @@ Gophercloud clients use `regions.List`, `regions.Get`, `users.ListGroups`, and
 
 Keystone stores an EC2 credential as an Identity credential of type `ec2`
 whose ID is the SHA-256 hex digest of the access key, and whose `blob` is the
-JSON string `{"access": "...", "secret": "...", "trust_id": null}`. SandStack
-exposes the [EC2 credentials](identity-ec2-credentials.md) of the token's user
-the same way:
-
-- `GET /identity/v3/credentials` lists them with `id`, `user_id`,
-  `project_id`, `type`, `blob`, and a self link. The exact `user_id` and
-  `type` filters apply. Other users' credentials are never listed, and a
-  token from an application credential lists none.
-- `GET /identity/v3/credentials/{credential_id}` reads one.
-  `DELETE` removes it and the EC2 credential with it, returning `204`.
-  Another user's credential and an unknown ID return `403` with the
-  `identity:get_credential` or `identity:delete_credential` action, because
-  Keystone checks ownership before existence.
-
-Creating and updating other credential types is not implemented. Gophercloud
-clients use `credentials.List`, `credentials.Get`, and `credentials.Delete`.
+JSON string `{"access": "...", "secret": "...", "trust_id": null}`.
+`/identity/v3/credentials` lists, reads, and deletes those credentials and
+stores credentials of any other type. See [Credentials](identity-credentials.md).
 
 ## Projects, users, and grants
 

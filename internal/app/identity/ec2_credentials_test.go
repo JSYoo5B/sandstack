@@ -21,7 +21,7 @@ type ec2Fixture struct {
 func newEC2Fixture(t *testing.T, keys ...string) ec2Fixture {
 	t.Helper()
 	service, primary, credentials, second := newMultiFixtureService(t)
-	service.WithEC2Credentials(store.NewEC2Credentials(), idSequence(keys...))
+	service.WithCredentials(store.NewCredentials(), idSequence(keys...))
 	token, err := service.Authenticate(credentials)
 	require.NoError(t, err)
 	return ec2Fixture{service: service, primary: primary, second: second, token: token}

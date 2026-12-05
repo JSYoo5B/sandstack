@@ -42,6 +42,8 @@ var scenarios = []scenario{
 	{name: "identity-endpoint-filter", run: identityEndpointFilter},
 	{name: "identity-policies", run: identityPolicies},
 	{name: "identity-trusts", run: identityTrusts},
+	{name: "identity-credentials-admin", run: identityCredentialsAdmin},
+	{name: "identity-access-rules", run: identityAccessRules},
 	{name: "image-lifecycle", run: imageLifecycle},
 	{name: "image-update", run: imageUpdate},
 	{name: "image-tags", run: imageTags},

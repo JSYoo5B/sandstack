@@ -8,8 +8,9 @@ password-authenticated token, authenticates with the credential ID or name
 and secret, and the credential can later be revoked. Credentials belong to
 the fixture user who created them and live in memory for that server
 instance. Each [additional fixture](identity.md#additional-identities) user
-manages only their own credentials. A token from a credential follows the
-scope recorded on that credential.
+manages only their own credentials; administrators and system readers can
+list and read any user's credentials, and administrators can delete them. A
+token from a credential follows the scope recorded on that credential.
 
 The collection and credential URLs decode user and credential ID path
 segments once. JSON names and secrets, and list name filters, remain
@@ -27,7 +28,7 @@ user ID returns `403`. See the [Application credentials reference] and the
 [Keystone create handler].
 
 The body accepts `name`, `description`, `secret`, `expires_at`, `roles`,
-and `unrestricted`. Keystone ignores `id` and `project_id` in the body, and
+`unrestricted`, and `access_rules`. Keystone ignores `id` and `project_id` in the body, and
 so does SandStack. `name` is required and has 1 to 255 characters, at least
 one of which is not whitespace. Each role names exactly one of `id` or
 `name`. Unknown fields return `400`. See the [Keystone create schema].
@@ -65,10 +66,13 @@ the user already uses returns `409` with `Conflict occurred attempting to
 store application_credential - Duplicate entry found with name {name}.` See the [Keystone role selection] and
 [Keystone expiration parsing].
 
-SandStack returns `400` for non-empty `access_rules` and for a non-null
-`system`, because it does not enforce access rules or system scope.
-Keystone's per-user credential limit is unset by default, and SandStack
-applies none.
+SandStack returns `400` for a non-null `system`, because it does not
+implement system-scoped application credentials. Keystone's per-user
+credential limit is unset by default, and SandStack applies none. A token
+from a trust receives `403` with `You are not authorized to perform the
+requested action.`, as Keystone refuses delegated tokens other than
+application credentials here. `access_rules` is described in
+[Access rules](#access-rules).
 
 ## List, read, and delete credentials
 
@@ -77,7 +81,8 @@ Use `applicationcredentials.List`, `applicationcredentials.Get`, and
 `200` with `application_credentials` in creation order and `links` with
 `self`, which repeats the request path and query, and `previous` and
 `next` set to `null`. `ListOpts.Name` filters by
-exact name. A user ID other than the token's user returns `403`. See the
+exact name. A user ID other than the token's user returns `403` unless the
+caller is an administrator or a system reader. See the
 [Keystone list handler].
 
 `GET` and `HEAD` on a credential return `200` with the create fields
@@ -124,6 +129,45 @@ credential check], the [Keystone scope lookup], and the [Keystone
 deleted-user test]. SandStack has not compared the `404` with a reference
 deployment.
 
+## Access rules
+
+`access_rules` limits which service APIs a credential's token may call.
+Each rule has an optional `id`, a `service` type such as `compute`, a
+`path` that starts with `/`, and a `method` of `GET`, `HEAD`, `POST`,
+`PUT`, `PATCH`, or `DELETE`. A rule naming an existing rule of the same
+user by `id` reuses it, and a rule with the same service, path, and method
+as an existing rule of the user reuses that rule; otherwise a new rule is
+stored, with the given `id` or a generated one. An `id` that belongs to
+another user returns `404` with `Could not find Access Rule: {id}.`. The
+credential lists its rules in `access_rules` as `id`, `service`, `path`,
+and `method`, and omits the field when it has none. Gophercloud v2.15.0
+sends rules with `CreateOpts.AccessRules`. See the [Keystone access rule
+storage].
+
+| Request | Success | Gophercloud v2.15.0 |
+| --- | --- | --- |
+| `GET /identity/v3/users/{user_id}/access_rules` | `200` with `access_rules` and collection `links` | `applicationcredentials.ListAccessRules` |
+| `GET /identity/v3/users/{user_id}/access_rules/{access_rule_id}` | `200` with `access_rule` | `applicationcredentials.GetAccessRule` |
+| `DELETE /identity/v3/users/{user_id}/access_rules/{access_rule_id}` | `204` | `applicationcredentials.DeleteAccessRule` |
+
+`GET` routes also accept `HEAD`. Lists filter by exact `service`, `path`,
+and `method`. Each rule has a self link to
+`/identity/v3/access_rules/{id}`, as Keystone builds it. The owner and
+system readers may list and read a user's rules, and the owner and system
+administrators may delete them; project administrators may not, as in
+Keystone's `access_rule` policies. A rule of another user returns `404`.
+Deleting a rule that a credential still uses returns `403` with `May not
+delete access rule in use`. Deleting the user or disabling it deletes its
+credentials and rules.
+
+A token from a credential with rules carries them in
+`token.application_credential.access_rules`. SandStack services do not
+enforce them. As in Keystone, `GET`, `HEAD`, and `DELETE` on
+`/identity/v3/auth/tokens` for such a subject token return `404` with
+`Failed to validate token` unless the request sends
+`OpenStack-Identity-Access-Rules` with version `1.0` or later. See the
+[Keystone access rule validation].
+
 ## Restricted credentials and revocation
 
 A credential is restricted unless it was created with `unrestricted: true`.
@@ -153,7 +197,13 @@ reset. Raw HTTP tests check the field sets, the status codes, request
 validation, and the token body against the pinned Keystone source.
 Application tests use a fixed clock and random stream to check the
 generated ID, secret, and salt, the expiration boundary, and the token
-expiration cap.
+expiration cap. Access rule tests cover reuse by ID and by attributes,
+another user's rule ID, filters, policy, rules in use, user disabling,
+trust-token refusal, and the access-rules header; a Gophercloud test
+creates a credential with a rule and lists, reads, and deletes the rule.
+The `identity-access-rules` scenario in the
+[conformance harness](../contributing/conformance.md) creates a run-named
+domain and has run only with SandStack on both sides.
 Encoded-path SDK tests exercise creation, listing, reading, authentication,
 and deletion, including token revocation. Raw HTTP checks cover GET/HEAD,
 single decoding, canonical response fields, hidden secrets, literal name
@@ -186,3 +236,5 @@ was run for this scenario.
 [Keystone application credential policies]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/policies/application_credential.py#L47-L86
 [Keystone list handler]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/users.py#L747-L761
 [Keystone missing credential error]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/exception.py#L611-L614
+[Keystone access rule storage]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/application_credential/backends/sql.py#L156-L227
+[Keystone access rule validation]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/token/provider.py#L256-L274

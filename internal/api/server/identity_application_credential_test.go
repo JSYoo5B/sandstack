@@ -302,8 +302,12 @@ func TestApplicationCredentialWire(t *testing.T) {
 		"invalid expiration": {`{"application_credential":{"name":"x","expires_at":"next tuesday"}}`, http.StatusBadRequest},
 		"past expiration":    {`{"application_credential":{"name":"x","expires_at":"2000-01-01T00:00:00"}}`, http.StatusBadRequest},
 		"unassigned role":    {`{"application_credential":{"name":"x","roles":[{"id":"unassigned"}]}}`, http.StatusBadRequest},
-		"access rules": {
-			`{"application_credential":{"name":"x","access_rules":[{"path":"/v2.1/servers","method":"GET","service":"compute"}]}}`,
+		"access rule method": {
+			`{"application_credential":{"name":"x","access_rules":[{"path":"/v2.1/servers","method":"GO"}]}}`,
+			http.StatusBadRequest,
+		},
+		"access rule path": {
+			`{"application_credential":{"name":"x","access_rules":[{"path":"v2.1/servers","method":"GET"}]}}`,
 			http.StatusBadRequest,
 		},
 		"unknown role name": {`{"application_credential":{"name":"x","roles":[{"name":"auditor"}]}}`, http.StatusNotFound},

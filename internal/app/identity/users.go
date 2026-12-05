@@ -222,6 +222,9 @@ func (s *Service) UpdateUser(token, userID string, request map[string]any) (doma
 	if revoke || wasEnabled != user.Enabled {
 		s.store.RemoveUser(userID)
 	}
+	if wasEnabled && !user.Enabled {
+		s.purgeApplicationCredentials(userID)
+	}
 	updated, _ := s.resources.GetUser(userID)
 	return updated, nil
 }

@@ -51,6 +51,10 @@ type ApplicationCredentialStore interface {
 	List(userID, name string) []domain.ApplicationCredential
 	Remove(id string) bool
 	Clear()
+	AddAccessRule(rule domain.AccessRule) bool
+	GetAccessRule(id string) (domain.AccessRule, bool)
+	ListAccessRules(userID string) []domain.AccessRule
+	RemoveAccessRule(id string) bool
 }
 
 func (s *Service) CreateApplicationCredential(
@@ -63,11 +67,21 @@ func (s *Service) CreateApplicationCredential(
 	if err != nil {
 		return domain.ApplicationCredential{}, "", err
 	}
-	if userID != session.userID() {
-		return domain.ApplicationCredential{}, "", ErrForbidden
+	if err := s.enforce(session, PolicyRequest{
+		Action:     "identity:create_application_credential",
+		PathParams: map[string]string{"user_id": userID},
+	}); err != nil {
+		return domain.ApplicationCredential{}, "", err
+	}
+	if err := blockDelegatedApplicationCredentials(session); err != nil {
+		return domain.ApplicationCredential{}, "", err
 	}
 	if session.restricted() {
 		return domain.ApplicationCredential{}, "", ErrRestrictedApplicationCredential
+	}
+	if userID != session.userID() {
+		return domain.ApplicationCredential{}, "", forbiddenAction(
+			"Cannot create an application credential for another user.")
 	}
 	roles, err := s.credentialRoles(session, request.Roles)
 	if err != nil {
@@ -75,6 +89,10 @@ func (s *Service) CreateApplicationCredential(
 	}
 	if request.ExpiresAt != nil && request.ExpiresAt.Before(s.now()) {
 		return domain.ApplicationCredential{}, "", ErrExpiredApplicationCredential
+	}
+	rules, created, err := s.resolveAccessRules(session.userID(), request.AccessRules)
+	if err != nil {
+		return domain.ApplicationCredential{}, "", err
 	}
 
 	secret := request.Secret
@@ -109,11 +127,15 @@ func (s *Service) CreateApplicationCredential(
 		Roles:        roles,
 		ExpiresAt:    request.ExpiresAt,
 		Unrestricted: request.Unrestricted,
+		AccessRules:  rules,
 		SecretSalt:   salt,
 		SecretHash:   hash,
 	}
 	if !s.credentials.Add(credential) {
 		return domain.ApplicationCredential{}, "", ErrApplicationCredentialExists
+	}
+	for _, rule := range created {
+		s.credentials.AddAccessRule(rule)
 	}
 	return credential, secret, nil
 }
@@ -126,8 +148,14 @@ func (s *Service) ListApplicationCredentials(token, userID, name string) ([]doma
 	if err != nil {
 		return nil, err
 	}
-	if userID != session.userID() {
-		return nil, ErrForbidden
+	if err := s.enforce(session, PolicyRequest{
+		Action:     "identity:list_application_credentials",
+		PathParams: map[string]string{"user_id": userID},
+	}); err != nil {
+		return nil, err
+	}
+	if err := blockDelegatedApplicationCredentials(session); err != nil {
+		return nil, err
 	}
 	return s.credentials.List(userID, name), nil
 }
@@ -136,7 +164,7 @@ func (s *Service) GetApplicationCredential(token, userID, id string) (domain.App
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	_, credential, err := s.ownedCredential(token, userID, id)
+	_, credential, err := s.ownedCredential(token, userID, id, "identity:get_application_credential")
 	return credential, err
 }
 
@@ -144,7 +172,7 @@ func (s *Service) DeleteApplicationCredential(token, userID, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	session, credential, err := s.ownedCredential(token, userID, id)
+	session, credential, err := s.ownedCredential(token, userID, id, "identity:delete_application_credential")
 	if err != nil && !errors.Is(err, ErrApplicationCredentialNotFound) {
 		return err
 	}
@@ -158,7 +186,9 @@ func (s *Service) DeleteApplicationCredential(token, userID, id string) error {
 	return nil
 }
 
-func (s *Service) ownedCredential(token, userID, id string) (session, domain.ApplicationCredential, error) {
+func (s *Service) ownedCredential(
+	token, userID, id, action string,
+) (session, domain.ApplicationCredential, error) {
 	current, err := s.session(token)
 	if err != nil {
 		return session{}, domain.ApplicationCredential{}, err
@@ -167,8 +197,14 @@ func (s *Service) ownedCredential(token, userID, id string) (session, domain.App
 	if exists {
 		userID = credential.UserID
 	}
-	if userID != current.userID() {
-		return session{}, domain.ApplicationCredential{}, ErrForbidden
+	if err := s.enforce(current, PolicyRequest{
+		Action:     action,
+		PathParams: map[string]string{"user_id": userID, "application_credential_id": id},
+	}); err != nil {
+		return session{}, domain.ApplicationCredential{}, err
+	}
+	if err := blockDelegatedApplicationCredentials(current); err != nil {
+		return session{}, domain.ApplicationCredential{}, err
 	}
 	if !exists {
 		return current, domain.ApplicationCredential{}, ErrApplicationCredentialNotFound
