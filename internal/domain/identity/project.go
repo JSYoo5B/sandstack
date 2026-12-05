@@ -37,6 +37,7 @@ func (p ProjectRecord) Domain() DomainRecord {
 		Name:        p.Name,
 		Description: cloneString(p.Description),
 		Enabled:     p.Enabled,
+		Tags:        slices.Clone(p.Tags),
 		Options:     p.Options.Clone(),
 		Extra:       p.Extra.Clone(),
 	}

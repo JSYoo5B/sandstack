@@ -2,6 +2,10 @@ package identity
 
 import (
 	"net/http"
+	"slices"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
 
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 	domainidentity "github.com/JSYoo5B/sandstack/internal/domain/identity"
@@ -16,6 +20,114 @@ type domainResponse struct {
 	Domain map[string]any `json:"domain"`
 }
 
+func registerDomains(router chi.Router, h handler) {
+	domainsPath := identityPath + "/domains"
+	domainPath := domainsPath + "/{domainID}"
+	getAndHead(router, domainsPath, h.listDomains)
+	router.Post(domainsPath, h.createDomain)
+	getAndHead(router, domainPath, h.getDomain)
+	router.Patch(domainPath, h.updateDomain)
+	router.Delete(domainPath, h.deleteDomain)
+}
+
+func (h handler) listDomains(w http.ResponseWriter, r *http.Request) {
+	token, ok := h.bodyToken(w, r)
+	if !ok {
+		return
+	}
+	query := r.URL.Query()
+	if detail, valid := domainListQuerySchema.validate(queryObject(query)); !valid {
+		h.writeError(w, r, http.StatusBadRequest, detail)
+		return
+	}
+	domains, err := h.service.ListDomains(token, domainFilter(query))
+	if err != nil {
+		h.writeServiceError(w, r, err, "identity:list_domains", "Unable to list domains.")
+		return
+	}
+	h.writeDomainList(w, r, domains)
+}
+
+func (h handler) createDomain(w http.ResponseWriter, r *http.Request) {
+	token, ok := h.bodyToken(w, r)
+	if !ok {
+		return
+	}
+	body, ok := h.readBody(w, r, domainCreateSchema)
+	if !ok {
+		return
+	}
+	domain, err := h.service.CreateDomain(token, body)
+	if err != nil {
+		h.writeServiceError(w, r, err, "identity:create_domain", "Unable to create the domain.")
+		return
+	}
+	writeJSON(w, r, http.StatusCreated, domainResponse{Domain: h.domainBody(r, domain)})
+}
+
+func (h handler) updateDomain(w http.ResponseWriter, r *http.Request) {
+	token, ok := h.bodyToken(w, r)
+	if !ok {
+		return
+	}
+	body, ok := h.readBody(w, r, domainUpdateSchema)
+	if !ok {
+		return
+	}
+	domain, err := h.service.UpdateDomain(token, pathParam(r, "domainID"), body)
+	if err != nil {
+		h.writeServiceError(w, r, err, "identity:update_domain", "Unable to update the domain.")
+		return
+	}
+	writeJSON(w, r, http.StatusOK, domainResponse{Domain: h.domainBody(r, domain)})
+}
+
+func (h handler) deleteDomain(w http.ResponseWriter, r *http.Request) {
+	if err := h.service.DeleteDomain(authToken(r), pathParam(r, "domainID")); err != nil {
+		h.writeServiceError(w, r, err, "identity:delete_domain", "Unable to delete the domain.")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func queryObject(query map[string][]string) *object {
+	values := &object{values: map[string]any{}}
+	for key, given := range query {
+		values.keys = append(values.keys, key)
+		values.values[key] = given[0]
+	}
+	slices.Sort(values.keys)
+	return values
+}
+
+func domainFilter(query map[string][]string) appidentity.DomainFilter {
+	filter := appidentity.DomainFilter{Names: query["name"], Enabled: query["enabled"]}
+	for key, values := range query {
+		comparator, inexact := strings.CutPrefix(key, "name__")
+		if !inexact {
+			continue
+		}
+		caseSensitive := !strings.HasPrefix(comparator, "i")
+		if !caseSensitive {
+			comparator = comparator[1:]
+		}
+		for _, value := range values {
+			filter.NameMatches = append(filter.NameMatches, appidentity.DomainNameMatch{
+				Comparator: comparator, Value: value, CaseSensitive: caseSensitive,
+			})
+		}
+	}
+	return filter
+}
+
+func (h handler) writeDomainList(w http.ResponseWriter, r *http.Request, domains []domainidentity.DomainRecord) {
+	bodies := make([]map[string]any, 0, len(domains))
+	for _, domain := range domains {
+		bodies = append(bodies, h.domainBody(r, domain))
+	}
+	writeJSON(w, r, http.StatusOK, domainList{Domains: bodies, Links: projectListLinks{Self: h.requestURL(r)}})
+}
+
 func (h handler) listTokenDomains(w http.ResponseWriter, r *http.Request) {
 	token, ok := h.requireToken(w, r)
 	if !ok {
@@ -26,11 +138,7 @@ func (h handler) listTokenDomains(w http.ResponseWriter, r *http.Request) {
 		h.writeServiceError(w, r, err, "identity:get_auth_domains", "Unable to list domains.")
 		return
 	}
-	bodies := make([]map[string]any, 0, len(domains))
-	for _, domain := range domains {
-		bodies = append(bodies, h.domainBody(r, domain))
-	}
-	writeJSON(w, r, http.StatusOK, domainList{Domains: bodies, Links: projectListLinks{Self: h.requestURL(r)}})
+	h.writeDomainList(w, r, domains)
 }
 
 func (h handler) listTokenSystem(w http.ResponseWriter, r *http.Request) {
@@ -68,7 +176,10 @@ func (h handler) getDomain(w http.ResponseWriter, r *http.Request) {
 
 func (h handler) domainBody(r *http.Request, domain domainidentity.DomainRecord) map[string]any {
 	body := appidentity.DomainTarget(domain)
-	body["tags"] = []string{}
+	body["tags"] = slices.Clone(domain.Tags)
+	if domain.Tags == nil {
+		body["tags"] = []string{}
+	}
 	body["links"] = projectLinks{Self: h.endpointURL(r, identityPath+"/domains/"+domain.ID)}
 	return body
 }

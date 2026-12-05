@@ -20,7 +20,6 @@ type placeholder struct {
 
 var placeholders = []placeholder{
 	{method: http.MethodGet, path: "/role_assignments", action: "identity:list_role_assignments"},
-	{method: http.MethodGet, path: "/domains", action: "identity:list_domains"},
 	{method: http.MethodGet, path: "/projects", action: "identity:list_projects", domainTarget: true},
 	{method: http.MethodGet, path: "/users", action: "identity:list_users", domainTarget: true},
 	{method: http.MethodGet, path: "/services", action: "identity:list_services"},

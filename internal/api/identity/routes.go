@@ -82,10 +82,6 @@ func registerProjects(router chi.Router, h handler) {
 	router.Delete(grantPath, h.deleteProjectUserGrant)
 }
 
-func registerDomains(router chi.Router, h handler) {
-	getAndHead(router, identityPath+"/domains/{domainID}", h.getDomain)
-}
-
 func registerUsers(router chi.Router, h handler) {
 	usersPath := identityPath + "/users"
 	userPath := usersPath + "/{userID}"

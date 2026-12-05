@@ -188,6 +188,7 @@ the server is running.
 | `GET /identity/v3/projects/{project_id}` | Returns the token's project. Any other project ID returns `403`. See [Project and domain reads](#project-and-domain-reads). |
 | `GET /identity/v3/auth/domains` | Lists the domains the token's user has a role on, which is none for a fixture user. See [Project and domain reads](#project-and-domain-reads). |
 | `GET /identity/v3/domains/{domain_id}` | Returns the `default` domain, which owns the token's project. Any other domain ID returns `403`. See [Project and domain reads](#project-and-domain-reads). |
+| `/identity/v3/domains` | Creates, lists with the `name` and `enabled` filters, reads, updates, and deletes domains under Keystone's policy. Disabling a domain invalidates its tokens; deleting a disabled domain deletes its projects, users, and groups. See [Domains](identity-domains.md). |
 | `/identity/v3/users/{user_id}/application_credentials` | Creates, lists, reads, and deletes the token user's application credentials. See [Application credentials](identity-application-credentials.md). |
 | `/identity/v3/users/{user_id}/credentials/OS-EC2` | Creates, lists, reads, and deletes the token user's EC2 credentials. See [EC2 credentials](identity-ec2-credentials.md). |
 | `/identity/v3/credentials` | Lists, reads, and deletes the token user's EC2 credentials as Identity credentials. See [Credentials](#credentials). |
@@ -532,8 +533,8 @@ Keystone's message, and a schema violation returns `400` with the message
 
 ## Administrative operations
 
-Listing role assignments, domains, projects, users, services, endpoints,
-and policies, and reading a service or endpoint follow Keystone's default
+Listing role assignments, projects, users, services, endpoints, and
+policies, and reading a service or endpoint follow Keystone's default
 policy, which reserves them for administrators and readers with system
 scope. A fixture token receives `403` with the action in the [Keystone
 ForbiddenAction message], such as

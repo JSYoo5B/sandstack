@@ -23,6 +23,7 @@ func (s *Service) ListTokenDomains(token string) ([]domain.DomainRecord, error) 
 			domains = append(domains, found)
 		}
 	}
+	sortDomains(domains)
 	return domains, nil
 }
 
