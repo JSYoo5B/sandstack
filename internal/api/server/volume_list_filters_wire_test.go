@@ -87,15 +87,15 @@ func TestVolumeListFiltersByMicroversionWire(t *testing.T) {
 	second := wire.create("/volumes", `{"volume":{"size":2,"name":"second","metadata":{"tier":"gold"}}}`)
 	both := []string{fixtureVolumeID, second}
 	detail := "/volumes/detail?"
-	var fixture struct {
+	var created struct {
 		Volume struct {
 			CreatedAt string `json:"created_at"`
 		} `json:"volume"`
 	}
-	status, _, data := wire.send(http.MethodGet, "", "/volumes/"+fixtureVolumeID, "")
+	status, _, data := wire.send(http.MethodGet, "", "/volumes/"+second, "")
 	require.Equal(t, http.StatusOK, status, "%s", data)
-	require.NoError(t, json.Unmarshal(data, &fixture))
-	afterFixture := url.Values{"created_at": {"gt:" + fixture.Volume.CreatedAt}}.Encode()
+	require.NoError(t, json.Unmarshal(data, &created))
+	fromSecond := url.Values{"created_at": {"gte:" + created.Volume.CreatedAt}}.Encode()
 
 	for _, test := range []struct {
 		version string
@@ -120,9 +120,9 @@ func TestVolumeListFiltersByMicroversionWire(t *testing.T) {
 		{"3.9", "group_id=group", both},
 		{"3.10", "group_id=group", []string{}},
 		{"3.10", "group_id=None", both},
-		{"3.30", afterFixture, both},
+		{"3.30", fromSecond, both},
 		{"3.30", "metadata=%7B%27tier%27%3A%27gold%27%7D", []string{second}},
-		{"3.31", afterFixture, []string{second}},
+		{"3.31", fromSecond, []string{second}},
 		{"3.31", "created_at=lt:2000-01-01,gte:2000-01-01", both},
 		{"3.31", "created_at=lt:2000-01-01", []string{}},
 		{"3.31", "consumes_quota=TRUE", both},
