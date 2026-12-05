@@ -50,6 +50,7 @@ func Register(
 		registerRegions,
 		registerRoles,
 		registerGrants,
+		registerRoleAssignments,
 		registerPlaceholders,
 	} {
 		register(router, h)

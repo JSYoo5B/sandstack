@@ -36,6 +36,7 @@ var scenarios = []scenario{
 	{name: "identity-inherited-grants", run: identityInheritedGrants},
 	{name: "identity-system-grants", run: identitySystemGrants},
 	{name: "identity-domain-scope", run: identityDomainScope},
+	{name: "identity-role-assignments", run: identityRoleAssignments},
 	{name: "image-lifecycle", run: imageLifecycle},
 	{name: "image-update", run: imageUpdate},
 	{name: "image-tags", run: imageTags},

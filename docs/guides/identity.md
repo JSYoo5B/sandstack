@@ -200,6 +200,7 @@ the server is running.
 | `/identity/v3/{projects,domains}/{id}/{users,groups}/{id}/roles`, `/identity/v3/OS-INHERIT/...`, `/identity/v3/system/{users,groups}/{id}/roles` | Lists, checks, grants, and revokes project, domain, inherited, and system role grants for users and groups under Keystone's policy, including grants delegated by domain managers. See [Grants](identity-grants.md). |
 | `/identity/v3/groups` | Creates, lists, reads, updates, and deletes groups, and adds, checks, lists, and removes members under Keystone's policy. See [Groups](identity-groups.md). |
 | `/identity/v3/roles`, `/identity/v3/role_inferences` | Creates, lists, reads, updates, and deletes global and domain-specific roles, and creates, checks, lists, and deletes implied roles under Keystone's policy. See [Roles and implied roles](identity-roles.md). |
+| `GET /identity/v3/role_assignments` | Lists direct or effective role assignments with Keystone's filters, names, and subtree listing under Keystone's policy. See [Role assignments](identity-role-assignments.md). |
 | Administrative reads | Enforce Keystone's policy: `403` for members, `501` for allowed callers. See [Administrative operations](#administrative-operations). |
 | `POST /_sandstack/identity/invalidate-tokens` | Requires `X-SandStack-Admin-Token`. Invalidates all tokens issued by that server, for every fixture, and returns `204`. Application credentials remain. Fresh authentication issues a usable token. |
 | `POST /_sandstack/identity/admin-token` | Requires `X-SandStack-Admin-Token`. Issues a token for the bootstrap `admin` user. See [Administrator tokens](#administrator-tokens). |
@@ -530,12 +531,12 @@ Keystone's message, and a schema violation returns `400` with the message
 
 ## Administrative operations
 
-Listing role assignments, services, endpoints, and policies,
+Listing services, endpoints, and policies,
 and reading a service or endpoint follow Keystone's default
 policy, which reserves them for administrators and readers with system
 scope. A fixture token receives `403` with the action in the [Keystone
 ForbiddenAction message], such as
-`You are not authorized to perform the requested action: identity:list_projects.`.
+`You are not authorized to perform the requested action: identity:list_services.`.
 A caller the policy allows, such as the bootstrap `admin`, receives `501`
 with `The action you have requested has not been implemented.`. An unknown
 service or endpoint returns `404` only to an allowed caller. Without a valid token these
