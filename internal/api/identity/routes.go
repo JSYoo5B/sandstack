@@ -123,10 +123,6 @@ func registerRegions(router chi.Router, h handler) {
 	getAndHead(router, regionPath+"/{regionID}", h.getRegion)
 }
 
-func registerRoles(router chi.Router, h handler) {
-	getAndHead(router, identityPath+"/roles/{roleID}", h.getRole)
-}
-
 func keystoneResponseHeaders(newRequestID func() string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

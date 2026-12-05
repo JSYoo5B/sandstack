@@ -6,28 +6,6 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
 
-func (s *Service) GetRole(token, roleID string) (domain.RoleRecord, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	current, err := s.session(token)
-	if err != nil {
-		return domain.RoleRecord{}, err
-	}
-	role, found := s.resources.GetRole(roleID)
-	if !found {
-		return domain.RoleRecord{}, NotFoundError{Kind: "role", ID: roleID}
-	}
-	if err := s.enforce(current, PolicyRequest{
-		Action:     "identity:get_role",
-		PathParams: map[string]string{"role_id": roleID},
-		Target:     map[string]any{"role": RoleTarget(role)},
-	}); err != nil {
-		return domain.RoleRecord{}, err
-	}
-	return role, ErrNotImplemented
-}
-
 type ProjectUserGrant struct {
 	ProjectID string
 	UserID    string

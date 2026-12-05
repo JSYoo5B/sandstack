@@ -91,7 +91,7 @@ func TestKeystoneAdminPlaceholdersAreAllowedButNotImplemented(t *testing.T) {
 	instance := startServer(t, "")
 	admin := issueAdminToken(t, instance, "").ID
 
-	for _, path := range []string{"/users", "/services", "/endpoints", "/roles/" + memberRoleID} {
+	for _, path := range []string{"/users", "/services", "/endpoints"} {
 		t.Run(path, func(t *testing.T) {
 			status, data := keystoneRequest(t, instance, admin, http.MethodGet, path, "")
 

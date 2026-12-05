@@ -19,8 +19,6 @@ type placeholder struct {
 }
 
 var placeholders = []placeholder{
-	{method: http.MethodGet, path: "/roles", action: "identity:list_roles"},
-	{method: http.MethodGet, path: "/role_inferences", action: "identity:list_role_inference_rules"},
 	{method: http.MethodGet, path: "/role_assignments", action: "identity:list_role_assignments"},
 	{method: http.MethodGet, path: "/domains", action: "identity:list_domains"},
 	{method: http.MethodGet, path: "/projects", action: "identity:list_projects", domainTarget: true},
@@ -75,13 +73,4 @@ func lookupEndpoint(h handler, r *http.Request) (string, bool) {
 		return entry.EndpointID == endpointID
 	})
 	return "Could not find endpoint: " + endpointID + ".", found
-}
-
-func (h handler) getRole(w http.ResponseWriter, r *http.Request) {
-	token, ok := h.requireToken(w, r)
-	if !ok {
-		return
-	}
-	_, err := h.service.GetRole(token, pathParam(r, "roleID"))
-	h.writeServiceError(w, r, err, "identity:get_role", "Unable to get the role.")
 }
