@@ -250,12 +250,7 @@ func (s *Service) DeleteUser(token, userID string) error {
 		s.resources.RemoveAssignment(assignment)
 	}
 	s.store.RemoveUser(userID)
-	for _, credential := range s.credentials.List(userID, "") {
-		s.credentials.Remove(credential.ID)
-	}
-	if s.ec2Credentials != nil {
-		s.ec2Credentials.RemoveUser(userID)
-	}
+	s.purgeUserDelegations(userID)
 	return nil
 }
 

@@ -17,6 +17,7 @@ type Resources struct {
 	implications []domain.ImpliedRole
 	assignments  []domain.Assignment
 	catalog      catalog
+	trusts       []domain.TrustRecord
 }
 
 func NewResources() *Resources {
@@ -35,6 +36,7 @@ func (r *Resources) Clear() {
 	r.implications = nil
 	r.assignments = nil
 	r.catalog = newCatalog()
+	r.trusts = nil
 }
 
 func (r *Resources) AssignmentGraph() domain.AssignmentGraph {

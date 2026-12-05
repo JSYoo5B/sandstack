@@ -54,6 +54,7 @@ func Register(
 		registerRoleAssignments,
 		registerEndpointFilter,
 		registerPolicies,
+		registerTrusts,
 	} {
 		register(router, h)
 	}

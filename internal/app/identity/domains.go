@@ -181,9 +181,7 @@ func (s *Service) deleteProjectAsDomain(project domain.ProjectRecord) error {
 	if !s.resources.DeleteProject(project.ID) {
 		return NotFoundError{Kind: "domain", ID: project.ID}
 	}
-	if s.ec2Credentials != nil {
-		s.ec2Credentials.RemoveProject(project.ID)
-	}
+	s.purgeProjectDelegations(project.ID)
 	return nil
 }
 
@@ -214,17 +212,10 @@ func (s *Service) purgeDomain(domainID string) {
 	s.resources.DeleteDomain(domainID)
 	for _, userID := range userIDs {
 		s.store.RemoveUser(userID)
-		for _, credential := range s.credentials.List(userID, "") {
-			s.credentials.Remove(credential.ID)
-		}
-		if s.ec2Credentials != nil {
-			s.ec2Credentials.RemoveUser(userID)
-		}
+		s.purgeUserDelegations(userID)
 	}
-	if s.ec2Credentials != nil {
-		for _, projectID := range projectIDs {
-			s.ec2Credentials.RemoveProject(projectID)
-		}
+	for _, projectID := range projectIDs {
+		s.purgeProjectDelegations(projectID)
 	}
 }
 

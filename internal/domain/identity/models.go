@@ -52,10 +52,19 @@ type Token struct {
 	Roles             []Role
 
 	ApplicationCredential *ApplicationCredential
+	Trust                 *TokenTrust
+	TrustRoles            []RoleRecord
+}
+
+type TokenTrust struct {
+	ID            string
+	TrustorUserID string
+	TrusteeUserID string
+	Impersonation bool
 }
 
 func (t Token) Unscoped() bool {
-	return t.Project == nil && t.Domain == nil && !t.System
+	return t.Project == nil && t.Domain == nil && !t.System && t.Trust == nil
 }
 
 // AllowExpiredTokenWindow matches Keystone's default introspection grace period.
@@ -74,6 +83,7 @@ type TokenRecord struct {
 	DomainID     string
 	System       bool
 	TrustID      string
+	TrustorID    string
 }
 
 func (r TokenRecord) Unscoped() bool {

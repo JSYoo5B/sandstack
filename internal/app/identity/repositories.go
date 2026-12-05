@@ -78,5 +78,6 @@ type ResourceRepository interface {
 	CatalogRepository
 	EndpointFilterRepository
 	PolicyRepository
+	TrustRepository
 	Clear()
 }

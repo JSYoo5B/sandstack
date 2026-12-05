@@ -150,6 +150,8 @@ type schema struct {
 	minItems, maxItems   int
 	uniqueItems          bool
 	minProperties        int
+	maxProperties        int
+	minimum              *float64
 }
 
 type property struct {
@@ -215,6 +217,12 @@ func (s schema) check(instance any, path []string, found *[]schemaError) {
 			fail(pythonRepr(text) + " is not a " + pythonRepr(s.format))
 		}
 	}
+	if number, ok := instance.(json.Number); ok && s.minimum != nil {
+		if value, err := number.Float64(); err == nil && value < *s.minimum {
+			fail(pythonRepr(number) + " is less than the minimum of " +
+				strconv.FormatFloat(*s.minimum, 'f', -1, 64))
+		}
+	}
 	if items, ok := instance.([]any); ok {
 		if s.minItems > 0 && len(items) < s.minItems {
 			fail(pythonRepr(items) + " should be non-empty")
@@ -246,6 +254,9 @@ func (s schema) check(instance any, path []string, found *[]schemaError) {
 		} else {
 			fail(pythonRepr(members) + " does not have enough properties")
 		}
+	}
+	if s.maxProperties > 0 && len(members.keys) > s.maxProperties {
+		fail(pythonRepr(members) + " has too many properties")
 	}
 	for _, name := range s.required {
 		if _, present := members.get(name); !present {

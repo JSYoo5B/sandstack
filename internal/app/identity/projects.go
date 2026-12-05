@@ -281,9 +281,7 @@ func (s *Service) DeleteProject(token, projectID string) error {
 	if !s.resources.DeleteProject(projectID) {
 		return NotFoundError{Kind: "project", ID: projectID}
 	}
-	if s.ec2Credentials != nil {
-		s.ec2Credentials.RemoveProject(projectID)
-	}
+	s.purgeProjectDelegations(projectID)
 	return nil
 }
 

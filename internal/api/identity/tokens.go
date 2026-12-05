@@ -24,10 +24,22 @@ type tokenBody struct {
 	Project   *scopedResource  `json:"project,omitempty"`
 	System    *systemScope     `json:"system,omitempty"`
 	IsDomain  *bool            `json:"is_domain,omitempty"`
-	Roles     []namedResource  `json:"roles,omitempty"`
+	Trust     *tokenTrust      `json:"OS-TRUST:trust,omitempty"`
+	Roles     []map[string]any `json:"roles,omitempty"`
 	Catalog   []catalogService `json:"catalog,omitempty"`
 
 	ApplicationCredential *tokenApplicationCredential `json:"application_credential,omitempty"`
+}
+
+type tokenTrust struct {
+	ID            string     `json:"id"`
+	TrustorUser   resourceID `json:"trustor_user"`
+	TrusteeUser   resourceID `json:"trustee_user"`
+	Impersonation bool       `json:"impersonation"`
+}
+
+type resourceID struct {
+	ID string `json:"id"`
 }
 
 type systemScope struct {
@@ -118,7 +130,7 @@ func (h handler) issueToken(w http.ResponseWriter, r *http.Request) {
 			"Could not find Application Credential: "+grant.applicationCredential.ID+".")
 		return
 	case err != nil:
-		h.writeError(w, r, http.StatusInternalServerError, "Unable to issue an authentication token.")
+		h.writeServiceError(w, r, err, "", "Unable to issue an authentication token.")
 		return
 	}
 
@@ -153,12 +165,28 @@ func (h handler) describeToken(r *http.Request, token domainidentity.Token) toke
 			namedResource: namedResource{ID: project.ID, Name: project.Name},
 			Domain:        namedResource{ID: project.Domain.ID, Name: project.Domain.Name},
 		}
-		response.Token.IsDomain = &isDomain
+		if token.Trust == nil {
+			response.Token.IsDomain = &isDomain
+		}
+	}
+	if trust := token.Trust; trust != nil {
+		response.Token.Trust = &tokenTrust{
+			ID:            trust.ID,
+			TrustorUser:   resourceID{ID: trust.TrustorUserID},
+			TrusteeUser:   resourceID{ID: trust.TrusteeUserID},
+			Impersonation: trust.Impersonation,
+		}
 	}
 	if !token.Unscoped() {
-		response.Token.Roles = make([]namedResource, 0, len(token.Roles))
+		response.Token.Roles = make([]map[string]any, 0, len(token.Roles))
 		for _, role := range token.Roles {
-			response.Token.Roles = append(response.Token.Roles, namedResource{ID: role.ID, Name: role.Name})
+			response.Token.Roles = append(response.Token.Roles, map[string]any{"id": role.ID, "name": role.Name})
+		}
+		if token.Trust != nil {
+			response.Token.Roles = response.Token.Roles[:0]
+			for _, role := range token.TrustRoles {
+				response.Token.Roles = append(response.Token.Roles, appidentity.RoleTarget(role))
+			}
 		}
 		if !r.URL.Query().Has("nocatalog") {
 			projectID := ""

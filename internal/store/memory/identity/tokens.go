@@ -63,7 +63,7 @@ func (t *Tokens) RemoveUser(userID string) {
 	defer t.mu.Unlock()
 
 	for id, record := range t.tokens {
-		if record.UserID == userID {
+		if record.UserID == userID || record.TrustorID == userID {
 			delete(t.tokens, id)
 		}
 	}

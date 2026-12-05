@@ -1,6 +1,7 @@
 package identity
 
 import (
+	"errors"
 	"math"
 	"slices"
 	"strconv"
@@ -26,6 +27,29 @@ type session struct {
 	domain        *domain.DomainRecord
 	roles         []domain.Role
 	credential    *domain.ApplicationCredential
+	trust         *domain.TrustRecord
+	trustRoles    []domain.RoleRecord
+	trustee       domain.UserRecord
+}
+
+var primaryAuthMethods = []string{
+	"external", "kerberos", "mapped", "openid", "password", "saml2", "token", "totp", "x509",
+}
+
+func (c session) delegatedMethod() bool {
+	if len(c.record.Methods) == 0 {
+		return true
+	}
+	for _, method := range c.record.Methods {
+		if !slices.Contains(primaryAuthMethods, method) {
+			return true
+		}
+	}
+	return false
+}
+
+func (c session) delegated() bool {
+	return c.trust != nil || c.delegatedMethod()
 }
 
 func (c session) userID() string {
@@ -105,6 +129,11 @@ func (s *Service) resolve(record domain.TokenRecord) (session, error) {
 		}
 	}
 	current.user, current.userDomain = user, userDomain
+	if record.TrustID != "" {
+		if err := s.resolveTrust(&current); err != nil {
+			return session{}, err
+		}
+	}
 	if record.DomainID != "" {
 		scoped, found := s.resources.GetDomain(record.DomainID)
 		if found && scoped.Enabled {
@@ -119,9 +148,11 @@ func (s *Service) resolve(record domain.TokenRecord) (session, error) {
 		current.credential = &credential
 	}
 	notFound := SubjectTokenError{Message: "Could not find token: " + record.ID + "."}
-	current.roles = s.scopeRoles(record, current.credential)
+	if record.TrustID == "" {
+		current.roles = s.scopeRoles(record, current.credential)
+	}
 	if (!record.Unscoped() && len(current.roles) == 0) || (record.DomainID != "" && current.domain == nil) ||
-		record.TrustID != "" || !user.Enabled {
+		!user.Enabled {
 		return session{}, notFound
 	}
 	return current, nil
@@ -166,6 +197,7 @@ type issuance struct {
 	scope      domain.TokenRecord
 	credential *domain.ApplicationCredential
 	proof      *session
+	trust      *domain.TrustRecord
 }
 
 func (s *Service) issue(request issuance) (domain.Token, error) {
@@ -193,6 +225,12 @@ func (s *Service) issue(request issuance) (domain.Token, error) {
 			record.AuditChainID = request.proof.record.AuditID
 		}
 	}
+	if trust := request.trust; trust != nil {
+		record.TrustID, record.TrustorID, record.ProjectID = trust.ID, trust.TrustorUserID, trust.ProjectID
+		if trust.ExpiresAt != nil && trust.ExpiresAt.Before(record.ExpiresAt) {
+			record.ExpiresAt = *trust.ExpiresAt
+		}
+	}
 	if credential := request.credential; credential != nil {
 		record.CredentialID = credential.ID
 		if credential.ExpiresAt != nil && credential.ExpiresAt.Before(record.ExpiresAt) {
@@ -201,6 +239,11 @@ func (s *Service) issue(request issuance) (domain.Token, error) {
 	}
 	current, err := s.resolve(record)
 	if err != nil {
+		var refused RefusedError
+		var missing NotFoundError
+		if record.TrustID != "" && (errors.As(err, &refused) || errors.As(err, &missing)) {
+			return domain.Token{}, err
+		}
 		return domain.Token{}, ErrNoProjectAccess
 	}
 	s.store.Save(record)
@@ -221,6 +264,15 @@ func (c session) token() domain.Token {
 		PasswordExpiresAt: c.user.PasswordExpiresAt(),
 		System:            c.record.System,
 		Roles:             slices.Clone(c.roles),
+	}
+	if c.trust != nil {
+		token.Trust = &domain.TokenTrust{
+			ID:            c.trust.ID,
+			TrustorUserID: c.trust.TrustorUserID,
+			TrusteeUserID: c.trust.TrusteeUserID,
+			Impersonation: c.trust.Impersonation,
+		}
+		token.TrustRoles = cloneRoleRecords(c.trustRoles)
 	}
 	if c.project != nil {
 		token.Project = &domain.Project{

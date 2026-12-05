@@ -204,6 +204,8 @@ the server is running.
 | `GET /identity/v3/role_assignments` | Lists direct or effective role assignments with Keystone's filters, names, and subtree listing under Keystone's policy. See [Role assignments](identity-role-assignments.md). |
 | `/identity/v3/OS-EP-FILTER` | Associates endpoints and endpoint groups with projects, manages endpoint groups, and limits an associated project's token catalog to its endpoints under Keystone's policy. See [Endpoint filtering](identity-endpoint-filter.md). |
 | `/identity/v3/policies`, `OS-ENDPOINT-POLICY` | Creates, lists, reads, updates, and deletes stored policy blobs, associates them with endpoints, services, and service regions, and resolves an endpoint's policy under Keystone's policy. See [Policies](identity-policies.md). |
+| `/identity/v3/OS-TRUST/trusts` | Creates, lists, reads, and deletes trusts and reads their roles under Keystone's policy, with impersonation, redelegation, `remaining_uses`, and expiry, and issues trust-scoped tokens. See [Trusts](identity-trusts.md). |
+| Administrative reads | Enforce Keystone's policy: `403` for members, `501` for allowed callers. See [Administrative operations](#administrative-operations). |
 | `POST /_sandstack/identity/invalidate-tokens` | Requires `X-SandStack-Admin-Token`. Invalidates all tokens issued by that server, for every fixture, and returns `204`. Application credentials remain. Fresh authentication issues a usable token. |
 | `POST /_sandstack/identity/admin-token` | Requires `X-SandStack-Admin-Token`. Issues a token for the bootstrap `admin` user. See [Administrator tokens](#administrator-tokens). |
 | `POST /_sandstack/identity/invalidate-token` | Requires `X-SandStack-Admin-Token` and one nonempty `X-Subject-Token` header. Invalidates the selected token and returns `204`, including when the token is already absent. |
@@ -435,8 +437,9 @@ holds `admin` on the system, so it can request the system scope. Fixture
 users hold only a project role, so after the password or proof token is
 accepted a domain scope (by ID or name) or the system scope returns `401`
 with `The request you have made requires authentication.`, the same
-response as another project. Trusts are not implemented, and a trust scope
-returns the same `401`. The scope shape is checked first:
+response as another project. A trust scope for an unknown trust returns the
+same `401`; see [Trusts](identity-trusts.md) for trust-scoped tokens. The
+scope shape is checked first:
 
 | Scope | Response |
 | --- | --- |

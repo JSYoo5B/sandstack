@@ -24,7 +24,24 @@ func (s *Service) Authenticate(credentials domain.Credentials) (domain.Token, er
 	if !credentials.Scope.Requested() {
 		scope = s.defaultScope(user)
 	}
-	return s.issue(issuance{userID: user.ID, methods: []string{"password"}, scope: scope})
+	return s.issueScoped(issuance{userID: user.ID, methods: []string{"password"}, scope: scope})
+}
+
+func (s *Service) issueScoped(request issuance) (domain.Token, error) {
+	if request.scope.TrustID == "" {
+		return s.issue(request)
+	}
+	trust, found := s.resources.GetTrust(request.scope.TrustID)
+	if !found {
+		return domain.Token{}, ErrInvalidCredentials
+	}
+	request.trust = &trust
+	token, err := s.issue(request)
+	if err != nil {
+		return domain.Token{}, err
+	}
+	s.consumeTrust(trust)
+	return token, nil
 }
 
 func (s *Service) AuthenticateToken(auth domain.TokenAuth) (domain.Token, error) {
@@ -39,6 +56,9 @@ func (s *Service) AuthenticateToken(auth domain.TokenAuth) (domain.Token, error)
 	if err != nil {
 		return domain.Token{}, err
 	}
+	if proof.trust != nil {
+		return domain.Token{}, forbiddenAction(trustScopedProofAction)
+	}
 	if proof.credential != nil {
 		return domain.Token{}, ErrDelegatedToken
 	}
@@ -51,7 +71,7 @@ func (s *Service) AuthenticateToken(auth domain.TokenAuth) (domain.Token, error)
 			methods = append(methods, method)
 		}
 	}
-	return s.issue(issuance{userID: proof.user.ID, methods: methods, scope: scope, proof: &proof})
+	return s.issueScoped(issuance{userID: proof.user.ID, methods: methods, scope: scope, proof: &proof})
 }
 
 func (s *Service) AuthenticateApplicationCredential(auth domain.ApplicationCredentialAuth) (domain.Token, error) {
@@ -97,7 +117,14 @@ func (s *Service) lookupScope(scope domain.Scope, unavailable error) (domain.Tok
 	case scope.System:
 		return domain.TokenRecord{System: true}, nil
 	case scope.TrustID != "":
-		return domain.TokenRecord{}, unavailable
+		trust, err := s.trustScope(scope.TrustID)
+		if errors.Is(err, ErrInvalidCredentials) {
+			return domain.TokenRecord{}, unavailable
+		}
+		if err != nil {
+			return domain.TokenRecord{}, err
+		}
+		return domain.TokenRecord{TrustID: trust.ID, ProjectID: trust.ProjectID}, nil
 	case scope.Domain != (domain.Selector{}):
 		found, ok := s.lookupDomain(scope.Domain.ID, scope.Domain.Name)
 		if !ok || !found.Enabled {
