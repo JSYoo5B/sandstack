@@ -195,7 +195,7 @@ the server is running.
 | `GET /identity/v3/regions` | Lists `RegionOne`, the region of every catalog endpoint, and reads it by ID. See [Member reads](#member-reads). |
 | `GET /identity/v3/users/{user_id}/groups` | Lists a user's groups with the `name` filter under Keystone's policy. See [Groups](identity-groups.md#list-a-users-groups). |
 | `GET /identity/v3/projects/{project_id}/tags` | Lists the token project's tags, which is none. See [Member reads](#member-reads). |
-| `POST /identity/v3/projects`, `DELETE /identity/v3/projects/{project_id}` | Create and delete projects under Keystone's policy. See [Projects, users, and grants](#projects-users-and-grants). |
+| `/identity/v3/projects` | Creates, lists with Keystone's exact, inexact, and tag filters, reads with the `parents_as_*` and `subtree_as_*` views, updates, and deletes projects, and lists, replaces, adds, checks, and removes project tags under Keystone's policy. A project with children cannot be deleted. See [Projects and project tags](identity-projects.md). |
 | `/identity/v3/users` | Lists, creates, reads, updates, and deletes users, revokes a user's tokens, and changes stored users' passwords under Keystone's policy. See [Users](identity-users.md). |
 | `/identity/v3/{projects,domains}/{id}/{users,groups}/{id}/roles`, `/identity/v3/OS-INHERIT/...`, `/identity/v3/system/{users,groups}/{id}/roles` | Lists, checks, grants, and revokes project, domain, inherited, and system role grants for users and groups under Keystone's policy, including grants delegated by domain managers. See [Grants](identity-grants.md). |
 | `/identity/v3/groups` | Creates, lists, reads, updates, and deletes groups, and adds, checks, lists, and removes members under Keystone's policy. See [Groups](identity-groups.md). |
@@ -305,10 +305,11 @@ The user projects list accepts the exact `domain_id`, `enabled`, and `name`
 filters. Repeated parameters must all match. `enabled` treats `0`, `f`,
 `false`, `n`, `no`, and `off`, ignoring case and surrounding spaces, as
 false and any other value as true, as the [Keystone filter matching] and
-[Keystone boolean parsing] do. Fixture projects are always enabled.
-SandStack ignores inexact filters such as `name__contains` and other query
-parameters. `/v3/auth/projects` takes no filters upstream and ignores the
-query string.
+[Keystone boolean parsing] do. Inexact filters such as `name__contains`
+follow [Projects and project tags](identity-projects.md#project-discovery),
+and other query parameters are ignored. `/v3/auth/projects` takes no filters
+upstream and ignores the query string. Both lists include projects reached
+through group membership and inherited assignments.
 
 Missing, expired, and invalidated tokens receive `401` with the body used by
 the other Identity endpoints. Gophercloud clients use
@@ -529,7 +530,7 @@ Keystone's message, and a schema violation returns `400` with the message
 
 ## Administrative operations
 
-Listing role assignments, projects, services, endpoints, and policies,
+Listing role assignments, services, endpoints, and policies,
 and reading a service or endpoint follow Keystone's default
 policy, which reserves them for administrators and readers with system
 scope. A fixture token receives `403` with the action in the [Keystone

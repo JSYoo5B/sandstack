@@ -142,6 +142,7 @@ type schema struct {
 	enum                 []any
 	minLength, maxLength int
 	pattern              string
+	format               string
 	properties           []property
 	required             []string
 	additionalProperties *bool
@@ -209,6 +210,9 @@ func (s schema) check(instance any, path []string, found *[]schemaError) {
 		}
 		if s.pattern != "" && !regexp.MustCompile(s.pattern).MatchString(text) {
 			fail(pythonRepr(text) + " does not match " + pythonRepr(s.pattern))
+		}
+		if s.format == "uuid" && !uuidLike(text) {
+			fail(pythonRepr(text) + " is not a " + pythonRepr(s.format))
 		}
 	}
 	if items, ok := instance.([]any); ok {

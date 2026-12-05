@@ -47,9 +47,9 @@ func TestListUserProjectsAllowsOnlyTheTokenUser(t *testing.T) {
 	token, err := service.Authenticate(credentials)
 	require.NoError(t, err)
 
-	own, ownErr := service.ListUserProjects(token.ID, primary.User.ID, app.ProjectFilter{})
-	other, otherErr := service.ListUserProjects(token.ID, second.User.ID, app.ProjectFilter{})
-	unknown, unknownErr := service.ListUserProjects(token.ID, "unknown-user", app.ProjectFilter{})
+	own, ownErr := service.ListUserProjects(token.ID, primary.User.ID, app.ListFilters{})
+	other, otherErr := service.ListUserProjects(token.ID, second.User.ID, app.ListFilters{})
+	unknown, unknownErr := service.ListUserProjects(token.ID, "unknown-user", app.ListFilters{})
 
 	require.NoError(t, ownErr)
 	assert.Equal(t, []string{primary.Project.ID}, projectIDs(own))
@@ -64,24 +64,25 @@ func TestListUserProjectsFilters(t *testing.T) {
 	token, err := service.Authenticate(credentials)
 	require.NoError(t, err)
 	tests := map[string]struct {
-		filter app.ProjectFilter
+		query  map[string][]string
 		listed bool
 	}{
-		"matching name":      {filter: app.ProjectFilter{Names: []string{primary.Project.Name}}, listed: true},
-		"other name":         {filter: app.ProjectFilter{Names: []string{"other"}}},
-		"repeated names":     {filter: app.ProjectFilter{Names: []string{primary.Project.Name, "other"}}},
-		"matching domain":    {filter: app.ProjectFilter{DomainIDs: []string{primary.Project.Domain.ID}}, listed: true},
-		"other domain":       {filter: app.ProjectFilter{DomainIDs: []string{"other"}}},
-		"enabled true":       {filter: app.ProjectFilter{Enabled: []string{"true"}}, listed: true},
-		"enabled unknown":    {filter: app.ProjectFilter{Enabled: []string{"maybe"}}, listed: true},
-		"enabled empty":      {filter: app.ProjectFilter{Enabled: []string{""}}, listed: true},
-		"enabled false":      {filter: app.ProjectFilter{Enabled: []string{"false"}}},
-		"enabled zero":       {filter: app.ProjectFilter{Enabled: []string{"0"}}},
-		"enabled padded off": {filter: app.ProjectFilter{Enabled: []string{" OFF "}}},
+		"matching name":      {query: map[string][]string{"name": {primary.Project.Name}}, listed: true},
+		"other name":         {query: map[string][]string{"name": {"other"}}},
+		"repeated names":     {query: map[string][]string{"name": {primary.Project.Name, "other"}}},
+		"matching domain":    {query: map[string][]string{"domain_id": {primary.Project.Domain.ID}}, listed: true},
+		"other domain":       {query: map[string][]string{"domain_id": {"other"}}},
+		"enabled true":       {query: map[string][]string{"enabled": {"true"}}, listed: true},
+		"enabled unknown":    {query: map[string][]string{"enabled": {"maybe"}}, listed: true},
+		"enabled empty":      {query: map[string][]string{"enabled": {""}}, listed: true},
+		"enabled false":      {query: map[string][]string{"enabled": {"false"}}},
+		"enabled zero":       {query: map[string][]string{"enabled": {"0"}}},
+		"enabled padded off": {query: map[string][]string{"enabled": {" OFF "}}},
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
-			projects, err := service.ListUserProjects(token.ID, primary.User.ID, test.filter)
+			projects, err := service.ListUserProjects(token.ID, primary.User.ID,
+				app.NewListFilters(test.query, app.UserProjectListFilters...))
 
 			require.NoError(t, err)
 			if test.listed {

@@ -58,7 +58,7 @@ func TestUnscopedSessionsKeepOwnerReadsAndDenyProjectRoleReads(t *testing.T) {
 
 	user, userErr := service.GetUser(token.ID, primary.User.ID)
 	self, selfErr := getToken(service, token.ID, token.ID, false)
-	projects, projectsErr := service.ListUserProjects(token.ID, primary.User.ID, app.ProjectFilter{})
+	projects, projectsErr := service.ListUserProjects(token.ID, primary.User.ID, app.ListFilters{})
 	domains, domainsErr := service.ListTokenDomains(token.ID)
 	_, foreignErr := service.GetUser(token.ID, second.User.ID)
 	_, projectErr := service.GetProject(token.ID, primary.Project.ID)

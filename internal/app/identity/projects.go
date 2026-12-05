@@ -13,12 +13,6 @@ const maxProjectTreeDepth = 5
 
 var ErrResourceGeneration = errors.New("identity resource ID generation failed")
 
-type ProjectFilter struct {
-	DomainIDs []string
-	Enabled   []string
-	Names     []string
-}
-
 func (s *Service) ListTokenProjects(token string) ([]domain.ProjectRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -33,7 +27,7 @@ func (s *Service) ListTokenProjects(token string) ([]domain.ProjectRecord, error
 	return s.projectsForUser(current.user.ID), nil
 }
 
-func (s *Service) ListUserProjects(token, userID string, filter ProjectFilter) ([]domain.ProjectRecord, error) {
+func (s *Service) ListUserProjects(token, userID string, filters ListFilters) ([]domain.ProjectRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -45,12 +39,12 @@ func (s *Service) ListUserProjects(token, userID string, filter ProjectFilter) (
 		Action:     "identity:list_user_projects",
 		PathParams: map[string]string{"user_id": userID},
 		Target:     s.userTarget(userID),
-		Filters:    filter.values(),
+		Filters:    filters.Policy,
 	}); err != nil {
 		return nil, err
 	}
 	return slices.DeleteFunc(s.projectsForUser(userID), func(project domain.ProjectRecord) bool {
-		return !filter.matches(project)
+		return !filters.matchAttributes(ProjectTarget(project))
 	}), nil
 }
 
@@ -91,6 +85,10 @@ func (s *Service) readProject(token, action, projectID string) (domain.ProjectRe
 	if err != nil {
 		return domain.ProjectRecord{}, err
 	}
+	return s.readProjectAs(current, action, projectID)
+}
+
+func (s *Service) readProjectAs(current session, action, projectID string) (domain.ProjectRecord, error) {
 	if err := s.enforce(current, PolicyRequest{
 		Action:     action,
 		PathParams: map[string]string{"project_id": projectID},
@@ -199,7 +197,7 @@ func (s *Service) CreateProject(token string, request map[string]any) (domain.Pr
 }
 
 func (s *Service) createDomainProject(project domain.ProjectRecord) (domain.ProjectRecord, error) {
-	if project.ParentID != "" {
+	if project.ParentID != "" || project.DomainID != "" {
 		return domain.ProjectRecord{}, ValidationError{Message: "only root projects are allowed to act as domains."}
 	}
 	project.DomainID = ""
@@ -261,15 +259,22 @@ func (s *Service) DeleteProject(token, projectID string) error {
 	if !found {
 		return NotFoundError{Kind: "project", ID: projectID}
 	}
+	kind := "project"
+	if project.IsDomain {
+		kind = "domain"
+	}
 	if project.Immutable() {
-		return RefusedError{Message: "Unable to delete immutable project resource: `" + projectID +
+		return RefusedError{Message: "Unable to delete immutable " + kind + " resource: `" + projectID +
 			". Set resource option \"immutable\" to false first."}
 	}
 	if project.IsDomain && project.Enabled {
-		return ValidationError{Message: "cannot delete an enabled project acting as a domain. " +
-			"Please disable the project " + projectID + " first."}
+		return RefusedError{Message: "Cannot delete a domain that is enabled, please disable it first."}
 	}
-	if !project.IsDomain && len(s.resources.ListProjectSubtree(projectID)) > 0 {
+	if project.IsDomain {
+		s.purgeDomain(projectID)
+		return nil
+	}
+	if len(s.resources.ListProjectSubtree(projectID)) > 0 {
 		return RefusedError{Message: "Cannot delete the project " + projectID + " since it is not a leaf in the " +
 			"hierarchy. Use the cascade option if you want to delete a whole subtree."}
 	}
@@ -291,39 +296,6 @@ func (s *Service) newResourceID() (string, error) {
 		return "", ErrResourceGeneration
 	}
 	return id, nil
-}
-
-func (f ProjectFilter) values() map[string]string {
-	values := map[string]string{}
-	if len(f.DomainIDs) > 0 {
-		values["domain_id"] = f.DomainIDs[0]
-	}
-	if len(f.Enabled) > 0 {
-		values["enabled"] = f.Enabled[0]
-	}
-	if len(f.Names) > 0 {
-		values["name"] = f.Names[0]
-	}
-	return values
-}
-
-func (f ProjectFilter) matches(project domain.ProjectRecord) bool {
-	for _, domainID := range f.DomainIDs {
-		if domainID != project.DomainID {
-			return false
-		}
-	}
-	for _, name := range f.Names {
-		if name != project.Name {
-			return false
-		}
-	}
-	for _, enabled := range f.Enabled {
-		if falseString(enabled) == project.Enabled {
-			return false
-		}
-	}
-	return true
 }
 
 func falseString(value string) bool {

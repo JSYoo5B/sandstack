@@ -1,0 +1,161 @@
+package identity
+
+import (
+	"regexp"
+	"sort"
+	"strings"
+)
+
+const (
+	comparatorEquals = "equals"
+	maxColumnLength  = 64
+)
+
+type ListFilters struct {
+	Filters []ListFilter
+	Policy  map[string]string
+}
+
+func NewListFilters(query map[string][]string, supported ...string) ListFilters {
+	filters := ListFilters{Policy: map[string]string{}}
+	keys := make([]string, 0, len(query))
+	for key := range query {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		values := query[key]
+		if len(values) == 0 {
+			continue
+		}
+		if contains(supported, key) {
+			filters.Policy[key] = values[0]
+			for _, value := range values {
+				filters.Filters = append(filters.Filters, ListFilter{
+					Name: key, Value: value, Comparator: comparatorEquals, CaseSensitive: true,
+				})
+			}
+			continue
+		}
+		for _, name := range supported {
+			if !strings.HasPrefix(key, name+"__") {
+				continue
+			}
+			_, comparator, _ := strings.Cut(key, "__")
+			caseSensitive := true
+			if strings.HasPrefix(comparator, "i") {
+				caseSensitive = false
+				comparator = comparator[1:]
+			}
+			for _, value := range values {
+				filters.Filters = append(filters.Filters, ListFilter{
+					Name: name, Value: value, Comparator: comparator, CaseSensitive: caseSensitive,
+				})
+			}
+		}
+	}
+	return filters
+}
+
+func (f ListFilters) has(name string) bool {
+	for _, filter := range f.Filters {
+		if filter.Name == name && filter.Comparator == comparatorEquals {
+			return true
+		}
+	}
+	return false
+}
+
+func (f ListFilters) with(filter ListFilter) ListFilters {
+	f.Filters = append(append([]ListFilter{}, f.Filters...), filter)
+	return f
+}
+
+func (f ListFilters) matchAttributes(attributes map[string]any) bool {
+	for _, filter := range f.Filters {
+		if !filter.matchAttribute(attributes) {
+			return false
+		}
+	}
+	return true
+}
+
+func (f ListFilter) matchAttribute(attributes map[string]any) bool {
+	value, present := attributes[f.Name]
+	if f.Comparator == comparatorEquals {
+		if flag, isBool := value.(bool); isBool {
+			return flag == !falseString(f.Value)
+		}
+		text, isText := value.(string)
+		return isText && text == f.Value
+	}
+	if !present {
+		return false
+	}
+	text, isText := value.(string)
+	if !isText {
+		return !knownComparator(f.Comparator)
+	}
+	want := f.Value
+	if !f.CaseSensitive {
+		want, text = strings.ToLower(want), strings.ToLower(text)
+	}
+	switch f.Comparator {
+	case "contains":
+		return strings.Contains(text, want)
+	case "startswith":
+		return strings.HasPrefix(text, want)
+	case "endswith":
+		return strings.HasSuffix(text, want)
+	}
+	return true
+}
+
+func (f ListFilter) storageSatisfies() bool {
+	return f.Comparator == comparatorEquals || (!f.CaseSensitive && knownComparator(f.Comparator))
+}
+
+func (f ListFilter) matchStorage(attributes map[string]any, lengths map[string]int) (matched, possible bool) {
+	value := attributes[f.Name]
+	limit, bounded := lengths[f.Name]
+	if f.Comparator == comparatorEquals {
+		if flag, isBool := value.(bool); isBool {
+			return flag == !falseString(f.Value), true
+		}
+		if bounded && len(f.Value) > limit {
+			return false, false
+		}
+		text, isText := value.(string)
+		return isText && text == f.Value, true
+	}
+	if bounded && len(f.Value) > limit {
+		return false, false
+	}
+	text, isText := value.(string)
+	if !isText {
+		return false, true
+	}
+	pattern := f.Value
+	switch f.Comparator {
+	case "contains":
+		pattern = "%" + pattern + "%"
+	case "startswith":
+		pattern += "%"
+	case "endswith":
+		pattern = "%" + pattern
+	}
+	return regexp.MustCompile("(?is)^" + likePattern(pattern) + "$").MatchString(text), true
+}
+
+func knownComparator(comparator string) bool {
+	return comparator == "contains" || comparator == "startswith" || comparator == "endswith"
+}
+
+func contains(values []string, value string) bool {
+	for _, candidate := range values {
+		if candidate == value {
+			return true
+		}
+	}
+	return false
+}

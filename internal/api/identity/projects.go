@@ -45,29 +45,13 @@ func (h handler) listUserProjects(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	query := r.URL.Query()
-	projects, err := h.service.ListUserProjects(token, pathParam(r, "userID"), appidentity.ProjectFilter{
-		DomainIDs: query["domain_id"],
-		Enabled:   query["enabled"],
-		Names:     query["name"],
-	})
+	projects, err := h.service.ListUserProjects(token, pathParam(r, "userID"),
+		appidentity.NewListFilters(query, appidentity.UserProjectListFilters...))
 	if err != nil {
 		h.writeServiceError(w, r, err, "identity:list_user_projects", "Unable to list projects.")
 		return
 	}
 	writeJSON(w, r, http.StatusOK, h.projectList(r, projects))
-}
-
-func (h handler) getProject(w http.ResponseWriter, r *http.Request) {
-	token, ok := h.requireToken(w, r)
-	if !ok {
-		return
-	}
-	project, err := h.service.GetProject(token, pathParam(r, "projectID"))
-	if err != nil {
-		h.writeServiceError(w, r, err, "identity:get_project", "Unable to get the project.")
-		return
-	}
-	writeJSON(w, r, http.StatusOK, projectResponse{Project: h.projectBody(r, project)})
 }
 
 func (h handler) createProject(w http.ResponseWriter, r *http.Request) {
@@ -93,22 +77,6 @@ func (h handler) deleteProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
-}
-
-func (h handler) listProjectTags(w http.ResponseWriter, r *http.Request) {
-	token, ok := h.requireToken(w, r)
-	if !ok {
-		return
-	}
-	tags, err := h.service.ListProjectTags(token, pathParam(r, "projectID"))
-	if err != nil {
-		h.writeServiceError(w, r, err, "identity:list_project_tags", "Unable to list project tags.")
-		return
-	}
-	writeJSON(w, r, http.StatusOK, struct {
-		Links projectLinks `json:"links"`
-		Tags  []string     `json:"tags"`
-	}{Links: projectLinks{Self: h.endpointURL(r, identityPath)}, Tags: tags})
 }
 
 func (h handler) projectBody(r *http.Request, project domainidentity.ProjectRecord) map[string]any {
