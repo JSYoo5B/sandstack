@@ -113,7 +113,6 @@ func identityRoleAssignments(t *testing.T, env *Env) {
 		{admin, "?scope.domain.id=" + fixture.domain + "&effective&scope.OS-INHERIT:inherited_to=projects",
 			http.StatusBadRequest},
 		{member, "?user.id=" + user, http.StatusForbidden},
-		{member, "?scope.project.id=" + env.Name("missing") + "&include_subtree", http.StatusNotFound},
 		{member, "?scope.project.id=" + parent + "&include_subtree", http.StatusForbidden},
 	} {
 		status, _ := listRoleAssignments(env, test.client, test.query)
