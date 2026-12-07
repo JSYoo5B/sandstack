@@ -53,7 +53,7 @@ func (s *Service) CreateEndpoint(token string, body map[string]any) (domain.Endp
 	url, _ := body["url"].(string)
 	if _, err := domain.FormatEndpointURL(url, endpointURLCheck, nil); err != nil {
 		return domain.Endpoint{}, ValidationError{
-			Message: "Cannot create an endpoint with an invalid URL: " + url + "." + clientErrorSuffix,
+			Message: "Cannot create an endpoint with an invalid URL: " + url + ".",
 		}
 	}
 	id, err := s.newResourceID()

@@ -111,7 +111,10 @@ func (s *Service) resolve(record domain.TokenRecord) (session, error) {
 			}
 		}
 		projectDomain, found := s.resources.GetDomain(project.DomainID)
-		if !found || !projectDomain.Enabled {
+		if !found {
+			return session{}, SubjectTokenError{Message: "Could not find domain: " + project.DomainID + "."}
+		}
+		if !projectDomain.Enabled {
 			return session{}, SubjectTokenError{
 				Message: "Unable to validate token because domain " + project.DomainID + " is disabled",
 			}
@@ -123,7 +126,10 @@ func (s *Service) resolve(record domain.TokenRecord) (session, error) {
 		return session{}, SubjectTokenError{Message: "Could not find user: " + record.UserID + "."}
 	}
 	userDomain, found := s.resources.GetDomain(user.DomainID)
-	if !found || !userDomain.Enabled {
+	if !found {
+		return session{}, SubjectTokenError{Message: "Could not find domain: " + user.DomainID + "."}
+	}
+	if !userDomain.Enabled {
 		return session{}, SubjectTokenError{
 			Message: "Unable to validate token because domain " + user.DomainID + " is disabled",
 		}
@@ -151,8 +157,13 @@ func (s *Service) resolve(record domain.TokenRecord) (session, error) {
 	if record.TrustID == "" {
 		current.roles = s.scopeRoles(record, current.credential)
 	}
-	if (!record.Unscoped() && len(current.roles) == 0) || (record.DomainID != "" && current.domain == nil) ||
-		!user.Enabled {
+	if (!record.Unscoped() && len(current.roles) == 0) || (record.DomainID != "" && current.domain == nil) {
+		return session{}, notFound
+	}
+	if record.Revoked {
+		return session{}, ErrSubjectTokenNotFound
+	}
+	if !user.Enabled {
 		return session{}, notFound
 	}
 	return current, nil

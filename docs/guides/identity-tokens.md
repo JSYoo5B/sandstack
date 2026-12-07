@@ -93,6 +93,7 @@ chains, surviving descendants, and accepted query values.
 | Missing `X-Subject-Token` header | `403` with `identity:validate_token` for GET, `identity:check_token` for HEAD, or `identity:revoke_token` for DELETE. |
 | Present but empty subject header | `404` with `No token in the request`. |
 | Unknown or revoked subject, or a subject outside the lifetime used by the operation | `404` with `Failed to validate token`. |
+| Subject whose project, project domain, user, or user domain was deleted | `404` with `Could not find project: {id}.`, `Could not find domain: {id}.`, or `Could not find user: {id}.`, checked in that order and before revocation. |
 | Live subject belonging to another fixture user | `403` with the operation's policy action. |
 
 Subject validation precedes the ownership policy. A revoked subject belonging

@@ -263,7 +263,7 @@ func TestCatalogAdministrationWireErrors(t *testing.T) {
 		"endpoint template": {
 			admin, http.MethodPost, "/endpoints",
 			`{"endpoint":{"interface":"public","service_id":"x","url":"http://h/$(domain_id)s"}}`,
-			http.StatusBadRequest, "Cannot create an endpoint with an invalid URL: http://h/$(domain_id)s." + suffix,
+			http.StatusBadRequest, "Cannot create an endpoint with an invalid URL: http://h/$(domain_id)s.",
 		},
 		"endpoint service": {
 			admin, http.MethodPost, "/endpoints",

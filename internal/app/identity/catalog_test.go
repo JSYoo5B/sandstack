@@ -226,7 +226,7 @@ func (s *CatalogSuite) TestEndpointsValidateReferencesAndCreateLegacyRegions() {
 	}, created)
 	suffix := " The server could not comply with the request since it is either malformed or otherwise " +
 		"incorrect. The client is assumed to be in error."
-	s.EqualError(urlErr, "Cannot create an endpoint with an invalid URL: http://swift.example/$(domain_id)s."+suffix)
+	s.EqualError(urlErr, "Cannot create an endpoint with an invalid URL: http://swift.example/$(domain_id)s.")
 	s.EqualError(serviceErr, "Expecting to find endpoint service_id in service table."+suffix)
 	s.EqualError(regionErr, "Expecting to find endpoint region_id in region table."+suffix)
 	s.EqualError(updateRegionErr, "Expecting to find endpoint region_id in region table."+suffix)

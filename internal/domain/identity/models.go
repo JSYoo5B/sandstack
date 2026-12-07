@@ -84,6 +84,7 @@ type TokenRecord struct {
 	System       bool
 	TrustID      string
 	TrustorID    string
+	Revoked      bool
 }
 
 func (r TokenRecord) Unscoped() bool {

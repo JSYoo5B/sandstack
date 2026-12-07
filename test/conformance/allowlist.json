@@ -21,6 +21,13 @@
     "reason": "Deployment catalog: DevStack registers Compute and Block Storage endpoints without a $(project_id)s template, so Keystone keeps them in system-scoped catalogs; SandStack templates them and Keystone drops templated endpoints outside project scope"
   },
   {
+    "scenario": "identity-role-assignments",
+    "exchange": "POST identity /auth/tokens",
+    "field": "response.body.token.catalog[type=*].endpoints[0]",
+    "kind": "missing-field",
+    "reason": "Deployment catalog: DevStack registers Compute and Block Storage endpoints without a $(project_id)s template, so Keystone keeps them in domain-scoped catalogs; SandStack templates them and Keystone drops templated endpoints outside project scope"
+  },
+  {
     "scenario": "identity-domain-scope",
     "exchange": "* identity /auth/tokens",
     "field": "response.body.token.catalog[type=*].endpoints[0]",

@@ -84,7 +84,7 @@ func TestRemoveAndClearCannotBeBypassedWithGraceLookup(t *testing.T) {
 	assert.True(t, store.nextSweep.IsZero())
 }
 
-func TestRemoveUserDeletesLiveAndRetainedTokensOnlyForTheOwner(t *testing.T) {
+func TestRemoveUserRevokesLiveAndRetainedTokensOnlyForTheOwner(t *testing.T) {
 	store := New()
 	start := time.Date(2026, time.December, 1, 0, 0, 0, 0, time.UTC)
 	records := []domain.TokenRecord{
@@ -105,16 +105,16 @@ func TestRemoveUserDeletesLiveAndRetainedTokensOnlyForTheOwner(t *testing.T) {
 	store.RemoveUser("unknown-user")
 
 	for _, record := range records[:3] {
-		_, found := store.Lookup(record.ID, current, domain.AllowExpiredTokenWindow)
-		assert.False(t, found, record.ID)
-		assert.NotContains(t, store.tokens, record.ID)
+		revoked, found := store.Lookup(record.ID, current, domain.AllowExpiredTokenWindow)
+		require.True(t, found, record.ID)
+		assert.True(t, revoked.Revoked, record.ID)
 	}
 	remaining, found := store.Lookup(records[3].ID, current, 0)
 	require.True(t, found)
 	assert.Equal(t, records[3], remaining)
 }
 
-func TestRemoveAuditUsesRootChainIDsAndPreservesIndependentTokens(t *testing.T) {
+func TestRemoveAuditRevokesByRootChainIDAndPreservesIndependentTokens(t *testing.T) {
 	start := time.Date(2026, time.December, 1, 0, 0, 0, 0, time.UTC)
 	records := []domain.TokenRecord{
 		{ID: "root", AuditID: "root-audit", IssuedAt: start, ExpiresAt: start.Add(time.Hour), UserID: "owner"},
@@ -140,14 +140,14 @@ func TestRemoveAuditUsesRootChainIDsAndPreservesIndependentTokens(t *testing.T) 
 		name    string
 		auditID string
 		cascade bool
-		removed []string
+		revoked []string
 	}{
-		{name: "root without cascade", auditID: "root-audit", removed: []string{"root"}},
+		{name: "root without cascade", auditID: "root-audit", revoked: []string{"root"}},
 		{
 			name: "root with cascade", auditID: "root-audit", cascade: true,
-			removed: []string{"root", "child", "grandchild", "expired-descendant"},
+			revoked: []string{"root", "child", "grandchild", "expired-descendant"},
 		},
-		{name: "child with cascade", auditID: "child-audit", cascade: true, removed: []string{"child"}},
+		{name: "child with cascade", auditID: "child-audit", cascade: true, revoked: []string{"child"}},
 		{name: "unknown audit", auditID: "missing-audit", cascade: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -159,13 +159,10 @@ func TestRemoveAuditUsesRootChainIDsAndPreservesIndependentTokens(t *testing.T) 
 			store.RemoveAudit(test.auditID, test.cascade)
 
 			for _, record := range records {
-				_, found := store.Lookup(record.ID, start.Add(2*time.Minute), domain.AllowExpiredTokenWindow)
-				if slices.Contains(test.removed, record.ID) {
-					assert.False(t, found, record.ID)
-					assert.NotContains(t, store.tokens, record.ID)
-				} else {
-					assert.True(t, found, record.ID)
-				}
+				stored, found := store.Lookup(record.ID, start.Add(2*time.Minute), domain.AllowExpiredTokenWindow)
+
+				require.True(t, found, record.ID)
+				assert.Equal(t, slices.Contains(test.revoked, record.ID), stored.Revoked, record.ID)
 			}
 		})
 	}

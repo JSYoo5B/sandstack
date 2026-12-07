@@ -64,7 +64,8 @@ func (t *Tokens) RemoveUser(userID string) {
 
 	for id, record := range t.tokens {
 		if record.UserID == userID || record.TrustorID == userID {
-			delete(t.tokens, id)
+			record.Revoked = true
+			t.tokens[id] = record
 		}
 	}
 }
@@ -75,7 +76,8 @@ func (t *Tokens) RemoveAudit(auditID string, cascade bool) {
 
 	for id, record := range t.tokens {
 		if record.AuditID == auditID || (cascade && record.AuditChainID == auditID) {
-			delete(t.tokens, id)
+			record.Revoked = true
+			t.tokens[id] = record
 		}
 	}
 }

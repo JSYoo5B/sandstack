@@ -2,6 +2,7 @@ package conformance
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/gophercloud/gophercloud/v2/openstack/identity/v3/tokens"
@@ -92,6 +93,48 @@ func TestLinksOutsideTheTargetLayoutStayDifferent(t *testing.T) {
 	assert.Equal(t, "{origin}/compute/servers/{uuid#1}", unscopedBookmark)
 	assert.Equal(t, "{compute-bookmark}/{primary-project}/servers/{uuid#1}", scopedBookmark)
 	assert.Equal(t, "{origin}/compute/v2.1/servers", internalLink)
+}
+
+func TestProjectScopedCatalogURLsMatchForEveryProject(t *testing.T) {
+	const otherProject = "a1b2c3d4e5f60718293a4b5c6d7e8f90"
+	subject := deployment{origin: subjectOrigin, project: projectID, projectInURL: true, network: "/network"}.normalizer()
+	reference := deployment{origin: referenceOrigin, project: referenceProject, network: "/networking"}.normalizer()
+
+	subjectLinks := []string{
+		subject.text(subjectOrigin+"/compute/v2.1/"+otherProject, "url"),
+		subject.text(subjectOrigin+"/volume/v3/"+otherProject+"/volumes", "href"),
+		subject.text(subjectOrigin+"/compute/"+otherProject+"/servers/"+networkID, "href"),
+	}
+	referenceLinks := []string{
+		reference.text(referenceOrigin+"/compute/v2.1", "url"),
+		reference.text(referenceOrigin+"/volume/v3/volumes", "href"),
+		reference.text(referenceOrigin+"/compute/servers/"+networkID, "href"),
+	}
+	legacy := subject.text(subjectOrigin+"/compute/v2/"+otherProject, "url")
+	named := subject.text(subjectOrigin+"/compute/v2.1/servers", "href")
+
+	assert.Equal(t, []string{"{compute}/", "{volume}/volumes", "{compute-bookmark}/servers/{uuid#1}"}, subjectLinks)
+	assert.Equal(t, subjectLinks, referenceLinks)
+	assert.Equal(t, "{compute-root}/v2/{hex32#1}", legacy)
+	assert.Equal(t, "{compute-root}/v2.1/servers", named)
+}
+
+func TestRoleInferencesAreOrderedByPriorRole(t *testing.T) {
+	inference := func(prior, implied string) string {
+		return `{"prior_role":{"id":"` + prior + `-id","name":"` + prior + `"},` +
+			`"implies":[{"id":"` + implied + `-id","name":"` + implied + `"}]}`
+	}
+	listing := func(inferences ...string) Transcript {
+		return NewNormalizer().Transcript("inferences", "test", []Raw{rawExchange(http.MethodGet,
+			"http://192.0.2.10/identity/v3/role_inferences", http.StatusOK,
+			`{"role_inferences":[`+strings.Join(inferences, ",")+`]}`)})
+	}
+	subject := listing(inference("member", "reader"), inference("admin", "member"))
+	reference := listing(inference("admin", "member"), inference("member", "reader"))
+	changed := listing(inference("admin", "reader"), inference("member", "reader"))
+
+	assert.Empty(t, Compare(subject, reference))
+	assert.NotEmpty(t, Compare(subject, changed))
 }
 
 func TestProjectListsAreComparedByName(t *testing.T) {

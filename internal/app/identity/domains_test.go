@@ -393,6 +393,28 @@ func (s *DomainSuite) TestDeleteCascadesToDomainContents() {
 	s.NoError(recreated)
 }
 
+func (s *DomainSuite) TestSubjectTokensReportMissingResourcesBeforeRevocation() {
+	s.tenant()
+	projectToken := s.tenantToken()
+	s.Require().NoError(s.service.CreateProjectUserGrant(s.admin, app.ProjectUserGrant{
+		ProjectID: app.AdminProjectID, UserID: tenantUserID, RoleID: app.MemberRoleID,
+	}))
+	userToken, err := s.service.Authenticate(domain.Credentials{
+		User:     domain.Selector{ID: tenantUserID},
+		Scope:    projectScope(domain.Selector{ID: app.AdminProjectID}),
+		Password: tenantPassword,
+	})
+	s.Require().NoError(err)
+	s.disable(tenantDomainID)
+	s.Require().NoError(s.service.DeleteDomain(s.admin, tenantDomainID))
+
+	_, projectErr := getToken(s.service, s.admin, projectToken, false)
+	_, userErr := getToken(s.service, s.admin, userToken.ID, false)
+
+	s.EqualError(projectErr, "Could not find project: "+tenantProjectID+".")
+	s.EqualError(userErr, "Could not find user: "+tenantUserID+".")
+}
+
 func (s *DomainSuite) TestDeleteThroughDomainsRouteRemovesOnlyDisabledLeafProjects() {
 	parent := domain.ProjectRecord{ID: "parent-id", Name: "parent", DomainID: "default", ParentID: "default"}
 	s.Require().True(s.resources.CreateProject(parent))

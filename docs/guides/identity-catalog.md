@@ -98,8 +98,7 @@ checks run in Keystone's order:
 1. A URL substitution other than `$(tenant_id)s`, `$(project_id)s`,
    `$(user_id)s`, `$(compute_host)s`, or `$(public_endpoint)s`, or a
    malformed `%` sequence, returns `400` with
-   `Cannot create an endpoint with an invalid URL: {url}.` followed by
-   Keystone's client error sentence.
+   `Cannot create an endpoint with an invalid URL: {url}.`
 2. `region` without `region_id` becomes `region_id`, and a region of that
    ID is created when it does not exist, as Gophercloud's `Region` option
    relies on.

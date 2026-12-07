@@ -79,11 +79,13 @@ var (
 		"audit_ids": "{audit-id}",
 	}
 	unorderedKeys = map[string]bool{
-		"catalog":   true,
-		"endpoints": true,
-		"projects":  true,
-		"roles":     true,
-		"tags":      true,
+		"catalog":         true,
+		"credentials":     true,
+		"endpoints":       true,
+		"projects":        true,
+		"role_inferences": true,
+		"roles":           true,
+		"tags":            true,
 	}
 	catalogServices = map[string]string{
 		"block-storage": "volume",
@@ -100,6 +102,7 @@ var (
 	digitPattern     = regexp.MustCompile(`\d`)
 	fractionPattern  = regexp.MustCompile(`\.\d+`)
 	versionSegment   = regexp.MustCompile(`^v\d+(\.\d+)?$`)
+	projectSegment   = regexp.MustCompile(`^([0-9a-f]{32}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$`)
 )
 
 type Normalizer struct {
@@ -120,7 +123,9 @@ type replacement struct {
 type layout struct {
 	service string
 	root    string
+	version string
 	tail    string
+	scoped  bool
 }
 
 func NewNormalizer() *Normalizer {
@@ -158,10 +163,13 @@ func (n *Normalizer) layout(service, prefix string) {
 		if !versionSegment.MatchString(segment) {
 			continue
 		}
+		tail := segments[index+1:]
 		found := layout{
 			service: service,
 			root:    parsed.Scheme + "://" + parsed.Host + joinSegments(segments[:index]),
-			tail:    joinSegments(segments[index+1:]),
+			version: segment,
+			tail:    joinSegments(tail),
+			scoped:  len(tail) == 1 && projectSegment.MatchString(tail[0]),
 		}
 		for _, existing := range n.layouts {
 			if existing.root == found.root && existing.tail == found.tail {
@@ -287,10 +295,30 @@ func (n *Normalizer) exchange(raw Raw) Exchange {
 
 func (n *Normalizer) location(parsed *url.URL) (string, string) {
 	full := parsed.Scheme + "://" + parsed.Host + parsed.Path
-	if service, rest, ok := n.endpoint(full); ok {
+	if service, rest, ok := n.match(full); ok {
 		return service, n.path(rest)
 	}
 	return "{origin}", n.path(parsed.Path)
+}
+
+func (n *Normalizer) match(full string) (string, string, bool) {
+	if service, rest, ok := n.endpoint(full); ok {
+		return service, rest, true
+	}
+	for _, layout := range n.layouts {
+		if !layout.scoped {
+			continue
+		}
+		prefix := layout.root + "/" + layout.version + "/"
+		if !strings.HasPrefix(full, prefix) {
+			continue
+		}
+		project, _, _ := strings.Cut(strings.TrimPrefix(full, prefix), "/")
+		if projectSegment.MatchString(project) {
+			return layout.service, strings.TrimPrefix(full, prefix+project), true
+		}
+	}
+	return "", "", false
 }
 
 func (n *Normalizer) endpoint(full string) (string, string, bool) {
@@ -314,6 +342,8 @@ func (n *Normalizer) unversioned(full string) (string, string, bool) {
 			return layout.service + "-root", rest, true
 		case layout.tail == "":
 			return layout.service + "-bookmark", rest, true
+		case layout.scoped && projectSegment.MatchString(first):
+			return layout.service + "-bookmark", strings.TrimPrefix(rest, "/"+first), true
 		case rest == layout.tail || strings.HasPrefix(rest, layout.tail+"/"):
 			return layout.service + "-bookmark", strings.TrimPrefix(rest, layout.tail), true
 		}
@@ -468,6 +498,11 @@ func sortKey(value any) string {
 		encoded, _ := json.Marshal(value)
 		return string(encoded)
 	}
+	if prior, ok := object["prior_role"].(map[string]any); ok {
+		if name, ok := prior["name"].(string); ok {
+			return name
+		}
+	}
 	for _, field := range []string{"type", "interface", "name"} {
 		if text, ok := object[field].(string); ok {
 			region, _ := object["region"].(string)
@@ -557,7 +592,7 @@ func (n *Normalizer) url(value string) (string, bool) {
 	}
 	full := parsed.Scheme + "://" + parsed.Host + parsed.Path
 	service, path := n.location(parsed)
-	if _, _, ok := n.endpoint(full); !ok {
+	if _, _, ok := n.match(full); !ok {
 		if unversioned, rest, ok := n.unversioned(full); ok {
 			service, path = unversioned, n.path(rest)
 		}
