@@ -116,6 +116,8 @@ must be a root: a `domain_id` or `parent_id` returns `400` with
 
 `PATCH` takes `project` with optional `name`, `description`, `enabled`,
 `tags`, `options`, and additional attributes, which are stored and returned.
+The `PATCH` response, unlike other project responses, also carries the
+additional attributes in an `extra` object, which is `{}` when there are none.
 Another top-level key returns `400` with `Additional properties are not
 allowed ('{key}' was unexpected)`. After the policy check:
 
@@ -154,7 +156,8 @@ A tag has 1 to 255 characters without `,` or `/`, and a project has at most
   `tags` key is then checked before the project lookup.
 - `PUT /tags/{tag}` checks the tag, looks up the project, and checks the list
   with the new tag appended, so adding a tag the project already has returns
-  `400`. Success returns `201` with an empty body and
+  `400`. Success returns `201` with an empty body,
+  `Content-Type: text/html; charset=utf-8`, and
   `Location: {identity}/v3/{project_id}/tags/{tag}`, the URL Keystone builds.
 - `GET /tags/{tag}` and `DELETE /tags/{tag}` return `404` with
   `Could not find project tag: {tag}.` for a tag the project lacks.

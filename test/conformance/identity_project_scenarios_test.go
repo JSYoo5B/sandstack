@@ -104,19 +104,19 @@ func identityProjectTags(t *testing.T, env *Env) {
 	assert.Empty(t, listScenarioProjects(t, env, projects.ListOpts{DomainID: isolated.ID, NotTagsAny: "red"}))
 
 	_, err := projects.ModifyTags(ctx, identity, plain.ID, projects.ModifyTagsOpts{
-		Tags: []string{"green", "yellow"},
+		Tags: []string{"green", "orange"},
 	}).Extract()
 	require.NoError(t, err)
 	tags, err := projects.ListTags(ctx, identity, plain.ID).Extract()
 	require.NoError(t, err)
-	assert.ElementsMatch(t, []string{"green", "yellow"}, tags.Tags)
+	assert.ElementsMatch(t, []string{"green", "orange"}, tags.Tags)
 
 	tagURL := func(tag string) string { return identity.ServiceURL("projects", plain.ID, "tags", tag) }
-	_, err = identity.Put(ctx, tagURL("orange"), nil, nil, &gophercloud.RequestOpts{OkCodes: []int{201}})
+	_, err = identity.Put(ctx, tagURL("yellow"), nil, nil, &gophercloud.RequestOpts{OkCodes: []int{201}})
 	require.NoError(t, err)
-	_, err = identity.Get(ctx, tagURL("orange"), nil, &gophercloud.RequestOpts{OkCodes: []int{204}})
+	_, err = identity.Get(ctx, tagURL("yellow"), nil, &gophercloud.RequestOpts{OkCodes: []int{204}})
 	require.NoError(t, err)
-	_, err = identity.Put(ctx, tagURL("orange"), nil, nil, &gophercloud.RequestOpts{OkCodes: []int{201}})
+	_, err = identity.Put(ctx, tagURL("yellow"), nil, nil, &gophercloud.RequestOpts{OkCodes: []int{201}})
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusBadRequest), "%v", err)
 	_, err = identity.Put(ctx, tagURL("a,b"), nil, nil, &gophercloud.RequestOpts{OkCodes: []int{201}})
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusBadRequest), "%v", err)

@@ -178,6 +178,7 @@ func TestKeystoneProjectUpdateOverHTTP(t *testing.T) {
 	memberStatus, _ := keystoneRequest(t, instance, member, http.MethodPatch, path, `{"project":{}}`)
 	missingStatus, missing := keystoneRequest(t, instance, admin, http.MethodPatch, "/projects/missing",
 		`{"project":{}}`)
+	readStatus, read := keystoneRequest(t, instance, admin, http.MethodGet, path, "")
 
 	require.Equal(t, http.StatusOK, status, "%s", data)
 	var updated struct {
@@ -187,6 +188,14 @@ func TestKeystoneProjectUpdateOverHTTP(t *testing.T) {
 	assert.Equal(t, "after", updated.Project["name"])
 	assert.Equal(t, "new", updated.Project["description"])
 	assert.Equal(t, "ops", updated.Project["team"])
+	assert.Equal(t, map[string]any{"team": "ops"}, updated.Project["extra"])
+	require.Equal(t, http.StatusOK, readStatus, "%s", read)
+	var fetched struct {
+		Project map[string]any `json:"project"`
+	}
+	require.NoError(t, json.Unmarshal(read, &fetched))
+	assert.Equal(t, "ops", fetched.Project["team"])
+	assert.NotContains(t, fetched.Project, "extra")
 	assert.Equal(t, http.StatusBadRequest, extraStatus)
 	assert.JSONEq(t, badRequestBody("Additional properties are not allowed ('x' was unexpected)"), string(extra))
 	assert.Equal(t, http.StatusForbidden, parentStatus)
@@ -222,6 +231,7 @@ func TestKeystoneProjectTagsOverHTTP(t *testing.T) {
 		string(replacedBody))
 	assert.Equal(t, http.StatusCreated, addStatus)
 	assert.Equal(t, instance.URL+identityPath+"/"+projectID+"/tags/three", addHeaders.Get("Location"))
+	assert.Equal(t, "text/html; charset=utf-8", addHeaders.Get("Content-Type"))
 	assert.Equal(t, http.StatusBadRequest, duplicate)
 	assert.JSONEq(t, badRequestBody("['one', 'two', 'three', 'three'] has non-unique elements\n\n"+
 		"Failed validating 'uniqueItems' in schema:\n    "+projectTagListSchemaRepr+"\n\n"+

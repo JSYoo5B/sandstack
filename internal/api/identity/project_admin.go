@@ -98,7 +98,13 @@ func (h handler) updateProject(w http.ResponseWriter, r *http.Request) {
 		h.writeServiceError(w, r, err, "identity:update_project", "Unable to update the project.")
 		return
 	}
-	writeJSON(w, r, http.StatusOK, projectResponse{Project: h.projectBody(r, project)})
+	body = h.projectBody(r, project)
+	extra := map[string]any(project.Extra.Clone())
+	if extra == nil {
+		extra = map[string]any{}
+	}
+	body["extra"] = extra
+	writeJSON(w, r, http.StatusOK, projectResponse{Project: body})
 }
 
 func (h handler) listProjectTags(w http.ResponseWriter, r *http.Request) {
@@ -180,6 +186,7 @@ func (h handler) addProjectTag(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Location", h.endpointURL(r, identityPath+"/"+projectID+"/tags/"+tag))
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusCreated)
 }
 

@@ -108,14 +108,15 @@ func identityAdminUsers(t *testing.T, env *Env) {
 	assert.Equal(t, []string{user.Name}, listNames(users.ListOpts{
 		Name: user.Name, PasswordExpiresAt: "lt:2999-01-01T00:00:00Z",
 	}))
+	changed := env.Name("changed")
 	err = users.ChangePassword(ctx, identity, user.ID, users.ChangePasswordOpts{
-		OriginalPassword: reset, Password: password,
+		OriginalPassword: reset, Password: changed,
 	}).ExtractErr()
 	require.NoError(t, err)
 	err = tokens.Get(ctx, identity, token).Err
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)
 
-	token, err = login(password)
+	token, err = login(changed)
 	require.NoError(t, err)
 	_, err = identity.Delete(ctx, identity.ServiceURL("users", user.ID, "tokens"), nil)
 	require.NoError(t, err)
