@@ -14,6 +14,20 @@
     "reason": "Deployment catalog: DevStack registers the deprecated nova_legacy v2 endpoint; SandStack serves Compute v2.1 only"
   },
   {
+    "scenario": "identity-system-grants",
+    "exchange": "* identity /auth/tokens",
+    "field": "response.body.token.catalog[type=*].endpoints[0]",
+    "kind": "missing-field",
+    "reason": "Deployment catalog: DevStack registers Compute and Block Storage endpoints without a $(project_id)s template, so Keystone keeps them in system-scoped catalogs; SandStack templates them and Keystone drops templated endpoints outside project scope"
+  },
+  {
+    "scenario": "identity-domain-scope",
+    "exchange": "* identity /auth/tokens",
+    "field": "response.body.token.catalog[type=*].endpoints[0]",
+    "kind": "missing-field",
+    "reason": "Deployment catalog: DevStack registers Compute and Block Storage endpoints without a $(project_id)s template, so Keystone keeps them in domain-scoped catalogs; SandStack templates them and Keystone drops templated endpoints outside project scope"
+  },
+  {
     "scenario": "*",
     "exchange": "* identity *",
     "field": "*[name=anotherrole]",

@@ -280,8 +280,8 @@ func identitySystemGrants(t *testing.T, env *Env) {
 	require.NoError(t, roles.Unassign(env.Ctx(), admin, fixture.readerID, roles.UnassignOpts(grant)).ExtractErr())
 	err = roles.Unassign(env.Ctx(), admin, fixture.readerID, roles.UnassignOpts(grant)).ExtractErr()
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)
-	err = tokens.Get(env.Ctx(), admin, system).Err
-	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)
+	_, err = fixture.token("system-revoked", user, tokens.Scope{System: true})
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusUnauthorized), "%v", err)
 }
 
 func identityDomainScope(t *testing.T, env *Env) {
