@@ -42,10 +42,26 @@ func legacyValidate(definition pyDict, instance any) error {
 func legacyKeyword(definition pyDict, keyword pyItem, instance any) (string, bool) {
 	switch keyword.key {
 	case "type":
-		kind := keyword.value.(string)
-		if !legacyIsType(instance, kind) {
-			return pyRepr(instance) + " is not of type " + pythonRepr(kind), true
+		var kinds []string
+		switch value := keyword.value.(type) {
+		case string:
+			kinds = []string{value}
+		case []any:
+			for _, kind := range value {
+				kinds = append(kinds, kind.(string))
+			}
 		}
+		for _, kind := range kinds {
+			if legacyIsType(instance, kind) {
+				return "", false
+			}
+		}
+		quoted := make([]string, len(kinds))
+		for i, kind := range kinds {
+			quoted[i] = pythonRepr(kind)
+		}
+		return pyRepr(instance) + " is not of type " + strings.Join(quoted, ", "), true
+
 	case "minLength", "maxLength", "pattern":
 		text, ok := instance.(string)
 		if !ok {
@@ -83,6 +99,8 @@ func legacyKeyword(definition pyDict, keyword pyItem, instance any) (string, boo
 
 func legacyIsType(instance any, kind string) bool {
 	switch kind {
+	case "null":
+		return instance == nil
 	case "string":
 		_, ok := instance.(string)
 		return ok

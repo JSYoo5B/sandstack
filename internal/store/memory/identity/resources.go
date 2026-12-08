@@ -21,6 +21,7 @@ type Resources struct {
 	registeredLimits []domain.RegisteredLimit
 	limits           []domain.Limit
 	domainConfigs    map[string]domain.DomainConfig
+	consumers        []domain.Consumer
 }
 
 func NewResources() *Resources {
@@ -43,6 +44,7 @@ func (r *Resources) Clear() {
 	r.registeredLimits = nil
 	r.limits = nil
 	r.domainConfigs = nil
+	r.consumers = nil
 }
 
 func (r *Resources) AssignmentGraph() domain.AssignmentGraph {

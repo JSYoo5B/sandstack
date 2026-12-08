@@ -208,6 +208,7 @@ the server is running.
 | `/identity/v3/registered_limits` | Bulk creates, lists, reads, updates and deletes service resource defaults under Keystone policy. See [Registered limits](identity-registered-limits.md). |
 | `/identity/v3/limits` | Bulk creates, lists, reads, updates and deletes project/domain overrides and reads the flat model. See [Project and domain limits](identity-limits.md). |
 | `/identity/v3/domains/{id}/config` | Stores whitelisted identity/LDAP documents, filters sensitive options and reads baseline defaults. See [Domain configuration documents](identity-domain-config.md). |
+| `/identity/v3/OS-OAUTH1/consumers` | Creates, lists, reads, updates and deletes OAuth1 registrations with secrets returned only on creation. See [OAuth1 consumers](identity-oauth1-consumers.md). |
 | `POST /_sandstack/identity/invalidate-tokens` | Requires `X-SandStack-Admin-Token`. Invalidates all tokens issued by that server, for every fixture, and returns `204`. Application credentials remain. Fresh authentication issues a usable token. |
 | `POST /_sandstack/identity/admin-token` | Requires `X-SandStack-Admin-Token`. Issues a token for the bootstrap `admin` user. See [Administrator tokens](#administrator-tokens). |
 | `POST /_sandstack/identity/invalidate-token` | Requires `X-SandStack-Admin-Token` and one nonempty `X-Subject-Token` header. Invalidates the selected token and returns `204`, including when the token is already absent. |

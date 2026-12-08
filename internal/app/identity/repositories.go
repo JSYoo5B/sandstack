@@ -82,6 +82,7 @@ type ResourceRepository interface {
 	RegisteredLimitRepository
 	LimitRepository
 	DomainConfigRepository
+	ConsumerRepository
 	Clear()
 }
 
@@ -106,4 +107,12 @@ type RegisteredLimitRepository interface {
 type DomainConfigRepository interface {
 	GetDomainConfig(domainID string) domain.DomainConfig
 	SetDomainConfig(domainID string, config domain.DomainConfig)
+}
+
+type ConsumerRepository interface {
+	CreateConsumer(record domain.Consumer) bool
+	GetConsumer(id string) (domain.Consumer, bool)
+	ListConsumers() []domain.Consumer
+	UpdateConsumer(record domain.Consumer) bool
+	DeleteConsumer(id string) bool
 }
