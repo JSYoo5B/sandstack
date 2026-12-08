@@ -53,7 +53,11 @@ over the token's embedded timestamp, including when the latter is stale.
 A malformed nonempty explicit timestamp fails rather than falling back.
 The [shared handler][shared] applies the default 900-second TTL: the exact
 boundary and future timestamps pass; older timestamps fail. There is no
-replay database.
+replay database. ISO interpretation comes before decimal epoch conversion:
+for example, a date line containing `2099` means the year 2099. The shared
+[date parsing rules and compatibility limits](identity-ec2-token-exchange.md#signature-and-timestamp-checks)
+also apply here, including native `500` errors on UTC or TTL arithmetic
+overflow.
 
 The [common JSON precheck](identity.md#request-bodies) precedes caller
 policy. The credential wrappers and resource checks follow
@@ -78,7 +82,8 @@ service callers, policy and body ordering, returned identity fields and
 absent token ID, signature failures, timestamp selection, MFA bypass, and
 credential deletion. Signer tests use independently generated upstream
 vectors; application tests cover the shared lookup and timestamp phases.
-The conformance scenario is `identity-s3-token-exchange`.
+The conformance scenarios are `identity-s3-token-exchange` and
+`identity-signed-timestamp-forms`.
 
 These checks run against SandStack. Comparing two SandStack targets checks
 the conformance scenario and normalization, not agreement with a reference

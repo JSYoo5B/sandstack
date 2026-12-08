@@ -44,8 +44,19 @@ A signed timestamp is required. Keystone checks `params.Timestamp`, then
 value. Supported forms include ISO 8601, the basic V4 timestamp, HTTP dates,
 and decimal Unix seconds. At the default 900-second authentication TTL,
 exactly 900 seconds old is accepted and older requests are refused. Future
-timestamps are accepted. There is no replay database. These rules follow
-the [shared authentication handler][shared] and [credential defaults][defaults].
+timestamps are accepted within the native datetime arithmetic range.
+ISO parsing precedes epoch parsing, so `2099` denotes the year 2099 rather
+than seconds after the Unix epoch. Reduced and compact ISO forms follow
+the pinned iso8601 2.1.0 parser. UTC normalization or TTL arithmetic overflow
+returns the native `500` error. There is no replay database. These rules
+follow the [shared authentication handler][shared] and
+[credential defaults][defaults].
+
+HTTP-date inputs with GMT or numeric offsets are covered by the checks.
+Named-zone offsets such as PST and ctime-style layouts have compatibility
+gaps. Decimal
+epoch digits use Go's Unicode table; on the validated Go 1.25 toolchain,
+the digit blocks added in Unicode 16 are not accepted.
 
 At Keystone's default `insecure_debug = false`, signature, timestamp,
 disabled-identity, and missing-role failures return `401` with
@@ -88,9 +99,10 @@ do not add a separate token store.
 ## Verification
 
 Gophercloud HTTP checks exercise V2 and V4 exchanges, issued-token use,
-delegated-token restrictions, MFA bypass, and credential deletion. Raw HTTP
-checks cover source-defined validation order, wrappers, methods, errors,
-and timestamps. Application tests cover resource and binding checks; signer
+delegated-token restrictions, MFA bypass, and credential deletion. The `identity-signed-timestamp-forms` scenario also
+checks year-only ISO values and fullwidth decimal epochs in both signed
+exchanges. Raw HTTP checks cover source-defined validation order, wrappers,
+methods, errors, and timestamps. Application tests cover resource and binding checks; signer
 unit tests use vectors generated independently from the pinned upstream
 signer. The conformance scenario is `identity-ec2-token-exchange`.
 

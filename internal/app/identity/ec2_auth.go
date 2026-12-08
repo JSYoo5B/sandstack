@@ -5,9 +5,12 @@ import (
 	"net/mail"
 	"strconv"
 	"time"
+	"unicode"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
 	"github.com/JSYoo5B/sandstack/internal/platform/ec2sign"
+	"github.com/JSYoo5B/sandstack/internal/platform/integers"
+	"github.com/JSYoo5B/sandstack/internal/platform/isotime"
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
@@ -253,37 +256,61 @@ func (s *Service) checkSignedTimestamp(timestamp any) error {
 	if !ok {
 		return ErrUnexpected
 	}
-	at, ok := parseEC2Timestamp(pythontext.TrimSpace(text))
-	if !ok || s.now().After(at.Add(15*time.Minute)) {
+	at, err := parseEC2Timestamp(pythontext.TrimSpace(text))
+	if err != nil {
+		return err
+	}
+	expires := at.Add(15 * time.Minute)
+	if expires.Year() > 9999 {
+		return ErrUnexpected
+	}
+	if s.now().After(expires) {
 		return ec2Unauthorized()
 	}
 	return nil
 }
 
-func parseEC2Timestamp(text string) (time.Time, bool) {
-	if parsed, ok := parseISOTime(text); ok {
-		return parsed.Truncate(time.Microsecond), true
+func parseEC2Timestamp(text string) (time.Time, error) {
+	parsed, err := isotime.Parse(text)
+	if err == nil {
+		return parsed, nil
 	}
-	if parsed, err := time.Parse("20060102T150405Z", text); err == nil {
-		return parsed, true
+	if errors.Is(err, isotime.ErrUTCOverflow) {
+		return time.Time{}, ErrUnexpected
 	}
 	if parsed, err := mail.ParseDate(text); err == nil {
-		return parsed.UTC(), true
+		// Python rejects an invalid local year during HTTP parsing, while
+		// overflow caused by UTC normalization escapes the parser's catch.
+		if parsed.Year() < 1 || parsed.Year() > 9999 {
+			return time.Time{}, ec2Unauthorized()
+		}
+		normalized := parsed.UTC()
+		if normalized.Year() < 1 || normalized.Year() > 9999 {
+			return time.Time{}, ErrUnexpected
+		}
+		return normalized, nil
 	}
 	if text == "" {
-		return time.Time{}, false
+		return time.Time{}, ec2Unauthorized()
 	}
 	for _, char := range text {
-		if char < '0' || char > '9' {
-			return time.Time{}, false
+		if !unicode.IsDigit(char) {
+			return time.Time{}, ec2Unauthorized()
 		}
 	}
-	seconds, err := strconv.ParseInt(text, 10, 64)
-	if err != nil {
-		return time.Time{}, false
+	decimal, valid := integers.Parse(text)
+	if !valid {
+		return time.Time{}, ec2Unauthorized()
 	}
-	parsed := time.Unix(seconds, 0).UTC()
-	return parsed, parsed.Year() >= 1 && parsed.Year() <= 9999
+	seconds, err := strconv.ParseInt(decimal, 10, 64)
+	if err != nil {
+		return time.Time{}, ec2Unauthorized()
+	}
+	parsed = time.Unix(seconds, 0).UTC()
+	if parsed.Year() < 1 || parsed.Year() > 9999 {
+		return time.Time{}, ec2Unauthorized()
+	}
+	return parsed, nil
 }
 
 func ec2ValueTruthy(value any) bool {
