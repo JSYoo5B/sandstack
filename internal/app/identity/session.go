@@ -29,6 +29,7 @@ type session struct {
 	credential    *domain.ApplicationCredential
 	trust         *domain.TrustRecord
 	trustRoles    []domain.RoleRecord
+	trustProject  *domain.ProjectRecord
 	trustee       domain.UserRecord
 	oauth1        *domain.OAuth1AccessToken
 }
@@ -230,6 +231,8 @@ type issuance struct {
 	credential *domain.ApplicationCredential
 	proof      *session
 	trust      *domain.TrustRecord
+	// Direct EC2 exchange passes project_id independently from trust_id.
+	preserveProjectScope bool
 }
 
 func (s *Service) issue(request issuance) (domain.Token, error) {
@@ -258,7 +261,10 @@ func (s *Service) issue(request issuance) (domain.Token, error) {
 		}
 	}
 	if trust := request.trust; trust != nil {
-		record.TrustID, record.TrustorID, record.ProjectID = trust.ID, trust.TrustorUserID, trust.ProjectID
+		record.TrustID, record.TrustorID = trust.ID, trust.TrustorUserID
+		if !request.preserveProjectScope {
+			record.ProjectID = trust.ProjectID
+		}
 		if trust.ExpiresAt != nil && trust.ExpiresAt.Before(record.ExpiresAt) {
 			record.ExpiresAt = *trust.ExpiresAt
 		}
@@ -308,6 +314,9 @@ func (c session) token() domain.Token {
 			Impersonation: c.trust.Impersonation,
 		}
 		token.TrustRoles = cloneRoleRecords(c.trustRoles)
+		if c.trustProject != nil && c.project != nil && c.trustProject.ID != c.project.ID {
+			token.TrustProject = &domain.Project{ID: c.trustProject.ID, Name: c.trustProject.Name}
+		}
 	}
 	if c.project != nil {
 		token.Project = &domain.Project{

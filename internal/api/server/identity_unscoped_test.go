@@ -269,7 +269,7 @@ func TestGophercloudManagesUnscopedApplicationCredential(t *testing.T) {
 	var denied gophercloud.ErrUnexpectedResponseCode
 	require.ErrorAs(t, err, &denied)
 	assert.JSONEq(t, `{"error":{"code":403,"title":"Forbidden",`+
-		`"message":"Using a delegated token to create another token is not allowed."}}`, string(denied.Body))
+		`"message":"You are not authorized to perform the requested action: Using a delegated token to create another token is not allowed.."}}`, string(denied.Body))
 	require.NoError(t, applicationcredentials.Delete(ctx, identity, userID, created.ID).ExtractErr())
 	valid, err := tokens.Validate(ctx, identity, delegated.Token())
 	require.NoError(t, err)

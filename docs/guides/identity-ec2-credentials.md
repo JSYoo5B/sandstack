@@ -11,10 +11,10 @@ user](identity.md#additional-identities) manages only their own
 credentials; administrators may create, list, read, and delete any user's
 EC2 credentials, and system readers may list and read them.
 
-SandStack implements the management endpoints only. It does not implement
-`/identity/v3/ec2tokens` or `/identity/v3/s3tokens`, so an EC2 credential
-cannot be exchanged for a Keystone token, and the catalog advertises no EC2
-or S3 service.
+An administrator or service-role caller can exchange a signed EC2 request
+for a project-scoped Identity token through
+[`POST /identity/v3/ec2tokens`](identity-ec2-token-exchange.md). The catalog
+advertises no EC2 or S3 service, and `/identity/v3/s3tokens` is not implemented.
 
 Behavior follows Keystone `f6ee80e153b7309b04bca598846431fe9c4a7249`, the
 latest upstream commit when this scenario was implemented, under the
@@ -65,8 +65,8 @@ not-found messages].
 
 Keystone checks only that the project exists, not that the user has a role
 on it, so SandStack also creates a credential for another fixture's
-project. The role check happens when Keystone exchanges the credential for
-a token through `ec2tokens`, which SandStack does not implement. SandStack
+project. The role check happens when the credential is exchanged for
+a token through [`ec2tokens`](identity-ec2-token-exchange.md). SandStack
 returns `400` for a `tenant_id` that is not a string or `null`; Keystone
 would pass such a value to its project lookup. Keystone's per-user
 credential limit is unset by default, and SandStack applies none. See the

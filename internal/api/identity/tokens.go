@@ -154,7 +154,9 @@ func (h handler) issueToken(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, r, http.StatusNotFound, tokenValidationFailed)
 		return
 	case errors.Is(err, appidentity.ErrDelegatedToken):
-		h.writeError(w, r, http.StatusForbidden, "Using a delegated token to create another token is not allowed.")
+		h.writeServiceError(w, r, appidentity.ForbiddenActionError{
+			Action: "Using a delegated token to create another token is not allowed.",
+		}, "", unexpectedMessage)
 		return
 	case errors.Is(err, appidentity.ErrInvalidCredentials), errors.Is(err, appidentity.ErrNoProjectAccess):
 		h.writeError(w, r, http.StatusUnauthorized, unauthorizedMessage)
@@ -198,6 +200,13 @@ func (h handler) describeToken(r *http.Request, token domainidentity.Token) toke
 		response.Token.Project = &scopedResource{
 			namedResource: namedResource{ID: project.ID, Name: project.Name},
 			Domain:        namedResource{ID: project.Domain.ID, Name: project.Domain.Name},
+		}
+		if token.TrustProject != nil {
+			// Native trust rendering uses the trust project's ID/name, while
+			// project_domain and catalog scope retain the raw token project.
+			response.Token.Project.namedResource = namedResource{
+				ID: token.TrustProject.ID, Name: token.TrustProject.Name,
+			}
 		}
 		if token.Trust == nil {
 			response.Token.IsDomain = &isDomain

@@ -267,7 +267,7 @@ func TestKeystoneScopedTokenProofErrors(t *testing.T) {
 			requireJSON(t, headers)
 			assert.Equal(t, http.StatusForbidden, status, "%s", body)
 			assert.JSONEq(t, `{"error":{"code":403,"title":"Forbidden",`+
-				`"message":"Using a delegated token to create another token is not allowed."}}`, string(body))
+				`"message":"You are not authorized to perform the requested action: Using a delegated token to create another token is not allowed.."}}`, string(body))
 			assert.Empty(t, headers.Get("X-Subject-Token"))
 			valid, err := tokens.Validate(t.Context(), client, delegated.Token())
 			require.NoError(t, err)

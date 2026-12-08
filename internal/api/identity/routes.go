@@ -62,6 +62,7 @@ func Register(
 		registerConsumers,
 		registerOAuth1,
 		registerOAuth2,
+		registerEC2Tokens,
 		registerMappings,
 		registerFederationProviders,
 		registerFederationServiceProviders,

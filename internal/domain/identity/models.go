@@ -54,6 +54,7 @@ type Token struct {
 	ApplicationCredential *ApplicationCredential
 	Trust                 *TokenTrust
 	TrustRoles            []RoleRecord
+	TrustProject          *Project
 	OAuth1                *OAuth1Token
 }
 

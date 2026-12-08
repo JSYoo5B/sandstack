@@ -53,8 +53,8 @@ Fresh password authentication starts an independent lifetime and audit
 chain. Application credential authentication also issues independent tokens,
 subject to the credential's expiry. An application credential token used as
 proof for this flow returns `403`, including an unrestricted credential.
-The message is `Using a delegated token to create another token is not
-allowed.` See [Keystone token proof plugin].
+The response retains the native `ForbiddenAction` formatter and its
+delegated-token action. See [Keystone token proof plugin].
 
 ## Cascade revocation
 

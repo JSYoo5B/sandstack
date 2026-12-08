@@ -50,6 +50,11 @@ func (s *Service) resolveTrust(current *session) error {
 			current.trustRoles = append(current.trustRoles, role)
 		}
 	}
+	trustProject, found := s.resources.GetProject(trust.ProjectID)
+	if !found {
+		return NotFoundError{Kind: "project", ID: trust.ProjectID}
+	}
+	current.trustProject = &trustProject
 	current.trust, current.trustee = &trust, current.user
 	if trust.Impersonation {
 		current.user, current.userDomain = trustor, trustorDomain

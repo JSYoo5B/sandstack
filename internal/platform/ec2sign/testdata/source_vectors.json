@@ -1,0 +1,591 @@
+{
+  "keystone_revision": "f6ee80e153b7309b04bca598846431fe9c4a7249",
+  "signer_release": "python-keystoneclient 6.0.0",
+  "secret": "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY",
+  "note": "401 diagnostics are source-internal; the default wire message is masked.",
+  "cases": [
+    {
+      "name": "v0_action_timestamp_only",
+      "credentials": {
+        "access": "AKIDEXAMPLE",
+        "params": {
+          "SignatureVersion": "0",
+          "Action": "DescribeInstances",
+          "Timestamp": "2015-08-30T12:36:00Z"
+        },
+        "verb": "GET",
+        "host": "example.com",
+        "path": "/",
+        "signature": "jqWQiIKd6C/8oxoMANkRM1cbySo="
+      },
+      "generated_signature": "jqWQiIKd6C/8oxoMANkRM1cbySo=",
+      "params_after_generate": {
+        "SignatureVersion": "0",
+        "Action": "DescribeInstances",
+        "Timestamp": "2015-08-30T12:36:00Z"
+      },
+      "verify": {
+        "valid": true
+      }
+    },
+    {
+      "name": "v1_unicode_and_python_values",
+      "credentials": {
+        "access": "AKIDEXAMPLE",
+        "params": {
+          "SignatureVersion": "1",
+          "Action": "ListUsers",
+          "Timestamp": "2015-08-30T12:36:00Z",
+          "space": "two words+/%~",
+          "café": "雪",
+          "number": 7,
+          "flag": true,
+          "none": null,
+          "list": [
+            "x",
+            1
+          ]
+        },
+        "verb": "GET",
+        "host": "example.com",
+        "path": "/",
+        "signature": "eW8v20h9yJrKaJTYa/mG4tSfRsk="
+      },
+      "generated_signature": "eW8v20h9yJrKaJTYa/mG4tSfRsk=",
+      "params_after_generate": {
+        "SignatureVersion": "1",
+        "Action": "ListUsers",
+        "Timestamp": "2015-08-30T12:36:00Z",
+        "space": "two words+/%~",
+        "café": "雪",
+        "number": 7,
+        "flag": true,
+        "none": null,
+        "list": [
+          "x",
+          1
+        ]
+      },
+      "verify": {
+        "valid": true
+      }
+    },
+    {
+      "name": "v1_case_tie_lower_first",
+      "credentials": {
+        "access": "AKIDEXAMPLE",
+        "params": {
+          "SignatureVersion": "1",
+          "a": "lower",
+          "A": "upper",
+          "Timestamp": "2015-08-30T12:36:00Z"
+        },
+        "verb": "GET",
+        "host": "example.com",
+        "path": "/",
+        "signature": "3TQPwyDamB3qgMzes4bc5nbyYxk="
+      },
+      "generated_signature": "3TQPwyDamB3qgMzes4bc5nbyYxk=",
+      "params_after_generate": {
+        "SignatureVersion": "1",
+        "a": "lower",
+        "A": "upper",
+        "Timestamp": "2015-08-30T12:36:00Z"
+      },
+      "verify": {
+        "valid": true
+      }
+    },
+    {
+      "name": "v1_case_tie_upper_first",
+      "credentials": {
+        "access": "AKIDEXAMPLE",
+        "params": {
+          "SignatureVersion": "1",
+          "A": "upper",
+          "a": "lower",
+          "Timestamp": "2015-08-30T12:36:00Z"
+        },
+        "verb": "GET",
+        "host": "example.com",
+        "path": "/",
+        "signature": "Hzkw2ckwUq1wJOrykfLoCOZsWXg="
+      },
+      "generated_signature": "Hzkw2ckwUq1wJOrykfLoCOZsWXg=",
+      "params_after_generate": {
+        "SignatureVersion": "1",
+        "A": "upper",
+        "a": "lower",
+        "Timestamp": "2015-08-30T12:36:00Z"
+      },
+      "verify": {
+        "valid": true
+      }
+    },
+    {
+      "name": "v2_forces_sha256_and_quotes",
+      "credentials": {
+        "access": "AKIDEXAMPLE",
+        "params": {
+          "SignatureVersion": "2",
+          "SignatureMethod": "HmacSHA1",
+          "Action": "DescribeInstances",
+          "Timestamp": "2015-08-30T12:36:00Z",
+          "space +/": "two words+/%~",
+          "café": "雪"
+        },
+        "verb": "get",
+        "host": "EXAMPLE.COM:8773",
+        "path": "",
+        "signature": "OrOvoJmg1GxCOZpXhaw8ofavLvuxsxSY8nnCLaX1JBo="
+      },
+      "generated_signature": "OrOvoJmg1GxCOZpXhaw8ofavLvuxsxSY8nnCLaX1JBo=",
+      "params_after_generate": {
+        "SignatureVersion": "2",
+        "SignatureMethod": "HmacSHA256",
+        "Action": "DescribeInstances",
+        "Timestamp": "2015-08-30T12:36:00Z",
+        "space +/": "two words+/%~",
+        "café": "雪"
+      },
+      "verify": {
+        "valid": true
+      }
+    },
+    {
+      "name": "v2_retry_without_port",
+      "credentials": {
+        "access": "AKIDEXAMPLE",
+        "params": {
+          "SignatureVersion": "2",
+          "SignatureMethod": "HmacSHA1",
+          "Action": "DescribeInstances",
+          "Timestamp": "2015-08-30T12:36:00Z",
+          "space +/": "two words+/%~",
+          "café": "雪"
+        },
+        "verb": "get",
+        "host": "EXAMPLE.COM:8773",
+        "path": "",
+        "signature": "DX0mIfMmOyH/BSjyoBEwMjvXBkMCaNqgbEfx/8DVjzk="
+      },
+      "generated_signature": "DX0mIfMmOyH/BSjyoBEwMjvXBkMCaNqgbEfx/8DVjzk=",
+      "params_after_generate": {
+        "SignatureVersion": "2",
+        "SignatureMethod": "HmacSHA256",
+        "Action": "DescribeInstances",
+        "Timestamp": "2015-08-30T12:36:00Z",
+        "space +/": "two words+/%~",
+        "café": "雪"
+      },
+      "verify": {
+        "valid": true
+      }
+    },
+    {
+      "name": "v4_iam_header_get",
+      "credentials": {
+        "access": "AKIDEXAMPLE",
+        "params": {
+          "Action": "ListUsers",
+          "Version": "2010-05-08"
+        },
+        "verb": "GET",
+        "host": "iam.amazonaws.com",
+        "path": "/",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=utf-8",
+          "Host": "iam.amazonaws.com",
+          "X-Amz-Date": "20150830T123600Z",
+          "Authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/iam/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=ignored"
+        },
+        "body_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "signature": "5d672d79c15b13162d9279b0855cfba6789a8edb4c82c400e06b5924a6f2b5d7"
+      },
+      "generated_signature": "5d672d79c15b13162d9279b0855cfba6789a8edb4c82c400e06b5924a6f2b5d7",
+      "params_after_generate": {
+        "Action": "ListUsers",
+        "Version": "2010-05-08"
+      },
+      "verify": {
+        "valid": true
+      }
+    },
+    {
+      "name": "v4_post_ignores_query",
+      "credentials": {
+        "access": "AKIDEXAMPLE",
+        "params": {
+          "Action": "ListUsers",
+          "Version": "2010-05-08",
+          "unsigned_for_post": "omitted from canonical query"
+        },
+        "verb": "post",
+        "host": "iam.amazonaws.com",
+        "path": "/",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=utf-8",
+          "Host": "iam.amazonaws.com",
+          "X-Amz-Date": "20150830T123600Z",
+          "Authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/iam/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=ignored"
+        },
+        "body_hash": "b6359072c78d70ebee1e81adcbab4f01bf2c23245fa365ef83fe8f1f955085e2",
+        "signature": "5d76d0de3e0ffe5a7a23cfce21b99d6f4e5060aad86bd9dc7c617f224e5b492a"
+      },
+      "generated_signature": "5d76d0de3e0ffe5a7a23cfce21b99d6f4e5060aad86bd9dc7c617f224e5b492a",
+      "params_after_generate": {
+        "Action": "ListUsers",
+        "Version": "2010-05-08",
+        "unsigned_for_post": "omitted from canonical query"
+      },
+      "verify": {
+        "valid": true
+      }
+    },
+    {
+      "name": "v4_query_parameters",
+      "credentials": {
+        "access": "AKIDEXAMPLE",
+        "params": {
+          "X-Amz-Algorithm": "AWS4-HMAC-SHA256",
+          "X-Amz-Credential": "AKIDEXAMPLE/20150830/us-east-1/iam/aws4_request",
+          "X-Amz-SignedHeaders": "host;x-amz-date",
+          "X-Amz-Date": "20150830T123600Z",
+          "space": "two words+~"
+        },
+        "verb": "GET",
+        "host": "example.com",
+        "path": "/",
+        "headers": {
+          "Host": "iam.amazonaws.com",
+          "X-Amz-Date": "20150830T123600Z"
+        },
+        "body_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "signature": "9f9a27858de7ed0b48892629a2ac6eebdd4e79457127d9c9473f419b1202edca"
+      },
+      "generated_signature": "9f9a27858de7ed0b48892629a2ac6eebdd4e79457127d9c9473f419b1202edca",
+      "params_after_generate": {
+        "X-Amz-Algorithm": "AWS4-HMAC-SHA256",
+        "X-Amz-Credential": "AKIDEXAMPLE/20150830/us-east-1/iam/aws4_request",
+        "X-Amz-SignedHeaders": "host;x-amz-date",
+        "X-Amz-Date": "20150830T123600Z",
+        "space": "two words+~"
+      },
+      "verify": {
+        "valid": true
+      }
+    },
+    {
+      "name": "v4_header_order_trim_and_skip_missing",
+      "credentials": {
+        "access": "AKIDEXAMPLE",
+        "params": {
+          "Action": "ListUsers",
+          "Version": "2010-05-08"
+        },
+        "verb": "GET",
+        "host": "iam.amazonaws.com",
+        "path": "/",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=utf-8",
+          "Host": "iam.amazonaws.com",
+          "X-Amz-Date": "20150830T123600Z",
+          "Authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/iam/aws4_request, SignedHeaders=x-test;host;missing;x-amz-date, Signature=ignored",
+          " X-Test ": "\u001c two   words \t"
+        },
+        "body_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "signature": "d46c0cb11d9a53e762347227eb7318ec6f777a273434fc22a5f93a934b57e177"
+      },
+      "generated_signature": "d46c0cb11d9a53e762347227eb7318ec6f777a273434fc22a5f93a934b57e177",
+      "params_after_generate": {
+        "Action": "ListUsers",
+        "Version": "2010-05-08"
+      },
+      "verify": {
+        "valid": true
+      }
+    },
+    {
+      "name": "v4_boto_regex_strips_port",
+      "credentials": {
+        "access": "AKIDEXAMPLE",
+        "params": {
+          "Action": "ListUsers",
+          "Version": "2010-05-08"
+        },
+        "verb": "GET",
+        "host": "iam.amazonaws.com",
+        "path": "/",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=utf-8",
+          "Host": "iam.amazonaws.com:8773",
+          "X-Amz-Date": "20150830T123600Z",
+          "Authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/iam/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=ignored",
+          "User-Agent": "Boto/2.1.20"
+        },
+        "body_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "signature": "5d672d79c15b13162d9279b0855cfba6789a8edb4c82c400e06b5924a6f2b5d7"
+      },
+      "generated_signature": "5d672d79c15b13162d9279b0855cfba6789a8edb4c82c400e06b5924a6f2b5d7",
+      "params_after_generate": {
+        "Action": "ListUsers",
+        "Version": "2010-05-08"
+      },
+      "verify": {
+        "valid": true
+      }
+    },
+    {
+      "name": "v4_boto_two_digit_minor_does_not_strip",
+      "credentials": {
+        "access": "AKIDEXAMPLE",
+        "params": {
+          "Action": "ListUsers",
+          "Version": "2010-05-08"
+        },
+        "verb": "GET",
+        "host": "iam.amazonaws.com",
+        "path": "/",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=utf-8",
+          "Host": "iam.amazonaws.com:8773",
+          "X-Amz-Date": "20150830T123600Z",
+          "Authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/iam/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=ignored",
+          "User-Agent": "Boto/2.10.2"
+        },
+        "body_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "signature": "25e541a5f5db8d9ba3546d77617e3561500ded6ced8b73709b7a0482c17d285c"
+      },
+      "generated_signature": "25e541a5f5db8d9ba3546d77617e3561500ded6ced8b73709b7a0482c17d285c",
+      "params_after_generate": {
+        "Action": "ListUsers",
+        "Version": "2010-05-08"
+      },
+      "verify": {
+        "valid": true
+      }
+    },
+    {
+      "name": "v4_detected_before_unknown_version_error",
+      "credentials": {
+        "access": "AKIDEXAMPLE",
+        "params": {
+          "Action": "ListUsers",
+          "Version": "2010-05-08",
+          "SignatureVersion": "9"
+        },
+        "verb": "GET",
+        "host": "iam.amazonaws.com",
+        "path": "/",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=utf-8",
+          "Host": "iam.amazonaws.com",
+          "X-Amz-Date": "20150830T123600Z",
+          "Authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/iam/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=ignored"
+        },
+        "body_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "signature": "d31c6b6d1fdcbb3f97735c35f23974a5657ff3d32c905d24458d2c034fe19e9a"
+      },
+      "generated_signature": "d31c6b6d1fdcbb3f97735c35f23974a5657ff3d32c905d24458d2c034fe19e9a",
+      "params_after_generate": {
+        "Action": "ListUsers",
+        "Version": "2010-05-08",
+        "SignatureVersion": "9"
+      },
+      "verify": {
+        "valid": true
+      }
+    },
+    {
+      "name": "missing_signature",
+      "credentials": {
+        "access": "AKIDEXAMPLE",
+        "params": {
+          "SignatureVersion": "0",
+          "Action": "DescribeInstances",
+          "Timestamp": "2015-08-30T12:36:00Z"
+        },
+        "verb": "GET",
+        "host": "example.com",
+        "path": "/",
+        "signature": ""
+      },
+      "generated_signature": "jqWQiIKd6C/8oxoMANkRM1cbySo=",
+      "params_after_generate": {
+        "SignatureVersion": "0",
+        "Action": "DescribeInstances",
+        "Timestamp": "2015-08-30T12:36:00Z"
+      },
+      "verify": {
+        "valid": false,
+        "status": 401,
+        "type": "NativeUnauthorized",
+        "diagnostic": "EC2 signature not supplied.",
+        "wire_message": "The request you have made requires authentication."
+      }
+    },
+    {
+      "name": "v0_wrong_signature_missing_host",
+      "credentials": {
+        "access": "AKIDEXAMPLE",
+        "params": {
+          "SignatureVersion": "0",
+          "Action": "DescribeInstances",
+          "Timestamp": "2015-08-30T12:36:00Z"
+        },
+        "verb": "GET",
+        "path": "/",
+        "signature": "wrong"
+      },
+      "generated_signature": "jqWQiIKd6C/8oxoMANkRM1cbySo=",
+      "params_after_generate": {
+        "SignatureVersion": "0",
+        "Action": "DescribeInstances",
+        "Timestamp": "2015-08-30T12:36:00Z"
+      },
+      "verify": {
+        "valid": false,
+        "status": 500,
+        "type": "KeyError",
+        "diagnostic": "'host'"
+      }
+    },
+    {
+      "name": "unknown_signature_version",
+      "credentials": {
+        "access": "AKIDEXAMPLE",
+        "params": {
+          "SignatureVersion": "9"
+        },
+        "verb": "GET",
+        "host": "example.com",
+        "path": "/"
+      },
+      "generation_error": {
+        "type": "Exception",
+        "detail": "Unknown signature version: 9"
+      },
+      "verify": {
+        "valid": false,
+        "status": 500,
+        "type": "Exception",
+        "diagnostic": "Unknown signature version: 9"
+      }
+    },
+    {
+      "name": "missing_signature_format",
+      "credentials": {
+        "access": "AKIDEXAMPLE",
+        "params": {},
+        "verb": "GET",
+        "host": "example.com",
+        "path": "/"
+      },
+      "generation_error": {
+        "type": "Exception",
+        "detail": "Unexpected signature format"
+      },
+      "verify": {
+        "valid": false,
+        "status": 500,
+        "type": "Exception",
+        "diagnostic": "Unexpected signature format"
+      }
+    },
+    {
+      "name": "v4_date_scope_mismatch",
+      "credentials": {
+        "access": "AKIDEXAMPLE",
+        "params": {
+          "Action": "ListUsers",
+          "Version": "2010-05-08"
+        },
+        "verb": "GET",
+        "host": "iam.amazonaws.com",
+        "path": "/",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=utf-8",
+          "Host": "iam.amazonaws.com",
+          "X-Amz-Date": "20150831T123600Z",
+          "Authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/iam/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=ignored"
+        },
+        "body_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "generation_error": {
+        "type": "Exception",
+        "detail": "Request date mismatch error"
+      },
+      "verify": {
+        "valid": false,
+        "status": 500,
+        "type": "Exception",
+        "diagnostic": "Request date mismatch error"
+      }
+    },
+    {
+      "name": "signature_boolean_type_error",
+      "credentials": {
+        "access": "AKIDEXAMPLE",
+        "params": {
+          "SignatureVersion": "0",
+          "Action": "DescribeInstances",
+          "Timestamp": "2015-08-30T12:36:00Z"
+        },
+        "verb": "GET",
+        "host": "example.com",
+        "path": "/",
+        "signature": true
+      },
+      "generated_signature": "jqWQiIKd6C/8oxoMANkRM1cbySo=",
+      "params_after_generate": {
+        "SignatureVersion": "0",
+        "Action": "DescribeInstances",
+        "Timestamp": "2015-08-30T12:36:00Z"
+      },
+      "verify": {
+        "valid": false,
+        "status": 400,
+        "type": "TypeError",
+        "diagnostic": "object of type 'bool' has no len()"
+      }
+    },
+    {
+      "name": "v4_query_not_fallback_when_authorization_exists",
+      "credentials": {
+        "access": "AKIDEXAMPLE",
+        "params": {
+          "X-Amz-Algorithm": "AWS4-HMAC-SHA256",
+          "X-Amz-Credential": "AKIDEXAMPLE/20150830/us-east-1/iam/aws4_request",
+          "X-Amz-SignedHeaders": "host;x-amz-date",
+          "X-Amz-Date": "20150830T123600Z",
+          "space": "two words+~"
+        },
+        "verb": "GET",
+        "host": "example.com",
+        "path": "/",
+        "headers": {
+          "Host": "iam.amazonaws.com",
+          "X-Amz-Date": "20150830T123600Z",
+          "Authorization": "Basic ignored"
+        },
+        "body_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "signature": "9f9a27858de7ed0b48892629a2ac6eebdd4e79457127d9c9473f419b1202edca"
+      },
+      "generation_error": {
+        "type": "Exception",
+        "detail": "Unexpected signature format"
+      },
+      "verify": {
+        "valid": false,
+        "status": 500,
+        "type": "Exception",
+        "diagnostic": "Unexpected signature format"
+      }
+    }
+  ],
+  "sources": [
+    "https://github.com/openstack/python-keystoneclient/blob/6.0.0/keystoneclient/contrib/ec2/utils.py",
+    "https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/ec2tokens.py",
+    "https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/utils.py"
+  ]
+}
