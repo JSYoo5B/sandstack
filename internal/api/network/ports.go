@@ -12,30 +12,36 @@ import (
 )
 
 type portBody struct {
-	ID             string        `json:"id"`
-	Name           string        `json:"name"`
-	Description    string        `json:"description"`
-	NetworkID      string        `json:"network_id"`
-	ProjectID      string        `json:"project_id"`
-	TenantID       string        `json:"tenant_id"`
-	MACAddress     string        `json:"mac_address"`
-	AdminStateUp   bool          `json:"admin_state_up"`
-	Status         string        `json:"status"`
-	DeviceID       string        `json:"device_id"`
-	DeviceOwner    string        `json:"device_owner"`
-	FixedIPs       []portFixedIP `json:"fixed_ips"`
-	SecurityGroups []string      `json:"security_groups"`
-	PortSecurity   bool          `json:"port_security_enabled"`
-	AddressPairs   []addressPair `json:"allowed_address_pairs"`
-	Tags           []string      `json:"tags"`
-	VNICType       string        `json:"binding:vnic_type"`
-	ExtraDHCPOpts  []struct{}    `json:"extra_dhcp_opts"`
+	ID             string                `json:"id"`
+	Name           string                `json:"name"`
+	Description    string                `json:"description"`
+	NetworkID      string                `json:"network_id"`
+	ProjectID      string                `json:"project_id"`
+	TenantID       string                `json:"tenant_id"`
+	MACAddress     string                `json:"mac_address"`
+	AdminStateUp   bool                  `json:"admin_state_up"`
+	Status         string                `json:"status"`
+	DeviceID       string                `json:"device_id"`
+	DeviceOwner    string                `json:"device_owner"`
+	FixedIPs       []portFixedIP         `json:"fixed_ips"`
+	SecurityGroups []string              `json:"security_groups"`
+	PortSecurity   bool                  `json:"port_security_enabled"`
+	AddressPairs   []addressPair         `json:"allowed_address_pairs"`
+	Tags           []string              `json:"tags"`
+	VNICType       string                `json:"binding:vnic_type"`
+	ExtraDHCPOpts  []extraDHCPOptionBody `json:"extra_dhcp_opts"`
 	standardAttributesBody
 }
 
 type addressPair struct {
 	IPAddress  string `json:"ip_address"`
 	MACAddress string `json:"mac_address"`
+}
+
+type extraDHCPOptionBody struct {
+	Name      string `json:"opt_name"`
+	Value     string `json:"opt_value"`
+	IPVersion int    `json:"ip_version"`
 }
 
 type portFixedIP struct {
@@ -60,6 +66,12 @@ func describePort(port domain.Port) portBody {
 	for i, pair := range port.AllowedAddressPairs {
 		addressPairs[i] = addressPair{IPAddress: pair.IPAddress, MACAddress: pair.MACAddress}
 	}
+	dhcpOptions := make([]extraDHCPOptionBody, len(port.ExtraDHCPOptions))
+	for i, option := range port.ExtraDHCPOptions {
+		dhcpOptions[i] = extraDHCPOptionBody{
+			Name: option.Name, Value: option.Value, IPVersion: option.IPVersion,
+		}
+	}
 	return portBody{
 		ID:                     port.ID,
 		Name:                   port.Name,
@@ -78,7 +90,7 @@ func describePort(port domain.Port) portBody {
 		AddressPairs:           addressPairs,
 		Tags:                   describeTags(port.Tags),
 		VNICType:               "normal",
-		ExtraDHCPOpts:          []struct{}{},
+		ExtraDHCPOpts:          dhcpOptions,
 		standardAttributesBody: describeStandardAttributes(port.StandardAttributes),
 	}
 }
@@ -106,6 +118,7 @@ func (h handler) createPort(w http.ResponseWriter, r *http.Request, projectID st
 		Name: params.name, Description: params.description, AdminDown: !params.adminStateUp,
 		SubnetID: params.subnetID, Address: address,
 		SecurityGroups: params.securityGroups, Security: params.security, Tags: params.tags,
+		ExtraDHCPOptions: params.extraDHCPOptions,
 	})
 	if writeSecurityGroupRuleQuotaError(w, err) {
 		return
@@ -126,7 +139,19 @@ func (h handler) createPort(w http.ResponseWriter, r *http.Request, projectID st
 
 func writePortFieldError(w http.ResponseWriter, err error) bool {
 	var missingGroup *app.SecurityGroupNotFoundError
+	var duplicateOption *app.ExtraDHCPOptionDuplicateError
+	var missingOption *app.ExtraDHCPOptionNotFoundError
 	switch {
+	case errors.As(err, &missingOption):
+		message := fmt.Sprintf("Object ExtraDhcpOpt(opt_name=%s, ip_version=%d) not found.",
+			pythonString(missingOption.Name), missingOption.IPVersion)
+		writeError(w, http.StatusNotFound, "ObjectNotFound", message)
+	case errors.As(err, &duplicateOption):
+		message := fmt.Sprintf(
+			"Failed to create a duplicate ExtraDhcpOpt: for attribute(s) ['opt_name', 'ip_version'] with value(s) [%s, %d]",
+			pythonString(duplicateOption.Name), duplicateOption.IPVersion,
+		)
+		writeError(w, http.StatusConflict, "NeutronDbObjectDuplicateEntry", message)
 	case errors.As(err, &missingGroup):
 		message := fmt.Sprintf("Security group %s could not be found.", missingGroup.ID)
 		writeError(w, http.StatusNotFound, "SecurityGroupNotFound", message)
@@ -149,7 +174,14 @@ func writePortFieldError(w http.ResponseWriter, err error) bool {
 func writePortRequestError(w http.ResponseWriter, err error) {
 	var tagsErr portTagsError
 	var descriptionErr descriptionError
+	var dhcpErr extraDHCPOptionsError
+	var dhcpOverflow extraDHCPOptionsOverflowError
 	switch {
+	case errors.As(err, &dhcpOverflow):
+		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
+			"Request Failed: internal server error while processing your request.")
+	case errors.As(err, &dhcpErr):
+		writeError(w, http.StatusBadRequest, "InvalidInput", dhcpErr.Error())
 	case errors.As(err, &descriptionErr):
 		writeError(w, http.StatusBadRequest, "HTTPBadRequest", descriptionErr.Error())
 	case errors.As(err, &tagsErr):

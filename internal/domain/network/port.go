@@ -33,6 +33,7 @@ type Port struct {
 	PortSecurityDisabled bool
 	AllowedAddressPairs  []AddressPair
 	Tags                 []string
+	ExtraDHCPOptions     []ExtraDHCPOption
 }
 
 func (p Port) Status() string {
@@ -53,4 +54,11 @@ type DeviceInterface struct {
 	NetworkName        string
 	FloatingAddresses  []netip.Addr
 	SecurityGroupNames []string
+}
+
+// ExtraDHCPOption is stored independently for each case-sensitive name/version.
+type ExtraDHCPOption struct {
+	Name      string
+	Value     string
+	IPVersion int
 }

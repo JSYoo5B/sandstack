@@ -20,14 +20,15 @@ var (
 )
 
 type PortCreate struct {
-	Name           string
-	Description    string
-	AdminDown      bool
-	SubnetID       *string
-	Address        *netip.Addr
-	SecurityGroups *[]string
-	Security       PortSecurity
-	Tags           []string
+	Name             string
+	Description      string
+	AdminDown        bool
+	SubnetID         *string
+	Address          *netip.Addr
+	SecurityGroups   *[]string
+	Security         PortSecurity
+	Tags             []string
+	ExtraDHCPOptions []ExtraDHCPOptionChange
 }
 
 func (s *Service) CreatePort(
@@ -123,6 +124,10 @@ func (s *Service) CreatePortWithRequest(
 	if err != nil {
 		return domain.Port{}, err
 	}
+	extraDHCPOptions, err := createExtraDHCPOptions(request.ExtraDHCPOptions)
+	if err != nil {
+		return domain.Port{}, err
+	}
 	var pairs []domain.AddressPair
 	if request.Security.AllowedAddressPairs != nil {
 		pairs = *request.Security.AllowedAddressPairs
@@ -139,6 +144,7 @@ func (s *Service) CreatePortWithRequest(
 		PortSecurityDisabled: !enabled,
 		AllowedAddressPairs:  pairs,
 		Tags:                 normalizeTags(request.Tags),
+		ExtraDHCPOptions:     extraDHCPOptions,
 	}, usedMACs)
 }
 
@@ -177,6 +183,7 @@ func clonePort(port domain.Port) domain.Port {
 	port.SecurityGroups = slices.Clone(port.SecurityGroups)
 	port.AllowedAddressPairs = slices.Clone(port.AllowedAddressPairs)
 	port.Tags = slices.Clone(port.Tags)
+	port.ExtraDHCPOptions = slices.Clone(port.ExtraDHCPOptions)
 	return port
 }
 

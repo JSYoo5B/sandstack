@@ -30,6 +30,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | --- | --- | --- | --- |
 | `allowed-address-pairs` | Allowed Address Pairs | `2013-07-23T10:00:00-00:00` | [definition][allowed-address-pairs] |
 | `availability_zone` | Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][availability_zone] |
+| `extra_dhcp_opt` | Neutron Extra DHCP options | `2013-03-17T12:00:00-00:00` | [definition][extra_dhcp_opt] |
 | `extraroute` | Neutron Extra Route | `2013-02-01T10:00:00-00:00` | [definition][extraroute] |
 | `extraroute-atomic` | Atomically add/remove extra routes | `2019-07-10T00:00:00+00:00` | [definition][extraroute-atomic] |
 | `floating-ip-router-writable` | Floating IP Router (writable) | `2026-08-05T00:00:00-00:00` | [definition][floating-ip-router-writable] |
@@ -80,6 +81,21 @@ aliases return the same metadata and canonical alias text. Double-encoded
 aliases retain their literal percent sequence and receive the same
 `404` format as any unknown alias. Valid scoped and unscoped tokens can
 read this metadata. See [URI equivalence] and [URI decoding].
+
+## Discover extra DHCP option configuration
+
+Discover `extra_dhcp_opt` before configuring DHCP options on a port in
+an IPv4 network. The scenario stores option metadata, including options
+marked with IP version 4 or 6. See the
+[port option lifecycle](network-port-extra-dhcp-options.md) for creation,
+updates, and removal. DHCP packet delivery and IPv6 network
+provisioning remain outside the scenario.
+
+The discovery metadata follows neutron-lib
+`5da6489a724035ee44107a2ef114e157c08bff62`. Neutron
+`e11d7c9e3d72d53f8eb92b2a9d4c96f1e6e965c5` loads the
+[extra DHCP option descriptor] before `extraroute` in its
+[extension file order].
 
 ## Discover port filtering by security group
 
@@ -146,7 +162,7 @@ that check. It still lists `availability_zone` without `agent`. See
 ## Verification
 
 Run `go test ./...`. An API-layer test checks the listed aliases and their
-order, one exact detail body, and the `404` body. A Gophercloud test lists
+order, exact detail bodies, and the `404` body. A Gophercloud test lists
 the extensions, shows one by alias, and checks the `404` for an omitted
 alias. A raw HTTP test checks the exact list entries for
 `allowed-address-pairs` and `router`, the detail bodies for `security-group` and
@@ -188,6 +204,9 @@ reference OpenStack deployment.
 [Neutron required extensions]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/api/extensions.py#L339-L421
 [allowed-address-pairs]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/allowedaddresspairs.py#L31-L37
 [availability_zone]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/availability_zone.py#L28-L34
+[extra_dhcp_opt]: https://github.com/openstack/neutron-lib/blob/5da6489a724035ee44107a2ef114e157c08bff62/neutron_lib/api/definitions/extra_dhcp_opt.py#L58-L86
+[extra DHCP option descriptor]: https://github.com/openstack/neutron/blob/e11d7c9e3d72d53f8eb92b2a9d4c96f1e6e965c5/neutron/extensions/extra_dhcp_opt.py#L15-L20
+[extension file order]: https://github.com/openstack/neutron/blob/e11d7c9e3d72d53f8eb92b2a9d4c96f1e6e965c5/neutron/api/extensions.py#L454-L492
 [extraroute]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/extraroute.py#L27-L33
 [extraroute-atomic]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/extraroute_atomic.py#L20-L26
 [floating-ip-router-writable]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/floatingip_router_writable.py#L21-L61

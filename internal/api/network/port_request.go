@@ -23,15 +23,16 @@ func (e portTagsError) Error() string {
 }
 
 type createPortParams struct {
-	networkID      string
-	name           string
-	description    string
-	adminStateUp   bool
-	subnetID       *string
-	fixedIP        netip.Addr
-	securityGroups *[]string
-	security       app.PortSecurity
-	tags           []string
+	networkID        string
+	name             string
+	description      string
+	adminStateUp     bool
+	subnetID         *string
+	fixedIP          netip.Addr
+	securityGroups   *[]string
+	security         app.PortSecurity
+	tags             []string
+	extraDHCPOptions []app.ExtraDHCPOptionChange
 	requestOwnership
 }
 
@@ -57,7 +58,7 @@ func parseCreatePort(data []byte) (createPortParams, error) {
 			continue
 		case "admin_state_up":
 			target = &params.adminStateUp
-		case "fixed_ips", "security_groups", "port_security_enabled", "allowed_address_pairs", "tags":
+		case "fixed_ips", "security_groups", "port_security_enabled", "allowed_address_pairs", "tags", "extra_dhcp_opts":
 			continue
 		case "project_id":
 			target = &params.projectID
@@ -99,6 +100,10 @@ func parseCreatePort(data []byte) (createPortParams, error) {
 	if err != nil {
 		return createPortParams{}, err
 	}
+	params.extraDHCPOptions, err = parseExtraDHCPOptions(fields["extra_dhcp_opts"])
+	if err != nil {
+		return createPortParams{}, err
+	}
 	return params, nil
 }
 
@@ -135,6 +140,13 @@ func parseUpdatePort(data []byte) (app.PortUpdate, error) {
 	for field, value := range fields {
 		var target any
 		switch field {
+		case "extra_dhcp_opts":
+			options, err := parseExtraDHCPOptions(value)
+			if err != nil {
+				return app.PortUpdate{}, err
+			}
+			changes.ExtraDHCPOptions = options
+			continue
 		case "name":
 			target = &changes.Name
 		case "description":

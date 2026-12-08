@@ -17,6 +17,7 @@ type PortUpdate struct {
 	SecurityGroups      *[]string
 	PortSecurityEnabled *bool
 	AllowedAddressPairs *[]domain.AddressPair
+	ExtraDHCPOptions    []ExtraDHCPOptionChange
 }
 
 // PortFixedIPUpdate replaces the port's address. Its zero value clears it.
@@ -77,7 +78,16 @@ func (s *Service) UpdatePort(projectID, portID string, changes PortUpdate) (doma
 	if changes.PortSecurityEnabled != nil {
 		port.PortSecurityDisabled = !*changes.PortSecurityEnabled
 	}
-	s.reviseIfChanged(original, port, &port.StandardAttributes)
+	options, optionsChanged, err := updateExtraDHCPOptions(port.ExtraDHCPOptions, changes.ExtraDHCPOptions)
+	if err != nil {
+		return domain.Port{}, err
+	}
+	port.ExtraDHCPOptions = options
+	if optionsChanged {
+		s.revise(&port.StandardAttributes)
+	} else {
+		s.reviseIfChanged(original, port, &port.StandardAttributes)
+	}
 	s.ports[portID] = port
 	return clonePort(port), nil
 }

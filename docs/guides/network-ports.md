@@ -40,6 +40,12 @@ preserve the port's address, MAC, security settings, and tags.
 Description fields are supported on the implemented networking resources.
 See [extension discovery](network-extensions.md) for advertised aliases.
 
+## Configure PXE boot options
+
+Use [extra DHCP options](network-port-extra-dhcp-options.md) to store
+per-port boot metadata through Gophercloud create and update extensions.
+The sandbox returns this configuration without running a DHCP server.
+
 ## Choose security groups for a new port
 
 Omit `security_groups` when creating an ordinary port to attach the

@@ -27,6 +27,14 @@ var implementedExtensions = []extension{
 		updated:     "2015-01-01T10:00:00-00:00",
 	},
 	{
+		name:  "Neutron Extra DHCP options",
+		alias: "extra_dhcp_opt",
+		description: "Extra options configuration for DHCP. " +
+			"For example PXE boot options to DHCP clients can " +
+			"be specified (e.g. tftp-server, server-ip-address, bootfile-name)",
+		updated: "2013-03-17T12:00:00-00:00",
+	},
+	{
 		name:        "Neutron Extra Route",
 		alias:       "extraroute",
 		description: "Extra routes configuration for L3 router",
