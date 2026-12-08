@@ -108,28 +108,3 @@ func authToken(r *http.Request) string {
 	}
 	return tokens[0]
 }
-
-func (h handler) bodyToken(w http.ResponseWriter, r *http.Request) (string, bool) {
-	token := authToken(r)
-	if token == "" && len(r.Header.Values("X-Auth-Token")) == 0 {
-		return "", true
-	}
-	if err := h.service.Validate(token); err != nil {
-		h.writeError(w, r, http.StatusUnauthorized, unauthorizedMessage)
-		return "", false
-	}
-	return token, true
-}
-
-func (h handler) readBody(w http.ResponseWriter, r *http.Request, requestSchema schema) (map[string]any, bool) {
-	body, message := readJSONObject(w, r)
-	if message != "" {
-		h.writeError(w, r, http.StatusBadRequest, message)
-		return nil, false
-	}
-	if detail, valid := requestSchema.validate(body); !valid {
-		h.writeError(w, r, http.StatusBadRequest, detail)
-		return nil, false
-	}
-	return plain(body).(map[string]any), true
-}

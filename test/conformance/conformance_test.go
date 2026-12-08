@@ -30,6 +30,7 @@ var scenarios = []scenario{
 	{name: "identity-oauth1-consumers", run: identityOAuth1Consumers},
 	{name: "identity-oauth1-delegation", run: identityOAuth1Delegation},
 	{name: "identity-federation-mappings", run: identityFederationMappings},
+	{name: "identity-federation-providers", run: identityFederationProviders},
 	{name: "identity-admin-groups", run: identityAdminGroups},
 	{name: "identity-admin-roles", run: identityAdminRoles},
 	{name: "identity-implied-roles", run: identityImpliedRoles},

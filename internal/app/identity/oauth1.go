@@ -45,11 +45,11 @@ func (s *Service) CreateOAuth1RequestToken(projectID string, proof OAuth1Proof) 
 	if err := verifyOAuth1(proof, consumer.Secret, "", now, "Invalid signature"); err != nil {
 		return domain.OAuth1RequestToken{}, err
 	}
-	id, err := s.newOAuth1Key()
+	id, err := s.newUUID4Hex()
 	if err != nil {
 		return domain.OAuth1RequestToken{}, err
 	}
-	secret, err := s.newOAuth1Key()
+	secret, err := s.newUUID4Hex()
 	if err != nil {
 		return domain.OAuth1RequestToken{}, err
 	}
@@ -145,11 +145,11 @@ func (s *Service) CreateOAuth1AccessToken(proof OAuth1Proof) (domain.OAuth1Acces
 	if request.UserID == "" {
 		return domain.OAuth1AccessToken{}, AuthenticationError{Message: "Request Token does not have an authorizing user id."}
 	}
-	id, err := s.newOAuth1Key()
+	id, err := s.newUUID4Hex()
 	if err != nil {
 		return domain.OAuth1AccessToken{}, err
 	}
-	secret, err := s.newOAuth1Key()
+	secret, err := s.newUUID4Hex()
 	if err != nil {
 		return domain.OAuth1AccessToken{}, err
 	}

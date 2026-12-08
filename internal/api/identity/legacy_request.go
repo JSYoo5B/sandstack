@@ -77,6 +77,9 @@ func normalizeLegacyMember(value any) (*object, bool) {
 func plainLegacyValue(value any) any {
 	switch value := value.(type) {
 	case json.Number:
+		if value == "-0" {
+			return json.Number("0")
+		}
 		// Python's JSON loader preserves arbitrary integers but decodes
 		// decimal/exponent literals as binary64 floating-point values.
 		if strings.ContainsAny(string(value), ".eE") {

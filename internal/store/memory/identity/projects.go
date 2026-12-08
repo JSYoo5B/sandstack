@@ -220,6 +220,11 @@ func (r *Resources) deleteProject(id string) {
 }
 
 func (r *Resources) deleteDomain(id string) {
+	for _, provider := range slices.Clone(r.identityProviders) {
+		if provider.DomainID == id {
+			r.deleteIdentityProvider(provider.ID)
+		}
+	}
 	delete(r.domainConfigs, id)
 	var contained []string
 	for _, project := range r.projects {

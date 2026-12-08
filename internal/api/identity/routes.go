@@ -62,6 +62,7 @@ func Register(
 		registerConsumers,
 		registerOAuth1,
 		registerMappings,
+		registerFederationProviders,
 	} {
 		register(router, h)
 	}

@@ -85,6 +85,8 @@ type ResourceRepository interface {
 	ConsumerRepository
 	OAuth1Repository
 	MappingRepository
+	IdentityProviderRepository
+	FederationProtocolRepository
 	Clear()
 }
 
@@ -135,4 +137,20 @@ type MappingRepository interface {
 	ListMappings() []domain.Mapping
 	UpdateMapping(record domain.Mapping) bool
 	DeleteMapping(id string) bool
+}
+
+type IdentityProviderRepository interface {
+	CreateIdentityProvider(record domain.IdentityProvider) bool
+	GetIdentityProvider(id string) (domain.IdentityProvider, bool)
+	ListIdentityProviders() []domain.IdentityProvider
+	UpdateIdentityProvider(record domain.IdentityProvider) bool
+	DeleteIdentityProvider(id string) bool
+}
+
+type FederationProtocolRepository interface {
+	CreateProtocol(record domain.FederationProtocol) bool
+	GetProtocol(idpID, id string) (domain.FederationProtocol, bool)
+	ListProtocols(idpID string) []domain.FederationProtocol
+	UpdateProtocol(record domain.FederationProtocol) bool
+	DeleteProtocol(idpID, id string) bool
 }

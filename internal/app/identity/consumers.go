@@ -20,11 +20,11 @@ func (s *Service) CreateConsumer(
 			return domain.Consumer{}, err
 		}
 	}
-	id, err := s.newOAuth1Key()
+	id, err := s.newUUID4Hex()
 	if err != nil {
 		return domain.Consumer{}, err
 	}
-	secret, err := s.newOAuth1Key()
+	secret, err := s.newUUID4Hex()
 	if err != nil {
 		return domain.Consumer{}, err
 	}

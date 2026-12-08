@@ -2,7 +2,6 @@ package identity
 
 import (
 	"net/http"
-	"strings"
 
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 	domainidentity "github.com/JSYoo5B/sandstack/internal/domain/identity"
@@ -16,15 +15,7 @@ func registerMappings(router chi.Router, h handler) {
 	memberPath := mappingsPath + "/{mappingID}"
 	// Flask's string path converter does not accept a decoded slash. Preserve
 	// that resource boundary while allowing literal percent escapes once decoded.
-	member := router.With(func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if strings.Contains(pathParam(r, "mappingID"), "/") {
-				http.NotFound(w, r)
-				return
-			}
-			next.ServeHTTP(w, r)
-		})
-	})
+	member := router.With(rejectDecodedSlashes("mappingID"))
 	getAndHead(member, memberPath, h.getMapping)
 	member.Put(memberPath, h.createMapping)
 	member.Patch(memberPath, h.updateMapping)

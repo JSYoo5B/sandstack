@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"math/big"
 	"mime"
 	"net/http"
 	"regexp"
@@ -245,12 +246,14 @@ func (s schema) check(instance any, path []string, found *[]schemaError) {
 		}
 	}
 	if number, ok := instance.(json.Number); ok {
-		if value, err := number.Float64(); err == nil {
-			if s.minimum != nil && value < *s.minimum {
+		if s.minimum != nil {
+			if comparison, valid := compareSchemaNumber(number, *s.minimum); valid && comparison < 0 {
 				fail(pythonRepr(number) + " is less than the minimum of " +
 					strconv.FormatFloat(*s.minimum, 'f', -1, 64))
 			}
-			if s.maximum != nil && value > *s.maximum {
+		}
+		if s.maximum != nil {
+			if comparison, valid := compareSchemaNumber(number, *s.maximum); valid && comparison > 0 {
 				fail(pythonRepr(number) + " is greater than the maximum of " +
 					strconv.FormatFloat(*s.maximum, 'f', -1, 64))
 			}
@@ -356,6 +359,10 @@ func isType(instance any, kind string) bool {
 		if !ok {
 			return false
 		}
+		if !strings.ContainsAny(string(number), ".eE") {
+			_, valid := new(big.Int).SetString(string(number), 10)
+			return valid
+		}
 		value, err := number.Float64()
 		return err == nil && value == math.Trunc(value)
 	case "number":
@@ -363,6 +370,31 @@ func isType(instance any, kind string) bool {
 		return ok
 	}
 	return false
+}
+
+// JSON integer literals retain Python's arbitrary precision. Decimal literals
+// use the same binary64 comparison as the upstream JSON decoder.
+func compareSchemaNumber(number json.Number, bound float64) (int, bool) {
+	if !strings.ContainsAny(string(number), ".eE") {
+		if integer, valid := new(big.Int).SetString(string(number), 10); valid {
+			threshold := new(big.Rat).SetFloat64(bound)
+			if threshold == nil {
+				return 0, false
+			}
+			return new(big.Rat).SetInt(integer).Cmp(threshold), true
+		}
+	}
+	value, err := number.Float64()
+	if (err != nil && !math.IsInf(value, 0)) || math.IsNaN(value) {
+		return 0, false
+	}
+	if value < bound {
+		return -1, true
+	}
+	if value > bound {
+		return 1, true
+	}
+	return 0, true
 }
 
 func jsonEqual(left, right any) bool {
@@ -445,6 +477,9 @@ func pythonRepr(value any) string {
 
 func pythonNumberRepr(number json.Number) string {
 	text := number.String()
+	if text == "-0" {
+		return "0"
+	}
 	if !strings.ContainsAny(text, ".eE") {
 		return text
 	}

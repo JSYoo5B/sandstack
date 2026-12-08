@@ -8,23 +8,25 @@ import (
 )
 
 type Resources struct {
-	mu               sync.Mutex
-	projects         []domain.ProjectRecord
-	users            []domain.UserRecord
-	groups           []domain.GroupRecord
-	memberships      []domain.Membership
-	roles            []domain.RoleRecord
-	implications     []domain.ImpliedRole
-	assignments      []domain.Assignment
-	catalog          catalog
-	trusts           []domain.TrustRecord
-	registeredLimits []domain.RegisteredLimit
-	limits           []domain.Limit
-	domainConfigs    map[string]domain.DomainConfig
-	consumers        []domain.Consumer
-	oauth1Requests   []domain.OAuth1RequestToken
-	oauth1Access     []domain.OAuth1AccessToken
-	mappings         []domain.Mapping
+	mu                  sync.Mutex
+	projects            []domain.ProjectRecord
+	users               []domain.UserRecord
+	groups              []domain.GroupRecord
+	memberships         []domain.Membership
+	roles               []domain.RoleRecord
+	implications        []domain.ImpliedRole
+	assignments         []domain.Assignment
+	catalog             catalog
+	trusts              []domain.TrustRecord
+	registeredLimits    []domain.RegisteredLimit
+	limits              []domain.Limit
+	domainConfigs       map[string]domain.DomainConfig
+	consumers           []domain.Consumer
+	oauth1Requests      []domain.OAuth1RequestToken
+	oauth1Access        []domain.OAuth1AccessToken
+	mappings            []domain.Mapping
+	identityProviders   []domain.IdentityProvider
+	federationProtocols []domain.FederationProtocol
 }
 
 func NewResources() *Resources {
@@ -51,6 +53,8 @@ func (r *Resources) Clear() {
 	r.oauth1Requests = nil
 	r.oauth1Access = nil
 	r.mappings = nil
+	r.identityProviders = nil
+	r.federationProtocols = nil
 }
 
 func (r *Resources) AssignmentGraph() domain.AssignmentGraph {

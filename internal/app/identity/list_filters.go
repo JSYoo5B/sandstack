@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"unicode/utf8"
 )
 
 const (
@@ -122,13 +123,13 @@ func (f ListFilter) matchStorage(attributes map[string]any, lengths map[string]i
 		if flag, isBool := value.(bool); isBool {
 			return flag == !falseString(f.Value), true
 		}
-		if bounded && len(f.Value) > limit {
+		if bounded && utf8.RuneCountInString(f.Value) > limit {
 			return false, false
 		}
 		text, isText := value.(string)
 		return isText && text == f.Value, true
 	}
-	if bounded && len(f.Value) > limit {
+	if bounded && utf8.RuneCountInString(f.Value) > limit {
 		return false, false
 	}
 	text, isText := value.(string)
