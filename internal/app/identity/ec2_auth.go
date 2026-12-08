@@ -2,12 +2,12 @@ package identity
 
 import (
 	"errors"
-	"net/mail"
 	"strconv"
 	"time"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
 	"github.com/JSYoo5B/sandstack/internal/platform/ec2sign"
+	"github.com/JSYoo5B/sandstack/internal/platform/httpdate"
 	"github.com/JSYoo5B/sandstack/internal/platform/integers"
 	"github.com/JSYoo5B/sandstack/internal/platform/isotime"
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
@@ -277,17 +277,12 @@ func parseEC2Timestamp(text string) (time.Time, error) {
 	if errors.Is(err, isotime.ErrUTCOverflow) {
 		return time.Time{}, ErrUnexpected
 	}
-	if parsed, err := mail.ParseDate(text); err == nil {
-		// Python rejects an invalid local year during HTTP parsing, while
-		// overflow caused by UTC normalization escapes the parser's catch.
-		if parsed.Year() < 1 || parsed.Year() > 9999 {
-			return time.Time{}, ec2Unauthorized()
-		}
-		normalized := parsed.UTC()
-		if normalized.Year() < 1 || normalized.Year() > 9999 {
-			return time.Time{}, ErrUnexpected
-		}
-		return normalized, nil
+	parsed, err = httpdate.Parse(text)
+	if err == nil {
+		return parsed, nil
+	}
+	if errors.Is(err, httpdate.ErrOverflow) {
+		return time.Time{}, ErrUnexpected
 	}
 	decimal, valid := integers.NormalizeDecimalDigits(text)
 	if !valid {

@@ -4,8 +4,11 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha1"
+	"crypto/sha256"
 	"encoding/base64"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/gophercloud/gophercloud/v2/openstack/identity/v3/ec2credentials"
 	"github.com/gophercloud/gophercloud/v2/openstack/identity/v3/ec2tokens"
@@ -55,11 +58,14 @@ func identitySignedTimestampForms(t *testing.T, env *Env) {
 		assert.Equal(t, []string{"ec2credential"}, body.Methods)
 	}
 
+	at := time.Now().UTC().Truncate(time.Second)
 	for _, form := range []struct {
 		label, timestamp string
 	}{
 		{label: "year-only", timestamp: "2099"},
 		{label: "fullwidth-epoch", timestamp: "４１０２４４４８００"},
+		{label: "ctime-date", timestamp: at.Format("Mon Jan _2 15:04:05 2006")},
+		{label: "pst-date", timestamp: at.Add(-8*time.Hour).Format("Mon, 02 Jan 2006 15:04:05") + " PST"},
 		// Garay digits encode epoch 4070908800 in the pinned Unicode 16 profile.
 		{
 			label: "garay-epoch",
@@ -76,10 +82,27 @@ func identitySignedTimestampForms(t *testing.T, env *Env) {
 				"Timestamp": form.timestamp,
 			},
 		}
+		if strings.Contains(form.timestamp, " ") {
+			// The SDK's automatic V2 signer uses '+' for spaces. The pinned
+			// upstream signer requires '%20'; use the SDK's explicit signature
+			// option for these verified HTTP date strings.
+			canonical := strings.ReplaceAll(string(ec2tokens.EC2CredentialsBuildStringToSignV2(*v2)), "+", "%20")
+			signer := hmac.New(sha256.New, []byte(credential.Secret))
+			_, err := signer.Write([]byte(canonical))
+			require.NoError(t, err)
+			v2.Signature = signer.Sum(nil)
+		}
 		prepared, err := v2.ToTokenV3CreateMap(nil)
 		require.NoError(t, err)
-		v2Signature := prepared["credentials"].(map[string]any)["signature"].([]byte)
-		env.Alias(base64.StdEncoding.EncodeToString(v2Signature), "signed-"+form.label+"-v2-signature")
+		signatureLabel := "signed-" + form.label + "-v2-signature"
+		switch signature := prepared["credentials"].(map[string]any)["signature"].(type) {
+		case []byte:
+			env.Alias(base64.StdEncoding.EncodeToString(signature), signatureLabel)
+		case string:
+			env.Alias(signature, signatureLabel)
+		default:
+			require.FailNow(t, "unexpected SDK V2 signature representation", "%T", signature)
+		}
 		checkClaims(ec2tokens.Create(ctx, admin, v2), form.label, true)
 
 		payload := []byte("GET\n\n\n" + form.timestamp + "\n/bucket")

@@ -55,9 +55,12 @@ The [shared handler][shared] applies the default 900-second TTL: the exact
 boundary and future timestamps pass; older timestamps fail. There is no
 replay database. ISO interpretation comes before decimal epoch conversion:
 for example, a date line containing `2099` means the year 2099. The shared
-[date parsing rules and compatibility limits](identity-ec2-token-exchange.md#signature-and-timestamp-checks)
+[date parsing rules](identity-ec2-token-exchange.md#signature-and-timestamp-checks)
 also apply here, including native `500` errors on UTC or TTL arithmetic
-overflow.
+overflow. HTTP-date parsing follows CPython 3.14.10's email parser:
+ctime and fixed named zones are supported, missing or unknown zones use
+UTC, and fractional seconds in an HTTP clock are rejected. ISO fractions
+remain supported.
 
 The [common JSON precheck](identity.md#request-bodies) precedes caller
 policy. The credential wrappers and resource checks follow

@@ -22,7 +22,10 @@ Create an access and secret pair with Gophercloud v2.15.0's
 Construct an `identity/v3/ec2tokens.CreateOpts` from that access key,
 secret, and the signed request's host, path, verb, and parameters. Use
 `ec2tokens.Create` with an administrator or service-role Identity client.
-Its V2 and V4 signature builders both work against SandStack.
+Its V2 and V4 flows work against SandStack. For V2 parameter values
+containing spaces, supply the SDK's explicit `Signature` using native
+`%20` canonical query encoding. Gophercloud v2.15.0's automatic V2 signer
+uses `+` for those spaces.
 
 Success returns `200`, the normal Identity `token` response, and an
 `X-Subject-Token` header. The token has the credential owner's project,
@@ -52,11 +55,14 @@ returns the native `500` error. There is no replay database. These rules
 follow the [shared authentication handler][shared] and
 [credential defaults][defaults].
 
-HTTP-date inputs with GMT or numeric offsets are covered by the checks.
-Named-zone offsets such as PST and ctime-style layouts have compatibility
-gaps. Decimal epoch digits follow CPython 3.14's Unicode 16 repertoire,
-including Garay and the Myanmar digit sets, independently of the Go
-compiler version. Digits introduced in Unicode 17 are rejected.
+HTTP dates follow CPython 3.14.10's email date parser, including RFC 850,
+ctime-style layouts, and fixed named-zone offsets such as PST. Missing or
+unknown timezone names normalize as UTC. Fractional seconds in HTTP-date
+clocks are rejected; ISO fractional seconds remain supported. These rules
+use no host-local timezone lookup. Decimal epoch digits follow CPython
+3.14's Unicode 16 repertoire, including Garay and the Myanmar digit sets,
+independently of the Go compiler version. Digits introduced in Unicode 17
+are rejected.
 
 At Keystone's default `insecure_debug = false`, signature, timestamp,
 disabled-identity, and missing-role failures return `401` with

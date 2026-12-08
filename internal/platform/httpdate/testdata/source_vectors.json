@@ -1,0 +1,1560 @@
+{
+  "python_version": "3.14.10",
+  "unicode_version": "16.0.0",
+  "cpython_tag": "v3.14.10",
+  "sources": [
+    {
+      "url": "https://github.com/python/cpython/blob/v3.14.10/Lib/email/_parseaddr.py",
+      "blob": "e311948cb09a7d6ff32098ced1e420edb0047a3b"
+    },
+    {
+      "url": "https://github.com/python/cpython/blob/v3.14.10/Lib/email/utils.py",
+      "blob": "07249ddf91a07818d7096015d14a7a458ceededf"
+    },
+    {
+      "url": "https://github.com/openstack/oslo.utils/blob/10.3.0/oslo_utils/timeutils.py",
+      "blob": "f05fc633813d918a3853988eb06320a133a4353a"
+    }
+  ],
+  "cases": [
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 GMT",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "Wednesday, 02-Jan-30 03:04:05 GMT",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "Wed Jan  2 03:04:05 2030",
+      "local": "2030-01-02T03:04:05",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "Wed Jan 2 03:04:05 PST 2030",
+      "local": "2030-01-02T03:04:05-08:00",
+      "utc": "2030-01-02T11:04:05.000000Z"
+    },
+    {
+      "input": "Wed Jan 2 03:04:05 2030 PST",
+      "local": "2030-01-02T03:04:05-08:00",
+      "utc": "2030-01-02T11:04:05.000000Z"
+    },
+    {
+      "input": "Wed,02 Jan 2030 03:04:05 GMT",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "nonsense, 02 Jan 2030 03:04:05 GMT",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "nonsense,more,02 Jan 2030 03:04:05 GMT",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "Wed 02 Jan 2030 03:04:05 GMT",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "Wednesday 02 Jan 2030 03:04:05 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan 2030 03:04:05",
+      "local": "2030-01-02T03:04:05",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02-Jan-2030 03:04:05",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02-Jan-2030 03:04:05 GMT",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan 2030 03:04:05+0100",
+      "local": "2030-01-02T03:04:05+01:00",
+      "utc": "2030-01-02T02:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan 2030 03:04:05-0100",
+      "local": "2030-01-02T03:04:05-01:00",
+      "utc": "2030-01-02T04:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan 2030 03:04:05 +0000 (UTC) extra ignored",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan 2030 03:04:05 (ignored) +0100",
+      "local": "2030-01-02T03:04:05",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "Jan 02 2030 03:04:05 GMT",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 January 2030 03:04:05 GMT",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 JANUARY 2030 03:04:05 GMT",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": " ",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "Wed,",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "-Jan-2030 03:04:05 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "Jan 02, 2030 03:04:05 GMT",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan 2030",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan , 03:04:05 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": ", Jan 2030 03:04:05 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan 2030 , GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan 2030 03:04:05 GMT ignored",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan 2030, 03:04:05 GMT",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02, Jan 2030 03:04:05 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan. 2030 03:04:05 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Xyz 2030 03:04:05 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 APRİL 2030 03:04:05 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "FRİ 02 Jan 2030 03:04:05 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan 2030 03:04:05 Pﬅ",
+      "local": "2030-01-02T03:04:05-08:00",
+      "utc": "2030-01-02T11:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan 2030 03:04:05 Pﬆ",
+      "local": "2030-01-02T03:04:05-08:00",
+      "utc": "2030-01-02T11:04:05.000000Z"
+    },
+    {
+      "input": "31 Feb 2030 03:04:05 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "1 Jan +0100 00:00:00 -1999",
+      "local": "0001-01-01T00:00:00+01:00",
+      "overflow": true
+    },
+    {
+      "input": "31 Dec 9999 23:59:59 -0100",
+      "local": "9999-12-31T23:59:59-01:00",
+      "overflow": true
+    },
+    {
+      "input": "31 Dec 9999 23:50:00 GMT",
+      "local": "9999-12-31T23:50:00+00:00",
+      "utc": "9999-12-31T23:50:00.000000Z",
+      "ttl_overflow": true
+    },
+    {
+      "input": "31 Dec 9999 23:44:59 GMT",
+      "local": "9999-12-31T23:44:59+00:00",
+      "utc": "9999-12-31T23:44:59.000000Z"
+    },
+    {
+      "input": "Wed,\u001c02\u001dJan\u001e2030\u001f03:04:05GMT",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030\t03:04:05\r\nGMT",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02​Jan 2030 03:04:05 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 UT",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 UTC",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 Z",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 AST",
+      "local": "2030-01-02T03:04:05-04:00",
+      "utc": "2030-01-02T07:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 ADT",
+      "local": "2030-01-02T03:04:05-03:00",
+      "utc": "2030-01-02T06:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 EST",
+      "local": "2030-01-02T03:04:05-05:00",
+      "utc": "2030-01-02T08:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 EDT",
+      "local": "2030-01-02T03:04:05-04:00",
+      "utc": "2030-01-02T07:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 CST",
+      "local": "2030-01-02T03:04:05-06:00",
+      "utc": "2030-01-02T09:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 CDT",
+      "local": "2030-01-02T03:04:05-05:00",
+      "utc": "2030-01-02T08:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 MST",
+      "local": "2030-01-02T03:04:05-07:00",
+      "utc": "2030-01-02T10:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 MDT",
+      "local": "2030-01-02T03:04:05-06:00",
+      "utc": "2030-01-02T09:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 PST",
+      "local": "2030-01-02T03:04:05-08:00",
+      "utc": "2030-01-02T11:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 PDT",
+      "local": "2030-01-02T03:04:05-07:00",
+      "utc": "2030-01-02T10:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 pst",
+      "local": "2030-01-02T03:04:05-08:00",
+      "utc": "2030-01-02T11:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 pſt",
+      "local": "2030-01-02T03:04:05-08:00",
+      "utc": "2030-01-02T11:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 BAD",
+      "local": "2030-01-02T03:04:05",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 A",
+      "local": "2030-01-02T03:04:05",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 J",
+      "local": "2030-01-02T03:04:05",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 +0000",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 -0000",
+      "local": "2030-01-02T03:04:05",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 0000",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 -0",
+      "local": "2030-01-02T03:04:05",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 +0",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 +1",
+      "local": "2030-01-02T03:04:05+00:01",
+      "utc": "2030-01-02T03:03:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 -1",
+      "local": "2030-01-02T03:04:05-00:01",
+      "utc": "2030-01-02T03:05:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 +0100",
+      "local": "2030-01-02T03:04:05+01:00",
+      "utc": "2030-01-02T02:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 -0830",
+      "local": "2030-01-02T03:04:05-08:30",
+      "utc": "2030-01-02T11:34:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 +099",
+      "local": "2030-01-02T03:04:05+01:39",
+      "utc": "2030-01-02T01:25:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 +00:99",
+      "local": "2030-01-02T03:04:05",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 +2359",
+      "local": "2030-01-02T03:04:05+23:59",
+      "utc": "2030-01-01T03:05:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 +2360",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 +2399",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 -2399",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 +٠١٠٠",
+      "local": "2030-01-02T03:04:05+01:00",
+      "utc": "2030-01-02T02:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 +0_100",
+      "local": "2030-01-02T03:04:05+01:00",
+      "utc": "2030-01-02T02:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 --100",
+      "local": "2030-01-02T03:04:05",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 −0100",
+      "local": "2030-01-02T03:04:05",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "Wed, 02 Jan 2030 03:04:05 +999999999999999999999999999999999999",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan 2030 03:04 GMT",
+      "local": "2030-01-02T03:04:00+00:00",
+      "utc": "2030-01-02T03:04:00.000000Z"
+    },
+    {
+      "input": "02 Jan 2030 3:4:5 GMT",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan 2030 03.04 GMT",
+      "local": "2030-01-02T03:04:00+00:00",
+      "utc": "2030-01-02T03:04:00.000000Z"
+    },
+    {
+      "input": "02 Jan 2030 03.04.05 GMT",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan 2030 03.04.05.6 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan 2030 03:04:05.5 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan 2030 03:04:05,5 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan 2030 03:04:05:06 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan 2030 03 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan 2030 03: GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan 2030 03::05 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan 2030 :04:05 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan 2030 24:00:00 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan 2030 23:60:00 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan 2030 23:59:60 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan 2030 +03:+04:+05 GMT",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan 2030 -0:04:05 GMT",
+      "local": "2030-01-02T00:04:05+00:00",
+      "utc": "2030-01-02T00:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan 2030 0_3:0_4:0_5 GMT",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan 2030 ０３:٠٤:०५ GMT",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan 2030 ²:04:05 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan 00 03:04:05 GMT",
+      "local": "2000-01-02T03:04:05+00:00",
+      "utc": "2000-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan 00 03:04:05 2099",
+      "local": "2000-01-02T03:04:05+21:39",
+      "utc": "2000-01-01T05:25:05.000000Z"
+    },
+    {
+      "input": "02 Jan 01 03:04:05 GMT",
+      "local": "2001-01-02T03:04:05+00:00",
+      "utc": "2001-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan 01 03:04:05 2099",
+      "local": "2001-01-02T03:04:05+21:39",
+      "utc": "2001-01-01T05:25:05.000000Z"
+    },
+    {
+      "input": "02 Jan 68 03:04:05 GMT",
+      "local": "2068-01-02T03:04:05+00:00",
+      "utc": "2068-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan 68 03:04:05 2099",
+      "local": "2068-01-02T03:04:05+21:39",
+      "utc": "2068-01-01T05:25:05.000000Z"
+    },
+    {
+      "input": "02 Jan 69 03:04:05 GMT",
+      "local": "1969-01-02T03:04:05+00:00",
+      "utc": "1969-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan 69 03:04:05 2099",
+      "local": "1969-01-02T03:04:05+21:39",
+      "utc": "1969-01-01T05:25:05.000000Z"
+    },
+    {
+      "input": "02 Jan 99 03:04:05 GMT",
+      "local": "1999-01-02T03:04:05+00:00",
+      "utc": "1999-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan 99 03:04:05 2099",
+      "local": "1999-01-02T03:04:05+21:39",
+      "utc": "1999-01-01T05:25:05.000000Z"
+    },
+    {
+      "input": "02 Jan 100 03:04:05 GMT",
+      "local": "0100-01-02T03:04:05+00:00",
+      "utc": "0100-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan 100 03:04:05 2099",
+      "local": "0100-01-02T03:04:05+21:39",
+      "utc": "0100-01-01T05:25:05.000000Z"
+    },
+    {
+      "input": "02 Jan 0000 03:04:05 GMT",
+      "local": "2000-01-02T03:04:05+00:00",
+      "utc": "2000-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan 0000 03:04:05 2099",
+      "local": "2000-01-02T03:04:05+21:39",
+      "utc": "2000-01-01T05:25:05.000000Z"
+    },
+    {
+      "input": "02 Jan 0001 03:04:05 GMT",
+      "local": "2001-01-02T03:04:05+00:00",
+      "utc": "2001-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan 0001 03:04:05 2099",
+      "local": "2001-01-02T03:04:05+21:39",
+      "utc": "2001-01-01T05:25:05.000000Z"
+    },
+    {
+      "input": "02 Jan 0068 03:04:05 GMT",
+      "local": "2068-01-02T03:04:05+00:00",
+      "utc": "2068-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan 0068 03:04:05 2099",
+      "local": "2068-01-02T03:04:05+21:39",
+      "utc": "2068-01-01T05:25:05.000000Z"
+    },
+    {
+      "input": "02 Jan 0069 03:04:05 GMT",
+      "local": "1969-01-02T03:04:05+00:00",
+      "utc": "1969-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan 0069 03:04:05 2099",
+      "local": "1969-01-02T03:04:05+21:39",
+      "utc": "1969-01-01T05:25:05.000000Z"
+    },
+    {
+      "input": "02 Jan 099 03:04:05 GMT",
+      "local": "1999-01-02T03:04:05+00:00",
+      "utc": "1999-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan 099 03:04:05 2099",
+      "local": "1999-01-02T03:04:05+21:39",
+      "utc": "1999-01-01T05:25:05.000000Z"
+    },
+    {
+      "input": "02 Jan 10000 03:04:05 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan 10000 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan 9999 03:04:05 GMT",
+      "local": "9999-01-02T03:04:05+00:00",
+      "utc": "9999-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan 9999 03:04:05 2099",
+      "local": "9999-01-02T03:04:05+21:39",
+      "utc": "9999-01-01T05:25:05.000000Z"
+    },
+    {
+      "input": "02 Jan 20_30 03:04:05 GMT",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan 20_30 03:04:05 2099",
+      "local": "2030-01-02T03:04:05+21:39",
+      "utc": "2030-01-01T05:25:05.000000Z"
+    },
+    {
+      "input": "02 Jan ２０３０ 03:04:05 GMT",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan ２０３０ 03:04:05 2099",
+      "local": "2030-01-02T03:04:05+21:39",
+      "utc": "2030-01-01T05:25:05.000000Z"
+    },
+    {
+      "input": "02 Jan ²030 03:04:05 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan ²030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan ①030 03:04:05 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan ①030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan Ⅻ030 03:04:05 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan Ⅻ030 03:04:05 2099",
+      "local": "2099-01-02T03:04:05",
+      "utc": "2099-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan BAD 03:04:05 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan BAD 03:04:05 2099",
+      "local": "2099-01-02T03:04:05",
+      "utc": "2099-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan +030 03:04:05 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan +030 03:04:05 2099",
+      "local": "2099-01-02T03:04:05+00:30",
+      "utc": "2099-01-02T02:34:05.000000Z"
+    },
+    {
+      "input": "02 Jan -030 03:04:05 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan -030 03:04:05 2099",
+      "local": "2099-01-02T03:04:05-00:30",
+      "utc": "2099-01-02T03:34:05.000000Z"
+    },
+    {
+      "input": "02 Jan GMT 03:04:05 -2001",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan GMT 03:04:05 -2000",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "02 Jan GMT 03:04:05 -1999",
+      "local": "0001-01-02T03:04:05+00:00",
+      "utc": "0001-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan GMT 03:04:05 -1931",
+      "local": "0069-01-02T03:04:05+00:00",
+      "utc": "0069-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan GMT 03:04:05 -1930",
+      "local": "0070-01-02T03:04:05+00:00",
+      "utc": "0070-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan GMT 03:04:05 -1",
+      "local": "1999-01-02T03:04:05+00:00",
+      "utc": "1999-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "02 Jan GMT 03:04:05 +1",
+      "local": "2001-01-02T03:04:05+00:00",
+      "utc": "2001-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "0 Jan 2030 03:04:05 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "-0 Jan 2030 03:04:05 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "-1 Jan 2030 03:04:05 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "+02 Jan 2030 03:04:05 GMT",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "0_2 Jan 2030 03:04:05 GMT",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "０２ Jan 2030 03:04:05 GMT",
+      "local": "2030-01-02T03:04:05+00:00",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "input": "٣١ Jan 2030 03:04:05 GMT",
+      "local": "2030-01-31T03:04:05+00:00",
+      "utc": "2030-01-31T03:04:05.000000Z"
+    },
+    {
+      "input": "² Jan 2030 03:04:05 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "32 Jan 2030 03:04:05 GMT",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "𐵀𐵂 Jan 𐵂𐵀𐵉𐵉 𐵀𐵃:𐵀𐵄:𐵀𐵅 +𐵀𐵁𐵀𐵀",
+      "local": "2099-01-02T03:04:05+01:00",
+      "utc": "2099-01-02T02:04:05.000000Z"
+    },
+    {
+      "input": "𑛐𑛒 Jan 𑛒𑛐𑛙𑛙 𑛐𑛓:𑛐𑛔:𑛐𑛕 +𑛐𑛑𑛐𑛐",
+      "local": "2099-01-02T03:04:05+01:00",
+      "utc": "2099-01-02T02:04:05.000000Z"
+    },
+    {
+      "input": "𑛚𑛜 Jan 𑛜𑛚𑛣𑛣 𑛚𑛝:𑛚𑛞:𑛚𑛟 +𑛚𑛛𑛚𑛚",
+      "local": "2099-01-02T03:04:05+01:00",
+      "utc": "2099-01-02T02:04:05.000000Z"
+    },
+    {
+      "input": "𑯰𑯲 Jan 𑯲𑯰𑯹𑯹 𑯰𑯳:𑯰𑯴:𑯰𑯵 +𑯰𑯱𑯰𑯰",
+      "local": "2099-01-02T03:04:05+01:00",
+      "utc": "2099-01-02T02:04:05.000000Z"
+    },
+    {
+      "input": "𖄰𖄲 Jan 𖄲𖄰𖄹𖄹 𖄰𖄳:𖄰𖄴:𖄰𖄵 +𖄰𖄱𖄰𖄰",
+      "local": "2099-01-02T03:04:05+01:00",
+      "utc": "2099-01-02T02:04:05.000000Z"
+    },
+    {
+      "input": "𖵰𖵲 Jan 𖵲𖵰𖵹𖵹 𖵰𖵳:𖵰𖵴:𖵰𖵵 +𖵰𖵱𖵰𖵰",
+      "local": "2099-01-02T03:04:05+01:00",
+      "utc": "2099-01-02T02:04:05.000000Z"
+    },
+    {
+      "input": "𜳰𜳲 Jan 𜳲𜳰𜳹𜳹 𜳰𜳳:𜳰𜳴:𜳰𜳵 +𜳰𜳱𜳰𜳰",
+      "local": "2099-01-02T03:04:05+01:00",
+      "utc": "2099-01-02T02:04:05.000000Z"
+    },
+    {
+      "input": "𞗱𞗳 Jan 𞗳𞗱𞗺𞗺 𞗱𞗴:𞗱𞗵:𞗱𞗶 +𞗱𞗲𞗱𞗱",
+      "local": "2099-01-02T03:04:05+01:00",
+      "utc": "2099-01-02T02:04:05.000000Z"
+    },
+    {
+      "input": "𑷠𑷢 Jan 𑷢𑷠𑷩𑷩 𑷠𑷣:𑷠𑷤:𑷠𑷥 +𑷠𑷡𑷠𑷠",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ²030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ³030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ¹030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ፩030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ፪030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ፫030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ፬030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ፭030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ፮030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ፯030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ፰030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ፱030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ᧚030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⁰030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⁴030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⁵030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⁶030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⁷030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⁸030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⁹030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ₀030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ₁030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ₂030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ₃030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ₄030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ₅030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ₆030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ₇030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ₈030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ₉030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ①030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ②030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ③030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ④030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⑤030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⑥030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⑦030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⑧030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⑨030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⑴030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⑵030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⑶030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⑷030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⑸030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⑹030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⑺030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⑻030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⑼030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⒈030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⒉030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⒊030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⒋030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⒌030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⒍030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⒎030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⒏030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⒐030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⓪030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⓵030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⓶030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⓷030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⓸030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⓹030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⓺030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⓻030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⓼030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⓽030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ⓿030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ❶030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ❷030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ❸030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ❹030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ❺030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ❻030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ❼030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ❽030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ❾030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ➀030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ➁030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ➂030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ➃030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ➄030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ➅030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ➆030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ➇030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ➈030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ➊030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ➋030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ➌030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ➍030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ➎030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ➏030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ➐030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ➑030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan ➒030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 𐩀030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 𐩁030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 𐩂030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 𐩃030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 𐹠030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 𐹡030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 𐹢030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 𐹣030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 𐹤030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 𐹥030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 𐹦030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 𐹧030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 𐹨030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 𑁒030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 𑁓030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 𑁔030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 𑁕030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 𑁖030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 𑁗030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 𑁘030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 𑁙030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 𑁚030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 🄀030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 🄁030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 🄂030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 🄃030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 🄄030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 🄅030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 🄆030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 🄇030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 🄈030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 🄉030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    },
+    {
+      "input": "2 Jan 🄊030 03:04:05 2099",
+      "invalid": true,
+      "native_error": "ValueError"
+    }
+  ],
+  "large_zone_cases": [
+    {
+      "digit": "9",
+      "count": 4300,
+      "sign": "+",
+      "invalid": true
+    },
+    {
+      "digit": "9",
+      "count": 4301,
+      "sign": "+",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "digit": "0",
+      "count": 4300,
+      "sign": "+",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "digit": "0",
+      "count": 4301,
+      "sign": "+",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    },
+    {
+      "digit": "٩",
+      "count": 4300,
+      "sign": "+",
+      "invalid": true
+    },
+    {
+      "digit": "٩",
+      "count": 4301,
+      "sign": "+",
+      "utc": "2030-01-02T03:04:05.000000Z"
+    }
+  ]
+}
