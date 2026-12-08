@@ -240,6 +240,8 @@ func (h handler) deleteSubnet(w http.ResponseWriter, r *http.Request, projectID 
 
 func writeSubnetError(w http.ResponseWriter, subnetID string, err error) {
 	var overlap *app.SubnetOverlapError
+	var gateway *app.SubnetGatewayError
+	var gatewayIPAM *app.SubnetGatewayIPAMError
 	switch {
 	case errors.Is(err, app.ErrSubnetNotFound):
 		writeError(w, http.StatusNotFound, "SubnetNotFound", fmt.Sprintf("Subnet %s could not be found.", subnetID))
@@ -253,6 +255,17 @@ func writeSubnetError(w http.ResponseWriter, subnetID string, err error) {
 		writeError(w, http.StatusBadRequest, "InvalidInput", fmt.Sprintf(
 			"Invalid input for operation: Requested subnet with cidr: %s for network: %s overlaps with another subnet.",
 			overlap.CIDR, overlap.NetworkID))
+	case errors.As(err, &gatewayIPAM):
+		writeError(w, http.StatusConflict, "IpamValueInvalid", fmt.Sprintf(
+			"Gateway IP %s cannot be the network or broadcast IP address %s", gatewayIPAM.Gateway, gatewayIPAM.CIDR))
+	case errors.As(err, &gateway):
+		writeError(w, http.StatusBadRequest, "InvalidInput", "Invalid input for operation: Gateway is not valid on subnet.")
+	case errors.Is(err, app.ErrSubnetDHCPIncompatible):
+		writeError(w, http.StatusBadRequest, "InvalidInput",
+			"Invalid input for operation: Subnet has a prefix length that is incompatible with DHCP service enabled.")
+	case errors.Is(err, app.ErrSubnetGatewayOverflow):
+		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
+			"Request Failed: internal server error while processing your request.")
 	case errors.Is(err, app.ErrSubnetCIDR), errors.Is(err, app.ErrSubnetGateway):
 		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
 	case errors.Is(err, app.ErrSubnetAllocationPool):

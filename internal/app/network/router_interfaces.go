@@ -25,7 +25,7 @@ func (s *Service) AddRouterInterface(projectID, routerID, subnetID string) (doma
 		return domain.Port{}, ErrRouterSubnetNoGateway
 	}
 	if !isUsableIPv4(subnet, subnet.Gateway) {
-		return domain.Port{}, ErrPortInvalidIPForSubnet
+		return domain.Port{}, &PortInvalidIPForSubnetError{Address: subnet.Gateway}
 	}
 
 	gatewayInUse := false

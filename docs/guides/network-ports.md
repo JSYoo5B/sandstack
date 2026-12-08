@@ -152,7 +152,11 @@ address in its pool. With no subnets, the port has no fixed IP. If the
 network has several subnets, pass one entry such as
 `"fixed_ips":[{"subnet_id":"SUBNET_ID"}]` to select a pool. Pass
 `"fixed_ips":[]` to create a port without an address. An exhausted pool
-returns `409`. The fixture supports one IPv4 allocation per port.
+returns `409 IpAddressGenerationFailure` with
+`No more IP addresses available on network <network_id>.` The fixture
+supports one IPv4 allocation per port. See the
+[`/31` and `/32` scenario](network-subnets.md#allocate-ports-on-31-and-32-subnets)
+for automatic endpoint allocation and its distinct explicit-IP checks.
 
 Use `GET /network/v2.0/ports` for the project's port list, which includes
 router-managed ports. Filter by `id`, `name`, `description`, `project_id`,

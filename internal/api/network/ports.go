@@ -168,15 +168,12 @@ func writePortRequestError(w http.ResponseWriter, err error) {
 }
 
 func writePortAddressError(w http.ResponseWriter, err error) bool {
+	if writeIPAMError(w, err) {
+		return true
+	}
 	switch {
 	case errors.Is(err, app.ErrPortSubnetRequired), errors.Is(err, app.ErrPortInvalidSubnet):
 		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
-	case errors.Is(err, app.ErrPortIPExhausted):
-		writeError(w, http.StatusConflict, "IpAddressGenerationFailure", "The subnet has no available addresses.")
-	case errors.Is(err, app.ErrPortInvalidIPForNetwork):
-		writeError(w, http.StatusBadRequest, "InvalidIpForNetwork", err.Error())
-	case errors.Is(err, app.ErrPortInvalidIPForSubnet):
-		writeError(w, http.StatusBadRequest, "InvalidIpForSubnet", err.Error())
 	case errors.Is(err, app.ErrPortIPAlreadyAllocated):
 		writeError(w, http.StatusConflict, "IpAddressAlreadyAllocated", err.Error())
 	case errors.Is(err, app.ErrPortFixedIPHasFloatingIP):

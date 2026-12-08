@@ -17,10 +17,12 @@ double-encoded IDs retain their literal percent sequence and return
 [URI equivalence], [URI decoding], and the [Neutron subnet CRUD implementation].
 
 Create a subnet on a network owned by the token's project. Send `network_id`,
-`ip_version: 4`, and an IPv4 `cidr` with a prefix length from 1 through 30.
+`ip_version: 4`, and an IPv4 `cidr` with a prefix length from 1 through 32.
 The optional name defaults to an empty string and `enable_dhcp` defaults to
-`true`. SandStack normalizes the prefix and uses the first usable address
-as the default gateway. A `cidr` that is not an address and prefix
+`true`. Prefixes `/31` and `/32` require DHCP to be disabled; see the
+[narrow-prefix scenario](#allocate-ports-on-31-and-32-subnets). SandStack
+normalizes the prefix. For `/1` through `/30`, the default gateway is the
+first usable address. A `cidr` that is not an address and prefix
 returns `400` `InvalidInput` with
 `Invalid input for operation: 192.0.2.0/33 is not in a CIDR format.`
 Overlapping subnets on one network receive `400` `InvalidInput` with
@@ -72,8 +74,8 @@ for advertised aliases.
 
 ### Choose an IPv4 subnet gateway
 
-Set `gateway_ip` at creation to choose the subnet gateway. Omitting it
-selects the first usable address. Send JSON `null` to create a subnet
+Set `gateway_ip` at creation to choose the subnet gateway. For `/1`
+through `/30`, omitting it selects the first usable address. Send JSON `null` to create a subnet
 with no gateway. In Gophercloud v2.15.0, set `subnets.CreateOpts.GatewayIP`
 to a pointer to the address, or leave it nil for the default. A pointer
 to an empty string sends JSON `null`. See the [subnet create reference] and
@@ -116,8 +118,10 @@ the default pool. For `192.0.2.0/24` with gateway `192.0.2.1`, it spans
 [Gophercloud subnet options], and [Neutron allocation pool defaults].
 
 Both endpoints are inclusive. A malformed, reversed, or out-of-bounds
-range returns `400`, including any range that contains the network or
-broadcast address. A range that contains the gateway returns `409`.
+range returns `400`. For `/1` through `/30`, a range containing the
+network or broadcast address is out of bounds. `/31` and `/32` pools
+include their endpoints as described below. A range that contains the
+gateway returns `409`.
 Ranges that share any address, including an endpoint, return `409`
 with `OverlappingAllocationPools`. Adjacent ranges are valid and stay
 separate. See the [Neutron allocation pool bounds] and [Neutron allocation
@@ -303,13 +307,93 @@ allocate ports on the external network, and a port request for it returns
 `404`. See the [Neutron subnet update policy], [Neutron subnet delete policy],
 [Neutron update authorization], and [Neutron delete authorization].
 
+## Allocate ports on /31 and /32 subnets
+
+The named scenario uses Gophercloud v2.15.0 to create an owned private
+network, add a small IPv4 subnet with DHCP and gateway disabled, fill its
+address pool, delete one port, and retry. Create the subnet with
+`EnableDHCP` pointing to `false` and `GatewayIP` pointing to an empty
+string; the latter sends `gateway_ip: null`.
+
+| Subnet | Default allocation pool with no gateway |
+|---|---|
+| `192.0.2.0/31` | `192.0.2.0` through `192.0.2.1` |
+| `192.0.2.8/32` | `192.0.2.8` only |
+
+Each endpoint is included. Explicit allocation pools may also include
+these same addresses. With one subnet on a network, `ports.Create` can
+omit `fixed_ips` for automatic allocation. After all addresses are in
+use, another create returns `409 IpAddressGenerationFailure` with
+`No more IP addresses available on network <network_id>.` Deleting one
+port frees its address, and a retry reuses that sole free address.
+Existing ports and subnet state remain unchanged by exhaustion. The
+wire diagnostic follows the [pool exhaustion error].
+
+Neutron's ordinary allocator samples pool addresses. SandStack allocates
+deterministically, so compatibility checks compare the allocated address
+set and the reuse of a single available address. These behaviors follow
+[narrow pool generation], the [upstream pool cases], and [automatic IPAM allocation].
+
+Explicit fixed-IP validation has different boundaries from automatic
+allocation. With `subnet_id` supplied, explicitly requesting the lower
+`/31` endpoint or the sole `/32` address returns `400 InvalidIpForSubnet`:
+`IP address <IP> is not a valid IP for the specified subnet.` The upper
+`/31` endpoint is valid when free. Without a subnet ID, an IPv4 address outside the valid addresses of all
+network subnets returns `400 InvalidIpForNetwork` with
+`IP address <IP> is not a valid IP for any of the subnets on the specified network.`
+See [explicit IP validation], [port address errors], and
+[netaddr broadcast semantics].
+
+DHCP remains incompatible with these prefixes. Creating a `/31` or
+`/32` with `enable_dhcp: true`, or enabling it on an existing subnet,
+returns `400 InvalidInput` with
+`Invalid input for operation: Subnet has a prefix length that is incompatible with DHCP service enabled.`
+A rejected update leaves the subnet unchanged. See [narrow DHCP validation].
+
+Gateway metadata also follows separate native rules, with DHCP disabled:
+
+| Gateway input | `/31` | `/32` |
+|---|---|---|
+| Explicit `null` | Accepted; both addresses are available. | Accepted; the sole address is available. |
+| Omitted | `409 IpamValueInvalid`: the generated upper endpoint is invalid as a gateway. | Accepted with a gateway one address above the host, outside the prefix, when that address fits IPv4. |
+| Explicit in-prefix endpoint | `400 InvalidInput`. | `400 InvalidInput`. |
+| Explicit IPv4 address outside the prefix | Accepted. | Accepted. |
+
+The generated `/31` failure message is
+`Gateway IP <gateway> cannot be the network or broadcast IP address <CIDR>`
+without a final period. Explicit endpoint gateways return
+`Invalid input for operation: Gateway is not valid on subnet.`
+For `255.255.255.255/32`, omitting the gateway overflows the native IPv4
+arithmetic and returns `500 HTTPInternalServerError` with
+`Request Failed: internal server error while processing your request.`
+An explicit null gateway supports that maximal singleton, including safe
+exhaustion and address reuse. Failed creation leaves the parent network
+unchanged. See [default gateway generation], [IPAM gateway validation],
+[netaddr address addition], and [native unexpected error conversion].
+
+The scenario covers private IPv4 subnet and port data APIs. It adds no
+IPv6 or narrow-prefix router/Floating IP dataplane contract.
+
 ## Subnet quota exhaustion
+
 Use the [subnet quota scenario](network-quotas.md#exercise-subnet-quota-exhaustion)
 to observe a `409 OverQuota`, free capacity by deleting a subnet, and retry
 through Gophercloud. The project limit defaults to 100 and can be overridden
 through a dedicated SandStack administrator control.
 
 ## Verification
+
+Narrow-prefix checks use Gophercloud and raw HTTP to compare complete
+allocation pools, allocated address sets, exhaustion/reuse, explicit IP
+errors, gateway metadata, DHCP create/update failures, and unchanged
+resources on rejection. Ordinary `/30` regressions verify the native
+network-specific exhaustion message and address-specific invalid-IP
+messages. Application tests cover explicit pool bounds, safe maximum
+IPv4 iteration, and address-error context for public create/update,
+router gateways, and Floating IPs. Source revisions are Neutron
+`4d42ed43b40574400da4b931716a50e9752c5fe9`, neutron-lib
+`5da6489a724035ee44107a2ef114e157c08bff62`, and netaddr `1.3.0`.
+These are source-backed SandStack checks; no reference deployment was run.
 
 Description tests exercise Gophercloud create, read, update, clearing, and
 filtered lists while preserving gateway, allocation pools, DNS, routes,
@@ -422,3 +506,17 @@ reference OpenStack deployment.
 [Neutron subnet IP version filter]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/subnet.py#L48-L53
 [Neutron integer converter]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/converters.py#L61-L76
 [Neutron integer error]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/exceptions/__init__.py#L402-L411
+
+[narrow pool generation]: https://github.com/openstack/neutron/blob/4d42ed43b40574400da4b931716a50e9752c5fe9/neutron/ipam/utils.py#L50-L78
+[upstream pool cases]: https://github.com/openstack/neutron/blob/4d42ed43b40574400da4b931716a50e9752c5fe9/neutron/tests/unit/ipam/test_utils.py#L84-L93
+[automatic IPAM allocation]: https://github.com/openstack/neutron/blob/4d42ed43b40574400da4b931716a50e9752c5fe9/neutron/ipam/drivers/neutrondb_ipam/driver.py#L161-L249
+[explicit IP validation]: https://github.com/openstack/neutron/blob/4d42ed43b40574400da4b931716a50e9752c5fe9/neutron/ipam/utils.py#L20-L47
+[netaddr broadcast semantics]: https://github.com/netaddr/netaddr/blob/1.3.0/netaddr/ip/__init__.py#L1098-L1109
+[narrow DHCP validation]: https://github.com/openstack/neutron/blob/4d42ed43b40574400da4b931716a50e9752c5fe9/neutron/db/db_base_plugin_v2.py#L728-L746
+[default gateway generation]: https://github.com/openstack/neutron/blob/4d42ed43b40574400da4b931716a50e9752c5fe9/neutron/db/ipam_backend_mixin.py#L55-L63
+[IPAM gateway validation]: https://github.com/openstack/neutron/blob/4d42ed43b40574400da4b931716a50e9752c5fe9/neutron/ipam/requests.py#L131-L148
+[netaddr address addition]: https://github.com/netaddr/netaddr/blob/1.3.0/netaddr/ip/__init__.py#L451-L463
+[native unexpected error conversion]: https://github.com/openstack/neutron/blob/4d42ed43b40574400da4b931716a50e9752c5fe9/neutron/api/api_common.py#L514-L521
+
+[pool exhaustion error]: https://github.com/openstack/neutron-lib/blob/5da6489a724035ee44107a2ef114e157c08bff62/neutron_lib/exceptions/__init__.py#L419-L425
+[port address errors]: https://github.com/openstack/neutron-lib/blob/5da6489a724035ee44107a2ef114e157c08bff62/neutron_lib/exceptions/__init__.py#L309-L332

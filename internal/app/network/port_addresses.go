@@ -47,7 +47,7 @@ func (s *Service) portFixedIPSubnet(
 			return domain.Subnet{}, ErrPortInvalidSubnet
 		}
 		if !isUsableIPv4(subnet, address) {
-			return domain.Subnet{}, ErrPortInvalidIPForSubnet
+			return domain.Subnet{}, &PortInvalidIPForSubnetError{Address: address}
 		}
 		return subnet, nil
 	}
@@ -57,12 +57,12 @@ func (s *Service) portFixedIPSubnet(
 			return subnet, nil
 		}
 	}
-	return domain.Subnet{}, ErrPortInvalidIPForNetwork
+	return domain.Subnet{}, &PortInvalidIPForNetworkError{Address: address}
 }
 
 func isUsableIPv4(subnet domain.Subnet, address netip.Addr) bool {
-	return address.Is4() && address.Compare(subnet.CIDR.Addr().Next()) >= 0 &&
-		address.Compare(lastUsableAddress(subnet.CIDR)) <= 0
+	return address.Is4() && subnet.CIDR.Contains(address) && address != subnet.CIDR.Addr() &&
+		(subnet.CIDR.Bits() >= 31 || address != lastIPv4Address(subnet.CIDR))
 }
 
 func selectPortAddress(subnet domain.Subnet, requested *netip.Addr, used map[netip.Addr]bool) (netip.Addr, error) {
@@ -77,13 +77,13 @@ func selectPortAddress(subnet domain.Subnet, requested *netip.Addr, used map[net
 	}
 	// Each unsuccessful iteration visits an already allocated address.
 	for _, pool := range subnet.AllocationPools {
-		for address := pool.Start; address.Compare(pool.End) <= 0; address = address.Next() {
+		for address := pool.Start; address.IsValid() && address.Compare(pool.End) <= 0; address = address.Next() {
 			if !used[address] {
 				return address, nil
 			}
 		}
 	}
-	return netip.Addr{}, ErrPortIPExhausted
+	return netip.Addr{}, &PortIPExhaustedError{NetworkID: subnet.NetworkID}
 }
 
 func portMAC(id string) string {

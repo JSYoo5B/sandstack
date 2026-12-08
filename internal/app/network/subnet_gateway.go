@@ -8,18 +8,47 @@ import (
 )
 
 var ErrSubnetGateway = errors.New("the gateway must be an IPv4 address other than the subnet network or broadcast address")
+var ErrSubnetGatewayOverflow = errors.New("default gateway exceeds the IPv4 address range")
 var ErrSubnetGatewayAttached = errors.New("the existing gateway IP is assigned to a router interface")
 
+type SubnetGatewayError struct {
+	Gateway netip.Addr
+	CIDR    netip.Prefix
+}
+
+func (e *SubnetGatewayError) Error() string { return ErrSubnetGateway.Error() }
+func (e *SubnetGatewayError) Unwrap() error { return ErrSubnetGateway }
+
+type SubnetGatewayIPAMError struct {
+	Gateway netip.Addr
+	CIDR    netip.Prefix
+}
+
+func (e *SubnetGatewayIPAMError) Error() string {
+	return "Gateway IP " + e.Gateway.String() + " cannot be the network or broadcast IP address " + e.CIDR.String()
+}
+
+func (e *SubnetGatewayIPAMError) Unwrap() error { return ErrSubnetGateway }
+
 func subnetGateway(prefix netip.Prefix, requested *netip.Addr) (netip.Addr, error) {
-	if requested == nil {
-		return prefix.Addr().Next(), nil
+	gateway := prefix.Addr().Next()
+	if requested != nil {
+		gateway = *requested
+		if !gateway.IsValid() {
+			return netip.Addr{}, nil
+		}
 	}
-	gateway := *requested
-	if !gateway.IsValid() {
-		return netip.Addr{}, nil
+	if requested == nil && !gateway.IsValid() {
+		return netip.Addr{}, ErrSubnetGatewayOverflow
 	}
-	if !gateway.Is4() || gateway == prefix.Addr() || gateway == lastUsableAddress(prefix).Next() {
+	if !gateway.Is4() {
 		return netip.Addr{}, ErrSubnetGateway
+	}
+	if prefix.Contains(gateway) && (gateway == prefix.Addr() || gateway == lastIPv4Address(prefix)) {
+		if requested == nil {
+			return netip.Addr{}, &SubnetGatewayIPAMError{Gateway: gateway, CIDR: prefix}
+		}
+		return netip.Addr{}, &SubnetGatewayError{Gateway: gateway, CIDR: prefix}
 	}
 	return gateway, nil
 }

@@ -248,6 +248,9 @@ func writeRouterError(w http.ResponseWriter, routerID string, err error) {
 }
 
 func writeRouterGatewayError(w http.ResponseWriter, err error) bool {
+	if writeIPAMError(w, err) {
+		return true
+	}
 	var missing *app.NetworkNotFoundError
 	switch {
 	case errors.As(err, &missing):
@@ -258,8 +261,6 @@ func writeRouterGatewayError(w http.ResponseWriter, err error) bool {
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 	case errors.Is(err, app.ErrRouterGatewayInUseByFloatingIP):
 		writeError(w, http.StatusConflict, "RouterExternalGatewayInUseByFloatingIp", err.Error())
-	case errors.Is(err, app.ErrPortIPExhausted):
-		writeError(w, http.StatusConflict, "IpAddressGenerationFailure", "The external subnet has no available addresses.")
 	default:
 		return false
 	}

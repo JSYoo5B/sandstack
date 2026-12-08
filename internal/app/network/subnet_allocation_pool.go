@@ -34,8 +34,7 @@ func subnetAllocationPools(
 }
 
 func validateAllocationPools(prefix netip.Prefix, requested []domain.AllocationPool) ([]domain.AllocationPool, error) {
-	first := prefix.Addr().Next()
-	last := lastUsableAddress(prefix)
+	first, last := subnetPoolBounds(prefix)
 	for _, pool := range requested {
 		if !pool.Start.Is4() || !pool.End.Is4() || pool.Start.Compare(pool.End) > 0 {
 			return nil, ErrSubnetAllocationPool
@@ -67,8 +66,7 @@ func validateGatewayOutsidePools(gateway netip.Addr, pools []domain.AllocationPo
 }
 
 func defaultAllocationPools(prefix netip.Prefix, gateway netip.Addr) []domain.AllocationPool {
-	first := prefix.Addr().Next()
-	last := lastUsableAddress(prefix)
+	first, last := subnetPoolBounds(prefix)
 	if !prefix.Contains(gateway) {
 		return []domain.AllocationPool{{Start: first, End: last}}
 	}
@@ -80,4 +78,14 @@ func defaultAllocationPools(prefix netip.Prefix, gateway netip.Addr) []domain.Al
 		pools = append(pools, domain.AllocationPool{Start: gateway.Next(), End: last})
 	}
 	return pools
+}
+
+// Pool generation includes all addresses in /31 and /32 prefixes. Explicit
+// fixed-address validation has different endpoint rules and must stay separate.
+func subnetPoolBounds(prefix netip.Prefix) (netip.Addr, netip.Addr) {
+	first, last := prefix.Addr(), lastIPv4Address(prefix)
+	if prefix.Bits() <= 30 {
+		return first.Next(), last.Prev()
+	}
+	return first, last
 }

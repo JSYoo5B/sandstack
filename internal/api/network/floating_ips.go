@@ -365,9 +365,6 @@ func writeFloatingIPCreateError(w http.ResponseWriter, request app.FloatingIPCre
 	switch {
 	case errors.Is(err, app.ErrFloatingIPOverQuota):
 		writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['floatingip'].")
-	case errors.Is(err, app.ErrPortIPExhausted):
-		writeError(w, http.StatusConflict, "IpAddressGenerationFailure",
-			fmt.Sprintf("No more IP addresses available on network %s.", request.NetworkID))
 	case errors.Is(err, app.ErrSubnetNotFound):
 		writeError(w, http.StatusNotFound, "SubnetNotFound",
 			fmt.Sprintf("Subnet %s could not be found.", request.SubnetID))
@@ -394,6 +391,9 @@ func writeFloatingIPRouterError(w http.ResponseWriter, routerID string, err erro
 }
 
 func writeFloatingIPError(w http.ResponseWriter, floatingIPID, portID string, err error) {
+	if writeIPAMError(w, err) {
+		return
+	}
 	var missingNetwork *app.NetworkNotFoundError
 	switch {
 	case errors.Is(err, app.ErrFloatingIPNotFound):

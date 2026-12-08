@@ -132,7 +132,7 @@ func (s *Service) floatingIPSubnet(network domain.Network, request FloatingIPCre
 				return s.subnets[id], nil
 			}
 		}
-		return domain.Subnet{}, ErrPortInvalidIPForNetwork
+		return domain.Subnet{}, &PortInvalidIPForNetworkError{Address: request.FloatingAddress}
 	}
 	subnet, ok := s.subnets[request.SubnetID]
 	if !ok {
@@ -142,7 +142,7 @@ func (s *Service) floatingIPSubnet(network domain.Network, request FloatingIPCre
 		return domain.Subnet{}, ErrFloatingIPSubnetNotOnNetwork
 	}
 	if request.FloatingAddress.IsValid() && !isUsableIPv4(subnet, request.FloatingAddress) {
-		return domain.Subnet{}, ErrFloatingIPInvalidIPForSubnet
+		return domain.Subnet{}, &FloatingIPInvalidIPForSubnetError{Address: request.FloatingAddress}
 	}
 	return subnet, nil
 }

@@ -10,10 +10,11 @@ import (
 )
 
 var (
-	ErrSubnetNotFound = errors.New("subnet not found")
-	ErrSubnetCIDR     = errors.New("subnet requires an IPv4 prefix from /1 through /30")
-	ErrSubnetOverlap  = errors.New("subnet CIDR overlaps another subnet on the network")
-	ErrSubnetInUse    = errors.New("subnet has allocated port addresses")
+	ErrSubnetNotFound         = errors.New("subnet not found")
+	ErrSubnetDHCPIncompatible = errors.New("subnet has a prefix length that is incompatible with DHCP service enabled")
+	ErrSubnetCIDR             = errors.New("subnet requires an IPv4 prefix from /1 through /32")
+	ErrSubnetOverlap          = errors.New("subnet CIDR overlaps another subnet on the network")
+	ErrSubnetInUse            = errors.New("subnet has allocated port addresses")
 )
 
 type SubnetOverlapError struct {
@@ -56,8 +57,11 @@ func (s *Service) CreateSubnet(projectID, networkID string, options SubnetCreate
 		return domain.Subnet{}, ErrNetworkNotFound
 	}
 	prefix := options.CIDR
-	if !prefix.Addr().Is4() || prefix.Bits() < 1 || prefix.Bits() > 30 {
+	if !prefix.Addr().Is4() || prefix.Bits() < 1 || prefix.Bits() > 32 {
 		return domain.Subnet{}, ErrSubnetCIDR
+	}
+	if options.EnableDHCP && prefix.Bits() >= 31 {
+		return domain.Subnet{}, ErrSubnetDHCPIncompatible
 	}
 	prefix = prefix.Masked()
 	for _, subnetID := range network.SubnetIDs {
@@ -100,12 +104,12 @@ func (s *Service) CreateSubnet(projectID, networkID string, options SubnetCreate
 	return copySubnet(subnet), nil
 }
 
-func lastUsableAddress(prefix netip.Prefix) netip.Addr {
+func lastIPv4Address(prefix netip.Prefix) netip.Addr {
 	broadcast := prefix.Addr().As4()
 	networkAddress := binary.BigEndian.Uint32(broadcast[:])
 	hostMask := (uint32(1) << (32 - prefix.Bits())) - 1
 	binary.BigEndian.PutUint32(broadcast[:], networkAddress|hostMask)
-	return netip.AddrFrom4(broadcast).Prev()
+	return netip.AddrFrom4(broadcast)
 }
 
 func (s *Service) GetSubnet(projectID, subnetID string) (domain.Subnet, error) {
@@ -151,6 +155,9 @@ func (s *Service) UpdateSubnet(projectID, subnetID string, changes SubnetUpdate)
 	subnet, err := s.ownedSubnet(projectID, subnetID)
 	if err != nil {
 		return domain.Subnet{}, err
+	}
+	if changes.EnableDHCP != nil && *changes.EnableDHCP && subnet.CIDR.Bits() >= 31 {
+		return domain.Subnet{}, ErrSubnetDHCPIncompatible
 	}
 	original := subnet
 	originalGateway := subnet.Gateway
