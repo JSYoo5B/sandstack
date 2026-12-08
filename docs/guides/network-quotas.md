@@ -7,14 +7,20 @@ the Neutron quota limits of the token's project and the resources it
 uses. Source revisions for the operations and tracking rules are linked
 below.
 
-SandStack enforces the `network`, `subnet`, `port`, and `router` limits for
-supported single resource creation in the authenticated project. Other resource
-limits are reported without enforcement. Use the
-[network control](#exercise-network-quota-exhaustion),
-[subnet control](#exercise-subnet-quota-exhaustion),
-[port control](#exercise-port-quota-exhaustion), or
-[router control](#exercise-router-quota-exhaustion) to make exhaustion and
-recovery repeatable.
+SandStack enforces network, subnet, port, router, and floating IP limits
+for supported single resource creation in the authenticated project.
+Other resource limits are reported without enforcement. Use these
+SandStack controls to make exhaustion and recovery repeatable:
+
+| Resource | Control suffix and scenario |
+|---|---|
+| Network | [`network-quota`](#exercise-network-quota-exhaustion) |
+| Subnet | [`subnet-quota`](#exercise-subnet-quota-exhaustion) |
+| Port | [`port-quota`](#exercise-port-quota-exhaustion) |
+| Router | [`router-quota`](#exercise-router-quota-exhaustion) |
+| Floating IP | [`floatingip-quota`](#exercise-floating-ip-quota-exhaustion) |
+
+Each control starts with `/_sandstack/network/projects/{project_id}/`.
 
 ## Read the project's limits
 
@@ -45,8 +51,7 @@ resources], [Neutron security group quota registration], and [Neutron
 RBAC quota registration].
 
 `GET /v2.0/quotas/{project_id}/default` always returns these defaults.
-Current limits and detailed usage reflect a project's network, subnet,
-port, and router quota overrides. See the [Neutron quota controller].
+Current limits and detailed usage reflect the project's quota overrides. See the [Neutron quota controller].
 
 Current limits, defaults, and detailed usage decode the project ID in
 the URL once before comparing it with the token's project. Equivalent
@@ -133,8 +138,8 @@ Neither action changes defaults or other projects' limits. Reading
 
 The control is not a Neutron quota update API. Native quota writes retain
 the [policy refusals](#refused-operations) below. Bulk network creation,
-enforcement beyond networks, subnets, ports, and routers, reservations,
-and broad Neutron quota or role administration are outside this scenario. The atomic check and insertion
+enforcement beyond the resources listed above, reservations, and broad
+Neutron quota or role administration are outside this scenario. The atomic check and insertion
 are a SandStack consistency guarantee; they do not reproduce every race
 of Neutron's no-lock database driver. Error ordering is covered for
 supported own-project, nonshared requests, including quota rejection
@@ -155,7 +160,7 @@ Use `PUT /_sandstack/network/projects/{project_id}/subnet-quota` with
 `{"limit":N}` to set the limit. It has the same administrator header,
 strict body, range, encoded project ID, and `204` behavior as the network
 control above. `DELETE` restores the default subnet limit of 100; reset
-clears all quota overrides. Network, subnet, port, and router limits are independent.
+clears all quota overrides. Resource limits are independent.
 `quotas.Get` and `quotas.GetDetail` report the override, while `/default`
 continues to report 100.
 
@@ -253,6 +258,49 @@ external gateway or attached interfaces. Bulk creation and native quota
 administration remain outside its scope. Existing gateway and interface
 operations retain their separately documented behavior.
 
+## Exercise floating IP quota exhaustion
+
+Use Gophercloud v2.15.0 to allocate an unassociated Floating IP on the
+fixture external network. It starts `DOWN` with no associated port,
+router, or fixed IP. At the project limit, another `floatingips.Create`
+returns `409`:
+
+```json
+{"NeutronError":{"type":"OverQuota","message":"Quota exceeded for resources: ['floatingip'].","detail":""}}
+```
+
+Set the limit with `PUT` to
+`/_sandstack/network/projects/{project_id}/floatingip-quota` and
+`{"limit":N}`. The administrator header, strict body, range, encoded ID,
+and `204` response match the network control above. `DELETE` restores
+the default of 50; reset clears the override. Current quotas and details
+report the override, while `/default` always reports 50. Zero blocks
+further allocation, `-1` is unlimited, and lowering a limit preserves
+existing Floating IPs.
+
+Usage counts only the project's Floating IP rows. A quota failure occurs
+before external-network lookup, address selection, association, IDs, or
+backing-port creation. It preserves existing allocations and state. The
+internal Floating IP port has an empty project ID and bypasses the public
+port quota; it does not consume the caller's port quota. Deleting the
+Floating IP frees its address and quota capacity, so the same client can
+retry and reuse the address. See [Floating IP creation] and
+[Floating IP deletion].
+
+A distinct failure occurs when the external pool is exhausted while the
+project is below quota. It returns `409 IpAddressGenerationFailure` with
+`No more IP addresses available on network <network_id>.` Failed pool
+allocation leaves usage and backing-port counts unchanged. Freeing an
+address permits retry. See [IPAM pool exhaustion] and [IPAM exception].
+
+This scenario covers single, project-owned, unassociated Floating IPs
+on the fixture external network. It needs no NAT or dataplane runtime.
+The default Pecan [hook order] places quota enforcement before plugin
+network lookup and IPAM for supported valid payloads; syntax validation
+still runs first. Bulk creation and native quota administration remain
+outside the scenario. Association retains its separate
+[Floating IP behavior](network-floating-ips.md).
+
 ## Read another project's quotas
 
 SandStack fixture tokens carry only the member role. Neutron checks the
@@ -285,6 +333,16 @@ policies].
 SandStack returns `400` for query parameters on the quota reads.
 
 ## Verification
+
+Floating IP checks use Gophercloud for unassociated allocation, exact
+quota failures, preserved state, ownership isolation, deletion/address
+reuse, and controls/defaults/reset. The pool-exhaustion regression narrows
+the existing external subnet's allocation pool through an administrator
+SDK request, then checks the exact native error, unchanged state, and
+retry after deletion. Application checks cover default 50, backing-port
+exclusion, rollback, and concurrency. The source profile uses the same
+Neutron and neutron-lib revisions as the subnet scenario below; no
+reference deployment observation is claimed.
 
 Router exhaustion checks use Gophercloud for the last slot, exact `409`
 responses, preserved resources and usage on failure, project isolation,
@@ -386,3 +444,8 @@ reference OpenStack deployment.
 
 [router creation]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/l3_db.py#L258-L339
 [router availability-zone validation]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/availability_zone/router.py#L43-L66
+
+[Floating IP creation]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/l3_db.py#L1514-L1607
+[Floating IP deletion]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/l3_db.py#L1752-L1763
+[IPAM pool exhaustion]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/ipam_pluggable_backend.py#L114-L148
+[IPAM exception]: https://github.com/openstack/neutron-lib/blob/5da6489a724035ee44107a2ef114e157c08bff62/neutron_lib/exceptions/__init__.py#L419-L425

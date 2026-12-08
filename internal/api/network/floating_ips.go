@@ -363,6 +363,11 @@ func writeFloatingIPCreateError(w http.ResponseWriter, request app.FloatingIPCre
 		return
 	}
 	switch {
+	case errors.Is(err, app.ErrFloatingIPOverQuota):
+		writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['floatingip'].")
+	case errors.Is(err, app.ErrPortIPExhausted):
+		writeError(w, http.StatusConflict, "IpAddressGenerationFailure",
+			fmt.Sprintf("No more IP addresses available on network %s.", request.NetworkID))
 	case errors.Is(err, app.ErrSubnetNotFound):
 		writeError(w, http.StatusNotFound, "SubnetNotFound",
 			fmt.Sprintf("Subnet %s could not be found.", request.SubnetID))
@@ -402,8 +407,6 @@ func writeFloatingIPError(w http.ResponseWriter, floatingIPID, portID string, er
 		writeError(w, http.StatusNotFound, "ExternalGatewayForFloatingIPNotFound", err.Error())
 	case errors.Is(err, app.ErrFloatingIPPortAlreadyAssociated):
 		writeError(w, http.StatusConflict, "FloatingIPPortAlreadyAssociated", err.Error())
-	case errors.Is(err, app.ErrPortIPExhausted):
-		writeError(w, http.StatusConflict, "IpAddressGenerationFailure", "The external subnet has no available addresses.")
 	case errors.Is(err, app.ErrNetworkNotExternal), errors.Is(err, app.ErrFloatingIPNoIPv4Subnet),
 		errors.Is(err, app.ErrFloatingIPFixedIPWithoutPort), errors.Is(err, app.ErrFloatingIPPortNoIPv4),
 		errors.Is(err, app.ErrFloatingIPFixedIPNotOnPort):

@@ -45,6 +45,7 @@ type Service struct {
 	subnetQuotaLimits       map[string]int
 	portQuotaLimits         map[string]int
 	routerQuotaLimits       map[string]int
+	floatingIPQuotaLimits   map[string]int
 }
 
 type ListFilter struct {
@@ -93,6 +94,7 @@ func (s *Service) restoreFixtures() {
 	s.subnetQuotaLimits = make(map[string]int)
 	s.portQuotaLimits = make(map[string]int)
 	s.routerQuotaLimits = make(map[string]int)
+	s.floatingIPQuotaLimits = make(map[string]int)
 	s.standardAttrIDs = 0
 	seed := snapshot(s.seed)
 	seed.StandardAttributes = s.newStandardAttributes(1)

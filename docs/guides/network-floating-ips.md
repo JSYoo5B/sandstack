@@ -344,6 +344,13 @@ commit when this scenario was added, at the implemented Neutron v2.0 API.
 See [Neutron floating IP detail fields], [Neutron floating IP read policy],
 [Neutron HTTP fault conversion], and [Neutron HTTP fault body].
 
+## Floating IP quota exhaustion
+
+Use the [Floating IP quota scenario](network-quotas.md#exercise-floating-ip-quota-exhaustion)
+to observe `409 OverQuota`, delete an allocation to free capacity, and
+retry through Gophercloud. The default project limit is 50; a dedicated
+SandStack administrator control can override it deterministically.
+
 ## Verification
 
 Run `go test ./...` to exercise allocation, association through the
