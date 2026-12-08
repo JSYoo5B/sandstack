@@ -26,6 +26,7 @@ var scenarios = []scenario{
 	{name: "identity-member-policy", run: identityMemberPolicy},
 	{name: "identity-credentials", run: identityCredentials},
 	{name: "identity-admin-domains", run: identityAdminDomains},
+	{name: "identity-domain-config", run: identityDomainConfig},
 	{name: "identity-admin-groups", run: identityAdminGroups},
 	{name: "identity-admin-roles", run: identityAdminRoles},
 	{name: "identity-implied-roles", run: identityImpliedRoles},

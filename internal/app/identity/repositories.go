@@ -81,6 +81,7 @@ type ResourceRepository interface {
 	TrustRepository
 	RegisteredLimitRepository
 	LimitRepository
+	DomainConfigRepository
 	Clear()
 }
 
@@ -98,4 +99,11 @@ type RegisteredLimitRepository interface {
 	ListRegisteredLimits() []domain.RegisteredLimit
 	UpdateRegisteredLimit(record domain.RegisteredLimit) bool
 	DeleteRegisteredLimit(id string) bool
+}
+
+// DomainConfigRepository keeps sensitive options alongside readable stored data;
+// application policy and projection decide what may be returned to clients.
+type DomainConfigRepository interface {
+	GetDomainConfig(domainID string) domain.DomainConfig
+	SetDomainConfig(domainID string, config domain.DomainConfig)
 }

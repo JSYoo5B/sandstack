@@ -220,6 +220,7 @@ func (r *Resources) deleteProject(id string) {
 }
 
 func (r *Resources) deleteDomain(id string) {
+	delete(r.domainConfigs, id)
 	var contained []string
 	for _, project := range r.projects {
 		if !project.IsDomain && project.DomainID == id {

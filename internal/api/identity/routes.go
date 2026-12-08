@@ -58,6 +58,7 @@ func Register(
 		registerTrusts,
 		registerRegisteredLimits,
 		registerLimits,
+		registerDomainConfigs,
 	} {
 		register(router, h)
 	}

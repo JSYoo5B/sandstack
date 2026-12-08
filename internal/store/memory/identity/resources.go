@@ -20,6 +20,7 @@ type Resources struct {
 	trusts           []domain.TrustRecord
 	registeredLimits []domain.RegisteredLimit
 	limits           []domain.Limit
+	domainConfigs    map[string]domain.DomainConfig
 }
 
 func NewResources() *Resources {
@@ -41,6 +42,7 @@ func (r *Resources) Clear() {
 	r.trusts = nil
 	r.registeredLimits = nil
 	r.limits = nil
+	r.domainConfigs = nil
 }
 
 func (r *Resources) AssignmentGraph() domain.AssignmentGraph {
