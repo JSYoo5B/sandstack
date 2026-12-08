@@ -13,7 +13,10 @@ import (
 // Defer a non-object root's .get() failure until after policy enforcement.
 // https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/common.py#L898-L900
 func readLegacyMember(w http.ResponseWriter, r *http.Request, key string) (any, func() error) {
-	empty := &object{values: map[string]any{}}
+	return readLegacyMemberDefault(w, r, key, &object{values: map[string]any{}})
+}
+
+func readLegacyMemberDefault(w http.ResponseWriter, r *http.Request, key string, empty any) (any, func() error) {
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxJSONBodyBytes))
 	if err != nil {
 		return empty, nil

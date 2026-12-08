@@ -1,6 +1,9 @@
 package identity
 
-import appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
+import (
+	"sort"
+	"strings"
+)
 
 func plainMember(value any) map[string]any {
 	body, _ := plain(value).(map[string]any)
@@ -8,15 +11,22 @@ func plainMember(value any) map[string]any {
 }
 
 func legacyValidateObject(definition pyDict, instance any) error {
+	return legacyObjectAt(definition, instance, legacyLocation{})
+}
+
+func legacyObjectAt(definition pyDict, instance any, location legacyLocation) error {
 	body, isObject := instance.(*object)
 	for _, keyword := range definition {
 		switch keyword.key {
 		case "type":
 			if !isObject {
-				return legacyFailure(pyRepr(pyValue(instance))+" is not of type 'object'", keyword.key, "",
+				return location.failure(pyRepr(pyValue(instance))+" is not of type 'object'", keyword.key,
 					definition, instance)
 			}
 		case "properties":
+			if !isObject {
+				continue
+			}
 			for _, property := range keyword.value.(pyDict) {
 				value, present := body.get(property.key)
 				if !present {
@@ -25,43 +35,65 @@ func legacyValidateObject(definition pyDict, instance any) error {
 				subschema := property.value.(pyDict)
 				for _, check := range subschema {
 					if message, failed := legacyKeyword(subschema, check, pyValue(value)); failed {
-						return legacyFailure("Invalid input for field '"+property.key+"': "+message, check.key,
-							property.key, subschema, value)
+						return location.property(property.key).failure(message, check.key, subschema, value)
 					}
 				}
 			}
 		case "required":
+			if !isObject {
+				continue
+			}
 			for _, name := range keyword.value.([]any) {
 				if _, present := body.get(name.(string)); !present {
-					return legacyFailure(pythonRepr(name)+" is a required property", keyword.key, "",
+					return location.failure(pythonRepr(name)+" is a required property", keyword.key,
 						definition, instance)
 				}
 			}
 		case "not":
 			forbidden := keyword.value.(pyDict)
 			if legacyValidateObject(forbidden, instance) == nil {
-				return legacyFailure(pyRepr(pyValue(instance))+" should not be valid under "+pyRepr(forbidden),
-					keyword.key, "", definition, instance)
+				return location.failure(pyRepr(pyValue(instance))+" should not be valid under "+pyRepr(forbidden),
+					keyword.key, definition, instance)
 			}
 		case "minProperties":
+			if !isObject {
+				continue
+			}
 			if int64(len(body.keys)) < keyword.value.(int64) {
-				return legacyFailure(pyRepr(pyValue(instance))+" should be non-empty", keyword.key, "",
+				return location.failure(pyRepr(pyValue(instance))+" should be non-empty", keyword.key,
 					definition, instance)
+			}
+		case "maxProperties":
+			if isObject && int64(len(body.keys)) > keyword.value.(int64) {
+				return location.failure(pyRepr(pyValue(instance))+" has too many properties", keyword.key, definition, instance)
+			}
+		case "additionalProperties":
+			if !isObject || keyword.value != false {
+				continue
+			}
+			propertyDefinition, _ := definition.get("properties")
+			properties, _ := propertyDefinition.(pyDict)
+			var extras []string
+			for _, key := range body.keys {
+				if _, known := properties.get(key); !known {
+					extras = append(extras, key)
+				}
+			}
+			if len(extras) != 0 {
+				sort.Strings(extras)
+				quoted := make([]string, len(extras))
+				for i, key := range extras {
+					quoted[i] = pythonRepr(key)
+				}
+				verb := " was"
+				if len(extras) > 1 {
+					verb = " were"
+				}
+				return location.failure("Additional properties are not allowed ("+strings.Join(quoted, ", ")+verb+" unexpected)", keyword.key, definition, instance)
 			}
 		}
 	}
 	return nil
-}
-
-func legacyFailure(message, keyword, property string, subschema pyDict, instance any) error {
-	schemaPath, instancePath := "schema", "instance"
-	if property != "" {
-		schemaPath += "['properties'][" + pythonRepr(property) + "]"
-		instancePath += "[" + pythonRepr(property) + "]"
-	}
-	return appidentity.ValidationError{Message: message + "\n\nFailed validating " + pythonRepr(keyword) +
-		" in " + schemaPath + ":\n    " + pformatIndented(subschema) + "\n\nOn " + instancePath + ":\n    " +
-		pformatIndented(pyValue(instance))}
 }
 
 func pyValue(value any) any {

@@ -81,7 +81,7 @@ func legacyKeyword(definition pyDict, keyword pyItem, instance any) (string, boo
 				return pythonRepr(text) + " is too long", true
 			}
 		case "pattern":
-			if pattern := keyword.value.(string); !regexp.MustCompile(pattern).MatchString(text) {
+			if pattern := keyword.value.(string); !matchesSchemaPattern(pattern, text) {
 				return pythonRepr(text) + " does not match " + pythonRepr(pattern), true
 			}
 		}

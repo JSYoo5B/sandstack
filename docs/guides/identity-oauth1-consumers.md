@@ -60,10 +60,10 @@ and administrators or system readers to list and read. Ordinary members,
 domain-scoped tokens and unscoped tokens do not gain consumer access.
 Reset removes runtime consumers and their secrets.
 
-Consumer registration does not implement OAuth1 request-token exchange,
-authorization, access tokens or signed requests. Those are separate
-Identity resource groups. No OAuth1 token resources exist in the sandbox
-for a consumer deletion to cascade through yet.
+The [OAuth1 delegated authorization flow](identity-oauth1.md) uses these
+registrations for signed request tokens, authorization and access tokens.
+Deleting a consumer removes its request/access tokens and invalidates
+Identity tokens backed by them.
 
 ## Contract sources
 
@@ -77,7 +77,7 @@ The `identity-oauth1-consumers` conformance scenario compares configured
 targets; two in-process SandStack targets do not establish a
 reference-cloud result.
 
-[handlers]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/OS-OAUTH1.py#L104-L162
+[handlers]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/os_oauth1.py#L104-L162
 [schemas]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/oauth1/schema.py#L16-L33
 [manager]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/oauth1/core.py#L134-L149
 [SQL backend]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/oauth1/backends/sql.py#L108-L165

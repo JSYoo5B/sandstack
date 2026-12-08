@@ -83,6 +83,7 @@ type ResourceRepository interface {
 	LimitRepository
 	DomainConfigRepository
 	ConsumerRepository
+	OAuth1Repository
 	Clear()
 }
 
@@ -115,4 +116,14 @@ type ConsumerRepository interface {
 	ListConsumers() []domain.Consumer
 	UpdateConsumer(record domain.Consumer) bool
 	DeleteConsumer(id string) bool
+}
+
+type OAuth1Repository interface {
+	CreateOAuth1RequestToken(record domain.OAuth1RequestToken) bool
+	GetOAuth1RequestToken(id string) (domain.OAuth1RequestToken, bool)
+	UpdateOAuth1RequestToken(record domain.OAuth1RequestToken) bool
+	ExchangeOAuth1RequestToken(requestID string, access domain.OAuth1AccessToken) (domain.OAuth1AccessToken, bool)
+	GetOAuth1AccessToken(id string) (domain.OAuth1AccessToken, bool)
+	ListOAuth1AccessTokens(userID string) []domain.OAuth1AccessToken
+	DeleteOAuth1AccessToken(id string) bool
 }

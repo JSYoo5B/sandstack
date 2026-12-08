@@ -30,6 +30,7 @@ type session struct {
 	trust         *domain.TrustRecord
 	trustRoles    []domain.RoleRecord
 	trustee       domain.UserRecord
+	oauth1        *domain.OAuth1AccessToken
 }
 
 var primaryAuthMethods = []string{
@@ -153,9 +154,22 @@ func (s *Service) resolve(record domain.TokenRecord) (session, error) {
 		}
 		current.credential = &credential
 	}
+	if record.AccessTokenID != "" {
+		access, found := s.resources.GetOAuth1AccessToken(record.AccessTokenID)
+		if !found {
+			return session{}, oauth1AccessMissing()
+		}
+		current.oauth1 = &access
+	}
 	notFound := SubjectTokenError{Message: "Could not find token: " + record.ID + "."}
 	if record.TrustID == "" {
 		current.roles = s.scopeRoles(record, current.credential)
+		if current.oauth1 != nil {
+			authorized := s.impliedRoleIDs(current.oauth1.RoleIDs)
+			current.roles = slices.DeleteFunc(current.roles, func(role domain.Role) bool {
+				return !slices.Contains(authorized, role.ID)
+			})
+		}
 	}
 	if (!record.Unscoped() && len(current.roles) == 0) || (record.DomainID != "" && current.domain == nil) {
 		return session{}, notFound
@@ -275,6 +289,9 @@ func (c session) token() domain.Token {
 		PasswordExpiresAt: c.user.PasswordExpiresAt(),
 		System:            c.record.System,
 		Roles:             slices.Clone(c.roles),
+	}
+	if c.oauth1 != nil {
+		token.OAuth1 = &domain.OAuth1Token{AccessTokenID: c.oauth1.ID, ConsumerID: c.oauth1.ConsumerID}
 	}
 	if c.trust != nil {
 		token.Trust = &domain.TokenTrust{

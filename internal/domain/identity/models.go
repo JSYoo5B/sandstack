@@ -54,6 +54,7 @@ type Token struct {
 	ApplicationCredential *ApplicationCredential
 	Trust                 *TokenTrust
 	TrustRoles            []RoleRecord
+	OAuth1                *OAuth1Token
 }
 
 type TokenTrust struct {
@@ -71,20 +72,21 @@ func (t Token) Unscoped() bool {
 const AllowExpiredTokenWindow = 48 * time.Hour
 
 type TokenRecord struct {
-	ID           string
-	AuditID      string
-	AuditChainID string
-	Methods      []string
-	IssuedAt     time.Time
-	ExpiresAt    time.Time
-	UserID       string
-	CredentialID string
-	ProjectID    string
-	DomainID     string
-	System       bool
-	TrustID      string
-	TrustorID    string
-	Revoked      bool
+	ID            string
+	AuditID       string
+	AuditChainID  string
+	Methods       []string
+	IssuedAt      time.Time
+	ExpiresAt     time.Time
+	UserID        string
+	CredentialID  string
+	AccessTokenID string
+	ProjectID     string
+	DomainID      string
+	System        bool
+	TrustID       string
+	TrustorID     string
+	Revoked       bool
 }
 
 func (r TokenRecord) Unscoped() bool {

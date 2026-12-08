@@ -487,5 +487,9 @@ func matchesSchemaPattern(pattern, value string) bool {
 	if pattern == `[\S]+` {
 		return pythontext.TrimSpace(value) != ""
 	}
+	if pattern == `^[a-zA-Z0-9-]+$` {
+		// Python's $ also matches just before one final newline.
+		value = strings.TrimSuffix(value, "\n")
+	}
 	return regexp.MustCompile(pattern).MatchString(value)
 }

@@ -13,7 +13,9 @@ import (
 const maxTokenRequestBytes = 64 * 1024
 
 var (
-	errInvalidTokenRequest             = errors.New("expected a password, token, or application credential request")
+	errInvalidTokenRequest = errors.New(
+		"expected a password, token, application credential, or OAuth1 request",
+	)
 	errScopedApplicationCredentialAuth = errors.New("application credentials cannot request a scope")
 	errAmbiguousTokenScope             = errors.New("expected exactly one scope")
 	errMissingTrustID                  = errors.New("trust scope needs an id")
@@ -30,7 +32,8 @@ func (e incompleteScopeError) Error() string {
 type tokenRequest struct {
 	Auth struct {
 		Identity struct {
-			Methods  []string `json:"methods"`
+			Methods  []string        `json:"methods"`
+			OAuth1   json.RawMessage `json:"oauth1"`
 			Password *struct {
 				User struct {
 					selectorRequest
@@ -55,6 +58,8 @@ type tokenGrant struct {
 	password              *domainidentity.Credentials
 	applicationCredential *domainidentity.ApplicationCredentialAuth
 	token                 *domainidentity.TokenAuth
+	oauth1                bool
+	oauth1Scope           domainidentity.Scope
 }
 
 type selectorRequest struct {
@@ -90,7 +95,8 @@ func readTokenRequest(w http.ResponseWriter, r *http.Request) (tokenGrant, error
 	}
 	switch identity.Methods[0] {
 	case "password":
-		if identity.Password == nil || identity.ApplicationCredential != nil || identity.Token != nil {
+		if identity.Password == nil || identity.ApplicationCredential != nil ||
+			identity.Token != nil || len(identity.OAuth1) > 0 {
 			return tokenGrant{}, errInvalidTokenRequest
 		}
 		user := identity.Password.User
@@ -106,7 +112,7 @@ func readTokenRequest(w http.ResponseWriter, r *http.Request) (tokenGrant, error
 		}}, nil
 	case "application_credential":
 		credential := identity.ApplicationCredential
-		if credential == nil || identity.Password != nil || identity.Token != nil {
+		if credential == nil || identity.Password != nil || identity.Token != nil || len(identity.OAuth1) > 0 {
 			return tokenGrant{}, errInvalidTokenRequest
 		}
 		if len(scope) > 0 {
@@ -121,9 +127,19 @@ func readTokenRequest(w http.ResponseWriter, r *http.Request) (tokenGrant, error
 			auth.User = credential.User.selector()
 		}
 		return tokenGrant{applicationCredential: &auth}, nil
+	case "oauth1":
+		if len(identity.OAuth1) == 0 || identity.Password != nil || identity.Token != nil ||
+			identity.ApplicationCredential != nil {
+			return tokenGrant{}, errInvalidTokenRequest
+		}
+		requested, err := parseTokenScope(scope)
+		if err != nil {
+			return tokenGrant{}, err
+		}
+		return tokenGrant{oauth1: true, oauth1Scope: requested}, nil
 	case "token":
 		if identity.Token == nil || identity.Token.ID == nil || identity.Password != nil ||
-			identity.ApplicationCredential != nil {
+			identity.ApplicationCredential != nil || len(identity.OAuth1) > 0 {
 			return tokenGrant{}, errInvalidTokenRequest
 		}
 		requested, err := parseTokenScope(scope)

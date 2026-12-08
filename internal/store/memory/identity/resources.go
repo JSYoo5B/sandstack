@@ -22,6 +22,8 @@ type Resources struct {
 	limits           []domain.Limit
 	domainConfigs    map[string]domain.DomainConfig
 	consumers        []domain.Consumer
+	oauth1Requests   []domain.OAuth1RequestToken
+	oauth1Access     []domain.OAuth1AccessToken
 }
 
 func NewResources() *Resources {
@@ -45,6 +47,8 @@ func (r *Resources) Clear() {
 	r.limits = nil
 	r.domainConfigs = nil
 	r.consumers = nil
+	r.oauth1Requests = nil
+	r.oauth1Access = nil
 }
 
 func (r *Resources) AssignmentGraph() domain.AssignmentGraph {

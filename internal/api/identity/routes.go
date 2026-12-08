@@ -60,6 +60,7 @@ func Register(
 		registerLimits,
 		registerDomainConfigs,
 		registerConsumers,
+		registerOAuth1,
 	} {
 		register(router, h)
 	}
@@ -170,6 +171,7 @@ func (h handler) writeAuthenticationError(w http.ResponseWriter, r *http.Request
 }
 
 func (h handler) writeServiceError(w http.ResponseWriter, r *http.Request, err error, action, failure string) {
+	var authentication appidentity.AuthenticationError
 	var forbidden appidentity.ForbiddenActionError
 	var refused appidentity.RefusedError
 	var notFound appidentity.NotFoundError
@@ -177,6 +179,8 @@ func (h handler) writeServiceError(w http.ResponseWriter, r *http.Request, err e
 	var invalid appidentity.ValidationError
 	var conflict appidentity.ConflictError
 	switch {
+	case errors.As(err, &authentication):
+		h.writeError(w, r, http.StatusUnauthorized, authentication.Error())
 	case errors.Is(err, appidentity.ErrInvalidToken):
 		h.writeError(w, r, http.StatusUnauthorized, unauthorizedMessage)
 	case errors.As(err, &forbidden):

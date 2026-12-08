@@ -1,9 +1,7 @@
 package identity
 
 import (
-	"encoding/hex"
 	"fmt"
-	"io"
 	"unicode/utf8"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
@@ -22,11 +20,11 @@ func (s *Service) CreateConsumer(
 			return domain.Consumer{}, err
 		}
 	}
-	id, err := s.newConsumerKey()
+	id, err := s.newOAuth1Key()
 	if err != nil {
 		return domain.Consumer{}, err
 	}
-	secret, err := s.newConsumerKey()
+	secret, err := s.newOAuth1Key()
 	if err != nil {
 		return domain.Consumer{}, err
 	}
@@ -112,19 +110,6 @@ func (s *Service) DeleteConsumer(token, id string) error {
 		return consumerMissing()
 	}
 	return nil
-}
-
-func (s *Service) newConsumerKey() (string, error) {
-	if s.entropy == nil {
-		return "", ErrResourceGeneration
-	}
-	var bytes [16]byte
-	if _, err := io.ReadFull(s.entropy, bytes[:]); err != nil {
-		return "", ErrResourceGeneration
-	}
-	bytes[6] = (bytes[6] & 0x0f) | 0x40
-	bytes[8] = (bytes[8] & 0x3f) | 0x80
-	return hex.EncodeToString(bytes[:]), nil
 }
 
 func applyConsumerAttributes(record *domain.Consumer, body map[string]any) {

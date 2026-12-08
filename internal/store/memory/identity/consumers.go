@@ -55,6 +55,12 @@ func (r *Resources) DeleteConsumer(id string) bool {
 	if index < 0 {
 		return false
 	}
+	r.oauth1Requests = slices.DeleteFunc(r.oauth1Requests, func(token domain.OAuth1RequestToken) bool {
+		return token.ConsumerID == id
+	})
+	r.oauth1Access = slices.DeleteFunc(r.oauth1Access, func(token domain.OAuth1AccessToken) bool {
+		return token.ConsumerID == id
+	})
 	r.consumers = slices.Delete(r.consumers, index, index+1)
 	return true
 }

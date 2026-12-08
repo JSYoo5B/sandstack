@@ -56,6 +56,9 @@ func (s *Service) AuthenticateToken(auth domain.TokenAuth) (domain.Token, error)
 	if err != nil {
 		return domain.Token{}, err
 	}
+	if proof.oauth1 != nil {
+		return domain.Token{}, forbiddenAction(oauth1ScopedProofAction)
+	}
 	if proof.trust != nil {
 		return domain.Token{}, forbiddenAction(trustScopedProofAction)
 	}

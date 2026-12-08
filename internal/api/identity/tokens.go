@@ -8,6 +8,7 @@ import (
 
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 	domainidentity "github.com/JSYoo5B/sandstack/internal/domain/identity"
+	platformoauth1 "github.com/JSYoo5B/sandstack/internal/platform/oauth1"
 )
 
 type tokenResponse struct {
@@ -29,6 +30,12 @@ type tokenBody struct {
 	Catalog   []catalogService `json:"catalog,omitempty"`
 
 	ApplicationCredential *tokenApplicationCredential `json:"application_credential,omitempty"`
+	OAuth1                *tokenOAuth1                `json:"OS-OAUTH1,omitempty"`
+}
+
+type tokenOAuth1 struct {
+	AccessTokenID string `json:"access_token_id"`
+	ConsumerID    string `json:"consumer_id"`
 }
 
 type tokenTrust struct {
@@ -106,14 +113,20 @@ func (h handler) issueToken(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var token domainidentity.Token
-	if grant.password != nil {
+	if grant.oauth1 {
+		token, err = h.service.AuthenticateOAuth1(h.oauth1Proof(r, platformoauth1.ProtectedResource), grant.oauth1Scope)
+	} else if grant.password != nil {
 		token, err = h.service.Authenticate(*grant.password)
 	} else if grant.token != nil {
 		token, err = h.service.AuthenticateToken(*grant.token)
 	} else {
 		token, err = h.service.AuthenticateApplicationCredential(*grant.applicationCredential)
 	}
+	var authentication appidentity.AuthenticationError
 	switch {
+	case errors.As(err, &authentication):
+		h.writeError(w, r, http.StatusUnauthorized, authentication.Error())
+		return
 	case errors.Is(err, appidentity.ErrEmptySubjectToken):
 		h.writeError(w, r, http.StatusNotFound, "No token in the request")
 		return
@@ -202,6 +215,9 @@ func (h handler) describeToken(r *http.Request, token domainidentity.Token) toke
 			ID: credential.ID, Name: credential.Name, Restricted: credential.Restricted(),
 			AccessRules: accessRuleBodies(credential.AccessRules),
 		}
+	}
+	if oauth1 := token.OAuth1; oauth1 != nil {
+		response.Token.OAuth1 = &tokenOAuth1{AccessTokenID: oauth1.AccessTokenID, ConsumerID: oauth1.ConsumerID}
 	}
 	return response
 }
