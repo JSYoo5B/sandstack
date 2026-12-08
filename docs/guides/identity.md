@@ -214,6 +214,7 @@ for combinations of the existing authentication methods.
 | `/identity/v3/OS-OAUTH1/consumers` | Creates, lists, reads, updates and deletes OAuth1 registrations with secrets returned only on creation. See [OAuth1 consumers](identity-oauth1-consumers.md). |
 | `/identity/v3/OS-OAUTH1/request_token`, `/authorize/{id}`, `/access_token` and user access-token routes | Signed OAuth1 delegation, role authorization, token exchange and Identity authentication. See [OAuth1 delegated authorization](identity-oauth1.md). |
 | `POST /identity/v3/ec2tokens` | Exchanges signed EC2 requests for project-scoped Identity tokens under the administrator or service-role policy. See [EC2 token exchange](identity-ec2-token-exchange.md). |
+| `POST /identity/v3/s3tokens` | Validates signed S3 requests and returns the owner's Identity token details without a token ID header. See [S3 token validation](identity-s3-token-exchange.md). |
 | `POST /identity/v3/OS-OAUTH2/token` | Exchanges application credentials for an Identity token through the OAuth2 client credentials grant. See [OAuth2 client credentials](identity-oauth2.md). |
 | `/identity/v3/OS-FEDERATION/mappings` | Stores complete Federation mapping schemas 1.0, 2.0 and 3.0 with replacement updates. See [Federation mapping documents](identity-federation-mappings.md). |
 | `/identity/v3/OS-FEDERATION/identity_providers` and nested `/protocols` | Stores providers, remote IDs, associated domains and protocol mapping references. See [Federation identity providers and protocols](identity-federation-providers.md). |

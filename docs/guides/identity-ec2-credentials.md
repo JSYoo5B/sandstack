@@ -13,8 +13,8 @@ EC2 credentials, and system readers may list and read them.
 
 An administrator or service-role caller can exchange a signed EC2 request
 for a project-scoped Identity token through
-[`POST /identity/v3/ec2tokens`](identity-ec2-token-exchange.md). The catalog
-advertises no EC2 or S3 service, and `/identity/v3/s3tokens` is not implemented.
+[`POST /identity/v3/ec2tokens`](identity-ec2-token-exchange.md). [S3 token validation](identity-s3-token-exchange.md) also accepts the pair
+for signed S3 requests. The catalog advertises no EC2 or S3 service.
 
 Behavior follows Keystone `f6ee80e153b7309b04bca598846431fe9c4a7249`, the
 latest upstream commit when this scenario was implemented, under the

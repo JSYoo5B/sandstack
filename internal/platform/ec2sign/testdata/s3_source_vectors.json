@@ -1,0 +1,414 @@
+{
+  "source_revision": "f6ee80e153b7309b04bca598846431fe9c4a7249",
+  "python_version": "3.14.10",
+  "secret": "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY",
+  "source": "https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/s3tokens.py",
+  "cases": [
+    {
+      "name": "v1_http_date",
+      "credentials": {
+        "token": "R0VUCgoKV2VkLCAwMiBKYW4gMjAzMCAwMzowNDowNSBHTVQKL2J1Y2tldC9vYmplY3Q=",
+        "signature": "c6vunrDEgCjOkh4yRLTUGKJI6ag="
+      },
+      "verify": {
+        "valid": true
+      },
+      "extracted_timestamp": "Wed, 02 Jan 2030 03:04:05 GMT"
+    },
+    {
+      "name": "v1_amz_date",
+      "credentials": {
+        "token": "UFVUCgp0ZXh0L3BsYWluCgp4LWFtei1kYXRlOjIwMzAwMTAyVDAzMDQwNVoKL2J1Y2tldC9vYmplY3Q=",
+        "signature": "Xthd8Eany79+BHAEAdylYgd35eI="
+      },
+      "verify": {
+        "valid": true
+      },
+      "extracted_timestamp": "20300102T030405Z"
+    },
+    {
+      "name": "v1_query_expires",
+      "credentials": {
+        "token": "R0VUCgoKMTg5MzU1MzQ0NQovYnVja2V0L29iamVjdA==",
+        "signature": "T8/psvdP/+lEkgl0a+bX8vmmEf0="
+      },
+      "verify": {
+        "valid": true
+      },
+      "extracted_timestamp": "1893553445"
+    },
+    {
+      "name": "v1_empty_bytes",
+      "credentials": {
+        "token": "",
+        "signature": "Ny7kvKLsxvZlpw8KtqhkWfHVWcs="
+      },
+      "verify": {
+        "valid": true
+      },
+      "extracted_timestamp": null
+    },
+    {
+      "name": "v1_non_utf8",
+      "credentials": {
+        "token": "__4A",
+        "signature": "PWHT6cfbzB/G/ARjcwfsMViEmI4="
+      },
+      "verify": {
+        "valid": true
+      },
+      "extracted_timestamp": null
+    },
+    {
+      "name": "v4_s3",
+      "credentials": {
+        "token": "QVdTNC1ITUFDLVNIQTI1NgoyMDMwMDEwMlQwMzA0MDVaCjIwMzAwMTAyL3VzLWVhc3QtMS9zMy9hd3M0X3JlcXVlc3QKbm90LXJlcXVpcmVkLXRvLWJlLWhleA==",
+        "signature": "0b142004f508ad7102372642f392adc8ee9da4b6b57610cb916f576c70c807c2"
+      },
+      "verify": {
+        "valid": true
+      },
+      "extracted_timestamp": "20300102T030405Z"
+    },
+    {
+      "name": "v4_iam",
+      "credentials": {
+        "token": "QVdTNC1ITUFDLVNIQTI1NgoyMDMwMDEwMlQwMzA0MDVaCjIwMzAwMTAyL3VzLWVhc3QtMS9pYW0vYXdzNF9yZXF1ZXN0Cm5vdC1yZXF1aXJlZC10by1iZS1oZXg=",
+        "signature": "6d6a1415d3ae3c66d34602f12b23061af12ba4b1298e8274b718c2a169c8824f"
+      },
+      "verify": {
+        "valid": true
+      },
+      "extracted_timestamp": "20300102T030405Z"
+    },
+    {
+      "name": "v4_sts",
+      "credentials": {
+        "token": "QVdTNC1ITUFDLVNIQTI1NgoyMDMwMDEwMlQwMzA0MDVaCjIwMzAwMTAyL3VzLWVhc3QtMS9zdHMvYXdzNF9yZXF1ZXN0Cm5vdC1yZXF1aXJlZC10by1iZS1oZXg=",
+        "signature": "9f670b104e137ebf53a8881508a9afed932f2c5d8401e95aae17115e01cf6905"
+      },
+      "verify": {
+        "valid": true
+      },
+      "extracted_timestamp": "20300102T030405Z"
+    },
+    {
+      "name": "v4_empty_region_and_date_mismatch",
+      "credentials": {
+        "token": "QVdTNC1ITUFDLVNIQTI1NgoyMDMwMDEwMlQwMzA0MDVaCjE5OTkwMTAxLy9zMy9hd3M0X3JlcXVlc3QKbm90LXJlcXVpcmVkLXRvLWJlLWhleA==",
+        "signature": "1da9767d98650c2ebb42e19fdffb27d8713e311e0f1297914f658d219ed85b56"
+      },
+      "verify": {
+        "valid": true
+      },
+      "extracted_timestamp": "20300102T030405Z"
+    },
+    {
+      "name": "v4_empty_date",
+      "credentials": {
+        "token": "QVdTNC1ITUFDLVNIQTI1NgoKMjAzMDAxMDIvdXMtZWFzdC0xL3MzL2F3czRfcmVxdWVzdApub3QtcmVxdWlyZWQtdG8tYmUtaGV4",
+        "signature": "e30092b2441b6561084750806d9737548ad683d37d4b539003c97ee3ea768b20"
+      },
+      "verify": {
+        "valid": true
+      },
+      "extracted_timestamp": null
+    },
+    {
+      "name": "v4_bad_algorithm",
+      "credentials": {
+        "token": "QVdTNC1vdGhlcgoyMDMwMDEwMlQwMzA0MDVaCjIwMzAwMTAyL3VzLWVhc3QtMS9zMy9hd3M0X3JlcXVlc3QKbm90LXJlcXVpcmVkLXRvLWJlLWhleA==",
+        "signature": "ignored"
+      },
+      "verify": {
+        "valid": false,
+        "category": "Unauthorized",
+        "native_exception": "Unauthorized",
+        "diagnostic": "Invalid EC2 signature."
+      },
+      "extracted_timestamp": "not-required-to-be-hex"
+    },
+    {
+      "name": "v4_extra_newline",
+      "credentials": {
+        "token": "QVdTNC1ITUFDLVNIQTI1NgoyMDMwMDEwMlQwMzA0MDVaCjIwMzAwMTAyL3VzLWVhc3QtMS9zMy9hd3M0X3JlcXVlc3QKbm90LXJlcXVpcmVkLXRvLWJlLWhleAo=",
+        "signature": "ignored"
+      },
+      "verify": {
+        "valid": false,
+        "category": "Unauthorized",
+        "native_exception": "Unauthorized",
+        "diagnostic": "Invalid EC2 signature."
+      },
+      "extracted_timestamp": "20300102T030405Z"
+    },
+    {
+      "name": "v4_bad_service",
+      "credentials": {
+        "token": "QVdTNC1ITUFDLVNIQTI1NgoyMDMwMDEwMlQwMzA0MDVaCjIwMzAwMTAyL3VzLWVhc3QtMS9lYzIvYXdzNF9yZXF1ZXN0Cm5vdC1yZXF1aXJlZC10by1iZS1oZXg=",
+        "signature": "ignored"
+      },
+      "verify": {
+        "valid": false,
+        "category": "Unauthorized",
+        "native_exception": "Unauthorized",
+        "diagnostic": "Invalid EC2 signature."
+      },
+      "extracted_timestamp": "20300102T030405Z"
+    },
+    {
+      "name": "v4_bad_scope_suffix",
+      "credentials": {
+        "token": "QVdTNC1ITUFDLVNIQTI1NgoyMDMwMDEwMlQwMzA0MDVaCjIwMzAwMTAyL3VzLWVhc3QtMS9zMy9vdGhlcgpub3QtcmVxdWlyZWQtdG8tYmUtaGV4",
+        "signature": "ignored"
+      },
+      "verify": {
+        "valid": false,
+        "category": "Unauthorized",
+        "native_exception": "Unauthorized",
+        "diagnostic": "Invalid EC2 signature."
+      },
+      "extracted_timestamp": "20300102T030405Z"
+    },
+    {
+      "name": "missing_token",
+      "credentials": {
+        "signature": "ignored"
+      },
+      "verify": {
+        "valid": false,
+        "category": "Unexpected",
+        "native_exception": "KeyError",
+        "diagnostic": "'token'"
+      }
+    },
+    {
+      "name": "missing_signature",
+      "credentials": {
+        "token": "QQ=="
+      },
+      "verify": {
+        "valid": false,
+        "category": "Unexpected",
+        "native_exception": "KeyError",
+        "diagnostic": "'signature'"
+      },
+      "extracted_timestamp": null
+    },
+    {
+      "name": "unpadded_token",
+      "credentials": {
+        "token": "QQ",
+        "signature": "ignored"
+      },
+      "verify": {
+        "valid": false,
+        "category": "Unexpected",
+        "native_exception": "Error",
+        "diagnostic": "Incorrect padding"
+      },
+      "extracted_timestamp": null
+    },
+    {
+      "name": "non_ascii_token",
+      "credentials": {
+        "token": "é",
+        "signature": "ignored"
+      },
+      "verify": {
+        "valid": false,
+        "category": "Unexpected",
+        "native_exception": "ValueError",
+        "diagnostic": "string argument should contain only ASCII characters"
+      },
+      "extracted_timestamp": null
+    },
+    {
+      "name": "boolean_signature",
+      "credentials": {
+        "token": "QQ==",
+        "signature": true
+      },
+      "verify": {
+        "valid": false,
+        "category": "TypeError",
+        "native_exception": "TypeError",
+        "diagnostic": "object of type 'bool' has no len()"
+      },
+      "extracted_timestamp": null
+    },
+    {
+      "name": "mismatched_signature",
+      "credentials": {
+        "token": "QQ==",
+        "signature": "wrong"
+      },
+      "verify": {
+        "valid": false,
+        "category": "Unauthorized",
+        "native_exception": "Unauthorized",
+        "diagnostic": "Credential signature mismatch"
+      },
+      "extracted_timestamp": null
+    }
+  ],
+  "base64_cases": [
+    {
+      "value": "QQ",
+      "exception": "Error",
+      "diagnostic": "Incorrect padding"
+    },
+    {
+      "value": "QQ==",
+      "decoded_hex": "41"
+    },
+    {
+      "value": "QQ===",
+      "decoded_hex": "41"
+    },
+    {
+      "value": "QQ==junk",
+      "exception": "Error",
+      "diagnostic": "Incorrect padding"
+    },
+    {
+      "value": "Q===",
+      "exception": "Error",
+      "diagnostic": "Invalid base64-encoded string: number of data characters (1) cannot be 1 more than a multiple of 4"
+    },
+    {
+      "value": "Q=Q=",
+      "exception": "Error",
+      "diagnostic": "Incorrect padding"
+    },
+    {
+      "value": "Q!Q==",
+      "decoded_hex": "41"
+    },
+    {
+      "value": "Q Q==",
+      "decoded_hex": "41"
+    },
+    {
+      "value": "__8=",
+      "decoded_hex": "ffff"
+    },
+    {
+      "value": "//8=",
+      "decoded_hex": "ffff"
+    },
+    {
+      "value": null,
+      "decoded_hex": "3689de"
+    },
+    {
+      "value": true,
+      "decoded_hex": "4ebb9e"
+    },
+    {
+      "value": false,
+      "exception": "Error",
+      "diagnostic": "Invalid base64-encoded string: number of data characters (5) cannot be 1 more than a multiple of 4"
+    },
+    {
+      "value": 123,
+      "exception": "Error",
+      "diagnostic": "Incorrect padding"
+    },
+    {
+      "value": -123,
+      "decoded_hex": "fb5db7"
+    },
+    {
+      "value": {},
+      "decoded_hex": ""
+    },
+    {
+      "value": [],
+      "decoded_hex": ""
+    },
+    {
+      "value": "é",
+      "exception": "ValueError",
+      "diagnostic": "string argument should contain only ASCII characters"
+    },
+    {
+      "value": "YQ==junk",
+      "exception": "Error",
+      "diagnostic": "Incorrect padding"
+    },
+    {
+      "value": "YQ==junk==",
+      "decoded_hex": "6108ee9e"
+    },
+    {
+      "value": "YQ==AAAA",
+      "exception": "Error",
+      "diagnostic": "Incorrect padding"
+    },
+    {
+      "value": "YQ==AA==",
+      "decoded_hex": "610000"
+    },
+    {
+      "value": "YQ==!!!",
+      "decoded_hex": "61"
+    },
+    {
+      "value": "YQ===",
+      "decoded_hex": "61"
+    },
+    {
+      "value": "Y=Q==",
+      "decoded_hex": "61"
+    },
+    {
+      "value": "Y=Q=",
+      "exception": "Error",
+      "diagnostic": "Incorrect padding"
+    }
+  ],
+  "secret_cases": [
+    {
+      "secret": null,
+      "token": "QQ==",
+      "signature": "iy5meayDQyeOLdboalQxM9XKHFw="
+    },
+    {
+      "secret": true,
+      "token": "QQ==",
+      "signature": "wdtNMFNxxm6xxGXPOzCcEzREgC0="
+    },
+    {
+      "secret": 7,
+      "token": "QQ==",
+      "signature": "lx7+Vo1ac6dQjF/JSBs89ShY9Ik="
+    },
+    {
+      "secret": 1.5,
+      "token": "QQ==",
+      "signature": "ELLn0HdjpPpg3na8ELlFItSx71Y="
+    },
+    {
+      "secret": [
+        "x",
+        1
+      ],
+      "token": "QQ==",
+      "signature": "3ZuxJeFgXufX5p4OIqTE9FmuQfI="
+    },
+    {
+      "secret": {
+        "b": false,
+        "a": null
+      },
+      "token": "QQ==",
+      "signature": "+LIN6hvAm2cyEEhLOEZjWlGCjew="
+    },
+    {
+      "secret": "café",
+      "token": "QQ==",
+      "signature": "4JzGE6mv3oEwoYN+tC32S75LAo8="
+    }
+  ]
+}

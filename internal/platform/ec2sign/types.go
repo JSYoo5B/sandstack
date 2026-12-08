@@ -1,6 +1,6 @@
-// Package ec2sign verifies Keystone EC2 exchange signatures against the
-// python-keystoneclient 6.0.0 Ec2Signer contract. It does not authorize users,
-// validate timestamps, or implement the separate S3 signed-token protocol.
+// Package ec2sign verifies Keystone EC2 credential exchange signatures:
+// Ec2Signer requests and the distinct S3 signed-token protocol. It does not
+// authorize users or validate timestamps.
 package ec2sign
 
 // Field is one entry of a decoded JSON object. Object order matters for native

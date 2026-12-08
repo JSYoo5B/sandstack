@@ -16,13 +16,31 @@ const ec2UnauthorizedMessage = "The request you have made requires authenticatio
 // AuthenticateEC2 is the direct signed exchange, not an ordinary token-endpoint
 // proof. Its policy check precedes reading the body, and it bypasses MFA rules.
 func (s *Service) AuthenticateEC2(caller string, read func() (ec2sign.Object, error)) (domain.Token, error) {
+	return s.authenticateSignedExchange(caller, read, "identity:ec2tokens_validate", verifyEC2Signature, s.checkEC2Timestamp)
+}
+
+func verifyEC2Signature(secret any, credentials ec2sign.Object) (bool, error) {
+	text, ok := secret.(string)
+	if !ok {
+		return false, &ec2sign.UnexpectedError{Message: "EC2 secret is not a string"}
+	}
+	return ec2sign.Verify(text, credentials)
+}
+
+func (s *Service) authenticateSignedExchange(
+	caller string,
+	read func() (ec2sign.Object, error),
+	action string,
+	verify func(any, ec2sign.Object) (bool, error),
+	checkTimestamp func(ec2sign.Object) error,
+) (domain.Token, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	current, err := s.session(caller)
 	if err != nil {
 		return domain.Token{}, err
 	}
-	if err := s.enforce(current, PolicyRequest{Action: "identity:ec2tokens_validate"}); err != nil {
+	if err := s.enforce(current, PolicyRequest{Action: action}); err != nil {
 		return domain.Token{}, err
 	}
 	credentials, err := read()
@@ -53,11 +71,7 @@ func (s *Service) AuthenticateEC2(caller string, read func() (ec2sign.Object, er
 		return domain.Token{}, ErrUnexpected
 	}
 	secretValue, _ := blob.get("secret")
-	secret, ok := secretValue.(string)
-	if !ok {
-		return domain.Token{}, ErrUnexpected
-	}
-	valid, err := ec2sign.Verify(secret, credentials)
+	valid, err := verify(secretValue, credentials)
 	if err != nil {
 		var invalid *ec2sign.TypeError
 		if errors.As(err, &invalid) {
@@ -90,7 +104,7 @@ func (s *Service) AuthenticateEC2(caller string, read func() (ec2sign.Object, er
 	if !userDomain.Enabled || !projectDomain.Enabled {
 		return domain.Token{}, ec2Unauthorized()
 	}
-	if err := s.checkEC2Timestamp(credentials); err != nil {
+	if err := checkTimestamp(credentials); err != nil {
 		return domain.Token{}, err
 	}
 	request := issuance{
@@ -198,13 +212,21 @@ func ec2Binding(blob blobObject, name string) (string, error) {
 }
 
 func (s *Service) checkEC2Timestamp(credentials ec2sign.Object) error {
+	timestamp, err := explicitEC2Timestamp(credentials)
+	if err != nil {
+		return err
+	}
+	return s.checkSignedTimestamp(timestamp)
+}
+
+func explicitEC2Timestamp(credentials ec2sign.Object) (any, error) {
 	paramsValue, present := ec2Field(credentials, "params")
 	params := ec2sign.Object{}
 	if present {
 		var ok bool
 		params, ok = paramsValue.(ec2sign.Object)
 		if !ok {
-			return ErrUnexpected
+			return nil, ErrUnexpected
 		}
 	}
 	timestamp, _ := ec2Field(params, "Timestamp")
@@ -212,7 +234,7 @@ func (s *Service) checkEC2Timestamp(credentials ec2sign.Object) error {
 		if value, present := ec2Field(credentials, "headers"); present {
 			headers, ok := value.(ec2sign.Object)
 			if !ok {
-				return ErrUnexpected
+				return nil, ErrUnexpected
 			}
 			timestamp, _ = ec2Field(headers, "X-Amz-Date")
 		}
@@ -220,6 +242,10 @@ func (s *Service) checkEC2Timestamp(credentials ec2sign.Object) error {
 	if !ec2ValueTruthy(timestamp) {
 		timestamp, _ = ec2Field(params, "X-Amz-Date")
 	}
+	return timestamp, nil
+}
+
+func (s *Service) checkSignedTimestamp(timestamp any) error {
 	if !ec2ValueTruthy(timestamp) {
 		return ec2Unauthorized()
 	}

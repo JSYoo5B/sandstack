@@ -11,8 +11,9 @@ whose project token is issued. This follows Keystone
 this exchange, even for its own credential.
 
 This endpoint supplies Identity authentication for a service that already
-received a signed request. It does not provide an EC2 service, an S3
-service, or `/identity/v3/s3tokens`.
+received a signed request. The separate
+[S3 token validation](identity-s3-token-exchange.md) endpoint accepts S3
+strings-to-sign. Neither endpoint provides an EC2 or S3 service.
 
 ## Client flow
 
