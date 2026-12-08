@@ -87,6 +87,7 @@ type ResourceRepository interface {
 	MappingRepository
 	IdentityProviderRepository
 	FederationProtocolRepository
+	ServiceProviderRepository
 	Clear()
 }
 
@@ -153,4 +154,12 @@ type FederationProtocolRepository interface {
 	ListProtocols(idpID string) []domain.FederationProtocol
 	UpdateProtocol(record domain.FederationProtocol) bool
 	DeleteProtocol(idpID, id string) bool
+}
+
+type ServiceProviderRepository interface {
+	CreateServiceProvider(record domain.ServiceProvider) bool
+	GetServiceProvider(id string) (domain.ServiceProvider, bool)
+	ListServiceProviders() []domain.ServiceProvider
+	UpdateServiceProvider(record domain.ServiceProvider) bool
+	DeleteServiceProvider(id string) bool
 }

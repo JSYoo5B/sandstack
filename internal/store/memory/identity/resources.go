@@ -27,6 +27,7 @@ type Resources struct {
 	mappings            []domain.Mapping
 	identityProviders   []domain.IdentityProvider
 	federationProtocols []domain.FederationProtocol
+	serviceProviders    []domain.ServiceProvider
 }
 
 func NewResources() *Resources {
@@ -55,6 +56,7 @@ func (r *Resources) Clear() {
 	r.mappings = nil
 	r.identityProviders = nil
 	r.federationProtocols = nil
+	r.serviceProviders = nil
 }
 
 func (r *Resources) AssignmentGraph() domain.AssignmentGraph {

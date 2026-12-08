@@ -8,7 +8,6 @@ import (
 	"unicode/utf8"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
-	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 var IdentityProviderListFilters = []string{"id", "enabled"}
@@ -98,22 +97,11 @@ func (s *Service) ListIdentityProvidersPage(
 	if limit != nil && *limit < 0 {
 		return IdentityProviderPage{}, ErrUnexpected
 	}
-	sqlFilters, controllerFilters := identityProviderListFilters(filters)
-	records := filterRecords(
-		s.resources.ListIdentityProviders(), sqlFilters, identityProviderColumns, IdentityProviderTarget,
+	records, err := filterFederationRecords(
+		s.resources.ListIdentityProviders(), filters, identityProviderColumns, IdentityProviderTarget,
 	)
-	for _, filter := range controllerFilters.Filters {
-		if len(records) != 0 && filter.Name == "enabled" {
-			if filter.CaseSensitive && filter.Comparator == "contains" {
-				return IdentityProviderPage{}, ValidationError{Message: "argument of type 'bool' is not iterable"}
-			}
-			if !filter.CaseSensitive || knownComparator(filter.Comparator) {
-				return IdentityProviderPage{}, ErrUnexpected
-			}
-		}
-		records = filterRecords(
-			records, ListFilters{Filters: []ListFilter{filter}}, catalogColumns{}, IdentityProviderTarget,
-		)
+	if err != nil {
+		return IdentityProviderPage{}, err
 	}
 	page := IdentityProviderPage{IdentityProviders: records}
 	if limit != nil && len(records) > *limit {
@@ -261,22 +249,4 @@ func identityProviderMissing(id string) error {
 func IdentityProviderTarget(record domain.IdentityProvider) map[string]any {
 	return map[string]any{"id": record.ID, "enabled": record.Enabled, "description": record.Description,
 		"domain_id": record.DomainID, "authorization_ttl": record.AuthorizationTTL}
-}
-
-// Exact Boolean values are converted using attr_as_boolean; inexact Boolean
-// operations left by SQL reach the controller's Python string operations.
-func identityProviderListFilters(filters ListFilters) (ListFilters, ListFilters) {
-	sqlFilters := ListFilters{Policy: filters.Policy}
-	controllerFilters := ListFilters{}
-	for _, filter := range filters.Filters {
-		if filter.Name == "enabled" && filter.Comparator == comparatorEquals {
-			filter.Value = pythontext.TrimSpace(filter.Value)
-		}
-		if slices.Contains(identityProviderColumns.names, filter.Name) && filter.storageSatisfies() {
-			sqlFilters.Filters = append(sqlFilters.Filters, filter)
-		} else {
-			controllerFilters.Filters = append(controllerFilters.Filters, filter)
-		}
-	}
-	return sqlFilters, controllerFilters
 }

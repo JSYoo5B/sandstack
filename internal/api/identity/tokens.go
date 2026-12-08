@@ -31,6 +31,13 @@ type tokenBody struct {
 
 	ApplicationCredential *tokenApplicationCredential `json:"application_credential,omitempty"`
 	OAuth1                *tokenOAuth1                `json:"OS-OAUTH1,omitempty"`
+	ServiceProviders      []tokenServiceProvider      `json:"service_providers,omitempty"`
+}
+
+type tokenServiceProvider struct {
+	ID      string `json:"id"`
+	AuthURL string `json:"auth_url"`
+	SPURL   string `json:"sp_url"`
 }
 
 type tokenOAuth1 struct {
@@ -218,6 +225,13 @@ func (h handler) describeToken(r *http.Request, token domainidentity.Token) toke
 	}
 	if oauth1 := token.OAuth1; oauth1 != nil {
 		response.Token.OAuth1 = &tokenOAuth1{AccessTokenID: oauth1.AccessTokenID, ConsumerID: oauth1.ConsumerID}
+	}
+	// Keystone renders global discovery from current state, including for
+	// existing, unscoped and nocatalog tokens; these are not token snapshots.
+	for _, provider := range h.service.EnabledServiceProviders() {
+		response.Token.ServiceProviders = append(response.Token.ServiceProviders, tokenServiceProvider{
+			ID: provider.ID, AuthURL: provider.AuthURL, SPURL: provider.SPURL,
+		})
 	}
 	return response
 }
