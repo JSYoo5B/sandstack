@@ -81,6 +81,10 @@ func (s *Service) CreatePortWithRequest(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if err := s.checkPortQuotaLocked(projectID); err != nil {
+		return domain.Port{}, err
+	}
+
 	network, ok := s.networks[networkID]
 	if !ok || (network.ProjectID != projectID && !s.networkSharedWith(networkID, projectID)) {
 		return domain.Port{}, ErrNetworkNotFound

@@ -351,6 +351,14 @@ port, err := ports.Update(ctx, client, portID, ports.UpdateOpts{
 }).Extract()
 ```
 
+## Port quota exhaustion
+
+Use the [port quota scenario](network-quotas.md#exercise-port-quota-exhaustion)
+to observe `409 OverQuota`, delete a port to free capacity, and retry with
+Gophercloud. The default limit is 500. A SandStack administrator control
+sets a deterministic limit; internal router-interface ports contribute
+owned usage while their own creation bypasses the public quota check.
+
 ## Verification
 
 Run `go test ./internal/api/server -run 'Test.*Port' -count=1` to exercise

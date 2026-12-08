@@ -108,6 +108,8 @@ func (h handler) createPort(w http.ResponseWriter, r *http.Request, projectID st
 		SecurityGroups: params.securityGroups, Security: params.security, Tags: params.tags,
 	})
 	switch {
+	case errors.Is(err, app.ErrPortOverQuota):
+		writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['port'].")
 	case errors.Is(err, app.ErrNetworkNotFound):
 		writeNetworkNotFound(w, params.networkID)
 	case err != nil:
