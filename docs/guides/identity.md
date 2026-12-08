@@ -210,6 +210,7 @@ the server is running.
 | `/identity/v3/domains/{id}/config` | Stores whitelisted identity/LDAP documents, filters sensitive options and reads baseline defaults. See [Domain configuration documents](identity-domain-config.md). |
 | `/identity/v3/OS-OAUTH1/consumers` | Creates, lists, reads, updates and deletes OAuth1 registrations with secrets returned only on creation. See [OAuth1 consumers](identity-oauth1-consumers.md). |
 | `/identity/v3/OS-OAUTH1/request_token`, `/authorize/{id}`, `/access_token` and user access-token routes | Signed OAuth1 delegation, role authorization, token exchange and Identity authentication. See [OAuth1 delegated authorization](identity-oauth1.md). |
+| `POST /identity/v3/OS-OAUTH2/token` | Exchanges application credentials for an Identity token through the OAuth2 client credentials grant. See [OAuth2 client credentials](identity-oauth2.md). |
 | `/identity/v3/OS-FEDERATION/mappings` | Stores complete Federation mapping schemas 1.0, 2.0 and 3.0 with replacement updates. See [Federation mapping documents](identity-federation-mappings.md). |
 | `/identity/v3/OS-FEDERATION/identity_providers` and nested `/protocols` | Stores providers, remote IDs, associated domains and protocol mapping references. See [Federation identity providers and protocols](identity-federation-providers.md). |
 | `/identity/v3/OS-FEDERATION/service_providers` | Stores Federation endpoint metadata and exposes enabled providers in token discovery. See [Federation service providers](identity-federation-service-providers.md). |

@@ -80,7 +80,11 @@ func (s *Service) AuthenticateToken(auth domain.TokenAuth) (domain.Token, error)
 func (s *Service) AuthenticateApplicationCredential(auth domain.ApplicationCredentialAuth) (domain.Token, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.authenticateApplicationCredentialLocked(auth)
+}
 
+// authenticateApplicationCredentialLocked requires the service mutex.
+func (s *Service) authenticateApplicationCredentialLocked(auth domain.ApplicationCredentialAuth) (domain.Token, error) {
 	var credential domain.ApplicationCredential
 	var owner domain.UserRecord
 	if auth.ID != "" {

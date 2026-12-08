@@ -29,6 +29,7 @@ var scenarios = []scenario{
 	{name: "identity-domain-config", run: identityDomainConfig},
 	{name: "identity-oauth1-consumers", run: identityOAuth1Consumers},
 	{name: "identity-oauth1-delegation", run: identityOAuth1Delegation},
+	{name: "identity-oauth2-client-credentials", run: identityOAuth2ClientCredentials},
 	{name: "identity-federation-mappings", run: identityFederationMappings},
 	{name: "identity-federation-providers", run: identityFederationProviders},
 	{name: "identity-federation-service-providers", run: identityFederationServiceProviders},

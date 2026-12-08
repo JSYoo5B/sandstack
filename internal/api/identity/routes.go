@@ -61,6 +61,7 @@ func Register(
 		registerDomainConfigs,
 		registerConsumers,
 		registerOAuth1,
+		registerOAuth2,
 		registerMappings,
 		registerFederationProviders,
 		registerFederationServiceProviders,
