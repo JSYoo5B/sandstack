@@ -308,6 +308,13 @@ scope.
 [Reset the sandbox](reset.md) to clear the created routers, interfaces, and
 ports.
 
+## Router quota exhaustion
+
+Use the [router quota scenario](network-quotas.md#exercise-router-quota-exhaustion)
+to observe `409 OverQuota`, delete a router to free capacity, and retry
+through Gophercloud. The default project limit is 10; a dedicated
+SandStack administrator control can override it deterministically.
+
 ## Verification
 
 Run `go test ./...` to exercise the router scenarios through Gophercloud.

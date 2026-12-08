@@ -322,8 +322,8 @@ routers, security groups, and floating IPs, and to filter their lists by tag.
 ### Read quotas and usage
 
 Use the [quota guide](network-quotas.md) to read the project's Neutron
-quota limits and resource usage, and to exercise network, subnet, and port
-quota exhaustion and recovery. Their public creation enforces the current
+quota limits and resource usage, and to exercise network, subnet, port,
+and router quota exhaustion and recovery. Their public creation enforces the current
 limits; other resource limits are reported without enforcement.
 
 ### Place resources in availability zones

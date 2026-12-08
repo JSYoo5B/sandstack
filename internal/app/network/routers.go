@@ -30,13 +30,16 @@ func (s *Service) CreateRouterWithHints(
 	gateway RouterGatewayUpdate,
 	availabilityZoneHints []string,
 ) (domain.Router, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if err := s.checkRouterQuotaLocked(projectID); err != nil {
+		return domain.Router{}, err
+	}
 	hints, err := normalizeAvailabilityZoneHints(domain.AvailabilityZoneResourceRouter, availabilityZoneHints)
 	if err != nil {
 		return domain.Router{}, err
 	}
-
-	s.mu.Lock()
-	defer s.mu.Unlock()
 
 	id, err := s.allocateID(nil)
 	if err != nil {

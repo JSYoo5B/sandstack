@@ -8,6 +8,8 @@ import (
 const unlimitedQuota = -1
 
 var (
+	ErrRouterOverQuota     = errors.New("router quota exceeded")
+	ErrInvalidRouterQuota  = errors.New("router quota must be -1 or between 0 and 2147483647")
 	ErrPortOverQuota       = errors.New("port quota exceeded")
 	ErrInvalidPortQuota    = errors.New("port quota must be -1 or between 0 and 2147483647")
 	ErrSubnetOverQuota     = errors.New("subnet quota exceeded")
@@ -47,65 +49,50 @@ func DefaultQuota() QuotaSet {
 	}
 }
 
-// SetNetworkQuota changes only the sandbox's per-project network limit. A nil
+// SetNetworkQuota changes the sandbox's per-project network limit. A nil
 // limit removes the override; callers handle identity existence and transport.
 func (s *Service) SetNetworkQuota(projectID string, limit *int) error {
-	var value int
-	if limit != nil {
-		value = *limit
-		if value < unlimitedQuota || value > math.MaxInt32 {
-			return ErrInvalidNetworkQuota
-		}
-	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if limit == nil {
-		delete(s.networkQuotaLimits, projectID)
-	} else {
-		s.networkQuotaLimits[projectID] = value
-	}
-	return nil
+	return setQuotaOverrideLocked(s.networkQuotaLimits, projectID, limit, ErrInvalidNetworkQuota)
 }
 
-// SetSubnetQuota changes only the sandbox's per-project subnet limit. A nil
+// SetSubnetQuota changes the sandbox's per-project subnet limit. A nil
 // limit removes the override; callers handle identity existence and transport.
 func (s *Service) SetSubnetQuota(projectID string, limit *int) error {
-	var value int
-	if limit != nil {
-		value = *limit
-		if value < unlimitedQuota || value > math.MaxInt32 {
-			return ErrInvalidSubnetQuota
-		}
-	}
-
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if limit == nil {
-		delete(s.subnetQuotaLimits, projectID)
-	} else {
-		s.subnetQuotaLimits[projectID] = value
-	}
-	return nil
+	return setQuotaOverrideLocked(s.subnetQuotaLimits, projectID, limit, ErrInvalidSubnetQuota)
 }
 
-// SetPortQuota changes only the sandbox's per-project public port limit. A nil
+// SetPortQuota changes the sandbox's per-project port limit. A nil
 // limit removes the override; callers handle identity existence and transport.
 func (s *Service) SetPortQuota(projectID string, limit *int) error {
-	var value int
-	if limit != nil {
-		value = *limit
-		if value < unlimitedQuota || value > math.MaxInt32 {
-			return ErrInvalidPortQuota
-		}
-	}
-
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return setQuotaOverrideLocked(s.portQuotaLimits, projectID, limit, ErrInvalidPortQuota)
+}
+
+// SetRouterQuota changes the sandbox's per-project router limit. A nil
+// limit removes the override; callers handle identity existence and transport.
+func (s *Service) SetRouterQuota(projectID string, limit *int) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return setQuotaOverrideLocked(s.routerQuotaLimits, projectID, limit, ErrInvalidRouterQuota)
+}
+
+// setQuotaOverrideLocked receives a map only after the service lock is held,
+// so reset cannot replace it between selection and mutation.
+func setQuotaOverrideLocked(overrides map[string]int, projectID string, limit *int, invalid error) error {
 	if limit == nil {
-		delete(s.portQuotaLimits, projectID)
-	} else {
-		s.portQuotaLimits[projectID] = value
+		delete(overrides, projectID)
+		return nil
 	}
+	value := *limit
+	if value < unlimitedQuota || value > math.MaxInt32 {
+		return invalid
+	}
+	overrides[projectID] = value
 	return nil
 }
 
@@ -125,6 +112,9 @@ func (s *Service) quotaLocked(projectID string) QuotaSet {
 	}
 	if limit, exists := s.portQuotaLimits[projectID]; exists {
 		quota.Port = limit
+	}
+	if limit, exists := s.routerQuotaLimits[projectID]; exists {
+		quota.Router = limit
 	}
 	return quota
 }
@@ -189,16 +179,30 @@ func (s *Service) checkPortQuotaLocked(projectID string) error {
 	return nil
 }
 
+func (s *Service) routerUsageLocked(projectID string) int {
+	used := 0
+	for _, router := range s.routers {
+		if router.ProjectID == projectID {
+			used++
+		}
+	}
+	return used
+}
+
+func (s *Service) checkRouterQuotaLocked(projectID string) error {
+	limit := s.quotaLocked(projectID).Router
+	if limit != unlimitedQuota && s.routerUsageLocked(projectID) >= limit {
+		return ErrRouterOverQuota
+	}
+	return nil
+}
+
 func (s *Service) quotaUsageLocked(projectID string) QuotaSet {
 	var used QuotaSet
 	used.Network = s.networkUsageLocked(projectID)
 	used.Subnet = s.subnetUsageLocked(projectID)
 	used.Port = s.portUsageLocked(projectID)
-	for _, router := range s.routers {
-		if router.ProjectID == projectID {
-			used.Router++
-		}
-	}
+	used.Router = s.routerUsageLocked(projectID)
 	for _, floatingIP := range s.floatingIPs {
 		if floatingIP.ProjectID == projectID {
 			used.FloatingIP++

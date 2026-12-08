@@ -117,6 +117,10 @@ func (h handler) createRouter(w http.ResponseWriter, r *http.Request, projectID 
 		projectID, params.name, params.description, params.adminStateUp, params.gateway,
 		params.availabilityZoneHints,
 	)
+	if errors.Is(err, app.ErrRouterOverQuota) {
+		writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['router'].")
+		return
+	}
 	if writeAvailabilityZoneError(w, err) {
 		return
 	}

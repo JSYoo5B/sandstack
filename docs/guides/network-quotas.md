@@ -7,12 +7,13 @@ the Neutron quota limits of the token's project and the resources it
 uses. Source revisions for the operations and tracking rules are linked
 below.
 
-SandStack enforces the `network`, `subnet`, and `port` limits for supported
-single resource creation in the authenticated project. Other resource
+SandStack enforces the `network`, `subnet`, `port`, and `router` limits for
+supported single resource creation in the authenticated project. Other resource
 limits are reported without enforcement. Use the
 [network control](#exercise-network-quota-exhaustion),
-[subnet control](#exercise-subnet-quota-exhaustion), or
-[port control](#exercise-port-quota-exhaustion) to make exhaustion and
+[subnet control](#exercise-subnet-quota-exhaustion),
+[port control](#exercise-port-quota-exhaustion), or
+[router control](#exercise-router-quota-exhaustion) to make exhaustion and
 recovery repeatable.
 
 ## Read the project's limits
@@ -45,7 +46,7 @@ RBAC quota registration].
 
 `GET /v2.0/quotas/{project_id}/default` always returns these defaults.
 Current limits and detailed usage reflect a project's network, subnet,
-and port quota overrides. See the [Neutron quota controller].
+port, and router quota overrides. See the [Neutron quota controller].
 
 Current limits, defaults, and detailed usage decode the project ID in
 the URL once before comparing it with the token's project. Equivalent
@@ -132,8 +133,8 @@ Neither action changes defaults or other projects' limits. Reading
 
 The control is not a Neutron quota update API. Native quota writes retain
 the [policy refusals](#refused-operations) below. Bulk network creation,
-enforcement beyond networks, subnets, and ports, reservations, and broad Neutron
-quota or role administration are outside this scenario. The atomic check and insertion
+enforcement beyond networks, subnets, ports, and routers, reservations,
+and broad Neutron quota or role administration are outside this scenario. The atomic check and insertion
 are a SandStack consistency guarantee; they do not reproduce every race
 of Neutron's no-lock database driver. Error ordering is covered for
 supported own-project, nonshared requests, including quota rejection
@@ -154,7 +155,7 @@ Use `PUT /_sandstack/network/projects/{project_id}/subnet-quota` with
 `{"limit":N}` to set the limit. It has the same administrator header,
 strict body, range, encoded project ID, and `204` behavior as the network
 control above. `DELETE` restores the default subnet limit of 100; reset
-clears all quota overrides. Network, subnet, and port limits are independent.
+clears all quota overrides. Network, subnet, port, and router limits are independent.
 `quotas.Get` and `quotas.GetDetail` report the override, while `/default`
 continues to report 100.
 
@@ -219,6 +220,39 @@ empty project IDs and do not consume the caller's quota. See the
 [owned router interface port], [unowned gateway port], and [unowned
 floating IP port].
 
+## Exercise router quota exhaustion
+
+The router scenario uses Gophercloud v2.15.0 to create a gateway-free
+router in the authenticated project, hit a limit, delete the router, and
+retry. Another creation that would exceed the limit returns `409`:
+
+```json
+{"NeutronError":{"type":"OverQuota","message":"Quota exceeded for resources: ['router'].","detail":""}}
+```
+
+Use `PUT /_sandstack/network/projects/{project_id}/router-quota` with
+`{"limit":N}`. The administrator header, strict body, supported range,
+encoded project ID, and empty `204` result match the network control
+above. `DELETE` restores the default router limit of 10; reset clears
+all overrides. Current quotas and details reflect this independent
+project limit, while `/default` always reports 10. Zero blocks further
+creation, `-1` means unlimited, and lowering a limit preserves existing
+routers. Deletion frees capacity.
+
+Only owned routers count. Quota rejection occurs before router IDs,
+attributes, insertion, or gateway work, leaving existing routers and
+ports unchanged. Under the default Pecan API, quota enforcement also
+precedes availability-zone existence and gateway-network lookup for
+otherwise valid requests. Request syntax validation remains earlier.
+A failed gateway setup below quota creates no stored router and consumes
+no capacity. See the [hook order], [quota enforcement hook],
+[router creation], and [router availability-zone validation].
+
+The baseline scenario uses single, project-owned routers without an
+external gateway or attached interfaces. Bulk creation and native quota
+administration remain outside its scope. Existing gateway and interface
+operations retain their separately documented behavior.
+
 ## Read another project's quotas
 
 SandStack fixture tokens carry only the member role. Neutron checks the
@@ -251,6 +285,15 @@ policies].
 SandStack returns `400` for query parameters on the quota reads.
 
 ## Verification
+
+Router exhaustion checks use Gophercloud for the last slot, exact `409`
+responses, preserved resources and usage on failure, project isolation,
+delete and retry, unlimited mode, defaults, and control removal/reset.
+Raw HTTP checks cover quota precedence over unknown availability zones
+and gateway UUIDs. Application checks cover default 10, concurrency,
+invalid limits, and gateway-failure capacity rollback. The source profile
+is the same default Pecan Neutron and neutron-lib revision pair as the
+subnet scenario below; no reference deployment observation is claimed.
 
 Port quota checks use Gophercloud to observe address-allocation failure
 below quota, exact `409` responses at the limit, unchanged live state,
@@ -340,3 +383,6 @@ reference OpenStack deployment.
 [owned router interface port]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/l3_db.py#L959-L967
 [unowned gateway port]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/l3_db.py#L374-L392
 [unowned floating IP port]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/l3_db.py#L1545-L1572
+
+[router creation]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/l3_db.py#L258-L339
+[router availability-zone validation]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/availability_zone/router.py#L43-L66

@@ -21,6 +21,9 @@ func registerNetworkQuotaControls(router chi.Router, service *appnetwork.Service
 	registerProjectQuotaControl(
 		router, "/network/projects/{projectID}/port-quota", service.SetPortQuota, projectExists,
 	)
+	registerProjectQuotaControl(
+		router, "/network/projects/{projectID}/router-quota", service.SetRouterQuota, projectExists,
+	)
 }
 
 func registerProjectQuotaControl(
