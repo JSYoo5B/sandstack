@@ -1,6 +1,10 @@
 package identity
 
-import domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
+import (
+	"time"
+
+	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
+)
 
 type DomainRepository interface {
 	CreateDomain(record domain.DomainRecord) bool
@@ -90,6 +94,7 @@ type ResourceRepository interface {
 	ServiceProviderRepository
 	UserFederatedRepository
 	AuthReceiptRepository
+	RevocationEventRepository
 	Clear()
 }
 
@@ -177,4 +182,9 @@ type UserFederatedRepository interface {
 type AuthReceiptRepository interface {
 	CreateAuthReceipt(record domain.AuthReceiptRecord) bool
 	GetAuthReceipt(id string) (domain.AuthReceiptRecord, bool)
+}
+
+type RevocationEventRepository interface {
+	AddRevocationEvent(event domain.RevocationEvent, pruneBefore time.Time)
+	ListRevocationEvents(since *time.Time) []domain.RevocationEvent
 }

@@ -224,6 +224,7 @@ func (s *Service) DeleteGroup(token, groupID string) error {
 	if granted {
 		for _, member := range members {
 			s.store.RemoveUser(member.ID)
+			s.emitRevocation(domain.RevocationEvent{UserID: &member.ID})
 		}
 	}
 	return nil
@@ -289,6 +290,7 @@ func (s *Service) RemoveGroupMember(token, groupID, userID string) error {
 			}
 			s.resources.RemoveGroupMember(groupID, userID)
 			s.store.RemoveUser(userID)
+			s.emitRevocation(domain.RevocationEvent{UserID: &userID})
 			return nil
 		})
 }

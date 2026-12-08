@@ -180,6 +180,7 @@ for combinations of the existing authentication methods.
 
 | Request | Behavior |
 | --- | --- |
+| `GET /identity/v3/OS-REVOKE/events` | Lists source-defined revocation events with strict `since` filtering for administrator and service-role callers. See [Revocation events](identity-revocation-events.md). |
 | `GET /identity[/]` and `GET /identity/v3[/]` | Lists the stable Identity version or reads its metadata for unversioned client authentication. See [Version discovery](identity-version-discovery.md). |
 | `POST /identity/v3/auth/tokens` | Password, token proof, or application credential authentication for any stored user, selected by ID or by name with its domain ID or name. Success returns `201` and `X-Subject-Token`. Password and token proof support project, domain, and system scope where the user holds a role, or [unscoped discovery](identity-unscoped.md). Wrong passwords and another fixture's project return `401`. The `nocatalog` parameter omits the catalog. See [Token proof authentication](identity-token-auth.md). Signed [OAuth1 proofs](identity-oauth1.md) authenticate the access token's stored user and project. |
 | `GET /identity/v3/auth/catalog` | Returns the catalog built from the stored services and endpoints for a valid project-scoped `X-Auth-Token`, with `$(project_id)s` substituted by the token's project. See [Services and endpoints](identity-catalog.md#catalog). Unscoped tokens receive `403`. Missing, expired, and invalidated tokens receive `401`. |

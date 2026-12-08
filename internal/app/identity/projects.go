@@ -282,6 +282,7 @@ func (s *Service) DeleteProject(token, projectID string) error {
 		return NotFoundError{Kind: "project", ID: projectID}
 	}
 	s.purgeProjectDelegations(projectID)
+	s.emitRevocation(domain.RevocationEvent{ProjectID: &projectID})
 	return nil
 }
 

@@ -377,6 +377,7 @@ func (s *Service) deleteTrust(trust domain.TrustRecord) {
 		}
 	}
 	s.resources.DeleteTrust(trust.ID)
+	s.emitRevocation(domain.RevocationEvent{TrustID: &trust.ID})
 }
 
 func (s *Service) authorizeTrust(token, trustID, action string) (domain.TrustRecord, error) {

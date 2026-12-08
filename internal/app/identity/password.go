@@ -37,6 +37,7 @@ func (s *Service) ChangePassword(userID, originalPassword, replacement string) e
 		return ErrInvalidCredentials
 	}
 	s.store.RemoveUser(userID)
+	s.emitRevocation(domain.RevocationEvent{UserID: &userID})
 	return nil
 }
 

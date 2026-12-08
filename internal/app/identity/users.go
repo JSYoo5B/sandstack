@@ -233,6 +233,7 @@ func (s *Service) UpdateUser(token, userID string, request map[string]any) (doma
 	}
 	if revoke || wasEnabled != user.Enabled {
 		s.store.RemoveUser(userID)
+		s.emitRevocation(domain.RevocationEvent{UserID: &userID})
 	}
 	if wasEnabled && !user.Enabled {
 		s.purgeApplicationCredentials(userID)
@@ -266,6 +267,7 @@ func (s *Service) DeleteUser(token, userID string) error {
 	}
 	s.store.RemoveUser(userID)
 	s.purgeUserDelegations(userID)
+	s.emitRevocation(domain.RevocationEvent{UserID: &userID})
 	return nil
 }
 
@@ -288,6 +290,7 @@ func (s *Service) RevokeUserTokens(token, userID string) error {
 		return NotFoundError{Kind: "user", ID: userID}
 	}
 	s.store.RemoveUser(userID)
+	s.emitRevocation(domain.RevocationEvent{UserID: &userID})
 	return nil
 }
 

@@ -44,6 +44,10 @@ func (s *Service) RevokeToken(request SubjectTokenRequest, cascade bool) error {
 		return ErrSubjectTokenNotFound
 	}
 	s.store.RemoveAudit(subject.record.AuditID, cascade)
+	s.emitRevocation(domain.RevocationEvent{AuditID: &subject.record.AuditID})
+	if cascade && subject.record.AuditID != "" {
+		s.emitRevocation(domain.RevocationEvent{AuditChainID: &subject.record.AuditID})
+	}
 	return nil
 }
 

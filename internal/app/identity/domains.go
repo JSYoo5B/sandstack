@@ -182,12 +182,15 @@ func (s *Service) deleteProjectAsDomain(project domain.ProjectRecord) error {
 		return NotFoundError{Kind: "domain", ID: project.ID}
 	}
 	s.purgeProjectDelegations(project.ID)
+	s.emitRevocation(domain.RevocationEvent{ProjectID: &project.ID})
 	return nil
 }
 
 func (s *Service) purgeDomain(domainID string) {
 	var projectIDs, userIDs []string
+	var groupMemberIDs []string
 	actors := map[string]bool{}
+	graph := s.resources.AssignmentGraph()
 	for _, project := range s.resources.ListProjects() {
 		if !project.IsDomain && project.DomainID == domainID {
 			projectIDs = append(projectIDs, project.ID)
@@ -202,21 +205,42 @@ func (s *Service) purgeDomain(domainID string) {
 	for _, group := range s.resources.ListGroups() {
 		if group.DomainID == domainID {
 			actors[string(domain.ActorGroup)+":"+group.ID] = true
+			// Native domain cleanup deletes projects before groups. Project
+			// grants already removed by that cleanup cannot trigger a group
+			// member event; domain and system grants still can.
+			assignments := graph.Direct(domain.AssignmentFilter{GroupID: group.ID})
+			for _, assignment := range assignments {
+				if assignment.TargetKind == domain.TargetProject && slices.Contains(projectIDs, assignment.TargetID) {
+					continue
+				}
+				for _, member := range s.resources.ListGroupMembers(group.ID) {
+					groupMemberIDs = append(groupMemberIDs, member.ID)
+				}
+				break
+			}
 		}
 	}
-	for _, assignment := range s.resources.AssignmentGraph().Assignments {
+	for _, assignment := range graph.Assignments {
 		if assignment.System() && actors[string(assignment.ActorKind)+":"+assignment.ActorID] {
 			s.resources.RemoveAssignment(assignment)
 		}
 	}
 	s.resources.DeleteDomain(domainID)
+	for _, projectID := range projectIDs {
+		s.emitRevocation(domain.RevocationEvent{ProjectID: &projectID})
+	}
+	for _, userID := range groupMemberIDs {
+		s.emitRevocation(domain.RevocationEvent{UserID: &userID})
+	}
 	for _, userID := range userIDs {
 		s.store.RemoveUser(userID)
 		s.purgeUserDelegations(userID)
+		s.emitRevocation(domain.RevocationEvent{UserID: &userID})
 	}
 	for _, projectID := range projectIDs {
 		s.purgeProjectDelegations(projectID)
 	}
+	s.emitRevocation(domain.RevocationEvent{ProjectID: &domainID})
 }
 
 func applyDomainAttribute(record *domain.DomainRecord, key string, value any) {

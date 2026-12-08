@@ -40,6 +40,7 @@ func Register(
 	h := handler{service: service, endpointURL: endpointURL}
 	for _, register := range []func(chi.Router, handler){
 		registerVersions,
+		registerRevocations,
 		registerAuth,
 		registerProjects,
 		registerProjectAdministration,

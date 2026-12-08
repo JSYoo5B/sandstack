@@ -109,6 +109,7 @@ func (s *Service) DeleteConsumer(token, id string) error {
 	if !s.resources.DeleteConsumer(id) {
 		return consumerMissing()
 	}
+	s.emitRevocation(domain.RevocationEvent{ConsumerID: &id})
 	return nil
 }
 
