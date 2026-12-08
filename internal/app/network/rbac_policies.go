@@ -66,6 +66,10 @@ func (s *Service) CreateRBACPolicy(projectID string, request RBACPolicyCreate) (
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if err := s.checkRBACPolicyQuotaLocked(projectID); err != nil {
+		return domain.RBACPolicy{}, err
+	}
+
 	network, ok := s.networks[request.ObjectID]
 	if !ok || !s.visibleNetwork(network, projectID) {
 		return domain.RBACPolicy{}, &NetworkNotFoundError{ID: request.ObjectID}

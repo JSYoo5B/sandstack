@@ -30,6 +30,9 @@ func registerNetworkQuotaControls(router chi.Router, service *appnetwork.Service
 	registerProjectQuotaControl(
 		router, "/network/projects/{projectID}/security-group-quota", service.SetSecurityGroupQuota, projectExists,
 	)
+	registerProjectQuotaControl(
+		router, "/network/projects/{projectID}/rbac-policy-quota", service.SetRBACPolicyQuota, projectExists,
+	)
 }
 
 func registerProjectQuotaControl(

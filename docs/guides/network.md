@@ -323,8 +323,8 @@ routers, security groups, and floating IPs, and to filter their lists by tag.
 
 Use the [quota guide](network-quotas.md) to read the project's Neutron
 quota limits and resource usage, and to exercise quota exhaustion and
-recovery for networks, subnets, ports, routers, Floating IPs, and security
-groups. Their public creation enforces the current limits; other resource
+recovery for networks, subnets, ports, routers, Floating IPs, security
+groups, and RBAC policies. Their public creation enforces the current limits; other resource
 limits are reported without enforcement.
 
 ### Place resources in availability zones

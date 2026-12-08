@@ -146,6 +146,10 @@ func (h handler) createRBACPolicy(w http.ResponseWriter, r *http.Request, projec
 	}
 
 	policy, err := h.service.CreateRBACPolicy(projectID, request)
+	if errors.Is(err, app.ErrRBACPolicyOverQuota) {
+		writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['rbac_policy'].")
+		return
+	}
 	if errors.Is(err, app.ErrNetworkNotFound) {
 		writeError(w, http.StatusBadRequest, "InvalidInput",
 			fmt.Sprintf("Invalid input for operation: Network %s could not be found.", request.ObjectID))

@@ -8,6 +8,8 @@ import (
 const unlimitedQuota = -1
 
 var (
+	ErrRBACPolicyOverQuota       = errors.New("RBAC policy quota exceeded")
+	ErrInvalidRBACPolicyQuota    = errors.New("RBAC policy quota must be -1 or between 0 and 2147483647")
 	ErrSecurityGroupOverQuota    = errors.New("security group quota exceeded")
 	ErrInvalidSecurityGroupQuota = errors.New("security group quota must be -1 or between 0 and 2147483647")
 	ErrFloatingIPOverQuota       = errors.New("floating IP quota exceeded")
@@ -101,6 +103,14 @@ func (s *Service) SetSecurityGroupQuota(projectID string, limit *int) error {
 	return setQuotaOverrideLocked(s.securityGroupQuotaLimits, projectID, limit, ErrInvalidSecurityGroupQuota)
 }
 
+// SetRBACPolicyQuota changes the sandbox's per-project manual policy limit.
+// A nil limit removes the override; callers handle identity and transport.
+func (s *Service) SetRBACPolicyQuota(projectID string, limit *int) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return setQuotaOverrideLocked(s.rbacPolicyQuotaLimits, projectID, limit, ErrInvalidRBACPolicyQuota)
+}
+
 // setQuotaOverrideLocked receives a map only after the service lock is held,
 // so reset cannot replace it between selection and mutation.
 func setQuotaOverrideLocked(overrides map[string]int, projectID string, limit *int, invalid error) error {
@@ -141,6 +151,9 @@ func (s *Service) quotaLocked(projectID string) QuotaSet {
 	}
 	if limit, exists := s.securityGroupQuotaLimits[projectID]; exists {
 		quota.SecurityGroup = limit
+	}
+	if limit, exists := s.rbacPolicyQuotaLimits[projectID]; exists {
+		quota.RBACPolicy = limit
 	}
 	return quota
 }
@@ -259,6 +272,24 @@ func (s *Service) checkSecurityGroupQuotaLocked(projectID string) error {
 	return nil
 }
 
+func (s *Service) rbacPolicyUsageLocked(projectID string) int {
+	used := 0
+	for _, policy := range s.rbacPolicies {
+		if policy.ProjectID == projectID {
+			used++
+		}
+	}
+	return used
+}
+
+func (s *Service) checkRBACPolicyQuotaLocked(projectID string) error {
+	limit := s.quotaLocked(projectID).RBACPolicy
+	if limit != unlimitedQuota && s.rbacPolicyUsageLocked(projectID) >= limit {
+		return ErrRBACPolicyOverQuota
+	}
+	return nil
+}
+
 func (s *Service) quotaUsageLocked(projectID string) QuotaSet {
 	var used QuotaSet
 	used.Network = s.networkUsageLocked(projectID)
@@ -272,10 +303,6 @@ func (s *Service) quotaUsageLocked(projectID string) QuotaSet {
 			used.SecurityGroupRule += len(group.Rules)
 		}
 	}
-	for _, policy := range s.rbacPolicies {
-		if policy.ProjectID == projectID {
-			used.RBACPolicy++
-		}
-	}
+	used.RBACPolicy = s.rbacPolicyUsageLocked(projectID)
 	return used
 }

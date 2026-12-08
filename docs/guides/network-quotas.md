@@ -7,8 +7,8 @@ the Neutron quota limits of the token's project and the resources it
 uses. Source revisions for the operations and tracking rules are linked
 below.
 
-SandStack enforces network, subnet, port, router, floating IP, and security
-group limits for supported single resource creation in the authenticated project.
+SandStack enforces network, subnet, port, router, floating IP, security
+group, and RBAC policy limits for supported single resource creation in the authenticated project.
 Other resource limits are reported without enforcement. Use these
 SandStack controls to make exhaustion and recovery repeatable:
 
@@ -20,6 +20,7 @@ SandStack controls to make exhaustion and recovery repeatable:
 | Router | [`router-quota`](#exercise-router-quota-exhaustion) |
 | Floating IP | [`floatingip-quota`](#exercise-floating-ip-quota-exhaustion) |
 | Security group | [`security-group-quota`](#exercise-security-group-quota-exhaustion) |
+| RBAC policy | [`rbac-policy-quota`](#exercise-rbac-policy-quota-exhaustion) |
 
 Each control starts with `/_sandstack/network/projects/{project_id}/`.
 
@@ -351,6 +352,49 @@ separate [generated-rule quota check]; that behavior is outside this
 scenario. Bulk group creation and native quota administration also remain
 outside the supported modes.
 
+## Exercise RBAC policy quota exhaustion
+
+Use Gophercloud v2.15.0 `rbacpolicies.Create` to share an owned private
+network with a concrete project target using `access_as_shared`. At the
+project's policy limit, another create returns `409`:
+
+```json
+{"NeutronError":{"type":"OverQuota","message":"Quota exceeded for resources: ['rbac_policy'].","detail":""}}
+```
+
+Set the limit with `PUT` to
+`/_sandstack/network/projects/{project_id}/rbac-policy-quota` and
+`{"limit":N}`. The administrator header, strict body, range, encoded ID,
+and `204` result match the network control. `DELETE` restores the default
+of 10; reset clears the override. Current quotas and details report this
+independent limit, while `/default` remains 10. Zero blocks further
+creation, `-1` is unlimited, and lowering a limit preserves existing
+policies and sharing access.
+
+Usage counts rows created by the project, independent of the target
+project. A quota failure changes no policy, network revision, or target
+visibility. For example, after sharing network A at a limit of one,
+sharing B fails and B remains inaccessible to the target. Delete the
+policy for A to revoke that access and free capacity; retrying B then
+succeeds and makes B visible. The scenario uses no target ports, so the
+existing in-use policy-deletion refusal does not prevent cleanup.
+
+Updating a policy's target creates no new row and remains available
+when the project is over its current limit, subject to normal update
+checks. Network deletion removes its policies and frees capacity. See
+[RBAC policy creation], [RBAC quota count], and [RBAC network cascade].
+
+For supported valid payloads, the default Pecan [hook order] places quota
+before network ownership callbacks, action validation, uniqueness
+checks, IDs, and network revision changes. Existing object-type and
+empty-target validation remain earlier. This scenario covers explicit
+single policies on owned private networks with a concrete UUID target.
+It omits bulk, wildcard, external-access, and administrator policy
+precedence. Native automatic sharing or external policies bypass the
+public quota hook; SandStack has no equivalent automatic insertion path
+and adds none here. See [automatic shared-network policies] and
+[automatic external-network policies].
+
 ## Read another project's quotas
 
 SandStack fixture tokens carry only the member role. Neutron checks the
@@ -383,6 +427,15 @@ policies].
 SandStack returns `400` for query parameters on the quota reads.
 
 ## Verification
+
+RBAC quota checks use Gophercloud to observe target network visibility
+before sharing, quota rejection without access or revision changes,
+revocation, deletion/retry, independent project usage, defaults, and
+controls/reset. Application checks cover default 10, update while over
+quota, network cascade recovery, invalid limits, and concurrency. The
+source profile uses the same default Pecan Neutron and neutron-lib
+revisions as the subnet scenario below; no reference deployment
+observation is claimed.
 
 Security group checks use Gophercloud for initialized-project exhaustion,
 exact error bodies, preserved groups and rules, deletion/retry, ownership
@@ -515,3 +568,9 @@ reference OpenStack deployment.
 [implicit default group]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/securitygroups_db.py#L1169-L1205
 [reserved group name validation]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/extensions/securitygroup.py#L198-L227
 [generated-rule quota check]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/quota/driver.py#L332-L355
+
+[RBAC policy creation]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/rbac_db_mixin.py#L36-L63
+[RBAC quota count]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/quota/resource.py#L34-L55
+[RBAC network cascade]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/rbac_db_models.py#L95-L112
+[automatic shared-network policies]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/db_base_plugin_v2.py#L483-L532
+[automatic external-network policies]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/external_net_db.py#L104-L139

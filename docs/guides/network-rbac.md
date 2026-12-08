@@ -37,7 +37,7 @@ rbacpolicies.ActionAccessShared`, and the other project's ID as
 `object_type` is trimmed and lowercased, so `" NETWORK "` is stored as
 `network`. `target_tenant` must be UUID-like; Keystone's 32-character
 hexadecimal project IDs qualify. Only the network owner can create a
-policy, and a policy that names the owner itself is accepted. A second
+policy, and a policy that names the owner itself is accepted. Below its project quota, a second
 policy with the same network, action, and target returns `409
 DuplicateRbacPolicy`. See the [RBAC attribute map], [RBAC create], and
 [network RBAC validation].
@@ -139,6 +139,14 @@ composition], and [policy refusal message].
   `400`. Upstream behavior in those cases is not a stable contract.
 - Moving a policy onto an existing target reports `DuplicateRbacPolicy`.
   Neutron reports the database duplicate from its object layer instead.
+
+## RBAC policy quota exhaustion
+
+Use the [RBAC policy quota scenario](network-quotas.md#exercise-rbac-policy-quota-exhaustion)
+to observe `409 OverQuota`, revoke an existing share to free capacity,
+and retry sharing another network through Gophercloud. The default
+project limit is 10; a dedicated SandStack administrator control can
+override it deterministically.
 
 ## Source and verification
 
