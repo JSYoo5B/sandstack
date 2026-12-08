@@ -55,10 +55,13 @@ func (h handler) issueOAuth2Token(w http.ResponseWriter, r *http.Request) {
 		h.writeOAuth2Error(w, r, http.StatusUnauthorized, "invalid_client", "Client authentication failed.")
 		return
 	}
-	issued, err := h.service.AuthenticateOAuth2(clientID, secret)
+	issued, err := h.service.AuthenticateOAuth2WithReceipt(clientID, secret, r.Header.Get("Openstack-Auth-Receipt"))
 	if err != nil {
 		var authentication appidentity.AuthenticationError
+		var insufficient appidentity.InsufficientAuthMethodsError
 		switch {
+		case errors.As(err, &insufficient):
+			h.writeOAuth2Error(w, r, http.StatusUnauthorized, "invalid_client", insufficient.Error())
 		case errors.As(err, &authentication):
 			h.writeOAuth2Error(w, r, http.StatusUnauthorized, "invalid_client", authentication.Message)
 		case errors.Is(err, appidentity.ErrApplicationCredentialNotFound), errors.Is(err, appidentity.ErrNotFound):

@@ -175,6 +175,9 @@ the server is running.
 
 ## Supported operations
 
+The ordinary token endpoint supports [MFA rules and auth receipts](identity-mfa.md)
+for combinations of the existing authentication methods.
+
 | Request | Behavior |
 | --- | --- |
 | `POST /identity/v3/auth/tokens` | Password, token proof, or application credential authentication for any stored user, selected by ID or by name with its domain ID or name. Success returns `201` and `X-Subject-Token`. Password and token proof support project, domain, and system scope where the user holds a role, or [unscoped discovery](identity-unscoped.md). Wrong passwords and another fixture's project return `401`. The `nocatalog` parameter omits the catalog. See [Token proof authentication](identity-token-auth.md). Signed [OAuth1 proofs](identity-oauth1.md) authenticate the access token's stored user and project. |

@@ -94,12 +94,15 @@ func (h handler) issueToken(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var tooLarge *http.MaxBytesError
 		var incompleteScope incompleteScopeError
+		var unsupported unsupportedAuthMethodError
 		switch {
 		case errors.As(err, &tooLarge):
 			h.writeError(w, r, http.StatusRequestEntityTooLarge, "The authentication request is too large.")
 		case errors.Is(err, errScopedApplicationCredentialAuth):
 			h.writeAuthenticationError(w, r,
 				"Error authenticating with application credential: Application credentials cannot request a scope.")
+		case errors.As(err, &unsupported):
+			h.writeUnsupportedAuthMethod(w, r, unsupported.Error())
 		case errors.Is(err, errAmbiguousTokenScope):
 			h.writeError(w, r, http.StatusBadRequest,
 				"Expecting to find system, project, domain, OS-TRUST:trust or unscoped in scope. "+
@@ -119,18 +122,28 @@ func (h handler) issueToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var token domainidentity.Token
-	if grant.oauth1 {
-		token, err = h.service.AuthenticateOAuth1(h.oauth1Proof(r, platformoauth1.ProtectedResource), grant.oauth1Scope)
-	} else if grant.password != nil {
-		token, err = h.service.Authenticate(*grant.password)
-	} else if grant.token != nil {
-		token, err = h.service.AuthenticateToken(*grant.token)
-	} else {
-		token, err = h.service.AuthenticateApplicationCredential(*grant.applicationCredential)
+	request := appidentity.AuthenticationRequest{
+		Methods: grant.methods, Scope: &grant.scope,
+		Password: grant.password, Token: grant.token, ApplicationCredential: grant.applicationCredential,
+		ApplicationCredentialContext: grant.credentialContext,
+		ReceiptID:                    r.Header.Get("Openstack-Auth-Receipt"),
 	}
+	if grant.oauth1 {
+		proof := h.oauth1Proof(r, platformoauth1.ProtectedResource)
+		request.OAuth1, request.OAuth1Scope = &proof, &grant.oauth1Scope
+	}
+	token, err := h.service.AuthenticateMethods(request)
 	var authentication appidentity.AuthenticationError
+	var insufficient appidentity.InsufficientAuthMethodsError
 	switch {
+	case errors.As(err, &insufficient):
+		receipt, receiptErr := h.service.IssueAuthReceipt(insufficient.UserID, insufficient.Methods)
+		if receiptErr != nil {
+			h.writeServiceError(w, r, receiptErr, "", "Unable to issue an authentication receipt.")
+			return
+		}
+		h.writeAuthReceipt(w, r, receipt)
+		return
 	case errors.As(err, &authentication):
 		h.writeError(w, r, http.StatusUnauthorized, authentication.Error())
 		return

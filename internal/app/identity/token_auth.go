@@ -10,21 +10,15 @@ import (
 var ErrDelegatedToken = errors.New("delegated identity token cannot be used for token authentication")
 
 func (s *Service) Authenticate(credentials domain.Credentials) (domain.Token, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	return s.AuthenticateMethods(AuthenticationRequest{Methods: []string{"password"}, Password: &credentials})
+}
 
-	scope, err := s.lookupScope(credentials.Scope, ErrInvalidCredentials)
-	if err != nil {
-		return domain.Token{}, err
-	}
+func (s *Service) preparePasswordAuthentication(credentials domain.Credentials) (authenticationProof, error) {
 	user, found := s.lookupUser(credentials.User)
 	if !found || !passwordMatches(user, credentials.Password) || !user.Enabled {
-		return domain.Token{}, ErrInvalidCredentials
+		return authenticationProof{}, ErrInvalidCredentials
 	}
-	if !credentials.Scope.Requested() {
-		scope = s.defaultScope(user)
-	}
-	return s.issueScoped(issuance{userID: user.ID, methods: []string{"password"}, scope: scope})
+	return authenticationProof{userID: user.ID, methods: []string{"password"}}, nil
 }
 
 func (s *Service) issueScoped(request issuance) (domain.Token, error) {
@@ -45,28 +39,22 @@ func (s *Service) issueScoped(request issuance) (domain.Token, error) {
 }
 
 func (s *Service) AuthenticateToken(auth domain.TokenAuth) (domain.Token, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	return s.AuthenticateMethods(AuthenticationRequest{Methods: []string{"token"}, Token: &auth})
+}
 
-	scope, err := s.lookupScope(auth.Scope, ErrNoProjectAccess)
-	if err != nil {
-		return domain.Token{}, err
-	}
+func (s *Service) prepareTokenAuthentication(auth domain.TokenAuth) (authenticationProof, error) {
 	proof, err := s.subject(auth.ID, false)
 	if err != nil {
-		return domain.Token{}, err
+		return authenticationProof{}, err
 	}
 	if proof.oauth1 != nil {
-		return domain.Token{}, forbiddenAction(oauth1ScopedProofAction)
+		return authenticationProof{}, forbiddenAction(oauth1ScopedProofAction)
 	}
 	if proof.trust != nil {
-		return domain.Token{}, forbiddenAction(trustScopedProofAction)
+		return authenticationProof{}, forbiddenAction(trustScopedProofAction)
 	}
-	if proof.credential != nil {
-		return domain.Token{}, ErrDelegatedToken
-	}
-	if !auth.Scope.Requested() {
-		scope = s.defaultScope(proof.user)
+	if proof.credential != nil || proof.delegatedMethod() {
+		return authenticationProof{}, ErrDelegatedToken
 	}
 	methods := []string{"token"}
 	for _, method := range proof.record.Methods {
@@ -74,49 +62,64 @@ func (s *Service) AuthenticateToken(auth domain.TokenAuth) (domain.Token, error)
 			methods = append(methods, method)
 		}
 	}
-	return s.issueScoped(issuance{userID: proof.user.ID, methods: methods, scope: scope, proof: &proof})
+	return authenticationProof{userID: proof.user.ID, methods: methods, token: &proof}, nil
 }
 
 func (s *Service) AuthenticateApplicationCredential(auth domain.ApplicationCredentialAuth) (domain.Token, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.authenticateApplicationCredentialLocked(auth)
+	return s.AuthenticateMethods(AuthenticationRequest{
+		Methods: []string{"application_credential"}, ApplicationCredential: &auth,
+	})
 }
 
 // authenticateApplicationCredentialLocked requires the service mutex.
 func (s *Service) authenticateApplicationCredentialLocked(auth domain.ApplicationCredentialAuth) (domain.Token, error) {
+	return s.authenticateMethodsLocked(AuthenticationRequest{
+		Methods: []string{"application_credential"}, ApplicationCredential: &auth,
+	})
+}
+
+func (s *Service) lookupAuthenticationCredential(auth domain.ApplicationCredentialAuth) (
+	domain.ApplicationCredential, domain.UserRecord, error,
+) {
 	var credential domain.ApplicationCredential
 	var owner domain.UserRecord
 	if auth.ID != "" {
 		var exists bool
 		credential, exists = s.credentials.Get(auth.ID)
 		if !exists {
-			return domain.Token{}, ErrApplicationCredentialNotFound
+			return domain.ApplicationCredential{}, domain.UserRecord{}, ErrApplicationCredentialNotFound
 		}
 		if owner, exists = s.lookupUser(domain.Selector{ID: credential.UserID}); !exists {
-			return domain.Token{}, ErrInvalidCredentials
+			return domain.ApplicationCredential{}, domain.UserRecord{}, ErrInvalidCredentials
 		}
 	} else {
 		var found bool
 		if owner, found = s.lookupUser(auth.User); !found {
-			return domain.Token{}, ErrInvalidCredentials
+			return domain.ApplicationCredential{}, domain.UserRecord{}, ErrInvalidCredentials
 		}
 		named := s.credentials.List(owner.ID, auth.Name)
 		if len(named) != 1 {
-			return domain.Token{}, ErrInvalidCredentials
+			return domain.ApplicationCredential{}, domain.UserRecord{}, ErrInvalidCredentials
 		}
 		credential = named[0]
 	}
+	return credential, owner, nil
+}
+
+func (s *Service) prepareApplicationCredentialAuthentication(
+	auth domain.ApplicationCredentialAuth,
+) (authenticationProof, error) {
+	credential, owner, err := s.lookupAuthenticationCredential(auth)
+	if err != nil {
+		return authenticationProof{}, err
+	}
 	if !owner.Enabled || auth.Secret == "" || !verifySecret(credential, auth.Secret) ||
 		(credential.ExpiresAt != nil && !s.now().Before(*credential.ExpiresAt)) {
-		return domain.Token{}, ErrInvalidCredentials
+		return authenticationProof{}, ErrInvalidCredentials
 	}
-	return s.issue(issuance{
-		userID:     owner.ID,
-		methods:    []string{"application_credential"},
-		scope:      domain.TokenRecord{ProjectID: credential.ProjectID},
-		credential: &credential,
-	})
+	return authenticationProof{
+		userID: owner.ID, methods: []string{"application_credential"}, credential: &credential,
+	}, nil
 }
 
 func (s *Service) lookupScope(scope domain.Scope, unavailable error) (domain.TokenRecord, error) {

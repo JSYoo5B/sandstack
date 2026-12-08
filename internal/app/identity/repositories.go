@@ -89,6 +89,7 @@ type ResourceRepository interface {
 	FederationProtocolRepository
 	ServiceProviderRepository
 	UserFederatedRepository
+	AuthReceiptRepository
 	Clear()
 }
 
@@ -171,4 +172,9 @@ type UserFederatedRepository interface {
 	ListFederatedAssociations() []domain.UserFederatedAssociation
 	DeleteUserFederatedAssociations(userID string)
 	UpdateUserWithFederatedName(record domain.UserRecord) bool
+}
+
+type AuthReceiptRepository interface {
+	CreateAuthReceipt(record domain.AuthReceiptRecord) bool
+	GetAuthReceipt(id string) (domain.AuthReceiptRecord, bool)
 }

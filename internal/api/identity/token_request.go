@@ -6,7 +6,10 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
+	"strings"
 
+	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 	domainidentity "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
 
@@ -31,32 +34,41 @@ func (e incompleteScopeError) Error() string {
 
 type tokenRequest struct {
 	Auth struct {
-		Identity struct {
-			Methods  []string        `json:"methods"`
-			OAuth1   json.RawMessage `json:"oauth1"`
-			Password *struct {
-				User struct {
-					selectorRequest
-					Password *string `json:"password"`
-				} `json:"user"`
-			} `json:"password"`
-			ApplicationCredential *struct {
-				ID     string           `json:"id"`
-				Name   string           `json:"name"`
-				Secret string           `json:"secret"`
-				User   *selectorRequest `json:"user"`
-			} `json:"application_credential"`
-			Token *struct {
-				ID *string `json:"id"`
-			} `json:"token"`
-		} `json:"identity"`
-		Scope json.RawMessage `json:"scope"`
+		Identity map[string]json.RawMessage `json:"identity"`
+		Scope    json.RawMessage            `json:"scope"`
 	} `json:"auth"`
 }
 
+type passwordProofRequest struct {
+	User struct {
+		selectorRequest
+		Password *string `json:"password"`
+	} `json:"user"`
+}
+
+type applicationCredentialProofRequest struct {
+	ID     string           `json:"id"`
+	Name   string           `json:"name"`
+	Secret string           `json:"secret"`
+	User   *selectorRequest `json:"user"`
+}
+
+type tokenProofRequest struct {
+	ID *string `json:"id"`
+}
+
+type unsupportedAuthMethodError struct{}
+
+func (unsupportedAuthMethodError) Error() string {
+	return "Attempted to authenticate with an unsupported method."
+}
+
 type tokenGrant struct {
+	methods               []string
+	scope                 domainidentity.Scope
 	password              *domainidentity.Credentials
 	applicationCredential *domainidentity.ApplicationCredentialAuth
+	credentialContext     *appidentity.ApplicationCredentialContext
 	token                 *domainidentity.TokenAuth
 	oauth1                bool
 	oauth1Scope           domainidentity.Scope
@@ -86,69 +98,117 @@ func readTokenRequest(w http.ResponseWriter, r *http.Request) (tokenGrant, error
 	}
 
 	identity := request.Auth.Identity
-	if len(identity.Methods) != 1 {
+	var supplied []string
+	if json.Unmarshal(identity["methods"], &supplied) != nil || supplied == nil {
 		return tokenGrant{}, errInvalidTokenRequest
 	}
 	scope := bytes.TrimSpace(request.Auth.Scope)
 	if len(scope) > 0 && scope[0] != '{' && scope[0] != '"' {
 		return tokenGrant{}, errInvalidTokenRequest
 	}
-	switch identity.Methods[0] {
-	case "password":
-		if identity.Password == nil || identity.ApplicationCredential != nil ||
-			identity.Token != nil || len(identity.OAuth1) > 0 {
+	grant := tokenGrant{methods: []string{}}
+	for _, method := range supplied {
+		if !slices.Contains(grant.methods, method) {
+			grant.methods = append(grant.methods, method)
+		}
+	}
+	// AuthInfo requires all listed payloads before checking loaded methods.
+	for _, method := range grant.methods {
+		if _, exists := identity[method]; !exists {
 			return tokenGrant{}, errInvalidTokenRequest
 		}
-		user := identity.Password.User
-		if user.Password == nil || !user.valid() {
-			return tokenGrant{}, errInvalidTokenRequest
+	}
+	for _, method := range grant.methods {
+		if !slices.Contains([]string{"password", "token", "application_credential", "oauth1"}, method) {
+			return tokenGrant{}, unsupportedAuthMethodError{}
 		}
-		requested, err := parseTokenScope(scope)
-		if err != nil {
-			return tokenGrant{}, err
-		}
-		return tokenGrant{password: &domainidentity.Credentials{
-			User: user.selector(), Password: *user.Password, Scope: requested,
-		}}, nil
-	case "application_credential":
-		credential := identity.ApplicationCredential
-		if credential == nil || identity.Password != nil || identity.Token != nil || len(identity.OAuth1) > 0 {
-			return tokenGrant{}, errInvalidTokenRequest
-		}
-		if len(scope) > 0 {
-			return tokenGrant{}, errScopedApplicationCredentialAuth
-		}
-		auth := domainidentity.ApplicationCredentialAuth{ID: credential.ID, Secret: credential.Secret}
-		if auth.ID == "" {
-			if credential.Name == "" || credential.User == nil || !credential.User.valid() {
+	}
+	if slices.Contains(grant.methods, "application_credential") && len(scope) > 0 {
+		return tokenGrant{}, errScopedApplicationCredentialAuth
+	}
+	requested, err := parseTokenScope(scope)
+	if err != nil {
+		return tokenGrant{}, err
+	}
+	grant.scope = requested
+	for _, method := range grant.methods {
+		switch method {
+		case "password":
+			var proof *passwordProofRequest
+			if decodeTokenProof(identity[method], &proof) != nil || proof == nil ||
+				proof.User.Password == nil || !proof.User.valid() {
 				return tokenGrant{}, errInvalidTokenRequest
 			}
-			auth.Name = credential.Name
-			auth.User = credential.User.selector()
+			grant.password = &domainidentity.Credentials{
+				User: proof.User.selector(), Password: *proof.User.Password, Scope: requested,
+			}
+		case "token":
+			var proof *tokenProofRequest
+			if decodeTokenProof(identity[method], &proof) != nil || proof == nil || proof.ID == nil {
+				return tokenGrant{}, errInvalidTokenRequest
+			}
+			grant.token = &domainidentity.TokenAuth{ID: *proof.ID, Scope: requested}
+		case "application_credential":
+			var proof *applicationCredentialProofRequest
+			if decodeTokenProof(identity[method], &proof) != nil || proof == nil {
+				return tokenGrant{}, errInvalidTokenRequest
+			}
+			auth := domainidentity.ApplicationCredentialAuth{ID: proof.ID, Secret: proof.Secret}
+			if auth.ID == "" {
+				if proof.Name == "" || proof.User == nil || !proof.User.valid() {
+					return tokenGrant{}, errInvalidTokenRequest
+				}
+				auth.Name, auth.User = proof.Name, proof.User.selector()
+			}
+			grant.applicationCredential = &auth
+		case "oauth1":
+			grant.oauth1, grant.oauth1Scope = true, requested
 		}
-		return tokenGrant{applicationCredential: &auth}, nil
-	case "oauth1":
-		if len(identity.OAuth1) == 0 || identity.Password != nil || identity.Token != nil ||
-			identity.ApplicationCredential != nil {
-			return tokenGrant{}, errInvalidTokenRequest
-		}
-		requested, err := parseTokenScope(scope)
-		if err != nil {
-			return tokenGrant{}, err
-		}
-		return tokenGrant{oauth1: true, oauth1Scope: requested}, nil
-	case "token":
-		if identity.Token == nil || identity.Token.ID == nil || identity.Password != nil ||
-			identity.ApplicationCredential != nil || len(identity.OAuth1) > 0 {
-			return tokenGrant{}, errInvalidTokenRequest
-		}
-		requested, err := parseTokenScope(scope)
-		if err != nil {
-			return tokenGrant{}, err
-		}
-		return tokenGrant{token: &domainidentity.TokenAuth{ID: *identity.Token.ID, Scope: requested}}, nil
 	}
-	return tokenGrant{}, errInvalidTokenRequest
+	if raw, present := identity["application_credential"]; present && !slices.Contains(grant.methods, "application_credential") {
+		grant.credentialContext = parseUnlistedApplicationCredential(raw)
+	}
+	return grant, nil
+}
+
+// A receipt can contribute this method without a fresh credential proof.
+// Preserve context for delayed extraction after proof and receipt validation;
+// malformed unused payloads must not fail ordinary password authentication.
+func parseUnlistedApplicationCredential(raw json.RawMessage) *appidentity.ApplicationCredentialContext {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	var value any
+	_ = decoder.Decode(&value) // The containing request was already valid JSON.
+	context := &appidentity.ApplicationCredentialContext{}
+	if object, ok := value.(map[string]any); ok {
+		context.ID, context.IDPresent = object["id"]
+		return context
+	}
+	switch typed := value.(type) {
+	case []any:
+		context.InvalidPayloadMessage = "list indices must be integers or slices, not str"
+	case string:
+		context.InvalidPayloadMessage = "string indices must be integers, not 'str'"
+	default:
+		kind := "NoneType"
+		switch value.(type) {
+		case bool:
+			kind = "bool"
+		case json.Number:
+			kind = "int"
+			if strings.ContainsAny(string(typed.(json.Number)), ".eE") {
+				kind = "float"
+			}
+		}
+		context.InvalidPayloadMessage = "'" + kind + "' object is not subscriptable"
+	}
+	return context
+}
+
+func decodeTokenProof(data json.RawMessage, target any) error {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	return decoder.Decode(target)
 }
 
 func parseTokenScope(value json.RawMessage) (domainidentity.Scope, error) {

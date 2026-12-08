@@ -72,6 +72,58 @@ func TestOAuth2LeavesApplicationCredentialAuthenticationErrorsUnchanged(t *testi
 	assert.Zero(t, wrong.ExpiresIn)
 }
 
+func TestOAuth2ReceiptContinuationPreservesSharedProofAndErrorOrdering(t *testing.T) {
+	f := newAuthenticationFixture(t)
+	password, err := f.service.Authenticate(f.credentials)
+	require.NoError(t, err)
+	expires := f.now.Add(10 * time.Minute)
+	credential, secret, err := f.service.CreateApplicationCredential(password.ID, f.fixture.User.ID,
+		domain.ApplicationCredentialRequest{Name: "oauth2-receipt", Secret: "client-secret", ExpiresAt: &expires})
+	require.NoError(t, err)
+	f.enableRules(t, "password", "application_credential")
+	_, err = f.service.Authenticate(f.credentials)
+	var insufficient app.InsufficientAuthMethodsError
+	require.ErrorAs(t, err, &insufficient)
+	challenge, err := f.service.IssueAuthReceipt(insufficient.UserID, insufficient.Methods)
+	require.NoError(t, err)
+	before := *f.generated
+	_, err = f.service.AuthenticateOAuth2(credential.ID, secret)
+	require.ErrorAs(t, err, &insufficient)
+	assert.Equal(t, before, *f.generated, "OAuth2 does not issue an auth receipt on insufficient methods")
+
+	issued, err := f.service.AuthenticateOAuth2WithReceipt(credential.ID, secret, challenge.Receipt.ID)
+
+	require.NoError(t, err)
+	assert.Equal(t, 3600, issued.ExpiresIn)
+	assert.Equal(t, expires, issued.Token.ExpiresAt)
+	assert.ElementsMatch(t, []string{"password", "application_credential"}, issued.Token.Methods)
+	require.NotNil(t, issued.Token.ApplicationCredential)
+	assert.Equal(t, credential.ID, issued.Token.ApplicationCredential.ID)
+	assert.Equal(t, credential.Roles, issued.Token.Roles)
+	assert.Equal(t, before+2, *f.generated, "only the successful token is allocated")
+
+	before = *f.generated
+	failed, err := f.service.AuthenticateOAuth2WithReceipt(credential.ID, secret, "invalid-receipt")
+	var authentication app.AuthenticationError
+	require.ErrorAs(t, err, &authentication)
+	assert.Equal(t, "Could not find auth receipt: invalid-receipt.", authentication.Message)
+	assert.Empty(t, failed.Token.ID)
+	assert.Equal(t, before, *f.generated)
+	_, err = f.service.AuthenticateOAuth2WithReceipt(credential.ID, "wrong-secret", "invalid-receipt")
+	require.ErrorAs(t, err, &authentication)
+	assert.Equal(t, "Invalid application credential ID or secret", authentication.Message,
+		"credential proof failure precedes receipt validation")
+
+	otherReceipt, err := f.service.IssueAuthReceipt(app.AdminUserID, []string{"password"})
+	require.NoError(t, err)
+	before = *f.generated
+	_, err = f.service.AuthenticateOAuth2WithReceipt(credential.ID, secret, otherReceipt.Receipt.ID)
+	require.ErrorAs(t, err, &authentication)
+	assert.Equal(t, "AuthContext user_id: "+f.fixture.User.ID+
+		" does not match user_id for supplied auth receipt: "+app.AdminUserID, authentication.Message)
+	assert.Equal(t, before, *f.generated)
+}
+
 type oauth2ContextCredential struct {
 	credential domain.ApplicationCredential
 	secret     string

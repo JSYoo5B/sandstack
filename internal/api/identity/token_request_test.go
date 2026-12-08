@@ -51,3 +51,33 @@ func TestTokenRequestBodyBoundaries(t *testing.T) {
 		assert.ErrorIs(t, err, errInvalidTokenRequest)
 	})
 }
+
+func TestTokenRequestPreservesProofOrderAndIgnoresUnselectedPayloads(t *testing.T) {
+	body := `{"auth":{"identity":{"methods":["token","password","token"],` +
+		`"token":{"id":"existing-token"},"password":{"user":{"id":"user-id","password":"secret"}},` +
+		`"oauth1":{"unused":true}},"scope":"unscoped"}}`
+	request := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
+	grant, err := readTokenRequest(httptest.NewRecorder(), request)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"token", "password"}, grant.methods)
+	require.NotNil(t, grant.token)
+	require.NotNil(t, grant.password)
+	assert.Equal(t, "existing-token", grant.token.ID)
+	assert.Equal(t, "user-id", grant.password.User.ID)
+	assert.True(t, grant.scope.Unscoped)
+	assert.Equal(t, grant.scope, grant.password.Scope)
+	assert.Equal(t, grant.scope, grant.token.Scope)
+	assert.False(t, grant.oauth1)
+}
+
+func TestTokenRequestDoesNotAuthenticateThroughReceiptMethod(t *testing.T) {
+	request := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"auth":{"identity":{"methods":[]}}}`))
+	grant, err := readTokenRequest(httptest.NewRecorder(), request)
+	require.NoError(t, err)
+	assert.Empty(t, grant.methods)
+	request = httptest.NewRequest(http.MethodPost, "/",
+		strings.NewReader(`{"auth":{"identity":{"methods":["receipt"],"receipt":{}}}}`))
+	_, err = readTokenRequest(httptest.NewRecorder(), request)
+	var unsupported unsupportedAuthMethodError
+	assert.ErrorAs(t, err, &unsupported)
+}

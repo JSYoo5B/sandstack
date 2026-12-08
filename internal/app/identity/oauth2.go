@@ -16,9 +16,18 @@ type OAuth2AccessToken struct {
 // Keystone reports configured token expiration even when the actual token is
 // shortened by its backing application credential's expiration.
 func (s *Service) AuthenticateOAuth2(clientID, secret string) (OAuth2AccessToken, error) {
+	return s.AuthenticateOAuth2WithReceipt(clientID, secret, "")
+}
+
+// AuthenticateOAuth2WithReceipt retains the shared authentication pipeline's
+// continuation header while leaving receipt response generation to the caller.
+func (s *Service) AuthenticateOAuth2WithReceipt(clientID, secret, receiptID string) (OAuth2AccessToken, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	token, err := s.authenticateApplicationCredentialLocked(domain.ApplicationCredentialAuth{ID: clientID, Secret: secret})
+	proof := domain.ApplicationCredentialAuth{ID: clientID, Secret: secret}
+	token, err := s.authenticateMethodsLocked(AuthenticationRequest{
+		Methods: []string{"application_credential"}, ApplicationCredential: &proof, ReceiptID: receiptID,
+	})
 	if err != nil {
 		return OAuth2AccessToken{}, s.oauth2AuthenticationError(clientID, err)
 	}
@@ -28,6 +37,10 @@ func (s *Service) AuthenticateOAuth2(clientID, secret string) (OAuth2AccessToken
 // OAuth2 preserves the shared authentication path, but its response descriptions
 // distinguish proof failure from disabled owner and project/role context.
 func (s *Service) oauth2AuthenticationError(clientID string, err error) error {
+	var authentication AuthenticationError
+	if errors.As(err, &authentication) {
+		return err
+	}
 	credential, found := s.credentials.Get(clientID)
 	if !found {
 		return err

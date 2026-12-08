@@ -23,6 +23,7 @@ var scenarios = []scenario{
 	{name: "identity-ec2-credentials", run: identityEC2Credentials},
 	{name: "identity-errors", run: identityErrors},
 	{name: "identity-token-scopes", run: identityTokenScopes},
+	{name: "identity-mfa-receipts", run: identityMFAReceipts},
 	{name: "identity-member-policy", run: identityMemberPolicy},
 	{name: "identity-credentials", run: identityCredentials},
 	{name: "identity-admin-domains", run: identityAdminDomains},

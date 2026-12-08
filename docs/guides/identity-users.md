@@ -85,6 +85,9 @@ Additional attributes are merged: named ones are replaced and others kept.
 `options` are merged the same way, and a `null` option removes it.
 `enabled: null` keeps the current state.
 
+`multi_factor_auth_rules` and `multi_factor_auth_enabled` options control
+[MFA token issuance and auth receipts](identity-mfa.md).
+
 Changing `enabled`, or setting a non-null `password`, revokes every token
 of the user, including application credential tokens. Re-enabling a user
 does not restore tokens revoked by disabling it. A `null` password removes

@@ -47,11 +47,13 @@ func (e Exchange) Key() string {
 var (
 	recordedRequestHeaders = []string{
 		"Content-Type",
+		"Openstack-Auth-Receipt",
 		"OpenStack-API-Version",
 		"X-OpenStack-Nova-API-Version",
 	}
 	recordedResponseHeaders = []string{
 		"Content-Type",
+		"Openstack-Auth-Receipt",
 		"Location",
 		"OpenStack-API-Version",
 		"Vary",
@@ -290,6 +292,9 @@ func (n *Normalizer) exchange(raw Raw) Exchange {
 	}
 	exchange.ResponseHeaders = n.headers(raw.ResponseHeader, recordedResponseHeaders)
 	exchange.ResponseBody = n.body(raw.ResponseHeader, raw.ResponseBody)
+	if exchange.Service == "identity" {
+		exchange.ResponseBody = normalizeAuthenticationResponse(exchange.ResponseBody)
+	}
 	return exchange
 }
 
@@ -398,6 +403,10 @@ func (n *Normalizer) headers(header http.Header, names []string) map[string]stri
 		switch http.CanonicalHeaderKey(name) {
 		case "X-Subject-Token":
 			value = "{token}"
+		case "Openstack-Auth-Receipt":
+			if value != "" {
+				value = "{receipt}"
+			}
 		case "Vary":
 			value = listHeader(value)
 		default:

@@ -163,7 +163,14 @@ func (s *Service) resolve(record domain.TokenRecord) (session, error) {
 	}
 	notFound := SubjectTokenError{Message: "Could not find token: " + record.ID + "."}
 	if record.TrustID == "" {
-		current.roles = s.scopeRoles(record, current.credential)
+		roleCredential := current.credential
+		// Native roles prefer system/domain scope and OAuth authorization to
+		// application-credential role attenuation. Retain the credential on
+		// the session for its metadata, access rules and expiry restrictions.
+		if current.oauth1 != nil || record.System || record.DomainID != "" {
+			roleCredential = nil
+		}
+		current.roles = s.scopeRoles(record, roleCredential)
 		if current.oauth1 != nil {
 			authorized := s.impliedRoleIDs(current.oauth1.RoleIDs)
 			current.roles = slices.DeleteFunc(current.roles, func(role domain.Role) bool {

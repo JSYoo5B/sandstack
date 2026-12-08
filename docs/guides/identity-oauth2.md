@@ -66,6 +66,10 @@ Scope, project, role, user and other additional form inputs do not override
 the stored credential's authority. This endpoint does not require an existing
 `X-Auth-Token`.
 
+The `Openstack-Auth-Receipt` header can contribute completed methods to
+[MFA evaluation](identity-mfa.md). An insufficient-method failure remains a
+flat `401 invalid_client` response and does not issue a new receipt.
+
 ## Errors and methods
 
 Errors use a flat OAuth2 body, independently of the usual Keystone envelope:
