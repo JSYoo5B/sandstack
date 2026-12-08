@@ -2,7 +2,6 @@ package identity
 
 import (
 	"errors"
-	"mime"
 	"net/http"
 	"time"
 
@@ -83,13 +82,6 @@ type tokenUser struct {
 }
 
 func (h handler) issueToken(w http.ResponseWriter, r *http.Request) {
-	if contentType := r.Header.Get("Content-Type"); contentType != "" {
-		mediaType, _, err := mime.ParseMediaType(contentType)
-		if err != nil || mediaType != "application/json" {
-			h.writeError(w, r, http.StatusUnsupportedMediaType, "Expected an application/json request.")
-			return
-		}
-	}
 	grant, err := readTokenRequest(w, r)
 	if err != nil {
 		var tooLarge *http.MaxBytesError

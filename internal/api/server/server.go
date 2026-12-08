@@ -167,7 +167,12 @@ func New(config Config) (http.Handler, error) {
 	endpointURL := func(r *http.Request, path string) string {
 		return resolveEndpointURL(publicURL, r, path)
 	}
-	apiidentity.Register(services, identityService, endpointURL, openstackRequestID)
+	identityRouter := chi.NewRouter()
+	identityRouter.Use(
+		guardSandboxState(state), recordServiceRequests(journal),
+		apiidentity.PreprocessRequests(identityRouter, openstackRequestID),
+	)
+	apiidentity.Register(identityRouter, identityService, endpointURL, openstackRequestID)
 	servers := appcompute.NewServers(
 		computeService, imageService, networkService, volumeService, keyPairs, randomUUID, randomPassword,
 	)
@@ -193,7 +198,14 @@ func New(config Config) (http.Handler, error) {
 		func(r chi.Router) { registerVolumeControls(r, volumeService, identityService.HasProject) },
 		func(r chi.Router) { registerRequestJournal(r, journal) },
 	)
-	return router, nil
+	identityPath := apiidentity.KeystoneCatalogEntry().Path
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == identityPath || strings.HasPrefix(r.URL.Path, identityPath+"/") {
+			identityRouter.ServeHTTP(w, r)
+			return
+		}
+		router.ServeHTTP(w, r)
+	}), nil
 }
 
 func resolveEndpointURL(origin *url.URL, r *http.Request, path string) string {

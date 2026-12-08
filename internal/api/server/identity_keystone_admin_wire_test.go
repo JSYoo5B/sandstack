@@ -58,7 +58,7 @@ func TestKeystoneAdminRequestBodyErrors(t *testing.T) {
 		},
 		"JSON array": {
 			path: "/projects", body: `[]`,
-			message: "Expecting to find valid JSON object in request body." + keystoneClientErrorSuffix,
+			message: "Expecting to find valid JSON in request body." + keystoneClientErrorSuffix,
 		},
 		"text content type": {
 			path: "/users", body: `{"user":{"name":"x"}}`, headers: map[string]string{"Content-Type": "text/plain"},

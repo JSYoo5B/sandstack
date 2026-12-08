@@ -42,10 +42,11 @@ before lookup. A null or matching ID is accepted and leaves the stored ID
 unchanged. Missing consumers otherwise return `404` with
 `Consumer not found`.
 
-These legacy routes force JSON regardless of content type. Invalid or
-empty JSON is treated as an empty request object, so creation can succeed
-with a default consumer. Truthy non-object JSON roots fail before a member
-can be extracted. Policy enforcement precedes this body processing.
+The common [JSON precheck](identity.md#request-bodies) rejects malformed or
+non-object bodies and unsupported media types before policy enforcement.
+A zero-byte create body skips that check and can create a default consumer.
+Within a valid object, policy enforcement precedes legacy member extraction
+and normalization.
 
 Caller-provided `links` objects retain other keys while the server
 overwrites `self`. A non-object `links` value triggers a response-wrapping

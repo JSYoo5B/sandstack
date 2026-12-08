@@ -19,8 +19,10 @@ from oldest to newest. An empty journal returns `{"requests":[]}`.
 
 The route is a registered template such as
 `/compute/v2.1/{projectID}/servers/{serverID}`. Records contain the template,
-method, status, sequence, and optional response ID. Health checks and
-SandStack controls leave
+method, status, sequence, and optional response ID. Identity requests
+rejected by the [JSON precheck](identity.md#request-bodies) are recorded when
+they match a supported route, using its template. Unknown paths remain
+unrecorded. Health checks and SandStack controls leave
 the journal untouched. [Reset the sandbox](reset.md) to clear the journal
 and restart the sequence at one.
 

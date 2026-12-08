@@ -87,10 +87,11 @@ Validation performs no role, group, project or domain existence lookup
 and does not check placeholder substitution. All schema failures are
 collected, sorted as in the pinned validator, and returned as newline
 terminated messages in a `400` error. Validation precedes duplicate-ID
-and update-target lookup. A malformed PATCH can therefore return `400`
-even when its target does not exist. The legacy body parser forces JSON
-and treats invalid JSON as an empty document, which fails required-rule
-validation.
+and update-target lookup. An invalid mapping object in PATCH can therefore
+return `400` even when its target does not exist. Before policy and mapping
+validation, the common [JSON precheck](identity.md#request-bodies) rejects
+malformed or non-object bodies and unsupported media types. A zero-byte
+body reaches the legacy empty-document handling and required-rule validation.
 
 ## Policies and state
 

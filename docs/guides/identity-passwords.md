@@ -25,8 +25,10 @@ The request body contains exactly two string fields inside `user`.
 The existing password is the proof required by this endpoint. A token is
 optional. Supplying an invalid token, another user's token, or a restricted
 application credential token does not replace the password proof. The
-endpoint accepts JSON with any content type, and ignores extra fields outside
-the `user` object and query parameters. See [Keystone password change handler].
+common [JSON precheck](identity.md#request-bodies) rejects malformed or
+non-object bodies and unsupported media types before the password proof.
+The endpoint ignores extra fields outside the `user` object and query
+parameters. See [Keystone password change handler].
 
 Success returns `204` with an empty body. All previously issued tokens for
 that user become invalid, including application credential tokens and
@@ -75,8 +77,8 @@ lost on reset or process restart.
 | Request body larger than 64 KiB | `413` with `The password change request is too large.` |
 | Disabled user or `lock_password` option | See [Users](identity-users.md#change-a-password). |
 
-Failures preserve the password and existing tokens. Validation errors use
-SandStack's summary diagnostic in the standard Identity error wrapper. The
+Failures preserve the password and existing tokens. Field validation errors
+use SandStack's summary diagnostic in the standard Identity error wrapper. The
 upstream schema is pinned below. GET and other unsupported methods return
 `405` on this path.
 

@@ -243,8 +243,8 @@ func TestIdentityDomainConfigPoliciesDefaultsAndLifecycleCleanup(t *testing.T) {
 	require.Equal(t, http.StatusCreated, status, "%s", body)
 }
 
-// Keystone f6ee80e153b7309b04bca598846431fe9c4a7249 uses force/silent JSON
-// decoding before DomainConfigManager validates the configuration.
+// Keystone f6ee80e153b7309b04bca598846431fe9c4a7249 applies the global
+// JSON-object precheck before policy and legacy domain configuration parsing.
 func TestIdentityDomainConfigLegacyJSONAndAuthorizationOrder(t *testing.T) {
 	instance, admin, id := newDomainConfigWireFixture(t)
 	path := "/domains/" + id + "/config"
@@ -252,29 +252,34 @@ func TestIdentityDomainConfigLegacyJSONAndAuthorizationOrder(t *testing.T) {
 	status, _, body := request(t, instance, http.MethodPut, identityPath+path,
 		`{"config":{"identity":{"driver":"sql"}}}`,
 		map[string]string{"X-Auth-Token": admin, "Content-Type": "text/plain"})
+	require.Equal(t, http.StatusBadRequest, status, "%s", body)
+	assertDomainConfigError(t, body, http.StatusBadRequest, identityWrongMIMEMessage)
+	status, body = keystoneRequest(t, instance, admin, http.MethodPut, path,
+		`{"config":{"identity":{"driver":"sql"}}}`)
 	require.Equal(t, http.StatusCreated, status, "%s", body)
 	assert.JSONEq(t, `{"config":{"identity":{"driver":"sql"}}}`, string(body))
 	for _, test := range []struct {
 		name, payload string
 		status        int
+		precheck      bool
 	}{
-		{"malformed JSON", "{", http.StatusForbidden},
-		{"empty body", "", http.StatusForbidden},
-		{"false root", "false", http.StatusForbidden},
-		{"empty list root", "[]", http.StatusForbidden},
-		{"truthy bool root", "true", http.StatusInternalServerError},
-		{"truthy number root", "1", http.StatusInternalServerError},
-		{"truthy string root", `"x"`, http.StatusInternalServerError},
-		{"truthy list root", "[1]", http.StatusInternalServerError},
-		{"null config", `{"config":null}`, http.StatusForbidden},
-		{"bool config", `{"config":true}`, http.StatusBadRequest},
-		{"number config", `{"config":1}`, http.StatusBadRequest},
-		{"string config", `{"config":"x"}`, http.StatusBadRequest},
-		{"non-dictionary group", `{"config":{"ldap":1}}`, http.StatusForbidden},
+		{"malformed JSON", "{", http.StatusBadRequest, true},
+		{"empty body", "", http.StatusForbidden, false},
+		{"false root", "false", http.StatusBadRequest, true},
+		{"empty list root", "[]", http.StatusBadRequest, true},
+		{"truthy bool root", "true", http.StatusBadRequest, true},
+		{"truthy number root", "1", http.StatusBadRequest, true},
+		{"truthy string root", `"x"`, http.StatusBadRequest, true},
+		{"truthy list root", "[1]", http.StatusBadRequest, true},
+		{"null config", `{"config":null}`, http.StatusForbidden, false},
+		{"bool config", `{"config":true}`, http.StatusBadRequest, false},
+		{"number config", `{"config":1}`, http.StatusBadRequest, false},
+		{"string config", `{"config":"x"}`, http.StatusBadRequest, false},
+		{"non-dictionary group", `{"config":{"ldap":1}}`, http.StatusForbidden, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			status, headers, body := request(t, instance, http.MethodPut, identityPath+path, test.payload,
-				map[string]string{"X-Auth-Token": admin, "Content-Type": "text/plain"})
+				map[string]string{"X-Auth-Token": admin, "Content-Type": "application/json"})
 			require.Equal(t, test.status, status, "%s", body)
 			requireJSON(t, headers)
 			var fault struct {
@@ -296,12 +301,25 @@ func TestIdentityDomainConfigLegacyJSONAndAuthorizationOrder(t *testing.T) {
 				assertDomainConfigError(t, body, http.StatusForbidden,
 					"Invalid domain specific configuration: "+reason+".")
 			}
+			if test.precheck {
+				assertDomainConfigError(t, body, http.StatusBadRequest, identityInvalidJSONMessage)
+			}
 			status, body = keystoneRequest(t, instance, member, http.MethodPut, path, test.payload)
-			require.Equal(t, http.StatusForbidden, status, "%s", body)
-			assert.JSONEq(t, fmt.Sprintf(forbiddenGrantBody, "identity:create_domain_config"), string(body))
+			if test.precheck {
+				require.Equal(t, http.StatusBadRequest, status, "%s", body)
+				assertDomainConfigError(t, body, http.StatusBadRequest, identityInvalidJSONMessage)
+			} else {
+				require.Equal(t, http.StatusForbidden, status, "%s", body)
+				assert.JSONEq(t, fmt.Sprintf(forbiddenGrantBody, "identity:create_domain_config"), string(body))
+			}
 			status, body = keystoneRequest(t, instance, admin, http.MethodPut, "/domains/missing-domain-config/config", test.payload)
-			require.Equal(t, http.StatusNotFound, status, "%s", body)
-			assertDomainConfigError(t, body, http.StatusNotFound, "Could not find domain: missing-domain-config.")
+			if test.precheck {
+				require.Equal(t, http.StatusBadRequest, status, "%s", body)
+				assertDomainConfigError(t, body, http.StatusBadRequest, identityInvalidJSONMessage)
+			} else {
+				require.Equal(t, http.StatusNotFound, status, "%s", body)
+				assertDomainConfigError(t, body, http.StatusNotFound, "Could not find domain: missing-domain-config.")
+			}
 			status, body = keystoneRequest(t, instance, admin, http.MethodGet, path, "")
 			require.Equal(t, http.StatusOK, status, "%s", body)
 			assert.JSONEq(t, `{"config":{"identity":{"driver":"sql"}}}`, string(body))

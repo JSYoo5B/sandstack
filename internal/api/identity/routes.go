@@ -136,7 +136,9 @@ func keystoneResponseHeaders(newRequestID func() string) func(http.Handler) http
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Vary", "X-Auth-Token")
-			w.Header().Set("X-Openstack-Request-Id", newRequestID())
+			if w.Header().Get("X-Openstack-Request-Id") == "" {
+				w.Header().Set("X-Openstack-Request-Id", newRequestID())
+			}
 			next.ServeHTTP(w, r)
 		})
 	}

@@ -9,8 +9,9 @@ import (
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 )
 
-// Legacy resources force JSON and silently treat invalid/falsey input as {}.
-// Defer a non-object root's .get() failure until after policy enforcement.
+// Global preprocessing validates nonempty bodies before legacy extraction.
+// Legacy resources still treat empty/falsey input as {} and defer member
+// shape failures until after policy enforcement.
 // https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/common.py#L898-L900
 func readLegacyMember(w http.ResponseWriter, r *http.Request, key string) (any, func() error) {
 	return readLegacyMemberDefault(w, r, key, &object{values: map[string]any{}})

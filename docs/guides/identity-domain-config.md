@@ -65,12 +65,13 @@ configuration remains. A `404` from that path does not imply rollback.
 
 Ordinary configuration and default reads require an administrator or a
 system reader under Keystone's default policy. Writes require an
-administrator with project or system scope. Policy enforcement precedes
-write target lookup and body interpretation. These legacy routes silently
-treat invalid JSON as an empty document, ignore the content type, and
-reject that empty document with `403`. A truthy non-object JSON root takes
-the upstream unexpected-error path (`500` locally). A truthy scalar in the
-`config` field instead raises the upstream type-validation error (`400`).
+administrator with project or system scope. The common
+[JSON precheck](identity.md#request-bodies) rejects malformed or non-object
+bodies and unsupported media types before policy enforcement. After that
+check, policy precedes write target lookup and interpretation of the
+`config` member. A zero-byte body or empty configuration reaches the
+legacy empty-document rejection (`403`). A truthy scalar in `config`
+raises the upstream type-validation error (`400`).
 
 `GET /identity/v3/domains/default/config/security_compliance` exposes only
 `password_regex` and `password_regex_description`, initially null. Each

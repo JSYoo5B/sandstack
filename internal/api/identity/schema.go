@@ -8,7 +8,6 @@ import (
 	"io"
 	"math"
 	"math/big"
-	"mime"
 	"net/http"
 	"regexp"
 	"slices"
@@ -39,28 +38,11 @@ func (o *object) get(key string) (any, bool) {
 }
 
 func readJSONObject(w http.ResponseWriter, r *http.Request) (*object, string) {
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxJSONBodyBytes))
-	if err != nil {
-		return nil, "Expecting to find valid JSON in request body." + clientErrorSuffix
+	if checked, ok := r.Context().Value(checkedJSONBodyKey{}).(*object); ok {
+		return checked, ""
 	}
-	if len(data) == 0 {
-		return &object{values: map[string]any{}}, ""
-	}
-	if contentType := r.Header.Get("Content-Type"); contentType != "" {
-		mediaType, _, err := mime.ParseMediaType(contentType)
-		if err != nil || (mediaType != "application/json" && !strings.HasSuffix(mediaType, "+json")) {
-			return nil, "Expecting to find application/json in Content-Type header." + clientErrorSuffix
-		}
-	}
-	decoded, err := decodeOrdered(data)
-	if err != nil {
-		return nil, "Expecting to find valid JSON in request body." + clientErrorSuffix
-	}
-	body, ok := decoded.(*object)
-	if !ok {
-		return nil, "Expecting to find valid JSON object in request body." + clientErrorSuffix
-	}
-	return body, ""
+	body, _, message := readIdentityJSONObject(w, r)
+	return body, message
 }
 
 func decodeOrdered(data []byte) (any, error) {

@@ -155,8 +155,13 @@ func TestKeystonePasswordChangeWireValidationAndProof(t *testing.T) {
 
 			requireJSON(t, headers)
 			assert.Equal(t, http.StatusBadRequest, status, "%s", body)
-			assert.JSONEq(t, `{"error":{"code":400,"title":"Bad Request",`+
-				`"message":"Expected a user object with original_password and password strings."}}`, string(body))
+			message := "Expected a user object with original_password and password strings."
+			if tc.name == "malformed JSON" {
+				message = identityInvalidJSONMessage
+			}
+			assert.JSONEq(t, federationWireJSON(t, "error", map[string]any{
+				"code": 400, "title": "Bad Request", "message": message,
+			}), string(body))
 			assert.NotContains(t, string(body), candidate)
 			assert.NotContains(t, string(body), password)
 		})
@@ -191,6 +196,14 @@ func TestKeystonePasswordChangeWireValidationAndProof(t *testing.T) {
 	status, headers, body := request(t, instance, http.MethodPost, path+"?ignored=true", payload,
 		map[string]string{"Content-Type": "text/plain", "X-Auth-Token": "invalid-token"})
 
+	assert.Equal(t, http.StatusBadRequest, status, "%s", body)
+	assert.JSONEq(t, federationWireJSON(t, "error", map[string]any{
+		"code": 400, "title": "Bad Request", "message": identityWrongMIMEMessage,
+	}), string(body))
+	_, err = users.Get(t.Context(), identityClient(t, provider, instance.URL), userID).Extract()
+	require.NoError(t, err)
+	status, headers, body = request(t, instance, http.MethodPost, path+"?ignored=true", payload,
+		map[string]string{"Content-Type": "application/json", "X-Auth-Token": "invalid-token"})
 	assert.Equal(t, http.StatusNoContent, status, "%s", body)
 	assert.Empty(t, body)
 	assert.Empty(t, headers.Get("X-Subject-Token"))

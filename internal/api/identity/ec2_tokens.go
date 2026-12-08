@@ -2,8 +2,6 @@ package identity
 
 import (
 	"errors"
-	"io"
-	"mime"
 	"net/http"
 	"strings"
 
@@ -21,7 +19,7 @@ func registerEC2Tokens(router chi.Router, h handler) {
 func (h handler) ec2TokenEndpoint(w http.ResponseWriter, r *http.Request) {
 	// Keystone's global JSON checker runs before resource policy and method
 	// dispatch, while the legacy credential extraction happens after policy.
-	body, message := readEC2ExchangeJSON(w, r)
+	body, message := readJSONObject(w, r)
 	if message != "" {
 		h.writeError(w, r, http.StatusBadRequest, message)
 		return
@@ -57,38 +55,6 @@ func (h handler) ec2TokenEndpoint(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("X-Subject-Token", token.ID)
 	writeJSON(w, r, http.StatusOK, h.describeToken(r, token))
-}
-
-// keystone/server/flask/request_processing/json_body.py at f6ee80e1
-// validates every nonempty request body as an object before EC2 policy.
-func readEC2ExchangeJSON(w http.ResponseWriter, r *http.Request) (*object, string) {
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxJSONBodyBytes))
-	if err != nil {
-		return nil, malformedJSONMessage
-	}
-	if len(data) == 0 {
-		return &object{values: map[string]any{}}, ""
-	}
-	if contentType := r.Header.Get("Content-Type"); contentType != "" {
-		mediaType, _, _ := mime.ParseMediaType(contentType)
-		if mediaType != "application/json" &&
-			!(strings.HasPrefix(mediaType, "application/") && strings.HasSuffix(mediaType, "+json")) {
-			return nil, "Expecting to find application/json in Content-Type header." + clientErrorSuffix
-		}
-	}
-	data, err = decodeIdentityJSONBytes(data)
-	if err != nil {
-		return nil, malformedJSONMessage
-	}
-	value, err := decodeOrdered(data)
-	if err != nil {
-		return nil, malformedJSONMessage
-	}
-	body, ok := value.(*object)
-	if !ok {
-		return nil, malformedJSONMessage
-	}
-	return body, ""
 }
 
 func ec2ExchangeCredentials(body *object) (ec2sign.Object, error) {

@@ -528,14 +528,40 @@ passes the policy. A member receives `403` with the action in the
   `DELETE /identity/v3/users/{user_id}` return `204`. A project with
   children returns `403`.
 
-Request bodies follow Keystone's JSON body checks: a body that is not JSON,
-not an object, or not sent as `application/json` returns `400` with
-Keystone's message, and a schema violation returns `400` with the message
-`Invalid input for field/attribute {field}. Value: {value}. {reason}`.
+## Request bodies
+
+The [Keystone JSON precheck] runs before authentication, policy, target
+lookup, and method or route dispatch for every nonempty Identity request
+body. It accepts an absent or empty Content-Type, `application/json`, and
+`application/*+json`. Other media types return `400` with `Expecting to
+find application/json in Content-Type header.` and the standard client-error
+suffix. Malformed JSON and roots other than objects return `400` with
+`Expecting to find valid JSON in request body.` and that suffix. These
+checks also apply to GET, HEAD, DELETE, OPTIONS, and unknown Identity paths.
+HEAD error responses have no body.
+
+A zero-byte body skips this precheck and reaches the route's normal
+handling. Paths under `/identity/v3/OS-OAUTH2/` also skip it so that
+[OAuth2 token exchange](identity-oauth2.md) can consume form data. Once an
+object passes the precheck, each resource retains its own policy, schema,
+and lookup order. Schema failures use the resource's source-derived
+validation diagnostic.
+
+UTF-8, UTF-16, and UTF-32 byte encodings, including their BOM forms, are
+accepted. SandStack's shared Go decoder replaces lone Unicode surrogates
+with U+FFFD and rejects nonstandard NaN/Infinity literals; Python's decoder
+retains those values. Those inputs remain compatibility limits.
+
+[Keystone JSON precheck]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/request_processing/json_body.py
 
 [Keystone security errors]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/exception.py#L254-L317
 
 ## Verification
+
+The `identity-json-body-validation` conformance scenario and raw HTTP tests
+check the common JSON precheck, including early errors on unknown routes,
+media types, HEAD, and policy ordering. Expectations follow the pinned
+Keystone checker. These checks do not add a reference deployment result.
 
 ### Reference run
 

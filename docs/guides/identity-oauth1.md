@@ -76,7 +76,9 @@ does not reject a proof.
 Request and access endpoints sign the request URL with its base endpoint's
 scheme. The protected Identity endpoint uses its base URL and path without
 the query. Keystone passes its query mapping, rather than the HTTP entity,
-as the OAuthlib body; it contributes only with a form content type. Header
+as the OAuthlib body; it contributes only with a form content type on a
+zero-byte-body request. A nonempty form entity fails the common
+[JSON precheck](identity.md#request-bodies) before OAuth processing. Header
 duplicates use the last value; mixed OAuth parameter sources and duplicate
 query/body OAuth parameters follow the pinned validator's errors.
 

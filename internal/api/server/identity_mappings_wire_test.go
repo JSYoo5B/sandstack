@@ -29,6 +29,12 @@ func TestIdentityMappingsWireReplacementAndSchemaValidation(t *testing.T) {
 	payload := `{"mapping":{"id":"ignored caller ID","extra":"discarded","schema_version":"1.0","rules":` + wireMappingRules + `}}`
 	status, headers, body := request(t, instance, http.MethodPut, identityPath+path, payload,
 		map[string]string{"X-Auth-Token": admin, "Content-Type": "text/plain"})
+	require.Equal(t, http.StatusBadRequest, status, "%s", body)
+	assert.JSONEq(t, federationWireJSON(t, "error", map[string]any{
+		"code": 400, "title": "Bad Request", "message": identityWrongMIMEMessage,
+	}), string(body))
+	status, headers, body = request(t, instance, http.MethodPut, identityPath+path, payload,
+		map[string]string{"X-Auth-Token": admin, "Content-Type": "application/json"})
 	require.Equal(t, http.StatusCreated, status, "%s", body)
 	requireJSON(t, headers)
 	assert.JSONEq(t, expected("1.0", wireMappingRules), string(body))
