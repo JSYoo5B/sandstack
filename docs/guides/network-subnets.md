@@ -246,6 +246,11 @@ when you call `AllPages`. Read `subnets_links` from the raw response and
 follow a `previous` URL with `ServiceClient.Get` to navigate backward.
 See the [Gophercloud subnet options] and [Gophercloud subnet page links].
 
+### Retry subnet selection
+
+Use the [one-shot subnet list failure](subnet-list-fault.md) to exercise
+an explicit retry before selecting a subnet for port allocation.
+
 ### Update subnet metadata
 
 Send `PUT /network/v2.0/subnets/{subnet_id}` with a `subnet` object to
@@ -473,8 +478,8 @@ reference OpenStack deployment.
 [Neutron automatic allocation]: https://github.com/openstack/neutron/blob/master/neutron/ipam/drivers/neutrondb_ipam/driver.py#L143-L187
 [subnet list reference]: https://docs.openstack.org/api-ref/network/v2/#list-subnets
 [Neutron pagination reference]: https://docs.openstack.org/api-ref/network/v2/#pagination
-[Neutron subnet paging]: https://github.com/openstack/neutron/blob/master/neutron/db/db_base_plugin_common.py#L293-L302
-[Neutron object marker lookup]: https://github.com/openstack/neutron/blob/master/neutron/objects/base.py#L121-L132
+[Neutron subnet paging]: https://github.com/openstack/neutron/blob/e11d7c9e3d72d53f8eb92b2a9d4c96f1e6e965c5/neutron/db/db_base_plugin_common.py#L317-L327
+[Neutron object marker lookup]: https://github.com/openstack/neutron/blob/e11d7c9e3d72d53f8eb92b2a9d4c96f1e6e965c5/neutron/objects/base.py#L132-L141
 [Gophercloud subnet page links]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/subnets/results.go#L177-L196
 [subnet update reference]: https://docs.openstack.org/api-ref/network/v2/#update-subnet
 [Neutron filter parser]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/api_common.py#L77-L123

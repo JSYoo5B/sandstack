@@ -161,9 +161,17 @@ func (h handler) listSubnets(w http.ResponseWriter, r *http.Request, projectID s
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
-	page := h.service.ListSubnetsPage(projectID, filter, app.SubnetPageOptions{
+	page, err := h.service.GetSubnetListPage(projectID, filter, app.SubnetPageOptions{
 		PageOptions: options, Order: order,
 	})
+	if err != nil {
+		if errors.Is(err, app.ErrSubnetListUnavailable) {
+			writeError(w, http.StatusServiceUnavailable, "ServiceUnavailable", "The service is unavailable.")
+		} else {
+			writeSubnetError(w, "", err)
+		}
+		return
+	}
 	response := struct {
 		Subnets []subnetBody `json:"subnets"`
 		Links   []pageLink   `json:"subnets_links,omitempty"`

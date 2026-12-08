@@ -35,6 +35,7 @@ Project-scoped list failures have separate controls for each collection:
 | Collection | Control path |
 | --- | --- |
 | [Networks](network-list-fault.md) | `/network/projects/{project_id}/unavailable-list` |
+| [Subnets](subnet-list-fault.md) | `/network/projects/{project_id}/subnets/unavailable-list` |
 | [Ports](port-list-fault.md) | `/network/projects/{project_id}/ports/unavailable-list` |
 | [Images](image-list-fault.md) | `/image/projects/{project_id}/unavailable-list` |
 | [Volumes](volume-list-fault.md) | `/volume/projects/{project_id}/unavailable-list` |
