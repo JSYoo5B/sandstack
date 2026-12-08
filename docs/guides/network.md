@@ -350,6 +350,12 @@ Writes and other read routes, including ports, require project scope.
 Use the [router interface guide](network-routers.md#attach-and-remove-an-ipv4-router-interface)
 to attach by subnet or existing port and inspect the resulting interface.
 
+## Fail the next network list
+
+Use the [network list control](network-list-fault.md) to fail the next valid
+list from one project with `503`, then retry the same Gophercloud query.
+Network resources, sharing, and internal network selection remain unchanged.
+
 ## Inject and clear a network outage
 
 Use a created or listed network ID. This example uses the seeded ID.

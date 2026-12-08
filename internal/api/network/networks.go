@@ -124,9 +124,13 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 		External:     external,
 		Tags:         parseTagFilter(query),
 	}
-	page, err := h.service.ListNetworksPage(projectID, filter, app.NetworkPageOptions{
+	page, err := h.service.GetListPage(projectID, filter, app.NetworkPageOptions{
 		PageOptions: options, Order: order,
 	})
+	if errors.Is(err, app.ErrListUnavailable) {
+		writeError(w, http.StatusServiceUnavailable, "ServiceUnavailable", "The service is unavailable.")
+		return
+	}
 	if errors.Is(err, app.ErrNetworkNotFound) {
 		writeNetworkNotFound(w, options.Marker)
 		return

@@ -118,6 +118,16 @@ func registerComputeControls(router chi.Router, service *appcompute.Service, ser
 
 func registerNetworkControls(router chi.Router, service *appnetwork.Service, projectExists func(string) bool) {
 	registerNetworkQuotaControls(router, service, projectExists)
+	registerFixtureControl(
+		router, "/network/projects/{resourceID}/unavailable-list", "Project not found",
+		func(projectID string, enabled bool) error {
+			if !projectExists(projectID) {
+				return errors.New("project not found")
+			}
+			service.SetUnavailableList(projectID, enabled)
+			return nil
+		},
+	)
 	const networkPath = "/network/networks/{resourceID}"
 	registerFixtureControl(
 		router, "/network/floatingips/{resourceID}/unavailable-detail", "Floating IP not found", service.SetFloatingIPUnavailableDetail,

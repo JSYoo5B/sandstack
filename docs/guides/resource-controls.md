@@ -31,8 +31,10 @@ failure pending. Send `DELETE` before the detail read to cancel the failure.
 The [sandbox reset](reset.md) also clears these toggles.
 
 Project-scoped list failures use separate
+[network controls](network-list-fault.md) at
+`/network/projects/{project_id}/unavailable-list`,
 [image controls](image-list-fault.md) at
-`/image/projects/{project_id}/unavailable-list` and
+`/image/projects/{project_id}/unavailable-list`, and
 [volume controls](volume-list-fault.md) at
 `/volume/projects/{project_id}/unavailable-list`.
 Their scope is the requesting project's list rather than an individual resource.

@@ -19,7 +19,8 @@ server builds and [server snapshots](compute-snapshots.md), and clears volume at
 [server action history](compute-actions.md) except the fixture `create`
 record, replaced [console output](compute-console.md), service faults,
 stale detail snapshots, [Networking quota overrides](network-quotas.md#exercise-network-quota-exhaustion),
-and the [request journal](requests.md).
+pending [network list failures](network-list-fault.md), and the
+[request journal](requests.md).
 
 ```sh
 curl --fail -X POST -H "X-SandStack-Admin-Token: ${SANDSTACK_ADMIN_TOKEN}" \

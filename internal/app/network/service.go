@@ -37,6 +37,7 @@ type Service struct {
 	rbacPolicies                 map[string]domain.RBACPolicy
 	fipDetailUnavailable         map[string]struct{}
 	detailUnavailable            map[string]bool
+	unavailableLists             map[string]struct{}
 	staleDetails                 map[string]domain.Network
 	newID                        func() string
 	now                          func() time.Time
@@ -125,6 +126,7 @@ func (s *Service) restoreFixtures() {
 	s.rbacPolicies = make(map[string]domain.RBACPolicy)
 	s.fipDetailUnavailable = make(map[string]struct{})
 	s.detailUnavailable = make(map[string]bool)
+	s.unavailableLists = make(map[string]struct{})
 	s.staleDetails = make(map[string]domain.Network)
 	s.resetSecurityGroups()
 }
@@ -151,15 +153,11 @@ func (s *Service) ListNetworksPage(
 	projectID string, filter ListFilter, options NetworkPageOptions,
 ) (Page[domain.Network], error) {
 	networks := []domain.Network{}
-	var marker *domain.Network
 	s.mu.RLock()
-	if options.Limit > 0 && options.Marker != "" {
-		network, exists := s.networks[options.Marker]
-		if !exists || !s.visibleNetwork(network, projectID) {
-			s.mu.RUnlock()
-			return Page[domain.Network]{}, ErrNetworkNotFound
-		}
-		marker = &network
+	marker, err := s.networkListMarkerLocked(projectID, options.PageOptions)
+	if err != nil {
+		s.mu.RUnlock()
+		return Page[domain.Network]{}, err
 	}
 	for _, network := range s.networks {
 		if !s.visibleNetwork(network, projectID) ||
