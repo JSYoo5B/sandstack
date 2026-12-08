@@ -130,17 +130,19 @@ func TestAuthReceiptChallengeRetainsFullIntersectingRulesAndDetachedProofs(t *te
 	assert.Error(t, f.check("password"))
 }
 
+// Default SecurityError rendering ignores custom Unauthorized explanations.
+// ReceiptNotFound retains its own message format for invalid and mismatched IDs.
 func TestAuthReceiptLookupExpiryPrecedenceAndIndependentLifecycle(t *testing.T) {
 	f := newMFAFixture(t)
 	challenge, err := f.service.IssueAuthReceipt(AdminUserID, []string{"password"})
 	require.NoError(t, err)
 	id := challenge.Receipt.ID
 	_, err = f.validate("", AdminUserID)
-	assert.EqualError(t, err, "No receipt in the request")
+	assert.EqualError(t, err, "Could not find auth receipt: .")
 	_, err = f.validate("missing", AdminUserID)
 	assert.EqualError(t, err, "Could not find auth receipt: missing.")
 	_, err = f.validate(id, "other")
-	assert.EqualError(t, err, "AuthContext user_id: other does not match user_id for supplied auth receipt: "+AdminUserID)
+	assert.EqualError(t, err, "Could not find auth receipt: "+id+".")
 
 	require.True(t, f.resources.DeleteUser(AdminUserID))
 	f.service.store.RemoveUser(AdminUserID)

@@ -50,8 +50,12 @@ func TestIdentityOAuth1SignedRequestsAndAccessTokenWire(t *testing.T) {
 	}
 	tampered := signed(bootstrapProjectID)
 	tampered["Authorization"] = strings.Replace(tampered["Authorization"], `oauth_signature="`, `oauth_signature="tampered`, 1)
-	status, _, body := request(t, instance, http.MethodPost, identityPath+requestPath, "", tampered)
+	status, failedHeaders, body := request(t, instance, http.MethodPost, identityPath+requestPath, "", tampered)
 	require.Equal(t, http.StatusUnauthorized, status, "%s", body)
+	// Unauthorized's supplied signature diagnostic is suppressed by the
+	// pinned SecurityError formatter at its default insecure_debug=False.
+	assert.JSONEq(t, `{"error":{"code":401,"title":"Unauthorized","message":"The request you have made requires authentication."}}`, string(body))
+	assert.Equal(t, `Keystone uri="`+instance.URL+identityPath+`"`, failedHeaders.Get("WWW-Authenticate"))
 	headers := signed(bootstrapProjectID)
 	headers["X-Auth-Token"] = "invalid-unrelated-identity-token"
 	status, responseHeaders, body := request(t, instance, http.MethodPost, identityPath+requestPath, "", headers)
@@ -73,6 +77,7 @@ func TestIdentityOAuth1SignedRequestsAndAccessTokenWire(t *testing.T) {
 	require.Equal(t, http.StatusBadRequest, status, "%s", body)
 	status, body = keystoneRequest(t, instance, authorizer, http.MethodPut, authorizePath, `{"roles":[{"id":"missing-role"}]}`)
 	require.Equal(t, http.StatusUnauthorized, status, "%s", body)
+	assert.JSONEq(t, `{"error":{"code":401,"title":"Unauthorized","message":"The request you have made requires authentication."}}`, string(body))
 	status, body = keystoneRequest(t, instance, authorizer, http.MethodPut, authorizePath,
 		fmt.Sprintf(`{"roles":[{"id":%q}]}`, adminRoleID+"\n"))
 	require.Equal(t, http.StatusUnauthorized, status, "%s", body)
@@ -88,6 +93,12 @@ func TestIdentityOAuth1SignedRequestsAndAccessTokenWire(t *testing.T) {
 		OAuthSignatureMethod: oauth1.HMACSHA1, OAuthVerifier: wrongVerifier}
 	_, err = oauth1.CreateAccessToken(t.Context(), client, badExchange).Extract()
 	require.True(t, gophercloud.ResponseCodeIs(err, http.StatusUnauthorized), "%v", err)
+	badExchangeHeaders, err := badExchange.ToOAuth1CreateAccessTokenHeaders(http.MethodPost,
+		instance.URL+identityPath+"/OS-OAUTH1/access_token")
+	require.NoError(t, err)
+	status, _, body = request(t, instance, http.MethodPost, identityPath+"/OS-OAUTH1/access_token", "", badExchangeHeaders)
+	require.Equal(t, http.StatusUnauthorized, status, "%s", body)
+	assert.JSONEq(t, `{"error":{"code":401,"title":"Unauthorized","message":"The request you have made requires authentication."}}`, string(body))
 	access := exchangeOAuth1Token(t, client, consumer, requested, authorized.OAuthVerifier, oauth1.HMACSHA1)
 	badExchange.OAuthVerifier = authorized.OAuthVerifier
 	_, err = oauth1.CreateAccessToken(t.Context(), client, badExchange).Extract()
@@ -137,6 +148,9 @@ func TestIdentityOAuth1SignedRequestsAndAccessTokenWire(t *testing.T) {
 	} {
 		status, body := keystoneRequest(t, instance, authorizer, test.method, wrongUserPath+test.suffix, "")
 		assert.Equal(t, test.status, status, "%s", body)
+		if test.status == http.StatusUnauthorized {
+			assert.JSONEq(t, `{"error":{"code":401,"title":"Unauthorized","message":"The request you have made requires authentication."}}`, string(body))
+		}
 	}
 	auth := oauth1.Create(t.Context(), client, oauth1.AuthOptions{OAuthConsumerKey: consumer.ID, OAuthConsumerSecret: consumer.Secret,
 		OAuthToken: access.OAuthToken, OAuthTokenSecret: access.OAuthTokenSecret, OAuthSignatureMethod: oauth1.HMACSHA1})
@@ -153,12 +167,15 @@ func TestIdentityOAuth1SignedRequestsAndAccessTokenWire(t *testing.T) {
 	for _, path := range []string{accessPath, "/users/" + bootstrapAdminUserID + "/OS-OAUTH1/access_tokens"} {
 		status, body := keystoneRequest(t, instance, identityToken.ID, http.MethodGet, path, "")
 		assert.Equal(t, http.StatusForbidden, status, "%s", body)
+		assert.JSONEq(t, `{"error":{"code":403,"title":"Forbidden","message":"You are not authorized to perform the requested action."}}`, string(body))
 	}
 	status, body = keystoneRequest(t, instance, identityToken.ID, http.MethodDelete, accessPath, "")
 	assert.Equal(t, http.StatusForbidden, status, "%s", body)
+	assert.JSONEq(t, `{"error":{"code":403,"title":"Forbidden","message":"You are not authorized to perform the requested action."}}`, string(body))
 	status, body = keystoneRequest(t, instance, identityToken.ID, http.MethodPut,
 		"/OS-OAUTH1/authorize/missing", `{"roles":[{"id":"`+adminRoleID+`"}]}`)
 	assert.Equal(t, http.StatusForbidden, status, "%s", body)
+	assert.JSONEq(t, `{"error":{"code":403,"title":"Forbidden","message":"You are not authorized to perform the requested action."}}`, string(body))
 	for _, path := range []string{accessPath + "/roles", accessPath + "/roles/" + adminRoleID} {
 		status, body = keystoneRequest(t, instance, identityToken.ID, http.MethodGet, path, "")
 		assert.Equal(t, http.StatusOK, status, "%s", body)

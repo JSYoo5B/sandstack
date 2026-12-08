@@ -27,6 +27,8 @@ inactive, authentication is allowed. TOTP is not loaded in this profile:
 `["password","totp"]` therefore reduces to password. Retaining the native
 loaded set does not enable the external proof protocols excluded by the
 [Identity scope](../decisions/0013-keystone-data-service.md#out-of-scope).
+`ec2credential` is a non-functional marker and always refuses common-token
+authentication; it is not an additional MFA proof.
 
 ## Complete authentication in one request
 
@@ -95,6 +97,12 @@ receipt. A nonempty invalid, expired or wrong-user receipt is rejected even
 when MFA is disabled or already satisfied, using the ordinary Keystone `401`
 envelope and challenge.
 
+Default secure-mode errors hide custom `Unauthorized` reasons, including
+fresh-proof identity conflicts and an empty successful-method set, behind
+the ordinary authentication message. A wrong-user receipt uses the declared
+receipt-not-found message, including its opaque receipt ID. The receipt
+challenge itself is a separate error class and retains its declared body.
+
 ## Credential context and other issuance paths
 
 A receipt containing `application_credential` cannot restore its ID. Without
@@ -115,9 +123,10 @@ credential-role intersection is not added.
 
 [OAuth2 client credentials](identity-oauth2.md) accepts the receipt header in
 the same shared authentication pipeline. Insufficient methods there return
-flat `invalid_client` rather than issuing a new receipt. Direct EC2/S3 proof
-issuance and the SandStack administrator-token control retain their separate
-issuance paths.
+flat `invalid_client` rather than issuing a new receipt. Native direct EC2/S3
+proof issuance uses a separate pipeline; SandStack's [EC2 credential support](identity-ec2-credentials.md)
+currently provides management without those exchange routes. The SandStack
+administrator-token control retains its separate issuance path.
 
 ## State and lifecycle
 

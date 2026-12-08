@@ -38,6 +38,58 @@ func TestAuthenticationMethodsPrepareAllProofsAndIssueOnce(t *testing.T) {
 	assert.Equal(t, proof.AuditID, issued.AuditChainID)
 }
 
+func TestAuthenticationEC2MarkerFailsBeforeReceiptAndMFAWithoutIssuance(t *testing.T) {
+	f := newAuthenticationFixture(t)
+	f.enableRules(t, "password", "token")
+	for _, methods := range [][]string{
+		{"ec2credential"}, {"password", "ec2credential"}, {"ec2credential", "password"},
+	} {
+		t.Run(fmt.Sprint(methods), func(t *testing.T) {
+			before := *f.generated
+
+			_, err := f.service.AuthenticateMethods(app.AuthenticationRequest{
+				Methods: methods, Password: &f.credentials, ReceiptID: "invalid-receipt",
+			})
+
+			assert.EqualError(t, err, app.ErrInvalidCredentials.Error())
+			assert.Equal(t, before, *f.generated, "marker failure allocates neither a token nor a receipt")
+		})
+	}
+}
+
+func (s *oauth1Suite) TestEC2MarkerRunsAtItsSelectedMethodPosition() {
+	consumer := s.consumer()
+	access := s.access(consumer, []app.OAuth1Role{{ID: app.ReaderRoleID}})
+	password := domain.Credentials{User: domain.Selector{ID: app.AdminUserID}, Password: bootstrapAdminPassword}
+	for _, test := range []struct {
+		name     string
+		methods  []string
+		password string
+		verified int
+	}{
+		{"marker first", []string{"ec2credential", "password", "oauth1"}, bootstrapAdminPassword, 0},
+		{"marker last", []string{"password", "oauth1", "ec2credential"}, bootstrapAdminPassword, 1},
+		{"failed password first", []string{"password", "oauth1", "ec2credential"}, "wrong-password", 0},
+	} {
+		s.Run(test.name, func() {
+			proof := s.proof(consumer, access.ID, access.Secret, "")
+			verify, called := proof.Verify, 0
+			proof.Verify = func(clientSecret, tokenSecret string, now time.Time) error {
+				called++
+				return verify(clientSecret, tokenSecret, now)
+			}
+			password.Password = test.password
+
+			_, err := s.service.AuthenticateMethods(app.AuthenticationRequest{
+				Methods: test.methods, Password: &password, OAuth1: &proof,
+			})
+
+			s.EqualError(err, app.ErrInvalidCredentials.Error())
+			s.Equal(test.verified, called)
+		})
+	}
+}
+
 func TestAuthenticationReceiptAddsMethodsWithoutLosingCredentialRestrictions(t *testing.T) {
 	f := newAuthenticationFixture(t)
 	passwordToken, err := f.service.Authenticate(f.credentials)
@@ -102,8 +154,7 @@ func TestAuthenticationRejectsConflictingUsersBeforeReceiptOrIssuance(t *testing
 		Methods: []string{"password", "token"}, Password: &f.credentials, Token: &tokenProof, ReceiptID: "invalid-receipt",
 	})
 
-	assert.EqualError(t, err, fmt.Sprintf(
-		"Unable to reconcile identity attribute user_id as it has conflicting values %s and %s", other.ID, f.fixture.User.ID))
+	assert.EqualError(t, err, app.ErrInvalidCredentials.Error(), "the default profile masks custom Unauthorized details")
 	assert.Equal(t, before, *f.generated)
 }
 
@@ -122,7 +173,7 @@ func TestAuthenticationReceiptRequiresFreshProofAndCredentialContext(t *testing.
 	require.NoError(t, err)
 
 	_, err = f.service.AuthenticateMethods(app.AuthenticationRequest{Methods: []string{}, ReceiptID: challenge.Receipt.ID})
-	assert.EqualError(t, err, "User not found by auth plugin; authentication failed")
+	assert.EqualError(t, err, app.ErrInvalidCredentials.Error())
 	_, err = f.service.AuthenticateMethods(app.AuthenticationRequest{
 		Methods: []string{"password"}, Password: &f.credentials, ReceiptID: challenge.Receipt.ID,
 	})

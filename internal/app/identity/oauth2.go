@@ -2,7 +2,6 @@ package identity
 
 import (
 	"errors"
-	"fmt"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
@@ -35,7 +34,7 @@ func (s *Service) AuthenticateOAuth2WithReceipt(clientID, secret, receiptID stri
 }
 
 // OAuth2 preserves the shared authentication path, but its response descriptions
-// distinguish proof failure from disabled owner and project/role context.
+// retain default secure-mode Unauthorized text and missing-project classification.
 func (s *Service) oauth2AuthenticationError(clientID string, err error) error {
 	var authentication AuthenticationError
 	if errors.As(err, &authentication) {
@@ -54,7 +53,7 @@ func (s *Service) oauth2AuthenticationError(clientID string, err error) error {
 		return AuthenticationError{Message: "The request you have made requires authentication."}
 	}
 	if errors.Is(err, ErrInvalidCredentials) {
-		return AuthenticationError{Message: "Invalid application credential ID or secret"}
+		return AuthenticationError{Message: "The request you have made requires authentication."}
 	}
 	if errors.Is(err, ErrNoProjectAccess) {
 		project, found := s.resources.GetProject(credential.ProjectID)
@@ -65,9 +64,7 @@ func (s *Service) oauth2AuthenticationError(clientID string, err error) error {
 		if !found || !projectDomain.Enabled {
 			return NotFoundError{Kind: "domain", ID: project.DomainID}
 		}
-		return AuthenticationError{Message: fmt.Sprintf(
-			"User %s has no access to project %s", credential.UserID, credential.ProjectID,
-		)}
+		return AuthenticationError{Message: "The request you have made requires authentication."}
 	}
 	return err
 }

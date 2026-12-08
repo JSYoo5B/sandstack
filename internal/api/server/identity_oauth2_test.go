@@ -192,9 +192,9 @@ func TestIdentityOAuth2FormBasicPrecedenceAndFlatErrors(t *testing.T) {
 		{name: "credentials missing", body: grantOnly, status: 401, title: "invalid_client", description: "Client authentication failed."},
 		{name: "no-colon Basic overrides form", body: good, authorization: basic(credential.ID), status: 401, title: "invalid_client", description: "Client authentication failed."},
 		{name: "empty Basic overrides form", body: good, authorization: basic(":"), status: 401, title: "invalid_client", description: "Client authentication failed."},
-		{name: "wrong Basic overrides form", body: good, authorization: basic(credential.ID + ":wrong"), status: 401, title: "invalid_client", description: "Invalid application credential ID or secret"},
-		{name: "Basic is not URL decoded", body: good, authorization: basic(credential.ID + ":" + url.QueryEscape(credential.Secret)), status: 401, title: "invalid_client", description: "Invalid application credential ID or secret"},
-		{name: "first secret wins", body: url.Values{"grant_type": {"client_credentials"}, "client_id": {credential.ID}, "client_secret": {"wrong", credential.Secret}}.Encode(), status: 401, title: "invalid_client", description: "Invalid application credential ID or secret"},
+		{name: "wrong Basic overrides form", body: good, authorization: basic(credential.ID + ":wrong"), status: 401, title: "invalid_client", description: "The request you have made requires authentication."},
+		{name: "Basic is not URL decoded", body: good, authorization: basic(credential.ID + ":" + url.QueryEscape(credential.Secret)), status: 401, title: "invalid_client", description: "The request you have made requires authentication."},
+		{name: "first secret wins", body: url.Values{"grant_type": {"client_credentials"}, "client_id": {credential.ID}, "client_secret": {"wrong", credential.Secret}}.Encode(), status: 401, title: "invalid_client", description: "The request you have made requires authentication."},
 		{name: "unknown credential", body: url.Values{"grant_type": {"client_credentials"}, "client_id": {"unknown"}, "client_secret": {"nonempty"}}.Encode(), status: 404, title: "other_error", description: "An unknown error occurred and failed to get an OAuth2.0 access token."},
 	} {
 		t.Run(test.name, func(t *testing.T) {

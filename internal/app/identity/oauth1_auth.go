@@ -30,10 +30,10 @@ func (s *Service) prepareOAuth1Authentication(proof OAuth1Proof) (authentication
 	}
 	now := s.oauth1Now()
 	if now.After(access.ExpiresAt) {
-		return authenticationProof{}, AuthenticationError{Message: "Access token is expired"}
+		return authenticationProof{}, AuthenticationError{Message: oauth1UnauthorizedMessage}
 	}
 	consumer, consumerFound := s.resources.GetConsumer(proof.ConsumerID)
-	verification := verifyOAuth1(proof, consumer.Secret, access.Secret, now, "Could not validate the access token")
+	verification := verifyOAuth1(proof, consumer.Secret, access.Secret, now)
 	if errors.Is(verification, ErrOAuth1MalformedProof) {
 		return authenticationProof{}, verification
 	}

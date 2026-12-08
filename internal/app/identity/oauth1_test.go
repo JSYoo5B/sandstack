@@ -64,6 +64,41 @@ func (s *oauth1Suite) proof(consumer domain.Consumer, tokenID, tokenSecret, veri
 	}
 }
 
+// Keystone SecurityError._build_message suppresses supplied Unauthorized
+// diagnostics with its default insecure_debug=False configuration.
+func (s *oauth1Suite) TestProofErrorsUseSecureDefaultRendering() {
+	consumer := s.consumer()
+	for _, verifier := range []func(string, string, time.Time) error{
+		nil,
+		func(string, string, time.Time) error {
+			return app.AuthenticationError{Message: "private verifier diagnostic"}
+		},
+	} {
+		proof := app.OAuth1Proof{ConsumerID: consumer.ID, Verify: verifier}
+
+		_, err := s.service.CreateOAuth1RequestToken(app.AdminProjectID, proof)
+
+		s.EqualError(err, "The request you have made requires authentication.")
+		var authentication app.AuthenticationError
+		s.ErrorAs(err, &authentication)
+	}
+	access := s.access(consumer, []app.OAuth1Role{{ID: app.AdminRoleID}})
+	proof := app.OAuth1Proof{ConsumerID: consumer.ID, TokenID: access.ID,
+		Verify: func(string, string, time.Time) error {
+			return errors.Join(app.ErrOAuth1MalformedProof,
+				app.AuthenticationError{Message: "private protected-resource diagnostic"})
+		},
+	}
+
+	_, err := s.service.AuthenticateOAuth1(proof, domain.Scope{})
+
+	s.ErrorIs(err, app.ErrOAuth1MalformedProof)
+	var authentication app.AuthenticationError
+	s.Require().ErrorAs(err, &authentication)
+	s.Equal("The request you have made requires authentication.", authentication.Message)
+	s.NotContains(err.Error(), "private protected-resource diagnostic")
+}
+
 func (s *oauth1Suite) request(consumer domain.Consumer) domain.OAuth1RequestToken {
 	request, err := s.service.CreateOAuth1RequestToken(app.AdminProjectID, s.proof(consumer, "", "", ""))
 	s.Require().NoError(err)
@@ -130,7 +165,7 @@ func (s *oauth1Suite) TestLifecycleRedactionRoleViewsAndBackingTokenInvalidation
 	s.ErrorIs(err, app.ErrForbidden)
 	s.Contains(err.Error(), "Using OAuth-scoped token to create another token")
 	_, err = s.service.GetOAuth1AccessToken(issued.ID, app.AdminUserID, access.ID)
-	s.EqualError(err, "Cannot manage OAuth access tokens with a token issued via delegation.")
+	s.EqualError(err, "You are not authorized to perform the requested action.")
 	// Unlike CRUD, role subresources have no explicit delegated-token guard.
 	_, err = s.service.ListOAuth1AccessTokenRoles(issued.ID, app.AdminUserID, access.ID)
 	s.Require().NoError(err)
@@ -167,7 +202,7 @@ func (s *oauth1Suite) TestAuthorizedRolesIntersectCurrentAssignmentsAndExpandImp
 	s.Require().NoError(s.service.RevokeGrant(s.admin, grant))
 	s.ErrorIs(s.service.Validate(token.ID), app.ErrInvalidToken)
 	_, err = s.service.AuthenticateOAuth1(s.proof(consumer, access.ID, access.Secret, ""), domain.Scope{})
-	s.EqualError(err, "User "+app.AdminUserID+" has no access to project "+app.AdminProjectID)
+	s.EqualError(err, app.ErrInvalidCredentials.Error())
 }
 
 func (s *oauth1Suite) TestExpirationEqualityAndExistingIdentityTokenLifetime() {
@@ -187,7 +222,7 @@ func (s *oauth1Suite) TestExpirationEqualityAndExistingIdentityTokenLifetime() {
 	s.True(issued.ExpiresAt.After(access.ExpiresAt))
 	s.now = s.now.Add(time.Microsecond)
 	_, err = s.service.AuthenticateOAuth1(s.proof(consumer, access.ID, access.Secret, ""), domain.Scope{})
-	s.EqualError(err, "Access token is expired")
+	s.EqualError(err, "The request you have made requires authentication.")
 	s.Require().NoError(s.service.Validate(issued.ID))
 	s.refreshAdmin()
 	s.Require().NoError(s.service.DeleteConsumer(s.admin, consumer.ID))
@@ -203,20 +238,21 @@ func (s *oauth1Suite) TestProofValidationAndOwnerFailurePrecedence() {
 	proof.Verify = func(string, string, time.Time) error { return protocol }
 	_, err := s.service.CreateOAuth1AccessToken(proof)
 	s.ErrorIs(err, app.ErrValidation)
+	s.EqualError(err, protocol.Error(), "ValidationError retains its own detailed formatter")
 	proof.Verify = func(string, string, time.Time) error { return app.AuthenticationError{Message: "Invalid signature"} }
 	_, err = s.service.CreateOAuth1AccessToken(proof)
-	s.EqualError(err, "Provided consumer does not exist.")
+	s.EqualError(err, "The request you have made requires authentication.")
 	proof.ConsumerID = consumer.ID
 	_, err = s.service.CreateOAuth1AccessToken(proof)
-	s.EqualError(err, "Provided verifier does not match stored verifier")
+	s.EqualError(err, "The request you have made requires authentication.")
 	access := s.access(consumer, []app.OAuth1Role{{ID: app.AdminRoleID}})
 	_, err = s.service.GetOAuth1AccessToken(s.admin, "other", access.ID)
 	s.EqualError(err, "Could not find: %(target)s.")
 	_, err = s.service.ListOAuth1AccessTokenRoles(s.admin, "other", access.ID)
 	s.EqualError(err, "Could not find: %(target)s.")
 	_, err = s.service.GetOAuth1AccessTokenRole(s.admin, "other", access.ID, app.AdminRoleID)
-	s.EqualError(err, "User IDs do not match")
-	s.EqualError(s.service.DeleteOAuth1AccessToken(s.admin, "other", access.ID), "User IDs do not match")
+	s.EqualError(err, "The request you have made requires authentication.")
+	s.EqualError(s.service.DeleteOAuth1AccessToken(s.admin, "other", access.ID), "The request you have made requires authentication.")
 	malformed := errors.Join(app.ErrOAuth1MalformedProof, app.AuthenticationError{
 		Message: "Could not validate the access token",
 	})

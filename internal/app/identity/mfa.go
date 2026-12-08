@@ -110,15 +110,14 @@ func (s *Service) IssueAuthReceipt(userID string, methods []string) (AuthReceipt
 // user/token revocation and enabled flags are intentionally not consulted.
 func (s *Service) validateAuthReceipt(id, userID string) (domain.AuthReceiptRecord, error) {
 	if id == "" {
-		return domain.AuthReceiptRecord{}, AuthenticationError{Message: "No receipt in the request"}
+		return domain.AuthReceiptRecord{}, AuthenticationError{Message: "Could not find auth receipt: ."}
 	}
 	record, found := s.resources.GetAuthReceipt(id)
 	if !found || !s.now().Before(record.ExpiresAt) {
 		return domain.AuthReceiptRecord{}, AuthenticationError{Message: "Could not find auth receipt: " + id + "."}
 	}
 	if record.UserID != userID {
-		return domain.AuthReceiptRecord{}, AuthenticationError{Message: "AuthContext user_id: " + userID +
-			" does not match user_id for supplied auth receipt: " + record.UserID}
+		return domain.AuthReceiptRecord{}, AuthenticationError{Message: "Could not find auth receipt: " + id + "."}
 	}
 	return record.Clone(), nil
 }

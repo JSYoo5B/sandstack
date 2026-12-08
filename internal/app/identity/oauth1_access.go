@@ -6,8 +6,6 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
 
-const oauth1DelegatedManagement = "Cannot manage OAuth access tokens with a token issued via delegation."
-
 func (s *Service) ListOAuth1AccessTokens(token, userID string) ([]domain.OAuth1AccessToken, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -48,7 +46,7 @@ func (s *Service) DeleteOAuth1AccessToken(token, userID, id string) error {
 		return oauth1AccessMissing()
 	}
 	if access.UserID != userID {
-		return AuthenticationError{Message: "User IDs do not match"}
+		return AuthenticationError{Message: oauth1UnauthorizedMessage}
 	}
 	if !s.resources.DeleteOAuth1AccessToken(id) {
 		return oauth1AccessMissing()
@@ -91,7 +89,7 @@ func (s *Service) GetOAuth1AccessTokenRole(token, userID, id, roleID string) (do
 		return domain.RoleRecord{}, oauth1AccessMissing()
 	}
 	if access.UserID != userID {
-		return domain.RoleRecord{}, AuthenticationError{Message: "User IDs do not match"}
+		return domain.RoleRecord{}, AuthenticationError{Message: oauth1UnauthorizedMessage}
 	}
 	if slices.Contains(access.RoleIDs, roleID) {
 		if role, found := s.resources.GetRole(roleID); found {
@@ -112,7 +110,7 @@ func (s *Service) authorizeOAuth1Access(token, userID, action string, blockDeleg
 		return err
 	}
 	if blockDelegated && current.delegated() {
-		return RefusedError{Message: oauth1DelegatedManagement}
+		return RefusedError{Message: oauth1ForbiddenMessage}
 	}
 	return nil
 }

@@ -12,6 +12,9 @@ import (
 const (
 	OAuth1RequestTokenDuration = 8 * time.Hour
 	OAuth1AccessTokenDuration  = 24 * time.Hour
+
+	oauth1UnauthorizedMessage = "The request you have made requires authentication."
+	oauth1ForbiddenMessage    = "You are not authorized to perform the requested action."
 )
 
 var ErrOAuth1MalformedProof = errors.New("OAuth1 proof has invalid protocol parameters")
@@ -42,7 +45,7 @@ func (s *Service) CreateOAuth1RequestToken(projectID string, proof OAuth1Proof) 
 		return domain.OAuth1RequestToken{}, consumerMissing()
 	}
 	now := s.oauth1Now()
-	if err := verifyOAuth1(proof, consumer.Secret, "", now, "Invalid signature"); err != nil {
+	if err := verifyOAuth1(proof, consumer.Secret, "", now); err != nil {
 		return domain.OAuth1RequestToken{}, err
 	}
 	id, err := s.newUUID4Hex()
@@ -81,14 +84,14 @@ func (s *Service) AuthorizeOAuth1RequestToken(
 		}
 	}
 	if current.delegated() {
-		return "", RefusedError{Message: "Cannot authorize a request token with a token issued via delegation."}
+		return "", RefusedError{Message: oauth1ForbiddenMessage}
 	}
 	request, found := s.resources.GetOAuth1RequestToken(id)
 	if !found {
 		return "", oauth1RequestMissing()
 	}
 	if s.oauth1Now().After(request.ExpiresAt) {
-		return "", AuthenticationError{Message: "Request token is expired"}
+		return "", AuthenticationError{Message: oauth1UnauthorizedMessage}
 	}
 	roleIDs, err := s.oauth1RoleIDs(roles)
 	if err != nil {
@@ -97,7 +100,7 @@ func (s *Service) AuthorizeOAuth1RequestToken(
 	granted := s.resources.AssignmentGraph().ProjectRoleIDs(current.user.ID, request.ProjectID)
 	for _, roleID := range roleIDs {
 		if !slices.Contains(granted, roleID) {
-			return "", AuthenticationError{Message: "authorizing user does not have role required"}
+			return "", AuthenticationError{Message: oauth1UnauthorizedMessage}
 		}
 	}
 	verifier, err := s.newOAuth1Verifier()
@@ -120,30 +123,30 @@ func (s *Service) CreateOAuth1AccessToken(proof OAuth1Proof) (domain.OAuth1Acces
 	}
 	now := s.oauth1Now()
 	if now.After(request.ExpiresAt) {
-		return domain.OAuth1AccessToken{}, AuthenticationError{Message: "Request token is expired"}
+		return domain.OAuth1AccessToken{}, AuthenticationError{Message: oauth1UnauthorizedMessage}
 	}
 	consumer, consumerFound := s.resources.GetConsumer(proof.ConsumerID)
-	verification := verifyOAuth1(proof, consumer.Secret, request.Secret, now, "Invalid signature")
+	verification := verifyOAuth1(proof, consumer.Secret, request.Secret, now)
 	// Protocol errors are serialized before validator client/token binding errors.
 	if errors.Is(verification, ErrValidation) {
 		return domain.OAuth1AccessToken{}, verification
 	}
 	if !consumerFound {
-		return domain.OAuth1AccessToken{}, AuthenticationError{Message: "Provided consumer does not exist."}
+		return domain.OAuth1AccessToken{}, AuthenticationError{Message: oauth1UnauthorizedMessage}
 	}
 	if request.ConsumerID != proof.ConsumerID {
 		return domain.OAuth1AccessToken{}, AuthenticationError{
-			Message: "Provided consumer key does not match stored consumer key.",
+			Message: oauth1UnauthorizedMessage,
 		}
 	}
 	if request.Verifier != proof.Verifier {
-		return domain.OAuth1AccessToken{}, AuthenticationError{Message: "Provided verifier does not match stored verifier"}
+		return domain.OAuth1AccessToken{}, AuthenticationError{Message: oauth1UnauthorizedMessage}
 	}
 	if verification != nil {
 		return domain.OAuth1AccessToken{}, verification
 	}
 	if request.UserID == "" {
-		return domain.OAuth1AccessToken{}, AuthenticationError{Message: "Request Token does not have an authorizing user id."}
+		return domain.OAuth1AccessToken{}, AuthenticationError{Message: oauth1UnauthorizedMessage}
 	}
 	id, err := s.newUUID4Hex()
 	if err != nil {
@@ -196,11 +199,25 @@ func (s *Service) oauth1RoleIDs(selectors []OAuth1Role) ([]string, error) {
 
 func (s *Service) oauth1Now() time.Time { return s.now().UTC().Truncate(time.Microsecond) }
 
-func verifyOAuth1(proof OAuth1Proof, clientSecret, tokenSecret string, now time.Time, message string) error {
+func verifyOAuth1(proof OAuth1Proof, clientSecret, tokenSecret string, now time.Time) error {
 	if proof.Verify == nil {
-		return AuthenticationError{Message: message}
+		return AuthenticationError{Message: oauth1UnauthorizedMessage}
 	}
-	return proof.Verify(clientSecret, tokenSecret, now)
+	err := proof.Verify(clientSecret, tokenSecret, now)
+	// Source ValidationError is not a SecurityError, so preserve its detailed
+	// protocol message and its precedence over consumer/token binding checks.
+	if errors.Is(err, ErrValidation) {
+		return err
+	}
+	var authentication AuthenticationError
+	if errors.As(err, &authentication) {
+		masked := AuthenticationError{Message: oauth1UnauthorizedMessage}
+		if errors.Is(err, ErrOAuth1MalformedProof) {
+			return errors.Join(ErrOAuth1MalformedProof, masked)
+		}
+		return masked
+	}
+	return err
 }
 
 func oauth1RequestMissing() error { return MissingError{Message: "Request token not found"} }

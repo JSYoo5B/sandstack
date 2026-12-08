@@ -83,7 +83,7 @@ Errors use a flat OAuth2 body, independently of the usual Keystone envelope:
 | Missing `grant_type` | `400 invalid_request` |
 | Empty or unsupported grant value | `400 unsupported_grant_type` |
 | Empty/missing client ID or secret | `401 invalid_client`, `Client authentication failed.` |
-| Wrong or expired secret for a stored credential | `401 invalid_client`, `Invalid application credential ID or secret` |
+| Wrong secret or expired stored credential | `401 invalid_client` with the ordinary authentication message |
 | Disabled stored owner or owner domain | `401 invalid_client` with the ordinary authentication message |
 | Unknown credential ID | `404 other_error` with a generic access-token failure description |
 | Unavailable project after a valid proof | `404 other_error` with the generic failure description |
@@ -93,6 +93,11 @@ availability is checked after valid proof. `401` carries Keystone's
 `WWW-Authenticate` challenge. GET, HEAD, PUT, PATCH and DELETE return a flat
 `405 other_error`; HEAD has no body. OPTIONS returns `200` with an empty body
 and an Allow header.
+
+The baseline uses [the default debug setting]: custom reasons passed to native
+`Unauthorized` are hidden behind `The request you have made requires authentication.`
+The OAuth2-specific error formatters retain their declared messages. See
+[secure error formatting].
 
 ## Contract sources
 
@@ -112,3 +117,5 @@ not establish a reference-cloud result.
 [application-credential proof]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/auth/plugins/application_credential.py
 [Basic authorization]: https://github.com/pallets/werkzeug/blob/6604c3b8784ecc7cf5ac0b7412d916989b4c7d45/src/werkzeug/datastructures/auth.py#L90-L113
 [form parser]: https://github.com/pallets/werkzeug/blob/6604c3b8784ecc7cf5ac0b7412d916989b4c7d45/src/werkzeug/formparser.py
+[the default debug setting]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/conf/default.py#L132-L142
+[secure error formatting]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/exception.py#L260-L318

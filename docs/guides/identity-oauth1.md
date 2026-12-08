@@ -88,6 +88,13 @@ protocol failures return `401`, while a syntactically valid protected
 proof naming an unknown consumer reaches the native missing dummy-client
 path (`500`). Access exchange translates its unknown consumer to `401`.
 
+The baseline uses Keystone's default `insecure_debug: false`. Plain
+authentication failures render `The request you have made requires authentication.`;
+internal signature, verifier, expiry and owner-mismatch reasons are not
+included. Protocol validation keeps its declared `400` diagnostic. Plain
+delegation refusals render `You are not authorized to perform the requested action.`,
+while a `ForbiddenAction` policy error retains its declared action formatter.
+
 Access exchange checks the request token's consumer and verifier. The
 pinned protected-resource validator checks access-row existence without
 requiring the supplied consumer to match that row. It still requires a

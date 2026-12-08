@@ -71,7 +71,7 @@ func (s *Service) authenticateMethodsLocked(request AuthenticationRequest) (doma
 		}
 	}
 	for _, method := range methods {
-		if !slices.Contains([]string{"password", "token", "application_credential", "oauth1"}, method) {
+		if !slices.Contains([]string{"password", "token", "application_credential", "oauth1", "ec2credential"}, method) {
 			return domain.Token{}, AuthenticationError{Message: "Attempted to authenticate with an unsupported method."}
 		}
 	}
@@ -103,6 +103,10 @@ func (s *Service) authenticateMethodsLocked(request AuthenticationRequest) (doma
 			proof, err = s.prepareApplicationCredentialAuthentication(*request.ApplicationCredential)
 		case "oauth1":
 			proof, err = s.prepareOAuth1Authentication(*request.OAuth1)
+		case "ec2credential":
+			// This loaded plugin is deliberately a marker, not a proof. Its
+			// custom Unauthorized detail is masked in the default profile.
+			return domain.Token{}, ErrInvalidCredentials
 		}
 		if err != nil {
 			return domain.Token{}, err
@@ -112,7 +116,7 @@ func (s *Service) authenticateMethodsLocked(request AuthenticationRequest) (doma
 		}
 	}
 	if context.userID == "" {
-		return domain.Token{}, AuthenticationError{Message: "User not found by auth plugin; authentication failed"}
+		return domain.Token{}, ErrInvalidCredentials
 	}
 	if context.accessTokenID != "" {
 		// OAuth1 replaces requested scope only after its proof has succeeded.
@@ -165,8 +169,7 @@ func (s *Service) authenticateMethodsLocked(request AuthenticationRequest) (doma
 		credential: context.credential, proof: context.token,
 	})
 	if context.accessTokenID != "" && errors.Is(err, ErrNoProjectAccess) {
-		return domain.Token{}, AuthenticationError{Message: fmt.Sprintf(
-			"User %s has no access to project %s", context.userID, context.projectID)}
+		return domain.Token{}, ErrInvalidCredentials
 	}
 	return token, err
 }
@@ -191,15 +194,15 @@ func authenticationScope(request AuthenticationRequest, methods []string) domain
 }
 
 func (context *authenticationProof) merge(proof authenticationProof) error {
-	for _, attribute := range []struct{ name, current, incoming string }{
-		{"user_id", context.userID, proof.userID},
-		{"project_id", context.projectID, proof.projectID},
-		{"access_token_id", context.accessTokenID, proof.accessTokenID},
+	for _, attribute := range []struct{ current, incoming string }{
+		{context.userID, proof.userID},
+		{context.projectID, proof.projectID},
+		{context.accessTokenID, proof.accessTokenID},
 	} {
 		if attribute.current != "" && attribute.incoming != "" && attribute.current != attribute.incoming {
-			return AuthenticationError{Message: fmt.Sprintf(
-				"Unable to reconcile identity attribute %s as it has conflicting values %s and %s",
-				attribute.name, attribute.incoming, attribute.current)}
+			// SecurityError masks custom Unauthorized messages unless insecure
+			// debugging is enabled; SandStack follows the default false value.
+			return ErrInvalidCredentials
 		}
 	}
 	if proof.userID != "" {

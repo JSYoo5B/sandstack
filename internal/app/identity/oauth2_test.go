@@ -50,7 +50,7 @@ func TestOAuth2ReportsConfiguredTTLWithoutChangingApplicationCredentialProof(t *
 	assert.ErrorIs(t, err, app.ErrInvalidCredentials)
 	var authentication app.AuthenticationError
 	require.ErrorAs(t, err, &authentication)
-	assert.Equal(t, "Invalid application credential ID or secret", authentication.Message)
+	assert.Equal(t, "The request you have made requires authentication.", authentication.Message)
 	assert.Empty(t, expired.Token.ID)
 	assert.Zero(t, expired.ExpiresIn)
 }
@@ -111,7 +111,7 @@ func TestOAuth2ReceiptContinuationPreservesSharedProofAndErrorOrdering(t *testin
 	assert.Equal(t, before, *f.generated)
 	_, err = f.service.AuthenticateOAuth2WithReceipt(credential.ID, "wrong-secret", "invalid-receipt")
 	require.ErrorAs(t, err, &authentication)
-	assert.Equal(t, "Invalid application credential ID or secret", authentication.Message,
+	assert.Equal(t, "The request you have made requires authentication.", authentication.Message,
 		"credential proof failure precedes receipt validation")
 
 	otherReceipt, err := f.service.IssueAuthReceipt(app.AdminUserID, []string{"password"})
@@ -119,8 +119,7 @@ func TestOAuth2ReceiptContinuationPreservesSharedProofAndErrorOrdering(t *testin
 	before = *f.generated
 	_, err = f.service.AuthenticateOAuth2WithReceipt(credential.ID, secret, otherReceipt.Receipt.ID)
 	require.ErrorAs(t, err, &authentication)
-	assert.Equal(t, "AuthContext user_id: "+f.fixture.User.ID+
-		" does not match user_id for supplied auth receipt: "+app.AdminUserID, authentication.Message)
+	assert.Equal(t, "Could not find auth receipt: "+otherReceipt.Receipt.ID+".", authentication.Message)
 	assert.Equal(t, before, *f.generated)
 }
 
@@ -189,7 +188,7 @@ func (s *grantSuite) TestOAuth2SecretValidationPrecedesProjectContextAndMissingP
 	var contextual app.AuthenticationError
 	s.False(errors.As(ordinaryErr, &contextual))
 	_, err := s.service.AuthenticateOAuth2(disabledProject.credential.ID, "wrong-secret")
-	s.oauth2AuthenticationMessage(err, "Invalid application credential ID or secret")
+	s.oauth2AuthenticationMessage(err, "The request you have made requires authentication.")
 	_, err = s.service.AuthenticateOAuth2(disabledProject.credential.ID, disabledProject.secret)
 	s.ErrorIs(err, app.ErrNotFound)
 
@@ -200,7 +199,8 @@ func (s *grantSuite) TestOAuth2SecretValidationPrecedesProjectContextAndMissingP
 	s.ErrorIs(err, app.ErrNotFound)
 }
 
-func (s *grantSuite) TestOAuth2CurrentRoleIntersectionFailureHasProjectContext() {
+// Default SecurityError rendering hides custom no-access explanations.
+func (s *grantSuite) TestOAuth2CurrentRoleIntersectionFailureUsesDefaultUnauthorized() {
 	client := s.oauth2ContextCredential("no-roles")
 	// Keep the stored proof while changing its effective-role snapshot; this
 	// isolates authentication from assignment-management cleanup notifications.
@@ -213,5 +213,5 @@ func (s *grantSuite) TestOAuth2CurrentRoleIntersectionFailureHasProjectContext()
 	})
 	s.Equal(app.ErrNoProjectAccess, ordinaryErr)
 	_, err := s.service.AuthenticateOAuth2(client.credential.ID, client.secret)
-	s.oauth2AuthenticationMessage(err, "User "+client.userID+" has no access to project "+client.projectID)
+	s.oauth2AuthenticationMessage(err, "The request you have made requires authentication.")
 }

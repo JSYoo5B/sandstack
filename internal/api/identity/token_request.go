@@ -119,7 +119,7 @@ func readTokenRequest(w http.ResponseWriter, r *http.Request) (tokenGrant, error
 		}
 	}
 	for _, method := range grant.methods {
-		if !slices.Contains([]string{"password", "token", "application_credential", "oauth1"}, method) {
+		if !slices.Contains([]string{"password", "token", "application_credential", "oauth1", "ec2credential"}, method) {
 			return tokenGrant{}, unsupportedAuthMethodError{}
 		}
 	}

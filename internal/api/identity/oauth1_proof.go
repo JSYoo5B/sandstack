@@ -29,7 +29,7 @@ func (h handler) oauth1Proof(r *http.Request, mode platformoauth1.Mode) appident
 		if errors.As(err, &protocol) {
 			if mode == platformoauth1.ProtectedResource {
 				return errors.Join(appidentity.ErrOAuth1MalformedProof,
-					appidentity.AuthenticationError{Message: "Could not validate the access token"})
+					appidentity.AuthenticationError{Message: unauthorizedMessage})
 			}
 			return appidentity.ValidationError{Message: fmt.Sprintf(
 				"Validation failed with errors: %s, detail message is: %s.", protocol.Code, protocol.Description)}
@@ -38,11 +38,7 @@ func (h handler) oauth1Proof(r *http.Request, mode platformoauth1.Mode) appident
 			return appidentity.ErrUnexpected
 		}
 		if !valid {
-			message := "Invalid signature"
-			if mode == platformoauth1.ProtectedResource {
-				message = "Could not validate the access token"
-			}
-			return appidentity.AuthenticationError{Message: message}
+			return appidentity.AuthenticationError{Message: unauthorizedMessage}
 		}
 		return nil
 	}

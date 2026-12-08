@@ -141,7 +141,7 @@ func TestIdentityMFARequiresFreshProofAndIssuesReceipts(t *testing.T) {
 	// A receipt is reusable metadata, not a substitute for a fresh proof.
 	status, headers, body = request(t, instance, http.MethodPost, tokensPath, `{"auth":{"identity":{"methods":[]}}}`,
 		map[string]string{mfaReceiptHeader: receipt})
-	assertMFAUnauthorized(t, status, body, "User not found by auth plugin; authentication failed")
+	assertMFAUnauthorized(t, status, body, "The request you have made requires authentication.")
 	assert.Empty(t, headers.Get(mfaReceiptHeader))
 	// Receipt timestamps have second precision. Cross one bounded clock
 	// boundary so renewed expiry must advance without waiting for expiration.
@@ -185,9 +185,9 @@ func TestIdentityMFARequiresFreshProofAndIssuesReceipts(t *testing.T) {
 	requireMFAToken(t, status, headers, body, user.ID, []string{"password", "token"})
 	mismatch := fmt.Sprintf(`{"auth":{"identity":{"methods":["password","token"],"password":{"user":{"id":%q,"password":%q}},"token":{"id":%q}},"scope":{"project":{"id":%q}}}}`, user.ID, grantUserPassword, otherSeed.Token(), bootstrapProjectID)
 	status, _, body = request(t, instance, http.MethodPost, tokensPath, mismatch, nil)
-	assertMFAUnauthorized(t, status, body, fmt.Sprintf("Unable to reconcile identity attribute user_id as it has conflicting values %s and %s", other.ID, user.ID))
+	assertMFAUnauthorized(t, status, body, "The request you have made requires authentication.")
 	status, _, body = request(t, instance, http.MethodPost, tokensPath, mfaPasswordBody(other.ID, grantUserPassword), map[string]string{mfaReceiptHeader: receipt})
-	assertMFAUnauthorized(t, status, body, fmt.Sprintf("AuthContext user_id: %s does not match user_id for supplied auth receipt: %s", other.ID, user.ID))
+	assertMFAUnauthorized(t, status, body, "Could not find auth receipt: "+receipt+".")
 	invalid := "invalid-receipt"
 	badStatus, _, badBody := request(t, instance, http.MethodPost, tokensPath, mfaPasswordBody(user.ID, "wrong"), nil)
 	status, _, body = request(t, instance, http.MethodPost, tokensPath, mfaPasswordBody(user.ID, "wrong"), map[string]string{mfaReceiptHeader: invalid})
