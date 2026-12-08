@@ -39,6 +39,7 @@ func Register(
 	router = router.With(keystoneResponseHeaders(newRequestID))
 	h := handler{service: service, endpointURL: endpointURL}
 	for _, register := range []func(chi.Router, handler){
+		registerVersions,
 		registerAuth,
 		registerProjects,
 		registerProjectAdministration,

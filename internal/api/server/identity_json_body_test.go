@@ -119,7 +119,7 @@ func TestIdentityJSONBodyMIMEEmptyAndServiceIsolation(t *testing.T) {
 		map[string]string{"X-Auth-Token": provider.Token(), "Content-Type": "text/plain"})
 	require.Equal(t, http.StatusOK, status, "%s", body)
 	assert.JSONEq(t, string(baseline), string(body))
-	status, _, body = request(t, instance, http.MethodPost, "/identity/v30/users", "{", nil)
+	status, _, body = request(t, instance, http.MethodPost, "/identity-extra/v3/users", "{", nil)
 	assert.Equal(t, http.StatusNotFound, status, "%s", body)
 }
 

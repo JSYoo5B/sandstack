@@ -18,6 +18,7 @@ type scenario struct {
 }
 
 var scenarios = []scenario{
+	{name: "identity-version-discovery", run: identityVersionDiscovery},
 	{name: "identity-token-catalog", run: identityTokenCatalog},
 	{name: "identity-application-credentials", run: identityApplicationCredentials},
 	{name: "identity-ec2-credentials", run: identityEC2Credentials},

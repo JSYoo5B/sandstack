@@ -198,7 +198,7 @@ func New(config Config) (http.Handler, error) {
 		func(r chi.Router) { registerVolumeControls(r, volumeService, identityService.HasProject) },
 		func(r chi.Router) { registerRequestJournal(r, journal) },
 	)
-	identityPath := apiidentity.KeystoneCatalogEntry().Path
+	identityPath := strings.TrimSuffix(apiidentity.KeystoneCatalogEntry().Path, "/v3")
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == identityPath || strings.HasPrefix(r.URL.Path, identityPath+"/") {
 			identityRouter.ServeHTTP(w, r)
