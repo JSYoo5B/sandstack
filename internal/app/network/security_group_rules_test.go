@@ -18,7 +18,7 @@ func TestSecurityGroupRuleMutationsUpdateEmbeddedRulesAndResetDefaults(t *testin
 		sequence++
 		return fixtureID(sequence)
 	})
-	defaults := service.ListSecurityGroups(projectID, app.SecurityGroupFilter{})
+	defaults := listSecurityGroups(t, service, projectID, app.SecurityGroupFilter{})
 	require.Len(t, defaults, 1)
 	group := defaults[0]
 	require.Len(t, group.Rules, 4)
@@ -71,7 +71,7 @@ func TestStandaloneSecurityGroupRulesStayScopedAndTrackParentDeletion(t *testing
 		sequence++
 		return fixtureID(sequence)
 	})
-	defaults := service.ListSecurityGroups(projectID, app.SecurityGroupFilter{})
+	defaults := listSecurityGroups(t, service, projectID, app.SecurityGroupFilter{})
 	require.Len(t, defaults, 1)
 	require.Len(t, defaults[0].Rules, 4)
 	custom, err := service.CreateSecurityGroup(projectID, "custom", "", true)
@@ -100,15 +100,15 @@ func TestStandaloneSecurityGroupRulesStayScopedAndTrackParentDeletion(t *testing
 		GroupIDs: []string{defaults[0].ID, custom.ID, foreign.ID}, Directions: []string{"egress"},
 		EtherTypes: []string{"IPv4"}, ProjectIDs: []string{projectID, "foreign"}, TenantIDs: []string{projectID},
 	}
-	assert.Equal(t, []app.SecurityGroupRuleDetail{customRule, defaultRule}, service.ListSecurityGroupRules(projectID, filter))
+	assert.Equal(t, []app.SecurityGroupRuleDetail{customRule, defaultRule}, listSecurityGroupRules(t, service, projectID, filter))
 	filter.TenantIDs = []string{"foreign"}
-	assert.Equal(t, []app.SecurityGroupRuleDetail{}, service.ListSecurityGroupRules(projectID, filter))
+	assert.Equal(t, []app.SecurityGroupRuleDetail{}, listSecurityGroupRules(t, service, projectID, filter))
 	require.NoError(t, service.DeleteSecurityGroup(projectID, custom.ID))
 	_, err = service.GetSecurityGroupRule(projectID, customRule.Rule.ID)
 	assert.ErrorIs(t, err, app.ErrSecurityGroupRuleNotFound)
-	assert.Len(t, service.ListSecurityGroupRules(projectID, app.SecurityGroupRuleFilter{}), 4)
+	assert.Len(t, listSecurityGroupRules(t, service, projectID, app.SecurityGroupRuleFilter{}), 4)
 	service.Reset()
-	assert.Empty(t, service.ListSecurityGroupRules("foreign", app.SecurityGroupRuleFilter{GroupIDs: []string{foreign.ID}}))
+	assert.Empty(t, listSecurityGroupRules(t, service, "foreign", app.SecurityGroupRuleFilter{GroupIDs: []string{foreign.ID}}))
 	_, err = service.GetSecurityGroupRule("foreign", foreign.Rules[0].ID)
 	assert.ErrorIs(t, err, app.ErrSecurityGroupRuleNotFound)
 }

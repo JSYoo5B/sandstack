@@ -73,7 +73,7 @@ func TestSecurityGroupQuotaFreshProjectImplicitDefaultAndReadBehavior(t *testing
 	assert.Equal(t, beforeIDs, *generated)
 	assert.Zero(t, service.QuotaDetails("empty").Used.SecurityGroupRule)
 
-	listed := service.ListSecurityGroups("empty", app.SecurityGroupFilter{})
+	listed := listSecurityGroups(t, service, "empty", app.SecurityGroupFilter{})
 	require.Len(t, listed, 1)
 	assert.Equal(t, "default", listed[0].Name)
 	assert.Equal(t, 1, service.QuotaDetails("empty").Used.SecurityGroup)

@@ -60,6 +60,9 @@ func (h handler) createNetwork(w http.ResponseWriter, r *http.Request, projectID
 		Name: params.name, Description: params.description, AdminDown: !params.adminStateUp,
 		PortSecurityDisabled: !params.portSecurity, AvailabilityZoneHints: params.availabilityZoneHints,
 	})
+	if writeSecurityGroupRuleQuotaError(w, err) {
+		return
+	}
 	if errors.Is(err, app.ErrNetworkOverQuota) {
 		writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['network'].")
 		return

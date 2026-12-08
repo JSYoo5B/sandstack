@@ -78,7 +78,7 @@ func TestResourceTagsFollowReadAndWriteAccess(t *testing.T) {
 func TestResourceTagsLimitCountsDistinctTags(t *testing.T) {
 	seed := domain.Network{ID: fixtureID(0), ProjectID: "owner"}
 	service := app.New(seed, nil)
-	groups := service.ListSecurityGroups(seed.ProjectID, app.SecurityGroupFilter{})
+	groups := listSecurityGroups(t, service, seed.ProjectID, app.SecurityGroupFilter{})
 	require.Len(t, groups, 1)
 	groupID := groups[0].ID
 	tags := make([]string, app.MaxResourceTags+1)

@@ -64,17 +64,21 @@ func (f SecurityGroupRuleFilter) matches(detail SecurityGroupRuleDetail) bool {
 		(len(f.TenantIDs) == 0 || slices.Contains(f.TenantIDs, detail.ProjectID))
 }
 
-func (s *Service) ListSecurityGroupRules(projectID string, filter SecurityGroupRuleFilter) []SecurityGroupRuleDetail {
-	return s.ListSecurityGroupRulesPage(projectID, filter, PageOptions{}).Items
+func (s *Service) ListSecurityGroupRules(projectID string, filter SecurityGroupRuleFilter) ([]SecurityGroupRuleDetail, error) {
+	page, err := s.ListSecurityGroupRulesPage(projectID, filter, PageOptions{})
+	return page.Items, err
 }
 
 func (s *Service) ListSecurityGroupRulesPage(
 	projectID string, filter SecurityGroupRuleFilter, options PageOptions,
-) Page[SecurityGroupRuleDetail] {
+) (Page[SecurityGroupRuleDetail], error) {
 	rules := []SecurityGroupRuleDetail{}
 	var marker *SecurityGroupRuleDetail
 	s.mu.Lock()
-	_, _ = s.ensureDefaultSecurityGroup(projectID)
+	if _, err := s.ensureDefaultSecurityGroup(projectID); err != nil {
+		s.mu.Unlock()
+		return Page[SecurityGroupRuleDetail]{}, err
+	}
 	if options.Limit > 0 && options.Marker != "" {
 		groupID := s.securityGroupRuleGroups[options.Marker]
 		group := s.securityGroups[groupID]
@@ -101,7 +105,7 @@ func (s *Service) ListSecurityGroupRulesPage(
 	return paginate(rules, options, marker,
 		func(a, b SecurityGroupRuleDetail) int { return strings.Compare(a.Rule.ID, b.Rule.ID) },
 		func(detail SecurityGroupRuleDetail) string { return detail.Rule.ID },
-	)
+	), nil
 }
 
 func (s *Service) GetSecurityGroupRule(projectID, ruleID string) (SecurityGroupRuleDetail, error) {

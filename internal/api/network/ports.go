@@ -107,6 +107,9 @@ func (h handler) createPort(w http.ResponseWriter, r *http.Request, projectID st
 		SubnetID: params.subnetID, Address: address,
 		SecurityGroups: params.securityGroups, Security: params.security, Tags: params.tags,
 	})
+	if writeSecurityGroupRuleQuotaError(w, err) {
+		return
+	}
 	switch {
 	case errors.Is(err, app.ErrPortOverQuota):
 		writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['port'].")

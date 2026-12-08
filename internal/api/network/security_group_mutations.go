@@ -22,6 +22,9 @@ func (h handler) createSecurityGroup(w http.ResponseWriter, r *http.Request, pro
 		return
 	}
 	group, err := h.service.CreateSecurityGroup(projectID, params.name, params.description, params.stateful)
+	if writeSecurityGroupRuleQuotaError(w, err) {
+		return
+	}
 	switch {
 	case errors.Is(err, app.ErrSecurityGroupDefaultName):
 		writeError(w, http.StatusConflict, "SecurityGroupDefaultAlreadyExists", "The default security group already exists.")

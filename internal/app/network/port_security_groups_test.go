@@ -19,7 +19,7 @@ func TestPortSecurityGroupBindingsStayScopedAndDetached(t *testing.T) {
 		return fixtureID(sequence)
 	})
 	projectID := seed.ProjectID
-	groups := service.ListSecurityGroups(projectID, app.SecurityGroupFilter{})
+	groups := listSecurityGroups(t, service, projectID, app.SecurityGroupFilter{})
 	require.Len(t, groups, 1)
 	custom, err := service.CreateSecurityGroup(projectID, "custom", "", true)
 	require.NoError(t, err)

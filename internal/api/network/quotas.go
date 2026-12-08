@@ -1,12 +1,21 @@
 package network
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 )
+
+func writeSecurityGroupRuleQuotaError(w http.ResponseWriter, err error) bool {
+	if !errors.Is(err, app.ErrSecurityGroupRuleOverQuota) {
+		return false
+	}
+	writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['security_group_rule'].")
+	return true
+}
 
 type quotaBody struct {
 	Network           int `json:"network"`

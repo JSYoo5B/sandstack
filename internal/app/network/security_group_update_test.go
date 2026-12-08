@@ -18,7 +18,7 @@ func TestSecurityGroupUpdateProtectsDefaultNameAndBoundMode(t *testing.T) {
 		return fixtureID(sequence)
 	})
 	projectID := seed.ProjectID
-	defaults := service.ListSecurityGroups(projectID, app.SecurityGroupFilter{})
+	defaults := listSecurityGroups(t, service, projectID, app.SecurityGroupFilter{})
 	require.Len(t, defaults, 1)
 	custom, err := service.CreateSecurityGroup(projectID, "custom", "before", true)
 	require.NoError(t, err)
@@ -60,12 +60,12 @@ func TestSecurityGroupUpdateProtectsDefaultNameAndBoundMode(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, updated, current)
 	service.Reset()
-	assert.Equal(t, defaults, service.ListSecurityGroups(projectID, app.SecurityGroupFilter{}))
+	assert.Equal(t, defaults, listSecurityGroups(t, service, projectID, app.SecurityGroupFilter{}))
 }
 
 func TestUnboundSecurityGroupChangesStatefulMode(t *testing.T) {
 	service := app.New(domain.Network{ID: "network", ProjectID: "owner"}, nil)
-	defaults := service.ListSecurityGroups("owner", app.SecurityGroupFilter{})
+	defaults := listSecurityGroups(t, service, "owner", app.SecurityGroupFilter{})
 	require.Len(t, defaults, 1)
 	stateless := false
 

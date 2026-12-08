@@ -8,20 +8,22 @@ import (
 const unlimitedQuota = -1
 
 var (
-	ErrRBACPolicyOverQuota       = errors.New("RBAC policy quota exceeded")
-	ErrInvalidRBACPolicyQuota    = errors.New("RBAC policy quota must be -1 or between 0 and 2147483647")
-	ErrSecurityGroupOverQuota    = errors.New("security group quota exceeded")
-	ErrInvalidSecurityGroupQuota = errors.New("security group quota must be -1 or between 0 and 2147483647")
-	ErrFloatingIPOverQuota       = errors.New("floating IP quota exceeded")
-	ErrInvalidFloatingIPQuota    = errors.New("floating IP quota must be -1 or between 0 and 2147483647")
-	ErrRouterOverQuota           = errors.New("router quota exceeded")
-	ErrInvalidRouterQuota        = errors.New("router quota must be -1 or between 0 and 2147483647")
-	ErrPortOverQuota             = errors.New("port quota exceeded")
-	ErrInvalidPortQuota          = errors.New("port quota must be -1 or between 0 and 2147483647")
-	ErrSubnetOverQuota           = errors.New("subnet quota exceeded")
-	ErrInvalidSubnetQuota        = errors.New("subnet quota must be -1 or between 0 and 2147483647")
-	ErrNetworkOverQuota          = errors.New("network quota exceeded")
-	ErrInvalidNetworkQuota       = errors.New("network quota must be -1 or between 0 and 2147483647")
+	ErrSecurityGroupRuleOverQuota    = errors.New("security group rule quota exceeded")
+	ErrInvalidSecurityGroupRuleQuota = errors.New("security group rule quota must be -1 or between 0 and 2147483647")
+	ErrRBACPolicyOverQuota           = errors.New("RBAC policy quota exceeded")
+	ErrInvalidRBACPolicyQuota        = errors.New("RBAC policy quota must be -1 or between 0 and 2147483647")
+	ErrSecurityGroupOverQuota        = errors.New("security group quota exceeded")
+	ErrInvalidSecurityGroupQuota     = errors.New("security group quota must be -1 or between 0 and 2147483647")
+	ErrFloatingIPOverQuota           = errors.New("floating IP quota exceeded")
+	ErrInvalidFloatingIPQuota        = errors.New("floating IP quota must be -1 or between 0 and 2147483647")
+	ErrRouterOverQuota               = errors.New("router quota exceeded")
+	ErrInvalidRouterQuota            = errors.New("router quota must be -1 or between 0 and 2147483647")
+	ErrPortOverQuota                 = errors.New("port quota exceeded")
+	ErrInvalidPortQuota              = errors.New("port quota must be -1 or between 0 and 2147483647")
+	ErrSubnetOverQuota               = errors.New("subnet quota exceeded")
+	ErrInvalidSubnetQuota            = errors.New("subnet quota must be -1 or between 0 and 2147483647")
+	ErrNetworkOverQuota              = errors.New("network quota exceeded")
+	ErrInvalidNetworkQuota           = errors.New("network quota must be -1 or between 0 and 2147483647")
 )
 
 type QuotaSet struct {
@@ -111,6 +113,14 @@ func (s *Service) SetRBACPolicyQuota(projectID string, limit *int) error {
 	return setQuotaOverrideLocked(s.rbacPolicyQuotaLimits, projectID, limit, ErrInvalidRBACPolicyQuota)
 }
 
+// SetSecurityGroupRuleQuota changes the sandbox's per-project rule limit.
+// A nil limit removes the override; callers handle identity and transport.
+func (s *Service) SetSecurityGroupRuleQuota(projectID string, limit *int) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return setQuotaOverrideLocked(s.securityGroupRuleQuotaLimits, projectID, limit, ErrInvalidSecurityGroupRuleQuota)
+}
+
 // setQuotaOverrideLocked receives a map only after the service lock is held,
 // so reset cannot replace it between selection and mutation.
 func setQuotaOverrideLocked(overrides map[string]int, projectID string, limit *int, invalid error) error {
@@ -154,6 +164,9 @@ func (s *Service) quotaLocked(projectID string) QuotaSet {
 	}
 	if limit, exists := s.rbacPolicyQuotaLimits[projectID]; exists {
 		quota.RBACPolicy = limit
+	}
+	if limit, exists := s.securityGroupRuleQuotaLimits[projectID]; exists {
+		quota.SecurityGroupRule = limit
 	}
 	return quota
 }
@@ -290,6 +303,24 @@ func (s *Service) checkRBACPolicyQuotaLocked(projectID string) error {
 	return nil
 }
 
+func (s *Service) securityGroupRuleUsageLocked(projectID string) int {
+	used := 0
+	for _, group := range s.securityGroups {
+		if group.ProjectID == projectID {
+			used += len(group.Rules)
+		}
+	}
+	return used
+}
+
+func (s *Service) checkSecurityGroupRuleQuotaLocked(projectID string, requested int) error {
+	limit := s.quotaLocked(projectID).SecurityGroupRule
+	if limit != unlimitedQuota && requested > limit-s.securityGroupRuleUsageLocked(projectID) {
+		return ErrSecurityGroupRuleOverQuota
+	}
+	return nil
+}
+
 func (s *Service) quotaUsageLocked(projectID string) QuotaSet {
 	var used QuotaSet
 	used.Network = s.networkUsageLocked(projectID)
@@ -298,11 +329,7 @@ func (s *Service) quotaUsageLocked(projectID string) QuotaSet {
 	used.Router = s.routerUsageLocked(projectID)
 	used.FloatingIP = s.floatingIPUsageLocked(projectID)
 	used.SecurityGroup = s.securityGroupUsageLocked(projectID)
-	for _, group := range s.securityGroups {
-		if group.ProjectID == projectID {
-			used.SecurityGroupRule += len(group.Rules)
-		}
-	}
+	used.SecurityGroupRule = s.securityGroupRuleUsageLocked(projectID)
 	used.RBACPolicy = s.rbacPolicyUsageLocked(projectID)
 	return used
 }

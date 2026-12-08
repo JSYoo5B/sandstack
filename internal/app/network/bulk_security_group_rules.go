@@ -22,6 +22,9 @@ func (s *Service) CreateSecurityGroupRules(
 	if len(rules) == 0 {
 		return nil, ErrEmptySecurityGroupRules
 	}
+	if err := s.checkSecurityGroupRuleQuotaLocked(projectID, len(rules)); err != nil {
+		return nil, err
+	}
 	group, found := s.securityGroups[groupID]
 	if !found {
 		return nil, ErrSecurityGroupNotFound

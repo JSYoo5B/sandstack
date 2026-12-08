@@ -36,15 +36,15 @@ func TestSecurityGroupRulePagesUseGlobalAnchorsAndScopedSnapshots(t *testing.T) 
 	require.Less(t, first.Rule.ID, foreign.Rule.ID)
 	require.Less(t, foreign.Rule.ID, second.Rule.ID)
 	filter := app.SecurityGroupRuleFilter{GroupIDs: []string{group.ID}, Protocols: []string{"tcp"}}
-	baseline := service.ListSecurityGroupRules("owner", filter)
+	baseline := listSecurityGroupRules(t, service, "owner", filter)
 	assert.Equal(t, []app.SecurityGroupRuleDetail{first, second}, baseline)
 
-	page := service.ListSecurityGroupRulesPage("owner", filter, app.PageOptions{Limit: 1})
+	page := listSecurityGroupRulesPage(t, service, "owner", filter, app.PageOptions{Limit: 1})
 	assert.Equal(t, []app.SecurityGroupRuleDetail{first}, page.Items)
 	assert.Equal(t, app.PageLinks{
 		Next: true, Previous: true, NextMarker: first.Rule.ID, PreviousMarker: first.Rule.ID,
 	}, page.PageLinks)
-	page = service.ListSecurityGroupRulesPage("owner", filter, app.PageOptions{Marker: first.Rule.ID, Limit: 1})
+	page = listSecurityGroupRulesPage(t, service, "owner", filter, app.PageOptions{Marker: first.Rule.ID, Limit: 1})
 	assert.Equal(t, []app.SecurityGroupRuleDetail{second}, page.Items)
 	assert.Equal(t, app.PageLinks{
 		Next: true, Previous: true, NextMarker: second.Rule.ID, PreviousMarker: second.Rule.ID,
@@ -55,17 +55,17 @@ func TestSecurityGroupRulePagesUseGlobalAnchorsAndScopedSnapshots(t *testing.T) 
 	}{
 		{false, second}, {true, first},
 	} {
-		page = service.ListSecurityGroupRulesPage("owner", filter, app.PageOptions{
+		page = listSecurityGroupRulesPage(t, service, "owner", filter, app.PageOptions{
 			Marker: foreign.Rule.ID, Limit: 1, Reverse: tc.reverse,
 		})
 		assert.Equal(t, []app.SecurityGroupRuleDetail{tc.want}, page.Items)
-		missing := service.ListSecurityGroupRulesPage("owner", filter, app.PageOptions{
+		missing := listSecurityGroupRulesPage(t, service, "owner", filter, app.PageOptions{
 			Marker: "missing", Limit: 1, Reverse: tc.reverse,
 		})
-		withoutMarker := service.ListSecurityGroupRulesPage("owner", filter, app.PageOptions{Limit: 1, Reverse: tc.reverse})
+		withoutMarker := listSecurityGroupRulesPage(t, service, "owner", filter, app.PageOptions{Limit: 1, Reverse: tc.reverse})
 		assert.Equal(t, withoutMarker, missing)
 	}
-	unpaged := service.ListSecurityGroupRulesPage("owner", filter, app.PageOptions{
+	unpaged := listSecurityGroupRulesPage(t, service, "owner", filter, app.PageOptions{
 		Marker: second.Rule.ID, Reverse: true,
 	})
 	assert.Equal(t, baseline, unpaged.Items)
@@ -78,15 +78,15 @@ func TestSecurityGroupRulePagesUseGlobalAnchorsAndScopedSnapshots(t *testing.T) 
 	require.NoError(t, err)
 	assert.Equal(t, first, current)
 	assert.False(t, current.BelongsToDefault)
-	defaults := service.ListSecurityGroups("owner", app.SecurityGroupFilter{Names: []string{"default"}})
+	defaults := listSecurityGroups(t, service, "owner", app.SecurityGroupFilter{Names: []string{"default"}})
 	require.Len(t, defaults, 1)
-	defaultPage := service.ListSecurityGroupRulesPage("owner", app.SecurityGroupRuleFilter{
+	defaultPage := listSecurityGroupRulesPage(t, service, "owner", app.SecurityGroupRuleFilter{
 		GroupIDs: []string{defaults[0].ID},
 	}, app.PageOptions{Limit: 1})
 	require.Len(t, defaultPage.Items, 1)
 	assert.True(t, defaultPage.Items[0].BelongsToDefault)
 	require.NoError(t, service.DeleteSecurityGroupRule("owner", first.Rule.ID))
-	assert.Equal(t, []app.SecurityGroupRuleDetail{second}, service.ListSecurityGroupRules("owner", filter))
+	assert.Equal(t, []app.SecurityGroupRuleDetail{second}, listSecurityGroupRules(t, service, "owner", filter))
 	remaining, err := service.GetSecurityGroup("owner", group.ID)
 	require.NoError(t, err)
 	assert.Len(t, remaining.Rules, 3)

@@ -77,17 +77,21 @@ func (f SecurityGroupFilter) matches(group domain.SecurityGroup) bool {
 		f.Tags.matches(group.Tags)
 }
 
-func (s *Service) ListSecurityGroups(projectID string, filter SecurityGroupFilter) []domain.SecurityGroup {
-	return s.ListSecurityGroupsPage(projectID, filter, SecurityGroupPageOptions{}).Items
+func (s *Service) ListSecurityGroups(projectID string, filter SecurityGroupFilter) ([]domain.SecurityGroup, error) {
+	page, err := s.ListSecurityGroupsPage(projectID, filter, SecurityGroupPageOptions{})
+	return page.Items, err
 }
 
 func (s *Service) ListSecurityGroupsPage(
 	projectID string, filter SecurityGroupFilter, options SecurityGroupPageOptions,
-) Page[domain.SecurityGroup] {
+) (Page[domain.SecurityGroup], error) {
 	groups := []domain.SecurityGroup{}
 	var marker *domain.SecurityGroup
 	s.mu.Lock()
-	_, _ = s.ensureDefaultSecurityGroup(projectID)
+	if _, err := s.ensureDefaultSecurityGroup(projectID); err != nil {
+		s.mu.Unlock()
+		return Page[domain.SecurityGroup]{}, err
+	}
 	if options.Limit > 0 && options.Marker != "" {
 		if group, exists := s.securityGroups[options.Marker]; exists && group.ProjectID == projectID {
 			marker = &group
@@ -101,7 +105,7 @@ func (s *Service) ListSecurityGroupsPage(
 	s.mu.Unlock()
 	return paginate(groups, options.PageOptions, marker, options.Order.compare,
 		func(group domain.SecurityGroup) string { return group.ID },
-	)
+	), nil
 }
 
 func (s *Service) GetSecurityGroup(projectID, id string) (domain.SecurityGroup, error) {
@@ -124,6 +128,10 @@ func (s *Service) CreateSecurityGroup(projectID, name, description string, state
 		return domain.SecurityGroup{}, err
 	}
 	if _, err := s.ensureDefaultSecurityGroup(projectID); err != nil {
+		return domain.SecurityGroup{}, err
+	}
+
+	if err := s.checkSecurityGroupRuleQuotaLocked(projectID, 2); err != nil {
 		return domain.SecurityGroup{}, err
 	}
 
@@ -196,6 +204,9 @@ func (s *Service) resetSecurityGroups() {
 func (s *Service) ensureDefaultSecurityGroup(projectID string) (string, error) {
 	if id, found := s.defaultSecurityGroups[projectID]; found {
 		return id, nil
+	}
+	if err := s.checkSecurityGroupRuleQuotaLocked(projectID, 4); err != nil {
+		return "", err
 	}
 	var ids [5]string
 	for i := range ids {

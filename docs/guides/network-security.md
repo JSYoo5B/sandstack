@@ -29,14 +29,18 @@ groups or rules, creates a security group, creates a network, or creates a
 port. The ingress rules of that group reference its own ID, so a project's
 default rules never name another project's group. Reset removes the default
 groups of other projects and restores the fixture project's group. See the
-[Neutron default group creation].
+[Neutron default group creation]. The
+[rule quota](network-quotas.md#exercise-security-group-rule-quota-exhaustion)
+must allow the four initial rules. Initialization failure returns `409`
+without creating the group; an existing default remains readable after
+its limit is lowered.
 
 List filters accept `id`, `name`, `description`, `stateful`, `project_id`,
 and `tenant_id`. Omit `limit` for an unpaged group list; see
 [page through security groups](#page-through-security-groups) for paging.
 Repeated values for the same filter are alternatives. When both project
-aliases are supplied, `project_id` takes precedence. A list with no
-matches returns `200` with an empty `security_groups` array. A missing
+aliases are supplied, `project_id` takes precedence. After any required
+initialization succeeds, a list with no matches returns `200` with an empty `security_groups` array. A missing
 group returns `404` on detail. The
 [tag filters](network-tags.md#filter-lists-by-tag) also apply. See the
 [Gophercloud group operations].
@@ -397,6 +401,15 @@ to observe `409 OverQuota`, delete a custom group, and retry through
 Gophercloud. The default project limit is 10. A SandStack administrator
 control sets deterministic limits while preserving Neutron's implicit
 default-group initialization order.
+
+## Security group rule quota exhaustion
+
+Use the [rule quota scenario](network-quotas.md#exercise-security-group-rule-quota-exhaustion)
+to observe `409 OverQuota` for single rules, one-group batches, and stock
+generated rules. The default project limit is 100; a dedicated SandStack
+administrator control sets deterministic limits. Deleting rules frees
+capacity, while default initialization and custom-group rule creation
+preserve Neutron's separate ordering and state transitions.
 
 ## Verification
 

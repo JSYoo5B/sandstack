@@ -32,7 +32,9 @@ func (s *ServersSuite) portGroups(serverID string) [][]string {
 }
 
 func (s *ServersSuite) defaultGroupID() string {
-	for _, group := range s.network.ProjectSecurityGroups(serverProject) {
+	groups, err := s.network.ProjectSecurityGroups(serverProject)
+	s.Require().NoError(err)
+	for _, group := range groups {
 		if group.Name == "default" {
 			return group.ID
 		}

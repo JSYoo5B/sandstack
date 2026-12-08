@@ -41,7 +41,7 @@ func TestSecurityGroupNamePagesUseAscendingIDTiesAndCurrentMarkerNames(t *testin
 				options := app.SecurityGroupPageOptions{
 					PageOptions: app.PageOptions{Marker: marker, Limit: 1}, Order: tc.order,
 				}
-				page := service.ListSecurityGroupsPage("owner", filter, options)
+				page := listSecurityGroupsPage(t, service, "owner", filter, options)
 				require.Len(t, page.Items, 1)
 				assert.Equal(t, group, page.Items[0])
 				assert.Equal(t, app.PageLinks{
@@ -50,7 +50,7 @@ func TestSecurityGroupNamePagesUseAscendingIDTiesAndCurrentMarkerNames(t *testin
 				if i > 0 {
 					options.Marker = group.ID
 					options.Reverse = true
-					previous := service.ListSecurityGroupsPage("owner", filter, options)
+					previous := listSecurityGroupsPage(t, service, "owner", filter, options)
 					assert.Equal(t, []domain.SecurityGroup{tc.want[i-1]}, previous.Items)
 				}
 				marker = group.ID
@@ -60,25 +60,25 @@ func TestSecurityGroupNamePagesUseAscendingIDTiesAndCurrentMarkerNames(t *testin
 	options := app.SecurityGroupPageOptions{
 		PageOptions: app.PageOptions{Marker: groups[1].ID, Limit: 1}, Order: app.SecurityGroupOrderNameAscending,
 	}
-	page := service.ListSecurityGroupsPage("owner", app.SecurityGroupFilter{Names: []string{"beta"}}, options)
+	page := listSecurityGroupsPage(t, service, "owner", app.SecurityGroupFilter{Names: []string{"beta"}}, options)
 	assert.Equal(t, []domain.SecurityGroup{groups[0]}, page.Items)
 	name := "aardvark"
 	renamed, err := service.UpdateSecurityGroup("owner", groups[2].ID, app.SecurityGroupUpdate{Name: &name})
 	require.NoError(t, err)
 	options.Marker = ""
 	options.Limit = 2
-	page = service.ListSecurityGroupsPage("owner", filter, options)
+	page = listSecurityGroupsPage(t, service, "owner", filter, options)
 	assert.Equal(t, []domain.SecurityGroup{groups[3], renamed}, page.Items)
 	for _, reverse := range []bool{false, true} {
 		options.Reverse = reverse
 		options.Marker = ""
-		baseline := service.ListSecurityGroupsPage("owner", filter, options)
+		baseline := listSecurityGroupsPage(t, service, "owner", filter, options)
 		for _, absent := range []string{"missing", foreign.ID} {
 			options.Marker = absent
-			assert.Equal(t, baseline, service.ListSecurityGroupsPage("owner", filter, options))
+			assert.Equal(t, baseline, listSecurityGroupsPage(t, service, "owner", filter, options))
 		}
 	}
-	defaults := service.ListSecurityGroups("owner", app.SecurityGroupFilter{Names: []string{"default"}})
+	defaults := listSecurityGroups(t, service, "owner", app.SecurityGroupFilter{Names: []string{"default"}})
 	require.Len(t, defaults, 1)
 	assert.Len(t, defaults[0].Rules, 4)
 }

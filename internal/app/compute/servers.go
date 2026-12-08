@@ -50,7 +50,7 @@ type serverImages interface {
 type serverNetworks interface {
 	Get(projectID, networkID string) (networkdomain.Network, error)
 	AvailableNetworks(projectID string) []networkdomain.Network
-	ProjectSecurityGroups(projectID string) []networkdomain.SecurityGroup
+	ProjectSecurityGroups(projectID string) ([]networkdomain.SecurityGroup, error)
 	GetPort(projectID, portID string) (networkdomain.Port, error)
 	CreateDevicePort(
 		projectID, networkID string, address *netip.Addr, securityGroups *[]string, deviceID, deviceOwner string,
@@ -320,7 +320,10 @@ func (s *Servers) resolveSecurityGroups(projectID string, requested []string) ([
 	if len(requested) == 0 {
 		return nil, nil
 	}
-	groups := s.networks.ProjectSecurityGroups(projectID)
+	groups, err := s.networks.ProjectSecurityGroups(projectID)
+	if err != nil {
+		return nil, err
+	}
 	ids := make([]string, 0, len(requested))
 	for _, name := range requested {
 		var matches []string

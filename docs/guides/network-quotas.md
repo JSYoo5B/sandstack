@@ -8,9 +8,10 @@ uses. Source revisions for the operations and tracking rules are linked
 below.
 
 SandStack enforces network, subnet, port, router, floating IP, security
-group, and RBAC policy limits for supported single resource creation in the authenticated project.
-Other resource limits are reported without enforcement. Use these
-SandStack controls to make exhaustion and recovery repeatable:
+group, security group rule, and RBAC policy limits for supported resource
+creation in the authenticated project. Subnet pools remain outside the
+supported creation modes. Use these SandStack controls to make exhaustion
+and recovery repeatable:
 
 | Resource | Control suffix and scenario |
 |---|---|
@@ -20,6 +21,7 @@ SandStack controls to make exhaustion and recovery repeatable:
 | Router | [`router-quota`](#exercise-router-quota-exhaustion) |
 | Floating IP | [`floatingip-quota`](#exercise-floating-ip-quota-exhaustion) |
 | Security group | [`security-group-quota`](#exercise-security-group-quota-exhaustion) |
+| Security group rule | [`security-group-rule-quota`](#exercise-security-group-rule-quota-exhaustion) |
 | RBAC policy | [`rbac-policy-quota`](#exercise-rbac-policy-quota-exhaustion) |
 
 Each control starts with `/_sandstack/network/projects/{project_id}/`.
@@ -336,7 +338,8 @@ Neutron's implicit initialization order has two observable exceptions:
   six stock rules. A subsequent public create is over quota.
 - With a zero limit, public creation leaves the fresh project at zero
   groups. Listing security groups or security group rules can still
-  initialize the default group and its four rules. Quota and individual
+  initialize the default group and its four rules when the rule quota
+  permits that allocation. Quota and individual
   detail reads do not initialize it. Network and port operations retain
   their existing implicit initialization paths.
 
@@ -345,12 +348,10 @@ creation], [security group list initialization], [implicit default group],
 and [reserved group name validation]. Guards apply only to explicit
 public group creation, never to the implicit initializer.
 
-The scenario uses ordinary project-owned groups and stock default rules,
-with rule usage below 100. `security_group_rule` quota remains reported
-without enforcement, including generated rules. Upstream does perform a
-separate [generated-rule quota check]; that behavior is outside this
-scenario. Bulk group creation and native quota administration also remain
-outside the supported modes.
+The scenario uses ordinary project-owned groups and stock default rules.
+Generated rules follow the separate [rule quota scenario](#exercise-security-group-rule-quota-exhaustion)
+and the [generated-rule quota check]. Bulk group creation and native
+quota administration remain outside the supported modes.
 
 ## Exercise RBAC policy quota exhaustion
 
@@ -395,6 +396,64 @@ public quota hook; SandStack has no equivalent automatic insertion path
 and adds none here. See [automatic shared-network policies] and
 [automatic external-network policies].
 
+## Exercise security group rule quota exhaustion
+
+Use Gophercloud v2.15.0 to create a rule in an owned security group, reach
+the project's rule limit, delete a rule, and retry. Single-rule creation
+and supported one-group batches return `409` when the requested rule
+count would exceed the current limit:
+
+```json
+{"NeutronError":{"type":"OverQuota","message":"Quota exceeded for resources: ['security_group_rule'].","detail":""}}
+```
+
+Set the limit with `PUT` to
+`/_sandstack/network/projects/{project_id}/security-group-rule-quota` and
+`{"limit":N}`. The administrator header, strict body, range, encoded ID,
+and `204` result match the network control. `DELETE` restores the default
+of 100; reset clears the override. Current quotas and details report the
+override, while `/default` remains 100. Zero prevents new rules, `-1`
+is unlimited, and lowering a limit preserves existing groups and rules.
+Deleting an owned rule frees capacity.
+
+Usage includes all rules in the project's groups: four stock default-group
+rules, two stock rules for each newly created custom group, and explicit
+client rules. A public batch checks its full requested count before
+looking up the group or remote references, checking duplicates, or
+allocating IDs. A rejected batch changes no rules or parent revision;
+a retry with exactly enough capacity succeeds atomically. Request syntax
+validation remains earlier. See the [rule quota hook] and [rule batch backend].
+
+Generated rules also consume capacity. An absent default group needs
+four rule slots before any of its IDs are allocated. A custom group
+first ensures the default group, then needs two additional slots. Thus:
+
+- A fresh project with a rule limit of three cannot initialize its default
+  group. Group and rule lists, network creation, and port creation that
+  require initialization return the same `409`, with no default group or
+  generated rules left behind.
+- At a limit of four, custom-group creation can initialize the default
+  group and its four rules, then fail when the custom group's two rules
+  would exceed the limit. The default group remains; no custom group is
+  stored. Raising the limit to six permits retry.
+- An existing default group needs no new rule slots. Lowering the limit
+  below its current usage does not break group or rule reads or operations
+  that merely reuse that group. New rule or custom-group requests still
+  check their additional rule counts.
+
+These rules follow [generated rule creation] and [implicit rule callbacks].
+The source's [callback error conversion] preserves an underlying quota
+failure as `409 OverQuota`. List operations propagate initialization
+failure instead of returning a successful empty result. Quota and
+individual detail reads do not initialize default groups.
+
+This scenario uses stock generated-rule templates, ordinary project-owned
+groups, single client rules, and batches with one group and one project.
+Custom default-rule templates and native quota administration remain
+outside the supported modes. Invalid mixed-group batches retain the
+sandbox's earlier request rejection; their error precedence relative to
+quota is not advertised.
+
 ## Read another project's quotas
 
 SandStack fixture tokens carry only the member role. Neutron checks the
@@ -427,6 +486,18 @@ policies].
 SandStack returns `400` for query parameters on the quota reads.
 
 ## Verification
+
+Rule quota checks use Gophercloud and raw HTTP for single-rule recovery,
+aggregate batch rejection and exact-fit retry, generated default/custom
+rule ordering, and implicit failures through group/rule lists, network
+creation, and port creation. The checks also cover existing-default reads
+after lowering the limit, controls/defaults/reset, unchanged state, and
+project ownership. Application tests cover default 100, IDs and revisions,
+failed batches, and concurrency; query errors also propagate across the
+compute orchestration interface without adding a Nova error-shape claim.
+This unit follows Neutron `4d42ed43b40574400da4b931716a50e9752c5fe9`
+and neutron-lib `5da6489a724035ee44107a2ef114e157c08bff62`. These are
+source-backed SandStack checks without a reference deployment observation.
 
 RBAC quota checks use Gophercloud to observe target network visibility
 before sharing, quota rejection without access or revision changes,
@@ -574,3 +645,9 @@ reference OpenStack deployment.
 [RBAC network cascade]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/rbac_db_models.py#L95-L112
 [automatic shared-network policies]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/db_base_plugin_v2.py#L483-L532
 [automatic external-network policies]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/external_net_db.py#L104-L139
+
+[rule quota hook]: https://github.com/openstack/neutron/blob/4d42ed43b40574400da4b931716a50e9752c5fe9/neutron/pecan_wsgi/hooks/quota_enforcement.py#L32-L76
+[rule batch backend]: https://github.com/openstack/neutron/blob/4d42ed43b40574400da4b931716a50e9752c5fe9/neutron/db/securitygroups_db.py#L410-L505
+[generated rule creation]: https://github.com/openstack/neutron/blob/4d42ed43b40574400da4b931716a50e9752c5fe9/neutron/db/securitygroups_db.py#L88-L135
+[implicit rule callbacks]: https://github.com/openstack/neutron/blob/4d42ed43b40574400da4b931716a50e9752c5fe9/neutron/db/securitygroups_db.py#L1169-L1205
+[callback error conversion]: https://github.com/openstack/neutron/blob/4d42ed43b40574400da4b931716a50e9752c5fe9/neutron/api/api_common.py#L453-L471

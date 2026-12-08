@@ -31,6 +31,9 @@ func (h handler) createSecurityGroupRule(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	detail, err := h.service.CreateSecurityGroupRule(projectID, params.groupID, params.rule)
+	if writeSecurityGroupRuleQuotaError(w, err) {
+		return
+	}
 	var existing *app.SecurityGroupRuleExistsError
 	switch {
 	case errors.Is(err, app.ErrSecurityGroupNotFound):

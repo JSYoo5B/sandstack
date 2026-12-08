@@ -57,7 +57,7 @@ func TestQuotaDetailsDoNotCreateDefaultSecurityGroup(t *testing.T) {
 	_, _, _, service := newExternalNetworkFixture("203.0.113.0/29")
 
 	before := service.QuotaDetails("fresh")
-	groups := service.ListSecurityGroups("fresh", app.SecurityGroupFilter{})
+	groups := listSecurityGroups(t, service, "fresh", app.SecurityGroupFilter{})
 	after := service.QuotaDetails("fresh")
 
 	assert.Equal(t, app.QuotaSet{}, before.Used)

@@ -25,10 +25,13 @@ func (s *Service) AvailableNetworks(projectID string) []domain.Network {
 }
 
 // ProjectSecurityGroups returns the project's security groups ordered by ID.
-func (s *Service) ProjectSecurityGroups(projectID string) []domain.SecurityGroup {
-	groups := s.ListSecurityGroups(projectID, SecurityGroupFilter{})
+func (s *Service) ProjectSecurityGroups(projectID string) ([]domain.SecurityGroup, error) {
+	groups, err := s.ListSecurityGroups(projectID, SecurityGroupFilter{})
+	if err != nil {
+		return nil, err
+	}
 	slices.SortFunc(groups, func(a, b domain.SecurityGroup) int { return cmp.Compare(a.ID, b.ID) })
-	return groups
+	return groups, nil
 }
 
 // CreateDevicePort creates a port bound to a device. A nil address selects

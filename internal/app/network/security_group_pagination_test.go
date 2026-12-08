@@ -17,7 +17,7 @@ func TestSecurityGroupPagesPreserveDefaultScopeAndDetachedRules(t *testing.T) {
 		next++
 		return fixtureID(next)
 	})
-	initial := service.ListSecurityGroups("owner", app.SecurityGroupFilter{})
+	initial := listSecurityGroups(t, service, "owner", app.SecurityGroupFilter{})
 	require.Len(t, initial, 1)
 	defaultGroup := initial[0]
 	first, err := service.CreateSecurityGroup("owner", "candidate", "first", true)
@@ -28,12 +28,12 @@ func TestSecurityGroupPagesPreserveDefaultScopeAndDetachedRules(t *testing.T) {
 	require.NoError(t, err)
 	foreign, err := service.CreateSecurityGroup("foreign", "candidate", "", true)
 	require.NoError(t, err)
-	baseline := service.ListSecurityGroups("owner", app.SecurityGroupFilter{})
+	baseline := listSecurityGroups(t, service, "owner", app.SecurityGroupFilter{})
 	require.Len(t, baseline, 4)
 	assert.Equal(t, defaultGroup, baseline[3])
 	var marker string
 	for i, group := range baseline {
-		page := service.ListSecurityGroupsPage("owner", app.SecurityGroupFilter{}, app.SecurityGroupPageOptions{
+		page := listSecurityGroupsPage(t, service, "owner", app.SecurityGroupFilter{}, app.SecurityGroupPageOptions{
 			PageOptions: app.PageOptions{Marker: marker, Limit: 1},
 		})
 		require.Len(t, page.Items, 1)
@@ -42,7 +42,7 @@ func TestSecurityGroupPagesPreserveDefaultScopeAndDetachedRules(t *testing.T) {
 			Next: true, Previous: true, NextMarker: group.ID, PreviousMarker: group.ID,
 		}, page.PageLinks)
 		if i > 0 {
-			previous := service.ListSecurityGroupsPage("owner", app.SecurityGroupFilter{}, app.SecurityGroupPageOptions{
+			previous := listSecurityGroupsPage(t, service, "owner", app.SecurityGroupFilter{}, app.SecurityGroupPageOptions{
 				PageOptions: app.PageOptions{Marker: group.ID, Limit: 1, Reverse: true},
 			})
 			assert.Equal(t, []domain.SecurityGroup{baseline[i-1]}, previous.Items)
@@ -50,19 +50,19 @@ func TestSecurityGroupPagesPreserveDefaultScopeAndDetachedRules(t *testing.T) {
 		marker = group.ID
 	}
 	filter := app.SecurityGroupFilter{Names: []string{"candidate"}}
-	page := service.ListSecurityGroupsPage("owner", filter, app.SecurityGroupPageOptions{
+	page := listSecurityGroupsPage(t, service, "owner", filter, app.SecurityGroupPageOptions{
 		PageOptions: app.PageOptions{Marker: excluded.ID, Limit: 1},
 	})
 	assert.Equal(t, []domain.SecurityGroup{second}, page.Items)
 	for _, reverse := range []bool{false, true} {
 		options := app.SecurityGroupPageOptions{PageOptions: app.PageOptions{Limit: 1, Reverse: reverse}}
-		start := service.ListSecurityGroupsPage("owner", filter, options)
+		start := listSecurityGroupsPage(t, service, "owner", filter, options)
 		for _, absent := range []string{"missing", foreign.ID} {
 			options.Marker = absent
-			assert.Equal(t, start, service.ListSecurityGroupsPage("owner", filter, options))
+			assert.Equal(t, start, listSecurityGroupsPage(t, service, "owner", filter, options))
 		}
 	}
-	unpaged := service.ListSecurityGroupsPage("owner", filter, app.SecurityGroupPageOptions{
+	unpaged := listSecurityGroupsPage(t, service, "owner", filter, app.SecurityGroupPageOptions{
 		PageOptions: app.PageOptions{Marker: "missing", Reverse: true},
 	})
 	assert.Equal(t, []domain.SecurityGroup{first, second}, unpaged.Items)
@@ -74,5 +74,5 @@ func TestSecurityGroupPagesPreserveDefaultScopeAndDetachedRules(t *testing.T) {
 	stored, err := service.GetSecurityGroup("owner", first.ID)
 	require.NoError(t, err)
 	assert.Equal(t, first, stored)
-	assert.Equal(t, baseline, service.ListSecurityGroups("owner", app.SecurityGroupFilter{}))
+	assert.Equal(t, baseline, listSecurityGroups(t, service, "owner", app.SecurityGroupFilter{}))
 }

@@ -73,7 +73,7 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
-	page := h.service.ListSecurityGroupRulesPage(projectID, app.SecurityGroupRuleFilter{
+	page, err := h.service.ListSecurityGroupRulesPage(projectID, app.SecurityGroupRuleFilter{
 		IDs:               query["id"],
 		GroupIDs:          query["security_group_id"],
 		RemoteGroupIDs:    query["remote_group_id"],
@@ -87,6 +87,13 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 		ProjectIDs:        query["project_id"],
 		TenantIDs:         query["tenant_id"],
 	}, options)
+	if writeSecurityGroupRuleQuotaError(w, err) {
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to list the security group rules.")
+		return
+	}
 	items := make([]securityGroupRuleBody, len(page.Items))
 	for i, detail := range page.Items {
 		items[i] = describeStandaloneSecurityGroupRule(detail)

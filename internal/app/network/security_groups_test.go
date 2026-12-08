@@ -13,7 +13,7 @@ import (
 func TestDefaultSecurityGroupFiltersAndRulesStayScoped(t *testing.T) {
 	const projectID = "owner"
 	service := app.New(domain.Network{ID: "network", ProjectID: projectID}, nil)
-	groups := service.ListSecurityGroups(projectID, app.SecurityGroupFilter{})
+	groups := listSecurityGroups(t, service, projectID, app.SecurityGroupFilter{})
 	require.Len(t, groups, 1)
 	group := groups[0]
 	require.Len(t, group.Rules, 4)
@@ -24,11 +24,13 @@ func TestDefaultSecurityGroupFiltersAndRulesStayScoped(t *testing.T) {
 		IDs: []string{"unknown", group.ID}, Names: []string{"other", "default"},
 		ProjectIDs: []string{"other", projectID}, TenantIDs: []string{projectID},
 	}
-	assert.Equal(t, []domain.SecurityGroup{group}, service.ListSecurityGroups(projectID, filters))
+	assert.Equal(t, []domain.SecurityGroup{group}, listSecurityGroups(t, service, projectID, filters))
 	filters.TenantIDs = []string{"other"}
-	assert.Empty(t, service.ListSecurityGroups(projectID, filters))
-	assert.Empty(t, service.ListSecurityGroups("foreign", app.SecurityGroupFilter{}))
-	_, err := service.GetSecurityGroup("foreign", group.ID)
+	assert.Empty(t, listSecurityGroups(t, service, projectID, filters))
+	foreign, err := service.ListSecurityGroups("foreign", app.SecurityGroupFilter{})
+	assert.ErrorIs(t, err, app.ErrNetworkIDGeneration)
+	assert.Empty(t, foreign)
+	_, err = service.GetSecurityGroup("foreign", group.ID)
 	assert.ErrorIs(t, err, app.ErrSecurityGroupNotFound)
 	_, err = service.GetSecurityGroup(projectID, "missing")
 	assert.ErrorIs(t, err, app.ErrSecurityGroupNotFound)
@@ -37,7 +39,7 @@ func TestDefaultSecurityGroupFiltersAndRulesStayScoped(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, group, detail)
 	detail.Rules[0].Direction = "mutated by caller"
-	assert.Equal(t, []domain.SecurityGroup{group}, service.ListSecurityGroups(projectID, app.SecurityGroupFilter{}))
+	assert.Equal(t, []domain.SecurityGroup{group}, listSecurityGroups(t, service, projectID, app.SecurityGroupFilter{}))
 }
 
 func TestCustomSecurityGroupsShareFiltersAndRemainProjectOwned(t *testing.T) {
@@ -47,7 +49,7 @@ func TestCustomSecurityGroupsShareFiltersAndRemainProjectOwned(t *testing.T) {
 		sequence++
 		return fixtureID(sequence)
 	})
-	defaultGroups := service.ListSecurityGroups(projectID, app.SecurityGroupFilter{})
+	defaultGroups := listSecurityGroups(t, service, projectID, app.SecurityGroupFilter{})
 	require.Len(t, defaultGroups, 1)
 	assert.ErrorIs(t, service.DeleteSecurityGroup(projectID, defaultGroups[0].ID), app.ErrSecurityGroupDefaultDelete)
 	assert.ErrorIs(t, service.DeleteSecurityGroup("foreign", defaultGroups[0].ID), app.ErrSecurityGroupNotFound)
@@ -73,8 +75,8 @@ func TestCustomSecurityGroupsShareFiltersAndRemainProjectOwned(t *testing.T) {
 		},
 	}, first.Rules)
 	filter := app.SecurityGroupFilter{Names: []string{"custom"}}
-	assert.Equal(t, []domain.SecurityGroup{first, second}, service.ListSecurityGroups(projectID, filter))
-	assert.Equal(t, []domain.SecurityGroup{foreign}, service.ListSecurityGroups("foreign", filter))
+	assert.Equal(t, []domain.SecurityGroup{first, second}, listSecurityGroups(t, service, projectID, filter))
+	assert.Equal(t, []domain.SecurityGroup{foreign}, listSecurityGroups(t, service, "foreign", filter))
 	assert.ErrorIs(t, service.DeleteSecurityGroup("foreign", first.ID), app.ErrSecurityGroupNotFound)
 	_, err = service.GetSecurityGroup(projectID, foreign.ID)
 	assert.ErrorIs(t, err, app.ErrSecurityGroupNotFound)
@@ -85,14 +87,14 @@ func TestCustomSecurityGroupsShareFiltersAndRemainProjectOwned(t *testing.T) {
 	require.NoError(t, service.DeleteSecurityGroup(projectID, first.ID))
 	assert.ErrorIs(t, service.DeleteSecurityGroup(projectID, first.ID), app.ErrSecurityGroupNotFound)
 	service.Reset()
-	assert.Equal(t, defaultGroups, service.ListSecurityGroups(projectID, app.SecurityGroupFilter{}))
-	assert.NotContains(t, service.ListSecurityGroups("foreign", app.SecurityGroupFilter{}), foreign)
+	assert.Equal(t, defaultGroups, listSecurityGroups(t, service, projectID, app.SecurityGroupFilter{}))
+	assert.NotContains(t, listSecurityGroups(t, service, "foreign", app.SecurityGroupFilter{}), foreign)
 }
 
 func TestSecurityGroupCreationReservesEveryIDBeforePublishing(t *testing.T) {
 	const projectID = "owner"
 	seed := domain.Network{ID: "network", ProjectID: projectID}
-	defaultGroups := app.New(seed, nil).ListSecurityGroups(projectID, app.SecurityGroupFilter{})
+	defaultGroups := listSecurityGroups(t, app.New(seed, nil), projectID, app.SecurityGroupFilter{})
 	require.Len(t, defaultGroups, 1)
 	groupID, ipv4ID, ipv6ID, networkID := fixtureID(1), fixtureID(2), fixtureID(3), fixtureID(4)
 	ids := []string{
@@ -107,7 +109,7 @@ func TestSecurityGroupCreationReservesEveryIDBeforePublishing(t *testing.T) {
 
 	_, err := service.CreateSecurityGroup(projectID, "partial", "", true)
 	assert.ErrorIs(t, err, app.ErrNetworkIDGeneration)
-	assert.Equal(t, defaultGroups, service.ListSecurityGroups(projectID, app.SecurityGroupFilter{}))
+	assert.Equal(t, defaultGroups, listSecurityGroups(t, service, projectID, app.SecurityGroupFilter{}))
 
 	created, err := service.CreateSecurityGroup(projectID, "complete", "", true)
 	require.NoError(t, err)
@@ -127,15 +129,15 @@ func TestAdditionalProjectGetsItsOwnDefaultSecurityGroup(t *testing.T) {
 		sequence++
 		return fixtureID(sequence)
 	})
-	seedGroups := service.ListSecurityGroups(seedProject, app.SecurityGroupFilter{})
+	seedGroups := listSecurityGroups(t, service, seedProject, app.SecurityGroupFilter{})
 	require.Len(t, seedGroups, 1)
 
 	network, err := service.Create(otherProject, "other", false)
 	require.NoError(t, err)
 	port, err := service.CreatePort(otherProject, network.ID, "", false, nil)
 	require.NoError(t, err)
-	groups := service.ListSecurityGroups(otherProject, app.SecurityGroupFilter{})
-	rules := service.ListSecurityGroupRules(otherProject, app.SecurityGroupRuleFilter{})
+	groups := listSecurityGroups(t, service, otherProject, app.SecurityGroupFilter{})
+	rules := listSecurityGroupRules(t, service, otherProject, app.SecurityGroupRuleFilter{})
 
 	require.Len(t, groups, 1)
 	group := groups[0]
@@ -160,7 +162,7 @@ func TestAdditionalProjectGetsItsOwnDefaultSecurityGroup(t *testing.T) {
 		assert.Equal(t, otherProject, rule.ProjectID)
 		assert.True(t, rule.BelongsToDefault)
 	}
-	assert.Equal(t, seedGroups, service.ListSecurityGroups(seedProject, app.SecurityGroupFilter{}))
+	assert.Equal(t, seedGroups, listSecurityGroups(t, service, seedProject, app.SecurityGroupFilter{}))
 	assert.ErrorIs(t, service.DeleteSecurityGroup(otherProject, group.ID), app.ErrSecurityGroupDefaultDelete)
 	_, err = service.CreatePortWithOptions(seedProject, fixtureID(1000), "", false, nil, nil, &[]string{group.ID})
 	assert.ErrorIs(t, err, app.ErrSecurityGroupNotFound)
@@ -172,11 +174,11 @@ func TestAdditionalProjectGetsItsOwnDefaultSecurityGroup(t *testing.T) {
 
 func TestSecurityGroupTriggersCreateDefaultGroupOncePerProject(t *testing.T) {
 	triggers := map[string]func(*testing.T, *app.Service, string){
-		"list groups": func(_ *testing.T, service *app.Service, projectID string) {
-			service.ListSecurityGroups(projectID, app.SecurityGroupFilter{Names: []string{"none"}})
+		"list groups": func(t *testing.T, service *app.Service, projectID string) {
+			listSecurityGroups(t, service, projectID, app.SecurityGroupFilter{Names: []string{"none"}})
 		},
-		"list rules": func(_ *testing.T, service *app.Service, projectID string) {
-			service.ListSecurityGroupRules(projectID, app.SecurityGroupRuleFilter{})
+		"list rules": func(t *testing.T, service *app.Service, projectID string) {
+			listSecurityGroupRules(t, service, projectID, app.SecurityGroupRuleFilter{})
 		},
 		"create group": func(t *testing.T, service *app.Service, projectID string) {
 			_, err := service.CreateSecurityGroup(projectID, "custom", "", true)
@@ -197,9 +199,9 @@ func TestSecurityGroupTriggersCreateDefaultGroupOncePerProject(t *testing.T) {
 
 			trigger(t, service, "other")
 			trigger(t, service, "other")
-			defaults := service.ListSecurityGroups("other", app.SecurityGroupFilter{Names: []string{"default"}})
+			defaults := listSecurityGroups(t, service, "other", app.SecurityGroupFilter{Names: []string{"default"}})
 			service.Reset()
-			restored := service.ListSecurityGroups("owner", app.SecurityGroupFilter{})
+			restored := listSecurityGroups(t, service, "owner", app.SecurityGroupFilter{})
 
 			require.Len(t, defaults, 1)
 			assert.Equal(t, "other", defaults[0].ProjectID)

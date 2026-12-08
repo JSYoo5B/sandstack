@@ -20,7 +20,7 @@ func bulkRule(port int) domain.SecurityGroupRule {
 func bulkRuleFixture(t *testing.T, generator func() string) (*app.Service, domain.SecurityGroup) {
 	t.Helper()
 	service := app.New(domain.Network{ID: "network", ProjectID: "owner"}, generator)
-	groups := service.ListSecurityGroups("owner", app.SecurityGroupFilter{})
+	groups := listSecurityGroups(t, service, "owner", app.SecurityGroupFilter{})
 	require.Len(t, groups, 1)
 	return service, groups[0]
 }
@@ -85,7 +85,7 @@ func TestBulkSecurityGroupRulesValidateBeforeAllocatingOrPublishing(t *testing.T
 			got, err := service.GetSecurityGroup("owner", group.ID)
 			require.NoError(t, err)
 			assert.Equal(t, group, got)
-			assert.Len(t, service.ListSecurityGroupRules("owner", app.SecurityGroupRuleFilter{}), len(group.Rules))
+			assert.Len(t, listSecurityGroupRules(t, service, "owner", app.SecurityGroupRuleFilter{}), len(group.Rules))
 		})
 	}
 	service, group := bulkRuleFixture(t, nil)
@@ -166,7 +166,7 @@ func TestSecurityGroupRulePortRangesDoNotAliasStore(t *testing.T) {
 				require.NoError(t, err)
 				selected = read.Rule
 			case "rule list":
-				listed := service.ListSecurityGroupRules("owner", app.SecurityGroupRuleFilter{IDs: []string{created.Rule.ID}})
+				listed := listSecurityGroupRules(t, service, "owner", app.SecurityGroupRuleFilter{IDs: []string{created.Rule.ID}})
 				require.Len(t, listed, 1)
 				selected = listed[0].Rule
 			case "group get":
@@ -174,7 +174,7 @@ func TestSecurityGroupRulePortRangesDoNotAliasStore(t *testing.T) {
 				require.NoError(t, err)
 				selected = read.Rules[4]
 			case "group list":
-				listed := service.ListSecurityGroups("owner", app.SecurityGroupFilter{IDs: []string{group.ID}})
+				listed := listSecurityGroups(t, service, "owner", app.SecurityGroupFilter{IDs: []string{group.ID}})
 				require.Len(t, listed, 1)
 				selected = listed[0].Rules[4]
 			}

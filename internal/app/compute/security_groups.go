@@ -111,7 +111,10 @@ func (s *Servers) ListSecurityGroups(projectID, serverID string) ([]ServerSecuri
 	if err != nil {
 		return nil, err
 	}
-	visible := s.networks.ProjectSecurityGroups(projectID)
+	visible, err := s.networks.ProjectSecurityGroups(projectID)
+	if err != nil {
+		return nil, err
+	}
 	references := map[string]SecurityGroupReference{}
 	for _, group := range visible {
 		references[group.ID] = SecurityGroupReference{Name: group.Name, ProjectID: group.ProjectID}
@@ -171,7 +174,10 @@ func (s *Servers) serverPortIDs(projectID, serverID string) ([]string, error) {
 }
 
 func (s *Servers) findSecurityGroup(projectID, nameOrID string) (string, error) {
-	groups := s.networks.ProjectSecurityGroups(projectID)
+	groups, err := s.networks.ProjectSecurityGroups(projectID)
+	if err != nil {
+		return "", err
+	}
 	for _, group := range groups {
 		if group.ID == nameOrID {
 			return group.ID, nil
