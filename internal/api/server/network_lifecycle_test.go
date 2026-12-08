@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/gophercloud/gophercloud/v2"
 	"github.com/gophercloud/gophercloud/v2/openstack"
@@ -221,14 +222,24 @@ func TestGophercloudCreatesFaultsDeletesAndResetsNetworks(t *testing.T) {
 	seedDown.Status = "DOWN"
 	assert.ElementsMatch(t, []networks.Network{seedDown, *remaining}, readList(service))
 
+	resetStarted := time.Now().UTC()
 	status, _, body = request(t, instance, http.MethodPost, "/_sandstack/reset", "", admin)
+	resetFinished := time.Now().UTC()
 
 	require.Equal(t, http.StatusNoContent, status, "%s", body)
 	_, err = networks.Get(t.Context(), service, fixtureNetworkID).Extract()
 	require.Error(t, err)
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusUnauthorized), "%v", err)
 	current := discover(authenticate(t, instance))
-	assert.Equal(t, baseline, readList(current))
+	restored := readList(current)
+	require.Len(t, restored, 1)
+	// Reset creates fresh standard attributes, rounded to Neutron's seconds.
+	assert.WithinRange(t, restored[0].CreatedAt, resetStarted.Truncate(time.Second), resetFinished)
+	assert.Equal(t, restored[0].CreatedAt, restored[0].UpdatedAt)
+	assert.Equal(t, 1, restored[0].RevisionNumber)
+	wantRestored := baseline[0]
+	wantRestored.CreatedAt, wantRestored.UpdatedAt = restored[0].CreatedAt, restored[0].UpdatedAt
+	assert.Equal(t, []networks.Network{wantRestored}, restored)
 	_, err = networks.Get(t.Context(), current, remaining.ID).Extract()
 	require.Error(t, err)
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)

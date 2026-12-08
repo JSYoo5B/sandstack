@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gophercloud/gophercloud/v2"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/security/groups"
@@ -76,11 +77,17 @@ func TestGophercloudManagesSecurityRuleDescriptionsWithoutChangingBindings(t *te
 	remaining, err := groups.Get(ctx, client, group.ID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, withoutRevisionState(group), withoutRevisionState(remaining))
+	recreateStarted := time.Now().UTC()
 	recreated, err := rules.Create(ctx, client, opts).Extract()
+	recreateFinished := time.Now().UTC()
 	require.NoError(t, err)
 	assert.NotEqual(t, single.ID, recreated.ID)
+	assert.WithinRange(t, recreated.CreatedAt, recreateStarted.Truncate(time.Second), recreateFinished)
+	assert.Equal(t, recreated.CreatedAt, recreated.UpdatedAt)
+	assert.Zero(t, recreated.RevisionNumber)
 	want := *single
 	want.ID = recreated.ID
+	want.CreatedAt, want.UpdatedAt = recreated.CreatedAt, recreated.UpdatedAt
 	assert.Equal(t, &want, recreated)
 	currentPort, err := ports.Get(ctx, client, port.ID).Extract()
 	require.NoError(t, err)
