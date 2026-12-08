@@ -124,19 +124,11 @@ func (h handler) writeRegisteredLimitCollection(w http.ResponseWriter, r *http.R
 	}
 	body := map[string]any{"registered_limits": bodies}
 	if includeLinks {
-		links := projectListLinks{Self: h.requestURL(r)}
-		if truncated && len(records) > 0 {
-			query := make(url.Values)
-			for key, values := range r.URL.Query() {
-				if len(values) > 0 {
-					query.Set(key, values[0])
-				}
-			}
-			query.Set("marker", records[len(records)-1].ID)
-			query.Set("limit", strconv.Itoa(*limit))
-			next := h.endpointURL(r, r.URL.Path) + "?" + query.Encode()
-			links.Next = &next
+		lastID := ""
+		if len(records) > 0 {
+			lastID = records[len(records)-1].ID
 		}
+		links := h.limitCollectionLinks(r, truncated, lastID, limit)
 		body["links"] = links
 	}
 	if truncated {

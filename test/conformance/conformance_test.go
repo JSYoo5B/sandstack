@@ -45,6 +45,7 @@ var scenarios = []scenario{
 	{name: "identity-credentials-admin", run: identityCredentialsAdmin},
 	{name: "identity-access-rules", run: identityAccessRules},
 	{name: "identity-registered-limits", run: identityRegisteredLimits},
+	{name: "identity-limits", run: identityLimits},
 	{name: "image-lifecycle", run: imageLifecycle},
 	{name: "image-update", run: imageUpdate},
 	{name: "image-tags", run: imageTags},

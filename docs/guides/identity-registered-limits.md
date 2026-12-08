@@ -45,7 +45,9 @@ regionless definitions. Duplicate tuples return `409` with
 The pinned SQL backend also checks this tuple against the current row on
 PATCH. Explicitly resubmitting an unchanged service, resource name or
 region can therefore return `409`. Description/default-only updates and
-empty PATCHes do not perform that tuple check. A changed tuple can move a
+empty PATCHes do not perform that tuple check. Associated [project or domain
+limits](identity-limits.md) block all updates and deletion with `403`.
+A changed tuple can move a
 definition to another existing service or region when it is unique.
 
 Deleting a referenced service or region is blocked and preserves the
@@ -97,8 +99,7 @@ boundary values, bulk rollback, filtering, truncation, policy ordering,
 reference failures, tuple conflicts, detached records and reset. The
 `identity-registered-limits` conformance scenario runs the same client flow
 against configured targets. Local in-process comparisons establish local
-behavior; they do not establish a reference-cloud result. Per-project
-limits and their associations are a separate Identity resource group;
+behavior; they do not establish a reference-cloud result. [Project and domain limits](identity-limits.md) store overrides separately;
 registrations here do not enforce Compute, Networking or Storage quotas.
 
 [handlers]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/registered_limits.py

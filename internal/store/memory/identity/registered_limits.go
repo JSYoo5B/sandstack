@@ -63,6 +63,9 @@ func (r *Resources) ListRegisteredLimits() []domain.RegisteredLimit {
 func (r *Resources) UpdateRegisteredLimit(record domain.RegisteredLimit) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if slices.ContainsFunc(r.limits, func(limit domain.Limit) bool { return limit.RegisteredLimitID == record.ID }) {
+		return false
+	}
 	if !r.registeredLimitReferencesExist(record) {
 		return false
 	}
@@ -84,6 +87,9 @@ func (r *Resources) UpdateRegisteredLimit(record domain.RegisteredLimit) bool {
 func (r *Resources) DeleteRegisteredLimit(id string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if slices.ContainsFunc(r.limits, func(limit domain.Limit) bool { return limit.RegisteredLimitID == id }) {
+		return false
+	}
 	index := slices.IndexFunc(r.registeredLimits, func(record domain.RegisteredLimit) bool { return record.ID == id })
 	if index < 0 {
 		return false

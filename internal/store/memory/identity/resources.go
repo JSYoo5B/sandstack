@@ -19,6 +19,7 @@ type Resources struct {
 	catalog          catalog
 	trusts           []domain.TrustRecord
 	registeredLimits []domain.RegisteredLimit
+	limits           []domain.Limit
 }
 
 func NewResources() *Resources {
@@ -39,6 +40,7 @@ func (r *Resources) Clear() {
 	r.catalog = newCatalog()
 	r.trusts = nil
 	r.registeredLimits = nil
+	r.limits = nil
 }
 
 func (r *Resources) AssignmentGraph() domain.AssignmentGraph {

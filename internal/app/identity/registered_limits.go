@@ -104,6 +104,9 @@ func (s *Service) UpdateRegisteredLimit(token, id string, body map[string]any) (
 	if err != nil {
 		return domain.RegisteredLimit{}, err
 	}
+	if s.registeredLimitInUse(id) {
+		return domain.RegisteredLimit{}, registeredLimitInUse(id)
+	}
 	if err := applyRegisteredLimit(&record, body); err != nil {
 		return domain.RegisteredLimit{}, err
 	}
@@ -129,10 +132,30 @@ func (s *Service) DeleteRegisteredLimit(token, id string) error {
 	if err := s.enforceToken(token, PolicyRequest{Action: "identity:delete_registered_limit"}); err != nil {
 		return err
 	}
+	if _, err := s.registeredLimit(id); err != nil {
+		return err
+	}
+	if s.registeredLimitInUse(id) {
+		return registeredLimitInUse(id)
+	}
 	if !s.resources.DeleteRegisteredLimit(id) {
 		return registeredLimitMissing(id)
 	}
 	return nil
+}
+
+func (s *Service) registeredLimitInUse(id string) bool {
+	for _, limit := range s.resources.ListLimits() {
+		if limit.RegisteredLimitID == id {
+			return true
+		}
+	}
+	return false
+}
+
+func registeredLimitInUse(id string) error {
+	return RefusedError{Message: "Unable to update or delete registered limit " + id +
+		" because there are project limits associated with it."}
 }
 
 func (s *Service) registeredLimit(id string) (domain.RegisteredLimit, error) {

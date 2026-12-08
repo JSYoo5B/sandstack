@@ -147,6 +147,7 @@ type schema struct {
 	format               string
 	properties           []property
 	required             []string
+	oneOfRequired        [][]string
 	additionalProperties *bool
 	items                *schema
 	minItems, maxItems   int
@@ -266,6 +267,26 @@ func (s schema) check(instance any, path []string, found *[]schemaError) {
 	}
 	if s.maxProperties > 0 && len(members.keys) > s.maxProperties {
 		fail(pythonRepr(members) + " has too many properties")
+	}
+	if len(s.oneOfRequired) > 0 {
+		var matches []string
+		for _, required := range s.oneOfRequired {
+			if slices.ContainsFunc(required, func(key string) bool { _, present := members.get(key); return !present }) {
+				continue
+			}
+			names := make([]any, len(required))
+			for i, name := range required {
+				names[i] = name
+			}
+			matches = append(matches, "{'required': "+pythonRepr(names)+"}")
+		}
+		switch len(matches) {
+		case 0:
+			fail(pythonRepr(instance) + " is not valid under any of the given schemas")
+		case 1:
+		default:
+			fail(pythonRepr(instance) + " is valid under each of " + strings.Join(matches, ", "))
+		}
 	}
 	for _, name := range s.required {
 		if _, present := members.get(name); !present {

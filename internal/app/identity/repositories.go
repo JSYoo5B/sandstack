@@ -80,7 +80,16 @@ type ResourceRepository interface {
 	PolicyRepository
 	TrustRepository
 	RegisteredLimitRepository
+	LimitRepository
 	Clear()
+}
+
+type LimitRepository interface {
+	CreateLimits(records []domain.Limit) bool
+	GetLimit(id string) (domain.Limit, bool)
+	ListLimits() []domain.Limit
+	UpdateLimit(record domain.Limit) bool
+	DeleteLimit(id string) bool
 }
 
 type RegisteredLimitRepository interface {
