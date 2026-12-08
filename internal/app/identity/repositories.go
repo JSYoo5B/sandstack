@@ -84,6 +84,7 @@ type ResourceRepository interface {
 	DomainConfigRepository
 	ConsumerRepository
 	OAuth1Repository
+	MappingRepository
 	Clear()
 }
 
@@ -126,4 +127,12 @@ type OAuth1Repository interface {
 	GetOAuth1AccessToken(id string) (domain.OAuth1AccessToken, bool)
 	ListOAuth1AccessTokens(userID string) []domain.OAuth1AccessToken
 	DeleteOAuth1AccessToken(id string) bool
+}
+
+type MappingRepository interface {
+	CreateMapping(record domain.Mapping) bool
+	GetMapping(id string) (domain.Mapping, bool)
+	ListMappings() []domain.Mapping
+	UpdateMapping(record domain.Mapping) bool
+	DeleteMapping(id string) bool
 }

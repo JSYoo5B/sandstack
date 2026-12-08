@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
@@ -148,6 +149,8 @@ type schema struct {
 	properties           []property
 	required             []string
 	oneOfRequired        [][]string
+	oneOf                []schema
+	definition           pyDict
 	additionalProperties *bool
 	items                *schema
 	minItems, maxItems   int
@@ -201,6 +204,26 @@ func (s schema) check(instance any, path []string, found *[]schemaError) {
 	}
 	if s.enum != nil && !slices.ContainsFunc(s.enum, func(allowed any) bool { return jsonEqual(allowed, instance) }) {
 		fail(pythonRepr(instance) + " is not one of " + pythonRepr(s.enum))
+	}
+	if len(s.oneOf) > 0 {
+		var matches []string
+		for _, branch := range s.oneOf {
+			var errors []schemaError
+			branch.check(instance, path, &errors)
+			if len(errors) == 0 {
+				matches = append(matches, pyRepr(branch.definition))
+			}
+		}
+		switch len(matches) {
+		case 0:
+			fail(pythonRepr(instance) + " is not valid under any of the given schemas")
+		case 1:
+		default:
+			// Draft4 reports later successful alternatives before the first
+			// successful alternative found while iterating the branches.
+			matches = append(matches[1:], matches[0])
+			fail(pythonRepr(instance) + " is valid under each of " + strings.Join(matches, ", "))
+		}
 	}
 	if text, ok := instance.(string); ok {
 		length := utf8.RuneCountInString(text)
@@ -285,6 +308,7 @@ func (s schema) check(instance any, path []string, found *[]schemaError) {
 			fail(pythonRepr(instance) + " is not valid under any of the given schemas")
 		case 1:
 		default:
+			matches = append(matches[1:], matches[0])
 			fail(pythonRepr(instance) + " is valid under each of " + strings.Join(matches, ", "))
 		}
 	}
@@ -425,14 +449,14 @@ func pythonNumberRepr(number json.Number) string {
 		return text
 	}
 	value, err := number.Float64()
-	if err != nil {
-		return text
-	}
 	if math.IsInf(value, 0) {
 		if value > 0 {
 			return "inf"
 		}
 		return "-inf"
+	}
+	if err != nil {
+		return text
 	}
 	magnitude := math.Abs(value)
 	if value != 0 && (magnitude >= 1e16 || magnitude < 1e-4) {
@@ -472,8 +496,12 @@ func pythonStringRepr(text string) string {
 			builder.WriteString(`\r`)
 		case r == '\t':
 			builder.WriteString(`\t`)
-		case r < 0x20 || r == 0x7f:
+		case !unicode.IsPrint(r) && r <= 0xff:
 			fmt.Fprintf(&builder, `\x%02x`, r)
+		case !unicode.IsPrint(r) && r <= 0xffff:
+			fmt.Fprintf(&builder, `\u%04x`, r)
+		case !unicode.IsPrint(r):
+			fmt.Fprintf(&builder, `\U%08x`, r)
 		default:
 			builder.WriteRune(r)
 		}

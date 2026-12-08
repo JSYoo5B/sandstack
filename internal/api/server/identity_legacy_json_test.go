@@ -14,7 +14,8 @@ func TestConsumerNormalizesOnlyRootKeysAndPreservesLargeJSONIntegers(t *testing.
 	admin := issueAdminToken(t, instance, "").ID
 	status, body := keystoneRequest(t, instance, admin, http.MethodPost, "/OS-OAUTH1/consumers",
 		`{"consumer":{"description":null,"external-id":{"nested-key":1},`+
-			`"external_id":{"nested-key":2},"large":123456789012345678901234567890}}`)
+			`"external_id":{"nested-key":2},"large":123456789012345678901234567890,`+
+			`"decimal":0.12345678901234567890123456789}}`)
 	require.Equal(t, http.StatusCreated, status, "%s", body)
 	var response struct {
 		Consumer map[string]json.RawMessage `json:"consumer"`
@@ -23,6 +24,7 @@ func TestConsumerNormalizesOnlyRootKeysAndPreservesLargeJSONIntegers(t *testing.
 	assert.NotContains(t, response.Consumer, "external-id")
 	assert.JSONEq(t, `{"nested-key":2}`, string(response.Consumer["external_id"]))
 	assert.Equal(t, "123456789012345678901234567890", string(response.Consumer["large"]))
+	assert.Equal(t, "0.12345678901234568", string(response.Consumer["decimal"]))
 	var id string
 	require.NoError(t, json.Unmarshal(response.Consumer["id"], &id))
 	status, body = keystoneRequest(t, instance, admin, http.MethodPatch, "/OS-OAUTH1/consumers/"+id,
@@ -34,6 +36,7 @@ func TestConsumerNormalizesOnlyRootKeysAndPreservesLargeJSONIntegers(t *testing.
 	assert.NotContains(t, response.Consumer, "external-id")
 	assert.JSONEq(t, `{"nested-key":3}`, string(response.Consumer["external_id"]))
 	assert.Equal(t, "123456789012345678901234567890", string(response.Consumer["large"]))
+	assert.Equal(t, "0.12345678901234568", string(response.Consumer["decimal"]))
 }
 
 func TestDomainConfigPreservesLargeJSONIntegersThroughLegacyRequestParsing(t *testing.T) {

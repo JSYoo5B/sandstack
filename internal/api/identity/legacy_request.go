@@ -76,6 +76,15 @@ func normalizeLegacyMember(value any) (*object, bool) {
 // Keep arbitrary JSON integers intact instead of rounding them through float64.
 func plainLegacyValue(value any) any {
 	switch value := value.(type) {
+	case json.Number:
+		// Python's JSON loader preserves arbitrary integers but decodes
+		// decimal/exponent literals as binary64 floating-point values.
+		if strings.ContainsAny(string(value), ".eE") {
+			if number, err := value.Float64(); err == nil {
+				return number
+			}
+		}
+		return value
 	case *object:
 		if value == nil {
 			return nil

@@ -26,3 +26,15 @@ func TestLimitCreateRequiresExactlyOneOwnerKeyIncludingNull(t *testing.T) {
 		assert.Equal(t, tc.valid, valid, "%s: %s", tc.owners, message)
 	}
 }
+
+func TestLimitOwnerChoiceReportsLaterMatchingBranchFirst(t *testing.T) {
+	body, err := decodeOrdered([]byte(`{"service_id":"00000000000000000000000000000001","resource_name":"cores","resource_limit":1,"domain_id":null,"project_id":null}`))
+	require.NoError(t, err)
+
+	message, valid := limitCreateItem.validate(body)
+
+	assert.False(t, valid)
+	assert.Contains(t, message, "is valid under each of "+
+		"{'required': ['service_id', 'resource_name', 'resource_limit', 'project_id']}, "+
+		"{'required': ['service_id', 'resource_name', 'resource_limit', 'domain_id']}")
+}
