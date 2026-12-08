@@ -62,10 +62,9 @@ the domain of a domain-scoped token, otherwise to `default`. The name is
 trimmed. Additional attribute names have `:` and `-` replaced by `_`, and
 `extra` and `password_expires_at` keys are ignored. A `null` option is not
 stored. A name already used in the domain returns `409`, an unknown domain
-`404`, a `default_project_id` naming a domain project `400`, and a
-non-empty `federated` list `400` with
-`Could not find Identity Provider: {idp_id}`, since no identity providers
-exist.
+`404`, and a `default_project_id` naming a domain project `400`.
+The `federated` field links the local user to existing identity providers
+and protocols; see [Stored federated identities](identity-user-federation.md).
 
 ## Update
 
@@ -79,7 +78,7 @@ receives `403` for an unknown user ID and an administrator `404`. Then:
 | `id` is `null` | `400` with `Cannot change user ID` |
 | `domain_id` differs from the stored one | `400` with `Cannot change Domain ID` |
 | `default_project_id` names a domain project | `400` with `User's default project ID cannot be a domain ID: {id}` |
-| Non-empty `federated` | `400` with `Could not find Identity Provider: {idp_id}` |
+| `federated` references a missing provider or protocol | `400`; see [Stored federated identities](identity-user-federation.md) for replacement and failure behavior |
 | `name` used by another user in the domain | `409` with `Duplicate entry found with name {name}`, plus ` at domain ID {domain_id}` when the body names the domain |
 
 Additional attributes are merged: named ones are replaced and others kept.
@@ -119,7 +118,7 @@ even without a token:
 | `{attribute}__contains`, `__startswith`, `__endswith` | Case-sensitive substring match on `name` or `domain_id`. |
 | `{attribute}__icontains`, `__istartswith`, `__iendswith` | Case-insensitive SQL `LIKE` match, where `%` and `_` in the value are wildcards. |
 | Other comparators | Ignored. |
-| `idp_id`, `protocol_id`, `unique_id` | Always an empty list, since no federated users exist. |
+| `idp_id`, `protocol_id`, `unique_id` | Select stored associations on the same row; see [Federation filters](identity-user-federation.md#list-filters). |
 | `password_expires_at` | `{op}:{timestamp}` with `lt`, `lte`, `gt`, `gte`, `eq`, or `neq`, or a bare timestamp for `eq`. Matches users with any stored password expiry that satisfies it. |
 | `limit`, `marker` | Page through users ordered by ID. |
 

@@ -63,6 +63,13 @@ func (s *Service) ListUsers(token string, request UserListRequest) (UserPage, er
 	}) {
 		filters = append(filters, ListFilter{Name: "domain_id", Value: current.domain.ID, Comparator: "equals"})
 	}
+	if branch := userFederatedListBranch(filters); branch != "" {
+		domainID := ""
+		if current.domain != nil {
+			domainID = current.domain.ID
+		}
+		return s.listUsersWithFederated(request, filters, branch, domainID)
+	}
 	var matchers []func(domain.UserRecord) bool
 	for _, filter := range filters {
 		switch filter.Name {

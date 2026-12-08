@@ -15,6 +15,7 @@ func (r *Resources) CreateUser(record domain.UserRecord) bool {
 	}); exists {
 		return false
 	}
+	record.Federated = nil
 	r.users = append(r.users, record.Clone())
 	return true
 }
@@ -51,6 +52,11 @@ func (r *Resources) ListUsers() []domain.UserRecord {
 func (r *Resources) UpdateUser(record domain.UserRecord) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	return r.updateUser(record)
+}
+
+func (r *Resources) updateUser(record domain.UserRecord) bool {
+	record.Federated = nil
 
 	i, found := r.userIndex(record.ID)
 	if !found {
@@ -81,6 +87,9 @@ func (r *Resources) userIndex(id string) (int, bool) {
 }
 
 func (r *Resources) deleteUser(id string) {
+	r.userFederated = slices.DeleteFunc(r.userFederated, func(row domain.UserFederatedAssociation) bool {
+		return row.UserID == id
+	})
 	r.users = slices.DeleteFunc(r.users, func(u domain.UserRecord) bool { return u.ID == id })
 	r.memberships = slices.DeleteFunc(r.memberships, func(m domain.Membership) bool { return m.UserID == id })
 	r.assignments = slices.DeleteFunc(r.assignments, func(a domain.Assignment) bool {

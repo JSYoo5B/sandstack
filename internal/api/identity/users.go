@@ -33,7 +33,7 @@ func (h handler) createUser(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	body, ok := h.readBody(w, r, userCreateSchema)
+	body, ok := h.readBodyPreservingNumbers(w, r, userCreateSchema)
 	if !ok {
 		return
 	}
@@ -42,7 +42,7 @@ func (h handler) createUser(w http.ResponseWriter, r *http.Request) {
 		h.writeServiceError(w, r, err, "identity:create_user", "Unable to create the user.")
 		return
 	}
-	writeJSON(w, r, http.StatusCreated, userResponse{User: h.userBody(r, user)})
+	writeJSON(w, r, http.StatusCreated, userResponse{User: h.userWriteBody(r, user, body)})
 }
 
 func (h handler) updateUser(w http.ResponseWriter, r *http.Request) {
@@ -50,7 +50,7 @@ func (h handler) updateUser(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	body, ok := h.readBody(w, r, userUpdateSchema)
+	body, ok := h.readBodyPreservingNumbers(w, r, userUpdateSchema)
 	if !ok {
 		return
 	}
@@ -59,7 +59,7 @@ func (h handler) updateUser(w http.ResponseWriter, r *http.Request) {
 		h.writeServiceError(w, r, err, "identity:update_user", "Unable to update the user.")
 		return
 	}
-	updated := h.userBody(r, user)
+	updated := h.userWriteBody(r, user, body)
 	extra := map[string]any(user.Extra.Clone())
 	if extra == nil {
 		extra = map[string]any{}
@@ -231,7 +231,42 @@ func (h handler) deleteUser(w http.ResponseWriter, r *http.Request) {
 
 func (h handler) userBody(r *http.Request, user domainidentity.UserRecord) map[string]any {
 	body := appidentity.UserTarget(user)
+	if len(user.Federated) != 0 {
+		identities := make([]userFederatedIdentityBody, 0, len(user.Federated))
+		for _, identity := range user.Federated {
+			protocols := make([]userFederatedProtocolBody, 0, len(identity.Protocols))
+			for _, protocol := range identity.Protocols {
+				protocols = append(protocols, userFederatedProtocolBody{
+					ProtocolID: protocol.ProtocolID, UniqueID: protocol.UniqueID,
+				})
+			}
+			identities = append(identities, userFederatedIdentityBody{
+				IdentityProviderID: identity.IdentityProviderID, Protocols: protocols,
+			})
+		}
+		body["federated"] = identities
+	}
 	body["links"] = projectLinks{Self: h.endpointURL(r, identityPath+"/users/"+user.ID)}
+	return body
+}
+
+type userFederatedIdentityBody struct {
+	IdentityProviderID string                      `json:"idp_id"`
+	Protocols          []userFederatedProtocolBody `json:"protocols"`
+}
+
+type userFederatedProtocolBody struct {
+	ProtocolID string `json:"protocol_id"`
+	UniqueID   string `json:"unique_id"`
+}
+
+func (h handler) userWriteBody(r *http.Request, user domainidentity.UserRecord, request map[string]any) map[string]any {
+	body := h.userBody(r, user)
+	// Successful writes with nonempty associations echo the validated request;
+	// reads and empty/omitted updates reconstruct the canonical stored groups.
+	if federated, ok := member(request, "user")["federated"].([]any); ok && len(federated) != 0 {
+		body["federated"] = federated
+	}
 	return body
 }
 

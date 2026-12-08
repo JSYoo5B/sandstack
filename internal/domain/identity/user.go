@@ -18,6 +18,7 @@ type UserRecord struct {
 	LastActiveAt     *time.Time
 	FailedAuthCount  int
 	FailedAuthAt     *time.Time
+	Federated        []FederatedIdentity
 }
 
 type Password struct {
@@ -40,6 +41,13 @@ func (p Password) Set() bool {
 }
 
 func (u UserRecord) Clone() UserRecord {
+	if u.Federated != nil {
+		groups := make([]FederatedIdentity, len(u.Federated))
+		for i, group := range u.Federated {
+			groups[i] = group.Clone()
+		}
+		u.Federated = groups
+	}
 	u.Options = u.Options.Clone()
 	u.Extra = u.Extra.Clone()
 	if u.Passwords != nil {

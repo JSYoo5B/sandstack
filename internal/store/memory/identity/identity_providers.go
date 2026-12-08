@@ -68,6 +68,9 @@ func (r *Resources) deleteIdentityProvider(id string) bool {
 	r.federationProtocols = slices.DeleteFunc(r.federationProtocols, func(protocol domain.FederationProtocol) bool {
 		return protocol.IdentityProviderID == id
 	})
+	r.userFederated = slices.DeleteFunc(r.userFederated, func(row domain.UserFederatedAssociation) bool {
+		return row.IdentityProviderID == id
+	})
 	r.identityProviders = slices.Delete(r.identityProviders, index, index+1)
 	return true
 }

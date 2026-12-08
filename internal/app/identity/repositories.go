@@ -88,6 +88,7 @@ type ResourceRepository interface {
 	IdentityProviderRepository
 	FederationProtocolRepository
 	ServiceProviderRepository
+	UserFederatedRepository
 	Clear()
 }
 
@@ -162,4 +163,12 @@ type ServiceProviderRepository interface {
 	ListServiceProviders() []domain.ServiceProvider
 	UpdateServiceProvider(record domain.ServiceProvider) bool
 	DeleteServiceProvider(id string) bool
+}
+
+type UserFederatedRepository interface {
+	CreateUserFederatedAssociation(record domain.UserFederatedAssociation) bool
+	ListUserFederatedAssociations(userID string) []domain.UserFederatedAssociation
+	ListFederatedAssociations() []domain.UserFederatedAssociation
+	DeleteUserFederatedAssociations(userID string)
+	UpdateUserWithFederatedName(record domain.UserRecord) bool
 }

@@ -28,7 +28,7 @@ func (s *Service) GetUser(token, userID string) (domain.UserRecord, error) {
 	if !found {
 		return domain.UserRecord{}, NotFoundError{Kind: "user", ID: userID}
 	}
-	return user, nil
+	return s.withUserFederated(user), nil
 }
 
 func (s *Service) ListUserGroups(token, userID string, filter GroupFilter) ([]domain.GroupRecord, error) {
@@ -109,9 +109,6 @@ func (s *Service) CreateUser(token string, request map[string]any) (domain.UserR
 		case "options":
 			user.Options = updatedOptions(user.Options, value)
 		case "federated":
-			if err := rejectFederatedObjects(value); err != nil {
-				return domain.UserRecord{}, err
-			}
 		default:
 			extra[key] = value
 		}
@@ -135,12 +132,19 @@ func (s *Service) CreateUser(token string, request map[string]any) (domain.UserR
 	if setPassword {
 		user.SetPassword(newStoredPassword(user.ID, password, now, false), now)
 	}
+	groups := federatedGroups(body["federated"])
+	if err := s.validateUserFederatedReferences(groups); err != nil {
+		return domain.UserRecord{}, err
+	}
 	if !s.resources.CreateUser(user) {
 		return domain.UserRecord{}, ConflictError{Kind: "user", Details: fmt.Sprintf(
 			"Duplicate entry found with name %s at domain ID %s", user.Name, user.DomainID)}
 	}
+	if err := s.createUserFederatedAssociations(user, groups); err != nil {
+		return domain.UserRecord{}, err
+	}
 	created, _ := s.resources.GetUser(user.ID)
-	return created, nil
+	return s.withUserFederated(created), nil
 }
 
 func (s *Service) UpdateUser(token, userID string, request map[string]any) (domain.UserRecord, error) {
@@ -178,7 +182,8 @@ func (s *Service) UpdateUser(token, userID string, request map[string]any) (doma
 			return domain.UserRecord{}, err
 		}
 	}
-	if err := rejectFederatedObjects(body["federated"]); err != nil {
+	groups := federatedGroups(body["federated"])
+	if err := s.validateUserFederatedReferences(groups); err != nil {
 		return domain.UserRecord{}, err
 	}
 
@@ -212,12 +217,19 @@ func (s *Service) UpdateUser(token, userID string, request map[string]any) (doma
 			user.Extra[key] = value
 		}
 	}
-	if !s.resources.UpdateUser(user) {
+	if len(groups) != 0 {
+		s.resources.DeleteUserFederatedAssociations(userID)
+	}
+	if !s.resources.UpdateUserWithFederatedName(user) {
 		details := "Duplicate entry found with name " + user.Name
 		if _, present := body["domain_id"]; present {
 			details += " at domain ID " + user.DomainID
 		}
 		return domain.UserRecord{}, ConflictError{Kind: "user", Details: details}
+	}
+	stored, _ := s.resources.GetUser(userID)
+	if err := s.createUserFederatedAssociations(stored, groups); err != nil {
+		return domain.UserRecord{}, err
 	}
 	if revoke || wasEnabled != user.Enabled {
 		s.store.RemoveUser(userID)
@@ -226,7 +238,7 @@ func (s *Service) UpdateUser(token, userID string, request map[string]any) (doma
 		s.purgeApplicationCredentials(userID)
 	}
 	updated, _ := s.resources.GetUser(userID)
-	return updated, nil
+	return s.withUserFederated(updated), nil
 }
 
 func (s *Service) DeleteUser(token, userID string) error {
@@ -287,15 +299,6 @@ func (s *Service) requireDefaultProjectNotDomain(projectID string) error {
 		return ValidationError{Message: "User's default project ID cannot be a domain ID: " + projectID}
 	}
 	return nil
-}
-
-func rejectFederatedObjects(value any) error {
-	identities, _ := value.([]any)
-	if len(identities) == 0 {
-		return nil
-	}
-	provider, _ := identities[0].(map[string]any)
-	return ValidationError{Message: fmt.Sprintf("Could not find Identity Provider: %v", provider["idp_id"])}
 }
 
 func updatedOptions(current domain.Attributes, update any) domain.Attributes {
