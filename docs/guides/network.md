@@ -322,8 +322,9 @@ routers, security groups, and floating IPs, and to filter their lists by tag.
 ### Read quotas and usage
 
 Use the [quota guide](network-quotas.md) to read the project's Neutron
-quota limits and resource usage. SandStack reports the limits but does
-not enforce them.
+quota limits and resource usage, and to exercise network quota exhaustion
+and recovery. Network creation enforces its current limit; other resource
+limits are reported without enforcement.
 
 ### Place resources in availability zones
 

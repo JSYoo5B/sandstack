@@ -7,8 +7,10 @@ the Neutron quota limits of the token's project and the resources it
 uses. Source revisions for the operations and tracking rules are linked
 below.
 
-SandStack reports the limits but does not enforce them. Creating a
-resource beyond a limit still succeeds.
+SandStack enforces the `network` limit for single private-network creation
+in the authenticated project. Other resource limits are reported without
+enforcement. Use the [quota control](#exercise-network-quota-exhaustion) to
+make network exhaustion and recovery repeatable.
 
 ## Read the project's limits
 
@@ -38,9 +40,9 @@ lookup], [Neutron ML2 tracked resources], [Neutron L3 tracked
 resources], [Neutron security group quota registration], and [Neutron
 RBAC quota registration].
 
-`GET /v2.0/quotas/{project_id}/default` returns the same values, since
-SandStack has no per-project overrides. See the [Neutron quota
-controller].
+`GET /v2.0/quotas/{project_id}/default` always returns these defaults.
+Current limits and detailed usage reflect a project's network quota
+override. See the [Neutron quota controller].
 
 Current limits, defaults, and detailed usage decode the project ID in
 the URL once before comparing it with the token's project. Equivalent
@@ -81,6 +83,59 @@ Neutron's default quota driver counts the database rows whose
 See [Neutron detailed quotas], [Neutron no-lock usage], and [Neutron
 row count].
 
+## Exercise network quota exhaustion
+
+The named scenario uses Gophercloud v2.15.0 to create a private network,
+observe the project's usage, hit a network limit, and retry after deleting
+a network or clearing the limit. A network create that would exceed the
+current limit returns `409` with this response:
+
+```json
+{"NeutronError":{"type":"OverQuota","message":"Quota exceeded for resources: ['network'].","detail":""}}
+```
+
+The check counts owned networks, including the primary fixture network.
+A shared network owned by another project and the administrative external
+network do not consume the caller's quota. A rejected creation leaves
+network usage unchanged and creates no default security group or network
+ID. Deletion frees capacity. Existing networks remain when a limit is
+lowered below usage. These rules follow the [quota enforcement hook],
+[quota reservation check], and [OverQuota exception].
+
+Set a deterministic limit through SandStack's own administrator control:
+
+```sh
+curl --fail -X PUT \
+  -H "X-SandStack-Admin-Token: ${SANDSTACK_ADMIN_TOKEN}" \
+  -H 'Content-Type: application/json' \
+  -d '{"limit":1}' \
+  "http://127.0.0.1:8080/_sandstack/network/projects/${PROJECT_ID}/network-quota"
+```
+
+The body must contain exactly one `limit` field with an integer from `-1`
+to `2147483647`. Zero prevents further creation; `-1` means unlimited.
+Fractions, null, duplicate or unknown fields, extra JSON values, and
+bodies over 4 KiB return `400` without changing the limit. The known
+project ID is decoded once. Unknown or double-encoded IDs return `404`.
+Missing, incorrect, or repeated administrator token headers return `401`
+before reading the body or changing state. Both successful methods return
+`204` with an empty body.
+
+Send `DELETE` to the same control URL to restore the default network
+limit of 100. The [sandbox reset](reset.md) also clears all overrides.
+Neither action changes defaults or other projects' limits. Reading
+`quotas.Get` and `quotas.GetDetail` shows the current network limit;
+`GET /v2.0/quotas/{project_id}/default` still reports 100.
+
+The control is not a Neutron quota update API. Native quota writes retain
+the [policy refusals](#refused-operations) below. Bulk network creation,
+other-resource enforcement, reservations, and broad Neutron quota or role
+administration are outside this scenario. The atomic check and insertion
+are a SandStack consistency guarantee; they do not reproduce every race
+of Neutron's no-lock database driver. Error ordering is covered for
+supported own-project, nonshared requests, including quota rejection
+before availability-zone existence checks.
+
 ## Read another project's quotas
 
 SandStack fixture tokens carry only the member role. Neutron checks the
@@ -113,6 +168,19 @@ policies].
 SandStack returns `400` for query parameters on the quota reads.
 
 ## Verification
+
+The network exhaustion checks use Gophercloud v2.15.0 against the assembled
+SandStack handler to observe the last free slot, exact `409` response,
+unchanged state after rejection, project isolation, deletion and retry,
+unlimited limits, control removal, and reset. Raw HTTP checks cover the
+administrator boundary, strict control bodies, encoded project IDs,
+unchanged defaults, and quota rejection before unknown availability zones.
+Application tests cover default exhaustion, shared foreign ownership,
+no security-group or ID side effects, and concurrent creation. The source
+profile for this scenario is Neutron
+`8acc61d783cadb98f377145ffc4ec2e7270b48fc` and neutron-lib
+`90bf6b00858d707d8b7f4c3064a11b13cc5fe4ff`. No reference deployment
+observation is claimed.
 
 Run `go test ./...`. Unit tests check the default limits, the usage
 counts for project resources, gateway and floating IP ports, the
@@ -153,3 +221,7 @@ reference OpenStack deployment.
 [Neutron floating IP port]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/l3_db.py#L1549
 [neutron-lib AdminRequired]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/exceptions/__init__.py#L85-L94
 [Gophercloud quotas]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/extensions/quotas/requests.go#L9-L21
+
+[quota enforcement hook]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/pecan_wsgi/hooks/quota_enforcement.py#L32-L76
+[quota reservation check]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/quota/driver_nolock.py#L61-L98
+[OverQuota exception]: https://github.com/openstack/neutron-lib/blob/90bf6b00858d707d8b7f4c3064a11b13cc5fe4ff/neutron_lib/exceptions/__init__.py#L438-L446

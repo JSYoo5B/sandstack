@@ -41,6 +41,7 @@ type Service struct {
 	newID                   func() string
 	now                     func() time.Time
 	standardAttrIDs         int64
+	networkQuotaLimits      map[string]int
 }
 
 type ListFilter struct {
@@ -85,6 +86,7 @@ func NewWithExternalNetwork(seed, external domain.Network, subnet domain.Subnet,
 }
 
 func (s *Service) restoreFixtures() {
+	s.networkQuotaLimits = make(map[string]int)
 	s.standardAttrIDs = 0
 	seed := snapshot(s.seed)
 	seed.StandardAttributes = s.newStandardAttributes(1)
@@ -198,15 +200,18 @@ type NetworkCreate struct {
 }
 
 func (s *Service) CreateNetworkWithRequest(projectID string, request NetworkCreate) (domain.Network, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if err := s.checkNetworkQuotaLocked(projectID); err != nil {
+		return domain.Network{}, err
+	}
 	hints, err := normalizeAvailabilityZoneHints(
 		domain.AvailabilityZoneResourceNetwork, request.AvailabilityZoneHints,
 	)
 	if err != nil {
 		return domain.Network{}, err
 	}
-
-	s.mu.Lock()
-	defer s.mu.Unlock()
 
 	if _, err := s.ensureDefaultSecurityGroup(projectID); err != nil {
 		return domain.Network{}, err

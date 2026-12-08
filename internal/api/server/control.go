@@ -116,7 +116,8 @@ func registerComputeControls(router chi.Router, service *appcompute.Service, ser
 	router.Put(serverPath+"/fail-image", finishImage(true))
 }
 
-func registerNetworkControls(router chi.Router, service *appnetwork.Service) {
+func registerNetworkControls(router chi.Router, service *appnetwork.Service, projectExists func(string) bool) {
+	registerNetworkQuotaControl(router, service, projectExists)
 	const networkPath = "/network/networks/{resourceID}"
 	registerFixtureControl(
 		router, "/network/floatingips/{resourceID}/unavailable-detail", "Floating IP not found", service.SetFloatingIPUnavailableDetail,

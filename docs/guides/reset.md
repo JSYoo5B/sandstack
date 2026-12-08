@@ -18,7 +18,8 @@ the bootstrap resources and the primary fixture with their fixed IDs. Reset also
 server builds and [server snapshots](compute-snapshots.md), and clears volume attachments, server locks,
 [server action history](compute-actions.md) except the fixture `create`
 record, replaced [console output](compute-console.md), service faults,
-stale detail snapshots, and the [request journal](requests.md).
+stale detail snapshots, [network quota overrides](network-quotas.md#exercise-network-quota-exhaustion),
+and the [request journal](requests.md).
 
 ```sh
 curl --fail -X POST -H "X-SandStack-Admin-Token: ${SANDSTACK_ADMIN_TOKEN}" \
