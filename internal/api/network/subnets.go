@@ -123,7 +123,9 @@ func (h handler) createSubnet(w http.ResponseWriter, r *http.Request, projectID 
 		AllocationPools: params.allocationPools,
 	})
 	if err != nil {
-		if errors.Is(err, app.ErrNetworkNotFound) {
+		if errors.Is(err, app.ErrSubnetOverQuota) {
+			writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['subnet'].")
+		} else if errors.Is(err, app.ErrNetworkNotFound) {
 			writeNetworkNotFound(w, params.networkID)
 		} else {
 			writeSubnetError(w, "", err)

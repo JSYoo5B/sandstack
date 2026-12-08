@@ -18,7 +18,7 @@ the bootstrap resources and the primary fixture with their fixed IDs. Reset also
 server builds and [server snapshots](compute-snapshots.md), and clears volume attachments, server locks,
 [server action history](compute-actions.md) except the fixture `create`
 record, replaced [console output](compute-console.md), service faults,
-stale detail snapshots, [network quota overrides](network-quotas.md#exercise-network-quota-exhaustion),
+stale detail snapshots, [network and subnet quota overrides](network-quotas.md#exercise-network-quota-exhaustion),
 and the [request journal](requests.md).
 
 ```sh

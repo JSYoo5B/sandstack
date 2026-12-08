@@ -303,6 +303,12 @@ allocate ports on the external network, and a port request for it returns
 `404`. See the [Neutron subnet update policy], [Neutron subnet delete policy],
 [Neutron update authorization], and [Neutron delete authorization].
 
+## Subnet quota exhaustion
+Use the [subnet quota scenario](network-quotas.md#exercise-subnet-quota-exhaustion)
+to observe a `409 OverQuota`, free capacity by deleting a subnet, and retry
+through Gophercloud. The project limit defaults to 100 and can be overridden
+through a dedicated SandStack administrator control.
+
 ## Verification
 
 Description tests exercise Gophercloud create, read, update, clearing, and

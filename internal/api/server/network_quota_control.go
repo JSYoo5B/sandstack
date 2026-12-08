@@ -11,7 +11,18 @@ import (
 	appnetwork "github.com/JSYoo5B/sandstack/internal/app/network"
 )
 
-func registerNetworkQuotaControl(router chi.Router, service *appnetwork.Service, projectExists func(string) bool) {
+func registerNetworkQuotaControls(router chi.Router, service *appnetwork.Service, projectExists func(string) bool) {
+	registerProjectQuotaControl(
+		router, "/network/projects/{projectID}/network-quota", service.SetNetworkQuota, projectExists,
+	)
+	registerProjectQuotaControl(
+		router, "/network/projects/{projectID}/subnet-quota", service.SetSubnetQuota, projectExists,
+	)
+}
+
+func registerProjectQuotaControl(
+	router chi.Router, path string, setLimit func(string, *int) error, projectExists func(string) bool,
+) {
 	setQuota := func(w http.ResponseWriter, r *http.Request) {
 		projectID := controlPathParam(r, "projectID")
 		if !projectExists(projectID) {
@@ -20,25 +31,24 @@ func registerNetworkQuotaControl(router chi.Router, service *appnetwork.Service,
 		}
 		var limit *int
 		if r.Method == http.MethodPut {
-			value, ok := decodeNetworkQuotaLimit(w, r)
+			value, ok := decodeQuotaLimit(w, r)
 			if !ok {
 				http.Error(w, `Request body must be {"limit": N} with an integer from -1 to 2147483647`, http.StatusBadRequest)
 				return
 			}
 			limit = &value
 		}
-		if err := service.SetNetworkQuota(projectID, limit); err != nil {
-			http.Error(w, "Invalid network quota limit", http.StatusBadRequest)
+		if err := setLimit(projectID, limit); err != nil {
+			http.Error(w, "Invalid quota limit", http.StatusBadRequest)
 			return
 		}
 		noContent(w, r)
 	}
-	const path = "/network/projects/{projectID}/network-quota"
 	router.Put(path, setQuota)
 	router.Delete(path, setQuota)
 }
 
-func decodeNetworkQuotaLimit(w http.ResponseWriter, r *http.Request) (int, bool) {
+func decodeQuotaLimit(w http.ResponseWriter, r *http.Request) (int, bool) {
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10))
 	decoder.UseNumber()
 	start, err := decoder.Token()

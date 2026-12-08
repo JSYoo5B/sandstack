@@ -37,8 +37,10 @@ Project-scoped list failures use separate
 `/volume/projects/{project_id}/unavailable-list`.
 Their scope is the requesting project's list rather than an individual resource.
 
-Network quota exhaustion uses a separate [project quota control](network-quotas.md#exercise-network-quota-exhaustion)
-at `/network/projects/{project_id}/network-quota`, with an explicit numeric
+Network and subnet quota exhaustion use separate
+[project quota controls](network-quotas.md#exercise-network-quota-exhaustion)
+at `/network/projects/{project_id}/network-quota` and
+`/network/projects/{project_id}/subnet-quota`, with an explicit numeric
 limit rather than a toggle.
 
 ## Verification

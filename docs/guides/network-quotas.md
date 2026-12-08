@@ -7,10 +7,11 @@ the Neutron quota limits of the token's project and the resources it
 uses. Source revisions for the operations and tracking rules are linked
 below.
 
-SandStack enforces the `network` limit for single private-network creation
-in the authenticated project. Other resource limits are reported without
-enforcement. Use the [quota control](#exercise-network-quota-exhaustion) to
-make network exhaustion and recovery repeatable.
+SandStack enforces the `network` and `subnet` limits for supported single
+resource creation in the authenticated project. Other resource limits are
+reported without enforcement. Use the [network control](#exercise-network-quota-exhaustion)
+or [subnet control](#exercise-subnet-quota-exhaustion) to make exhaustion
+and recovery repeatable.
 
 ## Read the project's limits
 
@@ -41,8 +42,8 @@ resources], [Neutron security group quota registration], and [Neutron
 RBAC quota registration].
 
 `GET /v2.0/quotas/{project_id}/default` always returns these defaults.
-Current limits and detailed usage reflect a project's network quota
-override. See the [Neutron quota controller].
+Current limits and detailed usage reflect a project's network and subnet
+quota overrides. See the [Neutron quota controller].
 
 Current limits, defaults, and detailed usage decode the project ID in
 the URL once before comparing it with the token's project. Equivalent
@@ -129,12 +130,51 @@ Neither action changes defaults or other projects' limits. Reading
 
 The control is not a Neutron quota update API. Native quota writes retain
 the [policy refusals](#refused-operations) below. Bulk network creation,
-other-resource enforcement, reservations, and broad Neutron quota or role
-administration are outside this scenario. The atomic check and insertion
+enforcement beyond networks and subnets, reservations, and broad Neutron
+quota or role administration are outside this scenario. The atomic check and insertion
 are a SandStack consistency guarantee; they do not reproduce every race
 of Neutron's no-lock database driver. Error ordering is covered for
 supported own-project, nonshared requests, including quota rejection
 before availability-zone existence checks.
+
+## Exercise subnet quota exhaustion
+
+The IPv4 subnet scenario uses Gophercloud v2.15.0 to create a subnet on
+an owned private network, observe exhaustion, delete the subnet, and
+retry. `subnets.Create` returns `409` when the next owned subnet would
+exceed the current limit:
+
+```json
+{"NeutronError":{"type":"OverQuota","message":"Quota exceeded for resources: ['subnet'].","detail":""}}
+```
+
+Use `PUT /_sandstack/network/projects/{project_id}/subnet-quota` with
+`{"limit":N}` to set the limit. It has the same administrator header,
+strict body, range, encoded project ID, and `204` behavior as the network
+control above. `DELETE` restores the default subnet limit of 100; reset
+clears both kinds of override. Network and subnet limits are independent.
+`quotas.Get` and `quotas.GetDetail` report the override, while `/default`
+continues to report 100.
+
+Only owned subnets count, including any fixture subnet owned by the
+project. The external fixture subnet and visible foreign subnets do not
+consume the caller's quota. A rejected request leaves the parent network's
+subnet references and revision unchanged and allocates no subnet ID.
+Deleting a subnet frees capacity. Failed creation, including overlap
+rejection while below quota, consumes no capacity. Lowering the limit
+does not remove existing subnets; `-1` disables the limit.
+
+This scenario covers the sandbox's supported IPv4 payloads on owned
+private networks, with DHCP disabled and no ports for the deletion flow.
+Bulk creation, IPv6, subnet pools, shared-network subnet creation, and
+quota administration through the native quota API remain outside its
+scope. The source profile uses Neutron's default Pecan API, whose
+[hook order] places quota enforcement before plugin work. For a valid UUID
+and supported payload, quota rejection precedes parent-network lookup,
+overlap checks, and IPAM work. Ordinary request syntax validation still
+precedes quota checks. The legacy v2 controller uses a different order.
+See the [quota enforcement hook],
+[subnet body preparation], [subnet attributes], and [subnet OverQuota exception].
 
 ## Read another project's quotas
 
@@ -168,6 +208,16 @@ policies].
 SandStack returns `400` for query parameters on the quota reads.
 
 ## Verification
+
+Subnet exhaustion checks use the same SDK boundary to observe overlap
+failure below quota, the last slot, exact `409` responses, unchanged
+parent references and revisions, another project's independent usage,
+delete and retry, and control removal/reset. Application checks cover
+owned counts, default exhaustion, failed-create capacity, and concurrent
+creation. This scenario follows Neutron
+`8acc61d783cadb98f377145ffc4ec2e7270b48fc` with neutron-lib
+`5da6489a724035ee44107a2ef114e157c08bff62` and the default Pecan API;
+no reference deployment observation is claimed.
 
 The network exhaustion checks use Gophercloud v2.15.0 against the assembled
 SandStack handler to observe the last free slot, exact `409` response,
@@ -225,3 +275,9 @@ reference OpenStack deployment.
 [quota enforcement hook]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/pecan_wsgi/hooks/quota_enforcement.py#L32-L76
 [quota reservation check]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/quota/driver_nolock.py#L61-L98
 [OverQuota exception]: https://github.com/openstack/neutron-lib/blob/90bf6b00858d707d8b7f4c3064a11b13cc5fe4ff/neutron_lib/exceptions/__init__.py#L438-L446
+
+[subnet body preparation]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/api/v2/base.py#L712-L775
+[subnet attributes]: https://github.com/openstack/neutron-lib/blob/5da6489a724035ee44107a2ef114e157c08bff62/neutron_lib/api/definitions/subnet.py#L54-L60
+[subnet OverQuota exception]: https://github.com/openstack/neutron-lib/blob/5da6489a724035ee44107a2ef114e157c08bff62/neutron_lib/exceptions/__init__.py#L438-L446
+
+[hook order]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/pecan_wsgi/app.py#L27-L45

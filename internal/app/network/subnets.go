@@ -47,6 +47,10 @@ func (s *Service) CreateSubnet(projectID, networkID string, options SubnetCreate
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if err := s.checkSubnetQuotaLocked(projectID); err != nil {
+		return domain.Subnet{}, err
+	}
+
 	network, ok := s.networks[networkID]
 	if !ok || network.ProjectID != projectID {
 		return domain.Subnet{}, ErrNetworkNotFound

@@ -42,6 +42,7 @@ type Service struct {
 	now                     func() time.Time
 	standardAttrIDs         int64
 	networkQuotaLimits      map[string]int
+	subnetQuotaLimits       map[string]int
 }
 
 type ListFilter struct {
@@ -87,6 +88,7 @@ func NewWithExternalNetwork(seed, external domain.Network, subnet domain.Subnet,
 
 func (s *Service) restoreFixtures() {
 	s.networkQuotaLimits = make(map[string]int)
+	s.subnetQuotaLimits = make(map[string]int)
 	s.standardAttrIDs = 0
 	seed := snapshot(s.seed)
 	seed.StandardAttributes = s.newStandardAttributes(1)
