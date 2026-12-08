@@ -355,6 +355,12 @@ port, err := ports.Update(ctx, client, portID, ports.UpdateOpts{
 }).Extract()
 ```
 
+## Fail the next port list
+
+Use the [port list control](port-list-fault.md) to fail one valid list from
+a project with `503`, then retry the same Gophercloud query. Ports and
+addresses remain unchanged; internal device-port queries stay independent.
+
 ## Port quota exhaustion
 
 Use the [port quota scenario](network-quotas.md#exercise-port-quota-exhaustion)

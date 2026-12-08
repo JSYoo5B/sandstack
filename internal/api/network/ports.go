@@ -210,7 +210,11 @@ func (h handler) listPorts(w http.ResponseWriter, r *http.Request, projectID str
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
-	page, err := h.service.ListPortsPage(projectID, filter, app.PortPageOptions{PageOptions: options, Order: order})
+	page, err := h.service.GetPortListPage(projectID, filter, app.PortPageOptions{PageOptions: options, Order: order})
+	if errors.Is(err, app.ErrPortListUnavailable) {
+		writeError(w, http.StatusServiceUnavailable, "ServiceUnavailable", "The service is unavailable.")
+		return
+	}
 	if err != nil {
 		writePortError(w, options.Marker, err)
 		return

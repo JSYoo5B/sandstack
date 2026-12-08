@@ -128,6 +128,16 @@ func registerNetworkControls(router chi.Router, service *appnetwork.Service, pro
 			return nil
 		},
 	)
+	registerFixtureControl(
+		router, "/network/projects/{resourceID}/ports/unavailable-list", "Project not found",
+		func(projectID string, enabled bool) error {
+			if !projectExists(projectID) {
+				return errors.New("project not found")
+			}
+			service.SetPortListUnavailable(projectID, enabled)
+			return nil
+		},
+	)
 	const networkPath = "/network/networks/{resourceID}"
 	registerFixtureControl(
 		router, "/network/floatingips/{resourceID}/unavailable-detail", "Floating IP not found", service.SetFloatingIPUnavailableDetail,

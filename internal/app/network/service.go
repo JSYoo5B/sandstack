@@ -38,6 +38,7 @@ type Service struct {
 	fipDetailUnavailable         map[string]struct{}
 	detailUnavailable            map[string]bool
 	unavailableLists             map[string]struct{}
+	unavailablePortLists         map[string]struct{}
 	staleDetails                 map[string]domain.Network
 	newID                        func() string
 	now                          func() time.Time
@@ -127,6 +128,7 @@ func (s *Service) restoreFixtures() {
 	s.fipDetailUnavailable = make(map[string]struct{})
 	s.detailUnavailable = make(map[string]bool)
 	s.unavailableLists = make(map[string]struct{})
+	s.unavailablePortLists = make(map[string]struct{})
 	s.staleDetails = make(map[string]domain.Network)
 	s.resetSecurityGroups()
 }

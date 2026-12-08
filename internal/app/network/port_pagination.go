@@ -20,15 +20,11 @@ func (s *Service) ListPortsPage(
 	options PortPageOptions,
 ) (Page[domain.Port], error) {
 	ports := []domain.Port{}
-	var marker *domain.Port
 	s.mu.RLock()
-	if options.Limit > 0 && options.Marker != "" {
-		port, exists := s.ports[options.Marker]
-		if !exists || port.ProjectID != projectID {
-			s.mu.RUnlock()
-			return Page[domain.Port]{}, ErrPortNotFound
-		}
-		marker = &port
+	marker, err := s.portListMarkerLocked(projectID, options.PageOptions)
+	if err != nil {
+		s.mu.RUnlock()
+		return Page[domain.Port]{}, err
 	}
 	for _, port := range s.ports {
 		if port.ProjectID == projectID && filter.matches(port) {

@@ -5,8 +5,8 @@ schedule a one-shot read failure. Send `X-SandStack-Admin-Token` with the
 configured `SANDSTACK_ADMIN_TOKEN`. Missing, incorrect, or repeated admin
 token headers receive `401` before resource state changes.
 
-Each listed URL starts with `/_sandstack`. Replace `{id}` with the
-resource's stored ID. The linked guides describe the supported resources,
+Each control path below is relative to `/_sandstack`. Replace `{id}`
+with the resource's stored ID. The linked guides describe the supported resources,
 states, and client-visible effects.
 
 | Resource path | Toggle suffixes | Guide |
@@ -30,14 +30,16 @@ For example, enable an outage with `PUT` to a resource's
 failure pending. Send `DELETE` before the detail read to cancel the failure.
 The [sandbox reset](reset.md) also clears these toggles.
 
-Project-scoped list failures use separate
-[network controls](network-list-fault.md) at
-`/network/projects/{project_id}/unavailable-list`,
-[image controls](image-list-fault.md) at
-`/image/projects/{project_id}/unavailable-list`, and
-[volume controls](volume-list-fault.md) at
-`/volume/projects/{project_id}/unavailable-list`.
-Their scope is the requesting project's list rather than an individual resource.
+Project-scoped list failures have separate controls for each collection:
+
+| Collection | Control path |
+| --- | --- |
+| [Networks](network-list-fault.md) | `/network/projects/{project_id}/unavailable-list` |
+| [Ports](port-list-fault.md) | `/network/projects/{project_id}/ports/unavailable-list` |
+| [Images](image-list-fault.md) | `/image/projects/{project_id}/unavailable-list` |
+| [Volumes](volume-list-fault.md) | `/volume/projects/{project_id}/unavailable-list` |
+
+Their scope is the requesting project's list.
 
 Network, subnet, port, router, Floating IP, security group, rule, and RBAC
 policy quota exhaustion use separate

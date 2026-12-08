@@ -41,6 +41,8 @@ queries leave the list failure pending. The
 [detail failure](network.md#fail-the-next-network-detail-read) is
 independent: either can remain pending while the other is consumed.
 Network creation or deletion does not clear a project list failure.
+The [port list failure](port-list-fault.md) has separate state and can be
+armed and consumed independently.
 
 ## Arm, cancel, and reset
 
