@@ -22,30 +22,31 @@ const networkIDAttempts = 8
 var networkIDPattern = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 
 type Service struct {
-	mu                      sync.RWMutex
-	seed                    domain.Network
-	external                domain.Network
-	externalSubnet          domain.Subnet
-	networks                map[string]domain.Network
-	subnets                 map[string]domain.Subnet
-	ports                   map[string]domain.Port
-	routers                 map[string]domain.Router
-	securityGroups          map[string]domain.SecurityGroup
-	securityGroupRuleGroups map[string]string
-	defaultSecurityGroups   map[string]string
-	floatingIPs             map[string]domain.FloatingIP
-	rbacPolicies            map[string]domain.RBACPolicy
-	fipDetailUnavailable    map[string]struct{}
-	detailUnavailable       map[string]bool
-	staleDetails            map[string]domain.Network
-	newID                   func() string
-	now                     func() time.Time
-	standardAttrIDs         int64
-	networkQuotaLimits      map[string]int
-	subnetQuotaLimits       map[string]int
-	portQuotaLimits         map[string]int
-	routerQuotaLimits       map[string]int
-	floatingIPQuotaLimits   map[string]int
+	mu                       sync.RWMutex
+	seed                     domain.Network
+	external                 domain.Network
+	externalSubnet           domain.Subnet
+	networks                 map[string]domain.Network
+	subnets                  map[string]domain.Subnet
+	ports                    map[string]domain.Port
+	routers                  map[string]domain.Router
+	securityGroups           map[string]domain.SecurityGroup
+	securityGroupRuleGroups  map[string]string
+	defaultSecurityGroups    map[string]string
+	floatingIPs              map[string]domain.FloatingIP
+	rbacPolicies             map[string]domain.RBACPolicy
+	fipDetailUnavailable     map[string]struct{}
+	detailUnavailable        map[string]bool
+	staleDetails             map[string]domain.Network
+	newID                    func() string
+	now                      func() time.Time
+	standardAttrIDs          int64
+	networkQuotaLimits       map[string]int
+	subnetQuotaLimits        map[string]int
+	portQuotaLimits          map[string]int
+	routerQuotaLimits        map[string]int
+	floatingIPQuotaLimits    map[string]int
+	securityGroupQuotaLimits map[string]int
 }
 
 type ListFilter struct {
@@ -95,6 +96,7 @@ func (s *Service) restoreFixtures() {
 	s.portQuotaLimits = make(map[string]int)
 	s.routerQuotaLimits = make(map[string]int)
 	s.floatingIPQuotaLimits = make(map[string]int)
+	s.securityGroupQuotaLimits = make(map[string]int)
 	s.standardAttrIDs = 0
 	seed := snapshot(s.seed)
 	seed.StandardAttributes = s.newStandardAttributes(1)

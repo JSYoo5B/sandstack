@@ -7,8 +7,8 @@ the Neutron quota limits of the token's project and the resources it
 uses. Source revisions for the operations and tracking rules are linked
 below.
 
-SandStack enforces network, subnet, port, router, and floating IP limits
-for supported single resource creation in the authenticated project.
+SandStack enforces network, subnet, port, router, floating IP, and security
+group limits for supported single resource creation in the authenticated project.
 Other resource limits are reported without enforcement. Use these
 SandStack controls to make exhaustion and recovery repeatable:
 
@@ -19,6 +19,7 @@ SandStack controls to make exhaustion and recovery repeatable:
 | Port | [`port-quota`](#exercise-port-quota-exhaustion) |
 | Router | [`router-quota`](#exercise-router-quota-exhaustion) |
 | Floating IP | [`floatingip-quota`](#exercise-floating-ip-quota-exhaustion) |
+| Security group | [`security-group-quota`](#exercise-security-group-quota-exhaustion) |
 
 Each control starts with `/_sandstack/network/projects/{project_id}/`.
 
@@ -301,6 +302,55 @@ still runs first. Bulk creation and native quota administration remain
 outside the scenario. Association retains its separate
 [Floating IP behavior](network-floating-ips.md).
 
+## Exercise security group quota exhaustion
+
+Use Gophercloud v2.15.0 to create a custom security group, reach its
+project limit, delete that custom group, and retry. Public creation that
+would exceed the group limit returns `409`:
+
+```json
+{"NeutronError":{"type":"OverQuota","message":"Quota exceeded for resources: ['security_group'].","detail":""}}
+```
+
+Set the limit with `PUT` to
+`/_sandstack/network/projects/{project_id}/security-group-quota` and
+`{"limit":N}`. The administrator header, strict body, range, encoded ID,
+and `204` result match the network control. `DELETE` restores the default
+of 10; reset clears the override. Current quotas and details reflect the
+project limit, while `/default` remains 10. Zero blocks public creation,
+`-1` is unlimited, and lowering the limit preserves existing groups.
+
+Owned groups count toward usage, including the default group. The quota
+check precedes implicit default-group initialization and ID allocation,
+so a rejected public create changes no groups, rules, or identifiers.
+Reserved `default` names retain `409 SecurityGroupDefaultAlreadyExists`
+before quota enforcement. Deleting an explicit custom group frees
+capacity; the default group's existing deletion refusal is unchanged.
+
+Neutron's implicit initialization order has two observable exceptions:
+
+- In a fresh project with zero groups and a limit of one, the first
+  custom-group request passes its one-group quota check. The plugin then
+  creates the default group and the custom group, leaving two groups and
+  six stock rules. A subsequent public create is over quota.
+- With a zero limit, public creation leaves the fresh project at zero
+  groups. Listing security groups or security group rules can still
+  initialize the default group and its four rules. Quota and individual
+  detail reads do not initialize it. Network and port operations retain
+  their existing implicit initialization paths.
+
+These rules follow the default Pecan [hook order], [security group
+creation], [security group list initialization], [implicit default group],
+and [reserved group name validation]. Guards apply only to explicit
+public group creation, never to the implicit initializer.
+
+The scenario uses ordinary project-owned groups and stock default rules,
+with rule usage below 100. `security_group_rule` quota remains reported
+without enforcement, including generated rules. Upstream does perform a
+separate [generated-rule quota check]; that behavior is outside this
+scenario. Bulk group creation and native quota administration also remain
+outside the supported modes.
+
 ## Read another project's quotas
 
 SandStack fixture tokens carry only the member role. Neutron checks the
@@ -333,6 +383,16 @@ policies].
 SandStack returns `400` for query parameters on the quota reads.
 
 ## Verification
+
+Security group checks use Gophercloud for initialized-project exhaustion,
+exact error bodies, preserved groups and rules, deletion/retry, ownership
+isolation, limits/defaults, and control validation/reset. Separate fresh
+project flows check zero-limit list initialization and the one-limit
+implicit-default exception without listing prematurely. Application
+checks cover default 10, reserved-name precedence, ID preservation, and
+concurrent creation. This uses the same default Pecan Neutron and
+neutron-lib revision pair as the subnet scenario below; no reference
+OpenStack observation is claimed.
 
 Floating IP checks use Gophercloud for unassociated allocation, exact
 quota failures, preserved state, ownership isolation, deletion/address
@@ -449,3 +509,9 @@ reference OpenStack deployment.
 [Floating IP deletion]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/l3_db.py#L1752-L1763
 [IPAM pool exhaustion]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/ipam_pluggable_backend.py#L114-L148
 [IPAM exception]: https://github.com/openstack/neutron-lib/blob/5da6489a724035ee44107a2ef114e157c08bff62/neutron_lib/exceptions/__init__.py#L419-L425
+
+[security group creation]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/securitygroups_db.py#L88-L136
+[security group list initialization]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/securitygroups_db.py#L165-L205
+[implicit default group]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/securitygroups_db.py#L1169-L1205
+[reserved group name validation]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/extensions/securitygroup.py#L198-L227
+[generated-rule quota check]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/quota/driver.py#L332-L355

@@ -120,6 +120,9 @@ func (s *Service) CreateSecurityGroup(projectID, name, description string, state
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.checkSecurityGroupQuotaLocked(projectID); err != nil {
+		return domain.SecurityGroup{}, err
+	}
 	if _, err := s.ensureDefaultSecurityGroup(projectID); err != nil {
 		return domain.SecurityGroup{}, err
 	}

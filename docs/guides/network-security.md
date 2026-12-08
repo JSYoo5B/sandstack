@@ -390,6 +390,14 @@ neutron-lib `e80ebb3510605e7f703abffad23f2b7a8d0a9c1b`, verified as their
 latest upstream commits when it was added, at the implemented Neutron v2.0
 API. It shares the existing single-rule protocol and selector subset.
 
+## Security group quota exhaustion
+
+Use the [security group quota scenario](network-quotas.md#exercise-security-group-quota-exhaustion)
+to observe `409 OverQuota`, delete a custom group, and retry through
+Gophercloud. The default project limit is 10. A SandStack administrator
+control sets deterministic limits while preserving Neutron's implicit
+default-group initialization order.
+
 ## Verification
 
 Run `go test ./...` to exercise default discovery, per-project default
