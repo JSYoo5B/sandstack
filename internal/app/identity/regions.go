@@ -126,6 +126,21 @@ func (s *Service) DeleteRegion(token, regionID string) error {
 		return RefusedError{Message: "Unable to delete region " + regionID +
 			" because it or its child regions have associated endpoints."}
 	}
+	for _, limit := range s.resources.ListRegisteredLimits() {
+		if limit.RegionID == nil {
+			continue
+		}
+		for id := *limit.RegionID; id != ""; {
+			if id == regionID {
+				return ErrUnexpected
+			}
+			region, found := s.resources.GetRegion(id)
+			if !found {
+				break
+			}
+			id = region.ParentRegionID
+		}
+	}
 	s.resources.DeleteRegion(regionID)
 	return nil
 }

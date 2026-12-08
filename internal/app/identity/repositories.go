@@ -79,5 +79,14 @@ type ResourceRepository interface {
 	EndpointFilterRepository
 	PolicyRepository
 	TrustRepository
+	RegisteredLimitRepository
 	Clear()
+}
+
+type RegisteredLimitRepository interface {
+	CreateRegisteredLimits(records []domain.RegisteredLimit) bool
+	GetRegisteredLimit(id string) (domain.RegisteredLimit, bool)
+	ListRegisteredLimits() []domain.RegisteredLimit
+	UpdateRegisteredLimit(record domain.RegisteredLimit) bool
+	DeleteRegisteredLimit(id string) bool
 }

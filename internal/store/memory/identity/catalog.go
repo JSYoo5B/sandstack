@@ -119,6 +119,11 @@ func (r *Resources) DeleteRegion(id string) bool {
 			}
 		}
 	}
+	for _, limit := range r.registeredLimits {
+		if limit.RegionID != nil && removed[*limit.RegionID] {
+			return false
+		}
+	}
 	r.catalog.regions.items = slices.DeleteFunc(r.catalog.regions.items, func(region domain.Region) bool {
 		return removed[region.ID]
 	})
@@ -156,6 +161,11 @@ func (r *Resources) UpdateService(record domain.Service) bool {
 func (r *Resources) DeleteService(id string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	for _, limit := range r.registeredLimits {
+		if limit.ServiceID == id {
+			return false
+		}
+	}
 
 	r.catalog.endpoints.items = slices.DeleteFunc(r.catalog.endpoints.items, func(endpoint domain.Endpoint) bool {
 		return endpoint.ServiceID == id

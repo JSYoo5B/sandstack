@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 const (
@@ -152,6 +154,7 @@ type schema struct {
 	minProperties        int
 	maxProperties        int
 	minimum              *float64
+	maximum              *float64
 }
 
 type property struct {
@@ -210,17 +213,23 @@ func (s schema) check(instance any, path []string, found *[]schemaError) {
 		if s.maxLength > 0 && length > s.maxLength {
 			fail(pythonRepr(text) + " is too long")
 		}
-		if s.pattern != "" && !regexp.MustCompile(s.pattern).MatchString(text) {
+		if s.pattern != "" && !matchesSchemaPattern(s.pattern, text) {
 			fail(pythonRepr(text) + " does not match " + pythonRepr(s.pattern))
 		}
 		if s.format == "uuid" && !uuidLike(text) {
 			fail(pythonRepr(text) + " is not a " + pythonRepr(s.format))
 		}
 	}
-	if number, ok := instance.(json.Number); ok && s.minimum != nil {
-		if value, err := number.Float64(); err == nil && value < *s.minimum {
-			fail(pythonRepr(number) + " is less than the minimum of " +
-				strconv.FormatFloat(*s.minimum, 'f', -1, 64))
+	if number, ok := instance.(json.Number); ok {
+		if value, err := number.Float64(); err == nil {
+			if s.minimum != nil && value < *s.minimum {
+				fail(pythonRepr(number) + " is less than the minimum of " +
+					strconv.FormatFloat(*s.minimum, 'f', -1, 64))
+			}
+			if s.maximum != nil && value > *s.maximum {
+				fail(pythonRepr(number) + " is greater than the maximum of " +
+					strconv.FormatFloat(*s.maximum, 'f', -1, 64))
+			}
 		}
 	}
 	if items, ok := instance.([]any); ok {
@@ -450,4 +459,12 @@ func pythonStringRepr(text string) string {
 	}
 	builder.WriteByte(quote)
 	return builder.String()
+}
+
+// Keystone's name pattern uses Python Unicode whitespace, which differs from Go's Perl classes.
+func matchesSchemaPattern(pattern, value string) bool {
+	if pattern == `[\S]+` {
+		return pythontext.TrimSpace(value) != ""
+	}
+	return regexp.MustCompile(pattern).MatchString(value)
 }

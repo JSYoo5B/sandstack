@@ -8,16 +8,17 @@ import (
 )
 
 type Resources struct {
-	mu           sync.Mutex
-	projects     []domain.ProjectRecord
-	users        []domain.UserRecord
-	groups       []domain.GroupRecord
-	memberships  []domain.Membership
-	roles        []domain.RoleRecord
-	implications []domain.ImpliedRole
-	assignments  []domain.Assignment
-	catalog      catalog
-	trusts       []domain.TrustRecord
+	mu               sync.Mutex
+	projects         []domain.ProjectRecord
+	users            []domain.UserRecord
+	groups           []domain.GroupRecord
+	memberships      []domain.Membership
+	roles            []domain.RoleRecord
+	implications     []domain.ImpliedRole
+	assignments      []domain.Assignment
+	catalog          catalog
+	trusts           []domain.TrustRecord
+	registeredLimits []domain.RegisteredLimit
 }
 
 func NewResources() *Resources {
@@ -37,6 +38,7 @@ func (r *Resources) Clear() {
 	r.assignments = nil
 	r.catalog = newCatalog()
 	r.trusts = nil
+	r.registeredLimits = nil
 }
 
 func (r *Resources) AssignmentGraph() domain.AssignmentGraph {
