@@ -3,11 +3,12 @@ package integers
 import (
 	"math/big"
 	"strings"
-	"unicode"
 )
 
 // Parse follows Python int's decimal string grammar. A canonical
 // decimal string preserves converted values without a machine-integer bound.
+// Decimal digits use the same pinned Unicode 16 repertoire as
+// NormalizeDecimalDigits.
 // https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/converters.py#L61-L76
 // https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/db/sqlalchemy/api.py#L521-L540
 func Parse(value string) (string, bool) {
@@ -22,7 +23,7 @@ func Parse(value string) (string, bool) {
 	}
 	lastDigit := false
 	for _, character := range text {
-		if digit, ok := integerFilterDigit(character); ok {
+		if digit, ok := decimalDigit(character); ok {
 			normalized.WriteByte(digit)
 			lastDigit = true
 			continue
@@ -40,23 +41,4 @@ func Parse(value string) (string, bool) {
 		return "", false
 	}
 	return integer.String(), true
-}
-
-func integerFilterDigit(character rune) (byte, bool) {
-	if character >= '0' && character <= '9' {
-		return byte(character), true
-	}
-	for _, interval := range unicode.Nd.R16 {
-		if uint32(character) >= uint32(interval.Lo) && uint32(character) <= uint32(interval.Hi) &&
-			(uint32(character)-uint32(interval.Lo))%uint32(interval.Stride) == 0 {
-			return '0' + byte((uint32(character)-uint32(interval.Lo))/uint32(interval.Stride)%10), true
-		}
-	}
-	for _, interval := range unicode.Nd.R32 {
-		if uint32(character) >= interval.Lo && uint32(character) <= interval.Hi &&
-			(uint32(character)-interval.Lo)%interval.Stride == 0 {
-			return '0' + byte((uint32(character)-interval.Lo)/interval.Stride%10), true
-		}
-	}
-	return 0, false
 }

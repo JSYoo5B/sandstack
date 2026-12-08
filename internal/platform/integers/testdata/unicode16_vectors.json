@@ -1,0 +1,6668 @@
+{
+  "python_version": "3.14.10",
+  "unicode_version": "16.0.0",
+  "cases": [
+    {
+      "input": "0",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "1",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "2",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "3",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "4",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "5",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "6",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "7",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "8",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "9",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "٠",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "١",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "٢",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "٣",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "٤",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "٥",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "٦",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "٧",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "٨",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "٩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "۰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "۱",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "۲",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "۳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "۴",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "۵",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "۶",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "۷",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "۸",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "۹",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "߀",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "߁",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "߂",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "߃",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "߄",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "߅",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "߆",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "߇",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "߈",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "߉",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "०",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "१",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "२",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "३",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "४",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "५",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "६",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "७",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "८",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "९",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "০",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "১",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "২",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "৩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "৪",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "৫",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "৬",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "৭",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "৮",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "৯",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "੦",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "੧",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "੨",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "੩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "੪",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "੫",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "੬",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "੭",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "੮",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "੯",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "૦",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "૧",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "૨",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "૩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "૪",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "૫",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "૬",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "૭",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "૮",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "૯",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "୦",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "୧",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "୨",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "୩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "୪",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "୫",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "୬",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "୭",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "୮",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "୯",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "௦",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "௧",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "௨",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "௩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "௪",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "௫",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "௬",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "௭",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "௮",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "௯",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "౦",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "౧",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "౨",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "౩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "౪",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "౫",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "౬",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "౭",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "౮",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "౯",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "೦",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "೧",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "೨",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "೩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "೪",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "೫",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "೬",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "೭",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "೮",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "೯",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "൦",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "൧",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "൨",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "൩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "൪",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "൫",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "൬",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "൭",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "൮",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "൯",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "෦",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "෧",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "෨",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "෩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "෪",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "෫",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "෬",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "෭",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "෮",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "෯",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "๐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "๑",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "๒",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "๓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "๔",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "๕",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "๖",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "๗",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "๘",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "๙",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "໐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "໑",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "໒",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "໓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "໔",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "໕",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "໖",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "໗",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "໘",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "໙",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "༠",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "༡",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "༢",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "༣",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "༤",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "༥",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "༦",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "༧",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "༨",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "༩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "၀",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "၁",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "၂",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "၃",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "၄",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "၅",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "၆",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "၇",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "၈",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "၉",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "႐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "႑",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "႒",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "႓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "႔",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "႕",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "႖",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "႗",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "႘",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "႙",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "០",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "១",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "២",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "៣",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "៤",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "៥",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "៦",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "៧",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "៨",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "៩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "᠐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "᠑",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "᠒",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "᠓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "᠔",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "᠕",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "᠖",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "᠗",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "᠘",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "᠙",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "᥆",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "᥇",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "᥈",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "᥉",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "᥊",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "᥋",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "᥌",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "᥍",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "᥎",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "᥏",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "᧐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "᧑",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "᧒",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "᧓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "᧔",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "᧕",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "᧖",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "᧗",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "᧘",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "᧙",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "᪀",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "᪁",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "᪂",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "᪃",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "᪄",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "᪅",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "᪆",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "᪇",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "᪈",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "᪉",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "᪐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "᪑",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "᪒",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "᪓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "᪔",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "᪕",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "᪖",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "᪗",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "᪘",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "᪙",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "᭐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "᭑",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "᭒",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "᭓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "᭔",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "᭕",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "᭖",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "᭗",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "᭘",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "᭙",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "᮰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "᮱",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "᮲",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "᮳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "᮴",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "᮵",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "᮶",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "᮷",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "᮸",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "᮹",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "᱀",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "᱁",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "᱂",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "᱃",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "᱄",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "᱅",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "᱆",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "᱇",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "᱈",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "᱉",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "᱐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "᱑",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "᱒",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "᱓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "᱔",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "᱕",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "᱖",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "᱗",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "᱘",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "᱙",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "꘠",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "꘡",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "꘢",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "꘣",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "꘤",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "꘥",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "꘦",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "꘧",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "꘨",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "꘩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "꣐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "꣑",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "꣒",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "꣓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "꣔",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "꣕",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "꣖",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "꣗",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "꣘",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "꣙",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "꤀",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "꤁",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "꤂",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "꤃",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "꤄",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "꤅",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "꤆",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "꤇",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "꤈",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "꤉",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "꧐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "꧑",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "꧒",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "꧓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "꧔",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "꧕",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "꧖",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "꧗",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "꧘",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "꧙",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "꧰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "꧱",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "꧲",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "꧳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "꧴",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "꧵",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "꧶",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "꧷",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "꧸",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "꧹",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "꩐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "꩑",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "꩒",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "꩓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "꩔",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "꩕",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "꩖",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "꩗",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "꩘",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "꩙",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "꯰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "꯱",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "꯲",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "꯳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "꯴",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "꯵",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "꯶",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "꯷",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "꯸",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "꯹",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "０",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "１",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "２",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "３",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "４",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "５",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "６",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "７",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "８",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "９",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𐒠",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𐒡",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𐒢",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𐒣",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𐒤",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𐒥",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𐒦",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𐒧",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𐒨",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𐒩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𐴰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𐴱",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𐴲",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𐴳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𐴴",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𐴵",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𐴶",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𐴷",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𐴸",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𐴹",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𐵀",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𐵁",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𐵂",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𐵃",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𐵄",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𐵅",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𐵆",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𐵇",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𐵈",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𐵉",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𑁦",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𑁧",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𑁨",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𑁩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𑁪",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𑁫",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𑁬",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𑁭",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𑁮",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𑁯",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𑃰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𑃱",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𑃲",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𑃳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𑃴",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𑃵",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𑃶",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𑃷",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𑃸",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𑃹",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𑄶",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𑄷",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𑄸",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𑄹",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𑄺",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𑄻",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𑄼",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𑄽",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𑄾",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𑄿",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𑇐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𑇑",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𑇒",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𑇓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𑇔",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𑇕",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𑇖",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𑇗",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𑇘",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𑇙",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𑋰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𑋱",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𑋲",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𑋳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𑋴",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𑋵",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𑋶",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𑋷",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𑋸",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𑋹",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𑑐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𑑑",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𑑒",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𑑓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𑑔",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𑑕",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𑑖",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𑑗",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𑑘",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𑑙",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𑓐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𑓑",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𑓒",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𑓓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𑓔",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𑓕",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𑓖",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𑓗",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𑓘",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𑓙",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𑙐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𑙑",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𑙒",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𑙓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𑙔",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𑙕",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𑙖",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𑙗",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𑙘",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𑙙",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𑛀",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𑛁",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𑛂",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𑛃",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𑛄",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𑛅",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𑛆",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𑛇",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𑛈",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𑛉",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𑛐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𑛑",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𑛒",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𑛓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𑛔",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𑛕",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𑛖",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𑛗",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𑛘",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𑛙",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𑛚",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𑛛",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𑛜",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𑛝",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𑛞",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𑛟",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𑛠",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𑛡",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𑛢",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𑛣",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𑜰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𑜱",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𑜲",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𑜳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𑜴",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𑜵",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𑜶",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𑜷",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𑜸",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𑜹",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𑣠",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𑣡",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𑣢",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𑣣",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𑣤",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𑣥",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𑣦",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𑣧",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𑣨",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𑣩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𑥐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𑥑",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𑥒",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𑥓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𑥔",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𑥕",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𑥖",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𑥗",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𑥘",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𑥙",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𑯰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𑯱",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𑯲",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𑯳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𑯴",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𑯵",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𑯶",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𑯷",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𑯸",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𑯹",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𑱐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𑱑",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𑱒",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𑱓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𑱔",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𑱕",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𑱖",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𑱗",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𑱘",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𑱙",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𑵐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𑵑",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𑵒",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𑵓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𑵔",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𑵕",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𑵖",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𑵗",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𑵘",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𑵙",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𑶠",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𑶡",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𑶢",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𑶣",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𑶤",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𑶥",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𑶦",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𑶧",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𑶨",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𑶩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𑽐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𑽑",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𑽒",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𑽓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𑽔",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𑽕",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𑽖",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𑽗",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𑽘",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𑽙",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𖄰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𖄱",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𖄲",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𖄳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𖄴",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𖄵",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𖄶",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𖄷",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𖄸",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𖄹",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𖩠",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𖩡",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𖩢",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𖩣",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𖩤",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𖩥",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𖩦",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𖩧",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𖩨",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𖩩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𖫀",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𖫁",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𖫂",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𖫃",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𖫄",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𖫅",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𖫆",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𖫇",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𖫈",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𖫉",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𖭐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𖭑",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𖭒",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𖭓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𖭔",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𖭕",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𖭖",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𖭗",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𖭘",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𖭙",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𖵰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𖵱",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𖵲",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𖵳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𖵴",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𖵵",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𖵶",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𖵷",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𖵸",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𖵹",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𜳰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𜳱",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𜳲",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𜳳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𜳴",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𜳵",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𜳶",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𜳷",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𜳸",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𜳹",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𝟎",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𝟏",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𝟐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𝟑",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𝟒",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𝟓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𝟔",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𝟕",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𝟖",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𝟗",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𝟘",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𝟙",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𝟚",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𝟛",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𝟜",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𝟝",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𝟞",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𝟟",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𝟠",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𝟡",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𝟢",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𝟣",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𝟤",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𝟥",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𝟦",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𝟧",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𝟨",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𝟩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𝟪",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𝟫",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𝟬",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𝟭",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𝟮",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𝟯",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𝟰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𝟱",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𝟲",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𝟳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𝟴",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𝟵",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𝟶",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𝟷",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𝟸",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𝟹",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𝟺",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𝟻",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𝟼",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𝟽",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𝟾",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𝟿",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𞅀",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𞅁",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𞅂",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𞅃",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𞅄",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𞅅",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𞅆",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𞅇",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𞅈",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𞅉",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𞋰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𞋱",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𞋲",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𞋳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𞋴",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𞋵",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𞋶",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𞋷",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𞋸",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𞋹",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𞓰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𞓱",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𞓲",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𞓳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𞓴",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𞓵",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𞓶",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𞓷",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𞓸",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𞓹",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𞗱",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𞗲",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𞗳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𞗴",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𞗵",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𞗶",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𞗷",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𞗸",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𞗹",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𞗺",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "𞥐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "𞥑",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "𞥒",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "𞥓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "𞥔",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "𞥕",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "𞥖",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "𞥗",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "𞥘",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "𞥙",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "🯰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0",
+      "integer": "0"
+    },
+    {
+      "input": "🯱",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1",
+      "integer": "1"
+    },
+    {
+      "input": "🯲",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "2",
+      "integer": "2"
+    },
+    {
+      "input": "🯳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "3",
+      "integer": "3"
+    },
+    {
+      "input": "🯴",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4",
+      "integer": "4"
+    },
+    {
+      "input": "🯵",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "5",
+      "integer": "5"
+    },
+    {
+      "input": "🯶",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "6",
+      "integer": "6"
+    },
+    {
+      "input": "🯷",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "7",
+      "integer": "7"
+    },
+    {
+      "input": "🯸",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "8",
+      "integer": "8"
+    },
+    {
+      "input": "🯹",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "9",
+      "integer": "9"
+    },
+    {
+      "input": "4070908800",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "0000123",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "٤٠٧٠٩٠٨٨٠٠",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "٠٠٠٠١٢٣",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "۴۰۷۰۹۰۸۸۰۰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "۰۰۰۰۱۲۳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "߄߀߇߀߉߀߈߈߀߀",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "߀߀߀߀߁߂߃",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "४०७०९०८८००",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "००००१२३",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "৪০৭০৯০৮৮০০",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "০০০০১২৩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "੪੦੭੦੯੦੮੮੦੦",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "੦੦੦੦੧੨੩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "૪૦૭૦૯૦૮૮૦૦",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "૦૦૦૦૧૨૩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "୪୦୭୦୯୦୮୮୦୦",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "୦୦୦୦୧୨୩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "௪௦௭௦௯௦௮௮௦௦",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "௦௦௦௦௧௨௩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "౪౦౭౦౯౦౮౮౦౦",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "౦౦౦౦౧౨౩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "೪೦೭೦೯೦೮೮೦೦",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "೦೦೦೦೧೨೩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "൪൦൭൦൯൦൮൮൦൦",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "൦൦൦൦൧൨൩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "෪෦෭෦෯෦෮෮෦෦",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "෦෦෦෦෧෨෩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "๔๐๗๐๙๐๘๘๐๐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "๐๐๐๐๑๒๓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "໔໐໗໐໙໐໘໘໐໐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "໐໐໐໐໑໒໓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "༤༠༧༠༩༠༨༨༠༠",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "༠༠༠༠༡༢༣",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "၄၀၇၀၉၀၈၈၀၀",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "၀၀၀၀၁၂၃",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "႔႐႗႐႙႐႘႘႐႐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "႐႐႐႐႑႒႓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "៤០៧០៩០៨៨០០",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "០០០០១២៣",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "᠔᠐᠗᠐᠙᠐᠘᠘᠐᠐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "᠐᠐᠐᠐᠑᠒᠓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "᥊᥆᥍᥆᥏᥆᥎᥎᥆᥆",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "᥆᥆᥆᥆᥇᥈᥉",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "᧔᧐᧗᧐᧙᧐᧘᧘᧐᧐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "᧐᧐᧐᧐᧑᧒᧓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "᪄᪀᪇᪀᪉᪀᪈᪈᪀᪀",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "᪀᪀᪀᪀᪁᪂᪃",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "᪔᪐᪗᪐᪙᪐᪘᪘᪐᪐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "᪐᪐᪐᪐᪑᪒᪓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "᭔᭐᭗᭐᭙᭐᭘᭘᭐᭐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "᭐᭐᭐᭐᭑᭒᭓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "᮴᮰᮷᮰᮹᮰᮸᮸᮰᮰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "᮰᮰᮰᮰᮱᮲᮳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "᱄᱀᱇᱀᱉᱀᱈᱈᱀᱀",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "᱀᱀᱀᱀᱁᱂᱃",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "᱔᱐᱗᱐᱙᱐᱘᱘᱐᱐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "᱐᱐᱐᱐᱑᱒᱓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "꘤꘠꘧꘠꘩꘠꘨꘨꘠꘠",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "꘠꘠꘠꘠꘡꘢꘣",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "꣔꣐꣗꣐꣙꣐꣘꣘꣐꣐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "꣐꣐꣐꣐꣑꣒꣓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "꤄꤀꤇꤀꤉꤀꤈꤈꤀꤀",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "꤀꤀꤀꤀꤁꤂꤃",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "꧔꧐꧗꧐꧙꧐꧘꧘꧐꧐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "꧐꧐꧐꧐꧑꧒꧓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "꧴꧰꧷꧰꧹꧰꧸꧸꧰꧰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "꧰꧰꧰꧰꧱꧲꧳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "꩔꩐꩗꩐꩙꩐꩘꩘꩐꩐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "꩐꩐꩐꩐꩑꩒꩓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "꯴꯰꯷꯰꯹꯰꯸꯸꯰꯰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "꯰꯰꯰꯰꯱꯲꯳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "４０７０９０８８００",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "００００１２３",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𐒤𐒠𐒧𐒠𐒩𐒠𐒨𐒨𐒠𐒠",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𐒠𐒠𐒠𐒠𐒡𐒢𐒣",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𐴴𐴰𐴷𐴰𐴹𐴰𐴸𐴸𐴰𐴰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𐴰𐴰𐴰𐴰𐴱𐴲𐴳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𐵄𐵀𐵇𐵀𐵉𐵀𐵈𐵈𐵀𐵀",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𐵀𐵀𐵀𐵀𐵁𐵂𐵃",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𑁪𑁦𑁭𑁦𑁯𑁦𑁮𑁮𑁦𑁦",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𑁦𑁦𑁦𑁦𑁧𑁨𑁩",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𑃴𑃰𑃷𑃰𑃹𑃰𑃸𑃸𑃰𑃰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𑃰𑃰𑃰𑃰𑃱𑃲𑃳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𑄺𑄶𑄽𑄶𑄿𑄶𑄾𑄾𑄶𑄶",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𑄶𑄶𑄶𑄶𑄷𑄸𑄹",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𑇔𑇐𑇗𑇐𑇙𑇐𑇘𑇘𑇐𑇐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𑇐𑇐𑇐𑇐𑇑𑇒𑇓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𑋴𑋰𑋷𑋰𑋹𑋰𑋸𑋸𑋰𑋰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𑋰𑋰𑋰𑋰𑋱𑋲𑋳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𑑔𑑐𑑗𑑐𑑙𑑐𑑘𑑘𑑐𑑐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𑑐𑑐𑑐𑑐𑑑𑑒𑑓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𑓔𑓐𑓗𑓐𑓙𑓐𑓘𑓘𑓐𑓐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𑓐𑓐𑓐𑓐𑓑𑓒𑓓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𑙔𑙐𑙗𑙐𑙙𑙐𑙘𑙘𑙐𑙐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𑙐𑙐𑙐𑙐𑙑𑙒𑙓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𑛄𑛀𑛇𑛀𑛉𑛀𑛈𑛈𑛀𑛀",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𑛀𑛀𑛀𑛀𑛁𑛂𑛃",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𑛔𑛐𑛗𑛐𑛙𑛐𑛘𑛘𑛐𑛐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𑛐𑛐𑛐𑛐𑛑𑛒𑛓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𑛞𑛚𑛡𑛚𑛣𑛚𑛢𑛢𑛚𑛚",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𑛚𑛚𑛚𑛚𑛛𑛜𑛝",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𑜴𑜰𑜷𑜰𑜹𑜰𑜸𑜸𑜰𑜰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𑜰𑜰𑜰𑜰𑜱𑜲𑜳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𑣤𑣠𑣧𑣠𑣩𑣠𑣨𑣨𑣠𑣠",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𑣠𑣠𑣠𑣠𑣡𑣢𑣣",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𑥔𑥐𑥗𑥐𑥙𑥐𑥘𑥘𑥐𑥐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𑥐𑥐𑥐𑥐𑥑𑥒𑥓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𑯴𑯰𑯷𑯰𑯹𑯰𑯸𑯸𑯰𑯰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𑯰𑯰𑯰𑯰𑯱𑯲𑯳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𑱔𑱐𑱗𑱐𑱙𑱐𑱘𑱘𑱐𑱐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𑱐𑱐𑱐𑱐𑱑𑱒𑱓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𑵔𑵐𑵗𑵐𑵙𑵐𑵘𑵘𑵐𑵐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𑵐𑵐𑵐𑵐𑵑𑵒𑵓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𑶤𑶠𑶧𑶠𑶩𑶠𑶨𑶨𑶠𑶠",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𑶠𑶠𑶠𑶠𑶡𑶢𑶣",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𑽔𑽐𑽗𑽐𑽙𑽐𑽘𑽘𑽐𑽐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𑽐𑽐𑽐𑽐𑽑𑽒𑽓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𖄴𖄰𖄷𖄰𖄹𖄰𖄸𖄸𖄰𖄰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𖄰𖄰𖄰𖄰𖄱𖄲𖄳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𖩤𖩠𖩧𖩠𖩩𖩠𖩨𖩨𖩠𖩠",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𖩠𖩠𖩠𖩠𖩡𖩢𖩣",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𖫄𖫀𖫇𖫀𖫉𖫀𖫈𖫈𖫀𖫀",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𖫀𖫀𖫀𖫀𖫁𖫂𖫃",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𖭔𖭐𖭗𖭐𖭙𖭐𖭘𖭘𖭐𖭐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𖭐𖭐𖭐𖭐𖭑𖭒𖭓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𖵴𖵰𖵷𖵰𖵹𖵰𖵸𖵸𖵰𖵰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𖵰𖵰𖵰𖵰𖵱𖵲𖵳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𜳴𜳰𜳷𜳰𜳹𜳰𜳸𜳸𜳰𜳰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𜳰𜳰𜳰𜳰𜳱𜳲𜳳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𝟒𝟎𝟕𝟎𝟗𝟎𝟖𝟖𝟎𝟎",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𝟎𝟎𝟎𝟎𝟏𝟐𝟑",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𝟜𝟘𝟟𝟘𝟡𝟘𝟠𝟠𝟘𝟘",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𝟘𝟘𝟘𝟘𝟙𝟚𝟛",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𝟦𝟢𝟩𝟢𝟫𝟢𝟪𝟪𝟢𝟢",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𝟢𝟢𝟢𝟢𝟣𝟤𝟥",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𝟰𝟬𝟳𝟬𝟵𝟬𝟴𝟴𝟬𝟬",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𝟬𝟬𝟬𝟬𝟭𝟮𝟯",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𝟺𝟶𝟽𝟶𝟿𝟶𝟾𝟾𝟶𝟶",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𝟶𝟶𝟶𝟶𝟷𝟸𝟹",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𞅄𞅀𞅇𞅀𞅉𞅀𞅈𞅈𞅀𞅀",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𞅀𞅀𞅀𞅀𞅁𞅂𞅃",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𞋴𞋰𞋷𞋰𞋹𞋰𞋸𞋸𞋰𞋰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𞋰𞋰𞋰𞋰𞋱𞋲𞋳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𞓴𞓰𞓷𞓰𞓹𞓰𞓸𞓸𞓰𞓰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𞓰𞓰𞓰𞓰𞓱𞓲𞓳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𞗵𞗱𞗸𞗱𞗺𞗱𞗹𞗹𞗱𞗱",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𞗱𞗱𞗱𞗱𞗲𞗳𞗴",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "𞥔𞥐𞥗𞥐𞥙𞥐𞥘𞥘𞥐𞥐",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "𞥐𞥐𞥐𞥐𞥑𞥒𞥓",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "🯴🯰🯷🯰🯹🯰🯸🯸🯰🯰",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "4070908800",
+      "integer": "4070908800"
+    },
+    {
+      "input": "🯰🯰🯰🯰🯱🯲🯳",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "0000123",
+      "integer": "123"
+    },
+    {
+      "input": "",
+      "isdigit": false,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "123",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "123",
+      "integer": "123"
+    },
+    {
+      "input": "+123",
+      "isdigit": false,
+      "isdecimal": false,
+      "integer": "123"
+    },
+    {
+      "input": "-123",
+      "isdigit": false,
+      "isdecimal": false,
+      "integer": "-123"
+    },
+    {
+      "input": " 123 ",
+      "isdigit": false,
+      "isdecimal": false,
+      "integer": "123"
+    },
+    {
+      "input": "\t123\r\n",
+      "isdigit": false,
+      "isdecimal": false,
+      "integer": "123"
+    },
+    {
+      "input": "1_٢",
+      "isdigit": false,
+      "isdecimal": false,
+      "integer": "12"
+    },
+    {
+      "input": "+１_٢",
+      "isdigit": false,
+      "isdecimal": false,
+      "integer": "12"
+    },
+    {
+      "input": "-０",
+      "isdigit": false,
+      "isdecimal": false,
+      "integer": "0"
+    },
+    {
+      "input": "²",
+      "isdigit": true,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "⁹",
+      "isdigit": true,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "①",
+      "isdigit": true,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "⑴",
+      "isdigit": true,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "Ⅻ",
+      "isdigit": false,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "四",
+      "isdigit": false,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "１²",
+      "isdigit": true,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "0x10",
+      "isdigit": false,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "1.0",
+      "isdigit": false,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "1__2",
+      "isdigit": false,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "_12",
+      "isdigit": false,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "12_",
+      "isdigit": false,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "+_12",
+      "isdigit": false,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "+",
+      "isdigit": false,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "-",
+      "isdigit": false,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "＋１２",
+      "isdigit": false,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "١۲३４",
+      "isdigit": true,
+      "isdecimal": true,
+      "normalized": "1234",
+      "integer": "1234"
+    },
+    {
+      "input": "123",
+      "isdigit": false,
+      "isdecimal": false,
+      "integer": "123"
+    },
+    {
+      "input": " 123 ",
+      "isdigit": false,
+      "isdecimal": false,
+      "integer": "123"
+    },
+    {
+      "input": " 123 ",
+      "isdigit": false,
+      "isdecimal": false,
+      "integer": "123"
+    },
+    {
+      "input": " 123 ",
+      "isdigit": false,
+      "isdecimal": false,
+      "integer": "123"
+    },
+    {
+      "input": "\u001c123\u001c",
+      "isdigit": false,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "\u001d123\u001d",
+      "isdigit": false,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "\u001e123\u001e",
+      "isdigit": false,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "\u001f123\u001f",
+      "isdigit": false,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "﻿123",
+      "isdigit": false,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "𑷠",
+      "isdigit": false,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "𑷡",
+      "isdigit": false,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "𑷢",
+      "isdigit": false,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "𑷣",
+      "isdigit": false,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "𑷤",
+      "isdigit": false,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "𑷥",
+      "isdigit": false,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "𑷦",
+      "isdigit": false,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "𑷧",
+      "isdigit": false,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "𑷨",
+      "isdigit": false,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "𑷩",
+      "isdigit": false,
+      "isdecimal": false,
+      "invalid_integer": true
+    },
+    {
+      "input": "𑷤𑷠𑷧𑷠𑷩𑷠𑷨𑷨𑷠𑷠",
+      "isdigit": false,
+      "isdecimal": false,
+      "invalid_integer": true
+    }
+  ]
+}

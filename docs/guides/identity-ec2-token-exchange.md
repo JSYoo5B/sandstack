@@ -54,9 +54,9 @@ follow the [shared authentication handler][shared] and
 
 HTTP-date inputs with GMT or numeric offsets are covered by the checks.
 Named-zone offsets such as PST and ctime-style layouts have compatibility
-gaps. Decimal
-epoch digits use Go's Unicode table; on the validated Go 1.25 toolchain,
-the digit blocks added in Unicode 16 are not accepted.
+gaps. Decimal epoch digits follow CPython 3.14's Unicode 16 repertoire,
+including Garay and the Myanmar digit sets, independently of the Go
+compiler version. Digits introduced in Unicode 17 are rejected.
 
 At Keystone's default `insecure_debug = false`, signature, timestamp,
 disabled-identity, and missing-role failures return `401` with

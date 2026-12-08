@@ -60,6 +60,12 @@ func identitySignedTimestampForms(t *testing.T, env *Env) {
 	}{
 		{label: "year-only", timestamp: "2099"},
 		{label: "fullwidth-epoch", timestamp: "４１０２４４４８００"},
+		// Garay digits encode epoch 4070908800 in the pinned Unicode 16 profile.
+		{
+			label: "garay-epoch",
+			timestamp: "\U00010D44\U00010D40\U00010D47\U00010D40\U00010D49" +
+				"\U00010D40\U00010D48\U00010D48\U00010D40\U00010D40",
+		},
 	} {
 		env.Alias(form.timestamp, "signed-"+form.label+"-timestamp")
 		v2 := &ec2tokens.AuthOptions{

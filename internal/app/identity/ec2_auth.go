@@ -5,7 +5,6 @@ import (
 	"net/mail"
 	"strconv"
 	"time"
-	"unicode"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
 	"github.com/JSYoo5B/sandstack/internal/platform/ec2sign"
@@ -290,15 +289,7 @@ func parseEC2Timestamp(text string) (time.Time, error) {
 		}
 		return normalized, nil
 	}
-	if text == "" {
-		return time.Time{}, ec2Unauthorized()
-	}
-	for _, char := range text {
-		if !unicode.IsDigit(char) {
-			return time.Time{}, ec2Unauthorized()
-		}
-	}
-	decimal, valid := integers.Parse(text)
+	decimal, valid := integers.NormalizeDecimalDigits(text)
 	if !valid {
 		return time.Time{}, ec2Unauthorized()
 	}

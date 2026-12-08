@@ -83,3 +83,44 @@ func TestSignedTimestampDistinguishesUTCAndTTLOverflowFromInvalidDates(t *testin
 	_, err = f.exchange(ec2SignedRequest("0001-01-01T00:00:00Z"))
 	assert.ErrorIs(t, err, ErrInvalidCredentials, "valid ancient UTC dates expire rather than overflow")
 }
+
+func signedEpochDigits(zero rune) string {
+	digits := []rune("4070908800")
+	for i, digit := range digits {
+		digits[i] = zero + digit - '0'
+	}
+	return string(digits)
+}
+
+func TestSignedTimestampUsesPinnedUnicode16DecimalEpochs(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		zero    rune
+		allowed bool
+	}{
+		{"Garay", 0x10d40, true},
+		{"Sunuwar", 0x11bf0, true},
+		{"Ol Onal", 0x1e5f1, true},
+		{"Tolong Siki is newer than native Unicode16", 0x11de0, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			timestamp := signedEpochDigits(test.zero)
+			for _, protocol := range []string{"EC2", "S3"} {
+				t.Run(protocol, func(t *testing.T) {
+					f := newEC2AuthFixture(t)
+					var err error
+					if protocol == "EC2" {
+						_, err = f.exchange(ec2SignedRequest(timestamp))
+					} else {
+						_, err = f.s3Exchange(s3LegacyRequest([]byte("GET\n\n\n"+timestamp+"\n/bucket/key"), ec2TestSecret))
+					}
+					if test.allowed {
+						require.NoError(t, err)
+					} else {
+						assert.ErrorIs(t, err, ErrInvalidCredentials)
+					}
+				})
+			}
+		})
+	}
+}

@@ -6,7 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gophercloud/gophercloud/v2"
 	"github.com/gophercloud/gophercloud/v2/openstack/identity/v3/ec2tokens"
+	"github.com/gophercloud/gophercloud/v2/openstack/identity/v3/tokens"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -99,6 +101,70 @@ func TestIdentitySignedTimestampNativeFormatsAndFailures(t *testing.T) {
 						assertEC2ExchangeError(t, status, body, status, "The request you have made requires authentication.")
 					}
 				}
+			}
+		})
+	}
+}
+
+func TestGophercloudSignedTimestampUsesPythonUnicode16Digits(t *testing.T) {
+	f := newEC2ExchangeFixture(t)
+	encodeEpoch := func(zero rune) string {
+		digits := []rune("4070908800") // 2099-01-01T00:00:00Z.
+		for index, digit := range digits {
+			digits[index] = zero + digit - '0'
+		}
+		return string(digits)
+	}
+	for _, test := range []struct {
+		name     string
+		zero     rune
+		accepted bool
+	}{
+		{"Garay Unicode16", '\U00010D40', true},
+		{"Myanmar Eastern Pwo Karen Unicode16", '\U000116DA', true},
+		{"Tolong Siki Unicode17", '\U00011DE0', false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			timestamp := encodeEpoch(test.zero)
+			ec2Opts := ec2ExchangeOptions(f.credential, "2", time.Now().UTC())
+			ec2Opts.Params["Timestamp"] = timestamp
+			s3Opts := s3LegacyOptions(f.credential, "GET\n\n\n"+timestamp+"\n/bucket")
+			for _, exchange := range []struct {
+				name     string
+				validate func() tokens.CreateResult
+				subject  bool
+			}{
+				{"EC2", func() tokens.CreateResult {
+					return ec2tokens.Create(t.Context(), f.admin, ec2Opts)
+				}, true},
+				{"S3", func() tokens.CreateResult {
+					return ec2tokens.ValidateS3Token(t.Context(), f.admin, s3Opts)
+				}, false},
+			} {
+				t.Run(exchange.name, func(t *testing.T) {
+					result := exchange.validate()
+					if !test.accepted {
+						require.Error(t, result.Err)
+						assert.True(t, gophercloud.ResponseCodeIs(result.Err, http.StatusUnauthorized), "%v", result.Err)
+						assert.Empty(t, result.Header.Values("X-Subject-Token"))
+						return
+					}
+					require.NoError(t, result.Err)
+					id, err := result.ExtractTokenID()
+					require.NoError(t, err)
+					if exchange.subject {
+						assert.NotEmpty(t, id)
+					} else {
+						assert.Empty(t, id)
+						assert.Empty(t, result.Header.Values("X-Subject-Token"))
+					}
+					user, err := result.ExtractUser()
+					require.NoError(t, err)
+					assert.Equal(t, f.credential.UserID, user.ID)
+					project, err := result.ExtractProject()
+					require.NoError(t, err)
+					assert.Equal(t, f.credential.TenantID, project.ID)
+				})
 			}
 		})
 	}

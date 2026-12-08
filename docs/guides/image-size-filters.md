@@ -60,8 +60,9 @@ explicit zero with an optional pointer in a custom builder.
 
 Bounds accept decimal integer text, including signs, leading zeros,
 surrounding whitespace, underscores between digits, and Unicode decimal
-digits. For example, URL-encoded `+003` is a minimum of 3 and `0_7` is a
-maximum of 7.
+digits. The decimal repertoire follows CPython 3.14 and Unicode 16,
+independently of the Go compiler version. For example, URL-encoded `+003`
+is a minimum of 3 and `0_7` is a maximum of 7.
 
 Each repeated bound uses only its last value. An earlier invalid value
 followed by a valid value succeeds; a final invalid value fails with

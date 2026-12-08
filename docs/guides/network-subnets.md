@@ -196,8 +196,9 @@ other selectors. See the [Neutron subnet IP version filter].
 
 Integer conversion accepts decimal digits, an optional ASCII sign,
 leading zeros, surrounding whitespace, single underscores between digits,
-and Unicode decimal digits. For example, URL-encoded `+004` and `４`
-both select IPv4 subnets. Non-integers such as `4.0` return `400` with
+and Unicode decimal digits. The decimal repertoire follows CPython 3.14
+and Unicode 16, independently of the Go compiler version. For example,
+URL-encoded `+004` and `４` both select IPv4 subnets. Non-integers such as `4.0` return `400` with
 `InvalidInput`, message `Invalid input for operation: '4.0' is not an integer.`,
 and empty `detail` in the `NeutronError` wrapper. Any malformed repeated
 value rejects the entire query. An explicit empty value also fails under

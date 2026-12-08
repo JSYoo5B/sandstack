@@ -207,7 +207,8 @@ The implemented query subset accepts unzoned standard IP addresses and
 numeric CIDR lengths. Lengths use decimal integer conversion, including
 signs, leading zeros, surrounding whitespace, underscores between digits,
 and Unicode decimal digits; `192.0.2.7/+024` therefore selects the same
-peer as `192.0.2.7/24`. Netmask, hostmask, and platform-dependent zone
+peer as `192.0.2.7/24`. Decimal conversion follows the Unicode 16 repertoire
+used by CPython 3.14, independently of the Go compiler version. Netmask, hostmask, and platform-dependent zone
 forms are outside this subset. IPv4-compatible IPv6 response formatting
 is not covered by this scenario. See the [Neutron remote prefix converter]
 and [netaddr network formatting].
