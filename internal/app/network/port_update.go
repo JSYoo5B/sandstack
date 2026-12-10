@@ -13,6 +13,7 @@ type PortUpdate struct {
 	Name                *string
 	Description         *string
 	AdminStateUp        *bool
+	MACAddress          *string
 	FixedIPs            *PortFixedIPUpdate
 	SecurityGroups      *[]string
 	PortSecurityEnabled *bool
@@ -27,12 +28,21 @@ type PortFixedIPUpdate struct {
 }
 
 func (s *Service) UpdatePort(projectID, portID string, changes PortUpdate) (domain.Port, error) {
+	return s.UpdatePortWithMACAccess(projectID, portID, changes, PortMACUpdateAccess{})
+}
+
+func (s *Service) UpdatePortWithMACAccess(
+	projectID, portID string, changes PortUpdate, access PortMACUpdateAccess,
+) (domain.Port, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	port, ok := s.ports[portID]
 	if !ok || port.ProjectID != projectID {
 		return domain.Port{}, ErrPortNotFound
+	}
+	if err := s.checkPortMACUpdateAccess(port, changes.MACAddress, access); err != nil {
+		return domain.Port{}, err
 	}
 	original := clonePort(port)
 	if changes.FixedIPs != nil {
@@ -48,6 +58,13 @@ func (s *Service) UpdatePort(projectID, portID string, changes PortUpdate) (doma
 		}
 		port.SubnetID = subnetID
 		port.FixedIP = address
+	}
+	if changes.MACAddress != nil {
+		mac, err := s.updatedPortMACAddress(port, *changes.MACAddress)
+		if err != nil {
+			return domain.Port{}, err
+		}
+		port.MACAddress = mac
 	}
 	if err := checkUpdatePortSecurity(port, changes); err != nil {
 		return domain.Port{}, err

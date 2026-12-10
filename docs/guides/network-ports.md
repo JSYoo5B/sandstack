@@ -154,7 +154,7 @@ Use `POST /network/v2.0/ports` with a `port` object containing `network_id`.
 The optional `name` defaults to empty and `admin_state_up` defaults to `true`.
 By default, SandStack assigns a locally administered MAC address. To choose
 a specific address on an owned network, see
-[custom MAC creation](network-port-mac-address.md). The unbound port
+[chosen MAC addresses](network-port-mac-address.md). The unbound port
 reports `DOWN` and has empty `device_id` and `device_owner` fields.
 
 With one subnet on the network, omitting `fixed_ips` assigns the first free
@@ -345,6 +345,10 @@ Use `PUT /network/v2.0/ports/{port_id}` with a `port` object containing
 a name or set
 the administrative state down, send an empty string or `false` explicitly.
 See the [port update reference].
+
+Project managers may also update `mac_address` on ports in their own
+networks. See [MAC updates and regeneration](network-port-mac-address.md)
+for role requirements, address-pair behavior, and the unplugged-port profile.
 
 Omit `fixed_ips` to keep the current allocation or send `[]` to release
 it. Send one entry to select an IPv4 address or subnet on the port's

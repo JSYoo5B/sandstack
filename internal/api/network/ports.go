@@ -9,6 +9,7 @@ import (
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 type portBody struct {
@@ -296,14 +297,44 @@ func (h handler) updatePort(w http.ResponseWriter, r *http.Request, projectID st
 	if !ok {
 		return
 	}
-	changes, err := parseUpdatePort(data)
+	params, err := parseUpdatePort(data)
 	if err != nil {
 		writePortRequestError(w, err)
 		return
 	}
 	portID := pathParam(r, "portID")
-	port, err := h.service.UpdatePort(projectID, portID, changes)
+	var access app.PortMACUpdateAccess
+	if params.changes.MACAddress != nil {
+		context, err := h.tokenContext(r.Header.Get("X-Auth-Token"))
+		if err != nil {
+			writeUnauthorized(w)
+			return
+		}
+		for _, role := range context.Roles {
+			switch pythontext.Lower(role.Name) {
+			case "manager":
+				access.Manager = true
+			case "admin":
+				access.Admin = true
+			case "service":
+				access.Service = true
+			}
+		}
+	}
+	port, err := h.service.UpdatePortWithMACAccess(projectID, portID, params.changes, access)
 	if err != nil {
+		if errors.Is(err, app.ErrPortMACUpdateForbidden) {
+			writeError(w, http.StatusForbidden, "PolicyNotAuthorized", params.macPolicyRule)
+			return
+		}
+		var unsupported *app.UnsupportedPortDeviceOwnerError
+		if errors.As(err, &unsupported) {
+			// The pinned ML2 implementation interpolates Python's builtin id.
+			writeError(w, http.StatusConflict, "UnsupportedPortDeviceOwner", fmt.Sprintf(
+				"Operation mac address update is not supported for device_owner %s on port <built-in function id>.",
+				unsupported.DeviceOwner))
+			return
+		}
 		if !writePortFieldError(w, err) {
 			writePortError(w, portID, err)
 		}

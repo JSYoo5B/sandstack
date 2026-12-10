@@ -181,7 +181,9 @@ func New(config Config) (http.Handler, error) {
 		appcompute.NewServerGroups(computeService, randomUUID),
 		identityService.ProjectForToken, identityService.UserForToken, endpointURL, openstackRequestID,
 	)
-	apinetwork.Register(services, networkService, identityService.ProjectForToken, endpointURL, openstackRequestID)
+	apinetwork.Register(services, networkService,
+		identityService.ProjectForToken, identityService.TokenContext,
+		endpointURL, openstackRequestID)
 	apiimage.Register(
 		services, imageService, identityService.ProjectForToken, identityService.UserForToken,
 		endpointURL, openstackRequestID,

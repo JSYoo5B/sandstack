@@ -1,4 +1,4 @@
-# Create a port with a chosen MAC address
+# Choose or regenerate a port MAC address
 
 Use Gophercloud v2.15.0 `ports.CreateOpts.MACAddress` to create a port
 with a specific MAC on a network owned by the caller's project. Create,
@@ -71,7 +71,7 @@ avoid collisions with existing explicitly chosen addresses. SandStack's
 generator remains deterministic through the injected ID source; native
 random-address distribution is not reproduced.
 
-## Network ownership and scope
+## Network ownership on creation
 
 A project may create ordinary automatically addressed ports on a
 [shared network](network-rbac.md). Choosing a MAC, including explicit
@@ -85,10 +85,53 @@ clauses to this diagnostic.
 
 Missing or hidden networks retain `404 NetworkNotFound`; base network
 visibility is checked before the MAC-specific rule. A quota failure precedes
-the MAC ownership check. This scenario adds no administrator cross-project
-permissions. MAC updates, bound-VIF checks, and post-creation regeneration
-are outside it; `mac_address` remains unsupported in port updates. The
-full `port-mac-address-regenerate` extension remains unadvertised.
+the MAC ownership check.
+
+## Update a port MAC address
+
+Use Gophercloud v2.15.0 `ports.UpdateOpts.MACAddress` with `ports.Update`
+to change a port's MAC on a network owned by the port's project. The
+fixture user starts with `member`. Obtain a Keystone
+[administrator token](identity.md#administrator-tokens), resolve the
+`manager` role ID, and use [a project user grant](identity-grants.md#routes)
+to grant that role to the fixture user on the network's project. Authenticate
+as the fixture user again with that project scope and use the resulting
+token for the network request.
+
+`PUT /ports/{port_id}` returns `200` with the updated `port`. String
+values use the same canonicalization and validation as creation. For
+regeneration, use `ServiceClient.Put` to send
+`{"port":{"mac_address":null}}`. This generates a different unused MAC
+on the same network. Omission preserves the current MAC. Sending its
+current canonical value still requires MAC update authorization. When the
+request changes no other field, the revision and update timestamp stay the
+same. Use detail reads and the MAC list filter to observe the result.
+
+An explicit MAC, including null, requires `manager` on the owned network,
+or `admin` or `service` on the requesting scope. The latter roles bypass
+the MAC-specific network ownership check for a port in the token's project.
+Port lookup remains project-scoped, including for `admin` and `service`.
+A caller without the necessary role or network ownership receives
+`403 PolicyNotAuthorized`. For a MAC-only request the diagnostic is
+`(rule:update_port and rule:update_port:mac_address) is disallowed by policy`.
+
+For an authorized change, IP allocation errors in the same request take
+precedence over `409 MacAddressInUse`. On creation, MAC uniqueness is
+checked first. A rejected update preserves the original port and its
+allocations. Omit `allowed_address_pairs` to keep the stored pairs, including
+their existing MACs. When supplying replacement pairs, entries with an
+omitted MAC inherit the resulting port MAC.
+
+A real MAC change on a port with a `network:` device owner returns
+`409 UnsupportedPortDeviceOwner`. For a router interface, the pinned
+diagnostic is `Operation mac address update is not supported for device_owner
+network:router_interface on port <built-in function id>.` An authorized
+request that supplies the same MAC passes this check.
+
+SandStack uses a single unplugged virtual interface (VIF) profile for this
+scenario. Device ID and port status do not establish a bound VIF. Binding
+checks and dataplane behavior are outside this profile, and the full
+`port-mac-address-regenerate` extension remains unadvertised.
 
 ## Source and verification
 
@@ -103,9 +146,15 @@ neutron-lib `cca43bd8ff1609f6310487d1f8f9c9bc4640fa6e`, and netaddr
 - [Network and MAC checks before allocation](https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/db/db_base_plugin_v2.py#L1549-L1587).
 - [Creation policy](https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/conf/policies/port.py#L159).
 - [Request conversion and HTTP errors](https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/api/v2/base.py#L774).
+- [MAC update policy](https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/conf/policies/port.py#L557-L573).
+- [Explicit null regeneration on update](https://github.com/openstack/neutron-lib/blob/cca43bd8ff1609f6310487d1f8f9c9bc4640fa6e/neutron_lib/api/definitions/port_mac_address_regenerate.py#L28-L37).
+- [ML2 bound-VIF check](https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/plugins/ml2/plugin.py#L485-L495).
+- [Service-port MAC update restriction](https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/db/db_base_plugin_v2.py#L1541-L1547).
+- [IP updates before the port row write](https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/db/ipam_pluggable_backend.py#L457-L482) and [MAC uniqueness in that write](https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/db/ipam_backend_mixin.py#L110-L118).
+- [ML2 port and address-pair update order](https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/plugins/ml2/plugin.py#L2010-L2040) and [omitted pair MAC inheritance](https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/db/allowedaddresspairs_db.py#L107-L111).
 
-Gophercloud tests exercise chosen-MAC creation, typed reads and filters,
-address-pair inheritance, duplicate rejection, cross-network reuse,
+Gophercloud tests exercise chosen-MAC creation and update, typed reads and
+filters, address-pair inheritance, duplicate rejection, cross-network reuse,
 delete/retry, and shared-network ownership boundaries. HTTP checks cover
 conversion, null regeneration, error bodies, and state preservation.
 Application tests cover allocation and failure ordering, service-port

@@ -22,6 +22,7 @@ const (
 type handler struct {
 	service         *app.Service
 	projectForToken func(string) (string, error)
+	tokenContext    func(string) (appidentity.TokenContext, error)
 	endpointURL     func(*http.Request, string) string
 	newRequestID    func() string
 }
@@ -33,11 +34,12 @@ func Register(
 	router chi.Router,
 	service *app.Service,
 	projectForToken func(string) (string, error),
+	tokenContext func(string) (appidentity.TokenContext, error),
 	endpointURL func(*http.Request, string) string,
 	newRequestID func() string,
 ) {
 	h := handler{
-		service: service, projectForToken: projectForToken,
+		service: service, projectForToken: projectForToken, tokenContext: tokenContext,
 		endpointURL: endpointURL, newRequestID: newRequestID,
 	}
 	router.Get(CatalogPath, h.listVersions)

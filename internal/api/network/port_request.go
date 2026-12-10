@@ -141,19 +141,31 @@ func parsePortSecurityGroups(value json.RawMessage) (*[]string, error) {
 	return &groups, nil
 }
 
-func parseUpdatePort(data []byte) (app.PortUpdate, error) {
+type updatePortParams struct {
+	changes       app.PortUpdate
+	macPolicyRule string
+}
+
+func parseUpdatePort(data []byte) (updatePortParams, error) {
 	fields, err := readCreateFields(data, "port")
 	if err != nil {
-		return app.PortUpdate{}, errInvalidPortRequest
+		return updatePortParams{}, errInvalidPortRequest
 	}
 	var changes app.PortUpdate
 	for field, value := range fields {
 		var target any
 		switch field {
+		case "mac_address":
+			mac, err := parseCreatePortMAC(value)
+			if err != nil {
+				return updatePortParams{}, err
+			}
+			changes.MACAddress = mac
+			continue
 		case "extra_dhcp_opts":
 			options, err := parseExtraDHCPOptions(value)
 			if err != nil {
-				return app.PortUpdate{}, err
+				return updatePortParams{}, err
 			}
 			changes.ExtraDHCPOptions = options
 			continue
@@ -162,7 +174,7 @@ func parseUpdatePort(data []byte) (app.PortUpdate, error) {
 		case "description":
 			description, err := parseDescription(value)
 			if err != nil {
-				return app.PortUpdate{}, err
+				return updatePortParams{}, err
 			}
 			changes.Description = description
 			continue
@@ -171,28 +183,28 @@ func parseUpdatePort(data []byte) (app.PortUpdate, error) {
 		case "security_groups":
 			groups, err := parsePortSecurityGroups(value)
 			if err != nil {
-				return app.PortUpdate{}, err
+				return updatePortParams{}, err
 			}
 			changes.SecurityGroups = groups
 			continue
 		case "port_security_enabled":
 			enabled, err := parsePortSecurityEnabled(value)
 			if err != nil {
-				return app.PortUpdate{}, err
+				return updatePortParams{}, err
 			}
 			changes.PortSecurityEnabled = enabled
 			continue
 		case "allowed_address_pairs":
 			pairs, err := parseAllowedAddressPairs(value)
 			if err != nil {
-				return app.PortUpdate{}, err
+				return updatePortParams{}, err
 			}
 			changes.AllowedAddressPairs = pairs
 			continue
 		case "fixed_ips":
 			subnetID, address, err := parsePortFixedIP(value)
 			if err != nil {
-				return app.PortUpdate{}, err
+				return updatePortParams{}, err
 			}
 			if subnetID != nil && *subnetID == "" {
 				subnetID = nil
@@ -200,16 +212,20 @@ func parseUpdatePort(data []byte) (app.PortUpdate, error) {
 			changes.FixedIPs = &app.PortFixedIPUpdate{SubnetID: subnetID, Address: address}
 			continue
 		default:
-			return app.PortUpdate{}, errInvalidPortRequest
+			return updatePortParams{}, errInvalidPortRequest
 		}
 		if !decodeCreateField(value, target) {
-			return app.PortUpdate{}, errInvalidPortRequest
+			return updatePortParams{}, errInvalidPortRequest
 		}
 	}
 	if changes.Name != nil && !validResourceName(*changes.Name) {
-		return app.PortUpdate{}, errors.New("port name must be printable and contain at most 255 characters")
+		return updatePortParams{}, errors.New("port name must be printable and contain at most 255 characters")
 	}
-	return changes, nil
+	params := updatePortParams{changes: changes}
+	if changes.MACAddress != nil {
+		params.macPolicyRule = portMACUpdatePolicyRule(fields)
+	}
+	return params, nil
 }
 
 func parsePortFixedIP(value json.RawMessage) (*string, netip.Addr, error) {

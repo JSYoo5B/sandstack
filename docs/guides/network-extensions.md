@@ -153,7 +153,7 @@ under the extensions that define the resources.
 | `filter-validation`, `empty-string-filtering` | Filter coverage differs by resource. |
 | `rbac-policies` | Network and security-group `access_as_shared` policies are implemented. Other object types, `access_as_external`, bulk creation, and sorting are not. See [network](network-rbac.md) and [security-group](network-security-group-rbac.md) RBAC. |
 | `rbac-security-groups`, `security-groups-shared-filtering` | Concrete-target group sharing and read-only shared filtering are supported, while the required RBAC extension remains partial. See [security-group sharing](network-security-group-rbac.md). |
-| `port-mac-address-regenerate` | The ML2 null-MAC creation profile is supported, but MAC updates and post-creation regeneration are not. See [custom MAC creation](network-port-mac-address.md). |
+| `port-mac-address-regenerate` | Null-MAC creation and project-scoped updates are supported under an unplugged-VIF profile. Bound-VIF restrictions are not modeled. See [chosen MAC addresses](network-port-mac-address.md). |
 | `fip-port-details`, `dns-integration`, `net-mtu`, `agent` | SandStack does not model these attributes or resources. |
 
 Neutron refuses to start, or drops a default extension, when an

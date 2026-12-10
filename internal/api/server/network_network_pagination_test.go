@@ -171,6 +171,7 @@ func TestNetworkPaginationHidesForeignMarker(t *testing.T) {
 	router := chi.NewRouter()
 	apinetwork.Register(router, service,
 		func(string) (string, error) { return "caller", nil },
+		nil,
 		func(_ *http.Request, path string) string { return "http://neutron.test" + path },
 		func() string { return "req-test" },
 	)
