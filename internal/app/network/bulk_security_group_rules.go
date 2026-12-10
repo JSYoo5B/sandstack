@@ -37,7 +37,7 @@ func (s *Service) CreateSecurityGroupRules(
 			continue
 		}
 		remote, found := s.securityGroups[rule.RemoteGroupID]
-		if !found || remote.ProjectID != projectID {
+		if !found || !s.visibleSecurityGroup(remote, projectID) {
 			return nil, &SecurityGroupNotFoundError{ID: rule.RemoteGroupID}
 		}
 	}

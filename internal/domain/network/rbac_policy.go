@@ -1,7 +1,8 @@
 package network
 
 const (
-	RBACObjectNetwork = "network"
+	RBACObjectNetwork       = "network"
+	RBACObjectSecurityGroup = "security_group"
 
 	RBACActionAccessShared   = "access_as_shared"
 	RBACActionAccessExternal = "access_as_external"

@@ -121,6 +121,8 @@ func canonicalRuleEtherType(value string) string {
 func (h handler) showSecurityGroupRule(w http.ResponseWriter, r *http.Request, projectID string) {
 	detail, err := h.service.GetSecurityGroupRule(projectID, pathParam(r, "ruleID"))
 	switch {
+	case errors.Is(err, app.ErrSecurityGroupRuleForbidden):
+		writeError(w, http.StatusNotFound, "HTTPNotFound", "The resource could not be found.")
 	case errors.Is(err, app.ErrSecurityGroupRuleNotFound):
 		writeSecurityGroupRuleNotFound(w, pathParam(r, "ruleID"))
 	case err != nil:

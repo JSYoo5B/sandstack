@@ -17,14 +17,17 @@ type SecurityGroupUpdate struct {
 }
 
 func (s *Service) UpdateSecurityGroup(projectID, groupID string, changes SecurityGroupUpdate) (domain.SecurityGroup, error) {
-	if changes.Name != nil && strings.EqualFold(*changes.Name, defaultSecurityGroupName) {
-		return domain.SecurityGroup{}, ErrSecurityGroupDefaultName
-	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	group, found := s.securityGroups[groupID]
-	if !found || group.ProjectID != projectID {
+	if !found || !s.visibleSecurityGroup(group, projectID) {
 		return domain.SecurityGroup{}, ErrSecurityGroupNotFound
+	}
+	if group.ProjectID != projectID {
+		return domain.SecurityGroup{}, ErrSecurityGroupForbidden
+	}
+	if changes.Name != nil && strings.EqualFold(*changes.Name, defaultSecurityGroupName) {
+		return domain.SecurityGroup{}, ErrSecurityGroupDefaultName
 	}
 	if changes.Stateful != nil && *changes.Stateful != group.Stateful {
 		for _, port := range s.ports {

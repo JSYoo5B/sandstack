@@ -148,7 +148,7 @@ func TestNeutronBulkSecurityGroupRulesAreAtomic(t *testing.T) {
 		},
 		{
 			name: "foreign group", body: bulk(ruleBody(foreign.ID, "tcp", 22)),
-			kind: "SecurityGroupNotFound", message: "Security group " + foreign.ID + " does not exist", status: http.StatusNotFound,
+			kind: "PolicyNotAuthorized", message: "rule:create_security_group_rule is disallowed by policy", status: http.StatusForbidden,
 		},
 		{
 			name: "mixed groups", body: bulk(valid, ruleBody(other.ID, "tcp", 10001)),

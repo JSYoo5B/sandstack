@@ -39,7 +39,7 @@ func (h handler) createSecurityGroupRule(w http.ResponseWriter, r *http.Request,
 	case errors.Is(err, app.ErrSecurityGroupNotFound):
 		writeSecurityGroupNotFound(w, params.groupID)
 	case errors.Is(err, app.ErrSecurityGroupRuleForbidden):
-		writeError(w, http.StatusForbidden, "PolicyNotAuthorized", "The security group is owned by another project.")
+		writeError(w, http.StatusForbidden, "PolicyNotAuthorized", "rule:create_security_group_rule is disallowed by policy")
 	case errors.As(err, &existing):
 		writeError(w, http.StatusConflict, "SecurityGroupRuleExists",
 			fmt.Sprintf("Security group rule already exists. Rule id is %s.", existing.RuleID))
@@ -57,6 +57,8 @@ func (h handler) deleteSecurityGroupRule(w http.ResponseWriter, r *http.Request,
 
 	err := h.service.DeleteSecurityGroupRule(projectID, pathParam(r, "ruleID"))
 	switch {
+	case errors.Is(err, app.ErrSecurityGroupRuleForbidden):
+		writeError(w, http.StatusNotFound, "HTTPNotFound", "The resource could not be found.")
 	case errors.Is(err, app.ErrSecurityGroupRuleNotFound):
 		writeSecurityGroupRuleNotFound(w, pathParam(r, "ruleID"))
 	case err != nil:

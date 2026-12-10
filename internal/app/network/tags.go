@@ -111,7 +111,7 @@ func (s *Service) taggedResource(projectID string, kind TagResource, id string) 
 		group, ok := s.securityGroups[id]
 		return taggedResource{
 			tags:    group.Tags,
-			visible: group.ProjectID == projectID,
+			visible: s.visibleSecurityGroup(group, projectID),
 			owned:   group.ProjectID == projectID,
 			store: func(tags []string) {
 				s.reviseTags(&group.StandardAttributes, group.Tags, tags)
@@ -137,7 +137,7 @@ func (s *Service) taggedResource(projectID string, kind TagResource, id string) 
 
 func (s *Service) readableTags(projectID string, kind TagResource, id string) (taggedResource, error) {
 	resource, ok := s.taggedResource(projectID, kind, id)
-	if !ok {
+	if !ok || (kind == TagSecurityGroup && !resource.visible) {
 		return taggedResource{}, ErrTagResourceNotFound
 	}
 	if !resource.visible {
@@ -148,7 +148,7 @@ func (s *Service) readableTags(projectID string, kind TagResource, id string) (t
 
 func (s *Service) writableTags(projectID string, kind TagResource, id string) (taggedResource, error) {
 	resource, ok := s.taggedResource(projectID, kind, id)
-	if !ok {
+	if !ok || (kind == TagSecurityGroup && !resource.visible) {
 		return taggedResource{}, ErrTagResourceNotFound
 	}
 	if !resource.owned {

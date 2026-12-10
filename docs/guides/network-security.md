@@ -35,15 +35,24 @@ must allow the four initial rules. Initialization failure returns `409`
 without creating the group; an existing default remains readable after
 its limit is lowered.
 
-List filters accept `id`, `name`, `description`, `stateful`, `project_id`,
+List filters accept `id`, `name`, `description`, `stateful`, `shared`, `project_id`,
 and `tenant_id`. Omit `limit` for an unpaged group list; see
 [page through security groups](#page-through-security-groups) for paging.
-Repeated values for the same filter are alternatives. When both project
+Repeated values for ordinary column filters are alternatives; `shared`
+uses its first converted value. When both project
 aliases are supplied, `project_id` takes precedence. After any required
 initialization succeeds, a list with no matches returns `200` with an empty `security_groups` array. A missing
 group returns `404` on detail. The
 [tag filters](network-tags.md#filter-lists-by-tag) also apply. See the
 [Gophercloud group operations].
+
+## Share a group with another project
+
+Use [security-group RBAC sharing](network-security-group-rbac.md) to let
+another project read a group and attach it to its own ports. Sharing
+retains ownership and nested rules; shared recipients cannot modify the
+group. Revocation is blocked while their ports reference it. The `shared`
+response and filter are relative to the requesting project.
 
 ## Filter groups by stateful mode
 
@@ -294,9 +303,10 @@ are not supported and return `400`. See the [Neutron rule protocols] and
 [Neutron IPv6 ICMP normalization].
 
 Restrict the remote end with an address or CIDR of the rule's IP version,
-or with `remote_group_id` naming a group in the same project. A
+or with `remote_group_id` naming an owned or
+[shared group](network-security-group-rbac.md). A
 standalone address uses a host mask. Supplying both returns `400
-SecurityGroupMultipleRemoteEntites`. A missing or foreign remote group
+SecurityGroupMultipleRemoteEntites`. A missing or inaccessible remote group
 returns `404 SecurityGroupNotFound`. Deleting a group also deletes the
 rules in other groups that use it as their remote group. See the [Neutron
 remote validation] and [Neutron remote group cascade].
@@ -377,7 +387,8 @@ membership and rule metadata.
 | Malformed item or unsupported single-rule field | `400`, using the applicable request or rule validation error. |
 | Project override by a fixture member | `400 HTTPBadRequest`. |
 | More than one group with valid project ownership | `400 SecurityGroupNotSingleGroupRules`. |
-| Missing or foreign group, including a remote group | `404 SecurityGroupNotFound`. |
+| Missing parent group or missing/inaccessible remote group | `404 SecurityGroupNotFound`. |
+| Foreign parent group, including a shared group | `403 PolicyNotAuthorized`; sharing does not grant rule creation. |
 | Duplicate selectors within the batch | `409 DuplicateSecurityGroupRuleInPost`, `Duplicate Security Group Rule in POST.` |
 | Conflict with an existing rule | `409 SecurityGroupRuleExists`, identifying the existing rule ID. |
 

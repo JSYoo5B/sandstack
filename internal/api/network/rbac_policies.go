@@ -146,6 +146,15 @@ func (h handler) createRBACPolicy(w http.ResponseWriter, r *http.Request, projec
 	}
 
 	policy, err := h.service.CreateRBACPolicy(projectID, request)
+	var invalidGroup *app.RBACSecurityGroupInvalidError
+	if errors.As(err, &invalidGroup) {
+		reason := "Only admins can manipulate policies on objects they do not own"
+		if invalidGroup.Missing {
+			reason = "'NoneType' object is not subscriptable"
+		}
+		writeError(w, http.StatusBadRequest, "InvalidInput", "Invalid input for operation: "+reason+".")
+		return
+	}
 	if errors.Is(err, app.ErrRBACPolicyOverQuota) {
 		writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['rbac_policy'].")
 		return
@@ -163,7 +172,7 @@ func (h handler) createRBACPolicy(w http.ResponseWriter, r *http.Request, projec
 	if errors.Is(err, app.ErrRBACInvalidAction) {
 		writeError(w, http.StatusBadRequest, "InvalidActionForType", fmt.Sprintf(
 			"Invalid action '%s' for object type '%s'. Valid actions: %s",
-			request.Action, request.ObjectType, pythonTuple(app.NetworkRBACActions())))
+			request.Action, request.ObjectType, pythonTuple(app.RBACActions(request.ObjectType))))
 		return
 	}
 	if errors.Is(err, app.ErrRBACPolicyDuplicate) {
@@ -222,7 +231,7 @@ func (h handler) updateRBACPolicy(w http.ResponseWriter, r *http.Request, projec
 		return
 	}
 	if errors.Is(err, app.ErrRBACPolicyInUse) {
-		writeRBACPolicyInUse(w, original.ObjectID, sharingInUseDetail(original.ObjectID))
+		writeRBACPolicyInUse(w, original.ObjectID, rbacSharingInUseDetail(original.ObjectID, err))
 		return
 	}
 	if errors.Is(err, app.ErrRBACPolicyDuplicate) {
@@ -251,7 +260,7 @@ func (h handler) deleteRBACPolicy(w http.ResponseWriter, r *http.Request, projec
 		return
 	}
 	if errors.Is(err, app.ErrRBACPolicyInUse) {
-		writeRBACPolicyInUse(w, original.ObjectID, sharingInUseDetail(original.ObjectID))
+		writeRBACPolicyInUse(w, original.ObjectID, rbacSharingInUseDetail(original.ObjectID, err))
 		return
 	}
 	if err != nil {
@@ -270,6 +279,14 @@ func writeRBACPolicyInUse(w http.ResponseWriter, objectID, details string) {
 func sharingInUseDetail(networkID string) string {
 	return fmt.Sprintf("Unable to reconfigure sharing settings for network %s. Multiple projects are using it.",
 		networkID)
+}
+
+func rbacSharingInUseDetail(objectID string, err error) string {
+	var inUse *app.RBACPolicyInUseError
+	if errors.As(err, &inUse) {
+		return "project_id=" + inUse.TargetProject
+	}
+	return sharingInUseDetail(objectID)
 }
 
 func writeRBACPolicyNotFound(w http.ResponseWriter, policyID string) {

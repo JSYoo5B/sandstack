@@ -113,7 +113,7 @@ func (s *Service) GetSecurityGroupRule(projectID, ruleID string) (SecurityGroupR
 	defer s.mu.RUnlock()
 	group, index := s.findOwnedSecurityGroupRule(projectID, ruleID)
 	if index < 0 {
-		return SecurityGroupRuleDetail{}, ErrSecurityGroupRuleNotFound
+		return SecurityGroupRuleDetail{}, s.securityGroupRuleAccessError(projectID, ruleID)
 	}
 	return s.describeSecurityGroupRule(group, group.Rules[index]), nil
 }
@@ -131,13 +131,22 @@ func (s *Service) DeleteSecurityGroupRule(projectID, ruleID string) error {
 	defer s.mu.Unlock()
 	group, index := s.findOwnedSecurityGroupRule(projectID, ruleID)
 	if index < 0 {
-		return ErrSecurityGroupRuleNotFound
+		return s.securityGroupRuleAccessError(projectID, ruleID)
 	}
 	group.Rules = slices.Delete(group.Rules, index, index+1)
 	s.revise(&group.StandardAttributes)
 	s.securityGroups[group.ID] = group
 	delete(s.securityGroupRuleGroups, ruleID)
 	return nil
+}
+
+// Shared parent visibility permits nested rule reads, not standalone rule APIs.
+func (s *Service) securityGroupRuleAccessError(projectID, ruleID string) error {
+	group := s.securityGroups[s.securityGroupRuleGroups[ruleID]]
+	if group.ProjectID != projectID && s.visibleSecurityGroup(group, projectID) {
+		return ErrSecurityGroupRuleForbidden
+	}
+	return ErrSecurityGroupRuleNotFound
 }
 
 func (s *Service) findOwnedSecurityGroupRule(projectID, ruleID string) (domain.SecurityGroup, int) {

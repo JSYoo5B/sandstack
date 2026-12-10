@@ -58,7 +58,7 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 	}
 	for field := range query {
 		switch field {
-		case "id", "name", "description", "stateful", "tenant_id", "project_id",
+		case "id", "name", "description", "stateful", "shared", "tenant_id", "project_id",
 			"limit", "marker", "page_reverse", "sort_key", "sort_dir",
 			"tags", "tags-any", "not-tags", "not-tags-any":
 		default:
@@ -67,6 +67,11 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 		}
 	}
 	states, err := parseNativeBooleanFilters(query["stateful"])
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
+		return
+	}
+	sharedStates, err := parseNativeBooleanFilters(query["shared"])
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
 		return
@@ -90,6 +95,7 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 		Names:          query["name"],
 		Descriptions:   query["description"],
 		StatefulStates: states,
+		SharedStates:   sharedStates,
 		ProjectIDs:     query["project_id"],
 		TenantIDs:      tenantIDs,
 		Tags:           parseTagFilter(query),
@@ -104,6 +110,7 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 	items := make([]securityGroupBody, len(page.Items))
 	for i, group := range page.Items {
 		items[i] = describeListedSecurityGroup(group)
+		items[i].Shared = h.service.SecurityGroupShared(projectID, group.ID)
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Groups []securityGroupBody `json:"security_groups"`
@@ -131,8 +138,14 @@ func (h handler) showSecurityGroup(w http.ResponseWriter, r *http.Request, proje
 	case err != nil:
 		writeError(w, http.StatusInternalServerError, "NeutronError", "Unable to read the security group.")
 	default:
-		writeJSON(w, http.StatusOK, securityGroupResponse{Group: describeSecurityGroup(group)})
+		writeJSON(w, http.StatusOK, securityGroupResponse{Group: h.describeSecurityGroup(projectID, group)})
 	}
+}
+
+func (h handler) describeSecurityGroup(projectID string, group domain.SecurityGroup) securityGroupBody {
+	body := describeSecurityGroup(group)
+	body.Shared = h.service.SecurityGroupShared(projectID, group.ID)
+	return body
 }
 
 func describeSecurityGroup(group domain.SecurityGroup) securityGroupBody {

@@ -26,7 +26,7 @@ func (s *Service) AvailableNetworks(projectID string) []domain.Network {
 
 // ProjectSecurityGroups returns the project's security groups ordered by ID.
 func (s *Service) ProjectSecurityGroups(projectID string) ([]domain.SecurityGroup, error) {
-	groups, err := s.ListSecurityGroups(projectID, SecurityGroupFilter{})
+	groups, err := s.ListSecurityGroups(projectID, SecurityGroupFilter{ProjectIDs: []string{projectID}})
 	if err != nil {
 		return nil, err
 	}

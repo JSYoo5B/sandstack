@@ -86,8 +86,9 @@ Neutron's default quota driver counts the database rows whose
 - Router gateway ports and floating IP ports have no project, so they do
   not count as `port` usage. Neutron creates them with an empty project
   ID. See [Neutron gateway port] and [Neutron floating IP port].
-- `rbac_policy` counts the [network RBAC policies](network-rbac.md)
-  the project created. A port that another project creates on a shared
+- `rbac_policy` counts the [network](network-rbac.md) and
+  [security-group](network-security-group-rbac.md) policies the project
+  created. Sharing a group does not copy it or change SG/rule quota ownership. A port that another project creates on a shared
   network counts toward that other project's `port` usage.
 - `subnetpool` usage is always `0`, because SandStack has no subnet
   pools.

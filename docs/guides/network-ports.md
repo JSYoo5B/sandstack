@@ -55,6 +55,8 @@ those groups, and an explicit `[]` or `null` creates a port without groups.
 In Gophercloud, use `ports.CreateOpts.SecurityGroups`, which accepts a
 pointer to a slice. Port responses include the `security_groups` array.
 
+[RBAC-shared security groups](network-security-group-rbac.md) may also be
+assigned to the caller's ports; ownership of the group stays unchanged.
 An unknown or inaccessible group returns `404 SecurityGroupNotFound`.
 Combining stateful and stateless groups returns `409 SecurityGroupConflict`.
 Deleting a custom group used by a port returns `409 SecurityGroupInUse`.

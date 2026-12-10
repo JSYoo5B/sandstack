@@ -103,7 +103,7 @@ func parseCreateRBACPolicy(data []byte, projectID string) (app.RBACPolicyCreate,
 	if err != nil {
 		return app.RBACPolicyCreate{}, err
 	}
-	if objectType != domain.RBACObjectNetwork {
+	if objectType != domain.RBACObjectNetwork && objectType != domain.RBACObjectSecurityGroup {
 		return app.RBACPolicyCreate{}, rbacInvalidInput("'%s' is not a valid RBAC object type", pythonText(raw))
 	}
 	var objectID string

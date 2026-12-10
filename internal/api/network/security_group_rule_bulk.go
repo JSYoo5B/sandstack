@@ -94,7 +94,9 @@ func (h handler) createSecurityGroupRules(w http.ResponseWriter, projectID strin
 	var existing *app.SecurityGroupRuleExistsError
 	var missing *app.SecurityGroupNotFoundError
 	switch {
-	case errors.Is(err, app.ErrSecurityGroupNotFound), errors.Is(err, app.ErrSecurityGroupRuleForbidden):
+	case errors.Is(err, app.ErrSecurityGroupRuleForbidden):
+		writeError(w, http.StatusForbidden, "PolicyNotAuthorized", "rule:create_security_group_rule is disallowed by policy")
+	case errors.Is(err, app.ErrSecurityGroupNotFound):
 		if errors.As(err, &missing) {
 			groupID = missing.ID
 		}

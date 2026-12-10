@@ -20,6 +20,10 @@ var (
 
 var networkRBACActions = []string{domain.RBACActionAccessShared, domain.RBACActionAccessExternal}
 
+func RBACActions(objectType string) []string {
+	return slices.Clone(rbacObjectActions(objectType))
+}
+
 func NetworkRBACActions() []string {
 	return slices.Clone(networkRBACActions)
 }
@@ -56,7 +60,7 @@ func matchesAny(values []string, value string) bool {
 }
 
 func (s *Service) CreateRBACPolicy(projectID string, request RBACPolicyCreate) (domain.RBACPolicy, error) {
-	if request.ObjectType != domain.RBACObjectNetwork {
+	if request.ObjectType != domain.RBACObjectNetwork && request.ObjectType != domain.RBACObjectSecurityGroup {
 		return domain.RBACPolicy{}, ErrRBACObjectTypeUnknown
 	}
 	if request.TargetProject == "" {
@@ -70,17 +74,13 @@ func (s *Service) CreateRBACPolicy(projectID string, request RBACPolicyCreate) (
 		return domain.RBACPolicy{}, err
 	}
 
-	network, ok := s.networks[request.ObjectID]
-	if !ok || !s.visibleNetwork(network, projectID) {
-		return domain.RBACPolicy{}, &NetworkNotFoundError{ID: request.ObjectID}
+	if err := s.validateRBACObjectOwner(projectID, request.ObjectType, request.ObjectID); err != nil {
+		return domain.RBACPolicy{}, err
 	}
-	if network.ProjectID != projectID {
-		return domain.RBACPolicy{}, ErrRBACNetworkNotOwned
-	}
-	if !slices.Contains(networkRBACActions, request.Action) {
+	if !slices.Contains(rbacObjectActions(request.ObjectType), request.Action) {
 		return domain.RBACPolicy{}, ErrRBACInvalidAction
 	}
-	if s.rbacPolicyExists("", request.ObjectID, request.Action, request.TargetProject) {
+	if s.rbacPolicyExists("", request.ObjectType, request.ObjectID, request.Action, request.TargetProject) {
 		return domain.RBACPolicy{}, ErrRBACPolicyDuplicate
 	}
 	id, err := s.allocateID(nil)
@@ -96,7 +96,7 @@ func (s *Service) CreateRBACPolicy(projectID string, request RBACPolicyCreate) (
 		Action:        request.Action,
 	}
 	s.rbacPolicies[id] = policy
-	s.reviseNetwork(network.ID)
+	s.reviseRBACObject(policy)
 	return policy, nil
 }
 
@@ -133,22 +133,23 @@ func (s *Service) UpdateRBACPolicyTarget(projectID, policyID, targetProject stri
 	if err != nil {
 		return domain.RBACPolicy{}, err
 	}
-	network := s.networks[policy.ObjectID]
-	if network.ProjectID != projectID {
-		return domain.RBACPolicy{}, ErrRBACNetworkNotOwned
+	if err := s.validateRBACObjectOwner(projectID, policy.ObjectType, policy.ObjectID); err != nil {
+		return domain.RBACPolicy{}, err
 	}
 	if policy.TargetProject == targetProject {
 		return policy, nil
 	}
-	if err := s.ensureTargetReleasable(policy, network); err != nil {
-		return domain.RBACPolicy{}, err
+	if policy.ObjectType != domain.RBACObjectSecurityGroup || targetProject != domain.RBACTargetAllProjects {
+		if err := s.ensureRBACPolicyTargetReleasable(policy); err != nil {
+			return domain.RBACPolicy{}, err
+		}
 	}
-	if s.rbacPolicyExists(policy.ID, policy.ObjectID, policy.Action, targetProject) {
+	if s.rbacPolicyExists(policy.ID, policy.ObjectType, policy.ObjectID, policy.Action, targetProject) {
 		return domain.RBACPolicy{}, ErrRBACPolicyDuplicate
 	}
 	policy.TargetProject = targetProject
 	s.rbacPolicies[policyID] = policy
-	s.reviseNetwork(network.ID)
+	s.reviseRBACObject(policy)
 	return policy, nil
 }
 
@@ -160,11 +161,11 @@ func (s *Service) DeleteRBACPolicy(projectID, policyID string) error {
 	if err != nil {
 		return err
 	}
-	if err := s.ensureTargetReleasable(policy, s.networks[policy.ObjectID]); err != nil {
+	if err := s.ensureRBACPolicyTargetReleasable(policy); err != nil {
 		return err
 	}
 	delete(s.rbacPolicies, policyID)
-	s.reviseNetwork(policy.ObjectID)
+	s.reviseRBACObject(policy)
 	return nil
 }
 
@@ -183,9 +184,9 @@ func (s *Service) ownedRBACPolicy(projectID, policyID string) (domain.RBACPolicy
 	return policy, nil
 }
 
-func (s *Service) rbacPolicyExists(exceptID, objectID, action, targetProject string) bool {
+func (s *Service) rbacPolicyExists(exceptID, objectType, objectID, action, targetProject string) bool {
 	for _, policy := range s.rbacPolicies {
-		if policy.ID != exceptID && policy.ObjectID == objectID &&
+		if policy.ID != exceptID && policy.ObjectType == objectType && policy.ObjectID == objectID &&
 			policy.Action == action && policy.TargetProject == targetProject {
 			return true
 		}
@@ -195,7 +196,7 @@ func (s *Service) rbacPolicyExists(exceptID, objectID, action, targetProject str
 
 func (s *Service) networkSharedWith(networkID, projectID string) bool {
 	for _, policy := range s.rbacPolicies {
-		if policy.ObjectID == networkID && policy.SharesWith(projectID) {
+		if policy.ObjectType == domain.RBACObjectNetwork && policy.ObjectID == networkID && policy.SharesWith(projectID) {
 			return true
 		}
 	}
@@ -214,7 +215,7 @@ func (s *Service) ensureTargetReleasable(policy domain.RBACPolicy, network domai
 	if target == domain.RBACTargetAllProjects {
 		allowed := []string{network.ProjectID}
 		for _, other := range s.rbacPolicies {
-			if other.ObjectID == network.ID && other.Action == domain.RBACActionAccessShared &&
+			if other.ObjectType == domain.RBACObjectNetwork && other.ObjectID == network.ID && other.Action == domain.RBACActionAccessShared &&
 				other.TargetProject != domain.RBACTargetAllProjects {
 				allowed = append(allowed, other.TargetProject)
 			}
@@ -226,7 +227,7 @@ func (s *Service) ensureTargetReleasable(policy domain.RBACPolicy, network domai
 		}
 		return nil
 	}
-	if s.rbacPolicyExists("", network.ID, domain.RBACActionAccessShared, domain.RBACTargetAllProjects) {
+	if s.rbacPolicyExists("", domain.RBACObjectNetwork, network.ID, domain.RBACActionAccessShared, domain.RBACTargetAllProjects) {
 		return nil
 	}
 	for _, port := range s.ports {
@@ -238,11 +239,53 @@ func (s *Service) ensureTargetReleasable(policy domain.RBACPolicy, network domai
 }
 
 func (s *Service) deleteNetworkRBACPolicies(networkID string) {
+	s.deleteRBACPoliciesForObject(domain.RBACObjectNetwork, networkID)
+}
+
+func (s *Service) deleteRBACPoliciesForObject(objectType, objectID string) {
 	for id, policy := range s.rbacPolicies {
-		if policy.ObjectID == networkID {
+		if policy.ObjectType == objectType && policy.ObjectID == objectID {
 			delete(s.rbacPolicies, id)
 		}
 	}
+}
+
+func rbacObjectActions(objectType string) []string {
+	if objectType == domain.RBACObjectSecurityGroup {
+		return []string{domain.RBACActionAccessShared}
+	}
+	return networkRBACActions
+}
+
+func (s *Service) validateRBACObjectOwner(projectID, objectType, objectID string) error {
+	if objectType == domain.RBACObjectSecurityGroup {
+		group, exists := s.securityGroups[objectID]
+		if !exists || group.ProjectID != projectID {
+			return &RBACSecurityGroupInvalidError{ID: objectID, ProjectID: projectID, Missing: !exists}
+		}
+		return nil
+	}
+	network, exists := s.networks[objectID]
+	if !exists || !s.visibleNetwork(network, projectID) {
+		return &NetworkNotFoundError{ID: objectID}
+	}
+	if network.ProjectID != projectID {
+		return ErrRBACNetworkNotOwned
+	}
+	return nil
+}
+
+func (s *Service) reviseRBACObject(policy domain.RBACPolicy) {
+	if policy.ObjectType == domain.RBACObjectNetwork {
+		s.reviseNetwork(policy.ObjectID)
+	}
+}
+
+func (s *Service) ensureRBACPolicyTargetReleasable(policy domain.RBACPolicy) error {
+	if policy.ObjectType == domain.RBACObjectSecurityGroup {
+		return s.ensureSecurityGroupTargetReleasable(policy)
+	}
+	return s.ensureTargetReleasable(policy, s.networks[policy.ObjectID])
 }
 
 func (s *Service) reviseNetwork(networkID string) {

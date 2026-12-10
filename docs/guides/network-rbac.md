@@ -18,6 +18,10 @@ with Gophercloud v2.15.0 `openstack.NewNetworkV2`.
 | `PUT /network/v2.0/rbac-policies/{id}` | Moves the policy to another target project. Returns `200`. |
 | `DELETE /network/v2.0/rbac-policies/{id}` | Revokes the access. Returns `204` without a body. |
 
+Security groups use the same collection; see
+[security-group sharing](network-security-group-rbac.md) for attachment and
+revocation rules.
+
 All routes require a project-scoped token. The `rbac-policies` extension
 stays unadvertised because only part of it is implemented; see
 [omitted extensions](network-extensions.md#omissions).
@@ -73,7 +77,7 @@ receives `404 RbacPolicyNotFound` for the ID. The list is ordered by ID.
 `project_id`, and `tenant_id` filters are exact and accept repeated
 values as alternatives. `object_type` values are normalized like the
 create field, and an unknown type returns `400 InvalidInput`. Known types
-other than `network` return an empty list. Empty values match nothing.
+other than `network` or `security_group` return an empty list. Empty values match nothing.
 `limit`, `marker`, and `page_reverse` are ignored, because Neutron
 registers this collection without pagination. Other keys return
 `400 HTTPBadRequest` naming them, for example
@@ -114,7 +118,7 @@ ports on it. See [RBAC update and delete], [network RBAC validation],
 | Unknown, hidden, or foreign policy ID | `404 RbacPolicyNotFound`, `RBAC policy of type unknown with ID <id> not found`. |
 | Unknown or invisible network | `400 InvalidInput`, `Invalid input for operation: Network <id> could not be found.` |
 | Network visible through sharing but not owned | `400 InvalidInput`, `... Only admins can manipulate policies on networks they do not own.` |
-| `object_type` other than `network` | `400 InvalidInput`, `... '<value>' is not a valid RBAC object type.` |
+| Unsupported `object_type` other than `network` or `security_group` | `400 InvalidInput`, `... '<value>' is not a valid RBAC object type.` |
 | Invalid `object_id` | `400 HTTPBadRequest`, `Invalid input for object_id. Reason: '<value>' is not a valid UUID.` |
 | Invalid `target_tenant` | `400 InvalidInput`, `... '<value>' is not a valid target project ID; expected a UUID or '*'.` |
 | Unknown `action` | `400 InvalidActionForType`, listing `('access_as_shared', 'access_as_external')`. |
@@ -128,7 +132,7 @@ composition], and [policy refusal message].
 
 ## Omissions
 
-- Object types other than `network`, the `access_as_external` action,
+- Object types other than `network` and `security_group`, the `access_as_external` action,
   and wildcard targets need administrator roles or resources SandStack
   does not model. The application layer evaluates `*` policies, but the
   API refuses to create them.

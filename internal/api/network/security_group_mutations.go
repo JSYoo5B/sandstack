@@ -33,7 +33,7 @@ func (h handler) createSecurityGroup(w http.ResponseWriter, r *http.Request, pro
 	case err != nil:
 		writeError(w, http.StatusInternalServerError, "NeutronError", "Unable to create the security group.")
 	default:
-		writeJSON(w, http.StatusCreated, securityGroupResponse{Group: describeSecurityGroup(group)})
+		writeJSON(w, http.StatusCreated, securityGroupResponse{Group: h.describeSecurityGroup(projectID, group)})
 	}
 }
 
@@ -49,6 +49,8 @@ func (h handler) updateSecurityGroup(w http.ResponseWriter, r *http.Request, pro
 	}
 	group, err := h.service.UpdateSecurityGroup(projectID, pathParam(r, "groupID"), changes)
 	switch {
+	case errors.Is(err, app.ErrSecurityGroupForbidden):
+		writeError(w, http.StatusForbidden, "PolicyNotAuthorized", "rule:update_security_group is disallowed by policy")
 	case errors.Is(err, app.ErrSecurityGroupDefaultName):
 		writeError(w, http.StatusConflict, "SecurityGroupDefaultAlreadyExists", "Default security group already exists.")
 	case errors.Is(err, app.ErrSecurityGroupNotFound):
@@ -60,7 +62,7 @@ func (h handler) updateSecurityGroup(w http.ResponseWriter, r *http.Request, pro
 	case err != nil:
 		writeError(w, http.StatusInternalServerError, "NeutronError", "Unable to update the security group.")
 	default:
-		writeJSON(w, http.StatusOK, securityGroupResponse{Group: describeSecurityGroup(group)})
+		writeJSON(w, http.StatusOK, securityGroupResponse{Group: h.describeSecurityGroup(projectID, group)})
 	}
 }
 
@@ -71,6 +73,8 @@ func (h handler) deleteSecurityGroup(w http.ResponseWriter, r *http.Request, pro
 
 	err := h.service.DeleteSecurityGroup(projectID, pathParam(r, "groupID"))
 	switch {
+	case errors.Is(err, app.ErrSecurityGroupForbidden):
+		writeError(w, http.StatusForbidden, "PolicyNotAuthorized", "rule:delete_security_group is disallowed by policy")
 	case errors.Is(err, app.ErrSecurityGroupNotFound):
 		writeSecurityGroupNotFound(w, pathParam(r, "groupID"))
 	case errors.Is(err, app.ErrSecurityGroupDefaultDelete):

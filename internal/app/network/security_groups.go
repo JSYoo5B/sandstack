@@ -33,7 +33,7 @@ func (e *SecurityGroupNotFoundError) Error() string {
 
 func (e *SecurityGroupNotFoundError) Unwrap() error { return ErrSecurityGroupNotFound }
 
-// portSecurityGroups resolves a port's owned groups while the write lock is held.
+// portSecurityGroups resolves a port's visible groups while the write lock is held.
 func (s *Service) portSecurityGroups(projectID string, requested *[]string) ([]string, error) {
 	defaultID, err := s.ensureDefaultSecurityGroup(projectID)
 	if err != nil {
@@ -45,7 +45,7 @@ func (s *Service) portSecurityGroups(projectID string, requested *[]string) ([]s
 	var hasStateful, hasStateless bool
 	for _, id := range *requested {
 		group, found := s.securityGroups[id]
-		if !found || group.ProjectID != projectID {
+		if !found || !s.visibleSecurityGroup(group, projectID) {
 			return nil, &SecurityGroupNotFoundError{ID: id}
 		}
 		hasStateful = hasStateful || group.Stateful
@@ -62,6 +62,7 @@ type SecurityGroupFilter struct {
 	Names          []string
 	Descriptions   []string
 	StatefulStates []bool
+	SharedStates   []bool
 	ProjectIDs     []string
 	TenantIDs      []string
 	Tags           TagFilter
@@ -93,12 +94,13 @@ func (s *Service) ListSecurityGroupsPage(
 		return Page[domain.SecurityGroup]{}, err
 	}
 	if options.Limit > 0 && options.Marker != "" {
-		if group, exists := s.securityGroups[options.Marker]; exists && group.ProjectID == projectID {
+		if group, exists := s.securityGroups[options.Marker]; exists && s.visibleSecurityGroup(group, projectID) {
 			marker = &group
 		}
 	}
 	for _, group := range s.securityGroups {
-		if group.ProjectID == projectID && filter.matches(group) {
+		if s.visibleSecurityGroup(group, projectID) && filter.matches(group) &&
+			(len(filter.SharedStates) == 0 || filter.SharedStates[0] == s.securityGroupSharedWith(group.ID, projectID)) {
 			groups = append(groups, cloneSecurityGroup(group))
 		}
 	}
@@ -112,7 +114,7 @@ func (s *Service) GetSecurityGroup(projectID, id string) (domain.SecurityGroup, 
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	group, found := s.securityGroups[id]
-	if !found || group.ProjectID != projectID {
+	if !found || !s.visibleSecurityGroup(group, projectID) {
 		return domain.SecurityGroup{}, ErrSecurityGroupNotFound
 	}
 	return cloneSecurityGroup(group), nil
@@ -164,8 +166,11 @@ func (s *Service) DeleteSecurityGroup(projectID, groupID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	group, found := s.securityGroups[groupID]
-	if !found || group.ProjectID != projectID {
+	if !found || !s.visibleSecurityGroup(group, projectID) {
 		return ErrSecurityGroupNotFound
+	}
+	if group.ProjectID != projectID {
+		return ErrSecurityGroupForbidden
 	}
 	if s.defaultSecurityGroups[projectID] == groupID {
 		return ErrSecurityGroupDefaultDelete
@@ -176,6 +181,7 @@ func (s *Service) DeleteSecurityGroup(projectID, groupID string) error {
 		}
 	}
 	delete(s.securityGroups, groupID)
+	s.deleteRBACPoliciesForObject(domain.RBACObjectSecurityGroup, groupID)
 	for _, rule := range group.Rules {
 		delete(s.securityGroupRuleGroups, rule.ID)
 	}
