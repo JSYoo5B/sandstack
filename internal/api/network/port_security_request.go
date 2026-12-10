@@ -25,6 +25,25 @@ var (
 	errInvalidPortSecurity  = errors.New("port_security_enabled must be a boolean")
 )
 
+type duplicateAddressPairRequestError struct{ pair domain.AddressPair }
+
+func (e duplicateAddressPairRequestError) Error() string {
+	return duplicateAddressPairMessage(e.pair)
+}
+
+func (e duplicateAddressPairRequestError) Unwrap() error { return errDuplicateAddressPair }
+
+// Raw validation reports Python None for an omitted MAC. The application
+// duplicate check supplies the resolved MAC after port-address inheritance.
+// https://github.com/openstack/neutron-lib/blob/cca43bd8ff1609f6310487d1f8f9c9bc4640fa6e/neutron_lib/exceptions/allowedaddresspairs.py#L28-L30
+func duplicateAddressPairMessage(pair domain.AddressPair) string {
+	mac := pair.MACAddress
+	if mac == "" {
+		mac = "None"
+	}
+	return fmt.Sprintf("Request contains duplicate address pair: mac_address %s ip_address %s.", mac, pair.IPAddress)
+}
+
 var (
 	ipv4Multicast = netip.MustParsePrefix("224.0.0.0/4")
 	ipv6Multicast = netip.MustParsePrefix("ff00::/8")
@@ -62,10 +81,7 @@ func parseAllowedAddressPairs(value json.RawMessage) (*[]domain.AddressPair, err
 			return nil, err
 		}
 		if slices.Contains(pairs, pair) {
-			return nil, fmt.Errorf(
-				"%w: mac_address %s ip_address %s",
-				errDuplicateAddressPair, pair.MACAddress, pair.IPAddress,
-			)
+			return nil, duplicateAddressPairRequestError{pair: pair}
 		}
 		pairs = append(pairs, pair)
 	}

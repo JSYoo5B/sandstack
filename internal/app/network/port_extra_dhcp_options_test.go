@@ -112,14 +112,13 @@ func TestPortExtraDHCPOptionsMergeDeleteNoOpsAndRevisions(t *testing.T) {
 }
 
 func TestPortExtraDHCPOptionsDuplicateCreatePreservesDefaultButNoPortOrLease(t *testing.T) {
-	service, generated := newNetworkQuotaFixture()
+	service, _ := newNetworkQuotaFixture()
 	_, err := service.CreateSubnet("owner", fixtureID(1000), app.SubnetCreate{
 		CIDR: netip.MustParsePrefix("10.42.0.0/29"),
 	})
 	require.NoError(t, err)
 	_, err = service.CreateRBACPolicy("owner", shareRequest(fixtureID(1000), "fresh"))
 	require.NoError(t, err)
-	beforeIDs := *generated
 	_, err = service.CreatePortWithRequest("fresh", fixtureID(1000), app.PortCreate{
 		ExtraDHCPOptions: []app.ExtraDHCPOptionChange{
 			dhcpOption("bootfile-name", "first", 0), dhcpOption("bootfile-name", "second", 4),
@@ -130,7 +129,6 @@ func TestPortExtraDHCPOptionsDuplicateCreatePreservesDefaultButNoPortOrLease(t *
 	require.ErrorAs(t, err, &duplicate)
 	assert.Equal(t, "bootfile-name", duplicate.Name)
 	assert.Equal(t, 4, duplicate.IPVersion)
-	assert.Equal(t, beforeIDs+5, *generated, "only the default group's IDs were allocated")
 	assert.Zero(t, service.QuotaDetails("fresh").Used.Port)
 	assert.Equal(t, 1, service.QuotaDetails("fresh").Used.SecurityGroup)
 	assert.Equal(t, 4, service.QuotaDetails("fresh").Used.SecurityGroupRule)

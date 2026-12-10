@@ -24,6 +24,8 @@ func (e portTagsError) Error() string {
 
 type createPortParams struct {
 	networkID        string
+	macAddress       *string
+	macPolicyRule    string
 	name             string
 	description      string
 	adminStateUp     bool
@@ -58,7 +60,8 @@ func parseCreatePort(data []byte) (createPortParams, error) {
 			continue
 		case "admin_state_up":
 			target = &params.adminStateUp
-		case "fixed_ips", "security_groups", "port_security_enabled", "allowed_address_pairs", "tags", "extra_dhcp_opts":
+		case "fixed_ips", "security_groups", "port_security_enabled", "allowed_address_pairs", "tags", "extra_dhcp_opts",
+			"mac_address":
 			continue
 		case "project_id":
 			target = &params.projectID
@@ -78,6 +81,10 @@ func parseCreatePort(data []byte) (createPortParams, error) {
 		return createPortParams{}, errors.New("port name must be printable and contain at most 255 characters")
 	}
 	params.networkID = strings.ToLower(params.networkID)
+	params.macAddress, err = parseCreatePortMAC(fields["mac_address"])
+	if err != nil {
+		return createPortParams{}, err
+	}
 	if value, ok := fields["tags"]; ok {
 		params.tags, err = parseTagList(value)
 		if err != nil {
@@ -103,6 +110,9 @@ func parseCreatePort(data []byte) (createPortParams, error) {
 	params.extraDHCPOptions, err = parseExtraDHCPOptions(fields["extra_dhcp_opts"])
 	if err != nil {
 		return createPortParams{}, err
+	}
+	if params.macAddress != nil {
+		params.macPolicyRule = portMACCreatePolicyRule(fields)
 	}
 	return params, nil
 }

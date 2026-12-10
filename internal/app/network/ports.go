@@ -23,6 +23,7 @@ type PortCreate struct {
 	Name             string
 	Description      string
 	AdminDown        bool
+	MACAddress       *string
 	SubnetID         *string
 	Address          *netip.Addr
 	SecurityGroups   *[]string
@@ -90,20 +91,20 @@ func (s *Service) CreatePortWithRequest(
 	if !ok || (network.ProjectID != projectID && !s.networkSharedWith(networkID, projectID)) {
 		return domain.Port{}, ErrNetworkNotFound
 	}
-	enabled := !network.PortSecurityDisabled
-	if request.Security.Enabled != nil {
-		enabled = *request.Security.Enabled
+	if request.MACAddress != nil && network.ProjectID != projectID {
+		return domain.Port{}, ErrPortMACAddressForbidden
 	}
-	if err := checkCreatePortSecurity(enabled, request.Security, request.SecurityGroups); err != nil {
+	if _, err := s.ensureDefaultSecurityGroup(projectID); err != nil {
 		return domain.Port{}, err
 	}
-	securityGroups := request.SecurityGroups
-	if !enabled && securityGroups == nil {
-		securityGroups = &[]string{}
-	}
-	groupIDs, err := s.portSecurityGroups(projectID, securityGroups)
-	if err != nil {
-		return domain.Port{}, err
+	if request.MACAddress != nil && *request.MACAddress != "" {
+		for _, port := range s.ports {
+			if port.NetworkID == networkID && port.MACAddress == *request.MACAddress {
+				return domain.Port{}, &PortMACAddressInUseError{
+					MACAddress: *request.MACAddress, NetworkID: networkID,
+				}
+			}
+		}
 	}
 	subnet, err := s.selectPortSubnet(network, request.SubnetID, request.Address)
 	if err != nil {
@@ -124,7 +125,18 @@ func (s *Service) CreatePortWithRequest(
 	if err != nil {
 		return domain.Port{}, err
 	}
-	extraDHCPOptions, err := createExtraDHCPOptions(request.ExtraDHCPOptions)
+	enabled := !network.PortSecurityDisabled
+	if request.Security.Enabled != nil {
+		enabled = *request.Security.Enabled
+	}
+	if err := checkCreatePortSecurity(enabled, request.Security, request.SecurityGroups); err != nil {
+		return domain.Port{}, err
+	}
+	securityGroups := request.SecurityGroups
+	if !enabled && securityGroups == nil {
+		securityGroups = &[]string{}
+	}
+	groupIDs, err := s.portSecurityGroups(projectID, securityGroups)
 	if err != nil {
 		return domain.Port{}, err
 	}
@@ -132,8 +144,13 @@ func (s *Service) CreatePortWithRequest(
 	if request.Security.AllowedAddressPairs != nil {
 		pairs = *request.Security.AllowedAddressPairs
 	}
-	return s.createPort(domain.Port{
+	var requestedMAC string
+	if request.MACAddress != nil {
+		requestedMAC = *request.MACAddress
+	}
+	port, err := s.preparePort(domain.Port{
 		NetworkID:            networkID,
+		MACAddress:           requestedMAC,
 		ProjectID:            projectID,
 		Name:                 request.Name,
 		Description:          request.Description,
@@ -144,28 +161,52 @@ func (s *Service) CreatePortWithRequest(
 		PortSecurityDisabled: !enabled,
 		AllowedAddressPairs:  pairs,
 		Tags:                 normalizeTags(request.Tags),
-		ExtraDHCPOptions:     extraDHCPOptions,
 	}, usedMACs)
+	if err != nil {
+		return domain.Port{}, err
+	}
+	port.ExtraDHCPOptions, err = createExtraDHCPOptions(request.ExtraDHCPOptions)
+	if err != nil {
+		return domain.Port{}, err
+	}
+	return s.publishPort(port), nil
 }
 
-// createPort allocates identifiers with the service's write lock held.
+// createPort prepares and publishes internal ports with the service write lock held.
 func (s *Service) createPort(port domain.Port, usedMACs map[string]bool) (domain.Port, error) {
-	id, err := s.allocateID(func(id string) bool { return !usedMACs[portMAC(id)] })
+	prepared, err := s.preparePort(port, usedMACs)
+	if err != nil {
+		return domain.Port{}, err
+	}
+	return s.publishPort(prepared), nil
+}
+
+// preparePort reserves the opaque ID and resolves the final MAC and address
+// pairs without publishing a port, lease or standard attributes.
+func (s *Service) preparePort(port domain.Port, usedMACs map[string]bool) (domain.Port, error) {
+	id, err := s.allocateID(func(id string) bool { return port.MACAddress != "" || !usedMACs[portMAC(id)] })
 	if err != nil {
 		return domain.Port{}, err
 	}
 	port.ID = id
-	port.MACAddress = portMAC(id)
+	if port.MACAddress == "" {
+		port.MACAddress = portMAC(id)
+	}
 	port.AllowedAddressPairs, err = resolveAddressPairs(port.AllowedAddressPairs, port.MACAddress)
 	if err != nil {
 		return domain.Port{}, err
 	}
+	return port, nil
+}
+
+// publishPort is called only after every port extension has been validated.
+func (s *Service) publishPort(port domain.Port) domain.Port {
 	port.StandardAttributes = s.newStandardAttributes(1)
 	if port.Status() == "ACTIVE" {
 		s.revise(&port.StandardAttributes)
 	}
-	s.ports[id] = port
-	return clonePort(port), nil
+	s.ports[port.ID] = port
+	return clonePort(port)
 }
 
 func (s *Service) GetPort(projectID, portID string) (domain.Port, error) {

@@ -144,15 +144,17 @@ The following requests return `400`:
 
 Other validation failures use the `HTTPBadRequest` type. See the [Neutron
 address pair validator] and [Neutron address pair limit].
-SandStack accepts only JSON booleans for `port_security_enabled`. It
-parses MAC addresses with Go's `net.ParseMAC`, which accepts colon,
-hyphen, and dotted 48-bit forms.
+SandStack accepts only JSON booleans for `port_security_enabled`. For explicit allowed-address-pair MACs, it
+uses Go's `net.ParseMAC`, which accepts colon, hyphen, and dotted 48-bit
+forms.
 
 ## Allocate and release a port address
 
 Use `POST /network/v2.0/ports` with a `port` object containing `network_id`.
 The optional `name` defaults to empty and `admin_state_up` defaults to `true`.
-SandStack assigns a locally administered MAC address. The unbound port
+By default, SandStack assigns a locally administered MAC address. To choose
+a specific address on an owned network, see
+[custom MAC creation](network-port-mac-address.md). The unbound port
 reports `DOWN` and has empty `device_id` and `device_owner` fields.
 
 With one subnet on the network, omitting `fixed_ips` assigns the first free
@@ -214,6 +216,8 @@ ordinary unbound port at `DOWN`, but agents can later change its status;
 SandStack does not model those agent transitions. See the [Neutron port
 status filter], [Neutron initial port status], [Neutron agent port status],
 and [Neutron filter parsing].
+
+### Filter ports by MAC address
 
 Use `ports.ListOpts.MACAddress` to select a port by MAC address.
 The query converter normalizes supported EUI48 text to six lowercase

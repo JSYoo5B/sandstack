@@ -116,7 +116,8 @@ func (h handler) createPort(w http.ResponseWriter, r *http.Request, projectID st
 	}
 	port, err := h.service.CreatePortWithRequest(projectID, params.networkID, app.PortCreate{
 		Name: params.name, Description: params.description, AdminDown: !params.adminStateUp,
-		SubnetID: params.subnetID, Address: address,
+		MACAddress: params.macAddress,
+		SubnetID:   params.subnetID, Address: address,
 		SecurityGroups: params.securityGroups, Security: params.security, Tags: params.tags,
 		ExtraDHCPOptions: params.extraDHCPOptions,
 	})
@@ -126,6 +127,9 @@ func (h handler) createPort(w http.ResponseWriter, r *http.Request, projectID st
 	switch {
 	case errors.Is(err, app.ErrPortOverQuota):
 		writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['port'].")
+	case errors.Is(err, app.ErrPortMACAddressForbidden):
+		writeError(w, http.StatusForbidden, "PolicyNotAuthorized",
+			params.macPolicyRule)
 	case errors.Is(err, app.ErrNetworkNotFound):
 		writeNetworkNotFound(w, params.networkID)
 	case err != nil:
@@ -138,10 +142,16 @@ func (h handler) createPort(w http.ResponseWriter, r *http.Request, projectID st
 }
 
 func writePortFieldError(w http.ResponseWriter, err error) bool {
+	var duplicateMAC *app.PortMACAddressInUseError
+	var duplicatePair *app.DuplicateAddressPairError
 	var missingGroup *app.SecurityGroupNotFoundError
 	var duplicateOption *app.ExtraDHCPOptionDuplicateError
 	var missingOption *app.ExtraDHCPOptionNotFoundError
 	switch {
+	case errors.As(err, &duplicateMAC):
+		writeError(w, http.StatusConflict, "MacAddressInUse", fmt.Sprintf(
+			"Unable to complete operation for network %s. The mac address %s is in use.",
+			duplicateMAC.NetworkID, duplicateMAC.MACAddress))
 	case errors.As(err, &missingOption):
 		message := fmt.Sprintf("Object ExtraDhcpOpt(opt_name=%s, ip_version=%d) not found.",
 			pythonString(missingOption.Name), missingOption.IPVersion)
@@ -163,8 +173,8 @@ func writePortFieldError(w http.ResponseWriter, err error) bool {
 		writeError(w, http.StatusConflict, "PortSecurityPortHasSecurityGroup", err.Error())
 	case errors.Is(err, app.ErrAddressPairRequiresPortSecurity):
 		writeError(w, http.StatusConflict, "AddressPairAndPortSecurityRequired", err.Error())
-	case errors.Is(err, app.ErrDuplicateAddressPair):
-		writeError(w, http.StatusBadRequest, "DuplicateAddressPairInRequest", err.Error())
+	case errors.As(err, &duplicatePair):
+		writeError(w, http.StatusBadRequest, "DuplicateAddressPairInRequest", duplicateAddressPairMessage(duplicatePair.Pair))
 	default:
 		return writePortAddressError(w, err)
 	}
@@ -172,11 +182,18 @@ func writePortFieldError(w http.ResponseWriter, err error) bool {
 }
 
 func writePortRequestError(w http.ResponseWriter, err error) {
+	var macInvalid portMACRequestError
+	var macConversion portMACConversionError
 	var tagsErr portTagsError
 	var descriptionErr descriptionError
 	var dhcpErr extraDHCPOptionsError
 	var dhcpOverflow extraDHCPOptionsOverflowError
 	switch {
+	case errors.As(err, &macConversion):
+		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
+			"Request Failed: internal server error while processing your request.")
+	case errors.As(err, &macInvalid):
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", macInvalid.Error())
 	case errors.As(err, &dhcpOverflow):
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
 			"Request Failed: internal server error while processing your request.")
