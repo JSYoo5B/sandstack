@@ -371,6 +371,30 @@ port, err := ports.Update(ctx, client, portID, ports.UpdateOpts{
 }).Extract()
 ```
 
+## Fail the next port update
+
+Use `PUT /_sandstack/network/ports/{port_id}/unavailable-update` with the
+[administrator control header](resource-controls.md) to schedule one
+failure for an existing port. Repeating `PUT` keeps one failure pending.
+
+The next valid, authorized API update of that port returns `503
+ServiceUnavailable` in the `NeutronError` envelope. The response omits
+`Retry-After`. A valid update that would leave the port unchanged also
+consumes the failure. The failed request leaves the port, its address
+allocations, and its revision and update timestamp intact. This contract
+covers published resource state. The internal ID generator sequence can
+advance during validation.
+
+Malformed, unauthorized, and cross-project requests leave the failure
+pending. Rejected IP allocation, port security, and MAC changes also leave
+it pending. Reads, lists, updates of other ports, and Nova's internal
+port security-group changes leave this control untouched.
+
+Retry the normal `ports.Update` call to apply the same changes. To cancel
+before an update, send `DELETE` to the control URL with the administrator
+header. Deleting the port or [resetting SandStack](reset.md) also clears
+the scheduled failure. SandStack simulates the failure at the API boundary.
+
 ## Fail the next port list
 
 Use the [port list control](port-list-fault.md) to fail one valid list from

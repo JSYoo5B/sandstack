@@ -27,12 +27,20 @@ type PortFixedIPUpdate struct {
 	Address  netip.Addr
 }
 
+// UpdatePort is the internal update path and does not consume client faults.
 func (s *Service) UpdatePort(projectID, portID string, changes PortUpdate) (domain.Port, error) {
-	return s.UpdatePortWithMACAccess(projectID, portID, changes, PortMACUpdateAccess{})
+	return s.updatePort(projectID, portID, changes, PortMACUpdateAccess{}, false)
 }
 
+// UpdatePortWithMACAccess is the client update path, including one-shot failures.
 func (s *Service) UpdatePortWithMACAccess(
 	projectID, portID string, changes PortUpdate, access PortMACUpdateAccess,
+) (domain.Port, error) {
+	return s.updatePort(projectID, portID, changes, access, true)
+}
+
+func (s *Service) updatePort(
+	projectID, portID string, changes PortUpdate, access PortMACUpdateAccess, faultEligible bool,
 ) (domain.Port, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -100,6 +108,12 @@ func (s *Service) UpdatePortWithMACAccess(
 		return domain.Port{}, err
 	}
 	port.ExtraDHCPOptions = options
+	if faultEligible {
+		if _, pending := s.portUpdateUnavailable[portID]; pending {
+			delete(s.portUpdateUnavailable, portID)
+			return domain.Port{}, ErrPortUpdateUnavailable
+		}
+	}
 	if optionsChanged {
 		s.revise(&port.StandardAttributes)
 	} else {

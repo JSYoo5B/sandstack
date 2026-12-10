@@ -323,6 +323,10 @@ func (h handler) updatePort(w http.ResponseWriter, r *http.Request, projectID st
 	}
 	port, err := h.service.UpdatePortWithMACAccess(projectID, portID, params.changes, access)
 	if err != nil {
+		if errors.Is(err, app.ErrPortUpdateUnavailable) {
+			writeError(w, http.StatusServiceUnavailable, "ServiceUnavailable", "The service is unavailable.")
+			return
+		}
 		if errors.Is(err, app.ErrPortMACUpdateForbidden) {
 			writeError(w, http.StatusForbidden, "PolicyNotAuthorized", params.macPolicyRule)
 			return

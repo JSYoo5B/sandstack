@@ -148,6 +148,9 @@ func registerNetworkControls(router chi.Router, service *appnetwork.Service, pro
 			return nil
 		},
 	)
+	registerFixtureControl(
+		router, "/network/ports/{resourceID}/unavailable-update", "Port not found", service.SetPortUpdateUnavailable,
+	)
 	const networkPath = "/network/networks/{resourceID}"
 	registerFixtureControl(
 		router, "/network/floatingips/{resourceID}/unavailable-detail", "Floating IP not found", service.SetFloatingIPUnavailableDetail,

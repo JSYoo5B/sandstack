@@ -39,18 +39,23 @@ func (s *Service) applyRouterGateway(router *domain.Router, change RouterGateway
 	}
 
 	var removed *domain.Port
+	var removedPending bool
 	if current != nil {
 		if s.routerGatewayServesFloatingIPs(router.ID) {
 			return nil, ErrRouterGatewayInUseByFloatingIP
 		}
 		port := s.ports[current.PortID]
 		removed = &port
-		delete(s.ports, current.PortID)
+		_, removedPending = s.portUpdateUnavailable[port.ID]
+		s.deletePort(current.PortID)
 		router.Gateway = nil
 	}
 	restore := func() {
 		if removed != nil {
 			s.ports[removed.ID] = *removed
+			if removedPending {
+				s.portUpdateUnavailable[removed.ID] = struct{}{}
+			}
 		}
 	}
 	if change.NetworkID == "" {
@@ -65,7 +70,7 @@ func (s *Service) applyRouterGateway(router *domain.Router, change RouterGateway
 	}
 	router.Gateway = &gateway
 	return func() {
-		delete(s.ports, gateway.PortID)
+		s.deletePort(gateway.PortID)
 		restore()
 	}, nil
 }

@@ -40,6 +40,7 @@ type Service struct {
 	unavailableLists             map[string]struct{}
 	unavailablePortLists         map[string]struct{}
 	unavailableSubnetLists       map[string]struct{}
+	portUpdateUnavailable        map[string]struct{}
 	staleDetails                 map[string]domain.Network
 	newID                        func() string
 	now                          func() time.Time
@@ -133,6 +134,7 @@ func (s *Service) restoreFixtures() {
 	s.unavailableLists = make(map[string]struct{})
 	s.unavailablePortLists = make(map[string]struct{})
 	s.unavailableSubnetLists = make(map[string]struct{})
+	s.portUpdateUnavailable = make(map[string]struct{})
 	s.staleDetails = make(map[string]domain.Network)
 	s.resetSecurityGroups()
 }

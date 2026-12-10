@@ -1,9 +1,9 @@
 # Resource fault toggles
 
 Use these SandStack controls to inject faults, capture stale reads, and
-schedule a one-shot read failure. Send `X-SandStack-Admin-Token` with the
-configured `SANDSTACK_ADMIN_TOKEN`. Missing, incorrect, or repeated admin
-token headers receive `401` before resource state changes.
+schedule a one-shot read or update failure. Send `X-SandStack-Admin-Token`
+with the configured `SANDSTACK_ADMIN_TOKEN`. Missing, incorrect, or repeated
+admin token headers receive `401` before resource state changes.
 
 Each control path below is relative to `/_sandstack`. Replace `{id}`
 with the resource's stored ID. The linked guides describe the supported resources,
@@ -13,6 +13,7 @@ states, and client-visible effects.
 | --- | --- | --- |
 | `/compute/servers/{id}` | `fault`, `stale-detail`, `unavailable-detail` | [Nova fault controls](compute-faults.md) |
 | `/network/networks/{id}` | `fault`, `stale-detail`, `unavailable-detail` | [Networking sandbox](network.md) |
+| `/network/ports/{id}` | `unavailable-update` | [Fail the next port update](network-ports.md#fail-the-next-port-update) |
 | `/network/floatingips/{id}` | `unavailable-detail` | [Floating IPs](network-floating-ips.md) |
 | `/image/images/{id}` | `unavailable-detail`, `deactivated`, `unavailable-download` | [Image metadata](image.md), [image data](image-data.md) |
 | `/volume/volumes/{id}` | `stale-detail`, `unavailable-detail` | [Block Storage sandbox](volume.md) |
@@ -29,6 +30,10 @@ For example, enable an outage with `PUT` to a resource's
 `503`; retrying reads the same resource state. Repeating `PUT` keeps one
 failure pending. Send `DELETE` before the detail read to cancel the failure.
 The [sandbox reset](reset.md) also clears these toggles.
+
+A port's `unavailable-update` toggle returns `503` on its next valid,
+authorized API update and leaves the existing port state intact. Retrying
+applies the update. Send `DELETE` to cancel a pending failure.
 
 Project-scoped list failures have separate controls for each collection:
 
@@ -61,5 +66,6 @@ The assembled-server tests use Gophercloud v2.15.0 to read server, network,
 floating IP, image, volume, and snapshot baselines. Encoded control URLs
 enable one failure, preserve the baseline on retry, and cancel a pending
 failure. Raw HTTP checks reject invalid admin headers and double-escaped
-IDs without changing the SDK-visible state. These are checks against
-SandStack's own control API; no reference OpenStack deployment was run.
+IDs without changing the SDK-visible state. Port update checks observe one
+pre-publication failure and a successful retry through Gophercloud. The
+tests exercise SandStack's own control API.

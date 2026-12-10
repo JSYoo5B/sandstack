@@ -282,6 +282,6 @@ func (s *Service) DeletePort(projectID, portID string) error {
 		return ErrServicePortInUse
 	}
 	s.disassociatePortFloatingIPs(portID)
-	delete(s.ports, portID)
+	s.deletePort(portID)
 	return nil
 }

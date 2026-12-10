@@ -210,7 +210,7 @@ func (s *Service) DeleteRouter(projectID, routerID string) error {
 		if s.routerGatewayServesFloatingIPs(routerID) {
 			return ErrRouterGatewayInUseByFloatingIP
 		}
-		delete(s.ports, router.Gateway.PortID)
+		s.deletePort(router.Gateway.PortID)
 	}
 	delete(s.routers, routerID)
 	return nil
