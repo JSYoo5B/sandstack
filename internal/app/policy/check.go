@@ -2,6 +2,8 @@ package policy
 
 import (
 	"strings"
+
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 type Check interface {
@@ -102,9 +104,9 @@ func (c *roleCheck) check(target Target, creds map[string]any, _ ruleSet) bool {
 	if !ok {
 		return false
 	}
-	match = strings.ToLower(match)
+	match = pythontext.Lower(match)
 	for _, role := range sequence(roles) {
-		if name, ok := role.(string); ok && strings.ToLower(name) == match {
+		if name, ok := role.(string); ok && pythontext.Lower(name) == match {
 			return true
 		}
 	}

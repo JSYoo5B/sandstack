@@ -9,6 +9,37 @@ import (
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 )
 
+// https://github.com/openstack/oslo.policy/blob/6.0.1/oslo_policy/_checks.py
+func TestRoleChecksUsePythonUnicodeLowercase(t *testing.T) {
+	tests := []struct {
+		name    string
+		match   string
+		role    string
+		allowed bool
+	}{
+		{"ASCII uppercase", "admin", "ADMIN", true},
+		{"dotted I cannot grant admin", "admin", "ADMİN", false},
+		{"dotted I in rule cannot match admin", "ADMİN", "admin", false},
+		{"long s is not case folding", "service", "ſervice", false},
+		{"dotted I expansion", "i\u0307", "İ", true},
+		{"contextual final sigma in role", "ος", "ΟΣ", true},
+		{"contextual final sigma in rule", "ΟΣ", "ος", true},
+		{"medial sigma stays distinct", "οσ", "ΟΣ", false},
+		{"Unicode 16 mapping", "\u0264", "\uA7CB", true},
+		{"Unicode 17 mapping is excluded", "\uA7CF", "\uA7CE", false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			enforcer, err := policy.NewEnforcer([]policy.RuleDefault{{Name: "test", Check: "role:" + test.match}})
+			require.NoError(t, err)
+
+			allowed := enforcer.Allowed("test", nil, map[string]any{"roles": []string{test.role}})
+
+			assert.Equal(t, test.allowed, allowed)
+		})
+	}
+}
+
 func TestChecksFollowOsloPolicySemantics(t *testing.T) {
 	member := map[string]any{
 		"user_id":    "u1",

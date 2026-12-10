@@ -153,6 +153,20 @@ Reading or deleting a missing rule returns `404` with
 Implications take effect on the next token validation: a project token
 holding the prior role lists the implied role, transitively.
 
+## Policy role matching
+
+Stored role names and name filters retain their exact spelling. Policy
+role checks compare the Python lowercase forms of the rule and token role
+names, following [oslo.policy RoleCheck](https://github.com/openstack/oslo.policy/blob/6.0.1/oslo_policy/_checks.py).
+SandStack pins this conversion to CPython 3.14.10 and Unicode 16 across Go
+toolchains, including contextual Greek sigma and multi-character mappings.
+
+For example, a token role named `ADMIN` matches the policy's `admin` role.
+`ADMİN` lowercases to `admi\u0307n` and remains distinct from `admin`;
+`ſervice` remains distinct from `service`. The assembled SDK check uses
+SandStack's case-sensitive role store to exercise these token claims.
+Native SQL role-name uniqueness and collation remain backend-specific.
+
 ## Not implemented
 
 - `limit` and `marker` on `GET /identity/v3/roles` are ignored.

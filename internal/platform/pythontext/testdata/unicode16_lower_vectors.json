@@ -1,0 +1,166 @@
+[
+  {
+    "input": "\udbff\udfff",
+    "lower": "\udbff\udfff"
+  },
+  {
+    "input": "A\udbff\udfff\u03a3",
+    "lower": "a\udbff\udfff\u03c3"
+  },
+  {
+    "input": "A\u03a3\udbff\udfffA",
+    "lower": "a\u03c2\udbff\udfffa"
+  },
+  {
+    "input": "\u03a3\udbff\udfff",
+    "lower": "\u03c3\udbff\udfff"
+  },
+  {
+    "input": "A\u03a3\udbff\udfff",
+    "lower": "a\u03c2\udbff\udfff"
+  },
+  {
+    "input": "",
+    "lower": ""
+  },
+  {
+    "input": "ASCII ADMIN SERVICE",
+    "lower": "ascii admin service"
+  },
+  {
+    "input": "ADM\u0130N",
+    "lower": "admi\u0307n"
+  },
+  {
+    "input": "\u017fervice",
+    "lower": "\u017fervice"
+  },
+  {
+    "input": "\u039f\u03a3",
+    "lower": "\u03bf\u03c2"
+  },
+  {
+    "input": "\u039f\u03a3\u0391",
+    "lower": "\u03bf\u03c3\u03b1"
+  },
+  {
+    "input": "A\u03a3\u0345",
+    "lower": "a\u03c2\u0345"
+  },
+  {
+    "input": "A\u03a3\u0345A",
+    "lower": "a\u03c3\u0345a"
+  },
+  {
+    "input": "A\u03a3\u200dA",
+    "lower": "a\u03c3\u200da"
+  },
+  {
+    "input": "A\u03a3\u200d!",
+    "lower": "a\u03c2\u200d!"
+  },
+  {
+    "input": "\u03a3\u03a3",
+    "lower": "\u03c3\u03c2"
+  },
+  {
+    "input": "A\u0345\u03a3",
+    "lower": "a\u0345\u03c2"
+  },
+  {
+    "input": "\u0345\u03a3",
+    "lower": "\u0345\u03c3"
+  },
+  {
+    "input": "A\u03a3\u0897",
+    "lower": "a\u03c2\u0897"
+  },
+  {
+    "input": "A\u03a3\ua7cb",
+    "lower": "a\u03c3\u0264"
+  },
+  {
+    "input": "A\u03a3\ua7ce",
+    "lower": "a\u03c2\ua7ce"
+  },
+  {
+    "input": "A\u03a3\ua7d2",
+    "lower": "a\u03c2\ua7d2"
+  },
+  {
+    "input": "A\u03a3\u0345!",
+    "lower": "a\u03c2\u0345!"
+  },
+  {
+    "input": "A\u03a3\u0345\u03a3",
+    "lower": "a\u03c3\u0345\u03c2"
+  },
+  {
+    "input": "A\u03a3\u0301A",
+    "lower": "a\u03c3\u0301a"
+  },
+  {
+    "input": "A\u03a3\u0301!",
+    "lower": "a\u03c2\u0301!"
+  },
+  {
+    "input": "A\u03a3\u00adA",
+    "lower": "a\u03c3\u00ada"
+  },
+  {
+    "input": "A\u03a3\u00ad!",
+    "lower": "a\u03c2\u00ad!"
+  },
+  {
+    "input": "A\u03a3\u2019A",
+    "lower": "a\u03c3\u2019a"
+  },
+  {
+    "input": "A\u03a3\u2019!",
+    "lower": "a\u03c2\u2019!"
+  },
+  {
+    "input": "A\u03a3\udb40\udd00A",
+    "lower": "a\u03c3\udb40\udd00a"
+  },
+  {
+    "input": "A\u03a3\ud839\uddeeA",
+    "lower": "a\u03c3\ud839\uddeea"
+  },
+  {
+    "input": "A\u03a3\ud807\udf00A",
+    "lower": "a\u03c3\ud807\udf00a"
+  },
+  {
+    "input": "\u1c89",
+    "lower": "\u1c8a"
+  },
+  {
+    "input": "\u1c8a",
+    "lower": "\u1c8a"
+  },
+  {
+    "input": "\ua7cb",
+    "lower": "\u0264"
+  },
+  {
+    "input": "\ua7cc",
+    "lower": "\ua7cd"
+  },
+  {
+    "input": "\ua7d2",
+    "lower": "\ua7d2"
+  },
+  {
+    "input": "\ua7d4",
+    "lower": "\ua7d4"
+  },
+  {
+    "input": "\ua7ce",
+    "lower": "\ua7ce"
+  },
+  {
+    "input": "\ua7cf",
+    "lower": "\ua7cf"
+  }
+]
