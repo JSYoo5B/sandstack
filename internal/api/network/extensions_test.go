@@ -47,6 +47,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"security-group",
 		"standard-attr-description",
 		"stateful-security-group",
+		"tag-creation",
 		"standard-attr-tag",
 	}, aliases)
 }
@@ -64,6 +65,7 @@ func TestShowExtensionByAlias(t *testing.T) {
 
 	known := show("port-security")
 	dhcp := show("extra_dhcp_opt")
+	tagCreation := show("tag-creation")
 	omitted := show("external-net")
 
 	assert.Equal(t, http.StatusOK, known.Code)
@@ -78,6 +80,14 @@ func TestShowExtensionByAlias(t *testing.T) {
 		`For example PXE boot options to DHCP clients can `+
 		`be specified (e.g. tftp-server, server-ip-address, bootfile-name)",`+
 		`"updated":"2013-03-17T12:00:00-00:00","links":[]}}`, dhcp.Body.String())
+
+	// Preserve the upstream timestamp literally, including its unusual month.
+	// https://github.com/openstack/neutron-lib/blob/cca43bd8ff1609f6310487d1f8f9c9bc4640fa6e/neutron_lib/api/definitions/tag_creation.py#L23-L34
+	// https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/extensions/tag_creation.py#L15-L20
+	require.Equal(t, http.StatusOK, tagCreation.Code)
+	assert.JSONEq(t, `{"extension":{"name":"Tag creation extension","alias":"tag-creation",`+
+		`"description":"Allow to create multiple tags for a resource",`+
+		`"updated":"2024-23-07T10:00:00-00:00","links":[]}}`, tagCreation.Body.String())
 
 	assert.Equal(t, http.StatusNotFound, omitted.Code)
 	assert.JSONEq(t, `{"NeutronError":{"type":"HTTPNotFound",`+

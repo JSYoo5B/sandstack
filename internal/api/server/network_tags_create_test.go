@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/gophercloud/gophercloud/v2"
+	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/attributestags"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/layer3/floatingips"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/security/groups"
@@ -15,13 +16,18 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/extensions/tagging.py#L228-L245
-// https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/services/tag/tag_plugin.py#L76-L90
+// https://github.com/openstack/neutron-lib/blob/cca43bd8ff1609f6310487d1f8f9c9bc4640fa6e/neutron_lib/api/definitions/tag_creation.py#L23-L34
+// https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/extensions/tagging.py#L228-L246
+// https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/services/tag/tag_plugin.py#L76-L90
 func TestGophercloudAddsNeutronTagsInOneRequest(t *testing.T) {
 	instance := startServer(t, "")
 	resources := createFloatingIPResources(t, authenticate(t, instance))
 	client := resources.service
 	ctx := t.Context()
+	capability, err := extensions.Get(ctx, client, "tag-creation").Extract()
+	require.NoError(t, err)
+	require.Equal(t, "tag-creation", capability.Alias)
+
 	group, err := groups.Create(ctx, client, groups.CreateOpts{Name: "bulk-tags"}).Extract()
 	require.NoError(t, err)
 	floatingIP, err := floatingips.Create(ctx, client, floatingips.CreateOpts{

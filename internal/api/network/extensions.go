@@ -119,6 +119,12 @@ var implementedExtensions = []extension{
 		updated:     "2019-11-26T09:00:00-00:00",
 	},
 	{
+		name:        "Tag creation extension",
+		alias:       "tag-creation",
+		description: "Allow to create multiple tags for a resource",
+		updated:     "2024-23-07T10:00:00-00:00",
+	},
+	{
 		name: "Tag support for resources with standard attribute: " +
 			"network, subnet, port, router, security_group, floatingip",
 		alias:       "standard-attr-tag",

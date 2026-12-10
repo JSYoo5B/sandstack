@@ -43,6 +43,21 @@ The tag URL segment is also decoded once: a tag named `percent%2F` uses
 literal, and JSON tag strings are not URI decoded. See [URI equivalence]
 and [URI decoding].
 
+Changing the stored tag set updates the parent resource's `revision_number`
+and `updated_at` on all six supported collections. A successful request that
+keeps the same set preserves both fields, even if it submits tags in a
+different order.
+
+## Discover additive tag creation
+
+Call `extensions.Get(ctx, client, "tag-creation").Extract()` in Gophercloud
+v2.15.0 or send `GET /network/v2.0/extensions/tag-creation`. The
+[advertised descriptor](network-extensions.md#list-extensions) identifies
+additive `POST /{resources}/{id}/tags` on an existing resource. Use a
+project-scoped `member` token for the resource's owning project. The
+scenario covers that role and ownership profile. See the [Neutron tag
+creation descriptor] and [Neutron additive tag requests].
+
 Gophercloud v2.15.0 has no bulk-add helper. Send the request through its
 service client and read the resulting set with `attributestags.List`.
 
@@ -55,7 +70,9 @@ _, err := client.Post(ctx, client.ServiceURL("networks", networkID, "tags"),
 
 Repeated bulk additions are idempotent. An empty list leaves existing tags
 in place. The response echoes the supplied list, while subsequent resource
-and tag reads expose the complete stored set. See [Neutron additive tag storage].
+and tag reads expose the complete stored set. Each request may contain up to
+50 distinct tags. The stored set can grow beyond 50 across requests. See
+[Neutron additive tag storage].
 
 ## Create a port with tags
 
@@ -175,11 +192,8 @@ parsing].
 
 ## Omissions
 
-- The `tag-creation` extension is not implemented. Create requests that
-  include `tags` are accepted for ports. Other resource create requests
-  reject that field.
-- SandStack does not model `revision_number` or `updated_at`, so a tag
-  change does not report a revision bump.
+- Inline tags are supported on single port creation. The separate
+  `tag-ports-during-bulk-creation` extension is outside that profile.
 - Neutron also tags subnet pools, QoS policies, trunks, and network
   segment ranges. SandStack does not model those resources.
 - Neutron's handling of a malformed JSON body on the replacement request
@@ -226,8 +240,9 @@ reference OpenStack deployment.
 [Neutron tag filters]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/objects/tag.py#L30-L103
 [Neutron filter parsing]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/api/api_common.py#L77-L118
 [Neutron tempest tag filter cases]: https://github.com/openstack/neutron-tempest-plugin/blob/fb16056011dd71d4d0e768e9f61fc7aa2f4317c0/neutron_tempest_plugin/api/admin/test_tag.py#L256-L295
-[Neutron additive tag requests]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/tagging.py#L228-L267
-[Neutron additive tag storage]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/services/tag/tag_plugin.py#L76-L90
+[Neutron tag creation descriptor]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/extensions/tag_creation.py#L15-L20
+[Neutron additive tag requests]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/extensions/tagging.py#L228-L246
+[Neutron additive tag storage]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/services/tag/tag_plugin.py#L76-L90
 [Neutron port tag attribute]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/extensions/tagging.py#L71-L77
 [Neutron port tag creation]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/plugins/ml2/extensions/tag_ports_during_bulk_creation.py#L51-L58
 [Neutron attribute validation]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/attributes.py#L229-L238

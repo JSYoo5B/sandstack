@@ -28,15 +28,26 @@ func TestGophercloudDiscoversNeutronExtensions(t *testing.T) {
 	pages, listErr := extensions.List(client).AllPages(ctx)
 	shown, showErr := extensions.Get(ctx, client, "extraroute-atomic").Extract()
 	dhcp, dhcpErr := extensions.Get(ctx, client, "extra_dhcp_opt").Extract()
+	tagCreation, tagCreationErr := extensions.Get(ctx, client, "tag-creation").Extract()
 	_, missingErr := extensions.Get(ctx, client, "external-net").Extract()
+
+	// https://github.com/openstack/neutron-lib/blob/cca43bd8ff1609f6310487d1f8f9c9bc4640fa6e/neutron_lib/api/definitions/tag_creation.py#L23-L34
+	require.NoError(t, tagCreationErr)
+	assert.Equal(t, "Tag creation extension", tagCreation.Name)
+	assert.Equal(t, "tag-creation", tagCreation.Alias)
+	assert.Equal(t, "Allow to create multiple tags for a resource", tagCreation.Description)
+	assert.Equal(t, "2024-23-07T10:00:00-00:00", tagCreation.Updated)
+	assert.Empty(t, tagCreation.Links)
 
 	require.NoError(t, listErr)
 	listed, err := extensions.ExtractExtensions(pages)
 	require.NoError(t, err)
-	require.Len(t, listed, 18)
+	require.Len(t, listed, 19)
 	assert.Equal(t, "allowed-address-pairs", listed[0].Alias)
 	assert.Equal(t, "extra_dhcp_opt", listed[2].Alias)
-	assert.Equal(t, "standard-attr-tag", listed[17].Alias)
+	// https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/api/extensions.py#L454-L480
+	assert.Equal(t, *tagCreation, listed[17].Extension)
+	assert.Equal(t, "standard-attr-tag", listed[18].Alias)
 
 	// https://github.com/openstack/neutron-lib/blob/5da6489a724035ee44107a2ef114e157c08bff62/neutron_lib/api/definitions/extra_dhcp_opt.py#L58-L86
 	// https://github.com/openstack/neutron/blob/e11d7c9e3d72d53f8eb92b2a9d4c96f1e6e965c5/neutron/api/extensions.py#L454-L492
@@ -72,6 +83,8 @@ func TestNeutronExtensionWire(t *testing.T) {
 	gatewayStatus, _, gatewayBody := request(t, instance, http.MethodGet,
 		networkExtensionsPath+"/ext-gw-mode", "", auth)
 	missingStatus, _, missingBody := request(t, instance, http.MethodGet,
+		networkExtensionsPath+"/tag-ports-during-bulk-creation", "", auth)
+	tagCreationStatus, tagCreationHeaders, tagCreationBody := request(t, instance, http.MethodGet,
 		networkExtensionsPath+"/tag-creation", "", auth)
 	tagStatus, _, tagBody := request(t, instance, http.MethodGet,
 		networkExtensionsPath+"/standard-attr-tag", "", auth)
@@ -83,7 +96,7 @@ func TestNeutronExtensionWire(t *testing.T) {
 		Extensions []json.RawMessage `json:"extensions"`
 	}
 	require.NoError(t, json.Unmarshal(listBody, &listed))
-	require.Len(t, listed.Extensions, 18)
+	require.Len(t, listed.Extensions, 19)
 	assert.JSONEq(t, `{"name":"Allowed Address Pairs","alias":"allowed-address-pairs",`+
 		`"description":"Provides allowed address pairs","updated":"2013-07-23T10:00:00-00:00","links":[]}`,
 		string(listed.Extensions[0]))
@@ -118,12 +131,22 @@ func TestNeutronExtensionWire(t *testing.T) {
 		string(gatewayBody))
 	assert.Equal(t, http.StatusNotFound, missingStatus)
 	assert.JSONEq(t, `{"NeutronError":{"type":"HTTPNotFound",`+
-		`"message":"Extension with alias tag-creation does not exist","detail":""}}`, string(missingBody))
+		`"message":"Extension with alias tag-ports-during-bulk-creation does not exist","detail":""}}`,
+		string(missingBody))
+	// https://github.com/openstack/neutron-lib/blob/cca43bd8ff1609f6310487d1f8f9c9bc4640fa6e/neutron_lib/api/definitions/tag_creation.py#L23-L34
+	const tagCreation = `{"name":"Tag creation extension","alias":"tag-creation",` +
+		`"description":"Allow to create multiple tags for a resource","updated":"2024-23-07T10:00:00-00:00","links":[]}`
+	assert.JSONEq(t, tagCreation, string(listed.Extensions[17]))
+	assert.Equal(t, http.StatusOK, tagCreationStatus)
+	requireJSON(t, tagCreationHeaders)
+	assert.JSONEq(t, `{"extension":`+tagCreation+`}`, string(tagCreationBody))
 	// https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/extensions/tagging.py#L323-L341
 	assert.Equal(t, http.StatusOK, tagStatus)
-	assert.JSONEq(t, `{"extension":{"name":"Tag support for resources with standard attribute: `+
-		`network, subnet, port, router, security_group, floatingip","alias":"standard-attr-tag",`+
-		`"description":"Enables to set tag on resources with standard attribute.",`+
-		`"updated":"2017-01-01T00:00:00-00:00","links":[]}}`, string(tagBody))
+	const standardTag = `{"name":"Tag support for resources with standard attribute: ` +
+		`network, subnet, port, router, security_group, floatingip","alias":"standard-attr-tag",` +
+		`"description":"Enables to set tag on resources with standard attribute.",` +
+		`"updated":"2017-01-01T00:00:00-00:00","links":[]}`
+	assert.JSONEq(t, standardTag, string(listed.Extensions[18]))
+	assert.JSONEq(t, `{"extension":`+standardTag+`}`, string(tagBody))
 	assert.Equal(t, http.StatusUnauthorized, unauthorized)
 }
