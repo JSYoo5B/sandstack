@@ -40,6 +40,10 @@ type Service struct {
 	entropy     io.Reader
 	resourceIDs func() string
 
+	// A nil baseline is uninitialized; the zero clock value is a valid timestamp.
+	bootstrapAdminCreatedAt   *time.Time
+	bootstrapFixtureCreatedAt *time.Time
+
 	credentialRecords CredentialStore
 	ec2Keys           func() string
 

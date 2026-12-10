@@ -58,7 +58,11 @@ func BootstrapRoles() []domain.Role {
 }
 
 func (s *Service) runBootstrap() error {
-	now := s.now()
+	if s.bootstrapAdminCreatedAt == nil {
+		now := s.now()
+		s.bootstrapAdminCreatedAt = &now
+	}
+	now := *s.bootstrapAdminCreatedAt
 	steps := []func() bool{
 		func() bool {
 			description := defaultDomainDescription
@@ -139,7 +143,11 @@ func (s *Service) bootstrapFixture() error {
 		return fmt.Errorf("%w: fixture role %s", ErrBootstrap, fixture.Role.ID)
 	}
 	description := ""
-	now := s.now()
+	if s.bootstrapFixtureCreatedAt == nil {
+		now := s.now()
+		s.bootstrapFixtureCreatedAt = &now
+	}
+	now := *s.bootstrapFixtureCreatedAt
 	created := s.resources.CreateProject(domain.ProjectRecord{
 		ID: fixture.Project.ID, Name: fixture.Project.Name, DomainID: fixture.Project.Domain.ID,
 		ParentID: fixture.Project.Domain.ID, Description: &description, Enabled: true,
