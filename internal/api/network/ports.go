@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
@@ -302,6 +303,12 @@ func (h handler) updatePort(w http.ResponseWriter, r *http.Request, projectID st
 		writePortRequestError(w, err)
 		return
 	}
+	params.changes.ExpectedRevision, err = parsePortRevisionConstraint(
+		strings.Join(r.Header.Values("If-Match"), ", "))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+		return
+	}
 	portID := pathParam(r, "portID")
 	var access app.PortMACUpdateAccess
 	if params.changes.MACAddress != nil {
@@ -323,6 +330,17 @@ func (h handler) updatePort(w http.ResponseWriter, r *http.Request, projectID st
 	}
 	port, err := h.service.UpdatePortWithMACAccess(projectID, portID, params.changes, access)
 	if err != nil {
+		if errors.Is(err, app.ErrUnsupportedPortRevisionConstraint) {
+			writeError(w, http.StatusBadRequest, "BadRequest",
+				"Conditional port updates require name, description, admin_state_up, or mac_address and do not support fixed_ips.")
+			return
+		}
+		var revision *app.PortRevisionConstraintError
+		if errors.As(err, &revision) {
+			writeError(w, http.StatusPreconditionFailed, "RevisionNumberConstraintFailed", fmt.Sprintf(
+				"Constrained to %s, but current revision is %d", revision.Expected, revision.Current))
+			return
+		}
 		if errors.Is(err, app.ErrPortUpdateUnavailable) {
 			writeError(w, http.StatusServiceUnavailable, "ServiceUnavailable", "The service is unavailable.")
 			return

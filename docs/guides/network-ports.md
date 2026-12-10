@@ -371,6 +371,60 @@ port, err := ports.Update(ctx, client, portID, ports.UpdateOpts{
 }).Extract()
 ```
 
+### Update a port at a known revision
+
+Read the port with `ports.Get` before submitting a conditional update.
+Set `ports.UpdateOpts.RevisionNumber` to a pointer to the revision from
+that read. Gophercloud v2.15.0 sends `If-Match: revision_number=N` on
+`PUT /network/v2.0/ports/{port_id}`.
+
+```go
+current, err := ports.Get(ctx, client, portID).Extract()
+if err != nil {
+    return err
+}
+name := "renamed-port"
+_, err = ports.Update(ctx, client, portID, ports.UpdateOpts{
+    Name:           &name,
+    RevisionNumber: &current.RevisionNumber,
+}).Extract()
+```
+
+The update requires the supplied revision to equal the current revision.
+A stale or future value returns `412` with `NeutronError.type` set to
+`RevisionNumberConstraintFailed`, `message` set to `Constrained to E, but
+current revision is C`, and an empty `detail` string. Read the port again,
+reconcile any changes, and retry with the refreshed revision. A stale
+revision fails even when the submitted value equals the current value.
+Repeating only the current name with a matching revision keeps the revision
+and timestamp.
+
+This SandStack profile requires at least one of `name`, `description`,
+`admin_state_up`, or `mac_address`. Any `fixed_ips` field, an empty `port`
+object, or an update limited to child attributes receives `400` under this
+profile. These are SandStack scope limits. An update can combine a
+supported field with security groups, allowed
+address pairs, port security, or extra DHCP options. For authorized requests
+that encounter both failures, a duplicate MAC returns `409` before the
+revision comparison, and a revision mismatch precedes a later security
+group error. Authorization runs before the revision comparison.
+
+For a raw request, use one ASCII `If-Match` header. The strong tag may be
+bare (`revision_number=12`) or quoted (`"revision_number=12"`). Weak tags,
+the wildcard, and unrelated tags do not impose a revision constraint.
+Malformed recognized revision values and multiple recognized revision tags
+return `400 BadRequest`. Parsing follows the pinned WebOb tag matcher and
+Python integer grammar, including signs and digit separators, up to 4,300
+digits. Unit parser cases also exercise logical Unicode strings
+independently of HTTP transport.
+The handler processes query and body validation before the header and parses
+the header before applying port policy.
+
+A revision mismatch leaves the [one-shot update failure](#fail-the-next-port-update)
+pending. A matching valid update can receive its `503` without advancing
+the revision. Retry with the same constraint in that case. Conditional
+requests here cover port `PUT` only.
+
 ## Fail the next port update
 
 Use `PUT /_sandstack/network/ports/{port_id}/unavailable-update` with the
@@ -419,6 +473,17 @@ HTTP tests cover request validation, response fields, and error codes for
 address, deletion, port security, and address pair conflicts.
 The [Neutron database implementation] and [exception types] describe pool
 exhaustion and resource-in-use errors.
+
+The conditional-update checks use Gophercloud v2.15.0 and raw HTTP against
+SandStack. They exercise conflict and retry, unchanged revisions on a no-op
+or failed write, and the one-shot update control. Source checks use Neutron
+`be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c`, neutron-lib
+`cca43bd8ff1609f6310487d1f8f9c9bc4640fa6e`, and the [OpenStack requirements]
+pins WebOb 1.8.11 and SQLAlchemy 2.1.10. The [WebOb tag matcher],
+[Neutron revision parsing], [revision comparison], and [fault response]
+provide the protocol expectations. Source-based parser and flush checks
+exercise logical headers and database ordering separately from the
+SandStack HTTP tests.
 
 Description tests use Gophercloud create, read, update, filtering, and
 delete flows, preserving unrelated port fields and released addresses.
@@ -505,6 +570,11 @@ reference OpenStack deployment.
 [Gophercloud port list options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/ports/requests.go#L24-L47
 [Gophercloud port page links]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/ports/results.go#L165-L184
 [port update reference]: https://docs.openstack.org/api-ref/network/v2/#update-port
+[OpenStack requirements]: https://github.com/openstack/requirements/blob/610152fb0595adccb4344bb3a958a6006fa61712/upper-constraints.txt
+[WebOb tag matcher]: https://github.com/Pylons/webob/blob/ebf7054032ae2fb93c51c5fd3fc0adb24cc29af3/src/webob/etag.py#L88-L130
+[Neutron revision parsing]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/api/api_common.py#L46-L77
+[revision comparison]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/services/revisions/revision_plugin.py#L301-L330
+[fault response]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/api/api_common.py#L524-L536
 [Neutron fixed IP filter parser]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/api/converters.py#L110-L137
 [Neutron fixed IP filter query]: https://github.com/openstack/neutron/blob/master/neutron/db/db_base_plugin_v2.py#L1552-L1583
 [Neutron IP allocation validation]: https://github.com/openstack/neutron/blob/master/neutron/ipam/drivers/neutrondb_ipam/driver.py#L125-L141

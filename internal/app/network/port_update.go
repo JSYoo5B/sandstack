@@ -19,6 +19,7 @@ type PortUpdate struct {
 	PortSecurityEnabled *bool
 	AllowedAddressPairs *[]domain.AddressPair
 	ExtraDHCPOptions    []ExtraDHCPOptionChange
+	ExpectedRevision    *string
 }
 
 // PortFixedIPUpdate replaces the port's address. Its zero value clears it.
@@ -52,6 +53,9 @@ func (s *Service) updatePort(
 	if err := s.checkPortMACUpdateAccess(port, changes.MACAddress, access); err != nil {
 		return domain.Port{}, err
 	}
+	if err := validatePortRevisionConstraintProfile(changes); err != nil {
+		return domain.Port{}, err
+	}
 	original := clonePort(port)
 	if changes.FixedIPs != nil {
 		if port.DeviceOwner == domain.DeviceOwnerRouterInterface {
@@ -73,6 +77,9 @@ func (s *Service) updatePort(
 			return domain.Port{}, err
 		}
 		port.MACAddress = mac
+	}
+	if err := checkPortRevisionConstraint(original.RevisionNumber, changes.ExpectedRevision); err != nil {
+		return domain.Port{}, err
 	}
 	if err := checkUpdatePortSecurity(port, changes); err != nil {
 		return domain.Port{}, err
