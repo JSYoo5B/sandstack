@@ -74,7 +74,13 @@ func (h handler) replaceTags(resource tagResource) projectHandler {
 			writeInvalidTagInput(w, err.Error())
 			return
 		}
-		err = h.service.ReplaceResourceTags(projectID, resource.kind, pathParam(r, "resourceID"), tags)
+		access, err := h.tagWriteAccess(r)
+		if err != nil {
+			writeUnauthorized(w)
+			return
+		}
+		err = h.service.ReplaceResourceTagsWithAccess(
+			projectID, resource.kind, pathParam(r, "resourceID"), tags, access)
 		if err != nil {
 			writeTagError(w, resource, "update", "", err)
 			return
@@ -94,7 +100,7 @@ func (h handler) addTags(resource tagResource) projectHandler {
 			writeInvalidTagInput(w, err.Error())
 			return
 		}
-		access, err := h.tagCreateAccess(r)
+		access, err := h.tagWriteAccess(r)
 		if err != nil {
 			writeUnauthorized(w)
 			return
@@ -114,7 +120,13 @@ func (h handler) clearTags(resource tagResource) projectHandler {
 		if !requireEmptyDeleteBody(w, r) {
 			return
 		}
-		if err := h.service.ClearResourceTags(projectID, resource.kind, pathParam(r, "resourceID")); err != nil {
+		access, err := h.tagWriteAccess(r)
+		if err != nil {
+			writeUnauthorized(w)
+			return
+		}
+		if err := h.service.ClearResourceTagsWithAccess(
+			projectID, resource.kind, pathParam(r, "resourceID"), access); err != nil {
 			writeTagError(w, resource, "delete", "", err)
 			return
 		}
@@ -143,7 +155,13 @@ func (h handler) addTag(resource tagResource) projectHandler {
 		if !ok {
 			return
 		}
-		err := h.service.AddResourceTag(projectID, resource.kind, pathParam(r, "resourceID"), tag)
+		access, err := h.tagWriteAccess(r)
+		if err != nil {
+			writeUnauthorized(w)
+			return
+		}
+		err = h.service.AddResourceTagWithAccess(
+			projectID, resource.kind, pathParam(r, "resourceID"), tag, access)
 		if err != nil {
 			writeTagError(w, resource, "update", tag, err)
 			return
@@ -161,7 +179,13 @@ func (h handler) removeTag(resource tagResource) projectHandler {
 		if !ok {
 			return
 		}
-		err := h.service.RemoveResourceTag(projectID, resource.kind, pathParam(r, "resourceID"), tag)
+		access, err := h.tagWriteAccess(r)
+		if err != nil {
+			writeUnauthorized(w)
+			return
+		}
+		err = h.service.RemoveResourceTagWithAccess(
+			projectID, resource.kind, pathParam(r, "resourceID"), tag, access)
 		if err != nil {
 			writeTagError(w, resource, "delete", tag, err)
 			return

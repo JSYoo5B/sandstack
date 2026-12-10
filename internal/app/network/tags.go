@@ -182,61 +182,30 @@ func (s *Service) CheckResourceTag(projectID string, kind TagResource, id, tag s
 	return nil
 }
 
+// ReplaceResourceTags is the trusted member path for internal callers and fixtures.
 func (s *Service) ReplaceResourceTags(projectID string, kind TagResource, id string, tags []string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	resource, err := s.writableTags(projectID, kind, id)
-	if err != nil {
-		return err
-	}
-	return storeTags(resource, tags)
+	return s.ReplaceResourceTagsWithAccess(projectID, kind, id, tags, TagWriteAccess{Member: true})
 }
 
+// AddResourceTag is the trusted member path for internal callers and fixtures.
 func (s *Service) AddResourceTag(projectID string, kind TagResource, id, tag string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	resource, err := s.writableTags(projectID, kind, id)
-	if err != nil {
-		return err
-	}
-	return storeTags(resource, append(slices.Clone(resource.tags), tag))
+	return s.AddResourceTagWithAccess(projectID, kind, id, tag, TagWriteAccess{Member: true})
 }
 
 // AddResourceTags is the trusted member path used by internal callers and fixtures.
 // Client routes use AddResourceTagsWithAccess with their authenticated role flags.
 func (s *Service) AddResourceTags(projectID string, kind TagResource, id string, tags []string) error {
-	return s.AddResourceTagsWithAccess(projectID, kind, id, tags, TagCreateAccess{Member: true})
+	return s.AddResourceTagsWithAccess(projectID, kind, id, tags, TagWriteAccess{Member: true})
 }
 
+// RemoveResourceTag is the trusted member path for internal callers and fixtures.
 func (s *Service) RemoveResourceTag(projectID string, kind TagResource, id, tag string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	resource, err := s.writableTags(projectID, kind, id)
-	if err != nil {
-		return err
-	}
-	if !slices.Contains(resource.tags, tag) {
-		return ErrTagNotFound
-	}
-	remaining := slices.DeleteFunc(slices.Clone(resource.tags), func(existing string) bool {
-		return existing == tag
-	})
-	resource.store(normalizeTags(remaining))
-	return nil
+	return s.RemoveResourceTagWithAccess(projectID, kind, id, tag, TagWriteAccess{Member: true})
 }
 
+// ClearResourceTags is the trusted member path for internal callers and fixtures.
 func (s *Service) ClearResourceTags(projectID string, kind TagResource, id string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	resource, err := s.writableTags(projectID, kind, id)
-	if err != nil {
-		return err
-	}
-	return storeTags(resource, nil)
+	return s.ClearResourceTagsWithAccess(projectID, kind, id, TagWriteAccess{Member: true})
 }
 
 func storeTags(resource taggedResource, tags []string) error {

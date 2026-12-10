@@ -56,25 +56,8 @@ v2.15.0 or send `GET /network/v2.0/extensions/tag-creation`. The
 additive `POST /{resources}/{id}/tags` on an existing resource. See the
 [Neutron tag creation descriptor] and [Neutron additive tag requests].
 
-Use a project-scoped token for the resource's owner with effective `member`
-or `admin`. A `manager` qualifies through the [Identity role implication]
-to `member`. The legacy `advsvc` role also qualifies for port tags within
-the owning project. A token with only `reader` or only `service` receives
-`403 PolicyNotAuthorized`, including for an empty list or a list containing
-only existing tags. The message is `rule:create_<resource>:tags is
-disallowed by policy`, where `<resource>` is the singular name, such as
-`security_group`. The denial preserves the tag set, revision, and update
-timestamp. See the [network], [subnet], [port], [router], [security group],
-and [floating IP] tag creation policies.
-
-For additive `POST`, an invalid body returns `400` before parent lookup.
-An unknown parent returns the [generic `500` lookup response](#access-and-unknown-resources).
-For a known parent, the role gate runs before the 50-tag request limit. A
-reader sending 51 otherwise valid tags receives `403`. This role gate
-applies to additive `POST`. The write profile is limited to project-scoped
-ownership of the tagged resource, including for `admin` and `advsvc` and
-for subnets on shared networks. Other scopes receive `403` with
-`A project-scoped token is required.`
+Use the same [write permissions](#access-and-unknown-resources) as for
+other tag mutations.
 
 Gophercloud v2.15.0 has no bulk-add helper. Send the request through its
 service client and read the resulting set with `attributestags.List`.
@@ -155,8 +138,7 @@ distinct tags in a replacement or bulk-add request, or in the resulting set
 for a single-tag addition, returns `400 BadRequest`
 with `Bad <collection> request: The number of tags exceed the per-resource
 limit of 50.`. The collection name uses underscores, such as
-`security_groups`. Validation runs before the resource lookup, and the
-tag limit is checked after it.
+`security_groups`.
 
 ## Access and unknown resources
 
@@ -167,24 +149,42 @@ follow the [Neutron network tag read policy] and
 [Neutron subnet tag read policy].
 
 A project can read the tags of any resource it can show. That includes
-the fixture external network and its subnet. Only the owning project can
-change tags. Changing the external network or subnet tags returns
-`403 PolicyNotAuthorized` with a message such as
-`rule:update_network:tags is disallowed by policy`. `PUT` requests use
-the `update` action, `POST` requests use `create`, and `DELETE` requests use
-the `delete` action. Reading
-a resource that the project cannot see, such as a router gateway port,
-returns the same error with the `get` action. See the
-[Neutron network tag policy], [Neutron subnet tag policy], and the
-[oslo.policy error].
+the fixture external network and its subnet. Reading a resource that the
+project cannot see, such as a router gateway port, returns
+`403 PolicyNotAuthorized` with the `get` action. See the [Neutron network
+tag policy], [Neutron subnet tag policy], and [oslo.policy error].
+
+Additive `POST`, both `PUT` routes, and both `DELETE` routes require a token
+scoped to the owning project with effective `member` or `admin`. A `manager`
+qualifies through the [Identity role implication] to `member`. The legacy
+`advsvc` role also qualifies for ports within the owning project. This
+ownership requirement covers privileged callers and resources on shared
+networks. Other token scopes receive `403` with
+`A project-scoped token is required.` See the [network], [subnet], [port],
+[router], [security group], and [floating IP] tag creation policies, the
+[Neutron tag update and delete actions], and the [Neutron port tag delete policy].
+
+A token with only `reader` or only `service` receives `403 PolicyNotAuthorized`
+even if the request adds only existing tags, supplies an empty list, clears
+an empty tag set, or tries to delete a missing tag. The message is
+`rule:<action>_<resource>:tags is disallowed by policy`, with `create` for
+`POST`, `update` for either `PUT`, and `delete` for either `DELETE`. The
+resource name is singular, for example `security_group`. A denial preserves
+tags, revision, and update timestamp.
+
+For valid project-scoped tokens, body and path validation precede the parent
+lookup. An invalid request can therefore return `400` before the parent
+lookup or role check. On a known parent, the authorization check precedes
+the tag-count limit and the `TagNotFound` check. A reader sending 51 otherwise
+valid tags receives `403`.
 
 At the pinned revision, Neutron's tag controller does not translate an
 unknown resource ID into a not-found error. The lookup returns an empty
 result, and building the policy action then fails. The API reports
 `500 HTTPInternalServerError` with `Request Failed: internal server error
 while processing your request.`. SandStack reproduces this response
-for unknown IDs on every tag endpoint. See the [Neutron tag resource
-lookup] and [Neutron exception translation].
+for unknown IDs on every tag endpoint, before the write role check. See
+the [Neutron tag resource lookup] and [Neutron exception translation].
 
 ## Filter lists by tag
 
@@ -261,6 +261,8 @@ reference OpenStack deployment.
 [Neutron tag creation descriptor]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/extensions/tag_creation.py#L15-L20
 [Neutron additive tag requests]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/extensions/tagging.py#L228-L246
 [Neutron additive tag storage]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/services/tag/tag_plugin.py#L76-L90
+[Neutron tag update and delete actions]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/extensions/tagging.py#L247-L323
+[Neutron port tag delete policy]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/conf/policies/port.py#L836-L855
 [Identity role implication]: identity.md
 [network]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/conf/policies/network.py#L183-L195
 [subnet]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/conf/policies/subnet.py#L106-L120

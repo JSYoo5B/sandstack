@@ -71,12 +71,12 @@ func newTagCreateParents(t *testing.T) (*app.Service, []tagCreateParent) {
 func TestTagCreateAccessRolesAcrossAllParentTypes(t *testing.T) {
 	for _, role := range []struct {
 		name   string
-		access app.TagCreateAccess
+		access app.TagWriteAccess
 	}{
-		{"member", app.TagCreateAccess{Member: true}},
-		{"admin", app.TagCreateAccess{Admin: true}},
-		{"advsvc", app.TagCreateAccess{Advsvc: true}},
-		{"reader-or-service", app.TagCreateAccess{}},
+		{"member", app.TagWriteAccess{Member: true}},
+		{"admin", app.TagWriteAccess{Admin: true}},
+		{"advsvc", app.TagWriteAccess{Advsvc: true}},
+		{"reader-or-service", app.TagWriteAccess{}},
 	} {
 		t.Run(role.name, func(t *testing.T) {
 			service, parents := newTagCreateParents(t)
@@ -113,10 +113,10 @@ func TestTagCreateAccessNoOpRequestsStillRequireRole(t *testing.T) {
 				"the existing helper remains a trusted member path")
 			before := parent.attributes()
 			for _, tags := range [][]string{nil, {}, {"existing", "existing"}} {
-				assert.ErrorIs(t, service.AddResourceTagsWithAccess("owner", parent.kind, parent.id, tags, app.TagCreateAccess{}),
+				assert.ErrorIs(t, service.AddResourceTagsWithAccess("owner", parent.kind, parent.id, tags, app.TagWriteAccess{}),
 					app.ErrTagResourceForbidden)
 				assert.Equal(t, before, parent.attributes())
-				require.NoError(t, service.AddResourceTagsWithAccess("owner", parent.kind, parent.id, tags, app.TagCreateAccess{Member: true}))
+				require.NoError(t, service.AddResourceTagsWithAccess("owner", parent.kind, parent.id, tags, app.TagWriteAccess{Member: true}))
 				assert.Equal(t, before, parent.attributes(), "allowed no-op does not revise the parent")
 			}
 			tags, err := service.ResourceTags("owner", parent.kind, parent.id)
@@ -138,17 +138,17 @@ func TestTagCreateAccessParentLookupPrecedesRoleAndRolePrecedesLimit(t *testing.
 	for _, parent := range parents {
 		t.Run(parent.name, func(t *testing.T) {
 			before := parent.attributes()
-			assert.ErrorIs(t, service.AddResourceTagsWithAccess("owner", parent.kind, "missing", overLimit, app.TagCreateAccess{}),
+			assert.ErrorIs(t, service.AddResourceTagsWithAccess("owner", parent.kind, "missing", overLimit, app.TagWriteAccess{}),
 				app.ErrTagResourceNotFound)
 			foreignError := app.ErrTagResourceForbidden
 			if parent.kind == app.TagSecurityGroup {
 				foreignError = app.ErrTagResourceNotFound
 			}
-			assert.ErrorIs(t, service.AddResourceTagsWithAccess("foreign", parent.kind, parent.id, overLimit, app.TagCreateAccess{Admin: true}),
+			assert.ErrorIs(t, service.AddResourceTagsWithAccess("foreign", parent.kind, parent.id, overLimit, app.TagWriteAccess{Admin: true}),
 				foreignError)
-			assert.ErrorIs(t, service.AddResourceTagsWithAccess("owner", parent.kind, parent.id, overLimit, app.TagCreateAccess{}),
+			assert.ErrorIs(t, service.AddResourceTagsWithAccess("owner", parent.kind, parent.id, overLimit, app.TagWriteAccess{}),
 				app.ErrTagResourceForbidden)
-			assert.ErrorIs(t, service.AddResourceTagsWithAccess("owner", parent.kind, parent.id, overLimit, app.TagCreateAccess{Member: true}),
+			assert.ErrorIs(t, service.AddResourceTagsWithAccess("owner", parent.kind, parent.id, overLimit, app.TagWriteAccess{Member: true}),
 				app.ErrTagLimitExceeded)
 			assert.Equal(t, before, parent.attributes())
 			tags, err := service.ResourceTags("owner", parent.kind, parent.id)

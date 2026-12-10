@@ -7,12 +7,12 @@ import (
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
-func (h handler) tagCreateAccess(r *http.Request) (app.TagCreateAccess, error) {
+func (h handler) tagWriteAccess(r *http.Request) (app.TagWriteAccess, error) {
 	context, err := h.tokenContext(r.Header.Get("X-Auth-Token"))
 	if err != nil {
-		return app.TagCreateAccess{}, err
+		return app.TagWriteAccess{}, err
 	}
-	var access app.TagCreateAccess
+	var access app.TagWriteAccess
 	for _, role := range context.Roles {
 		switch pythontext.Lower(role.Name) {
 		case "member":
