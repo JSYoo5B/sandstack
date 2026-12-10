@@ -94,7 +94,13 @@ func (h handler) addTags(resource tagResource) projectHandler {
 			writeInvalidTagInput(w, err.Error())
 			return
 		}
-		err = h.service.AddResourceTags(projectID, resource.kind, pathParam(r, "resourceID"), tags)
+		access, err := h.tagCreateAccess(r)
+		if err != nil {
+			writeUnauthorized(w)
+			return
+		}
+		err = h.service.AddResourceTagsWithAccess(
+			projectID, resource.kind, pathParam(r, "resourceID"), tags, access)
 		if err != nil {
 			writeTagError(w, resource, "create", "", err)
 			return

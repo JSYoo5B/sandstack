@@ -204,21 +204,10 @@ func (s *Service) AddResourceTag(projectID string, kind TagResource, id, tag str
 	return storeTags(resource, append(slices.Clone(resource.tags), tag))
 }
 
+// AddResourceTags is the trusted member path used by internal callers and fixtures.
+// Client routes use AddResourceTagsWithAccess with their authenticated role flags.
 func (s *Service) AddResourceTags(projectID string, kind TagResource, id string, tags []string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	resource, err := s.writableTags(projectID, kind, id)
-	if err != nil {
-		return err
-	}
-	requested := normalizeTags(tags)
-	if len(requested) > MaxResourceTags {
-		return ErrTagLimitExceeded
-	}
-	combined := append(slices.Clone(resource.tags), requested...)
-	resource.store(normalizeTags(combined))
-	return nil
+	return s.AddResourceTagsWithAccess(projectID, kind, id, tags, TagCreateAccess{Member: true})
 }
 
 func (s *Service) RemoveResourceTag(projectID string, kind TagResource, id, tag string) error {

@@ -53,10 +53,28 @@ different order.
 Call `extensions.Get(ctx, client, "tag-creation").Extract()` in Gophercloud
 v2.15.0 or send `GET /network/v2.0/extensions/tag-creation`. The
 [advertised descriptor](network-extensions.md#list-extensions) identifies
-additive `POST /{resources}/{id}/tags` on an existing resource. Use a
-project-scoped `member` token for the resource's owning project. The
-scenario covers that role and ownership profile. See the [Neutron tag
-creation descriptor] and [Neutron additive tag requests].
+additive `POST /{resources}/{id}/tags` on an existing resource. See the
+[Neutron tag creation descriptor] and [Neutron additive tag requests].
+
+Use a project-scoped token for the resource's owner with effective `member`
+or `admin`. A `manager` qualifies through the [Identity role implication]
+to `member`. The legacy `advsvc` role also qualifies for port tags within
+the owning project. A token with only `reader` or only `service` receives
+`403 PolicyNotAuthorized`, including for an empty list or a list containing
+only existing tags. The message is `rule:create_<resource>:tags is
+disallowed by policy`, where `<resource>` is the singular name, such as
+`security_group`. The denial preserves the tag set, revision, and update
+timestamp. See the [network], [subnet], [port], [router], [security group],
+and [floating IP] tag creation policies.
+
+For additive `POST`, an invalid body returns `400` before parent lookup.
+An unknown parent returns the [generic `500` lookup response](#access-and-unknown-resources).
+For a known parent, the role gate runs before the 50-tag request limit. A
+reader sending 51 otherwise valid tags receives `403`. This role gate
+applies to additive `POST`. The write profile is limited to project-scoped
+ownership of the tagged resource, including for `admin` and `advsvc` and
+for subnets on shared networks. Other scopes receive `403` with
+`A project-scoped token is required.`
 
 Gophercloud v2.15.0 has no bulk-add helper. Send the request through its
 service client and read the resulting set with `attributestags.List`.
@@ -243,6 +261,13 @@ reference OpenStack deployment.
 [Neutron tag creation descriptor]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/extensions/tag_creation.py#L15-L20
 [Neutron additive tag requests]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/extensions/tagging.py#L228-L246
 [Neutron additive tag storage]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/services/tag/tag_plugin.py#L76-L90
+[Identity role implication]: identity.md
+[network]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/conf/policies/network.py#L183-L195
+[subnet]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/conf/policies/subnet.py#L106-L120
+[port]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/conf/policies/port.py#L362-L377
+[router]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/conf/policies/router.py#L175-L188
+[security group]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/conf/policies/security_group.py#L116-L130
+[floating IP]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/conf/policies/floatingip.py#L91-L105
 [Neutron port tag attribute]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/extensions/tagging.py#L71-L77
 [Neutron port tag creation]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/plugins/ml2/extensions/tag_ports_during_bulk_creation.py#L51-L58
 [Neutron attribute validation]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/attributes.py#L229-L238
