@@ -142,17 +142,37 @@ limit of 50.`. The collection name uses underscores, such as
 
 ## Access and unknown resources
 
-A valid unscoped token can read the external network's and subnet's tags.
-Private network/subnet tag reads return `403`. Use a known endpoint for
-[unscoped discovery](identity-unscoped.md#resource-api-scope). These reads
-follow the [Neutron network tag read policy] and
-[Neutron subnet tag read policy].
+### Read tags
 
-A project can read the tags of any resource it can show. That includes
-the fixture external network and its subnet. Reading a resource that the
-project cannot see, such as a router gateway port, returns
-`403 PolicyNotAuthorized` with the `get` action. See the [Neutron network
-tag policy], [Neutron subnet tag policy], and [oslo.policy error].
+Listing tags and confirming one tag on a private resource owned by the
+token's project require effective `reader` or `admin`. A `member` or
+`manager` qualifies through the [Identity role implication] to `reader`.
+The legacy `advsvc` role also qualifies for owned network and port tag
+reads. A token with only `service` or only an unrelated custom role
+receives `403 PolicyNotAuthorized` on these private resources. The
+message is `rule:get_<resource>:tags is disallowed by policy`, where
+`<resource>` is a singular name such as `security_group`. See the
+[network read policy], [subnet read policy], [port read policy],
+[router read policy], [security group read policy], and [floating IP read policy].
+
+Visible external networks and their subnets support tag reads with a valid
+unscoped token. Use a known endpoint for
+[unscoped discovery](identity-unscoped.md#resource-api-scope). For a caller's
+project, networks shared with that project, their subnets, and security
+groups shared with the project support tag reads regardless of role.
+The same role-independent access applies to external networks and their
+subnets with a project-scoped token. Port, router, security group, and
+floating IP tag reads use the standard project-scope requirement.
+The existing parent visibility checks still apply, including to `admin`
+and `advsvc`. See the [Neutron tag reads] and [oslo.policy error].
+
+Confirming one tag validates the path tag's length before parent lookup
+and authorization. For a visible parent, the role check precedes the
+`404 TagNotFound` response for a missing tag. A denied confirm request
+returns `403` even when the tag is absent. Reads preserve the tag set,
+revision, and update timestamp.
+
+### Write tags
 
 Additive `POST`, both `PUT` routes, and both `DELETE` routes require a token
 scoped to the owning project with effective `member` or `admin`. A `manager`
@@ -183,7 +203,7 @@ unknown resource ID into a not-found error. The lookup returns an empty
 result, and building the policy action then fails. The API reports
 `500 HTTPInternalServerError` with `Request Failed: internal server error
 while processing your request.`. SandStack reproduces this response
-for unknown IDs on every tag endpoint, before the write role check. See
+for unknown IDs on every tag endpoint, before the role check. See
 the [Neutron tag resource lookup] and [Neutron exception translation].
 
 ## Filter lists by tag
@@ -250,8 +270,6 @@ reference OpenStack deployment.
 [Gophercloud attributestags]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/extensions/attributestags/requests.go
 [Neutron tag limits]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/extensions/tagging.py#L50-L125
 [neutron-lib string validators]: https://github.com/openstack/neutron-lib/blob/5.0.0/neutron_lib/api/validators/__init__.py#L165-L346
-[Neutron network tag policy]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/conf/policies/network.py#L265-L281
-[Neutron subnet tag policy]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/conf/policies/subnet.py#L164-L172
 [oslo.policy error]: https://github.com/openstack/oslo.policy/blob/6.0.0/oslo_policy/policy.py#L298-L308
 [Neutron tag resource lookup]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/tagging.py#L144-L204
 [Neutron exception translation]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/api/api_common.py#L453-L521
@@ -273,5 +291,10 @@ reference OpenStack deployment.
 [Neutron port tag attribute]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/extensions/tagging.py#L71-L77
 [Neutron port tag creation]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/plugins/ml2/extensions/tag_ports_during_bulk_creation.py#L51-L58
 [Neutron attribute validation]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/attributes.py#L229-L238
-[Neutron network tag read policy]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/conf/policies/network.py#L266-L275
-[Neutron subnet tag read policy]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/conf/policies/subnet.py#L165-L184
+[Neutron tag reads]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/extensions/tagging.py#L206-L227
+[network read policy]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/conf/policies/network.py#L266-L275
+[subnet read policy]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/conf/policies/subnet.py#L165-L174
+[port read policy]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/conf/policies/port.py#L473-L481
+[router read policy]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/conf/policies/router.py#L224-L229
+[security group read policy]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/conf/policies/security_group.py#L152-L160
+[floating IP read policy]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/conf/policies/floatingip.py#L124-L129

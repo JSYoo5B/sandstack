@@ -52,7 +52,13 @@ func (h handler) registerTags(router chi.Router) {
 
 func (h handler) listTags(resource tagResource) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
-		tags, err := h.service.ResourceTags(projectID, resource.kind, pathParam(r, "resourceID"))
+		access, err := h.tagReadAccess(r)
+		if err != nil {
+			writeUnauthorized(w)
+			return
+		}
+		tags, err := h.service.ResourceTagsWithAccess(
+			projectID, resource.kind, pathParam(r, "resourceID"), access)
 		if err != nil {
 			writeTagError(w, resource, "get", "", err)
 			return
@@ -140,7 +146,13 @@ func (h handler) checkTag(resource tagResource) projectHandler {
 		if !ok {
 			return
 		}
-		err := h.service.CheckResourceTag(projectID, resource.kind, pathParam(r, "resourceID"), tag)
+		access, err := h.tagReadAccess(r)
+		if err != nil {
+			writeUnauthorized(w)
+			return
+		}
+		err = h.service.CheckResourceTagWithAccess(
+			projectID, resource.kind, pathParam(r, "resourceID"), tag, access)
 		if err != nil {
 			writeTagError(w, resource, "get", tag, err)
 			return

@@ -157,29 +157,14 @@ func (s *Service) writableTags(projectID string, kind TagResource, id string) (t
 	return resource, nil
 }
 
+// ResourceTags is the trusted reader path for internal callers and fixtures.
 func (s *Service) ResourceTags(projectID string, kind TagResource, id string) ([]string, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	resource, err := s.readableTags(projectID, kind, id)
-	if err != nil {
-		return nil, err
-	}
-	return slices.Clone(resource.tags), nil
+	return s.ResourceTagsWithAccess(projectID, kind, id, TagReadAccess{Reader: true})
 }
 
+// CheckResourceTag is the trusted reader path for internal callers and fixtures.
 func (s *Service) CheckResourceTag(projectID string, kind TagResource, id, tag string) error {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	resource, err := s.readableTags(projectID, kind, id)
-	if err != nil {
-		return err
-	}
-	if !slices.Contains(resource.tags, tag) {
-		return ErrTagNotFound
-	}
-	return nil
+	return s.CheckResourceTagWithAccess(projectID, kind, id, tag, TagReadAccess{Reader: true})
 }
 
 // ReplaceResourceTags is the trusted member path for internal callers and fixtures.
