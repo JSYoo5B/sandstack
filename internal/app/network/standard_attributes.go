@@ -14,6 +14,7 @@ func (s *Service) WithClock(now func() time.Time) *Service {
 	defer s.mu.Unlock()
 	s.now = now
 	s.restoreFixtures()
+	s.captureFixtureAttributes()
 	return s
 }
 

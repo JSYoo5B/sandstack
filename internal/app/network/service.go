@@ -44,6 +44,7 @@ type Service struct {
 	newID                        func() string
 	now                          func() time.Time
 	standardAttrIDs              int64
+	fixtureAttributes            fixtureStandardAttributes
 	networkQuotaLimits           map[string]int
 	subnetQuotaLimits            map[string]int
 	portQuotaLimits              map[string]int
@@ -92,6 +93,7 @@ func NewWithExternalNetwork(seed, external domain.Network, subnet domain.Subnet,
 		newID:          newID,
 	}
 	s.restoreFixtures()
+	s.captureFixtureAttributes()
 	return s
 }
 
@@ -370,6 +372,7 @@ func (s *Service) Reset() {
 	defer s.mu.Unlock()
 
 	s.restoreFixtures()
+	s.restoreFixtureAttributes()
 }
 
 func snapshot(network domain.Network) domain.Network {
