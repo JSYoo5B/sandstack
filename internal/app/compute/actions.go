@@ -16,6 +16,11 @@ type ActionRequest struct {
 	UserID         string
 	RequestID      string
 	ActorProjectID string
+	Admin          bool
+}
+
+func (r ActionRequest) flavorAccess() FlavorAccess {
+	return FlavorAccess{ProjectID: r.actorProject(), Admin: r.Admin}
 }
 
 func (r ActionRequest) actorProject() string {

@@ -57,11 +57,18 @@ Reads use `project_reader_or_admin` and changes use
 | `/servers/{id}/os-volume_attachments` | `os_compute_api:os-volumes-attachments:index`, `:show`, `:create`, `:delete` | [Nova volume attachment policies] |
 | `/os-keypairs` | `os_compute_api:os-keypairs:index`, `:create`, `:show`, `:delete`: `(rule:context_is_admin) or user_id:%(user_id)s` | [Nova key pair policies] |
 | `/os-server-groups` | `os_compute_api:os-server-groups:index`, `:show`, `:create`, `:delete` | [Nova server group policies] |
-| `/flavors/{id}/os-extra_specs` | `os_compute_api:os-flavor-extra-specs:index`, `:show` | [Nova extra spec policies] |
+| `GET /flavors/{id}/os-extra_specs` and `/os-extra_specs/{key}` | `os_compute_api:os-flavor-extra-specs:index`, `:show` | [Nova extra spec policies] |
+| `POST /flavors/{id}/os-extra_specs`; `PUT` and `DELETE /os-extra_specs/{key}` | `os_compute_api:os-flavor-extra-specs:create`, `:update`, `:delete`: `context_is_admin` | [Nova extra spec policies] |
+| `POST /flavors`; `PUT` and `DELETE /flavors/{id}` | `os_compute_api:os-flavor-manage:create`, `:update`, `:delete`: `context_is_admin` | [Nova flavor manage policies] |
+| `GET /flavors/{id}/os-flavor-access` | `os_compute_api:os-flavor-access`: `context_is_admin` | [Nova flavor access policies] |
+| Flavor actions `addTenantAccess`, `removeTenantAccess` | `os_compute_api:os-flavor-access:add_tenant_access`, `:remove_tenant_access`: `context_is_admin` | [Nova flavor access policies] |
 | `GET /limits` | `os_compute_api:limits`: `@`; with `tenant_id`, also `os_compute_api:limits:other_project`: `context_is_admin` | [Nova limits policies] |
 | `GET /os-availability-zone`, `/detail` | `os_compute_api:os-availability-zone:list`: `@`; `:detail`: `context_is_admin` | [Nova availability zone policies] |
 
-Flavor reads have no policy rule in Nova and accept any token, as before.
+Flavor show and list have no policy rule in Nova and accept any token.
+A token without `is_admin` sees only public flavors and private flavors
+granted to its project. See [Private flavor
+visibility](compute-flavors.md#private-flavor-visibility).
 
 ## Order and targets
 
@@ -81,6 +88,13 @@ checks the rule:
   the body schema and before it checks block devices, `imageRef`, and
   networks. See [Nova server create].
 - Key pair rules use the token's user as the target.
+- Flavor create, update, delete, access changes, and extra spec writes
+  use an empty target, and the flavor access list uses the token's
+  project. Create, the access actions, and extra spec create and update
+  check their rule after the body schema. Delete, the access list, and
+  extra spec delete check it first. Update below microversion 2.55
+  returns `404` before any check. See the [Nova flavor manage
+  controller] and [Nova flavor access controller].
 - `GET /limits` with `tenant_id` checks `other_project` with the token's
   project and user as the target and then reads the named project's
   limits. See [Nova limits handler].
@@ -136,6 +150,9 @@ lock. See [Nova lock handler] and [Nova lock API].
   returns the `os_compute_api:os-availability-zone:detail` refusal to
   every token, including administrators. See [Availability
   zones](compute-availability-zones.md#list-zones-with-hosts).
+- Flavor create, description update, delete, access lists and changes,
+  and extra spec writes by an administrator. See [Flavor
+  management](compute-flavors.md).
 
 ## Omissions
 
@@ -157,10 +174,11 @@ lock. See [Nova lock handler] and [Nova lock API].
 
 Run `go test ./...`. Unit tests in `internal/app/compute` evaluate the
 rules for reader, member, manager, admin, domain-, and system-scoped
-credentials. Raw HTTP tests in `internal/api/server` check reader-only
+credentials, including the admin-only flavor rules. Raw HTTP tests in `internal/api/server` check reader-only
 refusals with the exact body, the lookup order, admin access to another
 project's server, the `unlock_override` rule, and the admin-only limits
-and `shelveOffload` paths.
+and `shelveOffload` paths, and member refusals for each flavor management
+rule.
 
 [Nova base rules]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/base.py#L84-L144
 [Nova context admin]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/context.py#L171-L172
@@ -184,6 +202,10 @@ and `shelveOffload` paths.
 [Nova key pair policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/keypairs.py
 [Nova server group policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/server_groups.py
 [Nova extra spec policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/flavor_extra_specs.py
+[Nova flavor manage policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/flavor_manage.py
+[Nova flavor access policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/flavor_access.py
+[Nova flavor manage controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/flavors.py#L40-L139
+[Nova flavor access controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/flavor_access.py#L41-L127
 [Nova limits policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/limits.py
 [Nova availability zone policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/availability_zone.py
 [Nova instance lookup]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L463-L471

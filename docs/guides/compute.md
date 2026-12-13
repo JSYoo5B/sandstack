@@ -39,9 +39,9 @@ server groups to the project. Each project reads its own
 [limits and usage](compute-limits.md).
 
 Nova shows a non-admin token the flavors that are public or granted to its
-project, and lists only public, enabled flavors. Both fixture flavors are
-public, so every project sees them. See the [Nova flavor access filter]
-and [Nova flavor list filter].
+project, and lists the enabled ones. Both fixture flavors are public, so
+every project sees them. An administrator can add private flavors and
+grant them to projects. See [Flavor management](compute-flavors.md).
 
 Nova reads an instance with a project filter for a non-admin token, so
 another project's server raises `InstanceNotFound` and returns `404`.
@@ -90,7 +90,9 @@ does. `minRam=513` returns only `m1.small`. When every flavor falls below
 a minimum, the response is `200` with an empty `flavors` array. See the
 [Nova flavor list sort].
 
-SandStack accepts one `minRam` and one `minDisk` integer query value.
+SandStack accepts one `minRam` and one `minDisk` integer query value and
+one `is_public` value, which only an administrator's list applies. See
+[Private flavor visibility](compute-flavors.md#private-flavor-visibility).
 Other query keys, repeated keys, and malformed values return `400`.
 The list returns both fixture flavors in one page. See the
 [Nova detailed flavor list] and [Gophercloud flavor list options].
@@ -132,7 +134,8 @@ or creating a server. A project-prefixed URL with an unscoped token returns
 
 This discovery flow follows Nova
 `1163791aba29c321054c0e08f053d2e0fb6d763b`, verified as the latest upstream
-commit when added, at the implemented microversion `2.1`. See the
+commit when added, at microversion `2.1`. From 2.55 each row also has
+`description`; see [Microversions](compute-flavors.md#microversions). See the
 [Nova basic flavor view], [Nova flavor read controller], and
 [Nova user authentication]. The detail read's project requirement follows
 [Nova flavor database context] and [Nova project context requirement]; the
@@ -143,9 +146,8 @@ URL check follows [Nova URL project check].
 Use `flavors.ListExtraSpecs(ctx, compute, flavorID).Extract()` with
 Gophercloud v2.15.0 to inspect flavor capabilities before creating a server.
 `GET /flavors/{flavor_id}/os-extra_specs` returns `200` with
-`{"extra_specs":{}}`. Both fixture flavors have no extra specs. The
-sandbox exposes these fixture reads without extra-spec configuration or
-administrative mutation operations.
+`{"extra_specs":{}}`. Both fixture flavors start with no extra specs. An
+administrator can [write extra specs](compute-flavors.md#write-extra-specs).
 
 `flavors.GetExtraSpec` sends
 `GET /flavors/{flavor_id}/os-extra_specs/{key}`. A key read on either
@@ -156,8 +158,8 @@ literal `+`.
 
 These reads require a project-scoped token. A live unscoped token receives
 `403` before flavor or key lookup. Both project-prefixed and projectless
-Compute URLs are supported. At the implemented microversion `2.1`, extra
-query parameters are ignored. See [Nova extra-spec reads],
+Compute URLs are supported. Through microversion 2.55, extra query
+parameters are ignored. See [Nova extra-spec reads],
 [Nova extra-spec policy], and [Nova extra-spec query schema].
 
 This discovery flow follows Nova
@@ -444,6 +446,10 @@ See [Shelve servers in the Compute sandbox](compute-shelve.md).
 
 See [Rescue servers in the Compute sandbox](compute-rescue.md).
 
+## Manage flavors
+
+See [Flavor management in the Compute sandbox](compute-flavors.md).
+
 ## Manage key pairs
 
 See [Key pairs in the Compute sandbox](compute-keypairs.md).
@@ -565,8 +571,6 @@ The raw HTTP checks follow the [Compute list reference] and
 [Nova flavor response]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/api/openstack/compute/views/flavors.py#L43-L75
 [Nova flavor samples]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/doc/api_samples/flavors/flavors-detail-resp.json#L1-L46
 [Nova flavor list sort]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/api/openstack/compute/flavors.py#L215-L216
-[Nova flavor access filter]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/objects/flavor.py#L277-L289
-[Nova flavor list filter]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/api/openstack/compute/flavors.py#L212-L226
 [Nova instance lookup]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/api/openstack/common.py#L463-L471
 [Nova instance query]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/db/main/api.py#L1405-L1442
 [Nova available networks]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/network/neutron.py#L424-L461

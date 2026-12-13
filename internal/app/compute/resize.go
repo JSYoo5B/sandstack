@@ -58,7 +58,7 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 		return resizeError("Requested image %s has automatic disk resize disabled.",
 			imageMeta.Properties[baseImageRefProperty])
 	}
-	flavor, err := s.compute.GetFlavor(flavorID)
+	flavor, err := s.compute.FindFlavor(request.flavorAccess(), flavorID)
 	if err != nil {
 		return resizeError("Flavor %s could not be found.", flavorID)
 	}

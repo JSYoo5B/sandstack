@@ -30,6 +30,7 @@ type Service struct {
 	holdImages  bool
 	now         func() time.Time
 	attachments attachmentLookup
+	flavors     flavorCatalog
 }
 
 type serverRecord struct {
@@ -64,6 +65,7 @@ func New(
 		attachments: attachments,
 	}
 	s.restoreSeed()
+	s.flavors.restore()
 	return s
 }
 
@@ -139,13 +141,15 @@ func (s *Service) Get(projectID, serverID string) (ServerDetail, error) {
 	return s.liveDetail(record), nil
 }
 
-// Reset restores the startup fixture, history, and console log, removes
-// created servers, and clears detail read faults and held builds.
+// Reset restores the startup fixture, history, console log, and flavors,
+// removes created servers and flavors, and clears detail read faults and held
+// builds.
 func (s *Service) Reset() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	s.restoreSeed()
+	s.flavors.restore()
 }
 
 // SetUnavailableDetail arms or cancels one failure for the next matching Get.

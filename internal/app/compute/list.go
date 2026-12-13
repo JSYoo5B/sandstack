@@ -87,11 +87,8 @@ func (s *Service) listPageRecords(projectID string, options PageOptions) ([]*ser
 		return nil, "", nil
 	}
 	if options.Filter.Flavor != nil {
-		if _, err := s.GetFlavor(*options.Filter.Flavor); err != nil {
-			if errors.Is(err, ErrFlavorNotFound) {
-				return nil, "", nil
-			}
-			return nil, "", err
+		if !s.flavorExists(*options.Filter.Flavor) {
+			return nil, "", nil
 		}
 	}
 	var anchor *serverRecord

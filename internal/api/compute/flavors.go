@@ -25,10 +25,24 @@ type flavorBody struct {
 	Links      []resourceLink `json:"links"`
 }
 
+type flavorBodyV255 struct {
+	flavorBody
+	Description *string `json:"description"`
+}
+
 type flavorSummary struct {
 	ID    string         `json:"id"`
 	Name  string         `json:"name"`
 	Links []resourceLink `json:"links"`
+}
+
+type flavorSummaryV255 struct {
+	flavorSummary
+	Description *string `json:"description"`
+}
+
+func (s requestScope) flavorAccess() appcompute.FlavorAccess {
+	return appcompute.FlavorAccess{ProjectID: s.projectID, Admin: s.admin}
 }
 
 func (h handler) showFlavor(w http.ResponseWriter, r *http.Request, scope requestScope) {
@@ -36,80 +50,134 @@ func (h handler) showFlavor(w http.ResponseWriter, r *http.Request, scope reques
 		writeFault(w, http.StatusForbidden, "forbidden", "A project-scoped token is required.")
 		return
 	}
-	flavor, err := h.service.GetFlavor(pathParam(r, "flavorID"))
-	if errors.Is(err, appcompute.ErrFlavorNotFound) {
-		writeFault(w, http.StatusNotFound, "itemNotFound", "Flavor "+pathParam(r, "flavorID")+" could not be found.")
-		return
-	}
+	flavor, err := h.service.FindFlavor(scope.flavorAccess(), pathParam(r, "flavorID"))
 	if err != nil {
-		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to read the flavor.")
+		writeFlavorError(w, err)
 		return
 	}
+	h.writeFlavor(w, r, scope, flavor)
+}
+
+func (h handler) writeFlavor(w http.ResponseWriter, r *http.Request, scope requestScope, flavor domaincompute.Flavor) {
 	writeJSON(w, http.StatusOK, struct {
-		Flavor flavorBody `json:"flavor"`
-	}{Flavor: h.describeFlavor(r, flavor, scope.pathProject)})
+		Flavor any `json:"flavor"`
+	}{Flavor: h.describeFlavor(r, flavor, scope)})
+}
+
+func writeFlavorError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, appcompute.ErrFlavorNotFound):
+		writeFault(w, http.StatusNotFound, "itemNotFound", err.Error())
+	case errors.Is(err, appcompute.ErrFlavorConflict):
+		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
+	default:
+		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to process the flavor request.")
+	}
 }
 
 func (h handler) listFlavorsDetailed(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	results, ok := h.filteredFlavors(w, r)
+	results, ok := h.filteredFlavors(w, r, scope)
 	if !ok {
 		return
 	}
-	flavors := make([]flavorBody, len(results))
+	flavors := make([]any, len(results))
 	for index, flavor := range results {
-		flavors[index] = h.describeFlavor(r, flavor, scope.pathProject)
+		flavors[index] = h.describeFlavor(r, flavor, scope)
 	}
 	writeJSON(w, http.StatusOK, struct {
-		Flavors []flavorBody `json:"flavors"`
+		Flavors []any `json:"flavors"`
 	}{Flavors: flavors})
 }
 
 func (h handler) listFlavorsBasic(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	results, ok := h.filteredFlavors(w, r)
+	results, ok := h.filteredFlavors(w, r, scope)
 	if !ok {
 		return
 	}
-	flavors := make([]flavorSummary, len(results))
+	flavors := make([]any, len(results))
 	for index, flavor := range results {
-		flavors[index] = flavorSummary{
+		summary := flavorSummary{
 			ID: flavor.ID, Name: flavor.Name,
 			Links: h.flavorLinks(r, flavor.ID, scope.pathProject),
 		}
+		flavors[index] = summary
+		if scope.version.atLeast(55) {
+			flavors[index] = flavorSummaryV255{flavorSummary: summary, Description: flavor.Description}
+		}
 	}
 	writeJSON(w, http.StatusOK, struct {
-		Flavors []flavorSummary `json:"flavors"`
+		Flavors []any `json:"flavors"`
 	}{Flavors: flavors})
 }
 
-func (h handler) filteredFlavors(w http.ResponseWriter, r *http.Request) ([]domaincompute.Flavor, bool) {
+func (h handler) filteredFlavors(
+	w http.ResponseWriter, r *http.Request, scope requestScope,
+) ([]domaincompute.Flavor, bool) {
 	query, err := url.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", "The flavor list query is malformed.")
 		return nil, false
 	}
 
-	var minRAM, minDisk int
+	public := true
+	filter := appcompute.FlavorFilter{Public: &public, EnabledOnly: !scope.admin}
 	for parameter, values := range query {
-		if len(values) != 1 || (parameter != "minRam" && parameter != "minDisk") {
-			writeFault(w, http.StatusBadRequest, "badRequest", "Only one minRam and one minDisk query parameter are supported.")
+		if len(values) != 1 || (parameter != "minRam" && parameter != "minDisk" && parameter != "is_public") {
+			writeFault(w, http.StatusBadRequest, "badRequest",
+				"Only one minRam, one minDisk, and one is_public query parameter are supported.")
 			return nil, false
+		}
+	}
+	if values, ok := query["is_public"]; ok && scope.admin && !parseFlavorPublicFilter(w, values[0], &filter) {
+		return nil, false
+	}
+	for _, minimum := range []struct {
+		parameter string
+		target    *int
+	}{{"minRam", &filter.MinRAM}, {"minDisk", &filter.MinDisk}} {
+		values, ok := query[minimum.parameter]
+		if !ok {
+			continue
 		}
 		value, err := strconv.Atoi(values[0])
 		if err != nil {
 			writeFault(w, http.StatusBadRequest, "badRequest", "Flavor minimums must be integers.")
 			return nil, false
 		}
-		if parameter == "minRam" {
-			minRAM = value
-		} else {
-			minDisk = value
-		}
+		*minimum.target = value
 	}
 
-	return h.service.ListFlavors(minRAM, minDisk), true
+	return h.service.ListFlavors(scope.flavorAccess(), filter), true
 }
 
-func (h handler) describeFlavor(r *http.Request, flavor domaincompute.Flavor, pathProject string) flavorBody {
+func parseFlavorPublicFilter(w http.ResponseWriter, value string, filter *appcompute.FlavorFilter) bool {
+	if strings.ToLower(value) == "none" {
+		filter.Public = nil
+		return true
+	}
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "1", "t", "true", "on", "y", "yes":
+		public := true
+		filter.Public = &public
+	case "0", "f", "false", "off", "n", "no":
+		public := false
+		filter.Public = &public
+	default:
+		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid is_public filter ["+value+"]")
+		return false
+	}
+	return true
+}
+
+func (h handler) describeFlavor(r *http.Request, flavor domaincompute.Flavor, scope requestScope) any {
+	body := h.describeFlavorV21(r, flavor, scope.pathProject)
+	if scope.version.atLeast(55) {
+		return flavorBodyV255{flavorBody: body, Description: flavor.Description}
+	}
+	return body
+}
+
+func (h handler) describeFlavorV21(r *http.Request, flavor domaincompute.Flavor, pathProject string) flavorBody {
 	var swap any = flavor.SwapMiB
 	if flavor.SwapMiB == 0 {
 		swap = ""
@@ -144,9 +212,5 @@ func (h handler) flavorLinks(r *http.Request, flavorID, pathProject string) []re
 type pythonFloat float64
 
 func (f pythonFloat) MarshalJSON() ([]byte, error) {
-	text := strconv.FormatFloat(float64(f), 'f', -1, 64)
-	if !strings.Contains(text, ".") {
-		text += ".0"
-	}
-	return []byte(text), nil
+	return []byte(pythonFloatRepr(float64(f))), nil
 }

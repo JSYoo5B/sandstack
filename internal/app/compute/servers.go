@@ -157,7 +157,7 @@ type plannedPort struct {
 // server in ERROR with a fault.
 func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServer, error) {
 	projectID := request.ProjectID
-	flavor, err := s.compute.GetFlavor(spec.FlavorID)
+	flavor, err := s.compute.FindFlavor(request.flavorAccess(), spec.FlavorID)
 	if err != nil {
 		return CreatedServer{}, createError(ErrFlavorNotFound, "Flavor %s could not be found.", spec.FlavorID)
 	}

@@ -153,7 +153,7 @@ func New(config Config) (http.Handler, error) {
 		ProjectID: serverFixture.ProjectID,
 		UserID:    serverFixture.UserID,
 		StartTime: created,
-	})
+	}).WithFlavorIDs(randomUUID)
 	keyPairs := appcompute.NewKeyPairs(now, rand.Reader)
 	journal := sandbox.NewRequestJournal(128)
 	state := sandbox.NewState(
@@ -182,7 +182,7 @@ func New(config Config) (http.Handler, error) {
 	}
 	apicompute.Register(
 		services, computeService, servers, appcompute.NewAttachments(computeService, volumeService), keyPairs,
-		appcompute.NewServerGroups(computeService, randomUUID), computePolicy,
+		appcompute.NewServerGroups(computeService, randomUUID), computePolicy, identityService.HasProject,
 		identityService.ProjectForToken, identityService.UserForToken, identityService.TokenContext,
 		endpointURL, openstackRequestID,
 	)

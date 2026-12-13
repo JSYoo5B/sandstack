@@ -3,6 +3,7 @@ package compute
 type Flavor struct {
 	ID           string
 	Name         string
+	Description  *string
 	RAMMiB       int
 	DiskGiB      int
 	VCPUs        int

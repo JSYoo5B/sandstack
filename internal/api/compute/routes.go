@@ -21,6 +21,7 @@ type handler struct {
 	keyPairs        *appcompute.KeyPairs
 	serverGroups    *appcompute.ServerGroups
 	policy          *appcompute.Policy
+	projectExists   func(string) bool
 	projectForToken func(string) (string, error)
 	userForToken    func(string) (string, error)
 	tokenContext    func(string) (appidentity.TokenContext, error)
@@ -34,6 +35,8 @@ type requestScope struct {
 	pathProject    string
 	actorProjectID string
 	credentials    appcompute.Credentials
+	admin          bool
+	version        microversion
 }
 
 // Register installs the supported Compute operations on the root router.
@@ -45,6 +48,7 @@ func Register(
 	keyPairs *appcompute.KeyPairs,
 	serverGroups *appcompute.ServerGroups,
 	policy *appcompute.Policy,
+	projectExists func(string) bool,
 	projectForToken func(string) (string, error),
 	userForToken func(string) (string, error),
 	tokenContext func(string) (appidentity.TokenContext, error),
@@ -54,7 +58,7 @@ func Register(
 	router = router.With(assignRequestIDs(newRequestID))
 	h := handler{
 		service: service, servers: servers, attachments: attachments, keyPairs: keyPairs,
-		serverGroups: serverGroups, policy: policy, projectForToken: projectForToken, userForToken: userForToken,
+		serverGroups: serverGroups, policy: policy, projectExists: projectExists, projectForToken: projectForToken, userForToken: userForToken,
 		tokenContext: tokenContext, endpointURL: endpointURL,
 	}
 	show := h.withProject(h.showServer)
@@ -66,8 +70,16 @@ func Register(
 	showFlavor := h.withFlavorIdentity(h.showFlavor)
 	listFlavors := h.withFlavorIdentity(h.listFlavorsDetailed)
 	listFlavorsBasic := h.withFlavorIdentity(h.listFlavorsBasic)
-	listFlavorExtraSpecs := h.withProject(h.listFlavorExtraSpecs)
-	showFlavorExtraSpec := h.withProject(h.showFlavorExtraSpec)
+	createFlavor := h.withFlavorProject(h.createFlavor)
+	updateFlavor := h.withFlavorProject(h.updateFlavor)
+	deleteFlavor := h.withFlavorProject(h.deleteFlavor)
+	flavorAction := h.withFlavorProject(h.flavorAction)
+	listFlavorAccess := h.withFlavorProject(h.listFlavorAccess)
+	listFlavorExtraSpecs := h.withFlavorProject(h.listFlavorExtraSpecs)
+	showFlavorExtraSpec := h.withFlavorProject(h.showFlavorExtraSpec)
+	createFlavorExtraSpecs := h.withFlavorProject(h.createFlavorExtraSpecs)
+	updateFlavorExtraSpec := h.withFlavorProject(h.updateFlavorExtraSpec)
+	deleteFlavorExtraSpec := h.withFlavorProject(h.deleteFlavorExtraSpec)
 	power := h.withProject(h.changeServerPower)
 	showMetadata := h.withProject(h.showServerMetadata)
 	replaceMetadata := h.withProject(
@@ -126,11 +138,20 @@ func Register(
 		router.Get(prefix+"/servers", listBasic)
 		router.Post(prefix+"/servers", create)
 		router.Get(prefix+"/servers/detail", list)
-		router.Get(prefix+"/flavors/{flavorID}", showFlavor)
+		flavor := prefix + "/flavors/{flavorID}"
+		router.Get(flavor, showFlavor)
+		router.Put(flavor, updateFlavor)
+		router.Delete(flavor, deleteFlavor)
+		router.Post(flavor+"/action", flavorAction)
+		router.Get(flavor+"/os-flavor-access", listFlavorAccess)
 		router.Get(prefix+"/flavors/detail", listFlavors)
 		router.Get(prefix+"/flavors", listFlavorsBasic)
-		router.Get(prefix+"/flavors/{flavorID}/os-extra_specs", listFlavorExtraSpecs)
-		router.Get(prefix+"/flavors/{flavorID}/os-extra_specs/{extraSpecKey}", showFlavorExtraSpec)
+		router.Post(prefix+"/flavors", createFlavor)
+		router.Get(flavor+"/os-extra_specs", listFlavorExtraSpecs)
+		router.Post(flavor+"/os-extra_specs", createFlavorExtraSpecs)
+		router.Get(flavor+"/os-extra_specs/{extraSpecKey}", showFlavorExtraSpec)
+		router.Put(flavor+"/os-extra_specs/{extraSpecKey}", updateFlavorExtraSpec)
+		router.Delete(flavor+"/os-extra_specs/{extraSpecKey}", deleteFlavorExtraSpec)
 		router.Get(prefix+"/limits", showLimits)
 		router.Get(prefix+"/os-availability-zone", listZones)
 		router.Get(prefix+"/os-availability-zone/detail", listZonesDetailed)
@@ -153,16 +174,21 @@ func Register(
 }
 
 func (h handler) withProject(next func(http.ResponseWriter, *http.Request, requestScope)) http.HandlerFunc {
-	return h.withScope(next, true)
+	return h.withScope(next, true, baselineMicroversion)
+}
+
+func (h handler) withFlavorProject(next func(http.ResponseWriter, *http.Request, requestScope)) http.HandlerFunc {
+	return h.withScope(next, true, flavorMaxMicroversion)
 }
 
 func (h handler) withFlavorIdentity(next func(http.ResponseWriter, *http.Request, requestScope)) http.HandlerFunc {
-	return h.withScope(next, false)
+	return h.withScope(next, false, flavorMaxMicroversion)
 }
 
 func (h handler) withScope(
 	next func(http.ResponseWriter, *http.Request, requestScope),
 	requireProject bool,
+	maximum microversion,
 ) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		tokens := r.Header.Values("X-Auth-Token")
@@ -182,7 +208,8 @@ func (h handler) withScope(
 			writeFault(w, http.StatusUnauthorized, "unauthorized", "A valid authentication token is required.")
 			return
 		}
-		if !acceptVersion(w, r) {
+		version, accepted := acceptVersion(w, r, maximum)
+		if !accepted {
 			return
 		}
 
@@ -192,9 +219,10 @@ func (h handler) withScope(
 				"The URL project does not match the token's project.")
 			return
 		}
+		credentials := policyCredentials(context)
 		next(w, r, requestScope{
 			projectID: projectID, userID: userID, requestID: requestID(r), pathProject: pathProject,
-			credentials: policyCredentials(context),
+			credentials: credentials, admin: h.policy.IsAdmin(credentials), version: version,
 		})
 	}
 }

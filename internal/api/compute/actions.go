@@ -42,6 +42,7 @@ func requestID(r *http.Request) string {
 func (s requestScope) actionRequest() appcompute.ActionRequest {
 	return appcompute.ActionRequest{
 		ProjectID: s.projectID, UserID: s.userID, RequestID: s.requestID, ActorProjectID: s.actorProjectID,
+		Admin: s.admin,
 	}
 }
 

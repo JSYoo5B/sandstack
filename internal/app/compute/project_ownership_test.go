@@ -39,7 +39,7 @@ func (s *ServersSuite) TestPublicFlavorsServeEveryProject() {
 
 	s.Require().NoError(err)
 	s.Equal("m1.small", flavor.Name)
-	s.Len(s.compute.ListFlavors(0, 0), 2)
+	s.Len(s.compute.ListFlavors(app.FlavorAccess{ProjectID: otherProject}, app.FlavorFilter{}), 2)
 }
 
 // https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/network/neutron.py#L424-L461
