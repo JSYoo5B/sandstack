@@ -119,7 +119,7 @@ func (h handler) createSnapshot(w http.ResponseWriter, r *http.Request, projectI
 		writeVolumeNotFound(w, params.volumeID)
 	case errors.Is(err, app.ErrVolumeStateConflict):
 		writeFault(w, http.StatusBadRequest, "badRequest", snapshotSourceStateMessage(err))
-	case writeQuotaExceeded(w, err):
+	case writeQuotaFault(w, err):
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to create the snapshot.")
 	default:

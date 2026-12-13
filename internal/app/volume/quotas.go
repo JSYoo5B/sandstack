@@ -203,7 +203,12 @@ func (s *Service) quotaUsageLocked(projectID string) map[string]int {
 	return usage
 }
 
-// QuotaExceededError is Cinder's quota fault for a create beyond a limit.
+const (
+	VolumeSizeQuotaKind  = "VolumeSizeExceedsAvailableQuota"
+	VolumeLimitQuotaKind = "VolumeLimitExceeded"
+)
+
+// QuotaExceededError is Cinder's quota fault for a request beyond a limit.
 type QuotaExceededError struct {
 	Kind    string
 	Message string
@@ -214,49 +219,76 @@ func (e QuotaExceededError) Error() string { return e.Kind + ": " + e.Message }
 // checkCreateQuotaLocked reserves nothing; it reports the first resource,
 // in sorted order, whose limit the deltas would exceed.
 func (s *Service) checkCreateQuotaLocked(projectID, resource string, size int, deltas map[string]int) error {
+	return s.checkReservationLocked(projectID, resource, size, deltas, nil)
+}
+
+// checkReservationLocked counts pending deltas as usage, as Cinder counts
+// reservations made earlier in the same request.
+func (s *Service) checkReservationLocked(
+	projectID, resource string, size int, deltas, pending map[string]int,
+) error {
 	usage := s.quotaUsageLocked(projectID)
+	for name, delta := range pending {
+		usage[name] += delta
+	}
 	var overs []string
 	for name, delta := range deltas {
 		limit := s.quotaLimitLocked(projectID, name)
-		if limit >= 0 && limit < delta+usage[name] {
+		if limit >= 0 && delta >= 0 && limit < delta+usage[name] {
 			overs = append(overs, name)
 		}
 	}
-	if len(overs) == 0 {
-		return nil
-	}
 	slices.Sort(overs)
-	over := overs[0]
-	limit := s.quotaLimitLocked(projectID, over)
+	var unexpected []string
+	for _, over := range overs {
+		limit := s.quotaLimitLocked(projectID, over)
+		if strings.Contains(over, "gigabytes") {
+			return sizeQuotaError(resource, over, size, limit, usage[over])
+		}
+		if strings.Contains(over, resource) {
+			switch resource {
+			case "volumes":
+				return QuotaExceededError{Kind: VolumeLimitQuotaKind, Message: "Maximum number of volumes allowed (" +
+					strconv.Itoa(limit) + ") exceeded for quota '" + over + "'."}
+			case "snapshots":
+				return QuotaExceededError{Kind: "SnapshotLimitExceeded",
+					Message: "Maximum number of snapshots allowed (" + strconv.Itoa(limit) + ") exceeded"}
+			case "backups":
+				return QuotaExceededError{Kind: "BackupLimitExceeded",
+					Message: "Maximum number of backups allowed (" + strconv.Itoa(limit) + ") exceeded"}
+			}
+		}
+		unexpected = append(unexpected, over)
+	}
+	if len(unexpected) > 0 {
+		return QuotaExceededError{Kind: "UnexpectedOverQuota",
+			Message: "Unexpected over quota on " + strings.Join(unexpected, ", ") + "."}
+	}
+	return nil
+}
+
+func sizeQuotaError(resource, name string, size, limit, consumed int) QuotaExceededError {
 	sizeMessage := "Requested " + strconv.Itoa(size) + "G, quota is " + strconv.Itoa(limit) + "G and " +
-		strconv.Itoa(usage[over]) + "G has been consumed."
-	switch {
-	case strings.Contains(over, "gigabytes") && resource == "backups":
+		strconv.Itoa(consumed) + "G has been consumed."
+	if resource == "backups" {
 		return QuotaExceededError{Kind: "VolumeBackupSizeExceedsAvailableQuota",
 			Message: "Requested backup exceeds allowed Backup gigabytes quota. " + sizeMessage}
-	case strings.Contains(over, "gigabytes"):
-		return QuotaExceededError{Kind: "VolumeSizeExceedsAvailableQuota",
-			Message: "Requested volume or snapshot exceeds allowed " + over + " quota. " + sizeMessage}
-	case resource == "volumes" && strings.Contains(over, resource):
-		return QuotaExceededError{Kind: "VolumeLimitExceeded",
-			Message: "Maximum number of volumes allowed (" + strconv.Itoa(limit) + ") exceeded for quota '" + over + "'."}
-	case resource == "snapshots" && strings.Contains(over, resource):
-		return QuotaExceededError{Kind: "SnapshotLimitExceeded",
-			Message: "Maximum number of snapshots allowed (" + strconv.Itoa(limit) + ") exceeded"}
-	case resource == "backups" && strings.Contains(over, resource):
-		return QuotaExceededError{Kind: "BackupLimitExceeded",
-			Message: "Maximum number of backups allowed (" + strconv.Itoa(limit) + ") exceeded"}
 	}
-	return QuotaExceededError{Kind: "UnexpectedOverQuota", Message: "Unexpected over quota on " + over + "."}
+	return QuotaExceededError{Kind: VolumeSizeQuotaKind,
+		Message: "Requested volume or snapshot exceeds allowed " + name + " quota. " + sizeMessage}
+}
+
+func perVolumeSizeError(size, limit int) QuotaExceededError {
+	return QuotaExceededError{Kind: "VolumeSizeExceedsLimit",
+		Message: "Requested volume size " + strconv.Itoa(size) + "G is larger than maximum allowed limit " +
+			strconv.Itoa(limit) + "G."}
 }
 
 // checkVolumeQuotaLocked applies the per-volume size limit and then the
 // volume, gigabyte, and per-type reservations of a new volume.
 func (s *Service) checkVolumeQuotaLocked(projectID, typeID string, size int) error {
 	if limit := s.quotaLimitLocked(projectID, perVolumeGigabytesQuota); limit >= 0 && size > limit {
-		return QuotaExceededError{Kind: "VolumeSizeExceedsLimit",
-			Message: "Requested volume size " + strconv.Itoa(size) + "G is larger than maximum allowed limit " +
-				strconv.Itoa(limit) + "G."}
+		return perVolumeSizeError(size, limit)
 	}
 	typeName := s.VolumeTypeName(typeID)
 	return s.checkCreateQuotaLocked(projectID, "volumes", size, map[string]int{
@@ -275,4 +307,66 @@ func (s *Service) checkBackupQuotaLocked(projectID string, size int) error {
 	return s.checkCreateQuotaLocked(projectID, "backups", size, map[string]int{
 		"backups": 1, "backup_gigabytes": size,
 	})
+}
+
+// checkExtendQuotaLocked applies the requester's per-volume limit to the new
+// size and reserves the increase in the owner's global and per-type
+// gigabytes, reporting the global gigabytes usage and limit.
+func (s *Service) checkExtendQuotaLocked(requesterProjectID string, volume domain.Volume, newSize int) error {
+	if limit := s.quotaLimitLocked(requesterProjectID, perVolumeGigabytesQuota); limit >= 0 && newSize > limit {
+		return perVolumeSizeError(newSize, limit)
+	}
+	increase := newSize - volume.Size
+	typeName := s.VolumeTypeName(volume.TypeID)
+	err := s.checkReservationLocked(volume.ProjectID, "volumes", increase, map[string]int{
+		"gigabytes": increase, "gigabytes_" + typeName: increase,
+	}, nil)
+	if err == nil {
+		return nil
+	}
+	usage := s.quotaUsageLocked(volume.ProjectID)
+	return sizeQuotaError("volumes", "gigabytes", increase,
+		s.quotaLimitLocked(volume.ProjectID, "gigabytes"), usage["gigabytes"])
+}
+
+// checkRetypeQuotaLocked reserves the per-type usage of the volume and its
+// snapshots under the new type.
+func (s *Service) checkRetypeQuotaLocked(volume domain.Volume, typeName string) error {
+	gigabytes, snapshots := volume.Size, 0
+	for _, snapshot := range s.snapshots {
+		if snapshot.VolumeID == volume.ID {
+			snapshots++
+			gigabytes += snapshot.Size
+		}
+	}
+	deltas := map[string]int{"volumes_" + typeName: 1, "gigabytes_" + typeName: gigabytes}
+	if snapshots > 0 {
+		deltas["snapshots_"+typeName] = snapshots
+	}
+	return s.checkReservationLocked(volume.ProjectID, "volumes", volume.Size, deltas, nil)
+}
+
+// checkTransferQuotaLocked reserves the volume and then its snapshots in
+// the accepting project.
+func (s *Service) checkTransferQuotaLocked(projectID string, volume domain.Volume) error {
+	if limit := s.quotaLimitLocked(projectID, perVolumeGigabytesQuota); limit >= 0 && volume.Size > limit {
+		return perVolumeSizeError(volume.Size, limit)
+	}
+	typeName := s.VolumeTypeName(volume.TypeID)
+	volumeDeltas := map[string]int{
+		"volumes": 1, "gigabytes": volume.Size, "volumes_" + typeName: 1, "gigabytes_" + typeName: volume.Size,
+	}
+	if err := s.checkReservationLocked(projectID, "volumes", volume.Size, volumeDeltas, nil); err != nil {
+		return err
+	}
+	count, size := 0, 0
+	for _, snapshot := range s.snapshots {
+		if snapshot.VolumeID == volume.ID {
+			count++
+			size += snapshot.Size
+		}
+	}
+	return s.checkReservationLocked(projectID, "snapshots", size, map[string]int{
+		"snapshots": count, "gigabytes": size, "snapshots_" + typeName: count, "gigabytes_" + typeName: size,
+	}, volumeDeltas)
 }

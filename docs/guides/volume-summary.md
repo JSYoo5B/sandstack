@@ -51,12 +51,20 @@ values of each key in ascending order.
 
 ## Query parameters
 
-The summary ignores every query parameter. Cinder copies the query into
-filters, drops the options a non-admin token may not use, honors
-`all_tenants` only for an admin token, and does not pass the remaining
-filters to the query. SandStack serves only project tokens, so a filter,
-sort key, pagination parameter, or `all_tenants` returns the same summary.
-See the [Cinder filter stripping] and the [Cinder summary API].
+The summary ignores every query parameter except `all_tenants` for an
+admin token. Cinder copies the query into filters, drops the options a
+non-admin token may not use, honors `all_tenants` only when
+`context_is_admin` passes, and does not pass the remaining filters to the
+query. A project member's filters, sort keys, pagination parameters, and
+`all_tenants`, valid or not, return the same summary of its project.
+
+With an admin token, a true `all_tenants` summarizes the volumes of every
+project, and a false or missing one summarizes the token's project.
+`1`, `t`, `true`, `on`, `y`, `yes`, `0`, `f`, `false`, `off`, `n`, and
+`no` are accepted in any letter case, and a repeated parameter uses its
+last value. Any other value returns `400` `badRequest` with `Value
+'<value>' for 'all_tenants' is not a boolean.` See the [Cinder filter
+stripping], the [Cinder summary API], and the [Cinder boolean parameter].
 
 ## Errors
 
@@ -75,7 +83,8 @@ the ID `summary`, which returns `404`.
 ## Verification
 
 These rules follow Cinder `e44a02bac805e89eacaf0cf0c0837396c1d94f75`,
-verified as the latest upstream commit when added. The application tests
+and the `all_tenants` rules follow Cinder
+`a04d1ae208d2fb1273064cce13d83e2756fc598f`. The application tests
 count volumes in every status, sizes, distinct metadata, deletion, and
 another project's volumes, and an empty project. A Gophercloud v2.15.0
 test reads the summary at 3.11, 3.12, 3.36, and `latest`. HTTP tests check
@@ -83,6 +92,9 @@ the exact bodies and version headers at 3.0, 3.11, 3.12, 3.35, 3.36, and
 `latest`, that query parameters do not change the body, that a second
 project sees only its own volumes, that a deleted volume leaves the
 summary, and that `PUT` and `DELETE` on the path still address a volume.
+HTTP tests also compare an admin token's summary with and without
+`all_tenants`, the invalid value fault, and a member's ignored
+`all_tenants`.
 
 [Cinder summary controller]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volumes.py#L223-L245
 [Cinder microversion history]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/microversions.py#L64-L112
@@ -90,6 +102,7 @@ summary, and that `PUT` and `DELETE` on the path still address a volume.
 [Cinder summary query]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/api.py#L2757-L2804
 [Cinder volume deletion]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/api.py#L2108-L2147
 [Cinder filter stripping]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/api_utils.py#L69-L84
-[Cinder summary API]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L688-L703
+[Cinder summary API]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L688-L703
+[Cinder boolean parameter]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/utils.py#L571-L580
 [Cinder version dispatch]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/openstack/wsgi.py#L1001-L1010
 [Cinder volume list policy]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/policies/volumes.py#L109-L128

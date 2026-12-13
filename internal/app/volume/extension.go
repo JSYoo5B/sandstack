@@ -58,6 +58,9 @@ func (s *Service) startExtension(projectID, volumeID string, newSize int, allowI
 	if volume.State != domain.StateAvailable && !(allowInUse && volume.State == domain.StateInUse) {
 		return ExtensionStateError{State: volume.State}
 	}
+	if err := s.checkExtendQuotaLocked(projectID, volume, newSize); err != nil {
+		return err
+	}
 	s.updateState(volume, domain.StateExtending)
 	s.extensions[volumeID] = newSize
 	return nil

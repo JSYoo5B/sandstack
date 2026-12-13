@@ -98,6 +98,7 @@ func (h handler) createTransfer(w http.ResponseWriter, r *http.Request, projectI
 		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid volume: "+err.Error())
 	case errors.As(err, &snapshotErr):
 		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid snapshot: "+snapshotErr.Error())
+	case writeQuotaFault(w, err, app.VolumeSizeQuotaKind):
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to create the transfer.")
 	default:
@@ -215,6 +216,7 @@ func (h handler) acceptTransfer(w http.ResponseWriter, r *http.Request, projectI
 			"Invalid volume: Transfer "+transferID+": Volume expected in awaiting-transfer state.")
 	case errors.As(err, &snapshotErr):
 		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid snapshot: "+snapshotErr.Error())
+	case writeQuotaFault(w, err, app.VolumeSizeQuotaKind):
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to accept the transfer.")
 	default:

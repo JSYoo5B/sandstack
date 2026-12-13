@@ -58,6 +58,7 @@ func (h handler) retypeVolume(
 		writeFault(w, http.StatusBadRequest, "badRequest", "Retype requires the available or in-use state.")
 	case errors.Is(err, app.ErrVolumeTypeUnchanged):
 		writeFault(w, http.StatusBadRequest, "badRequest", "The requested type must differ from the volume type.")
+	case writeQuotaFault(w, err):
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to retype the volume.")
 	default:

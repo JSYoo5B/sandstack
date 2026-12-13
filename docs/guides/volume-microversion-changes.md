@@ -89,12 +89,15 @@ boolean strings].
 
 A false `force` deletes the volume as a request without the parameter
 does. A true `force` looks up the volume, returns `404` if it is missing,
-and otherwise returns `403` with `Policy doesn't allow
-volume:force_delete to be performed.` Cinder's default policy limits
-`volume:force_delete` to administrators. SandStack does not force a
-deletion, so every token receives this refusal and the volume stays
-unchanged. See the [Cinder force
-delete policy].
+and then checks `volume:force_delete` and `volume:delete`. Cinder's
+default policy limits `volume:force_delete` to administrators, so a
+project member receives `403` with `Policy doesn't allow
+volume:force_delete to be performed.` and the volume stays unchanged. An
+admin token finds the volume in any project and deletes it whatever its
+status, returning `202` with an empty `text/html` body, as
+[`os-force_delete`](volume-administration.md#admin-actions) does. With
+`cascade=true` it also deletes every snapshot of the volume. See the
+[Cinder force delete policy] and the [Cinder forced deletion].
 
 Below 3.23, `force` is ignored, as are query parameters other than
 `force` and `cascade`. Cinder reads `cascade` at every microversion: a
@@ -116,8 +119,9 @@ ETag at 3.15, update a key with it, receive `412` for a replacement with the now
 stale ETag, and compare the result through `volumes.Get`. They delete a
 completed volume with `force=false` at 3.23, receive `404` for an
 ignored invalid `force` at 3.22, `400` for an invalid value at 3.23, and
-`403` for `force=true` while
-the fixture volume remains. They read `group_id` through
+`403` for a member's `force=true` while
+the fixture volume remains. An HTTP test deletes a volume and its
+snapshot with an admin token, `force=true`, and `cascade=true`. They read `group_id` through
 `volumes.GetResult.ExtractInto` at 3.12, 3.13, and `latest`.
 
 Raw HTTP checks compare the exact metadata document, `Content-Type`,
@@ -152,4 +156,5 @@ OpenStack deployment.
 [Cinder boolean parameter]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/utils.py#L571-L580
 [oslo.utils boolean strings]: https://github.com/openstack/oslo.utils/blob/10.3.0/oslo_utils/strutils.py#L63-L64
 [Cinder force delete policy]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/policies/volumes.py#L159-L169
+[Cinder forced deletion]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L417-L519
 [Gophercloud volume delete]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/volumes/requests.go#L169-L201

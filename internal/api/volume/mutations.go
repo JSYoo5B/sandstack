@@ -96,7 +96,7 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case errors.Is(err, app.ErrInvalidVolumeSize), errors.Is(err, app.ErrVolumeSmallerThanSnapshot):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
-	case writeQuotaExceeded(w, err):
+	case writeQuotaFault(w, err):
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to create the volume.")
 	default:

@@ -21,6 +21,9 @@ func (s *Service) Retype(projectID, volumeID, selector string) error {
 	if !ok {
 		return ErrVolumeTypeNotFound
 	}
+	if err := s.checkRetypeQuotaLocked(volume, volumeType.Name); err != nil {
+		return err
+	}
 	if volume.State != domain.StateAvailable && volume.State != domain.StateInUse {
 		return ErrVolumeStateConflict
 	}

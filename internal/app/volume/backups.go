@@ -316,6 +316,9 @@ func (s *Service) RestoreBackup(projectID, userID, backupID, volumeID string, na
 	}
 	var volume domain.Volume
 	if volumeID == "" {
+		if err := s.checkVolumeQuotaLocked(projectID, "", backup.Size); err != nil {
+			return domain.Restore{}, err
+		}
 		volumeName := restoreVolumeNamePrefix + backupID
 		if name != nil {
 			volumeName = *name

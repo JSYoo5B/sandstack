@@ -80,7 +80,10 @@ each route guide.
 | `POST /volumes` | `volume:create` or `volume:create_from_image` |
 | `GET /volumes/{id}` | `volume:get` |
 | `PUT /volumes/{id}` | `volume:get`, `volume:update` |
-| `DELETE /volumes/{id}` | `volume:get`, `volume:delete`; with `force`, `volume:get`, `volume:force_delete` |
+| `DELETE /volumes/{id}` | `volume:get`, `volume:delete`; with `force`, `volume:get`, `volume:force_delete`, `volume:delete` |
+| `os-reset_status` on a volume | `volume_extension:volume_admin_actions:reset_status` |
+| `os-force_delete` on a volume | `volume:get`, `volume_extension:volume_admin_actions:force_delete`, `volume:delete` |
+| `os-force_detach` | `volume:get`, `volume_extension:volume_admin_actions:force_detach`, `volume_extension:volume_actions:terminate_connection`, `:unreserve`, `:detach` |
 | `os-extend` | `volume:get`, `volume:extend`; from 3.42 on an `in-use` volume, `volume:extend_attached_volume` |
 | `os-set_bootable` | `volume:get`, `volume:update` |
 | `os-update_readonly_flag` | `volume:get`, `volume:update_readonly_flag` |
@@ -95,10 +98,12 @@ each route guide.
 | `GET /snapshots`, `/snapshots/detail` | `volume:get_all_snapshots` |
 | `POST /snapshots` | `volume:get`, `volume:create_snapshot` |
 | `GET`, `PUT`, `DELETE /snapshots/{id}` | `volume:get_snapshot`, then `volume:update_snapshot` or `volume:delete_snapshot` |
+| `POST /snapshots/{id}/action` | `os-reset_status`: `volume_extension:snapshot_admin_actions:reset_status`; `os-force_delete`: `volume:get_snapshot`, `volume_extension:snapshot_admin_actions:force_delete`, `volume:delete_snapshot` |
 | Snapshot metadata | `volume:get_snapshot`, then `volume:get_snapshot_metadata`, `volume:update_snapshot_metadata`, or `volume:delete_snapshot_metadata` |
 | `GET /backups`, `/backups/detail` | `backup:get_all` |
 | `POST /backups` | `volume:get`, `backup:create` |
 | `GET`, `PUT`, `DELETE /backups/{id}`, `POST /backups/{id}/restore` | `backup:get`, then `backup:update`, `backup:delete`, or `backup:restore` |
+| `POST /backups/{id}/action` | `backup:get`, then `volume_extension:backup_admin_actions:reset_status`, or `volume_extension:backup_admin_actions:force_delete` and `backup:delete` |
 | `GET /os-volume-transfer`, `/os-volume-transfer/detail` | `volume:get_all_transfers` |
 | `POST /os-volume-transfer` | `volume:create_transfer` |
 | `GET /os-volume-transfer/{id}` | `volume:get_transfer` |
@@ -141,15 +146,17 @@ uses its own project in the URL, as every Block Storage request does:
 - Quota set and default reads accept any project ID.
 - A public image upload passes `upload_public`.
 
-Volume, snapshot, and backup lists and their markers cover the token's
-project unless the admin sets [`all_tenants`](volume-administration.md#lists-across-projects).
-Summaries cover only the token's project. Volume actions, backup restore,
-transfers, attachments, and creates that name a source look resources up in
-the token's project only, so another project's resource returns `404`.
-An admin token [manages volume types](volume-administration.md) and
+Volume, snapshot, and backup lists, their markers, and the volume summary
+cover the token's project unless the admin sets
+[`all_tenants`](volume-administration.md#lists-across-projects). The
+[admin actions](volume-administration.md#admin-actions) and forced volume
+deletion find the resource in any project. Other volume actions, backup
+restore, transfers, attachments, and creates that name a source look
+resources up in the token's project only, so another project's resource
+returns `404`. An admin token [manages volume types](volume-administration.md) and
 [changes quota sets](volume-limits.md#change-a-quota-set), and sees
-private volume types. Forced volume deletion,
-[group type changes](volume-groups.md#group-types-311), and the
+private volume types.
+[Group type changes](volume-groups.md#group-types-311) and the
 [admin-only operator APIs](volume-admin-refusals.md) return their refusal
 for every token, because SandStack does not perform them. Responses omit
 the attributes SandStack does not model, such as `os-vol-host-attr:host`.

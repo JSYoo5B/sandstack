@@ -2,6 +2,7 @@ package volume
 
 import (
 	"net/http"
+	"net/url"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -15,6 +16,16 @@ func (h handler) showVolumeSummary(w http.ResponseWriter, r *http.Request, proje
 		return
 	}
 	summary := h.service.Summarize(projectID)
+	if h.isAdmin(r) {
+		query, _ := url.ParseQuery(r.URL.RawQuery)
+		allTenants, ok := queryBool(w, query, "all_tenants")
+		if !ok {
+			return
+		}
+		if allTenants {
+			summary = h.service.SummarizeAll()
+		}
+	}
 	body := map[string]any{
 		"total_count": summary.Count,
 		"total_size":  summary.Size,

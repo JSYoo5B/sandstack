@@ -118,6 +118,7 @@ func (h handler) registerSnapshotRoutes(router chi.Router) {
 	router.Get(snapshotPath, h.withProject(h.asSnapshotOwner(h.showSnapshot)))
 	router.Put(snapshotPath, h.withProject(h.asSnapshotOwner(h.updateSnapshot)))
 	router.Delete(snapshotPath, h.withProject(h.asSnapshotOwner(h.deleteSnapshot)))
+	router.Post(snapshotPath+"/action", h.withProject(h.snapshotAction))
 	metadata := snapshotPath + "/metadata"
 	router.Get(metadata, h.withProject(h.asSnapshotOwner(h.showSnapshotMetadata)))
 	router.Put(metadata, h.withProject(h.asSnapshotOwner(h.changeSnapshotMetadata(h.service.ReplaceSnapshotMetadata))))
@@ -133,6 +134,7 @@ func (h handler) registerBackupRoutes(router chi.Router) {
 	router.Put(backupPath, h.withProject(fromVersion(3, 9, h.asBackupOwner(h.updateBackup))))
 	router.Delete(backupPath, h.withProject(h.asBackupOwner(h.deleteBackup)))
 	router.Post(backupPath+"/restore", h.withProject(h.restoreBackup))
+	router.Post(backupPath+"/action", h.withProject(h.backupAction))
 }
 
 func (h handler) registerTransferRoutes(router chi.Router) {

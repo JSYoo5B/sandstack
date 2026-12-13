@@ -3,7 +3,8 @@
 [Block Storage sandbox](volume.md)
 
 An admin token manages volume types, their extra specs and project
-access, and lists the volumes, snapshots, and backups of every project.
+access, resets and force-deletes volumes, snapshots, and backups, and
+lists and summarizes the resources of every project.
 [Quota set changes](volume-limits.md#change-a-quota-set) are described
 with the limits. Issue an admin token with `POST
 /_sandstack/identity/admin-token` and use its own project in the Block
@@ -106,6 +107,110 @@ List responses add `os-volume-type-access:is_public` when
 member and an admin. See the
 [Cinder type list controller].
 
+## Admin actions
+
+`POST /volumes/{id}/action`, `POST /snapshots/{id}/action`, and `POST
+/backups/{id}/action` take one action object. An admin token finds the
+resource in any project. Each action validates its body first, then looks
+the resource up, returning `404` with the resource's not found message,
+and then checks the rules listed in [Block Storage
+policy](volume-policy.md#routes). A project member receives `403` with
+`Policy doesn't allow volume_extension:<kind>_admin_actions:<action> to
+be performed.` Success is `202` with an empty `application/json` body.
+An unknown action returns `400` `There is no such action: <action>.
+Verify the request body and Content-Type header and try again.`
+
+| Action | Body |
+|---|---|
+| Volume `os-reset_status` | `status`, `attach_status`, and `migration_status`, each a string or `null`; at least one must be a non-empty value |
+| Snapshot and backup `os-reset_status` | `status`, a required string |
+| `os-force_delete` | Any value, such as `{}` or `""` |
+| `os-force_detach` | Optional `connector` (string, object, or `null`) and `attachment_id` (string or `null`) |
+
+Other keys return `400` `Invalid input for field/attribute <action>.
+Value: <body>. Additional properties are not allowed ('<key>' was
+unexpected)`. Status values are compared in lowercase and stored in
+lowercase. An invalid value returns `400` with Cinder's format message:
+
+| Field | Message |
+|---|---|
+| Volume `status` | `Volume status: <value> is invalid, valid statuses are: ('creating', 'available', ...).` with the 22 Cinder volume statuses |
+| `attach_status` | `Volume attach status: <value> is invalid, valid statuses are: ['attached', 'detached'].` |
+| `migration_status` | `Volume migration status: <value> is invalid, valid statuses are: ('migrating', 'error', 'success', 'completing', 'none', 'starting').` |
+| Snapshot `status` | `Snapshot status: <value> is invalid, valid statuses are: ('error', 'available', ...).` with the 10 Cinder snapshot statuses; an empty value is invalid |
+| Backup `status` | `Backup status: <value> is invalid, valid statuses are: ['available', 'error'].` |
+| Volume body without a value | `Must specify 'status', 'attach_status' or 'migration_status' for update.` |
+
+### Volume status reset
+
+The status is written without a transition check, with two exceptions
+that return `400`: `deleting` returns `Cannot reset-state to deleting`,
+and `in-use` on a volume without an attachment returns `Cannot
+reset-state to in-use because volume does not have any attachments.`
+Cinder's check also names `error_deleting` and `detaching`, but a missing
+comma joins them into one string, so both are accepted. An
+`attach_status` of `detached` removes the volume's attachment and its
+`attached_mode` admin metadata; a volume that had an attachment then
+becomes `available` unless its status is `uploading`. SandStack keeps no
+separate attach status or migration status, so `attached` and every
+`migration_status` are validated and then change nothing.
+
+### Forced deletion
+
+Volume `os-force_delete` deletes the volume whatever its status unless it
+has an attached attachment or snapshots. Either returns `400` `Invalid
+volume: Volume  must not be migrating, attached, belong to a group, have
+snapshots, awaiting a transfer, or be disassociated from snapshots after
+volume transfer.`, with the empty status condition leaving two spaces. A
+pending transfer and a reserved attachment are deleted with the volume.
+[`DELETE /volumes/{id}?force=true`](volume-microversion-changes.md#forced-volume-deletion)
+does the same, and with `cascade=true` also deletes the snapshots.
+
+Snapshot `os-force_delete` deletes the snapshot in any status. Backup
+`os-force_delete` deletes the backup in any status unless an incremental
+backup of it exists in the token's project, which returns `400` `Invalid
+backup: Incremental backups exist for this backup.` Cinder searches only
+the token's project, so an admin deleting another project's parent
+backup is not refused and the incremental backups remain.
+
+### Force detach
+
+`os-force_detach` terminates the connection and detaches the volume:
+
+1. A volume attached by Compute returns `409` `ConflictNovaUsingAttachment:
+   Detach volume from instance <server> using the Compute API`; detach it
+   through Compute instead.
+2. An `attaching` volume returns to `in-use` or `available`.
+3. An `attachment_id` that does not exist returns the same `409` with an
+   empty server ID. One of another volume returns `400` `Invalid input
+   received: Mismatched volume and attachment`.
+4. A `maintenance` volume returns `400` `Invalid volume: The volume cannot
+   be detached in maintenance mode.`
+5. The attachment, if any, is removed and the volume becomes `available`.
+
+The connector is validated and otherwise ignored.
+
+### Gophercloud
+
+Gophercloud v2.15.0 provides `volumes.ResetStatus`, `volumes.ForceDelete`,
+`snapshots.ResetStatus`, `snapshots.ForceDelete`, `backups.ResetStatus`,
+and `backups.ForceDelete`. It has no force detach client; post
+`{"os-force_detach": {...}}` to `ServiceClient.ServiceURL("volumes", id,
+"action")` with `OkCodes` of `202`.
+
+### Migration
+
+The `os-migrate_volume`, `os-migrate_volume_completion`, and
+`os-extend_volume_completion` actions are not served and return the
+unknown action fault. Migration moves a volume to another backend host or
+cluster, and SandStack models no hosts, clusters, or backends to move
+between, so there is no destination to validate or state to change.
+
+See the [Cinder admin actions], [Cinder admin action schemas], [Cinder
+status formats], [Cinder statuses], [Cinder volume deletion], [Cinder
+backup deletion], [Cinder attachment deletion check], [Cinder detach],
+and [Cinder exception faults].
+
 ## Lists across projects
 
 With an admin token, `all_tenants` on the volume, snapshot, and backup
@@ -129,8 +234,9 @@ Volume details carry `os-vol-tenant-attr:tenant_id` for every token. From
 API 3.18, backup show and detail add `os-backup-project-attr:project_id`
 for an admin, under `backup:backup_project_attribute`. SandStack does not
 model hosts or migrations, so `os-vol-host-attr:host` and
-`os-vol-mig-status-attr:*` are absent. The volume summary ignores
-`all_tenants`. See the [Cinder volume list controller], [Cinder snapshot
+`os-vol-mig-status-attr:*` are absent. The [volume
+summary](volume-summary.md#query-parameters) takes `all_tenants` with
+boolean words. See the [Cinder volume list controller], [Cinder snapshot
 list controller], [Cinder backup list controller], [Cinder backup view],
 and [Cinder filter check].
 
@@ -142,9 +248,21 @@ reset, and lists across projects. Gophercloud tests run
 `volumetypes.Create`, `Update`, `Delete`, `CreateExtraSpecs`,
 `UpdateExtraSpec`, `DeleteExtraSpec`, `AddAccess`, `RemoveAccess`, and
 `ListAccesses`, and list volumes with `AllTenants` using an admin token.
-HTTP tests compare exact bodies for each fault above and the member
-refusals.
+Application tests also cover each admin action and its refusals.
+A Gophercloud test resets the status of a volume, snapshot, and backup of
+another project, force-deletes each, and force-detaches a volume. HTTP
+tests compare exact bodies for each fault above, the schema messages, the
+member refusals, and the volume summary across projects.
 
+[Cinder admin actions]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/admin_actions.py#L38-L344
+[Cinder admin action schemas]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/schemas/admin_actions.py#L24-L169
+[Cinder status formats]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/validation/validators.py#L320-L395
+[Cinder statuses]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/objects/fields.py#L113-L196
+[Cinder volume deletion]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L417-L519
+[Cinder backup deletion]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/backup/api.py#L83-L147
+[Cinder attachment deletion check]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L2591-L2663
+[Cinder detach]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L866-L934
+[Cinder exception faults]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/openstack/wsgi.py#L598-L615
 [Cinder type manage controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/types_manage.py#L54-L181
 [Cinder type view]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/views/types.py#L21-L34
 [Cinder type deletion]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/volume_types.py#L110-L148

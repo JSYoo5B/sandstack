@@ -2,6 +2,8 @@ package volume
 
 import (
 	"slices"
+
+	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
 
 // VolumeSummary aggregates the volumes a project owns.
@@ -14,11 +16,20 @@ type VolumeSummary struct {
 // Summarize returns the project's volume count, total GiB, and sorted
 // distinct metadata values per key.
 func (s *Service) Summarize(projectID string) VolumeSummary {
+	return s.summarize(func(volume domain.Volume) bool { return volume.ProjectID == projectID })
+}
+
+// SummarizeAll summarizes the volumes of every project.
+func (s *Service) SummarizeAll() VolumeSummary {
+	return s.summarize(func(domain.Volume) bool { return true })
+}
+
+func (s *Service) summarize(include func(domain.Volume) bool) VolumeSummary {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	summary := VolumeSummary{Metadata: map[string][]string{}}
 	for _, volume := range s.volumes {
-		if volume.ProjectID != projectID {
+		if !include(volume) {
 			continue
 		}
 		summary.Count++

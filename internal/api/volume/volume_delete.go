@@ -30,8 +30,9 @@ func (h handler) deleteVolumeByVersion(w http.ResponseWriter, r *http.Request, p
 		h.deleteVolume(w, r, projectID, cascade)
 		return
 	}
-	if h.guardVolume(w, r, projectID, pathParam(r, "volumeID"), volumeGetPolicy) {
-		writePolicyRefusal(w, forceDeletePolicy)
+	volumeID := pathParam(r, "volumeID")
+	if h.guardVolume(w, r, projectID, volumeID, volumeGetPolicy, forceDeletePolicy, volumeDeletePolicy) {
+		writeForceDeleteVolume(w, volumeID, h.service.ForceDeleteVolume(projectID, volumeID, cascade), writeEmptyBody)
 	}
 }
 

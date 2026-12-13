@@ -138,24 +138,55 @@ The size messages read `Requested volume or snapshot exceeds allowed
 <key> quota. Requested <n>G, quota is <m>G and <u>G has been consumed.`
 for volumes and snapshots, and `Requested backup exceeds allowed Backup
 gigabytes quota. Requested <n>G, quota is <m>G and <u>G has been
-consumed.` for backups. When several keys are exceeded, the first in
-sorted order is reported, as Cinder does. A volume created with an
+consumed.` for backups. Exceeded keys are read in sorted order: the first
+size key or count key of the requested resource is reported, and keys
+that match neither, such as `snapshots_<type>` while a volume is
+reserved, are reported together as `UnexpectedOverQuota: Unexpected over
+quota on <keys>.` A key whose usage already exceeds its limit is
+exceeded even by a reservation of zero. A volume created with an
 unresolved type counts against `standard`. Snapshot gigabytes add to the
 `gigabytes` usage. See the [Cinder quota reservation], [Cinder over-quota
 messages], and the [Cinder create quota task].
 
-Extension, retype, transfer acceptance, and backup restore into a new
-volume do not check quotas in SandStack.
+### Other reservations
+
+The checks below run under the same lock as the change they guard, so a
+refused request changes no volume, snapshot, backup, or transfer.
+
+| Request | Checks |
+|---|---|
+| `os-extend` | After the size and status checks: the token project's `per_volume_gigabytes` against the new size, then the increase against the owner's `gigabytes` and `gigabytes_<type>`. Any size failure reports the global `gigabytes` limit and usage with the increase as the requested size. |
+| `os-retype` | After the new type is found and before the status check: `volumes_<new type>` plus one, `gigabytes_<new type>` plus the size of the volume and its snapshots, and `snapshots_<new type>` plus the snapshot count when there are snapshots. Messages use the volume size. Usage of the old type is released when the type changes. |
+| Transfer acceptance | After the auth key check: the accepting project's `per_volume_gigabytes`, then `volumes`, `gigabytes`, and their per-type keys for the volume, then `snapshots`, `gigabytes`, and their per-type keys for the volume's snapshots counted on top of the volume. Usage moves to the accepting project on success. |
+| Backup restore without `volume_id` | The volume create checks for a `standard` volume of the backup size, after the backup status check. |
+
+`os-extend` and `os-retype` use the prefixed message above. Transfer
+acceptance returns `VolumeSizeExceedsAvailableQuota` without its prefix,
+and backup restore returns both `VolumeSizeExceedsAvailableQuota` and
+`VolumeLimitExceeded` without it, because those controllers convert the
+exception into a plain `413`:
+
+```json
+{"overLimit": {"code": 413, "message": "Maximum number of volumes allowed (1) exceeded for quota 'volumes'.", "retryAfter": "0"}}
+```
+
+A pending extension holds no reservation, so its increase counts only
+once the extension completes. See the [Cinder extend], [Cinder retype],
+[Cinder transfer acceptance], [Cinder restore], [Cinder restore
+controller], [Cinder transfer controller], and [Cinder fault body].
 
 ## Verification
 
 The application tests count each project's volumes, snapshots, backups,
 and their sizes, release usage on deletion, and report stored limits.
 Quota update tests cover the usage check, -1, `per_volume_gigabytes`,
-deletion, type renames, and enforcement on each create. A Gophercloud test
+deletion, type renames, enforcement on each create, and the extension,
+retype, transfer acceptance, and restore checks with the unchanged state
+after a refusal. A Gophercloud test
 updates a quota set with an admin token, reads it back, receives `413` on
 a project create, and deletes it. HTTP tests compare the quota update and
-over-limit bodies, member refusals for update and delete, and reset.
+over-limit bodies for create, extension, retype, restore, and transfer
+acceptance, member refusals for update and delete, and reset.
 
 [Cinder limits controller]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/v3/limits.py#L27-L49
 [Cinder limits view]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/views/limits.py#L35-L54
@@ -173,4 +204,11 @@ over-limit bodies, member refusals for update and delete, and reset.
 [Cinder quota resources]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/quota.py#L851-L922
 [Cinder quota set validator]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/validation/validators.py#L241-L261
 [Cinder quota policies]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/policies/quotas.py#L20-L70
+[Cinder extend]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L1554-L1663
+[Cinder retype]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L1883-L2004
+[Cinder transfer acceptance]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/transfer/api.py#L199-L351
+[Cinder restore]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/backup/api.py#L371-L446
+[Cinder restore controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/backups.py#L206-L237
+[Cinder transfer controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_transfer.py#L112-L135
+[Cinder fault body]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/openstack/wsgi.py#L1310-L1344
 [Gophercloud limits]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/limits/requests.go

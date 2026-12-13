@@ -150,6 +150,11 @@ func (s *Service) AcceptTransfer(projectID, userID, transferID, authKey string) 
 		return domain.Transfer{}, ErrTransferAuthKey
 	}
 	volume, found := s.volumes[transfer.VolumeID]
+	if found {
+		if err := s.checkTransferQuotaLocked(projectID, volume); err != nil {
+			return domain.Transfer{}, err
+		}
+	}
 	if !found || volume.State != domain.StateAwaitingTransfer {
 		return domain.Transfer{}, ErrVolumeStateConflict
 	}

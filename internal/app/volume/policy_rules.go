@@ -502,4 +502,44 @@ var policyRules = []policy.RuleDefault{
 		Check:  "rule:admin_api",
 		Source: cinderPolicySource + "volume_type.py",
 	},
+	{
+		Name:   "volume_extension:volume_actions:terminate_connection",
+		Check:  "rule:xena_system_admin_or_project_member",
+		Source: cinderPolicySource + "volume_actions.py",
+	},
+	{
+		Name:   "volume_extension:volume_admin_actions:reset_status",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "volume_actions.py",
+	},
+	{
+		Name:   "volume_extension:volume_admin_actions:force_delete",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "volume_actions.py",
+	},
+	{
+		Name:   "volume_extension:volume_admin_actions:force_detach",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "volume_actions.py",
+	},
+	{
+		Name:   "volume_extension:snapshot_admin_actions:reset_status",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "snapshot_actions.py",
+	},
+	{
+		Name:   "volume_extension:snapshot_admin_actions:force_delete",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "snapshot_actions.py",
+	},
+	{
+		Name:   "volume_extension:backup_admin_actions:reset_status",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "backup_actions.py",
+	},
+	{
+		Name:   "volume_extension:backup_admin_actions:force_delete",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "backup_actions.py",
+	},
 }
