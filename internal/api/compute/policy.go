@@ -34,11 +34,17 @@ func (h handler) authorizeProject(w http.ResponseWriter, scope requestScope, act
 	return h.authorize(w, scope, action, policy.Target{"project_id": scope.projectID})
 }
 
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/context.py#L342-L358
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L1397-L1402
 func (h handler) authorizeServer(
 	w http.ResponseWriter, r *http.Request, scope requestScope, action string,
 ) (requestScope, bool) {
 	owner, found := h.service.Owner(pathParam(r, "serverID"))
-	if !found || (owner.ProjectID != scope.projectID && !h.policy.IsAdmin(scope.credentials)) {
+	if found && scope.projectID == "" && !scope.admin {
+		writeFault(w, http.StatusForbidden, "forbidden", "Forbidden")
+		return scope, false
+	}
+	if !found || (owner.ProjectID != scope.projectID && !scope.admin) {
 		return scope, true
 	}
 	if !h.authorize(w, scope, action, policy.Target{"project_id": owner.ProjectID, "user_id": owner.UserID}) {
@@ -51,7 +57,7 @@ func (h handler) authorizeServerGroup(
 	w http.ResponseWriter, scope requestScope, groupID, action string,
 ) (requestScope, bool) {
 	projectID, found := h.serverGroups.Owner(groupID)
-	if !found || (projectID != scope.projectID && !h.policy.IsAdmin(scope.credentials)) {
+	if !found || (projectID != scope.projectID && !scope.admin) {
 		return scope, true
 	}
 	if !h.authorize(w, scope, action, policy.Target{"project_id": projectID}) {

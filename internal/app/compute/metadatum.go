@@ -24,16 +24,16 @@ func (s *Service) GetMetadatum(projectID, serverID, key string) (string, error) 
 }
 
 // PutMetadatum adds or replaces one item under the collection write rules.
-func (s *Service) PutMetadatum(projectID, serverID, key, value string) error {
-	_, err := s.MergeMetadata(projectID, serverID, map[string]string{key: value})
+func (s *Service) PutMetadatum(request ActionRequest, serverID, key, value string) error {
+	_, err := s.MergeMetadata(request, serverID, map[string]string{key: value})
 	return err
 }
 
 // DeleteMetadatum removes one item while preserving the server timestamp.
-func (s *Service) DeleteMetadatum(projectID, serverID, key string) error {
+func (s *Service) DeleteMetadatum(request ActionRequest, serverID, key string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	record, ok := s.find(projectID, serverID)
+	record, ok := s.find(request.ProjectID, serverID)
 	if !ok {
 		return ErrServerNotFound
 	}
@@ -41,8 +41,8 @@ func (s *Service) DeleteMetadatum(projectID, serverID, key string) error {
 	if _, found := server.Metadata[key]; !found {
 		return ErrServerMetadatumNotFound
 	}
-	if server.Locked {
-		return &LockedError{ServerID: record.server.ID}
+	if err := request.checkLock(*server); err != nil {
+		return err
 	}
 	if !slices.Contains(metadataWriteStates, server.Status()) {
 		return ErrServerMetadataState

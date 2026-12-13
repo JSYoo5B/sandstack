@@ -10,7 +10,7 @@ import (
 )
 
 type serversResponse struct {
-	Servers []serverBody   `json:"servers"`
+	Servers []any          `json:"servers"`
 	Links   []resourceLink `json:"servers_links,omitempty"`
 }
 
@@ -21,61 +21,84 @@ type serverSummaryBody struct {
 }
 
 func (h handler) listServersBasic(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	options, fault := parseServerListQuery(r.URL.RawQuery)
-	if fault != "" {
-		writeFault(w, http.StatusBadRequest, "badRequest", fault)
-		return
-	}
-	if !h.authorize(w, scope, "os_compute_api:servers:index", nil) {
-		return
-	}
-	page, err := h.servers.ListBasicPage(scope.projectID, appcompute.ServerListOptions{
-		PageOptions: options.page, IP: options.ip,
-	})
-	if writeServerListError(w, options.page.Marker, err) {
-		return
-	}
-	servers := page.Servers
-	summaries := make([]serverSummaryBody, len(servers))
-	projectPath := computeProjectPath(scope.pathProject)
-	for i, server := range servers {
-		summaries[i] = serverSummaryBody{
-			ID:    server.ID,
-			Name:  server.Name,
-			Links: h.serverLinks(r, server.ID, projectPath),
-		}
-	}
-	writeJSON(w, http.StatusOK, struct {
-		Servers []serverSummaryBody `json:"servers"`
-		Links   []resourceLink      `json:"servers_links,omitempty"`
-	}{
-		Servers: summaries,
-		Links:   h.serverListLinks(r, scope.pathProject, false, options.query, page.NextMarker),
-	})
+	h.listServers(w, r, scope, false)
 }
 
 func (h handler) listServersDetailed(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	h.listServers(w, r, scope, true)
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L192-L366
+func (h handler) listServers(w http.ResponseWriter, r *http.Request, scope requestScope, detailed bool) {
 	options, fault := parseServerListQuery(r.URL.RawQuery)
 	if fault != "" {
 		writeFault(w, http.StatusBadRequest, "badRequest", fault)
 		return
 	}
-	if !h.authorize(w, scope, "os_compute_api:servers:detail", nil) {
+	rule := "os_compute_api:servers:index"
+	if detailed {
+		rule = "os_compute_api:servers:detail"
+	}
+	if !h.authorize(w, scope, rule, nil) {
 		return
 	}
-	page, err := h.servers.ListPage(scope.projectID, appcompute.ServerListOptions{
-		PageOptions: options.page, IP: options.ip,
-	})
+	allFilters := h.policy.Authorize("os_compute_api:servers:allow_all_filters", scope.credentials, nil) == nil
+	if options.unknownStatus {
+		writeJSON(w, http.StatusOK, serversResponse{Servers: []any{}})
+		return
+	}
+	allTenants, fault := parseAllTenants(options.allTenants)
+	if fault != "" {
+		writeFault(w, http.StatusBadRequest, "badRequest", fault)
+		return
+	}
+	projectID := scope.projectID
+	if allTenants {
+		if !h.authorize(w, scope, rule+":get_all_tenants", nil) {
+			return
+		}
+		options.page.Filter.AllProjects = true
+		if allFilters && options.project != nil {
+			options.page.Filter.AllProjects = false
+			projectID = *options.project
+		}
+	}
+	if options.limitFault != "" {
+		writeFault(w, http.StatusBadRequest, "badRequest", options.limitFault)
+		return
+	}
+	listOptions := appcompute.ServerListOptions{PageOptions: options.page, IP: options.ip}
+	if !detailed {
+		page, err := h.servers.ListBasicPage(projectID, listOptions)
+		if writeServerListError(w, options.page.Marker, err) {
+			return
+		}
+		projectPath := computeProjectPath(scope.pathProject)
+		response := serversResponse{
+			Servers: make([]any, len(page.Servers)),
+			Links:   h.serverListLinks(r, scope.pathProject, false, options.query, page.NextMarker),
+		}
+		for i, server := range page.Servers {
+			response.Servers[i] = serverSummaryBody{
+				ID:    server.ID,
+				Name:  server.Name,
+				Links: h.serverLinks(r, server.ID, projectPath),
+			}
+		}
+		writeJSON(w, http.StatusOK, response)
+		return
+	}
+	page, err := h.servers.ListPage(projectID, listOptions)
 	if writeServerListError(w, options.page.Marker, err) {
 		return
 	}
-	servers := page.Servers
+	extended := h.policy.Authorize(extendedAttributesRule, scope.credentials, nil) == nil
 	response := serversResponse{
-		Servers: make([]serverBody, len(servers)),
+		Servers: make([]any, len(page.Servers)),
 		Links:   h.serverListLinks(r, scope.pathProject, true, options.query, page.NextMarker),
 	}
-	for i, server := range servers {
-		response.Servers[i] = h.serverBody(r, server, scope.pathProject)
+	for i, server := range page.Servers {
+		response.Servers[i] = h.detailedServer(r, server, scope.pathProject, extended)
 	}
 	writeJSON(w, http.StatusOK, response)
 }

@@ -80,7 +80,7 @@ func TestSuspendedServerRestrictsPowerAndAttachmentChanges(t *testing.T) {
 	stopErr := service.SetPower(app.ActionRequest{ProjectID: seed.ProjectID}, seed.ID, false)
 	pauseErr := service.Pause(app.ActionRequest{ProjectID: seed.ProjectID}, seed.ID)
 	softRebootErr := service.Reboot(app.ActionRequest{ProjectID: seed.ProjectID}, seed.ID, false)
-	metadataErr := service.PutMetadatum(seed.ProjectID, seed.ID, "item", "value")
+	metadataErr := service.PutMetadatum(app.ActionRequest{ProjectID: seed.ProjectID}, seed.ID, "item", "value")
 
 	assert.ErrorIs(t, attachErr, app.ErrServerAttachmentState)
 	assert.ErrorIs(t, detachErr, app.ErrServerAttachmentState)

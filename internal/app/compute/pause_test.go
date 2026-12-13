@@ -68,9 +68,11 @@ func TestPausedServerAllowsMetadataWritesAndRejectsStop(t *testing.T) {
 	service := app.New(seed, func() time.Time { return start.Add(time.Minute) }, nil)
 	require.NoError(t, service.Pause(app.ActionRequest{ProjectID: seed.ProjectID}, seed.ID))
 
-	_, replaceErr := service.ReplaceMetadata(seed.ProjectID, seed.ID, map[string]string{"paused": "yes"})
-	putErr := service.PutMetadatum(seed.ProjectID, seed.ID, "item", "value")
-	deleteErr := service.DeleteMetadatum(seed.ProjectID, seed.ID, "paused")
+	_, replaceErr := service.ReplaceMetadata(
+		app.ActionRequest{ProjectID: seed.ProjectID}, seed.ID, map[string]string{"paused": "yes"},
+	)
+	putErr := service.PutMetadatum(app.ActionRequest{ProjectID: seed.ProjectID}, seed.ID, "item", "value")
+	deleteErr := service.DeleteMetadatum(app.ActionRequest{ProjectID: seed.ProjectID}, seed.ID, "paused")
 	stopErr := service.SetPower(app.ActionRequest{ProjectID: seed.ProjectID}, seed.ID, false)
 	startErr := service.SetPower(app.ActionRequest{ProjectID: seed.ProjectID}, seed.ID, true)
 	softRebootErr := service.Reboot(app.ActionRequest{ProjectID: seed.ProjectID}, seed.ID, false)

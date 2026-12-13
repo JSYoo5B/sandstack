@@ -80,7 +80,9 @@ func (s *ServersSuite) TestAnotherProjectBootsAndOperatesItsServer() {
 	s.Require().NoError(s.compute.ConfirmResize(s.otherRequest("req-confirm"), serverID))
 	_, err = s.servers.Rebuild(s.otherRequest("req-rebuild"), serverID, app.ServerRebuild{ImageID: imageID})
 	s.Require().NoError(err)
-	_, err = s.compute.MergeMetadata(otherProject, serverID, map[string]string{"role": "web"})
+	_, err = s.compute.MergeMetadata(
+		app.ActionRequest{ProjectID: otherProject}, serverID, map[string]string{"role": "web"},
+	)
 	s.Require().NoError(err)
 	_, err = s.compute.ConsoleOutput(otherProject, serverID, nil)
 	s.Require().NoError(err)
@@ -111,7 +113,9 @@ func (s *ServersSuite) TestAnotherProjectCannotOperateServer() {
 
 	resizeErr := s.servers.Resize(request, "fixture", app.FixtureSmallFlavorID, nil)
 	_, rebuildErr := s.servers.Rebuild(request, "fixture", app.ServerRebuild{ImageID: serverImage})
-	_, metadataErr := s.compute.MergeMetadata(otherProject, "fixture", map[string]string{"role": "web"})
+	_, metadataErr := s.compute.MergeMetadata(
+		app.ActionRequest{ProjectID: otherProject}, "fixture", map[string]string{"role": "web"},
+	)
 	_, consoleErr := s.compute.ConsoleOutput(otherProject, "fixture", nil)
 	_, snapshotErr := s.servers.CreateImage(request, "fixture", "snap", nil)
 	_, interfacesErr := s.servers.ListInterfaces(otherProject, "fixture")

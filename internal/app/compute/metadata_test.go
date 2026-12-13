@@ -29,7 +29,7 @@ func TestReplaceServerMetadataKeepsSnapshotsAndDetailControls(t *testing.T) {
 	before["kept"] = "changed pre-update read"
 
 	input := map[string]string{"kept": "new"}
-	replaced, err := service.ReplaceMetadata(seed.ProjectID, seed.ID, input)
+	replaced, err := service.ReplaceMetadata(app.ActionRequest{ProjectID: seed.ProjectID}, seed.ID, input)
 	require.NoError(t, err)
 	assert.Equal(t, input, replaced)
 	input["kept"] = "changed replacement input"
@@ -43,7 +43,7 @@ func TestReplaceServerMetadataKeepsSnapshotsAndDetailControls(t *testing.T) {
 	live[0].Metadata["kept"] = "changed list result"
 
 	now = now.Add(time.Minute)
-	_, err = service.ReplaceMetadata(seed.ProjectID, seed.ID, want.Metadata)
+	_, err = service.ReplaceMetadata(app.ActionRequest{ProjectID: seed.ProjectID}, seed.ID, want.Metadata)
 	require.NoError(t, err)
 	live = service.List(seed.ProjectID, app.ListFilter{})
 	require.Len(t, live, 1)
@@ -71,21 +71,21 @@ func TestServerMetadataScopeQuotaAndWriteState(t *testing.T) {
 	assert.Equal(t, map[string]string{}, baseline)
 	_, err = service.GetMetadata("foreign", seed.ID)
 	assert.ErrorIs(t, err, app.ErrServerNotFound)
-	_, err = service.ReplaceMetadata(seed.ProjectID, "unknown", nil)
+	_, err = service.ReplaceMetadata(app.ActionRequest{ProjectID: seed.ProjectID}, "unknown", nil)
 	assert.ErrorIs(t, err, app.ErrServerNotFound)
 
 	values := make(map[string]string, 129)
 	for i := range 128 {
 		values[strconv.Itoa(i)] = "value"
 	}
-	replaced, err := service.ReplaceMetadata(seed.ProjectID, seed.ID, values)
+	replaced, err := service.ReplaceMetadata(app.ActionRequest{ProjectID: seed.ProjectID}, seed.ID, values)
 	require.NoError(t, err)
 	assert.Equal(t, values, replaced)
 	values["excess"] = "value"
-	_, err = service.ReplaceMetadata(seed.ProjectID, seed.ID, values)
+	_, err = service.ReplaceMetadata(app.ActionRequest{ProjectID: seed.ProjectID}, seed.ID, values)
 	assert.ErrorIs(t, err, app.ErrServerMetadataQuota)
 	require.NoError(t, service.SetFault(seed.ID, true))
-	_, err = service.ReplaceMetadata(seed.ProjectID, seed.ID, nil)
+	_, err = service.ReplaceMetadata(app.ActionRequest{ProjectID: seed.ProjectID}, seed.ID, nil)
 	assert.ErrorIs(t, err, app.ErrServerMetadataState)
 	metadata, err := service.GetMetadata(seed.ProjectID, seed.ID)
 	require.NoError(t, err)

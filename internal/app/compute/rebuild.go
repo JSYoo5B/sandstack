@@ -60,8 +60,8 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 		return ServerDetail{}, ErrServerNotFound
 	}
 	server := &record.server
-	if server.Locked {
-		return ServerDetail{}, &LockedError{ServerID: server.ID}
+	if err := request.checkLock(*server); err != nil {
+		return ServerDetail{}, err
 	}
 	if err := checkInstanceState("rebuild", *server,
 		domain.StatusActive, domain.StatusShutoff, domain.StatusError); err != nil {

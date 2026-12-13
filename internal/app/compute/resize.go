@@ -47,8 +47,8 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 		return ErrServerNotFound
 	}
 	server := &record.server
-	if server.Locked {
-		return &LockedError{ServerID: server.ID}
+	if err := request.checkLock(*server); err != nil {
+		return err
 	}
 	if err := checkInstanceState("resize", *server, domain.StatusActive, domain.StatusShutoff); err != nil {
 		return err
@@ -104,8 +104,8 @@ func (s *Service) finishResize(request ActionRequest, serverID, method, action s
 		return ErrServerNotFound
 	}
 	server := &record.server
-	if server.Locked {
-		return &LockedError{ServerID: server.ID}
+	if err := request.checkLock(*server); err != nil {
+		return err
 	}
 	if err := checkInstanceState(method, *server, domain.StatusResized); err != nil {
 		return err

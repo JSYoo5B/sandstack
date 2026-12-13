@@ -3,6 +3,7 @@ package compute
 import (
 	"errors"
 	"regexp"
+	"slices"
 	"time"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
@@ -27,6 +28,7 @@ type ServerSummaryPage struct {
 }
 
 type ListFilter struct {
+	AllProjects  bool
 	CandidateIDs map[string]struct{}
 	Status       *domain.Status
 	Name         *regexp.Regexp
@@ -81,7 +83,8 @@ func (s *Service) ListPage(projectID string, options PageOptions) (ServerPage, e
 }
 
 // listPageRecords selects live records with the compute read lock held. Marker
-// lookup is global, while returned records remain bounded by project visibility.
+// lookup is global, while returned records remain bounded by project visibility
+// unless the filter selects all projects.
 func (s *Service) listPageRecords(projectID string, options PageOptions) ([]*serverRecord, string, error) {
 	if options.Filter.CandidateIDs != nil && len(options.Filter.CandidateIDs) == 0 {
 		return nil, "", nil
@@ -122,10 +125,23 @@ func (f ListFilter) matches(projectID string, server domain.Server) bool {
 			return false
 		}
 	}
-	return server.ProjectID == projectID &&
+	return (f.AllProjects || server.ProjectID == projectID) &&
 		(f.ChangesSince == nil || (!server.UpdatedAt.IsZero() && !server.UpdatedAt.Before(*f.ChangesSince))) &&
 		(f.Image == nil || server.ImageID == *f.Image) &&
 		(f.Flavor == nil || server.FlavorID == *f.Flavor) &&
 		(f.Status == nil || server.Status() == *f.Status) &&
 		(f.Name == nil || f.Name.MatchString(server.Name))
+}
+
+func (s *Service) serverProjects() []string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	var projects []string
+	for _, record := range s.sortedRecords() {
+		if !slices.Contains(projects, record.server.ProjectID) {
+			projects = append(projects, record.server.ProjectID)
+		}
+	}
+	return projects
 }

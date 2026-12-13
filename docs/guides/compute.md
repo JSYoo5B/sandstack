@@ -47,8 +47,10 @@ Nova reads an instance with a project filter for a non-admin token, so
 another project's server raises `InstanceNotFound` and returns `404`.
 SandStack returns the response it gives for an unknown server ID to
 reads, updates, actions, and deletes of another project's server. Lists
-only cover the token's project. See the [Nova instance lookup] and
-[Nova instance query].
+cover only the token's project unless an administrator sets
+`all_tenants`, as described in [List servers in all
+projects](compute-policy.md#list-servers-in-all-projects). See the [Nova
+instance lookup] and [Nova instance query].
 
 Every route checks Nova's default policy for the token's roles. A
 `reader`-only token cannot change servers, and a project-scoped `admin`
@@ -356,6 +358,8 @@ the timestamp when it locks the server. See the [Nova lock operations].
 
 A locked server rejects requests from the fixture project with `409`
 `conflictingRequest` and the message `Instance {server_id} is locked`.
+A token with the `admin` role skips this check, as Nova's `is_admin`
+callers do. See [Locks](compute-policy.md#locks).
 The lock applies to stop, start, reboot, pause,
 unpause, suspend, resume, metadata writes, and volume attachment and
 detachment. Nova checks the lock before the server state. Deleting a

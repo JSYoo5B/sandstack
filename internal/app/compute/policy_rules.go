@@ -43,6 +43,24 @@ var policyRules = []policy.RuleDefault{
 		Source:     novaPolicySource + "servers.py",
 	},
 	{
+		Name:       "os_compute_api:servers:index:get_all_tenants",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "servers.py",
+	},
+	{
+		Name:       "os_compute_api:servers:detail:get_all_tenants",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "servers.py",
+	},
+	{
+		Name:       "os_compute_api:servers:allow_all_filters",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "servers.py",
+	},
+	{
 		Name:       "os_compute_api:servers:show",
 		Check:      "rule:project_reader_or_admin",
 		ScopeTypes: []string{policy.ScopeProject},
@@ -125,6 +143,12 @@ var policyRules = []policy.RuleDefault{
 		Check:      "rule:project_member_or_admin",
 		ScopeTypes: []string{policy.ScopeProject},
 		Source:     novaPolicySource + "servers.py",
+	},
+	{
+		Name:       "os_compute_api:os-extended-server-attributes",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "extended_server_attributes.py",
 	},
 	{
 		Name:       "os_compute_api:server-metadata:index",

@@ -97,8 +97,8 @@ func (s *Servers) AttachInterface(
 			"Must input network_id when request IP address")
 	}
 	server := &record.server
-	if server.Locked {
-		return ServerInterface{}, &LockedError{ServerID: server.ID}
+	if err := request.checkLock(*server); err != nil {
+		return ServerInterface{}, err
 	}
 	if err := checkInstanceState("attach_interface", *server, interfaceStates...); err != nil {
 		return ServerInterface{}, err
@@ -190,8 +190,8 @@ func (s *Servers) DetachInterface(request ActionRequest, serverID, portID string
 		return ErrServerNotFound
 	}
 	server := &record.server
-	if server.Locked {
-		return &LockedError{ServerID: server.ID}
+	if err := request.checkLock(*server); err != nil {
+		return err
 	}
 	if err := checkInstanceState("detach_interface", *server, interfaceStates...); err != nil {
 		return err

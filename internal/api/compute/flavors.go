@@ -46,7 +46,7 @@ func (s requestScope) flavorAccess() appcompute.FlavorAccess {
 }
 
 func (h handler) showFlavor(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	if scope.projectID == "" {
+	if scope.projectID == "" && scope.credentials.DomainID == "" && !scope.credentials.System {
 		writeFault(w, http.StatusForbidden, "forbidden", "A project-scoped token is required.")
 		return
 	}

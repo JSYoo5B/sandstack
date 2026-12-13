@@ -489,8 +489,8 @@ func (s *Servers) Delete(request ActionRequest, serverID string) error {
 	if !ok {
 		return ErrServerNotFound
 	}
-	if record.server.Locked {
-		return &LockedError{ServerID: record.server.ID}
+	if err := request.checkLock(record.server); err != nil {
+		return err
 	}
 	delete(s.compute.servers, serverID)
 	s.compute.deleted[serverID] = true
@@ -550,8 +550,16 @@ func (s *Servers) ListPage(projectID string, options ServerListOptions) (ServerP
 func (s *Servers) resolveListOptions(projectID string, options ServerListOptions) PageOptions {
 	page := options.PageOptions
 	if options.IP != nil {
+		projects := []string{projectID}
+		if page.Filter.AllProjects {
+			projects = s.compute.serverProjects()
+		}
+		var devices []string
+		for _, project := range projects {
+			devices = append(devices, s.networks.DeviceIDsByFixedIPSubstring(project, *options.IP)...)
+		}
 		candidates := make(map[string]struct{})
-		for _, id := range s.networks.DeviceIDsByFixedIPSubstring(projectID, *options.IP) {
+		for _, id := range devices {
 			if page.Filter.CandidateIDs != nil {
 				if _, selected := page.Filter.CandidateIDs[id]; !selected {
 					continue

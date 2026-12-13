@@ -18,8 +18,10 @@ which accepts the `admin` role in any scope. See [Nova context admin],
 
 oslo.policy enables `enforce_new_defaults`, so deprecated rule aliases are
 not evaluated, and always checks a rule's `scope_types`. Every Compute
-route rule allows only project-scoped tokens. See [oslo.policy new
-defaults] and [oslo.policy scope check].
+route rule allows only project-scoped tokens. Domain- and system-scoped
+tokens reach the routes and fail at that scope check. See [oslo.policy
+new defaults], [oslo.policy scope check], and [Domain- and system-scoped
+tokens](#domain--and-system-scoped-tokens).
 
 The base rules are:
 
@@ -41,6 +43,9 @@ Reads use `project_reader_or_admin` and changes use
 | Routes | Rules | Source |
 |---|---|---|
 | `GET /servers`, `GET /servers/detail`, `GET /servers/{id}` | `os_compute_api:servers:index`, `:detail`, `:show` | [Nova server policies] |
+| `GET /servers` and `/servers/detail` with `all_tenants` | `os_compute_api:servers:index:get_all_tenants`, `:detail:get_all_tenants`: `context_is_admin` | [Nova server policies] |
+| `GET /servers` and `/servers/detail` with `project_id` or `tenant_id` | `os_compute_api:servers:allow_all_filters`: `context_is_admin` | [Nova server policies] |
+| `OS-EXT-SRV-ATTR:host` in `GET /servers/{id}` and `/servers/detail` | `os_compute_api:os-extended-server-attributes`: `context_is_admin` | [Nova extended attribute policy] |
 | `POST /servers` | `os_compute_api:servers:create`, plus `:create:attach_volume` with block devices and `:create:attach_network` with networks | [Nova server policies] |
 | `PUT` and `DELETE /servers/{id}` | `os_compute_api:servers:update`, `:delete` | [Nova server policies] |
 | Actions `os-start`, `os-stop`, `reboot`, `resize`, `confirmResize`, `revertResize`, `rebuild`, `createImage` | `os_compute_api:servers:start`, `:stop`, `:reboot`, `:resize`, `:confirm_resize`, `:revert_resize`, `:rebuild`, `:create_image` | [Nova server policies] |
@@ -128,7 +133,72 @@ The operation otherwise runs in the server's project: images that
 `createImage` and `shelve` create, and the networks, ports, volumes, and
 images an action looks up, belong to the server's project.
 
+## List servers in all projects
+
+`GET /servers` and `GET /servers/detail` accept `all_tenants`,
+`project_id`, and `tenant_id`. In Gophercloud v2.15.0, set
+`servers.ListOpts.AllTenants` and `TenantID` and use an administrator
+token, such as one from [Administrator tokens](identity.md#administrator-tokens).
+
+Nova handles the parameters in this order:
+
+1. The `index` or `detail` rule.
+2. `allow_all_filters`. A token that fails it has `project_id` and
+   `tenant_id` removed without an error.
+3. A `status` that names no Nova server status returns
+   `{"servers":[]}`.
+4. `all_tenants`. An empty value enables it. Otherwise the value, with
+   surrounding whitespace removed and case ignored, must be one of `1`,
+   `t`, `true`, `on`, `y`, `yes`, `0`, `f`, `false`, `off`, `n`, or `no`.
+   Any other value returns `400`:
+
+   ```json
+   {"badRequest":{"code":400,"message":"Invalid input received: Unrecognized value 'maybe', acceptable values are: '0', '1', 'f', 'false', 'n', 'no', 'off', 'on', 't', 'true', 'y', 'yes'"}}
+   ```
+
+5. With a true `all_tenants`, `index:get_all_tenants` or
+   `detail:get_all_tenants`. A token without `admin` gets the policy
+   refusal above, so `all_tenants` is refused rather than ignored.
+6. The `limit` checks described in [Pagination](compute-pagination.md).
+
+With a true `all_tenants`, the list covers every project. `project_id`
+or `tenant_id` then selects one project, and when both are given the
+later one in the query wins. Without `all_tenants`, both are ignored and
+the list covers the token's project. Pagination, `changes-since`, and the
+`name`, `status`, `image`, `flavor`, and `ip` filters work the same
+across projects, and `servers_links` keeps `all_tenants` in the query.
+See the [Nova server list], [Nova all_tenants parser], [oslo.utils
+boolean parser], and [Nova list filter mapping].
+
+## Domain- and system-scoped tokens
+
+Nova accepts tokens scoped to a domain or to the system and gives them no
+project. Every route rule then fails its scope check and returns the
+policy refusal above, for example `os_compute_api:servers:index` for a
+server list. Where Nova loads a resource before the rule, the lookup
+decides first:
+
+- An unknown server ID returns `404`.
+- An existing server returns `403` with `{"forbidden":{"code":403,"message":"Forbidden"}}`
+  for a token without `admin`, because Nova's database refuses a
+  context that has neither a project nor `is_admin`. A token with `admin`
+  loads the server and gets the policy refusal.
+- A server group, which Nova filters by project, returns `404` for a
+  token without `admin`.
+
+Flavor show and list have no rule and return public flavors. Requests
+under a project-qualified URL return `400` because the URL project does
+not match the token. See [Nova instance lookup], [Nova database context
+check], and [Nova policy authorize].
+
 ## Locks
+
+Nova skips the lock check for callers with `is_admin`, so a token with
+`admin` can stop, start, reboot, pause, unpause, suspend, resume, rescue,
+unrescue, resize, confirm or revert a resize, rebuild, shelve, unshelve,
+and delete a locked server, change its metadata, and attach or detach its
+volumes and interfaces. Other callers get `409` `Instance {id} is
+locked`. See [Nova lock check].
 
 Nova records whether the owner project or an administrator from another
 project set a lock. The owner's repeated `lock` does nothing, while an
@@ -137,6 +207,15 @@ other than the one recorded also needs
 `os_compute_api:os-lock-server:unlock:unlock_override`, which only
 `context_is_admin` passes, so the owner cannot unlock an administrator's
 lock. See [Nova lock handler] and [Nova lock API].
+
+## Admin-only fields
+
+At microversion 2.1, `GET /servers/{id}` and `GET /servers/detail` add
+`OS-EXT-SRV-ATTR:host` for a token that passes
+`os_compute_api:os-extended-server-attributes`. The value is
+`sandstack` for a scheduled server and `null` for a server that was never
+scheduled or is offloaded. Rename and rebuild responses do not add it.
+See the [Nova server view].
 
 ## Admin-only routes
 
@@ -156,16 +235,22 @@ lock. See [Nova lock handler] and [Nova lock API].
 
 ## Omissions
 
-- Domain- and system-scoped tokens are refused before policy with `403`
-  `A project-scoped token is required.` on project routes, where Nova's
-  scope check would return the policy message above.
-- Nova lets `is_admin` callers act on locked servers. SandStack applies
-  the lock check to every caller.
-- `all_tenants`, `all_projects`, and the key pair `user_id` parameter are
-  not supported, so the rules that guard them are not evaluated.
-- Responses do not add the admin-only fields that rules such as
-  `os_compute_api:servers:show:host_status` and
-  `os_compute_api:os-instance-actions:events` expose.
+- `host_status` needs microversion 2.16 and the key pair `user_id`
+  parameter needs 2.10, so neither is supported at 2.1, and the key pair
+  rules are evaluated only for the token's own user.
+- Responses omit `OS-EXT-SRV-ATTR:instance_name` and
+  `OS-EXT-SRV-ATTR:hypervisor_hostname`, because SandStack models no
+  instance database ID or hypervisor node, and the instance action
+  `events` that `os_compute_api:os-instance-actions:events` exposes,
+  because SandStack records no action events.
+- An existing server in `BUILD` that is held before scheduling returns
+  `Forbidden` to a domain- or system-scoped token without `admin`. Nova
+  reads such a server from its build request and returns the
+  `os_compute_api` policy refusal instead.
+- Other server list parameters that `allow_all_filters` admits, such as
+  `user_id` and `host`, are not supported.
+- `all_projects` on `GET /os-server-groups` is not supported, so
+  `os_compute_api:os-server-groups:index:all_projects` is not evaluated.
 - `network:attach_external_network` is not evaluated. Server create and
   interface attach keep their external network check described in
   [Choose networks](compute-servers.md#choose-networks).
@@ -174,11 +259,17 @@ lock. See [Nova lock handler] and [Nova lock API].
 
 Run `go test ./...`. Unit tests in `internal/app/compute` evaluate the
 rules for reader, member, manager, admin, domain-, and system-scoped
-credentials, including the admin-only flavor rules. Raw HTTP tests in `internal/api/server` check reader-only
-refusals with the exact body, the lookup order, admin access to another
-project's server, the `unlock_override` rule, and the admin-only limits
-and `shelveOffload` paths, and member refusals for each flavor management
-rule.
+credentials, including the admin-only flavor, cross-project list, and
+extended attribute rules, list servers across projects with filters, and
+let an administrator act on a locked server. Raw HTTP tests in
+`internal/api/server` check reader-only refusals with the exact body, the
+lookup order, admin access to another project's server, the
+`unlock_override` rule, the admin-only limits and `shelveOffload` paths,
+member refusals for each flavor management rule, `all_tenants` parsing,
+refusals, filters, and paging, `OS-EXT-SRV-ATTR:host`, admin actions on a
+locked server, and domain- and system-scoped tokens. A Gophercloud
+v2.15.0 test lists servers with `AllTenants` and `TenantID` using an
+administrator token.
 
 [Nova base rules]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/base.py#L84-L144
 [Nova context admin]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/context.py#L171-L172
@@ -216,3 +307,11 @@ rule.
 [Nova policy error]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/exception.py#L204-L205
 [Nova lock handler]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/lock_server.py#L57-L67
 [Nova lock API]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5170-L5218
+[Nova extended attribute policy]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/extended_server_attributes.py#L23-L70
+[Nova server list]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L192-L366
+[Nova all_tenants parser]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L504-L519
+[oslo.utils boolean parser]: https://github.com/openstack/oslo.utils/blob/c235a42180fd192aeec6059cb3ed6c49b326f908/oslo_utils/strutils.py#L187-L226
+[Nova list filter mapping]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L3264-L3270
+[Nova database context check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L1397-L1402
+[Nova lock check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L246-L252
+[Nova server view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L355-L388

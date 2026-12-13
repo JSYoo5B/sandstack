@@ -31,29 +31,33 @@ func (s *Service) GetMetadata(projectID, serverID string) (map[string]string, er
 }
 
 // ReplaceMetadata updates the complete metadata collection of a live server.
-func (s *Service) ReplaceMetadata(projectID, serverID string, values map[string]string) (map[string]string, error) {
-	return s.writeMetadata(projectID, serverID, values, true)
+func (s *Service) ReplaceMetadata(
+	request ActionRequest, serverID string, values map[string]string,
+) (map[string]string, error) {
+	return s.writeMetadata(request, serverID, values, true)
 }
 
 // MergeMetadata updates the supplied keys in the metadata of a live server.
-func (s *Service) MergeMetadata(projectID, serverID string, values map[string]string) (map[string]string, error) {
-	return s.writeMetadata(projectID, serverID, values, false)
+func (s *Service) MergeMetadata(
+	request ActionRequest, serverID string, values map[string]string,
+) (map[string]string, error) {
+	return s.writeMetadata(request, serverID, values, false)
 }
 
 func (s *Service) writeMetadata(
-	projectID, serverID string,
+	request ActionRequest, serverID string,
 	values map[string]string,
 	replace bool,
 ) (map[string]string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	record, ok := s.find(projectID, serverID)
+	record, ok := s.find(request.ProjectID, serverID)
 	if !ok {
 		return nil, ErrServerNotFound
 	}
 	server := &record.server
-	if server.Locked {
-		return nil, &LockedError{ServerID: server.ID}
+	if err := request.checkLock(*server); err != nil {
+		return nil, err
 	}
 	if !slices.Contains(metadataWriteStates, server.Status()) {
 		return nil, ErrServerMetadataState

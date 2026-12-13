@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
+	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
 
@@ -22,8 +23,10 @@ const (
 	usageLayout   = "2006-01-02T15:04:05.000000"
 )
 
+const extendedAttributesRule = "os_compute_api:os-extended-server-attributes"
+
 type serverResponse struct {
-	Server serverBody `json:"server"`
+	Server any `json:"server"`
 }
 
 type serverBody struct {
@@ -59,6 +62,11 @@ type serverCore struct {
 	Image      any                        `json:"image"`
 	Metadata   map[string]string          `json:"metadata"`
 	Addresses  map[string][]serverAddress `json:"addresses"`
+}
+
+type extendedServerBody struct {
+	serverBody
+	Host *string `json:"OS-EXT-SRV-ATTR:host"`
 }
 
 type securityGroupName struct {
@@ -112,7 +120,25 @@ func (h handler) showServer(w http.ResponseWriter, r *http.Request, scope reques
 		return
 	}
 
-	writeJSON(w, http.StatusOK, serverResponse{Server: h.serverBody(r, server, scope.pathProject)})
+	extended := h.policy.Authorize(extendedAttributesRule, scope.credentials,
+		policy.Target{"project_id": server.ProjectID}) == nil
+	writeJSON(w, http.StatusOK, serverResponse{Server: h.detailedServer(r, server, scope.pathProject, extended)})
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L355-L388
+func (h handler) detailedServer(
+	r *http.Request, server appcompute.ServerDetail, pathProject string, extended bool,
+) any {
+	body := h.serverBody(r, server, pathProject)
+	if !extended {
+		return body
+	}
+	view := extendedServerBody{serverBody: body}
+	if server.Placed {
+		host := appcompute.ComputeHost
+		view.Host = &host
+	}
+	return view
 }
 
 func (h handler) serverBody(r *http.Request, server appcompute.ServerDetail, pathProject string) serverBody {

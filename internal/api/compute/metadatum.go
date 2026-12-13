@@ -36,7 +36,7 @@ func (h handler) writeServerMetadatum(w http.ResponseWriter, r *http.Request, sc
 	if !allowed {
 		return
 	}
-	err = h.service.PutMetadatum(scope.projectID, pathParam(r, "serverID"), key, value)
+	err = h.service.PutMetadatum(scope.actionRequest(), pathParam(r, "serverID"), key, value)
 	writeMetadataResult(w, r, http.StatusOK, metadatumResponse{Meta: values}, err)
 }
 
@@ -46,7 +46,7 @@ func (h handler) deleteServerMetadatum(w http.ResponseWriter, r *http.Request, s
 		return
 	}
 	err := h.service.DeleteMetadatum(
-		scope.projectID, pathParam(r, "serverID"), metadataPathKey(r),
+		scope.actionRequest(), pathParam(r, "serverID"), metadataPathKey(r),
 	)
 	writeMetadataResult(w, r, http.StatusNoContent, nil, err)
 }

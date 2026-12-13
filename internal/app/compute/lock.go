@@ -49,3 +49,10 @@ func (s *Service) Unlock(request ActionRequest, serverID string) error {
 	s.recordAction(record, request, domain.ActionUnlock)
 	return nil
 }
+
+func (r ActionRequest) checkLock(server domain.Server) error {
+	if server.Locked && !r.Admin {
+		return &LockedError{ServerID: server.ID}
+	}
+	return nil
+}

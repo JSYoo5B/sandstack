@@ -26,8 +26,8 @@ func (s *Servers) Shelve(request ActionRequest, serverID string) error {
 		return ErrServerNotFound
 	}
 	server := &record.server
-	if server.Locked {
-		return &LockedError{ServerID: server.ID}
+	if err := request.checkLock(*server); err != nil {
+		return err
 	}
 	if err := checkInstanceState("shelve", *server,
 		domain.StatusActive, domain.StatusShutoff, domain.StatusPaused, domain.StatusSuspended); err != nil {
@@ -71,8 +71,8 @@ func (s *Servers) Unshelve(request ActionRequest, serverID string) error {
 		return ErrServerNotFound
 	}
 	server := &record.server
-	if server.Locked {
-		return &LockedError{ServerID: server.ID}
+	if err := request.checkLock(*server); err != nil {
+		return err
 	}
 	if err := checkInstanceState("unshelve", *server, shelvedStates...); err != nil {
 		return err

@@ -133,3 +133,27 @@ func TestPolicyRefusesUnknownRules(t *testing.T) {
 
 	assert.EqualError(t, err, "Policy doesn't allow os_compute_api:os-hypervisors:list to be performed.")
 }
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/servers.py#L59-L97
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/extended_server_attributes.py#L23-L70
+func TestPolicyKeepsCrossProjectListingAndExtendedAttributesForAdmins(t *testing.T) {
+	computePolicy := newComputePolicy(t)
+	member := projectCredentials("member", "reader", "manager")
+	admin := app.Credentials{UserID: "admin", ProjectID: "admin-project", Roles: []string{"admin"}}
+	system := app.Credentials{UserID: "admin", System: true, Roles: []string{"admin"}}
+	domain := app.Credentials{UserID: "admin", DomainID: "default", Roles: []string{"admin"}}
+
+	for _, rule := range []string{
+		"os_compute_api:servers:index:get_all_tenants",
+		"os_compute_api:servers:detail:get_all_tenants",
+		"os_compute_api:servers:allow_all_filters",
+		"os_compute_api:os-extended-server-attributes",
+	} {
+		refusal := "Policy doesn't allow " + rule + " to be performed."
+
+		assert.NoError(t, computePolicy.Authorize(rule, admin, nil), rule)
+		assert.EqualError(t, computePolicy.Authorize(rule, member, nil), refusal)
+		assert.EqualError(t, computePolicy.Authorize(rule, system, nil), refusal)
+		assert.EqualError(t, computePolicy.Authorize(rule, domain, nil), refusal)
+	}
+}

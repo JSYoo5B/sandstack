@@ -16,7 +16,8 @@ options for basic records containing only ID, name and links. `AllPages`
 follows each view's `servers_links` without changing the query. Use
 `EachPage` and stop after the first callback to select just one record.
 The existing name and status conditions still apply, and every returned
-server belongs to the requesting project.
+server belongs to the requesting project unless an administrator lists
+[all projects](compute-policy.md#list-servers-in-all-projects).
 
 ## Order, markers, and links
 
@@ -58,7 +59,8 @@ Negative zero is zero. Malformed or negative limits return `400`, with
 extreme digit-count limits in a Python deployment are outside these claims.
 
 SandStack accepts one value each for `name`, `status`, `image`, `flavor`,
-`changes-since`, `limit` and `marker`. [Changes-since polling](compute-changes-since.md)
+`ip`, `changes-since`, `all_tenants`, `project_id`, `tenant_id`, `limit`
+and `marker`. [Changes-since polling](compute-changes-since.md)
 filters current update times without changing creation-based ordering.
 Repeated scalar values, custom sorting, offsets and other list
 queries remain unsupported. The source-backed pagination checks exercise

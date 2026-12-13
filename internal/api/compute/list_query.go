@@ -11,14 +11,28 @@ import (
 	app "github.com/JSYoo5B/sandstack/internal/app/compute"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 	"github.com/JSYoo5B/sandstack/internal/platform/integers"
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 const maxServerListLimit = 1000
 
 type serverListOptions struct {
-	page  app.PageOptions
-	query url.Values
-	ip    *string
+	page          app.PageOptions
+	query         url.Values
+	ip            *string
+	allTenants    *string
+	project       *string
+	limitFault    string
+	unknownStatus bool
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L43-L140
+var novaServerStatuses = map[string]bool{
+	"active": true, "build": true, "confirming_resize": true, "deleted": true, "error": true,
+	"hard_reboot": true, "migrating": true, "password": true, "paused": true, "reboot": true,
+	"rebuild": true, "rescue": true, "resize": true, "revert_resize": true, "shelved": true,
+	"shelved_offloaded": true, "shutoff": true, "soft_deleted": true, "suspended": true,
+	"unknown": true, "verify_resize": true,
 }
 
 func parseServerListQuery(raw string) (serverListOptions, string) {
@@ -29,7 +43,8 @@ func parseServerListQuery(raw string) (serverListOptions, string) {
 	options := serverListOptions{page: app.PageOptions{Limit: maxServerListLimit}, query: query}
 	for field, values := range query {
 		if len(values) != 1 {
-			return serverListOptions{}, "The server list accepts one value each for name, status, image, flavor, ip, changes-since, limit, and marker."
+			return serverListOptions{}, "The server list accepts one value each for name, status, image, flavor, ip, " +
+				"changes-since, all_tenants, project_id, tenant_id, limit, and marker."
 		}
 		value := values[0]
 		switch field {
@@ -41,6 +56,7 @@ func parseServerListQuery(raw string) (serverListOptions, string) {
 		case "status":
 			status := domain.Status(strings.ToLower(value))
 			options.page.Filter.Status = &status
+			options.unknownStatus = !novaServerStatuses[pythontext.Lower(value)]
 		case "image":
 			options.page.Filter.Image = &value
 		case "flavor":
@@ -66,19 +82,45 @@ func parseServerListQuery(raw string) (serverListOptions, string) {
 				return serverListOptions{}, fault
 			}
 			options.page.Filter.ChangesSince = &checkpoint
+		case "all_tenants":
+			options.allTenants = &value
+		case "project_id", "tenant_id":
 		case "marker":
 			options.page.Marker = value
 		case "limit":
-			limit, fault := parseServerListLimit(value)
-			if fault != "" {
-				return serverListOptions{}, fault
-			}
-			options.page.Limit = limit
+			options.page.Limit, options.limitFault = parseServerListLimit(value)
 		default:
-			return serverListOptions{}, "The server list accepts only name, status, image, flavor, ip, changes-since, limit, and marker."
+			return serverListOptions{}, "The server list accepts only name, status, image, flavor, ip, " +
+				"changes-since, all_tenants, project_id, tenant_id, limit, and marker."
+		}
+	}
+	for _, parameter := range strings.Split(raw, "&") {
+		key, _, _ := strings.Cut(parameter, "=")
+		if key, err := url.QueryUnescape(key); err == nil && (key == "project_id" || key == "tenant_id") {
+			project := query.Get(key)
+			options.project = &project
 		}
 	}
 	return options, ""
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L504-L519
+// https://github.com/openstack/oslo.utils/blob/c235a42180fd192aeec6059cb3ed6c49b326f908/oslo_utils/strutils.py#L187-L226
+func parseAllTenants(value *string) (bool, string) {
+	if value == nil {
+		return false, ""
+	}
+	if *value == "" {
+		return true, ""
+	}
+	switch pythontext.Lower(pythontext.TrimSpace(*value)) {
+	case "1", "t", "true", "on", "y", "yes":
+		return true, ""
+	case "0", "f", "false", "off", "n", "no":
+		return false, ""
+	}
+	return false, "Invalid input received: Unrecognized value '" + *value + "', acceptable values are: " +
+		"'0', '1', 'f', 'false', 'n', 'no', 'off', 'on', 't', 'true', 'y', 'yes'"
 }
 
 // https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/api/openstack/common.py#L200-L241

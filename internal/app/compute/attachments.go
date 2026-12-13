@@ -53,8 +53,8 @@ func (a *Attachments) Attach(
 	if !ok {
 		return volumedomain.Attachment{}, ErrServerNotFound
 	}
-	if record.server.Locked {
-		return volumedomain.Attachment{}, &LockedError{ServerID: record.server.ID}
+	if err := request.checkLock(record.server); err != nil {
+		return volumedomain.Attachment{}, err
 	}
 	if !slices.Contains(attachStates, record.server.Status()) {
 		return volumedomain.Attachment{}, ErrServerAttachmentState
@@ -102,12 +102,13 @@ func (a *Attachments) Detach(request ActionRequest, serverID, volumeID string) e
 		}
 		return ErrRootVolumeDetach
 	}
-	if server.Locked || slices.Contains(detachRefusedStates, server.Status()) {
+	lockErr := request.checkLock(server)
+	if lockErr != nil || slices.Contains(detachRefusedStates, server.Status()) {
 		if _, err := a.volumes.GetAttachment(projectID, serverID, volumeID); err != nil {
 			return err
 		}
-		if server.Locked {
-			return &LockedError{ServerID: record.server.ID}
+		if lockErr != nil {
+			return lockErr
 		}
 		return ErrServerAttachmentState
 	}

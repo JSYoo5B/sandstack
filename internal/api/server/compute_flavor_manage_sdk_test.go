@@ -3,6 +3,7 @@ package server_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"github.com/gophercloud/gophercloud/v2"
@@ -94,7 +95,8 @@ func TestGophercloudAdministratorManagesPrivateFlavor(t *testing.T) {
 	memberSpecs, err := flavors.ListExtraSpecs(ctx, member, created.ID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, map[string]string{"hw:cpu_policy": "shared"}, memberSpecs)
-	assert.Equal(t, []string{"1", "2", created.ID}, extractFlavorIDs(t, member, flavors.ListOpts{}))
+	assert.Equal(t, slices.Sorted(slices.Values([]string{"1", "2", created.ID})),
+		extractFlavorIDs(t, member, flavors.ListOpts{}))
 	assert.Equal(t, []string{"1", "2"}, extractFlavorIDs(t, other, flavors.ListOpts{}))
 	assert.Equal(t, []string{created.ID}, extractFlavorIDs(t, admin, flavors.ListOpts{AccessType: flavors.PrivateAccess}))
 	booted, err := servers.Create(ctx, member, servers.CreateOpts{

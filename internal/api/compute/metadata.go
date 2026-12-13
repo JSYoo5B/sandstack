@@ -27,7 +27,7 @@ func (h handler) showServerMetadata(w http.ResponseWriter, r *http.Request, scop
 }
 
 func (h handler) changeServerMetadata(
-	rule string, change func(string, string, map[string]string) (map[string]string, error),
+	rule string, change func(appcompute.ActionRequest, string, map[string]string) (map[string]string, error),
 ) func(http.ResponseWriter, *http.Request, requestScope) {
 	return func(w http.ResponseWriter, r *http.Request, scope requestScope) {
 		data, ok := readRequestBody(w, r, "server metadata")
@@ -43,7 +43,7 @@ func (h handler) changeServerMetadata(
 		if !allowed {
 			return
 		}
-		saved, err := change(scope.projectID, pathParam(r, "serverID"), values)
+		saved, err := change(scope.actionRequest(), pathParam(r, "serverID"), values)
 		writeMetadataResult(w, r, http.StatusOK, metadataResponse{Metadata: saved}, err)
 	}
 }

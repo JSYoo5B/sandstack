@@ -42,8 +42,8 @@ func (s *Servers) rescue(request ActionRequest, serverID, imageID string) error 
 		return ErrServerNotFound
 	}
 	server := &record.server
-	if server.Locked {
-		return &LockedError{ServerID: server.ID}
+	if err := request.checkLock(*server); err != nil {
+		return err
 	}
 	if err := checkInstanceState("rescue", *server,
 		domain.StatusActive, domain.StatusShutoff, domain.StatusError); err != nil {
@@ -77,8 +77,8 @@ func (s *Service) Unrescue(request ActionRequest, serverID string) error {
 		return ErrServerNotFound
 	}
 	server := &record.server
-	if server.Locked {
-		return &LockedError{ServerID: server.ID}
+	if err := request.checkLock(*server); err != nil {
+		return err
 	}
 	if err := checkInstanceState("unrescue", *server, domain.StatusRescued); err != nil {
 		return err

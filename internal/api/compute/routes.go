@@ -198,13 +198,13 @@ func (h handler) withScope(
 		}
 		projectID, err := h.projectForToken(tokens[0])
 		userID, userErr := h.userForToken(tokens[0])
-		unscoped := errors.Is(err, appidentity.ErrProjectScopeRequired) && userErr == nil && userID != ""
-		if unscoped && requireProject {
+		context, contextErr := h.tokenContext(tokens[0])
+		projectless := errors.Is(err, appidentity.ErrProjectScopeRequired) && userErr == nil && userID != ""
+		if projectless && requireProject && !scopedOutsideProject(context, contextErr) {
 			writeFault(w, http.StatusForbidden, "forbidden", "A project-scoped token is required.")
 			return
 		}
-		context, contextErr := h.tokenContext(tokens[0])
-		if (!unscoped && (err != nil || projectID == "")) || userErr != nil || userID == "" || contextErr != nil {
+		if (!projectless && (err != nil || projectID == "")) || userErr != nil || userID == "" || contextErr != nil {
 			writeFault(w, http.StatusUnauthorized, "unauthorized", "A valid authentication token is required.")
 			return
 		}
@@ -225,6 +225,10 @@ func (h handler) withScope(
 			credentials: credentials, admin: h.policy.IsAdmin(credentials), version: version,
 		})
 	}
+}
+
+func scopedOutsideProject(context appidentity.TokenContext, err error) bool {
+	return err == nil && (context.DomainID != "" || context.System)
 }
 
 type httpFault struct {

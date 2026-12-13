@@ -82,14 +82,14 @@ func TestLockedServerRejectsGuardedChanges(t *testing.T) {
 		"unpause":         service.Unpause(owner, id),
 		"suspend":         service.Suspend(owner, id),
 		"resume":          service.Resume(owner, id),
-		"put metadatum":   service.PutMetadatum(project, id, "item", "changed"),
-		"delete item":     service.DeleteMetadatum(project, id, "item"),
+		"put metadatum":   service.PutMetadatum(owner, id, "item", "changed"),
+		"delete item":     service.DeleteMetadatum(owner, id, "item"),
 		"detach attached": attachments.Detach(owner, id, "volume"),
 	}
-	_, replaceErr := service.ReplaceMetadata(project, id, map[string]string{})
-	_, mergeErr := service.MergeMetadata(project, id, map[string]string{"other": "value"})
+	_, replaceErr := service.ReplaceMetadata(owner, id, map[string]string{})
+	_, mergeErr := service.MergeMetadata(owner, id, map[string]string{"other": "value"})
 	_, attachErr := attachments.Attach(owner, id, "other", "")
-	missingItemErr := service.DeleteMetadatum(project, id, "missing")
+	missingItemErr := service.DeleteMetadatum(owner, id, "missing")
 	missingAttachmentErr := attachments.Detach(owner, id, "missing")
 	_, renameErr := service.UpdateName(project, id, &name)
 
@@ -112,11 +112,52 @@ func TestLockedServerRejectsGuardedChanges(t *testing.T) {
 
 	require.NoError(t, service.Unlock(owner, id))
 	require.NoError(t, service.Pause(owner, id))
-	require.NoError(t, service.PutMetadatum(project, id, "item", "changed"))
+	require.NoError(t, service.PutMetadatum(owner, id, "item", "changed"))
 	require.NoError(t, attachments.Detach(owner, id, "volume"))
 
 	paused := domain.StatusPaused
 	assert.Len(t, service.List(project, app.ListFilter{Status: &paused}), 1)
+	assert.Equal(t, []string{"volume"}, volumes.detached)
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L246-L252
+func TestAdminActsOnLockedServer(t *testing.T) {
+	start := time.Date(2026, time.November, 25, 1, 2, 3, 0, time.UTC)
+	seed := domain.Server{
+		ID: "server", ProjectID: "project", Name: "fixture", UpdatedAt: start,
+		Metadata: map[string]string{"item": "value"},
+	}
+	volumes := &recordedAttachments{seededAttachments: seededAttachments{{VolumeID: "volume"}}}
+	service := app.New(seed, func() time.Time { return start.Add(time.Minute) }, volumes)
+	attachments := app.NewAttachments(service, volumes)
+	id := seed.ID
+	owner := app.ActionRequest{ProjectID: seed.ProjectID}
+	admin := app.ActionRequest{ProjectID: seed.ProjectID, ActorProjectID: "admin-project", Admin: true}
+	require.NoError(t, service.Lock(owner, id))
+
+	ownerStop := service.SetPower(owner, id, false)
+	adminStop := service.SetPower(admin, id, false)
+	adminStart := service.SetPower(admin, id, true)
+	adminPause := service.Pause(admin, id)
+	adminUnpause := service.Unpause(admin, id)
+	adminReboot := service.Reboot(admin, id, true)
+	adminPut := service.PutMetadatum(admin, id, "item", "changed")
+	_, adminMerge := service.MergeMetadata(admin, id, map[string]string{"other": "value"})
+	adminDelete := service.DeleteMetadatum(admin, id, "other")
+	adminDetach := attachments.Detach(admin, id, "volume")
+
+	assert.ErrorIs(t, ownerStop, app.ErrServerLocked)
+	for action, err := range map[string]error{
+		"stop": adminStop, "start": adminStart, "pause": adminPause, "unpause": adminUnpause,
+		"reboot": adminReboot, "put metadatum": adminPut, "merge metadata": adminMerge,
+		"delete item": adminDelete, "detach": adminDetach,
+	} {
+		assert.NoError(t, err, action)
+	}
+	current, err := service.Get(seed.ProjectID, id)
+	require.NoError(t, err)
+	assert.True(t, current.Locked)
+	assert.Equal(t, map[string]string{"item": "changed"}, current.Metadata)
 	assert.Equal(t, []string{"volume"}, volumes.detached)
 }
 
