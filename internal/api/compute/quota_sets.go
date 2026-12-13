@@ -17,6 +17,7 @@ import (
 
 const (
 	quotaNetworkMicroversion = 36
+	quotaClassMicroversion   = 50
 	maxQuotaClassNameLength  = 255
 )
 
@@ -61,16 +62,30 @@ func quotaSetUpdateSchema(version microversion) schema {
 	return envelopeSchema("quota_set", schema{typeRule("object"), propertiesRule(properties...), closedRule(names...)})
 }
 
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/quota_classes.py#L19-L30
-var quotaClassUpdateSchema = func() schema {
-	properties := make([]property, len(quotaSchemaResources))
-	for i, resource := range quotaSchemaResources {
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/quota_classes.py#L19-L39
+func quotaClassUpdateSchema(version microversion) schema {
+	resources := quotaSchemaResources
+	if version.atLeast(quotaClassMicroversion) {
+		resources = slices.DeleteFunc(slices.Clone(resources), func(resource string) bool {
+			return slices.Contains(networkQuotas, resource)
+		})
+	}
+	properties := make([]property, len(resources))
+	for i, resource := range resources {
 		properties[i] = property{resource, quotaLimit}
 	}
 	return envelopeSchema("quota_class_set", schema{
-		typeRule("object"), propertiesRule(properties...), closedRule(quotaSchemaResources...),
+		typeRule("object"), propertiesRule(properties...), closedRule(resources...),
 	})
-}()
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/quota_classes.py#L54-L84
+func hiddenQuotaClassKeys(version microversion) []string {
+	if version.atLeast(quotaClassMicroversion) {
+		return networkQuotas
+	}
+	return serverGroupQuotas
+}
 
 type jsonField struct {
 	key   string
@@ -254,14 +269,14 @@ func (h handler) showQuotaClass(w http.ResponseWriter, r *http.Request, scope re
 	}
 	class := pathParam(r, "quotaClass")
 	writeJSON(w, http.StatusOK, orderedObject{
-		{"quota_class_set", quotaView(&class, h.service.QuotaClass(class), serverGroupQuotas)},
+		{"quota_class_set", quotaView(&class, h.service.QuotaClass(class), hiddenQuotaClassKeys(scope.version))},
 	})
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/quota_classes.py#L109-L152
 func (h handler) updateQuotaClass(w http.ResponseWriter, r *http.Request, scope requestScope) {
 	body, ok := readNovaBody(w, r, "quota class set")
-	if !ok || !validateNovaBody(w, body, quotaClassUpdateSchema) {
+	if !ok || !validateNovaBody(w, body, quotaClassUpdateSchema(scope.version)) {
 		return
 	}
 	if !h.authorize(w, scope, "os_compute_api:os-quota-class-sets:update", policy.Target{}) {
@@ -274,5 +289,5 @@ func (h handler) updateQuotaClass(w http.ResponseWriter, r *http.Request, scope 
 		return
 	}
 	limits := h.service.UpdateQuotaClass(class, quotaValues(body.fields["quota_class_set"], ""))
-	writeJSON(w, http.StatusOK, orderedObject{{"quota_class_set", quotaView(nil, limits, serverGroupQuotas)}})
+	writeJSON(w, http.StatusOK, orderedObject{{"quota_class_set", quotaView(nil, limits, hiddenQuotaClassKeys(scope.version))}})
 }

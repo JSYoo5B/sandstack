@@ -39,7 +39,7 @@ func (h handler) updateServer(w http.ResponseWriter, r *http.Request, scope requ
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to update the server.")
 	default:
 		writeJSON(w, http.StatusOK, serverResponse{
-			Server: versionedView(h.serverCore(r, server, scope.pathProject), mutationFields(server, scope.version)),
+			Server: versionedView(h.serverCore(r, server, scope.pathProject, h.serverView(scope, server.ProjectID)), mutationFields(server, scope.version)),
 		})
 	}
 }

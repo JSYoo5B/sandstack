@@ -7,6 +7,7 @@ import (
 	"net/netip"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
+	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
 
 type interfaceFixedIPBody struct {
@@ -77,7 +78,7 @@ func (h handler) attachInterface(w http.ResponseWriter, r *http.Request, scope r
 	if !ok {
 		return
 	}
-	spec, err := parseInterfaceAttach(data)
+	spec, err := parseInterfaceAttach(data, scope.version)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
@@ -132,7 +133,7 @@ func writeInterfaceError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 }
 
-func parseInterfaceAttach(data []byte) (appcompute.InterfaceAttach, error) {
+func parseInterfaceAttach(data []byte, version microversion) (appcompute.InterfaceAttach, error) {
 	envelope, err := readUniqueObject(data)
 	if err != nil {
 		return appcompute.InterfaceAttach{}, errors.New("Invalid input for interface attachment: expected an object.")
@@ -159,6 +160,8 @@ func parseInterfaceAttach(data []byte) (appcompute.InterfaceAttach, error) {
 			spec.PortID, err = parseInterfaceUUID(key, value)
 		case "fixed_ips":
 			spec.FixedIP, err = parseInterfaceFixedIPs(value)
+		case "tag":
+			err = parseInterfaceTag(value, version)
 		default:
 			err = additionalPropertyError(key)
 		}
@@ -167,6 +170,18 @@ func parseInterfaceAttach(data []byte) (appcompute.InterfaceAttach, error) {
 		}
 	}
 	return spec, nil
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/attach_interfaces.py#L49-L50
+func parseInterfaceTag(value json.RawMessage, version microversion) error {
+	if !version.atLeast(49) {
+		return additionalPropertyError("tag")
+	}
+	var tag *string
+	if json.Unmarshal(value, &tag) != nil || tag == nil || !domaincompute.ValidTag(*tag) {
+		return errors.New("Invalid input for field 'tag'.")
+	}
+	return nil
 }
 
 func additionalPropertyError(key string) error {

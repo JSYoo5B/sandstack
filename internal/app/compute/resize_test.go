@@ -73,7 +73,10 @@ func (s *ServersSuite) TestRevertResizeRestoresFlavorAndStoppedState() {
 	resized, err := s.servers.Get(serverProject, serverID)
 	s.Require().NoError(err)
 	s.Require().Equal(domain.StatusResized, resized.Status())
-	s.Require().Equal(&domain.ResizeOrigin{FlavorID: app.FixtureFlavorID, State: domain.StatusShutoff}, resized.Resize)
+	s.Require().NotNil(resized.Resize)
+	s.Require().Equal(app.FixtureFlavorID, resized.Resize.FlavorID)
+	s.Require().Equal(domain.StatusShutoff, resized.Resize.State)
+	s.Require().Equal(app.FixtureSmallFlavorID, resized.Flavor.ID)
 
 	revertErr := s.compute.RevertResize(s.request("req-revert"), serverID)
 
@@ -82,6 +85,7 @@ func (s *ServersSuite) TestRevertResizeRestoresFlavorAndStoppedState() {
 	s.Require().NoError(err)
 	s.Equal(domain.StatusShutoff, reverted.Status())
 	s.Equal(app.FixtureFlavorID, reverted.FlavorID)
+	s.Equal(app.FixtureFlavorID, reverted.Flavor.ID)
 	s.Nil(reverted.Resize)
 	action, err := s.compute.GetAction(serverProject, serverID, "req-revert")
 	s.Require().NoError(err)

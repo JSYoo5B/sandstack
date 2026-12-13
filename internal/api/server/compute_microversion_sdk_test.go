@@ -10,6 +10,7 @@ import (
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/keypairs"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/servers"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/tags"
+	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/volumeattach"
 	"github.com/gophercloud/gophercloud/v2/openstack/image/v2/imagedata"
 	"github.com/gophercloud/gophercloud/v2/openstack/image/v2/images"
 	"github.com/stretchr/testify/assert"
@@ -79,7 +80,7 @@ func TestGophercloudUsesComputeMicroversions(t *testing.T) {
 			require.NoError(t, err)
 
 			require.Len(t, versions, 1)
-			assert.Equal(t, "2.40", versions[0].Version)
+			assert.Equal(t, "2.50", versions[0].Version)
 			assert.Equal(t, "2.1", versions[0].MinVersion)
 			assert.Equal(t, "described", described.Name)
 			require.NotNil(t, described.Description)
@@ -251,4 +252,42 @@ func TestGophercloudPagesKeyPairs(t *testing.T) {
 	assert.Equal(t, []string{"alpha", "bravo"}, first)
 	assert.Equal(t, []string{"charlie"}, rest)
 	assert.True(t, gophercloud.ResponseCodeIs(missingErr, http.StatusBadRequest))
+}
+
+// https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/results.go#L133-L152
+// https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/volumeattach/requests.go#L21-L60
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L652-L673
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L1474-L1479
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L197-L232
+func TestGophercloudUsesComputeMicroversionsThrough250(t *testing.T) {
+	instance := startServer(t, "")
+	provider := authenticate(t, instance)
+	clients := newBootClients(t, instance)
+	imageClient := newSnapshotImageClient(t, provider)
+	prepareBootNetwork(t, clients.network)
+	compute := clients.compute
+	serverID := bootImageServer(t, compute, "embedded", fixtureImageID)
+	ctx := t.Context()
+
+	compute.Microversion = "2.47"
+	server, err := servers.Get(ctx, compute, serverID).Extract()
+	compute.Microversion = "2.45"
+	imageID, imageErr := servers.CreateImage(ctx, compute, serverID, servers.CreateImageOpts{
+		Name: "embedded-snap",
+	}).ExtractImageID()
+	compute.Microversion = "2.49"
+	attachment, attachErr := volumeattach.Create(ctx, compute, serverID, volumeattach.CreateOpts{
+		VolumeID: fixtureVolumeID, Tag: "data",
+	}).Extract()
+
+	require.NoError(t, err)
+	assert.Equal(t, map[string]any{
+		"vcpus": float64(1), "ram": float64(512), "disk": float64(1), "ephemeral": float64(0),
+		"swap": float64(0), "original_name": "m1.tiny", "extra_specs": map[string]any{},
+	}, server.Flavor)
+	require.NoError(t, imageErr)
+	assert.Equal(t, "embedded-snap", waitForImage(t, imageClient, imageID).Name)
+	require.NoError(t, attachErr)
+	assert.Equal(t, fixtureVolumeID, attachment.VolumeID)
+	assert.Equal(t, serverID, attachment.ServerID)
 }

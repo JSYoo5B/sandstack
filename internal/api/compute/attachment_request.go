@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"unicode/utf8"
+
+	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
 
 var errAttachmentRequest = errors.New("expected one volumeAttachment object with a volume UUID and optional device")
@@ -19,9 +21,10 @@ var attachmentDevice = regexp.MustCompile(attachmentDevicePattern)
 type attachmentRequest struct {
 	volumeID string
 	device   string
+	tag      *string
 }
 
-func parseAttachmentRequest(data []byte) (attachmentRequest, error) {
+func parseAttachmentRequest(data []byte, version microversion) (attachmentRequest, error) {
 	if !utf8.Valid(data) {
 		return attachmentRequest{}, errAttachmentRequest
 	}
@@ -41,6 +44,15 @@ func parseAttachmentRequest(data []byte) (attachmentRequest, error) {
 			target = &request.volumeID
 		case "device":
 			target = &request.device
+		case "tag":
+			if !version.atLeast(49) {
+				return attachmentRequest{}, errAttachmentRequest
+			}
+			if err := json.Unmarshal(value, &request.tag); err != nil || request.tag == nil ||
+				!domaincompute.ValidTag(*request.tag) {
+				return attachmentRequest{}, errAttachmentRequest
+			}
+			continue
 		default:
 			return attachmentRequest{}, errAttachmentRequest
 		}

@@ -389,7 +389,7 @@ type networkItem struct {
 	fixedIP *netip.Addr
 }
 
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L250-L301
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L250-L326
 func parseNetworks(
 	fields map[string]json.RawMessage, version microversion, spec *appcompute.ServerCreate,
 ) ([]networkItem, error) {
@@ -423,7 +423,7 @@ func parseNetworkItems(raw json.RawMessage, version microversion) ([]networkItem
 	if json.Unmarshal(raw, &items) != nil || items == nil {
 		return nil, badCreateRequest("Invalid input for field 'networks'.")
 	}
-	taggable := version.atLeast(32) && !version.atLeast(37)
+	taggable := version.atLeast(32) && !version.atLeast(37) || version.atLeast(42)
 	networks := make([]networkItem, 0, len(items))
 	for _, item := range items {
 		fields, err := readUniqueObject(item)

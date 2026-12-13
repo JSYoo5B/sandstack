@@ -6,7 +6,7 @@ Use an administrator token to change a project's Nova quota limits, and
 the project token from the [Identity fixture](identity.md) to read them
 and to observe refused creates. This guide follows Nova at commit
 `441df858f0e2ac98f571143797c17c40e5bf21a4` with its default
-`DbQuotaDriver`, for microversions 2.1 to 2.40.
+`DbQuotaDriver`, for microversions 2.1 to 2.50.
 
 ## Routes
 
@@ -56,10 +56,13 @@ accepts it. The 2.57 removal of the `injected_file*` keys is outside the
 served range. See [Nova quota defaults], [Nova quota resources], and the
 [Nova quota set schemas].
 
-The quota class routes return the four nova-network keys at every served
-microversion and never return `server_groups` or `server_group_members`,
-which Nova adds to class responses at 2.50. See the [Nova quota class
-schemas].
+Below 2.50, the quota class routes return the four nova-network keys and
+omit `server_groups` and `server_group_members`. From 2.50 they return
+`server_groups` and `server_group_members` and omit `fixed_ips`,
+`floating_ips`, `security_groups`, and `security_group_rules`, and
+`PUT /os-quota-class-sets/{class}` refuses those four keys with the
+additional property error. See the [Nova quota class controller] and
+[Nova quota class schemas].
 
 ## Limits and their sources
 

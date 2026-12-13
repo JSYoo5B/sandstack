@@ -29,6 +29,7 @@ type Server struct {
 	UserID           string
 	ImageID          string
 	FlavorID         string
+	Flavor           InstanceFlavor
 	KeyName          string
 	AutoDiskConfig   bool
 	CreatedAt        time.Time
@@ -54,7 +55,15 @@ type Server struct {
 // ResizeOrigin is the flavor and state a resized server returns to on revert.
 type ResizeOrigin struct {
 	FlavorID string
+	Flavor   InstanceFlavor
 	State    Status
+}
+
+// InstanceFlavor is the copy of a flavor and its extra specs that a server
+// keeps from creation or resize.
+type InstanceFlavor struct {
+	Flavor
+	ExtraSpecs map[string]string
 }
 
 type ImageMeta struct {

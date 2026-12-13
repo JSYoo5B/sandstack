@@ -26,6 +26,8 @@ const (
 const (
 	extendedAttributesRule = "os_compute_api:os-extended-server-attributes"
 	hostStatusRule         = "os_compute_api:servers:show:host_status"
+	flavorExtraSpecsRule   = "os_compute_api:servers:show:flavor-extra-specs"
+	embeddedFlavorVersion  = 47
 	rootDeviceName         = "/dev/vda"
 	reservationAlphabet    = "01234567890abcdefghijklmnopqrstuvwxyz"
 )
@@ -63,7 +65,7 @@ type serverCore struct {
 	DiskConfig string                     `json:"OS-DCF:diskConfig"`
 	Fault      *instanceFault             `json:"fault,omitempty"`
 	Links      []resourceLink             `json:"links"`
-	Flavor     resourceRef                `json:"flavor"`
+	Flavor     any                        `json:"flavor"`
 	Image      any                        `json:"image"`
 	Metadata   map[string]string          `json:"metadata"`
 	Addresses  map[string][]serverAddress `json:"addresses"`
@@ -106,6 +108,16 @@ type resourceRef struct {
 	Links []resourceLink `json:"links"`
 }
 
+type embeddedFlavor struct {
+	VCPUs        int                `json:"vcpus"`
+	RAM          int                `json:"ram"`
+	Disk         int                `json:"disk"`
+	Ephemeral    int                `json:"ephemeral"`
+	Swap         int                `json:"swap"`
+	OriginalName string             `json:"original_name"`
+	ExtraSpecs   *map[string]string `json:"extra_specs,omitempty"`
+}
+
 func (h handler) showServer(w http.ResponseWriter, r *http.Request, scope requestScope) {
 	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:servers:show")
 	if !allowed {
@@ -127,25 +139,38 @@ func (h handler) showServer(w http.ResponseWriter, r *http.Request, scope reques
 	}
 
 	target := policy.Target{"project_id": server.ProjectID}
-	view := serverView{
-		version:    scope.version,
-		extended:   h.policy.Authorize(extendedAttributesRule, scope.credentials, target) == nil,
-		hostStatus: h.policy.Authorize(hostStatusRule, scope.credentials, target) == nil,
-	}
+	view := h.serverView(scope, server.ProjectID)
+	view.extended = h.policy.Authorize(extendedAttributesRule, scope.credentials, target) == nil
+	view.hostStatus = h.policy.Authorize(hostStatusRule, scope.credentials, target) == nil
 	writeJSON(w, http.StatusOK, serverResponse{Server: h.detailedServer(r, server, scope.pathProject, view)})
 }
 
 type serverView struct {
-	version    microversion
-	extended   bool
-	hostStatus bool
+	version          microversion
+	extended         bool
+	hostStatus       bool
+	flavorExtraSpecs bool
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L271-L278
+func (h handler) serverView(scope requestScope, projectID string) serverView {
+	view := serverView{version: scope.version}
+	if !scope.version.atLeast(embeddedFlavorVersion) {
+		return view
+	}
+	var target policy.Target
+	if projectID != "" {
+		target = policy.Target{"project_id": projectID}
+	}
+	view.flavorExtraSpecs = h.policy.Authorize(flavorExtraSpecsRule, scope.credentials, target) == nil
+	return view
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L355-L388
 func (h handler) detailedServer(
 	r *http.Request, server appcompute.ServerDetail, pathProject string, view serverView,
 ) any {
-	body := h.serverBody(r, server, pathProject)
+	body := h.serverBody(r, server, pathProject, view)
 	if view.version.atLeast(3) {
 		for i := range body.Volumes {
 			deleteOnTermination := server.BootVolume != nil && server.BootVolume.VolumeID == body.Volumes[i].ID &&
@@ -172,14 +197,16 @@ func (h handler) detailedServer(
 	return versionedView(extended, fields)
 }
 
-func (h handler) serverBody(r *http.Request, server appcompute.ServerDetail, pathProject string) serverBody {
+func (h handler) serverBody(
+	r *http.Request, server appcompute.ServerDetail, pathProject string, view serverView,
+) serverBody {
 	volumes := make([]attachedVolume, len(server.AttachedVolumeIDs))
 	for i, volumeID := range server.AttachedVolumeIDs {
 		volumes[i] = attachedVolume{ID: volumeID}
 	}
 	status := server.Status()
 	body := serverBody{
-		serverCore:       h.serverCore(r, server, pathProject),
+		serverCore:       h.serverCore(r, server, pathProject, view),
 		AvailabilityZone: server.AvailabilityZone,
 		VMState:          string(status),
 		PowerState:       powerRunning,
@@ -227,7 +254,9 @@ func (h handler) serverBody(r *http.Request, server appcompute.ServerDetail, pat
 	return body
 }
 
-func (h handler) serverCore(r *http.Request, server appcompute.ServerDetail, pathProject string) serverCore {
+func (h handler) serverCore(
+	r *http.Request, server appcompute.ServerDetail, pathProject string, view serverView,
+) serverCore {
 	projectPath := computeProjectPath(pathProject)
 	bookmark := computeRoot + projectPath
 	status := server.Status()
@@ -256,6 +285,9 @@ func (h handler) serverCore(r *http.Request, server appcompute.ServerDetail, pat
 		Metadata:  metadata,
 		Addresses: serverAddresses(server.Networks, false),
 	}
+	if view.version.atLeast(embeddedFlavorVersion) {
+		body.Flavor = describeEmbeddedFlavor(server.Flavor, view.flavorExtraSpecs)
+	}
 	if server.ImageID != "" {
 		body.Image = resourceRef{
 			ID: server.ImageID,
@@ -277,6 +309,26 @@ func (h handler) serverCore(r *http.Request, server appcompute.ServerDetail, pat
 	if showsProgress(status) {
 		progress := 0
 		body.Progress = &progress
+	}
+	return body
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L652-L663
+func describeEmbeddedFlavor(flavor domaincompute.InstanceFlavor, extraSpecs bool) embeddedFlavor {
+	body := embeddedFlavor{
+		VCPUs:        flavor.VCPUs,
+		RAM:          flavor.RAMMiB,
+		Disk:         flavor.DiskGiB,
+		Ephemeral:    flavor.EphemeralGiB,
+		Swap:         flavor.SwapMiB,
+		OriginalName: flavor.Name,
+	}
+	if extraSpecs {
+		specs := flavor.ExtraSpecs
+		if specs == nil {
+			specs = map[string]string{}
+		}
+		body.ExtraSpecs = &specs
 	}
 	return body
 }

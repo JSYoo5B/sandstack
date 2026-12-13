@@ -65,8 +65,9 @@ func New(
 		now:         now,
 		attachments: attachments,
 	}
-	s.restoreSeed()
 	s.flavors.restore()
+	s.seed.Flavor = s.instanceFlavor(s.seed.FlavorID)
+	s.restoreSeed()
 	return s
 }
 
@@ -270,8 +271,10 @@ func cloneServer(server domain.Server) domain.Server {
 		fault := *server.Fault
 		server.Fault = &fault
 	}
+	server.Flavor = cloneInstanceFlavor(server.Flavor)
 	if server.Resize != nil {
 		origin := *server.Resize
+		origin.Flavor = cloneInstanceFlavor(origin.Flavor)
 		server.Resize = &origin
 	}
 	server.Description = cloneString(server.Description)

@@ -145,6 +145,12 @@ var policyRules = []policy.RuleDefault{
 		Source:     novaPolicySource + "servers.py",
 	},
 	{
+		Name:       "os_compute_api:servers:show:flavor-extra-specs",
+		Check:      "rule:project_reader_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "servers.py",
+	},
+	{
 		Name:       "os_compute_api:servers:show:host_status",
 		Check:      "rule:context_is_admin",
 		ScopeTypes: []string{policy.ScopeProject},

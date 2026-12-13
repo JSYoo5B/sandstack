@@ -31,7 +31,8 @@ Resize requires an `ACTIVE` or `SHUTOFF` server with no task in progress.
 The new flavor replaces the server's flavor at once. The server then
 reports `VERIFY_RESIZE` with `OS-EXT-STS:vm_state` `resized` and keeps
 its power state: `1` for a server that was running and `4` for one that
-was stopped. The `flavor` field shows the new flavor ID and bookmark. See
+was stopped. The `flavor` field shows the new flavor ID and bookmark, or from 2.47
+the new [embedded flavor](compute-microversion-changes.md#embedded-flavor). See
 the [Nova resize API], [Nova resize completion], [Nova status mapping],
 and [Nova flavor view].
 

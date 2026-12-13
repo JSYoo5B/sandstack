@@ -43,6 +43,9 @@ func NewAttachments(compute *Service, volumes attachmentVolumes) *Attachments {
 	return &Attachments{compute: compute, volumes: volumes}
 }
 
+var ErrTaggedAttachToShelved = errors.New(
+	"Tagged volume attachment is not supported for shelved-offloaded instances.")
+
 func (a *Attachments) Attach(
 	request ActionRequest, serverID, volumeID, device string,
 ) (volumedomain.Attachment, error) {
@@ -58,8 +61,23 @@ func (a *Attachments) AttachIncludingOffloaded(
 		append(slices.Clone(attachStates), computedomain.StatusShelvedOffloaded))
 }
 
+// AttachTagged attaches with a device tag, which Nova refuses for a
+// shelved-offloaded server.
+func (a *Attachments) AttachTagged(
+	request ActionRequest, serverID, volumeID, device string,
+) (volumedomain.Attachment, error) {
+	return a.attachChecked(request, serverID, volumeID, device,
+		append(slices.Clone(attachStates), computedomain.StatusShelvedOffloaded), true)
+}
+
 func (a *Attachments) attach(
 	request ActionRequest, serverID, volumeID, device string, allowed []computedomain.Status,
+) (volumedomain.Attachment, error) {
+	return a.attachChecked(request, serverID, volumeID, device, allowed, false)
+}
+
+func (a *Attachments) attachChecked(
+	request ActionRequest, serverID, volumeID, device string, allowed []computedomain.Status, tagged bool,
 ) (volumedomain.Attachment, error) {
 	// Hold the live server state steady until the volume mutation completes.
 	a.compute.mu.Lock()
@@ -78,6 +96,9 @@ func (a *Attachments) attach(
 		if attachment := volume.Attachment; attachment.ID != "" && !attachment.Legacy && !attachment.Managed {
 			return volumedomain.Attachment{}, &InvalidVolumeError{Reason: fmt.Sprintf(
 				"volume %s is already attached to instances: %s", volume.ID, attachment.ServerID)}
+		}
+		if tagged && record.server.Status() == computedomain.StatusShelvedOffloaded {
+			return volumedomain.Attachment{}, ErrTaggedAttachToShelved
 		}
 	}
 	attachment, err := a.volumes.Attach(request.ProjectID, serverID, volumeID, device)

@@ -46,6 +46,7 @@ Reads use `project_reader_or_admin` and changes use
 | `GET /servers` and `/servers/detail` with `all_tenants` | `os_compute_api:servers:index:get_all_tenants`, `:detail:get_all_tenants`: `context_is_admin` | [Nova server policies] |
 | `GET /servers` and `/servers/detail` with `project_id` or `tenant_id` | `os_compute_api:servers:allow_all_filters`: `context_is_admin` | [Nova server policies] |
 | `OS-EXT-SRV-ATTR:host` in `GET /servers/{id}` and `/servers/detail` | `os_compute_api:os-extended-server-attributes`: `context_is_admin` | [Nova extended attribute policy] |
+| `extra_specs` in the embedded flavor from 2.47 | `os_compute_api:servers:show:flavor-extra-specs` | [Nova server policies] |
 | `POST /servers` | `os_compute_api:servers:create`, plus `:create:attach_volume` with block devices and `:create:attach_network` with networks | [Nova server policies] |
 | `PUT` and `DELETE /servers/{id}` | `os_compute_api:servers:update`, `:delete` | [Nova server policies] |
 | Actions `os-start`, `os-stop`, `reboot`, `resize`, `confirmResize`, `revertResize`, `rebuild`, `createImage` | `os_compute_api:servers:start`, `:stop`, `:reboot`, `:resize`, `:confirm_resize`, `:revert_resize`, `:rebuild`, `:create_image` | [Nova server policies] |

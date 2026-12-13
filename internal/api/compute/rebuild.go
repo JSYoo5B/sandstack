@@ -50,7 +50,7 @@ func (h handler) rebuildServer(w http.ResponseWriter, r *http.Request, scope req
 	default:
 		progress := 0
 		body := rebuiltServerBody{
-			serverCore: h.serverCore(r, rebuilt.Server, scope.pathProject),
+			serverCore: h.serverCore(r, rebuilt.Server, scope.pathProject, h.serverView(scope, rebuilt.Server.ProjectID)),
 			AdminPass:  rebuilt.AdminPass,
 		}
 		body.Progress = &progress

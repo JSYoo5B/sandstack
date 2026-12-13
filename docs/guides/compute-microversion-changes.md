@@ -33,6 +33,11 @@ microversion history] and applies to the routes SandStack implements.
 | 2.37 | `networks` required, `auto` and `none`, network `tag` refused | [Device tags and network allocation](#device-tags-and-network-allocation) |
 | 2.38 | `400` for an unknown `status` filter | [Status filter](#status-filter) |
 | 2.39 | `maxImageMeta` removed, no snapshot metadata quota | [Limits and image metadata](#limits-and-image-metadata) |
+| 2.42 | Device `tag` on create networks and block devices restored | [Device tags and network allocation](#device-tags-and-network-allocation) |
+| 2.45 | `createImage` returns `image_id` in the body | [CreateImage response](#createimage-response) |
+| 2.47 | Embedded flavor in server views | [Embedded flavor](#embedded-flavor) |
+| 2.49 | Device `tag` on volume and interface attachment | [Tagged attachments](#tagged-attachments) |
+| 2.50 | Quota class `server_groups` keys added, network keys removed | [Quota class keys](#quota-class-keys) |
 
 Microversions 2.4, 2.6, 2.8, 2.11, 2.12, and 2.14 change fixed IPs,
 remote consoles, services, virtual interfaces, and evacuation, which
@@ -41,15 +46,19 @@ SandStack serves both URL forms at every microversion. 2.27 adds the
 `OpenStack-API-Version` header, which SandStack accepts at every
 microversion.
 
-The remaining microversions up to 2.40 change routes SandStack does not
+The remaining microversions up to 2.50 change routes SandStack does not
 serve, so they change nothing here: server migrations (2.22 to 2.24),
 live migration (2.25, 2.30, 2.34), hypervisors (2.28, 2.33), evacuation
-(2.29), console authentication tokens (2.31), and simple tenant usage
-(2.40). The proxy routes that return `404` from 2.36, such as `/images`,
+(2.29), console authentication tokens (2.31), simple tenant usage
+(2.40), aggregates (2.41), `os-hosts` (2.43), and server diagnostics
+(2.48). The proxy routes that return `404` from 2.36, such as `/images`,
 `/os-networks`, `/os-security-groups`, `/os-volumes`, and
-`/os-snapshots`, and the image metadata proxy that returns `404` from
-2.39, are not served at any microversion. Quota sets are not served
-either.
+`/os-snapshots`, the image metadata proxy that returns `404` from 2.39,
+and the `addFixedIp`, `removeFixedIp`, `addFloatingIp`, and
+`removeFloatingIp` actions and `os-virtual-interfaces` route that return
+`404` from 2.44 are not served at any microversion. 2.46 only signals
+that responses carry `X-OpenStack-Request-ID` next to
+`X-Compute-Request-ID`, which SandStack sends at every microversion.
 
 ## Key pair types
 
@@ -243,8 +252,8 @@ holds the view field, and `servers.ListOpts` sets `Tags`, `TagsAny`,
 
 At 2.32 only, a `block_device_mapping_v2` item accepts `tag`; from 2.33
 it returns `400` again. From 2.32 through 2.36, a `networks` item accepts
-`tag`, and from 2.37 it returns `400`. A tag follows the server tag rules
-above. Nova exposes device tags only through the metadata service and
+`tag`, and from 2.37 it returns `400`. From 2.42 both accept `tag` again.
+A tag follows the server tag rules above. Nova exposes device tags only through the metadata service and
 config drive, which SandStack does not serve, so an accepted tag has no
 visible effect. See the [Nova create schemas].
 
@@ -288,7 +297,8 @@ From 2.36, `GET /limits` omits `maxTotalFloatingIps`,
 and `totalSecurityGroupsUsed`. From 2.36, quota set responses also omit
 `fixed_ips`, `floating_ips`, `security_group_rules`, and
 `security_groups`, and quota set `PUT` refuses them with `400`. Quota
-class responses keep them. See [Compute quotas](compute-quotas.md#resources-and-defaults).
+class responses keep them until 2.50; see [Quota class keys](#quota-class-keys)
+and [Compute quotas](compute-quotas.md#resources-and-defaults).
 From 2.39 `GET /limits` also omits `maxImageMeta`, and the `createImage`
 action no longer refuses more metadata items than the `metadata_items`
 quota with `403`. See the [Nova limits controller], [Nova limits view],
@@ -299,6 +309,55 @@ and [Nova snapshot quota].
 From 2.38, a `status` filter that names no Nova server status returns
 `400` `Invalid status value` from `GET /servers` and `/servers/detail`.
 Below 2.38 it returns an empty list. See [Nova status filter].
+
+## CreateImage response
+
+From 2.45, the `createImage` action returns `202` with
+`{"image_id": "..."}` and no `Location` header. Below 2.45 it returns
+`202` with an empty body and `Location`, as described in [Compute
+snapshots](compute-snapshots.md). Gophercloud's
+`servers.CreateImageResult.ExtractImageID` reads either form. See the
+[Nova createImage handler].
+
+## Embedded flavor
+
+From 2.47, `flavor` in show, detailed list, rename, and rebuild responses
+is the server's copy of its flavor instead of an `id` and `links`:
+
+| Field | Value |
+| --- | --- |
+| `vcpus`, `ram`, `disk`, `ephemeral`, `swap` | The flavor's values |
+| `original_name` | The flavor's name |
+| `extra_specs` | The flavor's extra specs, for a token that passes `os_compute_api:servers:show:flavor-extra-specs` |
+
+The copy is taken when the server is created or resized and restored on
+revert, so later flavor changes, extra spec changes, or deletion leave
+it unchanged. `os_compute_api:servers:show:flavor-extra-specs` defaults
+to `project_reader_or_admin`. In Gophercloud, `servers.Server.Flavor`
+holds the map. See the [Nova embedded flavor view] and [Nova flavor extra
+specs policy].
+
+## Tagged attachments
+
+From 2.49, `POST /servers/{id}/os-volume_attachments` and
+`POST /servers/{id}/os-interface` accept a `tag` that follows the server
+tag rules; below 2.49, or with an invalid value, the request returns
+`400`. The response does not echo the tag, as Nova adds it only from
+2.70. A tagged volume attachment to a `SHELVED_OFFLOADED` server returns
+`400` `Tagged volume attachment is not supported for shelved-offloaded
+instances.` As for create, an accepted tag has no visible effect. In
+Gophercloud, set `volumeattach.CreateOpts.Tag`. See the [Nova volume
+attachment schema], [Nova tagged attach on a shelved server], and [Nova
+interface attachment schema].
+
+## Quota class keys
+
+From 2.50, `GET` and `PUT /os-quota-class-sets/{class}` return
+`server_groups` and `server_group_members` and omit `fixed_ips`,
+`floating_ips`, `security_groups`, and `security_group_rules`; `PUT`
+refuses those four keys with `400`. Below 2.50 the responses carry the
+network keys and omit the server group keys. See [Compute
+quotas](compute-quotas.md) and the [Nova quota class controller].
 
 ## Verification
 
@@ -312,18 +371,22 @@ filter; the attachment to a `SHELVED_OFFLOADED` server; actions of a
 deleted server; the server tag routes, their validation, policy, state,
 and lookup failures, views, and list filters; device tags, `networks`
 requirements, and `auto` and `none`; key pair paging and its faults; the
-limit keys; the status filter; and the snapshot metadata quota.
+limit keys; the status filter; the snapshot metadata quota; the
+`createImage` body; the embedded flavor and its extra spec copy; tagged
+volume and interface attachment; and the quota class keys.
 Gophercloud tests at `2.19` and `latest` list the versions, create a
 server with a description, read `description` and `locked`, and create
 and list a typed key pair. Gophercloud tests also manage and filter
 server tags at 2.26, create servers with `auto` and `none` at 2.37,
-including `auto` without a network, and page key pairs at 2.35. An
+including `auto` without a network, and page key pairs at 2.35. A
+Gophercloud test reads the embedded flavor at 2.47, extracts the image ID
+at 2.45, and attaches a tagged volume at 2.49. An
 application test checks the hostname sanitization.
 
 These checks follow Nova `441df858f0e2ac98f571143797c17c40e5bf21a4`. They
 run against SandStack without a reference OpenStack deployment.
 
-[Nova microversion history]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/rest_api_version_history.rst#L25-L517
+[Nova microversion history]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/rest_api_version_history.rst#L25-L646
 [Nova key pair controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/keypairs.py#L35-L224
 [Nova key pair schemas]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/keypairs.py#L44-L86
 [Nova key pair views]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/keypairs.py#L19-L74
@@ -354,7 +417,7 @@ run against SandStack without a reference OpenStack deployment.
 [Nova server view tags]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L436-L437
 [Nova tag filters]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L1768-L1806
 [Nova tag filter query]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L286-L290
-[Nova create schemas]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L250-L301
+[Nova create schemas]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L250-L326
 [Nova network requests]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L416-L474
 [Nova network policy]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L577-L590
 [Nova network auto-allocation]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/network/neutron.py#L2516-L2552
@@ -364,4 +427,11 @@ run against SandStack without a reference OpenStack deployment.
 [Nova limits controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/limits.py#L30-L61
 [Nova limits view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/limits.py#L38-L93
 [Nova snapshot quota]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L1440-L1445
+[Nova createImage handler]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L1423-L1488
+[Nova embedded flavor view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L652-L673
+[Nova flavor extra specs policy]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/servers.py#L109-L138
+[Nova volume attachment schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/volume_attachments.py#L44-L67
+[Nova tagged attach on a shelved server]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5376-L5385
+[Nova interface attachment schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/attach_interfaces.py#L19-L50
+[Nova quota class controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/quota_classes.py#L30-L152
 [Nova status filter]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L213-L225

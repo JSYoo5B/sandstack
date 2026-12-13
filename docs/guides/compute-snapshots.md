@@ -24,9 +24,11 @@ literal. See [URI equivalence] and [URI decoding].
 Nova v2.1 answers `202` with an empty body, the bare response's
 `Content-Type` `text/html; charset=UTF-8`, and a `Location` header that
 points to the image under the catalog's Glance endpoint, such as
-`http://127.0.0.1:8080/image/images/{image_id}`. Nova returns the
-`image_id` body only from microversion 2.45. `ExtractImageID` reads the
-last segment of `Location` at v2.1. See the [Nova createImage handler]
+`http://127.0.0.1:8080/image/images/{image_id}`. From microversion 2.45
+the response is `202` with `{"image_id": "..."}` and no `Location`; see
+[CreateImage response](compute-microversion-changes.md#createimage-response).
+`ExtractImageID` reads the last segment of `Location` below 2.45 and the
+body from 2.45. See the [Nova createImage handler]
 and [Nova image URL].
 
 Nova records a `createImage` [server action](compute-actions.md).
@@ -158,9 +160,7 @@ SandStack does not model the compute task states after
 `image_snapshot_pending` (`image_snapshot`, `image_pending_upload`, and
 `image_uploading`), the Glance `saving` status, quiescing, the Cinder
 snapshot quota check, image members for snapshots by another project, or
-the `owner_project_name` and `owner_user_name` properties. The `image_id`
-response body of
-microversion 2.45 is not available because SandStack serves v2.1.
+the `owner_project_name` and `owner_user_name` properties.
 
 ## Verification
 

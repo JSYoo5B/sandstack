@@ -475,7 +475,8 @@ with `{"interfaceAttachment":{"port_id":"..."}}` or
 `{"interfaceAttachment":{"net_id":"...","fixed_ips":[{"ip_address":"..."}]}}`.
 `net_id` and `port_id` are UUIDs, and `fixed_ips` holds exactly one object
 with an IPv4 or IPv6 `ip_address`. The schema accepts no other field, so
-v2.1 rejects `tag`, which Nova accepts from version 2.49. A body without
+v2.1 rejects `tag`, which SandStack accepts from version 2.49; see
+[Tagged attachments](compute-microversion-changes.md#tagged-attachments). A body without
 `interfaceAttachment`, or with an empty one, selects the project's only
 network. A successful request returns `200` with the new
 `interfaceAttachment`, the same body as show. See the [Nova interface

@@ -271,6 +271,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		UserID:           request.UserID,
 		ImageID:          source.imageID,
 		FlavorID:         flavor.ID,
+		Flavor:           s.compute.instanceFlavor(flavor.ID),
 		KeyName:          spec.KeyName,
 		AutoDiskConfig:   spec.AutoDiskConfig,
 		CreatedAt:        now,

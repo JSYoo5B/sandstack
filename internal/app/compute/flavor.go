@@ -310,6 +310,22 @@ func (s *Service) DeleteFlavorExtraSpec(access FlavorAccess, flavorID, key strin
 	return nil
 }
 
+func (s *Service) instanceFlavor(flavorID string) domain.InstanceFlavor {
+	s.flavors.mu.RLock()
+	defer s.flavors.mu.RUnlock()
+
+	if record := s.flavors.find(flavorID); record != nil {
+		return domain.InstanceFlavor{Flavor: cloneFlavor(record.flavor), ExtraSpecs: maps.Clone(record.extraSpecs)}
+	}
+	return domain.InstanceFlavor{Flavor: cloneFlavor(s.flavors.retired[flavorID])}
+}
+
+func cloneInstanceFlavor(flavor domain.InstanceFlavor) domain.InstanceFlavor {
+	flavor.Flavor = cloneFlavor(flavor.Flavor)
+	flavor.ExtraSpecs = maps.Clone(flavor.ExtraSpecs)
+	return flavor
+}
+
 func (s *Service) flavorExists(flavorID string) bool {
 	s.flavors.mu.RLock()
 	defer s.flavors.mu.RUnlock()

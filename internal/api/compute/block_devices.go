@@ -60,7 +60,7 @@ func parseBlockDeviceItems(raw json.RawMessage, version microversion) ([]blockDe
 		}
 		item := blockDeviceItem{fields: fields}
 		for key, field := range fields {
-			known := slices.Contains(blockDeviceSchemaFields, key) || (key == "tag" && version == microversion{2, 32})
+			known := slices.Contains(blockDeviceSchemaFields, key) || (key == "tag" && (version == microversion{2, 32} || version.atLeast(42)))
 			if !known || !validBlockDeviceField(key, field, &item) {
 				return nil, invalid
 			}

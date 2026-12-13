@@ -589,6 +589,10 @@ func TestComputeCreateNetworkMicroversionChangesWire(t *testing.T) {
 		{"network tag at 2.32", "2.32", tagged, http.StatusAccepted, ""},
 		{"network tag at 2.36", "2.36", tagged, http.StatusAccepted, ""},
 		{"network tag at 2.37", "2.37", tagged, http.StatusBadRequest, "Invalid input for field 'networks'."},
+		{"network tag at 2.41", "2.41", tagged, http.StatusBadRequest, "Invalid input for field 'networks'."},
+		{"network tag at 2.42", "2.42", tagged, http.StatusAccepted, ""},
+		{"invalid network tag at 2.42", "2.42", `,"networks":[{"uuid":"` + fixtureNetworkID + `","tag":"a,b"}]`,
+			http.StatusBadRequest, "Invalid input for field 'networks'."},
 		{"invalid network tag", "2.32", `,"networks":[{"uuid":"` + fixtureNetworkID + `","tag":"a/b"}]`,
 			http.StatusBadRequest, "Invalid input for field 'networks'."},
 		{"omitted networks before 2.37", "2.36", "", http.StatusAccepted, ""},
@@ -640,27 +644,41 @@ func TestComputeCreateNetworkMicroversionChangesWire(t *testing.T) {
 	}
 }
 
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L250-L276
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L250-L326
 func TestComputeCreateBlockDeviceTagWire(t *testing.T) {
 	instance := startServer(t, "")
 	clients := newBootClients(t, instance)
 	prepareBootNetwork(t, clients.network)
 	member := clients.compute.ProviderClient.Token()
 	rootID := createBootableVolume(t, instance, clients.volume)
-	body := `{"server":{"name":"web","flavorRef":"1","block_device_mapping_v2":[{"source_type":"volume",` +
-		`"destination_type":"volume","uuid":"` + rootID + `","boot_index":0,"tag":"root"}]}}`
+	devices := `"block_device_mapping_v2":[{"source_type":"volume",` +
+		`"destination_type":"volume","uuid":"` + rootID + `","boot_index":0,"tag":"root"}]`
+	body := `{"server":{"name":"web","flavorRef":"1",` + devices + `}}`
+	allocated := `{"server":{"name":"web","flavorRef":"1","networks":"none",` + devices + `}}`
 
-	for _, version := range []string{"2.31", "2.33"} {
+	for version, request := range map[string]string{"2.31": body, "2.33": body, "2.41": allocated} {
 		t.Run(version, func(t *testing.T) {
-			status, headers, data := computeVersionCall(t, instance, member, version, http.MethodPost, "/servers", body)
+			status, headers, data := computeVersionCall(t, instance, member, version, http.MethodPost, "/servers",
+				request)
 
 			requireNovaMessage(t, http.StatusBadRequest, "badRequest",
 				"Invalid input for field 'block_device_mapping_v2'.", status, headers, data)
 		})
 	}
 
-	status, _, data := computeVersionCall(t, instance, member, "2.32", http.MethodPost, "/servers", body)
-	assert.Equal(t, http.StatusAccepted, status, "%s", data)
+	for version, request := range map[string]string{"2.32": body, "2.42": allocated} {
+		t.Run(version, func(t *testing.T) {
+			status, _, data := computeVersionCall(t, instance, member, version, http.MethodPost, "/servers", request)
+
+			require.Equal(t, http.StatusAccepted, status, "%s", data)
+			var serverID string
+			require.NoError(t, json.Unmarshal(decodeComputeObject(t, data, "server")["id"], &serverID))
+			waitForServer(t, clients.compute, serverID, "ACTIVE")
+			status, _, data = computeVersionCall(t, instance, member, version, http.MethodDelete,
+				"/servers/"+serverID, "")
+			require.Equal(t, http.StatusNoContent, status, "%s", data)
+		})
+	}
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/keypairs.py#L177-L224
@@ -847,4 +865,233 @@ func TestComputeCreateImageMetadataQuotaWire(t *testing.T) {
 	status, headers, data = computeVersionCall(t, instance, member, "2.39", http.MethodPost, action, body)
 	assert.Equal(t, http.StatusAccepted, status, "%s", data)
 	assert.Contains(t, headers.Get("Location"), "/image/images/")
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L1423-L1488
+func TestComputeCreateImageResponseWire(t *testing.T) {
+	instance := startServer(t, "")
+	member, _ := primaryComputeToken(t, instance)
+	action := "/servers/" + fixtureServerID + "/action"
+
+	for _, test := range []struct {
+		version string
+		located bool
+	}{
+		{"2.44", true},
+		{"2.45", false},
+	} {
+		t.Run(test.version, func(t *testing.T) {
+			status, headers, body := computeVersionCall(t, instance, member, test.version, http.MethodPost, action,
+				`{"createImage":{"name":"snap-`+test.version+`"}}`)
+
+			require.Equal(t, http.StatusAccepted, status, "%s", body)
+			if test.located {
+				assert.Contains(t, headers.Get("Location"), "/image/images/")
+				assert.Empty(t, body)
+				return
+			}
+			assert.Empty(t, headers.Get("Location"))
+			var created map[string]string
+			require.NoError(t, json.Unmarshal(body, &created), "%s", body)
+			require.Contains(t, created, "image_id")
+			assert.Regexp(t, `^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`, created["image_id"])
+		})
+	}
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L263-L301
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L652-L673
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/servers.py#L109-L138
+func TestComputeEmbeddedFlavorWire(t *testing.T) {
+	instance := startServer(t, "")
+	member, _ := primaryComputeToken(t, instance)
+	admin := issueAdminToken(t, instance, "").ID
+	status, _, body := computeVersionCall(t, instance, admin, "", http.MethodPost, "/flavors/1/os-extra_specs",
+		`{"extra_specs":{"hw:cpu_policy":"shared"}}`)
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	server := "/servers/" + fixtureServerID
+	embedded := `{"vcpus":1,"ram":512,"disk":1,"ephemeral":0,"swap":0,"original_name":"m1.tiny","extra_specs":{}}`
+
+	for _, test := range []struct {
+		name    string
+		version string
+		method  string
+		path    string
+		body    string
+		list    bool
+	}{
+		{"show", "2.47", http.MethodGet, server, "", false},
+		{"detail", "2.47", http.MethodGet, "/servers/detail", "", true},
+		{"update", "2.47", http.MethodPut, server, `{"server":{"name":"renamed"}}`, false},
+		{"latest", "latest", http.MethodGet, server, "", false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			status, _, body := computeVersionCall(t, instance, member, test.version, test.method, test.path, test.body)
+
+			require.Equal(t, http.StatusOK, status, "%s", body)
+			if test.list {
+				var listed struct {
+					Servers []map[string]json.RawMessage `json:"servers"`
+				}
+				require.NoError(t, json.Unmarshal(body, &listed), "%s", body)
+				require.NotEmpty(t, listed.Servers)
+				assert.JSONEq(t, embedded, string(listed.Servers[0]["flavor"]))
+				return
+			}
+			assert.JSONEq(t, embedded, string(decodeComputeObject(t, body, "server")["flavor"]))
+		})
+	}
+
+	t.Run("before 2.47", func(t *testing.T) {
+		status, _, body := computeVersionCall(t, instance, member, "2.46", http.MethodGet, server, "")
+
+		require.Equal(t, http.StatusOK, status, "%s", body)
+		var flavor map[string]json.RawMessage
+		require.NoError(t, json.Unmarshal(decodeComputeObject(t, body, "server")["flavor"], &flavor))
+		assert.JSONEq(t, `"1"`, string(flavor["id"]))
+		assert.Contains(t, string(flavor["links"]), `/flavors/1"`)
+		assert.NotContains(t, flavor, "original_name")
+	})
+
+	t.Run("new server copies extra specs", func(t *testing.T) {
+		clients := newBootClients(t, instance)
+		prepareBootNetwork(t, clients.network)
+		serverID := bootImageServer(t, clients.compute, "copied", fixtureImageID)
+		token := clients.compute.ProviderClient.Token()
+
+		status, _, body := computeVersionCall(t, instance, token, "2.47", http.MethodGet, "/servers/"+serverID, "")
+
+		require.Equal(t, http.StatusOK, status, "%s", body)
+		assert.JSONEq(t, strings.Replace(embedded, `"extra_specs":{}`, `"extra_specs":{"hw:cpu_policy":"shared"}`, 1),
+			string(decodeComputeObject(t, body, "server")["flavor"]))
+	})
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L197-L272
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/volume_attachments.py#L44-L67
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5376-L5385
+func TestComputeTaggedVolumeAttachWire(t *testing.T) {
+	instance := startServer(t, "")
+	clients := newBootClients(t, instance)
+	prepareBootNetwork(t, clients.network)
+	serverID := bootImageServer(t, clients.compute, "tagged", fixtureImageID)
+	token := clients.compute.ProviderClient.Token()
+	attachments := "/servers/" + serverID + "/os-volume_attachments"
+	tagged := `{"volumeAttachment":{"volumeId":"` + fixtureVolumeID + `","tag":"data"}}`
+
+	for _, test := range []struct {
+		name    string
+		version string
+		body    string
+	}{
+		{"tag before 2.49", "2.48", tagged},
+		{"invalid tag", "2.49", `{"volumeAttachment":{"volumeId":"` + fixtureVolumeID + `","tag":"a/b"}}`},
+		{"null tag", "2.49", `{"volumeAttachment":{"volumeId":"` + fixtureVolumeID + `","tag":null}}`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			status, headers, body := computeVersionCall(t, instance, token, test.version, http.MethodPost,
+				attachments, test.body)
+
+			requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)
+		})
+	}
+
+	status, _, body := computeVersionCall(t, instance, token, "2.49", http.MethodPost, attachments, tagged)
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	attachment := decodeComputeObject(t, body, "volumeAttachment")
+	assert.JSONEq(t, strconv.Quote(fixtureVolumeID), string(attachment["volumeId"]))
+	assert.NotContains(t, attachment, "tag")
+	status, _, body = computeVersionCall(t, instance, token, "2.49", http.MethodDelete,
+		attachments+"/"+fixtureVolumeID, "")
+	require.Equal(t, http.StatusAccepted, status, "%s", body)
+
+	status, _, body = computeVersionCall(t, instance, token, "2.49", http.MethodPost,
+		"/servers/"+serverID+"/action", `{"shelve":null}`)
+	require.Equal(t, http.StatusAccepted, status, "%s", body)
+	waitForServer(t, clients.compute, serverID, "SHELVED_OFFLOADED")
+	status, headers, body := computeVersionCall(t, instance, token, "2.49", http.MethodPost, attachments, tagged)
+	requireNovaMessage(t, http.StatusBadRequest, "badRequest",
+		"Tagged volume attachment is not supported for shelved-offloaded instances.", status, headers, body)
+	status, body = attachFixtureVolume(t, instance, token, serverID, "2.49")
+	assert.Equal(t, http.StatusOK, status, "%s", body)
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/attach_interfaces.py#L145-L180
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/attach_interfaces.py#L19-L50
+func TestComputeTaggedInterfaceAttachWire(t *testing.T) {
+	instance := startServer(t, "")
+	clients := newBootClients(t, instance)
+	prepareBootNetwork(t, clients.network)
+	serverID := bootImageServer(t, clients.compute, "tagged", fixtureImageID)
+	token := clients.compute.ProviderClient.Token()
+	interfaces := "/servers/" + serverID + "/os-interface"
+	tagged := `{"interfaceAttachment":{"net_id":"` + fixtureNetworkID + `","tag":"nic2"}}`
+
+	for _, test := range []struct {
+		name    string
+		version string
+		body    string
+		message string
+	}{
+		{"tag before 2.49", "2.48", tagged, "Additional properties are not allowed ('tag' was unexpected)."},
+		{"invalid tag", "2.49", `{"interfaceAttachment":{"net_id":"` + fixtureNetworkID + `","tag":"a,b"}}`,
+			"Invalid input for field 'tag'."},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			status, headers, body := computeVersionCall(t, instance, token, test.version, http.MethodPost,
+				interfaces, test.body)
+
+			requireNovaMessage(t, http.StatusBadRequest, "badRequest", test.message, status, headers, body)
+		})
+	}
+
+	status, _, body := computeVersionCall(t, instance, token, "2.49", http.MethodPost, interfaces, tagged)
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	attached := decodeComputeObject(t, body, "interfaceAttachment")
+	assert.JSONEq(t, strconv.Quote(fixtureNetworkID), string(attached["net_id"]))
+	assert.NotContains(t, attached, "tag")
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/quota_classes.py#L30-L152
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/quota_classes.py#L19-L39
+func TestComputeQuotaClassMicroversionChangesWire(t *testing.T) {
+	instance := startServer(t, "")
+	admin := issueAdminToken(t, instance, "").ID
+	classV250 := `"cores":20,"injected_file_content_bytes":10240,"injected_file_path_bytes":255,` +
+		`"injected_files":5,"instances":10,"key_pairs":100,"metadata_items":128,"ram":51200,` +
+		`"server_group_members":10,"server_groups":10`
+
+	for _, test := range []struct {
+		version string
+		values  string
+	}{
+		{"2.49", novaQuotaClassV21},
+		{"2.50", classV250},
+	} {
+		t.Run(test.version, func(t *testing.T) {
+			status, _, body := quotaCall(t, instance, admin, http.MethodGet, "/os-quota-class-sets/gold", "",
+				test.version)
+
+			requireQuotaBody(t, `{"quota_class_set":{"id":"gold",`+test.values+`}}`, status, body)
+		})
+	}
+
+	status, _, body := quotaCall(t, instance, admin, http.MethodPut, "/os-quota-class-sets/gold",
+		`{"quota_class_set":{"server_groups":3}}`, "2.50")
+	requireQuotaBody(t, `{"quota_class_set":{`+strings.Replace(classV250, `"server_groups":10`, `"server_groups":3`, 1)+
+		`}}`, status, body)
+
+	for _, resource := range []string{"fixed_ips", "floating_ips", "security_groups", "security_group_rules"} {
+		t.Run(resource, func(t *testing.T) {
+			status, _, body := quotaCall(t, instance, admin, http.MethodPut, "/os-quota-class-sets/gold",
+				`{"quota_class_set":{"`+resource+`":1}}`, "2.49")
+			require.Equal(t, http.StatusOK, status, "%s", body)
+
+			status, headers, body := quotaCall(t, instance, admin, http.MethodPut, "/os-quota-class-sets/gold",
+				`{"quota_class_set":{"`+resource+`":1}}`, "2.50")
+
+			requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)
+			assert.Contains(t, string(body), "Additional properties are not allowed ('"+resource+"' was unexpected)")
+		})
+	}
 }

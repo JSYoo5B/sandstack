@@ -45,7 +45,7 @@ func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, scope 
 	if !ok {
 		return
 	}
-	request, err := parseAttachmentRequest(data)
+	request, err := parseAttachmentRequest(data, scope.version)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
@@ -58,6 +58,9 @@ func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, scope 
 	attach := h.attachments.Attach
 	if scope.version.atLeast(20) {
 		attach = h.attachments.AttachIncludingOffloaded
+	}
+	if request.tag != nil {
+		attach = h.attachments.AttachTagged
 	}
 	attachment, err := attach(scope.actionRequest(), pathParam(r, "serverID"), request.volumeID, request.device)
 	if err != nil {
@@ -135,7 +138,7 @@ func writeAttachmentError(w http.ResponseWriter, r *http.Request, err error, vol
 		errors.Is(err, appcompute.ErrServerAttachmentState), errors.Is(err, appcompute.ErrServerLocked):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case errors.As(err, new(*appcompute.InvalidVolumeError)), errors.Is(err, appvolume.ErrInvalidAttachmentDevice),
-		errors.Is(err, appcompute.ErrRootVolumeDetach):
+		errors.Is(err, appcompute.ErrRootVolumeDetach), errors.Is(err, appcompute.ErrTaggedAttachToShelved):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	default:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to process the attachment request.")

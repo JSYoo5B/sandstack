@@ -39,6 +39,10 @@ func (h handler) createServerImage(w http.ResponseWriter, r *http.Request, scope
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to create the server image.")
+	case scope.version.atLeast(45):
+		writeJSON(w, http.StatusAccepted, struct {
+			ImageID string `json:"image_id"`
+		}{imageID})
 	default:
 		w.Header().Set("Location", h.endpointURL(r, imageCatalogPath+"/images/"+url.PathEscape(imageID)))
 		w.Header().Set("Cache-Control", "no-store")

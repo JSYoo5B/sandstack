@@ -96,11 +96,9 @@ func (h handler) listServers(w http.ResponseWriter, r *http.Request, scope reque
 	if writeServerListError(w, options.page.Marker, err) {
 		return
 	}
-	view := serverView{
-		version:    scope.version,
-		extended:   h.policy.Authorize(extendedAttributesRule, scope.credentials, nil) == nil,
-		hostStatus: h.policy.Authorize(hostStatusRule, scope.credentials, nil) == nil,
-	}
+	view := h.serverView(scope, "")
+	view.extended = h.policy.Authorize(extendedAttributesRule, scope.credentials, nil) == nil
+	view.hostStatus = h.policy.Authorize(hostStatusRule, scope.credentials, nil) == nil
 	response := serversResponse{
 		Servers: make([]any, len(page.Servers)),
 		Links:   h.serverListLinks(r, scope.pathProject, true, options.query, page.NextMarker),
