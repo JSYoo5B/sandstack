@@ -35,6 +35,7 @@ type backupDetailBody struct {
 	SnapshotID          *string            `json:"snapshot_id"`
 	DataTimestamp       string             `json:"data_timestamp"`
 	Metadata            *map[string]string `json:"metadata,omitempty"`
+	ProjectID           *string            `json:"os-backup-project-attr:project_id,omitempty"`
 }
 
 func (h handler) backupLinks(r *http.Request, backup domain.Backup) []volumeLink {
@@ -54,7 +55,12 @@ func (h handler) describeBackupSummary(r *http.Request, backup domain.Backup) ba
 }
 
 func (h handler) describeBackupDetail(r *http.Request, backup domain.Backup) backupDetailBody {
+	var projectID *string
+	if volumeVersion(r).AtLeast(3, 18) && h.allowed(r, credentialsOf(r).ProjectID, backupProjectAttributePolicy) {
+		projectID = &backup.ProjectID
+	}
 	return backupDetailBody{
+		ProjectID:           projectID,
 		ID:                  backup.ID,
 		Status:              string(backup.State),
 		Size:                backup.Size,
@@ -100,6 +106,7 @@ func (h handler) createBackup(w http.ResponseWriter, r *http.Request, projectID 
 	case errors.Is(err, app.ErrBackupVolumeState), errors.Is(err, app.ErrBackupSnapshotMismatch),
 		errors.Is(err, app.ErrNoIncrementalParent):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+	case writeQuotaExceeded(w, err):
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to create the backup.")
 	default:
@@ -116,7 +123,7 @@ func (h handler) listBackups(detail bool) projectHandler {
 			writeFault(w, http.StatusBadRequest, "badRequest", "The backup list query is malformed.")
 			return
 		}
-		options, err := parseDetailListQuery(r.URL.RawQuery, "backup", volumeVersion(r))
+		options, err := parseDetailListQuery(r.URL.RawQuery, "backup", volumeVersion(r), h.isAdmin(r))
 		if err != nil {
 			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 			return
@@ -124,8 +131,13 @@ func (h handler) listBackups(detail bool) projectHandler {
 		if !h.authorize(w, r, projectID, backupGetAllPolicy) {
 			return
 		}
+		allProjects, err := options.allProjects("backup")
+		if err != nil {
+			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+			return
+		}
 		page, err := h.service.ListBackupsPage(projectID, app.BackupPageOptions{
-			Filter: options.backupFilter, Marker: options.marker, Limit: options.limit,
+			Filter: options.backupFilter, AllProjects: allProjects, Marker: options.marker, Limit: options.limit,
 			Offset: options.offset, Sort: options.sort,
 		})
 		if errors.Is(err, app.ErrBackupNotFound) {

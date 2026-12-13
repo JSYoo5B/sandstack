@@ -1,10 +1,38 @@
 package volume
 
+import (
+	"errors"
+	"slices"
+	"strconv"
+	"strings"
+
+	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
+)
+
 const (
 	DefaultQuotaGroups             = 10
 	DefaultQuotaPerVolumeGigabytes = -1
 	unlimitedQuota                 = -1
+	perVolumeGigabytesQuota        = "per_volume_gigabytes"
 )
+
+var typedQuotaParts = []string{"volumes", "gigabytes", "snapshots"}
+
+// ErrQuotaValueNotComparable reports a string limit, which Cinder cannot
+// compare with the current usage.
+var ErrQuotaValueNotComparable = errors.New("the quota limit cannot be compared with the usage")
+
+// QuotaBelowUsageError reports a stored limit lowered below the current usage.
+type QuotaBelowUsageError struct {
+	Resource string
+	Usage    int
+	Limit    int
+}
+
+func (e QuotaBelowUsageError) Error() string {
+	return "Quota " + e.Resource + " limit must be equal or greater than existing resources. Current usage is " +
+		strconv.Itoa(e.Usage) + " and the requested limit is " + strconv.Itoa(e.Limit) + "."
+}
 
 // QuotaItem is one Cinder quota resource with its limit and usage.
 type QuotaItem struct {
@@ -13,72 +41,238 @@ type QuotaItem struct {
 	InUse    int
 }
 
+// QuotaChange is one requested limit. Text marks a limit sent as a JSON string.
+type QuotaChange struct {
+	Resource string
+	Limit    int
+	Text     bool
+}
+
 // QuotaResourceNames lists the global, per-volume-type, and group quota
-// resources in Cinder's registration order.
-func QuotaResourceNames() []string {
+// resources in Cinder's registration order, with types newest first.
+func (s *Service) QuotaResourceNames() []string {
 	names := []string{
-		"volumes", "per_volume_gigabytes", "snapshots", "gigabytes", "backups", "backup_gigabytes",
+		"volumes", perVolumeGigabytesQuota, "snapshots", "gigabytes", "backups", "backup_gigabytes",
 	}
-	for _, volumeType := range fixtureVolumeTypes {
-		names = append(names,
-			"volumes_"+volumeType.Name, "gigabytes_"+volumeType.Name, "snapshots_"+volumeType.Name)
+	s.typesMu.RLock()
+	for _, volumeType := range s.volumeTypes {
+		for _, part := range typedQuotaParts {
+			names = append(names, part+"_"+volumeType.Name)
+		}
 	}
+	s.typesMu.RUnlock()
 	return append(names, "groups")
 }
 
 // QuotaDefaults returns Cinder's default quota for every resource.
-func QuotaDefaults() []QuotaItem {
-	defaults := map[string]int{
-		"volumes":              DefaultQuotaVolumes,
-		"per_volume_gigabytes": DefaultQuotaPerVolumeGigabytes,
-		"snapshots":            DefaultQuotaSnapshots,
-		"gigabytes":            DefaultQuotaGigabytes,
-		"backups":              DefaultQuotaBackups,
-		"backup_gigabytes":     DefaultQuotaBackupGigabytes,
-		"groups":               DefaultQuotaGroups,
-	}
-	names := QuotaResourceNames()
+func (s *Service) QuotaDefaults() []QuotaItem {
+	names := s.QuotaResourceNames()
 	items := make([]QuotaItem, len(names))
 	for i, name := range names {
-		limit, ok := defaults[name]
-		if !ok {
-			limit = unlimitedQuota
-		}
-		items[i] = QuotaItem{Resource: name, Limit: limit}
+		items[i] = QuotaItem{Resource: name, Limit: defaultQuota(name)}
 	}
 	return items
 }
 
-// Quotas returns the default quotas with the project's usage, counted as
-// Limits counts it and split by volume type for the per-type resources.
+func defaultQuota(resource string) int {
+	switch resource {
+	case "volumes":
+		return DefaultQuotaVolumes
+	case perVolumeGigabytesQuota:
+		return DefaultQuotaPerVolumeGigabytes
+	case "snapshots":
+		return DefaultQuotaSnapshots
+	case "gigabytes":
+		return DefaultQuotaGigabytes
+	case "backups":
+		return DefaultQuotaBackups
+	case "backup_gigabytes":
+		return DefaultQuotaBackupGigabytes
+	case "groups":
+		return DefaultQuotaGroups
+	}
+	return unlimitedQuota
+}
+
+// Quotas returns the project's limits with its usage, counted as Limits
+// counts it and split by volume type for the per-type resources.
 func (s *Service) Quotas(projectID string) []QuotaItem {
-	limits := s.Limits(projectID)
-	usage := map[string]int{
-		"volumes":          limits.Usage.Volumes,
-		"snapshots":        limits.Usage.Snapshots,
-		"gigabytes":        limits.Usage.Gigabytes,
-		"backups":          limits.Usage.Backups,
-		"backup_gigabytes": limits.Usage.BackupGigabytes,
-	}
+	names := s.QuotaResourceNames()
 	s.mu.RLock()
-	for _, volume := range s.volumes {
-		if volume.ProjectID == projectID {
-			typeName := VolumeTypeName(volume.TypeID)
-			usage["volumes_"+typeName]++
-			usage["gigabytes_"+typeName] += volume.Size
-		}
-	}
-	for _, snapshot := range s.snapshots {
-		if snapshot.ProjectID == projectID {
-			typeName := VolumeTypeName(s.volumes[snapshot.VolumeID].TypeID)
-			usage["snapshots_"+typeName]++
-			usage["gigabytes_"+typeName] += snapshot.Size
-		}
-	}
-	s.mu.RUnlock()
-	items := QuotaDefaults()
-	for i := range items {
-		items[i].InUse = usage[items[i].Resource]
+	defer s.mu.RUnlock()
+	usage := s.quotaUsageLocked(projectID)
+	items := make([]QuotaItem, len(names))
+	for i, name := range names {
+		items[i] = QuotaItem{Resource: name, Limit: s.quotaLimitLocked(projectID, name), InUse: usage[name]}
 	}
 	return items
+}
+
+// UpdateQuotas checks every change before it stores any. A stored limit
+// may not drop below usage; a resource without a stored limit is not
+// checked, as Cinder compares only against existing project quotas.
+func (s *Service) UpdateQuotas(projectID string, changes []QuotaChange) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	usage := s.quotaUsageLocked(projectID)
+	stored := s.quotaLimits[projectID]
+	for _, change := range changes {
+		if change.Resource == perVolumeGigabytesQuota {
+			continue
+		}
+		if change.Text {
+			return ErrQuotaValueNotComparable
+		}
+		if change.Limit == unlimitedQuota {
+			continue
+		}
+		if _, exists := stored[change.Resource]; exists && change.Limit < usage[change.Resource] {
+			return QuotaBelowUsageError{Resource: change.Resource, Usage: usage[change.Resource], Limit: change.Limit}
+		}
+	}
+	limits := make(map[string]int, len(stored)+len(changes))
+	for resource, limit := range stored {
+		limits[resource] = limit
+	}
+	for _, change := range changes {
+		limits[change.Resource] = change.Limit
+	}
+	s.quotaLimits[projectID] = limits
+	return nil
+}
+
+// DeleteQuotas restores the defaults for every resource of the project.
+func (s *Service) DeleteQuotas(projectID string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.quotaLimits, projectID)
+}
+
+func (s *Service) quotaLimitLocked(projectID, resource string) int {
+	if limit, ok := s.quotaLimits[projectID][resource]; ok {
+		return limit
+	}
+	return defaultQuota(resource)
+}
+
+func (s *Service) renameTypeQuotasLocked(oldName, newName string) {
+	for projectID, limits := range s.quotaLimits {
+		renamed := make(map[string]int, len(limits))
+		for resource, limit := range limits {
+			for _, part := range typedQuotaParts {
+				if resource == part+"_"+oldName {
+					resource = part + "_" + newName
+					break
+				}
+			}
+			renamed[resource] = limit
+		}
+		s.quotaLimits[projectID] = renamed
+	}
+}
+
+// quotaUsageLocked counts the project's usage with the service lock held.
+func (s *Service) quotaUsageLocked(projectID string) map[string]int {
+	usage := map[string]int{}
+	for _, volume := range s.volumes {
+		if volume.ProjectID != projectID {
+			continue
+		}
+		typeName := s.VolumeTypeName(volume.TypeID)
+		usage["volumes"]++
+		usage["gigabytes"] += volume.Size
+		usage["volumes_"+typeName]++
+		usage["gigabytes_"+typeName] += volume.Size
+	}
+	for _, snapshot := range s.snapshots {
+		if snapshot.ProjectID != projectID {
+			continue
+		}
+		typeName := s.VolumeTypeName(s.volumes[snapshot.VolumeID].TypeID)
+		usage["snapshots"]++
+		usage["gigabytes"] += snapshot.Size
+		usage["snapshots_"+typeName]++
+		usage["gigabytes_"+typeName] += snapshot.Size
+	}
+	for _, backup := range s.backups {
+		if backup.ProjectID == projectID {
+			usage["backups"]++
+			usage["backup_gigabytes"] += backup.Size
+		}
+	}
+	return usage
+}
+
+// QuotaExceededError is Cinder's quota fault for a create beyond a limit.
+type QuotaExceededError struct {
+	Kind    string
+	Message string
+}
+
+func (e QuotaExceededError) Error() string { return e.Kind + ": " + e.Message }
+
+// checkCreateQuotaLocked reserves nothing; it reports the first resource,
+// in sorted order, whose limit the deltas would exceed.
+func (s *Service) checkCreateQuotaLocked(projectID, resource string, size int, deltas map[string]int) error {
+	usage := s.quotaUsageLocked(projectID)
+	var overs []string
+	for name, delta := range deltas {
+		limit := s.quotaLimitLocked(projectID, name)
+		if limit >= 0 && limit < delta+usage[name] {
+			overs = append(overs, name)
+		}
+	}
+	if len(overs) == 0 {
+		return nil
+	}
+	slices.Sort(overs)
+	over := overs[0]
+	limit := s.quotaLimitLocked(projectID, over)
+	sizeMessage := "Requested " + strconv.Itoa(size) + "G, quota is " + strconv.Itoa(limit) + "G and " +
+		strconv.Itoa(usage[over]) + "G has been consumed."
+	switch {
+	case strings.Contains(over, "gigabytes") && resource == "backups":
+		return QuotaExceededError{Kind: "VolumeBackupSizeExceedsAvailableQuota",
+			Message: "Requested backup exceeds allowed Backup gigabytes quota. " + sizeMessage}
+	case strings.Contains(over, "gigabytes"):
+		return QuotaExceededError{Kind: "VolumeSizeExceedsAvailableQuota",
+			Message: "Requested volume or snapshot exceeds allowed " + over + " quota. " + sizeMessage}
+	case resource == "volumes" && strings.Contains(over, resource):
+		return QuotaExceededError{Kind: "VolumeLimitExceeded",
+			Message: "Maximum number of volumes allowed (" + strconv.Itoa(limit) + ") exceeded for quota '" + over + "'."}
+	case resource == "snapshots" && strings.Contains(over, resource):
+		return QuotaExceededError{Kind: "SnapshotLimitExceeded",
+			Message: "Maximum number of snapshots allowed (" + strconv.Itoa(limit) + ") exceeded"}
+	case resource == "backups" && strings.Contains(over, resource):
+		return QuotaExceededError{Kind: "BackupLimitExceeded",
+			Message: "Maximum number of backups allowed (" + strconv.Itoa(limit) + ") exceeded"}
+	}
+	return QuotaExceededError{Kind: "UnexpectedOverQuota", Message: "Unexpected over quota on " + over + "."}
+}
+
+// checkVolumeQuotaLocked applies the per-volume size limit and then the
+// volume, gigabyte, and per-type reservations of a new volume.
+func (s *Service) checkVolumeQuotaLocked(projectID, typeID string, size int) error {
+	if limit := s.quotaLimitLocked(projectID, perVolumeGigabytesQuota); limit >= 0 && size > limit {
+		return QuotaExceededError{Kind: "VolumeSizeExceedsLimit",
+			Message: "Requested volume size " + strconv.Itoa(size) + "G is larger than maximum allowed limit " +
+				strconv.Itoa(limit) + "G."}
+	}
+	typeName := s.VolumeTypeName(typeID)
+	return s.checkCreateQuotaLocked(projectID, "volumes", size, map[string]int{
+		"volumes": 1, "gigabytes": size, "volumes_" + typeName: 1, "gigabytes_" + typeName: size,
+	})
+}
+
+func (s *Service) checkSnapshotQuotaLocked(projectID string, volume domain.Volume) error {
+	typeName := s.VolumeTypeName(volume.TypeID)
+	return s.checkCreateQuotaLocked(projectID, "snapshots", volume.Size, map[string]int{
+		"snapshots": 1, "gigabytes": volume.Size, "snapshots_" + typeName: 1, "gigabytes_" + typeName: volume.Size,
+	})
+}
+
+func (s *Service) checkBackupQuotaLocked(projectID string, size int) error {
+	return s.checkCreateQuotaLocked(projectID, "backups", size, map[string]int{
+		"backups": 1, "backup_gigabytes": size,
+	})
 }

@@ -53,6 +53,9 @@ func (s *Service) CreateSnapshot(
 	if volume.State != domain.StateAvailable && !(options.Force && volume.State == domain.StateInUse) {
 		return domain.Snapshot{}, SnapshotSourceStateError{VolumeID: volumeID, State: volume.State, Force: options.Force}
 	}
+	if err := s.checkSnapshotQuotaLocked(projectID, volume); err != nil {
+		return domain.Snapshot{}, err
+	}
 	id, err := s.allocateID()
 	if err != nil {
 		return domain.Snapshot{}, err
@@ -161,11 +164,12 @@ type SnapshotPage struct {
 }
 
 type SnapshotPageOptions struct {
-	Filter SnapshotFilter
-	Marker *string
-	Limit  int
-	Offset int
-	Sort   SortOrder
+	Filter      SnapshotFilter
+	AllProjects bool
+	Marker      *string
+	Limit       int
+	Offset      int
+	Sort        SortOrder
 }
 
 type SnapshotFilter struct {
@@ -175,10 +179,12 @@ type SnapshotFilter struct {
 	Metadata         map[string]string
 	AvailabilityZone *string
 	ConsumesQuota    *bool
+	ProjectID        *string
+	MatchNothing     bool
 }
 
 func (f SnapshotFilter) matches(snapshot domain.Snapshot) bool {
-	return ListFilter{Name: f.Name, Status: f.Status}.matches(snapshot.Name, snapshot.State) &&
+	return !f.MatchNothing && (f.ProjectID == nil || snapshot.ProjectID == *f.ProjectID) && ListFilter{Name: f.Name, Status: f.Status}.matches(snapshot.Name, snapshot.State) &&
 		(f.VolumeID == nil || snapshot.VolumeID == *f.VolumeID) &&
 		matchesUserMetadata(f.Metadata, snapshot.Metadata) &&
 		(f.AvailabilityZone == nil || *f.AvailabilityZone == StandardAvailabilityZone) &&
@@ -196,6 +202,9 @@ func (s *Service) ListSnapshotsPage(
 	if options.Marker != nil {
 		var ok bool
 		anchor, ok = s.ownedSnapshot(projectID, *options.Marker)
+		if options.AllProjects {
+			anchor, ok = s.snapshots[*options.Marker]
+		}
 		if !ok || *options.Marker == "" {
 			s.mu.RUnlock()
 			return SnapshotPage{}, ErrSnapshotNotFound
@@ -207,7 +216,7 @@ func (s *Service) ListSnapshotsPage(
 	}
 	snapshots := make([]domain.Snapshot, 0, len(s.snapshots))
 	for _, snapshot := range s.snapshots {
-		if snapshot.ProjectID == projectID &&
+		if (options.AllProjects || snapshot.ProjectID == projectID) &&
 			(options.Marker == nil || compareSnapshots(snapshot, anchor, options.Sort) > 0) &&
 			options.Filter.matches(snapshot) {
 			snapshots = append(snapshots, snapshot)

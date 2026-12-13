@@ -58,7 +58,7 @@ func TestRetypeAcceptsAvailableAndInUseVolumesWithSnapshots(t *testing.T) {
 	want.TypeID = cinderDefaultTypeID
 	want.UpdatedAt = now
 	assert.Equal(t, want, retyped)
-	assert.Equal(t, "__DEFAULT__", app.VolumeTypeName(retyped.TypeID))
+	assert.Equal(t, "__DEFAULT__", service.VolumeTypeName(retyped.TypeID))
 	assert.Equal(t, cinderDefaultTypeID, clone.TypeID)
 	assert.ErrorIs(t, sameAgainErr, app.ErrVolumeTypeUnchanged)
 
@@ -113,6 +113,6 @@ func TestCreateVolumeSelectsOrInheritsVolumeType(t *testing.T) {
 	assert.Equal(t, cinderDefaultTypeID, byName.TypeID)
 	assert.Equal(t, cinderDefaultTypeID, inherited.TypeID)
 	assert.Equal(t, standardTypeID, explicit.TypeID)
-	assert.Equal(t, "standard", app.VolumeTypeName(defaulted.TypeID))
+	assert.Equal(t, "standard", service.VolumeTypeName(defaulted.TypeID))
 	assert.ErrorIs(t, unknownErr, app.ErrVolumeTypeNotFound)
 }

@@ -7,8 +7,10 @@ default policy is `rule:admin_api`, so a project member token can only reach
 the refusal. SandStack serves these routes for clients that need to see the
 same status codes and fault messages a member receives from Cinder. It
 stores no clusters, workers, or log levels, and it never manages backend
-storage objects. An admin token receives the same refusal. See [Block Storage
-policy](volume-policy.md).
+storage objects. An admin token receives the same refusal on these routes.
+Volume type management, quota set changes, and `all_tenants` lists are
+served for admin tokens instead; see [Administer the Block Storage
+sandbox](volume-administration.md). See [Block Storage policy](volume-policy.md).
 
 ## Routes and checks
 

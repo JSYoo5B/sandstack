@@ -2,6 +2,8 @@ package volume
 
 import (
 	"errors"
+	"maps"
+	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
@@ -33,34 +35,62 @@ var fixtureVolumeTypes = []domain.VolumeType{
 	},
 }
 
+// TypeViewer is the caller whose project access decides which private types it sees.
+type TypeViewer struct {
+	ProjectID string
+	Admin     bool
+}
+
+func (s *Service) resetVolumeTypes() {
+	s.typesMu.Lock()
+	defer s.typesMu.Unlock()
+	s.volumeTypes = make([]domain.VolumeType, len(fixtureVolumeTypes))
+	for i, volumeType := range fixtureVolumeTypes {
+		s.volumeTypes[i] = cloneVolumeType(volumeType)
+	}
+	s.typeAccess = make(map[string][]string)
+}
+
 // resolveCreateVolumeType returns an empty ID when the volume inherits or defaults its type.
-func resolveCreateVolumeType(selector string) (string, error) {
+func (s *Service) resolveCreateVolumeType(viewer TypeViewer, selector string) (string, error) {
 	if selector == "" {
 		return "", nil
 	}
-	volumeType, ok := findVolumeType(selector)
-	if !ok {
+	s.typesMu.RLock()
+	defer s.typesMu.RUnlock()
+	volumeType, ok := s.findVolumeTypeLocked(selector)
+	if !ok || !s.visibleLocked(viewer, volumeType) {
 		return "", ErrVolumeTypeNotFound
 	}
 	return volumeType.ID, nil
 }
 
-// GetVolumeType resolves the fixture's default alias and concrete type IDs.
+// GetVolumeType resolves the default alias and concrete type IDs regardless of access.
 func (s *Service) GetVolumeType(typeID string) (domain.VolumeType, error) {
-	if typeID == "default" {
-		typeID = standardVolumeTypeID
-	}
-	for _, volumeType := range fixtureVolumeTypes {
-		if volumeType.ID == typeID {
-			return volumeType, nil
-		}
-	}
-	return domain.VolumeType{}, ErrVolumeTypeNotFound
+	return s.GetVisibleVolumeType(TypeViewer{Admin: true}, typeID)
 }
 
-// VolumeTypeName returns the fixture type name reported for a volume.
-func VolumeTypeName(typeID string) string {
-	volumeType, _ := findVolumeType(effectiveVolumeTypeID(typeID))
+// GetVisibleVolumeType hides private types from projects without access.
+// The default alias always resolves to the configured default type.
+func (s *Service) GetVisibleVolumeType(viewer TypeViewer, typeID string) (domain.VolumeType, error) {
+	if typeID == "default" {
+		typeID = standardVolumeTypeID
+		viewer.Admin = true
+	}
+	s.typesMu.RLock()
+	defer s.typesMu.RUnlock()
+	volumeType, ok := s.volumeTypeByIDLocked(typeID)
+	if !ok || !s.visibleLocked(viewer, volumeType) {
+		return domain.VolumeType{}, ErrVolumeTypeNotFound
+	}
+	return cloneVolumeType(volumeType), nil
+}
+
+// VolumeTypeName returns the type name reported for a volume.
+func (s *Service) VolumeTypeName(typeID string) string {
+	s.typesMu.RLock()
+	defer s.typesMu.RUnlock()
+	volumeType, _ := s.volumeTypeByIDLocked(effectiveVolumeTypeID(typeID))
 	return volumeType.Name
 }
 
@@ -71,11 +101,45 @@ func effectiveVolumeTypeID(typeID string) string {
 	return typeID
 }
 
-func findVolumeType(selector string) (domain.VolumeType, bool) {
-	for _, volumeType := range fixtureVolumeTypes {
-		if selector == volumeType.ID || selector == volumeType.Name {
-			return volumeType, true
-		}
+func (s *Service) findVolumeType(selector string) (domain.VolumeType, bool) {
+	s.typesMu.RLock()
+	defer s.typesMu.RUnlock()
+	volumeType, ok := s.findVolumeTypeLocked(selector)
+	return cloneVolumeType(volumeType), ok
+}
+
+func (s *Service) findVolumeTypeLocked(selector string) (domain.VolumeType, bool) {
+	if volumeType, ok := s.volumeTypeByIDLocked(selector); ok {
+		return volumeType, true
 	}
-	return domain.VolumeType{}, false
+	index := slices.IndexFunc(s.volumeTypes, func(volumeType domain.VolumeType) bool {
+		return volumeType.Name == selector
+	})
+	if index < 0 {
+		return domain.VolumeType{}, false
+	}
+	return s.volumeTypes[index], true
+}
+
+func (s *Service) volumeTypeByIDLocked(id string) (domain.VolumeType, bool) {
+	index := slices.IndexFunc(s.volumeTypes, func(volumeType domain.VolumeType) bool {
+		return volumeType.ID == id
+	})
+	if index < 0 {
+		return domain.VolumeType{}, false
+	}
+	return s.volumeTypes[index], true
+}
+
+func (s *Service) visibleLocked(viewer TypeViewer, volumeType domain.VolumeType) bool {
+	return viewer.Admin || volumeType.Public || slices.Contains(s.typeAccess[volumeType.ID], viewer.ProjectID)
+}
+
+func cloneVolumeType(volumeType domain.VolumeType) domain.VolumeType {
+	if volumeType.Description != nil {
+		description := *volumeType.Description
+		volumeType.Description = &description
+	}
+	volumeType.ExtraSpecs = maps.Clone(volumeType.ExtraSpecs)
+	return volumeType
 }

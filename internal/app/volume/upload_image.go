@@ -70,7 +70,7 @@ func (s *Service) UploadImage(projectID, volumeID string, request UploadImageReq
 	if image.ContainerFormat == compressedContainerFormat {
 		return UploadedImage{}, ErrUploadImageCompression
 	}
-	volumeType, _ := findVolumeType(effectiveVolumeTypeID(volume.TypeID))
+	volumeType, _ := s.findVolumeType(effectiveVolumeTypeID(volume.TypeID))
 	uploaded := UploadedImage{Volume: cloneVolume(volume), VolumeType: volumeType, Image: image}
 
 	var sourceImageID string

@@ -4,7 +4,7 @@ package volume
 // List and ListPage remain independent for internal volume lookups.
 func (s *Service) GetListPage(projectID string, options PageOptions) (VolumePage, error) {
 	s.mu.Lock()
-	if _, err := s.listMarker(projectID, options.Marker); err != nil {
+	if _, err := s.listMarker(projectID, options.AllProjects, options.Marker); err != nil {
 		s.mu.Unlock()
 		return VolumePage{}, err
 	}

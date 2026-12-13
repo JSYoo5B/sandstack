@@ -85,6 +85,7 @@ func (f TimeFilter) matches(value time.Time) bool {
 
 func (f ListFilter) matchesVolume(volume domain.Volume) bool {
 	return !f.MatchNothing &&
+		(f.ProjectID == nil || volume.ProjectID == *f.ProjectID) &&
 		f.matches(volume.Name, volume.State) &&
 		(f.Bootable == nil || volume.Bootable == *f.Bootable) &&
 		f.matchesMetadata(volume) &&

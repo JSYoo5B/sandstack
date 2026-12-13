@@ -52,10 +52,12 @@ or alias text. See the [Cinder type show controller], [Cinder type lookup],
 Use `volumetypes.List(client, nil).AllPages(ctx)` and
 `volumetypes.ExtractVolumeTypes` in Gophercloud v2.15.0. The
 `GET /types` response contains `standard` and then `__DEFAULT__` in a
-`volume_types` array with the same fields as UUID detail. In baseline
-Cinder v3.0, project members see the types available to their project regardless of
-the `is_public` option. `name` and `description` filters have no
-effect on this member request. See the [Cinder type list controller]
+`volume_types` array with the same fields as UUID detail. Types created
+at runtime come first. Project members see the public types and the
+private types their project can access, regardless of the `is_public`
+option. `name` and `description` filters have no effect on this member
+request. Admin filters are described in [Administer the Block Storage
+sandbox](volume-administration.md#list-filters). See the [Cinder type list controller]
 and [Gophercloud volume type list options].
 
 Set `Limit: 1` to exercise pagination. A full page includes a
@@ -79,7 +81,8 @@ both types, because Cinder hides backend extra specs such as
 `volume_backend_name` from members. A key read returns `404` with
 `Volume Type {id} has no extra specs with key {key}.`. The `default` alias
 is not resolved here and returns `404`. Creating, updating, or deleting
-extra specs returns `403` with Cinder's policy message. See the [Cinder
+extra specs returns `403` with Cinder's policy message for a member; an
+admin token [changes extra specs](volume-administration.md#extra-specs). See the [Cinder
 extra specs controller].
 
 ## Discover the storage availability zone

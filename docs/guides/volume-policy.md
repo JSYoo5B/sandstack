@@ -111,7 +111,19 @@ each route guide.
 | `GET /group_snapshots`, `/group_snapshots/detail` | `group:get_all_group_snapshots` |
 | `GET /types`; `GET /types/{id}` | `volume_extension:type_get_all`; `volume_extension:type_get` |
 | `GET /types/{id}/extra_specs`; `GET /types/{id}/extra_specs/{key}` | `volume_extension:types_extra_specs:index`; `volume_extension:types_extra_specs:show` |
+| `POST /types`; `PUT /types/{id}`; `DELETE /types/{id}` | `volume_extension:type_create`; `volume_extension:type_update`; `volume_extension:type_delete` |
+| `POST /types/{id}/extra_specs`; `PUT`, `DELETE /types/{id}/extra_specs/{key}` | `volume_extension:types_extra_specs:create`; `:update`; `:delete` |
+| `GET /types/{id}/os-volume-type-access` | `volume_extension:volume_type_access:get_all_for_type` |
+| `addProjectAccess`, `removeProjectAccess` | `volume_extension:volume_type_access:addProjectAccess`, `:removeProjectAccess` |
 | `GET /os-quota-sets/{project_id}`, `/defaults` | `volume_extension:quotas:show` for the quota project |
+| `PUT`, `DELETE /os-quota-sets/{project_id}` | `volume_extension:quotas:update`, `volume_extension:quotas:delete` |
+
+Responses also check rules without refusing: `volume_extension:access_types_extra_specs`
+and `volume_extension:types_extra_specs:read_sensitive` decide which extra
+specs a type response shows, `volume_extension:volume_type_access` adds
+`os-volume-type-access:is_public`, `volume_extension:access_types_qos_specs_id`
+adds `qos_specs_id`, and `backup:backup_project_attribute` adds the backup
+project from 3.18. `all_tenants` is honored when `context_is_admin` passes.
 
 Availability zones, limits, resource filters, group types, version
 discovery, and attachment reads have no hard policy check in Cinder.
@@ -129,16 +141,19 @@ uses its own project in the URL, as every Block Storage request does:
 - Quota set and default reads accept any project ID.
 - A public image upload passes `upload_public`.
 
-Lists, summaries, and pagination markers cover only the token's project,
-and `all_tenants` is not supported. Volume actions, backup restore,
+Volume, snapshot, and backup lists and their markers cover the token's
+project unless the admin sets [`all_tenants`](volume-administration.md#lists-across-projects).
+Summaries cover only the token's project. Volume actions, backup restore,
 transfers, attachments, and creates that name a source look resources up in
 the token's project only, so another project's resource returns `404`.
-Forced volume deletion, volume type extra spec changes,
-[group type changes](volume-groups.md#group-types-311), [quota changes](volume-limits.md#quota-sets),
-and the [admin-only operator APIs](volume-admin-refusals.md) return their
-refusal for every token, because SandStack does not perform them. Responses omit the attributes
-that Cinder adds only for administrators, such as
-`os-vol-host-attr:host`. See the [Cinder admin project filter].
+An admin token [manages volume types](volume-administration.md) and
+[changes quota sets](volume-limits.md#change-a-quota-set), and sees
+private volume types. Forced volume deletion,
+[group type changes](volume-groups.md#group-types-311), and the
+[admin-only operator APIs](volume-admin-refusals.md) return their refusal
+for every token, because SandStack does not perform them. Responses omit
+the attributes SandStack does not model, such as `os-vol-host-attr:host`.
+See the [Cinder admin project filter].
 
 [Cinder base rules]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/policies/base.py#L150-L174
 [Cinder admin context check]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/policy.py#L196-L204

@@ -85,7 +85,7 @@ func (h handler) describeVolume(r *http.Request, volume domain.Volume) volumeBod
 		CreatedAt:        volume.CreatedAt.UTC().Format(timestampLayout),
 		UpdatedAt:        optionalTimestamp(volume.UpdatedAt),
 		AvailabilityZone: app.StandardAvailabilityZone,
-		VolumeType:       app.VolumeTypeName(volume.TypeID),
+		VolumeType:       h.service.VolumeTypeName(volume.TypeID),
 		SnapshotID:       optionalText(volume.SnapshotID),
 		SourceVolumeID:   optionalText(volume.SourceVolumeID),
 		Attachments:      attachments,
@@ -134,7 +134,7 @@ func (h handler) listVolumes(detail bool) projectHandler {
 			writeFault(w, http.StatusBadRequest, "badRequest", "The volume list query is malformed.")
 			return
 		}
-		options, err := parseDetailListQuery(r.URL.RawQuery, "volume", volumeVersion(r))
+		options, err := parseDetailListQuery(r.URL.RawQuery, "volume", volumeVersion(r), h.isAdmin(r))
 		if err != nil {
 			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 			return
@@ -142,8 +142,13 @@ func (h handler) listVolumes(detail bool) projectHandler {
 		if !h.authorize(w, r, projectID, volumeGetAllPolicy) {
 			return
 		}
+		allProjects, err := options.allProjects("volume")
+		if err != nil {
+			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+			return
+		}
 		page, err := h.service.GetListPage(projectID, app.PageOptions{
-			Filter: options.filter, Marker: options.marker,
+			Filter: options.filter, AllProjects: allProjects, Marker: options.marker,
 			Limit: options.limit, Offset: options.offset, Sort: options.sort,
 		})
 		if errors.Is(err, app.ErrListUnavailable) {

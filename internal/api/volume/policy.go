@@ -36,37 +36,51 @@ const (
 )
 
 const (
-	snapshotCreatePolicy           = "volume:create_snapshot"
-	snapshotGetPolicy              = "volume:get_snapshot"
-	snapshotGetAllPolicy           = "volume:get_all_snapshots"
-	snapshotUpdatePolicy           = "volume:update_snapshot"
-	snapshotDeletePolicy           = "volume:delete_snapshot"
-	snapshotMetadataGetPolicy      = "volume:get_snapshot_metadata"
-	snapshotMetadataUpdatePolicy   = "volume:update_snapshot_metadata"
-	snapshotMetadataDeletePolicy   = "volume:delete_snapshot_metadata"
-	backupCreatePolicy             = "backup:create"
-	backupGetPolicy                = "backup:get"
-	backupGetAllPolicy             = "backup:get_all"
-	backupUpdatePolicy             = "backup:update"
-	backupDeletePolicy             = "backup:delete"
-	backupRestorePolicy            = "backup:restore"
-	transferCreatePolicy           = "volume:create_transfer"
-	transferGetPolicy              = "volume:get_transfer"
-	transferGetAllPolicy           = "volume:get_all_transfers"
-	transferAcceptPolicy           = "volume:accept_transfer"
-	transferDeletePolicy           = "volume:delete_transfer"
-	attachmentCreatePolicy         = "volume:attachment_create"
-	attachmentUpdatePolicy         = "volume:attachment_update"
-	attachmentDeletePolicy         = "volume:attachment_delete"
-	attachmentCompletePolicy       = "volume:attachment_complete"
-	messageGetAllPolicy            = "message:get_all"
-	groupCreatePolicy              = "group:create"
-	groupGetAllPolicy              = "group:get_all"
-	groupSnapshotGetAllPolicy      = "group:get_all_group_snapshots"
-	volumeTypeGetPolicy            = "volume_extension:type_get"
-	volumeTypeGetAllPolicy         = "volume_extension:type_get_all"
-	volumeTypeExtraSpecsListPolicy = "volume_extension:types_extra_specs:index"
-	volumeTypeExtraSpecShowPolicy  = "volume_extension:types_extra_specs:show"
+	snapshotCreatePolicy            = "volume:create_snapshot"
+	snapshotGetPolicy               = "volume:get_snapshot"
+	snapshotGetAllPolicy            = "volume:get_all_snapshots"
+	snapshotUpdatePolicy            = "volume:update_snapshot"
+	snapshotDeletePolicy            = "volume:delete_snapshot"
+	snapshotMetadataGetPolicy       = "volume:get_snapshot_metadata"
+	snapshotMetadataUpdatePolicy    = "volume:update_snapshot_metadata"
+	snapshotMetadataDeletePolicy    = "volume:delete_snapshot_metadata"
+	backupCreatePolicy              = "backup:create"
+	backupGetPolicy                 = "backup:get"
+	backupGetAllPolicy              = "backup:get_all"
+	backupUpdatePolicy              = "backup:update"
+	backupDeletePolicy              = "backup:delete"
+	backupRestorePolicy             = "backup:restore"
+	transferCreatePolicy            = "volume:create_transfer"
+	transferGetPolicy               = "volume:get_transfer"
+	transferGetAllPolicy            = "volume:get_all_transfers"
+	transferAcceptPolicy            = "volume:accept_transfer"
+	transferDeletePolicy            = "volume:delete_transfer"
+	attachmentCreatePolicy          = "volume:attachment_create"
+	attachmentUpdatePolicy          = "volume:attachment_update"
+	attachmentDeletePolicy          = "volume:attachment_delete"
+	attachmentCompletePolicy        = "volume:attachment_complete"
+	messageGetAllPolicy             = "message:get_all"
+	groupCreatePolicy               = "group:create"
+	groupGetAllPolicy               = "group:get_all"
+	groupSnapshotGetAllPolicy       = "group:get_all_group_snapshots"
+	volumeTypeGetPolicy             = "volume_extension:type_get"
+	volumeTypeGetAllPolicy          = "volume_extension:type_get_all"
+	volumeTypeExtraSpecsListPolicy  = "volume_extension:types_extra_specs:index"
+	volumeTypeExtraSpecShowPolicy   = "volume_extension:types_extra_specs:show"
+	volumeTypeExtraSpecCreatePolicy = "volume_extension:types_extra_specs:create"
+	volumeTypeExtraSpecUpdatePolicy = "volume_extension:types_extra_specs:update"
+	volumeTypeExtraSpecDeletePolicy = "volume_extension:types_extra_specs:delete"
+	volumeTypeReadSensitivePolicy   = "volume_extension:types_extra_specs:read_sensitive"
+	volumeTypeCreatePolicy          = "volume_extension:type_create"
+	volumeTypeUpdatePolicy          = "volume_extension:type_update"
+	volumeTypeDeletePolicy          = "volume_extension:type_delete"
+	volumeTypeExtraSpecsViewPolicy  = "volume_extension:access_types_extra_specs"
+	volumeTypeQoSViewPolicy         = "volume_extension:access_types_qos_specs_id"
+	volumeTypeAccessViewPolicy      = "volume_extension:volume_type_access"
+	volumeTypeAccessAddPolicy       = "volume_extension:volume_type_access:addProjectAccess"
+	volumeTypeAccessRemovePolicy    = "volume_extension:volume_type_access:removeProjectAccess"
+	volumeTypeAccessListPolicy      = "volume_extension:volume_type_access:get_all_for_type"
+	backupProjectAttributePolicy    = "backup:backup_project_attribute"
 )
 
 type credentialsKey struct{}
@@ -106,6 +120,18 @@ func (h handler) authorize(w http.ResponseWriter, r *http.Request, projectID str
 		return false
 	}
 	return true
+}
+
+func (h handler) allowed(r *http.Request, projectID, action string) bool {
+	return h.authorizeAll(r, projectID, action) == nil
+}
+
+func (h handler) isAdmin(r *http.Request) bool {
+	return h.policy.IsAdmin(credentialsOf(r))
+}
+
+func (h handler) typeViewer(r *http.Request, projectID string) app.TypeViewer {
+	return app.TypeViewer{ProjectID: projectID, Admin: h.isAdmin(r)}
 }
 
 func (h handler) guardVolume(w http.ResponseWriter, r *http.Request, projectID, volumeID string, actions ...string) bool {

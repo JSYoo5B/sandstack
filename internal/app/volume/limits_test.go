@@ -64,14 +64,19 @@ func TestLimitsReleaseUsageOfDeletedResources(t *testing.T) {
 	assert.Equal(t, domain.Usage{}, released.Usage)
 }
 
-func TestLimitsAreReportedButNotEnforced(t *testing.T) {
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/limits.py#L27-L49
+func TestLimitsReportStoredQuotaLimits(t *testing.T) {
 	fixture := newOwnershipFixture()
 	service, seed := fixture.service, fixture.seed
+	require.NoError(t, service.UpdateQuotas(seed.ProjectID, []app.QuotaChange{
+		{Resource: "volumes", Limit: 3}, {Resource: "backup_gigabytes", Limit: -1},
+	}))
 
-	large, err := service.Create(seed.ProjectID, seed.UserID, "large", "", app.DefaultQuotaGigabytes+1)
 	limits := service.Limits(seed.ProjectID)
+	other := service.Limits(receiverProject)
 
-	require.NoError(t, err)
-	assert.Equal(t, large.Size+seed.Size, limits.Usage.Gigabytes)
-	assert.Greater(t, limits.Usage.Gigabytes, limits.MaxGigabytes)
+	assert.Equal(t, 3, limits.MaxVolumes)
+	assert.Equal(t, -1, limits.MaxBackupGigabytes)
+	assert.Equal(t, app.DefaultQuotaGigabytes, limits.MaxGigabytes)
+	assert.Equal(t, app.DefaultQuotaVolumes, other.MaxVolumes)
 }

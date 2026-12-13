@@ -17,7 +17,7 @@ func (s *Service) Retype(projectID, volumeID, selector string) error {
 	if !ok {
 		return ErrVolumeNotFound
 	}
-	volumeType, ok := findVolumeType(selector)
+	volumeType, ok := s.findVolumeType(selector)
 	if !ok {
 		return ErrVolumeTypeNotFound
 	}

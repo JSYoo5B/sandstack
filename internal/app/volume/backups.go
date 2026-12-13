@@ -41,13 +41,15 @@ type BackupCreateOptions struct {
 }
 
 type BackupFilter struct {
-	Name     *string
-	Status   *domain.State
-	VolumeID *string
+	Name         *string
+	Status       *domain.State
+	VolumeID     *string
+	ProjectID    *string
+	MatchNothing bool
 }
 
 func (f BackupFilter) matches(backup domain.Backup) bool {
-	return ListFilter{Name: f.Name, Status: f.Status}.matches(backup.Name, backup.State) &&
+	return !f.MatchNothing && (f.ProjectID == nil || backup.ProjectID == *f.ProjectID) && ListFilter{Name: f.Name, Status: f.Status}.matches(backup.Name, backup.State) &&
 		(f.VolumeID == nil || backup.VolumeID == *f.VolumeID)
 }
 
@@ -57,11 +59,12 @@ type BackupPage struct {
 }
 
 type BackupPageOptions struct {
-	Filter BackupFilter
-	Marker *string
-	Limit  int
-	Offset int
-	Sort   SortOrder
+	Filter      BackupFilter
+	AllProjects bool
+	Marker      *string
+	Limit       int
+	Offset      int
+	Sort        SortOrder
 }
 
 func optionalText(value *string) domain.NullableText {
@@ -92,6 +95,9 @@ func (s *Service) CreateBackup(projectID, volumeID string, options BackupCreateO
 		}
 	} else if volume.State != domain.StateAvailable && !(options.Force && volume.State == domain.StateInUse) {
 		return domain.Backup{}, ErrBackupVolumeState
+	}
+	if err := s.checkBackupQuotaLocked(projectID, volume.Size); err != nil {
+		return domain.Backup{}, err
 	}
 	var parentID string
 	if options.Incremental {
@@ -179,6 +185,9 @@ func (s *Service) ListBackupsPage(
 	if options.Marker != nil {
 		var ok bool
 		anchor, ok = s.ownedBackup(projectID, *options.Marker)
+		if options.AllProjects {
+			anchor, ok = s.backups[*options.Marker]
+		}
 		if !ok || *options.Marker == "" {
 			s.mu.RUnlock()
 			return BackupPage{}, ErrBackupNotFound
@@ -190,7 +199,7 @@ func (s *Service) ListBackupsPage(
 	}
 	backups := make([]domain.Backup, 0, len(s.backups))
 	for _, backup := range s.backups {
-		if backup.ProjectID == projectID &&
+		if (options.AllProjects || backup.ProjectID == projectID) &&
 			(options.Marker == nil || compareBackups(backup, anchor, options.Sort) > 0) && options.Filter.matches(backup) {
 			backups = append(backups, backup)
 		}

@@ -102,6 +102,9 @@ func (s *Service) createVolume(
 	metadata map[string]string,
 	source volumeSource,
 ) (domain.Volume, error) {
+	if err := s.checkVolumeQuotaLocked(creator.projectID, source.typeID, size); err != nil {
+		return domain.Volume{}, err
+	}
 	id, err := s.allocateID()
 	if err != nil {
 		return domain.Volume{}, err
@@ -137,13 +140,14 @@ type CreateRequest struct {
 	Size           int
 	Metadata       map[string]string
 	GroupID        *string
+	Admin          bool
 	Authorize      func(fromImage bool) error
 }
 
 // CreateVolume resolves the requested type before selecting the volume source.
 // An omitted type inherits the source volume or snapshot type, or defaults to standard.
 func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) (domain.Volume, error) {
-	typeID, err := resolveCreateVolumeType(request.VolumeType)
+	typeID, err := s.resolveCreateVolumeType(TypeViewer{ProjectID: projectID, Admin: request.Admin}, request.VolumeType)
 	if err != nil {
 		return domain.Volume{}, err
 	}

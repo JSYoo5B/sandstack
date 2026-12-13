@@ -72,7 +72,9 @@ projects](image.md#image-visibility-across-projects). Each project
 boots servers from and attaches its own volumes. See [Compute
 projects](compute.md#projects). Each project [reads its own limits and
 usage](volume-limits.md) and its [quota set](volume-limits.md#quota-sets).
-SandStack reports Cinder's default quotas but does not enforce them.
+Creates beyond a quota limit return `413`, and an admin token can
+[change a quota set](volume-limits.md#change-a-quota-set). An admin token
+also [manages volume types and lists every project](volume-administration.md).
 From microversion 3.12, [summarize the project's volumes](volume-summary.md).
 
 ## Microversions

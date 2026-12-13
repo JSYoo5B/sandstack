@@ -19,6 +19,7 @@ type ListFilter struct {
 	CreatedAt        TimeFilter
 	UpdatedAt        TimeFilter
 	ConsumesQuota    *bool
+	ProjectID        *string
 	MatchNothing     bool
 }
 
@@ -42,12 +43,15 @@ const (
 	SortCreatedAtAscending
 )
 
+// PageOptions lists the requesting project, or every project when
+// AllProjects is set for an administrator.
 type PageOptions struct {
-	Filter ListFilter
-	Marker *string
-	Limit  int
-	Offset int
-	Sort   SortOrder
+	Filter      ListFilter
+	AllProjects bool
+	Marker      *string
+	Limit       int
+	Offset      int
+	Sort        SortOrder
 }
 
 // List returns the project's matching volumes ordered by ID.
@@ -61,7 +65,7 @@ func (s *Service) List(projectID string, filter ListFilter) []domain.Volume {
 // exposes its last ID as the next marker.
 func (s *Service) ListPage(projectID string, options PageOptions) (VolumePage, error) {
 	s.mu.RLock()
-	after, err := s.listMarker(projectID, options.Marker)
+	after, err := s.listMarker(projectID, options.AllProjects, options.Marker)
 	if err != nil {
 		s.mu.RUnlock()
 		return VolumePage{}, err
@@ -73,7 +77,7 @@ func (s *Service) ListPage(projectID string, options PageOptions) (VolumePage, e
 	volumes := make([]domain.Volume, 0, len(s.volumes))
 	filter := options.Filter
 	for _, volume := range s.volumes {
-		if volume.ProjectID == projectID &&
+		if (options.AllProjects || volume.ProjectID == projectID) &&
 			(options.Marker == nil || compareVolumes(volume, after, options.Sort) > 0) &&
 			filter.matchesVolume(volume) {
 			volumes = append(volumes, volume)
@@ -114,11 +118,14 @@ func (f ListFilter) matchesMetadata(volume domain.Volume) bool {
 }
 
 // listMarker checks marker ownership with the service lock held.
-func (s *Service) listMarker(projectID string, marker *string) (domain.Volume, error) {
+func (s *Service) listMarker(projectID string, allProjects bool, marker *string) (domain.Volume, error) {
 	if marker == nil {
 		return domain.Volume{}, nil
 	}
 	anchor, ok := s.ownedVolume(projectID, *marker)
+	if allProjects {
+		anchor, ok = s.volumes[*marker]
+	}
 	if !ok || *marker == "" {
 		return domain.Volume{}, ErrVolumeNotFound
 	}

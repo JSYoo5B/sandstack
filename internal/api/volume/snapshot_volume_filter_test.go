@@ -10,18 +10,18 @@ import (
 
 func TestSnapshotVolumeQueryUsesLastLiteralWithoutBroadeningOtherLists(t *testing.T) {
 	for _, values := range [][]string{{"not-a-uuid"}, {""}, {"ignored", "eq:literal"}, {"ignored", "https://volume.test/volumes/id"}} {
-		options, err := parseDetailListQuery(url.Values{"volume_id": values}.Encode(), "snapshot", minVersion)
+		options, err := parseDetailListQuery(url.Values{"volume_id": values}.Encode(), "snapshot", minVersion, false)
 		require.NoError(t, err)
 		require.NotNil(t, options.snapshotFilter.VolumeID)
 		assert.Equal(t, values[len(values)-1], *options.snapshotFilter.VolumeID)
 	}
-	options, err := parseDetailListQuery("", "snapshot", minVersion)
+	options, err := parseDetailListQuery("", "snapshot", minVersion, false)
 	require.NoError(t, err)
 	assert.Nil(t, options.snapshotFilter.VolumeID)
 
-	volumeOptions, volumeErr := parseDetailListQuery("volume_id=id", "volume", minVersion)
-	_, rejectedErr := parseDetailListQuery("volume_id=id", "volume", Version{Major: 3, Minor: 31})
-	backupOptions, backupErr := parseDetailListQuery("volume_id=id", "backup", minVersion)
+	volumeOptions, volumeErr := parseDetailListQuery("volume_id=id", "volume", minVersion, false)
+	_, rejectedErr := parseDetailListQuery("volume_id=id", "volume", Version{Major: 3, Minor: 31}, false)
+	backupOptions, backupErr := parseDetailListQuery("volume_id=id", "backup", minVersion, false)
 
 	require.NoError(t, volumeErr)
 	assert.Zero(t, volumeOptions.filter)

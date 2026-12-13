@@ -37,7 +37,7 @@ func TestDetailListSortDefaultsAndExplicitOrdersStayResourceSpecific(t *testing.
 		{"backup explicit ID", "backup", url.Values{"sort": {"id:asc"}}, app.SortIDAscending},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			options, err := parseDetailListQuery(test.query.Encode(), test.resource, minVersion)
+			options, err := parseDetailListQuery(test.query.Encode(), test.resource, minVersion, false)
 
 			require.NoError(t, err)
 			assert.Equal(t, test.want, options.sort)
@@ -60,8 +60,8 @@ func TestNameSortStartsAtResourceMicroversion(t *testing.T) {
 		for sort, want := range map[string]app.SortOrder{
 			"name:asc": app.SortNameAscending, "name:desc": app.SortNameDescending,
 		} {
-			_, beforeErr := parseDetailListQuery("sort="+sort, test.resource, before)
-			options, err := parseDetailListQuery("sort="+sort, test.resource, test.first)
+			_, beforeErr := parseDetailListQuery("sort="+sort, test.resource, before, false)
+			options, err := parseDetailListQuery("sort="+sort, test.resource, test.first, false)
 
 			assert.EqualError(t, beforeErr, "Invalid input received: Invalid sort key", test.resource)
 			require.NoError(t, err, test.resource)

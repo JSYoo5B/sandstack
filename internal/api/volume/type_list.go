@@ -4,6 +4,10 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
+	"strings"
+
+	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 )
 
 type volumeTypesResponse struct {
@@ -21,47 +25,79 @@ func (h handler) listVolumeTypes(w http.ResponseWriter, r *http.Request, project
 		return
 	}
 
-	marker, limit, offset, err := parseVolumeTypeList(query)
+	options, err := parseVolumeTypeList(query, h.isAdmin(r))
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
 	}
-	page := h.service.ListVolumeTypesPage(marker, limit, offset)
+	options.Viewer = h.typeViewer(r, projectID)
+	page := h.service.ListVolumeTypesPage(options)
+	view := h.volumeTypeView(r, projectID)
 	response := volumeTypesResponse{
 		VolumeTypes: make([]volumeTypeBody, len(page.Types)),
 		Links:       h.detailListLinks(r, query, Path+"/"+projectID+"/types", page.NextMarker),
 	}
 	for i, volumeType := range page.Types {
-		response.VolumeTypes[i] = describeVolumeType(volumeType, true)
+		response.VolumeTypes[i] = view.describe(volumeType)
 	}
 	writeJSON(w, http.StatusOK, response)
 }
 
-func parseVolumeTypeList(query url.Values) (*string, int, int, error) {
-	var marker *string
-	limit, offset := maxDetailPageLimit, 0
+var volumeTypeListControls = []string{"marker", "limit", "offset", "sort", "sort_key", "sort_dir"}
+
+// parseVolumeTypeList applies Cinder's type list filters. A project member
+// always lists public types and its accessible private types; an admin may
+// choose with is_public and filter on type columns.
+func parseVolumeTypeList(query url.Values, admin bool) (app.VolumeTypeListOptions, error) {
+	public := true
+	options := app.VolumeTypeListOptions{Limit: maxDetailPageLimit, Public: &public}
 	for field, values := range query {
 		if len(values) != 1 {
-			return nil, 0, 0, errors.New("volume type list parameters accept one value each")
+			return options, errors.New("volume type list parameters accept one value each")
+		}
+		value := values[0]
+		switch field {
+		case "marker":
+			options.Marker = &value
+		case "limit":
+			limit, err := parseLimitParam(value)
+			if err != nil {
+				return options, err
+			}
+			options.Limit = min(limit, maxDetailPageLimit)
+		case "offset":
+			offset, err := parseVolumeListOffset(value)
+			if err != nil {
+				return options, err
+			}
+			options.Offset = offset
+		}
+		if !admin || slices.Contains(volumeTypeListControls, field) {
+			continue
 		}
 		switch field {
-		case "is_public", "name", "description":
-			// Baseline Cinder applies the project member's visibility and ignores these filters.
-		case "marker":
-			marker = &values[0]
-		case "limit":
-			value, err := parseLimitParam(values[0])
-			if err != nil {
-				return nil, 0, 0, err
+		case "is_public":
+			if strings.EqualFold(value, "none") {
+				options.Public = nil
+				continue
 			}
-			limit = min(value, maxDetailPageLimit)
-		case "offset":
-			value, err := parseVolumeListOffset(values[0])
-			if err != nil {
-				return nil, 0, 0, err
+			parsed, ok := parseStrictBool(value)
+			if !ok {
+				return options, errors.New("Invalid is_public filter [" + value + "]")
 			}
-			offset = value
+			options.Public = &parsed
+		case "name":
+			options.Name = &value
+		case "description":
+			options.Description = &value
+		case "extra_specs":
+			options.ExtraSpecs = parseVolumeMetadataFilter(value)
+			if len(options.ExtraSpecs) == 0 {
+				options.MatchNothing = true
+			}
+		default:
+			options.MatchNothing = true
 		}
 	}
-	return marker, limit, offset, nil
+	return options, nil
 }

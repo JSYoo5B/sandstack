@@ -3,9 +3,10 @@
 [Block Storage sandbox](volume.md)
 
 The volume detail list, both snapshot lists, and both backup lists apply
-Cinder's filter rules for the requested `OpenStack-API-Version`. A
-SandStack token always acts as a project member, so the non-administrator
-rules apply. Request a microversion with the `volume` header entry; in
+Cinder's filter rules for the requested `OpenStack-API-Version`. This page describes
+the rules for project members. An admin token skips the filter allowlist
+and can list every project with `all_tenants`; see [lists across
+projects](volume-administration.md#lists-across-projects). Request a microversion with the `volume` header entry; in
 Gophercloud v2.15.0, set `ServiceClient.Microversion`.
 
 ## Filters before API 3.31

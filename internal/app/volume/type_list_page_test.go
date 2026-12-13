@@ -20,23 +20,23 @@ func TestVolumeTypePaginationIgnoresAnUnknownMarker(t *testing.T) {
 	require.NoError(t, err)
 	empty := app.VolumeTypePage{Types: []domain.VolumeType{}}
 
-	page := service.ListVolumeTypesPage(nil, 1, 0)
+	page := service.ListVolumeTypesPage(app.VolumeTypeListOptions{Limit: 1, Offset: 0})
 	assert.Equal(t, app.VolumeTypePage{Types: []domain.VolumeType{standard}, NextMarker: standard.ID}, page)
-	page = service.ListVolumeTypesPage(&standard.ID, 1, 0)
+	page = service.ListVolumeTypesPage(app.VolumeTypeListOptions{Marker: &standard.ID, Limit: 1, Offset: 0})
 	assert.Equal(t, app.VolumeTypePage{Types: []domain.VolumeType{cinderDefault}, NextMarker: cinderDefault.ID}, page)
-	page = service.ListVolumeTypesPage(&cinderDefault.ID, 1, 0)
+	page = service.ListVolumeTypesPage(app.VolumeTypeListOptions{Marker: &cinderDefault.ID, Limit: 1, Offset: 0})
 	assert.Equal(t, empty, page)
-	page = service.ListVolumeTypesPage(nil, 2, 0)
+	page = service.ListVolumeTypesPage(app.VolumeTypeListOptions{Limit: 2, Offset: 0})
 	assert.Equal(t, app.VolumeTypePage{
 		Types: []domain.VolumeType{standard, cinderDefault}, NextMarker: cinderDefault.ID,
 	}, page)
-	page = service.ListVolumeTypesPage(nil, 3, 0)
+	page = service.ListVolumeTypesPage(app.VolumeTypeListOptions{Limit: 3, Offset: 0})
 	assert.Equal(t, app.VolumeTypePage{Types: []domain.VolumeType{standard, cinderDefault}}, page)
-	page = service.ListVolumeTypesPage(nil, 0, 0)
+	page = service.ListVolumeTypesPage(app.VolumeTypeListOptions{Limit: 0, Offset: 0})
 	assert.Equal(t, empty, page)
 
 	for _, marker := range []string{"", "default", standard.Name, cinderDefault.Name, "missing"} {
-		page = service.ListVolumeTypesPage(&marker, -1, 0)
+		page = service.ListVolumeTypesPage(app.VolumeTypeListOptions{Marker: &marker, Limit: -1, Offset: 0})
 		assert.Equal(t, app.VolumeTypePage{Types: []domain.VolumeType{standard, cinderDefault}}, page, marker)
 	}
 }

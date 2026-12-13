@@ -447,4 +447,59 @@ var policyRules = []policy.RuleDefault{
 		Check:  "rule:admin_api",
 		Source: cinderPolicySource + "workers.py",
 	},
+	{
+		Name:   "backup:backup_project_attribute",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "backups.py",
+	},
+	{
+		Name:   "volume_extension:types_extra_specs:read_sensitive",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "type_extra_specs.py",
+	},
+	{
+		Name:   "volume_extension:volume_type_access",
+		Check:  "rule:xena_system_admin_or_project_member",
+		Source: cinderPolicySource + "volume_access.py",
+	},
+	{
+		Name:   "volume_extension:volume_type_access:addProjectAccess",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "volume_access.py",
+	},
+	{
+		Name:   "volume_extension:volume_type_access:removeProjectAccess",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "volume_access.py",
+	},
+	{
+		Name:   "volume_extension:volume_type_access:get_all_for_type",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "volume_access.py",
+	},
+	{
+		Name:   "volume_extension:type_create",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "volume_type.py",
+	},
+	{
+		Name:   "volume_extension:type_update",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "volume_type.py",
+	},
+	{
+		Name:   "volume_extension:type_delete",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "volume_type.py",
+	},
+	{
+		Name:   "volume_extension:access_types_extra_specs",
+		Check:  "rule:xena_system_admin_or_project_reader",
+		Source: cinderPolicySource + "volume_type.py",
+	},
+	{
+		Name:   "volume_extension:access_types_qos_specs_id",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "volume_type.py",
+	},
 }

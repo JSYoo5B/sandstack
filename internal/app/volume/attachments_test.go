@@ -113,6 +113,7 @@ func TestAttachmentsRejectExhaustedDeviceSlots(t *testing.T) {
 		id++
 		return fmt.Sprintf("%08x-0000-4000-8000-000000000000", id)
 	})
+	require.NoError(t, service.UpdateQuotas(seed.ProjectID, []app.QuotaChange{{Resource: "volumes", Limit: -1}}))
 	for letter := byte('b'); letter <= 'z'; letter++ {
 		volume, err := service.Create(seed.ProjectID, seed.UserID, "", "", 1)
 		require.NoError(t, err)

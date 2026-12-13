@@ -119,6 +119,7 @@ func (h handler) createSnapshot(w http.ResponseWriter, r *http.Request, projectI
 		writeVolumeNotFound(w, params.volumeID)
 	case errors.Is(err, app.ErrVolumeStateConflict):
 		writeFault(w, http.StatusBadRequest, "badRequest", snapshotSourceStateMessage(err))
+	case writeQuotaExceeded(w, err):
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to create the snapshot.")
 	default:
@@ -133,7 +134,7 @@ func (h handler) listSnapshots(detailed bool) projectHandler {
 			writeFault(w, http.StatusBadRequest, "badRequest", "The snapshot list query is malformed.")
 			return
 		}
-		options, err := parseDetailListQuery(r.URL.RawQuery, "snapshot", volumeVersion(r))
+		options, err := parseDetailListQuery(r.URL.RawQuery, "snapshot", volumeVersion(r), h.isAdmin(r))
 		if err != nil {
 			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 			return
@@ -141,8 +142,13 @@ func (h handler) listSnapshots(detailed bool) projectHandler {
 		if !h.authorize(w, r, projectID, snapshotGetAllPolicy) {
 			return
 		}
+		allProjects, err := options.allProjects("snapshot")
+		if err != nil {
+			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+			return
+		}
 		page, err := h.service.ListSnapshotsPage(projectID, app.SnapshotPageOptions{
-			Filter: options.snapshotFilter,
+			Filter: options.snapshotFilter, AllProjects: allProjects,
 			Marker: options.marker, Limit: options.limit, Offset: options.offset, Sort: options.sort,
 		})
 		if errors.Is(err, app.ErrSnapshotNotFound) {

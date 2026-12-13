@@ -3,11 +3,13 @@ package volume
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 
@@ -26,20 +28,11 @@ const (
 
 var nonQuotaKeys = []string{"tenant_id", "id"}
 
-var quotaUpdateSchema = schemaOf(
-	typeIs("object"),
-	properties(property("quota_set", schemaOf(
-		typeIs("object"), minProperties(1), formatIs("quota_set", checkQuotaSetFormat),
-	))),
-	required("quota_set"),
-	noAdditionalProperties([]string{"quota_set"}),
-)
-
 func (h handler) registerQuotaRoutes(router chi.Router) {
 	router.Get(quotaSetPath, h.withProject(h.showQuotaSet))
 	router.Get(quotaSetPath+"/defaults", h.withProject(h.showQuotaDefaults))
-	router.Put(quotaSetPath, h.withProject(refuseQuotaUpdate))
-	router.Delete(quotaSetPath, h.withProject(refusePolicy(quotaDeletePolicy)))
+	router.Put(quotaSetPath, h.withProject(h.updateQuotaSet))
+	router.Delete(quotaSetPath, h.withProject(h.deleteQuotaSet))
 }
 
 func (h handler) showQuotaSet(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -56,7 +49,7 @@ func (h handler) showQuotaSet(w http.ResponseWriter, r *http.Request, projectID 
 		}
 	}
 	items := h.service.Quotas(target)
-	writeQuotaSet(w, target, items, usage)
+	writeQuotaSet(w, &target, items, usage)
 }
 
 func (h handler) showQuotaDefaults(w http.ResponseWriter, r *http.Request, _ string) {
@@ -64,18 +57,72 @@ func (h handler) showQuotaDefaults(w http.ResponseWriter, r *http.Request, _ str
 	if !h.authorize(w, r, target, quotaShowPolicy) {
 		return
 	}
-	writeQuotaSet(w, target, app.QuotaDefaults(), false)
+	writeQuotaSet(w, &target, h.service.QuotaDefaults(), false)
 }
 
-func refuseQuotaUpdate(w http.ResponseWriter, r *http.Request, _ string) {
+func (h handler) updateQuotaSet(w http.ResponseWriter, r *http.Request, _ string) {
+	target := pathParam(r, "quotaProjectID")
 	body, ok := readSchemaBody(w, r)
-	if !ok || !validateBody(w, body, quotaUpdateSchema) {
+	if !ok || !h.validateQuotaBody(w, body) || !h.authorize(w, r, target, quotaUpdatePolicy) {
 		return
 	}
-	writePolicyRefusal(w, quotaUpdatePolicy)
+	if length := utf8.RuneCountInString(target); length > maxVolumeTextLength {
+		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid input received: quota_set_name has "+
+			strconv.Itoa(length)+" characters, more than "+strconv.Itoa(maxVolumeTextLength)+".")
+		return
+	}
+	value, _ := decodeValidJSON(bytes.TrimSpace(body))
+	set := value.fields["quota_set"]
+	var changes []app.QuotaChange
+	for _, key := range set.keys {
+		if slices.Contains(nonQuotaKeys, key) {
+			continue
+		}
+		field := set.fields[key]
+		text := string(field.raw)
+		if field.kind == kindString {
+			text = field.text
+		}
+		canonical, _ := integers.Parse(text)
+		limit, _ := strconv.Atoi(canonical)
+		changes = append(changes, app.QuotaChange{Resource: key, Limit: limit, Text: field.kind == kindString})
+	}
+	err := h.service.UpdateQuotas(target, changes)
+	var below app.QuotaBelowUsageError
+	switch {
+	case errors.As(err, &below):
+		writeFault(w, http.StatusBadRequest, "badRequest", below.Error())
+	case errors.Is(err, app.ErrQuotaValueNotComparable):
+		writeFault(w, http.StatusBadRequest, "badRequest", malformedRequestMessage)
+	case err != nil:
+		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
+	default:
+		writeQuotaSet(w, nil, h.service.Quotas(target), false)
+	}
 }
 
-func writeQuotaSet(w http.ResponseWriter, projectID string, items []app.QuotaItem, usage bool) {
+func (h handler) deleteQuotaSet(w http.ResponseWriter, r *http.Request, _ string) {
+	target := pathParam(r, "quotaProjectID")
+	if !h.authorize(w, r, target, quotaDeletePolicy) {
+		return
+	}
+	h.service.DeleteQuotas(target)
+	writeEmptyJSON(w, http.StatusOK)
+}
+
+func (h handler) validateQuotaBody(w http.ResponseWriter, body json.RawMessage) bool {
+	resources := h.service.QuotaResourceNames()
+	return validateBody(w, body, schemaOf(
+		typeIs("object"),
+		properties(property("quota_set", schemaOf(
+			typeIs("object"), minProperties(1), formatIs("quota_set", quotaSetFormat(resources)),
+		))),
+		required("quota_set"),
+		noAdditionalProperties([]string{"quota_set"}),
+	))
+}
+
+func writeQuotaSet(w http.ResponseWriter, projectID *string, items []app.QuotaItem, usage bool) {
 	var body bytes.Buffer
 	body.WriteString(`{"quota_set":{`)
 	for _, item := range items {
@@ -90,18 +137,27 @@ func writeQuotaSet(w http.ResponseWriter, projectID string, items []app.QuotaIte
 		}
 		body.WriteByte(',')
 	}
-	id, _ := json.Marshal(projectID)
-	body.WriteString(`"id":`)
-	body.Write(id)
+	if projectID != nil {
+		id, _ := json.Marshal(*projectID)
+		body.WriteString(`"id":`)
+		body.Write(id)
+	} else {
+		body.Truncate(body.Len() - 1)
+	}
 	body.WriteString("}}")
 	writeJSON(w, http.StatusOK, json.RawMessage(body.Bytes()))
 }
 
-func checkQuotaSetFormat(node schemaNode) (bool, *schemaFault) {
+func quotaSetFormat(resources []string) formatCheck {
+	return func(node schemaNode) (bool, *schemaFault) {
+		return checkQuotaSetFormat(node, resources)
+	}
+}
+
+func checkQuotaSetFormat(node schemaNode, resources []string) (bool, *schemaFault) {
 	if node.value.kind != kindObject {
 		return true, nil
 	}
-	resources := app.QuotaResourceNames()
 	var badKeys []string
 	for _, key := range node.value.keys {
 		if slices.Contains(nonQuotaKeys, key) {

@@ -90,7 +90,7 @@ func (s *Service) ValidateGroupCreate(groupType string, volumeTypes []string) er
 		return ReservedGroupTypeError{ID: typeID}
 	}
 	for _, selector := range volumeTypes {
-		if _, ok := findVolumeType(selector); !ok {
+		if _, ok := s.findVolumeType(selector); !ok {
 			return VolumeTypeNotFoundError{Selector: selector, ByName: !uuids.IsLike(selector)}
 		}
 	}

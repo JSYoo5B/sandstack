@@ -40,6 +40,10 @@ type Service struct {
 	unavailableLists           map[string]struct{}
 	staleDetails               map[string]domain.Volume
 	unavailableSnapshotDetails map[string]struct{}
+	quotaLimits                map[string]map[string]int
+	typesMu                    sync.RWMutex
+	volumeTypes                []domain.VolumeType
+	typeAccess                 map[string][]string
 }
 
 // New takes a seeded volume and a non-nil clock. The generator supplies
@@ -261,6 +265,8 @@ func (s *Service) Reset() {
 	s.unavailableLists = make(map[string]struct{})
 	s.staleDetails = make(map[string]domain.Volume)
 	s.unavailableSnapshotDetails = make(map[string]struct{})
+	s.quotaLimits = make(map[string]map[string]int)
+	s.resetVolumeTypes()
 	if s.seed.Attachment.ID != "" {
 		s.attachmentVolumes[s.seed.Attachment.ID] = s.seed.ID
 	}

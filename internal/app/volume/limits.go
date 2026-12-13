@@ -10,7 +10,7 @@ const (
 	DefaultQuotaBackupGigabytes = 1000
 )
 
-// Limits returns the default quotas and the project's usage.
+// Limits returns the project's quota limits and usage.
 func (s *Service) Limits(projectID string) domain.Limits {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -34,11 +34,11 @@ func (s *Service) Limits(projectID string) domain.Limits {
 		}
 	}
 	return domain.Limits{
-		MaxVolumes:         DefaultQuotaVolumes,
-		MaxSnapshots:       DefaultQuotaSnapshots,
-		MaxGigabytes:       DefaultQuotaGigabytes,
-		MaxBackups:         DefaultQuotaBackups,
-		MaxBackupGigabytes: DefaultQuotaBackupGigabytes,
+		MaxVolumes:         s.quotaLimitLocked(projectID, "volumes"),
+		MaxSnapshots:       s.quotaLimitLocked(projectID, "snapshots"),
+		MaxGigabytes:       s.quotaLimitLocked(projectID, "gigabytes"),
+		MaxBackups:         s.quotaLimitLocked(projectID, "backups"),
+		MaxBackupGigabytes: s.quotaLimitLocked(projectID, "backup_gigabytes"),
 		Usage:              usage,
 	}
 }

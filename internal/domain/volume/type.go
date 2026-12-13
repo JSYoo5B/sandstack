@@ -5,4 +5,5 @@ type VolumeType struct {
 	Name        string
 	Description *string
 	Public      bool
+	ExtraSpecs  map[string]NullableText
 }

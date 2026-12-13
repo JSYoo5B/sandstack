@@ -68,6 +68,7 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 		Size:           params.size,
 		Metadata:       params.metadata,
 		GroupID:        params.groupID,
+		Admin:          h.isAdmin(r),
 		Authorize:      h.volumeCreateAuthorizer(r, projectID, params),
 	})
 	var refusal app.PolicyError
@@ -95,6 +96,7 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case errors.Is(err, app.ErrInvalidVolumeSize), errors.Is(err, app.ErrVolumeSmallerThanSnapshot):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+	case writeQuotaExceeded(w, err):
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to create the volume.")
 	default:

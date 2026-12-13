@@ -22,15 +22,24 @@ type detailListOptions struct {
 	limit          int
 	offset         int
 	sort           app.SortOrder
+	allTenants     *string
+	projectID      *string
+	matchNothing   bool
 }
 
-func parseDetailListQuery(rawQuery, resource string, version Version) (detailListOptions, error) {
+func parseDetailListQuery(rawQuery, resource string, version Version, admin bool) (detailListOptions, error) {
 	options := detailListOptions{limit: maxDetailPageLimit, sort: app.SortCreatedAtDescending}
 	params := orderedQuery(rawQuery)
 	if err := options.applyListControls(params, resource, version); err != nil {
 		return detailListOptions{}, err
 	}
-	filters, err := selectListFilters(generalFilters(params, version), resource, version)
+	var filters []queryParam
+	var err error
+	if admin {
+		filters, err = options.selectAdminFilters(generalFilters(params, version), resource, version)
+	} else {
+		filters, err = selectListFilters(generalFilters(params, version), resource, version)
+	}
 	if err != nil {
 		return detailListOptions{}, err
 	}
@@ -41,10 +50,14 @@ func parseDetailListQuery(rawQuery, resource string, version Version) (detailLis
 	switch resource {
 	case "volume":
 		options.filter, err = applyVolumeFilters(values, version)
+		options.filter.ProjectID = options.projectID
+		options.filter.MatchNothing = options.filter.MatchNothing || options.matchNothing
 	case "snapshot":
 		options.snapshotFilter, err = applySnapshotFilters(values)
+		options.snapshotFilter.ProjectID, options.snapshotFilter.MatchNothing = options.projectID, options.matchNothing
 	case "backup":
 		options.backupFilter = applyBackupFilters(values)
+		options.backupFilter.ProjectID, options.backupFilter.MatchNothing = options.projectID, options.matchNothing
 	}
 	if err != nil {
 		return detailListOptions{}, err

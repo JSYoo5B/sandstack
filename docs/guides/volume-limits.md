@@ -15,18 +15,19 @@ array. `absolute` has exactly these keys.
 
 | Key | Value |
 |---|---|
-| `maxTotalVolumes` | 10 |
-| `maxTotalSnapshots` | 10 |
-| `maxTotalVolumeGigabytes` | 1000 |
-| `maxTotalBackups` | 10 |
-| `maxTotalBackupGigabytes` | 1000 |
+| `maxTotalVolumes` | `volumes` limit, 10 by default |
+| `maxTotalSnapshots` | `snapshots` limit, 10 by default |
+| `maxTotalVolumeGigabytes` | `gigabytes` limit, 1000 by default |
+| `maxTotalBackups` | `backups` limit, 10 by default |
+| `maxTotalBackupGigabytes` | `backup_gigabytes` limit, 1000 by default |
 | `totalVolumesUsed` | Volumes of the project |
 | `totalGigabytesUsed` | GiB of the project's volumes and snapshots |
 | `totalSnapshotsUsed` | Snapshots of the project |
 | `totalBackupsUsed` | Backups of the project |
 | `totalBackupGigabytesUsed` | GiB of the project's backups |
 
-The maximums are the defaults of Cinder's quota options. Cinder maps
+The maximums are the project's [quota set](#quota-sets) limits, which
+start at the defaults of Cinder's quota options. Cinder maps
 each quota to its `maxTotal*` key and adds the `total*Used` keys for a
 project reader. Cinder has no `maxTotal*` key for its group and per-volume
 size quotas, so neither appears. See the [Cinder quota options], the
@@ -52,56 +53,109 @@ the token's project. See the [Cinder microversion history].
 
 ## Quota sets
 
-`GET /os-quota-sets/{project_id}` returns `200` with a `quota_set` object
-for the token's own project. It has one key per Cinder quota resource and
-`id`, the project ID from the URL:
+`GET /os-quota-sets/{project_id}` returns `200` with a `quota_set` object.
+It has one key per Cinder quota resource and `id`, the project ID from the
+URL. A project without changes has the defaults:
 
-| Key | Value |
+| Key | Default |
 |---|---|
 | `volumes`, `snapshots`, `backups`, `groups` | 10 |
 | `gigabytes`, `backup_gigabytes` | 1000 |
 | `per_volume_gigabytes` | -1 |
-| `volumes_<type>`, `gigabytes_<type>`, `snapshots_<type>` | -1 for each volume type, `standard` and `__DEFAULT__` |
+| `volumes_<type>`, `gigabytes_<type>`, `snapshots_<type>` | -1 for each volume type |
+
+The per-type keys follow the global keys, one group of three for each
+volume type, newest type first, and `groups` comes last. A [volume
+type](volume-administration.md#volume-types) created at runtime adds its
+three keys. Renaming a type moves its stored limits to the new key names.
 
 With `usage` set to a true boolean word, each value becomes an object
 with `limit`, `in_use`, and `reserved`. `in_use` uses the same counts as
 the limits above, split by volume type for the per-type keys, and
 `reserved` is 0. A `usage` value that is not a boolean word returns `400`
 `Value '<value>' for 'usage' is not a boolean.`
-`GET /os-quota-sets/{project_id}/defaults` returns the same keys with the
-default values.
+`GET /os-quota-sets/{project_id}/defaults` returns the default values.
 
 Cinder's default policy lets a project reader show only its own project.
 Any other project ID returns `403` `Policy doesn't allow
 volume_extension:quotas:show to be performed.` An admin token can show
-the quota set and defaults of any project. `PUT` is limited to
-administrators: Cinder validates the body first, so a missing or empty
-`quota_set` returns the schema `400`, an unknown key returns `Invalid
-input received: Bad key(s) in quota set: <keys>`, and a value that is not
-an integer from -1 to 2147483647 returns `<key> must be an integer`,
-`<key> must be >= -1`, or `<key> must be <= 2147483647`. A valid body
-returns `403` for `volume_extension:quotas:update`. `DELETE` returns `403`
-for `volume_extension:quotas:delete`. SandStack stores no quota changes, so
-an admin token receives the same refusals. See the [Cinder quota sets
+the quota set and defaults of any project. See the [Cinder quota sets
 controller], [Cinder quota resources], [Cinder quota set validator], and
 [Cinder quota policies].
 
+### Change a quota set
+
+`PUT /os-quota-sets/{project_id}` takes a `quota_set` object with one or
+more quota keys. Cinder validates the body before the policy check:
+
+- A missing or empty `quota_set` returns the schema `400`.
+- An unknown key returns `400` `Invalid input received: Bad key(s) in
+  quota set: <keys>`. `tenant_id` and `id` are accepted and ignored.
+- A value that is not an integer from -1 to 2147483647 returns `400`
+  `<key> must be an integer`, `<key> must be >= -1`, or
+  `<key> must be <= 2147483647`. Integer strings such as `"5"` are
+  accepted.
+
+The body then needs `volume_extension:quotas:update`, which only an admin
+token passes. A project ID longer than 255 characters returns `400`
+`Invalid input received: quota_set_name has <n> characters, more than
+255.` When the project already has a stored limit for a key, a new limit
+other than -1 must be at least the current usage. Otherwise the request
+returns `400` `Quota <key> limit must be equal or greater than existing
+resources. Current usage is <n> and the requested limit is <m>.`
+`per_volume_gigabytes` skips this check. The first change to a key is not
+checked against usage, as in Cinder. The request either stores every key or
+none.
+
+The response is `200` with the project's `quota_set` limits and no `id`
+key. In Gophercloud v2.15.0, use `quotasets.Update` from
+`openstack/blockstorage/v3/quotasets`, and pass per-type keys in
+`UpdateOpts.Extra`.
+
+`DELETE /os-quota-sets/{project_id}` needs `volume_extension:quotas:delete`.
+It removes the project's stored limits, so every key returns to its
+default, and returns `200` with an empty body. Use `quotasets.Delete`.
+[Reset the sandbox](reset.md) removes every stored quota change. See the
+[Cinder quota update].
+
 ## Enforcement
 
-SandStack reports the limits but does not enforce them. Creating a
-volume, snapshot, or backup beyond a maximum succeeds, and the usage can
-exceed the reported limit. The limits cannot be changed.
+Volume, snapshot, and backup creation check the project's limits before
+the resource is stored. A limit of -1 is unlimited. A refused create
+returns `413` with a `Retry-After: 0` header:
+
+```json
+{"overLimit": {"code": 413, "message": "VolumeLimitExceeded: Maximum number of volumes allowed (1) exceeded for quota 'volumes'.", "retryAfter": "0"}}
+```
+
+| Create | Checks and message prefix |
+|---|---|
+| Volume | `per_volume_gigabytes` first: `VolumeSizeExceedsLimit: Requested volume size <n>G is larger than maximum allowed limit <m>G.` Then `volumes`, `gigabytes`, and the type's `volumes_<type>` and `gigabytes_<type>`: `VolumeSizeExceedsAvailableQuota` for a size key and `VolumeLimitExceeded` for a count key. |
+| Snapshot | `snapshots`, `gigabytes`, and the source volume type's `snapshots_<type>` and `gigabytes_<type>`: `VolumeSizeExceedsAvailableQuota` or `SnapshotLimitExceeded`. |
+| Backup | `backups` and `backup_gigabytes`: `VolumeBackupSizeExceedsAvailableQuota` or `BackupLimitExceeded`. |
+
+The size messages read `Requested volume or snapshot exceeds allowed
+<key> quota. Requested <n>G, quota is <m>G and <u>G has been consumed.`
+for volumes and snapshots, and `Requested backup exceeds allowed Backup
+gigabytes quota. Requested <n>G, quota is <m>G and <u>G has been
+consumed.` for backups. When several keys are exceeded, the first in
+sorted order is reported, as Cinder does. A volume created with an
+unresolved type counts against `standard`. Snapshot gigabytes add to the
+`gigabytes` usage. See the [Cinder quota reservation], [Cinder over-quota
+messages], and the [Cinder create quota task].
+
+Extension, retype, transfer acceptance, and backup restore into a new
+volume do not check quotas in SandStack.
 
 ## Verification
 
 The application tests count each project's volumes, snapshots, backups,
-and their sizes, release usage on deletion, and create past a limit. A
-Gophercloud test reads the usage of a second project after it creates a
-volume, snapshot, and backup, and checks that the primary project's usage
-is unchanged. An HTTP test checks the exact key set and that a
-`project_id` query parameter does not change the project. Quota set
-HTTP tests compare the exact default set, usage objects after a volume
-and snapshot are created, the defaults, and the `400` and `403` faults.
+and their sizes, release usage on deletion, and report stored limits.
+Quota update tests cover the usage check, -1, `per_volume_gigabytes`,
+deletion, type renames, and enforcement on each create. A Gophercloud test
+updates a quota set with an admin token, reads it back, receives `413` on
+a project create, and deletes it. HTTP tests compare the quota update and
+over-limit bodies, member refusals for update and delete, and reset.
 
 [Cinder limits controller]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/v3/limits.py#L27-L49
 [Cinder limits view]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/views/limits.py#L35-L54
@@ -112,6 +166,10 @@ and snapshot are created, the defaults, and the `400` and `403` faults.
 [Cinder snapshot gigabytes]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/common/config.py#L127-L131
 [Cinder microversion history]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/microversions.py#L116-L118
 [Cinder quota sets controller]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/contrib/quotas.py#L56-L160
+[Cinder quota update]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/quotas.py#L43-L160
+[Cinder quota reservation]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/quota_utils.py#L27-L88
+[Cinder over-quota messages]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/quota_utils.py#L90-L150
+[Cinder create quota task]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/flows/api/create_volume.py#L657-L710
 [Cinder quota resources]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/quota.py#L851-L922
 [Cinder quota set validator]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/validation/validators.py#L241-L261
 [Cinder quota policies]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/policies/quotas.py#L20-L70
