@@ -65,7 +65,7 @@ func TestNeutronExtensionRoutesDecodeAliasOnce(t *testing.T) {
 	encoded := networkExtensionsPath + "/" + escaped
 	auth := map[string]string{"X-Auth-Token": provider.Token()}
 	expected := `{"extension":{"name":"Tag support for resources with standard attribute: ` +
-		`network, subnet, port, router, security_group, floatingip","alias":"standard-attr-tag",` +
+		`network, subnet, subnetpool, port, router, security_group, floatingip","alias":"standard-attr-tag",` +
 		`"description":"Enables to set tag on resources with standard attribute.",` +
 		`"updated":"2017-01-01T00:00:00-00:00","links":[]}}`
 	for _, token := range []string{"", "invalid-token"} {

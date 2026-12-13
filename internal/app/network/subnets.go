@@ -42,6 +42,12 @@ type SubnetCreate struct {
 	DNSNameservers  []netip.Addr
 	HostRoutes      []domain.SubnetHostRoute
 	AllocationPools []domain.AllocationPool
+
+	IPVersion            int
+	SubnetPoolID         string
+	UseDefaultSubnetPool bool
+	PrefixLen            *int
+	Caller               Caller
 }
 
 func (s *Service) CreateSubnet(projectID, networkID string, options SubnetCreate) (domain.Subnet, error) {
@@ -52,22 +58,48 @@ func (s *Service) CreateSubnet(projectID, networkID string, options SubnetCreate
 		return domain.Subnet{}, err
 	}
 
+	if options.CIDR.IsValid() && options.PrefixLen != nil {
+		return domain.Subnet{}, &SubnetRequestError{Message: errSubnetPoolCIDRAndPrefixLen}
+	}
+	poolID, err := s.requestedSubnetPoolLocked(options)
+	if err != nil {
+		return domain.Subnet{}, err
+	}
+	if poolID == "" && !options.CIDR.IsValid() {
+		return domain.Subnet{}, &SubnetRequestError{Message: errSubnetPoolNoCIDR}
+	}
+	if poolID != "" && !options.CIDR.IsValid() && len(options.AllocationPools) > 0 {
+		return domain.Subnet{}, &SubnetRequestError{Message: errSubnetPoolAllocationPools}
+	}
+	prefix := options.CIDR
+	if prefix.IsValid() {
+		if !prefix.Addr().Is4() || prefix.Bits() < 1 || prefix.Bits() > 32 {
+			return domain.Subnet{}, ErrSubnetCIDR
+		}
+		if options.EnableDHCP && prefix.Bits() >= 31 {
+			return domain.Subnet{}, ErrSubnetDHCPIncompatible
+		}
+		prefix = prefix.Masked()
+	}
+
 	network, ok := s.networks[networkID]
 	if !ok || network.ProjectID != projectID {
 		return domain.Subnet{}, ErrNetworkNotFound
 	}
-	prefix := options.CIDR
-	if !prefix.Addr().Is4() || prefix.Bits() < 1 || prefix.Bits() > 32 {
-		return domain.Subnet{}, ErrSubnetCIDR
+	if poolID != "" {
+		options.CIDR = prefix
+		prefix, err = s.allocateFromSubnetPoolLocked(poolID, options)
+		if err != nil {
+			return domain.Subnet{}, err
+		}
 	}
-	if options.EnableDHCP && prefix.Bits() >= 31 {
-		return domain.Subnet{}, ErrSubnetDHCPIncompatible
-	}
-	prefix = prefix.Masked()
 	for _, subnetID := range network.SubnetIDs {
 		if s.subnets[subnetID].CIDR.Overlaps(prefix) {
 			return domain.Subnet{}, &SubnetOverlapError{CIDR: prefix, NetworkID: networkID}
 		}
+	}
+	if err := s.checkNetworkSubnetPoolsLocked(network, prefixIPVersion(prefix), poolID); err != nil {
+		return domain.Subnet{}, err
 	}
 
 	gateway, err := subnetGateway(prefix, options.Gateway)
@@ -89,6 +121,7 @@ func (s *Service) CreateSubnet(projectID, networkID string, options SubnetCreate
 		Name:               options.Name,
 		Description:        options.Description,
 		CIDR:               prefix,
+		SubnetPoolID:       poolID,
 		EnableDHCP:         options.EnableDHCP,
 		DNSNameservers:     slices.Clone(options.DNSNameservers),
 		HostRoutes:         slices.Clone(options.HostRoutes),

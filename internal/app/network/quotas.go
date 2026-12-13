@@ -23,6 +23,7 @@ var (
 	ErrSubnetOverQuota               = errors.New("subnet quota exceeded")
 	ErrInvalidSubnetQuota            = errors.New("subnet quota must be -1 or between 0 and 2147483647")
 	ErrNetworkOverQuota              = errors.New("network quota exceeded")
+	ErrSubnetPoolCountOverQuota      = errors.New("subnet pool quota exceeded")
 	ErrInvalidNetworkQuota           = errors.New("network quota must be -1 or between 0 and 2147483647")
 )
 
@@ -216,6 +217,24 @@ func (s *Service) checkSubnetQuotaLocked(projectID string) error {
 	return nil
 }
 
+func (s *Service) subnetPoolUsageLocked(projectID string) int {
+	used := 0
+	for _, pool := range s.subnetPools {
+		if pool.ProjectID == projectID {
+			used++
+		}
+	}
+	return used
+}
+
+func (s *Service) checkSubnetPoolQuotaLocked(projectID string) error {
+	limit := s.quotaLocked(projectID).SubnetPool
+	if limit != unlimitedQuota && s.subnetPoolUsageLocked(projectID) >= limit {
+		return ErrSubnetPoolCountOverQuota
+	}
+	return nil
+}
+
 func (s *Service) portUsageLocked(projectID string) int {
 	used := 0
 	for _, port := range s.ports {
@@ -328,6 +347,7 @@ func (s *Service) quotaUsageLocked(projectID string) QuotaSet {
 	var used QuotaSet
 	used.Network = s.networkUsageLocked(projectID)
 	used.Subnet = s.subnetUsageLocked(projectID)
+	used.SubnetPool = s.subnetPoolUsageLocked(projectID)
 	used.Port = s.portUsageLocked(projectID)
 	used.Router = s.routerUsageLocked(projectID)
 	used.FloatingIP = s.floatingIPUsageLocked(projectID)
@@ -347,6 +367,8 @@ func (s *Service) WithinQuota(resource, projectID string, requested int) bool {
 		err = s.checkNetworkQuotaLocked(projectID)
 	case "subnet":
 		err = s.checkSubnetQuotaLocked(projectID)
+	case "subnetpool":
+		err = s.checkSubnetPoolQuotaLocked(projectID)
 	case "port":
 		err = s.checkPortQuotaLocked(projectID)
 	case "router":

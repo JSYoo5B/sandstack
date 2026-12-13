@@ -2,7 +2,7 @@
 
 Use the [Networking sandbox](network.md) to authenticate. SandStack
 implements Neutron resource tag operations for the networks,
-subnets, ports, routers, security groups, and floating IPs that it
+subnets, subnet pools, ports, routers, security groups, and floating IPs that it
 models. See the [Neutron tag controller] and [Neutron tag plugin] for the
 operation sources. Additive bulk requests retain existing tags; see
 [Neutron additive tag requests] and [Neutron additive tag storage].
@@ -12,7 +12,7 @@ Port creation tags follow Neutron
 
 ## Manage tags on a resource
 
-Replace `{resources}` with `networks`, `subnets`, `ports`, `routers`,
+Replace `{resources}` with `networks`, `subnets`, `subnetpools`, `ports`, `routers`,
 `security-groups`, or `floatingips`. In Gophercloud v2.15.0, pass the
 same collection name as the `resourceType` argument to the
 [Gophercloud attributestags] functions.

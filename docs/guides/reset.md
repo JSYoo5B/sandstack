@@ -10,7 +10,7 @@ tokens and restores the original fixture values, timestamps, and
 [Nova servers](compute-servers.md), [Nova flavors](compute-flavors.md),
 Nova key pairs,
 [server groups](compute-server-groups.md), Glance image members,
-networks, subnets, ports, routers, volumes, volume snapshots, volume
+networks, subnets, subnet pools, address scopes, ports, routers, volumes, volume snapshots, volume
 backups, and volume transfers created by clients, including pending
 backup creations and restores. It discards every
 [project, user, and grant created through the Identity API](identity.md#additional-identities)

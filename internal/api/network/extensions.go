@@ -15,6 +15,12 @@ type extension struct {
 
 var implementedExtensions = []extension{
 	{
+		name:        "Address scope",
+		alias:       "address-scope",
+		description: "Address scopes extension.",
+		updated:     "2015-07-26T10:00:00-00:00",
+	},
+	{
 		name:        "Allowed Address Pairs",
 		alias:       "allowed-address-pairs",
 		description: "Provides allowed address pairs",
@@ -25,6 +31,12 @@ var implementedExtensions = []extension{
 		alias:       "availability_zone",
 		description: "The availability zone extension.",
 		updated:     "2015-01-01T10:00:00-00:00",
+	},
+	{
+		name:        "Default Subnetpools",
+		alias:       "default-subnetpools",
+		description: "Provides ability to mark and use a subnetpool as the default.",
+		updated:     "2016-02-18T18:00:00-00:00",
 	},
 	{
 		name:  "Neutron Extra DHCP options",
@@ -119,6 +131,18 @@ var implementedExtensions = []extension{
 		updated:     "2019-11-26T09:00:00-00:00",
 	},
 	{
+		name:        "Subnet Allocation",
+		alias:       "subnet_allocation",
+		description: "Enables allocation of subnets from a subnet pool",
+		updated:     "2015-03-30T10:00:00-00:00",
+	},
+	{
+		name:        "Subnet Pool Prefix Operations",
+		alias:       "subnetpool-prefix-ops",
+		description: "Provides support for adjusting the prefix list of subnet pools",
+		updated:     "2019-02-08T10:00:00-00:00",
+	},
+	{
 		name:        "Tag creation extension",
 		alias:       "tag-creation",
 		description: "Allow to create multiple tags for a resource",
@@ -126,7 +150,7 @@ var implementedExtensions = []extension{
 	},
 	{
 		name: "Tag support for resources with standard attribute: " +
-			"network, subnet, port, router, security_group, floatingip",
+			"network, subnet, subnetpool, port, router, security_group, floatingip",
 		alias:       "standard-attr-tag",
 		description: "Enables to set tag on resources with standard attribute.",
 		updated:     "2017-01-01T00:00:00-00:00",

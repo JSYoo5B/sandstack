@@ -35,6 +35,8 @@ type Service struct {
 	defaultSecurityGroups        map[string]string
 	floatingIPs                  map[string]domain.FloatingIP
 	rbacPolicies                 map[string]domain.RBACPolicy
+	addressScopes                map[string]domain.AddressScope
+	subnetPools                  map[string]domain.SubnetPool
 	fipDetailUnavailable         map[string]struct{}
 	detailUnavailable            map[string]bool
 	unavailableLists             map[string]struct{}
@@ -132,6 +134,8 @@ func (s *Service) restoreFixtures() {
 	s.routers = make(map[string]domain.Router)
 	s.floatingIPs = make(map[string]domain.FloatingIP)
 	s.rbacPolicies = make(map[string]domain.RBACPolicy)
+	s.addressScopes = make(map[string]domain.AddressScope)
+	s.subnetPools = make(map[string]domain.SubnetPool)
 	s.fipDetailUnavailable = make(map[string]struct{})
 	s.detailUnavailable = make(map[string]bool)
 	s.unavailableLists = make(map[string]struct{})
@@ -331,9 +335,12 @@ func (s *Service) allocateID(available func(string) bool) (string, error) {
 		_, ruleExists := s.securityGroupRuleGroups[id]
 		_, floatingIPExists := s.floatingIPs[id]
 		_, rbacPolicyExists := s.rbacPolicies[id]
+		_, addressScopeExists := s.addressScopes[id]
+		_, subnetPoolExists := s.subnetPools[id]
 		if networkExists || subnetExists || portExists || routerExists || id == s.seed.ID ||
 			id == s.external.ID || id == s.externalSubnet.ID ||
-			groupExists || ruleExists || floatingIPExists || rbacPolicyExists || isDefaultSecurityGroupID(id) ||
+			groupExists || ruleExists || floatingIPExists || rbacPolicyExists || addressScopeExists || subnetPoolExists ||
+			isDefaultSecurityGroupID(id) ||
 			(available != nil && !available(id)) {
 			continue
 		}

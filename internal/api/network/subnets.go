@@ -68,6 +68,7 @@ func describeSubnet(subnet domain.Subnet) subnetBody {
 		pools[i] = allocationPool{Start: pool.Start.String(), End: pool.End.String()}
 	}
 	return subnetBody{
+		SubnetPoolID:           optionalString(subnet.SubnetPoolID),
 		ID:                     subnet.ID,
 		Name:                   subnet.Name,
 		Description:            subnet.Description,
@@ -108,11 +109,14 @@ func (h handler) createSubnet(w http.ResponseWriter, r *http.Request, projectID 
 		writeError(w, http.StatusBadRequest, "InvalidInput", "This endpoint supports IPv4 subnets.")
 		return
 	}
-	prefix, err := netip.ParsePrefix(params.cidr)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "InvalidInput",
-			fmt.Sprintf("Invalid input for operation: %s is not in a CIDR format.", params.cidr))
-		return
+	var prefix netip.Prefix
+	if params.cidr != "" {
+		prefix, err = netip.ParsePrefix(params.cidr)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "InvalidInput",
+				fmt.Sprintf("Invalid input for operation: %s is not in a CIDR format.", params.cidr))
+			return
+		}
 	}
 
 	target, found := h.service.NetworkParentTarget(owner, params.networkID)
@@ -133,6 +137,12 @@ func (h handler) createSubnet(w http.ResponseWriter, r *http.Request, projectID 
 		DNSNameservers:  params.dnsNameservers,
 		HostRoutes:      params.hostRoutes,
 		AllocationPools: params.allocationPools,
+
+		IPVersion:            params.ipVersion,
+		SubnetPoolID:         params.subnetPoolID,
+		UseDefaultSubnetPool: params.useDefaultPool,
+		PrefixLen:            params.prefixLen,
+		Caller:               caller.appCaller(),
 	})
 	if err != nil {
 		if errors.Is(err, app.ErrSubnetOverQuota) {
@@ -245,6 +255,11 @@ func writeSubnetRequestError(w http.ResponseWriter, err error) {
 	if writeDescriptionError(w, err) {
 		return
 	}
+	var requestErr *resourceRequestError
+	if errors.As(err, &requestErr) {
+		writeResourceRequestError(w, requestErr)
+		return
+	}
 	switch {
 	case errors.Is(err, errInvalidNameservers), errors.Is(err, errInvalidHostRoutes),
 		errors.Is(err, errInvalidSubnetPoolRequest):
@@ -297,6 +312,9 @@ func writeSubnetError(w http.ResponseWriter, subnetID string, err error) {
 	var overlap *app.SubnetOverlapError
 	var gateway *app.SubnetGatewayError
 	var gatewayIPAM *app.SubnetGatewayIPAMError
+	if writeSubnetAllocationError(w, err) {
+		return
+	}
 	switch {
 	case errors.Is(err, app.ErrSubnetNotFound):
 		writeError(w, http.StatusNotFound, "SubnetNotFound", fmt.Sprintf("Subnet %s could not be found.", subnetID))
@@ -336,4 +354,40 @@ func writeSubnetError(w http.ResponseWriter, subnetID string, err error) {
 	default:
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to process the subnet request.")
 	}
+}
+
+func writeSubnetAllocationError(w http.ResponseWriter, err error) bool {
+	var request *app.SubnetRequestError
+	var lookup *app.SubnetPoolLookupError
+	var length *app.SubnetPrefixLengthError
+	var allocation *app.SubnetAllocationError
+	switch {
+	case errors.As(err, &request):
+		writeError(w, http.StatusBadRequest, "BadRequest", "Bad subnets request: "+request.Message+".")
+	case errors.As(err, &lookup):
+		writeError(w, http.StatusNotFound, "SubnetPoolNotFound",
+			fmt.Sprintf("Subnet pool %s could not be found.", lookup.SubnetPoolID))
+	case errors.As(err, &length) && length.Minimum:
+		writeError(w, http.StatusBadRequest, "MinPrefixSubnetAllocationError", fmt.Sprintf(
+			"Unable to allocate subnet with prefix length %d, minimum allowed prefix is %d.",
+			length.PrefixLen, length.Bound))
+	case errors.As(err, &length):
+		writeError(w, http.StatusBadRequest, "MaxPrefixSubnetAllocationError", fmt.Sprintf(
+			"Unable to allocate subnet with prefix length %d, maximum allowed prefix is %d.",
+			length.PrefixLen, length.Bound))
+	case errors.Is(err, app.ErrSubnetPoolQuotaExceeded):
+		writeError(w, http.StatusConflict, "SubnetPoolQuotaExceeded", "Per-project subnet pool prefix quota exceeded.")
+	case errors.As(err, &allocation):
+		writeError(w, http.StatusInternalServerError, "SubnetAllocationError", allocation.Error())
+	case errors.Is(err, app.ErrNetworkSubnetPoolAffinity):
+		writeError(w, http.StatusBadRequest, "NetworkSubnetPoolAffinityError",
+			"Subnets hosted on the same network must be allocated from the same subnet pool.")
+	case errors.Is(err, app.ErrNetworkAddressScopeAffinity):
+		writeError(w, http.StatusBadRequest, "NetworkAddressScopeAffinityError",
+			"Subnets of the same address family hosted on the same network must all participate in the same "+
+				"address scope.")
+	default:
+		return false
+	}
+	return true
 }

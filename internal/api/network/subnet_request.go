@@ -27,6 +27,9 @@ type createSubnetParams struct {
 	dnsNameservers  []netip.Addr
 	hostRoutes      []domain.SubnetHostRoute
 	allocationPools []domain.AllocationPool
+	subnetPoolID    string
+	prefixLen       *int
+	useDefaultPool  bool
 	requestOwnership
 }
 
@@ -51,7 +54,15 @@ func parseCreateSubnet(data []byte) (createSubnetParams, error) {
 			params.description = *description
 			continue
 		case "cidr":
+			if string(value) == "null" {
+				continue
+			}
 			target = &params.cidr
+		case "subnetpool_id", "prefixlen", "use_default_subnetpool":
+			if err := params.readSubnetPoolField(field, value); err != nil {
+				return createSubnetParams{}, err
+			}
+			continue
 		case "ip_version":
 			target = &params.ipVersion
 		case "enable_dhcp":
@@ -91,8 +102,8 @@ func parseCreateSubnet(data []byte) (createSubnetParams, error) {
 			return createSubnetParams{}, errInvalidSubnetRequest
 		}
 	}
-	if !resourceUUIDPattern.MatchString(params.networkID) || params.cidr == "" || fields["ip_version"] == nil {
-		return createSubnetParams{}, errors.New("expected a network UUID, CIDR, and IP version")
+	if !resourceUUIDPattern.MatchString(params.networkID) || fields["ip_version"] == nil {
+		return createSubnetParams{}, errors.New("expected a network UUID and IP version")
 	}
 	if !validResourceName(params.name) {
 		return createSubnetParams{}, errInvalidSubnetName
@@ -201,4 +212,27 @@ func parseDNSNameservers(value json.RawMessage) ([]netip.Addr, error) {
 		}
 	}
 	return addresses, nil
+}
+
+func (p *createSubnetParams) readSubnetPoolField(field string, value json.RawMessage) error {
+	attributes := resourceAttributes{resource: "subnet", fields: map[string]json.RawMessage{field: value}}
+	var requestErr *resourceRequestError
+	switch field {
+	case "subnetpool_id":
+		var poolID *string
+		requestErr = attributes.uuidOrNone(field, &poolID)
+		if poolID != nil {
+			p.subnetPoolID = *poolID
+		}
+	case "prefixlen":
+		requestErr = attributes.integer(field, &p.prefixLen, true)
+	default:
+		var useDefault *bool
+		requestErr = attributes.boolean(field, &useDefault)
+		p.useDefaultPool = useDefault != nil && *useDefault
+	}
+	if requestErr != nil {
+		return requestErr
+	}
+	return nil
 }

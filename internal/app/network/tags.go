@@ -25,6 +25,7 @@ const (
 	TagRouter
 	TagSecurityGroup
 	TagFloatingIP
+	TagSubnetPool
 )
 
 type TagFilter struct {
@@ -131,13 +132,25 @@ func (s *Service) taggedResource(projectID string, kind TagResource, id string) 
 				s.floatingIPs[id] = floatingIP
 			},
 		}, ok
+	case TagSubnetPool:
+		pool, ok := s.subnetPools[id]
+		return taggedResource{
+			tags:    pool.Tags,
+			visible: visibleSubnetPool(pool, projectID),
+			owned:   pool.ProjectID == projectID,
+			store: func(tags []string) {
+				s.reviseTags(&pool.StandardAttributes, pool.Tags, tags)
+				pool.Tags = tags
+				s.subnetPools[id] = pool
+			},
+		}, ok
 	}
 	return taggedResource{}, false
 }
 
 func (s *Service) readableTags(projectID string, kind TagResource, id string) (taggedResource, error) {
 	resource, ok := s.taggedResource(projectID, kind, id)
-	if !ok || (kind == TagSecurityGroup && !resource.visible) {
+	if !ok || ((kind == TagSecurityGroup || kind == TagSubnetPool) && !resource.visible) {
 		return taggedResource{}, ErrTagResourceNotFound
 	}
 	if !resource.visible {
@@ -148,7 +161,7 @@ func (s *Service) readableTags(projectID string, kind TagResource, id string) (t
 
 func (s *Service) writableTags(projectID string, kind TagResource, id string) (taggedResource, error) {
 	resource, ok := s.taggedResource(projectID, kind, id)
-	if !ok || (kind == TagSecurityGroup && !resource.visible) {
+	if !ok || ((kind == TagSecurityGroup || kind == TagSubnetPool) && !resource.visible) {
 		return taggedResource{}, ErrTagResourceNotFound
 	}
 	if !resource.owned {

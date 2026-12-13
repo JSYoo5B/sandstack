@@ -29,7 +29,7 @@ project. Every project can read its subnet but cannot change it. See
 [Set an external gateway](network-routers.md#set-an-external-gateway) and
 [Read the external subnet](network-subnets.md#read-the-external-subnet).
 [Reset the sandbox](reset.md) to restore the seeds and remove networks,
-subnets, and ports created by the client.
+subnets, ports, subnet pools, and address scopes created by the client.
 
 Network detail, metadata update, and deletion decode the network ID in
 the URL once. Equivalent encoded UUIDs address the same network;
@@ -321,16 +321,22 @@ address from the external network and associate it with a port.
 
 ### Tag resources
 
-Use the [tag guide](network-tags.md) to tag networks, subnets, ports,
-routers, security groups, and floating IPs, and to filter their lists by tag.
+Use the [tag guide](network-tags.md) to tag networks, subnets, subnet
+pools, ports, routers, security groups, and floating IPs, and to filter their lists by tag.
 
 ### Read quotas and usage
 
 Use the [quota guide](network-quotas.md) to read the project's Neutron
 quota limits and resource usage, and to exercise quota exhaustion and
 recovery for networks, subnets, ports, routers, Floating IPs, security
-groups, rules, and RBAC policies. Their creation enforces the current
-limits. Subnet pools remain outside the supported creation modes.
+groups, rules, RBAC policies, and subnet pools. Their creation enforces
+the current limits.
+
+### Allocate subnets from subnet pools
+
+Use the [subnet pool guide](network-subnet-pools.md) to create address
+scopes and subnet pools and to create subnets whose CIDRs are allocated
+from a pool.
 
 ### Place resources in availability zones
 

@@ -47,7 +47,10 @@ func (h handler) describeNetwork(network domain.Network, projectID string) netwo
 	if network.External {
 		isDefault = new(bool)
 	}
+	ipv4Scope, ipv6Scope := h.service.NetworkAddressScopes(network.ID)
 	return networkBody{
+		IPv4AddressScope:       optionalString(ipv4Scope),
+		IPv6AddressScope:       optionalString(ipv6Scope),
 		ID:                     network.ID,
 		Name:                   network.Name,
 		Description:            network.Description,
@@ -183,4 +186,11 @@ func (h handler) showNetwork(w http.ResponseWriter, r *http.Request, projectID s
 func writeNetworkNotFound(w http.ResponseWriter, networkID string) {
 	writeError(w, http.StatusNotFound, "NetworkNotFound",
 		fmt.Sprintf("Network %s could not be found.", networkID))
+}
+
+func optionalString(value string) *string {
+	if value == "" {
+		return nil
+	}
+	return &value
 }

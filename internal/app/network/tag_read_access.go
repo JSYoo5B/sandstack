@@ -31,6 +31,8 @@ func (s *Service) readableTagsWithAccess(
 		allowed = access.Advsvc
 	case TagSecurityGroup:
 		allowed = s.securityGroupSharedWith(id, projectID)
+	case TagSubnetPool:
+		allowed = s.subnetPools[id].Shared
 	}
 	if !allowed {
 		return taggedResource{}, ErrTagResourceForbidden

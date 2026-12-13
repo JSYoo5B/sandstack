@@ -29,12 +29,14 @@ with other roles.
 | Security groups | `reader` of the owner, or any project the group is shared with | `member` of the owner |
 | Security group rules | `reader` of the group owner | `member` of the group owner |
 | RBAC policies | `reader` of the owner | `member` of the owner |
+| Subnet pools, `add_prefixes`, `remove_prefixes` | `reader` of the owner, or any project for shared pools | `member` of the owner |
+| Address scopes | `reader` of the owner, or any project for shared scopes | `member` of the owner |
 | Availability zones | `reader` | none |
 
 `service` also passes `get_network`, `get_subnet`, the port rules, and
 their attribute rules. See the [network],
-[subnet], [port], [router], [floating IP], [security group], [RBAC], and
-[availability zone] rules.
+[subnet], [port], [router], [floating IP], [security group], [RBAC], [subnet pool], [address
+scope], and [availability zone] rules.
 
 Attributes in a create or update body add their own rules, as Neutron's
 policy engine does:
@@ -54,6 +56,8 @@ policy engine does:
 | `update_floatingip:router_id` | `member` of the owner |
 | `create_rbac_policy:target_tenant`, `update_rbac_policy:target_tenant` | any target other than `*` |
 | `create_rbac_policy:action` | any action other than `access_as_external` |
+| `create_subnetpool:shared`, `create_subnetpool:is_default`, `update_subnetpool:is_default` | none |
+| `create_address_scope:shared`, `update_address_scope:shared` | none |
 
 A request is allowed only when the action rule and every attribute rule
 pass. The refusal names all of them in Neutron's composition order, for
@@ -108,7 +112,9 @@ project. This includes the fixture networks, the external subnet, default
 security groups and their rules, and router gateway and floating IP ports,
 which belong to no project. The `project_id` and `tenant_id` filters
 select among all projects, and pagination markers, sorting, and tag
-filters work across them. Entries keep the list order of each route. See
+filters work across them. Entries keep the list order of each route.
+Subnet pool and address scope lists and reads follow the same rule; see
+[subnet pools](network-subnet-pools.md). See
 the [Neutron model query] and [Neutron query scope].
 
 `admin` and `manager` tokens pass `get_quota` and read another project's
@@ -141,6 +147,8 @@ quotas and default quotas; quota details of another project require
 [floating IP]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/floatingip.py
 [security group]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/security_group.py
 [RBAC]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/rbac.py
+[subnet pool]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/subnetpool.py
+[address scope]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/address_scope.py
 [availability zone]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/availability_zone.py
 [rule composition]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/policy.py#L200-L252
 [Neutron policy hook]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/policy_enforcement.py#L71-L146

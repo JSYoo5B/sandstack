@@ -166,3 +166,30 @@ func (s *Service) RBACPolicyTarget(policyID string) (policy.Target, bool) {
 	target["target_project"] = rbacPolicy.TargetProject
 	return target, true
 }
+
+func (s *Service) SubnetPoolTarget(poolID string) (policy.Target, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	pool, found := s.subnetPools[poolID]
+	if !found {
+		return nil, false
+	}
+	target := ownerTarget(pool.ID, pool.ProjectID)
+	target["shared"] = pool.Shared
+	target["is_default"] = pool.IsDefault
+	return target, true
+}
+
+func (s *Service) AddressScopeTarget(scopeID string) (policy.Target, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	scope, found := s.addressScopes[scopeID]
+	if !found {
+		return nil, false
+	}
+	target := ownerTarget(scope.ID, scope.ProjectID)
+	target["shared"] = scope.Shared
+	return target, true
+}

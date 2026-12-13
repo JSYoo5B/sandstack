@@ -28,8 +28,10 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 
 | Alias | Name | Updated | Source |
 | --- | --- | --- | --- |
+| `address-scope` | Address scope | `2015-07-26T10:00:00-00:00` | [definition][address-scope] |
 | `allowed-address-pairs` | Allowed Address Pairs | `2013-07-23T10:00:00-00:00` | [definition][allowed-address-pairs] |
 | `availability_zone` | Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][availability_zone] |
+| `default-subnetpools` | Default Subnetpools | `2016-02-18T18:00:00-00:00` | [definition][default-subnetpools] |
 | `extra_dhcp_opt` | Neutron Extra DHCP options | `2013-03-17T12:00:00-00:00` | [definition][extra_dhcp_opt] |
 | `extraroute` | Neutron Extra Route | `2013-02-01T10:00:00-00:00` | [definition][extraroute] |
 | `extraroute-atomic` | Atomically add/remove extra routes | `2019-07-10T00:00:00+00:00` | [definition][extraroute-atomic] |
@@ -45,8 +47,10 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `security-group` | security-group | `2012-10-05T10:00:00-00:00` | [extension][security-group] |
 | `standard-attr-description` | standard-attr-description | `2016-02-10T10:00:00-00:00` | [extension][standard-attr-description] |
 | `stateful-security-group` | Stateful security group | `2019-11-26T09:00:00-00:00` | [definition][stateful-security-group] |
+| `subnet_allocation` | Subnet Allocation | `2015-03-30T10:00:00-00:00` | [extension][subnet_allocation] |
+| `subnetpool-prefix-ops` | Subnet Pool Prefix Operations | `2019-02-08T10:00:00-00:00` | [definition][subnetpool-prefix-ops] |
 | `tag-creation` | Tag creation extension | `2024-23-07T10:00:00-00:00` | [definition][tag-creation] |
-| `standard-attr-tag` | Tag support for resources with standard attribute: network, subnet, port, router, security_group, floatingip | `2017-01-01T00:00:00-00:00` | [extension][standard-attr-tag] |
+| `standard-attr-tag` | Tag support for resources with standard attribute: network, subnet, subnetpool, port, router, security_group, floatingip | `2017-01-01T00:00:00-00:00` | [extension][standard-attr-tag] |
 
 Descriptions are copied from the same sources.
 The IP substring shim advertises the [supported IPv4 query subset](network-port-ip-substring.md),
@@ -56,7 +60,7 @@ resource`. Its `updated` field preserves the upstream literal. Discover it
 before [adding tags to an existing resource](network-tags.md#discover-additive-tag-creation).
 The `standard-attr-tag` extension's name includes the modeled parent resources. Neutron
 constructs this part of the name from its registered models, whose order
-depends on imports. SandStack reports its six supported parents in the order
+depends on imports. SandStack reports its seven supported parents in the order
 shown above. See [Neutron tag parent mapping].
 
 ## Show an extension
@@ -209,6 +213,10 @@ reference OpenStack deployment.
 [Neutron extension loading]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/extensions.py#L454-L492
 [Neutron exception conversion]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/api/api_common.py#L486-L494
 [Neutron required extensions]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/api/extensions.py#L339-L421
+[address-scope]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/address_scope.py#L29-L35
+[default-subnetpools]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/default_subnetpools.py#L24-L30
+[subnet_allocation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/subnetallocation.py#L22-L45
+[subnetpool-prefix-ops]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/subnetpool_prefix_ops.py#L25-L30
 [allowed-address-pairs]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/allowedaddresspairs.py#L31-L37
 [availability_zone]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/availability_zone.py#L28-L34
 [extra_dhcp_opt]: https://github.com/openstack/neutron-lib/blob/5da6489a724035ee44107a2ef114e157c08bff62/neutron_lib/api/definitions/extra_dhcp_opt.py#L58-L86

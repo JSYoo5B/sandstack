@@ -8,9 +8,8 @@ uses. An `admin` token also [administers quotas](#administer-quotas). Source rev
 below.
 
 SandStack enforces network, subnet, port, router, floating IP, security
-group, security group rule, and RBAC policy limits for supported resource
-creation in the authenticated project. Subnet pools remain outside the
-supported creation modes. Use these SandStack controls to make exhaustion
+group, security group rule, RBAC policy, and subnet pool limits for
+supported resource creation in the authenticated project. Use these SandStack controls to make exhaustion
 and recovery repeatable:
 
 | Resource | Control suffix and scenario |
@@ -90,8 +89,9 @@ Neutron's default quota driver counts the database rows whose
   [security-group](network-security-group-rbac.md) policies the project
   created. Sharing a group does not copy it or change SG/rule quota ownership. A port that another project creates on a shared
   network counts toward that other project's `port` usage.
-- `subnetpool` usage is always `0`, because SandStack has no subnet
-  pools.
+- `subnetpool` counts the [subnet pools](network-subnet-pools.md) the
+  project owns. A pool's own `default_quota` limits the addresses its
+  subnets allocate and is separate from this key.
 - `reserved` is always `0`, because SandStack makes no reservations.
 
 See [Neutron detailed quotas], [Neutron no-lock usage], and [Neutron

@@ -30,8 +30,10 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		assert.NotNil(t, item.Links, item.Alias)
 	}
 	assert.Equal(t, []string{
+		"address-scope",
 		"allowed-address-pairs",
 		"availability_zone",
+		"default-subnetpools",
 		"extra_dhcp_opt",
 		"extraroute",
 		"extraroute-atomic",
@@ -47,6 +49,8 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"security-group",
 		"standard-attr-description",
 		"stateful-security-group",
+		"subnet_allocation",
+		"subnetpool-prefix-ops",
 		"tag-creation",
 		"standard-attr-tag",
 	}, aliases)
