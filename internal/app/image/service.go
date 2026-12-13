@@ -80,12 +80,21 @@ type ImageUpdate struct {
 	Property        *PropertyChange
 }
 
-func (s *Service) Update(projectID, imageID string, changes ImageUpdate) (domain.Image, error) {
+func (s *Service) Update(caller Caller, imageID string, changes ImageUpdate) (domain.Image, error) {
+	access := authorize(caller)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	current, err := s.ownedImage(projectID, imageID)
+	current, err := s.viewableImage(access.viewer(), imageID)
 	if err != nil {
+		return domain.Image{}, err
+	}
+	if changes.Visibility != nil {
+		if err := access.enforceVisibility(*changes.Visibility, access.imageTarget(current)); err != nil {
+			return domain.Image{}, err
+		}
+	}
+	if err := access.enforceImage("modify_image", current); err != nil {
 		return domain.Image{}, err
 	}
 	if current.Status() != "queued" {
@@ -154,6 +163,23 @@ func (s *Service) Delete(projectID, imageID string) error {
 	if err != nil {
 		return err
 	}
+	return s.remove(image)
+}
+
+func (s *Service) DeleteImage(caller Caller, imageID string) error {
+	access := authorize(caller)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	image, err := s.authorizedImage(access, "delete_image", imageID)
+	if err != nil {
+		return err
+	}
+	return s.remove(image)
+}
+
+func (s *Service) remove(image domain.Image) error {
+	imageID := image.ID
 	if image.Protected {
 		return ErrImageProtected
 	}
@@ -171,11 +197,12 @@ func (s *Service) Delete(projectID, imageID string) error {
 }
 
 // CheckDownload returns the resource length without consuming a download fault.
-func (s *Service) CheckDownload(projectID, imageID string) (int, error) {
+func (s *Service) CheckDownload(caller Caller, imageID string) (int, error) {
+	access := authorize(caller)
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	image, err := s.checkDownload(projectID, imageID)
+	image, err := s.checkDownload(access, imageID)
 	if err != nil {
 		return 0, err
 	}
@@ -186,10 +213,30 @@ func (s *Service) Download(projectID, imageID string) (data string, checksum str
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	image, err := s.checkDownload(projectID, imageID)
+	image, err := s.visibleImage(projectID, imageID)
 	if err != nil {
 		return "", "", err
 	}
+	if image.Deactivated {
+		return "", "", ErrImageDeactivated
+	}
+	return s.download(image)
+}
+
+func (s *Service) DownloadImage(caller Caller, imageID string) (data string, checksum string, err error) {
+	access := authorize(caller)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	image, err := s.checkDownload(access, imageID)
+	if err != nil {
+		return "", "", err
+	}
+	return s.download(image)
+}
+
+func (s *Service) download(image domain.Image) (data string, checksum string, err error) {
+	imageID := image.ID
 	if image.ID == s.seed.ID && s.downloadUnavailable {
 		s.downloadUnavailable = false
 		return "", "", ErrDownloadUnavailable
@@ -198,13 +245,16 @@ func (s *Service) Download(projectID, imageID string) (data string, checksum str
 }
 
 // checkDownload validates the current image with the lock held.
-func (s *Service) checkDownload(projectID, imageID string) (domain.Image, error) {
-	image, err := s.visibleImage(projectID, imageID)
+func (s *Service) checkDownload(access access, imageID string) (domain.Image, error) {
+	image, err := s.viewableImage(access.viewer(), imageID)
 	if err != nil {
 		return domain.Image{}, err
 	}
-	if image.Deactivated {
+	if image.Deactivated && !access.admin {
 		return domain.Image{}, ErrImageDeactivated
+	}
+	if err := access.enforceImage("download_image", image); err != nil {
+		return domain.Image{}, err
 	}
 	return image, nil
 }

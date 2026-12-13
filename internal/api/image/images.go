@@ -124,9 +124,12 @@ func optionalImageFormat(value string) *string {
 	return &value
 }
 
-func (h handler) showImage(w http.ResponseWriter, r *http.Request, projectID string) {
+func (h handler) showImage(w http.ResponseWriter, r *http.Request, caller app.Caller) {
 	imageID := pathParam(r, "imageID")
-	image, err := h.service.GetDetail(projectID, imageID)
+	image, err := h.service.GetDetail(caller, imageID)
+	if writePolicyError(w, r, err) {
+		return
+	}
 	if errors.Is(err, app.ErrDetailUnavailable) {
 		writeError(w, r, "Image metadata is temporarily unavailable.", http.StatusServiceUnavailable)
 		return

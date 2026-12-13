@@ -70,7 +70,7 @@ func TestImageUpdatedAtPollingTracksMutationWithoutChangingOrderOrConsumingFault
 	assert.Empty(t, service.List("foreign", filter))
 	now = now.Add(time.Hour)
 	name := "changed"
-	updated, err := service.Update("owner", seed.ID, app.ImageUpdate{Name: &name})
+	updated, err := service.Update(asMember("owner"), seed.ID, app.ImageUpdate{Name: &name})
 	require.NoError(t, err)
 	assert.Equal(t, []domain.Image{newer, updated}, service.List("owner", filter))
 	filter.Names = map[string]struct{}{name: {}}
@@ -84,14 +84,14 @@ func TestImageUpdatedAtPollingTracksMutationWithoutChangingOrderOrConsumingFault
 	page, err = service.ListPage("owner", app.PageOptions{Filter: filter, Marker: &newer.ID, Limit: 1})
 	require.NoError(t, err)
 	assert.Equal(t, []domain.Image{updated}, page.Images)
-	_, err = service.GetListPage("owner", app.PageOptions{Filter: filter, Limit: 1})
+	_, err = service.GetListPage(asMember("owner"), app.PageOptions{Filter: filter, Limit: 1})
 	assert.ErrorIs(t, err, app.ErrListUnavailable)
-	retry, err := service.GetListPage("owner", app.PageOptions{Filter: filter, Limit: 1})
+	retry, err := service.GetListPage(asMember("owner"), app.PageOptions{Filter: filter, Limit: 1})
 	require.NoError(t, err)
 	assert.Equal(t, []domain.Image{newer}, retry.Images)
-	_, err = service.GetDetail("owner", seed.ID)
+	_, err = service.GetDetail(asMember("owner"), seed.ID)
 	assert.ErrorIs(t, err, app.ErrDetailUnavailable)
-	current, err := service.GetDetail("owner", seed.ID)
+	current, err := service.GetDetail(asMember("owner"), seed.ID)
 	require.NoError(t, err)
 	assert.Equal(t, updated, current)
 }

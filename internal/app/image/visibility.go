@@ -19,19 +19,23 @@ var (
 
 func checkVisibility(visibility string) error {
 	switch visibility {
-	case domain.VisibilityCommunity, domain.VisibilityShared, domain.VisibilityPrivate:
+	case domain.VisibilityCommunity, domain.VisibilityShared, domain.VisibilityPrivate, domain.VisibilityPublic:
 		return nil
-	case domain.VisibilityPublic:
-		return ErrImagePublicize
 	default:
 		return ErrImageVisibility
 	}
 }
 
+type viewer struct {
+	projectID string
+	admin     bool
+}
+
 // visible runs with the lock held.
-func (s *Service) visible(projectID string, image domain.Image) bool {
+func (s *Service) visible(v viewer, image domain.Image) bool {
+	projectID := v.projectID
 	switch {
-	case projectID == image.ProjectID:
+	case v.admin, projectID == image.ProjectID:
 		return true
 	case image.Visibility == domain.VisibilityPublic, image.Visibility == domain.VisibilityCommunity:
 		return true
@@ -45,9 +49,24 @@ func (s *Service) visible(projectID string, image domain.Image) bool {
 
 // visibleImage runs with the lock held.
 func (s *Service) visibleImage(projectID, imageID string) (domain.Image, error) {
+	return s.viewableImage(viewer{projectID: projectID}, imageID)
+}
+
+func (s *Service) viewableImage(v viewer, imageID string) (domain.Image, error) {
 	image, ok := s.images[imageID]
-	if !ok || !s.visible(projectID, image) {
+	if !ok || !s.visible(v, image) {
 		return domain.Image{}, ErrImageNotFound
+	}
+	return image, nil
+}
+
+func (s *Service) authorizedImage(a access, action, imageID string) (domain.Image, error) {
+	image, err := s.viewableImage(a.viewer(), imageID)
+	if err != nil {
+		return domain.Image{}, err
+	}
+	if err := a.enforceImage(action, image); err != nil {
+		return domain.Image{}, err
 	}
 	return image, nil
 }
@@ -65,16 +84,17 @@ func (s *Service) ownedImage(projectID, imageID string) (domain.Image, error) {
 }
 
 // listed runs with the lock held.
-func (s *Service) listed(projectID string, image domain.Image, filter ListFilter) bool {
+func (s *Service) listed(v viewer, image domain.Image, filter ListFilter) bool {
+	projectID := v.projectID
 	owned := projectID == image.ProjectID
 	switch image.Visibility {
 	case domain.VisibilityPublic, domain.VisibilityCommunity:
 	case domain.VisibilityShared:
-		if !owned && !s.memberStatusMatches(projectID, image.ID, filter.MemberStatus) {
+		if !v.admin && !owned && !s.memberStatusMatches(projectID, image.ID, filter.MemberStatus) {
 			return false
 		}
 	default:
-		if !owned {
+		if !v.admin && !owned {
 			return false
 		}
 	}

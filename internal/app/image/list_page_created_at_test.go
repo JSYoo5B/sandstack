@@ -69,7 +69,7 @@ func TestImageCreatedAndUpdatedFiltersConjoinWithoutChangingCreationSelection(t 
 	assert.Empty(t, service.List("owner", filter))
 	now = now.Add(time.Hour)
 	name := "changed"
-	updated, err := service.Update("owner", seed.ID, app.ImageUpdate{Name: &name})
+	updated, err := service.Update(asMember("owner"), seed.ID, app.ImageUpdate{Name: &name})
 	require.NoError(t, err)
 	assert.Equal(t, creation, updated.CreatedAt)
 	assert.Equal(t, now, updated.UpdatedAt)
@@ -85,6 +85,6 @@ func TestImageCreatedAndUpdatedFiltersConjoinWithoutChangingCreationSelection(t 
 	page, err = service.ListPage("owner", app.PageOptions{Filter: filter, Marker: &newer.ID, Limit: 1})
 	require.NoError(t, err)
 	assert.Equal(t, []domain.Image{updated}, page.Images)
-	_, err = service.GetDetail("owner", seed.ID)
+	_, err = service.GetDetail(asMember("owner"), seed.ID)
 	assert.ErrorIs(t, err, app.ErrDetailUnavailable)
 }

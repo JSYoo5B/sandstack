@@ -72,11 +72,11 @@ func TestOldestImagePagesUseAscendingCreationTimeAndIDTies(t *testing.T) {
 		{"foreign", seed.ID, app.ErrImageMarkerForbidden},
 	} {
 		service.SetUnavailableList(test.project, true)
-		_, err = service.GetListPage(test.project, app.PageOptions{
+		_, err = service.GetListPage(asMember(test.project), app.PageOptions{
 			Sort: app.SortCreatedAtAscending, Marker: &test.marker, Limit: 0,
 		})
 		assert.ErrorIs(t, err, test.want)
-		_, err = service.GetListPage(test.project, app.PageOptions{Sort: app.SortCreatedAtAscending, Limit: 0})
+		_, err = service.GetListPage(asMember(test.project), app.PageOptions{Sort: app.SortCreatedAtAscending, Limit: 0})
 		assert.ErrorIs(t, err, app.ErrListUnavailable)
 	}
 }

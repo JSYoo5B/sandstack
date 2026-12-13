@@ -16,7 +16,7 @@ import (
 func TestHiddenImagesLeaveOnlyTheDefaultList(t *testing.T) {
 	fixture := newVisibilityFixture(t)
 	service := fixture.service
-	hidden, err := service.Update(memberOwner, fixture.community.ID, app.ImageUpdate{Hidden: pointer(true)})
+	hidden, err := service.Update(asMember(memberOwner), fixture.community.ID, app.ImageUpdate{Hidden: pointer(true)})
 	require.NoError(t, err)
 	require.True(t, hidden.Hidden)
 
@@ -61,8 +61,8 @@ func TestOnlyTheOwnerHidesAnImage(t *testing.T) {
 	fixture := newVisibilityFixture(t)
 	service := fixture.service
 
-	_, consumerErr := service.Update(memberConsumer, fixture.accepted.ID, app.ImageUpdate{Hidden: pointer(true)})
-	_, strangerErr := service.Update(memberStranger, fixture.private.ID, app.ImageUpdate{Hidden: pointer(true)})
+	_, consumerErr := service.Update(asMember(memberConsumer), fixture.accepted.ID, app.ImageUpdate{Hidden: pointer(true)})
+	_, strangerErr := service.Update(asMember(memberStranger), fixture.private.ID, app.ImageUpdate{Hidden: pointer(true)})
 	unchanged, getErr := service.Get(memberOwner, fixture.accepted.ID)
 
 	assert.ErrorIs(t, consumerErr, app.ErrImageForbidden)

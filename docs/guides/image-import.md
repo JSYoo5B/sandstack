@@ -116,8 +116,9 @@ SandStack enables only `glance-direct`. The `web-download`, `copy-image`,
 and `glance-download` methods return the unknown-method `400`, as Glance
 does when they are absent from `enabled_import_methods`. The
 administrator import detail endpoint `/v2/info/import/detail` returns
-`403` to project members, as in Glance. Import plugins, multiple stores,
-and the `os_glance_import_task` lock are not implemented. Each import
+`403` to project members without the `admin` or `service` role, as in
+Glance; see the [Image policy](image-policy.md). Import plugins, multiple
+stores, and the `os_glance_import_task` lock are not implemented. Each import
 records a task; see [Glance tasks](image-tasks.md).
 Errors use the [error format](image.md#error-responses). See the [Glance import methods option] and [Glance
 import routes].

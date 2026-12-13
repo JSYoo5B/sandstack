@@ -74,14 +74,14 @@ func TestProtectedImagesRejectDeletionUntilUnprotected(t *testing.T) {
 	assert.ErrorIs(t, service.Delete("foreign", queued.ID), app.ErrImageNotFound)
 	assert.ErrorIs(t, service.Delete(seed.ProjectID, queued.ID), app.ErrImageProtected)
 	protected := true
-	baseline, err := service.Update(seed.ProjectID, seed.ID, app.ImageUpdate{Protected: &protected})
+	baseline, err := service.Update(asMember(seed.ProjectID), seed.ID, app.ImageUpdate{Protected: &protected})
 	require.NoError(t, err)
 	assert.Equal(t, now, baseline.UpdatedAt)
 	require.NoError(t, service.SetUnavailableDownload(seed.ID, true))
 
 	now = now.Add(time.Minute)
 	assert.ErrorIs(t, service.Delete(seed.ProjectID, seed.ID), app.ErrImageProtected)
-	same, err := service.Update(seed.ProjectID, seed.ID, app.ImageUpdate{Protected: &protected})
+	same, err := service.Update(asMember(seed.ProjectID), seed.ID, app.ImageUpdate{Protected: &protected})
 	require.NoError(t, err)
 	assert.Equal(t, baseline, same)
 	_, _, err = service.Download(seed.ProjectID, seed.ID)
@@ -91,7 +91,7 @@ func TestProtectedImagesRejectDeletionUntilUnprotected(t *testing.T) {
 	assert.Equal(t, data, downloaded)
 
 	protected = false
-	current, err := service.Update(seed.ProjectID, seed.ID, app.ImageUpdate{Protected: &protected})
+	current, err := service.Update(asMember(seed.ProjectID), seed.ID, app.ImageUpdate{Protected: &protected})
 	require.NoError(t, err)
 	assert.False(t, current.Protected)
 	assert.Equal(t, now, current.UpdatedAt)

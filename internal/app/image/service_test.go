@@ -56,7 +56,7 @@ func TestImageIsPrivateToSeededProject(t *testing.T) {
 	_, err := service.Get("another-project", seed.ID)
 	assert.ErrorIs(t, err, app.ErrImageNotFound)
 	name := "not authorized"
-	_, err = service.Update("another-project", seed.ID, app.ImageUpdate{Name: &name})
+	_, err = service.Update(asMember("another-project"), seed.ID, app.ImageUpdate{Name: &name})
 	assert.ErrorIs(t, err, app.ErrImageNotFound)
 	assert.Empty(t, service.List("another-project", app.ListFilter{}))
 	assert.Equal(t, []domain.Image{seed}, service.List(seed.ProjectID, app.ListFilter{}))
@@ -75,7 +75,7 @@ func TestImageTagsDoNotShareSliceStorageWithCallers(t *testing.T) {
 	seed.Tags[0] = "modified seed"
 
 	tags := []string{"second", "first", "first"}
-	updated, err := service.Update(seed.ProjectID, seed.ID, app.ImageUpdate{Tags: tags})
+	updated, err := service.Update(asMember(seed.ProjectID), seed.ID, app.ImageUpdate{Tags: tags})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"first", "second"}, updated.Tags)
 	tags[0] = "modified request"

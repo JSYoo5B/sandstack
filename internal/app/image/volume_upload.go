@@ -26,8 +26,11 @@ func (s *Service) UploadImageData(projectID, imageID, sourceImageID string) erro
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	image, err := s.checkUpload(projectID, imageID)
+	image, err := s.ownedImage(projectID, imageID)
 	if err != nil {
+		return err
+	}
+	if err := checkUploadState(image); err != nil {
 		return err
 	}
 	data := s.payloads[sourceImageID]

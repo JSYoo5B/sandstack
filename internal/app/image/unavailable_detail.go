@@ -4,11 +4,12 @@ import domain "github.com/JSYoo5B/sandstack/internal/domain/image"
 
 // GetDetail consumes one pending detail failure after checking image visibility.
 // Get remains independent for internal image lookups by other services.
-func (s *Service) GetDetail(projectID, imageID string) (domain.Image, error) {
+func (s *Service) GetDetail(caller Caller, imageID string) (domain.Image, error) {
+	access := authorize(caller)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	image, err := s.visibleImage(projectID, imageID)
+	image, err := s.authorizedImage(access, "get_image", imageID)
 	if err != nil {
 		return domain.Image{}, err
 	}

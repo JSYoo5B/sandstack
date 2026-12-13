@@ -11,12 +11,12 @@ import (
 
 const maxImageUploadBytes = 16 * 1024 * 1024
 
-func (h handler) uploadImage(w http.ResponseWriter, r *http.Request, projectID string) {
+func (h handler) uploadImage(w http.ResponseWriter, r *http.Request, caller app.Caller) {
 	if !acceptsImageData(w, r) {
 		return
 	}
 	imageID := pathParam(r, "imageID")
-	if err := h.service.CheckUpload(projectID, imageID); err != nil {
+	if err := h.service.CheckUpload(caller, imageID); err != nil {
 		writeUploadError(w, r, err)
 		return
 	}
@@ -34,7 +34,7 @@ func (h handler) uploadImage(w http.ResponseWriter, r *http.Request, projectID s
 		writeError(w, r, "Unable to read the image upload.", http.StatusBadRequest)
 		return
 	}
-	if err := h.service.Upload(projectID, imageID, string(data)); err != nil {
+	if err := h.service.UploadImage(caller, imageID, string(data)); err != nil {
 		writeUploadError(w, r, err)
 		return
 	}
@@ -60,10 +60,9 @@ func writeUploadError(w http.ResponseWriter, r *http.Request, err error) {
 	var transition *app.StatusTransitionError
 	var invalid *app.InvalidImageDataError
 	switch {
+	case writePolicyError(w, r, err):
 	case errors.Is(err, app.ErrImageNotFound):
 		writeError(w, r, "Image not found.", http.StatusNotFound)
-	case errors.Is(err, app.ErrImageForbidden):
-		writeError(w, r, "You are not permitted to upload data for this image.", http.StatusForbidden)
 	case errors.As(err, &transition):
 		writeError(w, r, transition.Error(), http.StatusConflict)
 	case errors.As(err, &invalid):

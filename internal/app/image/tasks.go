@@ -20,11 +20,13 @@ type ImportCaller struct {
 }
 
 // ImageTasks lists the unexpired tasks of the caller's project for a visible image.
-func (s *Service) ImageTasks(projectID, imageID string) ([]domain.ImportTask, error) {
+func (s *Service) ImageTasks(caller Caller, imageID string) ([]domain.ImportTask, error) {
+	access := authorize(caller)
+	projectID := access.projectID
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	if _, err := s.visibleImage(projectID, imageID); err != nil {
+	if _, err := s.authorizedImage(access, "get_image", imageID); err != nil {
 		return nil, err
 	}
 	now := s.now().UTC()

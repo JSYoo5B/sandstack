@@ -37,18 +37,20 @@ func ImportMethods() []string {
 }
 
 // CheckStage checks stage eligibility before reading the payload.
-func (s *Service) CheckStage(projectID, imageID string) error {
+func (s *Service) CheckStage(caller Caller, imageID string) error {
+	access := authorize(caller)
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	_, err := s.checkStage(projectID, imageID)
+	_, err := s.checkStage(access, imageID)
 	return err
 }
 
 // Stage keeps the payload for a later glance-direct import.
-func (s *Service) Stage(projectID, imageID, data string) error {
+func (s *Service) Stage(caller Caller, imageID, data string) error {
+	access := authorize(caller)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	image, err := s.checkStage(projectID, imageID)
+	image, err := s.checkStage(access, imageID)
 	if err != nil {
 		return err
 	}
@@ -62,10 +64,12 @@ func (s *Service) Stage(projectID, imageID, data string) error {
 }
 
 // Import activates a staged image with its staged payload and records the finished task.
-func (s *Service) Import(projectID, imageID string, caller ImportCaller) error {
+func (s *Service) Import(caller Caller, imageID string, task ImportCaller) error {
+	access := authorize(caller)
+	projectID := access.projectID
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	image, err := s.checkImport(projectID, imageID)
+	image, err := s.checkImport(access, imageID)
 	if err != nil {
 		return err
 	}
@@ -82,27 +86,28 @@ func (s *Service) Import(projectID, imageID string, caller ImportCaller) error {
 	if _, err := domain.InspectData(image.ContainerFormat, image.DiskFormat, data); err != nil {
 		image.Importing = true
 		s.images[imageID] = image
-		s.recordImportTask(projectID, imageID, caller, ImportTaskFailureMessage)
+		s.recordImportTask(projectID, imageID, task, ImportTaskFailureMessage)
 		return nil
 	}
 	setPayload(&image, data)
 	s.images[imageID] = image
 	s.payloads[imageID] = data
-	s.recordImportTask(projectID, imageID, caller, "")
+	s.recordImportTask(projectID, imageID, task, "")
 	return nil
 }
 
-// CheckImport applies the import state and ownership checks without importing.
-func (s *Service) CheckImport(projectID, imageID string) error {
+// CheckImport applies the import state and policy checks without importing.
+func (s *Service) CheckImport(caller Caller, imageID string) error {
+	access := authorize(caller)
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	_, err := s.checkImport(projectID, imageID)
+	_, err := s.checkImport(access, imageID)
 	return err
 }
 
 // checkImport runs with the lock held.
-func (s *Service) checkImport(projectID, imageID string) (domain.Image, error) {
-	image, err := s.visibleImage(projectID, imageID)
+func (s *Service) checkImport(access access, imageID string) (domain.Image, error) {
+	image, err := s.viewableImage(access.viewer(), imageID)
 	if err != nil {
 		return domain.Image{}, err
 	}
@@ -115,15 +120,16 @@ func (s *Service) checkImport(projectID, imageID string) (domain.Image, error) {
 		return domain.Image{}, ErrImportContainerFormat
 	case image.DiskFormat == "":
 		return domain.Image{}, ErrImportDiskFormat
-	case projectID != image.ProjectID:
-		return domain.Image{}, ErrImageForbidden
+	}
+	if err := access.enforceImage("modify_image", image); err != nil {
+		return domain.Image{}, err
 	}
 	return image, nil
 }
 
 // checkStage runs with the lock held.
-func (s *Service) checkStage(projectID, imageID string) (domain.Image, error) {
-	image, err := s.ownedImage(projectID, imageID)
+func (s *Service) checkStage(access access, imageID string) (domain.Image, error) {
+	image, err := s.authorizedImage(access, "modify_image", imageID)
 	if err != nil {
 		return domain.Image{}, err
 	}

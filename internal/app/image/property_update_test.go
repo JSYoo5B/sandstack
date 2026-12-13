@@ -25,16 +25,16 @@ func TestImagePropertyChangesPreserveSnapshotsAndPendingDetailFailures(t *testin
 			service := app.New(seed, func() time.Time { return now }, "", nil)
 			require.NoError(t, service.SetUnavailableDetail(seed.ID, true))
 			change := app.PropertyChange{Operation: app.PropertyAdd, Name: "role", Value: "web"}
-			added, err := service.Update(seed.ProjectID, seed.ID, app.ImageUpdate{Property: &change})
+			added, err := service.Update(asMember(seed.ProjectID), seed.ID, app.ImageUpdate{Property: &change})
 			require.NoError(t, err)
 			assert.Equal(t, map[string]string{"role": "web"}, added.Properties)
 			assert.Equal(t, now, added.UpdatedAt)
 			now = now.Add(time.Hour)
-			unchanged, err := service.Update(seed.ProjectID, seed.ID, app.ImageUpdate{Property: &change})
+			unchanged, err := service.Update(asMember(seed.ProjectID), seed.ID, app.ImageUpdate{Property: &change})
 			require.NoError(t, err)
 			assert.Equal(t, added, unchanged)
 			change.Value = "worker"
-			overwritten, err := service.Update(seed.ProjectID, seed.ID, app.ImageUpdate{Property: &change})
+			overwritten, err := service.Update(asMember(seed.ProjectID), seed.ID, app.ImageUpdate{Property: &change})
 			require.NoError(t, err)
 			assert.Equal(t, "worker", overwritten.Properties["role"])
 			assert.Equal(t, "web", added.Properties["role"])
@@ -43,19 +43,19 @@ func TestImagePropertyChangesPreserveSnapshotsAndPendingDetailFailures(t *testin
 			require.NoError(t, err)
 			assert.Equal(t, overwritten, current)
 			change.Operation, change.Value = app.PropertyReplace, ""
-			replaced, err := service.Update(seed.ProjectID, seed.ID, app.ImageUpdate{Property: &change})
+			replaced, err := service.Update(asMember(seed.ProjectID), seed.ID, app.ImageUpdate{Property: &change})
 			require.NoError(t, err)
 			assert.Equal(t, map[string]string{"role": ""}, replaced.Properties)
 			change.Operation = app.PropertyRemove
-			removed, err := service.Update(seed.ProjectID, seed.ID, app.ImageUpdate{Property: &change})
+			removed, err := service.Update(asMember(seed.ProjectID), seed.ID, app.ImageUpdate{Property: &change})
 			require.NoError(t, err)
 			assert.Empty(t, removed.Properties)
-			_, err = service.GetDetail(seed.ProjectID, seed.ID)
+			_, err = service.GetDetail(asMember(seed.ProjectID), seed.ID)
 			assert.ErrorIs(t, err, app.ErrDetailUnavailable)
 			for _, operation := range []app.PropertyOperation{app.PropertyReplace, app.PropertyRemove} {
 				change.Operation = operation
 				name := "must not commit"
-				_, err := service.Update(seed.ProjectID, seed.ID, app.ImageUpdate{Name: &name, Property: &change})
+				_, err := service.Update(asMember(seed.ProjectID), seed.ID, app.ImageUpdate{Name: &name, Property: &change})
 				var missing *app.PropertyNotFoundError
 				require.ErrorAs(t, err, &missing)
 				assert.Equal(t, "role", missing.Name)
@@ -81,7 +81,7 @@ func TestImagePropertyQuotaCountsStoredKeysAndRemovalFreesSpace(t *testing.T) {
 	require.NoError(t, err)
 	change := app.PropertyChange{Operation: app.PropertyAdd, Name: "new_key", Value: "value"}
 	name := "must not commit"
-	_, err = service.Update(seed.ProjectID, seed.ID, app.ImageUpdate{Name: &name, Property: &change})
+	_, err = service.Update(asMember(seed.ProjectID), seed.ID, app.ImageUpdate{Name: &name, Property: &change})
 	var quota *app.PropertyQuotaError
 	require.ErrorAs(t, err, &quota)
 	assert.Equal(t, 129, quota.Attempted)
@@ -91,18 +91,18 @@ func TestImagePropertyQuotaCountsStoredKeysAndRemovalFreesSpace(t *testing.T) {
 	current, err := service.Get(seed.ProjectID, seed.ID)
 	require.NoError(t, err)
 	assert.Equal(t, baseline, current)
-	_, err = service.Update("foreign", seed.ID, app.ImageUpdate{Property: &change})
+	_, err = service.Update(asMember("foreign"), seed.ID, app.ImageUpdate{Property: &change})
 	assert.ErrorIs(t, err, app.ErrImageNotFound)
 	change.Name = "existing_000"
-	updated, err := service.Update(seed.ProjectID, seed.ID, app.ImageUpdate{Property: &change})
+	updated, err := service.Update(asMember(seed.ProjectID), seed.ID, app.ImageUpdate{Property: &change})
 	require.NoError(t, err)
 	assert.Equal(t, "value", updated.Properties[change.Name])
 	assert.Equal(t, "seeded", properties[change.Name])
 	change.Operation = app.PropertyRemove
-	_, err = service.Update(seed.ProjectID, seed.ID, app.ImageUpdate{Property: &change})
+	_, err = service.Update(asMember(seed.ProjectID), seed.ID, app.ImageUpdate{Property: &change})
 	require.NoError(t, err)
 	change.Operation, change.Name = app.PropertyAdd, "new_key"
-	final, err := service.Update(seed.ProjectID, seed.ID, app.ImageUpdate{Property: &change})
+	final, err := service.Update(asMember(seed.ProjectID), seed.ID, app.ImageUpdate{Property: &change})
 	require.NoError(t, err)
 	assert.Len(t, final.Properties, app.MaxImageProperties+2)
 	assert.Equal(t, "value", final.Properties["new_key"])

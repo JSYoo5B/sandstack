@@ -8,7 +8,8 @@ Authenticate with the [Identity fixture](identity.md), read the
 `images.Get` to read that ID. The image is private to the fixture project.
 
 See [Glance response request IDs](image-request-ids.md) to distinguish a
-metadata read, an injected failure, and an explicit retry.
+metadata read, an injected failure, and an explicit retry. See the
+[Image policy](image-policy.md) for the role checks on every route.
 
 The unversioned `/image/` URL returns the v2 discovery document, with
 `v2.15` as `CURRENT`; see the [API version](image-import.md#api-version)
@@ -16,7 +17,7 @@ section. Use `GET /image/v2/images/{image_id}` with `X-Auth-Token` for
 metadata.
 
 The discovery endpoints answer a project member as Glance does without
-multiple stores, unified limits, or administrator rights:
+multiple stores, unified limits, or the `admin` or `service` role:
 
 | Request | Status | Response |
 | --- | --- | --- |
@@ -26,7 +27,9 @@ multiple stores, unified limits, or administrator rights:
 | `GET /image/v2/info/import/detail` | `403` | `You are not authorized to complete import_info_detail action.` |
 | `GET /image/v2/info/usage` | `200` | `{"usage": {}}` |
 
-See the [Glance discovery controller].
+With the `admin` or `service` role, `GET /image/v2/info/import/detail`
+returns `200` with the import methods and an empty `plugins` list. See the
+[Glance discovery controller].
 
 Metadata GET, PATCH, and DELETE decode the image ID path segment once.
 Escaping an unreserved character in the ID addresses the same image; a
@@ -72,7 +75,8 @@ intact. A [sandbox reset](reset.md) removes queued images.
 The create operation accepts the name, the visibility, the optional
 formats, capacity minimums, the protection flag, and [`os_hidden`](#hide-an-image-from-the-default-list).
 A `public` request
-returns `403`, because Glance reserves public images for administrators.
+returns `403` unless the token has the `admin` role, because Glance
+reserves public images for administrators.
 Unsupported fields and invalid values return `400`. See the [Glance
 visibility policies].
 
@@ -140,9 +144,11 @@ primary [Identity fixture](identity.md) project, so an [additional
 fixture](identity.md#additional-identities) project cannot read it. See the
 [Glance image visibility check].
 
-Only the owner changes an image. Update, delete, and upload requests from
-another project return `403` when that project can see the image and
-`404` otherwise. Any project downloads the data of an image it can see.
+Only a `member` of the owner project or an `admin` token changes an image.
+Update, delete, and upload requests from another project return `403` when
+that project can see the image and `404` otherwise. Any `member` downloads
+the data of an image its project can see. See the [Image
+policy](image-policy.md) for the role checks and administrator access.
 See the [Glance image policy enforcement] and the [Glance image policy
 defaults].
 
@@ -150,15 +156,16 @@ Use `images.UpdateVisibility{Visibility: visibility}` as the only
 operation in `images.UpdateOpts` to change an owned image between
 `private`, `shared`, and `community`. It sends one JSON Patch `replace`
 for `/visibility` and returns `200` with the updated image. A `public`
-value returns `403`, and other values return `400`. Members of an image
-that leaves `shared` lose access until it returns to `shared`. See the
+value returns `403` without the `admin` role, and other values return
+`400`. Members of an image that leaves `shared` lose access until it
+returns to `shared`. See the
 [Glance visibility policies] and [Gophercloud image visibility update].
 
-The create defaults, visibility, ownership, and list filter behavior
-follow `openstack/glance` commit
-`3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef`, the latest commit when
-cross-project images were implemented, with the default policies and
-`enforce_new_defaults` enabled.
+The create defaults, visibility, and list filter behavior follow
+`openstack/glance` commit `3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef`, the
+latest commit when cross-project images were implemented. Role checks,
+ownership, and administrator access follow the [Image
+policy](image-policy.md) baseline.
 
 ## List and filter images
 
@@ -474,8 +481,8 @@ Gophercloud v2.15.0 has no image tag package, so send the requests with
 request, so `updated_at` changes even when an added tag already exists.
 See the [Glance image tag controller] and [Glance image tag routes].
 
-Only the owner project may change tags. The errors match Glance with the
-default policies and `enforce_new_defaults` enabled, in the [error format](#error-responses):
+Only a `member` of the owner project or an `admin` token may change tags.
+The errors match Glance with the default policies and `enforce_new_defaults` enabled, in the [error format](#error-responses):
 
 | Condition | Status | Message |
 | --- | --- | --- |

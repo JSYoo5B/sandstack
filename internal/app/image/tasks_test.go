@@ -21,18 +21,18 @@ func TestImportRecordsFinishedTaskForOwnerProject(t *testing.T) {
 		ContainerFormat: domain.ContainerFormatBare, DiskFormat: domain.DiskFormatQCOW2,
 	})
 	require.NoError(t, err)
-	require.NoError(t, service.Stage(seed.ProjectID, queued.ID, qcow2Data("bytes")))
+	require.NoError(t, service.Stage(asMember(seed.ProjectID), queued.ID, qcow2Data("bytes")))
 	request := map[string]any{"method": map[string]any{"name": "glance-direct", "uri": ""}}
-	before, err := service.ImageTasks(seed.ProjectID, queued.ID)
+	before, err := service.ImageTasks(asMember(seed.ProjectID), queued.ID)
 	require.NoError(t, err)
 	require.Empty(t, before)
 
-	require.NoError(t, service.Import(seed.ProjectID, queued.ID, app.ImportCaller{
+	require.NoError(t, service.Import(asMember(seed.ProjectID), queued.ID, app.ImportCaller{
 		UserID: "user", RequestID: "req-import", Request: request,
 	}))
-	tasks, err := service.ImageTasks(seed.ProjectID, queued.ID)
+	tasks, err := service.ImageTasks(asMember(seed.ProjectID), queued.ID)
 	require.NoError(t, err)
-	foreign, foreignErr := service.ImageTasks("foreign", queued.ID)
+	foreign, foreignErr := service.ImageTasks(asMember("foreign"), queued.ID)
 
 	finished := time.Date(2026, time.December, 3, 4, 5, 6, 0, time.UTC)
 	assert.Equal(t, []domain.ImportTask{{
@@ -60,14 +60,14 @@ func TestImageTasksExpireAfterTimeToLive(t *testing.T) {
 		Name: "import", ContainerFormat: domain.ContainerFormatBare, DiskFormat: domain.DiskFormatQCOW2,
 	})
 	require.NoError(t, err)
-	require.NoError(t, service.Stage(seed.ProjectID, queued.ID, qcow2Data("bytes")))
-	require.NoError(t, service.Import(seed.ProjectID, queued.ID, app.ImportCaller{}))
+	require.NoError(t, service.Stage(asMember(seed.ProjectID), queued.ID, qcow2Data("bytes")))
+	require.NoError(t, service.Import(asMember(seed.ProjectID), queued.ID, app.ImportCaller{}))
 
 	now = now.Add(app.TaskTimeToLive)
-	atExpiry, err := service.ImageTasks(seed.ProjectID, queued.ID)
+	atExpiry, err := service.ImageTasks(asMember(seed.ProjectID), queued.ID)
 	require.NoError(t, err)
 	now = now.Add(time.Second)
-	expired, err := service.ImageTasks(seed.ProjectID, queued.ID)
+	expired, err := service.ImageTasks(asMember(seed.ProjectID), queued.ID)
 	require.NoError(t, err)
 
 	assert.Len(t, atExpiry, 1)
@@ -79,9 +79,9 @@ func TestImageTasksRequireVisibleImage(t *testing.T) {
 	now := time.Date(2026, time.December, 3, 4, 5, 6, 0, time.UTC)
 	service := app.New(seed, func() time.Time { return now }, "", func() string { return "unused" })
 
-	seedTasks, seedErr := service.ImageTasks(seed.ProjectID, seed.ID)
-	_, foreignErr := service.ImageTasks("foreign", seed.ID)
-	_, missingErr := service.ImageTasks(seed.ProjectID, "missing")
+	seedTasks, seedErr := service.ImageTasks(asMember(seed.ProjectID), seed.ID)
+	_, foreignErr := service.ImageTasks(asMember("foreign"), seed.ID)
+	_, missingErr := service.ImageTasks(asMember(seed.ProjectID), "missing")
 
 	assert.NoError(t, seedErr)
 	assert.Empty(t, seedTasks)

@@ -2,7 +2,6 @@ package image
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 	"strings"
 
@@ -20,25 +19,22 @@ const (
 )
 
 type handler struct {
-	service         *app.Service
-	projectForToken func(string) (string, error)
-	userForToken    func(string) (string, error)
-	endpointURL     func(*http.Request, string) string
-	newRequestID    func() string
+	service      *app.Service
+	tokenContext func(string) (appidentity.TokenContext, error)
+	endpointURL  func(*http.Request, string) string
+	newRequestID func() string
 }
 
 // Register installs the supported Image operations on the root router.
 func Register(
 	router chi.Router,
 	service *app.Service,
-	projectForToken func(string) (string, error),
-	userForToken func(string) (string, error),
+	tokenContext func(string) (appidentity.TokenContext, error),
 	endpointURL func(*http.Request, string) string,
 	newRequestID func() string,
 ) {
 	h := handler{
-		service: service, projectForToken: projectForToken, userForToken: userForToken,
-		endpointURL: endpointURL, newRequestID: newRequestID,
+		service: service, tokenContext: tokenContext, endpointURL: endpointURL, newRequestID: newRequestID,
 	}
 	router.Get(CatalogPath, h.versions)
 	router.Get(CatalogPath+"/", h.versions)
@@ -49,7 +45,7 @@ func Register(
 	router.Get(memberSchemaPath, h.withProject(showSchema(memberSchema)))
 	router.Get(memberListSchemaPath, h.withProject(showSchema(memberListSchema)))
 	router.Get(importInfoPath, h.withProject(h.showImportInfo))
-	router.Get(importDetailInfoPath, h.withProject(showImportDetailInfo))
+	router.Get(importDetailInfoPath, h.withProject(h.showImportDetailInfo))
 	router.Get(storesInfoPath, h.withProject(showStoresInfo))
 	router.Get(storesDetailInfoPath, h.withProject(showStoresInfo))
 	router.Get(usageInfoPath, h.withProject(showUsageInfo))
@@ -75,7 +71,7 @@ func Register(
 	router.Delete(member, h.withProject(h.removeMember))
 }
 
-func (h handler) withProject(next func(http.ResponseWriter, *http.Request, string)) http.HandlerFunc {
+func (h handler) withProject(next func(http.ResponseWriter, *http.Request, app.Caller)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		tokens := r.Header.Values("X-Auth-Token")
@@ -83,18 +79,32 @@ func (h handler) withProject(next func(http.ResponseWriter, *http.Request, strin
 			writeUnauthorized(w, r)
 			return
 		}
-		projectID, err := h.projectForToken(tokens[0])
-		if errors.Is(err, appidentity.ErrProjectScopeRequired) {
-			http.Error(w, "A project-scoped token is required.", http.StatusForbidden)
-			return
-		}
-		if err != nil || projectID == "" {
+		context, err := h.tokenContext(tokens[0])
+		if err != nil {
 			writeUnauthorized(w, r)
 			return
 		}
+		if context.ProjectID == "" {
+			http.Error(w, "A project-scoped token is required.", http.StatusForbidden)
+			return
+		}
 		w.Header().Set("X-Openstack-Request-Id", h.newRequestID())
-		next(w, r, projectID)
+		next(w, r, callerFor(context))
 	}
+}
+
+func callerFor(context appidentity.TokenContext) app.Caller {
+	caller := app.Caller{
+		UserID:          context.UserID,
+		UserDomainID:    context.UserDomainID,
+		ProjectID:       context.ProjectID,
+		ProjectDomainID: context.ProjectDomainID,
+		Roles:           make([]string, 0, len(context.Roles)),
+	}
+	for _, role := range context.Roles {
+		caller.Roles = append(caller.Roles, role.Name)
+	}
+	return caller
 }
 
 type versionInfo struct {

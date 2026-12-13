@@ -25,11 +25,11 @@ func TestGlanceDirectImportActivatesStagedPayload(t *testing.T) {
 		ContainerFormat: domain.ContainerFormatBare, DiskFormat: domain.DiskFormatQCOW2,
 	})
 	require.NoError(t, err)
-	assert.ErrorIs(t, service.Import(seed.ProjectID, queued.ID, app.ImportCaller{}), app.ErrImportNotStaged)
+	assert.ErrorIs(t, service.Import(asMember(seed.ProjectID), queued.ID, app.ImportCaller{}), app.ErrImportNotStaged)
 
 	now = now.Add(time.Minute)
-	assert.ErrorIs(t, service.Stage("foreign", queued.ID, "discard me"), app.ErrImageForbidden)
-	require.NoError(t, service.Stage(seed.ProjectID, queued.ID, payload))
+	assert.ErrorIs(t, service.Stage(asMember("foreign"), queued.ID, "discard me"), app.ErrImageForbidden)
+	require.NoError(t, service.Stage(asMember(seed.ProjectID), queued.ID, payload))
 	staged, err := service.Get(seed.ProjectID, queued.ID)
 	require.NoError(t, err)
 
@@ -38,13 +38,13 @@ func TestGlanceDirectImportActivatesStagedPayload(t *testing.T) {
 	assert.Empty(t, staged.Checksum)
 	assert.Equal(t, now, staged.UpdatedAt)
 	var transition *app.StatusTransitionError
-	require.ErrorAs(t, service.Stage(seed.ProjectID, queued.ID, payload), &transition)
+	require.ErrorAs(t, service.Stage(asMember(seed.ProjectID), queued.ID, payload), &transition)
 	assert.Equal(t, "Image status transition from uploading to uploading is not allowed", transition.Error())
-	assert.ErrorIs(t, service.Import("foreign", queued.ID, app.ImportCaller{}), app.ErrImageForbidden)
+	assert.ErrorIs(t, service.Import(asMember("foreign"), queued.ID, app.ImportCaller{}), app.ErrImageForbidden)
 	assert.ErrorIs(t, service.Upload(seed.ProjectID, queued.ID, payload), app.ErrImageUploadState)
 
 	now = now.Add(time.Minute)
-	require.NoError(t, service.Import(seed.ProjectID, queued.ID, app.ImportCaller{}))
+	require.NoError(t, service.Import(asMember(seed.ProjectID), queued.ID, app.ImportCaller{}))
 	active, err := service.Get(seed.ProjectID, queued.ID)
 	require.NoError(t, err)
 	data, checksum, err := service.Download("foreign", queued.ID)
@@ -62,8 +62,8 @@ func TestGlanceDirectImportActivatesStagedPayload(t *testing.T) {
 	assert.Equal(t, now, active.UpdatedAt)
 	assert.Equal(t, payload, data)
 	assert.Equal(t, active.Checksum, checksum)
-	assert.ErrorIs(t, service.Import(seed.ProjectID, queued.ID, app.ImportCaller{}), app.ErrImportActive)
-	require.ErrorAs(t, service.Stage(seed.ProjectID, queued.ID, payload), &transition)
+	assert.ErrorIs(t, service.Import(asMember(seed.ProjectID), queued.ID, app.ImportCaller{}), app.ErrImportActive)
+	require.ErrorAs(t, service.Stage(asMember(seed.ProjectID), queued.ID, payload), &transition)
 	assert.Equal(t, "active", transition.From)
 }
 
@@ -75,8 +75,8 @@ func TestGlanceDirectImportRequiresFormats(t *testing.T) {
 	queued, err := service.Create(seed.ProjectID, app.CreateOptions{Name: "no formats"})
 	require.NoError(t, err)
 
-	require.NoError(t, service.Stage(seed.ProjectID, queued.ID, "bytes"))
-	err = service.Import(seed.ProjectID, queued.ID, app.ImportCaller{})
+	require.NoError(t, service.Stage(asMember(seed.ProjectID), queued.ID, "bytes"))
+	err = service.Import(asMember(seed.ProjectID), queued.ID, app.ImportCaller{})
 
 	assert.ErrorIs(t, err, app.ErrImportContainerFormat)
 	staged, getErr := service.Get(seed.ProjectID, queued.ID)
@@ -94,12 +94,12 @@ func TestGlanceDirectImportOfMismatchedDataFailsItsTask(t *testing.T) {
 		Name: "import", ContainerFormat: domain.ContainerFormatBare, DiskFormat: domain.DiskFormatQCOW2,
 	})
 	require.NoError(t, err)
-	require.NoError(t, service.Stage(seed.ProjectID, queued.ID, "hello"))
+	require.NoError(t, service.Stage(asMember(seed.ProjectID), queued.ID, "hello"))
 
-	require.NoError(t, service.Import(seed.ProjectID, queued.ID, app.ImportCaller{}))
+	require.NoError(t, service.Import(asMember(seed.ProjectID), queued.ID, app.ImportCaller{}))
 	importing, err := service.Get(seed.ProjectID, queued.ID)
 	require.NoError(t, err)
-	tasks, err := service.ImageTasks(seed.ProjectID, queued.ID)
+	tasks, err := service.ImageTasks(asMember(seed.ProjectID), queued.ID)
 	require.NoError(t, err)
 	data, _, err := service.Download(seed.ProjectID, queued.ID)
 	require.NoError(t, err)
@@ -117,5 +117,5 @@ func TestGlanceDirectImportOfMismatchedDataFailsItsTask(t *testing.T) {
 	assert.Equal(t, domain.TaskStatusFailure, tasks[0].Status)
 	assert.Equal(t, "Task failed due to Internal Error", tasks[0].Message)
 	assert.Empty(t, data)
-	assert.ErrorIs(t, service.Import(seed.ProjectID, queued.ID, app.ImportCaller{}), app.ErrImportNotStaged)
+	assert.ErrorIs(t, service.Import(asMember(seed.ProjectID), queued.ID, app.ImportCaller{}), app.ErrImportNotStaged)
 }

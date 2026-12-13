@@ -11,9 +11,9 @@ import (
 	app "github.com/JSYoo5B/sandstack/internal/app/image"
 )
 
-func (h handler) downloadImage(w http.ResponseWriter, r *http.Request, projectID string) {
+func (h handler) downloadImage(w http.ResponseWriter, r *http.Request, caller app.Caller) {
 	imageID := pathParam(r, "imageID")
-	size, err := h.service.CheckDownload(projectID, imageID)
+	size, err := h.service.CheckDownload(caller, imageID)
 	if err != nil {
 		writeDownloadError(w, r, err)
 		return
@@ -30,7 +30,7 @@ func (h handler) downloadImage(w http.ResponseWriter, r *http.Request, projectID
 	if !valid {
 		return
 	}
-	data, checksum, err := h.service.Download(projectID, imageID)
+	data, checksum, err := h.service.DownloadImage(caller, imageID)
 	if err != nil {
 		writeDownloadError(w, r, err)
 		return
@@ -69,6 +69,7 @@ func resolveDownloadRange(w http.ResponseWriter, r *http.Request, ranges []strin
 
 func writeDownloadError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
+	case writePolicyError(w, r, err):
 	case errors.Is(err, app.ErrImageNotFound):
 		writeError(w, r, "Image not found.", http.StatusNotFound)
 	case errors.Is(err, app.ErrImageDeactivated):

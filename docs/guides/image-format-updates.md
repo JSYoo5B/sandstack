@@ -46,8 +46,9 @@ same message with `container_format` for that field, in the
 No image metadata or bytes change on rejection. This does not add an
 `importing` state workflow.
 
-Only the owner can change formats. Other projects receive `403` for
-visible images and `404` for images they cannot see. Valid queued updates
+Only the owner can change formats, as the [Image policy](image-policy.md)
+describes. Other projects receive `403` for visible images and `404` for
+images they cannot see. Valid queued updates
 change `updated_at` only when a value changes and retain all unrelated
 metadata. Updates, uploads, downloads, and rejected format changes leave
 the [metadata failure](image.md#fail-the-next-image-metadata-read) pending.

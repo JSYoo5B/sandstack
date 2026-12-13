@@ -56,12 +56,12 @@ func newVisibilityFixture(t *testing.T) visibilityFixture {
 	fixture.rejected = create(memberOwner, "rejected", domain.VisibilityShared)
 	fixture.foreign = create(memberConsumer, "foreign", domain.VisibilityPrivate)
 	for _, image := range []domain.Image{fixture.accepted, fixture.pending, fixture.rejected} {
-		_, err := service.AddMember(memberOwner, image.ID, memberConsumer)
+		_, err := service.AddMember(asMember(memberOwner), image.ID, memberConsumer)
 		require.NoError(t, err)
 	}
-	_, err := service.UpdateMember(memberConsumer, fixture.accepted.ID, memberConsumer, domain.MemberAccepted)
+	_, err := service.UpdateMember(asMember(memberConsumer), fixture.accepted.ID, memberConsumer, domain.MemberAccepted)
 	require.NoError(t, err)
-	_, err = service.UpdateMember(memberConsumer, fixture.rejected.ID, memberConsumer, domain.MemberRejected)
+	_, err = service.UpdateMember(asMember(memberConsumer), fixture.rejected.ID, memberConsumer, domain.MemberRejected)
 	require.NoError(t, err)
 	return fixture
 }
@@ -192,15 +192,15 @@ func TestOnlyTheOwnerChangesAnImageThatOthersCanSee(t *testing.T) {
 	service := fixture.service
 	name := "renamed"
 
-	_, sharedUpdateErr := service.Update(memberConsumer, fixture.accepted.ID, app.ImageUpdate{Name: &name})
-	_, communityUpdateErr := service.Update(memberStranger, fixture.community.ID, app.ImageUpdate{Name: &name})
-	_, privateUpdateErr := service.Update(memberConsumer, fixture.private.ID, app.ImageUpdate{Name: &name})
+	_, sharedUpdateErr := service.Update(asMember(memberConsumer), fixture.accepted.ID, app.ImageUpdate{Name: &name})
+	_, communityUpdateErr := service.Update(asMember(memberStranger), fixture.community.ID, app.ImageUpdate{Name: &name})
+	_, privateUpdateErr := service.Update(asMember(memberConsumer), fixture.private.ID, app.ImageUpdate{Name: &name})
 	sharedDeleteErr := service.Delete(memberConsumer, fixture.accepted.ID)
 	privateDeleteErr := service.Delete(memberConsumer, fixture.private.ID)
-	sharedUploadErr := service.CheckUpload(memberConsumer, fixture.pending.ID)
+	sharedUploadErr := service.CheckUpload(asMember(memberConsumer), fixture.pending.ID)
 	privateUploadErr := service.Upload(memberConsumer, fixture.private.ID, "data")
 	publicData, _, publicDownloadErr := service.Download(memberStranger, fixture.public.ID)
-	_, privateDownloadErr := service.CheckDownload(memberConsumer, fixture.private.ID)
+	_, privateDownloadErr := service.CheckDownload(asMember(memberConsumer), fixture.private.ID)
 	unchanged, err := service.Get(memberOwner, fixture.accepted.ID)
 	require.NoError(t, err)
 
@@ -222,19 +222,19 @@ func TestOwnerChangesVisibilityExceptToPublic(t *testing.T) {
 	fixture := newVisibilityFixture(t)
 	service := fixture.service
 
-	unshared, err := service.Update(memberOwner, fixture.accepted.ID, app.ImageUpdate{
+	unshared, err := service.Update(asMember(memberOwner), fixture.accepted.ID, app.ImageUpdate{
 		Visibility: pointer(domain.VisibilityPrivate),
 	})
 	require.NoError(t, err)
 	_, hiddenErr := service.Get(memberConsumer, fixture.accepted.ID)
-	_, publicErr := service.Update(memberOwner, fixture.private.ID, app.ImageUpdate{
+	_, publicErr := service.Update(asMember(memberOwner), fixture.private.ID, app.ImageUpdate{
 		Visibility: pointer(domain.VisibilityPublic),
 	})
-	reshared, err := service.Update(memberOwner, fixture.accepted.ID, app.ImageUpdate{
+	reshared, err := service.Update(asMember(memberOwner), fixture.accepted.ID, app.ImageUpdate{
 		Visibility: pointer(domain.VisibilityShared),
 	})
 	require.NoError(t, err)
-	membership, err := service.GetMember(memberConsumer, fixture.accepted.ID, memberConsumer)
+	membership, err := service.GetMember(asMember(memberConsumer), fixture.accepted.ID, memberConsumer)
 	require.NoError(t, err)
 
 	assert.Equal(t, domain.VisibilityPrivate, unshared.Visibility)

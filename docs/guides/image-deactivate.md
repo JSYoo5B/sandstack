@@ -40,9 +40,9 @@ transitions].
 
 While an image is deactivated, `images.Get` and `images.List` still return
 it with status `deactivated`, and the `status=deactivated` list filter
-selects it. Full and ranged downloads return `403`; the sandbox has no
-administrator projects, which Glance exempts. Nova rejects a server boot
-from the image with `400` and `Image <id> is not active.` Reactivating
+selects it. Full and ranged downloads return `403` to tokens without the
+`admin` role, which Glance exempts; see the [Image policy](image-policy.md).
+Nova rejects a server boot from the image with `400` and `Image <id> is not active.` Reactivating
 restores the original bytes and allows the boot. See the [Glance download
 check], [Nova image status check], and [Nova create error mapping].
 

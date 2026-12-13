@@ -48,8 +48,9 @@ Python object attribute assignment.
 
 ## Ownership, state, and quota
 
-Only the owner changes annotations. Other projects receive `403` for
-visible images and `404` otherwise. Custom annotations can change while
+Only the owner changes annotations, as the [Image policy](image-policy.md)
+describes. Other projects receive `403` for visible images and `404`
+otherwise. Custom annotations can change while
 queued, uploading, active, or deactivated; they do not share the
 [format replacement restriction](image-format-updates.md).
 Actual changes update `updated_at`, while an identical assignment is a

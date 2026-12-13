@@ -30,7 +30,7 @@ func TestConcurrentImageDetailReadsConsumeOneFailure(t *testing.T) {
 	for range attempts {
 		go func() {
 			<-start
-			image, err := service.GetDetail(seed.ProjectID, seed.ID)
+			image, err := service.GetDetail(asMember(seed.ProjectID), seed.ID)
 			results <- result{image: image, err: err}
 		}()
 	}
@@ -60,13 +60,13 @@ func TestImageDetailFailureFollowsVisibilityInsteadOfOwnership(t *testing.T) {
 			seed := domain.Image{ID: "image", ProjectID: "owner", Visibility: visibility}
 			service := app.New(seed, time.Now, "", nil)
 			if visibility == domain.VisibilityShared {
-				_, err := service.AddMember(seed.ProjectID, seed.ID, "reader")
+				_, err := service.AddMember(asMember(seed.ProjectID), seed.ID, "reader")
 				require.NoError(t, err)
 			}
 			require.NoError(t, service.SetUnavailableDetail(seed.ID, true))
 
-			_, foreignErr := service.GetDetail("reader", seed.ID)
-			_, ownerErr := service.GetDetail(seed.ProjectID, seed.ID)
+			_, foreignErr := service.GetDetail(asMember("reader"), seed.ID)
+			_, ownerErr := service.GetDetail(asMember(seed.ProjectID), seed.ID)
 
 			if visibility == domain.VisibilityPrivate {
 				assert.ErrorIs(t, foreignErr, app.ErrImageNotFound)
@@ -87,7 +87,7 @@ func TestImageDetailFailureIsIndependentOfOtherReadsAndDownloadFailure(t *testin
 	_, err := service.Get(seed.ProjectID, seed.ID)
 	require.NoError(t, err)
 	assert.Len(t, service.List(seed.ProjectID, app.ListFilter{}), 1)
-	_, err = service.CheckDownload(seed.ProjectID, seed.ID)
+	_, err = service.CheckDownload(asMember(seed.ProjectID), seed.ID)
 	require.NoError(t, err)
 	_, _, downloadFailure := service.Download(seed.ProjectID, seed.ID)
 	assert.ErrorIs(t, downloadFailure, app.ErrDownloadUnavailable)
@@ -95,16 +95,16 @@ func TestImageDetailFailureIsIndependentOfOtherReadsAndDownloadFailure(t *testin
 	require.NoError(t, err)
 	assert.Equal(t, "image bytes", data)
 
-	_, detailFailure := service.GetDetail(seed.ProjectID, seed.ID)
+	_, detailFailure := service.GetDetail(asMember(seed.ProjectID), seed.ID)
 	assert.ErrorIs(t, detailFailure, app.ErrDetailUnavailable)
 	require.NoError(t, service.SetDeactivated(seed.ID, true))
 	require.NoError(t, service.SetUnavailableDetail(seed.ID, true))
 	require.NoError(t, service.SetUnavailableDownload(seed.ID, true))
 	_, _, downloadErr := service.Download(seed.ProjectID, seed.ID)
 	assert.ErrorIs(t, downloadErr, app.ErrImageDeactivated)
-	_, detailErr := service.GetDetail(seed.ProjectID, seed.ID)
+	_, detailErr := service.GetDetail(asMember(seed.ProjectID), seed.ID)
 	assert.ErrorIs(t, detailErr, app.ErrDetailUnavailable)
-	metadata, err := service.GetDetail(seed.ProjectID, seed.ID)
+	metadata, err := service.GetDetail(asMember(seed.ProjectID), seed.ID)
 	require.NoError(t, err)
 	assert.True(t, metadata.Deactivated)
 	require.NoError(t, service.SetDeactivated(seed.ID, false))
@@ -124,18 +124,18 @@ func TestImageDetailCancellationAndRecoveryPreserveMetadataOwnership(t *testing.
 	require.NoError(t, service.SetUnavailableDetail(seed.ID, true))
 	require.NoError(t, service.SetUnavailableDetail(seed.ID, false))
 	require.NoError(t, service.SetUnavailableDetail(seed.ID, false))
-	cancelled, err := service.GetDetail(seed.ProjectID, seed.ID)
+	cancelled, err := service.GetDetail(asMember(seed.ProjectID), seed.ID)
 	require.NoError(t, err)
 	assert.Equal(t, baseline, cancelled)
 	require.NoError(t, service.SetUnavailableDetail(seed.ID, true))
-	_, err = service.GetDetail(seed.ProjectID, seed.ID)
+	_, err = service.GetDetail(asMember(seed.ProjectID), seed.ID)
 	assert.ErrorIs(t, err, app.ErrDetailUnavailable)
-	recovered, err := service.GetDetail(seed.ProjectID, seed.ID)
+	recovered, err := service.GetDetail(asMember(seed.ProjectID), seed.ID)
 	require.NoError(t, err)
 	assert.Equal(t, baseline, recovered)
 	recovered.Tags[0] = "caller mutation"
 	recovered.Properties["role"] = "caller mutation"
-	again, err := service.GetDetail(seed.ProjectID, seed.ID)
+	again, err := service.GetDetail(asMember(seed.ProjectID), seed.ID)
 	require.NoError(t, err)
 	assert.Equal(t, baseline, again)
 	assert.ErrorIs(t, service.SetUnavailableDetail("missing", true), app.ErrImageNotFound)
@@ -149,7 +149,7 @@ func TestImageDetailFailureSupportsCreatedImagesAndClearsOnReset(t *testing.T) {
 	created, err := service.Create(seed.ProjectID, app.CreateOptions{Name: "created"})
 	require.NoError(t, err)
 	require.NoError(t, service.SetUnavailableDetail(created.ID, true))
-	_, err = service.GetDetail(seed.ProjectID, created.ID)
+	_, err = service.GetDetail(asMember(seed.ProjectID), created.ID)
 	assert.ErrorIs(t, err, app.ErrDetailUnavailable)
 	require.NoError(t, service.SetUnavailableDetail(created.ID, true))
 	require.NoError(t, service.Delete(seed.ProjectID, created.ID))
@@ -160,20 +160,20 @@ func TestImageDetailFailureSupportsCreatedImagesAndClearsOnReset(t *testing.T) {
 	require.NoError(t, service.SetUnavailableDetail(seed.ID, true))
 	require.NoError(t, service.Delete(seed.ProjectID, seed.ID))
 	service.Reset()
-	_, err = service.GetDetail(seed.ProjectID, seed.ID)
+	_, err = service.GetDetail(asMember(seed.ProjectID), seed.ID)
 	require.NoError(t, err)
 	replacement, err := service.Create(seed.ProjectID, app.CreateOptions{Name: "replacement"})
 	require.NoError(t, err)
 	require.Equal(t, created.ID, replacement.ID)
-	got, err := service.GetDetail(seed.ProjectID, replacement.ID)
+	got, err := service.GetDetail(asMember(seed.ProjectID), replacement.ID)
 	require.NoError(t, err)
 	assert.Equal(t, replacement, got)
 
 	require.NoError(t, service.SetUnavailableDetail(seed.ID, true))
 	require.NoError(t, service.SetUnavailableDetail(replacement.ID, true))
 	service.Reset()
-	_, err = service.GetDetail(seed.ProjectID, seed.ID)
+	_, err = service.GetDetail(asMember(seed.ProjectID), seed.ID)
 	assert.NoError(t, err)
-	_, err = service.GetDetail(seed.ProjectID, replacement.ID)
+	_, err = service.GetDetail(asMember(seed.ProjectID), replacement.ID)
 	assert.ErrorIs(t, err, app.ErrImageNotFound)
 }

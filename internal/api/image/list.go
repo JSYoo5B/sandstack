@@ -18,7 +18,7 @@ type imageListBody struct {
 	Schema string      `json:"schema"`
 }
 
-func (h handler) listImages(w http.ResponseWriter, r *http.Request, projectID string) {
+func (h handler) listImages(w http.ResponseWriter, r *http.Request, caller app.Caller) {
 	query, err := url.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, r, "The image list query is malformed.", http.StatusBadRequest)
@@ -30,10 +30,12 @@ func (h handler) listImages(w http.ResponseWriter, r *http.Request, projectID st
 		return
 	}
 
-	page, err := h.service.GetListPage(projectID, app.PageOptions{
+	page, err := h.service.GetListPage(caller, app.PageOptions{
 		Filter: options.filter, Marker: options.marker, Limit: options.limit, Sort: options.sort,
 	})
 	switch {
+	case writePolicyError(w, r, err):
+		return
 	case errors.Is(err, app.ErrListUnavailable):
 		w.Header().Set("Cache-Control", "no-store")
 		writeError(w, r, "Image list is temporarily unavailable.", http.StatusServiceUnavailable)

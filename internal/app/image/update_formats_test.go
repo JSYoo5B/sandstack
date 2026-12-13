@@ -22,7 +22,7 @@ func TestImageFormatStateChecksPreserveAllMetadataAndPendingFailures(t *testing.
 			}
 			service := app.New(seed, time.Now, "", nil)
 			if state == "uploading" {
-				require.NoError(t, service.Stage(seed.ProjectID, seed.ID, qcow2Data("staged bytes")))
+				require.NoError(t, service.Stage(asMember(seed.ProjectID), seed.ID, qcow2Data("staged bytes")))
 			} else {
 				require.NoError(t, service.Upload(seed.ProjectID, seed.ID, qcow2Data("image bytes")))
 				if state == "deactivated" {
@@ -41,13 +41,13 @@ func TestImageFormatStateChecksPreserveAllMetadataAndPendingFailures(t *testing.
 				{app.ImageUpdate{Name: &changedName, ContainerFormat: &seed.ContainerFormat}, app.ErrContainerFormatImmutable},
 				{app.ImageUpdate{Name: &changedName, DiskFormat: &seed.DiskFormat}, app.ErrDiskFormatImmutable},
 			} {
-				_, err = service.Update(seed.ProjectID, seed.ID, test.changes)
+				_, err = service.Update(asMember(seed.ProjectID), seed.ID, test.changes)
 				assert.ErrorIs(t, err, test.want)
 				current, err := service.Get(seed.ProjectID, seed.ID)
 				require.NoError(t, err)
 				assert.Equal(t, baseline, current)
 			}
-			_, err = service.GetDetail(seed.ProjectID, seed.ID)
+			_, err = service.GetDetail(asMember(seed.ProjectID), seed.ID)
 			assert.ErrorIs(t, err, app.ErrDetailUnavailable)
 		})
 	}
@@ -59,23 +59,23 @@ func TestQueuedImageFormatsCanBeSetAndClearedBeforeUpload(t *testing.T) {
 	seed := domain.Image{ID: "image", ProjectID: "owner", Queued: true, UpdatedAt: initial}
 	service := app.New(seed, func() time.Time { return now }, "", nil)
 	bare, qcow2, empty := domain.ContainerFormatBare, domain.DiskFormatQCOW2, ""
-	configured, err := service.Update(seed.ProjectID, seed.ID, app.ImageUpdate{
+	configured, err := service.Update(asMember(seed.ProjectID), seed.ID, app.ImageUpdate{
 		ContainerFormat: &bare, DiskFormat: &qcow2,
 	})
 	require.NoError(t, err)
 	assert.Equal(t, now, configured.UpdatedAt)
-	require.NoError(t, service.CheckUpload(seed.ProjectID, seed.ID))
+	require.NoError(t, service.CheckUpload(asMember(seed.ProjectID), seed.ID))
 	now = now.Add(time.Hour)
-	unchanged, err := service.Update(seed.ProjectID, seed.ID, app.ImageUpdate{DiskFormat: &qcow2})
+	unchanged, err := service.Update(asMember(seed.ProjectID), seed.ID, app.ImageUpdate{DiskFormat: &qcow2})
 	require.NoError(t, err)
 	assert.Equal(t, configured, unchanged)
-	cleared, err := service.Update(seed.ProjectID, seed.ID, app.ImageUpdate{DiskFormat: &empty})
+	cleared, err := service.Update(asMember(seed.ProjectID), seed.ID, app.ImageUpdate{DiskFormat: &empty})
 	require.NoError(t, err)
 	assert.Equal(t, now, cleared.UpdatedAt)
 	assert.Empty(t, cleared.DiskFormat)
 	assert.Equal(t, bare, cleared.ContainerFormat)
-	assert.ErrorIs(t, service.CheckUpload(seed.ProjectID, seed.ID), app.ErrImageUploadFormats)
-	_, err = service.Update(seed.ProjectID, seed.ID, app.ImageUpdate{DiskFormat: &qcow2})
+	assert.ErrorIs(t, service.CheckUpload(asMember(seed.ProjectID), seed.ID), app.ErrImageUploadFormats)
+	_, err = service.Update(asMember(seed.ProjectID), seed.ID, app.ImageUpdate{DiskFormat: &qcow2})
 	require.NoError(t, err)
 	require.NoError(t, service.Upload(seed.ProjectID, seed.ID, qcow2Data("payload")))
 	active, err := service.Get(seed.ProjectID, seed.ID)

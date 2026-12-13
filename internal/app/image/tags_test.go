@@ -18,7 +18,7 @@ func TestAddTagIsIdempotentAndRefreshesUpdatedAt(t *testing.T) {
 	service := app.New(seed, func() time.Time { return now }, "", func() string { return "unused" })
 
 	now = now.Add(time.Minute)
-	require.NoError(t, service.AddTag(seed.ProjectID, seed.ID, "added"))
+	require.NoError(t, service.AddTag(asMember(seed.ProjectID), seed.ID, "added"))
 	added, err := service.Get(seed.ProjectID, seed.ID)
 	require.NoError(t, err)
 
@@ -26,7 +26,7 @@ func TestAddTagIsIdempotentAndRefreshesUpdatedAt(t *testing.T) {
 	assert.Equal(t, now, added.UpdatedAt)
 
 	now = now.Add(time.Minute)
-	require.NoError(t, service.AddTag(seed.ProjectID, seed.ID, "added"))
+	require.NoError(t, service.AddTag(asMember(seed.ProjectID), seed.ID, "added"))
 	repeated, err := service.Get(seed.ProjectID, seed.ID)
 	require.NoError(t, err)
 
@@ -40,14 +40,14 @@ func TestRemoveTagDeletesOnlyPresentTags(t *testing.T) {
 	service := app.New(seed, func() time.Time { return now }, "", func() string { return "unused" })
 
 	now = now.Add(time.Minute)
-	require.NoError(t, service.RemoveTag(seed.ProjectID, seed.ID, "drop"))
+	require.NoError(t, service.RemoveTag(asMember(seed.ProjectID), seed.ID, "drop"))
 	removed, err := service.Get(seed.ProjectID, seed.ID)
 	require.NoError(t, err)
 
 	assert.Equal(t, []string{"keep"}, removed.Tags)
 	assert.Equal(t, now, removed.UpdatedAt)
 
-	err = service.RemoveTag(seed.ProjectID, seed.ID, "drop")
+	err = service.RemoveTag(asMember(seed.ProjectID), seed.ID, "drop")
 	unchanged, getErr := service.Get(seed.ProjectID, seed.ID)
 	require.NoError(t, getErr)
 
@@ -65,8 +65,8 @@ func TestAddTagEnforcesTheTagQuota(t *testing.T) {
 	before, err := service.Get(seed.ProjectID, seed.ID)
 	require.NoError(t, err)
 
-	existingErr := service.AddTag(seed.ProjectID, seed.ID, tags[0])
-	overErr := service.AddTag(seed.ProjectID, seed.ID, "one-more")
+	existingErr := service.AddTag(asMember(seed.ProjectID), seed.ID, tags[0])
+	overErr := service.AddTag(asMember(seed.ProjectID), seed.ID, "one-more")
 	after, err := service.Get(seed.ProjectID, seed.ID)
 	require.NoError(t, err)
 
@@ -93,8 +93,8 @@ func TestTagChangesRequireTheOwnerProject(t *testing.T) {
 		{"unknown image", "missing", app.ErrImageNotFound},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			addErr := service.AddTag("foreign", test.imageID, "new")
-			removeErr := service.RemoveTag("foreign", test.imageID, "kept")
+			addErr := service.AddTag(asMember("foreign"), test.imageID, "new")
+			removeErr := service.RemoveTag(asMember("foreign"), test.imageID, "kept")
 
 			assert.ErrorIs(t, addErr, test.want)
 			assert.ErrorIs(t, removeErr, test.want)

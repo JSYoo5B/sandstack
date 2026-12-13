@@ -11,19 +11,20 @@ import (
 	"github.com/stretchr/testify/require"
 
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
+	app "github.com/JSYoo5B/sandstack/internal/app/image"
 )
 
 func TestImageRequestIDFactoryRunsOnlyAfterProjectAuthentication(t *testing.T) {
 	generated, handled := 0, 0
 	h := handler{
-		projectForToken: func(token string) (string, error) {
+		tokenContext: func(token string) (appidentity.TokenContext, error) {
 			switch token {
 			case "project-token":
-				return "project", nil
+				return appidentity.TokenContext{ProjectID: "project"}, nil
 			case "unscoped-token":
-				return "", appidentity.ErrProjectScopeRequired
+				return appidentity.TokenContext{UserID: "user"}, nil
 			default:
-				return "", errors.New("invalid token")
+				return appidentity.TokenContext{}, errors.New("invalid token")
 			}
 		},
 		newRequestID: func() string {
@@ -31,9 +32,9 @@ func TestImageRequestIDFactoryRunsOnlyAfterProjectAuthentication(t *testing.T) {
 			return fmt.Sprintf("injected-request-%d", generated)
 		},
 	}
-	next := h.withProject(func(w http.ResponseWriter, r *http.Request, projectID string) {
+	next := h.withProject(func(w http.ResponseWriter, r *http.Request, caller app.Caller) {
 		handled++
-		assert.Equal(t, "project", projectID)
+		assert.Equal(t, "project", caller.ProjectID)
 		assert.Equal(t, fmt.Sprintf("injected-request-%d", generated), w.Header().Get("X-Openstack-Request-Id"))
 		http.Error(w, "handler failure", http.StatusBadRequest)
 	})

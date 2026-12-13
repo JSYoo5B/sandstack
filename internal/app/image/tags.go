@@ -23,12 +23,12 @@ func (e *TagLimitError) Error() string {
 	)
 }
 
-// AddTag adds one tag to an owned image and refreshes updated_at even when the tag exists.
-func (s *Service) AddTag(projectID, imageID, tag string) error {
+// AddTag adds one tag to a modifiable image and refreshes updated_at even when the tag exists.
+func (s *Service) AddTag(caller Caller, imageID, tag string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	image, err := s.ownedImage(projectID, imageID)
+	image, err := s.authorizedImage(authorize(caller), "modify_image", imageID)
 	if err != nil {
 		return err
 	}
@@ -42,12 +42,12 @@ func (s *Service) AddTag(projectID, imageID, tag string) error {
 	return nil
 }
 
-// RemoveTag removes one tag from an owned image.
-func (s *Service) RemoveTag(projectID, imageID, tag string) error {
+// RemoveTag removes one tag from a modifiable image.
+func (s *Service) RemoveTag(caller Caller, imageID, tag string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	image, err := s.ownedImage(projectID, imageID)
+	image, err := s.authorizedImage(authorize(caller), "modify_image", imageID)
 	if err != nil {
 		return err
 	}

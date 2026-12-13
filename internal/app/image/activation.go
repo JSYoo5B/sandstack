@@ -11,19 +11,20 @@ func (e *ActivationStatusError) Error() string {
 	return fmt.Sprintf("Not allowed to %s image in status '%s'", e.Action, e.Status)
 }
 
-func (s *Service) Deactivate(projectID, imageID string) error {
-	return s.setActivation(projectID, imageID, "deactivate", true)
+func (s *Service) Deactivate(caller Caller, imageID string) error {
+	return s.setActivation(caller, imageID, "deactivate", true)
 }
 
-func (s *Service) Reactivate(projectID, imageID string) error {
-	return s.setActivation(projectID, imageID, "reactivate", false)
+func (s *Service) Reactivate(caller Caller, imageID string) error {
+	return s.setActivation(caller, imageID, "reactivate", false)
 }
 
-func (s *Service) setActivation(projectID, imageID, action string, deactivated bool) error {
+func (s *Service) setActivation(caller Caller, imageID, action string, deactivated bool) error {
+	access := authorize(caller)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	image, err := s.ownedImage(projectID, imageID)
+	image, err := s.authorizedImage(access, action, imageID)
 	if err != nil {
 		return err
 	}

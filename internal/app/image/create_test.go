@@ -62,14 +62,14 @@ func TestCreatedImageRecordsPageAndResetIndependentlyOfSeedData(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, first, read)
 	name := "renamed"
-	revised, err := service.Update(seed.ProjectID, first.ID, app.ImageUpdate{Name: &name})
+	revised, err := service.Update(asMember(seed.ProjectID), first.ID, app.ImageUpdate{Name: &name})
 	require.NoError(t, err)
 	assert.Equal(t, name, revised.Name)
 	assert.Equal(t, "queued", revised.Status())
 
 	assert.ErrorIs(t, service.SetDeactivated(first.ID, true), app.ErrImageNotFound)
 	assert.ErrorIs(t, service.SetUnavailableDownload(first.ID, true), app.ErrImageNotFound)
-	size, err := service.CheckDownload(seed.ProjectID, first.ID)
+	size, err := service.CheckDownload(asMember(seed.ProjectID), first.ID)
 	require.NoError(t, err)
 	assert.Zero(t, size)
 	download, checksum, err := service.Download(seed.ProjectID, first.ID)

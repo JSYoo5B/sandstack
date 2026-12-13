@@ -4,6 +4,8 @@ import (
 	_ "embed"
 	"encoding/json"
 	"net/http"
+
+	app "github.com/JSYoo5B/sandstack/internal/app/image"
 )
 
 const (
@@ -57,8 +59,8 @@ func listSchema(name string, item map[string]any, links ...string) map[string]an
 	return map[string]any{"name": name, "properties": properties, "links": described}
 }
 
-func showSchema(schema map[string]any) func(http.ResponseWriter, *http.Request, string) {
-	return func(w http.ResponseWriter, _ *http.Request, _ string) {
+func showSchema(schema map[string]any) func(http.ResponseWriter, *http.Request, app.Caller) {
+	return func(w http.ResponseWriter, _ *http.Request, _ app.Caller) {
 		writeJSON(w, http.StatusOK, schema)
 	}
 }

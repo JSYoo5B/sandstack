@@ -12,7 +12,7 @@ import (
 	app "github.com/JSYoo5B/sandstack/internal/app/image"
 )
 
-func (h handler) addTag(w http.ResponseWriter, r *http.Request, projectID string) {
+func (h handler) addTag(w http.ResponseWriter, r *http.Request, caller app.Caller) {
 	imageID, tag, ok := imageTagParams(w, r)
 	if !ok {
 		return
@@ -21,7 +21,7 @@ func (h handler) addTag(w http.ResponseWriter, r *http.Request, projectID string
 		writeError(w, r, tagTooLongMessage(tag), http.StatusBadRequest)
 		return
 	}
-	err := h.service.AddTag(projectID, imageID, tag)
+	err := h.service.AddTag(caller, imageID, tag)
 	var limit *app.TagLimitError
 	switch {
 	case err == nil:
@@ -34,12 +34,12 @@ func (h handler) addTag(w http.ResponseWriter, r *http.Request, projectID string
 	}
 }
 
-func (h handler) removeTag(w http.ResponseWriter, r *http.Request, projectID string) {
+func (h handler) removeTag(w http.ResponseWriter, r *http.Request, caller app.Caller) {
 	imageID, tag, ok := imageTagParams(w, r)
 	if !ok {
 		return
 	}
-	err := h.service.RemoveTag(projectID, imageID, tag)
+	err := h.service.RemoveTag(caller, imageID, tag)
 	switch {
 	case err == nil:
 		writeNoContent(w)
@@ -78,10 +78,9 @@ func tagTooLongMessage(tag string) string {
 
 func writeImageTagError(w http.ResponseWriter, r *http.Request, imageID string, err error) {
 	switch {
+	case writePolicyError(w, r, err):
 	case errors.Is(err, app.ErrImageNotFound):
 		writeError(w, r, "Image "+imageID+" not found.", http.StatusNotFound)
-	case errors.Is(err, app.ErrImageForbidden):
-		writeError(w, r, "You are not authorized to complete modify_image action.", http.StatusForbidden)
 	default:
 		writeError(w, r, "Unable to update image tags.", http.StatusInternalServerError)
 	}

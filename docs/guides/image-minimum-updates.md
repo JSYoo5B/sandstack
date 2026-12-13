@@ -46,7 +46,7 @@ followed by a newline. Other invalid values receive SandStack's bounded
 validation response; exact jsonschema diagnostic formatting is not emulated.
 
 The owning project can change these properties without a new image state
-transition. Another project receives `403` when it can see the image and
+transition; see the [Image policy](image-policy.md) for role checks. Another project receives `403` when it can see the image and
 `404` otherwise. Rejected requests leave all image fields unchanged.
 The [single-operation PATCH subset](image.md#rename-the-fixture-image) remains in
 effect; this does not add arbitrary JSON Patch operations.

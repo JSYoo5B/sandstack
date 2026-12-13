@@ -19,9 +19,9 @@ func TestDeactivateAndReactivateToggleDataAccessOnce(t *testing.T) {
 
 	now = now.Add(time.Minute)
 	deactivatedAt := now
-	require.NoError(t, service.Deactivate(seed.ProjectID, seed.ID))
+	require.NoError(t, service.Deactivate(asMember(seed.ProjectID), seed.ID))
 	now = now.Add(time.Minute)
-	require.NoError(t, service.Deactivate(seed.ProjectID, seed.ID))
+	require.NoError(t, service.Deactivate(asMember(seed.ProjectID), seed.ID))
 	deactivated, getErr := service.Get(seed.ProjectID, seed.ID)
 	require.NoError(t, getErr)
 	_, _, downloadErr := service.Download(seed.ProjectID, seed.ID)
@@ -32,9 +32,9 @@ func TestDeactivateAndReactivateToggleDataAccessOnce(t *testing.T) {
 
 	now = now.Add(time.Minute)
 	reactivatedAt := now
-	require.NoError(t, service.Reactivate(seed.ProjectID, seed.ID))
+	require.NoError(t, service.Reactivate(asMember(seed.ProjectID), seed.ID))
 	now = now.Add(time.Minute)
-	require.NoError(t, service.Reactivate(seed.ProjectID, seed.ID))
+	require.NoError(t, service.Reactivate(asMember(seed.ProjectID), seed.ID))
 	reactivated, getErr := service.Get(seed.ProjectID, seed.ID)
 	require.NoError(t, getErr)
 	downloaded, _, downloadErr := service.Download(seed.ProjectID, seed.ID)
@@ -64,11 +64,11 @@ func TestActivationRejectsImagesWithoutData(t *testing.T) {
 		Name: "staged", ContainerFormat: domain.ContainerFormatBare, DiskFormat: domain.DiskFormatQCOW2,
 	})
 	require.NoError(t, err)
-	require.NoError(t, service.Stage(seed.ProjectID, staged.ID, qcow2Data("staged")))
+	require.NoError(t, service.Stage(asMember(seed.ProjectID), staged.ID, qcow2Data("staged")))
 
 	for _, test := range []struct {
 		name    string
-		change  func(string, string) error
+		change  func(app.Caller, string) error
 		imageID string
 		message string
 	}{
@@ -83,7 +83,7 @@ func TestActivationRejectsImagesWithoutData(t *testing.T) {
 			before, err := service.Get(seed.ProjectID, test.imageID)
 			require.NoError(t, err)
 
-			err = test.change(seed.ProjectID, test.imageID)
+			err = test.change(asMember(seed.ProjectID), test.imageID)
 			after, getErr := service.Get(seed.ProjectID, test.imageID)
 			require.NoError(t, getErr)
 
@@ -104,9 +104,9 @@ func TestActivationIsLimitedToTheOwner(t *testing.T) {
 		time.Now, "data", func() string { return "unused" },
 	)
 
-	reactivateErr := service.Reactivate("other", seed.ID)
-	deactivateErr := hidden.Deactivate("other", seed.ID)
-	missingErr := service.Deactivate(seed.ProjectID, "missing")
+	reactivateErr := service.Reactivate(asMember("other"), seed.ID)
+	deactivateErr := hidden.Deactivate(asMember("other"), seed.ID)
+	missingErr := service.Deactivate(asMember(seed.ProjectID), "missing")
 	current, err := service.Get("other", seed.ID)
 	require.NoError(t, err)
 

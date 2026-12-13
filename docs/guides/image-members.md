@@ -103,11 +103,8 @@ Follow the `schema` link from a member or member list with the same token.
 with the member schema as its items and a `describedby` link. See the
 [Glance member schemas].
 
-## Omissions
-
-SandStack has no administrator or service token for the Image API, so the
-administrator paths of the member policies are not available. Projects
-cannot create public images, so no public image exists to share.
+Role checks and the administrator paths of the member policies follow the
+[Image policy](image-policy.md).
 
 ## Verification
 

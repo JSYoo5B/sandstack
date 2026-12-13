@@ -23,7 +23,7 @@ var errImageName = errors.New("the image name must be a string of up to 255 char
 var errImageTags = errors.New("image tags must be an array of strings of up to 255 characters each")
 var errImageTagLimit = errors.New("the image tag count exceeds the limit of 128")
 
-func (h handler) updateImage(w http.ResponseWriter, r *http.Request, projectID string) {
+func (h handler) updateImage(w http.ResponseWriter, r *http.Request, caller app.Caller) {
 	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || mediaType != imagePatchType {
 		w.Header().Set("Accept-Patch", imagePatchType)
@@ -55,24 +55,21 @@ func (h handler) updateImage(w http.ResponseWriter, r *http.Request, projectID s
 		return
 	}
 
-	image, err := h.service.Update(projectID, pathParam(r, "imageID"), changes)
+	image, err := h.service.Update(caller, pathParam(r, "imageID"), changes)
 	var propertyMissing *app.PropertyNotFoundError
 	var propertyQuota *app.PropertyQuotaError
 	switch {
+	case writePolicyError(w, r, err):
 	case errors.As(err, &propertyMissing):
 		writeError(w, r, err.Error(), http.StatusConflict)
 	case errors.As(err, &propertyQuota):
 		writeError(w, r, err.Error(), http.StatusRequestEntityTooLarge)
 	case errors.Is(err, app.ErrImageNotFound):
 		writeError(w, r, "Image not found.", http.StatusNotFound)
-	case errors.Is(err, app.ErrImageForbidden):
-		writeError(w, r, "You are not authorized to complete modify_image action.", http.StatusForbidden)
 	case errors.Is(err, app.ErrContainerFormatImmutable):
 		writeError(w, r, "Attribute container_format can be only replaced for a queued image.", http.StatusForbidden)
 	case errors.Is(err, app.ErrDiskFormatImmutable):
 		writeError(w, r, "Attribute disk_format can be only replaced for a queued image.", http.StatusForbidden)
-	case errors.Is(err, app.ErrImagePublicize):
-		writeError(w, r, "The project member cannot make an image public.", http.StatusForbidden)
 	case err != nil:
 		writeError(w, r, "Unable to update image.", http.StatusInternalServerError)
 	default:

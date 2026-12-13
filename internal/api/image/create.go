@@ -19,7 +19,7 @@ var (
 	errImageMinimum = errors.New("image capacity minimums must be nonnegative integers")
 )
 
-func (h handler) createImage(w http.ResponseWriter, r *http.Request, projectID string) {
+func (h handler) createImage(w http.ResponseWriter, r *http.Request, caller app.Caller) {
 	if contentType := r.Header.Get("Content-Type"); contentType != "" {
 		mediaType, _, err := mime.ParseMediaType(contentType)
 		if err != nil || mediaType != "application/json" {
@@ -43,10 +43,9 @@ func (h handler) createImage(w http.ResponseWriter, r *http.Request, projectID s
 		return
 	}
 
-	image, err := h.service.Create(projectID, options)
+	image, err := h.service.CreateImage(caller, options)
 	switch {
-	case errors.Is(err, app.ErrImagePublicize):
-		writeError(w, r, "You are not authorized to complete publicize_image action.", http.StatusForbidden)
+	case writePolicyError(w, r, err):
 	case err != nil:
 		writeError(w, r, "Unable to create the image.", http.StatusInternalServerError)
 	default:

@@ -27,6 +27,25 @@ type CreateOptions struct {
 
 // Create stores a queued image record before image bytes are available.
 func (s *Service) Create(projectID string, options CreateOptions) (domain.Image, error) {
+	if options.Visibility == domain.VisibilityPublic {
+		return domain.Image{}, ErrImagePublicize
+	}
+	return s.create(projectID, options)
+}
+
+func (s *Service) CreateImage(caller Caller, options CreateOptions) (domain.Image, error) {
+	access := authorize(caller)
+	target := access.createTarget(options.Visibility)
+	if err := access.enforce("add_image", target); err != nil {
+		return domain.Image{}, err
+	}
+	if err := access.enforceVisibility(options.Visibility, target); err != nil {
+		return domain.Image{}, err
+	}
+	return s.create(access.projectID, options)
+}
+
+func (s *Service) create(projectID string, options CreateOptions) (domain.Image, error) {
 	visibility := options.Visibility
 	if visibility == "" {
 		visibility = domain.VisibilityShared

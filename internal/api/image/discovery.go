@@ -1,6 +1,11 @@
 package image
 
-import "net/http"
+import (
+	"errors"
+	"net/http"
+
+	app "github.com/JSYoo5B/sandstack/internal/app/image"
+)
 
 const (
 	storesInfoPath       = Path + "/info/stores"
@@ -33,15 +38,24 @@ func (h handler) versions(w http.ResponseWriter, r *http.Request) {
 	}{Versions: versions})
 }
 
-func showStoresInfo(w http.ResponseWriter, r *http.Request, _ string) {
+func showStoresInfo(w http.ResponseWriter, r *http.Request, _ app.Caller) {
 	writeError(w, r, "Multi backend is not supported at this site.", http.StatusNotFound)
 }
 
-func showImportDetailInfo(w http.ResponseWriter, r *http.Request, _ string) {
-	writeError(w, r, "You are not authorized to complete import_info_detail action.", http.StatusForbidden)
+func (h handler) showImportDetailInfo(w http.ResponseWriter, r *http.Request, caller app.Caller) {
+	err := h.service.CheckImportInfoDetail(caller)
+	var forbidden *app.ForbiddenError
+	if errors.As(err, &forbidden) {
+		writeError(w, r, forbidden.Error(), http.StatusForbidden)
+		return
+	}
+	writeJSON(w, http.StatusOK, struct {
+		ImportMethods importMethodsBody `json:"import-methods"`
+		Plugins       []any             `json:"plugins"`
+	}{ImportMethods: importMethods(), Plugins: []any{}})
 }
 
-func showUsageInfo(w http.ResponseWriter, _ *http.Request, _ string) {
+func showUsageInfo(w http.ResponseWriter, _ *http.Request, _ app.Caller) {
 	writeJSON(w, http.StatusOK, struct {
 		Usage map[string]any `json:"usage"`
 	}{Usage: map[string]any{}})

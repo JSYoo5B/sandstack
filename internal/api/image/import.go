@@ -23,22 +23,26 @@ type importMethodsBody struct {
 	Value       []string `json:"value"`
 }
 
-func (h handler) showImportInfo(w http.ResponseWriter, _ *http.Request, _ string) {
+func (h handler) showImportInfo(w http.ResponseWriter, _ *http.Request, _ app.Caller) {
 	writeJSON(w, http.StatusOK, struct {
 		ImportMethods importMethodsBody `json:"import-methods"`
-	}{ImportMethods: importMethodsBody{
+	}{ImportMethods: importMethods()})
+}
+
+func importMethods() importMethodsBody {
+	return importMethodsBody{
 		Description: "Import methods available.",
 		Type:        "array",
 		Value:       app.ImportMethods(),
-	}})
+	}
 }
 
-func (h handler) stageImage(w http.ResponseWriter, r *http.Request, projectID string) {
+func (h handler) stageImage(w http.ResponseWriter, r *http.Request, caller app.Caller) {
 	if !acceptsImageData(w, r) {
 		return
 	}
 	imageID := pathParam(r, "imageID")
-	if err := h.service.CheckStage(projectID, imageID); err != nil {
+	if err := h.service.CheckStage(caller, imageID); err != nil {
 		writeImportError(w, r, imageID, err)
 		return
 	}
@@ -56,7 +60,7 @@ func (h handler) stageImage(w http.ResponseWriter, r *http.Request, projectID st
 		writeError(w, r, "Unable to read the staged image data.", http.StatusBadRequest)
 		return
 	}
-	if err := h.service.Stage(projectID, imageID, string(data)); err != nil {
+	if err := h.service.Stage(caller, imageID, string(data)); err != nil {
 		writeImportError(w, r, imageID, err)
 		return
 	}
@@ -67,7 +71,7 @@ func writeStageTooLarge(w http.ResponseWriter, r *http.Request) {
 	writeError(w, r, "The incoming image is too large: The provided image is too large.", http.StatusRequestEntityTooLarge)
 }
 
-func (h handler) importImage(w http.ResponseWriter, r *http.Request, projectID string) {
+func (h handler) importImage(w http.ResponseWriter, r *http.Request, caller app.Caller) {
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxImportBody))
 	var sizeError *http.MaxBytesError
 	if errors.As(err, &sizeError) {
@@ -84,7 +88,7 @@ func (h handler) importImage(w http.ResponseWriter, r *http.Request, projectID s
 		return
 	}
 	imageID := pathParam(r, "imageID")
-	if err := h.service.CheckImport(projectID, imageID); err != nil {
+	if err := h.service.CheckImport(caller, imageID); err != nil {
 		writeImportError(w, r, imageID, err)
 		return
 	}
@@ -92,17 +96,12 @@ func (h handler) importImage(w http.ResponseWriter, r *http.Request, projectID s
 		writeError(w, r, "All_stores_must_succeed can only be set with enabled_backends "+request.uri, http.StatusBadRequest)
 		return
 	}
-	userID, err := h.userForToken(r.Header.Get("X-Auth-Token"))
-	if err != nil {
-		writeUnauthorized(w, r)
-		return
-	}
-	caller := app.ImportCaller{
-		UserID:    userID,
+	task := app.ImportCaller{
+		UserID:    caller.UserID,
 		RequestID: w.Header().Get("X-Openstack-Request-Id"),
 		Request:   request.body,
 	}
-	if err := h.service.Import(projectID, imageID, caller); err != nil {
+	if err := h.service.Import(caller, imageID, task); err != nil {
 		writeImportError(w, r, imageID, err)
 		return
 	}
@@ -183,10 +182,9 @@ func pythonString(value any) string {
 func writeImportError(w http.ResponseWriter, r *http.Request, imageID string, err error) {
 	var transition *app.StatusTransitionError
 	switch {
+	case writePolicyError(w, r, err):
 	case errors.Is(err, app.ErrImageNotFound):
 		writeError(w, r, "No image found with ID "+imageID, http.StatusNotFound)
-	case errors.Is(err, app.ErrImageForbidden):
-		writeError(w, r, "You are not authorized to complete modify_image action.", http.StatusForbidden)
 	case errors.As(err, &transition):
 		writeError(w, r, transition.Error(), http.StatusConflict)
 	case errors.Is(err, app.ErrImportActive):

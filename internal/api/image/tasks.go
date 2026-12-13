@@ -29,18 +29,18 @@ func registerGoneTasks(router chi.Router, h handler) {
 }
 
 func rejectBody(
-	next func(http.ResponseWriter, *http.Request, string),
-) func(http.ResponseWriter, *http.Request, string) {
-	return func(w http.ResponseWriter, r *http.Request, projectID string) {
+	next func(http.ResponseWriter, *http.Request, app.Caller),
+) func(http.ResponseWriter, *http.Request, app.Caller) {
+	return func(w http.ResponseWriter, r *http.Request, caller app.Caller) {
 		if r.ContentLength != 0 {
 			writeError(w, r, "A body is not expected with this request.", http.StatusBadRequest)
 			return
 		}
-		next(w, r, projectID)
+		next(w, r, caller)
 	}
 }
 
-func writeTasksGone(w http.ResponseWriter, r *http.Request, _ string) {
+func writeTasksGone(w http.ResponseWriter, r *http.Request, _ app.Caller) {
 	writeError(w, r, tasksGoneMessage, http.StatusGone)
 }
 
@@ -68,10 +68,10 @@ type imageTaskInput struct {
 	Backend   []*string      `json:"backend"`
 }
 
-func (h handler) listImageTasks(w http.ResponseWriter, r *http.Request, projectID string) {
-	tasks, err := h.service.ImageTasks(projectID, pathParam(r, "imageID"))
+func (h handler) listImageTasks(w http.ResponseWriter, r *http.Request, caller app.Caller) {
+	tasks, err := h.service.ImageTasks(caller, pathParam(r, "imageID"))
 	switch {
-	case errors.Is(err, app.ErrImageNotFound):
+	case errors.Is(err, app.ErrImageNotFound), errors.Is(err, app.ErrImageConcealed):
 		writeError(w, r, "The resource could not be found.", http.StatusNotFound)
 		return
 	case err != nil:

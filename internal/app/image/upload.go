@@ -31,21 +31,47 @@ func (e *InvalidImageDataError) Unwrap() error {
 }
 
 // CheckUpload checks upload eligibility before reading the payload.
-func (s *Service) CheckUpload(projectID, imageID string) error {
+func (s *Service) CheckUpload(caller Caller, imageID string) error {
+	access := authorize(caller)
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	_, err := s.checkUpload(projectID, imageID)
-	return err
+
+	image, err := s.authorizedImage(access, "upload_image", imageID)
+	if err != nil {
+		return err
+	}
+	return checkUploadState(image)
 }
 
 // Upload activates a queued image and publishes its bytes, checksum, and hash together.
 func (s *Service) Upload(projectID, imageID, data string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	image, err := s.checkUpload(projectID, imageID)
+
+	image, err := s.ownedImage(projectID, imageID)
 	if err != nil {
 		return err
 	}
+	return s.upload(image, data)
+}
+
+func (s *Service) UploadImage(caller Caller, imageID, data string) error {
+	access := authorize(caller)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	image, err := s.authorizedImage(access, "upload_image", imageID)
+	if err != nil {
+		return err
+	}
+	return s.upload(image, data)
+}
+
+func (s *Service) upload(image domain.Image, data string) error {
+	if err := checkUploadState(image); err != nil {
+		return err
+	}
+	imageID := image.ID
 	if _, err := domain.InspectData(image.ContainerFormat, image.DiskFormat, data); err != nil {
 		setHashes(&image, data)
 		image.UpdatedAt = s.now().UTC()
@@ -60,20 +86,15 @@ func (s *Service) Upload(projectID, imageID, data string) error {
 	return nil
 }
 
-// checkUpload validates the current image with the lock held.
-func (s *Service) checkUpload(projectID, imageID string) (domain.Image, error) {
-	image, err := s.ownedImage(projectID, imageID)
-	if err != nil {
-		return domain.Image{}, err
-	}
+func checkUploadState(image domain.Image) error {
 	if !image.Queued || image.Deactivated {
-		return domain.Image{}, fmt.Errorf("%w: %w", ErrImageUploadState,
+		return fmt.Errorf("%w: %w", ErrImageUploadState,
 			&StatusTransitionError{From: image.Status(), To: "saving"})
 	}
 	if image.ContainerFormat == "" || image.DiskFormat == "" {
-		return domain.Image{}, ErrImageUploadFormats
+		return ErrImageUploadFormats
 	}
-	return image, nil
+	return nil
 }
 
 func setPayload(image *domain.Image, data string) {
