@@ -15,7 +15,7 @@ func volumeVersionsBody(baseURL string) string {
 	return `{"versions":[{
 		"id":"v3.0",
 		"status":"CURRENT",
-		"version":"3.44",
+		"version":"3.47",
 		"min_version":"3.0",
 		"updated":"2023-08-31T00:00:00Z",
 		"links":[
@@ -87,12 +87,12 @@ func TestVolumeVersionDocumentsNegotiateAndAuthenticate(t *testing.T) {
 		{
 			name: "service root at latest", path: "/volume/",
 			headers: map[string]string{"OpenStack-API-Version": "volume latest"},
-			status:  http.StatusMultipleChoices, response: "volume 3.44",
+			status:  http.StatusMultipleChoices, response: "volume 3.47",
 		},
 		{
 			name: "service root above maximum", path: "/volume/",
-			headers: map[string]string{"OpenStack-API-Version": "volume 3.45"},
-			status:  http.StatusNotAcceptable, response: "volume 3.45",
+			headers: map[string]string{"OpenStack-API-Version": "volume 3.48"},
+			status:  http.StatusNotAcceptable, response: "volume 3.48",
 		},
 		{
 			name: "version root at a middle version", path: volumePath + "/",
@@ -101,8 +101,8 @@ func TestVolumeVersionDocumentsNegotiateAndAuthenticate(t *testing.T) {
 		},
 		{
 			name: "version root above maximum", path: volumePath + "/",
-			headers: map[string]string{"X-Auth-Token": provider.Token(), "OpenStack-API-Version": "volume 3.45"},
-			status:  http.StatusNotAcceptable, response: "volume 3.45",
+			headers: map[string]string{"X-Auth-Token": provider.Token(), "OpenStack-API-Version": "volume 3.48"},
+			status:  http.StatusNotAcceptable, response: "volume 3.48",
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -112,8 +112,8 @@ func TestVolumeVersionDocumentsNegotiateAndAuthenticate(t *testing.T) {
 			requireJSON(t, headers)
 			assert.Equal(t, test.response, headers.Get("OpenStack-API-Version"))
 			if test.status == http.StatusNotAcceptable {
-				assert.JSONEq(t, `{"computeFault":{"code":406,"message":"Version 3.45 is not supported by the API. `+
-					`Minimum is 3.0 and maximum is 3.44."}}`, string(body))
+				assert.JSONEq(t, `{"computeFault":{"code":406,"message":"Version 3.48 is not supported by the API. `+
+					`Minimum is 3.0 and maximum is 3.47."}}`, string(body))
 			}
 		})
 	}
@@ -135,16 +135,16 @@ func TestGophercloudDiscoversVolumeMicroversionRange(t *testing.T) {
 	supported, err := utils.GetSupportedMicroversions(t.Context(), &discovery)
 
 	require.NoError(t, err)
-	assert.Equal(t, utils.SupportedMicroversions{MinMajor: 3, MinMinor: 0, MaxMajor: 3, MaxMinor: 44}, supported)
+	assert.Equal(t, utils.SupportedMicroversions{MinMajor: 3, MinMinor: 0, MaxMajor: 3, MaxMinor: 47}, supported)
 
-	versioned, err := utils.RequireMicroversion(t.Context(), discovery, "3.44")
+	versioned, err := utils.RequireMicroversion(t.Context(), discovery, "3.47")
 
 	require.NoError(t, err)
-	assert.Equal(t, "3.44", versioned.Microversion)
+	assert.Equal(t, "3.47", versioned.Microversion)
 
-	_, err = utils.RequireMicroversion(t.Context(), discovery, "3.45")
+	_, err = utils.RequireMicroversion(t.Context(), discovery, "3.48")
 
-	assert.ErrorContains(t, err, "microversion 3.45 not supported")
+	assert.ErrorContains(t, err, "microversion 3.48 not supported")
 }
 
 func TestGophercloudListsBlockStorageVersions(t *testing.T) {
@@ -157,6 +157,6 @@ func TestGophercloudListsBlockStorageVersions(t *testing.T) {
 	require.Len(t, versions, 1)
 	assert.Equal(t, utils.SupportedVersion{
 		Major: 3, Minor: 0, Status: utils.StatusCurrent,
-		SupportedMicroversions: utils.SupportedMicroversions{MinMajor: 3, MinMinor: 0, MaxMajor: 3, MaxMinor: 44},
+		SupportedMicroversions: utils.SupportedMicroversions{MinMajor: 3, MinMinor: 0, MaxMajor: 3, MaxMinor: 47},
 	}, versions[0])
 }

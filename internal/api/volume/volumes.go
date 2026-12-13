@@ -163,6 +163,11 @@ func (h handler) listVolumes(detail bool) projectHandler {
 			writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to list volumes.")
 			return
 		}
+		count, err := h.countVolumes(projectID, options, allProjects)
+		if err != nil {
+			writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to list volumes.")
+			return
+		}
 		path := Path + "/" + projectID + "/volumes"
 		if detail {
 			path += "/detail"
@@ -175,10 +180,13 @@ func (h handler) listVolumes(detail bool) projectHandler {
 				volumes[i] = h.describeVolumeSummary(r, volume)
 			}
 		}
+		next := countedNextMarker(options, page.NextMarker, count, page.Volumes,
+			func(item domain.Volume) string { return item.ID })
 		writeJSON(w, http.StatusOK, struct {
 			Volumes []any        `json:"volumes"`
 			Links   []volumeLink `json:"volumes_links,omitempty"`
-		}{Volumes: volumes, Links: h.detailListLinks(r, query, path, page.NextMarker)})
+			Count   *int         `json:"count,omitempty"`
+		}{Volumes: volumes, Links: h.detailListLinks(r, query, path, next), Count: count})
 	}
 }
 

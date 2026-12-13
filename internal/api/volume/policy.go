@@ -219,6 +219,9 @@ func (h handler) volumeCreateAuthorizer(
 		if params.sourceVolumeID != "" {
 			actions = append(actions, volumeGetPolicy)
 		}
+		if params.backupID != "" {
+			actions = append(actions, backupGetPolicy)
+		}
 		if fromImage {
 			return h.authorizeAll(r, projectID, append(actions, volumeCreateFromImagePolicy)...)
 		}

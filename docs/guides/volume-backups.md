@@ -143,7 +143,10 @@ smaller than the backup returns `400`. See the [Cinder backup restore
 request].
 
 The backup moves to `restoring` and the target volume moves to
-`restoring-backup`. Drive the outcome with the admin token.
+`restoring-backup`. From microversion 3.47, a volume created with
+`backup_id` is also a restore target while it is `creating`; see
+[Volumes from backups](volume-microversion-changes.md#volumes-from-backups).
+Drive the outcome with the admin token.
 
 ```sh
 curl --fail -X PUT -H "X-SandStack-Admin-Token: ${SANDSTACK_ADMIN_TOKEN}" "$backup_url/complete-restore"

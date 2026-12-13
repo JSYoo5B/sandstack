@@ -75,13 +75,9 @@ func unquoteQuery(text string) string {
 	return decoded.String()
 }
 
-func generalFilters(params []queryParam, version Version) []queryParam {
-	controls := listControlKeys
-	if version.AtLeast(3, 45) {
-		controls = append(slices.Clone(controls), "with_count")
-	}
+func generalFilters(params []queryParam) []queryParam {
 	filters := slices.Clone(params)
-	for _, key := range controls {
+	for _, key := range listControlKeys {
 		filters = withoutFirstParam(filters, key)
 	}
 	return filters

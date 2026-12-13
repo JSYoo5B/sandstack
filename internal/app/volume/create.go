@@ -139,10 +139,14 @@ type CreateRequest struct {
 	Description    string
 	Size           int
 	Metadata       map[string]string
+	BackupID       string
 	GroupID        *string
 	Admin          bool
+	ImageSnapshots bool
 	Authorize      func(fromImage bool) error
 }
+
+var ErrVolumeSizeRequired = errors.New("volume size is required")
 
 // CreateVolume resolves the requested type before selecting the volume source.
 // An omitted type inherits the source volume or snapshot type, or defaults to standard.
@@ -154,6 +158,13 @@ func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) 
 	creator := owner{projectID: projectID, userID: userID}
 	if request.GroupID != nil {
 		return domain.Volume{}, s.checkGroupedVolumeSources(projectID, request)
+	}
+	if request.ImageSnapshots && request.ImageID != "" {
+		resolved, err := s.resolveImageSnapshot(projectID, request)
+		if err != nil {
+			return domain.Volume{}, err
+		}
+		request = resolved
 	}
 	if request.Authorize != nil {
 		if err := s.checkNamedSources(projectID, request); err != nil {
@@ -168,7 +179,13 @@ func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) 
 	}
 	switch {
 	case request.ImageID != "":
+		if request.Size == 0 {
+			return domain.Volume{}, ErrVolumeSizeRequired
+		}
 		return s.createFromImage(creator, typeID, request.ImageID,
+			request.Name, request.Description, request.Size, request.Metadata)
+	case request.BackupID != "":
+		return s.createFromBackup(creator, typeID, request.BackupID,
 			request.Name, request.Description, request.Size, request.Metadata)
 	case request.SnapshotID != "":
 		return s.createFromSnapshot(creator, typeID, request.SnapshotID,
@@ -189,26 +206,47 @@ func (s *Service) checkNamedSources(projectID string, request CreateRequest) err
 	s.mu.RLock()
 	_, snapshotFound := s.ownedSnapshot(projectID, request.SnapshotID)
 	_, volumeFound := s.ownedVolume(projectID, request.SourceVolumeID)
+	_, backupFound := s.ownedBackup(projectID, request.BackupID)
 	s.mu.RUnlock()
 	switch {
 	case request.SnapshotID != "" && !snapshotFound:
 		return ErrSnapshotNotFound
 	case request.SourceVolumeID != "" && !volumeFound:
 		return ErrVolumeSourceNotFound
-	case request.ImageID == "":
-		return nil
-	case s.images == nil:
-		return ErrVolumeSourceImageUnavailable
 	}
-	if image, err := s.images.Get(projectID, request.ImageID); err != nil || image.ID != request.ImageID {
-		return ErrVolumeSourceImageUnavailable
+	if request.ImageID != "" {
+		if s.images == nil {
+			return ErrVolumeSourceImageUnavailable
+		}
+		if image, err := s.images.Get(projectID, request.ImageID); err != nil || image.ID != request.ImageID {
+			return ErrVolumeSourceImageUnavailable
+		}
+	}
+	if request.BackupID != "" && !backupFound {
+		return ErrBackupNotFound
 	}
 	return nil
 }
 
+func (s *Service) resolveImageSnapshot(projectID string, request CreateRequest) (CreateRequest, error) {
+	if err := s.checkNamedSources(projectID, CreateRequest{
+		SnapshotID: request.SnapshotID, SourceVolumeID: request.SourceVolumeID,
+	}); err != nil {
+		return CreateRequest{}, err
+	}
+	snapshotID, found, err := s.imageBootSnapshot(projectID, request.ImageID)
+	if err != nil {
+		return CreateRequest{}, err
+	}
+	if found {
+		request.SnapshotID, request.ImageID = snapshotID, ""
+	}
+	return request, nil
+}
+
 func (s *Service) checkExclusiveSources(projectID string, request CreateRequest) error {
 	named := 0
-	for _, id := range []string{request.SnapshotID, request.SourceVolumeID, request.ImageID} {
+	for _, id := range []string{request.SnapshotID, request.SourceVolumeID, request.ImageID, request.BackupID} {
 		if id != "" {
 			named++
 		}

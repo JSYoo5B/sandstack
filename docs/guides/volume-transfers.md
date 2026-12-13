@@ -69,7 +69,7 @@ through the project that owns its volume, so the accepting project also
 receives `404` before it accepts. See the [Cinder transfer reads] and the
 [Cinder transfer lookup].
 
-Through 3.44 the lists never include `transfers_links`. Cinder passes
+Through 3.47 the lists never include `transfers_links`. Cinder passes
 every query parameter except `all_tenants` to the database as an exact
 filter, with `name` matching the transfer name. `id`, `volume_id`, and
 `name` select matching transfers. A key that is not a transfer column,

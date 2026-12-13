@@ -148,6 +148,13 @@ func (h handler) listBackups(detail bool) projectHandler {
 			writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to list backups.")
 			return
 		}
+		count, err := h.countBackups(projectID, options, allProjects)
+		if err != nil {
+			writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to list backups.")
+			return
+		}
+		next := countedNextMarker(options, page.NextMarker, count, page.Backups,
+			func(item domain.Backup) string { return item.ID })
 		path := Path + "/" + projectID + "/backups"
 		backups := make([]any, len(page.Backups))
 		for i, backup := range page.Backups {
@@ -163,7 +170,8 @@ func (h handler) listBackups(detail bool) projectHandler {
 		writeJSON(w, http.StatusOK, struct {
 			Backups []any        `json:"backups"`
 			Links   []volumeLink `json:"backups_links,omitempty"`
-		}{Backups: backups, Links: h.detailListLinks(r, query, path, page.NextMarker)})
+			Count   *int         `json:"count,omitempty"`
+		}{Backups: backups, Links: h.detailListLinks(r, query, path, next), Count: count})
 	}
 }
 

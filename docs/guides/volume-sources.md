@@ -17,7 +17,10 @@ in GiB. Gophercloud sends `imageRef`. A raw request can also use
 up to GiB, and its minimum disk size. A missing or inactive image, an
 undersized volume, or a request that also names a snapshot returns
 `400`. See the [Cinder image source validation] and [Gophercloud volume
-create options].
+create options]. From microversion 3.46, an image that Compute's
+`createImage` made from a volume-backed server creates the volume from
+its boot snapshot instead; see [Volumes from Compute snapshot
+images](volume-microversion-changes.md#volumes-from-compute-snapshot-images).
 
 The `202` response shows the volume in `creating` state with
 `bootable: "false"`. SandStack captures the image description on

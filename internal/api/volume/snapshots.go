@@ -159,14 +159,23 @@ func (h handler) listSnapshots(detailed bool) projectHandler {
 			writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to list snapshots.")
 			return
 		}
+		count, err := h.countSnapshots(projectID, options, allProjects)
+		if err != nil {
+			writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to list snapshots.")
+			return
+		}
+		next := countedNextMarker(options, page.NextMarker, count, page.Snapshots,
+			func(item domain.Snapshot) string { return item.ID })
 		path := Path + "/" + projectID + "/snapshots"
 		if !detailed {
 			response := struct {
 				Snapshots []snapshotBody `json:"snapshots"`
 				Links     []volumeLink   `json:"snapshots_links,omitempty"`
+				Count     *int           `json:"count,omitempty"`
 			}{
 				Snapshots: make([]snapshotBody, len(page.Snapshots)),
-				Links:     h.detailListLinks(r, query, path, page.NextMarker),
+				Links:     h.detailListLinks(r, query, path, next),
+				Count:     count,
 			}
 			for i, snapshot := range page.Snapshots {
 				response.Snapshots[i] = describeSnapshot(snapshot)
@@ -177,9 +186,11 @@ func (h handler) listSnapshots(detailed bool) projectHandler {
 		response := struct {
 			Snapshots []snapshotDetailBody `json:"snapshots"`
 			Links     []volumeLink         `json:"snapshots_links,omitempty"`
+			Count     *int                 `json:"count,omitempty"`
 		}{
 			Snapshots: make([]snapshotDetailBody, len(page.Snapshots)),
-			Links:     h.detailListLinks(r, query, path+"/detail", page.NextMarker),
+			Links:     h.detailListLinks(r, query, path+"/detail", next),
+			Count:     count,
 		}
 		for i, snapshot := range page.Snapshots {
 			response.Snapshots[i] = describeSnapshotDetail(snapshot, volumeVersion(r))

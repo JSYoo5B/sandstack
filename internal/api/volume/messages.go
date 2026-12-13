@@ -74,7 +74,7 @@ func checkMessageListQuery(params []queryParam, version Version) *messageFault {
 	if fault != nil {
 		return fault
 	}
-	filters := generalFilters(params, version)
+	filters := generalFilters(params)
 	if version.AtLeast(3, 31) {
 		var err error
 		if filters, err = rejectInvalidFilters(filters, "message"); err != nil {

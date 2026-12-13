@@ -369,7 +369,7 @@ func (s *Service) FinishBackupRestore(backupID string, failed bool) error {
 		return ErrBackupRestoreNotPending
 	}
 	volume, found := s.volumes[backup.RestoreVolumeID]
-	if found && volume.State == domain.StateRestoringBackup {
+	if found && (volume.State == domain.StateRestoringBackup || volume.State == domain.StateCreating) {
 		if failed {
 			s.updateState(volume, domain.StateErrorRestoring)
 		} else {

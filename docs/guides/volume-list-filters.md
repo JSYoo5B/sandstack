@@ -36,6 +36,8 @@ configured list returns `400` with
 query order. `all_tenants` is ignored. A key with non-ASCII characters
 returns `400` with `Filter keys can only contain ASCII characters.`.
 Before 3.45, `with_count` is an ordinary filter key and is rejected.
+From 3.45, the volume, snapshot, and backup lists read it as described in
+[List counts](volume-microversion-changes.md#list-counts).
 
 | Resource | Configured filters |
 |---|---|

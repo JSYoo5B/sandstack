@@ -179,6 +179,7 @@ func TestCinderAttachmentsWire(t *testing.T) {
 			"?foo=1&all_tenants=1":      {"3.30", http.StatusOK, ""},
 			"?status=reserved&marker=x": {"3.44", http.StatusOK, ""},
 			"?all_tenants=1":            {"3.31", http.StatusOK, ""},
+			"?with_count=true":          {"3.47", http.StatusBadRequest, "Invalid filters with_count are found in query options."},
 		} {
 			code, _, body := sendAt(expected.version, http.MethodGet, collection+query, "")
 

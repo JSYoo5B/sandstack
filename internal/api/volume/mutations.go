@@ -43,13 +43,16 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 		return
 	}
 	schema := volumeCreateSchema
-	if volumeVersion(r).AtLeast(3, 13) {
+	switch version := volumeVersion(r); {
+	case version.AtLeast(3, 47):
+		schema = volumeCreateV347Schema
+	case version.AtLeast(3, 13):
 		schema = volumeCreateV313Schema
 	}
 	if !checkRequestSchema(w, data, schema) {
 		return
 	}
-	params, err := parseCreateVolume(data)
+	params, err := parseCreateVolume(data, volumeVersion(r))
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
@@ -63,15 +66,19 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 		ImageID:        params.imageID,
 		SnapshotID:     params.snapshotID,
 		SourceVolumeID: params.sourceVolumeID,
+		BackupID:       params.backupID,
 		Name:           params.name,
 		Description:    params.description,
 		Size:           params.size,
 		Metadata:       params.metadata,
 		GroupID:        params.groupID,
 		Admin:          h.isAdmin(r),
+		ImageSnapshots: volumeVersion(r).AtLeast(3, 46),
 		Authorize:      h.volumeCreateAuthorizer(r, projectID, params),
 	})
 	var refusal app.PolicyError
+	var imageSnapshot app.ImageSnapshotNotFoundError
+	var backupSize app.VolumeSmallerThanBackupError
 	switch {
 	case errors.As(err, &refusal):
 		writePolicyRefusal(w, refusal.Action)
@@ -83,6 +90,14 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 		writeSnapshotNotFound(w, params.snapshotID)
 	case errors.Is(err, app.ErrVolumeSourceNotFound):
 		writeVolumeNotFound(w, params.sourceVolumeID)
+	case errors.Is(err, app.ErrBackupNotFound):
+		writeBackupNotFound(w, params.backupID)
+	case errors.As(err, &imageSnapshot):
+		writeFault(w, http.StatusNotFound, "itemNotFound", imageSnapshot.Error())
+	case errors.Is(err, app.ErrVolumeSizeRequired):
+		writeFault(w, http.StatusBadRequest, "badRequest", errVolumeRequestNotComplied.Error())
+	case errors.Is(err, app.ErrVolumeSourceBackupState), errors.As(err, &backupSize):
+		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case errors.Is(err, app.ErrMultipleVolumeSources):
 		writeFault(w, http.StatusBadRequest, "badRequest",
 			"Invalid input received: May specify only one of backup, imageRef, snapshot, source volume")

@@ -105,7 +105,7 @@ func checkGroupListQuery(params []queryParam, version Version, spec groupListSpe
 	if fault != nil {
 		return fault
 	}
-	filters := generalFilters(params, version)
+	filters := generalFilters(params)
 	for _, key := range spec.dropped {
 		filters = withoutFirstParam(filters, key)
 	}

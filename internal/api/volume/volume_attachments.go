@@ -275,7 +275,7 @@ func parseAttachmentListQuery(params []queryParam, version Version) (app.Attachm
 		}
 		options.Offset = value
 	}
-	filters := generalFilters(params, version)
+	filters := generalFilters(params)
 	if version.AtLeast(3, 31) {
 		var err error
 		if filters, err = rejectInvalidFilters(filters, attachmentKey); err != nil {

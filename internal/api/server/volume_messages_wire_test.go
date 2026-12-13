@@ -34,7 +34,7 @@ func TestVolumeMessagesByMicroversionWire(t *testing.T) {
 			missing: `{"itemNotFound":{"code":404,"message":"Message missing-id could not be found."}}`,
 		},
 		{
-			header: "volume latest", response: "volume 3.44", list: emptyMessageList, listCode: http.StatusOK,
+			header: "volume latest", response: "volume 3.47", list: emptyMessageList, listCode: http.StatusOK,
 			missing: `{"itemNotFound":{"code":404,"message":"Message missing-id could not be found."}}`,
 		},
 	} {
@@ -146,6 +146,8 @@ func TestVolumeMessageListQueryWire(t *testing.T) {
 		{"3.31 non-ASCII key", "3.31", "%C3%A9=x", http.StatusBadRequest,
 			badRequest("Filter keys can only contain ASCII characters.")},
 		{"3.44 with_count", "3.44", "with_count=true", http.StatusBadRequest,
+			badRequest("Invalid filters with_count are found in query options.")},
+		{"3.47 with_count", "3.47", "with_count=true", http.StatusBadRequest,
 			badRequest("Invalid filters with_count are found in query options.")},
 	} {
 		t.Run(test.name, func(t *testing.T) {

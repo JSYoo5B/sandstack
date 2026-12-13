@@ -31,13 +31,14 @@ type createVolumeParams struct {
 	snapshotID     string
 	imageID        string
 	sourceVolumeID string
+	backupID       string
 	volumeType     string
 	size           int
 	metadata       map[string]string
 	groupID        *string
 }
 
-func parseCreateVolume(data []byte) (createVolumeParams, error) {
+func parseCreateVolume(data []byte, version Version) (createVolumeParams, error) {
 	if !utf8.Valid(data) {
 		return createVolumeParams{}, errInvalidVolumeObject
 	}
@@ -53,7 +54,7 @@ func parseCreateVolume(data []byte) (createVolumeParams, error) {
 	var params createVolumeParams
 	var requestedZone *string
 	var requestedSize *int
-	var imageRef, imageID, sourceVolumeID, groupID, consistencyGroupID, displayName, displayDescription *string
+	var imageRef, imageID, sourceVolumeID, backupID, groupID, consistencyGroupID, displayName, displayDescription *string
 	var multiattach json.RawMessage
 	for field, value := range fields {
 		var target any
@@ -75,6 +76,11 @@ func parseCreateVolume(data []byte) (createVolumeParams, error) {
 			target = &imageID
 		case "source_volid":
 			target = &sourceVolumeID
+		case "backup_id":
+			if !version.AtLeast(3, 47) {
+				continue
+			}
+			target = &backupID
 		case "name":
 			target = &params.name
 		case "description":
@@ -131,10 +137,15 @@ func parseCreateVolume(data []byte) (createVolumeParams, error) {
 	if sourceVolumeID != nil {
 		params.sourceVolumeID = *sourceVolumeID
 	}
-	inheritsSize := params.snapshotID != "" || params.sourceVolumeID != ""
-	if requestedSize != nil {
+	if backupID != nil {
+		params.backupID = *backupID
+	}
+	inheritsSize := params.snapshotID != "" || params.sourceVolumeID != "" || params.backupID != ""
+	switch {
+	case requestedSize != nil:
 		params.size = *requestedSize
-	} else if !inheritsSize {
+	case inheritsSize, params.imageID != "" && version.AtLeast(3, 46):
+	default:
 		return createVolumeParams{}, errVolumeRequestNotComplied
 	}
 	if requestedZone != nil && *requestedZone != app.StandardAvailabilityZone {

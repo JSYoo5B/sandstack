@@ -228,7 +228,10 @@ key that SandStack does not model, such as `host`, matches nothing. Below
 API 3.31, filters introduced by later microversions are still dropped.
 From 3.31, a non-ASCII key returns `400` `Filter keys can only contain
 ASCII characters.` A member's `all_tenants` is ignored, as described in
-[microversioned list filters](volume-list-filters.md).
+[microversioned list filters](volume-list-filters.md). From API 3.45,
+`with_count` counts every project with `all_tenants` and otherwise
+counts the token's project without the `project_id` filter; see [List
+counts](volume-microversion-changes.md#list-counts).
 
 Volume details carry `os-vol-tenant-attr:tenant_id` for every token. From
 API 3.18, backup show and detail add `os-backup-project-attr:project_id`

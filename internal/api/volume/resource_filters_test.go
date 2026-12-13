@@ -46,7 +46,7 @@ func TestOrderedQueryKeepsOrderDuplicatesAndBlankValues(t *testing.T) {
 func TestGeneralFiltersRemoveOneOccurrenceOfListControls(t *testing.T) {
 	params := orderedQuery("marker=m&name=a&limit=1&limit=2&offset=0&sort=name:asc&with_count=true")
 
-	filters := generalFilters(params, Version{Major: 3, Minor: 44})
+	filters := generalFilters(params)
 
 	assert.Equal(t, []queryParam{
 		{key: "name", value: "a"},
@@ -59,17 +59,47 @@ func TestGeneralFiltersRemoveOneOccurrenceOfListControls(t *testing.T) {
 func TestGeneralFiltersRemoveSortKeyAndDirection(t *testing.T) {
 	params := orderedQuery("sort_key=name&status=available&sort_dir=asc")
 
-	filters := generalFilters(params, Version{Major: 3, Minor: 31})
+	filters := generalFilters(params)
 
 	assert.Equal(t, []queryParam{{key: "status", value: "available"}}, filters)
 }
 
-func TestGeneralFiltersTreatWithCountAsControlFromVersion345(t *testing.T) {
+func TestDetailListQueryTreatsWithCountAsControlFromVersion345(t *testing.T) {
+	for _, test := range []struct {
+		name      string
+		version   Version
+		query     string
+		withCount bool
+		err       string
+	}{
+		{"filter before 3.45", Version{Major: 3, Minor: 44}, "with_count=true&name=a", false,
+			"Invalid filters with_count are found in query options."},
+		{"control from 3.45", Version{Major: 3, Minor: 45}, "with_count=true&name=a", true, ""},
+		{"false value", Version{Major: 3, Minor: 45}, "with_count=No", false, ""},
+		{"last value", Version{Major: 3, Minor: 45}, "with_count=x&with_count=on", false,
+			"Invalid filters with_count are found in query options."},
+		{"invalid value", Version{Major: 3, Minor: 45}, "with_count=x", false,
+			"Value 'x' for 'with_count' is not a boolean."},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			options, err := parseDetailListQuery(test.query, "snapshot", test.version, false)
+
+			if test.err != "" {
+				assert.EqualError(t, err, test.err)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, test.withCount, options.withCount)
+		})
+	}
+}
+
+func TestGeneralFiltersKeepWithCountForOtherLists(t *testing.T) {
 	params := orderedQuery("with_count=true&name=a")
 
-	filters := generalFilters(params, Version{Major: 3, Minor: 45})
+	filters := generalFilters(params)
 
-	assert.Equal(t, []queryParam{{key: "name", value: "a"}}, filters)
+	assert.Equal(t, params, filters)
 }
 
 func TestRejectInvalidFiltersAcceptsConfiguredFilters(t *testing.T) {
@@ -108,7 +138,7 @@ func TestRejectInvalidFiltersListsInvalidKeysInRequestOrder(t *testing.T) {
 			"Invalid filters foo are found in query options."},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			filters := generalFilters(orderedQuery(test.query), Version{Major: 3, Minor: 44})
+			filters := generalFilters(orderedQuery(test.query))
 
 			_, err := rejectInvalidFilters(filters, test.resource)
 

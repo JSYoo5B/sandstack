@@ -31,8 +31,9 @@ var (
 )
 
 var (
-	volumeCreateSchema     = volumeCreateBodySchema(false)
-	volumeCreateV313Schema = volumeCreateBodySchema(true)
+	volumeCreateSchema     = volumeCreateBodySchema(false, false)
+	volumeCreateV313Schema = volumeCreateBodySchema(true, false)
+	volumeCreateV347Schema = volumeCreateBodySchema(true, true)
 
 	volumeUpdateSchema = envelopeSchema("volume", closedObject([]schemaProperty{
 		property("name", strippedNameSchema),
@@ -115,7 +116,7 @@ func uploadImageBodySchema(withParams bool) jsonSchema {
 	return actionSchema("os-volume_upload_image", closedObject(fields, required("image_name")))
 }
 
-func volumeCreateBodySchema(withGroup bool) jsonSchema {
+func volumeCreateBodySchema(withGroup, withBackup bool) jsonSchema {
 	fields := []schemaProperty{
 		property("name", strippedNameSchema),
 		property("description", strippedDescription),
@@ -134,6 +135,9 @@ func volumeCreateBodySchema(withGroup bool) jsonSchema {
 	}
 	if withGroup {
 		fields = append(fields, property("group_id", zeroMinNameSchema))
+	}
+	if withBackup {
+		fields = append(fields, property("backup_id", optionalUUIDSchema))
 	}
 	return schemaOf(
 		typeIs("object"),

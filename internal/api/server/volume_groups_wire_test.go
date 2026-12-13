@@ -95,6 +95,8 @@ func TestVolumeGroupListQueryWire(t *testing.T) {
 			badRequest("Invalid filters status,foo are found in query options.")},
 		{"with_count is a filter", "3.44", "with_count=true", http.StatusBadRequest,
 			badRequest("Invalid filters with_count are found in query options.")},
+		{"with_count stays a filter", "3.47", "with_count=true", http.StatusBadRequest,
+			badRequest("Invalid filters with_count are found in query options.")},
 		{"like filter stays unconfigured", "3.34", "name~=g", http.StatusBadRequest,
 			badRequest("Invalid filters name~ are found in query options.")},
 		{"marker after filters", "3.31", "name=g&marker=m1", http.StatusNotFound, missingMarker},

@@ -112,6 +112,108 @@ Gophercloud v2.15.0 `volumes.DeleteOpts` has only `Cascade`. Pass your
 own `volumes.DeleteOptsBuilder` whose `ToVolumeDeleteQuery` returns
 `?force=true` or `?force=false`. See the [Gophercloud volume delete].
 
+## List counts
+
+At microversion 3.45 or later, `GET /volumes`, `/volumes/detail`,
+`/snapshots`, `/snapshots/detail`, `/backups`, and `/backups/detail`
+accept `with_count`. A true value adds `count` to the list body: the
+number of resources that match the list's project scope and filters,
+whatever the `marker`, `limit`, and `offset`. A false value omits
+`count`. The value is one of Cinder's boolean words in any letter case.
+Any other value, including an empty one, returns `400` with `Value
+'<value>' for 'with_count' is not a boolean.`, after the `limit` and
+`offset` checks and before the filter checks. When `with_count` is
+repeated, its last value is parsed and its first occurrence is removed,
+so the others are checked as filters. See the [Cinder volume list count],
+[Cinder snapshot list count], [Cinder backup list count], and [Cinder
+boolean parameter].
+
+With `count` present, the `next` link uses the count in place of the
+page length. It appears when the page is not empty and `limit`, or 1000
+without one, is at most `count`. A short last page therefore carries a
+`next` link, and the page it points to is empty and has none. See the
+[Cinder count links].
+
+An administrator's `all_tenants` counts every project. Without it, the
+count covers the token's project and ignores a `project_id` filter,
+because Cinder's count replaces that filter with the token's project.
+Below 3.45, `with_count` is a filter, as described in [microversioned
+list filters](volume-list-filters.md#filters-from-api-331). Group, group
+snapshot, message, and attachment lists treat it as a filter at every
+microversion.
+
+Gophercloud v2.15.0 sends `with_count` from
+`backups.ListDetailOpts.WithCount`. For volumes and snapshots, pass your
+own `ListOptsBuilder` that adds `with_count=true`. Read `count` with the
+page's `ExtractInto`. The pager stops at the empty page after a short
+last page. See the [Gophercloud backup list options].
+
+## Volumes from Compute snapshot images
+
+At microversion 3.46 or later, `POST /volumes` with `imageRef` or
+`image_id` reads the image's `block_device_mapping` property, which
+Compute's `createImage` writes for a volume-backed server. When that JSON
+list holds an entry whose `source_type` is `snapshot` and whose
+`boot_index` is 0, the first such entry's `snapshot_id` replaces the
+image as the source. The volume then follows the [snapshot source
+rules](volume-sources.md#create-a-volume-from-a-snapshot): `size`
+defaults to the snapshot size, the create and detail responses carry
+`snapshot_id`, and the policy check is `volume:create` instead of
+`volume:create_from_image`. The image's status is not checked. A
+`snapshot_id` in the same request is looked up first and then replaced,
+while a `source_volid` still returns the exclusive-sources `400`. See the
+[Cinder Compute snapshot image] and [Cinder image source selection].
+
+If the entry's snapshot is not in the project, the response is `404`
+`itemNotFound` with `Nova specific image is found, but boot volume
+snapshot id:<snapshot_id> not found.`. An entry without `snapshot_id`
+gives the same response with `None` as the ID. A `block_device_mapping`
+that is not valid JSON returns `400` `Invalid image identifier or unable
+to access requested image.`, because Cinder decodes the property while
+it looks up the image. Other images remain ordinary image sources. From
+3.46, an `imageRef` without `size` looks up the image before the
+missing size returns `400`. See the [Cinder image property decoding] and
+[Cinder image reference lookup].
+
+Below 3.46, the image is an ordinary image source. Cinder reads the
+mapping below 3.46 too, and returns the `404` above for a missing
+snapshot; SandStack does not read it there. With Gophercloud v2.15.0,
+set `ServiceClient.Microversion` to `3.46` and pass the image ID in
+`volumes.CreateOpts.ImageID`. See the [Gophercloud volume create
+options].
+
+## Volumes from backups
+
+At microversion 3.47 or later, the `volume` object of `POST /volumes`
+accepts `backup_id`, a UUID or `null`. A value that is not a UUID returns
+`400` with the schema message. A backup that is missing or belongs to
+another project returns `404` `Backup <backup_id> could not be found.`
+after the snapshot, source volume, and image lookups. Naming another
+source returns the exclusive-sources `400`. The policy checks are
+`backup:get` and `volume:create`. See the [Cinder volume create schema
+3.47] and [Cinder backup source lookup].
+
+The backup must be `available`. Otherwise the response is `400` `Invalid
+backup: Originating backup status must be one of 'available' values`.
+`size` defaults to the backup size. A smaller size returns `400`
+`Invalid input received: Volume size <size>GB cannot be smaller than the
+backup size <backup_size>GB. It must be >= backup size.`. The volume
+type is the requested type or the default type. See the [Cinder backup
+source checks].
+
+The response is `202` with the volume in `creating`, and the backup
+moves to `restoring`. The backup's [restore
+controls](volume-backups.md#restore-a-backup) drive the outcome.
+`complete-restore` makes the volume `available` and applies the restore
+metadata rules, including `src_backup_id`. `fail-restore` moves the
+volume to `error_restoring`. Both return the backup to `available`. See
+the [Cinder create from backup] and [Cinder backup restore].
+
+Below 3.47, `backup_id` is ignored as an unknown field, although Cinder
+reads it at every microversion. With Gophercloud v2.15.0, set
+`ServiceClient.Microversion` to `3.47` and use
+`volumes.CreateOpts.BackupID`.
+
 ## Verification
 
 Gophercloud tests set `ServiceClient.Microversion`. They read a metadata
@@ -142,6 +244,19 @@ verified as the latest upstream commit when added, WebOb 1.8.11, and
 oslo.utils 10.3.0. They run against SandStack without a reference
 OpenStack deployment.
 
+List count checks compare volume, snapshot, and backup lists below and
+at 3.45: the count and its absence, filtered totals, `next` links with
+and without the count, boolean parsing, repeated keys, check order, and
+`with_count` as a filter on group, message, and attachment lists.
+Gophercloud reads volume and backup counts across pages. Creation checks
+cover Compute snapshot images and backups below and at their
+microversions: schema and lookup faults, exclusive sources, size
+defaults and limits, backup state, both restore outcomes, and volumes
+created through Gophercloud from a backup and from a Compute
+`createImage` image. These checks follow Cinder
+`a04d1ae208d2fb1273064cce13d83e2756fc598f` and run against SandStack
+without a reference OpenStack deployment.
+
 [Cinder volume v3 view]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/views/volumes.py#L180-L187
 [Cinder volume show]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volumes.py#L97-L107
 [Cinder volume create response]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volumes.py#L475
@@ -158,3 +273,18 @@ OpenStack deployment.
 [Cinder force delete policy]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/policies/volumes.py#L159-L169
 [Cinder forced deletion]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L417-L519
 [Gophercloud volume delete]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/volumes/requests.go#L169-L201
+[Cinder volume list count]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/volumes.py#L154-L213
+[Cinder snapshot list count]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/snapshots.py#L122-L173
+[Cinder backup list count]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/backups.py#L101-L141
+[Cinder count links]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/common.py#L297-L332
+[Gophercloud backup list options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/backups/requests.go#L156-L175
+[Cinder Compute snapshot image]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/volumes.py#L325-L348
+[Cinder image source selection]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/volumes.py#L432-L455
+[Cinder image property decoding]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/image/glance.py#L709-L741
+[Cinder image reference lookup]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/volumes.py#L282-L323
+[Gophercloud volume create options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/volumes/requests.go#L108-L135
+[Cinder volume create schema 3.47]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/schemas/volumes.py#L79-L81
+[Cinder backup source lookup]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/volumes.py#L443-L446
+[Cinder backup source checks]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/flows/api/create_volume.py#L155-L223
+[Cinder create from backup]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/flows/manager/create_volume.py#L1163-L1210
+[Cinder backup restore]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/backup/manager.py#L645-L768

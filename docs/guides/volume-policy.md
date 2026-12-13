@@ -59,8 +59,11 @@ and status codes.
   rule and then the action rule. A reader updating a volume receives the
   `volume:update` refusal.
 - Volume create looks up the volume type, source snapshot, source volume,
-  group, and image before `volume:create`, or `volume:create_from_image`
-  when an image is named. Source state and size checks follow the rule.
+  group, image, and backup before `volume:create`, or
+  `volume:create_from_image` when an image is named. From 3.46, a Compute
+  snapshot image names its boot snapshot instead, and `volume:create`
+  applies. A `backup_id` from 3.47 adds `backup:get`. Source state and
+  size checks follow the rule.
 - Revert checks `volume:revert_to_snapshot` after the latest-snapshot and
   size checks and before the state checks.
 - Metadata item deletion checks the read rules, returns `404` for an
@@ -77,7 +80,7 @@ each route guide.
 | Route | Rules |
 | --- | --- |
 | `GET /volumes`, `/volumes/detail`, `/volumes/summary` | `volume:get_all` |
-| `POST /volumes` | `volume:create` or `volume:create_from_image` |
+| `POST /volumes` | `volume:create` or `volume:create_from_image`; `backup:get` with `backup_id` |
 | `GET /volumes/{id}` | `volume:get` |
 | `PUT /volumes/{id}` | `volume:get`, `volume:update` |
 | `DELETE /volumes/{id}` | `volume:get`, `volume:delete`; with `force`, `volume:get`, `volume:force_delete`, `volume:delete` |

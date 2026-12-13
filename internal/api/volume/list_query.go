@@ -25,6 +25,7 @@ type detailListOptions struct {
 	allTenants     *string
 	projectID      *string
 	matchNothing   bool
+	withCount      bool
 }
 
 func parseDetailListQuery(rawQuery, resource string, version Version, admin bool) (detailListOptions, error) {
@@ -33,12 +34,19 @@ func parseDetailListQuery(rawQuery, resource string, version Version, admin bool
 	if err := options.applyListControls(params, resource, version); err != nil {
 		return detailListOptions{}, err
 	}
+	if err := options.applyWithCount(params, version); err != nil {
+		return detailListOptions{}, err
+	}
+	general := generalFilters(params)
+	if version.AtLeast(3, 45) {
+		general = withoutFirstParam(general, "with_count")
+	}
 	var filters []queryParam
 	var err error
 	if admin {
-		filters, err = options.selectAdminFilters(generalFilters(params, version), resource, version)
+		filters, err = options.selectAdminFilters(general, resource, version)
 	} else {
-		filters, err = selectListFilters(generalFilters(params, version), resource, version)
+		filters, err = selectListFilters(general, resource, version)
 	}
 	if err != nil {
 		return detailListOptions{}, err
@@ -100,6 +108,24 @@ func (options *detailListOptions) applyListControls(params []queryParam, resourc
 		default:
 			return errors.New("the " + resource + " list query contains an unsupported parameter")
 		}
+	}
+	return nil
+}
+
+func (options *detailListOptions) applyWithCount(params []queryParam, version Version) error {
+	if !version.AtLeast(3, 45) {
+		return nil
+	}
+	for _, param := range slices.Backward(params) {
+		if param.key != "with_count" {
+			continue
+		}
+		parsed, valid := parseBoolString(strings.ToLower(param.value))
+		if !valid {
+			return errors.New("Value '" + param.value + "' for 'with_count' is not a boolean.")
+		}
+		options.withCount = parsed
+		return nil
 	}
 	return nil
 }
