@@ -11,6 +11,8 @@ import (
 
 	"github.com/gophercloud/gophercloud/v2"
 	"github.com/gophercloud/gophercloud/v2/openstack/identity/v3/projects"
+	"github.com/gophercloud/gophercloud/v2/openstack/identity/v3/tokens"
+	"github.com/gophercloud/gophercloud/v2/openstack/identity/v3/users"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -51,6 +53,43 @@ func TestAdminSessionsAreLabeledAndNormalized(t *testing.T) {
 	project := transcript.Exchanges[0].ResponseBody.(map[string]any)["project"].(map[string]any)
 	assert.Equal(t, "{admin-project}", project["id"])
 	assert.Equal(t, "admin", project["name"])
+}
+
+func TestReaderHoldsOnlyTheReaderRoleInARunProject(t *testing.T) {
+	opened := openTarget(t, TargetConfig{Side: SideSubject})
+	var userID, projectID string
+	var adminIdentity *gophercloud.ServiceClient
+
+	t.Run("reader", func(t *testing.T) {
+		env := newEnv(t, "reader", opened)
+		env.recorder.Start()
+		reader := env.Reader()
+		identity := reader.Identity()
+		inspected := tokens.Get(env.Ctx(), identity, identity.Token())
+		env.recorder.Stop()
+		transcript := env.transcript()
+		userID, projectID = reader.UserID(), reader.ProjectID()
+		adminIdentity = env.Admin().Identity()
+
+		roles, rolesErr := inspected.ExtractRoles()
+		require.NoError(t, rolesErr)
+		project, projectErr := inspected.ExtractProject()
+		require.NoError(t, projectErr)
+		assert.Same(t, reader, env.Reader())
+		assert.Equal(t, []string{"reader"}, tokenRoleNames(roles))
+		assert.Equal(t, env.Name("reader"), project.Name)
+		require.Len(t, transcript.Exchanges, 1)
+		assert.Equal(t, "reader", transcript.Exchanges[0].Identity)
+		token := transcript.Exchanges[0].ResponseBody.(map[string]any)["token"].(map[string]any)
+		assert.Equal(t, "{reader-project}", token["project"].(map[string]any)["id"])
+		assert.Equal(t, "{reader-user}", token["user"].(map[string]any)["id"])
+	})
+
+	_, userErr := users.Get(t.Context(), adminIdentity, userID).Extract()
+	_, projectErr := projects.Get(t.Context(), adminIdentity, projectID).Extract()
+
+	assert.True(t, gophercloud.ResponseCodeIs(userErr, http.StatusNotFound), "%v", userErr)
+	assert.True(t, gophercloud.ResponseCodeIs(projectErr, http.StatusNotFound), "%v", projectErr)
 }
 
 func TestAdminSkipsWithoutAdministrator(t *testing.T) {

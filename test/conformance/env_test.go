@@ -3,6 +3,7 @@ package conformance
 import (
 	"context"
 	"encoding/hex"
+	"fmt"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -13,7 +14,10 @@ import (
 	"github.com/gophercloud/gophercloud/v2"
 	"github.com/gophercloud/gophercloud/v2/openstack"
 	"github.com/gophercloud/gophercloud/v2/openstack/identity/v3/domains"
+	"github.com/gophercloud/gophercloud/v2/openstack/identity/v3/projects"
+	"github.com/gophercloud/gophercloud/v2/openstack/identity/v3/roles"
 	"github.com/gophercloud/gophercloud/v2/openstack/identity/v3/tokens"
+	"github.com/gophercloud/gophercloud/v2/openstack/identity/v3/users"
 	"github.com/stretchr/testify/require"
 )
 
@@ -31,6 +35,7 @@ type Env struct {
 	run         string
 	primary     *Session
 	alt         *Session
+	reader      *Session
 	admin       *Session
 	adminSystem *Session
 	volumeType  bool
@@ -77,6 +82,7 @@ type identity struct {
 var (
 	primaryIdentity     = identity{label: "primary", alias: "primary"}
 	altIdentity         = identity{label: "alt", alias: "alt"}
+	readerIdentity      = identity{label: "reader", alias: "reader"}
 	adminIdentity       = identity{label: "admin", alias: "admin", administrator: true}
 	adminSystemIdentity = identity{label: "admin-system", alias: "admin", administrator: true}
 )
@@ -217,6 +223,87 @@ func (e *Env) AdminDomain(suffix string) *domains.Domain {
 	})
 	e.Alias(domain.ID, suffix+"-domain")
 	return domain
+}
+
+func (e *Env) Reader() *Session {
+	e.t.Helper()
+	if e.reader != nil {
+		return e.reader
+	}
+	identity := e.Admin().Identity()
+	name := e.Name("reader")
+	password := hex.EncodeToString(randomBytes(16))
+	var credentials Credentials
+	e.Quietly(func() {
+		credentials = e.provisionReader(identity, name, password)
+	})
+	e.reader = e.session(credentials, readerIdentity)
+	return e.reader
+}
+
+func (e *Env) provisionReader(identity *gophercloud.ServiceClient, name, password string) Credentials {
+	e.t.Helper()
+	ctx := e.Ctx()
+	readerRole, err := findRole(ctx, identity, "reader")
+	require.NoError(e.t, err, "find the reader role")
+	project := e.createProject(identity, name)
+	user, err := users.Create(ctx, identity, users.CreateOpts{
+		Name: name, DomainID: "default", Password: password, DefaultProjectID: project.ID,
+	}).Extract()
+	require.NoError(e.t, err, "create the reader user")
+	e.Cleanup("reader user "+user.ID, func(ctx context.Context) error {
+		return users.Delete(ctx, identity, user.ID).ExtractErr()
+	})
+	require.NoError(e.t, roles.Assign(ctx, identity, readerRole, roles.AssignOpts{
+		UserID: user.ID, ProjectID: project.ID,
+	}).ExtractErr(), "grant the reader role")
+
+	credentials := e.target.primary
+	credentials.Auth = gophercloud.AuthOptions{
+		IdentityEndpoint: e.target.primary.Auth.IdentityEndpoint,
+		UserID:           user.ID,
+		Password:         password,
+		Scope:            &gophercloud.AuthScope{ProjectID: project.ID},
+	}
+	return credentials
+}
+
+func (e *Env) AdminProject(suffix string) *projects.Project {
+	e.t.Helper()
+	identity := e.Admin().Identity()
+	var project *projects.Project
+	e.Quietly(func() {
+		project = e.createProject(identity, e.Name(suffix))
+	})
+	e.Alias(project.ID, suffix+"-project")
+	return project
+}
+
+func (e *Env) createProject(identity *gophercloud.ServiceClient, name string) *projects.Project {
+	e.t.Helper()
+	project, err := projects.Create(e.Ctx(), identity, projects.CreateOpts{Name: name, DomainID: "default"}).Extract()
+	require.NoError(e.t, err, "create the %s project", name)
+	e.Cleanup("project "+project.ID, func(ctx context.Context) error {
+		return projects.Delete(ctx, identity, project.ID).ExtractErr()
+	})
+	return project
+}
+
+func findRole(ctx context.Context, client *gophercloud.ServiceClient, name string) (string, error) {
+	pages, err := roles.List(client, roles.ListOpts{Name: name}).AllPages(ctx)
+	if err != nil {
+		return "", err
+	}
+	listed, err := roles.ExtractRoles(pages)
+	if err != nil {
+		return "", err
+	}
+	for _, role := range listed {
+		if role.Name == name {
+			return role.ID, nil
+		}
+	}
+	return "", fmt.Errorf("role %s not found", name)
 }
 
 func createDomain(ctx context.Context, client *gophercloud.ServiceClient, name string) (*domains.Domain, error) {

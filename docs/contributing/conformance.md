@@ -88,10 +88,31 @@ another cloud skips the scenario on both sides with a message that names the
 missing variable. For DevStack, describe the `admin` user in the `admin`
 project as `ADMIN_CLOUD`.
 
+Scenarios that check role-based policy call `env.Reader()`. Through
+`env.Admin()`, it creates a project and a user named with the run ID in the
+`default` domain, with a generated password, grants the user only the
+`reader` role on that project, and authenticates it with project scope. The
+user and project are deleted after the scenario. It works the same on
+SandStack and on another cloud, and skips the scenario when the target has
+no project-scoped administrator.
+
 Administrator scenarios isolate their resources. `env.AdminDomain(suffix)`
 creates a domain named with the run ID through `env.AdminSystem()`, and
 disables and deletes it after the scenario, as Keystone requires. It needs
-`POST /v3/domains` on both targets.
+`POST /v3/domains` on both targets. `env.AdminProject(suffix)` creates a
+project named with the run ID in the `default` domain through
+`env.Admin()` and deletes it after the scenario.
+
+The Compute, Block Storage, Networking, and Image administrator scenarios
+are safe to run against a shared cloud. They act only on resources they
+create and name with the run ID: flavors, key pairs, volume types, volumes,
+networks, floating IPs, images, and servers. Quota changes target only a
+project from `env.AdminProject`, never an existing project. Lists that an
+administrator sees across projects are filtered by the scenario's own names
+or IDs. A floating IP created with `floating_ip_address` takes the highest
+address of the external IPv4 subnet's allocation pools that no port or
+floating IP uses when the scenario starts, and the transcripts record it as
+`{floating-address}`. Each resource is removed after the scenario.
 
 SandStack holds asynchronous operations until a control completes them, as
 described in the [volume guide](../guides/volume.md#create-and-provision-a-volume).
@@ -123,7 +144,7 @@ GET network /v2.0/ports/{uuid#3} (subject #7, reference #7)
 | `message` | A `message`, `faultstring`, or `detail` text differs |
 
 Transcripts record the identity that sent each request (`primary`, `alt`,
-`admin`, or `admin-system`), the method, the path, the query, the
+`reader`, `admin`, or `admin-system`), the method, the path, the query, the
 `Content-Type` and microversion request headers, the JSON request body, the status, and
 the `Content-Type`, `Location`, microversion, `Vary`, request ID, and
 `X-Subject-Token` response headers. Other bodies are reduced to their
@@ -134,9 +155,10 @@ deployment:
 
 - UUIDs and hexadecimal IDs of 32 or more digits become `{uuid#N}` or
   `{hex32#N}`, numbered by first appearance within the transcript. The
-  primary and second identities' user and project IDs become
-  `{primary-user}`, `{primary-project}`, `{alt-user}`, and `{alt-project}`.
-  Their user and project names become `{primary-name}` and `{alt-name}`.
+  primary, second, and reader identities' user and project IDs become
+  `{primary-user}`, `{primary-project}`, `{alt-user}`, `{alt-project}`,
+  `{reader-user}`, and `{reader-project}`. Their user and project names
+  become `{primary-name}`, `{alt-name}`, and `{reader-name}`.
   Administrator user and project IDs become `{admin-user}` and
   `{admin-project}`. Administrator names stay literal, because the bootstrap
   `admin` user, project, and role share one name.
@@ -262,8 +284,11 @@ Write one function per scenario in the matching
 `scenarios` table in `conformance_test.go`. Each function receives an `Env`:
 
 - `env.Primary()` and `env.Alt()` return identities with service clients.
+- `env.Reader()` returns an identity that holds only `reader` in a project
+  that the scenario owns.
 - `env.Admin()` and `env.AdminSystem()` return administrator identities, and
-  `env.AdminDomain` creates a domain that the scenario owns.
+  `env.AdminDomain` and `env.AdminProject` create a domain or project that
+  the scenario owns.
 - `env.Name` builds a resource name with the run ID.
 - `env.Cleanup` registers deletion right after a create. Cleanup runs after
   recording stops, ignores `404`, and runs when the scenario fails.
