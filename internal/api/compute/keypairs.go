@@ -2,14 +2,20 @@ package compute
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
+	"net/url"
+	"strings"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
 
-const keyPairTimeFormat = "2006-01-02T15:04:05.000000"
+const (
+	keyPairTimeFormat         = "2006-01-02T15:04:05.000000"
+	keyPairPagingMicroversion = 35
+)
 
 type keyPairSummary struct {
 	Fingerprint string `json:"fingerprint"`
@@ -101,22 +107,82 @@ func keyPairUser(r *http.Request, scope requestScope) string {
 	return scope.userID
 }
 
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/keypairs.py#L177-L224
 func (h handler) listKeyPairs(w http.ResponseWriter, r *http.Request, scope requestScope) {
 	type item struct {
 		KeyPair any `json:"keypair"`
+	}
+	paged := scope.version.atLeast(keyPairPagingMicroversion)
+	var page keyPairPage
+	if paged {
+		var fault string
+		if page, fault = parseKeyPairPage(r.URL.Query()); fault != "" {
+			writeFault(w, http.StatusBadRequest, "badRequest", fault)
+			return
+		}
 	}
 	userID := keyPairUser(r, scope)
 	if !h.authorize(w, scope, "os_compute_api:os-keypairs:index", policy.Target{"user_id": userID}) {
 		return
 	}
 	pairs := h.keyPairs.List(userID)
+	if paged {
+		var err error
+		if pairs, err = h.keyPairs.ListPage(userID, page.marker, page.limit); err != nil {
+			writeFault(w, http.StatusBadRequest, "badRequest", "Marker "+*page.marker+" could not be found.")
+			return
+		}
+	}
 	response := struct {
-		KeyPairs []item `json:"keypairs"`
+		KeyPairs []item         `json:"keypairs"`
+		Links    []resourceLink `json:"keypairs_links,omitempty"`
 	}{KeyPairs: make([]item, len(pairs))}
 	for i, pair := range pairs {
 		response.KeyPairs[i] = item{KeyPair: versionedView(summarizeKeyPair(pair), keyPairTypeField(pair, scope.version))}
 	}
+	if paged && page.limit > 0 && len(pairs) == page.limit {
+		response.Links = h.keyPairListLinks(r, scope.pathProject, pairs[len(pairs)-1].Name)
+	}
 	writeJSON(w, http.StatusOK, response)
+}
+
+type keyPairPage struct {
+	marker *string
+	limit  int
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L229-L234
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L234-L241
+func parseKeyPairPage(query url.Values) (keyPairPage, string) {
+	page := keyPairPage{limit: maxServerListLimit}
+	for _, value := range query["limit"] {
+		if value == "" {
+			return keyPairPage{}, "Invalid input for query parameters limit. Value: . '' should be non-empty"
+		}
+		if strings.Trim(value, "0123456789") != "" {
+			return keyPairPage{}, fmt.Sprintf(
+				"Invalid input for query parameters limit. Value: %s. %s does not match '^[0-9]*$'",
+				value, pythonRepr(value))
+		}
+	}
+	if values := query["limit"]; len(values) > 0 {
+		page.limit, _ = parseServerListLimit(values[len(values)-1])
+	}
+	if values := query["marker"]; len(values) > 0 {
+		page.marker = &values[len(values)-1]
+	}
+	return page, ""
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L388-L396
+func (h handler) keyPairListLinks(r *http.Request, pathProject, marker string) []resourceLink {
+	query := url.Values{}
+	for key, values := range r.URL.Query() {
+		query.Set(key, values[len(values)-1])
+	}
+	query.Set("marker", marker)
+	href := h.endpointURL(r, Path+computeProjectPath(pathProject)+"/os-keypairs") + "?" + query.Encode()
+	return []resourceLink{{Rel: "next", Href: href}}
 }
 
 func (h handler) showKeyPair(w http.ResponseWriter, r *http.Request, scope requestScope) {

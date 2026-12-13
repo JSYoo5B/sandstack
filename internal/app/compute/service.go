@@ -24,7 +24,7 @@ type Service struct {
 	seed        domain.Server
 	seedActions []domain.Action
 	servers     map[string]*serverRecord
-	deleted     map[string]bool
+	deleted     map[string]*serverRecord
 	groups      []*domain.ServerGroup
 	holdBuilds  bool
 	holdImages  bool
@@ -77,7 +77,7 @@ func (s *Service) restoreSeed() {
 			console: []byte(FixtureConsoleOutput),
 		},
 	}
-	s.deleted = map[string]bool{}
+	s.deleted = map[string]*serverRecord{}
 	s.groups = nil
 	s.holdBuilds = false
 	s.holdImages = false
@@ -90,7 +90,8 @@ func (s *Service) Mapped(serverID string) bool {
 	defer s.mu.RUnlock()
 
 	_, exists := s.servers[serverID]
-	return exists || s.deleted[serverID]
+	_, deleted := s.deleted[serverID]
+	return exists || deleted
 }
 
 type ServerOwner struct {
@@ -109,6 +110,18 @@ func (s *Service) Owner(serverID string) (ServerOwner, bool) {
 	}
 	server := record.server
 	return ServerOwner{ProjectID: server.ProjectID, UserID: server.UserID, LockedBy: server.LockedBy}, true
+}
+
+// DeletedOwner returns the owner of a deleted server.
+func (s *Service) DeletedOwner(serverID string) (ServerOwner, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	record, ok := s.deleted[serverID]
+	if !ok {
+		return ServerOwner{}, false
+	}
+	return ServerOwner{ProjectID: record.server.ProjectID, UserID: record.server.UserID}, true
 }
 
 // find returns the project's server with the compute lock already held.
@@ -240,6 +253,7 @@ func compareListedServers(a, b domain.Server) int {
 
 func cloneServer(server domain.Server) domain.Server {
 	server.Metadata = maps.Clone(server.Metadata)
+	server.Tags = slices.Clone(server.Tags)
 	server.Ports = slices.Clone(server.Ports)
 	if server.BootVolume != nil {
 		bootVolume := *server.BootVolume

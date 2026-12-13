@@ -58,6 +58,7 @@ Reads use `project_reader_or_admin` and changes use
 | `/servers/{id}/metadata` and `/metadata/{key}` | `os_compute_api:server-metadata:index`, `:show`, `:create` (`POST`), `:update_all` (`PUT` collection), `:update`, `:delete` | [Nova metadata policies] |
 | `/servers/{id}/ips` and `/ips/{label}` | `os_compute_api:ips:index`, `:show` | [Nova IP policies] |
 | `/servers/{id}/os-instance-actions` | `os_compute_api:os-instance-actions:list`, `:show` | [Nova instance action policies] |
+| `/servers/{id}/tags` and `/tags/{tag}` | `os_compute_api:os-server-tags:index`, `:show`, `:update_all` (`PUT` collection), `:update`, `:delete_all` (`DELETE` collection), `:delete` | [Nova server tag policies] |
 | `/servers/{id}/os-interface` | `os_compute_api:os-attach-interfaces:list`, `:show`, `:create`, `:delete` | [Nova interface policies] |
 | `/servers/{id}/os-volume_attachments` | `os_compute_api:os-volumes-attachments:index`, `:show`, `:create`, `:delete` | [Nova volume attachment policies] |
 | `/os-keypairs` | `os_compute_api:os-keypairs:index`, `:create`, `:show`, `:delete`: `(rule:context_is_admin) or user_id:%(user_id)s` | [Nova key pair policies] |
@@ -85,6 +86,10 @@ checks the rule:
   `404`, as an unknown ID does. The rule target is the server's
   `project_id` and `user_id`. See [Nova instance lookup] and [Nova
   user context].
+- Server tag routes look up the server's project mapping instead, so
+  their rule targets the owning project and another project's server
+  returns the policy `403` to a non-admin token. See [Server
+  tags](compute-microversion-changes.md#server-tags).
 - Server group `show` and `delete` load the group the same way, so a
   non-admin token gets `404` for another project's group. See [Nova
   server group query].
@@ -289,6 +294,7 @@ administrator token.
 [Nova metadata policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/server_metadata.py
 [Nova IP policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/ips.py
 [Nova instance action policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/instance_actions.py
+[Nova server tag policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/server_tags.py#L20-L93
 [Nova interface policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/attach_interfaces.py
 [Nova volume attachment policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/volumes_attachments.py
 [Nova key pair policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/keypairs.py

@@ -7,25 +7,25 @@ import (
 )
 
 type absoluteLimitsBody struct {
-	MaxTotalInstances       int `json:"maxTotalInstances"`
-	MaxTotalCores           int `json:"maxTotalCores"`
-	MaxTotalRAMSize         int `json:"maxTotalRAMSize"`
-	MaxServerMeta           int `json:"maxServerMeta"`
-	MaxImageMeta            int `json:"maxImageMeta"`
-	MaxPersonality          int `json:"maxPersonality"`
-	MaxPersonalitySize      int `json:"maxPersonalitySize"`
-	MaxTotalKeypairs        int `json:"maxTotalKeypairs"`
-	MaxServerGroups         int `json:"maxServerGroups"`
-	MaxServerGroupMembers   int `json:"maxServerGroupMembers"`
-	MaxTotalFloatingIps     int `json:"maxTotalFloatingIps"`
-	MaxSecurityGroups       int `json:"maxSecurityGroups"`
-	MaxSecurityGroupRules   int `json:"maxSecurityGroupRules"`
-	TotalRAMUsed            int `json:"totalRAMUsed"`
-	TotalCoresUsed          int `json:"totalCoresUsed"`
-	TotalInstancesUsed      int `json:"totalInstancesUsed"`
-	TotalFloatingIpsUsed    int `json:"totalFloatingIpsUsed"`
-	TotalSecurityGroupsUsed int `json:"totalSecurityGroupsUsed"`
-	TotalServerGroupsUsed   int `json:"totalServerGroupsUsed"`
+	MaxTotalInstances       int  `json:"maxTotalInstances"`
+	MaxTotalCores           int  `json:"maxTotalCores"`
+	MaxTotalRAMSize         int  `json:"maxTotalRAMSize"`
+	MaxServerMeta           int  `json:"maxServerMeta"`
+	MaxImageMeta            *int `json:"maxImageMeta,omitempty"`
+	MaxPersonality          int  `json:"maxPersonality"`
+	MaxPersonalitySize      int  `json:"maxPersonalitySize"`
+	MaxTotalKeypairs        int  `json:"maxTotalKeypairs"`
+	MaxServerGroups         int  `json:"maxServerGroups"`
+	MaxServerGroupMembers   int  `json:"maxServerGroupMembers"`
+	MaxTotalFloatingIps     *int `json:"maxTotalFloatingIps,omitempty"`
+	MaxSecurityGroups       *int `json:"maxSecurityGroups,omitempty"`
+	MaxSecurityGroupRules   *int `json:"maxSecurityGroupRules,omitempty"`
+	TotalRAMUsed            int  `json:"totalRAMUsed"`
+	TotalCoresUsed          int  `json:"totalCoresUsed"`
+	TotalInstancesUsed      int  `json:"totalInstancesUsed"`
+	TotalFloatingIpsUsed    *int `json:"totalFloatingIpsUsed,omitempty"`
+	TotalSecurityGroupsUsed *int `json:"totalSecurityGroupsUsed,omitempty"`
+	TotalServerGroupsUsed   int  `json:"totalServerGroupsUsed"`
 }
 
 type limitsBody struct {
@@ -46,28 +46,32 @@ func (h handler) showLimits(w http.ResponseWriter, r *http.Request, scope reques
 	}
 
 	limits := h.service.Limits(projectID)
+	absolute := absoluteLimitsBody{
+		MaxTotalInstances:     limits.Instances,
+		MaxTotalCores:         limits.Cores,
+		MaxTotalRAMSize:       limits.RAMMiB,
+		MaxServerMeta:         limits.MetadataItems,
+		MaxPersonality:        limits.InjectedFiles,
+		MaxPersonalitySize:    limits.InjectedFileContentBytes,
+		MaxTotalKeypairs:      limits.KeyPairs,
+		MaxServerGroups:       limits.ServerGroups,
+		MaxServerGroupMembers: limits.ServerGroupMembers,
+		TotalRAMUsed:          limits.Usage.RAMMiB,
+		TotalCoresUsed:        limits.Usage.Cores,
+		TotalInstancesUsed:    limits.Usage.Instances,
+		TotalServerGroupsUsed: limits.Usage.ServerGroups,
+	}
+	if !scope.version.atLeast(36) {
+		absolute.MaxTotalFloatingIps = &limits.FloatingIPs
+		absolute.MaxSecurityGroups = &limits.SecurityGroups
+		absolute.MaxSecurityGroupRules = &limits.SecurityGroupRules
+		absolute.TotalFloatingIpsUsed = new(int)
+		absolute.TotalSecurityGroupsUsed = new(int)
+	}
+	if !scope.version.atLeast(39) {
+		absolute.MaxImageMeta = &limits.MetadataItems
+	}
 	writeJSON(w, http.StatusOK, struct {
 		Limits limitsBody `json:"limits"`
-	}{Limits: limitsBody{
-		Rate: []any{},
-		Absolute: absoluteLimitsBody{
-			MaxTotalInstances:     limits.Instances,
-			MaxTotalCores:         limits.Cores,
-			MaxTotalRAMSize:       limits.RAMMiB,
-			MaxServerMeta:         limits.MetadataItems,
-			MaxImageMeta:          limits.MetadataItems,
-			MaxPersonality:        limits.InjectedFiles,
-			MaxPersonalitySize:    limits.InjectedFileContentBytes,
-			MaxTotalKeypairs:      limits.KeyPairs,
-			MaxServerGroups:       limits.ServerGroups,
-			MaxServerGroupMembers: limits.ServerGroupMembers,
-			MaxTotalFloatingIps:   limits.FloatingIPs,
-			MaxSecurityGroups:     limits.SecurityGroups,
-			MaxSecurityGroupRules: limits.SecurityGroupRules,
-			TotalRAMUsed:          limits.Usage.RAMMiB,
-			TotalCoresUsed:        limits.Usage.Cores,
-			TotalInstancesUsed:    limits.Usage.Instances,
-			TotalServerGroupsUsed: limits.Usage.ServerGroups,
-		},
-	}})
+	}{Limits: limitsBody{Rate: []any{}, Absolute: absolute}})
 }

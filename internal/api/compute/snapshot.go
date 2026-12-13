@@ -24,7 +24,11 @@ func (h handler) createServerImage(w http.ResponseWriter, r *http.Request, scope
 	if !allowed {
 		return
 	}
-	imageID, err := h.servers.CreateImage(scope.actionRequest(), pathParam(r, "serverID"), name, metadata)
+	createImage := h.servers.CreateImage
+	if scope.version.atLeast(39) {
+		createImage = h.servers.CreateImageUnlimited
+	}
+	imageID, err := createImage(scope.actionRequest(), pathParam(r, "serverID"), name, metadata)
 	var stateErr *appcompute.InvalidStateError
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):

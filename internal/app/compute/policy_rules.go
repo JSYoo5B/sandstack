@@ -217,6 +217,42 @@ var policyRules = []policy.RuleDefault{
 		Source:     novaPolicySource + "instance_actions.py",
 	},
 	{
+		Name:       "os_compute_api:os-server-tags:delete_all",
+		Check:      "rule:project_member_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "server_tags.py",
+	},
+	{
+		Name:       "os_compute_api:os-server-tags:index",
+		Check:      "rule:project_reader_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "server_tags.py",
+	},
+	{
+		Name:       "os_compute_api:os-server-tags:update_all",
+		Check:      "rule:project_member_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "server_tags.py",
+	},
+	{
+		Name:       "os_compute_api:os-server-tags:delete",
+		Check:      "rule:project_member_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "server_tags.py",
+	},
+	{
+		Name:       "os_compute_api:os-server-tags:update",
+		Check:      "rule:project_member_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "server_tags.py",
+	},
+	{
+		Name:       "os_compute_api:os-server-tags:show",
+		Check:      "rule:project_reader_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "server_tags.py",
+	},
+	{
 		Name:       "os_compute_api:os-security-groups:list",
 		Check:      "rule:project_reader_or_admin",
 		ScopeTypes: []string{policy.ScopeProject},

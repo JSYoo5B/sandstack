@@ -40,6 +40,12 @@ func (h handler) authorizeServer(
 	w http.ResponseWriter, r *http.Request, scope requestScope, action string,
 ) (requestScope, bool) {
 	owner, found := h.service.Owner(pathParam(r, "serverID"))
+	return h.authorizeServerOwner(w, scope, owner, found, action)
+}
+
+func (h handler) authorizeServerOwner(
+	w http.ResponseWriter, scope requestScope, owner appcompute.ServerOwner, found bool, action string,
+) (requestScope, bool) {
 	if found && scope.projectID == "" && !scope.admin {
 		writeFault(w, http.StatusForbidden, "forbidden", "Forbidden")
 		return scope, false

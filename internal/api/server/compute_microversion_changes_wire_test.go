@@ -507,3 +507,344 @@ func TestComputeShelvedOffloadedVolumeAttachWire(t *testing.T) {
 		"/servers/"+serverID+"/os-volume_attachments/"+fixtureVolumeID, "")
 	assert.Equal(t, http.StatusAccepted, status, "%s", body)
 }
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/instance_actions.py#L75-L80
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2606-L2652
+func TestComputeDeletedServerActionsWire(t *testing.T) {
+	instance := startServer(t, "")
+	member, _ := primaryComputeToken(t, instance)
+	actions := "/servers/" + fixtureServerID + "/os-instance-actions"
+	status, headers, body := computeVersionCall(t, instance, member, "2.21", http.MethodDelete,
+		"/servers/"+fixtureServerID, "")
+	require.Equal(t, http.StatusNoContent, status, "%s", body)
+	deleteRequest := headers.Get("X-Openstack-Request-Id")
+
+	for _, test := range []struct {
+		version string
+		visible bool
+	}{
+		{"2.20", false},
+		{"2.21", true},
+		{"latest", true},
+	} {
+		t.Run(test.version, func(t *testing.T) {
+			listStatus, listHeaders, listBody := computeVersionCall(t, instance, member, test.version,
+				http.MethodGet, actions, "")
+			showStatus, showHeaders, showBody := computeVersionCall(t, instance, member, test.version,
+				http.MethodGet, actions+"/"+deleteRequest, "")
+
+			if !test.visible {
+				requireNovaMessage(t, http.StatusNotFound, "itemNotFound",
+					"Instance "+fixtureServerID+" could not be found.", listStatus, listHeaders, listBody)
+				requireNovaMessage(t, http.StatusNotFound, "itemNotFound",
+					"Instance "+fixtureServerID+" could not be found.", showStatus, showHeaders, showBody)
+				return
+			}
+			require.Equal(t, http.StatusOK, listStatus, "%s", listBody)
+			var listed struct {
+				Actions []struct {
+					Action    string `json:"action"`
+					RequestID string `json:"request_id"`
+				} `json:"instanceActions"`
+			}
+			require.NoError(t, json.Unmarshal(listBody, &listed))
+			require.NotEmpty(t, listed.Actions)
+			assert.Equal(t, "delete", listed.Actions[0].Action)
+			assert.Equal(t, deleteRequest, listed.Actions[0].RequestID)
+			require.Equal(t, http.StatusOK, showStatus, "%s", showBody)
+			assert.JSONEq(t, `"delete"`, string(decodeComputeObject(t, showBody, "instanceAction")["action"]))
+		})
+	}
+
+	status, headers, body = computeVersionCall(t, instance, member, "2.21", http.MethodGet,
+		"/servers/"+fixtureServerID, "")
+	requireNovaMessage(t, http.StatusNotFound, "itemNotFound",
+		"Instance "+fixtureServerID+" could not be found.", status, headers, body)
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L250-L301
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L416-L425
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L577-L590
+func TestComputeCreateNetworkMicroversionChangesWire(t *testing.T) {
+	instance := startServer(t, "")
+	clients := newBootClients(t, instance)
+	prepareBootNetwork(t, clients.network)
+	token := clients.compute.ProviderClient.Token()
+	create := func(version, fields string) (int, http.Header, []byte) {
+		t.Helper()
+		return computeVersionCall(t, instance, token, version, http.MethodPost, "/servers",
+			`{"server":{"name":"web","imageRef":"`+fixtureImageID+`","flavorRef":"1"`+fields+`}}`)
+	}
+	tagged := `,"networks":[{"uuid":"` + fixtureNetworkID + `","tag":"nic1"}]`
+	malformed := `,"networks":[{"uuid":"not-a-uuid"}]`
+
+	for _, test := range []struct {
+		name    string
+		version string
+		fields  string
+		status  int
+		message string
+	}{
+		{"network tag before 2.32", "2.31", tagged, http.StatusBadRequest, "Invalid input for field 'networks'."},
+		{"network tag at 2.32", "2.32", tagged, http.StatusAccepted, ""},
+		{"network tag at 2.36", "2.36", tagged, http.StatusAccepted, ""},
+		{"network tag at 2.37", "2.37", tagged, http.StatusBadRequest, "Invalid input for field 'networks'."},
+		{"invalid network tag", "2.32", `,"networks":[{"uuid":"` + fixtureNetworkID + `","tag":"a/b"}]`,
+			http.StatusBadRequest, "Invalid input for field 'networks'."},
+		{"omitted networks before 2.37", "2.36", "", http.StatusAccepted, ""},
+		{"omitted networks at 2.37", "2.37", "", http.StatusBadRequest, "'networks' is a required property."},
+		{"auto before 2.37", "2.36", `,"networks":"auto"`, http.StatusBadRequest,
+			"Invalid input for field 'networks'."},
+		{"unknown allocation", "2.37", `,"networks":"all"`, http.StatusBadRequest,
+			"Invalid input for field 'networks'."},
+		{"null networks", "2.37", `,"networks":null`, http.StatusBadRequest, "Invalid input for field 'networks'."},
+		{"malformed uuid before 2.37", "2.36", malformed, http.StatusBadRequest,
+			"Bad networks format: network uuid is not in proper format (not-a-uuid)"},
+		{"malformed uuid at 2.37", "2.37", malformed, http.StatusBadRequest, "Invalid input for field 'networks'."},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			status, headers, body := create(test.version, test.fields)
+
+			if test.message != "" {
+				requireNovaMessage(t, test.status, "badRequest", test.message, status, headers, body)
+				return
+			}
+			assert.Equal(t, test.status, status, "%s", body)
+		})
+	}
+
+	for _, test := range []struct {
+		allocation string
+		addressed  bool
+	}{
+		{"auto", true},
+		{"none", false},
+	} {
+		t.Run("networks "+test.allocation, func(t *testing.T) {
+			status, _, body := create("2.37", `,"networks":"`+test.allocation+`"`)
+			require.Equal(t, http.StatusAccepted, status, "%s", body)
+			var serverID string
+			require.NoError(t, json.Unmarshal(decodeComputeObject(t, body, "server")["id"], &serverID))
+			waitForServer(t, clients.compute, serverID, "ACTIVE")
+
+			status, _, body = computeVersionCall(t, instance, token, "2.37", http.MethodGet, "/servers/"+serverID, "")
+
+			require.Equal(t, http.StatusOK, status, "%s", body)
+			addresses := string(decodeComputeObject(t, body, "server")["addresses"])
+			if test.addressed {
+				assert.Contains(t, addresses, `"addr":"10.20.0.`)
+			} else {
+				assert.JSONEq(t, `{}`, addresses)
+			}
+		})
+	}
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L250-L276
+func TestComputeCreateBlockDeviceTagWire(t *testing.T) {
+	instance := startServer(t, "")
+	clients := newBootClients(t, instance)
+	prepareBootNetwork(t, clients.network)
+	member := clients.compute.ProviderClient.Token()
+	rootID := createBootableVolume(t, instance, clients.volume)
+	body := `{"server":{"name":"web","flavorRef":"1","block_device_mapping_v2":[{"source_type":"volume",` +
+		`"destination_type":"volume","uuid":"` + rootID + `","boot_index":0,"tag":"root"}]}}`
+
+	for _, version := range []string{"2.31", "2.33"} {
+		t.Run(version, func(t *testing.T) {
+			status, headers, data := computeVersionCall(t, instance, member, version, http.MethodPost, "/servers", body)
+
+			requireNovaMessage(t, http.StatusBadRequest, "badRequest",
+				"Invalid input for field 'block_device_mapping_v2'.", status, headers, data)
+		})
+	}
+
+	status, _, data := computeVersionCall(t, instance, member, "2.32", http.MethodPost, "/servers", body)
+	assert.Equal(t, http.StatusAccepted, status, "%s", data)
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/keypairs.py#L177-L224
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/keypair.py#L37-L58
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L388-L445
+func TestComputeKeyPairPagingWire(t *testing.T) {
+	instance := startServer(t, "")
+	member, _ := primaryComputeToken(t, instance)
+	for _, name := range []string{"charlie", "alpha", "bravo"} {
+		status, _, body := computeVersionCall(t, instance, member, "2.35", http.MethodPost, "/os-keypairs",
+			`{"keypair":{"name":"`+name+`","public_key":"`+novaImportedKey+`"}}`)
+		require.Equal(t, http.StatusCreated, status, "%s", body)
+	}
+	names := func(body []byte) []string {
+		t.Helper()
+		var listed struct {
+			KeyPairs []struct {
+				KeyPair struct {
+					Name string `json:"name"`
+				} `json:"keypair"`
+			} `json:"keypairs"`
+		}
+		require.NoError(t, json.Unmarshal(body, &listed))
+		result := make([]string, len(listed.KeyPairs))
+		for i, item := range listed.KeyPairs {
+			result[i] = item.KeyPair.Name
+		}
+		return result
+	}
+	next := instance.URL + computePath + "/os-keypairs?limit=2&marker=bravo"
+
+	for _, test := range []struct {
+		name    string
+		version string
+		query   string
+		want    []string
+		links   string
+	}{
+		{"paging ignored before 2.35", "2.34", "?limit=1&marker=alpha", []string{"alpha", "bravo", "charlie"}, ""},
+		{"first page", "2.35", "?limit=2", []string{"alpha", "bravo"},
+			`[{"rel":"next","href":"` + next + `"}]`},
+		{"after marker", "2.35", "?limit=2&marker=bravo", []string{"charlie"}, ""},
+		{"last limit wins", "2.35", "?limit=1&limit=2", []string{"alpha", "bravo"},
+			`[{"rel":"next","href":"` + next + `"}]`},
+		{"zero limit", "2.35", "?limit=0", []string{}, ""},
+		{"no limit", "2.35", "", []string{"alpha", "bravo", "charlie"}, ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			status, _, body := computeVersionCall(t, instance, member, test.version, http.MethodGet,
+				"/os-keypairs"+test.query, "")
+
+			require.Equal(t, http.StatusOK, status, "%s", body)
+			assert.Equal(t, test.want, names(body))
+			links := decodeComputeLinks(t, body)
+			if test.links == "" {
+				assert.Nil(t, links)
+			} else {
+				assert.JSONEq(t, test.links, string(links))
+			}
+		})
+	}
+
+	for _, test := range []struct {
+		query   string
+		message string
+	}{
+		{"?marker=delta", "Marker delta could not be found."},
+		{"?marker=", "Marker  could not be found."},
+		{"?limit=-1", "Invalid input for query parameters limit. Value: -1. '-1' does not match '^[0-9]*$'"},
+		{"?limit=a", "Invalid input for query parameters limit. Value: a. 'a' does not match '^[0-9]*$'"},
+	} {
+		t.Run(test.query, func(t *testing.T) {
+			status, headers, body := computeVersionCall(t, instance, member, "2.35", http.MethodGet,
+				"/os-keypairs"+test.query, "")
+
+			requireNovaMessage(t, http.StatusBadRequest, "badRequest", test.message, status, headers, body)
+		})
+	}
+}
+
+func decodeComputeLinks(t *testing.T, body []byte) json.RawMessage {
+	t.Helper()
+	var decoded map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(body, &decoded))
+	return decoded["keypairs_links"]
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/limits.py#L30-L61
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/limits.py#L58-L93
+func TestComputeLimitsMicroversionChangesWire(t *testing.T) {
+	instance := startServer(t, "")
+	member, _ := primaryComputeToken(t, instance)
+	network := []string{
+		"maxTotalFloatingIps", "maxSecurityGroups", "maxSecurityGroupRules", "totalFloatingIpsUsed",
+		"totalSecurityGroupsUsed",
+	}
+
+	for _, test := range []struct {
+		version   string
+		network   bool
+		imageMeta bool
+	}{
+		{"2.35", true, true},
+		{"2.36", false, true},
+		{"2.38", false, true},
+		{"2.39", false, false},
+	} {
+		t.Run(test.version, func(t *testing.T) {
+			status, _, body := computeVersionCall(t, instance, member, test.version, http.MethodGet, "/limits", "")
+
+			require.Equal(t, http.StatusOK, status, "%s", body)
+			var decoded struct {
+				Limits struct {
+					Absolute map[string]json.RawMessage `json:"absolute"`
+				} `json:"limits"`
+			}
+			require.NoError(t, json.Unmarshal(body, &decoded))
+			absolute := decoded.Limits.Absolute
+			for _, key := range network {
+				if test.network {
+					assert.Contains(t, absolute, key)
+				} else {
+					assert.NotContains(t, absolute, key)
+				}
+			}
+			if test.imageMeta {
+				assert.JSONEq(t, `128`, string(absolute["maxImageMeta"]))
+			} else {
+				assert.NotContains(t, absolute, "maxImageMeta")
+			}
+			for _, key := range []string{"maxTotalInstances", "maxServerMeta", "totalInstancesUsed"} {
+				assert.Contains(t, absolute, key)
+			}
+		})
+	}
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L211-L225
+func TestComputeInvalidStatusFilterWire(t *testing.T) {
+	instance := startServer(t, "")
+	member, _ := primaryComputeToken(t, instance)
+
+	for _, test := range []struct {
+		version string
+		path    string
+	}{
+		{"2.37", "/servers?status=bogus"},
+		{"2.37", "/servers/detail?status=bogus"},
+	} {
+		t.Run(test.version+" "+test.path, func(t *testing.T) {
+			status, _, body := computeVersionCall(t, instance, member, test.version, http.MethodGet, test.path, "")
+
+			require.Equal(t, http.StatusOK, status, "%s", body)
+			assert.JSONEq(t, `{"servers":[]}`, string(body))
+		})
+	}
+	for _, path := range []string{"/servers?status=bogus", "/servers/detail?status=bogus"} {
+		t.Run("2.38 "+path, func(t *testing.T) {
+			status, headers, body := computeVersionCall(t, instance, member, "2.38", http.MethodGet, path, "")
+
+			requireNovaMessage(t, http.StatusBadRequest, "badRequest", "Invalid status value", status, headers, body)
+		})
+	}
+
+	status, _, body := computeVersionCall(t, instance, member, "2.38", http.MethodGet, "/servers?status=active", "")
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	assert.Contains(t, listedServerIDs(t, body), fixtureServerID)
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L1440-L1445
+func TestComputeCreateImageMetadataQuotaWire(t *testing.T) {
+	instance := startServer(t, "")
+	member, _ := primaryComputeToken(t, instance)
+	items := make([]string, 129)
+	for i := range items {
+		items[i] = `"key` + strconv.Itoa(i) + `":"value"`
+	}
+	body := `{"createImage":{"name":"snap","metadata":{` + strings.Join(items, ",") + `}}}`
+	action := "/servers/" + fixtureServerID + "/action"
+
+	status, headers, data := computeVersionCall(t, instance, member, "2.38", http.MethodPost, action, body)
+	requireNovaMessage(t, http.StatusForbidden, "forbidden", "Image metadata limit exceeded", status, headers, data)
+
+	status, headers, data = computeVersionCall(t, instance, member, "2.39", http.MethodPost, action, body)
+	assert.Equal(t, http.StatusAccepted, status, "%s", data)
+	assert.Contains(t, headers.Get("Location"), "/image/images/")
+}

@@ -70,6 +70,20 @@ func (s *Service) SetHoldImages(enabled bool) {
 func (s *Servers) CreateImage(
 	request ActionRequest, serverID, name string, metadata map[string]string,
 ) (string, error) {
+	return s.createImage(request, serverID, name, metadata, true)
+}
+
+// CreateImageUnlimited skips the image metadata quota, as Nova does from
+// microversion 2.39.
+func (s *Servers) CreateImageUnlimited(
+	request ActionRequest, serverID, name string, metadata map[string]string,
+) (string, error) {
+	return s.createImage(request, serverID, name, metadata, false)
+}
+
+func (s *Servers) createImage(
+	request ActionRequest, serverID, name string, metadata map[string]string, quota bool,
+) (string, error) {
 	projectID := request.ProjectID
 	s.compute.mu.Lock()
 	defer s.compute.mu.Unlock()
@@ -78,7 +92,7 @@ func (s *Servers) CreateImage(
 	if !ok {
 		return "", ErrServerNotFound
 	}
-	if len(metadata) > maxMetadataItems {
+	if quota && len(metadata) > maxMetadataItems {
 		return "", ErrImageMetadataQuota
 	}
 	server := &record.server

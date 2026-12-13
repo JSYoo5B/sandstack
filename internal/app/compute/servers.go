@@ -21,6 +21,7 @@ var (
 	ErrNetworkNotFound        = errors.New("network not found")
 	ErrNetworkRequiresSubnet  = errors.New("network requires a subnet")
 	ErrNetworkAmbiguous       = errors.New("more than one network is available")
+	ErrNetworkAutoAllocation  = errors.New("network auto-allocation is unavailable")
 	ErrPortNotFound           = errors.New("port not found")
 	ErrPortInUse              = errors.New("port is in use")
 	ErrPortRequiresFixedIP    = errors.New("port requires a fixed IP")
@@ -77,8 +78,19 @@ type serverVolumes interface {
 	CreateServerSnapshot(projectID, userID, volumeID, name string) (volumedomain.Snapshot, error)
 }
 
-// ServerCreate is a validated server creation request. A nil Networks
-// selects the project's only available network.
+// NetworkAllocation selects how a server without requested networks is
+// connected.
+type NetworkAllocation int
+
+const (
+	NetworkAllocationDefault NetworkAllocation = iota
+	NetworkAllocationAuto
+	NetworkAllocationNone
+)
+
+// ServerCreate is a validated server creation request. Empty Networks
+// select the project's only available network unless NetworkAllocation is
+// NetworkAllocationNone.
 type ServerCreate struct {
 	Name           string
 	Description    *string
@@ -90,6 +102,7 @@ type ServerCreate struct {
 	AutoDiskConfig bool
 	Metadata       map[string]string
 	Networks       []NetworkRequest
+	Allocation     NetworkAllocation
 	SecurityGroups []string
 	BlockDevices   []BlockDevice
 	GroupID        string
@@ -174,7 +187,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	if err != nil {
 		return CreatedServer{}, err
 	}
-	plan, err := s.planNetworks(projectID, spec.Networks)
+	plan, err := s.planNetworks(projectID, spec.Networks, spec.Allocation)
 	if err != nil {
 		return CreatedServer{}, err
 	}
@@ -356,11 +369,20 @@ func (s *Servers) resolveSecurityGroups(projectID string, requested []string) ([
 	return ids, nil
 }
 
-func (s *Servers) planNetworks(projectID string, requests []NetworkRequest) ([]plannedPort, error) {
+func (s *Servers) planNetworks(
+	projectID string, requests []NetworkRequest, allocation NetworkAllocation,
+) ([]plannedPort, error) {
+	if allocation == NetworkAllocationNone {
+		return nil, nil
+	}
 	if len(requests) == 0 {
 		available := s.networks.AvailableNetworks(projectID)
 		switch len(available) {
 		case 0:
+			if allocation == NetworkAllocationAuto {
+				return nil, createError(ErrNetworkAutoAllocation,
+					"Unable to automatically allocate a network for project %s", projectID)
+			}
 			return nil, nil
 		case 1:
 			return []plannedPort{{
@@ -483,6 +505,8 @@ func (s *Servers) releasePorts(projectID, serverID string, ports []domain.Server
 	}
 }
 
+var deleteRecordedStates = []domain.Status{domain.StatusShelvedOffloaded, domain.StatusError}
+
 // Delete removes an unlocked server in any state, detaches its volumes,
 // unbinds the ports it was given, and deletes the ports it created.
 func (s *Servers) Delete(request ActionRequest, serverID string) error {
@@ -498,7 +522,10 @@ func (s *Servers) Delete(request ActionRequest, serverID string) error {
 		return err
 	}
 	delete(s.compute.servers, serverID)
-	s.compute.deleted[serverID] = true
+	if record.server.Placed || slices.Contains(deleteRecordedStates, record.server.Status()) {
+		s.compute.recordAction(record, request, domain.ActionDelete)
+	}
+	s.compute.deleted[serverID] = &serverRecord{server: cloneServer(record.server), actions: record.actions}
 	s.compute.leaveGroups(serverID)
 	if record.server.PendingImageID != "" {
 		_ = s.images.Delete(projectID, record.server.PendingImageID)

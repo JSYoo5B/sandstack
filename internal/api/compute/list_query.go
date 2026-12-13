@@ -85,6 +85,15 @@ func parseVersionedServerListQuery(raw string, version microversion) (serverList
 				return serverListOptions{}, fault
 			}
 			options.ip6 = &value
+		case "tags", "tags-any", "not-tags", "not-tags-any":
+			if !version.atLeast(serverTagsMicroversion) {
+				return serverListOptions{}, "The server list accepts only name, status, image, flavor, ip, " +
+					"changes-since, all_tenants, project_id, tenant_id, limit, and marker."
+			}
+			if fault := checkRegexFilter(field, value); fault != "" {
+				return serverListOptions{}, fault
+			}
+			setTagFilter(&options.page.Filter, field, strings.Split(value, ","))
 		case "changes-since":
 			checkpoint, fault := parseServerChangesSince(value)
 			if fault != "" {
@@ -152,9 +161,29 @@ func parseServerListLimit(value string) (int, string) {
 	return limit, ""
 }
 
-func checkIPFilter(field, value string) string {
+func setTagFilter(filter *app.ListFilter, field string, tags []string) {
+	switch field {
+	case "tags":
+		filter.Tags = tags
+	case "tags-any":
+		filter.TagsAny = tags
+	case "not-tags":
+		filter.NotTags = tags
+	default:
+		filter.NotTagsAny = tags
+	}
+}
+
+func checkRegexFilter(field, value string) string {
 	if _, err := regexp.Compile(value); value == "" || !utf8.ValidString(value) || err != nil {
 		return fmt.Sprintf("Invalid input for query parameters %s. Value: %s. '%s' is not a 'regex'", field, value, value)
+	}
+	return ""
+}
+
+func checkIPFilter(field, value string) string {
+	if fault := checkRegexFilter(field, value); fault != "" {
+		return fault
 	}
 	if strings.Contains(value, `\`) {
 		return "The IP filter does not support backslash escaping."

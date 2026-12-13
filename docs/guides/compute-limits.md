@@ -42,6 +42,11 @@ limits belong to the removed nova-network quotas. Nova keeps them as
 resources without a configuration option, so their limit is `-1`. See
 [Nova quota defaults], [Nova quota resources], and [Nova default limit].
 
+From microversion 2.36 the floating IP and security group limits and
+their usage keys are absent, and from 2.39 `maxImageMeta` is absent and
+server snapshots no longer check it. See [Limits and image
+metadata](compute-microversion-changes.md#limits-and-image-metadata).
+
 ## Read current usage
 
 The same `absolute` object reports the project's usage:

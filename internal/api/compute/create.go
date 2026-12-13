@@ -14,6 +14,7 @@ import (
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
+	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
 
 const maxUserData = 65535
@@ -77,7 +78,8 @@ func (h handler) createServer(w http.ResponseWriter, r *http.Request, scope requ
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
 	}
-	if len(spec.Networks) > 0 && !h.authorize(w, scope, "os_compute_api:servers:create:attach_network", target) {
+	attachNetwork := len(spec.Networks) > 0 || spec.Allocation == appcompute.NetworkAllocationAuto
+	if attachNetwork && !h.authorize(w, scope, "os_compute_api:servers:create:attach_network", target) {
 		return
 	}
 	created, err := h.servers.Create(scope.actionRequest(), spec)
@@ -233,11 +235,11 @@ func parseServerCreate(data []byte, version microversion) (serverCreateRequest, 
 	if err := checkCounts(fields["min_count"], fields["max_count"]); err != nil {
 		return serverCreateRequest{}, err
 	}
-	networks, err := parseNetworkItems(fields["networks"])
+	networks, err := parseNetworks(fields, version, &spec)
 	if err != nil {
 		return serverCreateRequest{}, err
 	}
-	blockDevices, err := parseBlockDeviceItems(fields[blockDeviceField])
+	blockDevices, err := parseBlockDeviceItems(fields[blockDeviceField], version)
 	if err != nil {
 		return serverCreateRequest{}, err
 	}
@@ -386,7 +388,33 @@ type networkItem struct {
 	fixedIP *netip.Addr
 }
 
-func parseNetworkItems(raw json.RawMessage) ([]networkItem, error) {
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L250-L301
+func parseNetworks(
+	fields map[string]json.RawMessage, version microversion, spec *appcompute.ServerCreate,
+) ([]networkItem, error) {
+	raw, present := fields["networks"]
+	if !version.atLeast(37) {
+		return parseNetworkItems(raw, version)
+	}
+	if !present {
+		return nil, badCreateRequest("'networks' is a required property.")
+	}
+	var allocation string
+	if json.Unmarshal(raw, &allocation) == nil {
+		switch allocation {
+		case "auto":
+			spec.Allocation = appcompute.NetworkAllocationAuto
+		case "none":
+			spec.Allocation = appcompute.NetworkAllocationNone
+		default:
+			return nil, badCreateRequest("Invalid input for field 'networks'.")
+		}
+		return nil, nil
+	}
+	return parseNetworkItems(raw, version)
+}
+
+func parseNetworkItems(raw json.RawMessage, version microversion) ([]networkItem, error) {
 	if raw == nil {
 		return nil, nil
 	}
@@ -394,6 +422,7 @@ func parseNetworkItems(raw json.RawMessage) ([]networkItem, error) {
 	if json.Unmarshal(raw, &items) != nil || items == nil {
 		return nil, badCreateRequest("Invalid input for field 'networks'.")
 	}
+	taggable := version.atLeast(32) && !version.atLeast(37)
 	networks := make([]networkItem, 0, len(items))
 	for _, item := range items {
 		fields, err := readUniqueObject(item)
@@ -407,8 +436,9 @@ func parseNetworkItems(raw json.RawMessage) ([]networkItem, error) {
 				return nil, badCreateRequest("Invalid input for field 'networks'.")
 			}
 			switch {
-			case key == "uuid" && text != nil:
+			case key == "uuid" && text != nil && (!version.atLeast(37) || isUUIDLike(*text)):
 				network.uuid = text
+			case key == "tag" && taggable && text != nil && domaincompute.ValidTag(*text):
 			case key == "port" && (text == nil || isUUIDLike(*text)):
 				network.port = text
 			case key == "fixed_ip" && text != nil:

@@ -24,11 +24,32 @@ microversion history] and applies to the routes SandStack implements.
 | 2.17 | `trigger_crash_dump` server action | [Trigger a crash dump](#trigger-a-crash-dump) |
 | 2.19 | Server `description` | [Server description](#server-description) |
 | 2.20 | Volume attach on `SHELVED_OFFLOADED` servers | [Attach a volume to a shelved server](#attach-a-volume-to-a-shelved-server) |
+| 2.21 | Instance actions of deleted servers | [Actions of deleted servers](#actions-of-deleted-servers) |
+| 2.26 | Server tags API, `tags` in server views, tag list filters | [Server tags](#server-tags) |
+| 2.32 | Device `tag` on create networks and block devices | [Device tags and network allocation](#device-tags-and-network-allocation) |
+| 2.33 | Block device `tag` refused again | [Device tags and network allocation](#device-tags-and-network-allocation) |
+| 2.35 | Key pair `limit` and `marker` | [Key pair paging](#key-pair-paging) |
+| 2.36 | Network limits removed | [Limits and image metadata](#limits-and-image-metadata) |
+| 2.37 | `networks` required, `auto` and `none`, network `tag` refused | [Device tags and network allocation](#device-tags-and-network-allocation) |
+| 2.38 | `400` for an unknown `status` filter | [Status filter](#status-filter) |
+| 2.39 | `maxImageMeta` removed, no snapshot metadata quota | [Limits and image metadata](#limits-and-image-metadata) |
 
 Microversions 2.4, 2.6, 2.8, 2.11, 2.12, and 2.14 change fixed IPs,
 remote consoles, services, virtual interfaces, and evacuation, which
 SandStack does not serve. 2.18 makes the project ID in the URL optional;
-SandStack serves both URL forms at every microversion.
+SandStack serves both URL forms at every microversion. 2.27 adds the
+`OpenStack-API-Version` header, which SandStack accepts at every
+microversion.
+
+The remaining microversions up to 2.40 change routes SandStack does not
+serve, so they change nothing here: server migrations (2.22 to 2.24),
+live migration (2.25, 2.30, 2.34), hypervisors (2.28, 2.33), evacuation
+(2.29), console authentication tokens (2.31), and simple tenant usage
+(2.40). The proxy routes that return `404` from 2.36, such as `/images`,
+`/os-networks`, `/os-security-groups`, `/os-volumes`, and
+`/os-snapshots`, and the image metadata proxy that returns `404` from
+2.39, are not served at any microversion. Quota sets are not served
+either.
 
 ## Key pair types
 
@@ -156,6 +177,125 @@ Below 2.20 the attachment returns `409`. Detachment from a
 it below 2.20. See the [Nova attachment version check], [Nova attachment
 create], and [Nova attach on a shelved server].
 
+## Actions of deleted servers
+
+From 2.21, `GET /servers/{id}/os-instance-actions` and
+`/os-instance-actions/{request_id}` also read a deleted server of the
+caller's project, or of any project for an administrator. The policy
+target is the deleted server's project. Below 2.21 a deleted server
+returns `404` `Instance {id} could not be found.` Deleting a server
+records a `delete` action when the server has a host or is
+`SHELVED_OFFLOADED` or `ERROR`; a server still building has none. See the
+[Nova instance action lookup] and [Nova delete action].
+
+## Server tags
+
+From 2.26, these routes manage simple string tags of a server. Below
+2.26 each returns `404` `The resource could not be found.`
+
+| Route | Result |
+| --- | --- |
+| `GET /servers/{id}/tags` | `200` `{"tags":[...]}` |
+| `PUT /servers/{id}/tags` with `{"tags":[...]}` | `200` with the stored tags; replaces all tags |
+| `DELETE /servers/{id}/tags` | `204` |
+| `GET /servers/{id}/tags/{tag}` | `204`, or `404` `Server {id} has no tag '{tag}'` |
+| `PUT /servers/{id}/tags/{tag}` | `201` with a `Location` of the tag, or `204` if present |
+| `DELETE /servers/{id}/tags/{tag}` | `204`, or `404` `Instance {id} has no tag '{tag}'` |
+
+A tag is a nonempty string of at most 60 characters without `/` or `,`.
+A server keeps at most 50 distinct tags. SandStack stores them in
+ascending order and drops duplicates of a replacement. The replacement
+body accepts only `tags`, an array of at most 50 tags, and a single tag
+`PUT` accepts no body or `null`; other bodies return `400` with the schema
+message. An invalid tag in the URL returns `400` `Tag '{tag}' is invalid.
+It must be a non empty string without characters '/' and ','.
+Validation error message: ...`, and adding a tag to a server with 50
+tags returns `400` `The number of tags exceeded the per-server limit 50`,
+also for a tag it already has.
+
+The rules are `os_compute_api:os-server-tags:index`, `:show`,
+`:update_all`, `:update`, `:delete_all`, and `:delete`. Nova checks them
+against the project mapped to the server ID, so a non-admin token gets
+the policy `403` for another project's server. An unknown ID returns `404`
+`Instance {id} has no mapping to a cell.`, and a deleted server returns
+`404` `Instance {id} could not be found.` The changes, but not the reads,
+need the server in `ACTIVE`, `PAUSED`, `SUSPENDED`, or `SHUTOFF`, and
+otherwise return `409` `Cannot '{operation}' instance {id} while it is in
+vm_state {state}` with `update tag`, `update tags`, `delete tag`, or
+`delete tags`. See the [Nova server tag controller], [Nova server tag
+schema], [Nova tag parameter], and [Nova tag storage].
+
+From 2.26, show, detailed list, rename, and rebuild responses carry
+`tags`, and `GET /servers` and `/servers/detail` accept `tags`,
+`tags-any`, `not-tags`, and `not-tags-any`. Each takes comma-separated
+tags and must be a valid regular expression. `tags` selects servers with
+every tag, `tags-any` with at least one, `not-tags` without all of them,
+and `not-tags-any` without any of them; filters combine. Below 2.26 the
+filters return `400`. See the [Nova server view tags], [Nova tag
+filters], and [Nova tag filter query].
+
+In Gophercloud v2.15.0, the `tags` package sends `List`, `Check`,
+`ReplaceAll`, `Add`, `Delete`, and `DeleteAll`. `servers.Server.Tags`
+holds the view field, and `servers.ListOpts` sets `Tags`, `TagsAny`,
+`NotTags`, and `NotTagsAny`.
+
+## Device tags and network allocation
+
+At 2.32 only, a `block_device_mapping_v2` item accepts `tag`; from 2.33
+it returns `400` again. From 2.32 through 2.36, a `networks` item accepts
+`tag`, and from 2.37 it returns `400`. A tag follows the server tag rules
+above. Nova exposes device tags only through the metadata service and
+config drive, which SandStack does not serve, so an accepted tag has no
+visible effect. See the [Nova create schemas].
+
+From 2.37, `POST /servers` requires `networks`, and an omitted value
+returns `400` `'networks' is a required property.` `networks` is either
+a list of items or the string `auto` or `none`, and an item's `uuid`
+must be UUID-like; another string, `null`, or a malformed `uuid` returns
+`400` `Invalid input for field 'networks'.` `none` creates the server
+without ports and skips `os_compute_api:servers:create:attach_network`.
+`auto` checks that rule and uses the project's only available network,
+as an omitted `networks` does below 2.37, and more than one returns
+`409`. SandStack's Network sandbox has no auto-allocated topology, so
+`auto` without an available network returns `400` `Unable to
+automatically allocate a network for project {project_id}`. See [Nova
+network requests], [Nova network policy], and [Nova network
+auto-allocation].
+
+In Gophercloud, set `servers.CreateOpts.Networks` to `"auto"`, `"none"`,
+or a `[]servers.Network`.
+
+## Key pair paging
+
+From 2.35, `GET /os-keypairs` reads `limit` and `marker`. Key pairs are
+sorted by name, and the page starts after the key pair named by
+`marker`. A missing limit selects 1,000, and larger limits cap to 1,000.
+When the page holds exactly `limit` key pairs, the response adds
+`keypairs_links` with a `next` link that repeats the query with the last
+name as `marker`. A `limit` that is not digits returns `400` with the
+schema message, and an unknown marker, including an empty one, returns
+`400` `Marker {marker} could not be found.` Below 2.35 both are ignored.
+See the [Nova key pair list], [Nova key pair query], and [Nova collection
+links].
+
+Gophercloud v2.15.0 reads one page and has no paging options; pass a
+`keypairs.ListOptsBuilder` whose query sets `limit` and `marker`.
+
+## Limits and image metadata
+
+From 2.36, `GET /limits` omits `maxTotalFloatingIps`,
+`maxSecurityGroups`, `maxSecurityGroupRules`, `totalFloatingIpsUsed`,
+and `totalSecurityGroupsUsed`. From 2.39 it also omits `maxImageMeta`,
+and the `createImage` action no longer refuses more than 128 metadata
+items with `403`. See the [Nova limits controller], [Nova limits view],
+and [Nova snapshot quota].
+
+## Status filter
+
+From 2.38, a `status` filter that names no Nova server status returns
+`400` `Invalid status value` from `GET /servers` and `/servers/detail`.
+Below 2.38 it returns an empty list. See [Nova status filter].
+
 ## Verification
 
 Raw HTTP checks cover each change below and at its microversion: key pair
@@ -164,15 +304,22 @@ extended attributes, `delete_on_termination`, `locked`, `host_status`,
 and `description` in show and detailed list for member and administrator
 tokens; description validation in rename and rebuild; server group fields
 and soft policies; the crash dump action and its conflicts; the `ip6`
-filter; and the attachment to a `SHELVED_OFFLOADED` server. Gophercloud
-tests at `2.19` and `latest` list the versions, create a server with a
-description, read `description` and `locked`, and create and list a typed
-key pair. An application test checks the hostname sanitization.
+filter; the attachment to a `SHELVED_OFFLOADED` server; actions of a
+deleted server; the server tag routes, their validation, policy, state,
+and lookup failures, views, and list filters; device tags, `networks`
+requirements, and `auto` and `none`; key pair paging and its faults; the
+limit keys; the status filter; and the snapshot metadata quota.
+Gophercloud tests at `2.19` and `latest` list the versions, create a
+server with a description, read `description` and `locked`, and create
+and list a typed key pair. Gophercloud tests also manage and filter
+server tags at 2.26, create servers with `auto` and `none` at 2.37,
+including `auto` without a network, and page key pairs at 2.35. An
+application test checks the hostname sanitization.
 
 These checks follow Nova `441df858f0e2ac98f571143797c17c40e5bf21a4`. They
 run against SandStack without a reference OpenStack deployment.
 
-[Nova microversion history]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/rest_api_version_history.rst#L25-L186
+[Nova microversion history]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/rest_api_version_history.rst#L25-L517
 [Nova key pair controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/keypairs.py#L35-L224
 [Nova key pair schemas]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/keypairs.py#L44-L86
 [Nova key pair views]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/keypairs.py#L19-L74
@@ -194,3 +341,23 @@ run against SandStack without a reference OpenStack deployment.
 [Nova attachment version check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L79-L89
 [Nova attachment create]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L204-L222
 [Nova attach on a shelved server]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5349-L5400
+[Nova instance action lookup]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/instance_actions.py#L75-L80
+[Nova delete action]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2480-L2652
+[Nova server tag controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/server_tags.py#L35-L232
+[Nova server tag schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/server_tags.py#L18-L35
+[Nova tag parameter]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L514-L519
+[Nova tag storage]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L4730-L4810
+[Nova server view tags]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L436-L437
+[Nova tag filters]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L1768-L1806
+[Nova tag filter query]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L286-L290
+[Nova create schemas]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L250-L301
+[Nova network requests]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L416-L474
+[Nova network policy]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L577-L590
+[Nova network auto-allocation]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/network/neutron.py#L2516-L2552
+[Nova key pair list]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/keypairs.py#L177-L224
+[Nova key pair query]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/keypair.py#L37-L58
+[Nova collection links]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L388-L445
+[Nova limits controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/limits.py#L30-L61
+[Nova limits view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/limits.py#L38-L93
+[Nova snapshot quota]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L1440-L1445
+[Nova status filter]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L213-L225

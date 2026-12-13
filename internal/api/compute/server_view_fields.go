@@ -61,6 +61,9 @@ func mutationFields(server appcompute.ServerDetail, version microversion) []view
 	if version.atLeast(19) {
 		fields = append(fields, viewField{key: "description", value: server.Description})
 	}
+	if version.atLeast(serverTagsMicroversion) {
+		fields = append(fields, viewField{key: "tags", value: nonNilTags(server.Tags)})
+	}
 	return fields
 }
 

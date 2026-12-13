@@ -39,6 +39,7 @@ type Server struct {
 	LockedBy         string
 	Fault            *Fault
 	Metadata         map[string]string
+	Tags             []string
 	Ports            []ServerPort
 	BootVolume       *BootVolume
 	ImageMeta        *ImageMeta

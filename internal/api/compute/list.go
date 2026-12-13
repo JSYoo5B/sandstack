@@ -43,6 +43,10 @@ func (h handler) listServers(w http.ResponseWriter, r *http.Request, scope reque
 		return
 	}
 	allFilters := h.policy.Authorize("os_compute_api:servers:allow_all_filters", scope.credentials, nil) == nil
+	if options.unknownStatus && scope.version.atLeast(38) {
+		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid status value")
+		return
+	}
 	if options.unknownStatus {
 		writeJSON(w, http.StatusOK, serversResponse{Servers: []any{}})
 		return

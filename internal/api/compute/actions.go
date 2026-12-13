@@ -9,7 +9,10 @@ import (
 	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
 
-const actionTimeLayout = "2006-01-02T15:04:05.000000"
+const (
+	actionTimeLayout           = "2006-01-02T15:04:05.000000"
+	deletedActionsMicroversion = 21
+)
 
 type requestIDKey struct{}
 
@@ -47,11 +50,15 @@ func (s requestScope) actionRequest() appcompute.ActionRequest {
 }
 
 func (h handler) listServerActions(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:os-instance-actions:list")
+	scope, allowed := h.authorizeActionServer(w, r, scope, "os_compute_api:os-instance-actions:list")
 	if !allowed {
 		return
 	}
-	actions, err := h.service.ListActions(scope.projectID, pathParam(r, "serverID"))
+	listActions := h.service.ListActions
+	if scope.version.atLeast(deletedActionsMicroversion) {
+		listActions = h.service.ListActionsWithDeleted
+	}
+	actions, err := listActions(scope.projectID, pathParam(r, "serverID"))
 	if err != nil {
 		writeActionError(w, r, err)
 		return
@@ -66,11 +73,15 @@ func (h handler) listServerActions(w http.ResponseWriter, r *http.Request, scope
 }
 
 func (h handler) showServerAction(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:os-instance-actions:show")
+	scope, allowed := h.authorizeActionServer(w, r, scope, "os_compute_api:os-instance-actions:show")
 	if !allowed {
 		return
 	}
-	action, err := h.service.GetAction(scope.projectID, pathParam(r, "serverID"), pathParam(r, "requestID"))
+	getAction := h.service.GetAction
+	if scope.version.atLeast(deletedActionsMicroversion) {
+		getAction = h.service.GetActionWithDeleted
+	}
+	action, err := getAction(scope.projectID, pathParam(r, "serverID"), pathParam(r, "requestID"))
 	if err != nil {
 		writeActionError(w, r, err)
 		return
@@ -78,6 +89,18 @@ func (h handler) showServerAction(w http.ResponseWriter, r *http.Request, scope 
 	writeJSON(w, http.StatusOK, struct {
 		Action actionBody `json:"instanceAction"`
 	}{Action: describeAction(action)})
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/instance_actions.py#L75-L80
+func (h handler) authorizeActionServer(
+	w http.ResponseWriter, r *http.Request, scope requestScope, action string,
+) (requestScope, bool) {
+	serverID := pathParam(r, "serverID")
+	owner, found := h.service.Owner(serverID)
+	if !found && scope.version.atLeast(deletedActionsMicroversion) {
+		owner, found = h.service.DeletedOwner(serverID)
+	}
+	return h.authorizeServerOwner(w, scope, owner, found, action)
 }
 
 func describeAction(action domaincompute.Action) actionBody {

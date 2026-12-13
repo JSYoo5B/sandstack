@@ -29,10 +29,29 @@ func (r ActionRequest) actorProject() string {
 
 // ListActions returns the server's action records from newest to oldest.
 func (s *Service) ListActions(projectID, serverID string) ([]domain.Action, error) {
+	return s.listActions(projectID, serverID, false)
+}
+
+// ListActionsWithDeleted also reads the action records of a deleted server.
+func (s *Service) ListActionsWithDeleted(projectID, serverID string) ([]domain.Action, error) {
+	return s.listActions(projectID, serverID, true)
+}
+
+// GetAction returns the newest action record started by the request.
+func (s *Service) GetAction(projectID, serverID, requestID string) (domain.Action, error) {
+	return s.getAction(projectID, serverID, requestID, false)
+}
+
+// GetActionWithDeleted also reads the action records of a deleted server.
+func (s *Service) GetActionWithDeleted(projectID, serverID, requestID string) (domain.Action, error) {
+	return s.getAction(projectID, serverID, requestID, true)
+}
+
+func (s *Service) listActions(projectID, serverID string, readDeleted bool) ([]domain.Action, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	record, ok := s.find(projectID, serverID)
+	record, ok := s.actionRecord(projectID, serverID, readDeleted)
 	if !ok {
 		return nil, ErrServerNotFound
 	}
@@ -41,12 +60,11 @@ func (s *Service) ListActions(projectID, serverID string) ([]domain.Action, erro
 	return actions, nil
 }
 
-// GetAction returns the newest action record started by the request.
-func (s *Service) GetAction(projectID, serverID, requestID string) (domain.Action, error) {
+func (s *Service) getAction(projectID, serverID, requestID string, readDeleted bool) (domain.Action, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	record, ok := s.find(projectID, serverID)
+	record, ok := s.actionRecord(projectID, serverID, readDeleted)
 	if !ok {
 		return domain.Action{}, ErrServerNotFound
 	}
@@ -56,6 +74,17 @@ func (s *Service) GetAction(projectID, serverID, requestID string) (domain.Actio
 		}
 	}
 	return domain.Action{}, ErrActionNotFound
+}
+
+func (s *Service) actionRecord(projectID, serverID string, readDeleted bool) (*serverRecord, bool) {
+	if record, ok := s.find(projectID, serverID); ok || !readDeleted {
+		return record, ok
+	}
+	record, ok := s.deleted[serverID]
+	if !ok || record.server.ProjectID != projectID {
+		return nil, false
+	}
+	return record, true
 }
 
 // recordAction appends a record with the compute lock already held.

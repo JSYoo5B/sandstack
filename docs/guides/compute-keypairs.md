@@ -50,7 +50,9 @@ Use `keypairs.List`, `keypairs.Get`, and `keypairs.Delete` with
 `DELETE /os-keypairs/{name}`. Encode spaces in the name in the URL. The
 list returns `200` with each item wrapped in a `keypair` object that holds
 `name`, `public_key`, and `fingerprint`, sorted by name. At v2.1 the list
-has no pagination and the query is ignored, including `user_id`. See the
+has no pagination and the query is ignored, including `user_id`. From
+microversion 2.35 the list pages with `limit` and `marker`; see [Key pair
+paging](compute-microversion-changes.md#key-pair-paging). See the
 [Nova key pair views].
 
 `keypairs.Get` returns `200` with `user_id`, an integer `id`, and

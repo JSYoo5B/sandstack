@@ -22,6 +22,7 @@ const maxKeyPairs = 100
 
 var (
 	ErrKeyPairNotFound    = errors.New("key pair not found")
+	ErrKeyPairMarker      = errors.New("key pair marker not found")
 	ErrKeyPairExists      = errors.New("key pair already exists")
 	ErrKeyPairQuota       = errors.New("quota exceeded, too many key pairs")
 	ErrInvalidPublicKey   = errors.New("key pair data is invalid: failed to generate fingerprint")
@@ -139,6 +140,23 @@ func (k *KeyPairs) List(userID string) []domain.KeyPair {
 	return slices.SortedFunc(maps.Values(k.pairs[userID]), func(a, b domain.KeyPair) int {
 		return cmp.Compare(a.Name, b.Name)
 	})
+}
+
+// ListPage returns at most limit key pairs ordered by name after the marker.
+func (k *KeyPairs) ListPage(userID string, marker *string, limit int) ([]domain.KeyPair, error) {
+	pairs := k.List(userID)
+	start := 0
+	if marker != nil {
+		index, found := slices.BinarySearchFunc(pairs, *marker, func(pair domain.KeyPair, name string) int {
+			return cmp.Compare(pair.Name, name)
+		})
+		if !found {
+			return nil, ErrKeyPairMarker
+		}
+		start = index + 1
+	}
+	pairs = pairs[start:]
+	return pairs[:min(limit, len(pairs))], nil
 }
 
 func (k *KeyPairs) Get(userID, name string) (domain.KeyPair, error) {

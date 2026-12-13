@@ -1,11 +1,17 @@
 package server_test
 
 import (
+	"net/http"
+	"strings"
 	"testing"
 
+	"github.com/gophercloud/gophercloud/v2"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/apiversions"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/keypairs"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/servers"
+	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/tags"
+	"github.com/gophercloud/gophercloud/v2/openstack/image/v2/imagedata"
+	"github.com/gophercloud/gophercloud/v2/openstack/image/v2/images"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -30,7 +36,14 @@ func (opts describedServerOpts) ToServerCreateMap() (map[string]any, error) {
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L716-L726
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/keypairs.py#L35-L101
 func TestGophercloudUsesComputeMicroversions(t *testing.T) {
-	for _, microversion := range []string{"2.19", "latest"} {
+	for _, test := range []struct {
+		microversion string
+		networks     any
+	}{
+		{"2.19", nil},
+		{"latest", "auto"},
+	} {
+		microversion := test.microversion
 		t.Run(microversion, func(t *testing.T) {
 			instance := startServer(t, "")
 			clients := newBootClients(t, instance)
@@ -43,8 +56,10 @@ func TestGophercloudUsesComputeMicroversions(t *testing.T) {
 			versions, err := apiversions.ExtractAPIVersions(pages)
 			require.NoError(t, err)
 			created, err := servers.Create(t.Context(), compute, describedServerOpts{
-				CreateOptsBuilder: servers.CreateOpts{Name: "described", ImageRef: fixtureImageID, FlavorRef: "1"},
-				Description:       "web tier",
+				CreateOptsBuilder: servers.CreateOpts{
+					Name: "described", ImageRef: fixtureImageID, FlavorRef: "1", Networks: test.networks,
+				},
+				Description: "web tier",
 			}, nil).Extract()
 			require.NoError(t, err)
 			waitForServer(t, compute, created.ID, "ACTIVE")
@@ -64,7 +79,7 @@ func TestGophercloudUsesComputeMicroversions(t *testing.T) {
 			require.NoError(t, err)
 
 			require.Len(t, versions, 1)
-			assert.Equal(t, "2.20", versions[0].Version)
+			assert.Equal(t, "2.40", versions[0].Version)
 			assert.Equal(t, "2.1", versions[0].MinVersion)
 			assert.Equal(t, "described", described.Name)
 			require.NotNil(t, described.Description)
@@ -78,4 +93,162 @@ func TestGophercloudUsesComputeMicroversions(t *testing.T) {
 			require.NoError(t, keypairs.Delete(t.Context(), compute, "typed", nil).ExtractErr())
 		})
 	}
+}
+
+// https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/tags/requests.go#L10-L88
+// https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L76-L95
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/server_tags.py#L44-L231
+func TestGophercloudManagesServerTags(t *testing.T) {
+	instance := startServer(t, "")
+	clients := newBootClients(t, instance)
+	prepareBootNetwork(t, clients.network)
+	compute := clients.compute
+	ctx := t.Context()
+	other := bootImageServer(t, compute, "other", fixtureImageID)
+	compute.Microversion = "2.26"
+
+	replaced, err := tags.ReplaceAll(ctx, compute, fixtureServerID, tags.ReplaceAllOpts{
+		Tags: []string{"web", "blue"},
+	}).Extract()
+	require.NoError(t, err)
+	require.NoError(t, tags.Add(ctx, compute, fixtureServerID, "prod").ExtractErr())
+	require.NoError(t, tags.Add(ctx, compute, fixtureServerID, "prod").ExtractErr())
+	present, err := tags.Check(ctx, compute, fixtureServerID, "prod").Extract()
+	require.NoError(t, err)
+	absent, err := tags.Check(ctx, compute, fixtureServerID, "db").Extract()
+	require.NoError(t, err)
+	listed, err := tags.List(ctx, compute, fixtureServerID).Extract()
+	require.NoError(t, err)
+	server, err := servers.Get(ctx, compute, fixtureServerID).Extract()
+	require.NoError(t, err)
+	pages, err := servers.List(compute, servers.ListOpts{Tags: "web,prod"}).AllPages(ctx)
+	require.NoError(t, err)
+	filtered, err := servers.ExtractServers(pages)
+	require.NoError(t, err)
+	pages, err = servers.List(compute, servers.ListOpts{NotTagsAny: "web"}).AllPages(ctx)
+	require.NoError(t, err)
+	untagged, err := servers.ExtractServers(pages)
+	require.NoError(t, err)
+	require.NoError(t, tags.Delete(ctx, compute, fixtureServerID, "web").ExtractErr())
+	missingErr := tags.Delete(ctx, compute, fixtureServerID, "web").ExtractErr()
+	remaining, err := tags.List(ctx, compute, fixtureServerID).Extract()
+	require.NoError(t, err)
+	require.NoError(t, tags.DeleteAll(ctx, compute, fixtureServerID).ExtractErr())
+	cleared, err := tags.List(ctx, compute, fixtureServerID).Extract()
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"blue", "web"}, replaced)
+	assert.True(t, present)
+	assert.False(t, absent)
+	assert.Equal(t, []string{"blue", "prod", "web"}, listed)
+	require.NotNil(t, server.Tags)
+	assert.Equal(t, []string{"blue", "prod", "web"}, *server.Tags)
+	require.Len(t, filtered, 1)
+	assert.Equal(t, fixtureServerID, filtered[0].ID)
+	require.Len(t, untagged, 1)
+	assert.Equal(t, other, untagged[0].ID)
+	assert.True(t, gophercloud.ResponseCodeIs(missingErr, http.StatusNotFound))
+	assert.Equal(t, []string{"blue", "prod"}, remaining)
+	assert.Empty(t, cleared)
+}
+
+// https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L462-L572
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L416-L425
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/network/neutron.py#L2520-L2552
+func TestGophercloudCreatesServersWithNetworkAllocation(t *testing.T) {
+	instance := startServerWithSecondFixture(t, "")
+	clients := newBootClients(t, instance)
+	prepareBootNetwork(t, clients.network)
+	compute := clients.compute
+	ctx := t.Context()
+	compute.Microversion = "2.37"
+
+	for _, test := range []struct {
+		networks  string
+		addressed bool
+	}{
+		{"auto", true},
+		{"none", false},
+	} {
+		t.Run(test.networks, func(t *testing.T) {
+			created, err := servers.Create(ctx, compute, servers.CreateOpts{
+				Name: test.networks, ImageRef: fixtureImageID, FlavorRef: "1", Networks: test.networks,
+			}, nil).Extract()
+			require.NoError(t, err)
+			waitForServer(t, compute, created.ID, "ACTIVE")
+
+			booted, err := servers.Get(ctx, compute, created.ID).Extract()
+
+			require.NoError(t, err)
+			if test.addressed {
+				assert.Len(t, booted.Addresses, 1)
+				assert.Len(t, serverPorts(t, clients.network, created.ID), 1)
+			} else {
+				assert.Empty(t, booted.Addresses)
+				assert.Empty(t, serverPorts(t, clients.network, created.ID))
+			}
+		})
+	}
+
+	_, err := servers.Create(ctx, compute, servers.CreateOpts{
+		Name: "implicit", ImageRef: fixtureImageID, FlavorRef: "1",
+	}, nil).Extract()
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusBadRequest))
+
+	second := newProjectClients(t, authenticateSecond(t, instance))
+	image, err := images.Create(ctx, second.image, images.CreateOpts{
+		Name: "second image", ContainerFormat: "bare", DiskFormat: "qcow2",
+	}).Extract()
+	require.NoError(t, err)
+	require.NoError(t, imagedata.Upload(ctx, second.image, image.ID,
+		strings.NewReader(qcow2Text("second bytes"))).ExtractErr())
+	second.compute.Microversion = "2.37"
+	_, err = servers.Create(ctx, second.compute, servers.CreateOpts{
+		Name: "isolated", ImageRef: image.ID, FlavorRef: "1", Networks: "auto",
+	}, nil).Extract()
+	require.Error(t, err)
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusBadRequest))
+	assert.Contains(t, err.Error(), "Unable to automatically allocate a network for project")
+}
+
+type keyPairPageOpts struct {
+	query string
+}
+
+func (opts keyPairPageOpts) ToKeyPairListQuery() (string, error) {
+	return opts.query, nil
+}
+
+// https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/keypairs/requests.go#L35-L66
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/keypairs.py#L177-L224
+func TestGophercloudPagesKeyPairs(t *testing.T) {
+	instance := startServer(t, "")
+	clients := newBootClients(t, instance)
+	compute := clients.compute
+	ctx := t.Context()
+	compute.Microversion = "2.35"
+	for _, name := range []string{"charlie", "alpha", "bravo"} {
+		_, err := keypairs.Create(ctx, compute, keypairs.CreateOpts{Name: name, PublicKey: novaImportedKey}).Extract()
+		require.NoError(t, err)
+	}
+	page := func(query string) []string {
+		t.Helper()
+		pages, err := keypairs.List(compute, keyPairPageOpts{query: query}).AllPages(ctx)
+		require.NoError(t, err)
+		pairs, err := keypairs.ExtractKeyPairs(pages)
+		require.NoError(t, err)
+		names := make([]string, len(pairs))
+		for i, pair := range pairs {
+			names[i] = pair.Name
+		}
+		return names
+	}
+
+	first := page("?limit=2")
+	rest := page("?limit=2&marker=" + first[len(first)-1])
+	_, missingErr := keypairs.List(compute, keyPairPageOpts{query: "?marker=delta"}).AllPages(ctx)
+
+	assert.Equal(t, []string{"alpha", "bravo"}, first)
+	assert.Equal(t, []string{"charlie"}, rest)
+	assert.True(t, gophercloud.ResponseCodeIs(missingErr, http.StatusBadRequest))
 }

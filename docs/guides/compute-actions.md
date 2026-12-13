@@ -39,6 +39,10 @@ is not an administrator, so show omits `events`. Version 2.1 accepts and
 ignores list and show query parameters such as `limit`. See the [Nova
 action event policy] and [Nova action query schema].
 
+From microversion 2.21, list and show also read the actions of a deleted
+server, including its `delete` action. See [Actions of deleted
+servers](compute-microversion-changes.md#actions-of-deleted-servers).
+
 An unknown server returns `404`. An unknown request ID, including the ID
 of a rejected request, returns `404` for show.
 

@@ -35,6 +35,10 @@ type ListFilter struct {
 	Image        *string
 	Flavor       *string
 	ChangesSince *time.Time
+	Tags         []string
+	TagsAny      []string
+	NotTags      []string
+	NotTagsAny   []string
 }
 
 type ServerSummary struct {
@@ -130,7 +134,25 @@ func (f ListFilter) matches(projectID string, server domain.Server) bool {
 		(f.Image == nil || server.ImageID == *f.Image) &&
 		(f.Flavor == nil || server.FlavorID == *f.Flavor) &&
 		(f.Status == nil || server.Status() == *f.Status) &&
-		(f.Name == nil || f.Name.MatchString(server.Name))
+		(f.Name == nil || f.Name.MatchString(server.Name)) &&
+		f.matchesTags(server.Tags)
+}
+
+func (f ListFilter) matchesTags(tags []string) bool {
+	has := func(tag string) bool { return slices.Contains(tags, tag) }
+	return (f.Tags == nil || allMatch(f.Tags, has)) &&
+		(f.TagsAny == nil || slices.ContainsFunc(f.TagsAny, has)) &&
+		(f.NotTags == nil || !allMatch(f.NotTags, has)) &&
+		(f.NotTagsAny == nil || !slices.ContainsFunc(f.NotTagsAny, has))
+}
+
+func allMatch(values []string, match func(string) bool) bool {
+	for _, value := range values {
+		if !match(value) {
+			return false
+		}
+	}
+	return true
 }
 
 func (s *Service) serverProjects() []string {

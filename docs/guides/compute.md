@@ -28,19 +28,19 @@ and [URI decoding].
 
 ## Microversions
 
-SandStack advertises Compute API microversions **2.1** to **2.20** and
+SandStack advertises Compute API microversions **2.1** to **2.40** and
 negotiates them as Nova does on every Compute route. Gophercloud sends
 `ServiceClient.Microversion` in both `OpenStack-API-Version: compute X.Y`
 and `X-OpenStack-Nova-API-Version: X.Y`. The standard header wins; its last
 comma-separated `compute` entry is used, the service name is compared
 without case, and entries for other services are ignored. Without a
 `compute` entry, the last value of the legacy header is used. A request
-with neither is served at 2.1, and `latest` selects 2.20.
+with neither is served at 2.1, and `latest` selects 2.40.
 
 | Requested version | Status | Fault message |
 | --- | --- | --- |
-| Absent, `2.1` to `2.20`, or `latest` | Normal | None |
-| `X.Y` outside 2.1 to 2.20 | `406` `computeFault` | `Version X.Y is not supported by the API. Minimum is 2.1 and maximum is 2.20.` |
+| Absent, `2.1` to `2.40`, or `latest` | Normal | None |
+| `X.Y` outside 2.1 to 2.40 | `406` `computeFault` | `Version X.Y is not supported by the API. Minimum is 2.1 and maximum is 2.40.` |
 | Not `MajorNum.MinorNum` | `400` `badRequest` | `API Version String ... is of invalid format. Must be of format MajorNum.MinorNum.` |
 
 Responses after negotiation, including later faults, carry
@@ -52,21 +52,21 @@ negotiation. See the [Nova version negotiation], [Nova negotiation
 faults], [Nova fault headers], [Nova version limits], and
 [microversion-parse header parsing].
 
-Flavor routes also accept 2.21 to 2.55 for the [flavor
+Flavor routes also accept 2.41 to 2.55 for the [flavor
 description](compute-flavors.md#microversions), which stays reachable for
 clients that request 2.55 explicitly. Nova applies one global range, and
-the flavor behavior between 2.21 and 2.55 matches Nova's. A flavor route
-above 2.55 returns the same `406` naming 2.20, and `latest` selects 2.20
-there too, so no response advertises more than 2.20.
+the flavor behavior between 2.41 and 2.55 matches Nova's. A flavor route
+above 2.55 returns the same `406` naming 2.40, and `latest` selects 2.40
+there too, so no response advertises more than 2.40.
 
 The [changes by microversion](compute-microversion-changes.md) list what
-each microversion from 2.2 to 2.20 changes.
+each microversion from 2.2 to 2.40 changes.
 
 ### Discover the microversion range
 
 `GET /compute/` lists the Compute API versions without authentication
 and without negotiating a microversion. It returns `200` with one
-`versions` entry with `id` `v2.1`, `status` `CURRENT`, `version` `2.20`,
+`versions` entry with `id` `v2.1`, `status` `CURRENT`, `version` `2.40`,
 `min_version` `2.1`, `updated` `2013-07-23T11:33:21Z`, and a `self` link
 to `/compute/v2.1/`. Nova's deprecated `v2.0` entry is absent because
 SandStack does not serve the legacy v2 API.
@@ -522,6 +522,12 @@ See [Flavor management in the Compute sandbox](compute-flavors.md).
 ## Manage key pairs
 
 See [Key pairs in the Compute sandbox](compute-keypairs.md).
+
+## Tag servers
+
+From microversion 2.26, `/servers/{id}/tags` lists, replaces, adds,
+checks, and removes server tags, and server lists filter by them. See
+[Server tags](compute-microversion-changes.md#server-tags).
 
 ## Manage server groups
 

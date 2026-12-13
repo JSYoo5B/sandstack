@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
+	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
 
 const (
@@ -21,7 +22,7 @@ var (
 		"device_type", "disk_bus", "boot_index",
 	}
 	supportedBlockDeviceFields = []string{
-		"source_type", "uuid", "destination_type", "boot_index", "delete_on_termination", "volume_size",
+		"source_type", "uuid", "destination_type", "boot_index", "delete_on_termination", "volume_size", "tag",
 	}
 	blockDeviceUUIDPattern = regexp.MustCompile(`^[a-zA-Z0-9._-]*$`)
 	signedIntegerPattern   = regexp.MustCompile(`^-?[0-9]+$`)
@@ -42,7 +43,7 @@ type blockDeviceItem struct {
 	device          appcompute.BlockDevice
 }
 
-func parseBlockDeviceItems(raw json.RawMessage) ([]blockDeviceItem, error) {
+func parseBlockDeviceItems(raw json.RawMessage, version microversion) ([]blockDeviceItem, error) {
 	if raw == nil {
 		return nil, nil
 	}
@@ -59,7 +60,8 @@ func parseBlockDeviceItems(raw json.RawMessage) ([]blockDeviceItem, error) {
 		}
 		item := blockDeviceItem{fields: fields}
 		for key, field := range fields {
-			if !slices.Contains(blockDeviceSchemaFields, key) || !validBlockDeviceField(key, field, &item) {
+			known := slices.Contains(blockDeviceSchemaFields, key) || (key == "tag" && version == microversion{2, 32})
+			if !known || !validBlockDeviceField(key, field, &item) {
 				return nil, invalid
 			}
 		}
@@ -102,6 +104,9 @@ func validBlockDeviceField(key string, raw json.RawMessage, item *blockDeviceIte
 		flag, known := booleanValues[text]
 		item.device.DeleteOnTermination = flag
 		return known
+	case "tag":
+		var tag string
+		return json.Unmarshal(raw, &tag) == nil && domaincompute.ValidTag(tag)
 	case "volume_size":
 		size, ok := parseSchemaInteger(raw, unsignedIntegerPattern)
 		item.device.VolumeSize = int(size)

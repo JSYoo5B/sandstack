@@ -331,6 +331,29 @@ func maxPropertiesRule(limit int) schemaRule {
 	}
 }
 
+func itemsRule(items schema) schemaRule {
+	return func(value pyValue, path []string) *schemaError {
+		if value.kind != pyList {
+			return nil
+		}
+		for i, item := range value.items {
+			if err := items.check(item, appendPath(path, strconv.Itoa(i))); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+}
+
+func maxItemsRule(limit int) schemaRule {
+	return func(value pyValue, path []string) *schemaError {
+		if value.kind != pyList || len(value.items) <= limit {
+			return nil
+		}
+		return invalid(value, path, "%s is too long", value.repr())
+	}
+}
+
 func reprList(texts []string) string {
 	items := make([]string, len(texts))
 	for i, text := range texts {
