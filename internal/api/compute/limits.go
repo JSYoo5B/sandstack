@@ -12,8 +12,8 @@ type absoluteLimitsBody struct {
 	MaxTotalRAMSize         int  `json:"maxTotalRAMSize"`
 	MaxServerMeta           int  `json:"maxServerMeta"`
 	MaxImageMeta            *int `json:"maxImageMeta,omitempty"`
-	MaxPersonality          int  `json:"maxPersonality"`
-	MaxPersonalitySize      int  `json:"maxPersonalitySize"`
+	MaxPersonality          *int `json:"maxPersonality,omitempty"`
+	MaxPersonalitySize      *int `json:"maxPersonalitySize,omitempty"`
 	MaxTotalKeypairs        int  `json:"maxTotalKeypairs"`
 	MaxServerGroups         int  `json:"maxServerGroups"`
 	MaxServerGroupMembers   int  `json:"maxServerGroupMembers"`
@@ -51,8 +51,6 @@ func (h handler) showLimits(w http.ResponseWriter, r *http.Request, scope reques
 		MaxTotalCores:         limits.Cores,
 		MaxTotalRAMSize:       limits.RAMMiB,
 		MaxServerMeta:         limits.MetadataItems,
-		MaxPersonality:        limits.InjectedFiles,
-		MaxPersonalitySize:    limits.InjectedFileContentBytes,
 		MaxTotalKeypairs:      limits.KeyPairs,
 		MaxServerGroups:       limits.ServerGroups,
 		MaxServerGroupMembers: limits.ServerGroupMembers,
@@ -70,6 +68,10 @@ func (h handler) showLimits(w http.ResponseWriter, r *http.Request, scope reques
 	}
 	if !scope.version.atLeast(39) {
 		absolute.MaxImageMeta = &limits.MetadataItems
+	}
+	if !scope.version.atLeast(personalityMicroversion) {
+		absolute.MaxPersonality = &limits.InjectedFiles
+		absolute.MaxPersonalitySize = &limits.InjectedFileContentBytes
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Limits limitsBody `json:"limits"`

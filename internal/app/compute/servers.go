@@ -107,6 +107,7 @@ type ServerCreate struct {
 	BlockDevices   []BlockDevice
 	GroupID        string
 	Zone           string
+	Tags           []string
 }
 
 // NetworkRequest selects either an existing port or a network for a new port.
@@ -278,6 +279,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		UpdatedAt:        now,
 		State:            domain.StatusActive,
 		Metadata:         copyMetadata(spec.Metadata),
+		Tags:             distinctTags(spec.Tags),
 		Ports:            ports,
 		BootVolume:       bootVolume,
 		ImageMeta:        imageMeta,

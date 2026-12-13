@@ -18,8 +18,8 @@ always empty. See the [Nova limits controller], [Nova limits view], and
 [Gophercloud limits].
 
 At v2.1, `absolute` holds exactly these keys. Nova removes the network
-keys at 2.36 and the personality keys at 2.57, which is outside the
-served range. See the [Nova limits response schema].
+keys at 2.36 and the personality keys at 2.57. See the [Nova limits
+response schema].
 
 | Key | Quota | Default | Enforced by SandStack |
 |---|---|---|---|
@@ -49,9 +49,11 @@ limits handler]. Refusals and their messages are described in
 [Enforcement](compute-quotas.md#enforcement).
 
 From microversion 2.36 the floating IP and security group limits and
-their usage keys are absent, and from 2.39 `maxImageMeta` is absent and
-server snapshots no longer check it. See [Limits and image
-metadata](compute-microversion-changes.md#limits-and-image-metadata).
+their usage keys are absent, from 2.39 `maxImageMeta` is absent and
+server snapshots no longer check it, and from 2.57 `maxPersonality` and
+`maxPersonalitySize` are absent. See [Limits and image
+metadata](compute-microversion-changes.md#limits-and-image-metadata) and
+[Personality removal](compute-microversion-changes.md#personality-removal).
 
 ## Read current usage
 

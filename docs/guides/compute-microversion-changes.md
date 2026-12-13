@@ -38,6 +38,11 @@ microversion history] and applies to the routes SandStack implements.
 | 2.47 | Embedded flavor in server views | [Embedded flavor](#embedded-flavor) |
 | 2.49 | Device `tag` on volume and interface attachment | [Tagged attachments](#tagged-attachments) |
 | 2.50 | Quota class `server_groups` keys added, network keys removed | [Quota class keys](#quota-class-keys) |
+| 2.52 | `tags` on server create | [Tags on create](#tags-on-create) |
+| 2.54 | `key_name` on rebuild | [Rebuild key pair and user data](#rebuild-key-pair-and-user-data) |
+| 2.55 | Flavor `description` | [Flavor management](compute-flavors.md#microversions) |
+| 2.57 | `personality` removed, `user_data` on rebuild, personality limits and quotas removed | [Personality removal](#personality-removal) |
+| 2.58 | Instance action paging, `changes-since`, and `updated_at` | [Action paging and `updated_at`](#action-paging-and-updated_at) |
 
 Microversions 2.4, 2.6, 2.8, 2.11, 2.12, and 2.14 change fixed IPs,
 remote consoles, services, virtual interfaces, and evacuation, which
@@ -46,12 +51,19 @@ SandStack serves both URL forms at every microversion. 2.27 adds the
 `OpenStack-API-Version` header, which SandStack accepts at every
 microversion.
 
-The remaining microversions up to 2.50 change routes SandStack does not
-serve, so they change nothing here: server migrations (2.22 to 2.24),
+The remaining microversions up to 2.60 change routes or resources
+SandStack does not serve or model, so they change nothing here: server migrations (2.22 to 2.24),
 live migration (2.25, 2.30, 2.34), hypervisors (2.28, 2.33), evacuation
 (2.29), console authentication tokens (2.31), simple tenant usage
-(2.40), aggregates (2.41), `os-hosts` (2.43), and server diagnostics
-(2.48). The proxy routes that return `404` from 2.36, such as `/images`,
+(2.40), aggregates (2.41), `os-hosts` (2.43), server diagnostics
+(2.48), service and hypervisor UUIDs (2.53), the `host` of the `migrate`
+action (2.56), and migration paging (2.59). 2.51 adds the
+`volume-extended` external event, and `os-server-external-events` is not
+served; it also returns instance action `events` to the server's project,
+and SandStack records no action events. 2.60 allows attaching a
+`multiattach` volume to more than one server, and no Block Storage volume
+in SandStack is `multiattach`. 2.55 adds no flavor `description` to the
+server views, so the [embedded flavor](#embedded-flavor) is unchanged. The proxy routes that return `404` from 2.36, such as `/images`,
 `/os-networks`, `/os-security-groups`, `/os-volumes`, and
 `/os-snapshots`, the image metadata proxy that returns `404` from 2.39,
 and the `addFixedIp`, `removeFixedIp`, `addFloatingIp`, and
@@ -359,6 +371,78 @@ refuses those four keys with `400`. Below 2.50 the responses carry the
 network keys and omit the server group keys. See [Compute
 quotas](compute-quotas.md) and the [Nova quota class controller].
 
+## Tags on create
+
+From 2.52, `POST /servers` accepts `tags`, an array of at most 50 tags
+that follow the [server tag](#server-tags) rules. The server stores them
+in ascending order without duplicates, and the create response does not
+echo them. Another value, including `null`, returns `400` `Invalid input
+for field 'tags'.`, and below 2.52 `tags` is an additional property. In
+Gophercloud, set `servers.CreateOpts.Tags`. See the [Nova create tag
+schema], [Nova create tags], and [Nova tag storage].
+
+## Rebuild key pair and user data
+
+From 2.54, the `rebuild` action accepts `key_name`: the name of a key pair
+of the token's user, which replaces the server's key pair, or `null`,
+which removes it. The name is a string of 1 to 255 characters; another
+value returns `400` `Invalid input for field 'key_name'.`, and an unknown
+key pair returns `400` `Invalid key_name provided.` after the lock and
+state checks and before the image lookup. An omitted `key_name` keeps the
+key pair. The rebuild response carries `key_name` from 2.54, and show and
+detailed list reflect the change at every microversion.
+
+From 2.57, `rebuild` also accepts `user_data`: base64 text of at most
+65,535 characters, or `null` to remove it. An omitted value keeps it, and
+the rebuild response carries `user_data`. The new value appears in
+`OS-EXT-SRV-ATTR:user_data`. Below 2.54 `key_name`, and below 2.57
+`user_data`, is an additional property.
+
+Gophercloud v2.15.0 `servers.RebuildOpts` has neither field. Wrap it in a
+`servers.RebuildOptsBuilder` whose `ToServerRebuildMap` adds them to the
+`rebuild` object; `servers.Server.KeyName` holds the result. See the [Nova
+rebuild schemas], [Nova rebuild handler], and [Nova rebuild key pair].
+
+## Personality removal
+
+From 2.57, `personality` in server create and rebuild returns `400`
+`Additional properties are not allowed ('personality' was unexpected).`
+Below 2.57 SandStack refuses it as an unsupported field. `GET /limits`
+omits `maxPersonality` and `maxPersonalitySize`, and quota set and quota
+class responses omit `injected_files`, `injected_file_content_bytes`, and
+`injected_file_path_bytes`; quota set and quota class `PUT` refuse those
+keys with the additional property error. See [Compute
+quotas](compute-quotas.md#resources-and-defaults), the [Nova create tag
+schema], the [Nova rebuild schemas], [Nova limit filters], [Nova quota set
+filters], and [Nova quota class filters].
+
+## Action paging and `updated_at`
+
+From 2.58, `GET /servers/{id}/os-instance-actions` reads these query
+parameters, each at most once:
+
+| Parameter | Effect |
+| --- | --- |
+| `limit` | Digits only. At most this many actions, capped to 1,000, which is also the default. `0` returns an empty list. |
+| `marker` | Starts after the newest action with this request ID. |
+| `changes-since` | ISO 8601 time. Keeps actions updated at or after it. |
+
+Actions stay newest first. When the page holds exactly `limit` actions,
+the response adds `links` with a `next` link that repeats the query with
+the last request ID as `marker`. Another query parameter returns `400`
+`Additional properties are not allowed ('{name}' was unexpected)`, a
+repeated parameter, a malformed `limit`, or a malformed `changes-since`
+returns `400` with the schema message, and an unknown marker returns
+`400` `Marker None could not be found.`, as Nova reports it. Below 2.58
+the query is ignored.
+
+From 2.58, list and show also carry `updated_at` in the `start_time`
+layout. Nova moves it when an action event starts; SandStack records no
+action events, so it equals `start_time`. Gophercloud
+`instanceactions.ListOpts` sets `Limit`, `Marker`, and `ChangesSince`.
+See the [Nova instance action list], [Nova instance action query schema],
+[Nova instance action links], and [Nova instance action query].
+
 ## Verification
 
 Raw HTTP checks cover each change below and at its microversion: key pair
@@ -373,20 +457,25 @@ and lookup failures, views, and list filters; device tags, `networks`
 requirements, and `auto` and `none`; key pair paging and its faults; the
 limit keys; the status filter; the snapshot metadata quota; the
 `createImage` body; the embedded flavor and its extra spec copy; tagged
-volume and interface attachment; and the quota class keys.
+volume and interface attachment; the quota class keys; tags on create;
+the rebuild `key_name` and `user_data` and their faults; the
+`personality` refusals, limits, and quota keys at 2.57; and instance
+action paging, its faults, links, and `updated_at`.
 Gophercloud tests at `2.19` and `latest` list the versions, create a
 server with a description, read `description` and `locked`, and create
 and list a typed key pair. Gophercloud tests also manage and filter
 server tags at 2.26, create servers with `auto` and `none` at 2.37,
 including `auto` without a network, and page key pairs at 2.35. A
 Gophercloud test reads the embedded flavor at 2.47, extracts the image ID
-at 2.45, and attaches a tagged volume at 2.49. An
+at 2.45, and attaches a tagged volume at 2.49. Another creates a tagged
+server at 2.52, rebuilds it with a key pair at 2.54, and pages its
+actions with `changes-since` at 2.58. An
 application test checks the hostname sanitization.
 
 These checks follow Nova `441df858f0e2ac98f571143797c17c40e5bf21a4`. They
 run against SandStack without a reference OpenStack deployment.
 
-[Nova microversion history]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/rest_api_version_history.rst#L25-L646
+[Nova microversion history]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/rest_api_version_history.rst#L25-L803
 [Nova key pair controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/keypairs.py#L35-L224
 [Nova key pair schemas]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/keypairs.py#L44-L86
 [Nova key pair views]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/keypairs.py#L19-L74
@@ -435,3 +524,15 @@ run against SandStack without a reference OpenStack deployment.
 [Nova interface attachment schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/attach_interfaces.py#L19-L50
 [Nova quota class controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/quota_classes.py#L30-L152
 [Nova status filter]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L213-L225
+[Nova create tag schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L325-L337
+[Nova create tags]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L767-L768
+[Nova rebuild schemas]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L440-L453
+[Nova rebuild handler]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L1291-L1419
+[Nova rebuild key pair]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L3833-L3849
+[Nova limit filters]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/limits.py#L30-L61
+[Nova quota set filters]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/quota_sets.py#L37-L46
+[Nova quota class filters]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/quota_classes.py#L39-L45
+[Nova instance action list]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/instance_actions.py#L82-L139
+[Nova instance action query schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/instance_actions.py#L26-L38
+[Nova instance action links]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/instance_actions.py#L20-L23
+[Nova instance action query]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L3896-L3928

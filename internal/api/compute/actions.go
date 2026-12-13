@@ -3,7 +3,11 @@ package compute
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
+	"net/url"
+	"slices"
+	"strings"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
@@ -12,6 +16,7 @@ import (
 const (
 	actionTimeLayout           = "2006-01-02T15:04:05.000000"
 	deletedActionsMicroversion = 21
+	actionPagingMicroversion   = 58
 )
 
 type requestIDKey struct{}
@@ -24,6 +29,7 @@ type actionBody struct {
 	RequestID    string  `json:"request_id"`
 	StartTime    string  `json:"start_time"`
 	UserID       string  `json:"user_id"`
+	UpdatedAt    *string `json:"updated_at,omitempty"`
 }
 
 func assignRequestIDs(newRequestID func() string) func(http.Handler) http.Handler {
@@ -50,6 +56,15 @@ func (s requestScope) actionRequest() appcompute.ActionRequest {
 }
 
 func (h handler) listServerActions(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	paged := scope.version.atLeast(actionPagingMicroversion)
+	var page appcompute.ActionPage
+	if paged {
+		var fault string
+		if page, fault = parseActionPage(r); fault != "" {
+			writeFault(w, http.StatusBadRequest, "badRequest", fault)
+			return
+		}
+	}
 	scope, allowed := h.authorizeActionServer(w, r, scope, "os_compute_api:os-instance-actions:list")
 	if !allowed {
 		return
@@ -63,11 +78,21 @@ func (h handler) listServerActions(w http.ResponseWriter, r *http.Request, scope
 		writeActionError(w, r, err)
 		return
 	}
+	if paged {
+		if actions, err = appcompute.PageActions(actions, page); err != nil {
+			writeFault(w, http.StatusBadRequest, "badRequest", "Marker None could not be found.")
+			return
+		}
+	}
 	response := struct {
-		Actions []actionBody `json:"instanceActions"`
+		Actions []actionBody   `json:"instanceActions"`
+		Links   []resourceLink `json:"links,omitempty"`
 	}{Actions: make([]actionBody, len(actions))}
 	for i, action := range actions {
-		response.Actions[i] = describeAction(action)
+		response.Actions[i] = describeAction(action, scope.version)
+	}
+	if paged && page.Limit > 0 && len(actions) == page.Limit {
+		response.Links = h.actionListLinks(r, scope.pathProject, actions[len(actions)-1].RequestID)
 	}
 	writeJSON(w, http.StatusOK, response)
 }
@@ -88,7 +113,7 @@ func (h handler) showServerAction(w http.ResponseWriter, r *http.Request, scope 
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Action actionBody `json:"instanceAction"`
-	}{Action: describeAction(action)})
+	}{Action: describeAction(action, scope.version)})
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/instance_actions.py#L75-L80
@@ -103,8 +128,8 @@ func (h handler) authorizeActionServer(
 	return h.authorizeServerOwner(w, scope, owner, found, action)
 }
 
-func describeAction(action domaincompute.Action) actionBody {
-	return actionBody{
+func describeAction(action domaincompute.Action, version microversion) actionBody {
+	body := actionBody{
 		Action:       action.Name,
 		InstanceUUID: action.ServerID,
 		ProjectID:    action.ProjectID,
@@ -112,6 +137,100 @@ func describeAction(action domaincompute.Action) actionBody {
 		StartTime:    action.StartTime.UTC().Format(actionTimeLayout),
 		UserID:       action.UserID,
 	}
+	if version.atLeast(actionPagingMicroversion) {
+		updatedAt := body.StartTime
+		body.UpdatedAt = &updatedAt
+	}
+	return body
+}
+
+var actionPageParameters = []string{"limit", "marker", "changes-since"}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/instance_actions.py#L26-L38
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/instance_actions.py#L96-L115
+func parseActionPage(r *http.Request) (appcompute.ActionPage, string) {
+	query := r.URL.Query()
+	var unexpected []string
+	for _, key := range orderedQueryKeys(r.URL.RawQuery) {
+		if !slices.Contains(actionPageParameters, key) {
+			unexpected = append(unexpected, pythonRepr(key))
+		}
+	}
+	switch len(unexpected) {
+	case 0:
+	case 1:
+		return appcompute.ActionPage{}, "Additional properties are not allowed (" + unexpected[0] + " was unexpected)"
+	default:
+		return appcompute.ActionPage{}, "Additional properties are not allowed (" +
+			strings.Join(unexpected, ", ") + " were unexpected)"
+	}
+	for _, key := range actionPageParameters {
+		if values := query[key]; len(values) > 1 {
+			return appcompute.ActionPage{}, fmt.Sprintf(
+				"Invalid input for query parameters %s. Value: %s. %s is too long", key, pythonList(values), pythonList(values))
+		}
+	}
+	page := appcompute.ActionPage{Limit: maxServerListLimit}
+	if query.Has("limit") {
+		value := query.Get("limit")
+		if value == "" {
+			return appcompute.ActionPage{}, "Invalid input for query parameters limit. Value: . '' should be non-empty"
+		}
+		if strings.Trim(value, "0123456789") != "" {
+			return appcompute.ActionPage{}, fmt.Sprintf(
+				"Invalid input for query parameters limit. Value: %s. %s does not match '^[0-9]*$'",
+				value, pythonRepr(value))
+		}
+		page.Limit, _ = parseServerListLimit(value)
+	}
+	if query.Has("marker") {
+		marker := query.Get("marker")
+		page.Marker = &marker
+	}
+	if query.Has("changes-since") {
+		since, fault := parseServerChangesSince(query.Get("changes-since"))
+		if fault != "" {
+			return appcompute.ActionPage{}, fault
+		}
+		page.Since = &since
+	}
+	return page, ""
+}
+
+func orderedQueryKeys(rawQuery string) []string {
+	var keys []string
+	for part := range strings.SplitSeq(rawQuery, "&") {
+		if part == "" {
+			continue
+		}
+		name, _, _ := strings.Cut(part, "=")
+		key, err := url.QueryUnescape(name)
+		if err != nil || slices.Contains(keys, key) {
+			continue
+		}
+		keys = append(keys, key)
+	}
+	return keys
+}
+
+func pythonList(values []string) string {
+	items := make([]string, len(values))
+	for i, value := range values {
+		items[i] = pythonRepr(value)
+	}
+	return "[" + strings.Join(items, ", ") + "]"
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/instance_actions.py#L20-L23
+func (h handler) actionListLinks(r *http.Request, pathProject, marker string) []resourceLink {
+	query := url.Values{}
+	for key, values := range r.URL.Query() {
+		query.Set(key, values[len(values)-1])
+	}
+	query.Set("marker", marker)
+	href := h.endpointURL(r, Path+computeProjectPath(pathProject)+"/servers/"+pathParam(r, "serverID")+
+		"/os-instance-actions") + "?" + query.Encode()
+	return []resourceLink{{Rel: "next", Href: href}}
 }
 
 func writeActionError(w http.ResponseWriter, r *http.Request, err error) {

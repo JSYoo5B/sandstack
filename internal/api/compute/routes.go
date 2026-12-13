@@ -75,16 +75,16 @@ func Register(
 	showFlavor := h.withFlavorIdentity(h.showFlavor)
 	listFlavors := h.withFlavorIdentity(h.listFlavorsDetailed)
 	listFlavorsBasic := h.withFlavorIdentity(h.listFlavorsBasic)
-	createFlavor := h.withFlavorProject(h.createFlavor)
-	updateFlavor := h.withFlavorProject(h.updateFlavor)
-	deleteFlavor := h.withFlavorProject(h.deleteFlavor)
-	flavorAction := h.withFlavorProject(h.flavorAction)
-	listFlavorAccess := h.withFlavorProject(h.listFlavorAccess)
-	listFlavorExtraSpecs := h.withFlavorProject(h.listFlavorExtraSpecs)
-	showFlavorExtraSpec := h.withFlavorProject(h.showFlavorExtraSpec)
-	createFlavorExtraSpecs := h.withFlavorProject(h.createFlavorExtraSpecs)
-	updateFlavorExtraSpec := h.withFlavorProject(h.updateFlavorExtraSpec)
-	deleteFlavorExtraSpec := h.withFlavorProject(h.deleteFlavorExtraSpec)
+	createFlavor := h.withProject(h.createFlavor)
+	updateFlavor := h.withProject(h.updateFlavor)
+	deleteFlavor := h.withProject(h.deleteFlavor)
+	flavorAction := h.withProject(h.flavorAction)
+	listFlavorAccess := h.withProject(h.listFlavorAccess)
+	listFlavorExtraSpecs := h.withProject(h.listFlavorExtraSpecs)
+	showFlavorExtraSpec := h.withProject(h.showFlavorExtraSpec)
+	createFlavorExtraSpecs := h.withProject(h.createFlavorExtraSpecs)
+	updateFlavorExtraSpec := h.withProject(h.updateFlavorExtraSpec)
+	deleteFlavorExtraSpec := h.withProject(h.deleteFlavorExtraSpec)
 	power := h.withProject(h.changeServerPower)
 	showMetadata := h.withProject(h.showServerMetadata)
 	replaceMetadata := h.withProject(
@@ -210,12 +210,8 @@ func (h handler) withProject(next func(http.ResponseWriter, *http.Request, reque
 	return h.withScope(next, true, maxMicroversion)
 }
 
-func (h handler) withFlavorProject(next func(http.ResponseWriter, *http.Request, requestScope)) http.HandlerFunc {
-	return h.withScope(next, true, flavorMaxMicroversion)
-}
-
 func (h handler) withFlavorIdentity(next func(http.ResponseWriter, *http.Request, requestScope)) http.HandlerFunc {
-	return h.withScope(next, false, flavorMaxMicroversion)
+	return h.withScope(next, false, maxMicroversion)
 }
 
 func (h handler) withScope(

@@ -68,7 +68,7 @@ func (s *Service) ReplaceTags(projectID, serverID string, tags []string) ([]stri
 	if err != nil {
 		return nil, err
 	}
-	replaced := slices.Compact(slices.Sorted(slices.Values(tags)))
+	replaced := distinctTags(tags)
 	record.server.Tags = replaced
 	return slices.Clone(replaced), nil
 }
@@ -111,4 +111,11 @@ func (s *Service) taggableRecord(projectID, serverID, method string) (*serverRec
 			"Cannot '%s' instance %s while it is in vm_state %s", method, serverID, vmState(status))}
 	}
 	return record, nil
+}
+
+func distinctTags(tags []string) []string {
+	if len(tags) == 0 {
+		return nil
+	}
+	return slices.Compact(slices.Sorted(slices.Values(tags)))
 }

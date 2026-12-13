@@ -4,11 +4,50 @@ import (
 	"cmp"
 	"errors"
 	"slices"
+	"time"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
 
-var ErrActionNotFound = errors.New("compute server action not found")
+var (
+	ErrActionNotFound       = errors.New("compute server action not found")
+	ErrActionMarkerNotFound = errors.New("compute server action marker not found")
+)
+
+// ActionPage selects a page of a newest-first action list. Since keeps
+// actions updated at or after it, and Marker starts the page after the
+// newest action of that request.
+type ActionPage struct {
+	Since  *time.Time
+	Marker *string
+	Limit  int
+}
+
+// PageActions applies the page to actions listed from newest to oldest.
+func PageActions(actions []domain.Action, page ActionPage) ([]domain.Action, error) {
+	if page.Limit == 0 {
+		return []domain.Action{}, nil
+	}
+	if page.Marker != nil {
+		index := slices.IndexFunc(actions, func(action domain.Action) bool {
+			return action.RequestID == *page.Marker
+		})
+		if index < 0 {
+			return nil, ErrActionMarkerNotFound
+		}
+		actions = actions[index+1:]
+	}
+	selected := make([]domain.Action, 0, min(len(actions), page.Limit))
+	for _, action := range actions {
+		if len(selected) == page.Limit {
+			break
+		}
+		if page.Since == nil || !action.StartTime.Truncate(time.Microsecond).Before(*page.Since) {
+			selected = append(selected, action)
+		}
+	}
+	return selected, nil
+}
 
 // ActionRequest identifies the caller and API request that starts a server action.
 type ActionRequest struct {

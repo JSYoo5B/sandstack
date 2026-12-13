@@ -17,7 +17,10 @@ import (
 	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
 
-const maxUserData = 65535
+const (
+	maxUserData            = 65535
+	createTagsMicroversion = 52
+)
 
 var unsupportedCreateFields = []string{
 	"personality", "block_device_mapping",
@@ -169,10 +172,11 @@ func parseServerCreate(data []byte, version microversion) (serverCreateRequest, 
 		return serverCreateRequest{}, badCreateRequest("Expected a JSON object with a server object.")
 	}
 	for key := range fields {
-		if slices.Contains(unsupportedCreateFields, key) {
+		if slices.Contains(unsupportedCreateFields, key) &&
+			(key != "personality" || !version.atLeast(personalityMicroversion)) {
 			return serverCreateRequest{}, badCreateRequest("The server field '" + key + "' is not supported.")
 		}
-		if !slices.Contains(supportedCreateFields, key) && (key != "description" || !version.atLeast(19)) {
+		if !slices.Contains(supportedCreateFields, key) && !versionedCreateField(key, version) {
 			return serverCreateRequest{}, badCreateRequest("Additional properties are not allowed ('" + key +
 				"' was unexpected).")
 		}
@@ -236,6 +240,9 @@ func parseServerCreate(data []byte, version microversion) (serverCreateRequest, 
 	if err := checkCounts(fields["min_count"], fields["max_count"]); err != nil {
 		return serverCreateRequest{}, err
 	}
+	if spec.Tags, err = parseCreateTags(fields["tags"]); err != nil {
+		return serverCreateRequest{}, err
+	}
 	networks, err := parseNetworks(fields, version, &spec)
 	if err != nil {
 		return serverCreateRequest{}, err
@@ -248,6 +255,32 @@ func parseServerCreate(data []byte, version microversion) (serverCreateRequest, 
 	return serverCreateRequest{
 		spec: spec, securityGroups: securityGroups, imageRef: imageRef, networks: networks, blockDevices: blockDevices,
 	}, nil
+}
+
+func versionedCreateField(key string, version microversion) bool {
+	switch key {
+	case "description":
+		return version.atLeast(19)
+	case "tags":
+		return version.atLeast(createTagsMicroversion)
+	}
+	return false
+}
+
+func parseCreateTags(raw json.RawMessage) ([]string, error) {
+	if raw == nil {
+		return nil, nil
+	}
+	var tags []string
+	if json.Unmarshal(raw, &tags) != nil || tags == nil || len(tags) > domaincompute.MaxServerTags {
+		return nil, badCreateRequest("Invalid input for field 'tags'.")
+	}
+	for _, tag := range tags {
+		if !domaincompute.ValidTag(tag) {
+			return nil, badCreateRequest("Invalid input for field 'tags'.")
+		}
+	}
+	return tags, nil
 }
 
 func parseNameField(fields map[string]json.RawMessage, field string, required bool) (string, error) {

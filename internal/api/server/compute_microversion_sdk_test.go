@@ -4,9 +4,11 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gophercloud/gophercloud/v2"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/apiversions"
+	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/instanceactions"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/keypairs"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/servers"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/tags"
@@ -80,7 +82,7 @@ func TestGophercloudUsesComputeMicroversions(t *testing.T) {
 			require.NoError(t, err)
 
 			require.Len(t, versions, 1)
-			assert.Equal(t, "2.50", versions[0].Version)
+			assert.Equal(t, "2.60", versions[0].Version)
 			assert.Equal(t, "2.1", versions[0].MinVersion)
 			assert.Equal(t, "described", described.Name)
 			require.NotNil(t, described.Description)
@@ -290,4 +292,63 @@ func TestGophercloudUsesComputeMicroversionsThrough250(t *testing.T) {
 	require.NoError(t, attachErr)
 	assert.Equal(t, fixtureVolumeID, attachment.VolumeID)
 	assert.Equal(t, serverID, attachment.ServerID)
+}
+
+type keyNameRebuildOpts struct {
+	servers.RebuildOptsBuilder
+	KeyName string
+}
+
+func (opts keyNameRebuildOpts) ToServerRebuildMap() (map[string]any, error) {
+	body, err := opts.RebuildOptsBuilder.ToServerRebuildMap()
+	if err != nil {
+		return nil, err
+	}
+	body["rebuild"].(map[string]any)["key_name"] = opts.KeyName
+	return body, nil
+}
+
+// https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L497-L500
+// https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/instanceactions/request.go#L20-L52
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L767-L768
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L1291-L1295
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/instance_actions.py#L96-L139
+func TestGophercloudUsesComputeMicroversionsThrough260(t *testing.T) {
+	instance := startServer(t, "")
+	compute := newBootClients(t, instance).compute
+	ctx := t.Context()
+
+	compute.Microversion = "2.52"
+	created, createErr := servers.Create(ctx, compute, servers.CreateOpts{
+		Name: "tagged", ImageRef: fixtureImageID, FlavorRef: "1", Networks: "none", Tags: []string{"web", "db"},
+	}, nil).Extract()
+	require.NoError(t, createErr)
+	waitForServer(t, compute, created.ID, "ACTIVE")
+	tagged, taggedErr := servers.Get(ctx, compute, created.ID).Extract()
+	compute.Microversion = "2.54"
+	_, keyErr := keypairs.Create(ctx, compute, keypairs.CreateOpts{Name: "deploy", PublicKey: novaImportedKey}).Extract()
+	rebuilt, rebuildErr := servers.Rebuild(ctx, compute, created.ID, keyNameRebuildOpts{
+		RebuildOptsBuilder: servers.RebuildOpts{ImageRef: fixtureImageID}, KeyName: "deploy",
+	}).Extract()
+	compute.Microversion = "2.58"
+	since := time.Now().Add(-time.Hour)
+	pages, listErr := instanceactions.List(compute, created.ID, instanceactions.ListOpts{
+		Limit: 1, ChangesSince: &since,
+	}).AllPages(ctx)
+	require.NoError(t, listErr)
+	actions, extractErr := instanceactions.ExtractInstanceActions(pages)
+	compute.Microversion = "latest"
+	described, describeErr := servers.Get(ctx, compute, created.ID).Extract()
+
+	require.NoError(t, taggedErr)
+	require.NotNil(t, tagged.Tags)
+	assert.Equal(t, []string{"db", "web"}, *tagged.Tags)
+	require.NoError(t, keyErr)
+	require.NoError(t, rebuildErr)
+	assert.Equal(t, "deploy", rebuilt.KeyName)
+	require.NoError(t, extractErr)
+	require.Len(t, actions, 1)
+	assert.Equal(t, "rebuild", actions[0].Action)
+	require.NoError(t, describeErr)
+	assert.Equal(t, "deploy", described.KeyName)
 }

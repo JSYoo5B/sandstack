@@ -15,13 +15,10 @@ policy](compute-policy.md).
 
 ## Microversions
 
-Flavor routes accept microversions 2.1 through 2.55, beyond the
-advertised Compute maximum of 2.50; see
+Flavor routes accept the Compute range of 2.1 through 2.60; see
 [Microversions](compute.md#microversions). Set
-`ServiceClient.Microversion` to `"2.55"` in Gophercloud, or send
-`OpenStack-API-Version: compute 2.55`. `latest` selects 2.50, as on every
-Compute route, so request 2.55 explicitly. Other Compute routes return
-`406` above 2.50, so use a separate client for them.
+`ServiceClient.Microversion` to `"2.55"` or later in Gophercloud, or send
+`OpenStack-API-Version: compute 2.55`. `latest` selects 2.60.
 
 From 2.55, flavor views from show, both lists, create, and update carry
 `description`, which is `null` when unset. The extra specs field of 2.61,

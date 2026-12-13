@@ -43,6 +43,12 @@ From microversion 2.21, list and show also read the actions of a deleted
 server, including its `delete` action. See [Actions of deleted
 servers](compute-microversion-changes.md#actions-of-deleted-servers).
 
+From 2.51 Nova also returns `events` to the server's project. SandStack
+records no action events, so show omits `events` at every microversion.
+From 2.58 list reads `limit`, `marker`, and `changes-since`, and both
+routes add `updated_at`. See [Action paging and
+`updated_at`](compute-microversion-changes.md#action-paging-and-updated_at).
+
 An unknown server returns `404`. An unknown request ID, including the ID
 of a rejected request, returns `404` for show.
 

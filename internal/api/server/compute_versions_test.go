@@ -41,7 +41,7 @@ func TestComputeVersionDocumentsWire(t *testing.T) {
 	instance := startServer(t, "")
 	token, projectID := primaryComputeToken(t, instance)
 	document := `{"version":{
-		"id":"v2.1","status":"CURRENT","version":"2.50","min_version":"2.1",
+		"id":"v2.1","status":"CURRENT","version":"2.60","min_version":"2.1",
 		"updated":"2013-07-23T11:33:21Z",
 		"links":[
 			{"rel":"self","href":"` + instance.URL + `/compute/v2.1/"},
@@ -58,7 +58,7 @@ func TestComputeVersionDocumentsWire(t *testing.T) {
 			require.Equal(t, http.StatusOK, status, "%s", body)
 			requireJSON(t, headers)
 			assert.JSONEq(t, `{"versions":[{
-				"id":"v2.1","status":"CURRENT","version":"2.50","min_version":"2.1",
+				"id":"v2.1","status":"CURRENT","version":"2.60","min_version":"2.1",
 				"updated":"2013-07-23T11:33:21Z",
 				"links":[{"rel":"self","href":"`+instance.URL+`/compute/v2.1/"}]
 			}]}`, string(body))
@@ -77,20 +77,20 @@ func TestComputeVersionDocumentsWire(t *testing.T) {
 		{"project version root", "/" + projectID + "/", token},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			status, headers, body := computeVersionCall(t, instance, test.token, "2.50", http.MethodGet, test.path, "")
+			status, headers, body := computeVersionCall(t, instance, test.token, "2.60", http.MethodGet, test.path, "")
 
 			require.Equal(t, http.StatusOK, status, "%s", body)
 			requireJSON(t, headers)
 			assert.JSONEq(t, document, string(body))
-			requireComputeVersion(t, "2.50", headers)
+			requireComputeVersion(t, "2.60", headers)
 			assert.NotEmpty(t, headers.Get("X-Openstack-Request-Id"))
 		})
 	}
 
-	status, headers, body := computeVersionCall(t, instance, "", "2.51", http.MethodGet, "/", "")
+	status, headers, body := computeVersionCall(t, instance, "", "2.61", http.MethodGet, "/", "")
 	requireNovaMessage(t, http.StatusNotAcceptable, "computeFault",
-		"Version 2.51 is not supported by the API. Minimum is 2.1 and maximum is 2.50.", status, headers, body)
-	requireComputeVersion(t, "2.51", headers)
+		"Version 2.61 is not supported by the API. Minimum is 2.1 and maximum is 2.60.", status, headers, body)
+	requireComputeVersion(t, "2.61", headers)
 
 	status, headers, body = computeVersionCall(t, instance, "", "", http.MethodGet, "/"+projectID+"/", "")
 	require.Equal(t, http.StatusUnauthorized, status, "%s", body)
@@ -118,15 +118,15 @@ func TestGophercloudDiscoversComputeMicroversionRange(t *testing.T) {
 
 	require.Len(t, listed, 1)
 	assert.Equal(t, "v2.1", listed[0].ID)
-	assert.Equal(t, "2.50", listed[0].Version)
+	assert.Equal(t, "2.60", listed[0].Version)
 	assert.Equal(t, "2.1", listed[0].MinVersion)
 	assert.Equal(t, "CURRENT", current.Status)
-	assert.Equal(t, "2.50", current.Version)
-	assert.Equal(t, utils.SupportedMicroversions{MinMajor: 2, MinMinor: 1, MaxMajor: 2, MaxMinor: 50}, supported)
-	required, err := utils.RequireMicroversion(t.Context(), *compute, "2.50")
+	assert.Equal(t, "2.60", current.Version)
+	assert.Equal(t, utils.SupportedMicroversions{MinMajor: 2, MinMinor: 1, MaxMajor: 2, MaxMinor: 60}, supported)
+	required, err := utils.RequireMicroversion(t.Context(), *compute, "2.60")
 	require.NoError(t, err)
-	assert.Equal(t, "2.50", required.Microversion)
-	_, err = utils.RequireMicroversion(t.Context(), *compute, "2.51")
+	assert.Equal(t, "2.60", required.Microversion)
+	_, err = utils.RequireMicroversion(t.Context(), *compute, "2.61")
 	assert.Error(t, err)
 }
 
@@ -141,7 +141,6 @@ func TestComputeMicroversionNegotiationWire(t *testing.T) {
 		"/servers/" + fixtureServerID, "/servers/detail", "/os-keypairs", "/os-server-groups", "/limits",
 		"/os-availability-zone", "/" + projectID + "/servers", "/flavors/1", "/flavors/detail",
 	}
-	nonFlavorRoutes, flavorRoutes := routes[:7], routes[7:]
 
 	for _, test := range []struct {
 		name    string
@@ -149,10 +148,10 @@ func TestComputeMicroversionNegotiationWire(t *testing.T) {
 		version string
 	}{
 		{"default", nil, "2.1"},
-		{"standard header", map[string]string{"OpenStack-API-Version": "compute 2.50"}, "2.50"},
+		{"standard header", map[string]string{"OpenStack-API-Version": "compute 2.60"}, "2.60"},
 		{"legacy header", map[string]string{"X-OpenStack-Nova-API-Version": "2.19"}, "2.19"},
-		{"latest", map[string]string{"OpenStack-API-Version": "compute latest"}, "2.50"},
-		{"legacy latest", map[string]string{"X-OpenStack-Nova-API-Version": "latest"}, "2.50"},
+		{"latest", map[string]string{"OpenStack-API-Version": "compute latest"}, "2.60"},
+		{"legacy latest", map[string]string{"X-OpenStack-Nova-API-Version": "latest"}, "2.60"},
 		{"other services", map[string]string{"OpenStack-API-Version": "volume 3.5, COMPUTE 2.9"}, "2.9"},
 		{"last compute entry", map[string]string{"OpenStack-API-Version": "compute 2.3,compute 2.9"}, "2.9"},
 		{"standard header precedes legacy", map[string]string{
@@ -182,17 +181,16 @@ func TestComputeMicroversionNegotiationWire(t *testing.T) {
 		version string
 		routes  []string
 	}{
-		{"above maximum", "2.51", nonFlavorRoutes},
+		{"above maximum", "2.61", routes},
 		{"below minimum", "2.0", routes},
 		{"next major", "3.0", routes},
-		{"above flavor maximum", "2.56", flavorRoutes},
 	} {
 		for _, route := range test.routes {
 			t.Run(test.name+" "+route, func(t *testing.T) {
 				status, headers, body := computeVersionCall(t, instance, token, test.version, http.MethodGet, route, "")
 
 				requireNovaMessage(t, http.StatusNotAcceptable, "computeFault", "Version "+test.version+
-					" is not supported by the API. Minimum is 2.1 and maximum is 2.50.", status, headers, body)
+					" is not supported by the API. Minimum is 2.1 and maximum is 2.60.", status, headers, body)
 				requireComputeVersion(t, test.version, headers)
 			})
 		}
@@ -213,10 +211,14 @@ func TestComputeMicroversionNegotiationWire(t *testing.T) {
 	require.Equal(t, http.StatusOK, status, "%s", body)
 	requireComputeVersion(t, "2.55", headers)
 	assert.Contains(t, string(body), `"description":null`)
+	status, headers, body = computeVersionCall(t, instance, token, "2.54", http.MethodGet, "/flavors/1", "")
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	requireComputeVersion(t, "2.54", headers)
+	assert.NotContains(t, string(body), `"description"`)
 	status, headers, body = computeVersionCall(t, instance, token, "latest", http.MethodGet, "/flavors/1", "")
 	require.Equal(t, http.StatusOK, status, "%s", body)
-	requireComputeVersion(t, "2.50", headers)
-	assert.NotContains(t, string(body), `"description"`)
+	requireComputeVersion(t, "2.60", headers)
+	assert.Contains(t, string(body), `"description":null`)
 
 	status, headers, body = computeVersionCall(t, instance, token, "2.50", http.MethodGet, "/servers/missing", "")
 	requireNovaMessage(t, http.StatusNotFound, "itemNotFound", "Instance missing could not be found.",

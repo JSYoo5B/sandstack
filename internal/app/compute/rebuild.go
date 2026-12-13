@@ -31,6 +31,10 @@ type ServerRebuild struct {
 	AdminPass      *string
 	Metadata       map[string]string
 	AutoDiskConfig *bool
+	SetKeyName     bool
+	KeyName        string
+	SetUserData    bool
+	UserData       *string
 }
 
 type RebuiltServer struct {
@@ -68,6 +72,11 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	if err := checkInstanceState("rebuild", *server,
 		domain.StatusActive, domain.StatusShutoff, domain.StatusError); err != nil {
 		return ServerDetail{}, err
+	}
+	if spec.SetKeyName && spec.KeyName != "" {
+		if _, err := s.keyPairs.Get(request.UserID, spec.KeyName); err != nil {
+			return ServerDetail{}, ErrKeyPairNotFound
+		}
 	}
 	image, err := s.images.Get(projectID, spec.ImageID)
 	if err != nil {
@@ -112,6 +121,12 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	}
 	if spec.SetDescription {
 		server.Description = cloneString(spec.Description)
+	}
+	if spec.SetKeyName {
+		server.KeyName = spec.KeyName
+	}
+	if spec.SetUserData {
+		server.UserData = cloneString(spec.UserData)
 	}
 	if server.Status() != domain.StatusShutoff {
 		server.State = domain.StatusActive

@@ -18,6 +18,7 @@ import (
 const (
 	quotaNetworkMicroversion = 36
 	quotaClassMicroversion   = 50
+	personalityMicroversion  = 57
 	maxQuotaClassNameLength  = 255
 )
 
@@ -41,16 +42,31 @@ var (
 		appcompute.QuotaSecurityGroupRules, appcompute.QuotaSecurityGroups,
 	}
 	serverGroupQuotas = []string{appcompute.QuotaServerGroups, appcompute.QuotaServerGroupMembers}
+	personalityQuotas = []string{
+		appcompute.QuotaInjectedFiles, appcompute.QuotaInjectedFileContentBytes, appcompute.QuotaInjectedFilePathBytes,
+	}
 )
+
+func removedQuotas(version microversion, networkVersion int) []string {
+	var removed []string
+	if version.atLeast(networkVersion) {
+		removed = append(removed, networkQuotas...)
+	}
+	if version.atLeast(personalityMicroversion) {
+		removed = append(removed, personalityQuotas...)
+	}
+	return removed
+}
+
+func quotaSchemaProperties(removed []string) []string {
+	return slices.DeleteFunc(slices.Clone(quotaSchemaResources), func(resource string) bool {
+		return slices.Contains(removed, resource)
+	})
+}
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/quota_sets.py#L19-L81
 func quotaSetUpdateSchema(version microversion) schema {
-	resources := quotaSchemaResources
-	if version.atLeast(quotaNetworkMicroversion) {
-		resources = slices.DeleteFunc(slices.Clone(resources), func(resource string) bool {
-			return slices.Contains(networkQuotas, resource)
-		})
-	}
+	resources := quotaSchemaProperties(removedQuotas(version, quotaNetworkMicroversion))
 	properties := make([]property, 0, len(resources)+1)
 	names := make([]string, 0, len(resources)+1)
 	for _, resource := range resources {
@@ -64,12 +80,7 @@ func quotaSetUpdateSchema(version microversion) schema {
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/quota_classes.py#L19-L39
 func quotaClassUpdateSchema(version microversion) schema {
-	resources := quotaSchemaResources
-	if version.atLeast(quotaClassMicroversion) {
-		resources = slices.DeleteFunc(slices.Clone(resources), func(resource string) bool {
-			return slices.Contains(networkQuotas, resource)
-		})
-	}
+	resources := quotaSchemaProperties(removedQuotas(version, quotaClassMicroversion))
 	properties := make([]property, len(resources))
 	for i, resource := range resources {
 		properties[i] = property{resource, quotaLimit}
@@ -82,7 +93,7 @@ func quotaClassUpdateSchema(version microversion) schema {
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/quota_classes.py#L54-L84
 func hiddenQuotaClassKeys(version microversion) []string {
 	if version.atLeast(quotaClassMicroversion) {
-		return networkQuotas
+		return removedQuotas(version, quotaClassMicroversion)
 	}
 	return serverGroupQuotas
 }
@@ -129,10 +140,7 @@ func quotaView[T any](id *string, values map[string]T, hidden []string) orderedO
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/quota_sets.py#L109-L115
 func hiddenQuotaSetKeys(version microversion) []string {
-	if version.atLeast(quotaNetworkMicroversion) {
-		return networkQuotas
-	}
-	return nil
+	return removedQuotas(version, quotaNetworkMicroversion)
 }
 
 func writeQuotaSet[T any](w http.ResponseWriter, id *string, values map[string]T, version microversion) {

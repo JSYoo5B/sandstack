@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"unicode/utf8"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 )
@@ -15,6 +16,40 @@ var errInvalidRebuild = errors.New(
 var unsupportedRebuildFields = []string{"preserve_ephemeral", "accessIPv4", "accessIPv6", "personality"}
 
 var supportedRebuildFields = []string{"imageRef", "name", "adminPass", "metadata", diskConfigField}
+
+const rebuildKeyPairMicroversion = 54
+
+func versionedRebuildField(key string, version microversion) bool {
+	switch key {
+	case "description":
+		return version.atLeast(19)
+	case "key_name":
+		return version.atLeast(rebuildKeyPairMicroversion)
+	case "user_data":
+		return version.atLeast(personalityMicroversion)
+	}
+	return false
+}
+
+func validKeyNameOrNone(name string) bool {
+	length := utf8.RuneCountInString(name)
+	return length >= 1 && length <= 255
+}
+
+func rebuildFields(server appcompute.ServerDetail, version microversion) []viewField {
+	fields := mutationFields(server, version)
+	if version.atLeast(rebuildKeyPairMicroversion) {
+		var keyName *string
+		if server.KeyName != "" {
+			keyName = &server.KeyName
+		}
+		fields = append(fields, viewField{key: "key_name", value: keyName})
+	}
+	if version.atLeast(personalityMicroversion) {
+		fields = append(fields, viewField{key: "user_data", value: server.UserData})
+	}
+	return fields
+}
 
 type rebuiltServerBody struct {
 	serverCore
@@ -43,6 +78,8 @@ func (h handler) rebuildServer(w http.ResponseWriter, r *http.Request, scope req
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case errors.Is(err, appcompute.ErrServerMetadataQuota):
 		writeFault(w, http.StatusForbidden, "forbidden", err.Error())
+	case errors.Is(err, appcompute.ErrKeyPairNotFound):
+		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid key_name provided.")
 	case errors.As(err, &rebuildErr):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case err != nil:
@@ -57,7 +94,7 @@ func (h handler) rebuildServer(w http.ResponseWriter, r *http.Request, scope req
 		body.Status = "REBUILD"
 		w.Header().Set("Location", body.Links[0].Href)
 		writeJSON(w, http.StatusAccepted, serverResponse{
-			Server: versionedView(body, mutationFields(rebuilt.Server, scope.version)),
+			Server: versionedView(body, rebuildFields(rebuilt.Server, scope.version)),
 		})
 	}
 }
@@ -68,10 +105,11 @@ func parseRebuild(raw json.RawMessage, version microversion) (appcompute.ServerR
 		return appcompute.ServerRebuild{}, errInvalidRebuild
 	}
 	for key := range fields {
-		if slices.Contains(unsupportedRebuildFields, key) {
+		if slices.Contains(unsupportedRebuildFields, key) &&
+			(key != "personality" || !version.atLeast(personalityMicroversion)) {
 			return appcompute.ServerRebuild{}, errors.New("The rebuild field '" + key + "' is not supported.")
 		}
-		if !slices.Contains(supportedRebuildFields, key) && (key != "description" || !version.atLeast(19)) {
+		if !slices.Contains(supportedRebuildFields, key) && !versionedRebuildField(key, version) {
 			return appcompute.ServerRebuild{}, errors.New(
 				"Additional properties are not allowed ('" + key + "' was unexpected).")
 		}
@@ -98,6 +136,22 @@ func parseRebuild(raw json.RawMessage, version microversion) (appcompute.ServerR
 			return appcompute.ServerRebuild{}, errors.New("Invalid input for field 'description'.")
 		}
 		spec.SetDescription, spec.Description = true, description
+	}
+	if value, ok := fields["key_name"]; ok {
+		var keyName *string
+		if json.Unmarshal(value, &keyName) != nil || (keyName != nil && !validKeyNameOrNone(*keyName)) {
+			return appcompute.ServerRebuild{}, errors.New("Invalid input for field 'key_name'.")
+		}
+		spec.SetKeyName = true
+		if keyName != nil {
+			spec.KeyName = *keyName
+		}
+	}
+	if value, ok := fields["user_data"]; ok {
+		if spec.UserData, err = checkUserData(value); err != nil {
+			return appcompute.ServerRebuild{}, err
+		}
+		spec.SetUserData = true
 	}
 	if value, ok := fields["adminPass"]; ok {
 		if json.Unmarshal(value, &spec.AdminPass) != nil || spec.AdminPass == nil {
