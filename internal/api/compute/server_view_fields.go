@@ -1,0 +1,99 @@
+package compute
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/json"
+
+	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
+)
+
+type viewField struct {
+	key   string
+	value any
+}
+
+type fieldedView struct {
+	base   any
+	fields []viewField
+}
+
+func versionedView(base any, fields []viewField) any {
+	if len(fields) == 0 {
+		return base
+	}
+	return fieldedView{base: base, fields: fields}
+}
+
+func (v fieldedView) MarshalJSON() ([]byte, error) {
+	base, err := json.Marshal(v.base)
+	if err != nil {
+		return nil, err
+	}
+	var out bytes.Buffer
+	out.Write(bytes.TrimSuffix(base, []byte("}")))
+	for i, field := range v.fields {
+		if i > 0 || len(base) > 2 {
+			out.WriteByte(',')
+		}
+		key, err := json.Marshal(field.key)
+		if err != nil {
+			return nil, err
+		}
+		value, err := json.Marshal(field.value)
+		if err != nil {
+			return nil, err
+		}
+		out.Write(key)
+		out.WriteByte(':')
+		out.Write(value)
+	}
+	out.WriteByte('}')
+	return out.Bytes(), nil
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L355-L434
+func mutationFields(server appcompute.ServerDetail, version microversion) []viewField {
+	var fields []viewField
+	if version.atLeast(9) {
+		fields = append(fields, viewField{key: "locked", value: server.Locked})
+	}
+	if version.atLeast(19) {
+		fields = append(fields, viewField{key: "description", value: server.Description})
+	}
+	return fields
+}
+
+func extendedFields(server appcompute.ServerDetail) []viewField {
+	var rootDevice *string
+	if !server.LaunchedAt.IsZero() {
+		device := rootDeviceName
+		rootDevice = &device
+	}
+	return []viewField{
+		{key: "OS-EXT-SRV-ATTR:hostname", value: appcompute.Hostname(server.Server)},
+		{key: "OS-EXT-SRV-ATTR:kernel_id", value: ""},
+		{key: "OS-EXT-SRV-ATTR:launch_index", value: 0},
+		{key: "OS-EXT-SRV-ATTR:ramdisk_id", value: ""},
+		{key: "OS-EXT-SRV-ATTR:reservation_id", value: reservationID(server.ID)},
+		{key: "OS-EXT-SRV-ATTR:root_device_name", value: rootDevice},
+		{key: "OS-EXT-SRV-ATTR:user_data", value: server.UserData},
+	}
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L6277-L6294
+func hostStatus(server appcompute.ServerDetail) string {
+	if server.Placed {
+		return "UP"
+	}
+	return ""
+}
+
+func reservationID(serverID string) string {
+	sum := sha256.Sum256([]byte("reservation:" + serverID))
+	id := make([]byte, 8)
+	for i := range id {
+		id[i] = reservationAlphabet[int(sum[i])%len(reservationAlphabet)]
+	}
+	return "r-" + string(id)
+}

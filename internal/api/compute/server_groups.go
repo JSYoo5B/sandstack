@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -29,7 +30,15 @@ type serverGroupBody struct {
 }
 
 type serverGroupResponse struct {
-	ServerGroup serverGroupBody `json:"server_group"`
+	ServerGroup any `json:"server_group"`
+}
+
+func versionedServerGroup(group domaincompute.ServerGroup, version microversion) any {
+	var fields []viewField
+	if version.atLeast(13) {
+		fields = []viewField{{key: "project_id", value: group.ProjectID}, {key: "user_id", value: group.UserID}}
+	}
+	return versionedView(formatServerGroup(group), fields)
 }
 
 func formatServerGroup(group domaincompute.ServerGroup) serverGroupBody {
@@ -47,7 +56,7 @@ func (h handler) createServerGroup(w http.ResponseWriter, r *http.Request, scope
 	if !ok {
 		return
 	}
-	name, policy, err := parseServerGroupRequest(data)
+	name, policy, err := parseServerGroupRequest(data, scope.version)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
@@ -60,7 +69,7 @@ func (h handler) createServerGroup(w http.ResponseWriter, r *http.Request, scope
 		writeServerGroupError(w, err, "")
 		return
 	}
-	writeJSON(w, http.StatusOK, serverGroupResponse{ServerGroup: formatServerGroup(group)})
+	writeJSON(w, http.StatusOK, serverGroupResponse{ServerGroup: versionedServerGroup(group, scope.version)})
 }
 
 func (h handler) listServerGroups(w http.ResponseWriter, r *http.Request, scope requestScope) {
@@ -76,10 +85,10 @@ func (h handler) listServerGroups(w http.ResponseWriter, r *http.Request, scope 
 	offset = min(offset, len(groups))
 	groups = groups[offset:min(len(groups), offset+limit)]
 	response := struct {
-		ServerGroups []serverGroupBody `json:"server_groups"`
-	}{ServerGroups: make([]serverGroupBody, len(groups))}
+		ServerGroups []any `json:"server_groups"`
+	}{ServerGroups: make([]any, len(groups))}
 	for i, group := range groups {
-		response.ServerGroups[i] = formatServerGroup(group)
+		response.ServerGroups[i] = versionedServerGroup(group, scope.version)
 	}
 	writeJSON(w, http.StatusOK, response)
 }
@@ -95,7 +104,7 @@ func (h handler) showServerGroup(w http.ResponseWriter, r *http.Request, scope r
 		writeServerGroupError(w, err, groupID)
 		return
 	}
-	writeJSON(w, http.StatusOK, serverGroupResponse{ServerGroup: formatServerGroup(group)})
+	writeJSON(w, http.StatusOK, serverGroupResponse{ServerGroup: versionedServerGroup(group, scope.version)})
 }
 
 func (h handler) deleteServerGroup(w http.ResponseWriter, r *http.Request, scope requestScope) {
@@ -123,7 +132,7 @@ func writeServerGroupError(w http.ResponseWriter, err error, groupID string) {
 	}
 }
 
-func parseServerGroupRequest(data []byte) (string, string, error) {
+func parseServerGroupRequest(data []byte, version microversion) (string, string, error) {
 	envelope, err := readUniqueObject(data)
 	if err != nil {
 		return "", "", errors.New("Expected a JSON object with a server_group object.")
@@ -162,9 +171,17 @@ func parseServerGroupRequest(data []byte) (string, string, error) {
 	if json.Unmarshal(items[0], &policy) != nil || items[0][0] != '"' {
 		return "", "", errors.New("Invalid input for field 'policies'.")
 	}
-	if policy != domaincompute.PolicyAffinity && policy != domaincompute.PolicyAntiAffinity {
-		return "", "", fmt.Errorf("Invalid input for field/attribute 0. Value: %s. %s is not one of "+
-			"['anti-affinity', 'affinity']", policy, pythonRepr(policy))
+	allowed := []string{domaincompute.PolicyAntiAffinity, domaincompute.PolicyAffinity}
+	if version.atLeast(15) {
+		allowed = append(allowed, domaincompute.PolicySoftAntiAffinity, domaincompute.PolicySoftAffinity)
+	}
+	if !slices.Contains(allowed, policy) {
+		quoted := make([]string, len(allowed))
+		for i, name := range allowed {
+			quoted[i] = pythonRepr(name)
+		}
+		return "", "", fmt.Errorf("Invalid input for field/attribute 0. Value: %s. %s is not one of [%s]",
+			policy, pythonRepr(policy), strings.Join(quoted, ", "))
 	}
 	return name, policy, nil
 }

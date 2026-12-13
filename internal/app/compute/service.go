@@ -258,5 +258,15 @@ func cloneServer(server domain.Server) domain.Server {
 		origin := *server.Resize
 		server.Resize = &origin
 	}
+	server.Description = cloneString(server.Description)
+	server.UserData = cloneString(server.UserData)
 	return server
+}
+
+func cloneString(value *string) *string {
+	if value == nil {
+		return nil
+	}
+	clone := *value
+	return &clone
 }

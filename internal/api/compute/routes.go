@@ -55,12 +55,17 @@ func Register(
 	endpointURL func(*http.Request, string) string,
 	newRequestID func() string,
 ) {
-	router = router.With(assignRequestIDs(newRequestID))
 	h := handler{
 		service: service, servers: servers, attachments: attachments, keyPairs: keyPairs,
 		serverGroups: serverGroups, policy: policy, projectExists: projectExists, projectForToken: projectForToken, userForToken: userForToken,
 		tokenContext: tokenContext, endpointURL: endpointURL,
 	}
+	router.Get(computeRoot, h.listVersions)
+	router.Get(computeRoot+"/", h.listVersions)
+	router = router.With(assignRequestIDs(newRequestID))
+	router.Get(Path, h.showVersionDocument)
+	router.Get(Path+"/", h.showVersionDocument)
+	router.Get(Path+"/{projectID}/", h.withScope(h.showProjectVersionDocument, false, maxMicroversion))
 	show := h.withProject(h.showServer)
 	create := h.withProject(h.createServer)
 	remove := h.withProject(h.deleteServer)
@@ -174,7 +179,7 @@ func Register(
 }
 
 func (h handler) withProject(next func(http.ResponseWriter, *http.Request, requestScope)) http.HandlerFunc {
-	return h.withScope(next, true, baselineMicroversion)
+	return h.withScope(next, true, maxMicroversion)
 }
 
 func (h handler) withFlavorProject(next func(http.ResponseWriter, *http.Request, requestScope)) http.HandlerFunc {

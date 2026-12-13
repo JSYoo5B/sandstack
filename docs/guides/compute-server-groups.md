@@ -19,9 +19,11 @@ view], and [Gophercloud server group operations].
 
 `name` is required and follows the [server name rules](compute.md#rename-a-server).
 `policies` is required and holds exactly one of `affinity` or
-`anti-affinity`. Nova accepts `soft-affinity` and `soft-anti-affinity`
-from microversion 2.15 and replaces `policies` with `policy` and `rules`
-at 2.64, so at v2.1 those policies and fields return `400`. Leave
+`anti-affinity`. From microversion 2.15 it also accepts `soft-affinity`
+and `soft-anti-affinity`; see [Server group fields and
+policies](compute-microversion-changes.md#server-group-fields-and-policies).
+Nova replaces `policies` with `policy` and `rules` at 2.64, outside the
+supported range, so those fields return `400`. Leave
 `CreateOpts.Policy` and `CreateOpts.Rules` empty. A missing name, a
 missing or empty `policies` array, more than one policy, an unknown policy,
 and any other field return `400`. An unknown policy names the array index

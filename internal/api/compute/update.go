@@ -11,14 +11,18 @@ import (
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 )
 
-var errInvalidServerUpdate = errors.New("expected a server object containing only an optional valid name")
+var (
+	errInvalidServerUpdate            = errors.New("expected a server object containing only an optional valid name")
+	errInvalidServerDescriptionUpdate = errors.New(
+		"expected a server object containing only an optional valid name and description")
+)
 
 func (h handler) updateServer(w http.ResponseWriter, r *http.Request, scope requestScope) {
 	data, ok := readRequestBody(w, r, "server update")
 	if !ok {
 		return
 	}
-	name, err := parseServerNameUpdate(data)
+	update, err := parseServerUpdate(data, scope.version)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
@@ -27,17 +31,52 @@ func (h handler) updateServer(w http.ResponseWriter, r *http.Request, scope requ
 	if !allowed {
 		return
 	}
-	server, err := h.servers.UpdateName(scope.projectID, pathParam(r, "serverID"), name)
+	server, err := h.servers.Update(scope.projectID, pathParam(r, "serverID"), update)
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
 		writeServerNotFound(w, r)
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to update the server.")
 	default:
-		writeJSON(w, http.StatusOK, struct {
-			Server serverCore `json:"server"`
-		}{Server: h.serverCore(r, server, scope.pathProject)})
+		writeJSON(w, http.StatusOK, serverResponse{
+			Server: versionedView(h.serverCore(r, server, scope.pathProject), mutationFields(server, scope.version)),
+		})
 	}
+}
+
+func parseServerUpdate(data []byte, version microversion) (appcompute.ServerUpdate, error) {
+	if !version.atLeast(19) {
+		name, err := parseServerNameUpdate(data)
+		return appcompute.ServerUpdate{Name: name}, err
+	}
+	envelope, err := readUniqueObject(data)
+	if err != nil || !utf8.Valid(data) || len(envelope) != 1 {
+		return appcompute.ServerUpdate{}, errInvalidServerDescriptionUpdate
+	}
+	fields, err := readUniqueObject(envelope["server"])
+	if err != nil {
+		return appcompute.ServerUpdate{}, errInvalidServerDescriptionUpdate
+	}
+	var update appcompute.ServerUpdate
+	for key, value := range fields {
+		switch key {
+		case "name":
+			var name string
+			if json.Unmarshal(value, &name) != nil || !validServerName(name) {
+				return appcompute.ServerUpdate{}, errInvalidServerDescriptionUpdate
+			}
+			update.Name = &name
+		case "description":
+			description, valid := parseDescription(value)
+			if !valid {
+				return appcompute.ServerUpdate{}, errInvalidServerDescriptionUpdate
+			}
+			update.SetDescription, update.Description = true, description
+		default:
+			return appcompute.ServerUpdate{}, errInvalidServerDescriptionUpdate
+		}
+	}
+	return update, nil
 }
 
 func parseServerNameUpdate(data []byte) (*string, error) {
@@ -70,4 +109,21 @@ func validServerName(name string) bool {
 		}
 	}
 	return true
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L336-L341
+func parseDescription(value json.RawMessage) (*string, bool) {
+	if string(value) == "null" {
+		return nil, true
+	}
+	text, ok := jsonString(value)
+	if !ok || utf8.RuneCountInString(text) > 255 {
+		return nil, false
+	}
+	for _, char := range text {
+		if char >= 0xFFFF || !unicode.IsGraphic(char) {
+			return nil, false
+		}
+	}
+	return &text, true
 }

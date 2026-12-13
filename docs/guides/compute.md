@@ -9,9 +9,10 @@ In Gophercloud, `NewComputeV2` selects the endpoint and `servers.List` and
 `servers.Get` read these resources.
 
 The catalog uses `/compute/v2.1/{project_id}`. The project-qualified and
-projectless URLs accept an `X-Auth-Token` from the fixture project. The
-responses use baseline Nova v2.1 fields for server identity, ownership,
-timestamps, and state. The image ID refers to the [Glance fixture](image.md).
+projectless URLs accept an `X-Auth-Token` from the fixture project. Without
+a microversion header the responses use baseline Nova v2.1 fields for
+server identity, ownership, timestamps, and state; see
+[Microversions](#microversions) for later ones. The image ID refers to the [Glance fixture](image.md).
 The flavor ID refers to the [Nova flavor fixture](#read-the-server-flavor).
 
 Server GET and detailed lists include `OS-DCF:diskConfig` as `AUTO` or
@@ -24,6 +25,67 @@ looks for the literal ID `%31` and returns `404`. Project-qualified
 Compute URLs also compare the decoded project ID with the token's project.
 Detail response links use the canonical IDs. See [URI unreserved characters]
 and [URI decoding].
+
+## Microversions
+
+SandStack advertises Compute API microversions **2.1** to **2.20** and
+negotiates them as Nova does on every Compute route. Gophercloud sends
+`ServiceClient.Microversion` in both `OpenStack-API-Version: compute X.Y`
+and `X-OpenStack-Nova-API-Version: X.Y`. The standard header wins; its last
+comma-separated `compute` entry is used, the service name is compared
+without case, and entries for other services are ignored. Without a
+`compute` entry, the last value of the legacy header is used. A request
+with neither is served at 2.1, and `latest` selects 2.20.
+
+| Requested version | Status | Fault message |
+| --- | --- | --- |
+| Absent, `2.1` to `2.20`, or `latest` | Normal | None |
+| `X.Y` outside 2.1 to 2.20 | `406` `computeFault` | `Version X.Y is not supported by the API. Minimum is 2.1 and maximum is 2.20.` |
+| Not `MajorNum.MinorNum` | `400` `badRequest` | `API Version String ... is of invalid format. Must be of format MajorNum.MinorNum.` |
+
+Responses after negotiation, including later faults, carry
+`OpenStack-API-Version: compute X.Y`, `X-OpenStack-Nova-API-Version: X.Y`,
+and `Vary` for both headers. A `406` echoes the requested version in the
+same headers; a `400` for an invalid version carries none of them. The
+token is checked first, and the URL project comparison follows
+negotiation. See the [Nova version negotiation], [Nova negotiation
+faults], [Nova fault headers], [Nova version limits], and
+[microversion-parse header parsing].
+
+Flavor routes also accept 2.21 to 2.55 for the [flavor
+description](compute-flavors.md#microversions), which stays reachable for
+clients that request 2.55 explicitly. Nova applies one global range, and
+the flavor behavior between 2.21 and 2.55 matches Nova's. A flavor route
+above 2.55 returns the same `406` naming 2.20, and `latest` selects 2.20
+there too, so no response advertises more than 2.20.
+
+The [changes by microversion](compute-microversion-changes.md) list what
+each microversion from 2.2 to 2.20 changes.
+
+### Discover the microversion range
+
+`GET /compute/` lists the Compute API versions without authentication
+and without negotiating a microversion. It returns `200` with one
+`versions` entry with `id` `v2.1`, `status` `CURRENT`, `version` `2.20`,
+`min_version` `2.1`, `updated` `2013-07-23T11:33:21Z`, and a `self` link
+to `/compute/v2.1/`. Nova's deprecated `v2.0` entry is absent because
+SandStack does not serve the legacy v2 API.
+
+`GET /compute/v2.1/` returns `200` with the same values in a `version`
+object, a `describedby` link to `http://docs.openstack.org/`, and
+`media-types` with type `application/vnd.openstack.compute+json;version=2.1`.
+It needs no token and negotiates the microversion. The catalog endpoint
+`GET /compute/v2.1/{project_id}/` returns the same document for a token
+whose project matches the URL, and `/compute/v2.1` also answers without
+the trailing slash. Links use the configured public URL, or
+the request host otherwise. See the [Nova version routes], [Nova versions
+controller], and [Nova version view].
+
+In Gophercloud v2.15.0, `apiversions.List` and `apiversions.Get(ctx,
+client, "v2.1")` read these documents from the catalog client, and
+`utils.GetSupportedMicroversions` and `utils.RequireMicroversion` read
+the range from the catalog endpoint directly. See [Gophercloud compute
+version URLs] and [Gophercloud version discovery].
 
 ## Projects
 
@@ -373,10 +435,13 @@ owner cannot unlock a lock that an administrator from another project set,
 because that needs the admin-only `unlock_override` rule. See
 [Locks](compute-policy.md#locks) and the [Nova lock policies].
 
-Nova reports `locked` in server detail from microversion 2.9 and
-`locked_reason` from 2.73. SandStack serves v2.1, so responses omit both
-fields and Gophercloud leaves `Server.Locked` nil. Check the lock through a
-guarded action that returns `409`. See the [Nova lock representation].
+Nova reports `locked` in server views from microversion 2.9 and
+`locked_reason` from 2.73. At 2.9 or later SandStack reports `locked`,
+which Gophercloud reads into `Server.Locked`; see [Lock
+state](compute-microversion-changes.md#lock-state). Below 2.9 responses
+omit it and Gophercloud leaves `Server.Locked` nil, so check the lock
+through a guarded action that returns `409`. `locked_reason` is outside
+the supported range. See the [Nova lock representation].
 Reset unlocks the server.
 
 ## Attach and detach a Cinder volume
@@ -493,7 +558,9 @@ See [Fail the next detail read](compute-faults.md#fail-the-next-detail-read).
 ## Verification
 
 Run `go test ./...` to check catalog discovery and fixture operations
-through Gophercloud. The attachment tests verify the same volume in
+through Gophercloud. The version tests read both version documents over
+HTTP and through Gophercloud discovery, and check negotiation, the `406`
+and `400` faults, and the version headers on every Compute route. The attachment tests verify the same volume in
 Nova and Cinder and check the HTTP response fields.
 The stopped-server attachment scenario checks that Cinder reports
 `in-use` while the Nova server stays `SHUTOFF`.
@@ -627,7 +694,7 @@ The raw HTTP checks follow the [Compute list reference] and
 [Nova lock check]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/compute/api.py#L247-L253
 [Nova metadata delete order]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/server_metadata.py#L147-L169
 [Nova lock policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/lock_server.py#L57-L67
-[Nova lock representation]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/views/servers.py#L410-L452
+[Nova lock representation]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L410-L452
 [Gophercloud lock operations]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L1174-L1186
 [Nova volume attachment reference]: https://docs.openstack.org/api-ref/compute/#attach-a-volume-to-an-instance
 [Nova attachment identifier handling]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/openstack/compute/volume_attachments.py#L146-L216
@@ -635,3 +702,13 @@ The raw HTTP checks follow the [Compute list reference] and
 [Nova attachment representation]: https://github.com/openstack/nova/blob/master/nova/api/openstack/compute/views/servers.py#L709-L727
 [Nova power action handlers]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/servers.py#L1536-L1575
 [Nova duplicate attachment check]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/api.py#L5129-L5175
+[Nova version negotiation]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/wsgi.py#L149-L174
+[Nova negotiation faults]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/wsgi.py#L492-L503
+[Nova fault headers]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/wsgi.py#L901-L935
+[Nova version limits]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/api_version_request.py#L299-L321
+[microversion-parse header parsing]: https://github.com/openstack/microversion-parse/blob/1.0.1/microversion_parse/__init__.py#L50-L113
+[Nova version routes]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/etc/nova/api-paste.ini#L18-L37
+[Nova versions controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/versions.py#L33-L129
+[Nova version view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/versions.py#L50-L95
+[Gophercloud compute version URLs]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/apiversions/urls.go#L10-L20
+[Gophercloud version discovery]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/utils/discovery.go#L164-L283

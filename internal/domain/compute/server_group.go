@@ -1,8 +1,10 @@
 package compute
 
 const (
-	PolicyAffinity     = "affinity"
-	PolicyAntiAffinity = "anti-affinity"
+	PolicyAffinity         = "affinity"
+	PolicyAntiAffinity     = "anti-affinity"
+	PolicySoftAffinity     = "soft-affinity"
+	PolicySoftAntiAffinity = "soft-anti-affinity"
 )
 
 type ServerGroup struct {

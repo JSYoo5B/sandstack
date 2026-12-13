@@ -145,6 +145,24 @@ var policyRules = []policy.RuleDefault{
 		Source:     novaPolicySource + "servers.py",
 	},
 	{
+		Name:       "os_compute_api:servers:show:host_status",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "servers.py",
+	},
+	{
+		Name:       "os_compute_api:servers:show:host_status:unknown-only",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "servers.py",
+	},
+	{
+		Name:       "os_compute_api:servers:trigger_crash_dump",
+		Check:      "rule:project_member_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "servers.py",
+	},
+	{
 		Name:       "os_compute_api:os-extended-server-attributes",
 		Check:      "rule:context_is_admin",
 		ScopeTypes: []string{policy.ScopeProject},

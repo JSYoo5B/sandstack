@@ -123,8 +123,9 @@ SandStack does not model compute hosts, port bindings, or the scheduler
 beyond anti-affinity, so a positive or negative `shelved_offload_time`,
 the `SHELVED` state, unshelve to a host or zone from microversions 2.77
 and 2.91, quota checks for unshelving, accelerators, vTPM, and shares are
-absent. Volume attachment to a `SHELVED_OFFLOADED` server, which Nova
-allows without a host connection, returns `409`.
+absent. Volume attachment to a `SHELVED_OFFLOADED` server returns `409`
+below microversion 2.20; see [Attach a volume to a shelved
+server](compute-microversion-changes.md#attach-a-volume-to-a-shelved-server).
 
 ## Verification
 

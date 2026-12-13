@@ -46,6 +46,21 @@ func NewAttachments(compute *Service, volumes attachmentVolumes) *Attachments {
 func (a *Attachments) Attach(
 	request ActionRequest, serverID, volumeID, device string,
 ) (volumedomain.Attachment, error) {
+	return a.attach(request, serverID, volumeID, device, attachStates)
+}
+
+// AttachIncludingOffloaded also accepts a shelved-offloaded server, as Nova
+// does from microversion 2.20.
+func (a *Attachments) AttachIncludingOffloaded(
+	request ActionRequest, serverID, volumeID, device string,
+) (volumedomain.Attachment, error) {
+	return a.attach(request, serverID, volumeID, device,
+		append(slices.Clone(attachStates), computedomain.StatusShelvedOffloaded))
+}
+
+func (a *Attachments) attach(
+	request ActionRequest, serverID, volumeID, device string, allowed []computedomain.Status,
+) (volumedomain.Attachment, error) {
 	// Hold the live server state steady until the volume mutation completes.
 	a.compute.mu.Lock()
 	defer a.compute.mu.Unlock()
@@ -56,7 +71,7 @@ func (a *Attachments) Attach(
 	if err := request.checkLock(record.server); err != nil {
 		return volumedomain.Attachment{}, err
 	}
-	if !slices.Contains(attachStates, record.server.Status()) {
+	if !slices.Contains(allowed, record.server.Status()) {
 		return volumedomain.Attachment{}, ErrServerAttachmentState
 	}
 	if volume, err := a.volumes.Lookup(request.ProjectID, volumeID); err == nil {

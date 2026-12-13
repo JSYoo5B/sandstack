@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strings"
 	"unicode/utf8"
+
+	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
 
 var (
@@ -15,10 +17,12 @@ var (
 
 type keyPairRequest struct {
 	name      string
+	keyType   string
+	userID    string
 	publicKey *string
 }
 
-func parseKeyPairRequest(data []byte) (keyPairRequest, error) {
+func parseKeyPairRequest(data []byte, version microversion) (keyPairRequest, error) {
 	if !utf8.Valid(data) {
 		return keyPairRequest{}, errKeyPairRequest
 	}
@@ -41,6 +45,16 @@ func parseKeyPairRequest(data []byte) (keyPairRequest, error) {
 			request.name = text
 		case "public_key":
 			request.publicKey = &text
+		case "type":
+			if !version.atLeast(2) || (text != domaincompute.KeyPairTypeSSH && text != domaincompute.KeyPairTypeX509) {
+				return keyPairRequest{}, errKeyPairRequest
+			}
+			request.keyType = text
+		case "user_id":
+			if !version.atLeast(10) {
+				return keyPairRequest{}, errKeyPairRequest
+			}
+			request.userID = text
 		default:
 			return keyPairRequest{}, errKeyPairRequest
 		}

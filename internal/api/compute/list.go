@@ -30,7 +30,7 @@ func (h handler) listServersDetailed(w http.ResponseWriter, r *http.Request, sco
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L192-L366
 func (h handler) listServers(w http.ResponseWriter, r *http.Request, scope requestScope, detailed bool) {
-	options, fault := parseServerListQuery(r.URL.RawQuery)
+	options, fault := parseVersionedServerListQuery(r.URL.RawQuery, scope.version)
 	if fault != "" {
 		writeFault(w, http.StatusBadRequest, "badRequest", fault)
 		return
@@ -67,7 +67,7 @@ func (h handler) listServers(w http.ResponseWriter, r *http.Request, scope reque
 		writeFault(w, http.StatusBadRequest, "badRequest", options.limitFault)
 		return
 	}
-	listOptions := appcompute.ServerListOptions{PageOptions: options.page, IP: options.ip}
+	listOptions := appcompute.ServerListOptions{PageOptions: options.page, IP: options.ip, IP6: options.ip6}
 	if !detailed {
 		page, err := h.servers.ListBasicPage(projectID, listOptions)
 		if writeServerListError(w, options.page.Marker, err) {
@@ -92,13 +92,17 @@ func (h handler) listServers(w http.ResponseWriter, r *http.Request, scope reque
 	if writeServerListError(w, options.page.Marker, err) {
 		return
 	}
-	extended := h.policy.Authorize(extendedAttributesRule, scope.credentials, nil) == nil
+	view := serverView{
+		version:    scope.version,
+		extended:   h.policy.Authorize(extendedAttributesRule, scope.credentials, nil) == nil,
+		hostStatus: h.policy.Authorize(hostStatusRule, scope.credentials, nil) == nil,
+	}
 	response := serversResponse{
 		Servers: make([]any, len(page.Servers)),
 		Links:   h.serverListLinks(r, scope.pathProject, true, options.query, page.NextMarker),
 	}
 	for i, server := range page.Servers {
-		response.Servers[i] = h.detailedServer(r, server, scope.pathProject, extended)
+		response.Servers[i] = h.detailedServer(r, server, scope.pathProject, view)
 	}
 	writeJSON(w, http.StatusOK, response)
 }

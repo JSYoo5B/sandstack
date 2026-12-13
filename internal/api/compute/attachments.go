@@ -55,9 +55,11 @@ func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, scope 
 	if !allowed {
 		return
 	}
-	attachment, err := h.attachments.Attach(
-		scope.actionRequest(), pathParam(r, "serverID"), request.volumeID, request.device,
-	)
+	attach := h.attachments.Attach
+	if scope.version.atLeast(20) {
+		attach = h.attachments.AttachIncludingOffloaded
+	}
+	attachment, err := attach(scope.actionRequest(), pathParam(r, "serverID"), request.volumeID, request.device)
 	if err != nil {
 		writeAttachmentError(w, r, err, request.volumeID)
 		return

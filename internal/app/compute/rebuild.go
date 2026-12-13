@@ -26,6 +26,8 @@ func rebuildError(kind error, format string, args ...any) error {
 type ServerRebuild struct {
 	ImageID        string
 	Name           *string
+	SetDescription bool
+	Description    *string
 	AdminPass      *string
 	Metadata       map[string]string
 	AutoDiskConfig *bool
@@ -107,6 +109,9 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	}
 	if spec.Metadata != nil {
 		server.Metadata = copyMetadata(spec.Metadata)
+	}
+	if spec.SetDescription {
+		server.Description = cloneString(spec.Description)
 	}
 	if server.Status() != domain.StatusShutoff {
 		server.State = domain.StatusActive

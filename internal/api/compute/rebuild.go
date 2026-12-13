@@ -22,7 +22,7 @@ type rebuiltServerBody struct {
 }
 
 func (h handler) rebuildServer(w http.ResponseWriter, r *http.Request, scope requestScope, raw json.RawMessage) {
-	spec, err := parseRebuild(raw)
+	spec, err := parseRebuild(raw, scope.version)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
@@ -56,13 +56,13 @@ func (h handler) rebuildServer(w http.ResponseWriter, r *http.Request, scope req
 		body.Progress = &progress
 		body.Status = "REBUILD"
 		w.Header().Set("Location", body.Links[0].Href)
-		writeJSON(w, http.StatusAccepted, struct {
-			Server rebuiltServerBody `json:"server"`
-		}{Server: body})
+		writeJSON(w, http.StatusAccepted, serverResponse{
+			Server: versionedView(body, mutationFields(rebuilt.Server, scope.version)),
+		})
 	}
 }
 
-func parseRebuild(raw json.RawMessage) (appcompute.ServerRebuild, error) {
+func parseRebuild(raw json.RawMessage, version microversion) (appcompute.ServerRebuild, error) {
 	fields, err := readUniqueObject(raw)
 	if err != nil {
 		return appcompute.ServerRebuild{}, errInvalidRebuild
@@ -71,7 +71,7 @@ func parseRebuild(raw json.RawMessage) (appcompute.ServerRebuild, error) {
 		if slices.Contains(unsupportedRebuildFields, key) {
 			return appcompute.ServerRebuild{}, errors.New("The rebuild field '" + key + "' is not supported.")
 		}
-		if !slices.Contains(supportedRebuildFields, key) {
+		if !slices.Contains(supportedRebuildFields, key) && (key != "description" || !version.atLeast(19)) {
 			return appcompute.ServerRebuild{}, errors.New(
 				"Additional properties are not allowed ('" + key + "' was unexpected).")
 		}
@@ -91,6 +91,13 @@ func parseRebuild(raw json.RawMessage) (appcompute.ServerRebuild, error) {
 			return appcompute.ServerRebuild{}, errors.New("Invalid input for field 'name'.")
 		}
 		spec.Name = &name
+	}
+	if value, ok := fields["description"]; ok {
+		description, valid := parseDescription(value)
+		if !valid {
+			return appcompute.ServerRebuild{}, errors.New("Invalid input for field 'description'.")
+		}
+		spec.SetDescription, spec.Description = true, description
 	}
 	if value, ok := fields["adminPass"]; ok {
 		if json.Unmarshal(value, &spec.AdminPass) != nil || spec.AdminPass == nil {

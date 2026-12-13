@@ -81,6 +81,8 @@ type serverVolumes interface {
 // selects the project's only available network.
 type ServerCreate struct {
 	Name           string
+	Description    *string
+	UserData       *string
 	ImageID        string
 	FlavorID       string
 	KeyName        string
@@ -246,6 +248,9 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	server := domain.Server{
 		ID:               serverID,
 		Name:             spec.Name,
+		Description:      cloneString(spec.Description),
+		Hostname:         defaultHostname(spec.Name, serverID),
+		UserData:         cloneString(spec.UserData),
 		ProjectID:        projectID,
 		UserID:           request.UserID,
 		ImageID:          source.imageID,
@@ -529,7 +534,8 @@ func (s *Servers) List(projectID string, filter ListFilter) []ServerDetail {
 
 type ServerListOptions struct {
 	PageOptions
-	IP *string
+	IP  *string
+	IP6 *string
 }
 
 func (s *Servers) ListBasicPage(projectID string, options ServerListOptions) (ServerSummaryPage, error) {
@@ -549,14 +555,18 @@ func (s *Servers) ListPage(projectID string, options ServerListOptions) (ServerP
 
 func (s *Servers) resolveListOptions(projectID string, options ServerListOptions) PageOptions {
 	page := options.PageOptions
-	if options.IP != nil {
+	if options.IP != nil || options.IP6 != nil {
 		projects := []string{projectID}
 		if page.Filter.AllProjects {
 			projects = s.compute.serverProjects()
 		}
 		var devices []string
 		for _, project := range projects {
-			devices = append(devices, s.networks.DeviceIDsByFixedIPSubstring(project, *options.IP)...)
+			for _, address := range []*string{options.IP, options.IP6} {
+				if address != nil {
+					devices = append(devices, s.networks.DeviceIDsByFixedIPSubstring(project, *address)...)
+				}
+			}
 		}
 		candidates := make(map[string]struct{})
 		for _, id := range devices {
@@ -573,7 +583,11 @@ func (s *Servers) resolveListOptions(projectID string, options ServerListOptions
 }
 
 func (s *Servers) UpdateName(projectID, serverID string, name *string) (ServerDetail, error) {
-	detail, err := s.compute.UpdateName(projectID, serverID, name)
+	return s.Update(projectID, serverID, ServerUpdate{Name: name})
+}
+
+func (s *Servers) Update(projectID, serverID string, update ServerUpdate) (ServerDetail, error) {
+	detail, err := s.compute.Update(projectID, serverID, update)
 	if err != nil {
 		return ServerDetail{}, err
 	}

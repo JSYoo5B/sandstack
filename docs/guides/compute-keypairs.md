@@ -35,8 +35,8 @@ generation].
 
 A name has 1 to 255 ASCII letters, digits, spaces, `-`, or `_`, with no
 leading or trailing space. The body accepts only `name` and `public_key`.
-`type` and `user_id` require later microversions and return `400` at v2.1,
-so leave `CreateOpts.Type` and `CreateOpts.UserID` empty. A name already
+`type` and `user_id` require microversions 2.2 and 2.10 and return `400`
+below them; see [Key pair types](compute-microversion-changes.md#key-pair-types). A name already
 used by the same user returns `409` `Key pair '{name}' already exists.`
 Each user can hold Nova's default
 quota of 100 key pairs. Creating one more returns `403` before the key is

@@ -6,14 +6,17 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 const (
 	versionHeader       = "OpenStack-API-Version"
 	legacyVersionHeader = "X-OpenStack-Nova-API-Version"
+	versionService      = "compute"
+	latestVersion       = "latest"
 )
 
-var microversionPattern = regexp.MustCompile(`^([1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
+var microversionPattern = regexp.MustCompile(`^([1-9][0-9]*)\.([1-9][0-9]*|0)$`)
 
 type microversion struct {
 	major, minor int
@@ -21,6 +24,7 @@ type microversion struct {
 
 var (
 	baselineMicroversion  = microversion{2, 1}
+	maxMicroversion       = microversion{2, 20}
 	flavorMaxMicroversion = microversion{2, 55}
 )
 
@@ -37,49 +41,62 @@ func (v microversion) String() string {
 }
 
 func acceptVersion(w http.ResponseWriter, r *http.Request, maximum microversion) (microversion, bool) {
-	requested, valid := requestedVersion(r.Header)
-	w.Header().Add("Vary", versionHeader)
-	w.Header().Add("Vary", legacyVersionHeader)
-	if !valid || (requested != "" && requested != "latest" && !microversionPattern.MatchString(requested)) {
-		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid Compute API microversion.")
+	requested, present := requestedVersion(r.Header)
+	if !present {
+		setVersionHeaders(w, baselineMicroversion)
+		return baselineMicroversion, true
+	}
+	if requested == latestVersion {
+		setVersionHeaders(w, maxMicroversion)
+		return maxMicroversion, true
+	}
+	parts := microversionPattern.FindStringSubmatch(requested)
+	if parts == nil {
+		writeFault(w, http.StatusBadRequest, "badRequest", fmt.Sprintf(
+			"API Version String %s is of invalid format. Must be of format MajorNum.MinorNum.", requested))
 		return microversion{}, false
 	}
-	version := baselineMicroversion
-	switch requested {
-	case "":
-	case "latest":
-		version = maximum
-	default:
-		parts := microversionPattern.FindStringSubmatch(requested)
-		major, majorErr := strconv.Atoi(parts[1])
-		minor, minorErr := strconv.Atoi(parts[2])
-		version = microversion{major, minor}
-		if majorErr != nil || minorErr != nil || baselineMicroversion.after(version) || version.after(maximum) {
-			message := "This endpoint supports Compute API version 2.1."
-			if maximum != baselineMicroversion {
-				message = "This endpoint supports Compute API versions 2.1 to " + maximum.String() + "."
-			}
-			writeFault(w, http.StatusNotAcceptable, "computeFault", message)
-			return microversion{}, false
-		}
+	major, majorErr := strconv.Atoi(parts[1])
+	minor, minorErr := strconv.Atoi(parts[2])
+	version := microversion{major, minor}
+	setVersionHeaders(w, version)
+	if majorErr != nil || minorErr != nil || baselineMicroversion.after(version) || version.after(maximum) {
+		writeFault(w, http.StatusNotAcceptable, "computeFault", fmt.Sprintf(
+			"Version %s is not supported by the API. Minimum is %s and maximum is %s.",
+			version, baselineMicroversion, maxMicroversion))
+		return microversion{}, false
 	}
-	w.Header().Set(versionHeader, "compute "+version.String())
-	w.Header().Set(legacyVersionHeader, version.String())
 	return version, true
 }
 
+func setVersionHeaders(w http.ResponseWriter, version microversion) {
+	w.Header().Set(versionHeader, versionService+" "+version.String())
+	w.Header().Set(legacyVersionHeader, version.String())
+	w.Header().Add("Vary", versionHeader)
+	w.Header().Add("Vary", legacyVersionHeader)
+}
+
 func requestedVersion(headers http.Header) (string, bool) {
-	for _, value := range headers.Values(versionHeader) {
-		for _, entry := range strings.Split(value, ",") {
-			fields := strings.Fields(entry)
-			if len(fields) == 0 || fields[0] != "compute" {
-				continue
+	if values := headers.Values(versionHeader); len(values) > 0 {
+		entries := strings.Split(strings.Join(values, ","), ",")
+		for i := len(entries) - 1; i >= 0; i-- {
+			service, version, found := cutWhitespace(strings.TrimSpace(entries[i]))
+			if found && strings.EqualFold(service, versionService) && strings.TrimSpace(version) != "" {
+				return strings.TrimSpace(version), true
 			}
-			if len(fields) != 2 {
-				return "", false
-			}
-			return fields[1], true
 		}
 	}
-	return strings.TrimSpace(headers.Get(legacyVersionHeader)), true
+	if values := headers.Values(legacyVersionHeader); len(values) > 0 {
+		entries := strings.Split(strings.Join(values, ","), ",")
+		return strings.TrimSpace(entries[len(entries)-1]), true
+	}
+	return "", false
+}
+
+func cutWhitespace(entry string) (string, string, bool) {
+	index := strings.IndexFunc(entry, unicode.IsSpace)
+	if index < 0 {
+		return entry, "", false
+	}
+	return entry[:index], entry[index+1:], true
 }

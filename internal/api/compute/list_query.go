@@ -20,6 +20,7 @@ type serverListOptions struct {
 	page          app.PageOptions
 	query         url.Values
 	ip            *string
+	ip6           *string
 	allTenants    *string
 	project       *string
 	limitFault    string
@@ -36,6 +37,10 @@ var novaServerStatuses = map[string]bool{
 }
 
 func parseServerListQuery(raw string) (serverListOptions, string) {
+	return parseVersionedServerListQuery(raw, baselineMicroversion)
+}
+
+func parseVersionedServerListQuery(raw string, version microversion) (serverListOptions, string) {
 	query, err := url.ParseQuery(raw)
 	if err != nil {
 		return serverListOptions{}, "The server list query is malformed."
@@ -67,15 +72,19 @@ func parseServerListQuery(raw string) (serverListOptions, string) {
 			}
 			options.page.Filter.Flavor = &value
 		case "ip":
-			if _, err := regexp.Compile(value); value == "" || !utf8.ValidString(value) || err != nil {
-				return serverListOptions{}, fmt.Sprintf(
-					"Invalid input for query parameters ip. Value: %s. '%s' is not a 'regex'", value, value,
-				)
-			}
-			if strings.Contains(value, `\`) {
-				return serverListOptions{}, "The IP filter does not support backslash escaping."
+			if fault := checkIPFilter(field, value); fault != "" {
+				return serverListOptions{}, fault
 			}
 			options.ip = &value
+		case "ip6":
+			if !version.atLeast(5) {
+				return serverListOptions{}, "The server list accepts only name, status, image, flavor, ip, " +
+					"changes-since, all_tenants, project_id, tenant_id, limit, and marker."
+			}
+			if fault := checkIPFilter(field, value); fault != "" {
+				return serverListOptions{}, fault
+			}
+			options.ip6 = &value
 		case "changes-since":
 			checkpoint, fault := parseServerChangesSince(value)
 			if fault != "" {
@@ -141,4 +150,14 @@ func parseServerListLimit(value string) (int, string) {
 		return 0, "Invalid input received: limit must be an integer"
 	}
 	return limit, ""
+}
+
+func checkIPFilter(field, value string) string {
+	if _, err := regexp.Compile(value); value == "" || !utf8.ValidString(value) || err != nil {
+		return fmt.Sprintf("Invalid input for query parameters %s. Value: %s. '%s' is not a 'regex'", field, value, value)
+	}
+	if strings.Contains(value, `\`) {
+		return "The IP filter does not support backslash escaping."
+	}
+	return ""
 }

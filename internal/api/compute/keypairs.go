@@ -42,90 +42,133 @@ func (h handler) createKeyPair(w http.ResponseWriter, r *http.Request, scope req
 	if !ok {
 		return
 	}
-	request, err := parseKeyPairRequest(data)
+	request, err := parseKeyPairRequest(data, scope.version)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
 	}
 
-	if !h.authorize(w, scope, "os_compute_api:os-keypairs:create", policy.Target{"user_id": scope.userID}) {
+	userID := scope.userID
+	if request.userID != "" {
+		userID = request.userID
+	}
+	if !h.authorize(w, scope, "os_compute_api:os-keypairs:create", policy.Target{"user_id": userID}) {
 		return
 	}
 	var pair domaincompute.KeyPair
 	var privateKey string
-	if request.publicKey != nil {
-		pair, err = h.keyPairs.Import(scope.userID, request.name, *request.publicKey)
-	} else {
-		pair, privateKey, err = h.keyPairs.Generate(scope.userID, request.name)
+	switch {
+	case request.keyType == domaincompute.KeyPairTypeX509 && request.publicKey != nil:
+		pair, err = h.keyPairs.ImportX509(userID, request.name, *request.publicKey)
+	case request.keyType == domaincompute.KeyPairTypeX509:
+		err = appcompute.ErrX509Generation
+	case request.publicKey != nil:
+		pair, err = h.keyPairs.Import(userID, request.name, *request.publicKey)
+	default:
+		pair, privateKey, err = h.keyPairs.Generate(userID, request.name)
 	}
 	if err != nil {
-		writeKeyPairError(w, scope, request.name, err)
+		writeKeyPairError(w, userID, request.name, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, struct {
-		KeyPair createdKeyPair `json:"keypair"`
-	}{KeyPair: createdKeyPair{keyPairSummary: summarizeKeyPair(pair), UserID: pair.UserID, PrivateKey: privateKey}})
+	status := http.StatusOK
+	if scope.version.atLeast(2) {
+		status = http.StatusCreated
+	}
+	created := createdKeyPair{keyPairSummary: summarizeKeyPair(pair), UserID: pair.UserID, PrivateKey: privateKey}
+	writeJSON(w, status, struct {
+		KeyPair any `json:"keypair"`
+	}{KeyPair: versionedView(created, keyPairTypeField(pair, scope.version))})
 }
 
-func (h handler) listKeyPairs(w http.ResponseWriter, _ *http.Request, scope requestScope) {
-	type item struct {
-		KeyPair keyPairSummary `json:"keypair"`
+func keyPairTypeField(pair domaincompute.KeyPair, version microversion) []viewField {
+	if !version.atLeast(2) {
+		return nil
 	}
-	if !h.authorize(w, scope, "os_compute_api:os-keypairs:index", policy.Target{"user_id": scope.userID}) {
+	keyType := pair.Type
+	if keyType == "" {
+		keyType = domaincompute.KeyPairTypeSSH
+	}
+	return []viewField{{key: "type", value: keyType}}
+}
+
+func keyPairUser(r *http.Request, scope requestScope) string {
+	if scope.version.atLeast(10) {
+		if values := r.URL.Query()["user_id"]; len(values) > 0 && values[0] != "" {
+			return values[0]
+		}
+	}
+	return scope.userID
+}
+
+func (h handler) listKeyPairs(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	type item struct {
+		KeyPair any `json:"keypair"`
+	}
+	userID := keyPairUser(r, scope)
+	if !h.authorize(w, scope, "os_compute_api:os-keypairs:index", policy.Target{"user_id": userID}) {
 		return
 	}
-	pairs := h.keyPairs.List(scope.userID)
+	pairs := h.keyPairs.List(userID)
 	response := struct {
 		KeyPairs []item `json:"keypairs"`
 	}{KeyPairs: make([]item, len(pairs))}
 	for i, pair := range pairs {
-		response.KeyPairs[i] = item{KeyPair: summarizeKeyPair(pair)}
+		response.KeyPairs[i] = item{KeyPair: versionedView(summarizeKeyPair(pair), keyPairTypeField(pair, scope.version))}
 	}
 	writeJSON(w, http.StatusOK, response)
 }
 
 func (h handler) showKeyPair(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	if !h.authorize(w, scope, "os_compute_api:os-keypairs:show", policy.Target{"user_id": scope.userID}) {
+	userID := keyPairUser(r, scope)
+	if !h.authorize(w, scope, "os_compute_api:os-keypairs:show", policy.Target{"user_id": userID}) {
 		return
 	}
-	pair, err := h.keyPairs.Get(scope.userID, pathParam(r, "keyPairName"))
+	pair, err := h.keyPairs.Get(userID, pathParam(r, "keyPairName"))
 	if err != nil {
-		writeKeyPairError(w, scope, pathParam(r, "keyPairName"), err)
+		writeKeyPairError(w, userID, pathParam(r, "keyPairName"), err)
 		return
 	}
-	writeJSON(w, http.StatusOK, struct {
-		KeyPair keyPairDetail `json:"keypair"`
-	}{KeyPair: keyPairDetail{
+	detail := keyPairDetail{
 		keyPairSummary: summarizeKeyPair(pair),
 		UserID:         pair.UserID,
 		ID:             pair.ID,
 		CreatedAt:      pair.CreatedAt.UTC().Format(keyPairTimeFormat),
-	}})
+	}
+	writeJSON(w, http.StatusOK, struct {
+		KeyPair any `json:"keypair"`
+	}{KeyPair: versionedView(detail, keyPairTypeField(pair, scope.version))})
 }
 
 func (h handler) deleteKeyPair(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	if !h.authorize(w, scope, "os_compute_api:os-keypairs:delete", policy.Target{"user_id": scope.userID}) {
+	userID := keyPairUser(r, scope)
+	if !h.authorize(w, scope, "os_compute_api:os-keypairs:delete", policy.Target{"user_id": userID}) {
 		return
 	}
-	if err := h.keyPairs.Delete(scope.userID, pathParam(r, "keyPairName")); err != nil {
-		writeKeyPairError(w, scope, pathParam(r, "keyPairName"), err)
+	if err := h.keyPairs.Delete(userID, pathParam(r, "keyPairName")); err != nil {
+		writeKeyPairError(w, userID, pathParam(r, "keyPairName"), err)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
+	if scope.version.atLeast(2) {
+		writeEmpty(w, http.StatusNoContent)
+		return
+	}
 	writeEmpty(w, http.StatusAccepted)
 }
 
-func writeKeyPairError(w http.ResponseWriter, scope requestScope, name string, err error) {
+func writeKeyPairError(w http.ResponseWriter, userID, name string, err error) {
 	switch {
 	case errors.Is(err, appcompute.ErrKeyPairNotFound):
 		writeFault(w, http.StatusNotFound, "itemNotFound",
-			"Keypair "+name+" not found for user "+scope.userID)
+			"Keypair "+name+" not found for user "+userID)
 	case errors.Is(err, appcompute.ErrKeyPairExists):
 		writeFault(w, http.StatusConflict, "conflictingRequest",
 			"Key pair '"+name+"' already exists.")
 	case errors.Is(err, appcompute.ErrKeyPairQuota):
 		writeFault(w, http.StatusForbidden, "forbidden", err.Error())
-	case errors.Is(err, appcompute.ErrInvalidPublicKey):
+	case errors.Is(err, appcompute.ErrInvalidPublicKey), errors.Is(err, appcompute.ErrInvalidCertificate),
+		errors.Is(err, appcompute.ErrX509Generation):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	default:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to process the key pair request.")

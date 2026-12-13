@@ -25,6 +25,10 @@ func (h handler) changeServerPower(w http.ResponseWriter, r *http.Request, scope
 		return
 	}
 
+	if body, ok := actions["trigger_crash_dump"]; ok && scope.version.atLeast(17) {
+		h.triggerCrashDump(w, r, scope, body)
+		return
+	}
 	if console, ok := actions["os-getConsoleOutput"]; ok {
 		h.showConsoleOutput(w, r, scope, console)
 		return

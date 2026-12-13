@@ -22,6 +22,9 @@ const TaskImageSnapshotPending = "image_snapshot_pending"
 type Server struct {
 	ID               string
 	Name             string
+	Description      *string
+	Hostname         string
+	UserData         *string
 	ProjectID        string
 	UserID           string
 	ImageID          string

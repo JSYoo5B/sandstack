@@ -236,8 +236,9 @@ See the [Nova server view].
 ## Omissions
 
 - `host_status` needs microversion 2.16 and the key pair `user_id`
-  parameter needs 2.10, so neither is supported at 2.1, and the key pair
-  rules are evaluated only for the token's own user.
+  parameter needs 2.10. Below them the key pair rules are evaluated only
+  for the token's own user. See [Host status](compute-microversion-changes.md#host-status)
+  and [Key pairs of other users](compute-microversion-changes.md#key-pairs-of-other-users).
 - Responses omit `OS-EXT-SRV-ATTR:instance_name` and
   `OS-EXT-SRV-ATTR:hypervisor_hostname`, because SandStack models no
   instance database ID or hypervisor node, and the instance action

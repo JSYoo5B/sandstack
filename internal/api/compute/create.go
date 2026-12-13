@@ -48,7 +48,7 @@ func (h handler) createServer(w http.ResponseWriter, r *http.Request, scope requ
 	if !ok {
 		return
 	}
-	request, err := parseServerCreate(data)
+	request, err := parseServerCreate(data, scope.version)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
@@ -146,7 +146,7 @@ type serverCreateRequest struct {
 
 // parseServerCreate applies the v2.1 create schema. Nova checks imageRef,
 // block devices, and networks after the create policy.
-func parseServerCreate(data []byte) (serverCreateRequest, error) {
+func parseServerCreate(data []byte, version microversion) (serverCreateRequest, error) {
 	envelope, err := readUniqueObject(data)
 	if err != nil || !utf8.Valid(data) {
 		return serverCreateRequest{}, badCreateRequest("Expected a JSON object with a server object.")
@@ -169,7 +169,7 @@ func parseServerCreate(data []byte) (serverCreateRequest, error) {
 		if slices.Contains(unsupportedCreateFields, key) {
 			return serverCreateRequest{}, badCreateRequest("The server field '" + key + "' is not supported.")
 		}
-		if !slices.Contains(supportedCreateFields, key) {
+		if !slices.Contains(supportedCreateFields, key) && (key != "description" || !version.atLeast(19)) {
 			return serverCreateRequest{}, badCreateRequest("Additional properties are not allowed ('" + key +
 				"' was unexpected).")
 		}
@@ -178,6 +178,18 @@ func parseServerCreate(data []byte) (serverCreateRequest, error) {
 	spec := appcompute.ServerCreate{GroupID: groupID}
 	if spec.Name, err = parseNameField(fields, "name", true); err != nil {
 		return serverCreateRequest{}, err
+	}
+	if version.atLeast(19) {
+		if value, ok := fields["description"]; ok {
+			description, valid := parseDescription(value)
+			if !valid {
+				return serverCreateRequest{}, badCreateRequest("Invalid input for field 'description'.")
+			}
+			spec.Description = description
+		}
+	} else {
+		name := spec.Name
+		spec.Description = &name
 	}
 	if spec.FlavorID, err = parseFlavorRef(fields["flavorRef"]); err != nil {
 		return serverCreateRequest{}, err
@@ -215,7 +227,7 @@ func parseServerCreate(data []byte) (serverCreateRequest, error) {
 		}
 		spec.AutoDiskConfig = diskConfig == "AUTO"
 	}
-	if err := checkUserData(fields["user_data"]); err != nil {
+	if spec.UserData, err = checkUserData(fields["user_data"]); err != nil {
 		return serverCreateRequest{}, err
 	}
 	if err := checkCounts(fields["min_count"], fields["max_count"]); err != nil {
@@ -311,18 +323,21 @@ func parseSecurityGroups(raw json.RawMessage, spec *appcompute.ServerCreate) ([]
 	return items, nil
 }
 
-func checkUserData(raw json.RawMessage) error {
+func checkUserData(raw json.RawMessage) (*string, error) {
 	if raw == nil {
-		return nil
+		return nil, nil
 	}
 	var userData string
 	if json.Unmarshal(raw, &userData) != nil || len(userData) > maxUserData {
-		return badCreateRequest("Invalid input for field 'user_data'.")
+		return nil, badCreateRequest("Invalid input for field 'user_data'.")
 	}
 	if _, err := base64.StdEncoding.DecodeString(userData); err != nil {
-		return badCreateRequest("Invalid input for field 'user_data'.")
+		return nil, badCreateRequest("Invalid input for field 'user_data'.")
 	}
-	return nil
+	if string(raw) == "null" {
+		return nil, nil
+	}
+	return &userData, nil
 }
 
 func checkCounts(minRaw, maxRaw json.RawMessage) error {

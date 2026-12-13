@@ -23,7 +23,12 @@ const (
 	usageLayout   = "2006-01-02T15:04:05.000000"
 )
 
-const extendedAttributesRule = "os_compute_api:os-extended-server-attributes"
+const (
+	extendedAttributesRule = "os_compute_api:os-extended-server-attributes"
+	hostStatusRule         = "os_compute_api:servers:show:host_status"
+	rootDeviceName         = "/dev/vda"
+	reservationAlphabet    = "01234567890abcdefghijklmnopqrstuvwxyz"
+)
 
 type serverResponse struct {
 	Server any `json:"server"`
@@ -81,7 +86,8 @@ type serverAddress struct {
 }
 
 type attachedVolume struct {
-	ID string `json:"id"`
+	ID                  string `json:"id"`
+	DeleteOnTermination *bool  `json:"delete_on_termination,omitempty"`
 }
 
 type instanceFault struct {
@@ -120,25 +126,50 @@ func (h handler) showServer(w http.ResponseWriter, r *http.Request, scope reques
 		return
 	}
 
-	extended := h.policy.Authorize(extendedAttributesRule, scope.credentials,
-		policy.Target{"project_id": server.ProjectID}) == nil
-	writeJSON(w, http.StatusOK, serverResponse{Server: h.detailedServer(r, server, scope.pathProject, extended)})
+	target := policy.Target{"project_id": server.ProjectID}
+	view := serverView{
+		version:    scope.version,
+		extended:   h.policy.Authorize(extendedAttributesRule, scope.credentials, target) == nil,
+		hostStatus: h.policy.Authorize(hostStatusRule, scope.credentials, target) == nil,
+	}
+	writeJSON(w, http.StatusOK, serverResponse{Server: h.detailedServer(r, server, scope.pathProject, view)})
+}
+
+type serverView struct {
+	version    microversion
+	extended   bool
+	hostStatus bool
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L355-L388
 func (h handler) detailedServer(
-	r *http.Request, server appcompute.ServerDetail, pathProject string, extended bool,
+	r *http.Request, server appcompute.ServerDetail, pathProject string, view serverView,
 ) any {
 	body := h.serverBody(r, server, pathProject)
-	if !extended {
-		return body
+	if view.version.atLeast(3) {
+		for i := range body.Volumes {
+			deleteOnTermination := server.BootVolume != nil && server.BootVolume.VolumeID == body.Volumes[i].ID &&
+				server.BootVolume.DeleteOnTermination
+			body.Volumes[i].DeleteOnTermination = &deleteOnTermination
+		}
 	}
-	view := extendedServerBody{serverBody: body}
+	var fields []viewField
+	if view.extended && view.version.atLeast(3) {
+		fields = extendedFields(server)
+	}
+	fields = append(fields, mutationFields(server, view.version)...)
+	if view.hostStatus && view.version.atLeast(16) {
+		fields = append(fields, viewField{key: "host_status", value: hostStatus(server)})
+	}
+	if !view.extended {
+		return versionedView(body, fields)
+	}
+	extended := extendedServerBody{serverBody: body}
 	if server.Placed {
 		host := appcompute.ComputeHost
-		view.Host = &host
+		extended.Host = &host
 	}
-	return view
+	return versionedView(extended, fields)
 }
 
 func (h handler) serverBody(r *http.Request, server appcompute.ServerDetail, pathProject string) serverBody {

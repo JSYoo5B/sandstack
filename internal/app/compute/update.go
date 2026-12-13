@@ -1,7 +1,20 @@
 package compute
 
+// ServerUpdate lists the server fields a PUT request changes. A nil Name
+// keeps the name; SetDescription replaces the description with Description.
+type ServerUpdate struct {
+	Name           *string
+	SetDescription bool
+	Description    *string
+}
+
 // UpdateName changes only the server name and returns its current live detail.
 func (s *Service) UpdateName(projectID, serverID string, name *string) (ServerDetail, error) {
+	return s.Update(projectID, serverID, ServerUpdate{Name: name})
+}
+
+// Update changes the requested fields and returns the current live detail.
+func (s *Service) Update(projectID, serverID string, update ServerUpdate) (ServerDetail, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -9,9 +22,24 @@ func (s *Service) UpdateName(projectID, serverID string, name *string) (ServerDe
 	if !ok {
 		return ServerDetail{}, ErrServerNotFound
 	}
-	if name != nil && record.server.Name != *name {
-		record.server.Name = *name
+	changed := false
+	if update.Name != nil && record.server.Name != *update.Name {
+		record.server.Name = *update.Name
+		changed = true
+	}
+	if update.SetDescription && !sameString(record.server.Description, update.Description) {
+		record.server.Description = cloneString(update.Description)
+		changed = true
+	}
+	if changed {
 		record.server.UpdatedAt = s.now().UTC()
 	}
 	return s.liveDetail(record), nil
+}
+
+func sameString(a, b *string) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }

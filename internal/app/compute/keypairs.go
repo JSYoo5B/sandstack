@@ -2,10 +2,15 @@ package compute
 
 import (
 	"cmp"
+	"crypto/sha1"
+	"crypto/x509"
+	"encoding/hex"
+	"encoding/pem"
 	"errors"
 	"io"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -16,11 +21,13 @@ import (
 const maxKeyPairs = 100
 
 var (
-	ErrKeyPairNotFound   = errors.New("key pair not found")
-	ErrKeyPairExists     = errors.New("key pair already exists")
-	ErrKeyPairQuota      = errors.New("quota exceeded, too many key pairs")
-	ErrInvalidPublicKey  = errors.New("key pair data is invalid: failed to generate fingerprint")
-	ErrKeyPairGeneration = errors.New("key pair generation failed")
+	ErrKeyPairNotFound    = errors.New("key pair not found")
+	ErrKeyPairExists      = errors.New("key pair already exists")
+	ErrKeyPairQuota       = errors.New("quota exceeded, too many key pairs")
+	ErrInvalidPublicKey   = errors.New("key pair data is invalid: failed to generate fingerprint")
+	ErrKeyPairGeneration  = errors.New("key pair generation failed")
+	ErrInvalidCertificate = errors.New("key pair data is invalid: failed to generate X509 fingerprint")
+	ErrX509Generation     = errors.New("key pair data is invalid: x509 key pair generation is not supported")
 )
 
 type KeyPairs struct {
@@ -46,7 +53,40 @@ func (k *KeyPairs) Import(userID, name, publicKey string) (domain.KeyPair, error
 	if err != nil {
 		return domain.KeyPair{}, ErrInvalidPublicKey
 	}
-	return k.save(userID, name, publicKey, fingerprint)
+	return k.save(userID, name, "", publicKey, fingerprint)
+}
+
+// ImportX509 stores a PEM certificate as an x509 key pair with Nova's SHA-1
+// certificate fingerprint.
+func (k *KeyPairs) ImportX509(userID, name, certificate string) (domain.KeyPair, error) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+
+	if len(k.pairs[userID]) >= maxKeyPairs {
+		return domain.KeyPair{}, ErrKeyPairQuota
+	}
+	fingerprint, err := x509Fingerprint(certificate)
+	if err != nil {
+		return domain.KeyPair{}, ErrInvalidCertificate
+	}
+	return k.save(userID, name, domain.KeyPairTypeX509, certificate, fingerprint)
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/crypto.py#L84-L97
+func x509Fingerprint(certificate string) (string, error) {
+	block, _ := pem.Decode([]byte(certificate))
+	if block == nil || block.Type != "CERTIFICATE" {
+		return "", ErrInvalidCertificate
+	}
+	if _, err := x509.ParseCertificate(block.Bytes); err != nil {
+		return "", err
+	}
+	sum := sha1.Sum(block.Bytes)
+	parts := make([]string, len(sum))
+	for i, b := range sum {
+		parts[i] = hex.EncodeToString([]byte{b})
+	}
+	return strings.Join(parts, ":"), nil
 }
 
 func (k *KeyPairs) Generate(userID, name string) (domain.KeyPair, string, error) {
@@ -64,14 +104,14 @@ func (k *KeyPairs) Generate(userID, name string) (domain.KeyPair, string, error)
 	if err != nil {
 		return domain.KeyPair{}, "", errors.Join(ErrKeyPairGeneration, err)
 	}
-	pair, err := k.save(userID, name, publicKey, fingerprint)
+	pair, err := k.save(userID, name, "", publicKey, fingerprint)
 	if err != nil {
 		return domain.KeyPair{}, "", err
 	}
 	return pair, privateKey, nil
 }
 
-func (k *KeyPairs) save(userID, name, publicKey, fingerprint string) (domain.KeyPair, error) {
+func (k *KeyPairs) save(userID, name, keyType, publicKey, fingerprint string) (domain.KeyPair, error) {
 	if _, found := k.pairs[userID][name]; found {
 		return domain.KeyPair{}, ErrKeyPairExists
 	}
@@ -79,6 +119,7 @@ func (k *KeyPairs) save(userID, name, publicKey, fingerprint string) (domain.Key
 	pair := domain.KeyPair{
 		ID:          k.lastID,
 		Name:        name,
+		Type:        keyType,
 		UserID:      userID,
 		PublicKey:   publicKey,
 		Fingerprint: fingerprint,
