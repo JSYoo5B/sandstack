@@ -1,6 +1,7 @@
 package compute
 
 import (
+	"cmp"
 	"errors"
 	"slices"
 
@@ -11,9 +12,14 @@ var ErrActionNotFound = errors.New("compute server action not found")
 
 // ActionRequest identifies the caller and API request that starts a server action.
 type ActionRequest struct {
-	ProjectID string
-	UserID    string
-	RequestID string
+	ProjectID      string
+	UserID         string
+	RequestID      string
+	ActorProjectID string
+}
+
+func (r ActionRequest) actorProject() string {
+	return cmp.Or(r.ActorProjectID, r.ProjectID)
 }
 
 // ListActions returns the server's action records from newest to oldest.
@@ -53,7 +59,7 @@ func (s *Service) recordAction(record *serverRecord, request ActionRequest, name
 		Name:      name,
 		ServerID:  record.server.ID,
 		RequestID: request.RequestID,
-		ProjectID: request.ProjectID,
+		ProjectID: request.actorProject(),
 		UserID:    request.UserID,
 		StartTime: s.now().UTC(),
 	})

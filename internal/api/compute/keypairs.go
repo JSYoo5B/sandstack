@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
+	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
 
@@ -47,6 +48,9 @@ func (h handler) createKeyPair(w http.ResponseWriter, r *http.Request, scope req
 		return
 	}
 
+	if !h.authorize(w, scope, "os_compute_api:os-keypairs:create", policy.Target{"user_id": scope.userID}) {
+		return
+	}
 	var pair domaincompute.KeyPair
 	var privateKey string
 	if request.publicKey != nil {
@@ -67,6 +71,9 @@ func (h handler) listKeyPairs(w http.ResponseWriter, _ *http.Request, scope requ
 	type item struct {
 		KeyPair keyPairSummary `json:"keypair"`
 	}
+	if !h.authorize(w, scope, "os_compute_api:os-keypairs:index", policy.Target{"user_id": scope.userID}) {
+		return
+	}
 	pairs := h.keyPairs.List(scope.userID)
 	response := struct {
 		KeyPairs []item `json:"keypairs"`
@@ -78,6 +85,9 @@ func (h handler) listKeyPairs(w http.ResponseWriter, _ *http.Request, scope requ
 }
 
 func (h handler) showKeyPair(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	if !h.authorize(w, scope, "os_compute_api:os-keypairs:show", policy.Target{"user_id": scope.userID}) {
+		return
+	}
 	pair, err := h.keyPairs.Get(scope.userID, pathParam(r, "keyPairName"))
 	if err != nil {
 		writeKeyPairError(w, scope, pathParam(r, "keyPairName"), err)
@@ -94,6 +104,9 @@ func (h handler) showKeyPair(w http.ResponseWriter, r *http.Request, scope reque
 }
 
 func (h handler) deleteKeyPair(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	if !h.authorize(w, scope, "os_compute_api:os-keypairs:delete", policy.Target{"user_id": scope.userID}) {
+		return
+	}
 	if err := h.keyPairs.Delete(scope.userID, pathParam(r, "keyPairName")); err != nil {
 		writeKeyPairError(w, scope, pathParam(r, "keyPairName"), err)
 		return

@@ -93,6 +93,10 @@ type resourceRef struct {
 }
 
 func (h handler) showServer(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:servers:show")
+	if !allowed {
+		return
+	}
 	server, err := h.servers.Get(scope.projectID, pathParam(r, "serverID"))
 	if errors.Is(err, appcompute.ErrDetailUnavailable) {
 		writeFault(w, http.StatusServiceUnavailable, "serviceUnavailable",

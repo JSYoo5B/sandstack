@@ -38,6 +38,7 @@ func TestLockAndUnlockRecordLockState(t *testing.T) {
 	require.NoError(t, repeatErr)
 	locked := seed
 	locked.Locked = true
+	locked.LockedBy = app.LockedByOwner
 	locked.UpdatedAt = start.Add(time.Minute)
 	assert.Equal(t, locked, read())
 
@@ -117,4 +118,53 @@ func TestLockedServerRejectsGuardedChanges(t *testing.T) {
 	paused := domain.StatusPaused
 	assert.Len(t, service.List(project, app.ListFilter{Status: &paused}), 1)
 	assert.Equal(t, []string{"volume"}, volumes.detached)
+}
+
+func TestLockRecordsWhetherTheOwnerOrAnAdminLocked(t *testing.T) {
+	start := time.Date(2026, time.November, 25, 1, 2, 3, 0, time.UTC)
+	seed := domain.Server{ID: "server", ProjectID: "project", UserID: "user", CreatedAt: start, UpdatedAt: start}
+	service := app.New(seed, func() time.Time { return start }, nil)
+	owner := app.ActionRequest{ProjectID: seed.ProjectID, UserID: "user", RequestID: "req-owner"}
+	admin := app.ActionRequest{
+		ProjectID: seed.ProjectID, UserID: "admin", RequestID: "req-admin", ActorProjectID: "admin-project",
+	}
+	lockedBy := func() string {
+		t.Helper()
+		current, found := service.Owner(seed.ID)
+		require.True(t, found)
+		return current.LockedBy
+	}
+
+	require.NoError(t, service.Lock(owner, seed.ID))
+	ownerLock := lockedBy()
+	require.NoError(t, service.Lock(admin, seed.ID))
+	adminLock := lockedBy()
+	require.NoError(t, service.Lock(owner, seed.ID))
+	ownerRepeat := lockedBy()
+	require.NoError(t, service.Unlock(owner, seed.ID))
+	unlocked := lockedBy()
+
+	assert.Equal(t, app.LockedByOwner, ownerLock)
+	assert.Equal(t, app.LockedByAdmin, adminLock)
+	assert.Equal(t, app.LockedByAdmin, ownerRepeat)
+	assert.Empty(t, unlocked)
+	recorded, err := service.GetAction(seed.ProjectID, seed.ID, "req-admin")
+	require.NoError(t, err)
+	assert.Equal(t, "admin-project", recorded.ProjectID)
+	assert.Equal(t, "admin", recorded.UserID)
+	_, err = service.GetAction(seed.ProjectID, seed.ID, "req-owner")
+	require.NoError(t, err)
+}
+
+func TestOwnerLooksUpServersInAnyProject(t *testing.T) {
+	start := time.Date(2026, time.November, 25, 1, 2, 3, 0, time.UTC)
+	seed := domain.Server{ID: "server", ProjectID: "project", UserID: "user", CreatedAt: start, UpdatedAt: start}
+	service := app.New(seed, func() time.Time { return start }, nil)
+
+	found, ok := service.Owner(seed.ID)
+	_, missing := service.Owner("missing")
+
+	require.True(t, ok)
+	assert.Equal(t, app.ServerOwner{ProjectID: "project", UserID: "user"}, found)
+	assert.False(t, missing)
 }

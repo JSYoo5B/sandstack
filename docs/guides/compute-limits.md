@@ -67,11 +67,12 @@ that project's counts and leaves the primary project's counts unchanged.
 
 `limits.GetOpts{TenantID: projectID}` sends `?tenant_id=`. Nova checks
 `os_compute_api:limits:other_project` whenever `tenant_id` is present,
-and its default rule requires the admin role. SandStack fixture tokens
-carry no admin role, so any `tenant_id`, including the token's own
-project, returns `403`. Other query parameters are ignored, as Nova's
-v2.1 query schema allows. See the [Nova limits policies] and [Nova
-limits query schema].
+and its default rule requires the admin role. A token without `admin`
+gets `403` for any `tenant_id`, including its own project. An
+administrator token reads the named project's limits and usage. Other
+query parameters are ignored, as Nova's v2.1 query schema allows. See
+[Compute policy](compute-policy.md), the [Nova limits policies], and the
+[Nova limits query schema].
 
 ## Verification
 
@@ -88,7 +89,7 @@ No reference deployment was observed.
 [Nova limits view]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/api/openstack/compute/views/limits.py#L22-L93
 [Nova limits response schema]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/api/openstack/compute/schemas/limits.py#L33-L78
 [Nova limits query schema]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/api/openstack/compute/schemas/limits.py#L18-L27
-[Nova limits policies]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/policies/limits.py#L36-L65
+[Nova limits policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/limits.py#L36-L66
 [Nova quota defaults]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/conf/quota.py#L57-L183
 [Nova quota resources]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/quota.py#L1417-L1447
 [Nova default limit]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/quota.py#L887-L889

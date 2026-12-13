@@ -2,6 +2,8 @@ package compute
 
 import (
 	"net/http"
+
+	"github.com/JSYoo5B/sandstack/internal/app/policy"
 )
 
 type absoluteLimitsBody struct {
@@ -32,13 +34,18 @@ type limitsBody struct {
 }
 
 func (h handler) showLimits(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	if r.URL.Query().Has("tenant_id") {
-		writeFault(w, http.StatusForbidden, "forbidden",
-			"Policy doesn't allow os_compute_api:limits:other_project to be performed.")
+	if !h.authorize(w, scope, "os_compute_api:limits", policy.Target{}) {
 		return
 	}
+	projectID := scope.projectID
+	if query := r.URL.Query(); query.Has("tenant_id") {
+		projectID = query.Get("tenant_id")
+		if !h.authorize(w, scope, "os_compute_api:limits:other_project", nil) {
+			return
+		}
+	}
 
-	limits := h.service.Limits(scope.projectID)
+	limits := h.service.Limits(projectID)
 	writeJSON(w, http.StatusOK, struct {
 		Limits limitsBody `json:"limits"`
 	}{Limits: limitsBody{

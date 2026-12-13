@@ -91,6 +91,24 @@ func (s *Service) Mapped(serverID string) bool {
 	return exists || s.deleted[serverID]
 }
 
+type ServerOwner struct {
+	ProjectID string
+	UserID    string
+	LockedBy  string
+}
+
+func (s *Service) Owner(serverID string) (ServerOwner, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	record, ok := s.servers[serverID]
+	if !ok {
+		return ServerOwner{}, false
+	}
+	server := record.server
+	return ServerOwner{ProjectID: server.ProjectID, UserID: server.UserID, LockedBy: server.LockedBy}, true
+}
+
 // find returns the project's server with the compute lock already held.
 func (s *Service) find(projectID, serverID string) (*serverRecord, bool) {
 	record, ok := s.servers[serverID]

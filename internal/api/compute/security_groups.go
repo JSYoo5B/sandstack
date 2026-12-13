@@ -35,6 +35,14 @@ func (h handler) changeServerSecurityGroup(
 		return
 	}
 
+	rule := "os_compute_api:os-security-groups:remove"
+	if action == "addSecurityGroup" {
+		rule = "os_compute_api:os-security-groups:add"
+	}
+	scope, allowed := h.authorizeServer(w, r, scope, rule)
+	if !allowed {
+		return
+	}
 	serverID := pathParam(r, "serverID")
 	if action == "addSecurityGroup" {
 		err = h.servers.AddSecurityGroup(scope.actionRequest(), serverID, name)
@@ -82,6 +90,10 @@ func parseSecurityGroupAction(action string, raw json.RawMessage) (string, error
 }
 
 func (h handler) listServerSecurityGroups(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:os-security-groups:list")
+	if !allowed {
+		return
+	}
 	groups, err := h.servers.ListSecurityGroups(scope.projectID, pathParam(r, "serverID"))
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):

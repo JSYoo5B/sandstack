@@ -53,8 +53,9 @@ links to the [server boot guide](docs/guides/compute-servers.md),
 [server group guide](docs/guides/compute-server-groups.md),
 [limits guide](docs/guides/compute-limits.md),
 [availability zone guide](docs/guides/compute-availability-zones.md),
-[action history guide](docs/guides/compute-actions.md), and
-[console output guide](docs/guides/compute-console.md). The
+[action history guide](docs/guides/compute-actions.md),
+[console output guide](docs/guides/compute-console.md), and
+[policy guide](docs/guides/compute-policy.md). The
 [Networking guide](docs/guides/network.md) covers Neutron resources and
 network downtime. The [Image guide](docs/guides/image.md) covers Glance
 downloads and image deactivation and links to the

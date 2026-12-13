@@ -40,10 +40,16 @@ func requestID(r *http.Request) string {
 }
 
 func (s requestScope) actionRequest() appcompute.ActionRequest {
-	return appcompute.ActionRequest{ProjectID: s.projectID, UserID: s.userID, RequestID: s.requestID}
+	return appcompute.ActionRequest{
+		ProjectID: s.projectID, UserID: s.userID, RequestID: s.requestID, ActorProjectID: s.actorProjectID,
+	}
 }
 
 func (h handler) listServerActions(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:os-instance-actions:list")
+	if !allowed {
+		return
+	}
 	actions, err := h.service.ListActions(scope.projectID, pathParam(r, "serverID"))
 	if err != nil {
 		writeActionError(w, r, err)
@@ -59,6 +65,10 @@ func (h handler) listServerActions(w http.ResponseWriter, r *http.Request, scope
 }
 
 func (h handler) showServerAction(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:os-instance-actions:show")
+	if !allowed {
+		return
+	}
 	action, err := h.service.GetAction(scope.projectID, pathParam(r, "serverID"), pathParam(r, "requestID"))
 	if err != nil {
 		writeActionError(w, r, err)

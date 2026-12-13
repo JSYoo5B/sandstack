@@ -26,6 +26,9 @@ func (h handler) listServersBasic(w http.ResponseWriter, r *http.Request, scope 
 		writeFault(w, http.StatusBadRequest, "badRequest", fault)
 		return
 	}
+	if !h.authorize(w, scope, "os_compute_api:servers:index", nil) {
+		return
+	}
 	page, err := h.servers.ListBasicPage(scope.projectID, appcompute.ServerListOptions{
 		PageOptions: options.page, IP: options.ip,
 	})
@@ -55,6 +58,9 @@ func (h handler) listServersDetailed(w http.ResponseWriter, r *http.Request, sco
 	options, fault := parseServerListQuery(r.URL.RawQuery)
 	if fault != "" {
 		writeFault(w, http.StatusBadRequest, "badRequest", fault)
+		return
+	}
+	if !h.authorize(w, scope, "os_compute_api:servers:detail", nil) {
 		return
 	}
 	page, err := h.servers.ListPage(scope.projectID, appcompute.ServerListOptions{

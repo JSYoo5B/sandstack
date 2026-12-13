@@ -50,6 +50,11 @@ reads, updates, actions, and deletes of another project's server. Lists
 only cover the token's project. See the [Nova instance lookup] and
 [Nova instance query].
 
+Every route checks Nova's default policy for the token's roles. A
+`reader`-only token cannot change servers, and a project-scoped `admin`
+token can act on any project's server. See [Compute
+policy](compute-policy.md).
+
 When `networks` is omitted, Nova chooses among the project's own networks
 that are not shared and every shared network. SandStack has no shared
 networks, and the external `public` network belongs to another project,
@@ -358,10 +363,9 @@ missing metadata item or detaching a volume that is not attached returns
 order].
 
 Nova records whether the owner or an administrator set the lock. The
-fixture project owns the server, so its token can always unlock a lock it
-set. SandStack has no administrator role for Compute requests and does not
-model administrator locks or the `unlock_override` policy. See the [Nova
-lock policies].
+owner cannot unlock a lock that an administrator from another project set,
+because that needs the admin-only `unlock_override` rule. See
+[Locks](compute-policy.md#locks) and the [Nova lock policies].
 
 Nova reports `locked` in server detail from microversion 2.9 and
 `locked_reason` from 2.73. SandStack serves v2.1, so responses omit both
@@ -614,7 +618,7 @@ The raw HTTP checks follow the [Compute list reference] and
 [Nova lock operations]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/compute/api.py#L5046-L5098
 [Nova lock check]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/compute/api.py#L247-L253
 [Nova metadata delete order]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/server_metadata.py#L147-L169
-[Nova lock policies]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/lock_server.py#L52-L67
+[Nova lock policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/lock_server.py#L57-L67
 [Nova lock representation]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/views/servers.py#L410-L452
 [Gophercloud lock operations]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L1174-L1186
 [Nova volume attachment reference]: https://docs.openstack.org/api-ref/compute/#attach-a-volume-to-an-instance

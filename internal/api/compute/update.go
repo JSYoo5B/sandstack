@@ -23,6 +23,10 @@ func (h handler) updateServer(w http.ResponseWriter, r *http.Request, scope requ
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
 	}
+	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:servers:update")
+	if !allowed {
+		return
+	}
 	server, err := h.servers.UpdateName(scope.projectID, pathParam(r, "serverID"), name)
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):

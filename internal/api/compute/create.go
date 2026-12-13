@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
+	"github.com/JSYoo5B/sandstack/internal/app/policy"
 )
 
 const maxUserData = 65535
@@ -47,9 +48,36 @@ func (h handler) createServer(w http.ResponseWriter, r *http.Request, scope requ
 	if !ok {
 		return
 	}
-	spec, securityGroups, err := parseServerCreate(data)
+	request, err := parseServerCreate(data)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+		return
+	}
+	spec, securityGroups := request.spec, request.securityGroups
+	target := policy.Target{"project_id": scope.projectID, "user_id": scope.userID, "availability_zone": nil}
+	if spec.Zone != "" {
+		target["availability_zone"] = spec.Zone
+	}
+	if !h.authorize(w, scope, "os_compute_api:servers:create", target) {
+		return
+	}
+	if spec.BlockDevices, err = requestedBlockDevices(request.blockDevices, request.imageRef); err != nil {
+		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+		return
+	}
+	if len(spec.BlockDevices) > 0 && !h.authorize(w, scope, "os_compute_api:servers:create:attach_volume", target) {
+		return
+	}
+	if request.imageRef == "" && len(spec.BlockDevices) == 0 {
+		writeFault(w, http.StatusBadRequest, "badRequest", "Missing imageRef attribute")
+		return
+	}
+	spec.ImageID = request.imageRef
+	if spec.Networks, err = requestedNetworks(request.networks); err != nil {
+		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+		return
+	}
+	if len(spec.Networks) > 0 && !h.authorize(w, scope, "os_compute_api:servers:create:attach_network", target) {
 		return
 	}
 	created, err := h.servers.Create(scope.actionRequest(), spec)
@@ -90,6 +118,10 @@ func writeCreateError(w http.ResponseWriter, err error) {
 }
 
 func (h handler) deleteServer(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:servers:delete")
+	if !allowed {
+		return
+	}
 	err := h.servers.Delete(scope.actionRequest(), pathParam(r, "serverID"))
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
@@ -104,104 +136,103 @@ func (h handler) deleteServer(w http.ResponseWriter, r *http.Request, scope requ
 	}
 }
 
-// parseServerCreate applies the v2.1 create schema and then Nova's API
-// checks for imageRef and networks. It returns the security_groups items to
-// echo in the response.
-func parseServerCreate(data []byte) (appcompute.ServerCreate, []json.RawMessage, error) {
+type serverCreateRequest struct {
+	spec           appcompute.ServerCreate
+	securityGroups []json.RawMessage
+	imageRef       string
+	networks       []networkItem
+	blockDevices   []blockDeviceItem
+}
+
+// parseServerCreate applies the v2.1 create schema. Nova checks imageRef,
+// block devices, and networks after the create policy.
+func parseServerCreate(data []byte) (serverCreateRequest, error) {
 	envelope, err := readUniqueObject(data)
 	if err != nil || !utf8.Valid(data) {
-		return appcompute.ServerCreate{}, nil, badCreateRequest("Expected a JSON object with a server object.")
+		return serverCreateRequest{}, badCreateRequest("Expected a JSON object with a server object.")
 	}
 	for key := range envelope {
 		if key != "server" && !slices.Contains(schedulerHintFields, key) {
-			return appcompute.ServerCreate{}, nil, badCreateRequest("Additional properties are not allowed ('" + key +
+			return serverCreateRequest{}, badCreateRequest("Additional properties are not allowed ('" + key +
 				"' was unexpected).")
 		}
 	}
 	groupID, err := parseSchedulerHints(envelope)
 	if err != nil {
-		return appcompute.ServerCreate{}, nil, err
+		return serverCreateRequest{}, err
 	}
 	fields, err := readUniqueObject(envelope["server"])
 	if err != nil {
-		return appcompute.ServerCreate{}, nil, badCreateRequest("Expected a JSON object with a server object.")
+		return serverCreateRequest{}, badCreateRequest("Expected a JSON object with a server object.")
 	}
 	for key := range fields {
 		if slices.Contains(unsupportedCreateFields, key) {
-			return appcompute.ServerCreate{}, nil, badCreateRequest("The server field '" + key + "' is not supported.")
+			return serverCreateRequest{}, badCreateRequest("The server field '" + key + "' is not supported.")
 		}
 		if !slices.Contains(supportedCreateFields, key) {
-			return appcompute.ServerCreate{}, nil, badCreateRequest("Additional properties are not allowed ('" + key +
+			return serverCreateRequest{}, badCreateRequest("Additional properties are not allowed ('" + key +
 				"' was unexpected).")
 		}
 	}
 
 	spec := appcompute.ServerCreate{GroupID: groupID}
 	if spec.Name, err = parseNameField(fields, "name", true); err != nil {
-		return appcompute.ServerCreate{}, nil, err
+		return serverCreateRequest{}, err
 	}
 	if spec.FlavorID, err = parseFlavorRef(fields["flavorRef"]); err != nil {
-		return appcompute.ServerCreate{}, nil, err
+		return serverCreateRequest{}, err
 	}
 	imageRef, err := parseImageRef(fields["imageRef"])
 	if err != nil {
-		return appcompute.ServerCreate{}, nil, err
+		return serverCreateRequest{}, err
 	}
 	if raw, ok := fields["adminPass"]; ok && json.Unmarshal(raw, &spec.AdminPass) != nil {
-		return appcompute.ServerCreate{}, nil, badCreateRequest("Invalid input for field 'adminPass'.")
+		return serverCreateRequest{}, badCreateRequest("Invalid input for field 'adminPass'.")
 	}
 	if raw, ok := fields["metadata"]; ok {
 		if spec.Metadata, err = parseMetadataObject(raw); err != nil {
-			return appcompute.ServerCreate{}, nil, badCreateRequest("Invalid input for field 'metadata'.")
+			return serverCreateRequest{}, badCreateRequest("Invalid input for field 'metadata'.")
 		}
 	}
 	if spec.KeyName, err = parseNameField(fields, "key_name", false); err != nil {
-		return appcompute.ServerCreate{}, nil, err
+		return serverCreateRequest{}, err
 	}
 	if spec.Zone, err = parseNameField(fields, "availability_zone", false); err != nil {
-		return appcompute.ServerCreate{}, nil, err
+		return serverCreateRequest{}, err
 	}
 	if strings.Contains(spec.Zone, ":") {
-		return appcompute.ServerCreate{}, nil, badCreateRequest(
+		return serverCreateRequest{}, badCreateRequest(
 			"Forced hosts and nodes in 'availability_zone' are not supported.")
 	}
 	securityGroups, err := parseSecurityGroups(fields["security_groups"], &spec)
 	if err != nil {
-		return appcompute.ServerCreate{}, nil, err
+		return serverCreateRequest{}, err
 	}
 	if raw, ok := fields["OS-DCF:diskConfig"]; ok {
 		var diskConfig string
 		if json.Unmarshal(raw, &diskConfig) != nil || (diskConfig != "AUTO" && diskConfig != "MANUAL") {
-			return appcompute.ServerCreate{}, nil, badCreateRequest("Invalid input for field 'OS-DCF:diskConfig'.")
+			return serverCreateRequest{}, badCreateRequest("Invalid input for field 'OS-DCF:diskConfig'.")
 		}
 		spec.AutoDiskConfig = diskConfig == "AUTO"
 	}
 	if err := checkUserData(fields["user_data"]); err != nil {
-		return appcompute.ServerCreate{}, nil, err
+		return serverCreateRequest{}, err
 	}
 	if err := checkCounts(fields["min_count"], fields["max_count"]); err != nil {
-		return appcompute.ServerCreate{}, nil, err
+		return serverCreateRequest{}, err
 	}
 	networks, err := parseNetworkItems(fields["networks"])
 	if err != nil {
-		return appcompute.ServerCreate{}, nil, err
+		return serverCreateRequest{}, err
 	}
 	blockDevices, err := parseBlockDeviceItems(fields[blockDeviceField])
 	if err != nil {
-		return appcompute.ServerCreate{}, nil, err
+		return serverCreateRequest{}, err
 	}
 
-	if spec.BlockDevices, err = requestedBlockDevices(blockDevices, imageRef); err != nil {
-		return appcompute.ServerCreate{}, nil, err
-	}
-	if imageRef == "" && len(spec.BlockDevices) == 0 {
-		return appcompute.ServerCreate{}, nil, badCreateRequest("Missing imageRef attribute")
-	}
-	spec.ImageID = imageRef
-	if spec.Networks, err = requestedNetworks(networks); err != nil {
-		return appcompute.ServerCreate{}, nil, err
-	}
-	return spec, securityGroups, nil
+	return serverCreateRequest{
+		spec: spec, securityGroups: securityGroups, imageRef: imageRef, networks: networks, blockDevices: blockDevices,
+	}, nil
 }
 
 func parseNameField(fields map[string]json.RawMessage, field string, required bool) (string, error) {

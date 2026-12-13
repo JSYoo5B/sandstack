@@ -52,6 +52,9 @@ func (h handler) createServerGroup(w http.ResponseWriter, r *http.Request, scope
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
 	}
+	if !h.authorizeProject(w, scope, "os_compute_api:os-server-groups:create") {
+		return
+	}
 	group, err := h.serverGroups.Create(scope.actionRequest(), name, policy)
 	if err != nil {
 		writeServerGroupError(w, err, "")
@@ -64,6 +67,9 @@ func (h handler) listServerGroups(w http.ResponseWriter, r *http.Request, scope 
 	offset, limit, err := serverGroupPage(r.URL.Query())
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+		return
+	}
+	if !h.authorizeProject(w, scope, "os_compute_api:os-server-groups:index") {
 		return
 	}
 	groups := h.serverGroups.List(scope.projectID)
@@ -80,6 +86,10 @@ func (h handler) listServerGroups(w http.ResponseWriter, r *http.Request, scope 
 
 func (h handler) showServerGroup(w http.ResponseWriter, r *http.Request, scope requestScope) {
 	groupID := pathParam(r, "serverGroupID")
+	scope, allowed := h.authorizeServerGroup(w, scope, groupID, "os_compute_api:os-server-groups:show")
+	if !allowed {
+		return
+	}
 	group, err := h.serverGroups.Get(scope.projectID, groupID)
 	if err != nil {
 		writeServerGroupError(w, err, groupID)
@@ -90,6 +100,10 @@ func (h handler) showServerGroup(w http.ResponseWriter, r *http.Request, scope r
 
 func (h handler) deleteServerGroup(w http.ResponseWriter, r *http.Request, scope requestScope) {
 	groupID := pathParam(r, "serverGroupID")
+	scope, allowed := h.authorizeServerGroup(w, scope, groupID, "os_compute_api:os-server-groups:delete")
+	if !allowed {
+		return
+	}
 	if err := h.serverGroups.Delete(scope.projectID, groupID); err != nil {
 		writeServerGroupError(w, err, groupID)
 		return

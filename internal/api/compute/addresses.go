@@ -8,6 +8,10 @@ import (
 )
 
 func (h handler) listServerAddresses(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:ips:index")
+	if !allowed {
+		return
+	}
 	addresses, ok := h.readServerAddresses(w, r, scope)
 	if !ok {
 		return
@@ -18,6 +22,10 @@ func (h handler) listServerAddresses(w http.ResponseWriter, r *http.Request, sco
 }
 
 func (h handler) showServerNetworkAddresses(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:ips:show")
+	if !allowed {
+		return
+	}
 	addresses, ok := h.readServerAddresses(w, r, scope)
 	if !ok {
 		return

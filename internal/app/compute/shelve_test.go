@@ -143,7 +143,8 @@ func (s *ServersSuite) TestShelveActionsRejectRequestsBeforeChangingState() {
 		"Cannot 'shelve' instance %s while it is in task_state image_snapshot_pending", pendingID))
 	s.EqualError(unshelveActiveErr, fmt.Sprintf(
 		"Cannot 'unshelve' instance %s while it is in vm_state active", activeID))
-	s.ErrorIs(offloadErr, app.ErrShelveOffloadForbidden)
+	s.EqualError(offloadErr, fmt.Sprintf(
+		"Cannot 'shelveOffload' instance %s while it is in vm_state active", activeID))
 	s.ErrorIs(offloadMissingErr, app.ErrServerNotFound)
 	s.Equal(before, s.imageCount())
 	for _, requestID := range []string{"req-locked", "req-unshelve", "req-offload"} {

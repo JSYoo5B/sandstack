@@ -8,7 +8,10 @@ import (
 	app "github.com/JSYoo5B/sandstack/internal/app/compute"
 )
 
-func (h handler) listFlavorExtraSpecs(w http.ResponseWriter, r *http.Request, _ requestScope) {
+func (h handler) listFlavorExtraSpecs(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	if !h.authorizeProject(w, scope, "os_compute_api:os-flavor-extra-specs:index") {
+		return
+	}
 	specs, ok := h.readFlavorExtraSpecs(w, r)
 	if !ok {
 		return
@@ -18,7 +21,10 @@ func (h handler) listFlavorExtraSpecs(w http.ResponseWriter, r *http.Request, _ 
 	}{ExtraSpecs: specs})
 }
 
-func (h handler) showFlavorExtraSpec(w http.ResponseWriter, r *http.Request, _ requestScope) {
+func (h handler) showFlavorExtraSpec(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	if !h.authorizeProject(w, scope, "os_compute_api:os-flavor-extra-specs:show") {
+		return
+	}
 	specs, ok := h.readFlavorExtraSpecs(w, r)
 	if !ok {
 		return

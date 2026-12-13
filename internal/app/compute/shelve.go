@@ -1,16 +1,12 @@
 package compute
 
 import (
-	"errors"
 	"fmt"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
 
 const shelvedImageSuffix = "-shelved"
-
-var ErrShelveOffloadForbidden = errors.New(
-	"Policy doesn't allow os_compute_api:os-shelve:shelve_offload to be performed.")
 
 var shelvedStates = []domain.Status{domain.StatusShelved, domain.StatusShelvedOffloaded}
 
@@ -58,10 +54,11 @@ func (s *Service) ShelveOffload(request ActionRequest, serverID string) error {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	if _, ok := s.find(request.ProjectID, serverID); !ok {
+	record, ok := s.find(request.ProjectID, serverID)
+	if !ok {
 		return ErrServerNotFound
 	}
-	return ErrShelveOffloadForbidden
+	return checkInstanceState("shelveOffload", record.server, domain.StatusShelved)
 }
 
 func (s *Servers) Unshelve(request ActionRequest, serverID string) error {

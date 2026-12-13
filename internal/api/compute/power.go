@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
+	"github.com/JSYoo5B/sandstack/internal/app/policy"
 )
 
 const actionFault = "Expected a single os-start, os-stop, reboot, pause, unpause, suspend, resume, lock, unlock, " +
@@ -72,34 +73,53 @@ func (h handler) changeServerPower(w http.ResponseWriter, r *http.Request, scope
 		}
 	}
 
-	serverID := pathParam(r, "serverID")
-	switch {
-	case actions["os-start"] != nil:
-		err = h.service.SetPower(scope.actionRequest(), serverID, true)
-	case actions["os-stop"] != nil:
-		err = h.service.SetPower(scope.actionRequest(), serverID, false)
-	case actions["reboot"] != nil:
-		hard, valid := parseRebootType(actions["reboot"])
-		if !valid {
-			writeFault(w, http.StatusBadRequest, "badRequest", "Expected a reboot with type HARD or SOFT.")
-			return
+	var name string
+	for candidate := range serverActionRules {
+		if actions[candidate] != nil {
+			name = candidate
 		}
-		err = h.service.Reboot(scope.actionRequest(), serverID, hard)
-	case actions["pause"] != nil:
-		err = h.service.Pause(scope.actionRequest(), serverID)
-	case actions["unpause"] != nil:
-		err = h.service.Unpause(scope.actionRequest(), serverID)
-	case actions["suspend"] != nil:
-		err = h.service.Suspend(scope.actionRequest(), serverID)
-	case actions["resume"] != nil:
-		err = h.service.Resume(scope.actionRequest(), serverID)
-	case actions["lock"] != nil:
-		err = h.service.Lock(scope.actionRequest(), serverID)
-	case actions["unlock"] != nil:
-		err = h.service.Unlock(scope.actionRequest(), serverID)
-	default:
+	}
+	if name == "" {
 		writeFault(w, http.StatusBadRequest, "badRequest", actionFault)
 		return
+	}
+	hard, valid := false, true
+	if name == "reboot" {
+		hard, valid = parseRebootType(actions["reboot"])
+	}
+	if !valid {
+		writeFault(w, http.StatusBadRequest, "badRequest", "Expected a reboot with type HARD or SOFT.")
+		return
+	}
+	scope, allowed := h.authorizeServer(w, r, scope, serverActionRules[name])
+	if !allowed {
+		return
+	}
+
+	serverID := pathParam(r, "serverID")
+	request := scope.actionRequest()
+	switch name {
+	case "os-start":
+		err = h.service.SetPower(request, serverID, true)
+	case "os-stop":
+		err = h.service.SetPower(request, serverID, false)
+	case "reboot":
+		err = h.service.Reboot(request, serverID, hard)
+	case "pause":
+		err = h.service.Pause(request, serverID)
+	case "unpause":
+		err = h.service.Unpause(request, serverID)
+	case "suspend":
+		err = h.service.Suspend(request, serverID)
+	case "resume":
+		err = h.service.Resume(request, serverID)
+	case "lock":
+		err = h.service.Lock(request, serverID)
+	case "unlock":
+		if !h.authorizeUnlockOverride(w, r, scope) {
+			return
+		}
+		err = h.service.Unlock(request, serverID)
 	}
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound) && (actions["os-start"] != nil || actions["os-stop"] != nil) &&
@@ -115,6 +135,34 @@ func (h handler) changeServerPower(w http.ResponseWriter, r *http.Request, scope
 		w.Header().Set("Cache-Control", "no-store")
 		writeEmpty(w, http.StatusAccepted)
 	}
+}
+
+var serverActionRules = map[string]string{
+	"os-start": "os_compute_api:servers:start",
+	"os-stop":  "os_compute_api:servers:stop",
+	"reboot":   "os_compute_api:servers:reboot",
+	"pause":    "os_compute_api:os-pause-server:pause",
+	"unpause":  "os_compute_api:os-pause-server:unpause",
+	"suspend":  "os_compute_api:os-suspend-server:suspend",
+	"resume":   "os_compute_api:os-suspend-server:resume",
+	"lock":     "os_compute_api:os-lock-server:lock",
+	"unlock":   "os_compute_api:os-lock-server:unlock",
+}
+
+func (h handler) authorizeUnlockOverride(w http.ResponseWriter, r *http.Request, scope requestScope) bool {
+	owner, found := h.service.Owner(pathParam(r, "serverID"))
+	if !found || owner.ProjectID != scope.projectID {
+		return true
+	}
+	expected := appcompute.LockedByAdmin
+	if scope.actorProjectID == "" {
+		expected = appcompute.LockedByOwner
+	}
+	if owner.LockedBy == "" || owner.LockedBy == expected {
+		return true
+	}
+	return h.authorize(w, scope, "os_compute_api:os-lock-server:unlock:unlock_override",
+		policy.Target{"project_id": owner.ProjectID})
 }
 
 func parseRebootType(data json.RawMessage) (hard, valid bool) {

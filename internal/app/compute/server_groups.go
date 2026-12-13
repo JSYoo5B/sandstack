@@ -77,6 +77,18 @@ func (g *ServerGroups) List(projectID string) []domain.ServerGroup {
 	return groups
 }
 
+func (g *ServerGroups) Owner(groupID string) (string, bool) {
+	g.compute.mu.RLock()
+	defer g.compute.mu.RUnlock()
+
+	for _, group := range g.compute.groups {
+		if group.ID == groupID {
+			return group.ProjectID, true
+		}
+	}
+	return "", false
+}
+
 func (g *ServerGroups) Get(projectID, groupID string) (domain.ServerGroup, error) {
 	g.compute.mu.RLock()
 	defer g.compute.mu.RUnlock()

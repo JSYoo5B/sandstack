@@ -20,6 +20,10 @@ func (h handler) createServerImage(w http.ResponseWriter, r *http.Request, scope
 		return
 	}
 
+	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:servers:create_image")
+	if !allowed {
+		return
+	}
 	imageID, err := h.servers.CreateImage(scope.actionRequest(), pathParam(r, "serverID"), name, metadata)
 	var stateErr *appcompute.InvalidStateError
 	switch {

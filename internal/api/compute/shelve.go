@@ -8,6 +8,15 @@ import (
 )
 
 func (h handler) shelveServer(w http.ResponseWriter, r *http.Request, scope requestScope, action string) {
+	rules := map[string]string{
+		"shelve":        "os_compute_api:os-shelve:shelve",
+		"shelveOffload": "os_compute_api:os-shelve:shelve_offload",
+		"unshelve":      "os_compute_api:os-shelve:unshelve",
+	}
+	scope, allowed := h.authorizeServer(w, r, scope, rules[action])
+	if !allowed {
+		return
+	}
 	serverID := pathParam(r, "serverID")
 	var err error
 	switch action {
@@ -24,8 +33,6 @@ func (h handler) shelveServer(w http.ResponseWriter, r *http.Request, scope requ
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
 		writeServerNotFound(w, r)
-	case errors.Is(err, appcompute.ErrShelveOffloadForbidden):
-		writeFault(w, http.StatusForbidden, "forbidden", err.Error())
 	case errors.As(err, &lockedErr), errors.As(err, &stateErr):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case err != nil:

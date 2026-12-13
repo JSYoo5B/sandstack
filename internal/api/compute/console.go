@@ -27,6 +27,10 @@ func (h handler) showConsoleOutput(w http.ResponseWriter, r *http.Request, scope
 		return
 	}
 
+	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:os-console-output")
+	if !allowed {
+		return
+	}
 	output, err := h.service.ConsoleOutput(scope.projectID, pathParam(r, "serverID"), length)
 	var notReady *appcompute.NotReadyError
 	switch {

@@ -20,16 +20,20 @@ type handler struct {
 	attachments     *appcompute.Attachments
 	keyPairs        *appcompute.KeyPairs
 	serverGroups    *appcompute.ServerGroups
+	policy          *appcompute.Policy
 	projectForToken func(string) (string, error)
 	userForToken    func(string) (string, error)
+	tokenContext    func(string) (appidentity.TokenContext, error)
 	endpointURL     func(*http.Request, string) string
 }
 
 type requestScope struct {
-	projectID   string
-	userID      string
-	requestID   string
-	pathProject string
+	projectID      string
+	userID         string
+	requestID      string
+	pathProject    string
+	actorProjectID string
+	credentials    appcompute.Credentials
 }
 
 // Register installs the supported Compute operations on the root router.
@@ -40,15 +44,18 @@ func Register(
 	attachments *appcompute.Attachments,
 	keyPairs *appcompute.KeyPairs,
 	serverGroups *appcompute.ServerGroups,
+	policy *appcompute.Policy,
 	projectForToken func(string) (string, error),
 	userForToken func(string) (string, error),
+	tokenContext func(string) (appidentity.TokenContext, error),
 	endpointURL func(*http.Request, string) string,
 	newRequestID func() string,
 ) {
 	router = router.With(assignRequestIDs(newRequestID))
 	h := handler{
 		service: service, servers: servers, attachments: attachments, keyPairs: keyPairs,
-		serverGroups: serverGroups, projectForToken: projectForToken, userForToken: userForToken, endpointURL: endpointURL,
+		serverGroups: serverGroups, policy: policy, projectForToken: projectForToken, userForToken: userForToken,
+		tokenContext: tokenContext, endpointURL: endpointURL,
 	}
 	show := h.withProject(h.showServer)
 	create := h.withProject(h.createServer)
@@ -63,8 +70,10 @@ func Register(
 	showFlavorExtraSpec := h.withProject(h.showFlavorExtraSpec)
 	power := h.withProject(h.changeServerPower)
 	showMetadata := h.withProject(h.showServerMetadata)
-	replaceMetadata := h.withProject(changeServerMetadata(service.ReplaceMetadata))
-	mergeMetadata := h.withProject(changeServerMetadata(service.MergeMetadata))
+	replaceMetadata := h.withProject(
+		h.changeServerMetadata("os_compute_api:server-metadata:update_all", service.ReplaceMetadata),
+	)
+	mergeMetadata := h.withProject(h.changeServerMetadata("os_compute_api:server-metadata:create", service.MergeMetadata))
 	showMetadatum := h.withProject(h.showServerMetadatum)
 	writeMetadatum := h.withProject(h.writeServerMetadatum)
 	deleteMetadatum := h.withProject(h.deleteServerMetadatum)
@@ -168,7 +177,8 @@ func (h handler) withScope(
 			writeFault(w, http.StatusForbidden, "forbidden", "A project-scoped token is required.")
 			return
 		}
-		if (!unscoped && (err != nil || projectID == "")) || userErr != nil || userID == "" {
+		context, contextErr := h.tokenContext(tokens[0])
+		if (!unscoped && (err != nil || projectID == "")) || userErr != nil || userID == "" || contextErr != nil {
 			writeFault(w, http.StatusUnauthorized, "unauthorized", "A valid authentication token is required.")
 			return
 		}
@@ -184,6 +194,7 @@ func (h handler) withScope(
 		}
 		next(w, r, requestScope{
 			projectID: projectID, userID: userID, requestID: requestID(r), pathProject: pathProject,
+			credentials: policyCredentials(context),
 		})
 	}
 }

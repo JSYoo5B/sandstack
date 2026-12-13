@@ -176,10 +176,15 @@ func New(config Config) (http.Handler, error) {
 	servers := appcompute.NewServers(
 		computeService, imageService, networkService, volumeService, keyPairs, randomUUID, randomPassword,
 	)
+	computePolicy, err := appcompute.NewPolicy()
+	if err != nil {
+		return nil, err
+	}
 	apicompute.Register(
 		services, computeService, servers, appcompute.NewAttachments(computeService, volumeService), keyPairs,
-		appcompute.NewServerGroups(computeService, randomUUID),
-		identityService.ProjectForToken, identityService.UserForToken, endpointURL, openstackRequestID,
+		appcompute.NewServerGroups(computeService, randomUUID), computePolicy,
+		identityService.ProjectForToken, identityService.UserForToken, identityService.TokenContext,
+		endpointURL, openstackRequestID,
 	)
 	apinetwork.Register(services, networkService,
 		identityService.ProjectForToken, identityService.TokenContext,

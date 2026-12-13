@@ -51,6 +51,10 @@ func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, scope 
 		return
 	}
 
+	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:os-volumes-attachments:create")
+	if !allowed {
+		return
+	}
 	attachment, err := h.attachments.Attach(
 		scope.actionRequest(), pathParam(r, "serverID"), request.volumeID, request.device,
 	)
@@ -62,6 +66,10 @@ func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, scope 
 }
 
 func (h handler) showAttachment(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:os-volumes-attachments:show")
+	if !allowed {
+		return
+	}
 	attachment, err := h.attachments.Get(scope.projectID, pathParam(r, "serverID"), pathParam(r, "volumeID"))
 	if errors.Is(err, appvolume.ErrVolumeNotFound) {
 		err = appvolume.ErrAttachmentNotFound
@@ -74,6 +82,10 @@ func (h handler) showAttachment(w http.ResponseWriter, r *http.Request, scope re
 }
 
 func (h handler) listAttachments(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:os-volumes-attachments:index")
+	if !allowed {
+		return
+	}
 	attachments, err := h.attachments.List(scope.projectID, pathParam(r, "serverID"))
 	if err != nil {
 		writeAttachmentError(w, r, err, "")
@@ -92,6 +104,10 @@ func (h handler) deleteAttachment(w http.ResponseWriter, r *http.Request, scope 
 	var firstByte [1]byte
 	if _, err := io.ReadFull(r.Body, firstByte[:]); err != io.EOF {
 		writeFault(w, http.StatusBadRequest, "badRequest", "Detaching a volume requires an empty request body.")
+		return
+	}
+	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:os-volumes-attachments:delete")
+	if !allowed {
 		return
 	}
 	if err := h.attachments.Detach(

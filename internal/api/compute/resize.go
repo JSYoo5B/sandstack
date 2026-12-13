@@ -20,11 +20,23 @@ func (h handler) resizeServer(w http.ResponseWriter, r *http.Request, scope requ
 		return
 	}
 
+	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:servers:resize")
+	if !allowed {
+		return
+	}
 	err = h.servers.Resize(scope.actionRequest(), pathParam(r, "serverID"), flavorID, autoDiskConfig)
 	writeResizeResult(w, r, err, http.StatusAccepted)
 }
 
 func (h handler) finishServerResize(w http.ResponseWriter, r *http.Request, scope requestScope, revert bool) {
+	rule := "os_compute_api:servers:confirm_resize"
+	if revert {
+		rule = "os_compute_api:servers:revert_resize"
+	}
+	scope, allowed := h.authorizeServer(w, r, scope, rule)
+	if !allowed {
+		return
+	}
 	serverID := pathParam(r, "serverID")
 	if revert {
 		writeResizeResult(w, r, h.service.RevertResize(scope.actionRequest(), serverID), http.StatusAccepted)

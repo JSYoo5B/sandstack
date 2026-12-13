@@ -41,6 +41,10 @@ func describeInterface(attached appcompute.ServerInterface) interfaceBody {
 }
 
 func (h handler) listInterfaces(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:os-attach-interfaces:list")
+	if !allowed {
+		return
+	}
 	interfaces, err := h.servers.ListInterfaces(scope.projectID, pathParam(r, "serverID"))
 	if err != nil {
 		writeInterfaceError(w, r, err)
@@ -56,6 +60,10 @@ func (h handler) listInterfaces(w http.ResponseWriter, r *http.Request, scope re
 }
 
 func (h handler) showInterface(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:os-attach-interfaces:show")
+	if !allowed {
+		return
+	}
 	attached, err := h.servers.GetInterface(scope.projectID, pathParam(r, "serverID"), pathParam(r, "portID"))
 	if err != nil {
 		writeInterfaceError(w, r, err)
@@ -75,6 +83,10 @@ func (h handler) attachInterface(w http.ResponseWriter, r *http.Request, scope r
 		return
 	}
 
+	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:os-attach-interfaces:create")
+	if !allowed {
+		return
+	}
 	attached, err := h.servers.AttachInterface(scope.actionRequest(), pathParam(r, "serverID"), spec)
 	if err != nil {
 		writeInterfaceError(w, r, err)
@@ -84,6 +96,10 @@ func (h handler) attachInterface(w http.ResponseWriter, r *http.Request, scope r
 }
 
 func (h handler) detachInterface(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:os-attach-interfaces:delete")
+	if !allowed {
+		return
+	}
 	err := h.servers.DetachInterface(scope.actionRequest(), pathParam(r, "serverID"), pathParam(r, "portID"))
 	if err != nil {
 		writeInterfaceError(w, r, err)

@@ -18,12 +18,16 @@ type metadataResponse struct {
 }
 
 func (h handler) showServerMetadata(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:server-metadata:index")
+	if !allowed {
+		return
+	}
 	values, err := h.service.GetMetadata(scope.projectID, pathParam(r, "serverID"))
 	writeMetadataResult(w, r, http.StatusOK, metadataResponse{Metadata: values}, err)
 }
 
-func changeServerMetadata(
-	change func(string, string, map[string]string) (map[string]string, error),
+func (h handler) changeServerMetadata(
+	rule string, change func(string, string, map[string]string) (map[string]string, error),
 ) func(http.ResponseWriter, *http.Request, requestScope) {
 	return func(w http.ResponseWriter, r *http.Request, scope requestScope) {
 		data, ok := readRequestBody(w, r, "server metadata")
@@ -33,6 +37,10 @@ func changeServerMetadata(
 		values, err := parseMetadata(data, "metadata")
 		if err != nil {
 			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+			return
+		}
+		scope, allowed := h.authorizeServer(w, r, scope, rule)
+		if !allowed {
 			return
 		}
 		saved, err := change(scope.projectID, pathParam(r, "serverID"), values)

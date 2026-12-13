@@ -2,6 +2,8 @@ package compute
 
 import (
 	"net/http"
+
+	"github.com/JSYoo5B/sandstack/internal/app/policy"
 )
 
 type availabilityZoneBody struct {
@@ -14,7 +16,10 @@ type availabilityZoneStateBody struct {
 	Available bool `json:"available"`
 }
 
-func (h handler) listAvailabilityZones(w http.ResponseWriter, _ *http.Request, _ requestScope) {
+func (h handler) listAvailabilityZones(w http.ResponseWriter, _ *http.Request, scope requestScope) {
+	if !h.authorize(w, scope, "os_compute_api:os-availability-zone:list", policy.Target{}) {
+		return
+	}
 	zones := h.service.ListAvailabilityZones()
 	items := make([]availabilityZoneBody, len(zones))
 	for i, zone := range zones {
@@ -28,7 +33,10 @@ func (h handler) listAvailabilityZones(w http.ResponseWriter, _ *http.Request, _
 	}{Zones: items})
 }
 
-func (h handler) listAvailabilityZonesDetailed(w http.ResponseWriter, _ *http.Request, _ requestScope) {
+func (h handler) listAvailabilityZonesDetailed(w http.ResponseWriter, _ *http.Request, scope requestScope) {
+	if !h.authorize(w, scope, "os_compute_api:os-availability-zone:detail", policy.Target{}) {
+		return
+	}
 	writeFault(w, http.StatusForbidden, "forbidden",
 		"Policy doesn't allow os_compute_api:os-availability-zone:detail to be performed.")
 }

@@ -30,8 +30,9 @@ availability zones].
 
 `availabilityzones.ListDetail` sends `GET /os-availability-zone/detail`.
 Nova's default rule for `os_compute_api:os-availability-zone:detail`
-requires the admin role. SandStack fixture tokens carry no admin role,
-so it returns `403` with:
+requires the admin role. SandStack does not implement the detailed
+listing, so every token, including an administrator token, gets `403`
+with:
 
 ```json
 {"forbidden":{"code":403,"message":"Policy doesn't allow os_compute_api:os-availability-zone:detail to be performed."}}
@@ -114,7 +115,7 @@ deployment was observed.
 [Nova availability zone controller]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/api/openstack/compute/availability_zone.py#L37-L128
 [Nova zone collection]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/availability_zones.py#L108-L158
 [Nova availability zone options]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/conf/availability_zone.py#L20-L44
-[Nova availability zone policies]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/policies/availability_zone.py#L24-L49
+[Nova availability zone policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/availability_zone.py#L24-L49
 [Nova create zone parsing]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/api/openstack/compute/servers.py#L766-L798
 [Nova create zone check]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/compute/api.py#L2286-L2291
 [Nova server view]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/api/openstack/compute/views/servers.py#L263-L335

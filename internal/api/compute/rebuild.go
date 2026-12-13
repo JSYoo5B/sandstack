@@ -28,6 +28,10 @@ func (h handler) rebuildServer(w http.ResponseWriter, r *http.Request, scope req
 		return
 	}
 
+	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:servers:rebuild")
+	if !allowed {
+		return
+	}
 	rebuilt, err := h.servers.Rebuild(scope.actionRequest(), pathParam(r, "serverID"), spec)
 	var stateErr *appcompute.InvalidStateError
 	var lockedErr *appcompute.LockedError

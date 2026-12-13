@@ -53,13 +53,13 @@ lock check], the [Nova state check], and the [Nova state conflict].
 ## Offload a shelved server
 
 `servers.ShelveOffload` sends `{"shelveOffload":null}`. Nova's default
-policy allows it only to administrators, and SandStack tokens carry the
-`member` role. An existing server returns `403` `Policy doesn't allow
+policy allows it only to administrators. For a `member` token, an
+existing server returns `403` `Policy doesn't allow
 os_compute_api:os-shelve:shelve_offload to be performed.`, and an unknown
-server returns `404`. An administrator would see the state conflict
-instead, because a `SHELVED` server is offloaded at once. See the [Nova
-shelveOffload handler], the [Nova shelveOffload API], and the [Nova shelve
-policies].
+server returns `404`. An administrator token gets the `409` state
+conflict, because a `SHELVED` server is offloaded at once. See [Compute
+policy](compute-policy.md), the [Nova shelveOffload handler], the [Nova
+shelveOffload API], and the [Nova shelve policies].
 
 ## Unshelve a server
 
@@ -160,7 +160,7 @@ SandStack without a reference OpenStack deployment.
 [Nova state conflict]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/api/openstack/common.py#L330-L346
 [Nova shelveOffload handler]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/api/openstack/compute/shelve.py#L68-L90
 [Nova shelveOffload API]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/api.py#L4609-L4627
-[Nova shelve policies]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/policies/shelve.py#L23-L68
+[Nova shelve policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/shelve.py#L23-L70
 [Nova unshelve handler]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/api/openstack/compute/shelve.py#L92-L153
 [Gophercloud unshelve]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L1339-L1377
 [Nova unshelve API]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/api.py#L4729-L4837

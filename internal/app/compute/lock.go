@@ -8,6 +8,11 @@ import (
 
 var ErrServerLocked = errors.New("the server is locked")
 
+const (
+	LockedByOwner = "owner"
+	LockedByAdmin = "admin"
+)
+
 func (s *Service) Lock(request ActionRequest, serverID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -16,10 +21,15 @@ func (s *Service) Lock(request ActionRequest, serverID string) error {
 	if !ok {
 		return ErrServerNotFound
 	}
-	if record.server.Locked {
+	owner := request.actorProject() == record.server.ProjectID
+	if record.server.Locked && owner {
 		return nil
 	}
 	record.server.Locked = true
+	record.server.LockedBy = LockedByAdmin
+	if owner {
+		record.server.LockedBy = LockedByOwner
+	}
 	record.server.UpdatedAt = s.now().UTC()
 	s.recordAction(record, request, domain.ActionLock)
 	return nil
@@ -34,6 +44,7 @@ func (s *Service) Unlock(request ActionRequest, serverID string) error {
 		return ErrServerNotFound
 	}
 	record.server.Locked = false
+	record.server.LockedBy = ""
 	record.server.UpdatedAt = s.now().UTC()
 	s.recordAction(record, request, domain.ActionUnlock)
 	return nil

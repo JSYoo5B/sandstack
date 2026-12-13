@@ -18,6 +18,10 @@ func (h handler) rescueServer(w http.ResponseWriter, r *http.Request, scope requ
 		return
 	}
 
+	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:os-rescue")
+	if !allowed {
+		return
+	}
 	password, err := h.servers.Rescue(scope.actionRequest(), pathParam(r, "serverID"), spec)
 	var stateErr *appcompute.InvalidStateError
 	var lockedErr *appcompute.LockedError
@@ -39,6 +43,10 @@ func (h handler) rescueServer(w http.ResponseWriter, r *http.Request, scope requ
 }
 
 func (h handler) unrescueServer(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:os-unrescue")
+	if !allowed {
+		return
+	}
 	err := h.service.Unrescue(scope.actionRequest(), pathParam(r, "serverID"))
 	var stateErr *appcompute.InvalidStateError
 	var lockedErr *appcompute.LockedError

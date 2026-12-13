@@ -33,6 +33,7 @@ type Server struct {
 	LaunchedAt       time.Time
 	State            Status
 	Locked           bool
+	LockedBy         string
 	Fault            *Fault
 	Metadata         map[string]string
 	Ports            []ServerPort
