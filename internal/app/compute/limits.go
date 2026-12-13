@@ -1,14 +1,5 @@
 package compute
 
-const (
-	maxInstances                = 10
-	maxCores                    = 20
-	maxRAMMiB                   = 50 * 1024
-	maxInjectedFiles            = 5
-	maxInjectedFileContentBytes = 10 * 1024
-	unlimited                   = -1
-)
-
 type Limits struct {
 	Instances                int
 	Cores                    int
@@ -32,43 +23,33 @@ type Usage struct {
 	ServerGroups int
 }
 
+// Limits reads the project's stored quota limits and usage.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/limits.py#L63-L76
 func (s *Service) Limits(projectID string) Limits {
-	return Limits{
-		Instances:                maxInstances,
-		Cores:                    maxCores,
-		RAMMiB:                   maxRAMMiB,
-		MetadataItems:            maxMetadataItems,
-		InjectedFiles:            maxInjectedFiles,
-		InjectedFileContentBytes: maxInjectedFileContentBytes,
-		KeyPairs:                 maxKeyPairs,
-		ServerGroups:             maxServerGroups,
-		ServerGroupMembers:       maxServerGroupMembers,
-		FloatingIPs:              unlimited,
-		SecurityGroups:           unlimited,
-		SecurityGroupRules:       unlimited,
-		Usage:                    s.usage(projectID),
-	}
-}
-
-func (s *Service) usage(projectID string) Usage {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	var usage Usage
-	for _, record := range s.servers {
-		if record.server.ProjectID != projectID {
-			continue
-		}
-		usage.Instances++
-		if flavor, err := s.GetFlavor(record.server.FlavorID); err == nil {
-			usage.Cores += flavor.VCPUs
-			usage.RAMMiB += flavor.RAMMiB
-		}
+	limits := s.quotas.limits(projectID, "")
+	usage := s.quotaUsage(projectID, "")
+	return Limits{
+		Instances:                limits[QuotaInstances],
+		Cores:                    limits[QuotaCores],
+		RAMMiB:                   limits[QuotaRAM],
+		MetadataItems:            limits[QuotaMetadataItems],
+		InjectedFiles:            limits[QuotaInjectedFiles],
+		InjectedFileContentBytes: limits[QuotaInjectedFileContentBytes],
+		KeyPairs:                 limits[QuotaKeyPairs],
+		ServerGroups:             limits[QuotaServerGroups],
+		ServerGroupMembers:       limits[QuotaServerGroupMembers],
+		FloatingIPs:              limits[QuotaFloatingIPs],
+		SecurityGroups:           limits[QuotaSecurityGroups],
+		SecurityGroupRules:       limits[QuotaSecurityGroupRules],
+		Usage: Usage{
+			Instances:    usage[QuotaInstances],
+			Cores:        usage[QuotaCores],
+			RAMMiB:       usage[QuotaRAM],
+			ServerGroups: usage[QuotaServerGroups],
+		},
 	}
-	for _, group := range s.groups {
-		if group.ProjectID == projectID {
-			usage.ServerGroups++
-		}
-	}
-	return usage
 }

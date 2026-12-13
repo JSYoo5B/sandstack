@@ -82,9 +82,9 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 			"Image %s is unacceptable: Unable to rebuild with a different image for a volume-backed server.",
 			spec.ImageID)
 	}
-	if len(spec.Metadata) > maxMetadataItems {
+	if limit, ok := s.compute.metadataQuota(request.actorProject(), request.UserID, len(spec.Metadata)); !ok {
 		return ServerDetail{}, rebuildError(ErrServerMetadataQuota,
-			"Maximum number of metadata items exceeds %d", maxMetadataItems)
+			"Maximum number of metadata items exceeds %d", limit)
 	}
 	flavor, err := s.compute.GetFlavor(server.FlavorID)
 	if err != nil {

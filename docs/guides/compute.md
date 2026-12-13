@@ -98,7 +98,8 @@ delete its own servers. That covers actions, metadata, console output,
 snapshots, resize, rebuild, security groups, interfaces, server groups,
 and attachments of its own volumes. Key pairs belong to the user and
 server groups to the project. Each project reads its own
-[limits and usage](compute-limits.md).
+[limits and usage](compute-limits.md), and an administrator changes them
+with [quota sets](compute-quotas.md).
 
 Nova shows a non-admin token the flavors that are public or granted to its
 project, and lists the enabled ones. Both fixture flavors are public, so

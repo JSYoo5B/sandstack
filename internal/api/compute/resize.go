@@ -53,6 +53,8 @@ func writeResizeResult(w http.ResponseWriter, r *http.Request, err error, succes
 		writeServerNotFound(w, r)
 	case errors.Is(err, appcompute.ErrInvalidResize):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+	case errors.Is(err, appcompute.ErrQuotaExceeded):
+		writeFault(w, http.StatusForbidden, "forbidden", err.Error())
 	case errors.As(err, &lockedErr), errors.As(err, &stateErr):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case err != nil:

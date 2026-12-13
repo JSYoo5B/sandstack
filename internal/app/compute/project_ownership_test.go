@@ -46,7 +46,7 @@ func (s *ServersSuite) TestPublicFlavorsServeEveryProject() {
 // https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/db/main/api.py#L1435-L1442
 func (s *ServersSuite) TestAnotherProjectBootsAndOperatesItsServer() {
 	imageID, networkID := s.prepareOtherProject()
-	_, err := s.keys.Import(otherUser, "deploy", importedKey)
+	_, err := s.keys.Import(otherUser, "deploy", importedKey, defaultKeyPairQuota)
 	s.Require().NoError(err)
 	_, primaryKeyErr := s.servers.Create(s.request("req-primary-key"), app.ServerCreate{
 		Name: "web", ImageID: serverImage, FlavorID: app.FixtureFlavorID, KeyName: "deploy",

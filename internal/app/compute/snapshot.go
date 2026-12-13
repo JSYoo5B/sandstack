@@ -92,7 +92,7 @@ func (s *Servers) createImage(
 	if !ok {
 		return "", ErrServerNotFound
 	}
-	if quota && len(metadata) > maxMetadataItems {
+	if _, ok := s.compute.metadataQuota(request.actorProject(), request.UserID, len(metadata)); quota && !ok {
 		return "", ErrImageMetadataQuota
 	}
 	server := &record.server

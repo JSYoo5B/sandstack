@@ -100,6 +100,8 @@ func (s *ServersSuite) TestBootRejectsUnknownGroupAndMemberQuota() {
 	s.Require().NoError(err)
 	group, err := groups.Create(s.request("req-group"), "web", domain.PolicyAffinity)
 	s.Require().NoError(err)
+	_, err = s.compute.UpdateQuotaSet(serverProject, "", []app.QuotaValue{{Resource: app.QuotaInstances, Limit: 20}}, false)
+	s.Require().NoError(err)
 	for i := range 10 {
 		s.groupMember(group.ID, fmt.Sprintf("member-%d", i))
 	}

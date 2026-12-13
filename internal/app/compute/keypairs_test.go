@@ -22,9 +22,9 @@ func TestKeyPairsAreScopedToTheUser(t *testing.T) {
 	created := time.Date(2026, time.November, 25, 1, 2, 3, 456789123, time.FixedZone("fixture", 3600))
 	service := app.NewKeyPairs(func() time.Time { return created }, rand.NewChaCha8([32]byte{1}))
 
-	imported, importErr := service.Import("user", "b-imported", importedKey)
-	generated, privateKey, generateErr := service.Generate("user", "a-generated")
-	other, otherErr := service.Import("other", "b-imported", importedKey)
+	imported, importErr := service.Import("user", "b-imported", importedKey, defaultKeyPairQuota)
+	generated, privateKey, generateErr := service.Generate("user", "a-generated", defaultKeyPairQuota)
+	other, otherErr := service.Import("other", "b-imported", importedKey, defaultKeyPairQuota)
 
 	require.NoError(t, importErr)
 	require.NoError(t, generateErr)
@@ -52,10 +52,10 @@ func TestKeyPairCreationChecksQuotaKeyAndName(t *testing.T) {
 	service := app.NewKeyPairs(time.Now, rand.NewChaCha8([32]byte{2}))
 	require.NoError(t, importKeys(service, "user", 0, 1))
 
-	_, duplicateImportErr := service.Import("user", "key-0", importedKey)
-	_, _, duplicateGenerateErr := service.Generate("user", "key-0")
-	_, invalidErr := service.Import("user", "key-0", "ssh-rsa invalid")
-	_, emptyErr := service.Import("user", "empty", "")
+	_, duplicateImportErr := service.Import("user", "key-0", importedKey, defaultKeyPairQuota)
+	_, _, duplicateGenerateErr := service.Generate("user", "key-0", defaultKeyPairQuota)
+	_, invalidErr := service.Import("user", "key-0", "ssh-rsa invalid", defaultKeyPairQuota)
+	_, emptyErr := service.Import("user", "empty", "", defaultKeyPairQuota)
 
 	assert.ErrorIs(t, duplicateImportErr, app.ErrKeyPairExists)
 	assert.ErrorIs(t, duplicateGenerateErr, app.ErrKeyPairExists)
@@ -64,9 +64,9 @@ func TestKeyPairCreationChecksQuotaKeyAndName(t *testing.T) {
 	assert.Len(t, service.List("user"), 1)
 
 	require.NoError(t, importKeys(service, "user", 1, 100))
-	_, quotaImportErr := service.Import("user", "key-0", "ssh-rsa invalid")
-	_, _, quotaGenerateErr := service.Generate("user", "extra")
-	_, otherUserErr := service.Import("other", "extra", importedKey)
+	_, quotaImportErr := service.Import("user", "key-0", "ssh-rsa invalid", defaultKeyPairQuota)
+	_, _, quotaGenerateErr := service.Generate("user", "extra", defaultKeyPairQuota)
+	_, otherUserErr := service.Import("other", "extra", importedKey, defaultKeyPairQuota)
 
 	assert.ErrorIs(t, quotaImportErr, app.ErrKeyPairQuota)
 	assert.ErrorIs(t, quotaGenerateErr, app.ErrKeyPairQuota)
@@ -94,7 +94,7 @@ func TestKeyPairDeleteAndResetClearState(t *testing.T) {
 	service.Reset()
 
 	assert.Empty(t, service.List("user"))
-	restarted, err := service.Import("user", "key-1", importedKey)
+	restarted, err := service.Import("user", "key-1", importedKey, defaultKeyPairQuota)
 	require.NoError(t, err)
 	assert.Equal(t, 1, restarted.ID)
 }
@@ -103,8 +103,8 @@ func TestKeyPairGenerationFollowsTheInjectedRandomStream(t *testing.T) {
 	first := app.NewKeyPairs(time.Now, rand.NewChaCha8([32]byte{4}))
 	second := app.NewKeyPairs(time.Now, rand.NewChaCha8([32]byte{4}))
 
-	firstPair, firstPrivate, firstErr := first.Generate("user", "key")
-	secondPair, secondPrivate, secondErr := second.Generate("user", "key")
+	firstPair, firstPrivate, firstErr := first.Generate("user", "key", defaultKeyPairQuota)
+	secondPair, secondPrivate, secondErr := second.Generate("user", "key", defaultKeyPairQuota)
 
 	require.NoError(t, firstErr)
 	require.NoError(t, secondErr)
@@ -113,9 +113,11 @@ func TestKeyPairGenerationFollowsTheInjectedRandomStream(t *testing.T) {
 	assert.Equal(t, firstPair.Fingerprint, secondPair.Fingerprint)
 }
 
+const defaultKeyPairQuota = 100
+
 func importKeys(service *app.KeyPairs, userID string, from, to int) error {
 	for i := from; i < to; i++ {
-		if _, err := service.Import(userID, "key-"+strconv.Itoa(i), importedKey); err != nil {
+		if _, err := service.Import(userID, "key-"+strconv.Itoa(i), importedKey, defaultKeyPairQuota); err != nil {
 			return err
 		}
 	}

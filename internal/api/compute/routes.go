@@ -122,6 +122,13 @@ func Register(
 	addTag := h.withProject(h.withServerTags(h.addServerTag))
 	deleteTag := h.withProject(h.withServerTags(h.deleteServerTag))
 	showLimits := h.withProject(h.showLimits)
+	showQuotaSet := h.withProject(h.showQuotaSet)
+	showQuotaSetDetail := h.withProject(h.showQuotaSetDetail)
+	showQuotaSetDefaults := h.withProject(h.showQuotaSetDefaults)
+	updateQuotaSet := h.withProject(h.updateQuotaSet)
+	deleteQuotaSet := h.withProject(h.deleteQuotaSet)
+	showQuotaClass := h.withProject(h.showQuotaClass)
+	updateQuotaClass := h.withProject(h.updateQuotaClass)
 	listZones := h.withProject(h.listAvailabilityZones)
 	listZonesDetailed := h.withProject(h.listAvailabilityZonesDetailed)
 	for _, prefix := range []string{Path, Path + "/{projectID}"} {
@@ -170,6 +177,15 @@ func Register(
 		router.Put(flavor+"/os-extra_specs/{extraSpecKey}", updateFlavorExtraSpec)
 		router.Delete(flavor+"/os-extra_specs/{extraSpecKey}", deleteFlavorExtraSpec)
 		router.Get(prefix+"/limits", showLimits)
+		quotaSet := prefix + "/os-quota-sets/{quotaProjectID}"
+		router.Get(quotaSet, showQuotaSet)
+		router.Put(quotaSet, updateQuotaSet)
+		router.Delete(quotaSet, deleteQuotaSet)
+		router.Get(quotaSet+"/detail", showQuotaSetDetail)
+		router.Get(quotaSet+"/defaults", showQuotaSetDefaults)
+		quotaClass := prefix + "/os-quota-class-sets/{quotaClass}"
+		router.Get(quotaClass, showQuotaClass)
+		router.Put(quotaClass, updateQuotaClass)
 		router.Get(prefix+"/os-availability-zone", listZones)
 		router.Get(prefix+"/os-availability-zone/detail", listZonesDetailed)
 		collection := server + "/os-volume_attachments"

@@ -18,13 +18,11 @@ import (
 	"github.com/JSYoo5B/sandstack/internal/platform/sshkey"
 )
 
-const maxKeyPairs = 100
-
 var (
 	ErrKeyPairNotFound    = errors.New("key pair not found")
 	ErrKeyPairMarker      = errors.New("key pair marker not found")
 	ErrKeyPairExists      = errors.New("key pair already exists")
-	ErrKeyPairQuota       = errors.New("quota exceeded, too many key pairs")
+	ErrKeyPairQuota       = errors.New("Quota exceeded, too many key pairs.")
 	ErrInvalidPublicKey   = errors.New("key pair data is invalid: failed to generate fingerprint")
 	ErrKeyPairGeneration  = errors.New("key pair generation failed")
 	ErrInvalidCertificate = errors.New("key pair data is invalid: failed to generate X509 fingerprint")
@@ -43,11 +41,13 @@ func NewKeyPairs(now func() time.Time, random io.Reader) *KeyPairs {
 	return &KeyPairs{now: now, random: random, pairs: make(map[string]map[string]domain.KeyPair)}
 }
 
-func (k *KeyPairs) Import(userID, name, publicKey string) (domain.KeyPair, error) {
+// Import stores a public key when the user has fewer key pairs than quota,
+// where a negative quota is unlimited.
+func (k *KeyPairs) Import(userID, name, publicKey string, quota int) (domain.KeyPair, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 
-	if len(k.pairs[userID]) >= maxKeyPairs {
+	if !quotaAllows(quota, len(k.pairs[userID])+1) {
 		return domain.KeyPair{}, ErrKeyPairQuota
 	}
 	fingerprint, err := sshkey.Fingerprint(publicKey)
@@ -59,11 +59,11 @@ func (k *KeyPairs) Import(userID, name, publicKey string) (domain.KeyPair, error
 
 // ImportX509 stores a PEM certificate as an x509 key pair with Nova's SHA-1
 // certificate fingerprint.
-func (k *KeyPairs) ImportX509(userID, name, certificate string) (domain.KeyPair, error) {
+func (k *KeyPairs) ImportX509(userID, name, certificate string, quota int) (domain.KeyPair, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 
-	if len(k.pairs[userID]) >= maxKeyPairs {
+	if !quotaAllows(quota, len(k.pairs[userID])+1) {
 		return domain.KeyPair{}, ErrKeyPairQuota
 	}
 	fingerprint, err := x509Fingerprint(certificate)
@@ -90,11 +90,11 @@ func x509Fingerprint(certificate string) (string, error) {
 	return strings.Join(parts, ":"), nil
 }
 
-func (k *KeyPairs) Generate(userID, name string) (domain.KeyPair, string, error) {
+func (k *KeyPairs) Generate(userID, name string, quota int) (domain.KeyPair, string, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 
-	if len(k.pairs[userID]) >= maxKeyPairs {
+	if !quotaAllows(quota, len(k.pairs[userID])+1) {
 		return domain.KeyPair{}, "", ErrKeyPairQuota
 	}
 	privateKey, publicKey, err := sshkey.Generate(k.random)

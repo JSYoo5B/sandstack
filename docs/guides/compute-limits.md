@@ -5,7 +5,9 @@
 Use the project token from the [Identity fixture](identity.md) to read
 the Nova quota limits of the token's project and the resources it uses.
 This guide follows Nova at commit
-`6c8054c4143b4f4821295d74c90f23cc473142a7`.
+`6c8054c4143b4f4821295d74c90f23cc473142a7`, and at commit
+`441df858f0e2ac98f571143797c17c40e5bf21a4` for stored quota limits and
+their enforcement.
 
 ## Read absolute limits
 
@@ -16,31 +18,35 @@ always empty. See the [Nova limits controller], [Nova limits view], and
 [Gophercloud limits].
 
 At v2.1, `absolute` holds exactly these keys. Nova removes the network
-keys at 2.36 and the personality keys at 2.57, but SandStack serves only
-v2.1. See the [Nova limits response schema].
+keys at 2.36 and the personality keys at 2.57, which is outside the
+served range. See the [Nova limits response schema].
 
-| Key | Value | Enforced by SandStack |
-|---|---|---|
-| `maxTotalInstances` | 10 | No |
-| `maxTotalCores` | 20 | No |
-| `maxTotalRAMSize` | 51200 (MiB) | No |
-| `maxServerMeta` | 128 | Yes, on server create, rebuild, and metadata writes |
-| `maxImageMeta` | 128 | Yes, on server snapshots |
-| `maxPersonality` | 5 | No |
-| `maxPersonalitySize` | 10240 | No |
-| `maxTotalKeypairs` | 100 | Yes, per user |
-| `maxServerGroups` | 10 | Yes, per project |
-| `maxServerGroupMembers` | 10 | Yes, per user in a group |
-| `maxTotalFloatingIps` | -1 | No |
-| `maxSecurityGroups` | -1 | No |
-| `maxSecurityGroupRules` | -1 | No |
+| Key | Quota | Default | Enforced by SandStack |
+|---|---|---|---|
+| `maxTotalInstances` | `instances` | 10 | Yes, on server create |
+| `maxTotalCores` | `cores` | 20 | Yes, on server create and resize |
+| `maxTotalRAMSize` | `ram` | 51200 (MiB) | Yes, on server create and resize |
+| `maxServerMeta` | `metadata_items` | 128 | Yes, on server create, rebuild, and metadata writes |
+| `maxImageMeta` | `metadata_items` | 128 | Yes, on server snapshots |
+| `maxPersonality` | `injected_files` | 5 | No |
+| `maxPersonalitySize` | `injected_file_content_bytes` | 10240 | No |
+| `maxTotalKeypairs` | `key_pairs` | 100 | Yes, per user |
+| `maxServerGroups` | `server_groups` | 10 | Yes, per project and user |
+| `maxServerGroupMembers` | `server_group_members` | 10 | Yes, per user in a group |
+| `maxTotalFloatingIps` | `floating_ips` | -1 | No |
+| `maxSecurityGroups` | `security_groups` | -1 | No |
+| `maxSecurityGroupRules` | `security_group_rules` | -1 | No |
 
-The limits are the defaults of Nova's `[quota]` options. Instances,
-cores, and RAM share Nova's names and values, but SandStack does not
-reject a boot that exceeds them. The floating IP and security group
-limits belong to the removed nova-network quotas. Nova keeps them as
-resources without a configuration option, so their limit is `-1`. See
-[Nova quota defaults], [Nova quota resources], and [Nova default limit].
+Each value is the project's stored limit, then the `default` quota class,
+then the default of Nova's `[quota]` options. An administrator changes
+them with [Compute quotas](compute-quotas.md), and `/limits` returns the
+changed values at once. User limits do not change `/limits`, which reads
+project limits only. The floating IP and security group limits belong to
+the removed nova-network quotas. Nova keeps them as resources without a
+configuration option, so their default is `-1`. See [Nova quota
+defaults], [Nova quota resources], [Nova default limit], and the [Nova
+limits handler]. Refusals and their messages are described in
+[Enforcement](compute-quotas.md#enforcement).
 
 From microversion 2.36 the floating IP and security group limits and
 their usage keys are absent, and from 2.39 `maxImageMeta` is absent and
@@ -87,17 +93,19 @@ and deleted servers. A Gophercloud test boots an `m1.small` server in an
 additional fixture project and checks the full absolute limits and the
 unchanged primary project usage. Another checks the `403` for
 `tenant_id`. A raw HTTP test checks the exact v2.1 key set and values on
-the projectless and project-scoped URLs against the pinned Nova source.
-No reference deployment was observed.
+the projectless and project-scoped URLs against the pinned Nova source,
+and another checks the absolute limits after an administrator changes the
+project's quota set. No reference deployment was observed.
 
 [Nova limits controller]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/api/openstack/compute/limits.py#L41-L76
 [Nova limits view]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/api/openstack/compute/views/limits.py#L22-L93
 [Nova limits response schema]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/api/openstack/compute/schemas/limits.py#L33-L78
 [Nova limits query schema]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/api/openstack/compute/schemas/limits.py#L18-L27
 [Nova limits policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/limits.py#L36-L66
-[Nova quota defaults]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/conf/quota.py#L57-L183
-[Nova quota resources]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/quota.py#L1417-L1447
-[Nova default limit]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/quota.py#L887-L889
+[Nova quota defaults]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/conf/quota.py#L57-L183
+[Nova quota resources]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/quota.py#L1417-L1447
+[Nova default limit]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/quota.py#L887-L889
+[Nova limits handler]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/limits.py#L63-L76
 [Nova usage default]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/quota.py#L115-L127
 [Nova instance counts]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/objects/instance.py#L1650-L1678
 [Gophercloud limits]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/limits/requests.go#L11-L42

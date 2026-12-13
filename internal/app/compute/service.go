@@ -26,6 +26,7 @@ type Service struct {
 	servers     map[string]*serverRecord
 	deleted     map[string]*serverRecord
 	groups      []*domain.ServerGroup
+	quotas      quotaStore
 	holdBuilds  bool
 	holdImages  bool
 	now         func() time.Time
@@ -79,6 +80,7 @@ func (s *Service) restoreSeed() {
 	}
 	s.deleted = map[string]*serverRecord{}
 	s.groups = nil
+	s.quotas = newQuotaStore()
 	s.holdBuilds = false
 	s.holdImages = false
 }
@@ -155,8 +157,8 @@ func (s *Service) Get(projectID, serverID string) (ServerDetail, error) {
 }
 
 // Reset restores the startup fixture, history, console log, and flavors,
-// removes created servers and flavors, and clears detail read faults and held
-// builds.
+// removes created servers, flavors, and stored quota limits, and clears
+// detail read faults and held builds.
 func (s *Service) Reset() {
 	s.mu.Lock()
 	defer s.mu.Unlock()

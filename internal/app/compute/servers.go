@@ -196,14 +196,17 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 			return CreatedServer{}, createError(ErrKeyPairNotFound, "Invalid key_name provided.")
 		}
 	}
-	if len(spec.Metadata) > maxMetadataItems {
+	if limit, ok := s.compute.metadataQuotaUnlocked(projectID, request.UserID, len(spec.Metadata)); !ok {
 		return CreatedServer{}, createError(ErrServerMetadataQuota,
-			"Maximum number of metadata items exceeds %d", maxMetadataItems)
+			"Maximum number of metadata items exceeds %d", limit)
 	}
 	if err := checkBootImage(source); err != nil {
 		return CreatedServer{}, err
 	}
 	if err := s.requestedGroup(projectID, spec.GroupID); err != nil {
+		return CreatedServer{}, err
+	}
+	if err := s.compute.checkInstanceQuota(projectID, request.UserID, flavor); err != nil {
 		return CreatedServer{}, err
 	}
 	if len(spec.BlockDevices) > 0 {

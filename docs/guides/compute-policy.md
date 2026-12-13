@@ -69,6 +69,10 @@ Reads use `project_reader_or_admin` and changes use
 | `GET /flavors/{id}/os-flavor-access` | `os_compute_api:os-flavor-access`: `context_is_admin` | [Nova flavor access policies] |
 | Flavor actions `addTenantAccess`, `removeTenantAccess` | `os_compute_api:os-flavor-access:add_tenant_access`, `:remove_tenant_access`: `context_is_admin` | [Nova flavor access policies] |
 | `GET /limits` | `os_compute_api:limits`: `@`; with `tenant_id`, also `os_compute_api:limits:other_project`: `context_is_admin` | [Nova limits policies] |
+| `GET /os-quota-sets/{project_id}`, `/detail` | `os_compute_api:os-quota-sets:show`, `:detail` | [Nova quota set policies] |
+| `GET /os-quota-sets/{project_id}/defaults` | `os_compute_api:os-quota-sets:defaults`: `@` | [Nova quota set policies] |
+| `PUT` and `DELETE /os-quota-sets/{project_id}` | `os_compute_api:os-quota-sets:update`, `:delete`: `context_is_admin` | [Nova quota set policies] |
+| `GET` and `PUT /os-quota-class-sets/{class}` | `os_compute_api:os-quota-class-sets:show`, `:update`: `context_is_admin` | [Nova quota class policies] |
 | `GET /os-availability-zone`, `/detail` | `os_compute_api:os-availability-zone:list`: `@`; `:detail`: `context_is_admin` | [Nova availability zone policies] |
 
 Flavor show and list have no policy rule in Nova and accept any token.
@@ -108,6 +112,11 @@ checks the rule:
 - `GET /limits` with `tenant_id` checks `other_project` with the token's
   project and user as the target and then reads the named project's
   limits. See [Nova limits handler].
+- Quota set rules target the `{project_id}` in the path, so a reader can
+  read its own project's quotas and gets `403` for another project.
+  Quota class rules use an empty target. Quota set and class `PUT` check
+  their rule after the body schema. See [Compute
+  quotas](compute-quotas.md#policy-and-project-checks).
 
 A denied rule returns `403`:
 
@@ -122,7 +131,7 @@ policy error].
 
 A `reader`-only token in the project can read its servers, metadata,
 addresses, actions, interfaces, attachments, server groups, extra specs,
-limits, and zones, and gets `403` for every change, including creates.
+limits, quotas, and zones, and gets `403` for every change, including creates.
 Key pair rules depend on the user rather than the role, so it can still
 manage its own key pairs.
 
@@ -230,6 +239,8 @@ See the [Nova server view].
   vm_state {state}`. See [Shelve](compute-shelve.md#offload-a-shelved-server).
 - `GET /limits?tenant_id=` by an administrator returns the named
   project's limits and usage. See [Limits](compute-limits.md).
+- Quota set changes and deletions, and quota class reads and changes.
+  See [Compute quotas](compute-quotas.md).
 - `GET /os-availability-zone/detail` is not implemented. SandStack
   returns the `os_compute_api:os-availability-zone:detail` refusal to
   every token, including administrators. See [Availability
@@ -270,7 +281,7 @@ extended attribute rules, list servers across projects with filters, and
 let an administrator act on a locked server. Raw HTTP tests in
 `internal/api/server` check reader-only refusals with the exact body, the
 lookup order, admin access to another project's server, the
-`unlock_override` rule, the admin-only limits and `shelveOffload` paths,
+`unlock_override` rule, the admin-only limits, quota, and `shelveOffload` paths,
 member refusals for each flavor management rule, `all_tenants` parsing,
 refusals, filters, and paging, `OS-EXT-SRV-ATTR:host`, admin actions on a
 locked server, and domain- and system-scoped tokens. A Gophercloud
@@ -305,6 +316,8 @@ administrator token.
 [Nova flavor manage controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/flavors.py#L40-L139
 [Nova flavor access controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/flavor_access.py#L41-L127
 [Nova limits policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/limits.py
+[Nova quota set policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/quota_sets.py
+[Nova quota class policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/quota_class_sets.py
 [Nova availability zone policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/availability_zone.py
 [Nova instance lookup]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L463-L471
 [Nova user context]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/context.py#L342-L350

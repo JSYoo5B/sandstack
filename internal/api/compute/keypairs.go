@@ -63,15 +63,16 @@ func (h handler) createKeyPair(w http.ResponseWriter, r *http.Request, scope req
 	}
 	var pair domaincompute.KeyPair
 	var privateKey string
+	quota := h.service.KeyPairQuota(scope.projectID, scope.userID)
 	switch {
 	case request.keyType == domaincompute.KeyPairTypeX509 && request.publicKey != nil:
-		pair, err = h.keyPairs.ImportX509(userID, request.name, *request.publicKey)
+		pair, err = h.keyPairs.ImportX509(userID, request.name, *request.publicKey, quota)
 	case request.keyType == domaincompute.KeyPairTypeX509:
 		err = appcompute.ErrX509Generation
 	case request.publicKey != nil:
-		pair, err = h.keyPairs.Import(userID, request.name, *request.publicKey)
+		pair, err = h.keyPairs.Import(userID, request.name, *request.publicKey, quota)
 	default:
-		pair, privateKey, err = h.keyPairs.Generate(userID, request.name)
+		pair, privateKey, err = h.keyPairs.Generate(userID, request.name, quota)
 	}
 	if err != nil {
 		writeKeyPairError(w, userID, request.name, err)

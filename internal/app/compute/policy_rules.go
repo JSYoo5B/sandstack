@@ -385,6 +385,48 @@ var policyRules = []policy.RuleDefault{
 		Source:     novaPolicySource + "limits.py",
 	},
 	{
+		Name:       "os_compute_api:os-quota-sets:update",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "quota_sets.py",
+	},
+	{
+		Name:       "os_compute_api:os-quota-sets:defaults",
+		Check:      "@",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "quota_sets.py",
+	},
+	{
+		Name:       "os_compute_api:os-quota-sets:show",
+		Check:      "rule:project_reader_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "quota_sets.py",
+	},
+	{
+		Name:       "os_compute_api:os-quota-sets:delete",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "quota_sets.py",
+	},
+	{
+		Name:       "os_compute_api:os-quota-sets:detail",
+		Check:      "rule:project_reader_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "quota_sets.py",
+	},
+	{
+		Name:       "os_compute_api:os-quota-class-sets:show",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "quota_class_sets.py",
+	},
+	{
+		Name:       "os_compute_api:os-quota-class-sets:update",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "quota_class_sets.py",
+	},
+	{
 		Name:       "os_compute_api:os-availability-zone:list",
 		Check:      "@",
 		ScopeTypes: []string{policy.ScopeProject},

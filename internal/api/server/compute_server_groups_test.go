@@ -202,6 +202,10 @@ func TestNovaServerGroupWire(t *testing.T) {
 
 	// https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/servers.py#L835-L837
 	// https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/conf/quota.py#L173-L183
+	status, _, body = request(t, instance, http.MethodPut, computePath+"/os-quota-sets/"+tokenProjectID(t, provider),
+		`{"quota_set":{"instances":20,"cores":40,"ram":102400}}`,
+		map[string]string{"X-Auth-Token": issueAdminToken(t, instance, "").ID})
+	require.Equal(t, http.StatusOK, status, "%s", body)
 	for i := range 9 {
 		status, _, body = createServer(serverBody(`"os:scheduler_hints":{"group":"` + groupID + `"}`))
 		require.Equal(t, http.StatusAccepted, status, "member %d: %s", i, body)

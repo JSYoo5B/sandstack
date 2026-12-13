@@ -29,7 +29,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.32 | Device `tag` on create networks and block devices | [Device tags and network allocation](#device-tags-and-network-allocation) |
 | 2.33 | Block device `tag` refused again | [Device tags and network allocation](#device-tags-and-network-allocation) |
 | 2.35 | Key pair `limit` and `marker` | [Key pair paging](#key-pair-paging) |
-| 2.36 | Network limits removed | [Limits and image metadata](#limits-and-image-metadata) |
+| 2.36 | Network limits and quota set keys removed | [Limits and image metadata](#limits-and-image-metadata) |
 | 2.37 | `networks` required, `auto` and `none`, network `tag` refused | [Device tags and network allocation](#device-tags-and-network-allocation) |
 | 2.38 | `400` for an unknown `status` filter | [Status filter](#status-filter) |
 | 2.39 | `maxImageMeta` removed, no snapshot metadata quota | [Limits and image metadata](#limits-and-image-metadata) |
@@ -285,9 +285,13 @@ Gophercloud v2.15.0 reads one page and has no paging options; pass a
 
 From 2.36, `GET /limits` omits `maxTotalFloatingIps`,
 `maxSecurityGroups`, `maxSecurityGroupRules`, `totalFloatingIpsUsed`,
-and `totalSecurityGroupsUsed`. From 2.39 it also omits `maxImageMeta`,
-and the `createImage` action no longer refuses more than 128 metadata
-items with `403`. See the [Nova limits controller], [Nova limits view],
+and `totalSecurityGroupsUsed`. From 2.36, quota set responses also omit
+`fixed_ips`, `floating_ips`, `security_group_rules`, and
+`security_groups`, and quota set `PUT` refuses them with `400`. Quota
+class responses keep them. See [Compute quotas](compute-quotas.md#resources-and-defaults).
+From 2.39 `GET /limits` also omits `maxImageMeta`, and the `createImage`
+action no longer refuses more metadata items than the `metadata_items`
+quota with `403`. See the [Nova limits controller], [Nova limits view],
 and [Nova snapshot quota].
 
 ## Status filter

@@ -90,7 +90,7 @@ func (s *ServersSuite) addSubnet(networkID, cidr string) {
 // https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/views/servers.py#L609-L619
 func (s *ServersSuite) TestCreateOnDefaultNetworkCreatesBoundPort() {
 	s.addSubnet(serverNetwork, "10.20.0.0/24")
-	_, err := s.keys.Import(serverUser, "deploy", importedKey)
+	_, err := s.keys.Import(serverUser, "deploy", importedKey, defaultKeyPairQuota)
 	s.Require().NoError(err)
 
 	created, err := s.servers.Create(s.request("req-create"), app.ServerCreate{

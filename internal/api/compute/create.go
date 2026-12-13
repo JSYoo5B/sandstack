@@ -110,7 +110,8 @@ func writeCreateError(w http.ResponseWriter, err error) {
 	case errors.Is(err, appcompute.ErrSecurityGroupAmbiguous), errors.Is(err, appcompute.ErrNetworkAmbiguous),
 		errors.Is(err, appcompute.ErrPortInUse):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
-	case errors.Is(err, appcompute.ErrServerMetadataQuota), errors.Is(err, appcompute.ErrServerGroupMemberQuota):
+	case errors.Is(err, appcompute.ErrServerMetadataQuota), errors.Is(err, appcompute.ErrServerGroupMemberQuota),
+		errors.Is(err, appcompute.ErrQuotaExceeded):
 		writeFault(w, http.StatusForbidden, "forbidden", err.Error())
 	case errors.As(err, new(*appcompute.CreateError)):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())

@@ -7,11 +7,6 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
 
-const (
-	maxServerGroups       = 10
-	maxServerGroupMembers = 10
-)
-
 var (
 	ErrServerGroupNotFound     = errors.New("server group not found")
 	ErrServerGroupQuota        = errors.New("Quota exceeded, too many server groups.")
@@ -32,13 +27,7 @@ func (g *ServerGroups) Create(request ActionRequest, name, policy string) (domai
 	g.compute.mu.Lock()
 	defer g.compute.mu.Unlock()
 
-	count := 0
-	for _, group := range g.compute.groups {
-		if group.ProjectID == request.ProjectID {
-			count++
-		}
-	}
-	if count >= maxServerGroups {
+	if !g.compute.serverGroupQuotaAllows(request) {
 		return domain.ServerGroup{}, ErrServerGroupQuota
 	}
 	id, err := g.allocateID()
@@ -113,6 +102,16 @@ func (g *ServerGroups) Delete(projectID, groupID string) error {
 	return nil
 }
 
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/server_groups.py#L222-L231
+func (s *Service) serverGroupQuotaAllows(request ActionRequest) bool {
+	resources := []string{QuotaServerGroups}
+	delta := map[string]int{QuotaServerGroups: 1}
+	over := s.quotas.checkProjectAndUser(request.ProjectID, request.UserID, resources,
+		addDeltas(s.quotaUsage(request.ProjectID, ""), delta, resources),
+		addDeltas(s.quotaUsage(request.ProjectID, request.UserID), delta, resources))
+	return len(over.resources) == 0
+}
+
 func (s *Service) findGroup(projectID, groupID string) (*domain.ServerGroup, bool) {
 	for _, group := range s.groups {
 		if group.ID == groupID && group.ProjectID == projectID {
@@ -152,7 +151,9 @@ func (s *Servers) checkGroupMemberQuota(request ActionRequest, groupID string) e
 			count++
 		}
 	}
-	if count >= maxServerGroupMembers {
+	limit := min(s.compute.quotas.projectLimit(request.ProjectID, QuotaServerGroupMembers),
+		s.compute.quotas.userLimit(request.ProjectID, request.UserID, QuotaServerGroupMembers))
+	if !quotaAllows(limit, count+1) {
 		return createError(ErrServerGroupMemberQuota, "Quota exceeded, too many servers in group")
 	}
 	return nil

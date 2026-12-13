@@ -8,8 +8,6 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
 
-const maxMetadataItems = 128
-
 var metadataWriteStates = []domain.Status{
 	domain.StatusActive, domain.StatusPaused, domain.StatusSuspended, domain.StatusShutoff,
 }
@@ -67,8 +65,8 @@ func (s *Service) writeMetadata(
 		maps.Copy(merged, values)
 		values = merged
 	}
-	if len(values) > maxMetadataItems {
-		return nil, ErrServerMetadataQuota
+	if limit, ok := s.metadataQuota(request.actorProject(), request.UserID, len(values)); !ok {
+		return nil, createError(ErrServerMetadataQuota, "Maximum number of metadata items exceeds %d", limit)
 	}
 	if !maps.Equal(server.Metadata, values) {
 		server.Metadata = copyMetadata(values)
