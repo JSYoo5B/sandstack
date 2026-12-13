@@ -3,7 +3,8 @@ package network
 import (
 	"bytes"
 	"encoding/json"
-	"strings"
+
+	app "github.com/JSYoo5B/sandstack/internal/app/network"
 )
 
 // portMACCreatePolicyRule formats the native policy diagnostic after body
@@ -21,25 +22,30 @@ func portMACUpdatePolicyRule(fields map[string]json.RawMessage) string {
 }
 
 func portMACPolicyRule(action string, fields map[string]json.RawMessage) string {
-	prefix := "rule:" + action
-	rule := "(" + prefix + " and " + prefix + ":mac_address)"
-	for _, attribute := range []string{"fixed_ips", "allowed_address_pairs", "port_security_enabled"} {
-		value, present := fields[attribute]
+	attributes := portPolicyAttributes(fields)
+	if _, present := fields["mac_address"]; !present {
+		attributes = append([]app.PolicyAttribute{{Name: "mac_address"}}, attributes...)
+	}
+	return app.NewPolicyError(action, attributes).Error()
+}
+
+func portPolicyAttributes(fields map[string]json.RawMessage) []app.PolicyAttribute {
+	var attributes []app.PolicyAttribute
+	for _, name := range []string{"mac_address", "fixed_ips", "allowed_address_pairs", "port_security_enabled"} {
+		value, present := fields[name]
 		if !present {
 			continue
 		}
-		attributeRule := prefix + ":" + attribute
-		if attribute != "port_security_enabled" {
-			if subrules := portMACPolicyListSubrules(action, attribute, value); len(subrules) > 0 {
-				attributeRule = "(" + attributeRule + " and (" + strings.Join(subrules, " and ") + "))"
-			}
+		attribute := app.PolicyAttribute{Name: name}
+		if name == "fixed_ips" || name == "allowed_address_pairs" {
+			attribute.Keys = portPolicyListKeys(value)
 		}
-		rule = "(" + rule + " and " + attributeRule + ")"
+		attributes = append(attributes, attribute)
 	}
-	return rule + " is disallowed by policy"
+	return attributes
 }
 
-func portMACPolicyListSubrules(action, attribute string, value json.RawMessage) []string {
+func portPolicyListKeys(value json.RawMessage) []string {
 	var items []json.RawMessage
 	if json.Unmarshal(value, &items) != nil {
 		return nil
@@ -64,7 +70,7 @@ func portMACPolicyListSubrules(action, attribute string, value json.RawMessage) 
 				break
 			}
 			if !seen[name] {
-				rules = append(rules, "rule:"+action+":"+attribute+":"+name)
+				rules = append(rules, name)
 				seen[name] = true
 			}
 		}

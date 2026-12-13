@@ -139,22 +139,28 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to list the networks.")
 		return
 	}
+	caller := h.policyCaller(r)
 	response := struct {
 		Networks []networkBody `json:"networks"`
 		Links    []pageLink    `json:"networks_links,omitempty"`
 	}{
-		Networks: make([]networkBody, len(page.Items)),
+		Networks: make([]networkBody, 0, len(page.Items)),
 		Links:    h.pageLinks(r, Path+"/networks", page.PageLinks),
 	}
-	for i, network := range page.Items {
-		response.Networks[i] = h.describeNetwork(network, projectID)
+	for _, network := range page.Items {
+		target, _ := h.service.NetworkTarget(projectID, network.ID)
+		if caller.allowed("get_network", target) {
+			response.Networks = append(response.Networks, h.describeNetwork(network, projectID))
+		}
 	}
 	writeJSON(w, http.StatusOK, response)
 }
 
 func (h handler) showNetwork(w http.ResponseWriter, r *http.Request, projectID string) {
 	networkID := pathParam(r, "networkID")
-	network, err := h.service.GetDetail(projectID, networkID)
+	caller := h.policyCaller(r)
+	target, found := h.service.NetworkTarget(projectID, networkID)
+	network, err := h.service.GetDetail(caller.acting(projectID, target, found), networkID)
 	if errors.Is(err, app.ErrDetailUnavailable) {
 		writeError(w, http.StatusServiceUnavailable, "ServiceUnavailable", "The service is unavailable.")
 		return
@@ -167,12 +173,10 @@ func (h handler) showNetwork(w http.ResponseWriter, r *http.Request, projectID s
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to read the network.")
 		return
 	}
+	if !caller.authorizeShow(w, "get_network", target) {
+		return
+	}
 	writeJSON(w, http.StatusOK, networkResponse{Network: h.describeNetwork(network, projectID)})
-}
-
-func writeNetworkForbidden(w http.ResponseWriter, action string) {
-	writeError(w, http.StatusForbidden, "PolicyNotAuthorized",
-		fmt.Sprintf("rule:%s_network is disallowed by policy.", action))
 }
 
 func writeNetworkNotFound(w http.ResponseWriter, networkID string) {

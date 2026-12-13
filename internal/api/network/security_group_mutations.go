@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
+	"github.com/JSYoo5B/sandstack/internal/app/policy"
 )
 
 func (h handler) createSecurityGroup(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -17,11 +18,17 @@ func (h handler) createSecurityGroup(w http.ResponseWriter, r *http.Request, pro
 		writeSecurityGroupRequestError(w, err)
 		return
 	}
-	if !params.matches(projectID) {
+	caller := h.policyCaller(r)
+	owner, ok := caller.owner(projectID, params.requestOwnership)
+	if !ok {
 		writeError(w, http.StatusBadRequest, "BadRequest", "Security group ownership must match the authenticated project.")
 		return
 	}
-	group, err := h.service.CreateSecurityGroup(projectID, params.name, params.description, params.stateful)
+	if h.service.WithinQuota("security_group", owner, 1) &&
+		!caller.authorizeCreate(w, "create_security_group", nil, policy.Target{"project_id": owner, "tenant_id": owner}) {
+		return
+	}
+	group, err := h.service.CreateSecurityGroup(owner, params.name, params.description, params.stateful)
 	if writeSecurityGroupRuleQuotaError(w, err) {
 		return
 	}
@@ -47,7 +54,11 @@ func (h handler) updateSecurityGroup(w http.ResponseWriter, r *http.Request, pro
 		writeSecurityGroupRequestError(w, err)
 		return
 	}
-	group, err := h.service.UpdateSecurityGroup(projectID, pathParam(r, "groupID"), changes)
+	acting, ok := h.authorizeSecurityGroupChange(w, r, projectID, "update_security_group")
+	if !ok {
+		return
+	}
+	group, err := h.service.UpdateSecurityGroup(acting, pathParam(r, "groupID"), changes)
 	switch {
 	case errors.Is(err, app.ErrSecurityGroupForbidden):
 		writeError(w, http.StatusForbidden, "PolicyNotAuthorized", "rule:update_security_group is disallowed by policy")
@@ -71,7 +82,11 @@ func (h handler) deleteSecurityGroup(w http.ResponseWriter, r *http.Request, pro
 		return
 	}
 
-	err := h.service.DeleteSecurityGroup(projectID, pathParam(r, "groupID"))
+	acting, ok := h.authorizeSecurityGroupChange(w, r, projectID, "delete_security_group")
+	if !ok {
+		return
+	}
+	err := h.service.DeleteSecurityGroup(acting, pathParam(r, "groupID"))
 	switch {
 	case errors.Is(err, app.ErrSecurityGroupForbidden):
 		writeError(w, http.StatusForbidden, "PolicyNotAuthorized", "rule:delete_security_group is disallowed by policy")
@@ -87,6 +102,27 @@ func (h handler) deleteSecurityGroup(w http.ResponseWriter, r *http.Request, pro
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+func (h handler) authorizeSecurityGroupChange(
+	w http.ResponseWriter, r *http.Request, projectID, action string,
+) (string, bool) {
+	groupID := pathParam(r, "groupID")
+	caller := h.policyCaller(r)
+	target, found := h.service.SecurityGroupTarget(projectID, groupID)
+	acting := caller.acting(projectID, target, found)
+	if _, err := h.service.GetSecurityGroup(acting, groupID); err != nil {
+		if errors.Is(err, app.ErrSecurityGroupNotFound) {
+			writeSecurityGroupNotFound(w, groupID)
+		} else {
+			writeError(w, http.StatusInternalServerError, "NeutronError", "Unable to read the security group.")
+		}
+		return "", false
+	}
+	if !caller.authorizeChange(w, action, "get_security_group", nil, target) {
+		return "", false
+	}
+	return acting, true
 }
 
 func writeSecurityGroupRequestError(w http.ResponseWriter, err error) {

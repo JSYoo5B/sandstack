@@ -7,6 +7,9 @@ using the [Identity fixture](identity.md). Gophercloud selects the public
 ends in `/network`. The client discovers v2.0 there and appends `/v2.0` for
 resource requests.
 
+Every implemented route checks the default Neutron policy rules for the
+token's roles. See [Networking policy](network-policy.md).
+
 See [Neutron response request IDs](network-request-ids.md) to distinguish a
 network read, an injected failure, and an explicit retry.
 
@@ -75,6 +78,8 @@ Send a `network` object with `name` and `admin_state_up` as needed. A name
 may be empty or contain up to 255 printable characters with no surrounding
 whitespace. The administrative state defaults to up. You can also pass
 `shared: false` and set `project_id` or `tenant_id` to the token's project.
+An `admin` token may also pass `shared: true` or another project's ID; see
+[Administrator access](network-policy.md#administrator-access).
 A network created with `admin_state_up: false` still reports `ACTIVE`,
 because ML2 does not derive network status from the administrative state.
 The `port_security_enabled` boolean defaults to `true` and sets the

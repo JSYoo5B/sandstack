@@ -1,0 +1,129 @@
+# Networking policy
+
+The Networking API authorizes its implemented routes with the default
+Neutron policy rules from `openstack/neutron` commit
+`93b49a8faad520d763b6c88767164f98b92ecfb3` and the shared check strings
+from `openstack/neutron-lib` commit
+`d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400`. Scope checks and the new
+defaults are enforced; deprecated rules do not apply. Rules read the roles
+of the project-scoped token, including implied roles, so `admin` also holds
+`member` and `reader`. See the [Neutron base rules], the [neutron-lib rule
+strings], and the [Neutron policy engine].
+
+The primary [Identity fixture](identity.md) user holds `member` and
+`reader` and keeps its existing behavior. Use the
+[Keystone role assignments](identity-role-assignments.md) to obtain tokens
+with other roles.
+
+## Rules
+
+`admin` satisfies every rule. Without `admin`, the rules allow:
+
+| Resource | Read (`get_*`) | Create, update, delete |
+| --- | --- | --- |
+| Networks | `reader` of the owner, or any project for shared and external networks | `member` of the owner |
+| Subnets | `reader` of the owner or network owner, or any project on shared and external networks | `member` of the network owner; update and delete also `member` of the owner |
+| Ports | `reader` of the owner or network owner | create: `member` of the network owner, or anyone on a shared network; update: `member` of the owner; delete: `member` of the owner or network owner unless the device owner starts with `compute:`, `baremetal:`, or `manila:` or is `network:distributed` |
+| Routers, interfaces, extra routes | `reader` of the owner | `member` of the owner |
+| Floating IPs | `reader` of the owner | `member` of the owner |
+| Security groups | `reader` of the owner, or any project the group is shared with | `member` of the owner |
+| Security group rules | `reader` of the group owner | `member` of the group owner |
+| RBAC policies | `reader` of the owner | `member` of the owner |
+| Availability zones | `reader` | none |
+
+`service` also passes `get_network`, `get_subnet`, the port rules, and
+their attribute rules. See the [network],
+[subnet], [port], [router], [floating IP], [security group], [RBAC], and
+[availability zone] rules.
+
+Attributes in a create or update body add their own rules, as Neutron's
+policy engine does:
+
+| Rule | Allowed without `admin` |
+| --- | --- |
+| `create_network:shared` | none |
+| `create_network:port_security_enabled`, `update_network:port_security_enabled` | `member` of the owner |
+| `create_port:mac_address` | `member` of the network owner |
+| `update_port:mac_address` | `manager` of the network owner, or `service` |
+| `create_port:fixed_ips`, `create_port:fixed_ips:subnet_id` | `member` of the network owner, or anyone on a shared network |
+| `create_port:fixed_ips:ip_address`, `update_port:fixed_ips*` | `member` of the network owner |
+| `*_port:allowed_address_pairs*`, `*_port:port_security_enabled` | `member` of the network owner |
+| `*_router:external_gateway_info`, `*_router:external_gateway_info:network_id` | `member` of the owner |
+| `update_floatingip:router_id` | `member` of the owner |
+| `create_rbac_policy:target_tenant`, `update_rbac_policy:target_tenant` | any target other than `*` |
+| `create_rbac_policy:action` | any action other than `access_as_external` |
+
+A request is allowed only when the action rule and every attribute rule
+pass. The refusal names all of them in Neutron's composition order, for
+example:
+
+```json
+{"NeutronError":{"type":"PolicyNotAuthorized","message":"(rule:create_network and rule:create_network:shared) is disallowed by policy","detail":""}}
+```
+
+A request without policy attributes names only the action, such as
+`rule:create_network is disallowed by policy`. See the [rule composition].
+
+## Order of checks
+
+Each route first validates the request body. A create then checks the
+resource quota and the creation rule, so `409 OverQuota` precedes a policy
+refusal. A create is refused with `403`.
+
+Show, update, delete, and router member actions first find the resource as
+the database layer does. A project sees what it owns and what is shared
+with it; `admin` and `service` see every project's resources. A resource
+the token cannot see returns the route's existing `404`, such as
+`NetworkNotFound`. The rule then runs against the stored resource merged
+with the submitted attributes. When it fails, the response is `403`,
+unless the token also fails the resource's `get_*` rule; then the response
+is:
+
+```json
+{"NeutronError":{"type":"HTTPNotFound","message":"The resource could not be found.","detail":""}}
+```
+
+A show route returns the same `404` when its `get_*` rule fails. Router
+interface and extra-route actions check `get_router` this way before their
+own rule. Lists omit the entries whose `get_*` rule fails, so a token
+whose roles grant no `get_*` rule sees nothing of its own project. See the [Neutron policy hook] and the [Neutron controller].
+
+## Administrator access
+
+An `admin` token reads, updates, and deletes another project's networks,
+subnets, ports, routers, floating IPs, security groups and rules, and RBAC
+policies by ID, and the change applies to the owner's project. It may set
+`project_id` when creating networks, subnets, ports, routers, and security
+groups, and may create a network with `shared: true`, which shares it with
+every project. `admin` and `manager` tokens pass `get_quota` and read
+another project's quotas and default quotas; quota details of another
+project require `admin`. See the [Neutron quota controller].
+
+## Omissions
+
+- Lists return the token project's resources and those shared with it, also
+  for `admin` and `service`.
+- Responses contain no attribute that a `get_*` attribute rule hides from
+  non-administrators, so no field is removed.
+- Tag routes keep their own role checks, described in [tags](network-tags.md).
+- `floating_ip_address`, `enable_snat`, and `external_fixed_ips` remain
+  refused for every role, because SandStack does not implement them.
+- Quota listing, update, and deletion remain refused for every role.
+- Unscoped, domain-scoped, and system-scoped tokens keep their existing
+  network and subnet reads without a rule check.
+
+[Neutron base rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/base.py
+[neutron-lib rule strings]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/policy/rules.py
+[Neutron policy engine]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/policy.py
+[network]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/network.py
+[subnet]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/subnet.py
+[port]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/port.py
+[router]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/router.py
+[floating IP]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/floatingip.py
+[security group]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/security_group.py
+[RBAC]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/rbac.py
+[availability zone]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/availability_zone.py
+[rule composition]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/policy.py#L200-L252
+[Neutron policy hook]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/policy_enforcement.py#L71-L146
+[Neutron quota controller]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/quotasv2.py#L51-L124
+[Neutron controller]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py

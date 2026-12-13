@@ -7,6 +7,7 @@ import (
 	"net/url"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
+	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
@@ -109,12 +110,22 @@ func (h handler) createRouter(w http.ResponseWriter, r *http.Request, projectID 
 		writeRouterRequestError(w, err)
 		return
 	}
-	if !params.matches(projectID) {
+	caller := h.policyCaller(r)
+	owner, ok := caller.owner(projectID, params.requestOwnership)
+	if !ok {
 		writeError(w, http.StatusBadRequest, "BadRequest", "Router ownership must match the authenticated project.")
 		return
 	}
+	var attributes []app.PolicyAttribute
+	if params.gateway.NetworkID != "" {
+		attributes = routerGatewayPolicyAttributes(&params.gateway)
+	}
+	if h.service.WithinQuota("router", owner, 1) &&
+		!caller.authorizeCreate(w, "create_router", attributes, policy.Target{"project_id": owner, "tenant_id": owner}) {
+		return
+	}
 	router, err := h.service.CreateRouterWithHints(
-		projectID, params.name, params.description, params.adminStateUp, params.gateway,
+		owner, params.name, params.description, params.adminStateUp, params.gateway,
 		params.availabilityZoneHints,
 	)
 	if errors.Is(err, app.ErrRouterOverQuota) {
@@ -170,17 +181,27 @@ func (h handler) listRouters(w http.ResponseWriter, r *http.Request, projectID s
 		Routers: make([]routerBody, len(page.Items)),
 		Links:   h.pageLinks(r, Path+"/routers", page.PageLinks),
 	}
-	for i, router := range page.Items {
-		response.Routers[i] = h.describeRouter(router)
+	caller := h.policyCaller(r)
+	response.Routers = response.Routers[:0]
+	for _, router := range page.Items {
+		target, _ := h.service.RouterTarget(router.ID)
+		if caller.allowed("get_router", target) {
+			response.Routers = append(response.Routers, h.describeRouter(router))
+		}
 	}
 	writeJSON(w, http.StatusOK, response)
 }
 
 func (h handler) showRouter(w http.ResponseWriter, r *http.Request, projectID string) {
 	routerID := pathParam(r, "routerID")
-	router, err := h.service.GetRouter(projectID, routerID)
+	caller := h.policyCaller(r)
+	target, found := h.service.RouterTarget(routerID)
+	router, err := h.service.GetRouter(caller.acting(projectID, target, found), routerID)
 	if err != nil {
 		writeRouterError(w, routerID, err)
+		return
+	}
+	if !caller.authorizeShow(w, "get_router", target) {
 		return
 	}
 	writeJSON(w, http.StatusOK, routerResponse{Router: h.describeRouter(router)})
@@ -197,7 +218,15 @@ func (h handler) updateRouter(w http.ResponseWriter, r *http.Request, projectID 
 		return
 	}
 	routerID := pathParam(r, "routerID")
-	router, err := h.service.UpdateRouter(projectID, routerID, changes)
+	var attributes []app.PolicyAttribute
+	if changes.Gateway != nil {
+		attributes = routerGatewayPolicyAttributes(changes.Gateway)
+	}
+	acting, ok := h.authorizeRouterChange(w, r, projectID, routerID, "update_router", attributes)
+	if !ok {
+		return
+	}
+	router, err := h.service.UpdateRouter(acting, routerID, changes)
 	if err != nil {
 		writeRouterError(w, routerID, err)
 		return
@@ -210,11 +239,55 @@ func (h handler) deleteRouter(w http.ResponseWriter, r *http.Request, projectID 
 		return
 	}
 	routerID := pathParam(r, "routerID")
-	if err := h.service.DeleteRouter(projectID, routerID); err != nil {
+	acting, ok := h.authorizeRouterChange(w, r, projectID, routerID, "delete_router", nil)
+	if !ok {
+		return
+	}
+	if err := h.service.DeleteRouter(acting, routerID); err != nil {
 		writeRouterError(w, routerID, err)
 		return
 	}
 	writeNoContent(w)
+}
+
+func routerGatewayPolicyAttributes(gateway *app.RouterGatewayUpdate) []app.PolicyAttribute {
+	attribute := app.PolicyAttribute{Name: "external_gateway_info"}
+	if gateway.NetworkID != "" {
+		attribute.Keys = []string{"network_id"}
+	}
+	return []app.PolicyAttribute{attribute}
+}
+
+func (h handler) authorizeRouterChange(
+	w http.ResponseWriter, r *http.Request, projectID, routerID, action string, attributes []app.PolicyAttribute,
+) (string, bool) {
+	caller := h.policyCaller(r)
+	target, found := h.service.RouterTarget(routerID)
+	acting := caller.acting(projectID, target, found)
+	if _, err := h.service.GetRouter(acting, routerID); err != nil {
+		writeRouterError(w, routerID, err)
+		return "", false
+	}
+	if !caller.authorizeChange(w, action, "get_router", attributes, target) {
+		return "", false
+	}
+	return acting, true
+}
+
+func (h handler) authorizeRouterAction(
+	w http.ResponseWriter, r *http.Request, projectID, routerID, action string,
+) (string, bool) {
+	caller := h.policyCaller(r)
+	target, found := h.service.RouterTarget(routerID)
+	acting := caller.acting(projectID, target, found)
+	if _, err := h.service.GetRouter(acting, routerID); err != nil {
+		writeRouterError(w, routerID, err)
+		return "", false
+	}
+	if !caller.authorizeMemberAction(w, action, "get_router", target) {
+		return "", false
+	}
+	return acting, true
 }
 
 func writeRouterRequestError(w http.ResponseWriter, err error) {

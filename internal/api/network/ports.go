@@ -107,16 +107,26 @@ func (h handler) createPort(w http.ResponseWriter, r *http.Request, projectID st
 		writePortRequestError(w, err)
 		return
 	}
-	if !params.matches(projectID) {
+	caller := h.policyCaller(r)
+	owner, ok := caller.owner(projectID, params.requestOwnership)
+	if !ok {
 		writeError(w, http.StatusBadRequest, "BadRequest", "Port ownership must match the authenticated project.")
 		return
+	}
+	target, found := h.service.NetworkParentTarget(owner, params.networkID)
+	if found && h.service.WithinQuota("port", owner, 1) &&
+		(caller.global || target["network:project_id"] == owner || target[app.NetworkSharedField] == true) {
+		target["network_id"] = params.networkID
+		if !caller.authorizeCreate(w, "create_port", params.policyAttributes, target) {
+			return
+		}
 	}
 
 	var address *netip.Addr
 	if params.fixedIP.IsValid() {
 		address = &params.fixedIP
 	}
-	port, err := h.service.CreatePortWithRequest(projectID, params.networkID, app.PortCreate{
+	port, err := h.service.CreatePortWithRequest(owner, params.networkID, app.PortCreate{
 		Name: params.name, Description: params.description, AdminDown: !params.adminStateUp,
 		MACAddress: params.macAddress,
 		SubnetID:   params.subnetID, Address: address,
@@ -277,17 +287,27 @@ func (h handler) listPorts(w http.ResponseWriter, r *http.Request, projectID str
 		Ports: make([]portBody, len(page.Items)),
 		Links: h.pageLinks(r, Path+"/ports", page.PageLinks),
 	}
-	for i, port := range page.Items {
-		response.Ports[i] = describePort(port)
+	caller := h.policyCaller(r)
+	response.Ports = response.Ports[:0]
+	for _, port := range page.Items {
+		target, _ := h.service.PortTarget(port.ID)
+		if caller.allowed("get_port", target) {
+			response.Ports = append(response.Ports, describePort(port))
+		}
 	}
 	writeJSON(w, http.StatusOK, response)
 }
 
 func (h handler) showPort(w http.ResponseWriter, r *http.Request, projectID string) {
 	portID := pathParam(r, "portID")
-	port, err := h.service.GetPort(projectID, portID)
+	caller := h.policyCaller(r)
+	target, found := h.service.PortTarget(portID)
+	port, err := h.service.GetPort(caller.acting(projectID, target, found), portID)
 	if err != nil {
 		writePortError(w, portID, err)
+		return
+	}
+	if !caller.authorizeShow(w, "get_port", target) {
 		return
 	}
 	writeJSON(w, http.StatusOK, portResponse{Port: describePort(port)})
@@ -310,6 +330,10 @@ func (h handler) updatePort(w http.ResponseWriter, r *http.Request, projectID st
 		return
 	}
 	portID := pathParam(r, "portID")
+	acting, ok := h.authorizePortChange(w, r, projectID, portID, "update_port", params.policyAttributes)
+	if !ok {
+		return
+	}
 	var access app.PortMACUpdateAccess
 	if params.changes.MACAddress != nil {
 		context, err := h.tokenContext(r.Header.Get("X-Auth-Token"))
@@ -328,7 +352,7 @@ func (h handler) updatePort(w http.ResponseWriter, r *http.Request, projectID st
 			}
 		}
 	}
-	port, err := h.service.UpdatePortWithMACAccess(projectID, portID, params.changes, access)
+	port, err := h.service.UpdatePortWithMACAccess(acting, portID, params.changes, access)
 	if err != nil {
 		if errors.Is(err, app.ErrUnsupportedPortRevisionConstraint) {
 			writeError(w, http.StatusBadRequest, "BadRequest",
@@ -370,11 +394,31 @@ func (h handler) deletePort(w http.ResponseWriter, r *http.Request, projectID st
 		return
 	}
 	portID := pathParam(r, "portID")
-	if err := h.service.DeletePort(projectID, portID); err != nil {
+	acting, ok := h.authorizePortChange(w, r, projectID, portID, "delete_port", nil)
+	if !ok {
+		return
+	}
+	if err := h.service.DeletePort(acting, portID); err != nil {
 		writePortError(w, portID, err)
 		return
 	}
 	writeNoContent(w)
+}
+
+func (h handler) authorizePortChange(
+	w http.ResponseWriter, r *http.Request, projectID, portID, action string, attributes []app.PolicyAttribute,
+) (string, bool) {
+	caller := h.policyCaller(r)
+	target, found := h.service.PortTarget(portID)
+	acting := caller.acting(projectID, target, found)
+	if _, err := h.service.GetPort(acting, portID); err != nil {
+		writePortError(w, portID, err)
+		return "", false
+	}
+	if !caller.authorizeChange(w, action, "get_port", attributes, target) {
+		return "", false
+	}
+	return acting, true
 }
 
 func writePortError(w http.ResponseWriter, portID string, err error) {

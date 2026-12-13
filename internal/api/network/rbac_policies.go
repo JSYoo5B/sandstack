@@ -12,14 +12,15 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
+	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
-const (
-	rbacCreatePolicyRule = "((((rule:create_rbac_policy and rule:create_rbac_policy:object_type) and " +
-		"rule:create_rbac_policy:object_id) and rule:create_rbac_policy:target_tenant) and " +
-		"rule:create_rbac_policy:action) is disallowed by policy"
-	rbacUpdatePolicyRule = "(rule:update_rbac_policy and rule:update_rbac_policy:target_tenant) is disallowed by policy"
+var (
+	rbacCreatePolicyAttributes = []app.PolicyAttribute{
+		{Name: "object_type"}, {Name: "object_id"}, {Name: "target_tenant"}, {Name: "action"},
+	}
+	rbacUpdatePolicyAttributes = []app.PolicyAttribute{{Name: "target_tenant"}}
 )
 
 var rbacPolicyFilterKeys = []string{
@@ -103,11 +104,15 @@ func (h handler) listRBACPolicies(w http.ResponseWriter, r *http.Request, projec
 		ProjectIDs:     query["project_id"],
 		TenantIDs:      query["tenant_id"],
 	})
+	caller := h.policyCaller(r)
 	response := struct {
 		RBACPolicies []rbacPolicyBody `json:"rbac_policies"`
-	}{RBACPolicies: make([]rbacPolicyBody, len(policies))}
-	for i, policy := range policies {
-		response.RBACPolicies[i] = describeRBACPolicy(policy)
+	}{RBACPolicies: make([]rbacPolicyBody, 0, len(policies))}
+	for _, policy := range policies {
+		target, _ := h.service.RBACPolicyTarget(policy.ID)
+		if caller.allowed("get_rbac_policy", target) {
+			response.RBACPolicies = append(response.RBACPolicies, describeRBACPolicy(policy))
+		}
 	}
 	writeJSON(w, http.StatusOK, response)
 }
@@ -140,12 +145,17 @@ func (h handler) createRBACPolicy(w http.ResponseWriter, r *http.Request, projec
 		writeRBACRequestError(w, err)
 		return
 	}
-	if request.TargetProject == domain.RBACTargetAllProjects || request.Action == domain.RBACActionAccessExternal {
-		writeError(w, http.StatusForbidden, "PolicyNotAuthorized", rbacCreatePolicyRule)
+	caller := h.policyCaller(r)
+	target := policy.Target{
+		"project_id": projectID, "tenant_id": projectID, "object_type": request.ObjectType,
+		"object_id": request.ObjectID, "target_tenant": request.TargetProject,
+		"target_project": request.TargetProject, "action": request.Action,
+	}
+	if !caller.authorizeCreate(w, "create_rbac_policy", rbacCreatePolicyAttributes, target) {
 		return
 	}
 
-	policy, err := h.service.CreateRBACPolicy(projectID, request)
+	created, err := h.service.CreateRBACPolicy(projectID, request)
 	var invalidGroup *app.RBACSecurityGroupInvalidError
 	if errors.As(err, &invalidGroup) {
 		reason := "Only admins can manipulate policies on objects they do not own"
@@ -183,18 +193,23 @@ func (h handler) createRBACPolicy(w http.ResponseWriter, r *http.Request, projec
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to create the RBAC policy.")
 		return
 	}
-	writeJSON(w, http.StatusCreated, rbacPolicyResponse{RBACPolicy: describeRBACPolicy(policy)})
+	writeJSON(w, http.StatusCreated, rbacPolicyResponse{RBACPolicy: describeRBACPolicy(created)})
 }
 
 func (h handler) showRBACPolicy(w http.ResponseWriter, r *http.Request, projectID string) {
 	policyID := pathParam(r, "policyID")
-	policy, err := h.service.GetRBACPolicy(projectID, policyID)
+	caller := h.policyCaller(r)
+	target, found := h.service.RBACPolicyTarget(policyID)
+	policy, err := h.service.GetRBACPolicy(caller.acting(projectID, target, found), policyID)
 	if errors.Is(err, app.ErrRBACPolicyNotFound) {
 		writeRBACPolicyNotFound(w, policyID)
 		return
 	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to read the RBAC policy.")
+		return
+	}
+	if !caller.authorizeShow(w, "get_rbac_policy", target) {
 		return
 	}
 	writeJSON(w, http.StatusOK, rbacPolicyResponse{RBACPolicy: describeRBACPolicy(policy)})
@@ -205,23 +220,26 @@ func (h handler) updateRBACPolicy(w http.ResponseWriter, r *http.Request, projec
 	if !ok {
 		return
 	}
-	target, err := parseUpdateRBACPolicy(data)
+	targetProject, err := parseUpdateRBACPolicy(data)
 	if err != nil {
 		writeRBACRequestError(w, err)
 		return
 	}
 	policyID := pathParam(r, "policyID")
+	caller := h.policyCaller(r)
+	target, found := h.service.RBACPolicyTarget(policyID)
+	projectID = caller.acting(projectID, target, found)
 	original, err := h.service.GetRBACPolicy(projectID, policyID)
 	if errors.Is(err, app.ErrRBACPolicyNotFound) {
 		writeRBACPolicyNotFound(w, policyID)
 		return
 	}
-	if target == domain.RBACTargetAllProjects {
-		writeError(w, http.StatusForbidden, "PolicyNotAuthorized", rbacUpdatePolicyRule)
+	target = withTarget(target, policy.Target{"target_tenant": targetProject, "target_project": targetProject})
+	if !caller.authorizeChange(w, "update_rbac_policy", "get_rbac_policy", rbacUpdatePolicyAttributes, target) {
 		return
 	}
 
-	policy, err := h.service.UpdateRBACPolicyTarget(projectID, policyID, target)
+	updated, err := h.service.UpdateRBACPolicyTarget(projectID, policyID, targetProject)
 	if errors.Is(err, app.ErrRBACPolicyNotFound) {
 		writeRBACPolicyNotFound(w, policyID)
 		return
@@ -242,7 +260,7 @@ func (h handler) updateRBACPolicy(w http.ResponseWriter, r *http.Request, projec
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to update the RBAC policy.")
 		return
 	}
-	writeJSON(w, http.StatusOK, rbacPolicyResponse{RBACPolicy: describeRBACPolicy(policy)})
+	writeJSON(w, http.StatusOK, rbacPolicyResponse{RBACPolicy: describeRBACPolicy(updated)})
 }
 
 func (h handler) deleteRBACPolicy(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -251,8 +269,14 @@ func (h handler) deleteRBACPolicy(w http.ResponseWriter, r *http.Request, projec
 	}
 
 	policyID := pathParam(r, "policyID")
+	caller := h.policyCaller(r)
+	target, found := h.service.RBACPolicyTarget(policyID)
+	projectID = caller.acting(projectID, target, found)
 	original, err := h.service.GetRBACPolicy(projectID, policyID)
 	if err == nil {
+		if !caller.authorizeChange(w, "delete_rbac_policy", "get_rbac_policy", nil, target) {
+			return
+		}
 		err = h.service.DeleteRBACPolicy(projectID, policyID)
 	}
 	if errors.Is(err, app.ErrRBACPolicyNotFound) {

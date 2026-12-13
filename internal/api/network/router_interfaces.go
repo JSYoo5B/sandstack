@@ -42,6 +42,14 @@ func (h handler) changeRouterInterface(action routerInterfaceAction) projectHand
 			return
 		}
 		routerID := pathParam(r, "routerID")
+		policyAction := "add_router_interface"
+		if action == removeRouterInterface {
+			policyAction = "remove_router_interface"
+		}
+		projectID, ok = h.authorizeRouterAction(w, r, projectID, routerID, policyAction)
+		if !ok {
+			return
+		}
 		var port domain.Port
 		switch {
 		case action == addRouterInterface && portID != "":

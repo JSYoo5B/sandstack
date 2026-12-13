@@ -83,9 +83,9 @@ func Register(
 	router.Put(Path+"/routers/{routerID}/remove_router_interface",
 		h.withProject(withEmptyQuery(h.changeRouterInterface(removeRouterInterface))))
 	router.Put(Path+"/routers/{routerID}/add_extraroutes",
-		h.withProject(withEmptyQuery(h.changeRouterRoutes(h.service.AddRouterRoutes))))
+		h.withProject(withEmptyQuery(h.changeRouterRoutes("add_extraroutes", h.service.AddRouterRoutes))))
 	router.Put(Path+"/routers/{routerID}/remove_extraroutes",
-		h.withProject(withEmptyQuery(h.changeRouterRoutes(h.service.RemoveRouterRoutes))))
+		h.withProject(withEmptyQuery(h.changeRouterRoutes("remove_extraroutes", h.service.RemoveRouterRoutes))))
 	h.registerTags(router)
 	router.Get(Path+"/availability_zones", h.withProject(h.listAvailabilityZones))
 	h.registerQuotas(router)

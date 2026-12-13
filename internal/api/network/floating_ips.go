@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
+	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
@@ -220,6 +221,11 @@ func (h handler) createFloatingIP(w http.ResponseWriter, r *http.Request, projec
 	if fields.portID != nil {
 		request.PortID = *fields.portID
 	}
+	caller := h.policyCaller(r)
+	if h.service.WithinQuota("floatingip", projectID, 1) &&
+		!caller.authorizeCreate(w, "create_floatingip", nil, policy.Target{"project_id": projectID, "tenant_id": projectID}) {
+		return
+	}
 	floatingIP, err := h.service.CreateFloatingIP(projectID, request)
 	if err != nil {
 		writeFloatingIPCreateError(w, request, err)
@@ -282,21 +288,31 @@ func (h handler) listFloatingIPs(w http.ResponseWriter, r *http.Request, project
 		FloatingIPs: make([]floatingIPBody, len(page.Items)),
 		Links:       h.pageLinks(r, Path+"/floatingips", page.PageLinks),
 	}
-	for i, floatingIP := range page.Items {
-		response.FloatingIPs[i] = h.describeFloatingIP(floatingIP)
+	caller := h.policyCaller(r)
+	response.FloatingIPs = response.FloatingIPs[:0]
+	for _, floatingIP := range page.Items {
+		target, _ := h.service.FloatingIPTarget(floatingIP.ID)
+		if caller.allowed("get_floatingip", target) {
+			response.FloatingIPs = append(response.FloatingIPs, h.describeFloatingIP(floatingIP))
+		}
 	}
 	writeJSON(w, http.StatusOK, response)
 }
 
 func (h handler) showFloatingIP(w http.ResponseWriter, r *http.Request, projectID string) {
 	floatingIPID := pathParam(r, "floatingIPID")
-	floatingIP, err := h.service.GetFloatingIPDetail(projectID, floatingIPID)
+	caller := h.policyCaller(r)
+	target, found := h.service.FloatingIPTarget(floatingIPID)
+	floatingIP, err := h.service.GetFloatingIPDetail(caller.acting(projectID, target, found), floatingIPID)
 	if errors.Is(err, app.ErrFloatingIPDetailUnavailable) {
 		writeError(w, http.StatusServiceUnavailable, "HTTPServiceUnavailable", "Floating IP details are temporarily unavailable.")
 		return
 	}
 	if err != nil {
 		writeFloatingIPError(w, floatingIPID, "", err)
+		return
+	}
+	if !caller.authorizeShow(w, "get_floatingip", target) {
 		return
 	}
 	writeJSON(w, http.StatusOK, floatingIPResponse{FloatingIP: h.describeFloatingIP(floatingIP)})
@@ -313,6 +329,14 @@ func (h handler) updateFloatingIP(w http.ResponseWriter, r *http.Request, projec
 		return
 	}
 	floatingIPID := pathParam(r, "floatingIPID")
+	var attributes []app.PolicyAttribute
+	if fields.routerID != nil {
+		attributes = append(attributes, app.PolicyAttribute{Name: "router_id"})
+	}
+	projectID, ok = h.authorizeFloatingIPChange(w, r, projectID, floatingIPID, "update_floatingip", attributes)
+	if !ok {
+		return
+	}
 	floatingIP, err := h.service.UpdateFloatingIP(projectID, floatingIPID, app.FloatingIPUpdate{
 		Description: fields.description, PortID: fields.portID, FixedIP: fields.fixedIP,
 		RouterID: fields.routerID,
@@ -336,11 +360,31 @@ func (h handler) deleteFloatingIP(w http.ResponseWriter, r *http.Request, projec
 		return
 	}
 	floatingIPID := pathParam(r, "floatingIPID")
+	projectID, ok := h.authorizeFloatingIPChange(w, r, projectID, floatingIPID, "delete_floatingip", nil)
+	if !ok {
+		return
+	}
 	if err := h.service.DeleteFloatingIP(projectID, floatingIPID); err != nil {
 		writeFloatingIPError(w, floatingIPID, "", err)
 		return
 	}
 	writeNoContent(w)
+}
+
+func (h handler) authorizeFloatingIPChange(
+	w http.ResponseWriter, r *http.Request, projectID, floatingIPID, action string, attributes []app.PolicyAttribute,
+) (string, bool) {
+	caller := h.policyCaller(r)
+	target, found := h.service.FloatingIPTarget(floatingIPID)
+	acting := caller.acting(projectID, target, found)
+	if _, err := h.service.GetFloatingIP(acting, floatingIPID); err != nil {
+		writeFloatingIPError(w, floatingIPID, "", err)
+		return "", false
+	}
+	if !caller.authorizeChange(w, action, "get_floatingip", attributes, target) {
+		return "", false
+	}
+	return acting, true
 }
 
 func writeFloatingIPRequestError(w http.ResponseWriter, err error) {

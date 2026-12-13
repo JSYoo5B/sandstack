@@ -107,10 +107,16 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to list the security groups.")
 		return
 	}
-	items := make([]securityGroupBody, len(page.Items))
-	for i, group := range page.Items {
-		items[i] = describeListedSecurityGroup(group)
-		items[i].Shared = h.service.SecurityGroupShared(projectID, group.ID)
+	caller := h.policyCaller(r)
+	items := make([]securityGroupBody, 0, len(page.Items))
+	for _, group := range page.Items {
+		target, _ := h.service.SecurityGroupTarget(projectID, group.ID)
+		if !caller.allowed("get_security_group", target) {
+			continue
+		}
+		item := describeListedSecurityGroup(group)
+		item.Shared = h.service.SecurityGroupShared(projectID, group.ID)
+		items = append(items, item)
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Groups []securityGroupBody `json:"security_groups"`
@@ -131,12 +137,15 @@ func writeSecurityGroupRuleNotFound(w http.ResponseWriter, ruleID string) {
 }
 
 func (h handler) showSecurityGroup(w http.ResponseWriter, r *http.Request, projectID string) {
-	group, err := h.service.GetSecurityGroup(projectID, pathParam(r, "groupID"))
+	caller := h.policyCaller(r)
+	target, found := h.service.SecurityGroupTarget(projectID, pathParam(r, "groupID"))
+	group, err := h.service.GetSecurityGroup(caller.acting(projectID, target, found), pathParam(r, "groupID"))
 	switch {
 	case errors.Is(err, app.ErrSecurityGroupNotFound):
 		writeSecurityGroupNotFound(w, pathParam(r, "groupID"))
 	case err != nil:
 		writeError(w, http.StatusInternalServerError, "NeutronError", "Unable to read the security group.")
+	case !caller.authorizeShow(w, "get_security_group", target):
 	default:
 		writeJSON(w, http.StatusOK, securityGroupResponse{Group: h.describeSecurityGroup(projectID, group)})
 	}

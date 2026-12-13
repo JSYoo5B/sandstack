@@ -6,7 +6,7 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
-func (h handler) changeRouterRoutes(change func(projectID, routerID string, routes []domain.RouterRoute) (domain.Router, error)) projectHandler {
+func (h handler) changeRouterRoutes(action string, change func(projectID, routerID string, routes []domain.RouterRoute) (domain.Router, error)) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
 		data, ok := readCreateBody(w, r, "router routes")
 		if !ok {
@@ -18,7 +18,11 @@ func (h handler) changeRouterRoutes(change func(projectID, routerID string, rout
 			return
 		}
 		routerID := pathParam(r, "routerID")
-		router, err := change(projectID, routerID, routes)
+		acting, ok := h.authorizeRouterAction(w, r, projectID, routerID, action)
+		if !ok {
+			return
+		}
+		router, err := change(acting, routerID, routes)
 		if err != nil {
 			writeRouterError(w, routerID, err)
 			return

@@ -333,3 +333,29 @@ func (s *Service) quotaUsageLocked(projectID string) QuotaSet {
 	used.RBACPolicy = s.rbacPolicyUsageLocked(projectID)
 	return used
 }
+
+func (s *Service) WithinQuota(resource, projectID string, requested int) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	var err error
+	switch resource {
+	case "network":
+		err = s.checkNetworkQuotaLocked(projectID)
+	case "subnet":
+		err = s.checkSubnetQuotaLocked(projectID)
+	case "port":
+		err = s.checkPortQuotaLocked(projectID)
+	case "router":
+		err = s.checkRouterQuotaLocked(projectID)
+	case "floatingip":
+		err = s.checkFloatingIPQuotaLocked(projectID)
+	case "security_group":
+		err = s.checkSecurityGroupQuotaLocked(projectID)
+	case "security_group_rule":
+		err = s.checkSecurityGroupRuleQuotaLocked(projectID, requested)
+	case "rbac_policy":
+		err = s.checkRBACPolicyQuotaLocked(projectID)
+	}
+	return err == nil
+}

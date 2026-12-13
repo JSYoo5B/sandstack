@@ -110,7 +110,8 @@ same. Use detail reads and the MAC list filter to observe the result.
 An explicit MAC, including null, requires `manager` on the owned network,
 or `admin` or `service` on the requesting scope. The latter roles bypass
 the MAC-specific network ownership check for a port in the token's project.
-Port lookup remains project-scoped, including for `admin` and `service`.
+`admin` and `service` also reach ports of other projects; see
+[Networking policy](network-policy.md).
 A caller without the necessary role or network ownership receives
 `403 PolicyNotAuthorized`. For a MAC-only request the diagnostic is
 `(rule:update_port and rule:update_port:mac_address) is disallowed by policy`.

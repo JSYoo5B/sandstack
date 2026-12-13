@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
+	"github.com/JSYoo5B/sandstack/internal/app/policy"
 )
 
 const (
@@ -150,7 +151,7 @@ func pythonStringList(values []string) string {
 	return "[" + strings.Join(quoted, ", ") + "]"
 }
 
-func (h handler) listAvailabilityZones(w http.ResponseWriter, r *http.Request, _ string) {
+func (h handler) listAvailabilityZones(w http.ResponseWriter, r *http.Request, projectID string) {
 	query, err := url.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "The availability zone list query is malformed.")
@@ -175,9 +176,12 @@ func (h handler) listAvailabilityZones(w http.ResponseWriter, r *http.Request, _
 
 	response := struct {
 		AvailabilityZones []availabilityZoneBody `json:"availability_zones"`
-	}{AvailabilityZones: make([]availabilityZoneBody, len(zones))}
-	for i, zone := range zones {
-		response.AvailabilityZones[i] = availabilityZoneBody(zone)
+	}{AvailabilityZones: make([]availabilityZoneBody, 0, len(zones))}
+	caller := h.policyCaller(r)
+	for _, zone := range zones {
+		if caller.allowed("get_availability_zone", policy.Target{"project_id": projectID}) {
+			response.AvailabilityZones = append(response.AvailabilityZones, availabilityZoneBody(zone))
+		}
 	}
 	writeJSON(w, http.StatusOK, response)
 }

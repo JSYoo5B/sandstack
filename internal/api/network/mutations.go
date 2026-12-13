@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
+	"github.com/JSYoo5B/sandstack/internal/app/policy"
 )
 
 const maxCreateBody = 64 * 1024
@@ -47,18 +48,32 @@ func (h handler) createNetwork(w http.ResponseWriter, r *http.Request, projectID
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
-	if !params.matches(projectID) {
+	caller := h.policyCaller(r)
+	owner, ok := caller.owner(projectID, params.requestOwnership)
+	if !ok {
 		writeError(w, http.StatusBadRequest, "BadRequest", "Network ownership must match the authenticated project.")
 		return
 	}
+	var attributes []app.PolicyAttribute
 	if params.shared {
-		writeError(w, http.StatusForbidden, "PolicyNotAuthorized", "Shared network creation requires administrator privileges.")
+		attributes = append(attributes, app.PolicyAttribute{Name: "shared"})
+	}
+	if !params.portSecurity {
+		attributes = append(attributes, app.PolicyAttribute{Name: "port_security_enabled"})
+	}
+	target := policy.Target{
+		"project_id": owner, "tenant_id": owner, "shared": params.shared, "router:external": false,
+		"port_security_enabled": params.portSecurity,
+	}
+	if h.service.WithinQuota("network", owner, 1) &&
+		!caller.authorizeCreate(w, "create_network", attributes, target) {
 		return
 	}
 
-	network, err := h.service.CreateNetworkWithRequest(projectID, app.NetworkCreate{
+	network, err := h.service.CreateNetworkWithRequest(owner, app.NetworkCreate{
 		Name: params.name, Description: params.description, AdminDown: !params.adminStateUp,
 		PortSecurityDisabled: !params.portSecurity, AvailabilityZoneHints: params.availabilityZoneHints,
+		Shared: params.shared,
 	})
 	if writeSecurityGroupRuleQuotaError(w, err) {
 		return
@@ -94,13 +109,27 @@ func (h handler) updateNetwork(w http.ResponseWriter, r *http.Request, projectID
 	}
 
 	networkID := pathParam(r, "networkID")
-	network, err := h.service.Update(projectID, networkID, changes)
+	caller := h.policyCaller(r)
+	target, found := h.service.NetworkTarget(projectID, networkID)
+	acting := caller.acting(projectID, target, found)
+	if _, err := h.service.Get(acting, networkID); err != nil {
+		writeNetworkNotFound(w, networkID)
+		return
+	}
+	var attributes []app.PolicyAttribute
+	if changes.PortSecurityEnabled != nil {
+		attributes = append(attributes, app.PolicyAttribute{Name: "port_security_enabled"})
+	}
+	if !caller.authorizeChange(w, "update_network", "get_network", attributes, target) {
+		return
+	}
+	network, err := h.service.Update(acting, networkID, changes)
 	if errors.Is(err, app.ErrNetworkNotFound) {
 		writeNetworkNotFound(w, networkID)
 		return
 	}
 	if errors.Is(err, app.ErrNetworkForbidden) {
-		writeNetworkForbidden(w, "update")
+		writePolicyRefusal(w, &app.PolicyError{Rule: "rule:update_network"})
 		return
 	}
 	if err != nil {
@@ -116,13 +145,23 @@ func (h handler) deleteNetwork(w http.ResponseWriter, r *http.Request, projectID
 	}
 
 	networkID := pathParam(r, "networkID")
-	err := h.service.Delete(projectID, networkID)
+	caller := h.policyCaller(r)
+	target, found := h.service.NetworkTarget(projectID, networkID)
+	acting := caller.acting(projectID, target, found)
+	if _, err := h.service.Get(acting, networkID); err != nil {
+		writeNetworkNotFound(w, networkID)
+		return
+	}
+	if !caller.authorizeChange(w, "delete_network", "get_network", nil, target) {
+		return
+	}
+	err := h.service.Delete(acting, networkID)
 	if errors.Is(err, app.ErrNetworkNotFound) {
 		writeNetworkNotFound(w, networkID)
 		return
 	}
 	if errors.Is(err, app.ErrNetworkForbidden) {
-		writeNetworkForbidden(w, "delete")
+		writePolicyRefusal(w, &app.PolicyError{Rule: "rule:delete_network"})
 		return
 	}
 	var inUse *app.NetworkInUseError

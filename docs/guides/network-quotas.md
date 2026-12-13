@@ -457,20 +457,21 @@ quota is not advertised.
 
 ## Read another project's quotas
 
-SandStack fixture tokens carry only the member role. Neutron checks the
+The primary fixture user holds `member` and `reader`. Neutron checks the
 `get_quota` policy when the requested project is not the token's project,
-and its default rule requires the admin role or the manager role. So
-`GET /v2.0/quotas/{other_project_id}` and its `/default` path return
-`403`:
+and its default rule requires the admin role or the manager role. So for
+that user `GET /v2.0/quotas/{other_project_id}` and its `/default` path
+return `403`, while `admin` and `manager` tokens read them. See
+[Networking policy](network-policy.md).
 
 ```json
 {"NeutronError":{"type":"PolicyNotAuthorized","message":"get_quota is disallowed by policy","detail":""}}
 ```
 
-The details path does not use the policy. It requires an admin context
-and returns `403` with an `AdminRequired` error, `User does not have
-admin privileges: Only admin is authorized to access quotas for another
-project.` See the [Neutron quota policies], [Neutron quota details
+The details path does not use the policy. It requires an admin context,
+which an `admin` token has, and otherwise returns `403` with an
+`AdminRequired` error, `User does not have admin privileges: Only admin is
+authorized to access quotas for another project.` See the [Neutron quota policies], [Neutron quota details
 controller], and [neutron-lib AdminRequired].
 
 ## Refused operations

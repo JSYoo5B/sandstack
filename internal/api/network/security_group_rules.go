@@ -94,9 +94,13 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to list the security group rules.")
 		return
 	}
-	items := make([]securityGroupRuleBody, len(page.Items))
-	for i, detail := range page.Items {
-		items[i] = describeStandaloneSecurityGroupRule(detail)
+	caller := h.policyCaller(r)
+	items := make([]securityGroupRuleBody, 0, len(page.Items))
+	for _, detail := range page.Items {
+		target, _ := h.service.SecurityGroupRuleTarget(detail.Rule.ID)
+		if caller.allowed("get_security_group_rule", target) {
+			items = append(items, describeStandaloneSecurityGroupRule(detail))
+		}
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Rules []securityGroupRuleBody `json:"security_group_rules"`
@@ -119,7 +123,9 @@ func canonicalRuleEtherType(value string) string {
 }
 
 func (h handler) showSecurityGroupRule(w http.ResponseWriter, r *http.Request, projectID string) {
-	detail, err := h.service.GetSecurityGroupRule(projectID, pathParam(r, "ruleID"))
+	caller := h.policyCaller(r)
+	target, found := h.service.SecurityGroupRuleTarget(pathParam(r, "ruleID"))
+	detail, err := h.service.GetSecurityGroupRule(caller.acting(projectID, target, found), pathParam(r, "ruleID"))
 	switch {
 	case errors.Is(err, app.ErrSecurityGroupRuleForbidden):
 		writeError(w, http.StatusNotFound, "HTTPNotFound", "The resource could not be found.")
@@ -127,6 +133,7 @@ func (h handler) showSecurityGroupRule(w http.ResponseWriter, r *http.Request, p
 		writeSecurityGroupRuleNotFound(w, pathParam(r, "ruleID"))
 	case err != nil:
 		writeError(w, http.StatusInternalServerError, "NeutronError", "Unable to read the security group rule.")
+	case !caller.authorizeShow(w, "get_security_group_rule", target):
 	default:
 		writeJSON(w, http.StatusOK, securityGroupRuleResponse{Rule: describeStandaloneSecurityGroupRule(detail)})
 	}

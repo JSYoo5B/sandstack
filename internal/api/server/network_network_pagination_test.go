@@ -18,7 +18,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	apinetwork "github.com/JSYoo5B/sandstack/internal/api/network"
+	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 	appnetwork "github.com/JSYoo5B/sandstack/internal/app/network"
+	domainidentity "github.com/JSYoo5B/sandstack/internal/domain/identity"
 	domainnetwork "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
@@ -171,7 +173,12 @@ func TestNetworkPaginationHidesForeignMarker(t *testing.T) {
 	router := chi.NewRouter()
 	apinetwork.Register(router, service,
 		func(string) (string, error) { return "caller", nil },
-		nil,
+		func(string) (appidentity.TokenContext, error) {
+			return appidentity.TokenContext{
+				ProjectID: "caller",
+				Roles:     []domainidentity.Role{{Name: "member"}, {Name: "reader"}},
+			}, nil
+		},
 		func(_ *http.Request, path string) string { return "http://neutron.test" + path },
 		func() string { return "req-test" },
 	)

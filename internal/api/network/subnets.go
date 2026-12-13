@@ -8,6 +8,7 @@ import (
 	"net/url"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
+	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
@@ -97,7 +98,9 @@ func (h handler) createSubnet(w http.ResponseWriter, r *http.Request, projectID 
 		writeSubnetRequestError(w, err)
 		return
 	}
-	if !params.matches(projectID) {
+	caller := h.policyCaller(r)
+	owner, ok := caller.owner(projectID, params.requestOwnership)
+	if !ok {
 		writeError(w, http.StatusBadRequest, "BadRequest", "Subnet ownership must match the authenticated project.")
 		return
 	}
@@ -112,7 +115,16 @@ func (h handler) createSubnet(w http.ResponseWriter, r *http.Request, projectID 
 		return
 	}
 
-	subnet, err := h.service.CreateSubnet(projectID, params.networkID, app.SubnetCreate{
+	target, found := h.service.NetworkParentTarget(owner, params.networkID)
+	if found && caller.global {
+		owner = target["network:project_id"].(string)
+		target = withTarget(target, policy.Target{"project_id": owner, "tenant_id": owner})
+	}
+	if found && target["network:project_id"] == owner && h.service.WithinQuota("subnet", owner, 1) &&
+		!caller.authorizeCreate(w, "create_subnet", nil, target) {
+		return
+	}
+	subnet, err := h.service.CreateSubnet(owner, params.networkID, app.SubnetCreate{
 		Name:            params.name,
 		Description:     params.description,
 		CIDR:            prefix,
@@ -179,17 +191,27 @@ func (h handler) listSubnets(w http.ResponseWriter, r *http.Request, projectID s
 		Subnets: make([]subnetBody, len(page.Items)),
 		Links:   h.pageLinks(r, Path+"/subnets", page.PageLinks),
 	}
-	for i, subnet := range page.Items {
-		response.Subnets[i] = describeSubnet(subnet)
+	caller := h.policyCaller(r)
+	response.Subnets = response.Subnets[:0]
+	for _, subnet := range page.Items {
+		target, _ := h.service.SubnetTarget(projectID, subnet.ID)
+		if caller.allowed("get_subnet", target) {
+			response.Subnets = append(response.Subnets, describeSubnet(subnet))
+		}
 	}
 	writeJSON(w, http.StatusOK, response)
 }
 
 func (h handler) showSubnet(w http.ResponseWriter, r *http.Request, projectID string) {
 	subnetID := pathParam(r, "subnetID")
-	subnet, err := h.service.GetSubnet(projectID, subnetID)
+	caller := h.policyCaller(r)
+	target, found := h.service.SubnetTarget(projectID, subnetID)
+	subnet, err := h.service.GetSubnet(caller.acting(projectID, target, found), subnetID)
 	if err != nil {
 		writeSubnetError(w, subnetID, err)
+		return
+	}
+	if !caller.authorizeShow(w, "get_subnet", target) {
 		return
 	}
 	writeJSON(w, http.StatusOK, subnetResponse{Subnet: describeSubnet(subnet)})
@@ -206,7 +228,11 @@ func (h handler) updateSubnet(w http.ResponseWriter, r *http.Request, projectID 
 		return
 	}
 	subnetID := pathParam(r, "subnetID")
-	subnet, err := h.service.UpdateSubnet(projectID, subnetID, changes)
+	acting, ok := h.authorizeSubnetChange(w, r, projectID, subnetID, "update_subnet")
+	if !ok {
+		return
+	}
+	subnet, err := h.service.UpdateSubnet(acting, subnetID, changes)
 	if err != nil {
 		writeSubnetError(w, subnetID, err)
 		return
@@ -239,11 +265,31 @@ func (h handler) deleteSubnet(w http.ResponseWriter, r *http.Request, projectID 
 		return
 	}
 	subnetID := pathParam(r, "subnetID")
-	if err := h.service.DeleteSubnet(projectID, subnetID); err != nil {
+	acting, ok := h.authorizeSubnetChange(w, r, projectID, subnetID, "delete_subnet")
+	if !ok {
+		return
+	}
+	if err := h.service.DeleteSubnet(acting, subnetID); err != nil {
 		writeSubnetError(w, subnetID, err)
 		return
 	}
 	writeNoContent(w)
+}
+
+func (h handler) authorizeSubnetChange(
+	w http.ResponseWriter, r *http.Request, projectID, subnetID, action string,
+) (string, bool) {
+	caller := h.policyCaller(r)
+	target, found := h.service.SubnetTarget(projectID, subnetID)
+	acting := caller.acting(projectID, target, found)
+	if _, err := h.service.GetSubnet(acting, subnetID); err != nil {
+		writeSubnetError(w, subnetID, err)
+		return "", false
+	}
+	if !caller.authorizeChange(w, action, "get_subnet", nil, target) {
+		return "", false
+	}
+	return acting, true
 }
 
 func writeSubnetError(w http.ResponseWriter, subnetID string, err error) {

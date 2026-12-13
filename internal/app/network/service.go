@@ -217,6 +217,7 @@ type NetworkCreate struct {
 	AdminDown             bool
 	PortSecurityDisabled  bool
 	AvailabilityZoneHints []string
+	Shared                bool
 }
 
 func (s *Service) CreateNetworkWithRequest(projectID string, request NetworkCreate) (domain.Network, error) {
@@ -249,6 +250,16 @@ func (s *Service) CreateNetworkWithRequest(projectID string, request NetworkCrea
 		PortSecurityDisabled:  request.PortSecurityDisabled,
 		AvailabilityZoneHints: hints,
 		StandardAttributes:    s.newStandardAttributes(1),
+	}
+	if request.Shared {
+		policyID, err := s.allocateID(nil)
+		if err != nil {
+			return domain.Network{}, err
+		}
+		s.rbacPolicies[policyID] = domain.RBACPolicy{
+			ID: policyID, ProjectID: projectID, ObjectType: domain.RBACObjectNetwork, ObjectID: id,
+			TargetProject: domain.RBACTargetAllProjects, Action: domain.RBACActionAccessShared,
+		}
 	}
 	s.networks[id] = network
 	return snapshot(network), nil

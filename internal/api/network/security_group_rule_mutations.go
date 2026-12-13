@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
+	"github.com/JSYoo5B/sandstack/internal/app/policy"
 )
 
 func (h handler) createSecurityGroupRule(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -18,7 +19,7 @@ func (h handler) createSecurityGroupRule(w http.ResponseWriter, r *http.Request,
 			writeError(w, http.StatusBadRequest, fault.Type, fault.Message)
 			return
 		}
-		h.createSecurityGroupRules(w, projectID, params)
+		h.createSecurityGroupRules(w, r, projectID, params)
 		return
 	}
 	params, fault := parseCreateSecurityGroupRule(data)
@@ -28,6 +29,10 @@ func (h handler) createSecurityGroupRule(w http.ResponseWriter, r *http.Request,
 	}
 	if !params.matches(projectID) {
 		writeError(w, http.StatusBadRequest, "BadRequest", "Security group rule ownership must match the authenticated project.")
+		return
+	}
+	projectID, ok = h.authorizeSecurityGroupRuleCreate(w, r, projectID, params.groupID, 1)
+	if !ok {
 		return
 	}
 	detail, err := h.service.CreateSecurityGroupRule(projectID, params.groupID, params.rule)
@@ -55,7 +60,15 @@ func (h handler) deleteSecurityGroupRule(w http.ResponseWriter, r *http.Request,
 		return
 	}
 
-	err := h.service.DeleteSecurityGroupRule(projectID, pathParam(r, "ruleID"))
+	ruleID := pathParam(r, "ruleID")
+	caller := h.policyCaller(r)
+	target, found := h.service.SecurityGroupRuleTarget(ruleID)
+	projectID = caller.acting(projectID, target, found)
+	if _, err := h.service.GetSecurityGroupRule(projectID, ruleID); err == nil &&
+		!caller.authorizeChange(w, "delete_security_group_rule", "get_security_group_rule", nil, target) {
+		return
+	}
+	err := h.service.DeleteSecurityGroupRule(projectID, ruleID)
 	switch {
 	case errors.Is(err, app.ErrSecurityGroupRuleForbidden):
 		writeError(w, http.StatusNotFound, "HTTPNotFound", "The resource could not be found.")
@@ -67,4 +80,26 @@ func (h handler) deleteSecurityGroupRule(w http.ResponseWriter, r *http.Request,
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+func (h handler) authorizeSecurityGroupRuleCreate(
+	w http.ResponseWriter, r *http.Request, projectID, groupID string, count int,
+) (string, bool) {
+	caller := h.policyCaller(r)
+	target, found := h.service.SecurityGroupParentTarget(projectID, groupID)
+	if !found {
+		return projectID, true
+	}
+	if caller.global {
+		projectID = target["security_group:project_id"].(string)
+		target = withTarget(target, policy.Target{"project_id": projectID, "tenant_id": projectID})
+	}
+	if _, err := h.service.GetSecurityGroup(projectID, groupID); err != nil ||
+		!h.service.WithinQuota("security_group_rule", projectID, count) {
+		return projectID, true
+	}
+	if !caller.authorizeCreate(w, "create_security_group_rule", nil, target) {
+		return "", false
+	}
+	return projectID, true
 }

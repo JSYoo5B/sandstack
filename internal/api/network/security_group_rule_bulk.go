@@ -69,7 +69,9 @@ func parseBulkSecurityGroupRules(data []byte) ([]createSecurityGroupRuleParams, 
 	return params, true, nil
 }
 
-func (h handler) createSecurityGroupRules(w http.ResponseWriter, projectID string, params []createSecurityGroupRuleParams) {
+func (h handler) createSecurityGroupRules(
+	w http.ResponseWriter, r *http.Request, projectID string, params []createSecurityGroupRuleParams,
+) {
 	for _, item := range params {
 		if !item.matches(projectID) {
 			writeError(w, http.StatusBadRequest, "HTTPBadRequest",
@@ -86,6 +88,10 @@ func (h handler) createSecurityGroupRules(w http.ResponseWriter, projectID strin
 			return
 		}
 		rules[i] = item.rule
+	}
+	projectID, ok := h.authorizeSecurityGroupRuleCreate(w, r, projectID, groupID, len(rules))
+	if !ok {
+		return
 	}
 	details, err := h.service.CreateSecurityGroupRules(projectID, groupID, rules)
 	if writeSecurityGroupRuleQuotaError(w, err) {

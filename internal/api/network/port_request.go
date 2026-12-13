@@ -26,6 +26,7 @@ type createPortParams struct {
 	networkID        string
 	macAddress       *string
 	macPolicyRule    string
+	policyAttributes []app.PolicyAttribute
 	name             string
 	description      string
 	adminStateUp     bool
@@ -114,6 +115,7 @@ func parseCreatePort(data []byte) (createPortParams, error) {
 	if params.macAddress != nil {
 		params.macPolicyRule = portMACCreatePolicyRule(fields)
 	}
+	params.policyAttributes = portPolicyAttributes(fields)
 	return params, nil
 }
 
@@ -142,8 +144,9 @@ func parsePortSecurityGroups(value json.RawMessage) (*[]string, error) {
 }
 
 type updatePortParams struct {
-	changes       app.PortUpdate
-	macPolicyRule string
+	changes          app.PortUpdate
+	macPolicyRule    string
+	policyAttributes []app.PolicyAttribute
 }
 
 func parseUpdatePort(data []byte) (updatePortParams, error) {
@@ -221,7 +224,7 @@ func parseUpdatePort(data []byte) (updatePortParams, error) {
 	if changes.Name != nil && !validResourceName(*changes.Name) {
 		return updatePortParams{}, errors.New("port name must be printable and contain at most 255 characters")
 	}
-	params := updatePortParams{changes: changes}
+	params := updatePortParams{changes: changes, policyAttributes: portPolicyAttributes(fields)}
 	if changes.MACAddress != nil {
 		params.macPolicyRule = portMACUpdatePolicyRule(fields)
 	}

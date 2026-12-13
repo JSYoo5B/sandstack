@@ -7,6 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
+	"github.com/JSYoo5B/sandstack/internal/app/policy"
 )
 
 func writeSecurityGroupRuleQuotaError(w http.ResponseWriter, err error) bool {
@@ -67,29 +68,34 @@ func writeQuotaPolicyRefusal(w http.ResponseWriter, rule string) {
 	writeError(w, http.StatusForbidden, "PolicyNotAuthorized", rule+" is disallowed by policy")
 }
 
-func (h handler) showQuota(w http.ResponseWriter, r *http.Request, projectID string) {
-	if pathParam(r, "quotaProjectID") != projectID {
-		writeQuotaPolicyRefusal(w, "get_quota")
-		return
+func (h handler) quotaReadAllowed(w http.ResponseWriter, r *http.Request, projectID string) bool {
+	if pathParam(r, "quotaProjectID") == projectID ||
+		h.policyCaller(r).allowed("get_quota", policy.Target{"project_id": projectID}) {
+		return true
 	}
-	writeQuota(w, h.service.Quota(projectID))
+	writeQuotaPolicyRefusal(w, "get_quota")
+	return false
+}
+
+func (h handler) showQuota(w http.ResponseWriter, r *http.Request, projectID string) {
+	if h.quotaReadAllowed(w, r, projectID) {
+		writeQuota(w, h.service.Quota(pathParam(r, "quotaProjectID")))
+	}
 }
 
 func (h handler) showDefaultQuota(w http.ResponseWriter, r *http.Request, projectID string) {
-	if pathParam(r, "quotaProjectID") != projectID {
-		writeQuotaPolicyRefusal(w, "get_quota")
-		return
+	if h.quotaReadAllowed(w, r, projectID) {
+		writeQuota(w, app.DefaultQuota())
 	}
-	writeQuota(w, app.DefaultQuota())
 }
 
 func (h handler) showQuotaDetails(w http.ResponseWriter, r *http.Request, projectID string) {
-	if pathParam(r, "quotaProjectID") != projectID {
+	if pathParam(r, "quotaProjectID") != projectID && !app.IsAdmin(h.policyCaller(r).credentials) {
 		writeError(w, http.StatusForbidden, "AdminRequired",
 			"User does not have admin privileges: Only admin is authorized to access quotas for another project.")
 		return
 	}
-	details := h.service.QuotaDetails(projectID)
+	details := h.service.QuotaDetails(pathParam(r, "quotaProjectID"))
 	detail := func(limit, used int) quotaDetailBody {
 		return quotaDetailBody{Limit: limit, Used: used}
 	}
