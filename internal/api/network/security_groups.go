@@ -90,6 +90,7 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
+	caller := h.policyCaller(r)
 	page, err := h.service.ListSecurityGroupsPage(projectID, app.SecurityGroupFilter{
 		IDs:            query["id"],
 		Names:          query["name"],
@@ -99,6 +100,7 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 		ProjectIDs:     query["project_id"],
 		TenantIDs:      tenantIDs,
 		Tags:           parseTagFilter(query),
+		AllProjects:    caller.global,
 	}, app.SecurityGroupPageOptions{PageOptions: options, Order: order})
 	if writeSecurityGroupRuleQuotaError(w, err) {
 		return
@@ -107,7 +109,6 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to list the security groups.")
 		return
 	}
-	caller := h.policyCaller(r)
 	items := make([]securityGroupBody, 0, len(page.Items))
 	for _, group := range page.Items {
 		target, _ := h.service.SecurityGroupTarget(projectID, group.ID)

@@ -2,22 +2,22 @@ package network
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/netip"
 	"net/url"
+	"strconv"
 	"strings"
+	"unicode"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
-var (
-	errInvalidFloatingIPRequest = errors.New("expected one floatingip object with valid fields")
-	errFloatingIPAddressPolicy  = errors.New("only administrators or project managers may set floating_ip_address")
-)
+var errInvalidFloatingIPRequest = errors.New("expected one floatingip object with valid fields")
 
 type floatingIPFieldError struct {
 	message string
@@ -107,12 +107,13 @@ func (h handler) floatingIPPortDetails(floatingIP domain.FloatingIP) *floatingIP
 }
 
 type floatingIPFields struct {
-	networkID   *string
-	subnetID    string
-	routerID    *string
-	description *string
-	portID      *string
-	fixedIP     netip.Addr
+	networkID       *string
+	subnetID        string
+	floatingAddress netip.Addr
+	routerID        *string
+	description     *string
+	portID          *string
+	fixedIP         netip.Addr
 	requestOwnership
 }
 
@@ -122,7 +123,6 @@ func parseFloatingIPFields(data []byte, create bool) (floatingIPFields, error) {
 	if err != nil {
 		return parsed, errInvalidFloatingIPRequest
 	}
-	var policyErr error
 	for field, value := range fields {
 		null := bytes.Equal(value, []byte("null"))
 		switch {
@@ -157,8 +157,11 @@ func parseFloatingIPFields(data []byte, create bool) (floatingIPFields, error) {
 			networkID = strings.ToLower(networkID)
 			parsed.networkID = &networkID
 		case create && field == "floating_ip_address":
-			if !null {
-				policyErr = errFloatingIPAddressPolicy
+			if null {
+				continue
+			}
+			if parsed.floatingAddress, err = parseFloatingIPAddress(value); err != nil {
+				return parsed, err
 			}
 		case create && field == "subnet_id":
 			if null {
@@ -192,7 +195,44 @@ func parseFloatingIPFields(data []byte, create bool) (floatingIPFields, error) {
 	if create && parsed.networkID == nil {
 		return parsed, errInvalidFloatingIPRequest
 	}
-	return parsed, policyErr
+	return parsed, nil
+}
+
+func parseFloatingIPAddress(value json.RawMessage) (netip.Addr, error) {
+	invalid := func(reason string) error {
+		return floatingIPFieldError{message: "Invalid input for floating_ip_address. Reason: " + reason + "."}
+	}
+	var text string
+	if json.Unmarshal(value, &text) != nil {
+		return netip.Addr{}, invalid(fmt.Sprintf("'%s' is not a valid IP address", pythonText(value)))
+	}
+	notValid := invalid(fmt.Sprintf("'%s' is not a valid IP address", text))
+	if strings.ContainsFunc(text, unicode.IsSpace) {
+		return netip.Addr{}, notValid
+	}
+	if !strings.Contains(text, ":") {
+		octets := strings.Split(text, ".")
+		if len(octets) != 4 {
+			return netip.Addr{}, notValid
+		}
+		canonical := make([]string, len(octets))
+		for i, octet := range octets {
+			number, err := strconv.ParseUint(octet, 10, 8)
+			if err != nil || octet == "" || octet[0] == '+' {
+				return netip.Addr{}, notValid
+			}
+			canonical[i] = strconv.FormatUint(number, 10)
+		}
+		if recommended := strings.Join(canonical, "."); recommended != text {
+			return netip.Addr{}, invalid(fmt.Sprintf(
+				"'%s' is not an accepted IP address, '%s' is recommended", text, recommended))
+		}
+	}
+	address, err := netip.ParseAddr(text)
+	if err != nil || address.Zone() != "" {
+		return netip.Addr{}, notValid
+	}
+	return address, nil
 }
 
 func (h handler) createFloatingIP(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -205,12 +245,15 @@ func (h handler) createFloatingIP(w http.ResponseWriter, r *http.Request, projec
 		writeFloatingIPRequestError(w, err)
 		return
 	}
-	if !fields.matches(projectID) {
+	caller := h.policyCaller(r)
+	owner, ok := caller.owner(projectID, fields.requestOwnership)
+	if !ok {
 		writeError(w, http.StatusBadRequest, "BadRequest", "Floating IP ownership must match the authenticated project.")
 		return
 	}
 	request := app.FloatingIPCreate{
 		NetworkID: *fields.networkID, SubnetID: fields.subnetID, FixedIP: fields.fixedIP,
+		FloatingAddress: fields.floatingAddress,
 	}
 	if fields.routerID != nil {
 		request.RouterID = *fields.routerID
@@ -221,12 +264,16 @@ func (h handler) createFloatingIP(w http.ResponseWriter, r *http.Request, projec
 	if fields.portID != nil {
 		request.PortID = *fields.portID
 	}
-	caller := h.policyCaller(r)
-	if h.service.WithinQuota("floatingip", projectID, 1) &&
-		!caller.authorizeCreate(w, "create_floatingip", nil, policy.Target{"project_id": projectID, "tenant_id": projectID}) {
+	var attributes []app.PolicyAttribute
+	if fields.floatingAddress.IsValid() {
+		attributes = append(attributes, app.PolicyAttribute{Name: "floating_ip_address"})
+	}
+	target := policy.Target{"project_id": owner, "tenant_id": owner}
+	if h.service.WithinQuota("floatingip", owner, 1) &&
+		!caller.authorizeCreate(w, "create_floatingip", attributes, target) {
 		return
 	}
-	floatingIP, err := h.service.CreateFloatingIP(projectID, request)
+	floatingIP, err := h.service.CreateFloatingIP(owner, request)
 	if err != nil {
 		writeFloatingIPCreateError(w, request, err)
 		return
@@ -274,6 +321,8 @@ func (h handler) listFloatingIPs(w http.ResponseWriter, r *http.Request, project
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
+	caller := h.policyCaller(r)
+	filter.AllProjects = caller.global
 	page, err := h.service.ListFloatingIPsPage(projectID, filter, app.FloatingIPPageOptions{
 		PageOptions: options, Order: order,
 	})
@@ -288,7 +337,6 @@ func (h handler) listFloatingIPs(w http.ResponseWriter, r *http.Request, project
 		FloatingIPs: make([]floatingIPBody, len(page.Items)),
 		Links:       h.pageLinks(r, Path+"/floatingips", page.PageLinks),
 	}
-	caller := h.policyCaller(r)
 	response.FloatingIPs = response.FloatingIPs[:0]
 	for _, floatingIP := range page.Items {
 		target, _ := h.service.FloatingIPTarget(floatingIP.ID)
@@ -393,8 +441,6 @@ func writeFloatingIPRequestError(w http.ResponseWriter, err error) {
 	}
 	var fieldErr floatingIPFieldError
 	switch {
-	case errors.Is(err, errFloatingIPAddressPolicy):
-		writeError(w, http.StatusForbidden, "PolicyNotAuthorized", err.Error())
 	case errors.As(err, &fieldErr):
 		writeError(w, http.StatusBadRequest, "HTTPBadRequest", fieldErr.message)
 	default:
@@ -409,6 +455,8 @@ func writeFloatingIPCreateError(w http.ResponseWriter, request app.FloatingIPCre
 	switch {
 	case errors.Is(err, app.ErrFloatingIPOverQuota):
 		writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['floatingip'].")
+	case errors.Is(err, app.ErrPortIPAlreadyAllocated):
+		writeError(w, http.StatusConflict, "IpAddressAlreadyAllocated", err.Error())
 	case errors.Is(err, app.ErrSubnetNotFound):
 		writeError(w, http.StatusNotFound, "SubnetNotFound",
 			fmt.Sprintf("Subnet %s could not be found.", request.SubnetID))

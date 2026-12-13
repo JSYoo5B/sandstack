@@ -14,7 +14,7 @@ func (s *Service) GetPortListPage(
 	projectID string, filter PortListFilter, options PortPageOptions,
 ) (Page[domain.Port], error) {
 	s.mu.Lock()
-	if _, err := s.portListMarkerLocked(projectID, options.PageOptions); err != nil {
+	if _, err := s.portListMarkerLocked(projectID, filter.AllProjects, options.PageOptions); err != nil {
 		s.mu.Unlock()
 		return Page[domain.Port]{}, err
 	}
@@ -40,14 +40,14 @@ func (s *Service) SetPortListUnavailable(projectID string, enabled bool) {
 	}
 }
 
-// portListMarkerLocked uses ownership, not network visibility, and only checks
+// portListMarkerLocked uses ownership unless all projects are listed, and only checks
 // markers for positive limits. The caller holds the service read or write lock.
-func (s *Service) portListMarkerLocked(projectID string, options PageOptions) (*domain.Port, error) {
+func (s *Service) portListMarkerLocked(projectID string, all bool, options PageOptions) (*domain.Port, error) {
 	if options.Limit <= 0 || options.Marker == "" {
 		return nil, nil
 	}
 	port, exists := s.ports[options.Marker]
-	if !exists || port.ProjectID != projectID {
+	if !exists || !(all || port.ProjectID == projectID) {
 		return nil, ErrPortNotFound
 	}
 	return &port, nil

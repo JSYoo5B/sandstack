@@ -36,7 +36,7 @@ func parseCreateRouter(data []byte) (createRouterParams, error) {
 
 var (
 	errInvalidRouterGateway = errors.New("external_gateway_info requires a network_id UUID")
-	errRouterGatewayPolicy  = errors.New("only administrators may set enable_snat or external_fixed_ips")
+	errRouterGatewayPolicy  = errors.New("only administrators may set external_fixed_ips")
 )
 
 func parseRouterGateway(data json.RawMessage) (*app.RouterGatewayUpdate, error) {
@@ -51,13 +51,18 @@ func parseRouterGateway(data json.RawMessage) (*app.RouterGatewayUpdate, error) 
 		return &app.RouterGatewayUpdate{}, nil
 	}
 	var networkID string
+	var enableSNAT *bool
 	for field, value := range fields {
 		switch field {
 		case "network_id":
 			if !decodeCreateField(value, &networkID) || !resourceUUIDPattern.MatchString(networkID) {
 				return nil, errInvalidRouterGateway
 			}
-		case "enable_snat", "external_fixed_ips":
+		case "enable_snat":
+			if enableSNAT, err = parseEnableSNAT(value); err != nil {
+				return nil, err
+			}
+		case "external_fixed_ips":
 			return nil, errRouterGatewayPolicy
 		default:
 			return nil, errInvalidRouterGateway
@@ -66,7 +71,27 @@ func parseRouterGateway(data json.RawMessage) (*app.RouterGatewayUpdate, error) 
 	if networkID == "" {
 		return nil, errInvalidRouterGateway
 	}
-	return &app.RouterGatewayUpdate{NetworkID: strings.ToLower(networkID)}, nil
+	return &app.RouterGatewayUpdate{NetworkID: strings.ToLower(networkID), EnableSNAT: enableSNAT}, nil
+}
+
+func parseEnableSNAT(value json.RawMessage) (*bool, error) {
+	var enabled bool
+	if json.Unmarshal(value, &enabled) == nil {
+		return &enabled, nil
+	}
+	var text string
+	if json.Unmarshal(value, &text) != nil {
+		var number json.Number
+		if json.Unmarshal(value, &number) != nil {
+			return nil, booleanFilterError{value: pythonText(value)}
+		}
+		text = number.String()
+	}
+	states, err := parseNativeBooleanFilters([]string{text})
+	if err != nil {
+		return nil, err
+	}
+	return &states[0], nil
 }
 
 func parseRouterFields(data []byte, changes *app.RouterUpdate, create *createRouterParams) error {

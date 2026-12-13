@@ -150,6 +150,9 @@ func (s *Service) quotaLocked(projectID string) QuotaSet {
 	if limit, exists := s.subnetQuotaLimits[projectID]; exists {
 		quota.Subnet = limit
 	}
+	if limit, exists := s.subnetPoolQuotaLimits[projectID]; exists {
+		quota.SubnetPool = limit
+	}
 	if limit, exists := s.portQuotaLimits[projectID]; exists {
 		quota.Port = limit
 	}

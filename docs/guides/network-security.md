@@ -17,6 +17,8 @@ Use `groups.List` with `groups.ListOpts{Name: "default"}` and follow the
 returned ID with `groups.Get` in Gophercloud v2.15.0. The Neutron v2.0
 routes are `GET /security-groups` and
 `GET /security-groups/{security_group_id}` under the same endpoint.
+`admin` and `service` tokens list the groups and rules of every project;
+see [Networking policy](network-policy.md#administrator-access).
 The project's default group is stateful and starts with four rules. Its
 IPv4 and IPv6 ingress rules reference the group's own ID. The two egress
 rules cover the same IP versions with no remote group. The rules have no

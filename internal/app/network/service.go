@@ -47,6 +47,7 @@ type Service struct {
 	standardAttrIDs              int64
 	fixtureAttributes            fixtureStandardAttributes
 	networkQuotaLimits           map[string]int
+	subnetPoolQuotaLimits        map[string]int
 	subnetQuotaLimits            map[string]int
 	portQuotaLimits              map[string]int
 	routerQuotaLimits            map[string]int
@@ -67,6 +68,7 @@ type ListFilter struct {
 	AdminStates  []bool
 	External     []bool
 	Tags         TagFilter
+	AllProjects  bool
 }
 
 // New starts a service with one private network and its default security group.
@@ -100,6 +102,7 @@ func NewWithExternalNetwork(seed, external domain.Network, subnet domain.Subnet,
 
 func (s *Service) restoreFixtures() {
 	s.networkQuotaLimits = make(map[string]int)
+	s.subnetPoolQuotaLimits = make(map[string]int)
 	s.subnetQuotaLimits = make(map[string]int)
 	s.portQuotaLimits = make(map[string]int)
 	s.routerQuotaLimits = make(map[string]int)
@@ -162,13 +165,13 @@ func (s *Service) ListNetworksPage(
 ) (Page[domain.Network], error) {
 	networks := []domain.Network{}
 	s.mu.RLock()
-	marker, err := s.networkListMarkerLocked(projectID, options.PageOptions)
+	marker, err := s.networkListMarkerLocked(projectID, filter.AllProjects, options.PageOptions)
 	if err != nil {
 		s.mu.RUnlock()
 		return Page[domain.Network]{}, err
 	}
 	for _, network := range s.networks {
-		if !s.visibleNetwork(network, projectID) ||
+		if !(filter.AllProjects || s.visibleNetwork(network, projectID)) ||
 			(filter.Shared != nil && *filter.Shared != s.networkSharedWith(network.ID, projectID)) ||
 			(len(filter.IDs) > 0 && !slices.Contains(filter.IDs, network.ID)) ||
 			(len(filter.External) > 0 && !slices.Contains(filter.External, network.External)) ||

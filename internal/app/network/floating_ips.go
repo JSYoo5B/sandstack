@@ -211,6 +211,7 @@ type FloatingIPListFilter struct {
 	FixedAddresses    []string
 	FloatingAddresses []string
 	Tags              TagFilter
+	AllProjects       bool
 }
 
 func (f FloatingIPListFilter) matches(floatingIP domain.FloatingIP) bool {
@@ -242,12 +243,13 @@ func (s *Service) ListFloatingIPsPage(
 	var marker *domain.FloatingIP
 	s.mu.RLock()
 	if options.Limit > 0 && options.Marker != "" {
-		if floatingIP, exists := s.floatingIPs[options.Marker]; exists && floatingIP.ProjectID == projectID {
+		if floatingIP, exists := s.floatingIPs[options.Marker]; exists &&
+			(filter.AllProjects || floatingIP.ProjectID == projectID) {
 			marker = &floatingIP
 		}
 	}
 	for _, floatingIP := range s.floatingIPs {
-		if floatingIP.ProjectID == projectID && filter.matches(floatingIP) {
+		if (filter.AllProjects || floatingIP.ProjectID == projectID) && filter.matches(floatingIP) {
 			floatingIPs = append(floatingIPs, cloneFloatingIP(floatingIP))
 		}
 	}

@@ -43,6 +43,7 @@ type RBACPolicyFilter struct {
 	Actions        []string
 	ProjectIDs     []string
 	TenantIDs      []string
+	AllProjects    bool
 }
 
 func (f RBACPolicyFilter) matches(policy domain.RBACPolicy) bool {
@@ -113,7 +114,7 @@ func (s *Service) ListRBACPolicies(projectID string, filter RBACPolicyFilter) []
 
 	policies := []domain.RBACPolicy{}
 	for _, policy := range s.rbacPolicies {
-		if policy.ProjectID == projectID && filter.matches(policy) {
+		if (filter.AllProjects || policy.ProjectID == projectID) && filter.matches(policy) {
 			policies = append(policies, policy)
 		}
 	}

@@ -16,7 +16,7 @@ network read, an injected failure, and an explicit retry.
 | Request | Behavior |
 | --- | --- |
 | `GET /network/` | Discovers the current v2.0 API without credentials. |
-| `GET /network/v2.0/networks` | Lists the project's private networks, including any networks the client has created, and the fixture external network. Use `networks.List` in Gophercloud. |
+| `GET /network/v2.0/networks` | Lists the project's private networks, including any networks the client has created, and the fixture external network. `admin` and `service` tokens list every project's networks. Use `networks.List` in Gophercloud. |
 | `GET /network/v2.0/networks/{network_id}` | Returns one network. Use `networks.Get` in Gophercloud. Unknown network IDs return `404`. |
 | `POST /network/v2.0/networks` | Creates a private network for the token's project and returns `201`. Use `networks.Create` in Gophercloud. |
 | `PUT /network/v2.0/networks/{network_id}` | Updates a network owned by the token's project and returns `200`. Use `networks.Update` in Gophercloud. |

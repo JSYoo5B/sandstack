@@ -217,6 +217,7 @@ type SubnetListFilter struct {
 	GatewayIPs   []string
 	DHCPStates   []bool
 	Tags         TagFilter
+	AllProjects  bool
 }
 
 func (f SubnetListFilter) matches(subnet domain.Subnet) bool {
@@ -251,12 +252,12 @@ func (s *Service) ListSubnetsPage(
 	var marker *domain.Subnet
 	s.mu.RLock()
 	if options.Limit > 0 && options.Marker != "" {
-		if subnet, exists := s.subnets[options.Marker]; exists && s.visibleSubnet(subnet, projectID) {
+		if subnet, exists := s.subnets[options.Marker]; exists && (filter.AllProjects || s.visibleSubnet(subnet, projectID)) {
 			marker = &subnet
 		}
 	}
 	for _, subnet := range s.subnets {
-		if s.visibleSubnet(subnet, projectID) && filter.matches(subnet) {
+		if (filter.AllProjects || s.visibleSubnet(subnet, projectID)) && filter.matches(subnet) {
 			subnets = append(subnets, copySubnet(subnet))
 		}
 	}

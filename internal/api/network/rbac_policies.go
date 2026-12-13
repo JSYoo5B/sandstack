@@ -95,6 +95,7 @@ func (h handler) listRBACPolicies(w http.ResponseWriter, r *http.Request, projec
 		objectTypes = append(objectTypes, objectType)
 	}
 
+	caller := h.policyCaller(r)
 	policies := h.service.ListRBACPolicies(projectID, app.RBACPolicyFilter{
 		IDs:            query["id"],
 		ObjectTypes:    objectTypes,
@@ -103,8 +104,8 @@ func (h handler) listRBACPolicies(w http.ResponseWriter, r *http.Request, projec
 		Actions:        query["action"],
 		ProjectIDs:     query["project_id"],
 		TenantIDs:      query["tenant_id"],
+		AllProjects:    caller.global,
 	})
-	caller := h.policyCaller(r)
 	response := struct {
 		RBACPolicies []rbacPolicyBody `json:"rbac_policies"`
 	}{RBACPolicies: make([]rbacPolicyBody, 0, len(policies))}

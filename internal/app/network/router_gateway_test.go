@@ -225,3 +225,29 @@ func networkIDs(networks []domain.Network) []string {
 	}
 	return ids
 }
+
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_gwmode_db.py#L50-L78
+func TestRouterGatewayEnableSNATFollowsEachGatewayUpdate(t *testing.T) {
+	seed, external, _, service := newExternalNetworkFixture("203.0.113.0/24")
+	disabled := false
+	router, err := service.CreateRouterWithGateway(seed.ProjectID, "router", "", true,
+		app.RouterGatewayUpdate{NetworkID: external.ID, EnableSNAT: &disabled})
+	require.NoError(t, err)
+	portID := router.Gateway.PortID
+
+	reset, resetErr := service.UpdateRouter(seed.ProjectID, router.ID, app.RouterUpdate{
+		Gateway: &app.RouterGatewayUpdate{NetworkID: external.ID},
+	})
+	disabledAgain, disabledErr := service.UpdateRouter(seed.ProjectID, router.ID, app.RouterUpdate{
+		Gateway: &app.RouterGatewayUpdate{NetworkID: external.ID, EnableSNAT: &disabled},
+	})
+
+	assert.False(t, router.Gateway.EnableSNAT)
+	require.NoError(t, resetErr)
+	assert.True(t, reset.Gateway.EnableSNAT)
+	assert.Equal(t, portID, reset.Gateway.PortID)
+	assert.Greater(t, reset.RevisionNumber, router.RevisionNumber)
+	require.NoError(t, disabledErr)
+	assert.False(t, disabledAgain.Gateway.EnableSNAT)
+	assert.Equal(t, portID, disabledAgain.Gateway.PortID)
+}

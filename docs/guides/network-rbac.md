@@ -13,7 +13,7 @@ with Gophercloud v2.15.0 `openstack.NewNetworkV2`.
 | Request | Behavior |
 | --- | --- |
 | `POST /network/v2.0/rbac-policies` | Shares an owned network with one project. Returns `201`. |
-| `GET /network/v2.0/rbac-policies` | Lists the policies the token's project created. |
+| `GET /network/v2.0/rbac-policies` | Lists the policies the token's project created, or every project's policies for `admin` and `service`. |
 | `GET /network/v2.0/rbac-policies/{id}` | Reads one of the project's policies. |
 | `PUT /network/v2.0/rbac-policies/{id}` | Moves the policy to another target project. Returns `200`. |
 | `DELETE /network/v2.0/rbac-policies/{id}` | Revokes the access. Returns `204` without a body. |

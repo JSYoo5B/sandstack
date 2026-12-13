@@ -43,6 +43,7 @@ type SecurityGroupRuleFilter struct {
 	EtherTypes        []string
 	ProjectIDs        []string
 	TenantIDs         []string
+	AllProjects       bool
 }
 
 func (f SecurityGroupRuleFilter) matches(detail SecurityGroupRuleDetail) bool {
@@ -91,7 +92,7 @@ func (s *Service) ListSecurityGroupRulesPage(
 		}
 	}
 	for _, group := range s.securityGroups {
-		if group.ProjectID != projectID {
+		if !filter.AllProjects && group.ProjectID != projectID {
 			continue
 		}
 		for _, rule := range group.Rules {

@@ -49,19 +49,13 @@ type quotaDetailsBody struct {
 }
 
 func (h handler) registerQuotas(router chi.Router) {
-	router.Get(Path+"/quotas", h.withProject(refuseQuotaPolicy("get_quota")))
+	router.Get(Path+"/quotas", h.withProject(withEmptyQuery(h.listQuotas)))
 	router.Get(Path+"/quotas/{quotaProjectID}", h.withProject(withEmptyQuery(h.showQuota)))
 	router.Get(Path+"/quotas/{quotaProjectID}/default", h.withProject(withEmptyQuery(h.showDefaultQuota)))
 	router.Get(Path+"/quotas/{quotaProjectID}/details", h.withProject(withEmptyQuery(h.showQuotaDetails)))
 	router.Get(Path+"/quotas/{quotaProjectID}/details.json", h.withProject(withEmptyQuery(h.showQuotaDetails)))
-	router.Put(Path+"/quotas/{quotaProjectID}", h.withProject(refuseQuotaPolicy("update_quota")))
-	router.Delete(Path+"/quotas/{quotaProjectID}", h.withProject(refuseQuotaPolicy("delete_quota")))
-}
-
-func refuseQuotaPolicy(rule string) projectHandler {
-	return func(w http.ResponseWriter, _ *http.Request, _ string) {
-		writeQuotaPolicyRefusal(w, rule)
-	}
+	router.Put(Path+"/quotas/{quotaProjectID}", h.withProject(h.updateQuota))
+	router.Delete(Path+"/quotas/{quotaProjectID}", h.withProject(h.deleteQuota))
 }
 
 func writeQuotaPolicyRefusal(w http.ResponseWriter, rule string) {

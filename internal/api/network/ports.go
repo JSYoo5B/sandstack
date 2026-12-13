@@ -271,6 +271,8 @@ func (h handler) listPorts(w http.ResponseWriter, r *http.Request, projectID str
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
+	caller := h.policyCaller(r)
+	filter.AllProjects = caller.global
 	page, err := h.service.GetPortListPage(projectID, filter, app.PortPageOptions{PageOptions: options, Order: order})
 	if errors.Is(err, app.ErrPortListUnavailable) {
 		writeError(w, http.StatusServiceUnavailable, "ServiceUnavailable", "The service is unavailable.")
@@ -287,7 +289,6 @@ func (h handler) listPorts(w http.ResponseWriter, r *http.Request, projectID str
 		Ports: make([]portBody, len(page.Items)),
 		Links: h.pageLinks(r, Path+"/ports", page.PageLinks),
 	}
-	caller := h.policyCaller(r)
 	response.Ports = response.Ports[:0]
 	for _, port := range page.Items {
 		target, _ := h.service.PortTarget(port.ID)

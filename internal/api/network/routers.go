@@ -167,6 +167,8 @@ func (h handler) listRouters(w http.ResponseWriter, r *http.Request, projectID s
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
+	caller := h.policyCaller(r)
+	filter.AllProjects = caller.global
 	page, err := h.service.ListRoutersPage(projectID, filter, app.RouterPageOptions{
 		PageOptions: options, Order: order,
 	})
@@ -181,7 +183,6 @@ func (h handler) listRouters(w http.ResponseWriter, r *http.Request, projectID s
 		Routers: make([]routerBody, len(page.Items)),
 		Links:   h.pageLinks(r, Path+"/routers", page.PageLinks),
 	}
-	caller := h.policyCaller(r)
 	response.Routers = response.Routers[:0]
 	for _, router := range page.Items {
 		target, _ := h.service.RouterTarget(router.ID)
@@ -255,6 +256,9 @@ func routerGatewayPolicyAttributes(gateway *app.RouterGatewayUpdate) []app.Polic
 	if gateway.NetworkID != "" {
 		attribute.Keys = []string{"network_id"}
 	}
+	if gateway.EnableSNAT != nil {
+		attribute.Keys = append(attribute.Keys, "enable_snat")
+	}
 	return []app.PolicyAttribute{attribute}
 }
 
@@ -296,6 +300,11 @@ func writeRouterRequestError(w http.ResponseWriter, err error) {
 	}
 	if errors.Is(err, errRouterGatewayPolicy) {
 		writeError(w, http.StatusForbidden, "PolicyNotAuthorized", err.Error())
+		return
+	}
+	var booleanErr booleanFilterError
+	if errors.As(err, &booleanErr) {
+		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
 		return
 	}
 	writeError(w, http.StatusBadRequest, "BadRequest", err.Error())

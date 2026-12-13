@@ -151,7 +151,8 @@ its previous configuration. See the [Neutron gateway update].
 ### Filter the subnet list
 
 `GET /network/v2.0/subnets` lists subnets in the token's project and the
-subnet of the external network. Filter by `id`, `name`, `description`,
+subnet of the external network. `admin` and `service` tokens list every
+project's subnets; see [Networking policy](network-policy.md#administrator-access). Filter by `id`, `name`, `description`,
 `project_id`, `tenant_id`, `ip_version`, `network_id`, `cidr`, `gateway_ip`, or
 `enable_dhcp`. A repeated key matches any of its values. Different keys must all match,
 and an omitted key leaves that field unrestricted. Supply CIDRs as an

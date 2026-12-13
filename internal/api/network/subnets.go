@@ -173,6 +173,8 @@ func (h handler) listSubnets(w http.ResponseWriter, r *http.Request, projectID s
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
+	caller := h.policyCaller(r)
+	filter.AllProjects = caller.global
 	page, err := h.service.GetSubnetListPage(projectID, filter, app.SubnetPageOptions{
 		PageOptions: options, Order: order,
 	})
@@ -191,7 +193,6 @@ func (h handler) listSubnets(w http.ResponseWriter, r *http.Request, projectID s
 		Subnets: make([]subnetBody, len(page.Items)),
 		Links:   h.pageLinks(r, Path+"/subnets", page.PageLinks),
 	}
-	caller := h.policyCaller(r)
 	response.Subnets = response.Subnets[:0]
 	for _, subnet := range page.Items {
 		target, _ := h.service.SubnetTarget(projectID, subnet.ID)

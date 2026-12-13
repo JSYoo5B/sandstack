@@ -245,6 +245,7 @@ type PortListFilter struct {
 	FixedAddressSubstrings []string
 	FixedSubnetIDs         []string
 	Tags                   TagFilter
+	AllProjects            bool
 }
 
 func (f PortListFilter) matches(port domain.Port) bool {

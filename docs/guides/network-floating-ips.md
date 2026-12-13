@@ -23,23 +23,38 @@ double-encoded IDs retain their literal percent sequence and return
 ## Allocate and associate a floating IP
 
 Use the project's `X-Auth-Token`. Each floating IP belongs to the token's
-project, and other projects cannot read or change it.
+project, and other projects cannot read or change it. `admin` and
+`service` tokens reach every project's floating IPs; see
+[Networking policy](network-policy.md).
 
 | Request | Gophercloud v2.15.0 call | Result |
 | --- | --- | --- |
 | `POST /network/v2.0/floatingips` | `floatingips.Create` | `201` with the new floating IP. |
-| `GET /network/v2.0/floatingips` | `floatingips.List` | `200` with the project's floating IPs matching any filters. |
+| `GET /network/v2.0/floatingips` | `floatingips.List` | `200` with the project's floating IPs matching any filters, or every project's for `admin` and `service`. |
 | `GET /network/v2.0/floatingips/{floatingip_id}` | `floatingips.Get` | `200` with one floating IP. |
 | `PUT /network/v2.0/floatingips/{floatingip_id}` | `floatingips.Update` | `200` with the changed association, hosting router, or description. |
 | `DELETE /network/v2.0/floatingips/{floatingip_id}` | `floatingips.Delete` | `204`. The address returns to the external pool. |
 
 Send a `floatingip` object with the required `floating_network_id`. You can
-also send `subnet_id`, `port_id`, `fixed_ip_address`, and `description`,
-and you can set `project_id` or `tenant_id` to the token's project. In
-Gophercloud, set `FloatingNetworkID`, `SubnetID`, `PortID`, `FixedIP`, and
-`Description` in `floatingips.CreateOpts`. SandStack allocates the lowest
-free address in the allocation pool of `subnet_id`, or of the external
-network's first subnet when `subnet_id` is absent or `null`. Router gateways
+also send `subnet_id`, `floating_ip_address`, `port_id`,
+`fixed_ip_address`, and `description`, and you can set `project_id` or
+`tenant_id` to the token's project. An `admin` or `service` token may set
+them to another project, which then owns the floating IP and is charged
+for its quota. In Gophercloud, set `FloatingNetworkID`, `SubnetID`,
+`FloatingIP`, `PortID`, `FixedIP`, `Description`, and `ProjectID` in
+`floatingips.CreateOpts`. SandStack allocates the lowest free address in
+the allocation pool of `subnet_id`, or of the external network's first
+subnet when `subnet_id` is absent or `null`.
+
+`floating_ip_address` requests one address instead. It passes the
+`create_floatingip:floating_ip_address` rule only for `admin` or a
+`manager` of the owning project, so a `member` receives `403` with
+`(rule:create_floatingip and rule:create_floatingip:floating_ip_address) is disallowed by policy`.
+The address may lie anywhere in the subnet except its network and
+broadcast addresses, also outside the allocation pool. Without
+`subnet_id`, SandStack uses the first external subnet that contains it.
+See the [Neutron floating IP address policy] and [Neutron floating IP port
+fixed IPs]. Router gateways
 and floating IPs share that pool. See [Neutron floating IP subnet
 selection] and [Neutron fixed IP subnet checks]. See the [floating IP create reference], [Neutron floating IP
 attributes], and [Neutron floating IP creation].
@@ -197,11 +212,16 @@ association update].
 | No router connects the port's subnet to a gateway on the external network | `404` with `ExternalGatewayForFloatingIPNotFound`. |
 | The port's fixed IP already has a floating IP on the same external network | `409` with `FloatingIPPortAlreadyAssociated`. |
 | External allocation pool is exhausted | `409` with `IpAddressGenerationFailure`. |
-| `floating_ip_address` | `403` with `PolicyNotAuthorized`. The fixture user has the `member` role, and Neutron requires an administrator or project manager. |
+| `floating_ip_address` from a token without `admin` or `manager` | `403` with `PolicyNotAuthorized`. |
+| `floating_ip_address` that is not an IP address | `400` with `HTTPBadRequest` and `Invalid input for floating_ip_address. Reason: '{value}' is not a valid IP address.` An IPv4 address with leading zeros returns `'{value}' is not an accepted IP address, '{address}' is recommended` as the reason. |
+| `floating_ip_address` already in use | `409` with `IpAddressAlreadyAllocated` and `IP address {address} already allocated in subnet {subnet_id}` |
+| `floating_ip_address` outside every external subnet | `400` with `InvalidIpForNetwork` and `IP address {address} is not a valid IP for any of the subnets on the specified network.` |
+| `floating_ip_address` outside `subnet_id` | `400` with `InvalidIpForSubnet` and `IP address {address} is not a valid IP for the specified subnet.` |
+| `project_id` or `tenant_id` of another project from a token without `admin` or `service` | `400` with `BadRequest`. |
 | `floating_network_id` or another read-only field in an update | `400` with `BadRequest`. |
 
-A failed request allocates no address. See [Neutron L3 exceptions] and
-[Neutron floating IP address policy].
+A failed request allocates no address. See [Neutron L3 exceptions],
+[Neutron IPAM exceptions], and the [Neutron IP address validator].
 
 ### Status
 
@@ -232,8 +252,9 @@ Set `floatingips.ListOpts.ProjectID` or `TenantID` to filter by owner.
 Both response fields name the same project. Repeated values within either
 key are alternatives; when both keys are supplied, both must match.
 Conflicting owner filters return an empty list. Owner filters never expand
-the token's project visibility, so filtering for another project also
-returns `200` with an empty list. Query values are literal strings and do
+the token's project visibility, so for other roles filtering for another
+project returns `200` with an empty list. `admin` and `service` tokens
+list every project's floating IPs, and owner filters select among them. Query values are literal strings and do
 not use body length validation. See the [Neutron floating IP collection
 filters], [Neutron object filter conversion], [Neutron object field
 conversion], [Neutron owner column alias], [Neutron owner filter matching],
@@ -293,10 +314,7 @@ disassociation]. [Reset the sandbox](reset.md) to remove all floating IPs.
 
 ### Omissions
 
-Neutron returns
-`InvalidIpForSubnet` when `floating_ip_address` lies outside `subnet_id`,
-but its policy rejects `floating_ip_address` from the fixture's `member`
-role first, so SandStack returns `403` for that request. Floating IP responses
+Floating IP responses
 report `dns_name` and `dns_domain` as empty strings, and `port_details`
 with the associated port's `name`, `network_id`, `mac_address`,
 `admin_state_up`, `status`, `device_id`, and `device_owner`, or `null`
@@ -419,7 +437,10 @@ reference OpenStack deployment.
 [Neutron router selection]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L1294-L1343
 [Neutron port association checks]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L1364-L1410
 [Neutron association update]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/l3_db.py#L1446-L1509
-[Neutron floating IP address policy]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/conf/policies/floatingip.py#L61-L77
+[Neutron floating IP address policy]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/floatingip.py#L61-L77
+[Neutron floating IP port fixed IPs]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L1554-L1569
+[Neutron IPAM exceptions]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/ipam/exceptions.py#L34-L35
+[Neutron IP address validator]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/validators/__init__.py#L689-L743
 [Neutron initial floating IP status]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/services/l3_router/l3_router_plugin.py#L186-L199
 [Neutron L3 agent status reports]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/agent/l3/router_info.py#L1012-L1025
 [Neutron interface checks]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L1113-L1140
@@ -442,7 +463,7 @@ reference OpenStack deployment.
 [Neutron floating IP collection filters]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/l3_db.py#L1786-L1801
 [Neutron owner column alias]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_base.py#L25-L45
 [Neutron owner filter matching]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_query.py#L221-L250
-[Neutron project visibility]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_query.py#L153-L187
+[Neutron project visibility]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/db/model_query.py#L153-L173
 [Neutron object filter conversion]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/objects/router.py#L416-L426
 [Neutron object field conversion]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/objects/base.py#L511-L534
 

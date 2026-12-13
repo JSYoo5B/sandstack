@@ -21,13 +21,13 @@ func (s *Service) ListPortsPage(
 ) (Page[domain.Port], error) {
 	ports := []domain.Port{}
 	s.mu.RLock()
-	marker, err := s.portListMarkerLocked(projectID, options.PageOptions)
+	marker, err := s.portListMarkerLocked(projectID, filter.AllProjects, options.PageOptions)
 	if err != nil {
 		s.mu.RUnlock()
 		return Page[domain.Port]{}, err
 	}
 	for _, port := range s.ports {
-		if port.ProjectID == projectID && filter.matches(port) {
+		if (filter.AllProjects || port.ProjectID == projectID) && filter.matches(port) {
 			ports = append(ports, clonePort(port))
 		}
 	}

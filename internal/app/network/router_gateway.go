@@ -20,7 +20,12 @@ func (e *NetworkNotFoundError) Error() string {
 func (e *NetworkNotFoundError) Unwrap() error { return ErrNetworkNotFound }
 
 type RouterGatewayUpdate struct {
-	NetworkID string
+	NetworkID  string
+	EnableSNAT *bool
+}
+
+func (u RouterGatewayUpdate) snat() bool {
+	return u.EnableSNAT == nil || *u.EnableSNAT
 }
 
 func (s *Service) applyRouterGateway(router *domain.Router, change RouterGatewayUpdate) (func(), error) {
@@ -35,6 +40,9 @@ func (s *Service) applyRouterGateway(router *domain.Router, change RouterGateway
 		}
 	}
 	if current != nil && current.NetworkID == change.NetworkID {
+		updated := *current
+		updated.EnableSNAT = change.snat()
+		router.Gateway = &updated
 		return func() {}, nil
 	}
 
@@ -68,6 +76,7 @@ func (s *Service) applyRouterGateway(router *domain.Router, change RouterGateway
 		router.Gateway = current
 		return nil, err
 	}
+	gateway.EnableSNAT = change.snat()
 	router.Gateway = &gateway
 	return func() {
 		s.deletePort(gateway.PortID)

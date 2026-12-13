@@ -196,7 +196,7 @@ The `project_id` and `tenant_id` filters both match the port's owner.
 Repeated values within each key are alternatives; both keys must match
 when supplied together. Conflicting aliases return an empty list.
 Filtering for another project returns `200` with an empty list and never
-expands visibility. Owner query values are literal strings and do not use
+expands visibility. For `admin` and `service` tokens, lists cover every project's ports and owner filters select among them; see [Networking policy](network-policy.md#administrator-access). Owner query values are literal strings and do not use
 body length validation. Empty owner values match no ports, following the
 `empty-string-filtering` subset supported by SandStack. Pagination retains
 both aliases and repeated values. See the [Neutron port collection filters],

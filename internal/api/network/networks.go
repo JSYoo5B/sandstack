@@ -124,6 +124,8 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 		External:     external,
 		Tags:         parseTagFilter(query),
 	}
+	caller := h.policyCaller(r)
+	filter.AllProjects = caller.global
 	page, err := h.service.GetListPage(projectID, filter, app.NetworkPageOptions{
 		PageOptions: options, Order: order,
 	})
@@ -139,7 +141,6 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to list the networks.")
 		return
 	}
-	caller := h.policyCaller(r)
 	response := struct {
 		Networks []networkBody `json:"networks"`
 		Links    []pageLink    `json:"networks_links,omitempty"`

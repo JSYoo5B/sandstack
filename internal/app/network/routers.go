@@ -140,6 +140,7 @@ type RouterListFilter struct {
 	TenantIDs    []string
 	AdminStates  []bool
 	Tags         TagFilter
+	AllProjects  bool
 }
 
 func (f RouterListFilter) matches(router domain.Router) bool {
@@ -168,14 +169,14 @@ func (s *Service) ListRoutersPage(
 	s.mu.RLock()
 	if options.Limit > 0 && options.Marker != "" {
 		router, exists := s.routers[options.Marker]
-		if !exists || router.ProjectID != projectID {
+		if !exists || !(filter.AllProjects || router.ProjectID == projectID) {
 			s.mu.RUnlock()
 			return Page[domain.Router]{}, ErrRouterNotFound
 		}
 		marker = &router
 	}
 	for _, router := range s.routers {
-		if router.ProjectID == projectID && filter.matches(router) {
+		if (filter.AllProjects || router.ProjectID == projectID) && filter.matches(router) {
 			routers = append(routers, cloneRouter(router))
 		}
 	}

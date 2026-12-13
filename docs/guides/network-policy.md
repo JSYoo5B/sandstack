@@ -49,6 +49,8 @@ policy engine does:
 | `create_port:fixed_ips:ip_address`, `update_port:fixed_ips*` | `member` of the network owner |
 | `*_port:allowed_address_pairs*`, `*_port:port_security_enabled` | `member` of the network owner |
 | `*_router:external_gateway_info`, `*_router:external_gateway_info:network_id` | `member` of the owner |
+| `*_router:external_gateway_info:enable_snat` | none |
+| `create_floatingip:floating_ip_address` | `manager` of the owner |
 | `update_floatingip:router_id` | `member` of the owner |
 | `create_rbac_policy:target_tenant`, `update_rbac_policy:target_tenant` | any target other than `*` |
 | `create_rbac_policy:action` | any action other than `access_as_external` |
@@ -93,22 +95,39 @@ whose roles grant no `get_*` rule sees nothing of its own project. See the [Neut
 An `admin` token reads, updates, and deletes another project's networks,
 subnets, ports, routers, floating IPs, security groups and rules, and RBAC
 policies by ID, and the change applies to the owner's project. It may set
-`project_id` when creating networks, subnets, ports, routers, and security
-groups, and may create a network with `shared: true`, which shares it with
-every project. `admin` and `manager` tokens pass `get_quota` and read
-another project's quotas and default quotas; quota details of another
-project require `admin`. See the [Neutron quota controller].
+`project_id` when creating networks, subnets, ports, routers, floating
+IPs, and security groups, and may create a network with `shared: true`,
+which shares it with every project. A floating IP created for another
+project belongs to that project and counts toward its quota.
+
+List calls for networks, subnets, ports, routers, floating IPs, security
+groups, security group rules, and RBAC policies return every project's
+resources to `admin` and `service` tokens without an `all_tenants`
+parameter, as the database layer stops scoping queries to the token's
+project. This includes the fixture networks, the external subnet, default
+security groups and their rules, and router gateway and floating IP ports,
+which belong to no project. The `project_id` and `tenant_id` filters
+select among all projects, and pagination markers, sorting, and tag
+filters work across them. Entries keep the list order of each route. See
+the [Neutron model query] and [Neutron query scope].
+
+`admin` and `manager` tokens pass `get_quota` and read another project's
+quotas and default quotas; quota details of another project require
+`admin`. `admin` also lists, updates, and deletes quotas; see
+[quota administration](network-quotas.md#administer-quotas). See the
+[Neutron quota controller].
 
 ## Omissions
 
-- Lists return the token project's resources and those shared with it, also
-  for `admin` and `service`.
 - Responses contain no attribute that a `get_*` attribute rule hides from
   non-administrators, so no field is removed.
 - Tag routes keep their own role checks, described in [tags](network-tags.md).
-- `floating_ip_address`, `enable_snat`, and `external_fixed_ips` remain
-  refused for every role, because SandStack does not implement them.
-- Quota listing, update, and deletion remain refused for every role.
+- `external_fixed_ips` remains refused for every role. A router gateway
+  holds one port with one fixed IP, while Neutron accepts a list of fixed
+  IPs on several subnets.
+- Lists of other roles keep SandStack's existing scope: ports, routers,
+  floating IPs, security group rules, and RBAC policies of the token's
+  project, and networks, subnets, and security groups also shared with it.
 - Unscoped, domain-scoped, and system-scoped tokens keep their existing
   network and subnet reads without a rule check.
 
@@ -125,5 +144,7 @@ project require `admin`. See the [Neutron quota controller].
 [availability zone]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/availability_zone.py
 [rule composition]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/policy.py#L200-L252
 [Neutron policy hook]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/policy_enforcement.py#L71-L146
-[Neutron quota controller]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/quotasv2.py#L51-L124
+[Neutron quota controller]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/quotasv2.py#L51-L171
+[Neutron model query]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/db/model_query.py#L134-L173
+[Neutron query scope]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/db/utils.py#L172-L191
 [Neutron controller]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py

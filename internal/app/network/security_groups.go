@@ -66,6 +66,7 @@ type SecurityGroupFilter struct {
 	ProjectIDs     []string
 	TenantIDs      []string
 	Tags           TagFilter
+	AllProjects    bool
 }
 
 func (f SecurityGroupFilter) matches(group domain.SecurityGroup) bool {
@@ -94,12 +95,13 @@ func (s *Service) ListSecurityGroupsPage(
 		return Page[domain.SecurityGroup]{}, err
 	}
 	if options.Limit > 0 && options.Marker != "" {
-		if group, exists := s.securityGroups[options.Marker]; exists && s.visibleSecurityGroup(group, projectID) {
+		if group, exists := s.securityGroups[options.Marker]; exists &&
+			(filter.AllProjects || s.visibleSecurityGroup(group, projectID)) {
 			marker = &group
 		}
 	}
 	for _, group := range s.securityGroups {
-		if s.visibleSecurityGroup(group, projectID) && filter.matches(group) &&
+		if (filter.AllProjects || s.visibleSecurityGroup(group, projectID)) && filter.matches(group) &&
 			(len(filter.SharedStates) == 0 || filter.SharedStates[0] == s.securityGroupSharedWith(group.ID, projectID)) {
 			groups = append(groups, cloneSecurityGroup(group))
 		}

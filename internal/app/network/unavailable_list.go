@@ -14,7 +14,7 @@ func (s *Service) GetListPage(
 	projectID string, filter ListFilter, options NetworkPageOptions,
 ) (Page[domain.Network], error) {
 	s.mu.Lock()
-	if _, err := s.networkListMarkerLocked(projectID, options.PageOptions); err != nil {
+	if _, err := s.networkListMarkerLocked(projectID, filter.AllProjects, options.PageOptions); err != nil {
 		s.mu.Unlock()
 		return Page[domain.Network]{}, err
 	}
@@ -42,12 +42,12 @@ func (s *Service) SetUnavailableList(projectID string, enabled bool) {
 
 // networkListMarkerLocked preserves the positive-limit-only marker contract.
 // Its caller holds either the service read lock or write lock.
-func (s *Service) networkListMarkerLocked(projectID string, options PageOptions) (*domain.Network, error) {
+func (s *Service) networkListMarkerLocked(projectID string, all bool, options PageOptions) (*domain.Network, error) {
 	if options.Limit <= 0 || options.Marker == "" {
 		return nil, nil
 	}
 	network, exists := s.networks[options.Marker]
-	if !exists || !s.visibleNetwork(network, projectID) {
+	if !exists || !(all || s.visibleNetwork(network, projectID)) {
 		return nil, ErrNetworkNotFound
 	}
 	return &network, nil

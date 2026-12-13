@@ -76,7 +76,7 @@ The `project_id` and `tenant_id` filters both match the router's owner.
 Repeated values within each key are alternatives; supplying both keys
 requires both to match. Conflicting aliases return an empty list.
 Filtering for another project returns `200` with an empty list and never
-expands visibility. Owner query values are literal strings and do not use
+expands visibility. For `admin` and `service` tokens, lists cover every project's routers and owner filters select among them; see [Networking policy](network-policy.md#administrator-access). Owner query values are literal strings and do not use
 body length validation. Empty owner values match no routers, following
 the `empty-string-filtering` subset described above. See the [Neutron router
 collection filters], [Neutron owner column alias], [Neutron description
@@ -204,6 +204,19 @@ router's project do not show it. Setting the same network again keeps the
 current address. See the [router update reference], [Neutron gateway
 response], [Neutron gateway mode response], and [Neutron SNAT default].
 
+An `admin` token may also send `enable_snat` in `external_gateway_info`,
+as a boolean or a boolean string such as `"false"` or `"off"`. The value
+applies to the gateway and appears in the response. Each gateway update
+that omits `enable_snat`, including setting the same network again, sets
+it back to `true`. The `create_router:external_gateway_info:enable_snat`
+and `update_router:external_gateway_info:enable_snat` rules allow only
+`admin`, so another token receives `403` with, for example,
+`(rule:create_router and (rule:create_router:external_gateway_info and (rule:create_router:external_gateway_info:network_id and rule:create_router:external_gateway_info:enable_snat))) is disallowed by policy`.
+A value that is not a boolean returns `400` with `InvalidInput` and
+`Invalid input for operation: '{value}' cannot be converted to boolean.`
+See the [Neutron gateway mode update], the [Neutron SNAT rules], and the
+[Neutron boolean conversion].
+
 Send `external_gateway_info: null` or `{}` to clear the gateway and release
 its address. In Gophercloud, pass `&routers.GatewayInfo{}`. Deleting a router
 also releases its gateway address. See [Neutron gateway replacement] and
@@ -214,7 +227,7 @@ also releases its gateway address. See [Neutron gateway replacement] and
 | Unknown or inaccessible `network_id` | `404` with `NetworkNotFound`. |
 | Network without `router:external` | `400` with `BadRequest`. |
 | `network_id` missing or not a UUID | `400` with `BadRequest`. |
-| `enable_snat` or `external_fixed_ips` | `403` with `PolicyNotAuthorized`. Neutron reserves these options for administrators. |
+| `external_fixed_ips` | `403` with `PolicyNotAuthorized` for every role. SandStack does not implement it. |
 | External subnet overlaps a router interface subnet | `400`. The reverse order, attaching an overlapping interface after the gateway, also returns `400`. |
 | Clearing a gateway that a static route uses for its next hop | `400` with `InvalidRoutes`. The gateway remains. |
 | External allocation pool is exhausted | `409` with `IpAddressGenerationFailure`. A router creation request creates nothing. |
@@ -430,3 +443,6 @@ listed above and run against SandStack without a reference deployment.
 [Neutron owner column alias]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_base.py#L25-L45
 [Neutron project visibility]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_query.py#L153-L187
 [Neutron router ID filter]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/l3.py#L65-L70
+[Neutron gateway mode update]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_gwmode_db.py#L50-L78
+[Neutron SNAT rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/router.py
+[Neutron boolean conversion]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/converters.py#L29-L42
