@@ -12,11 +12,14 @@ var snapshotMetadataKey = regexp.MustCompile(`^[a-zA-Z0-9_.: -]{1,255}$`)
 
 func (h handler) showSnapshotMetadata(w http.ResponseWriter, r *http.Request, projectID string) {
 	snapshotID := pathParam(r, "snapshotID")
+	if !h.guardSnapshot(w, r, projectID, snapshotID, snapshotGetPolicy, snapshotMetadataGetPolicy) {
+		return
+	}
 	snapshot, err := h.service.GetSnapshot(projectID, snapshotID)
 	writeSnapshotMetadata(w, snapshotID, snapshot.Metadata, err)
 }
 
-func changeSnapshotMetadata(
+func (h handler) changeSnapshotMetadata(
 	change func(string, string, map[string]string) (map[string]string, error),
 ) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -33,6 +36,9 @@ func changeSnapshotMetadata(
 			return
 		}
 		snapshotID := pathParam(r, "snapshotID")
+		if !h.guardSnapshot(w, r, projectID, snapshotID, snapshotGetPolicy, snapshotMetadataUpdatePolicy) {
+			return
+		}
 		metadata, err := change(projectID, snapshotID, values)
 		writeSnapshotMetadata(w, snapshotID, metadata, err)
 	}

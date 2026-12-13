@@ -11,6 +11,9 @@ func (h handler) registerSummaryRoutes(router chi.Router) {
 }
 
 func (h handler) showVolumeSummary(w http.ResponseWriter, r *http.Request, projectID string) {
+	if !h.authorize(w, r, projectID, volumeGetAllPolicy) {
+		return
+	}
 	summary := h.service.Summarize(projectID)
 	body := map[string]any{
 		"total_count": summary.Count,

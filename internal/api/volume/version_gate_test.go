@@ -56,6 +56,7 @@ func TestFromVersionRunsAfterAuthenticationNegotiationAndProjectCheck(t *testing
 			}
 			return "", errors.New("invalid token")
 		},
+		tokenContext: projectTokenContext,
 		newRequestID: func() string { return "request" },
 		maxVersion:   Version{Major: 3, Minor: 44},
 	}
@@ -123,6 +124,7 @@ func TestFromVersionRunsAfterAuthenticationNegotiationAndProjectCheck(t *testing
 func TestFromVersionNotFoundCarriesVersionAndRequestIDHeaders(t *testing.T) {
 	h := handler{
 		projectForToken: func(string) (string, error) { return "project", nil },
+		tokenContext:    projectTokenContext,
 		newRequestID:    func() string { return "request" },
 		maxVersion:      Version{Major: 3, Minor: 44},
 	}

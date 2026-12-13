@@ -1,13 +1,10 @@
 package volume
 
 import (
-	"errors"
 	"net/http"
 	"net/url"
 	"slices"
 	"strings"
-
-	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 )
 
 const forceDeletePolicy = "volume:force_delete"
@@ -33,14 +30,7 @@ func (h handler) deleteVolumeByVersion(w http.ResponseWriter, r *http.Request, p
 		h.deleteVolume(w, r, projectID, cascade)
 		return
 	}
-
-	_, err := h.service.Lookup(projectID, pathParam(r, "volumeID"))
-	switch {
-	case errors.Is(err, app.ErrVolumeNotFound):
-		writeVolumeNotFound(w, pathParam(r, "volumeID"))
-	case err != nil:
-		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to delete the volume.")
-	default:
+	if h.guardVolume(w, r, projectID, pathParam(r, "volumeID"), volumeGetPolicy) {
 		writePolicyRefusal(w, forceDeletePolicy)
 	}
 }

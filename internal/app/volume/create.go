@@ -137,6 +137,7 @@ type CreateRequest struct {
 	Size           int
 	Metadata       map[string]string
 	GroupID        *string
+	Authorize      func(fromImage bool) error
 }
 
 // CreateVolume resolves the requested type before selecting the volume source.
@@ -149,6 +150,14 @@ func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) 
 	creator := owner{projectID: projectID, userID: userID}
 	if request.GroupID != nil {
 		return domain.Volume{}, s.checkGroupedVolumeSources(projectID, request)
+	}
+	if request.Authorize != nil {
+		if err := s.checkNamedSources(projectID, request); err != nil {
+			return domain.Volume{}, err
+		}
+		if err := request.Authorize(request.ImageID != ""); err != nil {
+			return domain.Volume{}, err
+		}
 	}
 	if err := s.checkExclusiveSources(projectID, request); err != nil {
 		return domain.Volume{}, err
@@ -172,6 +181,27 @@ func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) 
 // after each named source has been found.
 var ErrMultipleVolumeSources = errors.New("volume creation accepts only one source")
 
+func (s *Service) checkNamedSources(projectID string, request CreateRequest) error {
+	s.mu.RLock()
+	_, snapshotFound := s.ownedSnapshot(projectID, request.SnapshotID)
+	_, volumeFound := s.ownedVolume(projectID, request.SourceVolumeID)
+	s.mu.RUnlock()
+	switch {
+	case request.SnapshotID != "" && !snapshotFound:
+		return ErrSnapshotNotFound
+	case request.SourceVolumeID != "" && !volumeFound:
+		return ErrVolumeSourceNotFound
+	case request.ImageID == "":
+		return nil
+	case s.images == nil:
+		return ErrVolumeSourceImageUnavailable
+	}
+	if image, err := s.images.Get(projectID, request.ImageID); err != nil || image.ID != request.ImageID {
+		return ErrVolumeSourceImageUnavailable
+	}
+	return nil
+}
+
 func (s *Service) checkExclusiveSources(projectID string, request CreateRequest) error {
 	named := 0
 	for _, id := range []string{request.SnapshotID, request.SourceVolumeID, request.ImageID} {
@@ -182,23 +212,8 @@ func (s *Service) checkExclusiveSources(projectID string, request CreateRequest)
 	if named < 2 {
 		return nil
 	}
-	s.mu.RLock()
-	_, snapshotFound := s.ownedSnapshot(projectID, request.SnapshotID)
-	_, volumeFound := s.ownedVolume(projectID, request.SourceVolumeID)
-	s.mu.RUnlock()
-	switch {
-	case request.SnapshotID != "" && !snapshotFound:
-		return ErrSnapshotNotFound
-	case request.SourceVolumeID != "" && !volumeFound:
-		return ErrVolumeSourceNotFound
-	}
-	if request.ImageID != "" {
-		if s.images == nil {
-			return ErrVolumeSourceImageUnavailable
-		}
-		if image, err := s.images.Get(projectID, request.ImageID); err != nil || image.ID != request.ImageID {
-			return ErrVolumeSourceImageUnavailable
-		}
+	if err := s.checkNamedSources(projectID, request); err != nil {
+		return err
 	}
 	return ErrMultipleVolumeSources
 }

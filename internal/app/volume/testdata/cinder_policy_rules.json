@@ -1,0 +1,1031 @@
+{
+  "cinder_commit": "a04d1ae208d2fb1273064cce13d83e2756fc598f",
+  "rules": [
+    {
+      "name": "system_reader_or_project_reader",
+      "check_str": "(role:reader and system_scope:all) or (role:reader and project_id:%(project_id)s)",
+      "scope_types": [],
+      "source": "cinder/policies/base.py"
+    },
+    {
+      "name": "system_admin_or_project_member",
+      "check_str": "(role:admin and system_scope:all) or (role:member and project_id:%(project_id)s)",
+      "scope_types": [],
+      "source": "cinder/policies/base.py"
+    },
+    {
+      "name": "system_admin_or_project_admin",
+      "check_str": "(role:admin and system_scope:all) or (role:admin and project_id:%(project_id)s)",
+      "scope_types": [],
+      "source": "cinder/policies/base.py"
+    },
+    {
+      "name": "system_admin_only",
+      "check_str": "(role:admin and system_scope:all)",
+      "scope_types": [],
+      "source": "cinder/policies/base.py"
+    },
+    {
+      "name": "context_is_admin",
+      "check_str": "role:admin",
+      "scope_types": [],
+      "source": "cinder/policies/base.py"
+    },
+    {
+      "name": "admin_api",
+      "check_str": "is_admin:True or (role:admin and is_admin_project:True)",
+      "scope_types": [],
+      "source": "cinder/policies/base.py"
+    },
+    {
+      "name": "xena_system_admin_or_project_reader",
+      "check_str": "(role:admin) or (role:reader and project_id:%(project_id)s)",
+      "scope_types": [],
+      "source": "cinder/policies/base.py"
+    },
+    {
+      "name": "xena_system_admin_or_project_member",
+      "check_str": "(role:admin) or (role:member and project_id:%(project_id)s)",
+      "scope_types": [],
+      "source": "cinder/policies/base.py"
+    },
+    {
+      "name": "admin_or_owner",
+      "check_str": "is_admin:True or (role:admin and is_admin_project:True) or project_id:%(project_id)s",
+      "scope_types": [],
+      "source": "cinder/policies/base.py"
+    },
+    {
+      "name": "system_or_domain_or_project_admin",
+      "check_str": "(role:admin and system_scope:all) or (role:admin and domain_id:%(domain_id)s) or (role:admin and project_id:%(project_id)s)",
+      "scope_types": [],
+      "source": "cinder/policies/base.py"
+    },
+    {
+      "name": "volume:attachment_create",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/attachments.py"
+    },
+    {
+      "name": "volume:attachment_update",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/attachments.py"
+    },
+    {
+      "name": "volume:attachment_delete",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/attachments.py"
+    },
+    {
+      "name": "volume:attachment_complete",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/attachments.py"
+    },
+    {
+      "name": "volume:multiattach_bootable_volume",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/attachments.py"
+    },
+    {
+      "name": "volume_extension:backup_admin_actions:reset_status",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/backup_actions.py"
+    },
+    {
+      "name": "volume_extension:backup_admin_actions:force_delete",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/backup_actions.py"
+    },
+    {
+      "name": "backup:get_all",
+      "check_str": "rule:xena_system_admin_or_project_reader",
+      "scope_types": [],
+      "source": "cinder/policies/backups.py"
+    },
+    {
+      "name": "backup:backup_project_attribute",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/backups.py"
+    },
+    {
+      "name": "backup:create",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/backups.py"
+    },
+    {
+      "name": "backup:get",
+      "check_str": "rule:xena_system_admin_or_project_reader",
+      "scope_types": [],
+      "source": "cinder/policies/backups.py"
+    },
+    {
+      "name": "backup:update",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/backups.py"
+    },
+    {
+      "name": "backup:delete",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/backups.py"
+    },
+    {
+      "name": "backup:restore",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/backups.py"
+    },
+    {
+      "name": "backup:backup-import",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/backups.py"
+    },
+    {
+      "name": "backup:export-import",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/backups.py"
+    },
+    {
+      "name": "volume_extension:capabilities",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/capabilities.py"
+    },
+    {
+      "name": "clusters:get_all",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/clusters.py"
+    },
+    {
+      "name": "clusters:get",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/clusters.py"
+    },
+    {
+      "name": "clusters:update",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/clusters.py"
+    },
+    {
+      "name": "volume_extension:default_set_or_update",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/default_types.py"
+    },
+    {
+      "name": "volume_extension:default_get",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/default_types.py"
+    },
+    {
+      "name": "volume_extension:default_get_all",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/default_types.py"
+    },
+    {
+      "name": "volume_extension:default_unset",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/default_types.py"
+    },
+    {
+      "name": "group:delete",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/group_actions.py"
+    },
+    {
+      "name": "group:reset_status",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/group_actions.py"
+    },
+    {
+      "name": "group:enable_replication",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/group_actions.py"
+    },
+    {
+      "name": "group:disable_replication",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/group_actions.py"
+    },
+    {
+      "name": "group:failover_replication",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/group_actions.py"
+    },
+    {
+      "name": "group:list_replication_targets",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/group_actions.py"
+    },
+    {
+      "name": "group:reset_group_snapshot_status",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/group_snapshot_actions.py"
+    },
+    {
+      "name": "group:get_all_group_snapshots",
+      "check_str": "rule:xena_system_admin_or_project_reader",
+      "scope_types": [],
+      "source": "cinder/policies/group_snapshots.py"
+    },
+    {
+      "name": "group:create_group_snapshot",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/group_snapshots.py"
+    },
+    {
+      "name": "group:get_group_snapshot",
+      "check_str": "rule:xena_system_admin_or_project_reader",
+      "scope_types": [],
+      "source": "cinder/policies/group_snapshots.py"
+    },
+    {
+      "name": "group:delete_group_snapshot",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/group_snapshots.py"
+    },
+    {
+      "name": "group:update_group_snapshot",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/group_snapshots.py"
+    },
+    {
+      "name": "group:group_snapshot_project_attribute",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/group_snapshots.py"
+    },
+    {
+      "name": "group:group_types:create",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/group_types.py"
+    },
+    {
+      "name": "group:group_types:update",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/group_types.py"
+    },
+    {
+      "name": "group:group_types:delete",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/group_types.py"
+    },
+    {
+      "name": "group:access_group_types_specs",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/group_types.py"
+    },
+    {
+      "name": "group:group_types_specs:get",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/group_types.py"
+    },
+    {
+      "name": "group:group_types_specs:get_all",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/group_types.py"
+    },
+    {
+      "name": "group:group_types_specs:create",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/group_types.py"
+    },
+    {
+      "name": "group:group_types_specs:update",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/group_types.py"
+    },
+    {
+      "name": "group:group_types_specs:delete",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/group_types.py"
+    },
+    {
+      "name": "group:get_all",
+      "check_str": "rule:xena_system_admin_or_project_reader",
+      "scope_types": [],
+      "source": "cinder/policies/groups.py"
+    },
+    {
+      "name": "group:create",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/groups.py"
+    },
+    {
+      "name": "group:get",
+      "check_str": "rule:xena_system_admin_or_project_reader",
+      "scope_types": [],
+      "source": "cinder/policies/groups.py"
+    },
+    {
+      "name": "group:update",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/groups.py"
+    },
+    {
+      "name": "group:group_project_attribute",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/groups.py"
+    },
+    {
+      "name": "volume_extension:hosts",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/hosts.py"
+    },
+    {
+      "name": "limits_extension:used_limits",
+      "check_str": "rule:xena_system_admin_or_project_reader",
+      "scope_types": [],
+      "source": "cinder/policies/limits.py"
+    },
+    {
+      "name": "snapshot_extension:list_manageable",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/manageable_snapshots.py"
+    },
+    {
+      "name": "snapshot_extension:snapshot_manage",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/manageable_snapshots.py"
+    },
+    {
+      "name": "snapshot_extension:snapshot_unmanage",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/manageable_snapshots.py"
+    },
+    {
+      "name": "volume_extension:list_manageable",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/manageable_volumes.py"
+    },
+    {
+      "name": "volume_extension:volume_manage",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/manageable_volumes.py"
+    },
+    {
+      "name": "volume_extension:volume_unmanage",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/manageable_volumes.py"
+    },
+    {
+      "name": "message:get_all",
+      "check_str": "rule:xena_system_admin_or_project_reader",
+      "scope_types": [],
+      "source": "cinder/policies/messages.py"
+    },
+    {
+      "name": "message:get",
+      "check_str": "rule:xena_system_admin_or_project_reader",
+      "scope_types": [],
+      "source": "cinder/policies/messages.py"
+    },
+    {
+      "name": "message:delete",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/messages.py"
+    },
+    {
+      "name": "volume_extension:qos_specs_manage:get_all",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/qos_specs.py"
+    },
+    {
+      "name": "volume_extension:qos_specs_manage:get",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/qos_specs.py"
+    },
+    {
+      "name": "volume_extension:qos_specs_manage:create",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/qos_specs.py"
+    },
+    {
+      "name": "volume_extension:qos_specs_manage:update",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/qos_specs.py"
+    },
+    {
+      "name": "volume_extension:qos_specs_manage:delete",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/qos_specs.py"
+    },
+    {
+      "name": "volume_extension:quota_classes:get",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/quota_class.py"
+    },
+    {
+      "name": "volume_extension:quota_classes:update",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/quota_class.py"
+    },
+    {
+      "name": "volume_extension:quotas:show",
+      "check_str": "rule:xena_system_admin_or_project_reader",
+      "scope_types": [],
+      "source": "cinder/policies/quotas.py"
+    },
+    {
+      "name": "volume_extension:quotas:update",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/quotas.py"
+    },
+    {
+      "name": "volume_extension:quotas:delete",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/quotas.py"
+    },
+    {
+      "name": "scheduler_extension:scheduler_stats:get_pools",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/scheduler_stats.py"
+    },
+    {
+      "name": "volume_extension:services:index",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/services.py"
+    },
+    {
+      "name": "volume_extension:services:update",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/services.py"
+    },
+    {
+      "name": "volume:freeze_host",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/services.py"
+    },
+    {
+      "name": "volume:thaw_host",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/services.py"
+    },
+    {
+      "name": "volume:failover_host",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/services.py"
+    },
+    {
+      "name": "volume_extension:snapshot_admin_actions:reset_status",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/snapshot_actions.py"
+    },
+    {
+      "name": "snapshot_extension:snapshot_actions:update_snapshot_status",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/snapshot_actions.py"
+    },
+    {
+      "name": "volume_extension:snapshot_admin_actions:force_delete",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/snapshot_actions.py"
+    },
+    {
+      "name": "volume:get_snapshot_metadata",
+      "check_str": "rule:xena_system_admin_or_project_reader",
+      "scope_types": [],
+      "source": "cinder/policies/snapshot_metadata.py"
+    },
+    {
+      "name": "volume:update_snapshot_metadata",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/snapshot_metadata.py"
+    },
+    {
+      "name": "volume:delete_snapshot_metadata",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/snapshot_metadata.py"
+    },
+    {
+      "name": "volume:get_all_snapshots",
+      "check_str": "rule:xena_system_admin_or_project_reader",
+      "scope_types": [],
+      "source": "cinder/policies/snapshots.py"
+    },
+    {
+      "name": "volume_extension:extended_snapshot_attributes",
+      "check_str": "rule:xena_system_admin_or_project_reader",
+      "scope_types": [],
+      "source": "cinder/policies/snapshots.py"
+    },
+    {
+      "name": "volume:create_snapshot",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/snapshots.py"
+    },
+    {
+      "name": "volume:get_snapshot",
+      "check_str": "rule:xena_system_admin_or_project_reader",
+      "scope_types": [],
+      "source": "cinder/policies/snapshots.py"
+    },
+    {
+      "name": "volume:update_snapshot",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/snapshots.py"
+    },
+    {
+      "name": "volume:delete_snapshot",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/snapshots.py"
+    },
+    {
+      "name": "volume_extension:types_extra_specs:index",
+      "check_str": "rule:xena_system_admin_or_project_reader",
+      "scope_types": [],
+      "source": "cinder/policies/type_extra_specs.py"
+    },
+    {
+      "name": "volume_extension:types_extra_specs:create",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/type_extra_specs.py"
+    },
+    {
+      "name": "volume_extension:types_extra_specs:show",
+      "check_str": "rule:xena_system_admin_or_project_reader",
+      "scope_types": [],
+      "source": "cinder/policies/type_extra_specs.py"
+    },
+    {
+      "name": "volume_extension:types_extra_specs:read_sensitive",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/type_extra_specs.py"
+    },
+    {
+      "name": "volume_extension:types_extra_specs:update",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/type_extra_specs.py"
+    },
+    {
+      "name": "volume_extension:types_extra_specs:delete",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/type_extra_specs.py"
+    },
+    {
+      "name": "volume_extension:volume_type_access",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volume_access.py"
+    },
+    {
+      "name": "volume_extension:volume_type_access:addProjectAccess",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/volume_access.py"
+    },
+    {
+      "name": "volume_extension:volume_type_access:removeProjectAccess",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/volume_access.py"
+    },
+    {
+      "name": "volume_extension:volume_type_access:get_all_for_type",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/volume_access.py"
+    },
+    {
+      "name": "volume:extend",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volume_actions.py"
+    },
+    {
+      "name": "volume:extend_attached_volume",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volume_actions.py"
+    },
+    {
+      "name": "volume_extension:volume_admin_actions:extend_volume_completion",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/volume_actions.py"
+    },
+    {
+      "name": "volume:revert_to_snapshot",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volume_actions.py"
+    },
+    {
+      "name": "volume_extension:volume_admin_actions:reset_status",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/volume_actions.py"
+    },
+    {
+      "name": "volume:retype",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volume_actions.py"
+    },
+    {
+      "name": "volume:update_readonly_flag",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volume_actions.py"
+    },
+    {
+      "name": "volume_extension:volume_admin_actions:force_delete",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/volume_actions.py"
+    },
+    {
+      "name": "volume_extension:volume_actions:upload_public",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/volume_actions.py"
+    },
+    {
+      "name": "volume_extension:volume_actions:upload_image",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volume_actions.py"
+    },
+    {
+      "name": "volume_extension:volume_admin_actions:force_detach",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/volume_actions.py"
+    },
+    {
+      "name": "volume_extension:volume_admin_actions:migrate_volume",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/volume_actions.py"
+    },
+    {
+      "name": "volume_extension:volume_admin_actions:migrate_volume_completion",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/volume_actions.py"
+    },
+    {
+      "name": "volume_extension:volume_actions:initialize_connection",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volume_actions.py"
+    },
+    {
+      "name": "volume_extension:volume_actions:terminate_connection",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volume_actions.py"
+    },
+    {
+      "name": "volume_extension:volume_actions:roll_detaching",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volume_actions.py"
+    },
+    {
+      "name": "volume_extension:volume_actions:reserve",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volume_actions.py"
+    },
+    {
+      "name": "volume_extension:volume_actions:unreserve",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volume_actions.py"
+    },
+    {
+      "name": "volume_extension:volume_actions:begin_detaching",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volume_actions.py"
+    },
+    {
+      "name": "volume_extension:volume_actions:attach",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volume_actions.py"
+    },
+    {
+      "name": "volume_extension:volume_actions:detach",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volume_actions.py"
+    },
+    {
+      "name": "volume:reimage",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volume_actions.py"
+    },
+    {
+      "name": "volume:reimage_reserved",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volume_actions.py"
+    },
+    {
+      "name": "volume:get_volume_metadata",
+      "check_str": "rule:xena_system_admin_or_project_reader",
+      "scope_types": [],
+      "source": "cinder/policies/volume_metadata.py"
+    },
+    {
+      "name": "volume:create_volume_metadata",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volume_metadata.py"
+    },
+    {
+      "name": "volume:update_volume_metadata",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volume_metadata.py"
+    },
+    {
+      "name": "volume:delete_volume_metadata",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volume_metadata.py"
+    },
+    {
+      "name": "volume_extension:volume_image_metadata:show",
+      "check_str": "rule:xena_system_admin_or_project_reader",
+      "scope_types": [],
+      "source": "cinder/policies/volume_metadata.py"
+    },
+    {
+      "name": "volume_extension:volume_image_metadata:set",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volume_metadata.py"
+    },
+    {
+      "name": "volume_extension:volume_image_metadata:remove",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volume_metadata.py"
+    },
+    {
+      "name": "volume:update_volume_admin_metadata",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/volume_metadata.py"
+    },
+    {
+      "name": "volume:get_all_transfers",
+      "check_str": "rule:xena_system_admin_or_project_reader",
+      "scope_types": [],
+      "source": "cinder/policies/volume_transfer.py"
+    },
+    {
+      "name": "volume:create_transfer",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volume_transfer.py"
+    },
+    {
+      "name": "volume:get_transfer",
+      "check_str": "rule:xena_system_admin_or_project_reader",
+      "scope_types": [],
+      "source": "cinder/policies/volume_transfer.py"
+    },
+    {
+      "name": "volume:accept_transfer",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volume_transfer.py"
+    },
+    {
+      "name": "volume:delete_transfer",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volume_transfer.py"
+    },
+    {
+      "name": "volume_extension:type_create",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/volume_type.py"
+    },
+    {
+      "name": "volume_extension:type_update",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/volume_type.py"
+    },
+    {
+      "name": "volume_extension:type_delete",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/volume_type.py"
+    },
+    {
+      "name": "volume_extension:type_get",
+      "check_str": "rule:xena_system_admin_or_project_reader",
+      "scope_types": [],
+      "source": "cinder/policies/volume_type.py"
+    },
+    {
+      "name": "volume_extension:type_get_all",
+      "check_str": "rule:xena_system_admin_or_project_reader",
+      "scope_types": [],
+      "source": "cinder/policies/volume_type.py"
+    },
+    {
+      "name": "volume_extension:access_types_extra_specs",
+      "check_str": "rule:xena_system_admin_or_project_reader",
+      "scope_types": [],
+      "source": "cinder/policies/volume_type.py"
+    },
+    {
+      "name": "volume_extension:access_types_qos_specs_id",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/volume_type.py"
+    },
+    {
+      "name": "volume_extension:volume_type_encryption",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/volume_type.py"
+    },
+    {
+      "name": "volume_extension:volume_type_encryption:create",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/volume_type.py"
+    },
+    {
+      "name": "volume_extension:volume_type_encryption:get",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/volume_type.py"
+    },
+    {
+      "name": "volume_extension:volume_type_encryption:update",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/volume_type.py"
+    },
+    {
+      "name": "volume_extension:volume_type_encryption:delete",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/volume_type.py"
+    },
+    {
+      "name": "volume:create",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volumes.py"
+    },
+    {
+      "name": "volume:create_from_image",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volumes.py"
+    },
+    {
+      "name": "volume:get",
+      "check_str": "rule:xena_system_admin_or_project_reader",
+      "scope_types": [],
+      "source": "cinder/policies/volumes.py"
+    },
+    {
+      "name": "volume:get_all",
+      "check_str": "rule:xena_system_admin_or_project_reader",
+      "scope_types": [],
+      "source": "cinder/policies/volumes.py"
+    },
+    {
+      "name": "volume:update",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volumes.py"
+    },
+    {
+      "name": "volume:delete",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volumes.py"
+    },
+    {
+      "name": "volume:force_delete",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/volumes.py"
+    },
+    {
+      "name": "volume_extension:volume_host_attribute",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/volumes.py"
+    },
+    {
+      "name": "volume_extension:volume_tenant_attribute",
+      "check_str": "rule:xena_system_admin_or_project_reader",
+      "scope_types": [],
+      "source": "cinder/policies/volumes.py"
+    },
+    {
+      "name": "volume_extension:volume_mig_status_attribute",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/volumes.py"
+    },
+    {
+      "name": "volume_extension:volume_encryption_metadata",
+      "check_str": "rule:xena_system_admin_or_project_reader",
+      "scope_types": [],
+      "source": "cinder/policies/volumes.py"
+    },
+    {
+      "name": "volume:multiattach",
+      "check_str": "rule:xena_system_admin_or_project_member",
+      "scope_types": [],
+      "source": "cinder/policies/volumes.py"
+    },
+    {
+      "name": "workers:cleanup",
+      "check_str": "rule:admin_api",
+      "scope_types": [],
+      "source": "cinder/policies/workers.py"
+    }
+  ]
+}

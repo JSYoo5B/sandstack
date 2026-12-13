@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
+	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
 
 func parseExtendVolume(data []byte) (int, error) {
@@ -22,11 +23,14 @@ func parseExtendVolume(data []byte) (int, error) {
 }
 
 func (h handler) extendVolume(
-	w http.ResponseWriter, version Version, projectID, volumeID string, data json.RawMessage,
+	w http.ResponseWriter, r *http.Request, version Version, projectID, volumeID string, data json.RawMessage,
 ) {
 	newSize, err := parseExtendVolume(data)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+		return
+	}
+	if !h.guardVolume(w, r, projectID, volumeID, volumeGetPolicy, h.extendPolicy(version, projectID, volumeID)) {
 		return
 	}
 	if version.AtLeast(3, 42) {
@@ -52,4 +56,12 @@ func (h handler) extendVolume(
 	default:
 		writeEmptyJSON(w, http.StatusAccepted)
 	}
+}
+
+func (h handler) extendPolicy(version Version, projectID, volumeID string) string {
+	volume, err := h.service.Lookup(projectID, volumeID)
+	if err == nil && version.AtLeast(3, 42) && volume.State == domain.StateInUse {
+		return volumeExtendAttachedPolicy
+	}
+	return volumeExtendPolicy
 }

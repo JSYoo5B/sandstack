@@ -13,6 +13,12 @@ var (
 )
 
 func (s *Service) RevertToSnapshot(projectID, volumeID string, snapshotID *string) error {
+	return s.RevertToSnapshotAuthorized(projectID, volumeID, snapshotID, nil)
+}
+
+func (s *Service) RevertToSnapshotAuthorized(
+	projectID, volumeID string, snapshotID *string, authorize func() error,
+) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -29,6 +35,11 @@ func (s *Service) RevertToSnapshot(projectID, volumeID string, snapshotID *strin
 	}
 	if volume.Size != latest.Size {
 		return ErrRevertSizeMismatch
+	}
+	if authorize != nil {
+		if err := authorize(); err != nil {
+			return err
+		}
 	}
 	if volume.State != domain.StateAvailable {
 		return ErrVolumeStateConflict

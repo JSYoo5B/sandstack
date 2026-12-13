@@ -10,10 +10,15 @@ import (
 
 var errInvalidBootableAction = errors.New("expected a bootable boolean or a supported boolean string")
 
-func (h handler) setVolumeBootable(w http.ResponseWriter, projectID, volumeID string, data json.RawMessage) {
+func (h handler) setVolumeBootable(
+	w http.ResponseWriter, r *http.Request, projectID, volumeID string, data json.RawMessage,
+) {
 	bootable, err := parseBootable(data)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+		return
+	}
+	if !h.guardVolume(w, r, projectID, volumeID, volumeGetPolicy, volumeUpdatePolicy) {
 		return
 	}
 	err = h.service.SetBootable(projectID, volumeID, bootable)

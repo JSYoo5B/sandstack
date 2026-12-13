@@ -37,15 +37,14 @@ var quotaUpdateSchema = schemaOf(
 
 func (h handler) registerQuotaRoutes(router chi.Router) {
 	router.Get(quotaSetPath, h.withProject(h.showQuotaSet))
-	router.Get(quotaSetPath+"/defaults", h.withProject(showQuotaDefaults))
+	router.Get(quotaSetPath+"/defaults", h.withProject(h.showQuotaDefaults))
 	router.Put(quotaSetPath, h.withProject(refuseQuotaUpdate))
 	router.Delete(quotaSetPath, h.withProject(refusePolicy(quotaDeletePolicy)))
 }
 
 func (h handler) showQuotaSet(w http.ResponseWriter, r *http.Request, projectID string) {
 	target := pathParam(r, "quotaProjectID")
-	if target != projectID {
-		writePolicyRefusal(w, quotaShowPolicy)
+	if !h.authorize(w, r, target, quotaShowPolicy) {
 		return
 	}
 	query, _ := url.ParseQuery(r.URL.RawQuery)
@@ -56,14 +55,13 @@ func (h handler) showQuotaSet(w http.ResponseWriter, r *http.Request, projectID 
 			return
 		}
 	}
-	items := h.service.Quotas(projectID)
+	items := h.service.Quotas(target)
 	writeQuotaSet(w, target, items, usage)
 }
 
-func showQuotaDefaults(w http.ResponseWriter, r *http.Request, projectID string) {
+func (h handler) showQuotaDefaults(w http.ResponseWriter, r *http.Request, _ string) {
 	target := pathParam(r, "quotaProjectID")
-	if target != projectID {
-		writePolicyRefusal(w, quotaShowPolicy)
+	if !h.authorize(w, r, target, quotaShowPolicy) {
 		return
 	}
 	writeQuotaSet(w, target, app.QuotaDefaults(), false)

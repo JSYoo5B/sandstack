@@ -33,6 +33,8 @@ type handler struct {
 	service         *app.Service
 	projectForToken func(string) (string, error)
 	userForToken    func(string) (string, error)
+	tokenContext    func(string) (appidentity.TokenContext, error)
+	policy          *app.Policy
 	endpointURL     func(*http.Request, string) string
 	newRequestID    func() string
 	maxVersion      Version
@@ -47,6 +49,8 @@ func Register(
 	service *app.Service,
 	projectForToken func(string) (string, error),
 	userForToken func(string) (string, error),
+	tokenContext func(string) (appidentity.TokenContext, error),
+	policy *app.Policy,
 	endpointURL func(*http.Request, string) string,
 	newRequestID func() string,
 	maxVersion Version,
@@ -55,6 +59,8 @@ func Register(
 		service:         service,
 		projectForToken: projectForToken,
 		userForToken:    userForToken,
+		tokenContext:    tokenContext,
+		policy:          policy,
 		endpointURL:     endpointURL,
 		newRequestID:    newRequestID,
 		maxVersion:      maxVersion,
@@ -97,38 +103,40 @@ func (h handler) registerVolumeRoutes(router chi.Router) {
 	router.Get(volumesPath, h.withProject(h.listVolumes(false)))
 	router.Get(volumesPath+"/detail", h.withProject(h.listVolumes(true)))
 	router.Post(volumesPath, h.withProject(h.createVolume))
-	router.Get(volumePath, h.withProject(h.showVolume))
-	router.Put(volumePath, h.withProject(h.updateVolume))
-	router.Delete(volumePath, h.withProject(h.deleteVolumeByVersion))
+	router.Get(volumePath, h.withProject(h.asVolumeOwner(h.showVolume)))
+	router.Put(volumePath, h.withProject(h.asVolumeOwner(h.updateVolume)))
+	router.Delete(volumePath, h.withProject(h.asVolumeOwner(h.deleteVolumeByVersion)))
 	router.Post(volumePath+"/action", h.withProject(h.volumeAction))
 	metadata := volumePath + "/metadata"
-	router.Get(metadata, h.withProject(h.showVolumeMetadata))
-	router.Put(metadata, h.withProject(h.changeVolumeMetadata(h.service.ReplaceVolumeMetadata, true)))
-	router.Post(metadata, h.withProject(h.changeVolumeMetadata(h.service.MergeVolumeMetadata, false)))
-	h.registerMetadataItems(router, metadata, volumeMetadataItems(h.service))
+	router.Get(metadata, h.withProject(h.asVolumeOwner(h.showVolumeMetadata)))
+	router.Put(metadata, h.withProject(h.asVolumeOwner(
+		h.changeVolumeMetadata(h.service.ReplaceVolumeMetadata, true, volumeMetadataUpdatePolicy))))
+	router.Post(metadata, h.withProject(h.asVolumeOwner(
+		h.changeVolumeMetadata(h.service.MergeVolumeMetadata, false, volumeMetadataCreatePolicy))))
+	h.registerMetadataItems(router, metadata, h.volumeMetadataItems(), h.asVolumeOwner)
 }
 
 func (h handler) registerSnapshotRoutes(router chi.Router) {
 	router.Get(snapshotsPath, h.withProject(h.listSnapshots(false)))
 	router.Get(snapshotsPath+"/detail", h.withProject(h.listSnapshots(true)))
 	router.Post(snapshotsPath, h.withProject(h.createSnapshot))
-	router.Get(snapshotPath, h.withProject(h.showSnapshot))
-	router.Put(snapshotPath, h.withProject(h.updateSnapshot))
-	router.Delete(snapshotPath, h.withProject(h.deleteSnapshot))
+	router.Get(snapshotPath, h.withProject(h.asSnapshotOwner(h.showSnapshot)))
+	router.Put(snapshotPath, h.withProject(h.asSnapshotOwner(h.updateSnapshot)))
+	router.Delete(snapshotPath, h.withProject(h.asSnapshotOwner(h.deleteSnapshot)))
 	metadata := snapshotPath + "/metadata"
-	router.Get(metadata, h.withProject(h.showSnapshotMetadata))
-	router.Put(metadata, h.withProject(changeSnapshotMetadata(h.service.ReplaceSnapshotMetadata)))
-	router.Post(metadata, h.withProject(changeSnapshotMetadata(h.service.MergeSnapshotMetadata)))
-	h.registerMetadataItems(router, metadata, snapshotMetadataItems(h.service))
+	router.Get(metadata, h.withProject(h.asSnapshotOwner(h.showSnapshotMetadata)))
+	router.Put(metadata, h.withProject(h.asSnapshotOwner(h.changeSnapshotMetadata(h.service.ReplaceSnapshotMetadata))))
+	router.Post(metadata, h.withProject(h.asSnapshotOwner(h.changeSnapshotMetadata(h.service.MergeSnapshotMetadata))))
+	h.registerMetadataItems(router, metadata, h.snapshotMetadataItems(), h.asSnapshotOwner)
 }
 
 func (h handler) registerBackupRoutes(router chi.Router) {
 	router.Get(backupsPath, h.withProject(h.listBackups(false)))
 	router.Get(backupsPath+"/detail", h.withProject(h.listBackups(true)))
 	router.Post(backupsPath, h.withProject(h.createBackup))
-	router.Get(backupPath, h.withProject(h.showBackup))
-	router.Put(backupPath, h.withProject(fromVersion(3, 9, h.updateBackup)))
-	router.Delete(backupPath, h.withProject(h.deleteBackup))
+	router.Get(backupPath, h.withProject(h.asBackupOwner(h.showBackup)))
+	router.Put(backupPath, h.withProject(fromVersion(3, 9, h.asBackupOwner(h.updateBackup))))
+	router.Delete(backupPath, h.withProject(h.asBackupOwner(h.deleteBackup)))
 	router.Post(backupPath+"/restore", h.withProject(h.restoreBackup))
 }
 
@@ -141,11 +149,13 @@ func (h handler) registerTransferRoutes(router chi.Router) {
 	router.Post(transferPath+"/accept", h.withProject(h.acceptTransfer))
 }
 
-func (h handler) registerMetadataItems(router chi.Router, collection string, items metadataItemTarget) {
+func (h handler) registerMetadataItems(
+	router chi.Router, collection string, items metadataItemTarget, owner func(projectHandler) projectHandler,
+) {
 	item := collection + "/{key}"
-	router.Get(item, withRoutableMetadataKey(h.withProject(items.show)))
-	router.Put(item, withRoutableMetadataKey(h.withProject(items.update)))
-	router.Delete(item, withRoutableMetadataKey(h.withProject(items.delete)))
+	router.Get(item, withRoutableMetadataKey(h.withProject(owner(items.show))))
+	router.Put(item, withRoutableMetadataKey(h.withProject(owner(items.update))))
+	router.Delete(item, withRoutableMetadataKey(h.withProject(owner(items.delete))))
 }
 
 func (h handler) withProject(next projectHandler) http.HandlerFunc {
@@ -164,6 +174,12 @@ func (h handler) withProject(next projectHandler) http.HandlerFunc {
 			writeUnauthorized(w)
 			return
 		}
+		token, err := h.tokenContext(tokens[0])
+		if err != nil {
+			writeUnauthorized(w)
+			return
+		}
+		r = withCredentials(r, requestCredentials(token))
 		r, ok := acceptVersion(w, r, h.maxVersion)
 		if !ok {
 			return

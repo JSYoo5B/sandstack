@@ -59,6 +59,11 @@ source. Lists and pagination markers only cover the token's project. See
 the [Cinder project filter], [Cinder volume lookup], [Cinder snapshot
 lookup], [Cinder backup lookup], and [Cinder volume list scope].
 
+Each route also checks Cinder's default policy rule against the token's
+roles. A reader can read but not change resources, and an admin token can
+reach another project's volume, snapshot, or backup by ID. See [Block
+Storage policy](volume-policy.md).
+
 A [transfer](volume-transfers.md) moves a volume and its snapshots to
 another project. Any project creates volumes from the Glance images it
 can see, including images other projects share with it, and uploads its

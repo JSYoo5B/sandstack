@@ -41,7 +41,8 @@ so the new image and the response carry them. `visibility: public` checks
 the volume lookup and before the volume state check. A project member
 receives `403` with `Policy doesn't allow
 volume_extension:volume_actions:upload_public to be performed.` and no
-image is created. An unknown volume still returns `404` first. See the
+image is created. An admin token passes the rule and uploads a public
+image. An unknown volume still returns `404` first. See the
 [Cinder 3.1 upload parameters], [Cinder 3.1 upload schema], [Cinder upload
 public policy], and [Cinder policy fault].
 

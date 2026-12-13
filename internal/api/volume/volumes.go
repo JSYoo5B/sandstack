@@ -139,6 +139,9 @@ func (h handler) listVolumes(detail bool) projectHandler {
 			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 			return
 		}
+		if !h.authorize(w, r, projectID, volumeGetAllPolicy) {
+			return
+		}
 		page, err := h.service.GetListPage(projectID, app.PageOptions{
 			Filter: options.filter, Marker: options.marker,
 			Limit: options.limit, Offset: options.offset, Sort: options.sort,
@@ -198,6 +201,9 @@ func (h handler) showVolume(w http.ResponseWriter, r *http.Request, projectID st
 	}
 	if err != nil {
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to read the volume.")
+		return
+	}
+	if !h.authorize(w, r, volume.ProjectID, volumeGetPolicy) {
 		return
 	}
 	writeJSON(w, http.StatusOK, volumeResponse{Volume: h.describeDetailedVolume(r, volume)})

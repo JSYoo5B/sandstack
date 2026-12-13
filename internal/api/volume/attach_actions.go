@@ -20,36 +20,54 @@ const (
 
 var attachModes = []string{app.AttachModeReadWrite, app.AttachModeReadOnly}
 
-func (h handler) reserveVolume(w http.ResponseWriter, projectID, volumeID string) {
-	h.writeAttachResult(w, volumeID, h.service.Reserve(projectID, volumeID))
+func (h handler) reserveVolume(w http.ResponseWriter, r *http.Request, projectID, volumeID string) {
+	if h.guardVolume(w, r, projectID, volumeID, volumeGetPolicy, volumeReservePolicy) {
+		h.writeAttachResult(w, volumeID, h.service.Reserve(projectID, volumeID))
+	}
 }
 
-func (h handler) unreserveVolume(w http.ResponseWriter, projectID, volumeID string) {
-	h.writeAttachResult(w, volumeID, h.service.Unreserve(projectID, volumeID))
+func (h handler) unreserveVolume(w http.ResponseWriter, r *http.Request, projectID, volumeID string) {
+	if h.guardVolume(w, r, projectID, volumeID, volumeGetPolicy, volumeUnreservePolicy) {
+		h.writeAttachResult(w, volumeID, h.service.Unreserve(projectID, volumeID))
+	}
 }
 
-func (h handler) beginVolumeDetaching(w http.ResponseWriter, projectID, volumeID string) {
-	h.writeAttachResult(w, volumeID, h.service.BeginDetaching(projectID, volumeID))
+func (h handler) beginVolumeDetaching(w http.ResponseWriter, r *http.Request, projectID, volumeID string) {
+	if h.guardVolume(w, r, projectID, volumeID, volumeGetPolicy, volumeBeginDetachingPolicy) {
+		h.writeAttachResult(w, volumeID, h.service.BeginDetaching(projectID, volumeID))
+	}
 }
 
-func (h handler) rollVolumeDetaching(w http.ResponseWriter, projectID, volumeID string) {
-	h.writeAttachResult(w, volumeID, h.service.RollDetaching(projectID, volumeID))
+func (h handler) rollVolumeDetaching(w http.ResponseWriter, r *http.Request, projectID, volumeID string) {
+	if h.guardVolume(w, r, projectID, volumeID, volumeGetPolicy, volumeRollDetachingPolicy) {
+		h.writeAttachResult(w, volumeID, h.service.RollDetaching(projectID, volumeID))
+	}
 }
 
-func (h handler) attachVolume(w http.ResponseWriter, projectID, volumeID string, data json.RawMessage) {
+func (h handler) attachVolume(
+	w http.ResponseWriter, r *http.Request, projectID, volumeID string, data json.RawMessage,
+) {
 	request, message := parseAttachRequest(data)
 	if message != "" {
 		writeFault(w, http.StatusBadRequest, "badRequest", message)
+		return
+	}
+	if !h.guardVolume(w, r, projectID, volumeID, volumeGetPolicy, volumeAttachPolicy) {
 		return
 	}
 	_, err := h.service.LegacyAttach(projectID, volumeID, request)
 	h.writeAttachResult(w, volumeID, err)
 }
 
-func (h handler) detachVolume(w http.ResponseWriter, projectID, volumeID string, data json.RawMessage) {
+func (h handler) detachVolume(
+	w http.ResponseWriter, r *http.Request, projectID, volumeID string, data json.RawMessage,
+) {
 	attachmentID, message := parseDetachRequest(data)
 	if message != "" {
 		writeFault(w, http.StatusBadRequest, "badRequest", message)
+		return
+	}
+	if !h.guardVolume(w, r, projectID, volumeID, volumeGetPolicy, volumeDetachPolicy) {
 		return
 	}
 	h.writeAttachResult(w, volumeID, h.service.LegacyDetach(projectID, volumeID, attachmentID))

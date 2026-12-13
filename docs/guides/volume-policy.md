@@ -1,0 +1,149 @@
+# Block Storage policy
+
+[Block Storage sandbox](volume.md)
+
+SandStack authorizes every implemented Block Storage route with Cinder's
+default policy rules. The roles come from the project-scoped Keystone token
+the request carries, so a user's [role assignments](identity-role-assignments.md)
+decide what it can do. The primary [Identity fixture](identity.md) user holds
+`member` and `reader` and passes every project rule below.
+
+## Rules
+
+Cinder's project rules check roles, and the admin role passes them for any
+project:
+
+| Rule | Check |
+| --- | --- |
+| `xena_system_admin_or_project_reader` | `(role:admin) or (role:reader and project_id:%(project_id)s)` |
+| `xena_system_admin_or_project_member` | `(role:admin) or (role:member and project_id:%(project_id)s)` |
+| `admin_api` | `is_admin:True or (role:admin and is_admin_project:True)` |
+| `context_is_admin` | `role:admin` |
+
+Read rules such as `volume:get`, `volume:get_all`, `volume:get_snapshot`,
+`backup:get`, and `volume:get_transfer` use the reader rule. Create,
+update, delete, and action rules use the member rule. Role names match
+case-insensitively. `is_admin` is the result of `context_is_admin`.
+SandStack tokens carry no `is_admin_project`, and Cinder then treats every
+project as the admin project. The rules declare no scope types, and Block
+Storage URLs need a project-scoped token. See the [Cinder base rules], the
+[Cinder admin context check], and the [Cinder policy files].
+
+The defaults are enforced as Cinder registers them with
+`enforce_new_defaults` on, the [oslo.policy default], so the deprecated
+`admin_or_owner` checks do not apply. A token with only `member` and no
+`reader` can write but not read, and a token with no default role is
+refused every rule.
+
+## Refusals
+
+A refused rule returns `403` with the rule name:
+
+```json
+{"forbidden": {"code": 403, "message": "Policy doesn't allow volume:create to be performed."}}
+```
+
+See [Cinder `PolicyNotAuthorized`].
+
+## Order of checks
+
+Request validation runs first. Authentication, version negotiation, the
+URL project check, and body or query validation keep their usual order
+and status codes.
+
+- Lists check their rule after query validation and before the marker
+  lookup. Message lists, volume type lists, and extra spec routes check
+  first, as Cinder does.
+- Routes for one volume, snapshot, or backup look the resource up first,
+  so a missing or foreign resource returns `404`. They then check the read
+  rule and then the action rule. A reader updating a volume receives the
+  `volume:update` refusal.
+- Volume create looks up the volume type, source snapshot, source volume,
+  group, and image before `volume:create`, or `volume:create_from_image`
+  when an image is named. Source state and size checks follow the rule.
+- Revert checks `volume:revert_to_snapshot` after the latest-snapshot and
+  size checks and before the state checks.
+- Metadata item deletion checks the read rules, returns `404` for an
+  unknown key, and then checks `volume:delete_volume_metadata` or
+  `volume:delete_snapshot_metadata`.
+- Transfer show and accept check their rule before the transfer lookup.
+  Transfer delete looks up the transfer first.
+
+See [Cinder request context authorization] and the controllers linked from
+each route guide.
+
+## Routes
+
+| Route | Rules |
+| --- | --- |
+| `GET /volumes`, `/volumes/detail`, `/volumes/summary` | `volume:get_all` |
+| `POST /volumes` | `volume:create` or `volume:create_from_image` |
+| `GET /volumes/{id}` | `volume:get` |
+| `PUT /volumes/{id}` | `volume:get`, `volume:update` |
+| `DELETE /volumes/{id}` | `volume:get`, `volume:delete`; with `force`, `volume:get`, `volume:force_delete` |
+| `os-extend` | `volume:get`, `volume:extend`; from 3.42 on an `in-use` volume, `volume:extend_attached_volume` |
+| `os-set_bootable` | `volume:get`, `volume:update` |
+| `os-update_readonly_flag` | `volume:get`, `volume:update_readonly_flag` |
+| `os-retype` | `volume:get`, `volume:retype` |
+| `revert` | `volume:get`, `volume:revert_to_snapshot` |
+| `os-volume_upload_image` | `volume:get`, `volume_extension:volume_actions:upload_image`; public images also `volume_extension:volume_actions:upload_public` |
+| `os-show_image_metadata` | `volume:get`, `volume:get_volume_metadata` |
+| `os-reserve`, `os-unreserve`, `os-begin_detaching`, `os-roll_detaching`, `os-attach`, `os-detach` | `volume:get`, `volume_extension:volume_actions:<action>` |
+| `GET` volume metadata and items | `volume:get`, `volume:get_volume_metadata` |
+| `POST /volumes/{id}/metadata` | `volume:get`, `volume:create_volume_metadata` |
+| `PUT` volume metadata and items | `volume:get`, `volume:update_volume_metadata` |
+| `GET /snapshots`, `/snapshots/detail` | `volume:get_all_snapshots` |
+| `POST /snapshots` | `volume:get`, `volume:create_snapshot` |
+| `GET`, `PUT`, `DELETE /snapshots/{id}` | `volume:get_snapshot`, then `volume:update_snapshot` or `volume:delete_snapshot` |
+| Snapshot metadata | `volume:get_snapshot`, then `volume:get_snapshot_metadata`, `volume:update_snapshot_metadata`, or `volume:delete_snapshot_metadata` |
+| `GET /backups`, `/backups/detail` | `backup:get_all` |
+| `POST /backups` | `volume:get`, `backup:create` |
+| `GET`, `PUT`, `DELETE /backups/{id}`, `POST /backups/{id}/restore` | `backup:get`, then `backup:update`, `backup:delete`, or `backup:restore` |
+| `GET /os-volume-transfer`, `/os-volume-transfer/detail` | `volume:get_all_transfers` |
+| `POST /os-volume-transfer` | `volume:create_transfer` |
+| `GET /os-volume-transfer/{id}` | `volume:get_transfer` |
+| `DELETE /os-volume-transfer/{id}` | `volume:delete_transfer` |
+| `POST /os-volume-transfer/{id}/accept` | `volume:accept_transfer` |
+| `POST /attachments` | `volume:attachment_create` |
+| `PUT`, `DELETE /attachments/{id}`, `os-complete` | `volume:attachment_update`, `volume:attachment_delete`, `volume:attachment_complete` |
+| `GET /messages` | `message:get_all` |
+| `GET /groups`, `/groups/detail`; `POST /groups` | `group:get_all`; `group:create` |
+| `GET /group_snapshots`, `/group_snapshots/detail` | `group:get_all_group_snapshots` |
+| `GET /types`; `GET /types/{id}` | `volume_extension:type_get_all`; `volume_extension:type_get` |
+| `GET /types/{id}/extra_specs`; `GET /types/{id}/extra_specs/{key}` | `volume_extension:types_extra_specs:index`; `volume_extension:types_extra_specs:show` |
+| `GET /os-quota-sets/{project_id}`, `/defaults` | `volume_extension:quotas:show` for the quota project |
+
+Availability zones, limits, resource filters, group types, version
+discovery, and attachment reads have no hard policy check in Cinder.
+Group, group snapshot, and message reads by ID return `404` before any rule
+because SandStack stores none of them.
+
+## Administrators
+
+A token with the `admin` role passes the project rules for any project. It
+uses its own project in the URL, as every Block Storage request does:
+
+- Show, update, delete, and metadata routes for a volume, snapshot, or
+  backup find the resource in any project. Updates keep the resource in
+  its project.
+- Quota set and default reads accept any project ID.
+- A public image upload passes `upload_public`.
+
+Lists, summaries, and pagination markers cover only the token's project,
+and `all_tenants` is not supported. Volume actions, backup restore,
+transfers, attachments, and creates that name a source look resources up in
+the token's project only, so another project's resource returns `404`.
+Forced volume deletion, volume type extra spec changes,
+[group type changes](volume-groups.md#group-types-311), [quota changes](volume-limits.md#quota-sets),
+and the [admin-only operator APIs](volume-admin-refusals.md) return their
+refusal for every token, because SandStack does not perform them. Responses omit the attributes
+that Cinder adds only for administrators, such as
+`os-vol-host-attr:host`. See the [Cinder admin project filter].
+
+[Cinder base rules]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/policies/base.py#L150-L174
+[Cinder admin context check]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/policy.py#L196-L204
+[Cinder policy files]: https://github.com/openstack/cinder/tree/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/policies
+[oslo.policy default]: https://github.com/openstack/oslo.policy/blob/1ba12b667f931073317b6cc5f1b62ef7e6c7af3e/oslo_policy/opts.py#L28-L43
+[Cinder `PolicyNotAuthorized`]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/exception.py#L164-L165
+[Cinder request context authorization]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/context.py#L208-L255
+[Cinder admin project filter]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L159-L167

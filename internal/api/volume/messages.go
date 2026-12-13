@@ -32,7 +32,10 @@ func (h handler) registerMessageRoutes(router chi.Router) {
 	router.Delete(messagePath, h.withProject(fromVersion(3, 3, h.findMessage)))
 }
 
-func (h handler) listMessages(w http.ResponseWriter, r *http.Request, _ string) {
+func (h handler) listMessages(w http.ResponseWriter, r *http.Request, projectID string) {
+	if !h.authorize(w, r, projectID, messageGetAllPolicy) {
+		return
+	}
 	if fault := checkMessageListQuery(orderedQuery(r.URL.RawQuery), volumeVersion(r)); fault != nil {
 		writeFault(w, fault.status, fault.kind, fault.message)
 		return

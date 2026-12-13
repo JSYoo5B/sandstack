@@ -86,6 +86,9 @@ func (h handler) createTransfer(w http.ResponseWriter, r *http.Request, projectI
 		return
 	}
 
+	if !h.guardVolume(w, r, projectID, volumeID, transferCreatePolicy) {
+		return
+	}
 	created, err := h.service.CreateTransfer(projectID, volumeID, name)
 	var snapshotErr app.TransferSnapshotStateError
 	switch {
@@ -119,6 +122,9 @@ func (h handler) listTransfers(detail bool) projectHandler {
 			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 			return
 		}
+		if !h.authorize(w, r, projectID, transferGetAllPolicy) {
+			return
+		}
 		transfers := query.apply(h.service.ListTransfers(projectID))
 		bodies := make([]any, len(transfers))
 		for i, transfer := range transfers {
@@ -136,6 +142,9 @@ func (h handler) listTransfers(detail bool) projectHandler {
 
 func (h handler) showTransfer(w http.ResponseWriter, r *http.Request, projectID string) {
 	transferID := pathParam(r, "transferID")
+	if !h.authorize(w, r, projectID, transferGetPolicy) {
+		return
+	}
 	transfer, err := h.service.GetTransfer(projectID, transferID)
 	switch {
 	case errors.Is(err, app.ErrTransferNotFound):
@@ -157,7 +166,13 @@ func (h handler) deleteTransfer(w http.ResponseWriter, r *http.Request, projectI
 	}
 
 	transferID := pathParam(r, "transferID")
-	err := h.service.DeleteTransfer(projectID, transferID)
+	transfer, err := h.service.GetTransfer(projectID, transferID)
+	if err == nil && !h.authorize(w, r, transfer.ProjectID, transferDeletePolicy) {
+		return
+	}
+	if err == nil {
+		err = h.service.DeleteTransfer(projectID, transferID)
+	}
 	switch {
 	case errors.Is(err, app.ErrTransferNotFound):
 		writeTransferNotFound(w, transferID)
@@ -184,7 +199,7 @@ func (h handler) acceptTransfer(w http.ResponseWriter, r *http.Request, projectI
 
 	transferID := pathParam(r, "transferID")
 	userID, ok := h.requestUser(w, r)
-	if !ok {
+	if !ok || !h.authorize(w, r, projectID, transferAcceptPolicy) {
 		return
 	}
 	transfer, err := h.service.AcceptTransfer(projectID, userID, transferID, authKey)

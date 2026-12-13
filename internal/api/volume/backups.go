@@ -86,6 +86,9 @@ func (h handler) createBackup(w http.ResponseWriter, r *http.Request, projectID 
 		return
 	}
 
+	if !h.guardVolume(w, r, projectID, params.volumeID, volumeGetPolicy, backupCreatePolicy) {
+		return
+	}
 	backup, err := h.service.CreateBackup(projectID, params.volumeID, params.options)
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):
@@ -116,6 +119,9 @@ func (h handler) listBackups(detail bool) projectHandler {
 		options, err := parseDetailListQuery(r.URL.RawQuery, "backup", volumeVersion(r))
 		if err != nil {
 			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+			return
+		}
+		if !h.authorize(w, r, projectID, backupGetAllPolicy) {
 			return
 		}
 		page, err := h.service.ListBackupsPage(projectID, app.BackupPageOptions{
@@ -156,7 +162,7 @@ func (h handler) showBackup(w http.ResponseWriter, r *http.Request, projectID st
 		writeBackupNotFound(w, pathParam(r, "backupID"))
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to read the backup.")
-	default:
+	case h.authorize(w, r, backup.ProjectID, backupGetPolicy):
 		writeJSON(w, http.StatusOK, struct {
 			Backup backupDetailBody `json:"backup"`
 		}{Backup: h.describeBackupDetail(r, backup)})
@@ -167,6 +173,9 @@ func (h handler) deleteBackup(w http.ResponseWriter, r *http.Request, projectID 
 	var firstByte [1]byte
 	if _, err := io.ReadFull(r.Body, firstByte[:]); err != io.EOF {
 		writeFault(w, http.StatusBadRequest, "badRequest", "Backup deletion requires an empty request body.")
+		return
+	}
+	if !h.guardBackup(w, r, projectID, pathParam(r, "backupID"), backupGetPolicy, backupDeletePolicy) {
 		return
 	}
 
@@ -198,6 +207,9 @@ func (h handler) restoreBackup(w http.ResponseWriter, r *http.Request, projectID
 
 	userID, ok := h.requestUser(w, r)
 	if !ok {
+		return
+	}
+	if !h.guardBackup(w, r, projectID, pathParam(r, "backupID"), backupGetPolicy, backupRestorePolicy) {
 		return
 	}
 	restore, err := h.service.RestoreBackup(

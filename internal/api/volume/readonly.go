@@ -20,10 +20,15 @@ var (
 		"False, 'False', 'FALSE', 'false', '0', 'OFF', 'Off', 'off', 'NO', 'No', 'no', 'n', 'f']"
 )
 
-func (h handler) updateVolumeReadOnly(w http.ResponseWriter, projectID, volumeID string, data json.RawMessage) {
+func (h handler) updateVolumeReadOnly(
+	w http.ResponseWriter, r *http.Request, projectID, volumeID string, data json.RawMessage,
+) {
 	readOnly, message := parseReadOnly(data)
 	if message != "" {
 		writeFault(w, http.StatusBadRequest, "badRequest", message)
+		return
+	}
+	if !h.guardVolume(w, r, projectID, volumeID, volumeGetPolicy, volumeReadOnlyPolicy) {
 		return
 	}
 	err := h.service.SetReadOnly(projectID, volumeID, readOnly)

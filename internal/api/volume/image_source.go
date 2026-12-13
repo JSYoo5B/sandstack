@@ -18,7 +18,10 @@ func (h handler) describeDetailedVolume(r *http.Request, volume domain.Volume) v
 	return body
 }
 
-func (h handler) showVolumeImageMetadata(w http.ResponseWriter, projectID, volumeID string) {
+func (h handler) showVolumeImageMetadata(w http.ResponseWriter, r *http.Request, projectID, volumeID string) {
+	if !h.guardVolume(w, r, projectID, volumeID, volumeGetPolicy, volumeMetadataGetPolicy) {
+		return
+	}
 	source, err := h.service.GetPublishedImageSource(projectID, volumeID)
 	if errors.Is(err, app.ErrVolumeImageMetadataNotFound) {
 		writeFault(w, http.StatusNotFound, "itemNotFound", err.Error())

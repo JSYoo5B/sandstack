@@ -9,6 +9,9 @@ import (
 
 func (h handler) showVolumeMetadata(w http.ResponseWriter, r *http.Request, projectID string) {
 	volumeID := pathParam(r, "volumeID")
+	if !h.guardVolume(w, r, projectID, volumeID, volumeGetPolicy, volumeMetadataGetPolicy) {
+		return
+	}
 	metadata, err := h.service.GetVolumeMetadata(projectID, volumeID)
 	if err == nil && volumeVersion(r).AtLeast(3, 15) {
 		writeMetadataDocument(w, metadata)
@@ -20,6 +23,7 @@ func (h handler) showVolumeMetadata(w http.ResponseWriter, r *http.Request, proj
 func (h handler) changeVolumeMetadata(
 	change func(string, string, map[string]string) (map[string]string, error),
 	conditional bool,
+	action string,
 ) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
 		data, ok := readJSONBody(w, r, "volume metadata")
@@ -47,6 +51,9 @@ func (h handler) changeVolumeMetadata(
 				writePreconditionFailed(w)
 				return
 			}
+		}
+		if !h.guardVolume(w, r, projectID, volumeID, volumeGetPolicy, action) {
+			return
 		}
 		metadata, err := change(projectID, volumeID, values)
 		writeVolumeMetadata(w, volumeID, metadata, err)

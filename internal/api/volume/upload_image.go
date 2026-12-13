@@ -23,8 +23,6 @@ var (
 	uploadVisibilities = []string{"community", "public", "private", "shared"}
 )
 
-const uploadPublicPolicyMessage = "Policy doesn't allow volume_extension:volume_actions:upload_public to be performed."
-
 type uploadImageResponse struct {
 	UploadImage uploadImageBody `json:"os-volume_upload_image"`
 }
@@ -130,26 +128,20 @@ func parseUploadImage(version Version, data json.RawMessage) (uploadImageParams,
 }
 
 func (h handler) uploadVolumeImage(
-	w http.ResponseWriter, version Version, projectID, volumeID string, data json.RawMessage,
+	w http.ResponseWriter, r *http.Request, version Version, projectID, volumeID string, data json.RawMessage,
 ) {
 	params, err := parseUploadImage(version, data)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
 	}
-	if params.request.Visibility == "public" {
-		if _, err := h.service.Lookup(projectID, volumeID); err != nil {
-			writeVolumeNotFound(w, volumeID)
-			return
-		}
-		writeFault(w, http.StatusForbidden, "forbidden", uploadPublicPolicyMessage)
+	if !h.guardVolume(w, r, projectID, volumeID, volumeGetPolicy, volumeUploadImagePolicy) {
+		return
+	}
+	if params.request.Visibility == "public" && !h.authorize(w, r, projectID, volumeUploadPublicPolicy) {
 		return
 	}
 	if params.invalidFormats {
-		if _, err := h.service.Lookup(projectID, volumeID); err != nil {
-			writeVolumeNotFound(w, volumeID)
-			return
-		}
 		writeFault(w, http.StatusBadRequest, "badRequest", "The image service rejected the container_format.")
 		return
 	}

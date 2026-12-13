@@ -37,10 +37,15 @@ func parseRetype(data json.RawMessage) (string, error) {
 	return *newType, nil
 }
 
-func (h handler) retypeVolume(w http.ResponseWriter, projectID, volumeID string, data json.RawMessage) {
+func (h handler) retypeVolume(
+	w http.ResponseWriter, r *http.Request, projectID, volumeID string, data json.RawMessage,
+) {
 	newType, err := parseRetype(data)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+		return
+	}
+	if !h.guardVolume(w, r, projectID, volumeID, volumeGetPolicy, volumeRetypePolicy) {
 		return
 	}
 	err = h.service.Retype(projectID, volumeID, newType)

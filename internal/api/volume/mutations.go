@@ -68,8 +68,12 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 		Size:           params.size,
 		Metadata:       params.metadata,
 		GroupID:        params.groupID,
+		Authorize:      h.volumeCreateAuthorizer(r, projectID, params),
 	})
+	var refusal app.PolicyError
 	switch {
+	case errors.As(err, &refusal):
+		writePolicyRefusal(w, refusal.Action)
 	case errors.Is(err, app.ErrGroupNotFound):
 		writeGroupNotFound(w, *params.groupID)
 	case errors.Is(err, app.ErrVolumeTypeNotFound):
@@ -105,6 +109,9 @@ func (h handler) deleteVolume(w http.ResponseWriter, r *http.Request, projectID 
 		return
 	}
 
+	if !h.guardVolume(w, r, projectID, pathParam(r, "volumeID"), volumeGetPolicy, volumeDeletePolicy) {
+		return
+	}
 	deleteVolume := h.service.Delete
 	if cascade {
 		deleteVolume = h.service.DeleteCascade

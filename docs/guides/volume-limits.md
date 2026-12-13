@@ -73,14 +73,16 @@ default values.
 
 Cinder's default policy lets a project reader show only its own project.
 Any other project ID returns `403` `Policy doesn't allow
-volume_extension:quotas:show to be performed.` `PUT` is limited to
+volume_extension:quotas:show to be performed.` An admin token can show
+the quota set and defaults of any project. `PUT` is limited to
 administrators: Cinder validates the body first, so a missing or empty
 `quota_set` returns the schema `400`, an unknown key returns `Invalid
 input received: Bad key(s) in quota set: <keys>`, and a value that is not
 an integer from -1 to 2147483647 returns `<key> must be an integer`,
 `<key> must be >= -1`, or `<key> must be <= 2147483647`. A valid body
 returns `403` for `volume_extension:quotas:update`. `DELETE` returns `403`
-for `volume_extension:quotas:delete`. See the [Cinder quota sets
+for `volume_extension:quotas:delete`. SandStack stores no quota changes, so
+an admin token receives the same refusals. See the [Cinder quota sets
 controller], [Cinder quota resources], [Cinder quota set validator], and
 [Cinder quota policies].
 

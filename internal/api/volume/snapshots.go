@@ -103,6 +103,9 @@ func (h handler) createSnapshot(w http.ResponseWriter, r *http.Request, projectI
 	if !ok {
 		return
 	}
+	if !h.guardVolume(w, r, projectID, params.volumeID, volumeGetPolicy, snapshotCreatePolicy) {
+		return
+	}
 
 	snapshot, err := h.service.CreateSnapshot(projectID, params.volumeID, app.SnapshotCreateOptions{
 		UserID:      userID,
@@ -133,6 +136,9 @@ func (h handler) listSnapshots(detailed bool) projectHandler {
 		options, err := parseDetailListQuery(r.URL.RawQuery, "snapshot", volumeVersion(r))
 		if err != nil {
 			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+			return
+		}
+		if !h.authorize(w, r, projectID, snapshotGetAllPolicy) {
 			return
 		}
 		page, err := h.service.ListSnapshotsPage(projectID, app.SnapshotPageOptions{
@@ -185,7 +191,7 @@ func (h handler) showSnapshot(w http.ResponseWriter, r *http.Request, projectID 
 		writeSnapshotNotFound(w, pathParam(r, "snapshotID"))
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to read the snapshot.")
-	default:
+	case h.authorize(w, r, snapshot.ProjectID, snapshotGetPolicy):
 		writeJSON(w, http.StatusOK, struct {
 			Snapshot snapshotDetailBody `json:"snapshot"`
 		}{Snapshot: describeSnapshotDetail(snapshot, volumeVersion(r))})
@@ -196,6 +202,9 @@ func (h handler) deleteSnapshot(w http.ResponseWriter, r *http.Request, projectI
 	var firstByte [1]byte
 	if _, err := io.ReadFull(r.Body, firstByte[:]); err != io.EOF {
 		writeFault(w, http.StatusBadRequest, "badRequest", "Snapshot deletion requires an empty request body.")
+		return
+	}
+	if !h.guardSnapshot(w, r, projectID, pathParam(r, "snapshotID"), snapshotGetPolicy, snapshotDeletePolicy) {
 		return
 	}
 

@@ -190,9 +190,13 @@ func New(config Config) (http.Handler, error) {
 		identityService.ProjectForToken, identityService.TokenContext,
 		endpointURL, openstackRequestID)
 	apiimage.Register(services, imageService, identityService.TokenContext, endpointURL, openstackRequestID)
+	volumePolicy, err := appvolume.NewPolicy()
+	if err != nil {
+		return nil, err
+	}
 	apivolume.Register(
 		services, volumeService, identityService.ProjectForToken, identityService.UserForToken,
-		endpointURL, openstackRequestID, apivolume.MaxVersion,
+		identityService.TokenContext, volumePolicy, endpointURL, openstackRequestID, apivolume.MaxVersion,
 	)
 	registerControlRoutes(router, state, config.AdminToken,
 		func(r chi.Router) { registerIdentityControls(r, identityService) },

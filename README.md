@@ -71,8 +71,9 @@ covers provisioning, metadata, and errors, with separate
 [list filter](docs/guides/volume-list-filters.md),
 [generic group](docs/guides/volume-groups.md),
 [attach action](docs/guides/volume-attach-actions.md),
-[attachments](docs/guides/volume-attachments.md), and
-[image upload](docs/guides/volume-upload-image.md) guides.
+[attachments](docs/guides/volume-attachments.md),
+[image upload](docs/guides/volume-upload-image.md), and
+[policy](docs/guides/volume-policy.md) guides.
 The [resource control guide](docs/guides/resource-controls.md) describes shared
 admin-token and resource-ID behavior for fault controls.
 [Inspect recent requests](docs/guides/requests.md) to verify what a client

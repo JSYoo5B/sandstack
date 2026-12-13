@@ -23,6 +23,9 @@ func (h handler) updateSnapshot(w http.ResponseWriter, r *http.Request, projectI
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
 	}
+	if !h.guardSnapshot(w, r, projectID, pathParam(r, "snapshotID"), snapshotGetPolicy, snapshotUpdatePolicy) {
+		return
+	}
 	snapshot, previousUpdatedAt, err := h.service.UpdateSnapshot(projectID, pathParam(r, "snapshotID"), changes)
 	switch {
 	case errors.Is(err, app.ErrSnapshotNotFound):

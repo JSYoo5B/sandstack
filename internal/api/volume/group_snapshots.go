@@ -30,15 +30,15 @@ var groupSnapshotList = groupListSpec{
 }
 
 func (h handler) registerGroupSnapshotRoutes(router chi.Router) {
-	router.Get(groupSnapshotsPath, h.withProject(fromVersion(3, 14, listGroupSnapshots)))
-	router.Get(groupSnapshotsPath+"/detail", h.withProject(fromVersion(3, 14, listGroupSnapshots)))
+	router.Get(groupSnapshotsPath, h.withProject(fromVersion(3, 14, h.listGroupSnapshots)))
+	router.Get(groupSnapshotsPath+"/detail", h.withProject(fromVersion(3, 14, h.listGroupSnapshots)))
 	router.Post(groupSnapshotsPath, h.withProject(createGroupSnapshot))
 	router.Get(groupSnapshotPath, h.withProject(fromVersion(3, 14, findGroupSnapshot)))
 	router.Delete(groupSnapshotPath, h.withProject(fromVersion(3, 14, findGroupSnapshot)))
 	router.Post(groupSnapshotPath+"/action", h.withProject(groupSnapshotAction))
 }
 
-func listGroupSnapshots(w http.ResponseWriter, r *http.Request, _ string) {
+func (h handler) listGroupSnapshots(w http.ResponseWriter, r *http.Request, projectID string) {
 	version := volumeVersion(r)
 	if version.AtLeast(3, 29) {
 		fault := checkGroupListQuery(orderedQuery(r.URL.RawQuery), version, groupSnapshotList)
@@ -46,6 +46,9 @@ func listGroupSnapshots(w http.ResponseWriter, r *http.Request, _ string) {
 			writeFault(w, fault.status, fault.kind, fault.message)
 			return
 		}
+	}
+	if !h.authorize(w, r, projectID, groupSnapshotGetAllPolicy) {
+		return
 	}
 	writeJSON(w, http.StatusOK, map[string][]struct{}{"group_snapshots": {}})
 }

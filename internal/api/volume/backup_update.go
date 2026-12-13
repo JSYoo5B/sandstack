@@ -44,6 +44,9 @@ func (h handler) updateBackup(w http.ResponseWriter, r *http.Request, projectID 
 	}
 
 	backupID := pathParam(r, "backupID")
+	if !h.guardBackup(w, r, projectID, backupID, backupGetPolicy, backupUpdatePolicy) {
+		return
+	}
 	backup, err := h.service.UpdateBackup(projectID, backupID, changes)
 	switch {
 	case errors.Is(err, app.ErrBackupNotFound):

@@ -47,8 +47,8 @@ var groupList = groupListSpec{
 
 func (h handler) registerGroupRoutes(router chi.Router) {
 	h.registerGroupTypeRoutes(router)
-	router.Get(groupsPath, h.withProject(fromVersion(3, 13, listGroups)))
-	router.Get(groupsPath+"/detail", h.withProject(fromVersion(3, 13, listGroups)))
+	router.Get(groupsPath, h.withProject(fromVersion(3, 13, h.listGroups)))
+	router.Get(groupsPath+"/detail", h.withProject(fromVersion(3, 13, h.listGroups)))
 	router.Post(groupsPath, h.withProject(h.createGroup))
 	router.Post(groupsPath+"/action", h.withProject(groupCollectionAction))
 	router.Get(groupPath, h.withProject(fromVersion(3, 13, findGroup)))
@@ -57,9 +57,12 @@ func (h handler) registerGroupRoutes(router chi.Router) {
 	h.registerGroupSnapshotRoutes(router)
 }
 
-func listGroups(w http.ResponseWriter, r *http.Request, _ string) {
+func (h handler) listGroups(w http.ResponseWriter, r *http.Request, projectID string) {
 	if fault := checkGroupListQuery(orderedQuery(r.URL.RawQuery), volumeVersion(r), groupList); fault != nil {
 		writeFault(w, fault.status, fault.kind, fault.message)
+		return
+	}
+	if !h.authorize(w, r, projectID, groupGetAllPolicy) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string][]struct{}{"groups": {}})
@@ -69,7 +72,7 @@ func findGroup(w http.ResponseWriter, r *http.Request, _ string) {
 	writeGroupNotFound(w, pathParam(r, "groupID"))
 }
 
-func (h handler) createGroup(w http.ResponseWriter, r *http.Request, _ string) {
+func (h handler) createGroup(w http.ResponseWriter, r *http.Request, projectID string) {
 	body, ok := checkGroupBody(w, r, 3, 13, groupCreateSchema)
 	if !ok {
 		return
@@ -84,6 +87,7 @@ func (h handler) createGroup(w http.ResponseWriter, r *http.Request, _ string) {
 	var missingVolumeType app.VolumeTypeNotFoundError
 	var reserved app.ReservedGroupTypeError
 	switch {
+	case err == nil && !h.authorize(w, r, projectID, groupCreatePolicy):
 	case errors.As(err, &reserved):
 		writeFault(w, http.StatusBadRequest, "badRequest", "Group_type "+reserved.ID+
 			" is reserved for migrating CGs to groups. Migrated group can only be operated by CG APIs.")

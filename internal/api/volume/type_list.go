@@ -12,6 +12,9 @@ type volumeTypesResponse struct {
 }
 
 func (h handler) listVolumeTypes(w http.ResponseWriter, r *http.Request, projectID string) {
+	if !h.authorize(w, r, projectID, volumeTypeGetAllPolicy) {
+		return
+	}
 	query, err := url.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", "The volume type list query is malformed.")

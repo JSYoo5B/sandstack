@@ -91,6 +91,9 @@ func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, projec
 		writeFault(w, http.StatusBadRequest, "badRequest", message)
 		return
 	}
+	if !h.guardVolume(w, r, projectID, request.VolumeID, attachmentCreatePolicy) {
+		return
+	}
 	attachment, err := h.service.CreateAttachment(projectID, request)
 	if errors.Is(err, app.ErrVolumeNotFound) {
 		writeFault(w, http.StatusNotFound, "itemNotFound", "Volume "+request.VolumeID+" could not be found.")
@@ -127,6 +130,9 @@ func (h handler) updateAttachment(w http.ResponseWriter, r *http.Request, projec
 		writeFault(w, http.StatusBadRequest, "badRequest", message)
 		return
 	}
+	if !h.guardAttachment(w, r, projectID, attachmentUpdatePolicy) {
+		return
+	}
 	attachment, err := h.service.UpdateAttachment(projectID, pathParam(r, "attachmentID"), connector)
 	var stateErr app.AttachmentErrorStateError
 	switch {
@@ -140,6 +146,9 @@ func (h handler) updateAttachment(w http.ResponseWriter, r *http.Request, projec
 }
 
 func (h handler) deleteAttachment(w http.ResponseWriter, r *http.Request, projectID string) {
+	if !h.guardAttachment(w, r, projectID, attachmentDeletePolicy) {
+		return
+	}
 	remaining, err := h.service.DeleteAttachment(projectID, pathParam(r, "attachmentID"))
 	if err != nil {
 		writeAttachmentError(w, err)
@@ -170,12 +179,22 @@ func (h handler) attachmentAction(w http.ResponseWriter, r *http.Request, projec
 		return
 	case !versionAllows(w, r, 3, 44):
 		return
+	case !h.guardAttachment(w, r, projectID, attachmentCompletePolicy):
+		return
 	}
 	if err := h.service.CompleteAttachment(projectID, pathParam(r, "attachmentID")); err != nil {
 		writeAttachmentError(w, err)
 		return
 	}
 	writeEmptyJSON(w, http.StatusNoContent)
+}
+
+func (h handler) guardAttachment(w http.ResponseWriter, r *http.Request, projectID, action string) bool {
+	if _, err := h.service.ShowAttachment(projectID, pathParam(r, "attachmentID")); err != nil {
+		writeAttachmentError(w, err)
+		return false
+	}
+	return h.authorize(w, r, projectID, action)
 }
 
 func writeNoSuchAction(w http.ResponseWriter, action string) {

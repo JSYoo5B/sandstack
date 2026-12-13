@@ -91,8 +91,9 @@ A false `force` deletes the volume as a request without the parameter
 does. A true `force` looks up the volume, returns `404` if it is missing,
 and otherwise returns `403` with `Policy doesn't allow
 volume:force_delete to be performed.` Cinder's default policy limits
-`volume:force_delete` to administrators, and SandStack tokens are not
-administrators, so the volume stays unchanged. See the [Cinder force
+`volume:force_delete` to administrators. SandStack does not force a
+deletion, so every token receives this refusal and the volume stays
+unchanged. See the [Cinder force
 delete policy].
 
 Below 3.23, `force` is ignored, as are query parameters other than

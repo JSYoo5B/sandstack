@@ -25,6 +25,9 @@ func (h handler) updateVolume(w http.ResponseWriter, r *http.Request, projectID 
 		return
 	}
 
+	if !h.guardVolume(w, r, projectID, pathParam(r, "volumeID"), volumeGetPolicy, volumeUpdatePolicy) {
+		return
+	}
 	volume, err := h.service.Update(projectID, pathParam(r, "volumeID"), changes)
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):

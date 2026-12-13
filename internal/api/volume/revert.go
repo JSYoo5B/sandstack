@@ -27,20 +27,29 @@ func parseRevertRequest(data json.RawMessage) (*string, string) {
 	return &value, ""
 }
 
-func (h handler) revertVolume(w http.ResponseWriter, projectID, volumeID string, data json.RawMessage) {
+func (h handler) revertVolume(
+	w http.ResponseWriter, r *http.Request, projectID, volumeID string, data json.RawMessage,
+) {
 	snapshotID, message := parseRevertRequest(data)
 	if message != "" {
 		writeFault(w, http.StatusBadRequest, "badRequest", message)
 		return
 	}
+	if !h.guardVolume(w, r, projectID, volumeID, volumeGetPolicy) {
+		return
+	}
+	authorize := func() error { return h.authorizeAll(r, projectID, volumeRevertPolicy) }
+	var refusal app.PolicyError
 	requested := "None"
 	if snapshotID != nil {
 		requested = *snapshotID
 	}
 	revertPrefix := "Can't revert volume " + volumeID + " to its latest snapshot " + requested + ". "
-	switch err := h.service.RevertToSnapshot(projectID, volumeID, snapshotID); {
+	switch err := h.service.RevertToSnapshotAuthorized(projectID, volumeID, snapshotID, authorize); {
 	case err == nil:
 		writeEmptyJSON(w, http.StatusAccepted)
+	case errors.As(err, &refusal):
+		writePolicyRefusal(w, refusal.Action)
 	case errors.Is(err, app.ErrVolumeNotFound):
 		writeFault(w, http.StatusNotFound, "itemNotFound", "Volume "+volumeID+" could not be found.")
 	case errors.Is(err, app.ErrVolumeHasNoSnapshots):

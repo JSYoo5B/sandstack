@@ -17,7 +17,7 @@ type volumeTypeBody struct {
 	ExtraSpecs   map[string]string `json:"extra_specs"`
 }
 
-func (h handler) showVolumeType(w http.ResponseWriter, r *http.Request, _ string) {
+func (h handler) showVolumeType(w http.ResponseWriter, r *http.Request, projectID string) {
 	typeID := pathParam(r, "typeID")
 	volumeType, err := h.service.GetVolumeType(typeID)
 	switch {
@@ -25,7 +25,7 @@ func (h handler) showVolumeType(w http.ResponseWriter, r *http.Request, _ string
 		writeFault(w, http.StatusNotFound, "itemNotFound", "Volume type "+typeID+" could not be found.")
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to read the volume type.")
-	default:
+	case h.authorize(w, r, projectID, volumeTypeGetPolicy):
 		writeJSON(w, http.StatusOK, struct {
 			VolumeType volumeTypeBody `json:"volume_type"`
 		}{VolumeType: describeVolumeType(volumeType, typeID == volumeType.ID)})
@@ -46,8 +46,9 @@ func describeVolumeType(volumeType domain.VolumeType, legacyPublic bool) volumeT
 	return body
 }
 
-func (h handler) listVolumeTypeExtraSpecs(w http.ResponseWriter, r *http.Request, _ string) {
-	if !h.requireConcreteVolumeType(w, pathParam(r, "typeID")) {
+func (h handler) listVolumeTypeExtraSpecs(w http.ResponseWriter, r *http.Request, projectID string) {
+	if !h.authorize(w, r, projectID, volumeTypeExtraSpecsListPolicy) ||
+		!h.requireConcreteVolumeType(w, pathParam(r, "typeID")) {
 		return
 	}
 	writeJSON(w, http.StatusOK, struct {
@@ -55,9 +56,9 @@ func (h handler) listVolumeTypeExtraSpecs(w http.ResponseWriter, r *http.Request
 	}{ExtraSpecs: map[string]string{}})
 }
 
-func (h handler) showVolumeTypeExtraSpec(w http.ResponseWriter, r *http.Request, _ string) {
+func (h handler) showVolumeTypeExtraSpec(w http.ResponseWriter, r *http.Request, projectID string) {
 	typeID := pathParam(r, "typeID")
-	if !h.requireConcreteVolumeType(w, typeID) {
+	if !h.authorize(w, r, projectID, volumeTypeExtraSpecShowPolicy) || !h.requireConcreteVolumeType(w, typeID) {
 		return
 	}
 	writeFault(w, http.StatusNotFound, "itemNotFound",

@@ -31,7 +31,8 @@ func TestVolumeRequestIDFactoryRunsAfterAuthenticationVersionAndProjectGuards(t 
 			generated++
 			return fmt.Sprintf("injected-request-%d", generated)
 		},
-		maxVersion: MaxVersion,
+		tokenContext: projectTokenContext,
+		maxVersion:   MaxVersion,
 	}
 	router := chi.NewRouter()
 	router.Get(Path+"/{projectID}/volumes/detail", h.withProject(
@@ -90,4 +91,8 @@ func TestVolumeRequestIDFactoryRunsAfterAuthenticationVersionAndProjectGuards(t 
 		assert.Equal(t, i+1, generated)
 		assert.Equal(t, i+1, handled)
 	}
+}
+
+func projectTokenContext(string) (appidentity.TokenContext, error) {
+	return appidentity.TokenContext{ProjectID: "project"}, nil
 }
