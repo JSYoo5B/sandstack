@@ -22,6 +22,9 @@ var errImagePatch = errors.New(
 var errImageName = errors.New("the image name must be a string of up to 255 characters")
 var errImageTags = errors.New("image tags must be an array of strings of up to 255 characters each")
 var errImageTagLimit = errors.New("the image tag count exceeds the limit of 128")
+var errImageOwner = errors.New("the image owner must be null or a string of up to 255 characters")
+
+const accessDenied = "Access was denied to this resource."
 
 func (h handler) updateImage(w http.ResponseWriter, r *http.Request, caller app.Caller) {
 	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
@@ -60,12 +63,14 @@ func (h handler) updateImage(w http.ResponseWriter, r *http.Request, caller app.
 	var propertyQuota *app.PropertyQuotaError
 	switch {
 	case writePolicyError(w, r, err):
+	case errors.Is(err, app.ErrOwnerUpdateForbidden):
+		writeErrorDetail(w, r, accessDenied, err.Error(), http.StatusForbidden)
 	case errors.As(err, &propertyMissing):
 		writeError(w, r, err.Error(), http.StatusConflict)
 	case errors.As(err, &propertyQuota):
 		writeError(w, r, err.Error(), http.StatusRequestEntityTooLarge)
 	case errors.Is(err, app.ErrImageNotFound):
-		writeError(w, r, "Image not found.", http.StatusNotFound)
+		writeError(w, r, "No image found with ID "+pathParam(r, "imageID"), http.StatusNotFound)
 	case errors.Is(err, app.ErrContainerFormatImmutable):
 		writeError(w, r, "Attribute container_format can be only replaced for a queued image.", http.StatusForbidden)
 	case errors.Is(err, app.ErrDiskFormatImmutable):
@@ -125,6 +130,9 @@ func parseImagePatch(data []byte) (app.ImageUpdate, error) {
 			return app.ImageUpdate{}, errImageName
 		}
 		return app.ImageUpdate{Name: name}, nil
+	case "/owner":
+		owner, err := parseImageOwner(fields["value"])
+		return app.ImageUpdate{Owner: owner}, err
 	case "/tags":
 		tags, err := parseImageTags(fields["value"])
 		return app.ImageUpdate{Tags: tags}, err
@@ -143,6 +151,20 @@ func parseImagePatch(data []byte) (app.ImageUpdate, error) {
 	default:
 		return parseImagePropertyPatch(op, path, fields["value"])
 	}
+}
+
+func parseImageOwner(raw json.RawMessage) (*app.Owner, error) {
+	var value *string
+	if json.Unmarshal(raw, &value) != nil {
+		return nil, errImageOwner
+	}
+	if value == nil {
+		return &app.Owner{Null: true}, nil
+	}
+	if utf8.RuneCountInString(*value) > maxImageTextLength {
+		return nil, errImageOwner
+	}
+	return &app.Owner{ProjectID: *value}, nil
 }
 
 func parseImageBoolean(raw json.RawMessage, field string) (*bool, error) {

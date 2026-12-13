@@ -96,12 +96,84 @@ images of every project, with `shared` images regardless of
 with a `visibility` filter. It lists, reads, updates, and removes the
 members of any `shared` image. See the [Glance admin image list].
 
+An `admin` token also reads the tasks of every project through
+`GET /v2/images/{image_id}/tasks`; other tokens see only the tasks their
+project recorded. The public Tasks API returns `410` to every token, as
+described in [Glance tasks](image-tasks.md), and this Glance revision
+defines no `tasks_api_access`, `get_tasks`, or `get_task` rule. See the
+[Glance image task controller] and the [Glance task visibility check].
+
+### Change the owner
+
+Only an `admin` token replaces `owner`. Send one JSON Patch `replace` for
+`/owner` with a project ID or `null`:
+
+```json
+[{"op": "replace", "path": "/owner", "value": "<project_id>"}]
+```
+
+Gophercloud v2.15.0 has no owner patch type; any `images.Patch` whose
+`ToImagePatchMap` returns this operation works with `images.Update`. The
+response is `200` with the updated image. An empty string or `null`
+leaves the image without an owner, shown as `"owner": null`. The value
+must be a string of at most 255 characters or `null`; other values
+return `400`. Glance does not check that the project exists. See the
+[Glance owner replacement], the [Glance owner schema], and the [Glance
+owner canonicalization].
+
+The check uses `context_is_admin` and runs after the image lookup, before
+any rule, so a token without `admin` that can see the image receives `403`
+even without `member` or `reader`. The body carries the WebOb default
+explanation followed by the detail:
+
+```text
+403 Forbidden
+
+Access was denied to this resource.
+
+ Owner can't be updated by non admin.
+```
+
+The plain text body ends with two spaces after the detail. With
+`Accept: application/json`, the message is
+`Access was denied to this resource.<br /><br />\nOwner can't be updated by non admin.\n\n`.
+An image the token cannot see returns `404` with
+`No image found with ID <image_id>`.
+
+After the change, the new owner project owns the image under every rule
+above, and the previous owner sees it only through its visibility or a
+membership. Members and their statuses are kept, so a `shared` image
+stays visible to its members, and the new owner lists, adds, and removes
+them.
+Import tasks keep the project that recorded them. An image without an
+owner is visible to every project at the lookup, but `get_image` still
+hides a `private` one with `404`, and only an `admin` token changes it.
+See the [Glance image visibility check].
+
+### Create an image for another project
+
+The create body accepts `owner` with the same values. An `admin` token
+creates the image for that project or without an owner. A token without
+`admin` may name only its own project; any other value, including `null`,
+returns `403` with the default explanation and the detail
+`You are not permitted to create images owned by '<owner>'`, where a
+`null` owner reads `None`. A token that fails `add_image` for its own
+project receives the usual `add_image` refusal. See the [Glance create
+owner default] and the [Glance add image check].
+
 ## Omissions
 
-The `owner` attribute cannot be changed. The location, cache, and copy
-rules have no implemented routes. Image tasks remain limited to those the
-caller's project recorded, as described in
-[Glance tasks](image-tasks.md#omissions).
+`owner` accepts only the `replace` operation; `add` and `remove` return
+`400`. Glance's default configuration hides `locations` and `direct_url`
+from every token, so `get_image_location`, `set_image_location`, and
+`delete_image_location` guard nothing that SandStack serves, and this
+revision defines no `show_image_location` rule. The `add_image_location`
+and `fetch_image_location` rules belong to the `v2.17` location API, which
+SandStack does not advertise, as described in
+[API version](image-import.md#api-version). The cache rules need an image
+cache directory, and `copy_image` needs the `copy-image` import method,
+which SandStack does not offer. See the [Glance location display] and the
+[Glance location rules].
 
 [Glance base rules]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/policies/base.py
 [Glance image rules]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/policies/image.py
@@ -116,3 +188,12 @@ caller's project recorded, as described in
 [Glance member controller]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/image_members.py#L101-L344
 [Glance Forbidden message]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/common/exception.py#L108-L109
 [Glance admin image list]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/db/sqlalchemy/api.py#L588-L713
+[Glance image task controller]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L775-L790
+[Glance task visibility check]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/db/sqlalchemy/api.py#L1968-L1983
+[Glance owner replacement]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L833-L861
+[Glance owner schema]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L2169-L2173
+[Glance owner canonicalization]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/db/sqlalchemy/api.py#L1023-L1025
+[Glance create owner default]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L241-L245
+[Glance add image check]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/policy.py#L246-L264
+[Glance location display]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L2007-L2033
+[Glance location rules]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/policies/image.py#L159-L221

@@ -28,7 +28,7 @@ var (
 type imageBody struct {
 	ID              string            `json:"id"`
 	Name            string            `json:"name"`
-	Owner           string            `json:"owner"`
+	Owner           *string           `json:"owner"`
 	Status          string            `json:"status"`
 	Visibility      string            `json:"visibility"`
 	CreatedAt       string            `json:"created_at"`
@@ -80,7 +80,6 @@ func describeImage(image domain.Image) imageBody {
 	body := imageBody{
 		ID:              image.ID,
 		Name:            image.Name,
-		Owner:           image.ProjectID,
 		Status:          image.Status(),
 		Visibility:      image.Visibility,
 		CreatedAt:       formatImageTime(image.CreatedAt),
@@ -96,6 +95,9 @@ func describeImage(image domain.Image) imageBody {
 		File:            self + "/file",
 		Schema:          apiLink(imageSchemaPath),
 		Properties:      image.Properties,
+	}
+	if image.ProjectID != "" {
+		body.Owner = &image.ProjectID
 	}
 	if image.Checksum != "" {
 		body.Checksum = &image.Checksum

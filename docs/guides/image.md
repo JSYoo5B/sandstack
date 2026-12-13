@@ -73,7 +73,10 @@ A file request for a queued image returns `204` with an empty body.
 Creating an image leaves the startup fixture and its download controls
 intact. A [sandbox reset](reset.md) removes queued images.
 The create operation accepts the name, the visibility, the optional
-formats, capacity minimums, the protection flag, and [`os_hidden`](#hide-an-image-from-the-default-list).
+formats, capacity minimums, the protection flag, [`os_hidden`](#hide-an-image-from-the-default-list),
+and an `owner` that only an `admin` token may set to another project, as
+described in [Create an image for another
+project](image-policy.md#create-an-image-for-another-project).
 A `public` request
 returns `403` unless the token has the `admin` role, because Glance
 reserves public images for administrators.
@@ -146,9 +149,12 @@ fixture](identity.md#additional-identities) project cannot read it. See the
 
 Only a `member` of the owner project or an `admin` token changes an image.
 Update, delete, and upload requests from another project return `403` when
-that project can see the image and `404` otherwise. Any `member` downloads
-the data of an image its project can see. See the [Image
-policy](image-policy.md) for the role checks and administrator access.
+that project can see the image and `404` otherwise; an update of an image
+the project cannot see explains `No image found with ID <image_id>`. Only
+an `admin` token [changes the owner](image-policy.md#change-the-owner).
+Any `member` downloads the data of an image its project can see. See the
+[Image policy](image-policy.md) for the role checks and administrator
+access.
 See the [Glance image policy enforcement] and the [Glance image policy
 defaults].
 

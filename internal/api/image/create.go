@@ -44,7 +44,10 @@ func (h handler) createImage(w http.ResponseWriter, r *http.Request, caller app.
 	}
 
 	image, err := h.service.CreateImage(caller, options)
+	var ownerForbidden *app.OwnerCreateForbiddenError
 	switch {
+	case errors.As(err, &ownerForbidden):
+		writeErrorDetail(w, r, accessDenied, err.Error(), http.StatusForbidden)
 	case writePolicyError(w, r, err):
 	case err != nil:
 		writeError(w, r, "Unable to create the image.", http.StatusInternalServerError)
@@ -85,6 +88,13 @@ func parseImageCreate(data []byte) (app.CreateOptions, error) {
 			} else {
 				options.MinRAMMiB = *minimum
 			}
+			continue
+		case "owner":
+			owner, err := parseImageOwner(raw)
+			if err != nil {
+				return app.CreateOptions{}, err
+			}
+			options.Owner = owner
 			continue
 		case "container_format", "disk_format":
 			format, err := parseImageFormat(raw, field)

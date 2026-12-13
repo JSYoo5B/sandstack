@@ -77,6 +77,7 @@ type ImageUpdate struct {
 	MinRAMMiB       *int
 	ContainerFormat *string
 	DiskFormat      *string
+	Owner           *Owner
 	Property        *PropertyChange
 }
 
@@ -88,6 +89,9 @@ func (s *Service) Update(caller Caller, imageID string, changes ImageUpdate) (do
 	current, err := s.viewableImage(access.viewer(), imageID)
 	if err != nil {
 		return domain.Image{}, err
+	}
+	if changes.Owner != nil && !access.admin {
+		return domain.Image{}, ErrOwnerUpdateForbidden
 	}
 	if changes.Visibility != nil {
 		if err := access.enforceVisibility(*changes.Visibility, access.imageTarget(current)); err != nil {
@@ -136,6 +140,9 @@ func (s *Service) Update(caller Caller, imageID string, changes ImageUpdate) (do
 	if changes.MinRAMMiB != nil {
 		image.MinRAMMiB = *changes.MinRAMMiB
 	}
+	if changes.Owner != nil {
+		image.ProjectID = changes.Owner.projectID()
+	}
 	if changes.Visibility != nil {
 		if err := checkVisibility(*changes.Visibility); err != nil {
 			return domain.Image{}, err
@@ -146,7 +153,8 @@ func (s *Service) Update(caller Caller, imageID string, changes ImageUpdate) (do
 		image.Protected != current.Protected || image.Hidden != current.Hidden ||
 		image.Visibility != current.Visibility || image.MinDiskGiB != current.MinDiskGiB ||
 		image.MinRAMMiB != current.MinRAMMiB || image.ContainerFormat != current.ContainerFormat ||
-		image.DiskFormat != current.DiskFormat || !maps.Equal(image.Properties, current.Properties) {
+		image.DiskFormat != current.DiskFormat || image.ProjectID != current.ProjectID ||
+		!maps.Equal(image.Properties, current.Properties) {
 		image.UpdatedAt = s.now().UTC()
 		s.images[imageID] = image
 		return snapshot(image), nil

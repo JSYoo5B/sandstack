@@ -35,7 +35,7 @@ type viewer struct {
 func (s *Service) visible(v viewer, image domain.Image) bool {
 	projectID := v.projectID
 	switch {
-	case v.admin, projectID == image.ProjectID:
+	case v.admin, image.ProjectID == "", projectID == image.ProjectID:
 		return true
 	case image.Visibility == domain.VisibilityPublic, image.Visibility == domain.VisibilityCommunity:
 		return true

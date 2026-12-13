@@ -124,13 +124,17 @@ func (a access) imageTarget(image domain.Image) policy.Target {
 	}
 }
 
-func (a access) createTarget(visibility string) policy.Target {
+func (a access) createTarget(visibility string, owner *Owner) policy.Target {
 	if visibility == "" {
 		visibility = domain.VisibilityPrivate
 	}
+	var ownerValue any = a.projectID
+	if owner != nil {
+		ownerValue = owner.targetValue()
+	}
 	return policy.Target{
-		"project_id": a.projectID,
-		"owner":      a.projectID,
+		"project_id": ownerValue,
+		"owner":      ownerValue,
 		"visibility": visibility,
 	}
 }

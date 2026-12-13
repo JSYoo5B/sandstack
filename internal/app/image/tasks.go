@@ -19,7 +19,7 @@ type ImportCaller struct {
 	Request   map[string]any
 }
 
-// ImageTasks lists the unexpired tasks of the caller's project for a visible image.
+// ImageTasks lists the unexpired tasks of a visible image that the caller may see.
 func (s *Service) ImageTasks(caller Caller, imageID string) ([]domain.ImportTask, error) {
 	access := authorize(caller)
 	projectID := access.projectID
@@ -32,7 +32,7 @@ func (s *Service) ImageTasks(caller Caller, imageID string) ([]domain.ImportTask
 	now := s.now().UTC()
 	tasks := []domain.ImportTask{}
 	for _, task := range s.tasks {
-		if task.ImageID != imageID || task.Owner != projectID || now.After(task.ExpiresAt) {
+		if task.ImageID != imageID || !access.admin && task.Owner != projectID || now.After(task.ExpiresAt) {
 			continue
 		}
 		task.Request = maps.Clone(task.Request)

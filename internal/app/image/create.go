@@ -23,6 +23,7 @@ type CreateOptions struct {
 	Protected       bool
 	Hidden          bool
 	Visibility      string
+	Owner           *Owner
 }
 
 // Create stores a queued image record before image bytes are available.
@@ -35,14 +36,21 @@ func (s *Service) Create(projectID string, options CreateOptions) (domain.Image,
 
 func (s *Service) CreateImage(caller Caller, options CreateOptions) (domain.Image, error) {
 	access := authorize(caller)
-	target := access.createTarget(options.Visibility)
+	target := access.createTarget(options.Visibility, options.Owner)
 	if err := access.enforce("add_image", target); err != nil {
+		if options.Owner != nil && (options.Owner.Null || options.Owner.ProjectID != access.projectID) {
+			return domain.Image{}, &OwnerCreateForbiddenError{Owner: *options.Owner}
+		}
 		return domain.Image{}, err
 	}
 	if err := access.enforceVisibility(options.Visibility, target); err != nil {
 		return domain.Image{}, err
 	}
-	return s.create(access.projectID, options)
+	projectID := access.projectID
+	if options.Owner != nil {
+		projectID = options.Owner.projectID()
+	}
+	return s.create(projectID, options)
 }
 
 func (s *Service) create(projectID string, options CreateOptions) (domain.Image, error) {

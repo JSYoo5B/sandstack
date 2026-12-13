@@ -52,8 +52,11 @@ _, err := client.Get(ctx, client.ServiceURL("images", imageID, "tasks"), &body, 
 The request is `GET /image/v2/images/{image_id}/tasks` and returns `200`
 with a `tasks` array. Glance lists the unexpired tasks of the image that
 belong to the caller's project. Another project that can see the image
-receives an empty array. See the [Glance image task controller] and
-[Glance image task query].
+receives an empty array. An `admin` token receives the tasks of every
+project, and a task keeps the project that recorded it when an
+administrator [changes the image owner](image-policy.md#change-the-owner).
+See the [Glance image task controller], [Glance image task query], and
+[Glance task visibility].
 
 After a successful `glance-direct` import, the array holds one task:
 
@@ -108,8 +111,8 @@ Error explanations, in the [error format](image.md#error-responses):
 ## Omissions
 
 SandStack records `glance-direct` imports that succeed or fail format
-inspection. Other failures, `location_import` tasks, and administrator visibility of other projects'
-tasks are not implemented. Expired tasks are hidden rather than
+inspection. Other failures and `location_import` tasks are not
+implemented. Expired tasks are hidden rather than
 soft-deleted, so they never appear with `deleted: true`.
 
 ## Baseline
@@ -117,19 +120,23 @@ soft-deleted, so they never appear with `deleted: true`.
 This scenario follows `openstack/glance` commit
 `3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef`, the latest default-branch commit
 when tasks were implemented, with the default configuration and policies and
-`enforce_new_defaults` enabled.
+`enforce_new_defaults` enabled. Administrator task visibility follows
+`openstack/glance` commit `a5e540f5fce9cd58c385941c0c2c67122b146947`, the
+[Image policy](image-policy.md) baseline.
 
 ## Verification
 
 Run `go test ./...`. Application and HTTP tests check the failed task of
 a mismatched import. The `image-data` conformance scenario reads that task
 from DevStack. Application tests check the recorded task, its
-project scope, its expiry at 48 hours, and the visibility errors. The
-Gophercloud test receives `410` from `tasks.Create`, `tasks.Get`, and
-`tasks.List`, imports a staged image, and reads its task. Raw HTTP tests
-cover each gone route, authentication, body rejection, `405` with `Allow`,
-the task fields, another project's empty list, the `404` cases, and the
-`404` after image deletion. These checks run against SandStack using the
+project scope, administrator reads across projects, its expiry at 48
+hours, and the visibility errors. The Gophercloud tests receive `410`
+from `tasks.Create`, `tasks.Get`, and `tasks.List`, including `tasks.List`
+with an `admin` token, import a staged image, and read its task. Raw HTTP
+tests cover each gone route, authentication, body rejection, `405` with
+`Allow`, the task fields, another project's empty list, the `404` cases,
+the `404` after image deletion, and an `admin` token reading another
+project's task. These checks run against SandStack using the
 recorded source baseline; no reference OpenStack deployment was run for
 this scenario.
 
@@ -138,6 +145,7 @@ this scenario.
 [Glance body rejection]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/wsgi.py#L503-L509
 [Glance image task controller]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L599-L614
 [Glance image task query]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/db/sqlalchemy/api.py#L1840-L1873
+[Glance task visibility]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/db/sqlalchemy/api.py#L1968-L1983
 [Glance import task input]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L394-L474
 [Glance task factory]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/domain/__init__.py#L433-L499
 [Glance task result]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/async_/flows/api_image_import.py#L760
