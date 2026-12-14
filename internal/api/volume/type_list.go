@@ -26,6 +26,9 @@ func (h handler) listVolumeTypes(w http.ResponseWriter, r *http.Request, project
 	}
 
 	options, err := parseVolumeTypeList(query, h.isAdmin(r))
+	if err == nil && !h.isAdmin(r) && volumeVersion(r).AtLeast(3, 52) {
+		err = filterMemberVolumeTypes(r.URL.RawQuery, &options)
+	}
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
@@ -100,4 +103,25 @@ func parseVolumeTypeList(query url.Values, admin bool) (app.VolumeTypeListOption
 		}
 	}
 	return options, nil
+}
+
+func filterMemberVolumeTypes(rawQuery string, options *app.VolumeTypeListOptions) error {
+	filters, err := rejectInvalidFilters(generalFilters(orderedQuery(rawQuery)), "volume_type")
+	if err != nil {
+		return err
+	}
+	raw, ok := firstQueryValue(filters, "extra_specs")
+	if !ok {
+		return nil
+	}
+	options.ExtraSpecs = parseVolumeMetadataFilter(raw)
+	for key := range options.ExtraSpecs {
+		if !slices.Contains(userVisibleExtraSpecs, key) {
+			options.MatchNothing = true
+		}
+	}
+	if len(options.ExtraSpecs) == 0 {
+		options.MatchNothing = true
+	}
+	return nil
 }

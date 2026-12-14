@@ -16,7 +16,11 @@ func (h handler) updateVolume(w http.ResponseWriter, r *http.Request, projectID 
 	if !ok {
 		return
 	}
-	if !checkRequestSchema(w, data, volumeUpdateSchema) {
+	schema := volumeUpdateSchema
+	if volumeVersion(r).AtLeast(3, 53) {
+		schema = volumeUpdateV353Schema
+	}
+	if !checkRequestSchema(w, data, schema) {
 		return
 	}
 	changes, err := parseUpdateVolume(data)

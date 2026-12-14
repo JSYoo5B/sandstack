@@ -348,7 +348,7 @@ func (s *Service) checkRetypeQuotaLocked(volume domain.Volume, typeName string) 
 
 // checkTransferQuotaLocked reserves the volume and then its snapshots in
 // the accepting project.
-func (s *Service) checkTransferQuotaLocked(projectID string, volume domain.Volume) error {
+func (s *Service) checkTransferQuotaLocked(projectID string, volume domain.Volume, noSnapshots bool) error {
 	if limit := s.quotaLimitLocked(projectID, perVolumeGigabytesQuota); limit >= 0 && volume.Size > limit {
 		return perVolumeSizeError(volume.Size, limit)
 	}
@@ -356,7 +356,7 @@ func (s *Service) checkTransferQuotaLocked(projectID string, volume domain.Volum
 	volumeDeltas := map[string]int{
 		"volumes": 1, "gigabytes": volume.Size, "volumes_" + typeName: 1, "gigabytes_" + typeName: volume.Size,
 	}
-	if err := s.checkReservationLocked(projectID, "volumes", volume.Size, volumeDeltas, nil); err != nil {
+	if err := s.checkReservationLocked(projectID, "volumes", volume.Size, volumeDeltas, nil); err != nil || noSnapshots {
 		return err
 	}
 	count, size := 0, 0

@@ -9,4 +9,6 @@ type Transfer struct {
 	Name      NullableText
 	AuthKey   string
 	CreatedAt time.Time
+
+	NoSnapshots bool
 }

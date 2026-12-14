@@ -149,7 +149,7 @@ func TestSnapshotDetailFailureFollowsTransferredOwnership(t *testing.T) {
 	service.WithTransferKeys(func() string { return "proof" })
 	require.NoError(t, service.FinishSnapshotCreation(snapshot.ID, false))
 	require.NoError(t, service.SetSnapshotUnavailableDetail(snapshot.ID, true))
-	transfer, err := service.CreateTransfer(seed.ProjectID, seed.ID, nil)
+	transfer, err := service.CreateTransfer(seed.ProjectID, seed.ID, nil, false)
 	require.NoError(t, err)
 	_, err = service.AcceptTransfer("receiver", "receiver-user", transfer.Transfer.ID, transfer.AuthKey)
 	require.NoError(t, err)

@@ -45,7 +45,7 @@ func (s *Service) WithTransferKeys(newAuthKey func() string) *Service {
 	return s
 }
 
-func (s *Service) CreateTransfer(projectID, volumeID string, name *string) (CreatedTransfer, error) {
+func (s *Service) CreateTransfer(projectID, volumeID string, name *string, noSnapshots bool) (CreatedTransfer, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -56,7 +56,7 @@ func (s *Service) CreateTransfer(projectID, volumeID string, name *string) (Crea
 	if volume.State != domain.StateAvailable {
 		return CreatedTransfer{}, ErrTransferVolumeState
 	}
-	if snapshotID := s.unavailableSnapshot(volumeID); snapshotID != "" {
+	if snapshotID := s.unavailableSnapshot(volumeID); snapshotID != "" && !noSnapshots {
 		return CreatedTransfer{}, TransferSnapshotStateError{SnapshotID: snapshotID}
 	}
 	var authKey string
@@ -77,6 +77,8 @@ func (s *Service) CreateTransfer(projectID, volumeID string, name *string) (Crea
 		Name:      optionalText(name),
 		AuthKey:   authKey,
 		CreatedAt: s.now().UTC(),
+
+		NoSnapshots: noSnapshots,
 	}
 	s.transfers[id] = transfer
 	s.updateState(volume, domain.StateAwaitingTransfer)
@@ -151,20 +153,20 @@ func (s *Service) AcceptTransfer(projectID, userID, transferID, authKey string) 
 	}
 	volume, found := s.volumes[transfer.VolumeID]
 	if found {
-		if err := s.checkTransferQuotaLocked(projectID, volume); err != nil {
+		if err := s.checkTransferQuotaLocked(projectID, volume, transfer.NoSnapshots); err != nil {
 			return domain.Transfer{}, err
 		}
 	}
 	if !found || volume.State != domain.StateAwaitingTransfer {
 		return domain.Transfer{}, ErrVolumeStateConflict
 	}
-	if snapshotID := s.unavailableSnapshot(volume.ID); snapshotID != "" {
+	if snapshotID := s.unavailableSnapshot(volume.ID); snapshotID != "" && !transfer.NoSnapshots {
 		s.updateState(volume, domain.StateAwaitingTransfer)
 		return domain.Transfer{}, TransferAcceptSnapshotStateError{TransferID: transferID, SnapshotID: snapshotID}
 	}
 	now := s.now().UTC()
 	for id, snapshot := range s.snapshots {
-		if snapshot.VolumeID == volume.ID {
+		if snapshot.VolumeID == volume.ID && !transfer.NoSnapshots {
 			snapshot.ProjectID = projectID
 			snapshot.UserID = userID
 			snapshot.UpdatedAt = now

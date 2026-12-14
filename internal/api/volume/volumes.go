@@ -43,6 +43,7 @@ type volumeBody struct {
 	ReplicationStatus  *string           `json:"replication_status"`
 	Multiattach        bool              `json:"multiattach"`
 	*volumeGroupFields
+	*volumeServiceFields
 }
 
 type volumeLink struct {
@@ -95,7 +96,8 @@ func (h handler) describeVolume(r *http.Request, volume domain.Volume) volumeBod
 			{Href: h.endpointURL(r, Path+resourcePath), Rel: "self"},
 			{Href: h.endpointURL(r, serviceRoot+resourcePath), Rel: "bookmark"},
 		},
-		volumeGroupFields: describeVolumeGroup(volumeVersion(r)),
+		volumeGroupFields:   describeVolumeGroup(volumeVersion(r)),
+		volumeServiceFields: describeVolumeService(volumeVersion(r)),
 	}
 }
 

@@ -72,6 +72,17 @@ func parseCreateBackup(data []byte, version Version) (createBackupParams, error)
 				return createBackupParams{}, errors.New(message)
 			}
 			params.options.Metadata = metadata
+		case "availability_zone":
+			if !version.AtLeast(3, 51) {
+				return createBackupParams{}, errInvalidBackupObject
+			}
+			zone, ok := parseOptionalText(value)
+			if !ok {
+				return createBackupParams{}, errors.New("backup availability_zone must be a string of up to 255 characters or null")
+			}
+			if zone != nil {
+				params.options.AvailabilityZone = *zone
+			}
 		default:
 			return createBackupParams{}, errInvalidBackupObject
 		}

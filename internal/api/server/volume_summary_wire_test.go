@@ -52,7 +52,7 @@ func TestVolumeSummaryByMicroversionWire(t *testing.T) {
 				`"metadata":{"env":["prod"],"tier":["bronze","gold"]}}}`,
 		},
 		{
-			header: "volume latest", response: "volume 3.47", status: http.StatusOK,
+			header: "volume latest", response: "volume 3.58", status: http.StatusOK,
 			body: `{"volume-summary":{"total_count":3,"total_size":7,` +
 				`"metadata":{"env":["prod"],"tier":["bronze","gold"]}}}`,
 		},

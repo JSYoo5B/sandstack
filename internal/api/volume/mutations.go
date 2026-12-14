@@ -44,6 +44,8 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 	}
 	schema := volumeCreateSchema
 	switch version := volumeVersion(r); {
+	case version.AtLeast(3, 53):
+		schema = volumeCreateV353Schema
 	case version.AtLeast(3, 47):
 		schema = volumeCreateV347Schema
 	case version.AtLeast(3, 13):

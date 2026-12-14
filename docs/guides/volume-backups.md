@@ -24,7 +24,9 @@ Each string may contain up to 255 characters or be `null`. SandStack trims
 surrounding whitespace from the name and description. The `incremental`
 and `force` flags accept a JSON boolean or a Cinder boolean string such as
 `"true"` or `"no"`. Other fields return `400`, including `metadata` and
-`availability_zone`, which require microversions 3.43 and 3.51. See the
+`availability_zone` below microversions 3.43 and 3.51. See [backup
+availability zones](volume-microversion-changes.md#backup-availability-zones)
+for the zone at 3.51 and the
 [Cinder backup create schema], [Cinder backup create controller], and
 [Gophercloud backup create options].
 
@@ -89,7 +91,10 @@ Use `backups.Get` for `GET /backups/{backup_id}`. The detail contains
 `snapshot_id`, and `data_timestamp`. See the [Cinder backup views].
 
 - `size` is the source volume size in GiB.
-- `availability_zone` is the backup service zone, `nova`.
+- `availability_zone` is the backup service zone, `nova`, or the zone
+  requested at microversion 3.51 or later.
+- From microversion 3.56, administrators also see `user_id`; see [backup
+  user IDs](volume-microversion-changes.md#backup-user-ids).
 - `container` keeps the requested value or stays `null`, since SandStack
   has no backup driver. For the same reason, `object_count` stays `0`.
 - `data_timestamp` is the backup creation time, or the snapshot creation

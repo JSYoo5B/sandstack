@@ -79,17 +79,17 @@ From microversion 3.12, [summarize the project's volumes](volume-summary.md).
 
 ## Microversions
 
-SandStack advertises Block Storage API microversions **3.0** to **3.47**
+SandStack advertises Block Storage API microversions **3.0** to **3.58**
 and negotiates them as Cinder does. Gophercloud sends the version from
 `ServiceClient.Microversion` in `OpenStack-API-Version: volume X.Y`. A
 request without that header is served at 3.0, and `volume latest` selects
-3.47. Cinder reads the first comma-separated entry that contains
+3.58. Cinder reads the first comma-separated entry that contains
 `volume` and ignores the legacy `X-OpenStack-Volume-API-Version` header.
 
 | Request header | Status | Fault message |
 | --- | --- | --- |
-| Absent, `volume 3.0` to `volume 3.47`, or `volume latest` | Normal | None |
-| `volume X.Y` outside 3.0 to 3.47 | `406` `computeFault` | `Version X.Y is not supported by the API. Minimum is 3.0 and maximum is 3.47.` |
+| Absent, `volume 3.0` to `volume 3.58`, or `volume latest` | Normal | None |
+| `volume X.Y` outside 3.0 to 3.58 | `406` `computeFault` | `Version X.Y is not supported by the API. Minimum is 3.0 and maximum is 3.58.` |
 | `volume` with a value that is not `MajorNum.MinorNum` | `400` `badRequest` | `API Version String ... is of invalid format. Must be of format MajorNum.MinorNum.` |
 | Present without a `volume` entry | `400` `badRequest` | WebOb's generic bad-request explanation |
 | A `volume` entry without exactly one version | `500` `computeFault` | WebOb's generic server-error explanation |
@@ -122,7 +122,7 @@ has one `versions` entry:
 | --- | --- |
 | `id` | `v3.0` |
 | `status` | `CURRENT` |
-| `version` | `3.47`, the advertised maximum |
+| `version` | `3.58`, the advertised maximum |
 | `min_version` | `3.0` |
 | `updated` | `2023-08-31T00:00:00Z`, Cinder's constant at the baseline |
 | `links` | A `describedby` link to `https://docs.openstack.org/` and a `self` link to the `/volume/v3/` endpoint |
@@ -140,7 +140,7 @@ document. See the [Cinder version routes], [Cinder versions controller],
 
 ### Changes by microversion
 
-Each microversion from 3.1 to 3.47 is served as described in its guide.
+Each microversion from 3.1 to 3.58 is served as described in its guide.
 Requests at a lower microversion keep the earlier behavior.
 
 | Microversion | Change | Guide |
@@ -178,14 +178,24 @@ Requests at a lower microversion keep the earlier behavior.
 | 3.45 | `count` in volume, snapshot, and backup lists | [Volume changes by microversion](volume-microversion-changes.md#list-counts) |
 | 3.46 | Volume creation from a Compute snapshot image | [Volume changes by microversion](volume-microversion-changes.md#volumes-from-compute-snapshot-images) |
 | 3.47 | Volume creation from a backup | [Volume changes by microversion](volume-microversion-changes.md#volumes-from-backups) |
+| 3.48 | `shared_targets` and `service_uuid` in volume details | [Volume changes by microversion](volume-microversion-changes.md#volume-service-fields) |
+| 3.51 | Backup `availability_zone` | [Volume changes by microversion](volume-microversion-changes.md#backup-availability-zones) |
+| 3.52 | Volume type list filters for members | [Volume changes by microversion](volume-microversion-changes.md#volume-type-list-filters) |
+| 3.53 | Strict volume create and update schemas | [Volume changes by microversion](volume-microversion-changes.md#strict-volume-create-and-update-schemas) |
+| 3.54 | Attachment `mode` | [Volume changes by microversion](volume-microversion-changes.md#attachment-mode) |
+| 3.55 | Transfers without snapshots | [Volume changes by microversion](volume-microversion-changes.md#transfers-without-snapshots) |
+| 3.56 | `user_id` in backup details for administrators | [Volume changes by microversion](volume-microversion-changes.md#backup-user-ids) |
+| 3.57 | Transfer history fields | [Volume changes by microversion](volume-microversion-changes.md#transfer-history-fields) |
 
-Microversions 3.4, 3.6, 3.16 to 3.18, 3.21, 3.26, 3.28, 3.34, and 3.35
-change only APIs or fields that SandStack does not serve, that a project
-member cannot reach, or that need configuration a default deployment
-lacks. A request at those microversions behaves as at the previous one.
-The advertised maximum stops at 3.47: 3.48 adds `shared_targets` and
-`service_uuid`, which describe the `cinder-volume` service and backend
-that SandStack does not model. See the [Cinder microversion history].
+Microversions 3.4, 3.6, 3.16 to 3.18, 3.21, 3.26, 3.28, 3.34, 3.35, 3.49,
+3.50, and 3.58 change only APIs or fields that SandStack does not serve,
+that a project member cannot reach, or that need configuration a default
+deployment lacks, or they change no API behavior. A request at those
+microversions behaves as at the previous one. 3.58 adds `project_id` to
+group and group snapshot details, and SandStack has no groups or group
+snapshots to show. The advertised maximum stops at 3.58: 3.59 adds
+marker and sort parameters to the transfer lists, which SandStack does
+not implement. See the [Cinder microversion history].
 
 ## Discover the default volume type
 
@@ -301,9 +311,12 @@ field/attribute name. Value: 5. 5 is not of type 'string', 'null'`. This
 applies to volume create and update, volume and snapshot metadata,
 snapshot create and update, transfer create and accept, and the
 `os-set_bootable`, `os-retype`, and `os-volume_upload_image` actions.
-Through 3.47, volume create accepts unknown `volume` fields, the legacy
-`display_name` and `display_description` fields, and the top-level
-`OS-SCH-HNT:scheduler_hints` object, as Cinder does below 3.53. Snapshot
+Volume create accepts the legacy `display_name` and
+`display_description` fields and the top-level
+`OS-SCH-HNT:scheduler_hints` object. Below 3.53 it also accepts unknown
+`volume` fields; from 3.53 they return `400`, and an update must name a
+field. See [strict volume create and update
+schemas](volume-microversion-changes.md#strict-volume-create-and-update-schemas). Snapshot
 metadata requests may carry other top-level keys. Semantic checks follow
 Cinder's controller: a name or description longer than 255 characters after
 trimming returns `Invalid input received: name has <n> characters, more
@@ -811,12 +824,12 @@ and earlier list results unchanged. These checks follow Cinder
 upstream commit when added. They run against SandStack without a
 reference OpenStack deployment.
 
-Microversion tests parse and negotiate header values up to 3.47, check
+Microversion tests parse and negotiate header values up to 3.58, check
 `OpenStack-API-Version`, `Vary`, and fault bodies over raw HTTP, and list
-volumes through Gophercloud with no microversion, `3.0`, `3.44`, `3.47`, and
+volumes through Gophercloud with no microversion, `3.0`, `3.44`, `3.47`, `3.58`, and
 `latest`. Version discovery tests compare both version documents over
 raw HTTP, check authentication and negotiation on them, and read the
-3.0 to 3.47 range through Gophercloud's `utils.GetSupportedMicroversions`,
+3.0 to 3.58 range through Gophercloud's `utils.GetSupportedMicroversions`,
 `utils.RequireMicroversion`, and `utils.GetServiceVersions`. These are
 source-backed checks against SandStack. Negotiation follows Cinder
 `e44a02bac805e89eacaf0cf0c0837396c1d94f75`, and the advertised range

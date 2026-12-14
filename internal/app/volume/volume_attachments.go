@@ -72,6 +72,7 @@ type AttachmentCreateRequest struct {
 	VolumeID     string
 	InstanceUUID string
 	Connector    *AttachmentConnector
+	Mode         string
 }
 
 type AttachmentListOptions struct {
@@ -119,6 +120,10 @@ func (s *Service) CreateAttachment(projectID string, request AttachmentCreateReq
 		attachment = connectAttachment(volume, attachment, *request.Connector, attachment.Mode, now)
 		response.ConnectionInfo = attachment.ConnectionInfo
 		volume.State = domain.StateAttaching
+	}
+	if request.Mode != "" && reservedAttachMode(volume) == AttachModeUnset {
+		attachment.Mode = request.Mode
+		response.Mode = request.Mode
 	}
 	volume.Attachment = attachment
 	volume.UpdatedAt = now

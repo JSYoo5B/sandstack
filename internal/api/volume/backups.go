@@ -1,6 +1,7 @@
 package volume
 
 import (
+	"cmp"
 	"errors"
 	"io"
 	"net/http"
@@ -36,6 +37,7 @@ type backupDetailBody struct {
 	DataTimestamp       string             `json:"data_timestamp"`
 	Metadata            *map[string]string `json:"metadata,omitempty"`
 	ProjectID           *string            `json:"os-backup-project-attr:project_id,omitempty"`
+	UserID              *string            `json:"user_id,omitempty"`
 }
 
 func (h handler) backupLinks(r *http.Request, backup domain.Backup) []volumeLink {
@@ -55,16 +57,21 @@ func (h handler) describeBackupSummary(r *http.Request, backup domain.Backup) ba
 }
 
 func (h handler) describeBackupDetail(r *http.Request, backup domain.Backup) backupDetailBody {
-	var projectID *string
-	if volumeVersion(r).AtLeast(3, 18) && h.allowed(r, credentialsOf(r).ProjectID, backupProjectAttributePolicy) {
+	var projectID, userID *string
+	attributes := h.allowed(r, credentialsOf(r).ProjectID, backupProjectAttributePolicy)
+	if volumeVersion(r).AtLeast(3, 18) && attributes {
 		projectID = &backup.ProjectID
+	}
+	if volumeVersion(r).AtLeast(3, 56) && attributes {
+		userID = &backup.UserID
 	}
 	return backupDetailBody{
 		ProjectID:           projectID,
+		UserID:              userID,
 		ID:                  backup.ID,
 		Status:              string(backup.State),
 		Size:                backup.Size,
-		AvailabilityZone:    app.StandardAvailabilityZone,
+		AvailabilityZone:    cmp.Or(backup.AvailabilityZone, app.StandardAvailabilityZone),
 		Container:           describeNullableText(backup.Container),
 		CreatedAt:           backup.CreatedAt.UTC().Format(timestampLayout),
 		UpdatedAt:           optionalTimestamp(backup.UpdatedAt),
@@ -95,6 +102,7 @@ func (h handler) createBackup(w http.ResponseWriter, r *http.Request, projectID 
 	if !h.guardVolume(w, r, projectID, params.volumeID, volumeGetPolicy, backupCreatePolicy) {
 		return
 	}
+	params.options.UserID = credentialsOf(r).UserID
 	backup, err := h.service.CreateBackup(projectID, params.volumeID, params.options)
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):

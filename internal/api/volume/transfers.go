@@ -34,6 +34,8 @@ type transferDetailBody struct {
 	Name      *string      `json:"name"`
 	VolumeID  string       `json:"volume_id"`
 	Links     []volumeLink `json:"links"`
+	*transferSnapshotFields
+	*transferHistoryFields
 }
 
 type transferCreatedBody struct {
@@ -43,6 +45,30 @@ type transferCreatedBody struct {
 	VolumeID  string       `json:"volume_id"`
 	AuthKey   string       `json:"auth_key"`
 	Links     []volumeLink `json:"links"`
+	*transferSnapshotFields
+	*transferHistoryFields
+}
+
+type transferSnapshotFields struct {
+	NoSnapshots bool `json:"no_snapshots"`
+}
+
+type transferHistoryFields struct {
+	SourceProjectID      string  `json:"source_project_id"`
+	DestinationProjectID *string `json:"destination_project_id"`
+	Accepted             bool    `json:"accepted"`
+}
+
+func describeTransferFields(version Version, transfer domain.Transfer) (*transferSnapshotFields, *transferHistoryFields) {
+	var snapshots *transferSnapshotFields
+	var history *transferHistoryFields
+	if version.AtLeast(3, 55) {
+		snapshots = &transferSnapshotFields{NoSnapshots: transfer.NoSnapshots}
+	}
+	if version.AtLeast(3, 57) {
+		history = &transferHistoryFields{SourceProjectID: transfer.ProjectID}
+	}
+	return snapshots, history
 }
 
 func (h handler) transferLinks(r *http.Request, projectID, transferID string) []volumeLink {
@@ -63,12 +89,16 @@ func (h handler) describeTransferSummary(r *http.Request, projectID string, tran
 }
 
 func (h handler) describeTransferDetail(r *http.Request, projectID string, transfer domain.Transfer) transferDetailBody {
+	snapshots, history := describeTransferFields(volumeVersion(r), transfer)
 	return transferDetailBody{
 		ID:        transfer.ID,
 		CreatedAt: transfer.CreatedAt.UTC().Format(timestampLayout),
 		Name:      describeNullableText(transfer.Name),
 		VolumeID:  transfer.VolumeID,
 		Links:     h.transferLinks(r, projectID, transfer.ID),
+
+		transferSnapshotFields: snapshots,
+		transferHistoryFields:  history,
 	}
 }
 
@@ -77,10 +107,14 @@ func (h handler) createTransfer(w http.ResponseWriter, r *http.Request, projectI
 	if !ok {
 		return
 	}
-	if !checkRequestSchema(w, data, transferCreateSchema) {
+	schema := transferCreateSchema
+	if volumeVersion(r).AtLeast(3, 55) {
+		schema = transferCreateV355Schema
+	}
+	if !checkRequestSchema(w, data, schema) {
 		return
 	}
-	volumeID, name, err := parseCreateTransfer(data)
+	volumeID, name, noSnapshots, err := parseCreateTransfer(data)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
@@ -89,7 +123,7 @@ func (h handler) createTransfer(w http.ResponseWriter, r *http.Request, projectI
 	if !h.guardVolume(w, r, projectID, volumeID, transferCreatePolicy) {
 		return
 	}
-	created, err := h.service.CreateTransfer(projectID, volumeID, name)
+	created, err := h.service.CreateTransfer(projectID, volumeID, name, noSnapshots)
 	var snapshotErr app.TransferSnapshotStateError
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):
@@ -103,6 +137,7 @@ func (h handler) createTransfer(w http.ResponseWriter, r *http.Request, projectI
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to create the transfer.")
 	default:
 		transfer := created.Transfer
+		snapshots, history := describeTransferFields(volumeVersion(r), transfer)
 		writeJSON(w, http.StatusAccepted, struct {
 			Transfer transferCreatedBody `json:"transfer"`
 		}{Transfer: transferCreatedBody{
@@ -112,6 +147,9 @@ func (h handler) createTransfer(w http.ResponseWriter, r *http.Request, projectI
 			VolumeID:  transfer.VolumeID,
 			AuthKey:   created.AuthKey,
 			Links:     h.transferLinks(r, projectID, transfer.ID),
+
+			transferSnapshotFields: snapshots,
+			transferHistoryFields:  history,
 		}})
 	}
 }
@@ -230,38 +268,45 @@ func writeTransferNotFound(w http.ResponseWriter, transferID string) {
 	writeFault(w, http.StatusNotFound, "itemNotFound", "Transfer "+transferID+" could not be found.")
 }
 
-func parseCreateTransfer(data []byte) (string, *string, error) {
+func parseCreateTransfer(data []byte) (string, *string, bool, error) {
 	fields, err := readEnvelope(data, "transfer")
 	if err != nil {
-		return "", nil, errInvalidTransferObject
+		return "", nil, false, errInvalidTransferObject
 	}
 	var volumeID string
 	var name *string
+	var noSnapshots bool
 	for field, value := range fields {
 		switch field {
 		case "volume_id":
 			if json.Unmarshal(value, &volumeID) != nil || !resourceUUID.MatchString(volumeID) {
-				return "", nil, errors.New("transfer volume_id must be a UUID")
+				return "", nil, false, errors.New("transfer volume_id must be a UUID")
 			}
 		case "name":
 			if json.Unmarshal(value, &name) != nil {
-				return "", nil, errors.New("transfer name must be a string or null")
+				return "", nil, false, errors.New("transfer name must be a string or null")
 			}
 			if name != nil {
 				trimmed := strings.TrimSpace(*name)
 				if trimmed == "" || utf8.RuneCountInString(trimmed) > maxVolumeTextLength {
-					return "", nil, errors.New("transfer name must contain 1 to 255 characters after trimming")
+					return "", nil, false, errors.New("transfer name must contain 1 to 255 characters after trimming")
 				}
 				name = &trimmed
 			}
+		case "no_snapshots":
+			flag, ok := parseCinderBoolean(value)
+			if !ok {
+				return "", nil, false, errors.New("transfer no_snapshots must be a boolean")
+			}
+			noSnapshots = flag
 		default:
-			return "", nil, errInvalidTransferObject
+			return "", nil, false, errInvalidTransferObject
 		}
 	}
 	if volumeID == "" {
-		return "", nil, errors.New("transfer volume_id must be a UUID")
+		return "", nil, false, errors.New("transfer volume_id must be a UUID")
 	}
-	return volumeID, name, nil
+	return volumeID, name, noSnapshots, nil
 }
 
 func parseAcceptTransfer(data []byte) (string, error) {

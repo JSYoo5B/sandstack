@@ -24,10 +24,11 @@ var (
 )
 
 const (
-	backupFailReason          = "SandStack injected a backup failure."
-	restoreVolumeNamePrefix   = "restore_backup_"
-	restoreVolumeDescription  = "auto-created_from_restore_from_backup"
-	restoredBackupMetadataKey = "src_backup_id"
+	backupFailReason            = "SandStack injected a backup failure."
+	backupServiceNotFoundReason = "Service not found for creating backup."
+	restoreVolumeNamePrefix     = "restore_backup_"
+	restoreVolumeDescription    = "auto-created_from_restore_from_backup"
+	restoredBackupMetadataKey   = "src_backup_id"
 )
 
 type BackupCreateOptions struct {
@@ -38,6 +39,9 @@ type BackupCreateOptions struct {
 	Force       bool
 	SnapshotID  string
 	Metadata    map[string]string
+
+	AvailabilityZone string
+	UserID           string
 }
 
 type BackupFilter struct {
@@ -125,6 +129,9 @@ func (s *Service) CreateBackup(projectID, volumeID string, options BackupCreateO
 		Size:        volume.Size,
 		State:       domain.StateCreating,
 		CreatedAt:   now,
+
+		AvailabilityZone: options.AvailabilityZone,
+		UserID:           options.UserID,
 	}
 	if options.SnapshotID != "" {
 		backup.DataTimestamp = snapshot.CreatedAt
@@ -136,6 +143,17 @@ func (s *Service) CreateBackup(projectID, volumeID string, options BackupCreateO
 		backup.UpdatedAt = now
 		volume.PreviousState = volume.State
 		s.updateState(volume, domain.StateBackingUp)
+	}
+	if backup.AvailabilityZone != "" && backup.AvailabilityZone != StandardAvailabilityZone {
+		backup.State = domain.StateError
+		backup.FailReason = backupServiceNotFoundReason
+		backup.UpdatedAt = now
+		if options.SnapshotID == "" {
+			volume = s.volumes[volumeID]
+			previous := volume.PreviousState
+			volume.PreviousState = domain.StateBackingUp
+			s.updateState(volume, previous)
+		}
 	}
 	s.backups[id] = backup
 	return cloneBackup(backup), nil

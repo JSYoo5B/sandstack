@@ -5,6 +5,7 @@ import "time"
 type Backup struct {
 	ID               string
 	ProjectID        string
+	UserID           string
 	VolumeID         string
 	SnapshotID       string
 	ParentID         string
@@ -20,6 +21,7 @@ type Backup struct {
 	UpdatedAt        time.Time
 	DataTimestamp    time.Time
 	RestoreVolumeID  string
+	AvailabilityZone string
 	Source           BackupSource
 }
 

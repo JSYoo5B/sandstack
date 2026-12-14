@@ -86,7 +86,7 @@ func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, projec
 	if !ok {
 		return
 	}
-	request, message := parseAttachmentCreate(data)
+	request, message := parseAttachmentCreate(data, volumeVersion(r))
 	if message != "" {
 		writeFault(w, http.StatusBadRequest, "badRequest", message)
 		return
@@ -297,7 +297,7 @@ func parseAttachmentListQuery(params []queryParam, version Version) (app.Attachm
 	return options, nil
 }
 
-func parseAttachmentCreate(data []byte) (app.AttachmentCreateRequest, string) {
+func parseAttachmentCreate(data []byte, version Version) (app.AttachmentCreateRequest, string) {
 	fields, message := attachmentEnvelope(data)
 	if message != "" {
 		return app.AttachmentCreateRequest{}, message
@@ -333,8 +333,23 @@ func parseAttachmentCreate(data []byte) (app.AttachmentCreateRequest, string) {
 		return app.AttachmentCreateRequest{}, invalidActionInput(attachmentKey, raw,
 			"'volume_uuid' is a required property")
 	}
-	if message := unexpectedActionFields(attachmentKey, raw, attachment,
-		"instance_uuid", "connector", "volume_uuid"); message != "" {
+	allowed := []string{"instance_uuid", "connector", "volume_uuid"}
+	if version.AtLeast(3, 54) {
+		allowed = append(allowed, "mode")
+		if value, present := attachment["mode"]; present {
+			mode, valid := jsonString(value)
+			if !valid {
+				return app.AttachmentCreateRequest{}, invalidActionInput("mode", value,
+					pythonRepr(value)+" is not of type 'string'")
+			}
+			if !slices.Contains(attachModes, mode) {
+				return app.AttachmentCreateRequest{}, invalidActionInput("mode", value,
+					pythonRepr(value)+" is not one of ['rw', 'ro']")
+			}
+			request.Mode = mode
+		}
+	}
+	if message := unexpectedActionFields(attachmentKey, raw, attachment, allowed...); message != "" {
 		return app.AttachmentCreateRequest{}, message
 	}
 	return request, unexpectedAttachmentFields(fields)

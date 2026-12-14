@@ -78,7 +78,7 @@ func TestTransferAcceptMovesUsageOnlyWithinQuota(t *testing.T) {
 	snapshot, err := service.CreateSnapshot(seed.ProjectID, seed.ID, app.SnapshotCreateOptions{})
 	require.NoError(t, err)
 	require.NoError(t, service.FinishSnapshotCreation(snapshot.ID, false))
-	created, err := service.CreateTransfer(seed.ProjectID, seed.ID, nil)
+	created, err := service.CreateTransfer(seed.ProjectID, seed.ID, nil, false)
 	require.NoError(t, err)
 	setQuotas(t, service, "recipient",
 		app.QuotaChange{Resource: "gigabytes", Limit: 1}, app.QuotaChange{Resource: "per_volume_gigabytes", Limit: 0})

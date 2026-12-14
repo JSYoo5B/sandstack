@@ -86,7 +86,9 @@ The volume must be `available`. Cinder accepts any UUID-like
 `instance_uuid` without checking Nova. Gophercloud's `CreateOpts`
 always sends `instance_uuid`, so leaving `InstanceUUID` empty sends `""`
 and returns `400`. Without a connector, or with `null` or `{}`, the
-attachment is `reserved` with `connection_info` `{}`.
+attachment is `reserved` with `connection_info` `{}`. From microversion
+3.54 the request also accepts `mode`; see [attachment
+mode](volume-microversion-changes.md#attachment-mode).
 
 `attach_mode` is the string `"null"`, which Cinder uses to mean that the
 connector chooses the mode. If the volume has any read-only flag, even

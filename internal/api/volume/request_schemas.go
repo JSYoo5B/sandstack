@@ -31,17 +31,25 @@ var (
 )
 
 var (
-	volumeCreateSchema     = volumeCreateBodySchema(false, false)
-	volumeCreateV313Schema = volumeCreateBodySchema(true, false)
-	volumeCreateV347Schema = volumeCreateBodySchema(true, true)
+	volumeCreateSchema     = volumeCreateBodySchema(false, false, false)
+	volumeCreateV313Schema = volumeCreateBodySchema(true, false, false)
+	volumeCreateV347Schema = volumeCreateBodySchema(true, true, false)
+	volumeCreateV353Schema = volumeCreateBodySchema(true, true, true)
 
-	volumeUpdateSchema = envelopeSchema("volume", closedObject([]schemaProperty{
+	volumeUpdateFields = []schemaProperty{
 		property("name", strippedNameSchema),
 		property("description", strippedDescription),
 		property("display_name", strippedNameSchema),
 		property("display_description", strippedDescription),
 		property("metadata", extraSpecsSchema),
-	}))
+	}
+	volumeUpdateSchema     = envelopeSchema("volume", closedObject(volumeUpdateFields))
+	volumeUpdateV353Schema = envelopeSchema("volume", schemaOf(
+		typeIs("object"),
+		properties(volumeUpdateFields...),
+		noAdditionalProperties([]string{"name", "description", "display_name", "display_description", "metadata"}),
+		anyOfRequired("name", "description", "display_name", "display_description", "metadata"),
+	))
 
 	snapshotCreateSchema = envelopeSchema("snapshot", closedObject([]schemaProperty{
 		property("name", zeroMinNameSchema),
@@ -71,13 +79,16 @@ var (
 	snapshotMetadataItemSchema = openEnvelopeSchema("meta",
 		append(append(jsonSchema{}, snapshotMetadataSchema...), minProperties(1), maxProperties(1)))
 
-	transferCreateSchema = actionSchema("transfer", closedObject([]schemaProperty{
+	transferCreateFields = []schemaProperty{
 		property("volume_id", uuidSchema),
 		property("name", schemaOf(oneOf(
 			schemaOf(typeIs("string"), formatIs("name_skip_leading_trailing_spaces", trimmedName)),
 			nullSchema,
 		))),
-	}, required("volume_id")))
+	}
+	transferCreateSchema     = actionSchema("transfer", closedObject(transferCreateFields, required("volume_id")))
+	transferCreateV355Schema = actionSchema("transfer", closedObject(
+		append(slices.Clone(transferCreateFields), property("no_snapshots", booleanSchema)), required("volume_id")))
 	transferAcceptSchema = actionSchema("accept", closedObject([]schemaProperty{
 		property("auth_key", schemaOf(typeIs("string", "integer"))),
 	}, required("auth_key")))
@@ -116,7 +127,7 @@ func uploadImageBodySchema(withParams bool) jsonSchema {
 	return actionSchema("os-volume_upload_image", closedObject(fields, required("image_name")))
 }
 
-func volumeCreateBodySchema(withGroup, withBackup bool) jsonSchema {
+func volumeCreateBodySchema(withGroup, withBackup, strict bool) jsonSchema {
 	fields := []schemaProperty{
 		property("name", strippedNameSchema),
 		property("description", strippedDescription),
@@ -139,10 +150,14 @@ func volumeCreateBodySchema(withGroup, withBackup bool) jsonSchema {
 	if withBackup {
 		fields = append(fields, property("backup_id", optionalUUIDSchema))
 	}
+	volume := schemaOf(typeIs("object"), properties(fields...))
+	if strict {
+		volume = closedObject(fields)
+	}
 	return schemaOf(
 		typeIs("object"),
 		properties(
-			property("volume", schemaOf(typeIs("object"), properties(fields...))),
+			property("volume", volume),
 			property("OS-SCH-HNT:scheduler_hints", schemaOf(typeIs("object", "null"))),
 		),
 		required("volume"),

@@ -31,7 +31,7 @@ func TestSnapshotGroupAndUserFieldsByMicroversionWire(t *testing.T) {
 		{header: "volume 3.14", response: "volume 3.14", group: true},
 		{header: "volume 3.40", response: "volume 3.40", group: true},
 		{header: "volume 3.41", response: "volume 3.41", group: true, user: true},
-		{header: "volume latest", response: "volume 3.47", group: true, user: true},
+		{header: "volume latest", response: "volume 3.58", group: true, user: true},
 	} {
 		t.Run(test.response, func(t *testing.T) {
 			headers := map[string]string{"X-Auth-Token": provider.Token()}

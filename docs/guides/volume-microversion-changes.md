@@ -214,6 +214,110 @@ reads it at every microversion. With Gophercloud v2.15.0, set
 `ServiceClient.Microversion` to `3.47` and use
 `volumes.CreateOpts.BackupID`.
 
+## Volume service fields
+
+At microversion 3.48 or later, the volume detail view contains
+`shared_targets` and `service_uuid`. SandStack emulates a single volume
+service that hosts every volume, so `shared_targets` is always `false`
+and `service_uuid` is always `5a9d4c3e-7b1f-4e2a-9c6d-3f8b2e1a0d47`. The
+detail view is used by the create (`202`), show, update, and detailed
+list responses. The summary list and requests below 3.48 omit both
+fields. See the [Cinder volume service fields].
+
+Gophercloud v2.15.0 `volumes.Volume` has neither field. Decode them with
+`volumes.GetResult.ExtractInto` and a struct of your own.
+
+## Backup availability zones
+
+At microversion 3.51 or later, `POST /backups` accepts
+`availability_zone`, a string of up to 255 characters or `null`. Below
+3.51 the field returns `400`. The emulated backup service runs in the
+`nova` zone. A missing, `null`, empty, or `nova` zone creates the backup
+as before. Any other zone has no backup service: the request returns
+`202`, the backup is created in `error` with `fail_reason` `Service not
+found for creating backup.`, and its volume returns to its earlier status.
+A backup created from a snapshot leaves the snapshot `backing-up`. The
+backup detail shows the requested zone. See the [Cinder backup zone
+schema], [Cinder backup create], and [Cinder backup scheduling].
+
+With Gophercloud v2.15.0, set `ServiceClient.Microversion` to `3.51` and
+use `backups.CreateOpts.AvailabilityZone`.
+
+## Volume type list filters
+
+At microversion 3.52 or later, a project member may filter
+`GET /types` with `is_public` and `extra_specs`, the configured
+`volume_type` resource filters. `all_tenants` is ignored. Any other
+filter key returns `400` with `Invalid filters <keys> are found in query
+options.`, and a key with non-ASCII characters returns `400` with
+`Filter keys can only contain ASCII characters.`. A member still lists
+only public types and its accessible private types. `extra_specs` is a
+Python dictionary literal. A dictionary whose keys are all user-visible
+(`RESKEY:availability_zones`, `multiattach`, and `replication_enabled`)
+selects the types with matching values. A dictionary with any other key,
+an empty dictionary, or a value that does not parse returns an empty
+list. Below 3.52 a member's filters other than the paging and sorting
+parameters are ignored. Administrator filtering is unchanged. See the
+[Cinder volume type list] and [Cinder filter validation].
+
+## Strict volume create and update schemas
+
+At microversion 3.53 or later, volume create rejects `volume` fields that
+its schema does not list, returning `400` with `Invalid input for
+field/attribute volume. Value: <body>. Additional properties are not
+allowed ('<field>' was unexpected)`. Volume update requires at least one
+of `name`, `description`, `display_name`, `display_description`, and
+`metadata`; an empty `volume` object returns `400` with `Invalid input
+for field/attribute volume. Value: {}. {} is not valid under any of the
+given schemas`. Below 3.53, create ignores unknown fields and an empty
+update succeeds. See the [Cinder volume schemas 3.53] and the [Cinder
+volume update schema 3.53].
+
+## Attachment mode
+
+At microversion 3.54 or later, `POST /attachments` accepts `mode`, either
+`rw` or `ro`. Another string returns `400` with `Invalid input for
+field/attribute mode. Value: <mode>. '<mode>' is not one of ['rw',
+'ro']`, and below 3.54 the field is an unexpected property. The
+attachment's `attach_mode` takes the requested mode, and a later
+connector update uses it instead of the connector's `mode`. A volume
+whose `readonly` admin metadata is set keeps `attach_mode` `ro` whatever
+the request names. Without `mode`, `attach_mode` is `null` as before. See
+the [Cinder attachment mode schema] and [Cinder attachment create].
+
+With Gophercloud v2.15.0, set `ServiceClient.Microversion` to `3.54` and
+use `attachments.CreateOpts.Mode`.
+
+## Transfers without snapshots
+
+At microversion 3.55 or later, `POST /os-volume-transfer` accepts
+`no_snapshots`, a Cinder boolean. Below 3.55 the field is an unexpected
+property. A transfer always moves the volume's snapshots unless
+`no_snapshots` is true. With `no_snapshots` true, creation and acceptance
+skip the snapshot status checks and the snapshot quota, and the
+snapshots stay in the donor project. The create response, show, and
+detailed list include `no_snapshots` from 3.55. See the [Cinder transfer
+schema 3.55], [Cinder transfer create], and [Cinder transfer views].
+
+Gophercloud v2.15.0 `transfers.CreateOpts` has no `no_snapshots` field.
+Send the body with `ServiceClient.Post` or a raw request.
+
+## Backup user IDs
+
+At microversion 3.56 or later, the backup detail and detailed list add
+`user_id`, the user who created the backup, when
+`backup:backup_project_attribute` allows it. Cinder's default policy
+limits that rule to administrators, so a project member does not see the
+field. See the [Cinder backup user attribute].
+
+## Transfer history fields
+
+At microversion 3.57 or later, the transfer create response, show, and
+detailed list add `source_project_id`, the project that owns the volume,
+`destination_project_id`, and `accepted`. An accepted transfer is no
+longer readable, so `destination_project_id` is always `null` and
+`accepted` is always `false`. See the [Cinder transfer views].
+
 ## Verification
 
 Gophercloud tests set `ServiceClient.Microversion`. They read a metadata
@@ -257,6 +361,16 @@ created through Gophercloud from a backup and from a Compute
 `a04d1ae208d2fb1273064cce13d83e2756fc598f` and run against SandStack
 without a reference OpenStack deployment.
 
+Raw HTTP checks compare each change from 3.48 to 3.57 below and at its
+microversion: the volume service fields in every detail response, backup
+zones with and without a backup service, member type filters, strict
+volume create and update schemas, attachment modes, transfer
+`no_snapshots` and history fields, and backup `user_id` for
+administrators and members. Gophercloud reads the volume service fields,
+creates backups in both zones, and creates a read-only attachment. These
+checks follow Cinder `a04d1ae208d2fb1273064cce13d83e2756fc598f` and run
+against SandStack without a reference OpenStack deployment.
+
 [Cinder volume v3 view]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/views/volumes.py#L180-L187
 [Cinder volume show]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volumes.py#L97-L107
 [Cinder volume create response]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volumes.py#L475
@@ -288,3 +402,17 @@ without a reference OpenStack deployment.
 [Cinder backup source checks]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/flows/api/create_volume.py#L155-L223
 [Cinder create from backup]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/flows/manager/create_volume.py#L1163-L1210
 [Cinder backup restore]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/backup/manager.py#L645-L768
+[Cinder volume service fields]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/views/volumes.py#L195-L207
+[Cinder backup zone schema]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/schemas/backups.py#L54-L56
+[Cinder backup create]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/backups.py#L147-L202
+[Cinder backup scheduling]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/scheduler/manager.py#L637-L661
+[Cinder volume type list]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/types.py#L76-L123
+[Cinder filter validation]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/common.py#L455-L501
+[Cinder volume schemas 3.53]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/schemas/volumes.py#L83-L84
+[Cinder volume update schema 3.53]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/schemas/volumes.py#L117-L123
+[Cinder attachment mode schema]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/schemas/attachments.py#L61-L63
+[Cinder attachment create]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/attachments.py#L108-L211
+[Cinder transfer schema 3.55]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/schemas/volume_transfer.py#L61-L79
+[Cinder transfer create]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/transfer/api.py#L131-L197
+[Cinder transfer views]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/views/transfers.py#L52-L100
+[Cinder backup user attribute]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/backups.py#L63-L107

@@ -30,8 +30,13 @@ It sends `POST /os-volume-transfer` with a `transfer` object. The object
 needs `volume_id` and accepts an optional `name`. The name may be `null`
 or a string that has 1 to 255 characters once surrounding whitespace is
 trimmed. SandStack stores the trimmed name. Any other field returns `400`,
-including `no_snapshots`, which requires microversion 3.55. See the
-[Cinder transfer schema] and [Cinder name format].
+including `no_snapshots` below microversion 3.55. See the [Cinder
+transfer schema] and [Cinder name format]. From 3.55, `no_snapshots`
+leaves the volume's snapshots behind, and the create response and
+details add fields at 3.55 and 3.57. See [transfers without
+snapshots](volume-microversion-changes.md#transfers-without-snapshots)
+and [transfer history
+fields](volume-microversion-changes.md#transfer-history-fields).
 
 The response is `202` with a `transfer` object that contains `id`,
 `created_at`, `name`, `volume_id`, `auth_key`, and `self` and `bookmark`
@@ -69,7 +74,7 @@ through the project that owns its volume, so the accepting project also
 receives `404` before it accepts. See the [Cinder transfer reads] and the
 [Cinder transfer lookup].
 
-Through 3.47 the lists never include `transfers_links`. Cinder passes
+Through 3.58 the lists never include `transfers_links`. Cinder passes
 every query parameter except `all_tenants` to the database as an exact
 filter, with `name` matching the transfer name. `id`, `volume_id`, and
 `name` select matching transfers. A key that is not a transfer column,
