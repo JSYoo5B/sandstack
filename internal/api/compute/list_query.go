@@ -100,6 +100,16 @@ func parseVersionedServerListQuery(raw string, version microversion) (serverList
 				return serverListOptions{}, fault
 			}
 			options.page.Filter.ChangesSince = &checkpoint
+		case "changes-before":
+			if !version.atLeast(changesBeforeMicroversion) {
+				return serverListOptions{}, "The server list accepts only name, status, image, flavor, ip, " +
+					"changes-since, all_tenants, project_id, tenant_id, limit, and marker."
+			}
+			checkpoint, fault := parseServerCheckpoint(field, value)
+			if fault != "" {
+				return serverListOptions{}, fault
+			}
+			options.page.Filter.ChangesBefore = &checkpoint
 		case "all_tenants":
 			options.allTenants = &value
 		case "project_id", "tenant_id":

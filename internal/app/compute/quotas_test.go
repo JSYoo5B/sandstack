@@ -61,10 +61,10 @@ func (s *ServersSuite) TestUserQuotasFallBackToTheProject() {
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/quota.py#L146-L205
 func (s *ServersSuite) TestQuotaDetailCountsProjectOrUserUsage() {
 	s.bootWithFlavor("small", serverImage, app.FixtureSmallFlavorID)
-	_, err := s.serverGroups().Create(s.request("req-group"), "web", domain.PolicyAffinity)
+	_, err := s.serverGroups().Create(s.request("req-group"), "web", domain.PolicyAffinity, nil)
 	s.Require().NoError(err)
 	_, err = s.serverGroups().Create(app.ActionRequest{ProjectID: serverProject, UserID: "second"},
-		"db", domain.PolicyAffinity)
+		"db", domain.PolicyAffinity, nil)
 	s.Require().NoError(err)
 
 	project := s.compute.QuotaDetail(serverProject, "")
@@ -195,10 +195,10 @@ func (s *ServersSuite) TestKeyPairAndServerGroupQuotasUseStoredLimits() {
 		app.QuotaValue{Resource: app.QuotaKeyPairs, Limit: 2},
 		app.QuotaValue{Resource: app.QuotaServerGroups, Limit: 1})
 
-	_, first := s.serverGroups().Create(s.request("req-first"), "first", domain.PolicyAffinity)
-	_, second := s.serverGroups().Create(s.request("req-second"), "second", domain.PolicyAffinity)
+	_, first := s.serverGroups().Create(s.request("req-first"), "first", domain.PolicyAffinity, nil)
+	_, second := s.serverGroups().Create(s.request("req-second"), "second", domain.PolicyAffinity, nil)
 	_, colleague := s.serverGroups().Create(app.ActionRequest{ProjectID: serverProject, UserID: "second"},
-		"colleague", domain.PolicyAffinity)
+		"colleague", domain.PolicyAffinity, nil)
 
 	s.Equal(2, s.compute.KeyPairQuota(serverProject, serverUser))
 	s.Equal(5, s.compute.KeyPairQuota(serverProject, "second"))

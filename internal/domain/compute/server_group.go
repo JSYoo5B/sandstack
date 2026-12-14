@@ -8,10 +8,11 @@ const (
 )
 
 type ServerGroup struct {
-	ID        string
-	Name      string
-	ProjectID string
-	UserID    string
-	Policy    string
-	Members   []string
+	ID               string
+	Name             string
+	ProjectID        string
+	UserID           string
+	Policy           string
+	Members          []string
+	MaxServerPerHost *int
 }

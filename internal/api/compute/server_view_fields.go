@@ -64,6 +64,13 @@ func mutationFields(server appcompute.ServerDetail, version microversion) []view
 	if version.atLeast(serverTagsMicroversion) {
 		fields = append(fields, viewField{key: "tags", value: nonNilTags(server.Tags)})
 	}
+	if version.atLeast(trustedCertsMicroversion) {
+		var certs []string
+		if len(server.TrustedCerts) > 0 {
+			certs = server.TrustedCerts
+		}
+		fields = append(fields, viewField{key: trustedCertsField, value: certs})
+	}
 	return fields
 }
 

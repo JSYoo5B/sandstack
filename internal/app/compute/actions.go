@@ -15,10 +15,11 @@ var (
 )
 
 // ActionPage selects a page of a newest-first action list. Since keeps
-// actions updated at or after it, and Marker starts the page after the
-// newest action of that request.
+// actions updated at or after it, Before keeps actions updated at or before
+// it, and Marker starts the page after the newest action of that request.
 type ActionPage struct {
 	Since  *time.Time
+	Before *time.Time
 	Marker *string
 	Limit  int
 }
@@ -42,7 +43,8 @@ func PageActions(actions []domain.Action, page ActionPage) ([]domain.Action, err
 		if len(selected) == page.Limit {
 			break
 		}
-		if page.Since == nil || !action.StartTime.Truncate(time.Microsecond).Before(*page.Since) {
+		updated := action.StartTime.Truncate(time.Microsecond)
+		if (page.Since == nil || !updated.Before(*page.Since)) && (page.Before == nil || !updated.After(*page.Before)) {
 			selected = append(selected, action)
 		}
 	}

@@ -65,6 +65,9 @@ func (h handler) createServer(w http.ResponseWriter, r *http.Request, scope requ
 	if !h.authorize(w, scope, "os_compute_api:servers:create", target) {
 		return
 	}
+	if len(spec.TrustedCerts) > 0 && !h.authorize(w, scope, "os_compute_api:servers:create:trusted_certs", target) {
+		return
+	}
 	if spec.BlockDevices, err = requestedBlockDevices(request.blockDevices, request.imageRef); err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
@@ -243,6 +246,11 @@ func parseServerCreate(data []byte, version microversion) (serverCreateRequest, 
 	if spec.Tags, err = parseCreateTags(fields["tags"]); err != nil {
 		return serverCreateRequest{}, err
 	}
+	if raw, ok := fields[trustedCertsField]; ok {
+		if spec.TrustedCerts, err = parseTrustedCerts(raw); err != nil {
+			return serverCreateRequest{}, err
+		}
+	}
 	networks, err := parseNetworks(fields, version, &spec)
 	if err != nil {
 		return serverCreateRequest{}, err
@@ -263,6 +271,8 @@ func versionedCreateField(key string, version microversion) bool {
 		return version.atLeast(19)
 	case "tags":
 		return version.atLeast(createTagsMicroversion)
+	case trustedCertsField:
+		return version.atLeast(trustedCertsMicroversion)
 	}
 	return false
 }

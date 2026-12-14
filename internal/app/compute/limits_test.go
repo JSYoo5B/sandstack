@@ -36,7 +36,7 @@ func (s *ServersSuite) TestLimitsCountProjectServersFlavorsAndGroups() {
 	detail, err := s.servers.Get(serverProject, errored.Server.ID)
 	s.Require().NoError(err)
 	s.Require().Equal(domain.StatusError, detail.Status())
-	_, err = s.serverGroups().Create(s.request("req-group"), "web", domain.PolicyAntiAffinity)
+	_, err = s.serverGroups().Create(s.request("req-group"), "web", domain.PolicyAntiAffinity, nil)
 	s.Require().NoError(err)
 	otherImage, _ := s.prepareOtherProject()
 	_, err = s.servers.Create(s.otherRequest("req-other"), app.ServerCreate{

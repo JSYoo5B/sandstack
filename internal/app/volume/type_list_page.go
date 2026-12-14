@@ -81,3 +81,15 @@ func (s *Service) listedLocked(options VolumeTypeListOptions, volumeType domain.
 	}
 	return true
 }
+
+// VisibleVolumeTypeName returns the name of the type with this ID or name
+// among the types the project can list.
+func (s *Service) VisibleVolumeTypeName(projectID string, admin bool, idOrName string) (string, bool) {
+	viewer := TypeViewer{ProjectID: projectID, Admin: admin}
+	for _, volumeType := range s.ListVolumeTypesPage(VolumeTypeListOptions{Viewer: viewer, Limit: -1}).Types {
+		if volumeType.ID == idOrName || volumeType.Name == idOrName {
+			return volumeType.Name, true
+		}
+	}
+	return "", false
+}

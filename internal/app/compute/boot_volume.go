@@ -26,6 +26,7 @@ var (
 	ErrVolumeSmallerThanMinDisk  = errors.New("volume is smaller than the image minimum disk")
 	ErrVolumeNotReservable       = errors.New("volume cannot be reserved")
 	ErrRootVolumeDetach          = errors.New("Cannot detach a root device volume")
+	ErrVolumeTypeNotFound        = errors.New("block device volume type not found")
 )
 
 type BlockDevice struct {
@@ -34,6 +35,7 @@ type BlockDevice struct {
 	BootIndex           *int
 	VolumeSize          int
 	DeleteOnTermination bool
+	VolumeType          string
 }
 
 type bootSource struct {
@@ -96,7 +98,8 @@ func checkBootImage(source bootSource) error {
 	return nil
 }
 
-func (s *Servers) validateBlockDevices(projectID string, devices []BlockDevice) error {
+func (s *Servers) validateBlockDevices(request ActionRequest, devices []BlockDevice) error {
+	projectID := request.ProjectID
 	volumes := map[string]volumedomain.Volume{}
 	for _, device := range devices {
 		if device.SourceType != BlockDeviceSourceVolume {
@@ -125,6 +128,16 @@ func (s *Servers) validateBlockDevices(projectID string, devices []BlockDevice) 
 	if len(indexes) == 0 {
 		return createError(ErrBootSequence, "Block Device Mapping is Invalid: Boot sequence for the instance "+
 			"and image/block device mapping combination is not valid.")
+	}
+	for i, device := range devices {
+		if device.VolumeType == "" {
+			continue
+		}
+		name, ok := s.volumes.VisibleVolumeTypeName(request.actorProject(), request.Admin, device.VolumeType)
+		if !ok {
+			return createError(ErrVolumeTypeNotFound, "Volume type %s could not be found.", device.VolumeType)
+		}
+		devices[i].VolumeType = name
 	}
 
 	for _, device := range devices {
@@ -157,7 +170,9 @@ func newBootVolume(devices []BlockDevice) *domain.BootVolume {
 		if !device.boots() {
 			continue
 		}
-		bootVolume := &domain.BootVolume{Size: device.VolumeSize, DeleteOnTermination: device.DeleteOnTermination}
+		bootVolume := &domain.BootVolume{
+			Size: device.VolumeSize, DeleteOnTermination: device.DeleteOnTermination, VolumeType: device.VolumeType,
+		}
 		if device.SourceType == BlockDeviceSourceVolume {
 			bootVolume.VolumeID = device.UUID
 		} else {
@@ -187,7 +202,8 @@ func (s *Servers) prepareBootVolume(projectID, userID, serverID string, bootVolu
 		return ""
 	}
 	if bootVolume.VolumeID == "" {
-		volume, err := s.volumes.CreateServerVolume(projectID, userID, bootVolume.ImageID, bootVolume.Size)
+		volume, err := s.volumes.CreateServerVolume(
+			projectID, userID, bootVolume.ImageID, bootVolume.Size, bootVolume.VolumeType)
 		if err != nil {
 			return blockDevicePrepareFailure
 		}

@@ -47,9 +47,10 @@ Reads use `project_reader_or_admin` and changes use
 | `GET /servers` and `/servers/detail` with `project_id` or `tenant_id` | `os_compute_api:servers:allow_all_filters`: `context_is_admin` | [Nova server policies] |
 | `OS-EXT-SRV-ATTR:host` in `GET /servers/{id}` and `/servers/detail` | `os_compute_api:os-extended-server-attributes`: `context_is_admin` | [Nova extended attribute policy] |
 | `extra_specs` in the embedded flavor from 2.47 | `os_compute_api:servers:show:flavor-extra-specs` | [Nova server policies] |
-| `POST /servers` | `os_compute_api:servers:create`, plus `:create:attach_volume` with block devices and `:create:attach_network` with networks | [Nova server policies] |
+| `POST /servers` | `os_compute_api:servers:create`, plus `:create:attach_volume` with block devices, `:create:attach_network` with networks, and `:create:trusted_certs` with `trusted_image_certificates` from 2.63 | [Nova server policies] |
 | `PUT` and `DELETE /servers/{id}` | `os_compute_api:servers:update`, `:delete` | [Nova server policies] |
 | Actions `os-start`, `os-stop`, `reboot`, `resize`, `confirmResize`, `revertResize`, `rebuild`, `createImage` | `os_compute_api:servers:start`, `:stop`, `:reboot`, `:resize`, `:confirm_resize`, `:revert_resize`, `:rebuild`, `:create_image` | [Nova server policies] |
+| `rebuild` with `trusted_image_certificates` from 2.63 | `os_compute_api:servers:rebuild:trusted_certs` | [Nova server policies] |
 | Actions `pause`, `unpause`, `suspend`, `resume`, `lock`, `unlock` | `os_compute_api:os-pause-server:*`, `os_compute_api:os-suspend-server:*`, `os_compute_api:os-lock-server:lock` and `:unlock` | [Nova pause policies], [Nova suspend policies], [Nova lock policies] |
 | Actions `shelve`, `unshelve` | `os_compute_api:os-shelve:shelve`, `:unshelve` | [Nova shelve policies] |
 | Action `shelveOffload` | `os_compute_api:os-shelve:shelve_offload`: `context_is_admin` | [Nova shelve policies] |
@@ -65,6 +66,7 @@ Reads use `project_reader_or_admin` and changes use
 | `/os-keypairs` | `os_compute_api:os-keypairs:index`, `:create`, `:show`, `:delete`: `(rule:context_is_admin) or user_id:%(user_id)s` | [Nova key pair policies] |
 | `/os-server-groups` | `os_compute_api:os-server-groups:index`, `:show`, `:create`, `:delete` | [Nova server group policies] |
 | `GET /flavors/{id}/os-extra_specs` and `/os-extra_specs/{key}` | `os_compute_api:os-flavor-extra-specs:index`, `:show` | [Nova extra spec policies] |
+| `extra_specs` in flavor views from 2.61 | `os_compute_api:os-flavor-extra-specs:index` | [Nova extra spec policies] |
 | `POST /flavors/{id}/os-extra_specs`; `PUT` and `DELETE /os-extra_specs/{key}` | `os_compute_api:os-flavor-extra-specs:create`, `:update`, `:delete`: `context_is_admin` | [Nova extra spec policies] |
 | `POST /flavors`; `PUT` and `DELETE /flavors/{id}` | `os_compute_api:os-flavor-manage:create`, `:update`, `:delete`: `context_is_admin` | [Nova flavor manage policies] |
 | `GET /flavors/{id}/os-flavor-access` | `os_compute_api:os-flavor-access`: `context_is_admin` | [Nova flavor access policies] |

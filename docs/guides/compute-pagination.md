@@ -60,8 +60,10 @@ extreme digit-count limits in a Python deployment are outside these claims.
 
 SandStack accepts one value each for `name`, `status`, `image`, `flavor`,
 `ip`, `changes-since`, `all_tenants`, `project_id`, `tenant_id`, `limit`
-and `marker`. [Changes-since polling](compute-changes-since.md)
-filters current update times without changing creation-based ordering.
+and `marker`, and from 2.66 `changes-before`. [Changes-since
+polling](compute-changes-since.md) filters current update times without
+changing creation-based ordering; see also the [changes-before
+filter](compute-microversion-changes.md#changes-before-filter).
 Repeated scalar values, custom sorting, offsets and other list
 queries remain unsupported. The source-backed pagination checks exercise
 hosted `ACTIVE` instances. Native build-request and cell0 aggregation,

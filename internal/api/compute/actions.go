@@ -60,7 +60,7 @@ func (h handler) listServerActions(w http.ResponseWriter, r *http.Request, scope
 	var page appcompute.ActionPage
 	if paged {
 		var fault string
-		if page, fault = parseActionPage(r); fault != "" {
+		if page, fault = parseActionPage(r, scope.version); fault != "" {
 			writeFault(w, http.StatusBadRequest, "badRequest", fault)
 			return
 		}
@@ -76,6 +76,10 @@ func (h handler) listServerActions(w http.ResponseWriter, r *http.Request, scope
 	actions, err := listActions(scope.projectID, pathParam(r, "serverID"))
 	if err != nil {
 		writeActionError(w, r, err)
+		return
+	}
+	if changesOutOfOrder(page.Since, page.Before) {
+		writeFault(w, http.StatusBadRequest, "badRequest", changesOrderFault)
 		return
 	}
 	if paged {
@@ -144,15 +148,22 @@ func describeAction(action domaincompute.Action, version microversion) actionBod
 	return body
 }
 
-var actionPageParameters = []string{"limit", "marker", "changes-since"}
+var (
+	actionPageParameters     = []string{"limit", "marker", "changes-since"}
+	actionPageParametersV266 = []string{"limit", "marker", "changes-since", "changes-before"}
+)
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/instance_actions.py#L26-L38
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/instance_actions.py#L96-L115
-func parseActionPage(r *http.Request) (appcompute.ActionPage, string) {
+func parseActionPage(r *http.Request, version microversion) (appcompute.ActionPage, string) {
 	query := r.URL.Query()
+	parameters := actionPageParameters
+	if version.atLeast(changesBeforeMicroversion) {
+		parameters = actionPageParametersV266
+	}
 	var unexpected []string
 	for _, key := range orderedQueryKeys(r.URL.RawQuery) {
-		if !slices.Contains(actionPageParameters, key) {
+		if !slices.Contains(parameters, key) {
 			unexpected = append(unexpected, pythonRepr(key))
 		}
 	}
@@ -164,7 +175,7 @@ func parseActionPage(r *http.Request) (appcompute.ActionPage, string) {
 		return appcompute.ActionPage{}, "Additional properties are not allowed (" +
 			strings.Join(unexpected, ", ") + " were unexpected)"
 	}
-	for _, key := range actionPageParameters {
+	for _, key := range parameters {
 		if values := query[key]; len(values) > 1 {
 			return appcompute.ActionPage{}, fmt.Sprintf(
 				"Invalid input for query parameters %s. Value: %s. %s is too long", key, pythonList(values), pythonList(values))
@@ -193,6 +204,13 @@ func parseActionPage(r *http.Request) (appcompute.ActionPage, string) {
 			return appcompute.ActionPage{}, fault
 		}
 		page.Since = &since
+	}
+	if query.Has("changes-before") {
+		before, fault := parseServerCheckpoint("changes-before", query.Get("changes-before"))
+		if fault != "" {
+			return appcompute.ActionPage{}, fault
+		}
+		page.Before = &before
 	}
 	return page, ""
 }

@@ -199,7 +199,7 @@ func (s *ServersSuite) TestUnshelveFailuresAfterAcceptance() {
 	shelved, err := s.servers.Get(serverProject, missingID)
 	s.Require().NoError(err)
 	s.Require().NoError(s.images.Delete(serverProject, shelved.ShelvedImageID))
-	group, err := s.serverGroups().Create(s.request("req-group"), "web", domain.PolicyAntiAffinity)
+	group, err := s.serverGroups().Create(s.request("req-group"), "web", domain.PolicyAntiAffinity, nil)
 	s.Require().NoError(err)
 	first := s.groupMember(group.ID, "first")
 	s.Require().NoError(s.servers.Shelve(s.request("req-shelve-first"), first.Server.ID))

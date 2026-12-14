@@ -12,6 +12,7 @@ var (
 	ErrServerGroupQuota        = errors.New("Quota exceeded, too many server groups.")
 	ErrServerGroupMemberQuota  = errors.New("Quota exceeded, too many servers in group")
 	ErrServerGroupIDGeneration = errors.New("server group ID generation failed")
+	ErrServerGroupRules        = errors.New("Only anti-affinity policy supports rules.")
 )
 
 type ServerGroups struct {
@@ -23,12 +24,17 @@ func NewServerGroups(compute *Service, newID func() string) *ServerGroups {
 	return &ServerGroups{compute: compute, newID: newID}
 }
 
-func (g *ServerGroups) Create(request ActionRequest, name, policy string) (domain.ServerGroup, error) {
+func (g *ServerGroups) Create(
+	request ActionRequest, name, policy string, maxServerPerHost *int,
+) (domain.ServerGroup, error) {
 	g.compute.mu.Lock()
 	defer g.compute.mu.Unlock()
 
 	if !g.compute.serverGroupQuotaAllows(request) {
 		return domain.ServerGroup{}, ErrServerGroupQuota
+	}
+	if maxServerPerHost != nil && policy != domain.PolicyAntiAffinity {
+		return domain.ServerGroup{}, ErrServerGroupRules
 	}
 	id, err := g.allocateID()
 	if err != nil {
@@ -36,6 +42,7 @@ func (g *ServerGroups) Create(request ActionRequest, name, policy string) (domai
 	}
 	group := &domain.ServerGroup{
 		ID: id, Name: name, ProjectID: request.ProjectID, UserID: request.UserID, Policy: policy,
+		MaxServerPerHost: cloneInt(maxServerPerHost),
 	}
 	g.compute.groups = append(g.compute.groups, group)
 	return cloneServerGroup(group), nil
@@ -164,12 +171,17 @@ func (s *Service) groupHostTaken(projectID, groupID, serverID string) bool {
 	if !ok || group.Policy != domain.PolicyAntiAffinity {
 		return false
 	}
+	limit := 1
+	if group.MaxServerPerHost != nil {
+		limit = *group.MaxServerPerHost
+	}
+	placed := 0
 	for _, member := range group.Members {
 		if record, ok := s.servers[member]; ok && member != serverID && record.server.Placed {
-			return true
+			placed++
 		}
 	}
-	return false
+	return placed >= limit
 }
 
 func (s *Service) memberGroupID(serverID string) (string, bool) {
@@ -196,8 +208,17 @@ func (s *Service) leaveGroups(serverID string) {
 func cloneServerGroup(group *domain.ServerGroup) domain.ServerGroup {
 	clone := *group
 	clone.Members = slices.Clone(group.Members)
+	clone.MaxServerPerHost = cloneInt(group.MaxServerPerHost)
 	if clone.Members == nil {
 		clone.Members = []string{}
 	}
 	return clone
+}
+
+func cloneInt(value *int) *int {
+	if value == nil {
+		return nil
+	}
+	copied := *value
+	return &copied
 }

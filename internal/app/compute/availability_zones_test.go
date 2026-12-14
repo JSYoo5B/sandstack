@@ -66,7 +66,7 @@ func (s *ServersSuite) TestScheduledServerReportsHostZone() {
 // https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/compute/api.py#L655-L682
 func (s *ServersSuite) TestUnscheduledServerKeepsRequestedZone() {
 	s.addSubnet(serverNetwork, "10.20.0.0/24")
-	group, err := s.serverGroups().Create(s.request("req-group"), "web", domain.PolicyAntiAffinity)
+	group, err := s.serverGroups().Create(s.request("req-group"), "web", domain.PolicyAntiAffinity, nil)
 	s.Require().NoError(err)
 	s.groupMember(group.ID, "first")
 

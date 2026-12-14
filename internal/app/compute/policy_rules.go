@@ -85,6 +85,12 @@ var policyRules = []policy.RuleDefault{
 		Source:     novaPolicySource + "servers.py",
 	},
 	{
+		Name:       "os_compute_api:servers:create:trusted_certs",
+		Check:      "rule:project_member_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "servers.py",
+	},
+	{
 		Name:       "os_compute_api:servers:delete",
 		Check:      "rule:project_member_or_admin",
 		ScopeTypes: []string{policy.ScopeProject},
@@ -122,6 +128,12 @@ var policyRules = []policy.RuleDefault{
 	},
 	{
 		Name:       "os_compute_api:servers:rebuild",
+		Check:      "rule:project_member_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "servers.py",
+	},
+	{
+		Name:       "os_compute_api:servers:rebuild:trusted_certs",
 		Check:      "rule:project_member_or_admin",
 		ScopeTypes: []string{policy.ScopeProject},
 		Source:     novaPolicySource + "servers.py",

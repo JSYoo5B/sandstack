@@ -25,7 +25,7 @@ var (
 )
 
 func (h handler) listFlavorExtraSpecs(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	if !h.authorizeProject(w, scope, "os_compute_api:os-flavor-extra-specs:index") {
+	if !h.authorizeProject(w, scope, flavorExtraSpecsIndexRule) {
 		return
 	}
 	specs, ok := h.readFlavorExtraSpecs(w, r, scope)

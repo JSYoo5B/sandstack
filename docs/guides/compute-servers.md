@@ -132,6 +132,9 @@ Gophercloud v2.15.0. It sends `block_device_mapping_v2` with one item per
   from an image.
 - `source_type` `image` with `uuid` set to a Glance image and
   `volume_size` in GiB. Nova creates the volume when the build completes.
+  From microversion 2.67, `volume_type` selects its Cinder volume type;
+  see [Block device volume
+  type](compute-microversion-changes.md#block-device-volume-type).
 
 `delete_on_termination` is optional and defaults to `false`. The item
 also accepts `boot_index` and `volume_size` as strings and

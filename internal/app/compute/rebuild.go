@@ -3,6 +3,7 @@ package compute
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 	imagedomain "github.com/JSYoo5B/sandstack/internal/domain/image"
@@ -24,17 +25,19 @@ func rebuildError(kind error, format string, args ...any) error {
 }
 
 type ServerRebuild struct {
-	ImageID        string
-	Name           *string
-	SetDescription bool
-	Description    *string
-	AdminPass      *string
-	Metadata       map[string]string
-	AutoDiskConfig *bool
-	SetKeyName     bool
-	KeyName        string
-	SetUserData    bool
-	UserData       *string
+	ImageID         string
+	Name            *string
+	SetDescription  bool
+	Description     *string
+	AdminPass       *string
+	Metadata        map[string]string
+	AutoDiskConfig  *bool
+	SetKeyName      bool
+	KeyName         string
+	SetUserData     bool
+	UserData        *string
+	SetTrustedCerts bool
+	TrustedCerts    []string
 }
 
 type RebuiltServer struct {
@@ -86,6 +89,10 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 		return ServerDetail{}, rebuildError(ErrInvalidRebuild,
 			"Requested image %s has automatic disk resize disabled.", image.ID)
 	}
+	if server.BootVolume != nil && len(spec.TrustedCerts) > 0 {
+		return ServerDetail{}, rebuildError(ErrCertificateValidation,
+			"Image certificate validation is not supported for volume-backed servers.")
+	}
 	if server.BootVolume != nil && s.rootVolumeImage(projectID, *server.BootVolume) != spec.ImageID {
 		return ServerDetail{}, rebuildError(ErrInvalidRebuild,
 			"Image %s is unacceptable: Unable to rebuild with a different image for a volume-backed server.",
@@ -127,6 +134,9 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	}
 	if spec.SetUserData {
 		server.UserData = cloneString(spec.UserData)
+	}
+	if spec.SetTrustedCerts {
+		server.TrustedCerts = slices.Clone(spec.TrustedCerts)
 	}
 	if server.Status() != domain.StatusShutoff {
 		server.State = domain.StatusActive

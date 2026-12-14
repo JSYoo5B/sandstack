@@ -28,17 +28,18 @@ type ServerSummaryPage struct {
 }
 
 type ListFilter struct {
-	AllProjects  bool
-	CandidateIDs map[string]struct{}
-	Status       *domain.Status
-	Name         *regexp.Regexp
-	Image        *string
-	Flavor       *string
-	ChangesSince *time.Time
-	Tags         []string
-	TagsAny      []string
-	NotTags      []string
-	NotTagsAny   []string
+	AllProjects   bool
+	CandidateIDs  map[string]struct{}
+	Status        *domain.Status
+	Name          *regexp.Regexp
+	Image         *string
+	Flavor        *string
+	ChangesSince  *time.Time
+	ChangesBefore *time.Time
+	Tags          []string
+	TagsAny       []string
+	NotTags       []string
+	NotTagsAny    []string
 }
 
 type ServerSummary struct {
@@ -131,6 +132,7 @@ func (f ListFilter) matches(projectID string, server domain.Server) bool {
 	}
 	return (f.AllProjects || server.ProjectID == projectID) &&
 		(f.ChangesSince == nil || (!server.UpdatedAt.IsZero() && !server.UpdatedAt.Before(*f.ChangesSince))) &&
+		(f.ChangesBefore == nil || (!server.UpdatedAt.IsZero() && !server.UpdatedAt.After(*f.ChangesBefore))) &&
 		(f.Image == nil || server.ImageID == *f.Image) &&
 		(f.Flavor == nil || server.FlavorID == *f.Flavor) &&
 		(f.Status == nil || server.Status() == *f.Status) &&

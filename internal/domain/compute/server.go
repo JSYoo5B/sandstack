@@ -50,6 +50,7 @@ type Server struct {
 	Placed           bool
 	AvailabilityZone string
 	ShelvedImageID   string
+	TrustedCerts     []string
 }
 
 // ResizeOrigin is the flavor and state a resized server returns to on revert.
@@ -79,6 +80,7 @@ type BootVolume struct {
 	ImageID             string
 	Size                int
 	DeleteOnTermination bool
+	VolumeType          string
 }
 
 // ServerPort is a Neutron port bound to the server. Nova unbinds preserved

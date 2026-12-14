@@ -5,14 +5,17 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"unicode/utf8"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
 
 const (
-	blockDeviceField = "block_device_mapping_v2"
-	maxVolumeSize    = 0x7FFFFFFF
+	blockDeviceField              = "block_device_mapping_v2"
+	maxVolumeSize                 = 0x7FFFFFFF
+	blockDeviceVolumeTypeVersion  = 67
+	maxBlockDeviceVolumeTypeChars = 255
 )
 
 var (
@@ -23,6 +26,7 @@ var (
 	}
 	supportedBlockDeviceFields = []string{
 		"source_type", "uuid", "destination_type", "boot_index", "delete_on_termination", "volume_size", "tag",
+		"volume_type",
 	}
 	blockDeviceUUIDPattern = regexp.MustCompile(`^[a-zA-Z0-9._-]*$`)
 	signedIntegerPattern   = regexp.MustCompile(`^-?[0-9]+$`)
@@ -60,7 +64,9 @@ func parseBlockDeviceItems(raw json.RawMessage, version microversion) ([]blockDe
 		}
 		item := blockDeviceItem{fields: fields}
 		for key, field := range fields {
-			known := slices.Contains(blockDeviceSchemaFields, key) || (key == "tag" && (version == microversion{2, 32} || version.atLeast(42)))
+			known := slices.Contains(blockDeviceSchemaFields, key) ||
+				(key == "tag" && (version == microversion{2, 32} || version.atLeast(42))) ||
+				(key == "volume_type" && version.atLeast(blockDeviceVolumeTypeVersion))
 			if !known || !validBlockDeviceField(key, field, &item) {
 				return nil, invalid
 			}
@@ -107,6 +113,15 @@ func validBlockDeviceField(key string, raw json.RawMessage, item *blockDeviceIte
 	case "tag":
 		var tag string
 		return json.Unmarshal(raw, &tag) == nil && domaincompute.ValidTag(tag)
+	case "volume_type":
+		var volumeType *string
+		if json.Unmarshal(raw, &volumeType) != nil {
+			return false
+		}
+		if volumeType != nil {
+			item.device.VolumeType = *volumeType
+		}
+		return volumeType == nil || utf8.RuneCountInString(*volumeType) <= maxBlockDeviceVolumeTypeChars
 	case "volume_size":
 		size, ok := parseSchemaInteger(raw, unsignedIntegerPattern)
 		item.device.VolumeSize = int(size)
@@ -172,6 +187,14 @@ func requestedBlockDevices(items []blockDeviceItem, imageRef string) ([]appcompu
 		if sourceType == "image" && destinationType == "local" &&
 			(imageRef == "" || item.device.BootIndex == nil || *item.device.BootIndex != 0) {
 			return nil, badCreateRequest("Block Device Mapping is Invalid: Mapping image to local is not supported.")
+		}
+		if destinationType == "local" && item.device.VolumeType != "" {
+			return nil, badCreateRequest("Block Device Mapping is Invalid: Specifying a volume_type with " +
+				"destination_type=local is not supported.")
+		}
+		if sourceType == "volume" && item.device.VolumeType != "" {
+			return nil, badCreateRequest("Block Device Mapping is Invalid: Specifying volume type to existing " +
+				"volume is not supported.")
 		}
 		if item.sourceType == nil {
 			return nil, badCreateRequest("Block Device Mapping is Invalid: Following fields are invalid: None_id")

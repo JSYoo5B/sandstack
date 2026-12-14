@@ -48,6 +48,8 @@ records no action events, so show omits `events` at every microversion.
 From 2.58 list reads `limit`, `marker`, and `changes-since`, and both
 routes add `updated_at`. See [Action paging and
 `updated_at`](compute-microversion-changes.md#action-paging-and-updated_at).
+From 2.66 list also reads `changes-before`. See [Changes-before
+filter](compute-microversion-changes.md#changes-before-filter).
 
 An unknown server returns `404`. An unknown request ID, including the ID
 of a rejected request, returns `404` for show.

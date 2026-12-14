@@ -7,9 +7,12 @@ import (
 	"time"
 
 	"github.com/gophercloud/gophercloud/v2"
+	"github.com/gophercloud/gophercloud/v2/openstack/blockstorage/v3/volumes"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/apiversions"
+	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/flavors"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/instanceactions"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/keypairs"
+	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/servergroups"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/servers"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/tags"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/volumeattach"
@@ -82,7 +85,7 @@ func TestGophercloudUsesComputeMicroversions(t *testing.T) {
 			require.NoError(t, err)
 
 			require.Len(t, versions, 1)
-			assert.Equal(t, "2.60", versions[0].Version)
+			assert.Equal(t, "2.69", versions[0].Version)
 			assert.Equal(t, "2.1", versions[0].MinVersion)
 			assert.Equal(t, "described", described.Name)
 			require.NotNil(t, described.Description)
@@ -351,4 +354,85 @@ func TestGophercloudUsesComputeMicroversionsThrough260(t *testing.T) {
 	assert.Equal(t, "rebuild", actions[0].Action)
 	require.NoError(t, describeErr)
 	assert.Equal(t, "deploy", described.KeyName)
+}
+
+// https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/flavors/results.go#L84-L88
+// https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servergroups/requests.go#L54-L69
+// https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/instanceactions/request.go#L25-L56
+// https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L340-L386
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/scheduler/filters/affinity_filter.py#L82-L128
+func TestGophercloudUsesComputeMicroversionsThrough269(t *testing.T) {
+	instance := startServer(t, "")
+	clients := newBootClients(t, instance)
+	prepareBootNetwork(t, clients.network)
+	compute := clients.compute
+	admin := adminComputeClient(t, instance, "2.61")
+	ctx := t.Context()
+	_, specErr := flavors.CreateExtraSpecs(ctx, admin, "1", flavors.ExtraSpecsOpts{"hw:numa_nodes": "1"}).Extract()
+	require.NoError(t, specErr)
+
+	compute.Microversion = "2.61"
+	flavor, flavorErr := flavors.Get(ctx, compute, "1").Extract()
+	compute.Microversion = "2.64"
+	group, groupErr := servergroups.Create(ctx, compute, servergroups.CreateOpts{
+		Name: "pairs", Policy: "anti-affinity", Rules: &servergroups.Rules{MaxServerPerHost: 2},
+	}).Extract()
+	require.NoError(t, groupErr)
+	compute.Microversion = ""
+	members := []string{
+		bootGroupMember(t, compute, "first", group.ID),
+		bootGroupMember(t, compute, "second", group.ID),
+		bootGroupMember(t, compute, "third", group.ID),
+	}
+	waitForServer(t, compute, members[0], "ACTIVE")
+	waitForServer(t, compute, members[1], "ACTIVE")
+	third, thirdErr := servers.Get(ctx, compute, members[2]).Extract()
+	compute.Microversion = "2.64"
+	shown, shownErr := servergroups.Get(ctx, compute, group.ID).Extract()
+	compute.Microversion = "2.66"
+	future, past := time.Now().Add(time.Hour), time.Now().Add(-time.Hour)
+	futurePages, futureErr := instanceactions.List(compute, members[0], instanceactions.ListOpts{
+		ChangesBefore: &future,
+	}).AllPages(ctx)
+	require.NoError(t, futureErr)
+	futureActions, futureExtractErr := instanceactions.ExtractInstanceActions(futurePages)
+	pastPages, pastErr := instanceactions.List(compute, members[0], instanceactions.ListOpts{
+		ChangesBefore: &past,
+	}).AllPages(ctx)
+	require.NoError(t, pastErr)
+	pastActions, pastExtractErr := instanceactions.ExtractInstanceActions(pastPages)
+	createComputeVolumeType(t, instance, "gold", true)
+	compute.Microversion = "2.67"
+	typed, typedErr := servers.Create(ctx, compute, servers.CreateOpts{
+		Name: "typed", FlavorRef: "1", Networks: "none",
+		BlockDevice: []servers.BlockDevice{{
+			SourceType: servers.SourceImage, DestinationType: servers.DestinationVolume, UUID: fixtureImageID,
+			VolumeSize: 1, BootIndex: 0, VolumeType: "gold",
+		}},
+	}, nil).Extract()
+	require.NoError(t, typedErr)
+	waitForServer(t, compute, typed.ID, "ACTIVE")
+	typedServer, typedGetErr := servers.Get(ctx, compute, typed.ID).Extract()
+	require.NoError(t, typedGetErr)
+	require.Len(t, typedServer.AttachedVolumes, 1)
+	root, rootErr := volumes.Get(ctx, clients.volume, typedServer.AttachedVolumes[0].ID).Extract()
+
+	require.NoError(t, flavorErr)
+	assert.Equal(t, map[string]string{"hw:numa_nodes": "1"}, flavor.ExtraSpecs)
+	require.NotNil(t, group.Policy)
+	assert.Equal(t, "anti-affinity", *group.Policy)
+	require.NotNil(t, group.Rules)
+	assert.Equal(t, 2, group.Rules.MaxServerPerHost)
+	assert.Empty(t, group.Policies)
+	require.NoError(t, thirdErr)
+	assert.Equal(t, "ERROR", third.Status)
+	require.NoError(t, shownErr)
+	assert.ElementsMatch(t, members, shown.Members)
+	require.NoError(t, futureExtractErr)
+	require.Len(t, futureActions, 1)
+	assert.Equal(t, "create", futureActions[0].Action)
+	require.NoError(t, pastExtractErr)
+	assert.Empty(t, pastActions)
+	require.NoError(t, rootErr)
+	assert.Equal(t, "gold", root.VolumeType)
 }

@@ -27,8 +27,10 @@ func (s *Service) CreateFromImage(
 	return s.createFromImage(owner{projectID, userID}, "", imageID, name, description, size, metadata)
 }
 
-func (s *Service) CreateServerVolume(projectID, userID, imageID string, size int) (domain.Volume, error) {
-	volume, err := s.CreateVolume(projectID, userID, CreateRequest{ImageID: imageID, Size: size})
+func (s *Service) CreateServerVolume(
+	projectID, userID, imageID string, size int, volumeType string,
+) (domain.Volume, error) {
+	volume, err := s.CreateVolume(projectID, userID, CreateRequest{ImageID: imageID, Size: size, VolumeType: volumeType})
 	if err != nil {
 		return domain.Volume{}, err
 	}

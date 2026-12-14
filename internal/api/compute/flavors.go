@@ -8,7 +8,13 @@ import (
 	"strings"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
+	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
+)
+
+const (
+	flavorExtraSpecsMicroversion = 61
+	flavorExtraSpecsIndexRule    = "os_compute_api:os-flavor-extra-specs:index"
 )
 
 type flavorBody struct {
@@ -28,6 +34,11 @@ type flavorBody struct {
 type flavorBodyV255 struct {
 	flavorBody
 	Description *string `json:"description"`
+}
+
+type flavorBodyV261 struct {
+	flavorBodyV255
+	ExtraSpecs map[string]string `json:"extra_specs"`
 }
 
 type flavorSummary struct {
@@ -61,7 +72,16 @@ func (h handler) showFlavor(w http.ResponseWriter, r *http.Request, scope reques
 func (h handler) writeFlavor(w http.ResponseWriter, r *http.Request, scope requestScope, flavor domaincompute.Flavor) {
 	writeJSON(w, http.StatusOK, struct {
 		Flavor any `json:"flavor"`
-	}{Flavor: h.describeFlavor(r, flavor, scope)})
+	}{Flavor: h.describeFlavor(r, flavor, scope, h.flavorExtraSpecsVisible(scope))})
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/flavors.py#L101-L112
+func (h handler) flavorExtraSpecsVisible(scope requestScope) bool {
+	if !scope.version.atLeast(flavorExtraSpecsMicroversion) {
+		return false
+	}
+	target := policy.Target{"project_id": scope.projectID, "user_id": scope.userID}
+	return h.policy.Authorize(flavorExtraSpecsIndexRule, scope.credentials, target) == nil
 }
 
 func writeFlavorError(w http.ResponseWriter, err error) {
@@ -80,9 +100,10 @@ func (h handler) listFlavorsDetailed(w http.ResponseWriter, r *http.Request, sco
 	if !ok {
 		return
 	}
+	extraSpecs := h.flavorExtraSpecsVisible(scope)
 	flavors := make([]any, len(results))
 	for index, flavor := range results {
-		flavors[index] = h.describeFlavor(r, flavor, scope)
+		flavors[index] = h.describeFlavor(r, flavor, scope, extraSpecs)
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Flavors []any `json:"flavors"`
@@ -169,12 +190,22 @@ func parseFlavorPublicFilter(w http.ResponseWriter, value string, filter *appcom
 	return true
 }
 
-func (h handler) describeFlavor(r *http.Request, flavor domaincompute.Flavor, scope requestScope) any {
+func (h handler) describeFlavor(
+	r *http.Request, flavor domaincompute.Flavor, scope requestScope, extraSpecs bool,
+) any {
 	body := h.describeFlavorV21(r, flavor, scope.pathProject)
-	if scope.version.atLeast(55) {
-		return flavorBodyV255{flavorBody: body, Description: flavor.Description}
+	if !scope.version.atLeast(55) {
+		return body
 	}
-	return body
+	described := flavorBodyV255{flavorBody: body, Description: flavor.Description}
+	if !extraSpecs {
+		return described
+	}
+	specs, err := h.service.FlavorExtraSpecs(appcompute.FlavorAccess{Admin: true}, flavor.ID)
+	if err != nil || specs == nil {
+		specs = map[string]string{}
+	}
+	return flavorBodyV261{flavorBodyV255: described, ExtraSpecs: specs}
 }
 
 func (h handler) describeFlavorV21(r *http.Request, flavor domaincompute.Flavor, pathProject string) flavorBody {

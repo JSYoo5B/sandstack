@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
+	"github.com/JSYoo5B/sandstack/internal/app/policy"
 )
 
 var errInvalidRebuild = errors.New(
@@ -27,6 +28,8 @@ func versionedRebuildField(key string, version microversion) bool {
 		return version.atLeast(rebuildKeyPairMicroversion)
 	case "user_data":
 		return version.atLeast(personalityMicroversion)
+	case trustedCertsField:
+		return version.atLeast(trustedCertsMicroversion)
 	}
 	return false
 }
@@ -66,6 +69,13 @@ func (h handler) rebuildServer(w http.ResponseWriter, r *http.Request, scope req
 	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:servers:rebuild")
 	if !allowed {
 		return
+	}
+	if owner, found := h.service.Owner(pathParam(r, "serverID")); spec.SetTrustedCerts && found &&
+		owner.ProjectID == scope.projectID {
+		target := policy.Target{"project_id": owner.ProjectID, "user_id": owner.UserID}
+		if !h.authorize(w, scope, "os_compute_api:servers:rebuild:trusted_certs", target) {
+			return
+		}
 	}
 	rebuilt, err := h.servers.Rebuild(scope.actionRequest(), pathParam(r, "serverID"), spec)
 	var stateErr *appcompute.InvalidStateError
@@ -152,6 +162,12 @@ func parseRebuild(raw json.RawMessage, version microversion) (appcompute.ServerR
 			return appcompute.ServerRebuild{}, err
 		}
 		spec.SetUserData = true
+	}
+	if value, ok := fields[trustedCertsField]; ok {
+		if spec.TrustedCerts, err = parseTrustedCerts(value); err != nil {
+			return appcompute.ServerRebuild{}, err
+		}
+		spec.SetTrustedCerts = true
 	}
 	if value, ok := fields["adminPass"]; ok {
 		if json.Unmarshal(value, &spec.AdminPass) != nil || spec.AdminPass == nil {

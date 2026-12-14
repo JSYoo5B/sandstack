@@ -51,6 +51,10 @@ func (h handler) listServers(w http.ResponseWriter, r *http.Request, scope reque
 		writeJSON(w, http.StatusOK, serversResponse{Servers: []any{}})
 		return
 	}
+	if changesOutOfOrder(options.page.Filter.ChangesSince, options.page.Filter.ChangesBefore) {
+		writeFault(w, http.StatusBadRequest, "badRequest", changesOrderFault)
+		return
+	}
 	allTenants, fault := parseAllTenants(options.allTenants)
 	if fault != "" {
 		writeFault(w, http.StatusBadRequest, "badRequest", fault)

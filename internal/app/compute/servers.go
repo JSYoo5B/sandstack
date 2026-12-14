@@ -27,6 +27,7 @@ var (
 	ErrPortRequiresFixedIP    = errors.New("port requires a fixed IP")
 	ErrFixedIPInUse           = errors.New("fixed IP is already in use")
 	ErrServerIDGeneration     = errors.New("server ID generation failed")
+	ErrCertificateValidation  = errors.New("image certificate validation failed")
 )
 
 // CreateError carries Nova's message for a rejected server creation.
@@ -71,7 +72,8 @@ type serverVolumes interface {
 	Lookup(projectID, volumeID string) (volumedomain.Volume, error)
 	ReserveRoot(projectID, serverID, volumeID string) (volumedomain.Attachment, error)
 	CompleteReservation(projectID, volumeID string) error
-	CreateServerVolume(projectID, userID, imageID string, size int) (volumedomain.Volume, error)
+	CreateServerVolume(projectID, userID, imageID string, size int, volumeType string) (volumedomain.Volume, error)
+	VisibleVolumeTypeName(projectID string, admin bool, idOrName string) (string, bool)
 	CompleteCreation(volumeID string) error
 	Detach(projectID, serverID, volumeID string) error
 	Delete(projectID, volumeID string) error
@@ -108,6 +110,7 @@ type ServerCreate struct {
 	GroupID        string
 	Zone           string
 	Tags           []string
+	TrustedCerts   []string
 }
 
 // NetworkRequest selects either an existing port or a network for a new port.
@@ -180,6 +183,10 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	if err := s.compute.checkAvailabilityZone(spec.Zone); err != nil {
 		return CreatedServer{}, err
 	}
+	if len(spec.TrustedCerts) > 0 && spec.ImageID == "" {
+		return CreatedServer{}, createError(ErrCertificateValidation,
+			"Image certificate validation is not supported when booting from volume")
+	}
 	source, err := s.bootSource(projectID, spec)
 	if err != nil {
 		return CreatedServer{}, err
@@ -211,7 +218,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		return CreatedServer{}, err
 	}
 	if len(spec.BlockDevices) > 0 {
-		if err := s.validateBlockDevices(projectID, spec.BlockDevices); err != nil {
+		if err := s.validateBlockDevices(request, spec.BlockDevices); err != nil {
 			return CreatedServer{}, err
 		}
 	}
@@ -280,6 +287,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		State:            domain.StatusActive,
 		Metadata:         copyMetadata(spec.Metadata),
 		Tags:             distinctTags(spec.Tags),
+		TrustedCerts:     slices.Clone(spec.TrustedCerts),
 		Ports:            ports,
 		BootVolume:       bootVolume,
 		ImageMeta:        imageMeta,

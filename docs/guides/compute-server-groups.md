@@ -22,9 +22,10 @@ view], and [Gophercloud server group operations].
 `anti-affinity`. From microversion 2.15 it also accepts `soft-affinity`
 and `soft-anti-affinity`; see [Server group fields and
 policies](compute-microversion-changes.md#server-group-fields-and-policies).
-Nova replaces `policies` with `policy` and `rules` at 2.64, outside the
-supported range, so those fields return `400`. Leave
-`CreateOpts.Policy` and `CreateOpts.Rules` empty. A missing name, a
+Below 2.64, `policy` and `rules` return `400`, so leave
+`CreateOpts.Policy` and `CreateOpts.Rules` empty. From 2.64 they replace
+`policies`; see [Server group policy and
+rules](compute-microversion-changes.md#server-group-policy-and-rules). A missing name, a
 missing or empty `policies` array, more than one policy, an unknown policy,
 and any other field return `400`. An unknown policy names the array index
 and the allowed values, such as `Invalid input for field/attribute 0.

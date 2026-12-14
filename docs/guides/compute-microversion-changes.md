@@ -43,6 +43,11 @@ microversion history] and applies to the routes SandStack implements.
 | 2.55 | Flavor `description` | [Flavor management](compute-flavors.md#microversions) |
 | 2.57 | `personality` removed, `user_data` on rebuild, personality limits and quotas removed | [Personality removal](#personality-removal) |
 | 2.58 | Instance action paging, `changes-since`, and `updated_at` | [Action paging and `updated_at`](#action-paging-and-updated_at) |
+| 2.61 | `extra_specs` in flavor views | [Flavor extra specs](#flavor-extra-specs) |
+| 2.63 | `trusted_image_certificates` on create, rebuild, and server views | [Trusted image certificates](#trusted-image-certificates) |
+| 2.64 | Server group `policy` and `rules`, `policies` and `metadata` removed | [Server group policy and rules](#server-group-policy-and-rules) |
+| 2.66 | `changes-before` server list and instance action filter | [Changes-before filter](#changes-before-filter) |
+| 2.67 | Block device `volume_type` on create | [Block device volume type](#block-device-volume-type) |
 
 Microversions 2.4, 2.6, 2.8, 2.11, 2.12, and 2.14 change fixed IPs,
 remote consoles, services, virtual interfaces, and evacuation, which
@@ -51,16 +56,20 @@ SandStack serves both URL forms at every microversion. 2.27 adds the
 `OpenStack-API-Version` header, which SandStack accepts at every
 microversion.
 
-The remaining microversions up to 2.60 change routes or resources
+The remaining microversions up to 2.69 change routes or resources
 SandStack does not serve or model, so they change nothing here: server migrations (2.22 to 2.24),
 live migration (2.25, 2.30, 2.34), hypervisors (2.28, 2.33), evacuation
 (2.29), console authentication tokens (2.31), simple tenant usage
 (2.40), aggregates (2.41), `os-hosts` (2.43), server diagnostics
 (2.48), service and hypervisor UUIDs (2.53), the `host` of the `migrate`
-action (2.56), and migration paging (2.59). 2.51 adds the
+action (2.56), migration paging (2.59), aborting queued live
+migrations (2.65), and forced live migration and evacuation (2.68). 2.69
+returns partial server views from unavailable cells, and SandStack has a
+single cell that is always available. 2.51 adds the
 `volume-extended` external event, and `os-server-external-events` is not
 served; it also returns instance action `events` to the server's project,
-and SandStack records no action events. 2.60 allows attaching a
+and SandStack records no action events. 2.62 adds `host` and `hostId` to
+those events, so it changes nothing either. 2.60 allows attaching a
 `multiattach` volume to more than one server, and no Block Storage volume
 in SandStack is `multiattach`. 2.55 adds no flavor `description` to the
 server views, so the [embedded flavor](#embedded-flavor) is unchanged. The proxy routes that return `404` from 2.36, such as `/images`,
@@ -443,6 +452,104 @@ action events, so it equals `start_time`. Gophercloud
 See the [Nova instance action list], [Nova instance action query schema],
 [Nova instance action links], and [Nova instance action query].
 
+## Flavor extra specs
+
+From 2.61, `GET /flavors/detail`, `GET /flavors/{id}`, `POST /flavors`,
+and `PUT /flavors/{id}` add `extra_specs`, the flavor's extra specs as an
+object, when `os_compute_api:os-flavor-extra-specs:index` allows the
+token with its own project as the target. Otherwise the field is
+omitted, without an error. `POST /flavors` returns an empty object, and
+`GET /flavors` never carries it. In Gophercloud, read
+`flavors.Flavor.ExtraSpecs`. See the [Nova flavor controller] and [Nova
+flavor view].
+
+## Trusted image certificates
+
+From 2.63, server create and the `rebuild` action accept
+`trusted_image_certificates`: a list of 1 to 50 distinct, nonempty
+certificate ID strings, or `null`. Another value returns `400` `Invalid
+input for field 'trusted_image_certificates'.`, and below 2.63 the field
+is an additional property. A nonempty list on create also checks
+`os_compute_api:servers:create:trusted_certs` after the create rule, and
+the field on rebuild checks `os_compute_api:servers:rebuild:trusted_certs`
+after the rebuild rule. Both default to `project_member_or_admin`.
+
+Create stores the IDs, and an omitted or `null` value stores none. On
+rebuild, a list replaces the IDs, `null` removes them, and an omitted
+field keeps them. A volume-backed server refuses IDs with `400`: create
+returns `Image certificate validation is not supported when booting from
+volume` after the flavor and availability zone checks, and rebuild returns
+`Image certificate validation is not supported for volume-backed
+servers.` after the image lookup. SandStack verifies no image signatures,
+as Nova does with its default `verify_glance_signatures` setting.
+
+From 2.63, show, detailed list, update, and rebuild responses carry
+`trusted_image_certificates`, the stored list or `null`. Gophercloud
+v2.15.0 has no field for it. See the [Nova trusted certificate
+parameter], [Nova create trusted certificates], [Nova rebuild trusted
+certificates], [Nova trusted certificates on volume boot], [Nova trusted
+certificates on volume rebuild], and [Nova trusted certificate view].
+
+## Server group policy and rules
+
+From 2.64, `POST /os-server-groups` takes `policy`, one of
+`anti-affinity`, `affinity`, `soft-anti-affinity`, and
+`soft-affinity`, instead of `policies`, and an optional `rules` object.
+`rules` accepts only `max_server_per_host`, a positive integer or a
+string of digits. A missing `policy` returns `400` `'policy' is a
+required property.`, an unknown one returns the enumeration message, and
+`policies` is an additional property. After the quota check, `rules` with
+`max_server_per_host` on another policy than `anti-affinity` returns
+`400` `Only anti-affinity policy supports rules.` Below 2.64 `policy` and
+`rules` are additional properties.
+
+From 2.64, create, list, and show return `policy` and `rules` instead of
+`policies` and `metadata`. `rules` is `{}` or holds
+`max_server_per_host` as an integer. An `anti-affinity` group admits up to
+`max_server_per_host` placed members on the one compute host, 1 by
+default; the next member ends in `ERROR` with `No valid host was found.
+There are not enough hosts available.` In Gophercloud, set
+`servergroups.CreateOpts.Policy` and `Rules`. See the [Nova server group
+schema], [Nova server group view], [Nova server group create], [Nova
+server group rules], and [Nova anti-affinity filter].
+
+## Changes-before filter
+
+From 2.66, `GET /servers`, `GET /servers/detail`, and
+`GET /servers/{id}/os-instance-actions` accept `changes-before`, a time in
+the same form as `changes-since`. It keeps servers and actions updated at
+or before it; a server without an update time never matches. A
+malformed value returns `400` `Invalid input for query parameters
+changes-before. Value: {value}. '{value}' is not a 'date-time'`. When
+both filters are present and `changes-before` is earlier, the request
+returns `400` `The value of changes-since must be less than or equal to
+changes-before.` after the policy check. Below 2.66 the server list
+refuses `changes-before` as an unknown filter and the action list
+refuses it as an additional property. Gophercloud
+`instanceactions.ListOpts` sets `ChangesBefore`; `servers.ListOpts` has
+no field for it. See the [Nova server list query schema], [Nova server
+changes filters], [Nova changes time filter], [Nova instance action query
+schema], and [Nova instance action list].
+
+## Block device volume type
+
+From 2.67, a `block_device_mapping_v2` item accepts `volume_type`: a
+string of at most 255 characters, or `null`. Another value returns `400`
+`Invalid input for field 'block_device_mapping_v2'.`, as the field does
+below 2.67. A nonempty value with `source_type` `volume` returns `400`
+`Block Device Mapping is Invalid: Specifying volume type to existing
+volume is not supported.`, and with `destination_type` `local` returns
+`400` `Block Device Mapping is Invalid: Specifying a volume_type with
+destination_type=local is not supported.`
+
+After the boot sequence check, the value is matched against the ID and
+name of each Block Storage volume type the token's project can list.
+Without a match the request returns `400` `Volume type {value} could not
+be found.` The root volume created from the image then has that type; an
+empty or `null` value leaves the default type. In Gophercloud, set
+`servers.BlockDevice.VolumeType`. See the [Nova volume type parameter],
+[Nova block device volume type checks], and [Nova requested volume type].
+
 ## Verification
 
 Raw HTTP checks cover each change below and at its microversion: key pair
@@ -460,7 +567,12 @@ limit keys; the status filter; the snapshot metadata quota; the
 volume and interface attachment; the quota class keys; tags on create;
 the rebuild `key_name` and `user_data` and their faults; the
 `personality` refusals, limits, and quota keys at 2.57; and instance
-action paging, its faults, links, and `updated_at`.
+action paging, its faults, links, and `updated_at`; flavor `extra_specs`
+for project and domain tokens; trusted certificate validation, storage,
+and volume-backed refusals; server group `policy` and `rules`; and the
+`changes-before` filters and their faults; and block device
+`volume_type` validation, lookup by name and ID, and the root volume
+type.
 Gophercloud tests at `2.19` and `latest` list the versions, create a
 server with a description, read `description` and `locked`, and create
 and list a typed key pair. Gophercloud tests also manage and filter
@@ -469,13 +581,16 @@ including `auto` without a network, and page key pairs at 2.35. A
 Gophercloud test reads the embedded flavor at 2.47, extracts the image ID
 at 2.45, and attaches a tagged volume at 2.49. Another creates a tagged
 server at 2.52, rebuilds it with a key pair at 2.54, and pages its
-actions with `changes-since` at 2.58. An
+actions with `changes-since` at 2.58. Another reads flavor extra specs at
+2.61, schedules an `anti-affinity` group with `max_server_per_host` at
+2.64, filters actions with `changes-before` at 2.66, and boots from an
+image volume of a chosen type at 2.67. An
 application test checks the hostname sanitization.
 
 These checks follow Nova `441df858f0e2ac98f571143797c17c40e5bf21a4`. They
 run against SandStack without a reference OpenStack deployment.
 
-[Nova microversion history]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/rest_api_version_history.rst#L25-L803
+[Nova microversion history]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/rest_api_version_history.rst#L25-L913
 [Nova key pair controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/keypairs.py#L35-L224
 [Nova key pair schemas]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/keypairs.py#L44-L86
 [Nova key pair views]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/keypairs.py#L19-L74
@@ -533,6 +648,24 @@ run against SandStack without a reference OpenStack deployment.
 [Nova quota set filters]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/quota_sets.py#L37-L46
 [Nova quota class filters]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/quota_classes.py#L39-L45
 [Nova instance action list]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/instance_actions.py#L82-L139
-[Nova instance action query schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/instance_actions.py#L26-L38
+[Nova instance action query schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/instance_actions.py#L26-L44
 [Nova instance action links]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/instance_actions.py#L20-L23
 [Nova instance action query]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L3896-L3928
+[Nova flavor controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/flavors.py#L68-L195
+[Nova flavor view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/flavors.py#L43-L75
+[Nova trusted certificate parameter]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L528-L537
+[Nova create trusted certificates]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L779-L785
+[Nova rebuild trusted certificates]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L1303-L1316
+[Nova trusted certificates on volume boot]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1743-L1752
+[Nova trusted certificates on volume rebuild]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L3880-L3893
+[Nova trusted certificate view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L439-L443
+[Nova server group schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/server_groups.py#L60-L77
+[Nova server group create]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/server_groups.py#L216-L258
+[Nova server group rules]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/instance_group.py#L151-L160
+[Nova anti-affinity filter]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/scheduler/filters/affinity_filter.py#L82-L128
+[Nova server list query schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L713-L718
+[Nova server changes filters]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L245-L257
+[Nova changes time filter]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L1608-L1631
+[Nova volume type parameter]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L402-L406
+[Nova block device volume type checks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/block_device.py#L210-L220
+[Nova requested volume type]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1964-L2030

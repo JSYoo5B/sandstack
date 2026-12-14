@@ -257,6 +257,7 @@ func compareListedServers(a, b domain.Server) int {
 func cloneServer(server domain.Server) domain.Server {
 	server.Metadata = maps.Clone(server.Metadata)
 	server.Tags = slices.Clone(server.Tags)
+	server.TrustedCerts = slices.Clone(server.TrustedCerts)
 	server.Ports = slices.Clone(server.Ports)
 	if server.BootVolume != nil {
 		bootVolume := *server.BootVolume

@@ -15,15 +15,18 @@ policy](compute-policy.md).
 
 ## Microversions
 
-Flavor routes accept the Compute range of 2.1 through 2.60; see
+Flavor routes accept the Compute range of 2.1 through 2.69; see
 [Microversions](compute.md#microversions). Set
 `ServiceClient.Microversion` to `"2.55"` or later in Gophercloud, or send
-`OpenStack-API-Version: compute 2.55`. `latest` selects 2.60.
+`OpenStack-API-Version: compute 2.55`. `latest` selects 2.69.
 
 From 2.55, flavor views from show, both lists, create, and update carry
-`description`, which is `null` when unset. The extra specs field of 2.61,
-the numeric `swap` of 2.75, and the extra spec validation of 2.86 are
-outside the supported range. See the [Nova flavor view].
+`description`, which is `null` when unset. From 2.61, the views from
+show, detailed list, create, and update also carry `extra_specs` when
+the extra spec index policy allows it; see [Flavor extra
+specs](compute-microversion-changes.md#flavor-extra-specs). The numeric
+`swap` of 2.75 and the extra spec validation of 2.86 are outside the
+supported range. See the [Nova flavor view].
 
 ## Create a flavor
 

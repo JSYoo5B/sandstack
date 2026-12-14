@@ -26,11 +26,11 @@ func (s *ServersSuite) groupMember(groupID, name string) app.CreatedServer {
 // https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/conf/quota.py#L157-L183
 func (s *ServersSuite) TestServerGroupsAreProjectScopedWithQuota() {
 	groups := s.serverGroups()
-	web, err := groups.Create(s.request("req-web"), "web", domain.PolicyAntiAffinity)
+	web, err := groups.Create(s.request("req-web"), "web", domain.PolicyAntiAffinity, nil)
 	s.Require().NoError(err)
-	db, err := groups.Create(s.request("req-db"), "db", domain.PolicyAffinity)
+	db, err := groups.Create(s.request("req-db"), "db", domain.PolicyAffinity, nil)
 	s.Require().NoError(err)
-	_, err = groups.Create(app.ActionRequest{ProjectID: "other", UserID: "other"}, "other", domain.PolicyAffinity)
+	_, err = groups.Create(app.ActionRequest{ProjectID: "other", UserID: "other"}, "other", domain.PolicyAffinity, nil)
 	s.Require().NoError(err)
 
 	listed := groups.List(serverProject)
@@ -54,10 +54,10 @@ func (s *ServersSuite) TestServerGroupsAreProjectScopedWithQuota() {
 	s.ErrorIs(err, app.ErrServerGroupNotFound)
 	s.ErrorIs(groups.Delete(serverProject, web.ID), app.ErrServerGroupNotFound)
 	for i := range 9 {
-		_, err := groups.Create(s.request("req-fill"), fmt.Sprintf("group-%d", i), domain.PolicyAffinity)
+		_, err := groups.Create(s.request("req-fill"), fmt.Sprintf("group-%d", i), domain.PolicyAffinity, nil)
 		s.Require().NoError(err)
 	}
-	_, err = groups.Create(s.request("req-over"), "over", domain.PolicyAffinity)
+	_, err = groups.Create(s.request("req-over"), "over", domain.PolicyAffinity, nil)
 	s.ErrorIs(err, app.ErrServerGroupQuota)
 	s.Len(groups.List(serverProject), 10)
 
@@ -72,7 +72,7 @@ func (s *ServersSuite) TestServerGroupsAreProjectScopedWithQuota() {
 func (s *ServersSuite) TestBootJoinsGroupAndDeleteLeavesIt() {
 	s.addSubnet(serverNetwork, "10.20.0.0/24")
 	groups := s.serverGroups()
-	group, err := groups.Create(s.request("req-group"), "web", domain.PolicyAffinity)
+	group, err := groups.Create(s.request("req-group"), "web", domain.PolicyAffinity, nil)
 	s.Require().NoError(err)
 
 	first := s.groupMember(group.ID, "first")
@@ -96,9 +96,9 @@ func (s *ServersSuite) TestBootJoinsGroupAndDeleteLeavesIt() {
 func (s *ServersSuite) TestBootRejectsUnknownGroupAndMemberQuota() {
 	s.addSubnet(serverNetwork, "10.20.0.0/24")
 	groups := s.serverGroups()
-	other, err := groups.Create(app.ActionRequest{ProjectID: "other", UserID: "other"}, "other", domain.PolicyAffinity)
+	other, err := groups.Create(app.ActionRequest{ProjectID: "other", UserID: "other"}, "other", domain.PolicyAffinity, nil)
 	s.Require().NoError(err)
-	group, err := groups.Create(s.request("req-group"), "web", domain.PolicyAffinity)
+	group, err := groups.Create(s.request("req-group"), "web", domain.PolicyAffinity, nil)
 	s.Require().NoError(err)
 	_, err = s.compute.UpdateQuotaSet(serverProject, "", []app.QuotaValue{{Resource: app.QuotaInstances, Limit: 20}}, false)
 	s.Require().NoError(err)
@@ -129,7 +129,7 @@ func (s *ServersSuite) TestBootRejectsUnknownGroupAndMemberQuota() {
 func (s *ServersSuite) TestAntiAffinityMemberFailsSchedulingOnTheOnlyHost() {
 	s.addSubnet(serverNetwork, "10.20.0.0/24")
 	groups := s.serverGroups()
-	group, err := groups.Create(s.request("req-group"), "web", domain.PolicyAntiAffinity)
+	group, err := groups.Create(s.request("req-group"), "web", domain.PolicyAntiAffinity, nil)
 	s.Require().NoError(err)
 	first := s.groupMember(group.ID, "first")
 
@@ -155,7 +155,7 @@ func (s *ServersSuite) TestAntiAffinityMemberFailsSchedulingOnTheOnlyHost() {
 func (s *ServersSuite) TestHeldAntiAffinityBuildsScheduleOnCompletion() {
 	s.addSubnet(serverNetwork, "10.20.0.0/24")
 	groups := s.serverGroups()
-	group, err := groups.Create(s.request("req-group"), "web", domain.PolicyAntiAffinity)
+	group, err := groups.Create(s.request("req-group"), "web", domain.PolicyAntiAffinity, nil)
 	s.Require().NoError(err)
 	s.compute.SetHoldBuilds(true)
 	first := s.groupMember(group.ID, "first")
