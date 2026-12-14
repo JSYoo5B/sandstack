@@ -59,7 +59,7 @@ func (h handler) registerQuotas(router chi.Router) {
 }
 
 func writeQuotaPolicyRefusal(w http.ResponseWriter, rule string) {
-	writeError(w, http.StatusForbidden, "PolicyNotAuthorized", rule+" is disallowed by policy")
+	writeError(w, http.StatusForbidden, "PolicyNotAuthorized", "rule:"+rule+" is disallowed by policy")
 }
 
 func (h handler) quotaReadAllowed(w http.ResponseWriter, r *http.Request, projectID string) bool {

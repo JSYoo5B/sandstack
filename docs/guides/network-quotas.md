@@ -461,7 +461,7 @@ return `403`, while `admin` and `manager` tokens read them. See
 [Networking policy](network-policy.md).
 
 ```json
-{"NeutronError":{"type":"PolicyNotAuthorized","message":"get_quota is disallowed by policy","detail":""}}
+{"NeutronError":{"type":"PolicyNotAuthorized","message":"rule:get_quota is disallowed by policy","detail":""}}
 ```
 
 The details path does not use the policy. It requires an admin context,
@@ -487,8 +487,8 @@ so `admin` and `manager` tokens pass. It then omits entries that fail
 `get_quota`, so a `manager` sees only its own project. Other tokens
 receive the `403` shown above. `PUT` and `DELETE` check `update_quota`
 and `delete_quota`, which require `admin`. Other tokens receive `403`
-with `update_quota is disallowed by policy` or
-`delete_quota is disallowed by policy` before the body is read. The
+with `rule:update_quota is disallowed by policy` or
+`rule:delete_quota is disallowed by policy` before the body is read. The
 project ID needs no Keystone project. See the [Neutron quota controller]
 and [Neutron quota policies].
 

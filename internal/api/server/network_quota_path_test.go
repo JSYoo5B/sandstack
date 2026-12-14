@@ -104,7 +104,7 @@ func TestNeutronQuotaRoutesDecodeProjectIDOnce(t *testing.T) {
 				if suffix == "/details" || suffix == "/details.json" {
 					assert.JSONEq(t, `{"NeutronError":{"type":"AdminRequired","message":"User does not have admin privileges: Only admin is authorized to access quotas for another project.","detail":""}}`, string(body))
 				} else {
-					assert.JSONEq(t, `{"NeutronError":{"type":"PolicyNotAuthorized","message":"get_quota is disallowed by policy","detail":""}}`, string(body))
+					assert.JSONEq(t, `{"NeutronError":{"type":"PolicyNotAuthorized","message":"rule:get_quota is disallowed by policy","detail":""}}`, string(body))
 				}
 			}
 			status, headers, baseline := request(t, instance, http.MethodGet, canonical+suffix, "", auth)
@@ -128,7 +128,7 @@ func TestNeutronQuotaRoutesDecodeProjectIDOnce(t *testing.T) {
 				status, _, body := request(t, instance, write.method, encoded, write.body, auth)
 				require.Equal(t, http.StatusForbidden, status, "%s", body)
 				assert.JSONEq(t, fmt.Sprintf(`{"NeutronError":{"type":"PolicyNotAuthorized","message":%q,"detail":""}}`,
-					write.rule+" is disallowed by policy"), string(body))
+					"rule:"+write.rule+" is disallowed by policy"), string(body))
 			}
 			status, _, body = request(t, instance, http.MethodGet, canonical+suffix, "", auth)
 			require.Equal(t, http.StatusOK, status, "%s", body)

@@ -141,11 +141,11 @@ func TestNetworkQuotaAdministrationWire(t *testing.T) {
 			`"security_group":10,"security_group_rule":100,"rbac_policy":10}`, network, subnet, router)
 	}
 	assert.Equal(t, http.StatusForbidden, memberPut)
-	assert.JSONEq(t, neutronErrorBody("PolicyNotAuthorized", "update_quota is disallowed by policy"), string(memberPutBody))
+	assert.JSONEq(t, neutronErrorBody("PolicyNotAuthorized", "rule:update_quota is disallowed by policy"), string(memberPutBody))
 	assert.Equal(t, http.StatusForbidden, managerPut)
-	assert.JSONEq(t, neutronErrorBody("PolicyNotAuthorized", "update_quota is disallowed by policy"), string(managerPutBody))
+	assert.JSONEq(t, neutronErrorBody("PolicyNotAuthorized", "rule:update_quota is disallowed by policy"), string(managerPutBody))
 	assert.Equal(t, http.StatusForbidden, memberList)
-	assert.JSONEq(t, neutronErrorBody("PolicyNotAuthorized", "get_quota is disallowed by policy"), string(memberListBody))
+	assert.JSONEq(t, neutronErrorBody("PolicyNotAuthorized", "rule:get_quota is disallowed by policy"), string(memberListBody))
 	assert.Equal(t, http.StatusOK, updateStatus)
 	assert.JSONEq(t, `{"quota":`+limits(5, 100, -1)+`}`, string(updated))
 	assert.Equal(t, http.StatusOK, forcedStatus)
@@ -157,7 +157,7 @@ func TestNetworkQuotaAdministrationWire(t *testing.T) {
 	assert.Equal(t, http.StatusOK, managerList)
 	assert.JSONEq(t, entry, string(managerListBody))
 	assert.Equal(t, http.StatusForbidden, memberDelete)
-	assert.JSONEq(t, neutronErrorBody("PolicyNotAuthorized", "delete_quota is disallowed by policy"),
+	assert.JSONEq(t, neutronErrorBody("PolicyNotAuthorized", "rule:delete_quota is disallowed by policy"),
 		string(memberDeleteBody))
 	assert.Equal(t, http.StatusNoContent, deleteStatus, "%s", deleted)
 	assert.Empty(t, deleted)
