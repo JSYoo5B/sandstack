@@ -24,3 +24,36 @@ func describeVolumeService(version Version) *volumeServiceFields {
 	}
 	return &volumeServiceFields{ServiceUUID: app.VolumeServiceUUID}
 }
+
+type volumeClusterFields struct {
+	ClusterName *string `json:"cluster_name"`
+}
+
+func describeVolumeCluster(version Version, admin bool) *volumeClusterFields {
+	if !admin || !version.AtLeast(3, 61) {
+		return nil
+	}
+	return &volumeClusterFields{}
+}
+
+type volumeTypeIDFields struct {
+	VolumeTypeID string `json:"volume_type_id"`
+}
+
+func describeVolumeTypeID(version Version, typeID string) *volumeTypeIDFields {
+	if !version.AtLeast(3, 63) {
+		return nil
+	}
+	return &volumeTypeIDFields{VolumeTypeID: typeID}
+}
+
+type volumeQuotaFields struct {
+	ConsumesQuota bool `json:"consumes_quota"`
+}
+
+func describeVolumeQuota(version Version) *volumeQuotaFields {
+	if !version.AtLeast(3, 65) {
+		return nil
+	}
+	return &volumeQuotaFields{ConsumesQuota: true}
+}

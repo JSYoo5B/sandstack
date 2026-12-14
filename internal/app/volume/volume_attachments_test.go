@@ -320,8 +320,8 @@ func TestAttachmentRecordsCoverComputeAndLegacyAttachments(t *testing.T) {
 	assert.Equal(t, []string{legacy.ID, managed.ID}, afterMarker)
 	assert.Equal(t, []string{legacy.ID}, paged)
 	assert.Equal(t, app.AttachmentNotFoundError{ID: foreignAttachmentID}, markerErr)
-	assert.ErrorIs(t, sortKeyErr, app.ErrInvalidAttachmentSortKey)
-	assert.ErrorIs(t, sortDirErr, app.ErrInvalidAttachmentSortDirection)
+	assert.ErrorIs(t, sortKeyErr, app.ErrInvalidSortKey)
+	assert.ErrorIs(t, sortDirErr, app.ErrInvalidSortDirection)
 }
 
 func TestAttachmentDeletionFollowsAttachmentOwner(t *testing.T) {

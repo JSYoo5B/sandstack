@@ -240,7 +240,7 @@ func writeAttachmentError(w http.ResponseWriter, err error) {
 		writeFault(w, http.StatusConflict, "conflictingRequest", "ConflictNovaUsingAttachment: "+computeErr.Error())
 	case errors.As(err, &stateErr):
 		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid volume: "+stateErr.Error())
-	case errors.Is(err, app.ErrInvalidAttachmentSortKey), errors.Is(err, app.ErrInvalidAttachmentSortDirection):
+	case errors.Is(err, app.ErrInvalidSortKey), errors.Is(err, app.ErrInvalidSortDirection):
 		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid input received: "+err.Error())
 	default:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to change the volume attachment.")

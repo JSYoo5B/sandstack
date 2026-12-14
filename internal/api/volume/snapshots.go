@@ -30,10 +30,15 @@ type snapshotUserFields struct {
 	UserID *string `json:"user_id"`
 }
 
+type snapshotQuotaFields struct {
+	ConsumesQuota bool `json:"consumes_quota"`
+}
+
 type snapshotView struct {
 	snapshotBody
 	*snapshotGroupFields
 	*snapshotUserFields
+	*snapshotQuotaFields
 }
 
 type snapshotDetailBody struct {
@@ -70,6 +75,9 @@ func describeSnapshotView(snapshot domain.Snapshot, version Version) snapshotVie
 			Value: snapshot.UserID, Valid: snapshot.UserID != "",
 		})}
 	}
+	if version.AtLeast(3, 65) {
+		view.snapshotQuotaFields = &snapshotQuotaFields{ConsumesQuota: true}
+	}
 	return view
 }
 
@@ -103,7 +111,15 @@ func (h handler) createSnapshot(w http.ResponseWriter, r *http.Request, projectI
 	if !ok {
 		return
 	}
-	if !h.guardVolume(w, r, projectID, params.volumeID, volumeGetPolicy, snapshotCreatePolicy) {
+	if !h.guardVolume(w, r, projectID, params.volumeID, volumeGetPolicy) {
+		return
+	}
+	inUseAllowed := volumeVersion(r).AtLeast(3, 66)
+	if inUseAllowed && params.forceSet && !params.force {
+		writeFault(w, http.StatusBadRequest, "badRequest", snapshotInUseFlagMessage)
+		return
+	}
+	if !h.guardVolume(w, r, projectID, params.volumeID, snapshotCreatePolicy) {
 		return
 	}
 
@@ -111,7 +127,7 @@ func (h handler) createSnapshot(w http.ResponseWriter, r *http.Request, projectI
 		UserID:      userID,
 		Name:        params.name,
 		Description: params.description,
-		Force:       params.force,
+		Force:       params.force || inUseAllowed,
 		Metadata:    params.metadata,
 	})
 	switch {
@@ -237,6 +253,10 @@ func (h handler) deleteSnapshot(w http.ResponseWriter, r *http.Request, projectI
 		writeEmptyBody(w, http.StatusAccepted)
 	}
 }
+
+const snapshotInUseFlagMessage = "Since microversion 3.66 the 'force' flag is invalid for this request.  " +
+	"For backward compatability, however, when the 'force' flag is passed with a value evaluating to True, " +
+	"it is silently ignored."
 
 func snapshotSourceStateMessage(err error) string {
 	var stateErr app.SnapshotSourceStateError

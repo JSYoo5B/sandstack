@@ -196,7 +196,8 @@ func New(config Config) (http.Handler, error) {
 	}
 	apivolume.Register(
 		services, volumeService, identityService.ProjectForToken, identityService.UserForToken,
-		identityService.TokenContext, volumePolicy, endpointURL, openstackRequestID, apivolume.MaxVersion,
+		identityService.TokenContext, identityService.HasProject, volumePolicy, endpointURL, openstackRequestID,
+		apivolume.MaxVersion,
 	)
 	registerControlRoutes(router, state, config.AdminToken,
 		func(r chi.Router) { registerIdentityControls(r, identityService) },

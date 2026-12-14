@@ -19,8 +19,8 @@ const (
 var (
 	ErrUnmanagedAttachmentUpdate = errors.New(
 		"Attachments created through os-attach or the Compute API can not be updated.")
-	ErrInvalidAttachmentSortKey       = errors.New("Invalid sort key")
-	ErrInvalidAttachmentSortDirection = errors.New("Unknown sort direction, must be 'desc' or 'asc'.")
+	ErrInvalidSortKey       = errors.New("Invalid sort key")
+	ErrInvalidSortDirection = errors.New("Unknown sort direction, must be 'desc' or 'asc'.")
 )
 
 var attachmentColumns = []string{
@@ -30,7 +30,7 @@ var attachmentColumns = []string{
 
 var attachmentTimeColumns = []string{"created_at", "updated_at", "deleted_at", "attach_time", "detach_time"}
 
-var attachmentDefaultSortKeys = []string{"created_at", "id"}
+var defaultSortKeys = []string{"created_at", "id"}
 
 type AttachmentNotFoundError struct {
 	ID string
@@ -226,7 +226,7 @@ func (s *Service) ListProjectAttachments(projectID string, options AttachmentLis
 			return []domain.Attachment{}, nil
 		}
 	}
-	keys, dirs, err := attachmentSortOrder(options.SortKeys, options.SortDirs)
+	keys, dirs, err := cinderSortOrder(options.SortKeys, options.SortDirs)
 	if err != nil {
 		return nil, err
 	}
@@ -252,7 +252,7 @@ func (s *Service) ListProjectAttachments(projectID string, options AttachmentLis
 	}
 	for _, key := range keys {
 		if !slices.Contains(attachmentColumns, key) {
-			return nil, ErrInvalidAttachmentSortKey
+			return nil, ErrInvalidSortKey
 		}
 	}
 	order := func(a, b domain.Attachment) int {
@@ -352,10 +352,10 @@ func attachmentRecord(volume domain.Volume) domain.Attachment {
 	return record
 }
 
-func attachmentSortOrder(keys, dirs []string) ([]string, []string, error) {
+func cinderSortOrder(keys, dirs []string) ([]string, []string, error) {
 	for _, dir := range dirs {
 		if dir != "asc" && dir != "desc" {
-			return nil, nil, ErrInvalidAttachmentSortDirection
+			return nil, nil, ErrInvalidSortDirection
 		}
 	}
 	defaultDir := "asc"
@@ -366,7 +366,7 @@ func attachmentSortOrder(keys, dirs []string) ([]string, []string, error) {
 	for len(dirs) < len(keys) {
 		dirs = append(dirs, defaultDir)
 	}
-	for _, key := range attachmentDefaultSortKeys {
+	for _, key := range defaultSortKeys {
 		if !slices.Contains(keys, key) {
 			keys = append(keys, key)
 			dirs = append(dirs, defaultDir)

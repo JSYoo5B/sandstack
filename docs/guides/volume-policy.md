@@ -125,6 +125,7 @@ each route guide.
 | `addProjectAccess`, `removeProjectAccess` | `volume_extension:volume_type_access:addProjectAccess`, `:removeProjectAccess` |
 | `GET /os-quota-sets/{project_id}`, `/defaults` | `volume_extension:quotas:show` for the quota project |
 | `PUT`, `DELETE /os-quota-sets/{project_id}` | `volume_extension:quotas:update`, `volume_extension:quotas:delete` |
+| `PUT`, `GET`, `DELETE /default-types/{project_id}`; `GET /default-types` | `volume_extension:default_set_or_update`, `volume_extension:default_get`, `volume_extension:default_unset`; `volume_extension:default_get_all`, refused with `You are not authorized to perform this operation.` |
 
 Responses also check rules without refusing: `volume_extension:access_types_extra_specs`
 and `volume_extension:types_extra_specs:read_sensitive` decide which extra

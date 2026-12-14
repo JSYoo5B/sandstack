@@ -15,6 +15,7 @@ type createSnapshotParams struct {
 	name        string
 	description string
 	force       bool
+	forceSet    bool
 	metadata    map[string]string
 }
 
@@ -50,7 +51,7 @@ func parseCreateSnapshot(data []byte) (createSnapshotParams, error) {
 			if !ok {
 				return createSnapshotParams{}, errInvalidSnapshotObject
 			}
-			params.force = force
+			params.force, params.forceSet = force, true
 			continue
 		case "metadata":
 			if bytes.Equal(value, []byte("null")) {

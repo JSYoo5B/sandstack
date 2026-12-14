@@ -1,10 +1,11 @@
 package volume
 
 import (
+	"errors"
 	"slices"
 	"strings"
 
-	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
+	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 )
 
 var transferColumns = []string{
@@ -14,30 +15,48 @@ var transferColumns = []string{
 }
 
 type transferListQuery struct {
-	matchNone bool
-	equals    map[string]string
-	limit     int
-	offset    int
+	options    app.TransferListOptions
+	pageLimit  int
+	pageOffset int
 }
 
-func parseTransferListQuery(rawQuery string) (transferListQuery, error) {
+func parseTransferListQuery(rawQuery string, version Version) (transferListQuery, error) {
 	params := orderedQuery(rawQuery)
-	query := transferListQuery{equals: map[string]string{}, limit: maxDetailPageLimit}
+	query := transferListQuery{pageLimit: maxDetailPageLimit}
 	if value, ok := firstQueryValue(params, "limit"); ok {
 		limit, err := parseLimitParam(value)
 		if err != nil {
 			return transferListQuery{}, err
 		}
-		if limit > 0 {
-			query.limit = min(limit, maxDetailPageLimit)
-		}
+		query.pageLimit = min(limit, maxDetailPageLimit)
 	}
 	if value, ok := firstQueryValue(params, "offset"); ok {
 		offset, err := parseVolumeListOffset(value)
 		if err != nil {
 			return transferListQuery{}, err
 		}
-		query.offset = offset
+		query.pageOffset = offset
+	}
+
+	options := app.TransferListOptions{SortKeys: []string{"created_at", "id"}, SortDirs: []string{"asc", "asc"}}
+	if version.AtLeast(3, 59) {
+		options.Limit, options.Offset = &query.pageLimit, query.pageOffset
+		if marker, ok := firstQueryValue(params, "marker"); ok {
+			options.Marker = &marker
+		}
+		keys, dirs, fault := messageSortParams(params)
+		if fault != nil {
+			return transferListQuery{}, errors.New(fault.message)
+		}
+		options.SortKeys, options.SortDirs = keys, dirs
+		for _, key := range []string{"limit", "marker", "offset"} {
+			params = withoutFirstParam(params, key)
+		}
+		if _, ok := firstQueryValue(params, "sort"); ok {
+			params = withoutFirstParam(params, "sort")
+		} else {
+			params = withoutFirstParam(withoutFirstParam(params, "sort_key"), "sort_dir")
+		}
 	}
 
 	filters := withoutFirstParam(params, "all_tenants")
@@ -50,14 +69,17 @@ func parseTransferListQuery(rawQuery string) (transferListQuery, error) {
 	if hasName {
 		values["display_name"] = name
 	}
+	delete(values, "project_id")
+	options.Filters = map[string]string{}
 	for key, value := range values {
 		if !slices.Contains(transferColumns, strings.TrimRight(key, "~")) {
-			query.matchNone = true
+			options.MatchNothing = true
 		}
 		if slices.Contains([]string{"id", "volume_id", "display_name"}, key) {
-			query.equals[key] = value
+			options.Filters[key] = value
 		}
 	}
+	query.options = options
 	return query, nil
 }
 
@@ -67,34 +89,4 @@ func firstQueryValue(params []queryParam, key string) (string, bool) {
 		return "", false
 	}
 	return params[index].value, true
-}
-
-func (q transferListQuery) apply(transfers []domain.Transfer) []domain.Transfer {
-	if q.matchNone {
-		return []domain.Transfer{}
-	}
-	matched := slices.DeleteFunc(transfers, func(transfer domain.Transfer) bool {
-		for key, value := range q.equals {
-			var field string
-			switch key {
-			case "id":
-				field = transfer.ID
-			case "volume_id":
-				field = transfer.VolumeID
-			case "display_name":
-				if !transfer.Name.Valid {
-					return true
-				}
-				field = transfer.Name.Value
-			}
-			if field != value {
-				return true
-			}
-		}
-		return false
-	})
-	if q.offset >= len(matched) {
-		return []domain.Transfer{}
-	}
-	return matched[q.offset:min(len(matched), q.offset+q.limit)]
 }

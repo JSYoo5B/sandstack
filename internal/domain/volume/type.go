@@ -7,3 +7,8 @@ type VolumeType struct {
 	Public      bool
 	ExtraSpecs  map[string]NullableText
 }
+
+type ProjectDefaultType struct {
+	ProjectID    string
+	VolumeTypeID string
+}

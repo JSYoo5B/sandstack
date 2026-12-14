@@ -104,7 +104,7 @@ func (s *Service) DeleteVolumeType(typeID string) error {
 	switch {
 	case index < 0:
 		return ErrVolumeTypeNotFound
-	case typeID == standardVolumeTypeID:
+	case typeID == standardVolumeTypeID || slices.Contains(slices.Collect(maps.Values(s.projectDefaultTypes)), typeID):
 		return ErrDefaultVolumeTypeDeletion
 	case s.typeInUseLocked(typeID):
 		return ErrVolumeTypeInUse
@@ -245,7 +245,7 @@ func (s *Service) typeByNameLocked(name string) (domain.VolumeType, bool) {
 // typeInUseLocked runs with the service lock held.
 func (s *Service) typeInUseLocked(typeID string) bool {
 	for _, volume := range s.volumes {
-		if effectiveVolumeTypeID(volume.TypeID) == typeID {
+		if EffectiveVolumeTypeID(volume.TypeID) == typeID {
 			return true
 		}
 	}

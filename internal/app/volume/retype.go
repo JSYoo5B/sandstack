@@ -27,7 +27,7 @@ func (s *Service) Retype(projectID, volumeID, selector string) error {
 	if volume.State != domain.StateAvailable && volume.State != domain.StateInUse {
 		return ErrVolumeStateConflict
 	}
-	if effectiveVolumeTypeID(volume.TypeID) == volumeType.ID {
+	if EffectiveVolumeTypeID(volume.TypeID) == volumeType.ID {
 		return ErrVolumeTypeUnchanged
 	}
 	volume.TypeID = volumeType.ID

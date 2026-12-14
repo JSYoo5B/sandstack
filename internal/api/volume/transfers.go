@@ -156,7 +156,7 @@ func (h handler) createTransfer(w http.ResponseWriter, r *http.Request, projectI
 
 func (h handler) listTransfers(detail bool) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
-		query, err := parseTransferListQuery(r.URL.RawQuery)
+		query, err := parseTransferListQuery(r.URL.RawQuery, volumeVersion(r))
 		if err != nil {
 			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 			return
@@ -164,7 +164,27 @@ func (h handler) listTransfers(detail bool) projectHandler {
 		if !h.authorize(w, r, projectID, transferGetAllPolicy) {
 			return
 		}
-		transfers := query.apply(h.service.ListTransfers(projectID))
+		listed, err := h.service.ListTransferPage(projectID, query.options)
+		switch {
+		case errors.Is(err, app.ErrTransferNotFound):
+			writeTransferNotFound(w, *query.options.Marker)
+			return
+		case errors.Is(err, app.ErrInvalidSortKey), errors.Is(err, app.ErrInvalidSortDirection):
+			writeFault(w, http.StatusBadRequest, "badRequest", "Invalid input received: "+err.Error())
+			return
+		case errors.Is(err, app.ErrUnsupportedTransferSortKey):
+			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+			return
+		case err != nil:
+			writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to list the transfers.")
+			return
+		}
+		pageLimit := query.pageLimit
+		if pageLimit == 0 {
+			pageLimit = maxDetailPageLimit
+		}
+		transfers := listed[min(query.pageOffset, len(listed)):]
+		transfers = transfers[:min(pageLimit, len(transfers))]
 		bodies := make([]any, len(transfers))
 		for i, transfer := range transfers {
 			if detail {
@@ -173,9 +193,15 @@ func (h handler) listTransfers(detail bool) projectHandler {
 				bodies[i] = h.describeTransferSummary(r, projectID, transfer)
 			}
 		}
+		var links []volumeLink
+		if len(transfers) > 0 && query.pageLimit <= len(listed) {
+			links = h.detailListLinks(r, r.URL.Query(), Path+"/"+projectID+"/"+transferCollection,
+				transfers[len(transfers)-1].ID)
+		}
 		writeJSON(w, http.StatusOK, struct {
-			Transfers []any `json:"transfers"`
-		}{Transfers: bodies})
+			Transfers []any        `json:"transfers"`
+			Links     []volumeLink `json:"transfers_links,omitempty"`
+		}{Transfers: bodies, Links: links})
 	}
 }
 

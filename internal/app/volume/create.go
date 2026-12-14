@@ -149,7 +149,8 @@ type CreateRequest struct {
 var ErrVolumeSizeRequired = errors.New("volume size is required")
 
 // CreateVolume resolves the requested type before selecting the volume source.
-// An omitted type inherits the source volume or snapshot type, or defaults to standard.
+// An omitted type inherits the source volume or snapshot type, or defaults to the
+// project's default type or standard.
 func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) (domain.Volume, error) {
 	typeID, err := s.resolveCreateVolumeType(TypeViewer{ProjectID: projectID, Admin: request.Admin}, request.VolumeType)
 	if err != nil {
@@ -177,15 +178,19 @@ func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) 
 	if err := s.checkExclusiveSources(projectID, request); err != nil {
 		return domain.Volume{}, err
 	}
+	defaultTypeID := typeID
+	if defaultTypeID == "" {
+		defaultTypeID = s.projectDefaultTypeID(projectID)
+	}
 	switch {
 	case request.ImageID != "":
 		if request.Size == 0 {
 			return domain.Volume{}, ErrVolumeSizeRequired
 		}
-		return s.createFromImage(creator, typeID, request.ImageID,
+		return s.createFromImage(creator, defaultTypeID, request.ImageID,
 			request.Name, request.Description, request.Size, request.Metadata)
 	case request.BackupID != "":
-		return s.createFromBackup(creator, typeID, request.BackupID,
+		return s.createFromBackup(creator, defaultTypeID, request.BackupID,
 			request.Name, request.Description, request.Size, request.Metadata)
 	case request.SnapshotID != "":
 		return s.createFromSnapshot(creator, typeID, request.SnapshotID,
@@ -194,7 +199,7 @@ func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) 
 		return s.createFromVolume(creator, typeID, request.SourceVolumeID,
 			request.Name, request.Description, request.Size, request.Metadata)
 	default:
-		return s.createBlank(creator, typeID, request.Name, request.Description, request.Size, request.Metadata)
+		return s.createBlank(creator, defaultTypeID, request.Name, request.Description, request.Size, request.Metadata)
 	}
 }
 

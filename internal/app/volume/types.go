@@ -49,6 +49,7 @@ func (s *Service) resetVolumeTypes() {
 		s.volumeTypes[i] = cloneVolumeType(volumeType)
 	}
 	s.typeAccess = make(map[string][]string)
+	s.projectDefaultTypes = make(map[string]string)
 }
 
 // resolveCreateVolumeType returns an empty ID when the volume inherits or defaults its type.
@@ -73,12 +74,15 @@ func (s *Service) GetVolumeType(typeID string) (domain.VolumeType, error) {
 // GetVisibleVolumeType hides private types from projects without access.
 // The default alias always resolves to the configured default type.
 func (s *Service) GetVisibleVolumeType(viewer TypeViewer, typeID string) (domain.VolumeType, error) {
-	if typeID == "default" {
-		typeID = standardVolumeTypeID
-		viewer.Admin = true
-	}
 	s.typesMu.RLock()
 	defer s.typesMu.RUnlock()
+	if typeID == "default" {
+		var ok bool
+		if typeID, ok = s.projectDefaultTypes[viewer.ProjectID]; !ok {
+			typeID = standardVolumeTypeID
+			viewer.Admin = true
+		}
+	}
 	volumeType, ok := s.volumeTypeByIDLocked(typeID)
 	if !ok || !s.visibleLocked(viewer, volumeType) {
 		return domain.VolumeType{}, ErrVolumeTypeNotFound
@@ -90,11 +94,11 @@ func (s *Service) GetVisibleVolumeType(viewer TypeViewer, typeID string) (domain
 func (s *Service) VolumeTypeName(typeID string) string {
 	s.typesMu.RLock()
 	defer s.typesMu.RUnlock()
-	volumeType, _ := s.volumeTypeByIDLocked(effectiveVolumeTypeID(typeID))
+	volumeType, _ := s.volumeTypeByIDLocked(EffectiveVolumeTypeID(typeID))
 	return volumeType.Name
 }
 
-func effectiveVolumeTypeID(typeID string) string {
+func EffectiveVolumeTypeID(typeID string) string {
 	if typeID == "" {
 		return standardVolumeTypeID
 	}

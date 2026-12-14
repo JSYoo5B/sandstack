@@ -73,8 +73,9 @@ the same message with `available, in-use`, and an `error` source returns
 `Invalid volume: The snapshot cannot be created when the volume is in
 error status.` See the [Cinder snapshot state
 check](https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L1112-L1140).
-Cinder microversion 3.66 allows snapshots of attached volumes without
-the flag. See the [create snapshot reference], [Cinder snapshot force
+From microversion 3.66, an `in-use` source needs no flag; see [snapshots
+of in-use volumes](volume-microversion-changes.md#snapshots-of-in-use-volumes).
+See the [create snapshot reference], [Cinder snapshot force
 handling], and [Cinder snapshot microversion].
 
 The request returns `202` with a new snapshot in `creating`. Use the same

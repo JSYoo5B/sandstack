@@ -44,6 +44,7 @@ type Service struct {
 	typesMu                    sync.RWMutex
 	volumeTypes                []domain.VolumeType
 	typeAccess                 map[string][]string
+	projectDefaultTypes        map[string]string
 }
 
 // New takes a seeded volume and a non-nil clock. The generator supplies

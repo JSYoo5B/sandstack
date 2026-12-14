@@ -318,6 +318,135 @@ detailed list add `source_project_id`, the project that owns the volume,
 longer readable, so `destination_project_id` is always `null` and
 `accepted` is always `false`. See the [Cinder transfer views].
 
+## Transfer list paging
+
+At microversion 3.59 or later, `GET /os-volume-transfer` and
+`GET /os-volume-transfer/detail` read `marker`, `limit`, `offset`, and
+either `sort` or `sort_key` and `sort_dir` instead of treating them as
+filters. The default order is `created_at` descending, then ID
+descending. `sort` takes comma-separated `<key>[:<dir>]` entries whose
+direction defaults to `desc`; `created_at` and `id` are appended in the
+first entry's direction when missing. The other query keys remain exact
+transfer filters as described in [read and list
+transfers](volume-transfers.md#read-and-list-transfers). See the [Cinder
+transfer list], [Cinder pagination parameters], and [Cinder sort
+defaults].
+
+| Request | Result |
+| --- | --- |
+| Non-integer or negative `limit`, or invalid `offset` | `400` with the volume list messages, before the policy check |
+| `sort` together with `sort_key` or `sort_dir` | `400` `The 'sort_key' and 'sort_dir' parameters are deprecated and cannot be used with the 'sort' parameter.` |
+| A direction other than `asc` or `desc` | `400` `Invalid input received: Unknown sort direction, must be 'desc' or 'asc'.` |
+| A filter key that is not a transfer column | `200` with an empty list |
+| A `marker` that is not one of the project's transfers | `404` `Transfer <marker> could not be found.` |
+| A sort key that is not a transfer column, such as `name` | `400` `Invalid input received: Invalid sort key` |
+
+The checks run in that order. Sort keys are the transfer columns: `id`,
+`volume_id`, `display_name`, `created_at`, `no_snapshots`,
+`source_project_id`, and the columns that are constant for a readable
+transfer. SandStack compares text by byte value and puts a missing name
+first. `salt` and `crypt_hash` hold random values and return `400` with
+`the transfer list cannot sort by salt or crypt_hash`.
+
+A `marker` selects the transfers after it in the sort order. Cinder then
+applies `offset` and `limit` in the database query and applies both
+again to the returned rows. With `offset=1&limit=2` and three
+transfers, the query returns the second and third and the response
+keeps only the third. A `limit` of 0 returns an empty list.
+
+`transfers_links` holds a `next` link when the page is not empty and the
+`limit`, or 1000 without one, is at most the number of rows the query
+returned. The link points to `/os-volume-transfer` for both lists and
+repeats the query with `marker` set to the last transfer's ID. A
+detailed list therefore continues with summaries. See the [Cinder
+collection links] and [Cinder transfer list view].
+
+Gophercloud v2.15.0 sends `Sort`, `Limit`, `Offset`, and `Marker` from
+`transfers.ListOpts`. `transfers.List` follows the next links, so
+transfers after the first page have no `CreatedAt`.
+
+## Cluster names for administrators
+
+At microversion 3.61 or later, the volume detail view adds
+`cluster_name` for an administrator. SandStack's single volume service
+is not clustered, so the value is `null`. Project members do not see the
+field. See the [Cinder volume detail fields].
+
+## Project default volume types
+
+From microversion 3.62, an administrator can set the volume type that a
+project uses when a volume request names none. The routes are on the
+project endpoint and return `404` `The resource could not be found.`
+below 3.62. Each needs the administrator rule from Cinder's default
+policy. See the [Cinder default types controller], [Cinder default type
+policies], and [Cinder default type view].
+
+| Request | Policy | Response |
+| --- | --- | --- |
+| `PUT /default-types/{project_id}` with `{"default_type":{"volume_type":<name or ID>}}` | `volume_extension:default_set_or_update` | `200` with `default_type` |
+| `GET /default-types/{project_id}` | `volume_extension:default_get` | `200` with `default_type` |
+| `GET /default-types` | `volume_extension:default_get_all` | `200` with `default_types` |
+| `DELETE /default-types/{project_id}` | `volume_extension:default_unset` | `204` |
+
+A `default_type` object has `project_id` and `volume_type_id`. The list
+holds every project's default in project ID order. The `volume_type`
+value follows Cinder's name schema. A UUID-like value is looked up as a
+type ID and then as a name, and a missing type returns `400` `Volume type
+<value> could not be found.`. Another value is looked up as a name, and
+a missing type returns `400` `Volume type with name <value> could not be
+found.`. Private types can be selected. A body without `default_type`
+returns `500`. A project without a default returns `404` `Default type for
+project <project_id> not found.`.
+
+Cinder looks up `{project_id}` in Keystone with the caller's token before
+it checks the policy. A missing project returns `404` `Project with id
+<project_id> not found.`. Keystone refuses a non-administrator's lookup
+of another project, and Cinder returns `500`. A refused policy returns
+`403` `You are not authorized to perform this operation.`. `DELETE`
+removes the default of a missing project without a policy check. The
+list checks only its policy. See the [Cinder project validation].
+
+A project's default replaces `standard` for blank, image, and backup
+volume creation without a type, and `GET /types/default` returns it to
+that project. A default private type that the project cannot access
+returns `404` there. A type that is any project's default cannot be
+deleted, as with the deployment default. [Resetting the
+sandbox](reset.md) removes every project default. See the [Cinder
+default type lookup] and [Cinder type deletion]. Gophercloud v2.15.0 has
+no default type calls; use raw requests.
+
+## Volume type IDs in volume details
+
+At microversion 3.63 or later, the volume detail view adds
+`volume_type_id`, the ID of the type that `volume_type` names. See the
+[Cinder volume detail fields].
+
+## Quota consumption fields
+
+At microversion 3.65 or later, the volume detail view and the snapshot
+create, show, update, and detailed list responses add `consumes_quota`.
+Every SandStack volume and snapshot counts against quota, so the value is
+`true`. The `consumes_quota` list filter is accepted from 3.31 as
+described in [filter values](volume-list-filters.md#filter-values). See
+the [Cinder volume detail fields] and [Cinder snapshot detail fields].
+Gophercloud v2.15.0 reads the snapshot field as
+`snapshots.Snapshot.ConsumesQuota`.
+
+## Snapshots of in-use volumes
+
+At microversion 3.66 or later, `POST /snapshots` accepts an `in-use`
+source volume without `force`, and the state error lists `available,
+in-use`. A `force` that evaluates to true is ignored. A `force` that
+evaluates to false returns `400` with `Since microversion 3.66 the
+'force' flag is invalid for this request.  For backward compatability,
+however, when the 'force' flag is passed with a value evaluating to
+True, it is silently ignored.`, after the source volume lookup and before
+the `volume:create_snapshot` check. Below 3.66, see [snapshot a volume in
+use](volume-snapshots.md#snapshot-a-volume-in-use). See the [Cinder
+snapshot create 3.66] and [Cinder snapshot state checks]. With
+Gophercloud v2.15.0, set `ServiceClient.Microversion` to `3.66` and
+leave `snapshots.CreateOpts.Force` unset.
+
 ## Verification
 
 Gophercloud tests set `ServiceClient.Microversion`. They read a metadata
@@ -371,6 +500,19 @@ creates backups in both zones, and creates a read-only attachment. These
 checks follow Cinder `a04d1ae208d2fb1273064cce13d83e2756fc598f` and run
 against SandStack without a reference OpenStack deployment.
 
+Raw HTTP checks compare each change from 3.59 to 3.66 below and at its
+microversion: transfer order, filters, markers, the repeated offset,
+next links, and each list fault; `cluster_name` for administrators and
+members; `volume_type_id` and `consumes_quota` in volume and snapshot
+details; and snapshot creation from an `in-use` volume with and without
+`force`. Default type checks cover each route for administrators and
+members, schema, type, and project faults, the default type read, volume
+creation, and type deletion. Gophercloud lists transfers across pages and
+snapshots an `in-use` volume. Application tests cover transfer sorting
+and paging and project default types. These checks follow Cinder
+`a04d1ae208d2fb1273064cce13d83e2756fc598f` and run against SandStack
+without a reference OpenStack deployment.
+
 [Cinder volume v3 view]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/views/volumes.py#L180-L187
 [Cinder volume show]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volumes.py#L97-L107
 [Cinder volume create response]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volumes.py#L475
@@ -416,3 +558,18 @@ against SandStack without a reference OpenStack deployment.
 [Cinder transfer create]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/transfer/api.py#L131-L197
 [Cinder transfer views]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/views/transfers.py#L52-L100
 [Cinder backup user attribute]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/backups.py#L63-L107
+[Cinder transfer list]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/volume_transfer.py#L34-L69
+[Cinder pagination parameters]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/common.py#L63-L187
+[Cinder sort defaults]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L3158-L3228
+[Cinder collection links]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/common.py#L258-L350
+[Cinder transfer list view]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/views/transfers.py#L100-L113
+[Cinder volume detail fields]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/views/volumes.py#L209-L225
+[Cinder default types controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/default_types.py#L42-L111
+[Cinder default type policies]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/policies/default_types.py#L20-L93
+[Cinder default type view]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/views/default_types.py
+[Cinder project validation]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/api_utils.py#L238-L266
+[Cinder default type lookup]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/volume_types.py#L214-L240
+[Cinder type deletion]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/volume_types.py#L110-L145
+[Cinder snapshot detail fields]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/views/snapshots.py#L24-L37
+[Cinder snapshot create 3.66]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/snapshots.py#L183-L233
+[Cinder snapshot state checks]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L983-L1010

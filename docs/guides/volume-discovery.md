@@ -10,7 +10,10 @@ and availability zone before [creating a volume](volume.md#create-and-provision-
 Use `volumetypes.Get(ctx, client, "default").Extract()` in Gophercloud
 v2.15.0. It sends `GET /types/default` to the project endpoint and
 returns the public `standard` type, which SandStack configures as the
-deployment's default volume type. Pass the returned ID to
+deployment's default volume type. When an administrator sets a [project
+default volume
+type](volume-microversion-changes.md#project-default-volume-types), the
+project reads that type instead. Pass the returned ID to
 `volumetypes.Get` for its details.
 
 The built-in types mirror a Cinder deployment with one backend:
@@ -25,7 +28,8 @@ instead of relying on a name, because the default type's name is
 deployment configuration. Pass either type's name or UUID in
 `volumes.CreateOpts.VolumeType` to create a volume of that type. The
 created volume reports the type name. An omitted type, an explicit empty
-string, or `null` selects `standard` for blank and image-backed volumes. A
+string, or `null` selects the project default type, or otherwise
+`standard`, for blank, image-backed, and backup-backed volumes. A
 volume created from a snapshot or a source volume inherits that source's
 type instead. An unknown type selector returns `404`. See the [Cinder
 default type reference], [Cinder type inheritance], [Cinder default type

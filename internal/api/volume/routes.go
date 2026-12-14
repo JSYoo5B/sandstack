@@ -34,6 +34,7 @@ type handler struct {
 	projectForToken func(string) (string, error)
 	userForToken    func(string) (string, error)
 	tokenContext    func(string) (appidentity.TokenContext, error)
+	projectExists   func(string) bool
 	policy          *app.Policy
 	endpointURL     func(*http.Request, string) string
 	newRequestID    func() string
@@ -50,6 +51,7 @@ func Register(
 	projectForToken func(string) (string, error),
 	userForToken func(string) (string, error),
 	tokenContext func(string) (appidentity.TokenContext, error),
+	projectExists func(string) bool,
 	policy *app.Policy,
 	endpointURL func(*http.Request, string) string,
 	newRequestID func() string,
@@ -60,6 +62,7 @@ func Register(
 		projectForToken: projectForToken,
 		userForToken:    userForToken,
 		tokenContext:    tokenContext,
+		projectExists:   projectExists,
 		policy:          policy,
 		endpointURL:     endpointURL,
 		newRequestID:    newRequestID,
@@ -79,6 +82,7 @@ func Register(
 		h.registerAttachmentRoutes,
 		h.registerGroupRoutes,
 		h.registerQuotaRoutes,
+		h.registerDefaultTypeRoutes,
 	} {
 		register(router)
 	}

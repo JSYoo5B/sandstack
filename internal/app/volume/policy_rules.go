@@ -542,4 +542,24 @@ var policyRules = []policy.RuleDefault{
 		Check:  "rule:admin_api",
 		Source: cinderPolicySource + "backup_actions.py",
 	},
+	{
+		Name:   "volume_extension:default_set_or_update",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "default_types.py",
+	},
+	{
+		Name:   "volume_extension:default_get",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "default_types.py",
+	},
+	{
+		Name:   "volume_extension:default_get_all",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "default_types.py",
+	},
+	{
+		Name:   "volume_extension:default_unset",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "default_types.py",
+	},
 }
