@@ -38,7 +38,7 @@ func (h handler) listVolumeTypes(w http.ResponseWriter, r *http.Request, project
 	view := h.volumeTypeView(r, projectID)
 	response := volumeTypesResponse{
 		VolumeTypes: make([]volumeTypeBody, len(page.Types)),
-		Links:       h.detailListLinks(r, query, Path+"/"+projectID+"/types", page.NextMarker),
+		Links:       h.detailListLinks(r, query, Path+projectLinkPath(r)+"/types", page.NextMarker),
 	}
 	for i, volumeType := range page.Types {
 		response.VolumeTypes[i] = view.describe(volumeType)

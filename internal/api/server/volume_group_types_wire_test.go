@@ -69,7 +69,7 @@ func TestVolumeGroupTypesByMicroversionWire(t *testing.T) {
 		{version: "", response: "volume 3.0"},
 		{version: "3.10", response: "volume 3.10"},
 		{version: "3.11", response: "volume 3.11", served: true},
-		{version: "latest", response: "volume 3.66", served: true},
+		{version: "latest", response: "volume 3.67", served: true},
 	} {
 		t.Run(test.response, func(t *testing.T) {
 			listCode, listHeaders, listed := wire.call(http.MethodGet, "/group_types", test.version, "")

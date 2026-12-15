@@ -78,7 +78,7 @@ func (h handler) describeVolume(r *http.Request, volume domain.Volume) volumeBod
 		})
 	}
 	metadata := visibleMetadata(volume.Metadata, volume.AdminMetadata)
-	resourcePath := "/" + volume.ProjectID + "/volumes/" + volume.ID
+	resourcePath := projectLinkPath(r) + "/volumes/" + volume.ID
 	return volumeBody{
 		ID:               volume.ID,
 		Name:             describeNullableText(volume.Name),
@@ -176,7 +176,7 @@ func (h handler) listVolumes(detail bool) projectHandler {
 			writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to list volumes.")
 			return
 		}
-		path := Path + "/" + projectID + "/volumes"
+		path := Path + projectLinkPath(r) + "/volumes"
 		if detail {
 			path += "/detail"
 		}
@@ -199,7 +199,7 @@ func (h handler) listVolumes(detail bool) projectHandler {
 }
 
 func (h handler) describeVolumeSummary(r *http.Request, volume domain.Volume) volumeSummaryBody {
-	resourcePath := "/" + volume.ProjectID + "/volumes/" + volume.ID
+	resourcePath := projectLinkPath(r) + "/volumes/" + volume.ID
 	return volumeSummaryBody{
 		ID:   volume.ID,
 		Name: describeNullableText(volume.Name),

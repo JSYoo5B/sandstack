@@ -39,7 +39,9 @@ The project ID in a project-qualified URL is decoded once before it is
 compared with the token's project. An equivalent encoded project ID
 addresses the same project. A different or double-encoded project ID
 returns `400`. SandStack runs authentication, project scope, and version
-checks before that comparison and requires the project-qualified URL.
+checks before that comparison. Every route is also served without the
+project ID segment, as described in [paths without a project
+ID](volume-microversion-changes.md#paths-without-a-project-id).
 See the [Cinder URL project check] and the URI rules above.
 
 Every volume, snapshot, backup, and transfer belongs to the project that
@@ -79,17 +81,17 @@ From microversion 3.12, [summarize the project's volumes](volume-summary.md).
 
 ## Microversions
 
-SandStack advertises Block Storage API microversions **3.0** to **3.66**
+SandStack advertises Block Storage API microversions **3.0** to **3.67**
 and negotiates them as Cinder does. Gophercloud sends the version from
 `ServiceClient.Microversion` in `OpenStack-API-Version: volume X.Y`. A
 request without that header is served at 3.0, and `volume latest` selects
-3.66. Cinder reads the first comma-separated entry that contains
+3.67. Cinder reads the first comma-separated entry that contains
 `volume` and ignores the legacy `X-OpenStack-Volume-API-Version` header.
 
 | Request header | Status | Fault message |
 | --- | --- | --- |
-| Absent, `volume 3.0` to `volume 3.66`, or `volume latest` | Normal | None |
-| `volume X.Y` outside 3.0 to 3.66 | `406` `computeFault` | `Version X.Y is not supported by the API. Minimum is 3.0 and maximum is 3.66.` |
+| Absent, `volume 3.0` to `volume 3.67`, or `volume latest` | Normal | None |
+| `volume X.Y` outside 3.0 to 3.67 | `406` `computeFault` | `Version X.Y is not supported by the API. Minimum is 3.0 and maximum is 3.67.` |
 | `volume` with a value that is not `MajorNum.MinorNum` | `400` `badRequest` | `API Version String ... is of invalid format. Must be of format MajorNum.MinorNum.` |
 | Present without a `volume` entry | `400` `badRequest` | WebOb's generic bad-request explanation |
 | A `volume` entry without exactly one version | `500` `computeFault` | WebOb's generic server-error explanation |
@@ -122,7 +124,7 @@ has one `versions` entry:
 | --- | --- |
 | `id` | `v3.0` |
 | `status` | `CURRENT` |
-| `version` | `3.66`, the advertised maximum |
+| `version` | `3.67`, the advertised maximum |
 | `min_version` | `3.0` |
 | `updated` | `2023-08-31T00:00:00Z`, Cinder's constant at the baseline |
 | `links` | A `describedby` link to `https://docs.openstack.org/` and a `self` link to the `/volume/v3/` endpoint |
@@ -140,7 +142,7 @@ document. See the [Cinder version routes], [Cinder versions controller],
 
 ### Changes by microversion
 
-Each microversion from 3.1 to 3.66 is served as described in its guide.
+Each microversion from 3.1 to 3.67 is served as described in its guide.
 Requests at a lower microversion keep the earlier behavior.
 
 | Microversion | Change | Guide |
@@ -192,6 +194,7 @@ Requests at a lower microversion keep the earlier behavior.
 | 3.63 | `volume_type_id` in volume details | [Volume changes by microversion](volume-microversion-changes.md#volume-type-ids-in-volume-details) |
 | 3.65 | `consumes_quota` in volume and snapshot details | [Volume changes by microversion](volume-microversion-changes.md#quota-consumption-fields) |
 | 3.66 | Snapshots of in-use volumes without `force` | [Volume changes by microversion](volume-microversion-changes.md#snapshots-of-in-use-volumes) |
+| 3.67 | API paths without a project ID | [Volume changes by microversion](volume-microversion-changes.md#paths-without-a-project-id) |
 
 Microversions 3.4, 3.6, 3.16 to 3.18, 3.21, 3.26, 3.28, 3.34, 3.35, 3.49,
 3.50, 3.58, 3.60, and 3.64 change only APIs or fields that SandStack does
@@ -203,9 +206,9 @@ groups or group snapshots to show. 3.60 announces the volume `created_at`
 and `updated_at` time filters, which the [generic
 filters](volume-list-filters.md#filter-values) already accept from 3.31.
 3.64 adds `encryption_key_id` to the details of encrypted volumes and
-backups, and SandStack has none. The advertised maximum stops
-at 3.66: 3.67 announces API paths without a project ID, which SandStack
-does not serve. See the [Cinder microversion history].
+backups, and SandStack has none. The advertised maximum stops at 3.67:
+3.68 adds the `os-reimage` volume action, which SandStack does not serve.
+See the [Cinder microversion history].
 
 ## Discover the default volume type
 
@@ -834,12 +837,12 @@ and earlier list results unchanged. These checks follow Cinder
 upstream commit when added. They run against SandStack without a
 reference OpenStack deployment.
 
-Microversion tests parse and negotiate header values up to 3.66, check
+Microversion tests parse and negotiate header values up to 3.67, check
 `OpenStack-API-Version`, `Vary`, and fault bodies over raw HTTP, and list
-volumes through Gophercloud with no microversion, `3.0`, `3.44`, `3.47`, `3.58`, `3.66`, and
+volumes through Gophercloud with no microversion, `3.0`, `3.44`, `3.47`, `3.58`, `3.66`, `3.67`, and
 `latest`. Version discovery tests compare both version documents over
 raw HTTP, check authentication and negotiation on them, and read the
-3.0 to 3.66 range through Gophercloud's `utils.GetSupportedMicroversions`,
+3.0 to 3.67 range through Gophercloud's `utils.GetSupportedMicroversions`,
 `utils.RequireMicroversion`, and `utils.GetServiceVersions`. These are
 source-backed checks against SandStack. Negotiation follows Cinder
 `e44a02bac805e89eacaf0cf0c0837396c1d94f75`, and the advertised range

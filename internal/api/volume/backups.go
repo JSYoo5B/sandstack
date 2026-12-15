@@ -41,7 +41,7 @@ type backupDetailBody struct {
 }
 
 func (h handler) backupLinks(r *http.Request, backup domain.Backup) []volumeLink {
-	resourcePath := "/" + backup.ProjectID + "/backups/" + backup.ID
+	resourcePath := projectLinkPath(r) + "/backups/" + backup.ID
 	return []volumeLink{
 		{Href: h.endpointURL(r, Path+resourcePath), Rel: "self"},
 		{Href: h.endpointURL(r, serviceRoot+resourcePath), Rel: "bookmark"},
@@ -163,7 +163,7 @@ func (h handler) listBackups(detail bool) projectHandler {
 		}
 		next := countedNextMarker(options, page.NextMarker, count, page.Backups,
 			func(item domain.Backup) string { return item.ID })
-		path := Path + "/" + projectID + "/backups"
+		path := Path + projectLinkPath(r) + "/backups"
 		backups := make([]any, len(page.Backups))
 		for i, backup := range page.Backups {
 			if detail {

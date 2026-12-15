@@ -84,7 +84,7 @@ func Register(
 		h.registerQuotaRoutes,
 		h.registerDefaultTypeRoutes,
 	} {
-		register(router)
+		register(projectOptionalRouter{router})
 	}
 }
 
@@ -185,9 +185,13 @@ func (h handler) withProject(next projectHandler) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		if pathParam(r, "projectID") != projectID {
+		urlProject, inPath := routeProject(r)
+		if inPath && urlProject != projectID {
 			writeFault(w, http.StatusBadRequest, "badRequest", "The URL project does not match the token's project.")
 			return
+		}
+		if inPath {
+			r = withLinkProject(r, projectID)
 		}
 		requestID := h.newRequestID()
 		w.Header().Set("X-Openstack-Request-Id", requestID)

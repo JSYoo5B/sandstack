@@ -447,6 +447,25 @@ snapshot create 3.66] and [Cinder snapshot state checks]. With
 Gophercloud v2.15.0, set `ServiceClient.Microversion` to `3.66` and
 leave `snapshots.CreateOpts.Force` unset.
 
+## Paths without a project ID
+
+Every Block Storage route under `/volume/v3/{project_id}` is also served
+at the same path without the project ID segment, for example
+`GET /volume/v3/volumes/detail`. Cinder registers both forms at every
+microversion, and 3.67 announces the shorter form. SandStack does the
+same, so the shorter form works at any negotiated microversion. A
+project-scoped token is still required; the token's project is the
+policy target and the owner of created resources in both forms. See the
+[Cinder project-optional routes].
+
+Resource `self` and `bookmark` links and `next` links include the project
+ID only when the request URL included it, as Cinder's view builder does.
+Links always name the token's project, not the resource owner's. See the
+[Cinder link builder].
+
+With Gophercloud v2.15.0, set the Block Storage client's `Endpoint` to
+`/volume/v3/` to send requests without the project ID.
+
 ## Verification
 
 Gophercloud tests set `ServiceClient.Microversion`. They read a metadata
@@ -513,6 +532,14 @@ and paging and project default types. These checks follow Cinder
 `a04d1ae208d2fb1273064cce13d83e2756fc598f` and run against SandStack
 without a reference OpenStack deployment.
 
+Raw HTTP checks for 3.67 compare volume `self` and `bookmark` links with
+and without the project ID at 3.0, 3.66, and 3.67, the `next` link of a
+paged list without it, and project-less volume, snapshot, metadata, type,
+and limit reads, a missing volume, and token faults. Gophercloud creates,
+reads, and lists volumes through an endpoint without the project ID.
+These checks follow Cinder `a04d1ae208d2fb1273064cce13d83e2756fc598f`
+and run against SandStack without a reference OpenStack deployment.
+
 [Cinder volume v3 view]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/views/volumes.py#L180-L187
 [Cinder volume show]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volumes.py#L97-L107
 [Cinder volume create response]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volumes.py#L475
@@ -571,5 +598,7 @@ without a reference OpenStack deployment.
 [Cinder default type lookup]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/volume_types.py#L214-L240
 [Cinder type deletion]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/volume_types.py#L110-L145
 [Cinder snapshot detail fields]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/views/snapshots.py#L24-L37
+[Cinder project-optional routes]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/router.py#L57-L97
+[Cinder link builder]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/common.py#L242-L300
 [Cinder snapshot create 3.66]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/snapshots.py#L183-L233
 [Cinder snapshot state checks]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L983-L1010

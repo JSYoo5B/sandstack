@@ -182,7 +182,7 @@ func (h handler) listSnapshots(detailed bool) projectHandler {
 		}
 		next := countedNextMarker(options, page.NextMarker, count, page.Snapshots,
 			func(item domain.Snapshot) string { return item.ID })
-		path := Path + "/" + projectID + "/snapshots"
+		path := Path + projectLinkPath(r) + "/snapshots"
 		if !detailed {
 			response := struct {
 				Snapshots []snapshotBody `json:"snapshots"`

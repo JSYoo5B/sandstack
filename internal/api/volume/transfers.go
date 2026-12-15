@@ -71,8 +71,8 @@ func describeTransferFields(version Version, transfer domain.Transfer) (*transfe
 	return snapshots, history
 }
 
-func (h handler) transferLinks(r *http.Request, projectID, transferID string) []volumeLink {
-	resourcePath := "/" + projectID + "/" + transferCollection + "/" + transferID
+func (h handler) transferLinks(r *http.Request, transferID string) []volumeLink {
+	resourcePath := projectLinkPath(r) + "/" + transferCollection + "/" + transferID
 	return []volumeLink{
 		{Href: h.endpointURL(r, Path+resourcePath), Rel: "self"},
 		{Href: h.endpointURL(r, serviceRoot+resourcePath), Rel: "bookmark"},
@@ -84,7 +84,7 @@ func (h handler) describeTransferSummary(r *http.Request, projectID string, tran
 		ID:       transfer.ID,
 		VolumeID: transfer.VolumeID,
 		Name:     describeNullableText(transfer.Name),
-		Links:    h.transferLinks(r, projectID, transfer.ID),
+		Links:    h.transferLinks(r, transfer.ID),
 	}
 }
 
@@ -95,7 +95,7 @@ func (h handler) describeTransferDetail(r *http.Request, projectID string, trans
 		CreatedAt: transfer.CreatedAt.UTC().Format(timestampLayout),
 		Name:      describeNullableText(transfer.Name),
 		VolumeID:  transfer.VolumeID,
-		Links:     h.transferLinks(r, projectID, transfer.ID),
+		Links:     h.transferLinks(r, transfer.ID),
 
 		transferSnapshotFields: snapshots,
 		transferHistoryFields:  history,
@@ -146,7 +146,7 @@ func (h handler) createTransfer(w http.ResponseWriter, r *http.Request, projectI
 			Name:      describeNullableText(transfer.Name),
 			VolumeID:  transfer.VolumeID,
 			AuthKey:   created.AuthKey,
-			Links:     h.transferLinks(r, projectID, transfer.ID),
+			Links:     h.transferLinks(r, transfer.ID),
 
 			transferSnapshotFields: snapshots,
 			transferHistoryFields:  history,
@@ -195,7 +195,7 @@ func (h handler) listTransfers(detail bool) projectHandler {
 		}
 		var links []volumeLink
 		if len(transfers) > 0 && query.pageLimit <= len(listed) {
-			links = h.detailListLinks(r, r.URL.Query(), Path+"/"+projectID+"/"+transferCollection,
+			links = h.detailListLinks(r, r.URL.Query(), Path+projectLinkPath(r)+"/"+transferCollection,
 				transfers[len(transfers)-1].ID)
 		}
 		writeJSON(w, http.StatusOK, struct {

@@ -86,7 +86,7 @@ func (h handler) listGroupTypes(w http.ResponseWriter, r *http.Request, projectI
 	if len(page.types) > 0 && page.limited {
 		query, err := url.ParseQuery(r.URL.RawQuery)
 		if err == nil {
-			response.Links = h.detailListLinks(r, query, Path+"/"+projectID+"/group_types",
+			response.Links = h.detailListLinks(r, query, Path+projectLinkPath(r)+"/group_types",
 				page.types[len(page.types)-1].ID)
 		}
 	}
