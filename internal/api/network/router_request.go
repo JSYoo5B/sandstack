@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/netip"
+	"slices"
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
@@ -34,10 +36,13 @@ func parseCreateRouter(data []byte) (createRouterParams, error) {
 	return params, err
 }
 
-var (
-	errInvalidRouterGateway = errors.New("external_gateway_info requires a network_id UUID")
-	errRouterGatewayPolicy  = errors.New("only administrators may set external_fixed_ips")
-)
+var errInvalidRouterGateway = errors.New("external_gateway_info requires a network_id UUID")
+
+type routerGatewayFieldError struct{ reason string }
+
+func (e routerGatewayFieldError) Error() string {
+	return "Invalid input for external_gateway_info. Reason: " + e.reason + "."
+}
 
 func parseRouterGateway(data json.RawMessage) (*app.RouterGatewayUpdate, error) {
 	if bytes.Equal(data, []byte("null")) {
@@ -50,28 +55,66 @@ func parseRouterGateway(data json.RawMessage) (*app.RouterGatewayUpdate, error) 
 	if len(fields) == 0 {
 		return &app.RouterGatewayUpdate{}, nil
 	}
-	var networkID string
-	var enableSNAT *bool
-	for field, value := range fields {
-		switch field {
-		case "network_id":
-			if !decodeCreateField(value, &networkID) || !resourceUUIDPattern.MatchString(networkID) {
-				return nil, errInvalidRouterGateway
-			}
-		case "enable_snat":
-			if enableSNAT, err = parseEnableSNAT(value); err != nil {
-				return nil, err
-			}
-		case "external_fixed_ips":
-			return nil, errRouterGatewayPolicy
-		default:
+	for field := range fields {
+		if field != "network_id" && field != "enable_snat" && field != "external_fixed_ips" {
 			return nil, errInvalidRouterGateway
 		}
 	}
-	if networkID == "" {
+	var networkID string
+	if !decodeCreateField(fields["network_id"], &networkID) || !resourceUUIDPattern.MatchString(networkID) {
 		return nil, errInvalidRouterGateway
 	}
-	return &app.RouterGatewayUpdate{NetworkID: strings.ToLower(networkID), EnableSNAT: enableSNAT}, nil
+	update := &app.RouterGatewayUpdate{NetworkID: strings.ToLower(networkID)}
+	if value, ok := fields["external_fixed_ips"]; ok {
+		if update.ExternalFixedIPs, err = parseExternalFixedIPs(value); err != nil {
+			return nil, err
+		}
+	}
+	if value, ok := fields["enable_snat"]; ok {
+		if update.EnableSNAT, err = parseEnableSNAT(value); err != nil {
+			return nil, err
+		}
+	}
+	return update, nil
+}
+
+func parseExternalFixedIPs(value json.RawMessage) ([]app.RouterGatewayFixedIP, error) {
+	invalidFormat := func(raw json.RawMessage) error {
+		return routerGatewayFieldError{reason: fmt.Sprintf("Invalid data format for fixed IP: '%s'", pythonText(raw))}
+	}
+	var entries []json.RawMessage
+	if bytes.Equal(bytes.TrimSpace(value), []byte("null")) || json.Unmarshal(value, &entries) != nil {
+		return nil, invalidFormat(value)
+	}
+	fixedIPs := make([]app.RouterGatewayFixedIP, 0, len(entries))
+	var seen []string
+	for _, entry := range entries {
+		fields, err := readUniqueObject(entry)
+		if err != nil {
+			return nil, invalidFormat(entry)
+		}
+		var fixedIP app.RouterGatewayFixedIP
+		if raw, ok := fields["ip_address"]; ok {
+			text := pythonText(raw)
+			if slices.Contains(seen, text) {
+				return nil, routerGatewayFieldError{reason: fmt.Sprintf("Duplicate IP address '%s'", text)}
+			}
+			address, reason := parseIPAddressValue(raw)
+			if reason != "" {
+				return nil, routerGatewayFieldError{reason: reason}
+			}
+			seen = append(seen, text)
+			fixedIP.Address = address
+		}
+		if raw, ok := fields["subnet_id"]; ok {
+			if !decodeCreateField(raw, &fixedIP.SubnetID) || !resourceUUIDPattern.MatchString(fixedIP.SubnetID) {
+				return nil, routerGatewayFieldError{reason: fmt.Sprintf("'%s' is not a valid UUID", pythonText(raw))}
+			}
+			fixedIP.SubnetID = strings.ToLower(fixedIP.SubnetID)
+		}
+		fixedIPs = append(fixedIPs, fixedIP)
+	}
+	return fixedIPs, nil
 }
 
 func parseEnableSNAT(value json.RawMessage) (*bool, error) {

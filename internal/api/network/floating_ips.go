@@ -8,9 +8,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
-	"strconv"
 	"strings"
-	"unicode"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
@@ -199,38 +197,9 @@ func parseFloatingIPFields(data []byte, create bool) (floatingIPFields, error) {
 }
 
 func parseFloatingIPAddress(value json.RawMessage) (netip.Addr, error) {
-	invalid := func(reason string) error {
-		return floatingIPFieldError{message: "Invalid input for floating_ip_address. Reason: " + reason + "."}
-	}
-	var text string
-	if json.Unmarshal(value, &text) != nil {
-		return netip.Addr{}, invalid(fmt.Sprintf("'%s' is not a valid IP address", pythonText(value)))
-	}
-	notValid := invalid(fmt.Sprintf("'%s' is not a valid IP address", text))
-	if strings.ContainsFunc(text, unicode.IsSpace) {
-		return netip.Addr{}, notValid
-	}
-	if !strings.Contains(text, ":") {
-		octets := strings.Split(text, ".")
-		if len(octets) != 4 {
-			return netip.Addr{}, notValid
-		}
-		canonical := make([]string, len(octets))
-		for i, octet := range octets {
-			number, err := strconv.ParseUint(octet, 10, 8)
-			if err != nil || octet == "" || octet[0] == '+' {
-				return netip.Addr{}, notValid
-			}
-			canonical[i] = strconv.FormatUint(number, 10)
-		}
-		if recommended := strings.Join(canonical, "."); recommended != text {
-			return netip.Addr{}, invalid(fmt.Sprintf(
-				"'%s' is not an accepted IP address, '%s' is recommended", text, recommended))
-		}
-	}
-	address, err := netip.ParseAddr(text)
-	if err != nil || address.Zone() != "" {
-		return netip.Addr{}, notValid
+	address, reason := parseIPAddressValue(value)
+	if reason != "" {
+		return netip.Addr{}, floatingIPFieldError{message: "Invalid input for floating_ip_address. Reason: " + reason + "."}
 	}
 	return address, nil
 }

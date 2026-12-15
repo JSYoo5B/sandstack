@@ -256,6 +256,9 @@ func routerGatewayPolicyAttributes(gateway *app.RouterGatewayUpdate) []app.Polic
 	if gateway.NetworkID != "" {
 		attribute.Keys = []string{"network_id"}
 	}
+	if gateway.ExternalFixedIPs != nil {
+		attribute.Keys = append(attribute.Keys, "external_fixed_ips")
+	}
 	if gateway.EnableSNAT != nil {
 		attribute.Keys = append(attribute.Keys, "enable_snat")
 	}
@@ -298,8 +301,9 @@ func writeRouterRequestError(w http.ResponseWriter, err error) {
 	if writeAvailabilityZoneError(w, err) || writeDescriptionError(w, err) {
 		return
 	}
-	if errors.Is(err, errRouterGatewayPolicy) {
-		writeError(w, http.StatusForbidden, "PolicyNotAuthorized", err.Error())
+	var gatewayErr routerGatewayFieldError
+	if errors.As(err, &gatewayErr) {
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
 		return
 	}
 	var booleanErr booleanFilterError
@@ -334,9 +338,24 @@ func writeRouterGatewayError(w http.ResponseWriter, err error) bool {
 		return true
 	}
 	var missing *app.NetworkNotFoundError
+	var missingSubnet *app.RouterGatewaySubnetNotFoundError
+	var foreignSubnet *app.RouterGatewayFixedIPSubnetError
+	var subnetGateway *app.RouterGatewaySubnetGatewayIPError
 	switch {
 	case errors.As(err, &missing):
 		writeNetworkNotFound(w, missing.ID)
+	case errors.As(err, &missingSubnet):
+		writeError(w, http.StatusNotFound, "SubnetNotFound",
+			fmt.Sprintf("Subnet %s could not be found.", missingSubnet.SubnetID))
+	case errors.As(err, &foreignSubnet), errors.Is(err, app.ErrRouterGatewayFixedIPRequiresSubnets),
+		errors.Is(err, app.ErrRouterGatewayFixedIPSelector):
+		writeError(w, http.StatusBadRequest, "InvalidInput", "Invalid input for operation: "+err.Error()+".")
+	case errors.As(err, &subnetGateway):
+		writeError(w, http.StatusBadRequest, "BadRequest", "Bad router request: "+err.Error()+".")
+	case errors.Is(err, app.ErrPortIPAlreadyAllocated):
+		writeError(w, http.StatusConflict, "IpAddressAlreadyAllocated", err.Error())
+	case errors.Is(err, app.ErrRouterGatewayMultipleFixedIPs):
+		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 	case errors.Is(err, app.ErrNetworkNotExternal):
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 	case errors.Is(err, app.ErrRouterSubnetAttached), errors.Is(err, app.ErrRouterSubnetOverlap):

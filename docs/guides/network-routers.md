@@ -217,6 +217,41 @@ A value that is not a boolean returns `400` with `InvalidInput` and
 See the [Neutron gateway mode update], the [Neutron SNAT rules], and the
 [Neutron boolean conversion].
 
+An `admin` token may also send `external_fixed_ips` in
+`external_gateway_info` with one entry holding `subnet_id`, `ip_address`,
+or both. In Gophercloud, set `ExternalFixedIPs` in `routers.GatewayInfo`.
+A `subnet_id` alone takes the lowest free address in that external subnet.
+An `ip_address` alone selects the external subnet that contains it, and
+it may lie outside the allocation pool. An empty list keeps the default
+allocation. When the router already has a gateway on the same network,
+a different entry moves the existing gateway port to the new address and
+keeps its port ID. An entry that names the current subnet without an
+address keeps the current address. The
+`create_router:external_gateway_info:external_fixed_ips` and
+`update_router:external_gateway_info:external_fixed_ips` rules allow only
+`admin`, so another token receives `403` with, for example,
+`(rule:create_router and (rule:create_router:external_gateway_info and (rule:create_router:external_gateway_info:network_id and rule:create_router:external_gateway_info:external_fixed_ips))) is disallowed by policy`,
+including for an empty list. Format errors are checked before the policy
+and return `400` with `HTTPBadRequest` and
+`Invalid input for external_gateway_info. Reason: {reason}.`, where the
+reason follows the [Neutron fixed IP validator]. A rejected request leaves
+the router and its gateway unchanged. See the [Neutron gateway port
+creation], [Neutron gateway address update], [Neutron fixed IP subnet
+selection], and the [Neutron external fixed IP rules].
+
+| `external_fixed_ips` entry | Result |
+| --- | --- |
+| Not a list, or an entry that is not an object | `400` with `HTTPBadRequest` and `Invalid data format for fixed IP: '{value}'`. |
+| Malformed or repeated `ip_address`, or malformed `subnet_id` | `400` with `HTTPBadRequest`. |
+| `ip_address` equal to an external subnet's gateway | `400` with `BadRequest` and `Bad router request: External IP {address} is the same as the gateway IP.` |
+| `ip_address` outside every external subnet | `400` with `InvalidIpForNetwork`. |
+| `ip_address` outside the named subnet | `400` with `InvalidIpForSubnet`. |
+| Unknown `subnet_id` | `404` with `SubnetNotFound`. |
+| `subnet_id` on another network | `400` with `InvalidInput` and `Failed to create port on network {network}, because fixed_ips included invalid subnet {subnet}.` |
+| Neither `subnet_id` nor `ip_address` | `400` with `InvalidInput` and `IP allocation requires subnet_id or ip_address.` |
+| `ip_address` already in use | `409` with `IpAddressAlreadyAllocated`. |
+| More than one entry | `400` with `BadRequest`. SandStack gateway ports hold one address. |
+
 Send `external_gateway_info: null` or `{}` to clear the gateway and release
 its address. In Gophercloud, pass `&routers.GatewayInfo{}`. Deleting a router
 also releases its gateway address. See [Neutron gateway replacement] and
@@ -227,7 +262,6 @@ also releases its gateway address. See [Neutron gateway replacement] and
 | Unknown or inaccessible `network_id` | `404` with `NetworkNotFound`. |
 | Network without `router:external` | `400` with `BadRequest`. |
 | `network_id` missing or not a UUID | `400` with `BadRequest`. |
-| `external_fixed_ips` | `403` with `PolicyNotAuthorized` for every role. SandStack does not implement it. |
 | External subnet overlaps a router interface subnet | `400`. The reverse order, attaching an overlapping interface after the gateway, also returns `400`. |
 | Clearing a gateway that a static route uses for its next hop | `400` with `InvalidRoutes`. The gateway remains. |
 | External allocation pool is exhausted | `409` with `IpAddressGenerationFailure`. A router creation request creates nothing. |
@@ -446,3 +480,8 @@ listed above and run against SandStack without a reference deployment.
 [Neutron gateway mode update]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_gwmode_db.py#L50-L78
 [Neutron SNAT rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/router.py
 [Neutron boolean conversion]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/converters.py#L29-L42
+[Neutron fixed IP validator]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/validators/__init__.py#L822-L864
+[Neutron gateway port creation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L374-L455
+[Neutron gateway address update]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L562-L606
+[Neutron fixed IP subnet selection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_backend_mixin.py#L410-L449
+[Neutron external fixed IP rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/router.py#L144-L157
