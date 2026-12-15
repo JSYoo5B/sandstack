@@ -24,12 +24,13 @@ const (
 )
 
 const (
-	extendedAttributesRule = "os_compute_api:os-extended-server-attributes"
-	hostStatusRule         = "os_compute_api:servers:show:host_status"
-	flavorExtraSpecsRule   = "os_compute_api:servers:show:flavor-extra-specs"
-	embeddedFlavorVersion  = 47
-	rootDeviceName         = "/dev/vda"
-	reservationAlphabet    = "01234567890abcdefghijklmnopqrstuvwxyz"
+	extendedAttributesRule  = "os_compute_api:os-extended-server-attributes"
+	hostStatusRule          = "os_compute_api:servers:show:host_status"
+	flavorExtraSpecsRule    = "os_compute_api:servers:show:flavor-extra-specs"
+	embeddedFlavorVersion   = 47
+	serverGroupsViewVersion = 71
+	rootDeviceName          = "/dev/vda"
+	reservationAlphabet     = "01234567890abcdefghijklmnopqrstuvwxyz"
 )
 
 type serverResponse struct {
@@ -139,7 +140,7 @@ func (h handler) showServer(w http.ResponseWriter, r *http.Request, scope reques
 	}
 
 	target := policy.Target{"project_id": server.ProjectID}
-	view := h.serverView(scope, server.ProjectID)
+	view := h.memberView(scope, server.ProjectID)
 	view.extended = h.policy.Authorize(extendedAttributesRule, scope.credentials, target) == nil
 	view.hostStatus = h.policy.Authorize(hostStatusRule, scope.credentials, target) == nil
 	writeJSON(w, http.StatusOK, serverResponse{Server: h.detailedServer(r, server, scope.pathProject, view)})
@@ -150,6 +151,13 @@ type serverView struct {
 	extended         bool
 	hostStatus       bool
 	flavorExtraSpecs bool
+	serverGroups     bool
+}
+
+func (h handler) memberView(scope requestScope, projectID string) serverView {
+	view := h.serverView(scope, projectID)
+	view.serverGroups = scope.version.atLeast(serverGroupsViewVersion)
+	return view
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L271-L278
@@ -182,7 +190,7 @@ func (h handler) detailedServer(
 	if view.extended && view.version.atLeast(3) {
 		fields = extendedFields(server)
 	}
-	fields = append(fields, mutationFields(server, view.version)...)
+	fields = append(fields, mutationFields(server, view)...)
 	if view.hostStatus && view.version.atLeast(16) {
 		fields = append(fields, viewField{key: "host_status", value: hostStatus(server)})
 	}

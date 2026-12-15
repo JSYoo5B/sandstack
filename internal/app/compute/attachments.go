@@ -46,81 +46,106 @@ func NewAttachments(compute *Service, volumes attachmentVolumes) *Attachments {
 var ErrTaggedAttachToShelved = errors.New(
 	"Tagged volume attachment is not supported for shelved-offloaded instances.")
 
+type VolumeAttach struct {
+	VolumeID            string
+	Device              string
+	Tag                 *string
+	DeleteOnTermination bool
+	ShelvedOffloaded    bool
+}
+
+type ServerVolume struct {
+	volumedomain.Attachment
+	Tag                 *string
+	DeleteOnTermination bool
+}
+
 func (a *Attachments) Attach(
 	request ActionRequest, serverID, volumeID, device string,
 ) (volumedomain.Attachment, error) {
-	return a.attach(request, serverID, volumeID, device, attachStates)
+	attached, err := a.AttachVolume(request, serverID, VolumeAttach{VolumeID: volumeID, Device: device})
+	return attached.Attachment, err
 }
 
-// AttachIncludingOffloaded also accepts a shelved-offloaded server, as Nova
-// does from microversion 2.20.
-func (a *Attachments) AttachIncludingOffloaded(
-	request ActionRequest, serverID, volumeID, device string,
-) (volumedomain.Attachment, error) {
-	return a.attach(request, serverID, volumeID, device,
-		append(slices.Clone(attachStates), computedomain.StatusShelvedOffloaded))
-}
-
-// AttachTagged attaches with a device tag, which Nova refuses for a
-// shelved-offloaded server.
-func (a *Attachments) AttachTagged(
-	request ActionRequest, serverID, volumeID, device string,
-) (volumedomain.Attachment, error) {
-	return a.attachChecked(request, serverID, volumeID, device,
-		append(slices.Clone(attachStates), computedomain.StatusShelvedOffloaded), true)
-}
-
-func (a *Attachments) attach(
-	request ActionRequest, serverID, volumeID, device string, allowed []computedomain.Status,
-) (volumedomain.Attachment, error) {
-	return a.attachChecked(request, serverID, volumeID, device, allowed, false)
-}
-
-func (a *Attachments) attachChecked(
-	request ActionRequest, serverID, volumeID, device string, allowed []computedomain.Status, tagged bool,
-) (volumedomain.Attachment, error) {
+func (a *Attachments) AttachVolume(request ActionRequest, serverID string, spec VolumeAttach) (ServerVolume, error) {
+	allowed := attachStates
+	if spec.ShelvedOffloaded {
+		allowed = append(slices.Clone(attachStates), computedomain.StatusShelvedOffloaded)
+	}
 	// Hold the live server state steady until the volume mutation completes.
 	a.compute.mu.Lock()
 	defer a.compute.mu.Unlock()
 	record, ok := a.compute.find(request.ProjectID, serverID)
 	if !ok {
-		return volumedomain.Attachment{}, ErrServerNotFound
+		return ServerVolume{}, ErrServerNotFound
 	}
 	if err := request.checkLock(record.server); err != nil {
-		return volumedomain.Attachment{}, err
+		return ServerVolume{}, err
 	}
 	if !slices.Contains(allowed, record.server.Status()) {
-		return volumedomain.Attachment{}, ErrServerAttachmentState
+		return ServerVolume{}, ErrServerAttachmentState
 	}
-	if volume, err := a.volumes.Lookup(request.ProjectID, volumeID); err == nil {
+	if volume, err := a.volumes.Lookup(request.ProjectID, spec.VolumeID); err == nil {
 		if attachment := volume.Attachment; attachment.ID != "" && !attachment.Legacy && !attachment.Managed {
-			return volumedomain.Attachment{}, &InvalidVolumeError{Reason: fmt.Sprintf(
+			return ServerVolume{}, &InvalidVolumeError{Reason: fmt.Sprintf(
 				"volume %s is already attached to instances: %s", volume.ID, attachment.ServerID)}
 		}
-		if tagged && record.server.Status() == computedomain.StatusShelvedOffloaded {
-			return volumedomain.Attachment{}, ErrTaggedAttachToShelved
+		if spec.Tag != nil && record.server.Status() == computedomain.StatusShelvedOffloaded {
+			return ServerVolume{}, ErrTaggedAttachToShelved
 		}
 	}
-	attachment, err := a.volumes.Attach(request.ProjectID, serverID, volumeID, device)
+	attachment, err := a.volumes.Attach(request.ProjectID, serverID, spec.VolumeID, spec.Device)
 	if err != nil {
-		return volumedomain.Attachment{}, err
+		return ServerVolume{}, err
 	}
+	mapping := computedomain.AttachedVolume{
+		VolumeID: attachment.VolumeID, Tag: spec.Tag, DeleteOnTermination: spec.DeleteOnTermination,
+	}
+	record.server.AttachedVolumes = append(slices.DeleteFunc(slices.Clone(record.server.AttachedVolumes),
+		func(existing computedomain.AttachedVolume) bool { return existing.VolumeID == mapping.VolumeID }), mapping)
 	a.compute.recordAction(record, request, computedomain.ActionAttachVolume)
-	return attachment, nil
+	return ServerVolume{Attachment: attachment, Tag: spec.Tag, DeleteOnTermination: spec.DeleteOnTermination}, nil
 }
 
-func (a *Attachments) Get(projectID, serverID, volumeID string) (volumedomain.Attachment, error) {
-	if !a.ownsServer(projectID, serverID) {
-		return volumedomain.Attachment{}, ErrServerNotFound
+func (a *Attachments) Get(projectID, serverID, volumeID string) (ServerVolume, error) {
+	server, ok := a.server(projectID, serverID)
+	if !ok {
+		return ServerVolume{}, ErrServerNotFound
 	}
-	return a.volumes.GetAttachment(projectID, serverID, volumeID)
+	attachment, err := a.volumes.GetAttachment(projectID, serverID, volumeID)
+	if err != nil {
+		return ServerVolume{}, err
+	}
+	return describeServerVolume(server, attachment), nil
 }
 
-func (a *Attachments) List(projectID, serverID string) ([]volumedomain.Attachment, error) {
-	if !a.ownsServer(projectID, serverID) {
+func (a *Attachments) List(projectID, serverID string) ([]ServerVolume, error) {
+	server, ok := a.server(projectID, serverID)
+	if !ok {
 		return nil, ErrServerNotFound
 	}
-	return a.volumes.ListAttachments(projectID, serverID), nil
+	attachments := a.volumes.ListAttachments(projectID, serverID)
+	described := make([]ServerVolume, len(attachments))
+	for i, attachment := range attachments {
+		described[i] = describeServerVolume(server, attachment)
+	}
+	return described, nil
+}
+
+func describeServerVolume(server computedomain.Server, attachment volumedomain.Attachment) ServerVolume {
+	described := ServerVolume{Attachment: attachment}
+	if root := server.BootVolume; root != nil && root.VolumeID == attachment.VolumeID {
+		described.Tag = root.Tag
+		described.DeleteOnTermination = root.DeleteOnTermination
+		return described
+	}
+	for _, mapping := range server.AttachedVolumes {
+		if mapping.VolumeID == attachment.VolumeID {
+			described.Tag = mapping.Tag
+			described.DeleteOnTermination = mapping.DeleteOnTermination
+		}
+	}
+	return described
 }
 
 func (a *Attachments) Detach(request ActionRequest, serverID, volumeID string) error {
@@ -151,13 +176,18 @@ func (a *Attachments) Detach(request ActionRequest, serverID, volumeID string) e
 	if err := a.volumes.Detach(projectID, serverID, volumeID); err != nil {
 		return err
 	}
+	record.server.AttachedVolumes = slices.DeleteFunc(slices.Clone(record.server.AttachedVolumes),
+		func(mapping computedomain.AttachedVolume) bool { return mapping.VolumeID == volumeID })
 	a.compute.recordAction(record, request, computedomain.ActionDetachVolume)
 	return nil
 }
 
-func (a *Attachments) ownsServer(projectID, serverID string) bool {
+func (a *Attachments) server(projectID, serverID string) (computedomain.Server, bool) {
 	a.compute.mu.RLock()
 	defer a.compute.mu.RUnlock()
-	_, ok := a.compute.find(projectID, serverID)
-	return ok
+	record, ok := a.compute.find(projectID, serverID)
+	if !ok {
+		return computedomain.Server{}, false
+	}
+	return cloneServer(record.server), true
 }

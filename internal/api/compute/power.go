@@ -95,6 +95,13 @@ func (h handler) changeServerPower(w http.ResponseWriter, r *http.Request, scope
 		writeFault(w, http.StatusBadRequest, "badRequest", "Expected a reboot with type HARD or SOFT.")
 		return
 	}
+	var reason string
+	if name == "lock" {
+		if reason, err = parseLockReason(actions["lock"], scope.version); err != nil {
+			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+			return
+		}
+	}
 	scope, allowed := h.authorizeServer(w, r, scope, serverActionRules[name])
 	if !allowed {
 		return
@@ -118,7 +125,7 @@ func (h handler) changeServerPower(w http.ResponseWriter, r *http.Request, scope
 	case "resume":
 		err = h.service.Resume(request, serverID)
 	case "lock":
-		err = h.service.Lock(request, serverID)
+		err = h.service.LockWithReason(request, serverID, reason)
 	case "unlock":
 		if !h.authorizeUnlockOverride(w, r, scope) {
 			return

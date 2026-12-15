@@ -16,6 +16,9 @@ import (
 
 const maxServerListLimit = 1000
 
+const serverListSubsetFault = "The server list accepts only name, status, image, flavor, ip, " +
+	"changes-since, all_tenants, project_id, tenant_id, limit, and marker."
+
 type serverListOptions struct {
 	page          app.PageOptions
 	query         url.Values
@@ -110,6 +113,13 @@ func parseVersionedServerListQuery(raw string, version microversion) (serverList
 				return serverListOptions{}, fault
 			}
 			options.page.Filter.ChangesBefore = &checkpoint
+		case "locked", "sort_key", "sort_dir":
+			if !version.atLeast(lockedReasonVersion) {
+				return serverListOptions{}, serverListSubsetFault
+			}
+			if fault := parseLockedListField(&options, field, value); fault != "" {
+				return serverListOptions{}, fault
+			}
 		case "all_tenants":
 			options.allTenants = &value
 		case "project_id", "tenant_id":
@@ -122,6 +132,9 @@ func parseVersionedServerListQuery(raw string, version microversion) (serverList
 				"changes-since, all_tenants, project_id, tenant_id, limit, and marker."
 		}
 	}
+	if _, sorted := query["sort_dir"]; sorted && options.page.Sort == nil {
+		return serverListOptions{}, serverListSubsetFault
+	}
 	for _, parameter := range strings.Split(raw, "&") {
 		key, _, _ := strings.Cut(parameter, "=")
 		if key, err := url.QueryUnescape(key); err == nil && (key == "project_id" || key == "tenant_id") {
@@ -130,6 +143,50 @@ func parseVersionedServerListQuery(raw string, version microversion) (serverList
 		}
 	}
 	return options, ""
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L522-L534
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L614-L619
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/utils.py#L71-L110
+func parseLockedListField(options *serverListOptions, field, value string) string {
+	switch field {
+	case "locked":
+		locked, known := strictBoolean(value)
+		if !known {
+			return unrecognizedBooleanFault(value)
+		}
+		options.page.Filter.Locked = &locked
+	case "sort_key":
+		if strings.TrimSpace(value) != "locked" {
+			return serverListSubsetFault
+		}
+		if options.page.Sort == nil {
+			options.page.Sort = &app.LockedSort{Descending: true}
+		}
+	default:
+		direction := strings.TrimSpace(value)
+		if direction != "asc" && direction != "desc" {
+			return "Invalid input received: Unknown sort direction, must be 'desc' or 'asc'"
+		}
+		options.page.Sort = &app.LockedSort{Descending: direction == "desc"}
+	}
+	return ""
+}
+
+// https://github.com/openstack/oslo.utils/blob/c235a42180fd192aeec6059cb3ed6c49b326f908/oslo_utils/strutils.py#L187-L226
+func strictBoolean(value string) (bool, bool) {
+	switch pythontext.Lower(pythontext.TrimSpace(value)) {
+	case "1", "t", "true", "on", "y", "yes":
+		return true, true
+	case "0", "f", "false", "off", "n", "no":
+		return false, true
+	}
+	return false, false
+}
+
+func unrecognizedBooleanFault(value string) string {
+	return "Unrecognized value '" + value + "', acceptable values are: " +
+		"'0', '1', 'f', 'false', 'n', 'no', 'off', 'on', 't', 'true', 'y', 'yes'"
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L504-L519
@@ -141,14 +198,10 @@ func parseAllTenants(value *string) (bool, string) {
 	if *value == "" {
 		return true, ""
 	}
-	switch pythontext.Lower(pythontext.TrimSpace(*value)) {
-	case "1", "t", "true", "on", "y", "yes":
-		return true, ""
-	case "0", "f", "false", "off", "n", "no":
-		return false, ""
+	if allTenants, known := strictBoolean(*value); known {
+		return allTenants, ""
 	}
-	return false, "Unrecognized value '" + *value + "', acceptable values are: " +
-		"'0', '1', 'f', 'false', 'n', 'no', 'off', 'on', 't', 'true', 'y', 'yes'"
+	return false, unrecognizedBooleanFault(*value)
 }
 
 // https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/api/openstack/common.py#L200-L241

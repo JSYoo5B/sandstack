@@ -7,8 +7,9 @@ import (
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	appvolume "github.com/JSYoo5B/sandstack/internal/app/volume"
-	domainvolume "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
+
+const deviceTagViewVersion = 70
 
 type attachmentBody struct {
 	ID       string `json:"id"`
@@ -18,16 +19,22 @@ type attachmentBody struct {
 }
 
 type attachmentResponse struct {
-	Attachment attachmentBody `json:"volumeAttachment"`
+	Attachment any `json:"volumeAttachment"`
 }
 
-func describeAttachment(attachment domainvolume.Attachment) attachmentBody {
-	return attachmentBody{
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L36-L76
+func describeAttachment(attachment appcompute.ServerVolume, version microversion) any {
+	body := attachmentBody{
 		ID:       attachment.VolumeID,
 		VolumeID: attachment.VolumeID,
 		ServerID: attachment.ServerID,
 		Device:   attachment.Device,
 	}
+	var fields []viewField
+	if version.atLeast(deviceTagViewVersion) {
+		fields = append(fields, viewField{key: "tag", value: attachment.Tag})
+	}
+	return versionedView(body, fields)
 }
 
 func (h handler) withAttachmentProject(next func(http.ResponseWriter, *http.Request, requestScope)) http.HandlerFunc {
@@ -55,19 +62,18 @@ func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, scope 
 	if !allowed {
 		return
 	}
-	attach := h.attachments.Attach
-	if scope.version.atLeast(20) {
-		attach = h.attachments.AttachIncludingOffloaded
-	}
-	if request.tag != nil {
-		attach = h.attachments.AttachTagged
-	}
-	attachment, err := attach(scope.actionRequest(), pathParam(r, "serverID"), request.volumeID, request.device)
+	attachment, err := h.attachments.AttachVolume(scope.actionRequest(), pathParam(r, "serverID"),
+		appcompute.VolumeAttach{
+			VolumeID:         request.volumeID,
+			Device:           request.device,
+			Tag:              request.tag,
+			ShelvedOffloaded: scope.version.atLeast(20),
+		})
 	if err != nil {
 		writeAttachmentError(w, r, err, request.volumeID)
 		return
 	}
-	writeJSON(w, http.StatusOK, attachmentResponse{Attachment: describeAttachment(attachment)})
+	writeJSON(w, http.StatusOK, attachmentResponse{Attachment: describeAttachment(attachment, scope.version)})
 }
 
 func (h handler) showAttachment(w http.ResponseWriter, r *http.Request, scope requestScope) {
@@ -83,7 +89,7 @@ func (h handler) showAttachment(w http.ResponseWriter, r *http.Request, scope re
 		writeAttachmentError(w, r, err, pathParam(r, "volumeID"))
 		return
 	}
-	writeJSON(w, http.StatusOK, attachmentResponse{Attachment: describeAttachment(attachment)})
+	writeJSON(w, http.StatusOK, attachmentResponse{Attachment: describeAttachment(attachment, scope.version)})
 }
 
 func (h handler) listAttachments(w http.ResponseWriter, r *http.Request, scope requestScope) {
@@ -97,10 +103,10 @@ func (h handler) listAttachments(w http.ResponseWriter, r *http.Request, scope r
 		return
 	}
 	response := struct {
-		Attachments []attachmentBody `json:"volumeAttachments"`
-	}{Attachments: make([]attachmentBody, len(attachments))}
+		Attachments []any `json:"volumeAttachments"`
+	}{Attachments: make([]any, len(attachments))}
 	for i, attachment := range attachments {
-		response.Attachments[i] = describeAttachment(attachment)
+		response.Attachments[i] = describeAttachment(attachment, scope.version)
 	}
 	writeJSON(w, http.StatusOK, response)
 }

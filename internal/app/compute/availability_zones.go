@@ -12,7 +12,25 @@ const DefaultAvailabilityZone = "nova"
 // ComputeHost names the single compute host that runs placed servers.
 const ComputeHost = "sandstack"
 
-var ErrAvailabilityZoneUnavailable = errors.New("compute availability zone unavailable")
+var (
+	ErrAvailabilityZoneUnavailable = errors.New("compute availability zone unavailable")
+	ErrComputeHostNotFound         = errors.New("compute host not found")
+)
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1267-L1307
+func checkRequestedDestination(host, node string) error {
+	missing := ""
+	switch {
+	case host != "" && (host != ComputeHost || (node != "" && node != ComputeHost)):
+		missing = host
+	case host == "" && node != "" && node != ComputeHost:
+		missing = node
+	}
+	if missing != "" {
+		return createError(ErrComputeHostNotFound, "Compute host %s could not be found.", missing)
+	}
+	return nil
+}
 
 // ListAvailabilityZones returns the zones that hold enabled compute hosts.
 func (s *Service) ListAvailabilityZones() []domain.AvailabilityZone {

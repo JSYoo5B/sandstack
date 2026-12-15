@@ -28,19 +28,19 @@ and [URI decoding].
 
 ## Microversions
 
-SandStack advertises Compute API microversions **2.1** to **2.69** and
+SandStack advertises Compute API microversions **2.1** to **2.74** and
 negotiates them as Nova does on every Compute route. Gophercloud sends
 `ServiceClient.Microversion` in both `OpenStack-API-Version: compute X.Y`
 and `X-OpenStack-Nova-API-Version: X.Y`. The standard header wins; its last
 comma-separated `compute` entry is used, the service name is compared
 without case, and entries for other services are ignored. Without a
 `compute` entry, the last value of the legacy header is used. A request
-with neither is served at 2.1, and `latest` selects 2.69.
+with neither is served at 2.1, and `latest` selects 2.74.
 
 | Requested version | Status | Fault message |
 | --- | --- | --- |
-| Absent, `2.1` to `2.69`, or `latest` | Normal | None |
-| `X.Y` outside 2.1 to 2.69 | `406` `computeFault` | `Version X.Y is not supported by the API. Minimum is 2.1 and maximum is 2.69.` |
+| Absent, `2.1` to `2.74`, or `latest` | Normal | None |
+| `X.Y` outside 2.1 to 2.74 | `406` `computeFault` | `Version X.Y is not supported by the API. Minimum is 2.1 and maximum is 2.74.` |
 | Not `MajorNum.MinorNum` | `400` `badRequest` | `API Version String ... is of invalid format. Must be of format MajorNum.MinorNum.` |
 
 Responses after negotiation, including later faults, carry
@@ -53,13 +53,13 @@ faults], [Nova fault headers], [Nova version limits], and
 [microversion-parse header parsing].
 
 The [changes by microversion](compute-microversion-changes.md) list what
-each microversion from 2.2 to 2.69 changes.
+each microversion from 2.2 to 2.74 changes.
 
 ### Discover the microversion range
 
 `GET /compute/` lists the Compute API versions without authentication
 and without negotiating a microversion. It returns `200` with one
-`versions` entry with `id` `v2.1`, `status` `CURRENT`, `version` `2.69`,
+`versions` entry with `id` `v2.1`, `status` `CURRENT`, `version` `2.74`,
 `min_version` `2.1`, `updated` `2013-07-23T11:33:21Z`, and a `self` link
 to `/compute/v2.1/`. Nova's deprecated `v2.0` entry is absent because
 SandStack does not serve the legacy v2 API.
@@ -216,7 +216,7 @@ literal `+`.
 
 These reads require a project-scoped token. A live unscoped token receives
 `403` before flavor or key lookup. Both project-prefixed and projectless
-Compute URLs are supported. Through microversion 2.69, extra query
+Compute URLs are supported. Through microversion 2.74, extra query
 parameters are ignored. See [Nova extra-spec reads],
 [Nova extra-spec policy], and [Nova extra-spec query schema].
 
@@ -401,8 +401,8 @@ snapshots, and scheduled detail failures remain in place.
 Use `servers.Lock` and `servers.Unlock` with the fixture server ID in
 Gophercloud v2.15.0. They send `POST /servers/{server_id}/action` with
 `{"lock":null}` or `{"unlock":null}`. Nova v2.1 accepts any value for the
-action key. A `locked_reason` requires microversion 2.73, so SandStack
-accepts and ignores it. A second action key or an extra field returns
+action key. From microversion 2.73 the value must be `null` or an object
+with a `locked_reason`; see [Lock reason](compute-microversion-changes.md#lock-reason). A second action key or an extra field returns
 `400`. An accepted action returns `202` with an empty body. See the [Nova
 lock reference], [Nova unlock reference], [Nova lock schema], and
 [Gophercloud lock operations].
@@ -434,8 +434,8 @@ Nova reports `locked` in server views from microversion 2.9 and
 which Gophercloud reads into `Server.Locked`; see [Lock
 state](compute-microversion-changes.md#lock-state). Below 2.9 responses
 omit it and Gophercloud leaves `Server.Locked` nil, so check the lock
-through a guarded action that returns `409`. `locked_reason` is outside
-the supported range. See the [Nova lock representation].
+through a guarded action that returns `409`. From 2.73 the views also
+carry `locked_reason`. See the [Nova lock representation].
 Reset unlocks the server.
 
 ## Attach and detach a Cinder volume

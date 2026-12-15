@@ -48,6 +48,10 @@ microversion history] and applies to the routes SandStack implements.
 | 2.64 | Server group `policy` and `rules`, `policies` and `metadata` removed | [Server group policy and rules](#server-group-policy-and-rules) |
 | 2.66 | `changes-before` server list and instance action filter | [Changes-before filter](#changes-before-filter) |
 | 2.67 | Block device `volume_type` on create | [Block device volume type](#block-device-volume-type) |
+| 2.70 | Device `tag` in volume and interface attachment views | [Device tags in attachment views](#device-tags-in-attachment-views) |
+| 2.71 | `server_groups` in show, update, and rebuild | [Server groups of a server](#server-groups-of-a-server) |
+| 2.73 | `locked_reason`, `locked` list filter and sort key | [Lock reason](#lock-reason) |
+| 2.74 | `host` and `hypervisor_hostname` on create | [Requested destination](#requested-destination) |
 
 Microversions 2.4, 2.6, 2.8, 2.11, 2.12, and 2.14 change fixed IPs,
 remote consoles, services, virtual interfaces, and evacuation, which
@@ -56,7 +60,7 @@ SandStack serves both URL forms at every microversion. 2.27 adds the
 `OpenStack-API-Version` header, which SandStack accepts at every
 microversion.
 
-The remaining microversions up to 2.69 change routes or resources
+The remaining microversions up to 2.74 change routes or resources
 SandStack does not serve or model, so they change nothing here: server migrations (2.22 to 2.24),
 live migration (2.25, 2.30, 2.34), hypervisors (2.28, 2.33), evacuation
 (2.29), console authentication tokens (2.31), simple tenant usage
@@ -65,7 +69,10 @@ live migration (2.25, 2.30, 2.34), hypervisors (2.28, 2.33), evacuation
 action (2.56), migration paging (2.59), aborting queued live
 migrations (2.65), and forced live migration and evacuation (2.68). 2.69
 returns partial server views from unavailable cells, and SandStack has a
-single cell that is always available. 2.51 adds the
+single cell that is always available. 2.72 allows creating servers with
+Neutron ports that carry a resource request, such as a QoS minimum
+bandwidth rule, and SandStack's Network sandbox models no QoS policies or
+resource requests. 2.51 adds the
 `volume-extended` external event, and `os-server-external-events` is not
 served; it also returns instance action `events` to the server's project,
 and SandStack records no action events. 2.62 adds `host` and `hostId` to
@@ -274,9 +281,12 @@ holds the view field, and `servers.ListOpts` sets `Tags`, `TagsAny`,
 At 2.32 only, a `block_device_mapping_v2` item accepts `tag`; from 2.33
 it returns `400` again. From 2.32 through 2.36, a `networks` item accepts
 `tag`, and from 2.37 it returns `400`. From 2.42 both accept `tag` again.
-A tag follows the server tag rules above. Nova exposes device tags only through the metadata service and
-config drive, which SandStack does not serve, so an accepted tag has no
-visible effect. See the [Nova create schemas].
+A tag follows the server tag rules above. The server keeps the tag of
+each network item on the port it binds or creates, and the boot volume
+keeps the block device tag; from 2.70 the attachment views report them,
+see [Device tags in attachment views](#device-tags-in-attachment-views).
+Nova also exposes device tags through the metadata service and config
+drive, which SandStack does not serve. See the [Nova create schemas].
 
 From 2.37, `POST /servers` requires `networks`, and an omitted value
 returns `400` `'networks' is a required property.` `networks` is either
@@ -363,10 +373,10 @@ specs policy].
 From 2.49, `POST /servers/{id}/os-volume_attachments` and
 `POST /servers/{id}/os-interface` accept a `tag` that follows the server
 tag rules; below 2.49, or with an invalid value, the request returns
-`400`. The response does not echo the tag, as Nova adds it only from
-2.70. A tagged volume attachment to a `SHELVED_OFFLOADED` server returns
-`400` `Tagged volume attachment is not supported for shelved-offloaded
-instances.` As for create, an accepted tag has no visible effect. In
+`400`. Below 2.70 the response does not echo the tag. A tagged volume
+attachment to a `SHELVED_OFFLOADED` server returns `400` `Tagged volume
+attachment is not supported for shelved-offloaded instances.` The server
+keeps the tag until the volume or port is detached. In
 Gophercloud, set `volumeattach.CreateOpts.Tag`. See the [Nova volume
 attachment schema], [Nova tagged attach on a shelved server], and [Nova
 interface attachment schema].
@@ -550,6 +560,69 @@ empty or `null` value leaves the default type. In Gophercloud, set
 `servers.BlockDevice.VolumeType`. See the [Nova volume type parameter],
 [Nova block device volume type checks], and [Nova requested volume type].
 
+## Device tags in attachment views
+
+From 2.70, every item of `GET /servers/{id}/os-volume_attachments`, the
+show response, and the attach response carry `tag`. It is the tag given
+on attach, the `block_device_mapping_v2` tag for the boot volume, or
+`null`. Every item of `GET /servers/{id}/os-interface`, the show
+response, and the attach response carry `tag` as well: the tag given on
+attach or in the create `networks` item for that port, or `null` for a
+port attached without one. In Gophercloud,
+`volumeattach.VolumeAttachment.Tag` holds the volume tag. See the [Nova
+attachment view], [Nova attachment create response], and [Nova interface
+attachment view].
+
+## Server groups of a server
+
+From 2.71, `GET /servers/{id}`, `PUT /servers/{id}`, and the `rebuild`
+response carry `server_groups`: the ID of the server group the server
+joined at creation, or an empty list. The detailed list omits it. In
+Gophercloud, `servers.Server.ServerGroups` holds the list. See the [Nova
+server groups view] and [Nova server group lookup].
+
+## Lock reason
+
+From 2.73, the `lock` action accepts `null` or an object with an
+optional `locked_reason` of 1 to 255 characters. Another value, an empty
+or longer reason, or another field returns `400`. Below 2.73 any value
+is accepted and ignored. The reason is kept while the server stays
+locked: the owner's repeated lock changes nothing, and an administrator's
+lock replaces it only when given one. Unlock clears it.
+
+Show, detailed list, update, and rebuild responses carry `locked_reason`,
+the reason or `null`. `GET /servers` and `GET /servers/detail` accept a
+`locked` filter, parsed as `all_tenants` is; another value returns `400`
+`Unrecognized value '{value}', acceptable values
+are: '0', '1', 'f', 'false', 'n', 'no', 'off', 'on', 't', 'true', 'y',
+'yes'`. They also accept `sort_key=locked` with an optional `sort_dir` of
+`asc` or `desc`, `desc` by default. Servers are ordered by the lock
+state, then by creation time and ID, all in that direction, and `limit`
+and `marker` follow that order. Another direction returns `400` `Invalid
+input received: Unknown sort direction, must be 'desc' or 'asc'`. Other
+sort keys, repeated `sort_key` values, and `sort_dir` without
+`sort_key` stay outside the supported list parameters and return `400`.
+Below 2.73 `locked`, `sort_key`, and `sort_dir` return `400`. See the
+[Nova lock controller], [Nova lock schema v2.73], [Nova lock reason
+storage], [Nova locked sort key], and [Nova sort defaults].
+
+## Requested destination
+
+From 2.74, `POST /servers` accepts `host` and `hypervisor_hostname`,
+each 1 to 255 characters of letters, digits, `-`, `.`, and `_`; another
+value returns `400` `Invalid input for field '{field}'.`, and below 2.74
+they are additional properties. Either one requires
+`compute:servers:create:requested_destination`, which defaults to
+`context_is_admin`. SandStack has one compute host, `sandstack`, whose
+node has the same name. Before the instance quota check, another `host`
+returns `400` `Compute host {host} could not be found.`, another
+`hypervisor_hostname` with a `host` names the host, and one without a
+`host` names the node. The `zone:host:node` form that Nova refuses next
+to these fields is not supported at any microversion. In Gophercloud,
+set `servers.CreateOpts.HypervisorHostname`. See the [Nova requested
+destination], [Nova requested destination policy], and [Nova host
+validation].
+
 ## Verification
 
 Raw HTTP checks cover each change below and at its microversion: key pair
@@ -572,7 +645,11 @@ for project and domain tokens; trusted certificate validation, storage,
 and volume-backed refusals; server group `policy` and `rules`; and the
 `changes-before` filters and their faults; and block device
 `volume_type` validation, lookup by name and ID, and the root volume
-type.
+type; volume and interface device tags from create and attach in the
+attachment views; `server_groups` in show and update but not the
+detailed list; `locked_reason` validation, storage, and views, and the
+`locked` filter and sort key with their faults; and `host` and
+`hypervisor_hostname` validation, policy, and lookup.
 Gophercloud tests at `2.19` and `latest` list the versions, create a
 server with a description, read `description` and `locked`, and create
 and list a typed key pair. Gophercloud tests also manage and filter
@@ -584,13 +661,15 @@ server at 2.52, rebuilds it with a key pair at 2.54, and pages its
 actions with `changes-since` at 2.58. Another reads flavor extra specs at
 2.61, schedules an `anti-affinity` group with `max_server_per_host` at
 2.64, filters actions with `changes-before` at 2.66, and boots from an
-image volume of a chosen type at 2.67. An
-application test checks the hostname sanitization.
+image volume of a chosen type at 2.67. Another reads attachment tags at
+2.70 and `server_groups` at 2.71, and creates a server on the requested
+hypervisor at 2.74. Application tests check the hostname sanitization
+and how lock reasons are kept and replaced.
 
 These checks follow Nova `441df858f0e2ac98f571143797c17c40e5bf21a4`. They
 run against SandStack without a reference OpenStack deployment.
 
-[Nova microversion history]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/rest_api_version_history.rst#L25-L913
+[Nova microversion history]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/rest_api_version_history.rst#L25-L990
 [Nova key pair controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/keypairs.py#L35-L224
 [Nova key pair schemas]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/keypairs.py#L44-L86
 [Nova key pair views]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/keypairs.py#L19-L74
@@ -669,3 +748,16 @@ run against SandStack without a reference OpenStack deployment.
 [Nova volume type parameter]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L402-L406
 [Nova block device volume type checks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/block_device.py#L210-L220
 [Nova requested volume type]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1964-L2030
+[Nova attachment view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L36-L76
+[Nova attachment create response]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L264-L274
+[Nova interface attachment view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/attach_interfaces.py#L34-L110
+[Nova server groups view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L445-L448
+[Nova server group lookup]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L816-L823
+[Nova lock controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/lock_server.py#L30-L50
+[Nova lock schema v2.73]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/lock_server.py#L22-L37
+[Nova lock reason storage]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5170-L5216
+[Nova locked sort key]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L596-L619
+[Nova sort defaults]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/utils.py#L41-L110
+[Nova requested destination]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L671-L697
+[Nova requested destination policy]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/servers.py#L236-L253
+[Nova host validation]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1267-L1307

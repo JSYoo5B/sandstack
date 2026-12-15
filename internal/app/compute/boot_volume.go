@@ -36,6 +36,7 @@ type BlockDevice struct {
 	VolumeSize          int
 	DeleteOnTermination bool
 	VolumeType          string
+	Tag                 *string
 }
 
 type bootSource struct {
@@ -172,6 +173,7 @@ func newBootVolume(devices []BlockDevice) *domain.BootVolume {
 		}
 		bootVolume := &domain.BootVolume{
 			Size: device.VolumeSize, DeleteOnTermination: device.DeleteOnTermination, VolumeType: device.VolumeType,
+			Tag: device.Tag,
 		}
 		if device.SourceType == BlockDeviceSourceVolume {
 			bootVolume.VolumeID = device.UUID

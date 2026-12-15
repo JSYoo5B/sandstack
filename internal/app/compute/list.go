@@ -1,9 +1,11 @@
 package compute
 
 import (
+	"cmp"
 	"errors"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
@@ -15,6 +17,32 @@ type PageOptions struct {
 	Filter ListFilter
 	Marker string
 	Limit  int
+	Sort   *LockedSort
+}
+
+type LockedSort struct {
+	Descending bool
+}
+
+func (o PageOptions) compare(a, b domain.Server) int {
+	if o.Sort == nil {
+		return compareListedServers(a, b)
+	}
+	order := cmp.Or(compareLocked(a.Locked, b.Locked), a.CreatedAt.Compare(b.CreatedAt), strings.Compare(a.ID, b.ID))
+	if o.Sort.Descending {
+		return -order
+	}
+	return order
+}
+
+func compareLocked(a, b bool) int {
+	switch {
+	case a == b:
+		return 0
+	case a:
+		return 1
+	}
+	return -1
 }
 
 type ServerPage struct {
@@ -31,6 +59,7 @@ type ListFilter struct {
 	AllProjects   bool
 	CandidateIDs  map[string]struct{}
 	Status        *domain.Status
+	Locked        *bool
 	Name          *regexp.Regexp
 	Image         *string
 	Flavor        *string
@@ -109,9 +138,11 @@ func (s *Service) listPageRecords(projectID string, options PageOptions) ([]*ser
 	if options.Limit == 0 {
 		return nil, "", nil
 	}
+	sorted := s.sortedRecords()
+	slices.SortStableFunc(sorted, func(a, b *serverRecord) int { return options.compare(a.server, b.server) })
 	records := make([]*serverRecord, 0)
-	for _, record := range s.sortedRecords() {
-		if (anchor == nil || compareListedServers(record.server, anchor.server) > 0) &&
+	for _, record := range sorted {
+		if (anchor == nil || options.compare(record.server, anchor.server) > 0) &&
 			options.Filter.matches(projectID, record.server) {
 			records = append(records, record)
 		}
@@ -136,6 +167,7 @@ func (f ListFilter) matches(projectID string, server domain.Server) bool {
 		(f.Image == nil || server.ImageID == *f.Image) &&
 		(f.Flavor == nil || server.FlavorID == *f.Flavor) &&
 		(f.Status == nil || server.Status() == *f.Status) &&
+		(f.Locked == nil || server.Locked == *f.Locked) &&
 		(f.Name == nil || f.Name.MatchString(server.Name)) &&
 		f.matchesTags(server.Tags)
 }

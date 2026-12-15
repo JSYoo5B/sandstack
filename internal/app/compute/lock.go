@@ -14,6 +14,10 @@ const (
 )
 
 func (s *Service) Lock(request ActionRequest, serverID string) error {
+	return s.LockWithReason(request, serverID, "")
+}
+
+func (s *Service) LockWithReason(request ActionRequest, serverID, reason string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -26,6 +30,9 @@ func (s *Service) Lock(request ActionRequest, serverID string) error {
 		return nil
 	}
 	record.server.Locked = true
+	if reason != "" {
+		record.server.LockedReason = reason
+	}
 	record.server.LockedBy = LockedByAdmin
 	if owner {
 		record.server.LockedBy = LockedByOwner
@@ -45,6 +52,7 @@ func (s *Service) Unlock(request ActionRequest, serverID string) error {
 	}
 	record.server.Locked = false
 	record.server.LockedBy = ""
+	record.server.LockedReason = ""
 	record.server.UpdatedAt = s.now().UTC()
 	s.recordAction(record, request, domain.ActionUnlock)
 	return nil

@@ -33,6 +33,7 @@ type InterfaceAttach struct {
 	NetworkID string
 	PortID    string
 	FixedIP   *netip.Addr
+	Tag       *string
 }
 
 type ServerInterface struct {
@@ -41,6 +42,7 @@ type ServerInterface struct {
 	MACAddress string
 	PortState  string
 	FixedIPs   []InterfaceFixedIP
+	Tag        *string
 }
 
 type InterfaceFixedIP struct {
@@ -51,19 +53,22 @@ type InterfaceFixedIP struct {
 var interfaceStates = []domain.Status{domain.StatusActive, domain.StatusPaused, domain.StatusShutoff}
 
 func (s *Servers) ListInterfaces(projectID, serverID string) ([]ServerInterface, error) {
-	if _, err := s.serverPortIDs(projectID, serverID); err != nil {
+	tags, err := s.portTags(projectID, serverID)
+	if err != nil {
 		return nil, err
 	}
 	ports := s.networks.DevicePorts(projectID, serverID)
 	interfaces := make([]ServerInterface, len(ports))
 	for i, port := range ports {
 		interfaces[i] = describeInterface(port)
+		interfaces[i].Tag = tags[port.ID]
 	}
 	return interfaces, nil
 }
 
 func (s *Servers) GetInterface(projectID, serverID, portID string) (ServerInterface, error) {
-	if _, err := s.serverPortIDs(projectID, serverID); err != nil {
+	tags, err := s.portTags(projectID, serverID)
+	if err != nil {
 		return ServerInterface{}, err
 	}
 	port, err := s.networks.GetPort(projectID, portID)
@@ -74,7 +79,24 @@ func (s *Servers) GetInterface(projectID, serverID, portID string) (ServerInterf
 		return ServerInterface{}, interfaceError(ErrInterfaceNotAttached,
 			"Instance %s does not have a port with id %s", serverID, portID)
 	}
-	return describeInterface(port), nil
+	described := describeInterface(port)
+	described.Tag = tags[port.ID]
+	return described, nil
+}
+
+func (s *Servers) portTags(projectID, serverID string) (map[string]*string, error) {
+	s.compute.mu.RLock()
+	defer s.compute.mu.RUnlock()
+
+	record, ok := s.compute.find(projectID, serverID)
+	if !ok {
+		return nil, ErrServerNotFound
+	}
+	tags := make(map[string]*string, len(record.server.Ports))
+	for _, port := range record.server.Ports {
+		tags[port.ID] = port.Tag
+	}
+	return tags, nil
 }
 
 func (s *Servers) AttachInterface(
@@ -125,8 +147,10 @@ func (s *Servers) AttachInterface(
 	if err != nil {
 		return ServerInterface{}, err
 	}
-	server.Ports = append(server.Ports, domain.ServerPort{ID: port.ID, Preserve: spec.PortID != ""})
-	return describeInterface(port), nil
+	server.Ports = append(server.Ports, domain.ServerPort{ID: port.ID, Preserve: spec.PortID != "", Tag: spec.Tag})
+	described := describeInterface(port)
+	described.Tag = spec.Tag
+	return described, nil
 }
 
 func (s *Servers) interfaceNetwork(projectID string, spec InterfaceAttach) (string, error) {

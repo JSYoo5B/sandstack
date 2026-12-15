@@ -112,7 +112,11 @@ func validBlockDeviceField(key string, raw json.RawMessage, item *blockDeviceIte
 		return known
 	case "tag":
 		var tag string
-		return json.Unmarshal(raw, &tag) == nil && domaincompute.ValidTag(tag)
+		if json.Unmarshal(raw, &tag) != nil || !domaincompute.ValidTag(tag) {
+			return false
+		}
+		item.device.Tag = &tag
+		return true
 	case "volume_type":
 		var volumeType *string
 		if json.Unmarshal(raw, &volumeType) != nil {

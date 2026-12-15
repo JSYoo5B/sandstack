@@ -47,7 +47,7 @@ Reads use `project_reader_or_admin` and changes use
 | `GET /servers` and `/servers/detail` with `project_id` or `tenant_id` | `os_compute_api:servers:allow_all_filters`: `context_is_admin` | [Nova server policies] |
 | `OS-EXT-SRV-ATTR:host` in `GET /servers/{id}` and `/servers/detail` | `os_compute_api:os-extended-server-attributes`: `context_is_admin` | [Nova extended attribute policy] |
 | `extra_specs` in the embedded flavor from 2.47 | `os_compute_api:servers:show:flavor-extra-specs` | [Nova server policies] |
-| `POST /servers` | `os_compute_api:servers:create`, plus `:create:attach_volume` with block devices, `:create:attach_network` with networks, and `:create:trusted_certs` with `trusted_image_certificates` from 2.63 | [Nova server policies] |
+| `POST /servers` | `os_compute_api:servers:create`, plus `:create:attach_volume` with block devices, `:create:attach_network` with networks, and `:create:trusted_certs` with `trusted_image_certificates` from 2.63; `compute:servers:create:requested_destination`, `context_is_admin`, with `host` or `hypervisor_hostname` from 2.74 | [Nova server policies] |
 | `PUT` and `DELETE /servers/{id}` | `os_compute_api:servers:update`, `:delete` | [Nova server policies] |
 | Actions `os-start`, `os-stop`, `reboot`, `resize`, `confirmResize`, `revertResize`, `rebuild`, `createImage` | `os_compute_api:servers:start`, `:stop`, `:reboot`, `:resize`, `:confirm_resize`, `:revert_resize`, `:rebuild`, `:create_image` | [Nova server policies] |
 | `rebuild` with `trusted_image_certificates` from 2.63 | `os_compute_api:servers:rebuild:trusted_certs` | [Nova server policies] |
@@ -260,7 +260,7 @@ See the [Nova server view].
   and [Key pairs of other users](compute-microversion-changes.md#key-pairs-of-other-users).
 - Responses omit `OS-EXT-SRV-ATTR:instance_name` and
   `OS-EXT-SRV-ATTR:hypervisor_hostname`, because SandStack models no
-  instance database ID or hypervisor node, and the instance action
+  instance database ID and reports no hypervisor node in server views, and the instance action
   `events` that `os_compute_api:os-instance-actions:events` exposes,
   because SandStack records no action events.
 - An existing server in `BUILD` that is held before scheduling returns

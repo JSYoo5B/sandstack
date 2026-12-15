@@ -39,8 +39,9 @@ func validKeyNameOrNone(name string) bool {
 	return length >= 1 && length <= 255
 }
 
-func rebuildFields(server appcompute.ServerDetail, version microversion) []viewField {
-	fields := mutationFields(server, version)
+func rebuildFields(server appcompute.ServerDetail, view serverView) []viewField {
+	version := view.version
+	fields := mutationFields(server, view)
 	if version.atLeast(rebuildKeyPairMicroversion) {
 		var keyName *string
 		if server.KeyName != "" {
@@ -96,15 +97,16 @@ func (h handler) rebuildServer(w http.ResponseWriter, r *http.Request, scope req
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to rebuild the server.")
 	default:
 		progress := 0
+		view := h.memberView(scope, rebuilt.Server.ProjectID)
 		body := rebuiltServerBody{
-			serverCore: h.serverCore(r, rebuilt.Server, scope.pathProject, h.serverView(scope, rebuilt.Server.ProjectID)),
+			serverCore: h.serverCore(r, rebuilt.Server, scope.pathProject, view),
 			AdminPass:  rebuilt.AdminPass,
 		}
 		body.Progress = &progress
 		body.Status = "REBUILD"
 		w.Header().Set("Location", body.Links[0].Href)
 		writeJSON(w, http.StatusAccepted, serverResponse{
-			Server: versionedView(body, rebuildFields(rebuilt.Server, scope.version)),
+			Server: versionedView(body, rebuildFields(rebuilt.Server, view)),
 		})
 	}
 }

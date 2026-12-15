@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,9 +19,12 @@ import (
 )
 
 const (
-	maxUserData            = 65535
-	createTagsMicroversion = 52
+	maxUserData                 = 65535
+	createTagsMicroversion      = 52
+	requestedDestinationVersion = 74
 )
+
+var fqdnPattern = regexp.MustCompile(`^[a-zA-Z0-9-._]*$`)
 
 var unsupportedCreateFields = []string{
 	"personality", "block_device_mapping",
@@ -66,6 +70,10 @@ func (h handler) createServer(w http.ResponseWriter, r *http.Request, scope requ
 		return
 	}
 	if len(spec.TrustedCerts) > 0 && !h.authorize(w, scope, "os_compute_api:servers:create:trusted_certs", target) {
+		return
+	}
+	requested := spec.Host != "" || spec.HypervisorHostname != ""
+	if requested && !h.authorize(w, scope, "compute:servers:create:requested_destination", target) {
 		return
 	}
 	if spec.BlockDevices, err = requestedBlockDevices(request.blockDevices, request.imageRef); err != nil {
@@ -226,6 +234,12 @@ func parseServerCreate(data []byte, version microversion) (serverCreateRequest, 
 		return serverCreateRequest{}, badCreateRequest(
 			"Forced hosts and nodes in 'availability_zone' are not supported.")
 	}
+	if spec.Host, err = parseDestinationField(fields, "host"); err != nil {
+		return serverCreateRequest{}, err
+	}
+	if spec.HypervisorHostname, err = parseDestinationField(fields, "hypervisor_hostname"); err != nil {
+		return serverCreateRequest{}, err
+	}
 	securityGroups, err := parseSecurityGroups(fields["security_groups"], &spec)
 	if err != nil {
 		return serverCreateRequest{}, err
@@ -273,8 +287,23 @@ func versionedCreateField(key string, version microversion) bool {
 		return version.atLeast(createTagsMicroversion)
 	case trustedCertsField:
 		return version.atLeast(trustedCertsMicroversion)
+	case "host", "hypervisor_hostname":
+		return version.atLeast(requestedDestinationVersion)
 	}
 	return false
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L268-L278
+func parseDestinationField(fields map[string]json.RawMessage, field string) (string, error) {
+	raw, ok := fields[field]
+	if !ok {
+		return "", nil
+	}
+	value, valid := jsonString(raw)
+	if !valid || value == "" || utf8.RuneCountInString(value) > 255 || !fqdnPattern.MatchString(value) {
+		return "", badCreateRequest("Invalid input for field '" + field + "'.")
+	}
+	return value, nil
 }
 
 func parseCreateTags(raw json.RawMessage) ([]string, error) {
@@ -430,6 +459,7 @@ type networkItem struct {
 	uuid    *string
 	port    *string
 	fixedIP *netip.Addr
+	tag     *string
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L250-L326
@@ -483,6 +513,7 @@ func parseNetworkItems(raw json.RawMessage, version microversion) ([]networkItem
 			case key == "uuid" && text != nil && (!version.atLeast(37) || isUUIDLike(*text)):
 				network.uuid = text
 			case key == "tag" && taggable && text != nil && domaincompute.ValidTag(*text):
+				network.tag = text
 			case key == "port" && (text == nil || isUUIDLike(*text)):
 				network.port = text
 			case key == "fixed_ip" && text != nil:
@@ -518,7 +549,7 @@ func requestedNetworks(items []networkItem) ([]appcompute.NetworkRequest, error)
 					"' cannot be used with port '" + port + "': the two cannot be specified together.")
 			}
 			ports = append(ports, port)
-			requests = append(requests, appcompute.NetworkRequest{PortID: port})
+			requests = append(requests, appcompute.NetworkRequest{PortID: port, Tag: item.tag})
 			continue
 		}
 		if item.uuid == nil {
@@ -528,7 +559,9 @@ func requestedNetworks(items []networkItem) ([]appcompute.NetworkRequest, error)
 			return nil, badCreateRequest("Bad networks format: network uuid is not in proper format (" +
 				*item.uuid + ")")
 		}
-		requests = append(requests, appcompute.NetworkRequest{NetworkID: *item.uuid, FixedIP: item.fixedIP})
+		requests = append(requests, appcompute.NetworkRequest{
+			NetworkID: *item.uuid, FixedIP: item.fixedIP, Tag: item.tag,
+		})
 	}
 	return requests, nil
 }

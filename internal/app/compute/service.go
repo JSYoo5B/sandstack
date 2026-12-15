@@ -52,6 +52,7 @@ type ServerDetail struct {
 	AttachedVolumeIDs []string
 	Networks          []ServerNetwork
 	SecurityGroups    []string
+	ServerGroups      []string
 }
 
 // New takes a seeded server, a non-nil clock, an optional attachment lookup,
@@ -152,6 +153,7 @@ func (s *Service) Get(projectID, serverID string) (ServerDetail, error) {
 		detail := *record.staleDetail
 		detail.Server = cloneServer(detail.Server)
 		detail.AttachedVolumeIDs = slices.Clone(detail.AttachedVolumeIDs)
+		detail.ServerGroups = slices.Clone(detail.ServerGroups)
 		return detail, nil
 	}
 	return s.liveDetail(record), nil
@@ -234,6 +236,9 @@ func (s *Service) SetFault(serverID string, enabled bool) error {
 // liveDetail reads attachments with the compute lock already held.
 func (s *Service) liveDetail(record *serverRecord) ServerDetail {
 	detail := ServerDetail{Server: cloneServer(record.server)}
+	if groupID, ok := s.memberGroupID(record.server.ID); ok {
+		detail.ServerGroups = []string{groupID}
+	}
 	if s.attachments != nil {
 		for _, attachment := range s.attachments.ListAttachments(record.server.ProjectID, record.server.ID) {
 			detail.AttachedVolumeIDs = append(detail.AttachedVolumeIDs, attachment.VolumeID)
@@ -259,6 +264,7 @@ func cloneServer(server domain.Server) domain.Server {
 	server.Tags = slices.Clone(server.Tags)
 	server.TrustedCerts = slices.Clone(server.TrustedCerts)
 	server.Ports = slices.Clone(server.Ports)
+	server.AttachedVolumes = slices.Clone(server.AttachedVolumes)
 	if server.BootVolume != nil {
 		bootVolume := *server.BootVolume
 		server.BootVolume = &bootVolume

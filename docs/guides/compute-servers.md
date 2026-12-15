@@ -457,7 +457,8 @@ show wraps one entry in `interfaceAttachment`. Each entry has `port_state`,
 port's `subnet_id` and `ip_address`, or is empty for a port without an
 address. `port_state` is the Neutron port `status`, which SandStack always
 reports as `DOWN`. Nova adds `tag` to the response only from version 2.70,
-so v2.1 omits it. Version 2.1 ignores list and show query parameters. See
+so v2.1 omits it; see [Device tags in attachment
+views](compute-microversion-changes.md#device-tags-in-attachment-views). Version 2.1 ignores list and show query parameters. See
 the [Nova interface controller], [Nova interface view], [Nova interface
 response schema], and [Gophercloud interface operations].
 

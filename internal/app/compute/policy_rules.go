@@ -91,6 +91,12 @@ var policyRules = []policy.RuleDefault{
 		Source:     novaPolicySource + "servers.py",
 	},
 	{
+		Name:       "compute:servers:create:requested_destination",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "servers.py",
+	},
+	{
 		Name:       "os_compute_api:servers:delete",
 		Check:      "rule:project_member_or_admin",
 		ScopeTypes: []string{policy.ScopeProject},

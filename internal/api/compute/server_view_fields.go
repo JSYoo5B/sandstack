@@ -53,7 +53,8 @@ func (v fieldedView) MarshalJSON() ([]byte, error) {
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L355-L434
-func mutationFields(server appcompute.ServerDetail, version microversion) []viewField {
+func mutationFields(server appcompute.ServerDetail, view serverView) []viewField {
+	version := view.version
 	var fields []viewField
 	if version.atLeast(9) {
 		fields = append(fields, viewField{key: "locked", value: server.Locked})
@@ -70,6 +71,16 @@ func mutationFields(server appcompute.ServerDetail, version microversion) []view
 			certs = server.TrustedCerts
 		}
 		fields = append(fields, viewField{key: trustedCertsField, value: certs})
+	}
+	if view.serverGroups {
+		groups := server.ServerGroups
+		if groups == nil {
+			groups = []string{}
+		}
+		fields = append(fields, viewField{key: "server_groups", value: groups})
+	}
+	if version.atLeast(lockedReasonVersion) {
+		fields = append(fields, viewField{key: "locked_reason", value: lockedReason(server.LockedReason)})
 	}
 	return fields
 }

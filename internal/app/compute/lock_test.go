@@ -209,3 +209,31 @@ func TestOwnerLooksUpServersInAnyProject(t *testing.T) {
 	assert.Equal(t, app.ServerOwner{ProjectID: "project", UserID: "user"}, found)
 	assert.False(t, missing)
 }
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5170-L5216
+func TestLockReasonFollowsNova(t *testing.T) {
+	seed := domain.Server{ID: "server", ProjectID: "project"}
+	service := app.New(seed, time.Now, nil)
+	owner := app.ActionRequest{ProjectID: seed.ProjectID}
+	admin := app.ActionRequest{ProjectID: seed.ProjectID, ActorProjectID: "other", Admin: true}
+	reason := func() string {
+		t.Helper()
+		current, err := service.Get(seed.ProjectID, seed.ID)
+		require.NoError(t, err)
+		return current.LockedReason
+	}
+
+	require.NoError(t, service.LockWithReason(owner, seed.ID, "first"))
+	require.NoError(t, service.LockWithReason(owner, seed.ID, "ignored"))
+	ownerRepeat := reason()
+	require.NoError(t, service.LockWithReason(admin, seed.ID, ""))
+	adminWithout := reason()
+	require.NoError(t, service.LockWithReason(admin, seed.ID, "second"))
+	adminWith := reason()
+	require.NoError(t, service.Unlock(owner, seed.ID))
+
+	assert.Equal(t, "first", ownerRepeat)
+	assert.Equal(t, "first", adminWithout)
+	assert.Equal(t, "second", adminWith)
+	assert.Empty(t, reason())
+}

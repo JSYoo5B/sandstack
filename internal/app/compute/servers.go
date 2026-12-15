@@ -94,23 +94,25 @@ const (
 // select the project's only available network unless NetworkAllocation is
 // NetworkAllocationNone.
 type ServerCreate struct {
-	Name           string
-	Description    *string
-	UserData       *string
-	ImageID        string
-	FlavorID       string
-	KeyName        string
-	AdminPass      string
-	AutoDiskConfig bool
-	Metadata       map[string]string
-	Networks       []NetworkRequest
-	Allocation     NetworkAllocation
-	SecurityGroups []string
-	BlockDevices   []BlockDevice
-	GroupID        string
-	Zone           string
-	Tags           []string
-	TrustedCerts   []string
+	Name               string
+	Description        *string
+	UserData           *string
+	ImageID            string
+	FlavorID           string
+	KeyName            string
+	AdminPass          string
+	AutoDiskConfig     bool
+	Metadata           map[string]string
+	Networks           []NetworkRequest
+	Allocation         NetworkAllocation
+	SecurityGroups     []string
+	BlockDevices       []BlockDevice
+	GroupID            string
+	Zone               string
+	Tags               []string
+	TrustedCerts       []string
+	Host               string
+	HypervisorHostname string
 }
 
 // NetworkRequest selects either an existing port or a network for a new port.
@@ -118,6 +120,7 @@ type NetworkRequest struct {
 	NetworkID string
 	PortID    string
 	FixedIP   *netip.Addr
+	Tag       *string
 }
 
 type CreatedServer struct {
@@ -169,6 +172,7 @@ type plannedPort struct {
 	address   *netip.Addr
 	external  bool
 	hasSubnet bool
+	tag       *string
 }
 
 // Create validates the request in Nova's order and records the server with
@@ -212,6 +216,9 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		return CreatedServer{}, err
 	}
 	if err := s.requestedGroup(projectID, spec.GroupID); err != nil {
+		return CreatedServer{}, err
+	}
+	if err := checkRequestedDestination(spec.Host, spec.HypervisorHostname); err != nil {
 		return CreatedServer{}, err
 	}
 	if err := s.compute.checkInstanceQuota(projectID, request.UserID, flavor); err != nil {
@@ -412,7 +419,7 @@ func (s *Servers) planNetworks(
 	plan := make([]plannedPort, 0, len(requests))
 	for _, request := range requests {
 		if request.PortID == "" {
-			plan = append(plan, plannedPort{networkID: request.NetworkID, address: request.FixedIP})
+			plan = append(plan, plannedPort{networkID: request.NetworkID, address: request.FixedIP, tag: request.Tag})
 			continue
 		}
 		port, err := s.networks.GetPort(projectID, request.PortID)
@@ -426,7 +433,7 @@ func (s *Servers) planNetworks(
 			return nil, createError(ErrPortRequiresFixedIP,
 				"Port %s requires a FixedIP in order to be used.", request.PortID)
 		}
-		plan = append(plan, plannedPort{networkID: port.NetworkID, portID: port.ID, hasSubnet: true})
+		plan = append(plan, plannedPort{networkID: port.NetworkID, portID: port.ID, hasSubnet: true, tag: request.Tag})
 	}
 
 	for _, planned := range plan {
@@ -486,7 +493,7 @@ func (s *Servers) allocatePorts(
 				rollback()
 				return nil, "", createError(ErrPortInUse, "Port %s is still in use.", planned.portID)
 			}
-			ports = append(ports, domain.ServerPort{ID: planned.portID, Preserve: true})
+			ports = append(ports, domain.ServerPort{ID: planned.portID, Preserve: true, Tag: planned.tag})
 			continue
 		}
 		if !planned.hasSubnet {
@@ -504,7 +511,7 @@ func (s *Servers) allocatePorts(
 			rollback()
 			return nil, err.Error(), nil
 		}
-		ports = append(ports, domain.ServerPort{ID: port.ID})
+		ports = append(ports, domain.ServerPort{ID: port.ID, Tag: planned.tag})
 	}
 	return ports, "", nil
 }

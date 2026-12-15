@@ -24,7 +24,16 @@ type interfaceBody struct {
 }
 
 type interfaceResponse struct {
-	Interface interfaceBody `json:"interfaceAttachment"`
+	Interface any `json:"interfaceAttachment"`
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/attach_interfaces.py#L34-L55
+func describeVersionedInterface(attached appcompute.ServerInterface, version microversion) any {
+	body := describeInterface(attached)
+	if !version.atLeast(deviceTagViewVersion) {
+		return body
+	}
+	return versionedView(body, []viewField{{key: "tag", value: attached.Tag}})
 }
 
 func describeInterface(attached appcompute.ServerInterface) interfaceBody {
@@ -52,10 +61,10 @@ func (h handler) listInterfaces(w http.ResponseWriter, r *http.Request, scope re
 		return
 	}
 	response := struct {
-		Interfaces []interfaceBody `json:"interfaceAttachments"`
-	}{Interfaces: make([]interfaceBody, len(interfaces))}
+		Interfaces []any `json:"interfaceAttachments"`
+	}{Interfaces: make([]any, len(interfaces))}
 	for i, attached := range interfaces {
-		response.Interfaces[i] = describeInterface(attached)
+		response.Interfaces[i] = describeVersionedInterface(attached, scope.version)
 	}
 	writeJSON(w, http.StatusOK, response)
 }
@@ -70,7 +79,7 @@ func (h handler) showInterface(w http.ResponseWriter, r *http.Request, scope req
 		writeInterfaceError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, interfaceResponse{Interface: describeInterface(attached)})
+	writeJSON(w, http.StatusOK, interfaceResponse{Interface: describeVersionedInterface(attached, scope.version)})
 }
 
 func (h handler) attachInterface(w http.ResponseWriter, r *http.Request, scope requestScope) {
@@ -93,7 +102,7 @@ func (h handler) attachInterface(w http.ResponseWriter, r *http.Request, scope r
 		writeInterfaceError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, interfaceResponse{Interface: describeInterface(attached)})
+	writeJSON(w, http.StatusOK, interfaceResponse{Interface: describeVersionedInterface(attached, scope.version)})
 }
 
 func (h handler) detachInterface(w http.ResponseWriter, r *http.Request, scope requestScope) {
@@ -161,7 +170,7 @@ func parseInterfaceAttach(data []byte, version microversion) (appcompute.Interfa
 		case "fixed_ips":
 			spec.FixedIP, err = parseInterfaceFixedIPs(value)
 		case "tag":
-			err = parseInterfaceTag(value, version)
+			spec.Tag, err = parseInterfaceTag(value, version)
 		default:
 			err = additionalPropertyError(key)
 		}
@@ -173,15 +182,15 @@ func parseInterfaceAttach(data []byte, version microversion) (appcompute.Interfa
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/attach_interfaces.py#L49-L50
-func parseInterfaceTag(value json.RawMessage, version microversion) error {
+func parseInterfaceTag(value json.RawMessage, version microversion) (*string, error) {
 	if !version.atLeast(49) {
-		return additionalPropertyError("tag")
+		return nil, additionalPropertyError("tag")
 	}
 	var tag *string
 	if json.Unmarshal(value, &tag) != nil || tag == nil || !domaincompute.ValidTag(*tag) {
-		return errors.New("Invalid input for field 'tag'.")
+		return nil, errors.New("Invalid input for field 'tag'.")
 	}
-	return nil
+	return tag, nil
 }
 
 func additionalPropertyError(key string) error {

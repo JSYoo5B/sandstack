@@ -38,11 +38,13 @@ type Server struct {
 	State            Status
 	Locked           bool
 	LockedBy         string
+	LockedReason     string
 	Fault            *Fault
 	Metadata         map[string]string
 	Tags             []string
 	Ports            []ServerPort
 	BootVolume       *BootVolume
+	AttachedVolumes  []AttachedVolume
 	ImageMeta        *ImageMeta
 	TaskState        string
 	PendingImageID   string
@@ -81,6 +83,13 @@ type BootVolume struct {
 	Size                int
 	DeleteOnTermination bool
 	VolumeType          string
+	Tag                 *string
+}
+
+type AttachedVolume struct {
+	VolumeID            string
+	Tag                 *string
+	DeleteOnTermination bool
 }
 
 // ServerPort is a Neutron port bound to the server. Nova unbinds preserved
@@ -88,6 +97,7 @@ type BootVolume struct {
 type ServerPort struct {
 	ID       string
 	Preserve bool
+	Tag      *string
 }
 
 func (s Server) Status() Status {

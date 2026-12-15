@@ -85,7 +85,7 @@ func TestGophercloudUsesComputeMicroversions(t *testing.T) {
 			require.NoError(t, err)
 
 			require.Len(t, versions, 1)
-			assert.Equal(t, "2.69", versions[0].Version)
+			assert.Equal(t, "2.74", versions[0].Version)
 			assert.Equal(t, "2.1", versions[0].MinVersion)
 			assert.Equal(t, "described", described.Name)
 			require.NotNil(t, described.Description)
@@ -435,4 +435,47 @@ func TestGophercloudUsesComputeMicroversionsThrough269(t *testing.T) {
 	assert.Empty(t, pastActions)
 	require.NoError(t, rootErr)
 	assert.Equal(t, "gold", root.VolumeType)
+}
+
+// https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/volumeattach/results.go#L22-L29
+// https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/results.go#L260-L263
+// https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L514-L515
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L264-L274
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L445-L448
+func TestGophercloudUsesComputeMicroversionsThrough274(t *testing.T) {
+	instance := startServer(t, "")
+	clients := newBootClients(t, instance)
+	prepareBootNetwork(t, clients.network)
+	compute := clients.compute
+	ctx := t.Context()
+	serverID := bootImageServer(t, compute, "tagged", fixtureImageID)
+	_, projectID := primaryComputeToken(t, instance)
+	admin := adminComputeClient(t, instance, "2.74")
+	admin.ProviderClient.TokenID = computeRoleToken(t, instance, projectID, "admin")
+
+	compute.Microversion = "2.70"
+	attachment, attachErr := volumeattach.Create(ctx, compute, serverID, volumeattach.CreateOpts{
+		VolumeID: fixtureVolumeID, Tag: "data",
+	}).Extract()
+	listed, listErr := volumeattach.List(compute, serverID).AllPages(ctx)
+	require.NoError(t, listErr)
+	attachments, extractErr := volumeattach.ExtractVolumeAttachments(listed)
+	compute.Microversion = "2.71"
+	shown, shownErr := servers.Get(ctx, compute, serverID).Extract()
+	placed, placedErr := servers.Create(ctx, admin, servers.CreateOpts{
+		Name: "placed", ImageRef: fixtureImageID, FlavorRef: "1", Networks: "none", HypervisorHostname: "sandstack",
+	}, nil).Extract()
+
+	require.NoError(t, attachErr)
+	require.NotNil(t, attachment.Tag)
+	assert.Equal(t, "data", *attachment.Tag)
+	require.NoError(t, extractErr)
+	require.Len(t, attachments, 1)
+	require.NotNil(t, attachments[0].Tag)
+	assert.Equal(t, "data", *attachments[0].Tag)
+	require.NoError(t, shownErr)
+	require.NotNil(t, shown.ServerGroups)
+	assert.Empty(t, *shown.ServerGroups)
+	require.NoError(t, placedErr)
+	waitForServer(t, compute, placed.ID, "ACTIVE")
 }
