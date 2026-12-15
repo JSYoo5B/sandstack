@@ -14,6 +14,34 @@
     "reason": "Deployment catalog: DevStack registers the deprecated nova_legacy v2 endpoint; SandStack serves Compute v2.1 only"
   },
   {
+    "scenario": "*",
+    "exchange": "POST identity /ec2tokens",
+    "field": "*catalog[type=placement]",
+    "kind": "missing-field",
+    "reason": "Deployment catalog: DevStack registers Placement, which SandStack does not implement"
+  },
+  {
+    "scenario": "*",
+    "exchange": "POST identity /ec2tokens",
+    "field": "*catalog[type=compute_legacy]",
+    "kind": "missing-field",
+    "reason": "Deployment catalog: DevStack registers the deprecated nova_legacy v2 endpoint; SandStack serves Compute v2.1 only"
+  },
+  {
+    "scenario": "*",
+    "exchange": "POST identity /s3tokens",
+    "field": "*catalog[type=placement]",
+    "kind": "missing-field",
+    "reason": "Deployment catalog: DevStack registers Placement, which SandStack does not implement"
+  },
+  {
+    "scenario": "*",
+    "exchange": "POST identity /s3tokens",
+    "field": "*catalog[type=compute_legacy]",
+    "kind": "missing-field",
+    "reason": "Deployment catalog: DevStack registers the deprecated nova_legacy v2 endpoint; SandStack serves Compute v2.1 only"
+  },
+  {
     "scenario": "identity-system-grants",
     "exchange": "* identity /auth/tokens",
     "field": "response.body.token.catalog[type=*].endpoints[0]",
@@ -249,5 +277,61 @@
     "field": "response.body.quota.network",
     "kind": "value",
     "reason": "Deployment configuration: DevStack with the fake virt driver sets Neutron's network, subnet, port, security group, and security group rule quotas to -1; SandStack reports Neutron's defaults"
+  },
+  {
+    "scenario": "identity-federation-mappings",
+    "exchange": "PATCH identity /OS-FEDERATION/mappings/*",
+    "field": "response.header.Content-Type",
+    "kind": "header",
+    "reason": "Unhandled Keystone exception: the WSGI server renders its own HTML 500 page without Keystone headers; SandStack returns Keystone's JSON error body"
+  },
+  {
+    "scenario": "identity-federation-mappings",
+    "exchange": "PATCH identity /OS-FEDERATION/mappings/*",
+    "field": "response.header.Vary",
+    "kind": "header",
+    "reason": "Unhandled Keystone exception: the WSGI server renders its own HTML 500 page without Keystone headers; SandStack returns Keystone's JSON error body"
+  },
+  {
+    "scenario": "identity-federation-mappings",
+    "exchange": "PATCH identity /OS-FEDERATION/mappings/*",
+    "field": "response.header.X-Openstack-Request-Id",
+    "kind": "header",
+    "reason": "Unhandled Keystone exception: the WSGI server renders its own HTML 500 page without Keystone headers; SandStack returns Keystone's JSON error body"
+  },
+  {
+    "scenario": "identity-federation-mappings",
+    "exchange": "PATCH identity /OS-FEDERATION/mappings/*",
+    "field": "response.body",
+    "kind": "type",
+    "reason": "Unhandled Keystone exception: the WSGI server renders its own HTML 500 page without Keystone headers; SandStack returns Keystone's JSON error body"
+  },
+  {
+    "scenario": "identity-federation-providers",
+    "exchange": "PATCH identity /OS-FEDERATION/identity_providers/*/protocols/*",
+    "field": "response.header.Content-Type",
+    "kind": "header",
+    "reason": "Unhandled Keystone exception: the WSGI server renders its own HTML 500 page without Keystone headers; SandStack returns Keystone's JSON error body"
+  },
+  {
+    "scenario": "identity-federation-providers",
+    "exchange": "PATCH identity /OS-FEDERATION/identity_providers/*/protocols/*",
+    "field": "response.header.Vary",
+    "kind": "header",
+    "reason": "Unhandled Keystone exception: the WSGI server renders its own HTML 500 page without Keystone headers; SandStack returns Keystone's JSON error body"
+  },
+  {
+    "scenario": "identity-federation-providers",
+    "exchange": "PATCH identity /OS-FEDERATION/identity_providers/*/protocols/*",
+    "field": "response.header.X-Openstack-Request-Id",
+    "kind": "header",
+    "reason": "Unhandled Keystone exception: the WSGI server renders its own HTML 500 page without Keystone headers; SandStack returns Keystone's JSON error body"
+  },
+  {
+    "scenario": "identity-federation-providers",
+    "exchange": "PATCH identity /OS-FEDERATION/identity_providers/*/protocols/*",
+    "field": "response.body",
+    "kind": "type",
+    "reason": "Unhandled Keystone exception: the WSGI server renders its own HTML 500 page without Keystone headers; SandStack returns Keystone's JSON error body"
   }
 ]

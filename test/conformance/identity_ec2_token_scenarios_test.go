@@ -129,9 +129,8 @@ func identityEC2TokenExchange(t *testing.T, env *Env) {
 		require.NoError(t, result.ExtractInto(&body))
 		assert.Equal(t, []string{"ec2credential"}, body.Methods)
 		client := identityClientWithToken(admin, id)
-		self, err := users.Get(ctx, client, userID).Extract()
-		require.NoError(t, err)
-		assert.Equal(t, userID, self.ID)
+		_, err = users.Get(ctx, client, userID).Extract()
+		assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusForbidden), "%v", err)
 		_, err = ec2credentials.Get(ctx, client, userID, credential.Access).Extract()
 		assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusForbidden), "%v", err)
 		_, err = ec2credentials.List(client, userID).AllPages(ctx)
@@ -149,7 +148,7 @@ func identityEC2TokenExchange(t *testing.T, env *Env) {
 		result := tokens.Get(ctx, admin, id)
 		require.NoError(t, result.Err, "deleting a plain EC2 credential does not revoke its issued token")
 		_, err = users.Get(ctx, identityClientWithToken(admin, id), userID).Extract()
-		require.NoError(t, err)
+		assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusForbidden), "%v", err)
 	}
 	for _, opts := range options {
 		err = ec2tokens.Create(ctx, admin, opts).Err

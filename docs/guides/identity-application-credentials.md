@@ -180,7 +180,9 @@ the [Keystone recursion test].
 Deleting a credential also invalidates the tokens issued from it. Keystone
 resolves the credential each time it validates such a token, so the
 tokens fail once the credential is gone. Requests with those tokens receive
-`401` from every SandStack service. See the [Keystone token model].
+`401` from every SandStack service. Validating such a token as the subject
+of `/identity/v3/auth/tokens` returns `404` with `Could not find
+Application Credential: {id}.` See the [Keystone token model].
 
 `POST /_sandstack/identity/invalidate-tokens` and the single-token control
 remove tokens but keep the credentials, so a client with `AllowReauth`

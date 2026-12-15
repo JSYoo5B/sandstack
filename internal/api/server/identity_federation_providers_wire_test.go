@@ -3,6 +3,7 @@ package server_test
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -63,7 +64,7 @@ func TestIdentityFederationProvidersAndProtocols(t *testing.T) {
 	require.Regexp(t, `^[0-9a-f]{12}4[0-9a-f]{3}[89ab][0-9a-f]{15}$`, domainID)
 	want := map[string]any{"id": "owned-provider", "domain_id": domainID, "enabled": false,
 		"description": "stored%2F+공급자", "remote_ids": []string{"urn:z-last", "urn:a-first"}, "authorization_ttl": nil,
-		"links": map[string]any{"self": instance.URL + identityPath + path, "protocols": instance.URL + identityPath + path + "/protocols"}}
+		"links": map[string]any{"self": instance.URL + identityPath + path}}
 	assert.JSONEq(t, federationWireJSON(t, "identity_provider", want), string(created))
 	autoDomain, err := domains.Get(t.Context(), admin, domainID).Extract()
 	require.NoError(t, err)
@@ -78,7 +79,11 @@ func TestIdentityFederationProvidersAndProtocols(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(call(http.MethodGet, federationProvidersPath+"?id=owned-provider", "", http.StatusOK), &idpList))
 	require.Len(t, idpList.Providers, 1)
-	assert.JSONEq(t, federationWireJSON(t, "identity_provider", want),
+	listedProvider := maps.Clone(want)
+	listedProvider["links"] = map[string]any{
+		"self": instance.URL + identityPath + path, "protocols": instance.URL + identityPath + path + "/protocols",
+	}
+	assert.JSONEq(t, federationWireJSON(t, "identity_provider", listedProvider),
 		federationWireJSON(t, "identity_provider", idpList.Providers[0]))
 	// A rejected auto-domain creation must not leave an extra domain behind.
 	domainPages, err := domains.List(admin, nil).AllPages(t.Context())
@@ -116,7 +121,11 @@ func TestIdentityFederationProvidersAndProtocols(t *testing.T) {
 	protocol := map[string]any{"id": "saml2", "mapping_id": mapping.ID,
 		"links": map[string]any{"self": instance.URL + identityPath + "/protocols/saml2", "identity_provider": instance.URL + identityPath + "/owned-provider"}}
 	assert.JSONEq(t, federationWireJSON(t, "protocol", protocol), string(call(http.MethodPut, protocolPath, protocolPayload, http.StatusCreated)))
-	call(http.MethodPut, protocolPath, protocolPayload, http.StatusConflict)
+	conflict := call(http.MethodPut, protocolPath, protocolPayload, http.StatusConflict)
+	assert.JSONEq(t, federationWireJSON(t, "error", map[string]any{
+		"code": http.StatusConflict, "title": "Conflict",
+		"message": "Conflict occurred attempting to store federation_protocol - Duplicate entry found with ID saml2.",
+	}), string(conflict))
 	assert.JSONEq(t, federationWireJSON(t, "protocol", protocol), string(call(http.MethodGet, protocolPath, "", http.StatusOK)))
 	call(http.MethodHead, protocolPath, "", http.StatusOK)
 	listedProtocol := map[string]any{"id": "saml2", "idp_id": "owned-provider", "mapping_id": mapping.ID,
@@ -219,7 +228,7 @@ func TestIdentityFederationProviderSchemaPolicyAndLookupOrdering(t *testing.T) {
 	require.NoError(t, json.Unmarshal(body, &actual))
 	want := map[string]any{"id": "policy-provider", "domain_id": domain.ID, "enabled": false, "description": nil,
 		"authorization_ttl": nil, "remote_ids": []string{},
-		"links": map[string]any{"self": instance.URL + identityPath + path, "protocols": instance.URL + identityPath + path + "/protocols"}}
+		"links": map[string]any{"self": instance.URL + identityPath + path}}
 	assert.JSONEq(t, federationWireJSON(t, "identity_provider", want), string(body))
 	// Missing mappings are checked before a missing parent/protocol; a valid
 	// mapping allows the more specific missing provider/protocol result.
@@ -251,7 +260,11 @@ func TestIdentityFederationProviderSchemaPolicyAndLookupOrdering(t *testing.T) {
 		}
 		require.NoError(t, json.Unmarshal(body, &list))
 		require.Len(t, list.Providers, 1)
-		assert.JSONEq(t, federationWireJSON(t, "identity_provider", want), federationWireJSON(t, "identity_provider", list.Providers[0]))
+		listed := maps.Clone(want)
+		listed["links"] = map[string]any{
+			"self": instance.URL + identityPath + path, "protocols": instance.URL + identityPath + path + "/protocols",
+		}
+		assert.JSONEq(t, federationWireJSON(t, "identity_provider", listed), federationWireJSON(t, "identity_provider", list.Providers[0]))
 	}
 	reader := createGrantUser(t, instance, admin.TokenID, "provider-system-reader", "default")
 	status, body = keystoneRequest(t, instance, admin.TokenID, http.MethodPut, "/system/users/"+reader+"/roles/"+readerRoleID, "")

@@ -190,6 +190,10 @@ func identityUserFederation(t *testing.T, env *Env) {
 	authenticateLocally()
 	_, err = identity.Delete(ctx, idpURL, nil)
 	require.NoError(t, err)
+	description = "association-removing provider deletion"
+	refreshed, err := users.Update(ctx, identity, created.ID, users.UpdateOpts{Description: &description}).Extract()
+	require.NoError(t, err)
+	assert.NotContains(t, refreshed.Extra, "federated")
 	assertAssociations()
 	authenticateLocally()
 	otherRead, err = users.Get(ctx, identity, other.ID).Extract()

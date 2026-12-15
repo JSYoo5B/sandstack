@@ -28,7 +28,7 @@ func (s *Service) CreateProtocol(
 		ID: id, IdentityProviderID: idpID, MappingID: mappingID, RemoteIDAttribute: limitString(body["remote_id_attribute"]),
 	}
 	if !s.resources.CreateProtocol(record) {
-		return domain.FederationProtocol{}, ConflictError{Kind: "federation_protocol", Details: "Duplicate entry"}
+		return domain.FederationProtocol{}, ConflictError{Kind: "federation_protocol", Details: "Duplicate entry found with ID " + id}
 	}
 	return record.Clone(), nil
 }

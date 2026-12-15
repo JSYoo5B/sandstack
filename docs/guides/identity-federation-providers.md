@@ -62,7 +62,8 @@ Deleting a provider removes its remote IDs and protocols but retains its
 domain. Deleting an associated domain removes its providers and protocols.
 Disabled providers and domains still permit metadata operations. Reset removes
 runtime records. IDs occupy one decoded path segment and have a 64-Unicode-
-character storage bound. Self links preserve their raw text.
+character storage bound. Self links preserve their raw text. Only provider
+list entries add a `protocols` link; member responses carry `self` alone.
 
 ## Protocol references and response shapes
 

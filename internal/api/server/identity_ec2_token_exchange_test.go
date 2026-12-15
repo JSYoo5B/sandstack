@@ -185,10 +185,15 @@ func TestGophercloudExchangesEC2SignaturesForIdentityTokens(t *testing.T) {
 		"You are not authorized to perform the requested action: "+
 			"Using a delegated token to create another token is not allowed..")
 	credentialPath := "/users/" + f.credential.UserID + "/credentials/OS-EC2/" + f.credential.Access
-	for _, method := range []string{http.MethodGet, http.MethodDelete} {
-		status, body := keystoneRequest(t, f.instance, issuedID, method, credentialPath, "")
+	for _, call := range []struct{ method, path string }{
+		{http.MethodGet, credentialPath},
+		{http.MethodDelete, credentialPath},
+		{http.MethodGet, "/users/" + f.credential.UserID},
+		{http.MethodGet, "/auth/catalog"},
+	} {
+		status, body := keystoneRequest(t, f.instance, issuedID, call.method, call.path, "")
 		assertEC2ExchangeError(t, status, body, http.StatusForbidden,
-			"You are not authorized to perform the requested action: Delegated tokens cannot access credentials directly.")
+			"You are not authorized to perform the requested action.")
 	}
 	custom, err := roles.Create(t.Context(), f.admin, roles.CreateOpts{Name: "ec2-live-role"}).Extract()
 	require.NoError(t, err)

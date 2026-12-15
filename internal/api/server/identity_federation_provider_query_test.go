@@ -26,10 +26,15 @@ func TestIdentityFederationProviderListQueryAndLimitLinks(t *testing.T) {
 			federationProvidersPath+"/"+url.PathEscape(id), payload)
 		require.Equal(t, http.StatusCreated, status, "%s", body)
 		var result struct {
-			Provider json.RawMessage `json:"identity_provider"`
+			Provider map[string]any `json:"identity_provider"`
 		}
 		require.NoError(t, json.Unmarshal(body, &result))
-		baseline[id] = result.Provider
+		links := result.Provider["links"].(map[string]any)
+		assert.NotContains(t, links, "protocols")
+		links["protocols"] = links["self"].(string) + "/protocols"
+		listed, err := json.Marshal(result.Provider)
+		require.NoError(t, err)
+		baseline[id] = listed
 	}
 	type providerPage struct {
 		Providers []json.RawMessage `json:"identity_providers"`

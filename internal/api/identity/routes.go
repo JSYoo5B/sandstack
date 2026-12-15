@@ -36,8 +36,8 @@ func Register(
 	endpointURL func(*http.Request, string) string,
 	newRequestID func() string,
 ) {
-	router = router.With(keystoneResponseHeaders(newRequestID))
 	h := handler{service: service, endpointURL: endpointURL}
+	router = router.With(keystoneResponseHeaders(newRequestID), h.authorizeCaller)
 	for _, register := range []func(chi.Router, handler){
 		registerVersions,
 		registerRevocations,
@@ -144,6 +144,18 @@ func keystoneResponseHeaders(newRequestID func() string) func(http.Handler) http
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+func (h handler) authorizeCaller(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if token := authToken(r); token != "" {
+			if err := h.service.AuthorizeCaller(token); err != nil {
+				h.writeServiceError(w, r, err, "", unexpectedMessage)
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 type errorResponse struct {

@@ -30,8 +30,11 @@ uses `+` for those spaces.
 Success returns `200`, the normal Identity `token` response, and an
 `X-Subject-Token` header. The token has the credential owner's project,
 effective roles, catalog, and `methods: ["ec2credential"]`. Use that token
-with ordinary service clients. The caller's administrator privileges do
-not transfer to the owner.
+with ordinary service clients. Identity itself refuses it: any Identity
+request whose valid `X-Auth-Token` carries the `ec2credential` method
+returns `403` before routing, as in Keystone's
+[authentication context middleware][context]. The caller's administrator
+privileges do not transfer to the owner.
 
 ## Signature and timestamp checks
 
@@ -121,5 +124,6 @@ OpenStack deployment. No reference deployment result is claimed here.
 [shared]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/_shared/EC2_S3_Resource.py
 [defaults]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/conf/credential.py
 [json]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/request_processing/json_body.py
+[context]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/request_processing/middleware/auth_context.py
 [marker]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/auth/plugins/ec2credential.py
 [signer]: https://github.com/openstack/python-keystoneclient/blob/6.0.0/keystoneclient/contrib/ec2/utils.py

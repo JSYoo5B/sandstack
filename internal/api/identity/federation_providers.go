@@ -49,7 +49,9 @@ func (h handler) listIdentityProviders(w http.ResponseWriter, r *http.Request) {
 	bodies := make([]identityProviderBody, 0, len(page.IdentityProviders))
 	lastID := ""
 	for _, provider := range page.IdentityProviders {
-		bodies = append(bodies, h.identityProviderBody(r, provider))
+		provider := h.identityProviderBody(r, provider)
+		provider.Links["protocols"] = provider.Links["self"] + "/protocols"
+		bodies = append(bodies, provider)
 		lastID = provider.ID
 	}
 	body := map[string]any{
@@ -116,7 +118,7 @@ func (h handler) identityProviderBody(r *http.Request, provider domainidentity.I
 	return identityProviderBody{
 		ID: provider.ID, DomainID: provider.DomainID, Enabled: provider.Enabled, Description: provider.Description,
 		RemoteIDs: remoteIDs, AuthorizationTTL: provider.AuthorizationTTL,
-		Links: map[string]string{"self": self, "protocols": self + "/protocols"},
+		Links: map[string]string{"self": self},
 	}
 }
 

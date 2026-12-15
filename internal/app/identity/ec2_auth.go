@@ -2,6 +2,7 @@ package identity
 
 import (
 	"errors"
+	"slices"
 	"strconv"
 	"time"
 
@@ -308,4 +309,18 @@ func ec2ValueTruthy(value any) bool {
 	default:
 		return mfaTruthy(value)
 	}
+}
+
+func (s *Service) AuthorizeCaller(token string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	current, err := s.session(token)
+	if err != nil {
+		return nil
+	}
+	if slices.Contains(current.record.Methods, "ec2credential") {
+		return RefusedError{Message: "You are not authorized to perform the requested action."}
+	}
+	return nil
 }

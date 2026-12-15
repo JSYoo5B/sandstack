@@ -27,7 +27,7 @@ type identityDiscoveryVersion struct {
 func identityVersionDiscovery(t *testing.T, env *Env) {
 	primary := env.Primary()
 	identity := primary.Identity()
-	endpoint, err := url.Parse(identity.IdentityEndpoint)
+	endpoint, err := url.Parse(identity.Endpoint)
 	require.NoError(t, err)
 	endpoint.Path = strings.TrimRight(endpoint.Path, "/")
 	require.True(t, strings.HasSuffix(endpoint.Path, "/v3"))

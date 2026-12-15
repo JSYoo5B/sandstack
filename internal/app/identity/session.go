@@ -151,7 +151,7 @@ func (s *Service) resolve(record domain.TokenRecord) (session, error) {
 	if record.CredentialID != "" {
 		credential, exists := s.credentials.Get(record.CredentialID)
 		if !exists {
-			return session{}, ErrSubjectTokenNotFound
+			return session{}, SubjectTokenError{Message: "Could not find Application Credential: " + record.CredentialID + "."}
 		}
 		current.credential = &credential
 	}

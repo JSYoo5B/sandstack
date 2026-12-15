@@ -155,7 +155,9 @@ func TestGetTokenCannotReviveDeletedCredentialsOrResetTokens(t *testing.T) {
 
 	_, subjectErr := getToken(f.service, f.password.ID, subject.ID, true)
 	_, callerErr := getToken(f.service, subject.ID, f.password.ID, true)
-	assert.ErrorIs(t, subjectErr, app.ErrSubjectTokenNotFound)
+	assert.Equal(t, app.SubjectTokenError{
+		Message: "Could not find Application Credential: " + credential.ID + ".",
+	}, subjectErr)
 	assert.ErrorIs(t, callerErr, app.ErrInvalidToken)
 	f.service.Reset()
 	_, credentials := testIdentity()

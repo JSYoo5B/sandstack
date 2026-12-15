@@ -82,13 +82,14 @@ func identityFederationProviders(t *testing.T, env *Env) {
 	assert.Nil(t, created["description"])
 	assert.Nil(t, created["authorization_ttl"])
 	assert.Equal(t, []any{remoteB, remoteA}, created["remote_ids"])
-	assert.Equal(t, map[string]any{"self": root + "/" + primaryID, "protocols": root + "/" + primaryID + "/protocols"},
-		created["links"])
+	assert.Equal(t, map[string]any{"self": root + "/" + primaryID}, created["links"])
 	read := provider(identity, http.MethodGet, primaryID, nil, http.StatusOK)
 	assert.Equal(t, []any{remoteA, remoteB}, read["remote_ids"])
 	provider(identity, http.MethodHead, primaryID, nil, http.StatusOK)
 	listing := request(identity, http.MethodGet, root+"?id="+url.QueryEscape(primaryID)+"&enabled=false", nil, http.StatusOK)
 	require.Len(t, listing["identity_providers"], 1)
+	assert.Equal(t, map[string]any{"self": root + "/" + primaryID, "protocols": root + "/" + primaryID + "/protocols"},
+		listing["identity_providers"].([]any)[0].(map[string]any)["links"])
 	provider(identity, http.MethodPatch, primaryID,
 		map[string]any{"remote_ids": []string{remoteA, remoteA}}, http.StatusBadRequest)
 
