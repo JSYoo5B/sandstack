@@ -193,5 +193,61 @@
     "field": "response.body.quota_set.*",
     "kind": "value",
     "reason": "Deployment configuration and project contents: DevStack raises the demo project's Block Storage quotas above Cinder's defaults, which SandStack reports, and usage counts resources the scenario did not create"
+  },
+  {
+    "scenario": "network-policy-roles",
+    "exchange": "POST network /v2.0/networks",
+    "field": "response.body.network.provider:*",
+    "kind": "missing-field",
+    "reason": "Extension outside the implementation scope: Neutron shows provider network attributes to administrators; SandStack does not implement the provider extension"
+  },
+  {
+    "scenario": "network-admin-lists",
+    "exchange": "GET network /v2.0/networks?*",
+    "field": "response.body.networks[*].provider:*",
+    "kind": "missing-field",
+    "reason": "Extension outside the implementation scope: Neutron shows provider network attributes to administrators; SandStack does not implement the provider extension"
+  },
+  {
+    "scenario": "network-admin-lists",
+    "exchange": "GET network /v2.0/ports?*",
+    "field": "response.body.ports[*].binding:*",
+    "kind": "missing-field",
+    "reason": "Extension outside the implementation scope: Neutron shows port binding host, profile, and VIF attributes to administrators; SandStack does not implement the binding extension"
+  },
+  {
+    "scenario": "network-admin-quotas",
+    "exchange": "* network /v2.0/quotas/*",
+    "field": "response.body.quota.port",
+    "kind": "value",
+    "reason": "Deployment configuration: DevStack with the fake virt driver sets Neutron's network, subnet, port, security group, and security group rule quotas to -1; SandStack reports Neutron's defaults"
+  },
+  {
+    "scenario": "network-admin-quotas",
+    "exchange": "* network /v2.0/quotas/*",
+    "field": "response.body.quota.subnet",
+    "kind": "value",
+    "reason": "Deployment configuration: DevStack with the fake virt driver sets Neutron's network, subnet, port, security group, and security group rule quotas to -1; SandStack reports Neutron's defaults"
+  },
+  {
+    "scenario": "network-admin-quotas",
+    "exchange": "* network /v2.0/quotas/*",
+    "field": "response.body.quota.security_group",
+    "kind": "value",
+    "reason": "Deployment configuration: DevStack with the fake virt driver sets Neutron's network, subnet, port, security group, and security group rule quotas to -1; SandStack reports Neutron's defaults"
+  },
+  {
+    "scenario": "network-admin-quotas",
+    "exchange": "* network /v2.0/quotas/*",
+    "field": "response.body.quota.security_group_rule",
+    "kind": "value",
+    "reason": "Deployment configuration: DevStack with the fake virt driver sets Neutron's network, subnet, port, security group, and security group rule quotas to -1; SandStack reports Neutron's defaults"
+  },
+  {
+    "scenario": "network-admin-quotas",
+    "exchange": "GET network /v2.0/quotas/*",
+    "field": "response.body.quota.network",
+    "kind": "value",
+    "reason": "Deployment configuration: DevStack with the fake virt driver sets Neutron's network, subnet, port, security group, and security group rule quotas to -1; SandStack reports Neutron's defaults"
   }
 ]

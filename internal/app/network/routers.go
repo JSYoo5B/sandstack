@@ -113,6 +113,12 @@ func (s *Service) UpdateRouter(projectID, routerID string, changes RouterUpdate)
 			undo()
 			return domain.Router{}, err
 		}
+		if changes.Routes != nil {
+			if err := s.checkRouterRouteQuotaLocked(router.ProjectID, len(routes)); err != nil {
+				undo()
+				return domain.Router{}, err
+			}
+		}
 		router.Routes = routes
 	}
 	if changes.Name != nil {

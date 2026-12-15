@@ -147,7 +147,7 @@ func parseAllTenants(value *string) (bool, string) {
 	case "0", "f", "false", "off", "n", "no":
 		return false, ""
 	}
-	return false, "Invalid input received: Unrecognized value '" + *value + "', acceptable values are: " +
+	return false, "Unrecognized value '" + *value + "', acceptable values are: " +
 		"'0', '1', 'f', 'false', 'n', 'no', 'off', 'on', 't', 'true', 'y', 'yes'"
 }
 

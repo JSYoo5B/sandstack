@@ -10,7 +10,7 @@ import (
 var ErrProjectQuotaNotFound = errors.New("project quota not found")
 
 var QuotaResources = []string{
-	"network", "subnet", "subnetpool", "port", "router", "floatingip",
+	"network", "subnet", "subnetpool", "port", "router", "router_route", "floatingip",
 	"security_group", "security_group_rule", "rbac_policy",
 }
 
@@ -46,6 +46,8 @@ func (q QuotaSet) Value(resource string) int {
 		return q.Port
 	case "router":
 		return q.Router
+	case "router_route":
+		return q.RouterRoute
 	case "floatingip":
 		return q.FloatingIP
 	case "security_group":
@@ -65,6 +67,7 @@ func (s *Service) quotaOverridesLocked() map[string]map[string]int {
 		"subnetpool":          s.subnetPoolQuotaLimits,
 		"port":                s.portQuotaLimits,
 		"router":              s.routerQuotaLimits,
+		"router_route":        s.routerRouteQuotaLimits,
 		"floatingip":          s.floatingIPQuotaLimits,
 		"security_group":      s.securityGroupQuotaLimits,
 		"security_group_rule": s.securityGroupRuleQuotaLimits,

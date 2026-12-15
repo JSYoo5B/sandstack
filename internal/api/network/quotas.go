@@ -24,6 +24,7 @@ type quotaBody struct {
 	SubnetPool        int `json:"subnetpool"`
 	Port              int `json:"port"`
 	Router            int `json:"router"`
+	RouterRoute       int `json:"router_route"`
 	FloatingIP        int `json:"floatingip"`
 	SecurityGroup     int `json:"security_group"`
 	SecurityGroupRule int `json:"security_group_rule"`
@@ -42,6 +43,7 @@ type quotaDetailsBody struct {
 	SubnetPool        quotaDetailBody `json:"subnetpool"`
 	Port              quotaDetailBody `json:"port"`
 	Router            quotaDetailBody `json:"router"`
+	RouterRoute       quotaDetailBody `json:"router_route"`
 	FloatingIP        quotaDetailBody `json:"floatingip"`
 	SecurityGroup     quotaDetailBody `json:"security_group"`
 	SecurityGroupRule quotaDetailBody `json:"security_group_rule"`
@@ -101,6 +103,7 @@ func (h handler) showQuotaDetails(w http.ResponseWriter, r *http.Request, projec
 		SubnetPool:        detail(details.Limit.SubnetPool, details.Used.SubnetPool),
 		Port:              detail(details.Limit.Port, details.Used.Port),
 		Router:            detail(details.Limit.Router, details.Used.Router),
+		RouterRoute:       detail(details.Limit.RouterRoute, details.Used.RouterRoute),
 		FloatingIP:        detail(details.Limit.FloatingIP, details.Used.FloatingIP),
 		SecurityGroup:     detail(details.Limit.SecurityGroup, details.Used.SecurityGroup),
 		SecurityGroupRule: detail(details.Limit.SecurityGroupRule, details.Used.SecurityGroupRule),

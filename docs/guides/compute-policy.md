@@ -170,7 +170,7 @@ Nova handles the parameters in this order:
    Any other value returns `400`:
 
    ```json
-   {"badRequest":{"code":400,"message":"Invalid input received: Unrecognized value 'maybe', acceptable values are: '0', '1', 'f', 'false', 'n', 'no', 'off', 'on', 't', 'true', 'y', 'yes'"}}
+   {"badRequest":{"code":400,"message":"Unrecognized value 'maybe', acceptable values are: '0', '1', 'f', 'false', 'n', 'no', 'off', 'on', 't', 'true', 'y', 'yes'"}}
    ```
 
 5. With a true `all_tenants`, `index:get_all_tenants` or

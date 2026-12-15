@@ -91,13 +91,13 @@ func TestNeutronQuotaWire(t *testing.T) {
 		require.Equal(t, want, status, "%s %s: %s", method, path, data)
 		return string(data)
 	}
-	limits := `{"quota":{"network":100,"subnet":100,"subnetpool":-1,"port":500,"router":10,
+	limits := `{"quota":{"network":100,"subnet":100,"subnetpool":-1,"port":500,"router":10,"router_route":30,
 		"floatingip":50,"security_group":10,"security_group_rule":100,"rbac_policy":10}}`
 	detail := func(limit int) string {
 		return `{"limit":` + strconv.Itoa(limit) + `,"used":0,"reserved":0}`
 	}
 	details := `{"quota":{"network":` + detail(100) + `,"subnet":` + detail(100) +
-		`,"subnetpool":` + detail(-1) + `,"port":` + detail(500) + `,"router":` + detail(10) +
+		`,"subnetpool":` + detail(-1) + `,"port":` + detail(500) + `,"router":` + detail(10) + `,"router_route":` + detail(30) +
 		`,"floatingip":` + detail(50) + `,"security_group":` + detail(10) +
 		`,"security_group_rule":` + detail(100) + `,"rbac_policy":` + detail(10) + `}}`
 	refusal := func(kind, message string) string {

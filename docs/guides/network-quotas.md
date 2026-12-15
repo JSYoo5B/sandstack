@@ -39,19 +39,26 @@ controller] and [Gophercloud quotas].
 | `subnetpool` | -1 |
 | `port` | 500 |
 | `router` | 10 |
+| `router_route` | 30 |
 | `floatingip` | 50 |
 | `security_group` | 10 |
 | `security_group_rule` | 100 |
 | `rbac_policy` | 10 |
 
 The key set is the resources registered by ML2, the L3 router plugin,
-and the `security-group` and `rbac-policies` extensions. The values are
+and the `extraroute`, `security-group`, and `rbac-policies` extensions. The values are
 the defaults of Neutron's `[QUOTAS]` options. `subnetpool` has no option
 of its own, so it falls back to `default_quota`, which is `-1`
 (unlimited). See [Neutron quota defaults], [Neutron quota default
 lookup], [Neutron ML2 tracked resources], [Neutron L3 tracked
-resources], [Neutron security group quota registration], and [Neutron
-RBAC quota registration].
+resources], [Neutron extra route quota registration], [Neutron security
+group quota registration], and [Neutron RBAC quota registration].
+
+`router_route` limits the static routes of each router, not the project's
+total. A router update or `add_extraroutes` call that would leave a router
+with more routes than the limit returns `409` with `Quota exceeded for
+resources: ['router_route'].` and keeps the previous routes. See [Neutron
+extra route quota check].
 
 `GET /v2.0/quotas/{project_id}/default` always returns these defaults.
 Current limits and detailed usage reflect the project's quota overrides. See the [Neutron quota controller].
@@ -92,6 +99,8 @@ Neutron's default quota driver counts the database rows whose
 - `subnetpool` counts the [subnet pools](network-subnet-pools.md) the
   project owns. A pool's own `default_quota` limits the addresses its
   subnets allocate and is separate from this key.
+- `router_route` usage is always `0`, because the limit applies per
+  router. See [Neutron extra route usage].
 - `reserved` is always `0`, because SandStack makes no reservations.
 
 See [Neutron detailed quotas], [Neutron no-lock usage], and [Neutron
@@ -638,10 +647,13 @@ reference OpenStack deployment.
 [Neutron quota controller]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/quotasv2.py#L51-L171
 [Neutron quota details controller]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/quotasv2_detail.py#L47-L62
 [Neutron quota policies]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/quotas.py#L27-L83
-[Neutron quota defaults]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/conf/quota.py#L31-L110
+[Neutron quota defaults]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/quota.py#L31-L111
 [Neutron quota default lookup]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/quota/resource.py#L94-L102
 [Neutron ML2 tracked resources]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/plugins/ml2/plugin.py#L294-L301
 [Neutron L3 tracked resources]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/services/l3_router/l3_router_plugin.py#L129-L130
+[Neutron extra route quota registration]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/extraroute.py#L22-L28
+[Neutron extra route quota check]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/extraroute_db.py#L126-L130
+[Neutron extra route usage]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/extraroute_db.py#L44-L53
 [Neutron security group quota registration]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/extensions/securitygroup.py#L320-L329
 [Neutron RBAC quota registration]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/extensions/rbac.py#L142-L149
 [Neutron detailed quotas]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/quota/driver.py#L79-L118

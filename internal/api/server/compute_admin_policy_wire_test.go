@@ -111,7 +111,7 @@ func TestComputeAllTenantsRefusalsFollowNovaOrder(t *testing.T) {
 	assert.JSONEq(t, `{"servers":[]}`, string(unknown))
 	require.Equal(t, http.StatusBadRequest, invalidStatus, "%s", invalid)
 	assert.Equal(t, "application/json; charset=UTF-8", invalidHeaders.Get("Content-Type"))
-	assert.JSONEq(t, `{"badRequest":{"code":400,"message":"Invalid input received: Unrecognized value 'maybe', `+
+	assert.JSONEq(t, `{"badRequest":{"code":400,"message":"Unrecognized value 'maybe', `+
 		`acceptable values are: '0', '1', 'f', 'false', 'n', 'no', 'off', 'on', 't', 'true', 'y', 'yes'"}}`,
 		string(invalid))
 }

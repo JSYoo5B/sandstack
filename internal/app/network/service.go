@@ -53,6 +53,7 @@ type Service struct {
 	subnetQuotaLimits            map[string]int
 	portQuotaLimits              map[string]int
 	routerQuotaLimits            map[string]int
+	routerRouteQuotaLimits       map[string]int
 	floatingIPQuotaLimits        map[string]int
 	securityGroupQuotaLimits     map[string]int
 	securityGroupRuleQuotaLimits map[string]int
@@ -108,6 +109,7 @@ func (s *Service) restoreFixtures() {
 	s.subnetQuotaLimits = make(map[string]int)
 	s.portQuotaLimits = make(map[string]int)
 	s.routerQuotaLimits = make(map[string]int)
+	s.routerRouteQuotaLimits = make(map[string]int)
 	s.floatingIPQuotaLimits = make(map[string]int)
 	s.securityGroupQuotaLimits = make(map[string]int)
 	s.securityGroupRuleQuotaLimits = make(map[string]int)

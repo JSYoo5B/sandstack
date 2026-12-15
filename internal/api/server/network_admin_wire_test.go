@@ -137,7 +137,7 @@ func TestNetworkQuotaAdministrationWire(t *testing.T) {
 	_, restored := networkPolicySend(t, instance, http.MethodGet, path, "", owner.Token())
 
 	limits := func(network, subnet, router int) string {
-		return fmt.Sprintf(`{"network":%d,"subnet":%d,"subnetpool":-1,"port":500,"router":%d,"floatingip":50,`+
+		return fmt.Sprintf(`{"network":%d,"subnet":%d,"subnetpool":-1,"port":500,"router":%d,"router_route":30,"floatingip":50,`+
 			`"security_group":10,"security_group_rule":100,"rbac_policy":10}`, network, subnet, router)
 	}
 	assert.Equal(t, http.StatusForbidden, memberPut)

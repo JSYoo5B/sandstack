@@ -61,6 +61,9 @@ func (s *Service) changeRouterRoutes(
 	if err := s.validateRouterRoutes(routerID, updated); err != nil {
 		return domain.Router{}, err
 	}
+	if err := s.checkRouterRouteQuotaLocked(router.ProjectID, len(updated)); err != nil {
+		return domain.Router{}, err
+	}
 	if !slices.Equal(router.Routes, updated) {
 		s.revise(&router.StandardAttributes)
 	}
@@ -94,6 +97,14 @@ func (s *Service) validateRouterRoutes(routerID string, routes []domain.RouterRo
 			return ErrInvalidRouterRoutes
 		}
 		seen[route] = true
+	}
+	return nil
+}
+
+func (s *Service) checkRouterRouteQuotaLocked(projectID string, routes int) error {
+	limit := s.quotaLocked(projectID).RouterRoute
+	if limit != unlimitedQuota && routes > limit {
+		return ErrRouterRouteOverQuota
 	}
 	return nil
 }

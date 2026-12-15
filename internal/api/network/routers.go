@@ -327,6 +327,10 @@ func writeRouterError(w http.ResponseWriter, routerID string, err error) {
 		writeError(w, http.StatusBadRequest, "InvalidRoutes", err.Error())
 		return
 	}
+	if errors.Is(err, app.ErrRouterRouteOverQuota) {
+		writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['router_route'].")
+		return
+	}
 	if writeRouterGatewayError(w, err) {
 		return
 	}

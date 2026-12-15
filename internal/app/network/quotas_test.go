@@ -16,7 +16,7 @@ func TestQuotaReportsNeutronDefaults(t *testing.T) {
 	quota := service.Quota("owner")
 
 	assert.Equal(t, app.QuotaSet{
-		Network: 100, Subnet: 100, SubnetPool: -1, Port: 500, Router: 10,
+		Network: 100, Subnet: 100, SubnetPool: -1, Port: 500, Router: 10, RouterRoute: 30,
 		FloatingIP: 50, SecurityGroup: 10, SecurityGroupRule: 100, RBACPolicy: 10,
 	}, quota)
 	assert.Equal(t, quota, app.DefaultQuota())

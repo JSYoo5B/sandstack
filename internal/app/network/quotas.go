@@ -17,6 +17,7 @@ var (
 	ErrFloatingIPOverQuota           = errors.New("floating IP quota exceeded")
 	ErrInvalidFloatingIPQuota        = errors.New("floating IP quota must be -1 or between 0 and 2147483647")
 	ErrRouterOverQuota               = errors.New("router quota exceeded")
+	ErrRouterRouteOverQuota          = errors.New("router route quota exceeded")
 	ErrInvalidRouterQuota            = errors.New("router quota must be -1 or between 0 and 2147483647")
 	ErrPortOverQuota                 = errors.New("port quota exceeded")
 	ErrInvalidPortQuota              = errors.New("port quota must be -1 or between 0 and 2147483647")
@@ -33,6 +34,7 @@ type QuotaSet struct {
 	SubnetPool        int
 	Port              int
 	Router            int
+	RouterRoute       int
 	FloatingIP        int
 	SecurityGroup     int
 	SecurityGroupRule int
@@ -51,6 +53,7 @@ func DefaultQuota() QuotaSet {
 		SubnetPool:        unlimitedQuota,
 		Port:              500,
 		Router:            10,
+		RouterRoute:       30,
 		FloatingIP:        50,
 		SecurityGroup:     10,
 		SecurityGroupRule: 100,
@@ -159,6 +162,9 @@ func (s *Service) quotaLocked(projectID string) QuotaSet {
 	}
 	if limit, exists := s.routerQuotaLimits[projectID]; exists {
 		quota.Router = limit
+	}
+	if limit, exists := s.routerRouteQuotaLimits[projectID]; exists {
+		quota.RouterRoute = limit
 	}
 	if limit, exists := s.floatingIPQuotaLimits[projectID]; exists {
 		quota.FloatingIP = limit
