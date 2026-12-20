@@ -114,7 +114,7 @@ func TestNetworkWire(t *testing.T) {
 		"X-Auth-Token": "invalid-token",
 	})
 	assert.Equal(t, http.StatusUnauthorized, status, "%s", body)
-	status, _, body = request(t, instance, http.MethodGet, networksPath+"?fields=id", "", auth)
+	status, _, body = request(t, instance, http.MethodGet, networksPath+"?unsupported=id", "", auth)
 	assert.Equal(t, http.StatusBadRequest, status, "%s", body)
 }
 

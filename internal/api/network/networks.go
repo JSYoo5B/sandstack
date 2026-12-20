@@ -86,14 +86,14 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 		switch field {
 		case "id", "name", "description", "project_id", "tenant_id", "status", "admin_state_up", "mtu",
 			"shared", "router:external", "limit", "marker", "page_reverse", "sort_key", "sort_dir",
-			"tags", "tags-any", "not-tags", "not-tags-any",
+			"tags", "tags-any", "not-tags", "not-tags-any", "fields",
 			providerNetworkTypeField, providerPhysicalNetworkField, providerSegmentationIDField:
 		default:
 			writeError(w, http.StatusBadRequest, "BadRequest",
 				"Network lists accept only id, name, description, project_id, tenant_id, status, admin_state_up, mtu, "+
 					"shared, router:external, provider:network_type, provider:physical_network, "+
 					"provider:segmentation_id, tags, tags-any, "+
-					"not-tags, not-tags-any, limit, marker, page_reverse, sort_key, and sort_dir query parameters.")
+					"not-tags, not-tags-any, fields, limit, marker, page_reverse, sort_key, and sort_dir query parameters.")
 			return
 		}
 	}
@@ -144,6 +144,7 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 		Tags:         parseTagFilter(query),
 		Provider:     provider,
 	}
+	fields := requestedFields(query)
 	caller := h.policyCaller(r)
 	filter.AllProjects = caller.global
 	page, err := h.service.GetListPage(projectID, filter, app.NetworkPageOptions{
@@ -162,16 +163,17 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 		return
 	}
 	response := struct {
-		Networks []networkBody `json:"networks"`
-		Links    []pageLink    `json:"networks_links,omitempty"`
+		Networks []any      `json:"networks"`
+		Links    []pageLink `json:"networks_links,omitempty"`
 	}{
-		Networks: make([]networkBody, 0, len(page.Items)),
+		Networks: make([]any, 0, len(page.Items)),
 		Links:    h.pageLinks(r, Path+"/networks", page.PageLinks),
 	}
 	for _, network := range page.Items {
 		target, _ := h.service.NetworkTarget(projectID, network.ID)
 		if caller.allowed("get_network", target) {
-			response.Networks = append(response.Networks, h.describeNetwork(network, projectID, caller, target))
+			response.Networks = append(response.Networks,
+				selectFields(h.describeNetwork(network, projectID, caller, target), fields))
 		}
 	}
 	writeJSON(w, http.StatusOK, response)
@@ -197,7 +199,10 @@ func (h handler) showNetwork(w http.ResponseWriter, r *http.Request, projectID s
 	if !caller.authorizeShow(w, "get_network", target) {
 		return
 	}
-	writeJSON(w, http.StatusOK, networkResponse{Network: h.describeNetwork(network, projectID, caller, target)})
+	fields := requestedFields(r.URL.Query())
+	writeJSON(w, http.StatusOK, struct {
+		Network any `json:"network"`
+	}{Network: selectFields(h.describeNetwork(network, projectID, caller, target), fields)})
 }
 
 func writeNetworkNotFound(w http.ResponseWriter, networkID string) {

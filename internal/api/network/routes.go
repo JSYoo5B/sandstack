@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 
 	"github.com/go-chi/chi/v5"
 
@@ -55,7 +56,7 @@ func Register(
 	router.Delete(Path+"/security-group-rules/{ruleID}", h.withProject(withEmptyQuery(h.deleteSecurityGroupRule)))
 	router.Get(Path+"/networks", h.withIdentity(h.listNetworks))
 	router.Post(Path+"/networks", h.withProject(withEmptyQuery(h.createNetwork)))
-	router.Get(Path+"/networks/{networkID}", h.withIdentity(withEmptyQuery(h.showNetwork)))
+	router.Get(Path+"/networks/{networkID}", h.withIdentity(withFieldsQuery(h.showNetwork)))
 	router.Put(Path+"/networks/{networkID}", h.withProject(withEmptyQuery(h.updateNetwork)))
 	router.Delete(Path+"/networks/{networkID}", h.withProject(withEmptyQuery(h.deleteNetwork)))
 	router.Get(Path+"/subnets", h.withIdentity(h.listSubnets))
@@ -129,6 +130,23 @@ func withEmptyQuery(next projectHandler) projectHandler {
 		if r.URL.RawQuery != "" {
 			writeError(w, http.StatusBadRequest, "BadRequest", "This operation requires an empty query string.")
 			return
+		}
+		next(w, r, projectID)
+	}
+}
+
+func withFieldsQuery(next projectHandler) projectHandler {
+	return func(w http.ResponseWriter, r *http.Request, projectID string) {
+		query, err := url.ParseQuery(r.URL.RawQuery)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "BadRequest", "This operation requires an empty query string.")
+			return
+		}
+		for key := range query {
+			if key != "fields" {
+				writeError(w, http.StatusBadRequest, "BadRequest", "This operation requires an empty query string.")
+				return
+			}
 		}
 		next(w, r, projectID)
 	}

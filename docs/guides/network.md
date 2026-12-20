@@ -386,7 +386,16 @@ and [oslo.utils boolean conversion].
 
 The list also accepts the pagination parameters below. SandStack returns
 `400` for invalid boolean filter values, unsupported list parameters, and
-query parameters on network detail, creation, update, and deletion.
+query parameters on network creation, update, and deletion. Network detail
+accepts only `fields`.
+
+### Select attributes
+
+`fields` on the network list and detail keeps only the named attributes, as
+in [Neutron field selection]. Repeat the parameter to name several; empty
+values are ignored, and names the network does not have are ignored, so a
+request with no matching name returns empty objects. Attributes the caller's
+policy hides stay hidden even when named. `fields` is preserved in page links.
 
 ## Select networks by name order
 
@@ -710,6 +719,7 @@ deletion afterwards. These checks follow Neutron
 commit when added. They run against SandStack without a reference
 OpenStack deployment.
 
+[Neutron field selection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L290-L345
 [Neutron DELETE body validation]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/pecan_wsgi/controllers/resource.py#L76-L85
 [Neutron DELETE body validation in WSGI]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/v2/base.py#L566-L570
 [Neutron DELETE error serialization]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/api_common.py#L524-L536

@@ -150,7 +150,7 @@ func TestEncodedNetworkPathsPreserveVisibilityAndRequestGuards(t *testing.T) {
 			assert.Equal(t, http.StatusNotFound, status, "%s", body)
 		}
 	}
-	status, _, body = request(t, instance, http.MethodGet, networksPath+"/"+private+"?fields=id", "", auth)
+	status, _, body = request(t, instance, http.MethodGet, networksPath+"/"+private+"?marker=x", "", auth)
 	assert.Equal(t, http.StatusBadRequest, status, "%s", body)
 	status, _, body = request(t, instance, http.MethodDelete, networksPath+"/"+private, `{}`, auth)
 	assert.Equal(t, http.StatusBadRequest, status, "%s", body)

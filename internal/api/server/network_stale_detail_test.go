@@ -152,7 +152,7 @@ func TestNetworkStaleDetailControlsAndReset(t *testing.T) {
 	}{
 		{detail, "invalid-token", http.StatusUnauthorized},
 		{detail, second.Token(), http.StatusNotFound},
-		{detail + "?fields=id", provider.Token(), http.StatusBadRequest},
+		{detail + "?marker=x", provider.Token(), http.StatusBadRequest},
 		{networksPath + "/" + missingNetworkMarker, provider.Token(), http.StatusNotFound},
 	} {
 		status, _, body := request(t, instance, http.MethodGet, rejected.path, "",
