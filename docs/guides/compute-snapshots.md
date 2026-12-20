@@ -132,8 +132,8 @@ not add `instance_uuid`, `user_id`, or `image_type` to this image. See the
 Each `block_device_mapping` item has `source_type` `snapshot`,
 `destination_type` `volume`, `snapshot_id`, `device_name`, `volume_size`
 from the volume, `boot_index` `0` and the server's
-`delete_on_termination` for the root volume, and `null` and `false` for
-other volumes. Nova writes the remaining block device fields as `null`.
+`delete_on_termination` for the root volume, and `null` and the flag
+given on attach for other volumes. Nova writes the remaining block device fields as `null`.
 SandStack sets `disk_bus` `virtio` and `device_type` `disk`, the values
 the libvirt driver records, and orders the keys alphabetically. Nova's key
 order varies. These values have not been checked against a reference

@@ -692,12 +692,19 @@ details to each node. Gophercloud v2.15.0 has no topology call. See the
 
 From 2.79, `POST /servers/{id}/os-volume_attachments` accepts
 `delete_on_termination` as a boolean or one of the v2.1 boolean strings,
-`false` by default; another value returns `400`, and below 2.79 the field
-returns `400`. The attach response, the list, and the show carry
+`false` by default. Another value returns `400` with Nova's validation
+message, `Invalid input for field/attribute delete_on_termination. Value:
+{value}. '{value}' is not one of [...]`, and below 2.79 the field returns
+`400` `Invalid input for field/attribute volumeAttachment. Value: {body}.
+Additional properties are not allowed ('delete_on_termination' was
+unexpected)`; `tag` follows the same rules with its own schema and from
+2.49. The attach response, the list, and the show carry
 `delete_on_termination`: the flag given on attach, or the boot volume's
 flag for the root volume. Deleting the server detaches each volume and
 then deletes those attached with the flag set, as it does for the root
-volume; the others become `available`. In Gophercloud, set
+volume; the others become `available`. A `createImage` snapshot of a
+volume-backed server records each volume's flag in its
+`block_device_mapping`. In Gophercloud, set
 `volumeattach.CreateOpts.DeleteOnTermination` and read
 `volumeattach.VolumeAttachment.DeleteOnTermination`. See the [Nova
 attach delete_on_termination schema], [Nova attachment view], and [Nova

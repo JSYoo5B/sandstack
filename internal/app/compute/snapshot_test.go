@@ -271,3 +271,30 @@ func (s *ServersSuite) TestCreateImageSnapshotsVolumeBackedServer() {
 
 	s.ErrorIs(bootErr, app.ErrImageBlockDevices)
 }
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/block_device.py#L302-L313
+func (s *ServersSuite) TestCreateImageRecordsEachVolumeDeleteOnTermination() {
+	s.addSubnet(serverNetwork, "10.20.0.0/24")
+	rootID := s.bootableVolume()
+	created, err := s.servers.Create(s.request("req-create"), volumeBoot("db", app.BlockDevice{
+		SourceType: app.BlockDeviceSourceVolume, UUID: rootID, BootIndex: bootIndex(0),
+	}))
+	s.Require().NoError(err)
+	serverID := created.Server.ID
+	attachments := app.NewAttachments(s.compute, s.volumes)
+	_, err = attachments.AttachVolume(s.request("req-attach"), serverID, app.VolumeAttach{
+		VolumeID: serverVolume, DeleteOnTermination: true,
+	})
+	s.Require().NoError(err)
+
+	imageID, err := s.servers.CreateImage(s.request("req-image"), serverID, "db-snap", nil)
+
+	s.Require().NoError(err)
+	image, err := s.images.Get(serverProject, imageID)
+	s.Require().NoError(err)
+	mappings := image.Properties["block_device_mapping"]
+	s.Contains(mappings, `{"boot_index": 0, "delete_on_termination": false, "destination_type": "volume", `+
+		`"device_name": "/dev/vda"`)
+	s.Contains(mappings, `{"boot_index": null, "delete_on_termination": true, "destination_type": "volume", `+
+		`"device_name": "/dev/vdb"`)
+}

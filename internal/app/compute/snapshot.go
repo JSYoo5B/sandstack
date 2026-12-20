@@ -197,7 +197,7 @@ func (s *Servers) snapshotVolumeBacked(
 		if err != nil {
 			return "", err
 		}
-		mappings = append(mappings, snapshotMapping(snapshot.ID, attachment, volume, server.BootVolume))
+		mappings = append(mappings, snapshotMapping(snapshot.ID, attachment, volume, server))
 	}
 	if len(mappings) > 0 {
 		properties["block_device_mapping"] = "[" + strings.Join(mappings, ", ") + "]"
@@ -238,7 +238,7 @@ func (s *Servers) rootFirstAttachments(projectID string, server domain.Server) [
 }
 
 func snapshotMapping(
-	snapshotID string, attachment volumedomain.Attachment, volume volumedomain.Volume, root *domain.BootVolume,
+	snapshotID string, attachment volumedomain.Attachment, volume volumedomain.Volume, server domain.Server,
 ) string {
 	values := map[string]any{
 		"source_type":      "snapshot",
@@ -249,11 +249,15 @@ func snapshotMapping(
 		"device_name":      attachment.Device,
 		"volume_size":      volume.Size,
 	}
-	if root != nil && root.VolumeID == volume.ID {
+	values["delete_on_termination"] = false
+	if root := server.BootVolume; root != nil && root.VolumeID == volume.ID {
 		values["boot_index"] = 0
 		values["delete_on_termination"] = root.DeleteOnTermination
-	} else {
-		values["delete_on_termination"] = false
+	}
+	for _, mapping := range server.AttachedVolumes {
+		if mapping.VolumeID == volume.ID {
+			values["delete_on_termination"] = mapping.DeleteOnTermination
+		}
 	}
 	fields := make([]string, len(snapshotMappingFields))
 	for i, field := range snapshotMappingFields {

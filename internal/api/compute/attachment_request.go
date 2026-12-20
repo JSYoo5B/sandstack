@@ -7,8 +7,6 @@ import (
 	"regexp"
 	"strings"
 	"unicode/utf8"
-
-	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
 
 var errAttachmentRequest = errors.New("expected one volumeAttachment object with a volume UUID and optional device")
@@ -47,22 +45,23 @@ func parseAttachmentRequest(data []byte, version microversion) (attachmentReques
 			target = &request.device
 		case "tag":
 			if !version.atLeast(49) {
-				return attachmentRequest{}, errAttachmentRequest
+				return attachmentRequest{}, unexpectedAttachmentField(envelope["volumeAttachment"], version)
 			}
-			if err := json.Unmarshal(value, &request.tag); err != nil || request.tag == nil ||
-				!domaincompute.ValidTag(*request.tag) {
-				return attachmentRequest{}, errAttachmentRequest
+			tag, err := checkAttachmentField(value, field, serverTagSchema)
+			if err != nil {
+				return attachmentRequest{}, err
 			}
+			request.tag = &tag.text
 			continue
 		case "delete_on_termination":
 			if !version.atLeast(attachmentDeleteOnTerminationVersion) {
-				return attachmentRequest{}, errAttachmentRequest
+				return attachmentRequest{}, unexpectedAttachmentField(envelope["volumeAttachment"], version)
 			}
-			flag, ok := parseNovaBoolean(value)
-			if !ok {
-				return attachmentRequest{}, errAttachmentRequest
+			flag, err := checkAttachmentField(value, field, booleanParameter)
+			if err != nil {
+				return attachmentRequest{}, err
 			}
-			request.deleteOnTermination = flag
+			request.deleteOnTermination = flag.flag || booleanValues[flag.text]
 			continue
 		default:
 			return attachmentRequest{}, errAttachmentRequest
@@ -82,16 +81,32 @@ func parseAttachmentRequest(data []byte, version microversion) (attachmentReques
 	return request, nil
 }
 
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L206-L212
-func parseNovaBoolean(raw json.RawMessage) (bool, bool) {
-	var flag bool
-	if json.Unmarshal(raw, &flag) == nil {
-		return flag, true
+func checkAttachmentField(raw json.RawMessage, field string, rules schema) (pyValue, error) {
+	value, err := decodePython(raw)
+	if err != nil {
+		return pyValue{}, errAttachmentRequest
 	}
-	var text string
-	if json.Unmarshal(raw, &text) != nil {
-		return false, false
+	if err := rules.check(value, []string{"volumeAttachment", field}); err != nil {
+		return pyValue{}, err
 	}
-	flag, known := booleanValues[text]
-	return flag, known
+	return value, nil
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/volume_attachments.py#L44-L71
+func unexpectedAttachmentField(raw json.RawMessage, version microversion) error {
+	value, err := decodePython(raw)
+	if err != nil {
+		return errAttachmentRequest
+	}
+	allowed := []string{"volumeId", "device"}
+	if version.atLeast(49) {
+		allowed = append(allowed, "tag")
+	}
+	if version.atLeast(attachmentDeleteOnTerminationVersion) {
+		allowed = append(allowed, "delete_on_termination")
+	}
+	if err := closedRule(allowed...)(value, []string{"volumeAttachment"}); err != nil {
+		return err
+	}
+	return errAttachmentRequest
 }

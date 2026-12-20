@@ -25,7 +25,8 @@ func createDataVolume(t *testing.T, instance *httptest.Server, client *gopherclo
 	return volume.ID
 }
 
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/volume_attachments.py#L69-L71
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/volume_attachments.py#L44-L71
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L206-L212
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L36-L76
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L196-L276
 func TestComputeAttachmentDeleteOnTerminationWire(t *testing.T) {
@@ -43,6 +44,10 @@ func TestComputeAttachmentDeleteOnTerminationWire(t *testing.T) {
 		`{"volumeAttachment":{"volumeId":"`+removable+`","delete_on_termination":true}}`)
 	invalidStatus, invalidHeaders, invalid := computeVersionCall(t, instance, token, "2.79", http.MethodPost,
 		attachments, `{"volumeAttachment":{"volumeId":"`+removable+`","delete_on_termination":"maybe"}}`)
+	tagStatus, tagHeaders, tagged := computeVersionCall(t, instance, token, "2.79", http.MethodPost, attachments,
+		`{"volumeAttachment":{"volumeId":"`+removable+`","tag":"a/b"}}`)
+	earlyTagStatus, earlyTagHeaders, earlyTag := computeVersionCall(t, instance, token, "2.48", http.MethodPost,
+		attachments, `{"volumeAttachment":{"volumeId":"`+removable+`","tag":"data"}}`)
 	attachStatus, _, attached := computeVersionCall(t, instance, token, "2.79", http.MethodPost, attachments,
 		`{"volumeAttachment":{"volumeId":"`+removable+`","delete_on_termination":"yes"}}`)
 	clients.compute.Microversion = "2.79"
@@ -53,8 +58,22 @@ func TestComputeAttachmentDeleteOnTerminationWire(t *testing.T) {
 	_, _, olderListed := computeVersionCall(t, instance, token, "2.78", http.MethodGet, attachments, "")
 	shown, shownErr := servers.Get(ctx, clients.compute, serverID).Extract()
 
-	requireNovaFault(t, http.StatusBadRequest, "badRequest", earlyStatus, earlyHeaders, early)
-	requireNovaFault(t, http.StatusBadRequest, "badRequest", invalidStatus, invalidHeaders, invalid)
+	requireNovaMessage(t, http.StatusBadRequest, "badRequest",
+		"Invalid input for field/attribute volumeAttachment. Value: {'volumeId': '"+removable+
+			"', 'delete_on_termination': True}. Additional properties are not allowed "+
+			"('delete_on_termination' was unexpected)", earlyStatus, earlyHeaders, early)
+	requireNovaMessage(t, http.StatusBadRequest, "badRequest",
+		"Invalid input for field/attribute delete_on_termination. Value: maybe. 'maybe' is not one of "+
+			"[True, 'True', 'TRUE', 'true', '1', 'ON', 'On', 'on', 'YES', 'Yes', 'yes', "+
+			"False, 'False', 'FALSE', 'false', '0', 'OFF', 'Off', 'off', 'NO', 'No', 'no']",
+		invalidStatus, invalidHeaders, invalid)
+	requireNovaMessage(t, http.StatusBadRequest, "badRequest",
+		"Invalid input for field/attribute tag. Value: a/b. 'a/b' does not match '^[^,/]*$'",
+		tagStatus, tagHeaders, tagged)
+	requireNovaMessage(t, http.StatusBadRequest, "badRequest",
+		"Invalid input for field/attribute volumeAttachment. Value: {'volumeId': '"+removable+
+			"', 'tag': 'data'}. Additional properties are not allowed ('tag' was unexpected)",
+		earlyTagStatus, earlyTagHeaders, earlyTag)
 	require.Equal(t, http.StatusOK, attachStatus, "%s", attached)
 	assert.JSONEq(t, `true`, string(decodeComputeObject(t, attached, "volumeAttachment")["delete_on_termination"]))
 	require.NoError(t, keptErr)
