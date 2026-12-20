@@ -127,3 +127,61 @@ func TestIdentityDiscoveryRetainsGlobalJSONBodyPrecheck(t *testing.T) {
 	status, _, body := request(t, instance, http.MethodPost, "/identity-extra/v3/users", "{", nil)
 	assert.Equal(t, http.StatusNotFound, status, "%s", body)
 }
+
+// https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/discovery.py#L55-L102
+func TestIdentityVersionDiscoveryJSONHome(t *testing.T) {
+	instance := startServer(t, "")
+	for _, test := range []struct {
+		path   string
+		prefix string
+	}{
+		{"/identity", "/v3"},
+		{"/identity/", "/v3"},
+		{"/identity/v3", ""},
+		{"/identity/v3/", ""},
+	} {
+		t.Run(test.path, func(t *testing.T) {
+			headers := map[string]string{"Accept": "application/json-home"}
+
+			status, responseHeaders, body := request(t, instance, http.MethodGet, test.path, "", headers)
+			headStatus, headHeaders, headBody := request(t, instance, http.MethodHead, test.path, "", headers)
+
+			require.Equal(t, http.StatusOK, status, "%s", body)
+			assert.Equal(t, "application/json-home", responseHeaders.Get("Content-Type"))
+			assert.Empty(t, responseHeaders.Get("Location"))
+			var document struct {
+				Resources map[string]map[string]any `json:"resources"`
+			}
+			require.NoError(t, json.Unmarshal(body, &document))
+			assert.Len(t, document.Resources, 115)
+			assert.Equal(t, map[string]any{"href": test.prefix + "/auth/tokens"},
+				document.Resources["https://docs.openstack.org/api/openstack-identity/3/rel/auth_tokens"])
+			assert.Equal(t, map[string]any{
+				"href-template": test.prefix + "/registered_limits/{registered_limit_id}",
+				"href-vars": map[string]any{
+					"registered_limit_id": "https://docs.openstack.org/api/openstack-identity/3/param/registered_limit_id",
+				},
+				"hints": map[string]any{"status": "experimental"},
+			}, document.Resources["https://docs.openstack.org/api/openstack-identity/3/rel/registered_limit"])
+			assert.NotContains(t, document.Resources,
+				"https://docs.openstack.org/api/openstack-identity/3/ext/OS-FEDERATION/1.0/rel/saml2")
+			assert.Equal(t, http.StatusOK, headStatus)
+			assert.Equal(t, responseHeaders.Get("Content-Length"), headHeaders.Get("Content-Length"))
+			assert.Empty(t, headBody)
+		})
+	}
+}
+
+func TestIdentityVersionDiscoveryKeepsJSONWhenPreferred(t *testing.T) {
+	instance := startServer(t, "")
+	for _, accept := range []string{"application/json-home, application/json", "*/*", "text/plain"} {
+		t.Run(accept, func(t *testing.T) {
+			status, headers, body := request(t, instance, http.MethodGet, "/identity/v3", "",
+				map[string]string{"Accept": accept})
+
+			require.Equal(t, http.StatusOK, status, "%s", body)
+			assert.Equal(t, "application/json", headers.Get("Content-Type"))
+			assert.Contains(t, string(body), `"version"`)
+		})
+	}
+}

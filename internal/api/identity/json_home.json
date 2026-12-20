@@ -1,0 +1,641 @@
+{
+  "resources": {
+    "https://docs.openstack.org/api/openstack-identity/3/rel/auth_tokens": {
+      "href": "/auth/tokens"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/auth_catalog": {
+      "href": "/auth/catalog"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/auth_projects": {
+      "href": "/auth/projects"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/auth_domains": {
+      "href": "/auth/domains"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/auth_system": {
+      "href": "/auth/system"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/credential": {
+      "href-template": "/credentials/{credential_id}",
+      "href-vars": {
+        "credential_id": "https://docs.openstack.org/api/openstack-identity/3/param/credential_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/credentials": {
+      "href": "/credentials"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/system_user_role": {
+      "href-template": "/system/users/{user_id}/roles/{role_id}",
+      "href-vars": {
+        "user_id": "https://docs.openstack.org/api/openstack-identity/3/param/user_id",
+        "role_id": "https://docs.openstack.org/api/openstack-identity/3/param/role_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/system_user_roles": {
+      "href-template": "/system/users/{user_id}/roles",
+      "href-vars": {
+        "user_id": "https://docs.openstack.org/api/openstack-identity/3/param/user_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/system_group_role": {
+      "href-template": "/system/groups/{group_id}/roles/{role_id}",
+      "href-vars": {
+        "group_id": "https://docs.openstack.org/api/openstack-identity/3/param/group_id",
+        "role_id": "https://docs.openstack.org/api/openstack-identity/3/param/role_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/system_group_roles": {
+      "href-template": "/system/groups/{group_id}/roles",
+      "href-vars": {
+        "group_id": "https://docs.openstack.org/api/openstack-identity/3/param/group_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/domain": {
+      "href-template": "/domains/{domain_id}",
+      "href-vars": {
+        "domain_id": "https://docs.openstack.org/api/openstack-identity/3/param/domain_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/domain_group_role": {
+      "href-template": "/domains/{domain_id}/groups/{group_id}/roles/{role_id}",
+      "href-vars": {
+        "domain_id": "https://docs.openstack.org/api/openstack-identity/3/param/domain_id",
+        "group_id": "https://docs.openstack.org/api/openstack-identity/3/param/group_id",
+        "role_id": "https://docs.openstack.org/api/openstack-identity/3/param/role_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/domain_group_roles": {
+      "href-template": "/domains/{domain_id}/groups/{group_id}/roles",
+      "href-vars": {
+        "domain_id": "https://docs.openstack.org/api/openstack-identity/3/param/domain_id",
+        "group_id": "https://docs.openstack.org/api/openstack-identity/3/param/group_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/domain_user_role": {
+      "href-template": "/domains/{domain_id}/users/{user_id}/roles/{role_id}",
+      "href-vars": {
+        "domain_id": "https://docs.openstack.org/api/openstack-identity/3/param/domain_id",
+        "role_id": "https://docs.openstack.org/api/openstack-identity/3/param/role_id",
+        "user_id": "https://docs.openstack.org/api/openstack-identity/3/param/user_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/domain_user_roles": {
+      "href-template": "/domains/{domain_id}/users/{user_id}/roles",
+      "href-vars": {
+        "domain_id": "https://docs.openstack.org/api/openstack-identity/3/param/domain_id",
+        "user_id": "https://docs.openstack.org/api/openstack-identity/3/param/user_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/domains": {
+      "href": "/domains"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/endpoint": {
+      "href-template": "/endpoints/{endpoint_id}",
+      "href-vars": {
+        "endpoint_id": "https://docs.openstack.org/api/openstack-identity/3/param/endpoint_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/endpoints": {
+      "href": "/endpoints"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-EC2/1.0/rel/ec2tokens": {
+      "href": "/ec2tokens"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-EC2/1.0/rel/user_credential": {
+      "href-template": "/users/{user_id}/credentials/OS-EC2/{credential_id}",
+      "href-vars": {
+        "credential_id": "https://docs.openstack.org/api/openstack-identity/3/param/credential_id",
+        "user_id": "https://docs.openstack.org/api/openstack-identity/3/param/user_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-EC2/1.0/rel/user_credentials": {
+      "href-template": "/users/{user_id}/credentials/OS-EC2",
+      "href-vars": {
+        "user_id": "https://docs.openstack.org/api/openstack-identity/3/param/user_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-PKI/1.0/rel/revocations": {
+      "href": "/auth/tokens/OS-PKI/revoked"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-REVOKE/1.0/rel/events": {
+      "href": "/OS-REVOKE/events"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-SIMPLE-CERT/1.0/rel/ca_certificate": {
+      "href": "/OS-SIMPLE-CERT/ca"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-SIMPLE-CERT/1.0/rel/certificates": {
+      "href": "/OS-SIMPLE-CERT/certificates"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-TRUST/1.0/rel/trust": {
+      "href-template": "/OS-TRUST/trusts/{trust_id}",
+      "href-vars": {
+        "trust_id": "https://docs.openstack.org/api/openstack-identity/3/ext/OS-TRUST/1.0/param/trust_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-TRUST/1.0/rel/trust_role": {
+      "href-template": "/OS-TRUST/trusts/{trust_id}/roles/{role_id}",
+      "href-vars": {
+        "role_id": "https://docs.openstack.org/api/openstack-identity/3/param/role_id",
+        "trust_id": "https://docs.openstack.org/api/openstack-identity/3/ext/OS-TRUST/1.0/param/trust_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-TRUST/1.0/rel/trust_roles": {
+      "href-template": "/OS-TRUST/trusts/{trust_id}/roles",
+      "href-vars": {
+        "trust_id": "https://docs.openstack.org/api/openstack-identity/3/ext/OS-TRUST/1.0/param/trust_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-TRUST/1.0/rel/trusts": {
+      "href": "/OS-TRUST/trusts"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/s3tokens/1.0/rel/s3tokens": {
+      "href": "/s3tokens"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/group": {
+      "href-template": "/groups/{group_id}",
+      "href-vars": {
+        "group_id": "https://docs.openstack.org/api/openstack-identity/3/param/group_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/group_user": {
+      "href-template": "/groups/{group_id}/users/{user_id}",
+      "href-vars": {
+        "group_id": "https://docs.openstack.org/api/openstack-identity/3/param/group_id",
+        "user_id": "https://docs.openstack.org/api/openstack-identity/3/param/user_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/group_users": {
+      "href-template": "/groups/{group_id}/users",
+      "href-vars": {
+        "group_id": "https://docs.openstack.org/api/openstack-identity/3/param/group_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/groups": {
+      "href": "/groups"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/policies": {
+      "href": "/policies"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/policy": {
+      "href-template": "/policies/{policy_id}",
+      "href-vars": {
+        "policy_id": "https://docs.openstack.org/api/openstack-identity/3/param/policy_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/project": {
+      "href-template": "/projects/{project_id}",
+      "href-vars": {
+        "project_id": "https://docs.openstack.org/api/openstack-identity/3/param/project_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/project_group_role": {
+      "href-template": "/projects/{project_id}/groups/{group_id}/roles/{role_id}",
+      "href-vars": {
+        "group_id": "https://docs.openstack.org/api/openstack-identity/3/param/group_id",
+        "project_id": "https://docs.openstack.org/api/openstack-identity/3/param/project_id",
+        "role_id": "https://docs.openstack.org/api/openstack-identity/3/param/role_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/project_group_roles": {
+      "href-template": "/projects/{project_id}/groups/{group_id}/roles",
+      "href-vars": {
+        "group_id": "https://docs.openstack.org/api/openstack-identity/3/param/group_id",
+        "project_id": "https://docs.openstack.org/api/openstack-identity/3/param/project_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/project_tags": {
+      "href-template": "/projects/{project_id}/tags/{value}",
+      "href-vars": {
+        "project_id": "https://docs.openstack.org/api/openstack-identity/3/param/project_id",
+        "value": "https://docs.openstack.org/api/openstack-identity/3/param/tag_value"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/project_user_role": {
+      "href-template": "/projects/{project_id}/users/{user_id}/roles/{role_id}",
+      "href-vars": {
+        "project_id": "https://docs.openstack.org/api/openstack-identity/3/param/project_id",
+        "role_id": "https://docs.openstack.org/api/openstack-identity/3/param/role_id",
+        "user_id": "https://docs.openstack.org/api/openstack-identity/3/param/user_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/project_user_roles": {
+      "href-template": "/projects/{project_id}/users/{user_id}/roles",
+      "href-vars": {
+        "project_id": "https://docs.openstack.org/api/openstack-identity/3/param/project_id",
+        "user_id": "https://docs.openstack.org/api/openstack-identity/3/param/user_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/projects": {
+      "href": "/projects"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/region": {
+      "href-template": "/regions/{region_id}",
+      "href-vars": {
+        "region_id": "https://docs.openstack.org/api/openstack-identity/3/param/region_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/regions": {
+      "href": "/regions"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/role": {
+      "href-template": "/roles/{role_id}",
+      "href-vars": {
+        "role_id": "https://docs.openstack.org/api/openstack-identity/3/param/role_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/implied_roles": {
+      "href-template": "/roles/{prior_role_id}/implies",
+      "href-vars": {
+        "prior_role_id": "https://docs.openstack.org/api/openstack-identity/3/param/role_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/implied_role": {
+      "href-template": "/roles/{prior_role_id}/implies/{implied_role_id}",
+      "href-vars": {
+        "prior_role_id": "https://docs.openstack.org/api/openstack-identity/3/param/role_id",
+        "implied_role_id": "https://docs.openstack.org/api/openstack-identity/3/param/role_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/role_inferences": {
+      "href": "/role_inferences"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/role_assignments": {
+      "href": "/role_assignments"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/roles": {
+      "href": "/roles"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/service": {
+      "href-template": "/services/{service_id}",
+      "href-vars": {
+        "service_id": "https://docs.openstack.org/api/openstack-identity/3/param/service_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/services": {
+      "href": "/services"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/user": {
+      "href-template": "/users/{user_id}",
+      "href-vars": {
+        "user_id": "https://docs.openstack.org/api/openstack-identity/3/param/user_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/user_change_password": {
+      "href-template": "/users/{user_id}/password",
+      "href-vars": {
+        "user_id": "https://docs.openstack.org/api/openstack-identity/3/param/user_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/user_groups": {
+      "href-template": "/users/{user_id}/groups",
+      "href-vars": {
+        "user_id": "https://docs.openstack.org/api/openstack-identity/3/param/user_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/user_projects": {
+      "href-template": "/users/{user_id}/projects",
+      "href-vars": {
+        "user_id": "https://docs.openstack.org/api/openstack-identity/3/param/user_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/user_tokens": {
+      "href-template": "/users/{user_id}/tokens",
+      "href-vars": {
+        "user_id": "https://docs.openstack.org/api/openstack-identity/3/param/user_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/users": {
+      "href": "/users"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-OAUTH2/1.0/rel/token": {
+      "href": "/OS-OAUTH2/token"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-FEDERATION/1.0/rel/domains": {
+      "href": "/auth/domains"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-FEDERATION/1.0/rel/projects": {
+      "href": "/auth/projects"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-FEDERATION/1.0/rel/identity_providers": {
+      "href": "/OS-FEDERATION/identity_providers"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-FEDERATION/1.0/rel/service_providers": {
+      "href": "/OS-FEDERATION/service_providers"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-FEDERATION/1.0/rel/mappings": {
+      "href": "/OS-FEDERATION/mappings"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-FEDERATION/1.0/rel/identity_provider": {
+      "href-template": "/OS-FEDERATION/identity_providers/{idp_id}",
+      "href-vars": {
+        "idp_id": "https://docs.openstack.org/api/openstack-identity/3/ext/OS-FEDERATION/1.0/param/idp_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-FEDERATION/1.0/rel/service_provider": {
+      "href-template": "/OS-FEDERATION/service_providers/{service_provider_id}",
+      "href-vars": {
+        "service_provider_id": "https://docs.openstack.org/api/openstack-identity/3/ext/OS-FEDERATION/1.0/param/service_provider_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-FEDERATION/1.0/rel/mapping": {
+      "href-template": "/OS-FEDERATION/mappings/{mapping_id}",
+      "href-vars": {
+        "mapping_id": "https://docs.openstack.org/api/openstack-identity/3/ext/OS-FEDERATION/1.0/param/mapping_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-FEDERATION/1.0/rel/identity_provider_protocol": {
+      "href-template": "/OS-FEDERATION/identity_providers/{idp_id}/protocols/{protocol_id}",
+      "href-vars": {
+        "idp_id": "https://docs.openstack.org/api/openstack-identity/3/ext/OS-FEDERATION/1.0/param/idp_id",
+        "protocol_id": "https://docs.openstack.org/api/openstack-identity/3/ext/OS-FEDERATION/1.0/param/protocol_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-FEDERATION/1.0/rel/identity_provider_protocols": {
+      "href-template": "/OS-FEDERATION/identity_providers/{idp_id}/protocols",
+      "href-vars": {
+        "idp_id": "https://docs.openstack.org/api/openstack-identity/3/ext/OS-FEDERATION/1.0/param/idp_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-OAUTH1/1.0/rel/access_tokens": {
+      "href": "/OS-OAUTH1/access_token"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-OAUTH1/1.0/rel/request_tokens": {
+      "href": "/OS-OAUTH1/request_token"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-OAUTH1/1.0/rel/consumers": {
+      "href": "/OS-OAUTH1/consumers"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-OAUTH1/1.0/rel/authorize_request_token": {
+      "href-template": "/OS-OAUTH1/authorize/{request_token_id}",
+      "href-vars": {
+        "request_token_id": "https://docs.openstack.org/api/openstack-identity/3/ext/OS-OAUTH1/1.0/param/request_token_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-OAUTH1/1.0/rel/consumer": {
+      "href-template": "/OS-OAUTH1/consumers/{consumer_id}",
+      "href-vars": {
+        "consumer_id": "https://docs.openstack.org/api/openstack-identity/3/ext/OS-OAUTH1/1.0/param/consumer_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-OAUTH1/1.0/rel/user_access_token": {
+      "href-template": "/users/{user_id}/OS-OAUTH1/access_tokens/{access_token_id}",
+      "href-vars": {
+        "user_id": "https://docs.openstack.org/api/openstack-identity/3/param/user_id",
+        "access_token_id": "https://docs.openstack.org/api/openstack-identity/3/ext/OS-OAUTH1/1.0/param/access_token_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-OAUTH1/1.0/rel/user_access_tokens": {
+      "href-template": "/users/{user_id}/OS-OAUTH1/access_tokens",
+      "href-vars": {
+        "user_id": "https://docs.openstack.org/api/openstack-identity/3/param/user_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-OAUTH1/1.0/rel/user_access_token_role": {
+      "href-template": "/users/{user_id}/OS-OAUTH1/access_tokens/{access_token_id}/roles/{role_id}",
+      "href-vars": {
+        "user_id": "https://docs.openstack.org/api/openstack-identity/3/param/user_id",
+        "role_id": "https://docs.openstack.org/api/openstack-identity/3/param/role_id",
+        "access_token_id": "https://docs.openstack.org/api/openstack-identity/3/ext/OS-OAUTH1/1.0/param/access_token_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-OAUTH1/1.0/rel/user_access_token_roles": {
+      "href-template": "/users/{user_id}/OS-OAUTH1/access_tokens/{access_token_id}/roles",
+      "href-vars": {
+        "user_id": "https://docs.openstack.org/api/openstack-identity/3/param/user_id",
+        "access_token_id": "https://docs.openstack.org/api/openstack-identity/3/ext/OS-OAUTH1/1.0/param/access_token_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-ENDPOINT-POLICY/1.0/rel/endpoint_policy": {
+      "href-template": "/endpoints/{endpoint_id}/OS-ENDPOINT-POLICY/policy",
+      "href-vars": {
+        "endpoint_id": "https://docs.openstack.org/api/openstack-identity/3/param/endpoint_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-ENDPOINT-POLICY/1.0/rel/endpoint_policy_association": {
+      "href-template": "/policies/{policy_id}/OS-ENDPOINT-POLICY/endpoints/{endpoint_id}",
+      "href-vars": {
+        "endpoint_id": "https://docs.openstack.org/api/openstack-identity/3/param/endpoint_id",
+        "policy_id": "https://docs.openstack.org/api/openstack-identity/3/param/policy_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-ENDPOINT-POLICY/1.0/rel/policy_endpoints": {
+      "href-template": "/policies/{policy_id}/OS-ENDPOINT-POLICY/endpoints",
+      "href-vars": {
+        "policy_id": "https://docs.openstack.org/api/openstack-identity/3/param/policy_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-ENDPOINT-POLICY/1.0/rel/region_and_service_policy_association": {
+      "href-template": "/policies/{policy_id}/OS-ENDPOINT-POLICY/services/{service_id}/regions/{region_id}",
+      "href-vars": {
+        "policy_id": "https://docs.openstack.org/api/openstack-identity/3/param/policy_id",
+        "service_id": "https://docs.openstack.org/api/openstack-identity/3/param/service_id",
+        "region_id": "https://docs.openstack.org/api/openstack-identity/3/param/region_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-ENDPOINT-POLICY/1.0/rel/service_policy_association": {
+      "href-template": "/policies/{policy_id}/OS-ENDPOINT-POLICY/services/{service_id}",
+      "href-vars": {
+        "policy_id": "https://docs.openstack.org/api/openstack-identity/3/param/policy_id",
+        "service_id": "https://docs.openstack.org/api/openstack-identity/3/param/service_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-EP-FILTER/1.0/rel/endpoint_group": {
+      "href-template": "/OS-EP-FILTER/endpoint_groups/{endpoint_group_id}",
+      "href-vars": {
+        "endpoint_group_id": "https://docs.openstack.org/api/openstack-identity/3/ext/OS-EP-FILTER/1.0/param/endpoint_group_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-EP-FILTER/1.0/rel/endpoint_group_to_project_association": {
+      "href-template": "/OS-EP-FILTER/endpoint_groups/{endpoint_group_id}/projects/{project_id}",
+      "href-vars": {
+        "endpoint_group_id": "https://docs.openstack.org/api/openstack-identity/3/ext/OS-EP-FILTER/1.0/param/endpoint_group_id",
+        "project_id": "https://docs.openstack.org/api/openstack-identity/3/param/project_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-EP-FILTER/1.0/rel/endpoint_groups": {
+      "href": "/OS-EP-FILTER/endpoint_groups"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-EP-FILTER/1.0/rel/endpoint_projects": {
+      "href-template": "/OS-EP-FILTER/endpoints/{endpoint_id}/projects",
+      "href-vars": {
+        "endpoint_id": "https://docs.openstack.org/api/openstack-identity/3/param/endpoint_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-EP-FILTER/1.0/rel/endpoints_in_endpoint_group": {
+      "href-template": "/OS-EP-FILTER/endpoint_groups/{endpoint_group_id}/endpoints",
+      "href-vars": {
+        "endpoint_group_id": "https://docs.openstack.org/api/openstack-identity/3/ext/OS-EP-FILTER/1.0/param/endpoint_group_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-EP-FILTER/1.0/rel/project_endpoint_groups": {
+      "href-template": "/OS-EP-FILTER/projects/{project_id}/endpoint_groups",
+      "href-vars": {
+        "project_id": "https://docs.openstack.org/api/openstack-identity/3/param/project_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-EP-FILTER/1.0/rel/project_endpoint": {
+      "href-template": "/OS-EP-FILTER/projects/{project_id}/endpoints/{endpoint_id}",
+      "href-vars": {
+        "endpoint_id": "https://docs.openstack.org/api/openstack-identity/3/param/endpoint_id",
+        "project_id": "https://docs.openstack.org/api/openstack-identity/3/param/project_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-EP-FILTER/1.0/rel/project_endpoints": {
+      "href-template": "/OS-EP-FILTER/projects/{project_id}/endpoints",
+      "href-vars": {
+        "project_id": "https://docs.openstack.org/api/openstack-identity/3/param/project_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-EP-FILTER/1.0/rel/projects_associated_with_endpoint_group": {
+      "href-template": "/OS-EP-FILTER/endpoint_groups/{endpoint_group_id}/projects",
+      "href-vars": {
+        "endpoint_group_id": "https://docs.openstack.org/api/openstack-identity/3/ext/OS-EP-FILTER/1.0/param/endpoint_group_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-INHERIT/1.0/rel/domain_user_role_inherited_to_projects": {
+      "href-template": "/OS-INHERIT/domains/{domain_id}/users/{user_id}/roles/{role_id}/inherited_to_projects",
+      "href-vars": {
+        "domain_id": "https://docs.openstack.org/api/openstack-identity/3/param/domain_id",
+        "role_id": "https://docs.openstack.org/api/openstack-identity/3/param/role_id",
+        "user_id": "https://docs.openstack.org/api/openstack-identity/3/param/user_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-INHERIT/1.0/rel/domain_group_role_inherited_to_projects": {
+      "href-template": "/OS-INHERIT/domains/{domain_id}/groups/{group_id}/roles/{role_id}/inherited_to_projects",
+      "href-vars": {
+        "domain_id": "https://docs.openstack.org/api/openstack-identity/3/param/domain_id",
+        "group_id": "https://docs.openstack.org/api/openstack-identity/3/param/group_id",
+        "role_id": "https://docs.openstack.org/api/openstack-identity/3/param/role_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-INHERIT/1.0/rel/domain_user_roles_inherited_to_projects": {
+      "href-template": "/OS-INHERIT/domains/{domain_id}/users/{user_id}/roles/inherited_to_projects",
+      "href-vars": {
+        "domain_id": "https://docs.openstack.org/api/openstack-identity/3/param/domain_id",
+        "user_id": "https://docs.openstack.org/api/openstack-identity/3/param/user_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-INHERIT/1.0/rel/domain_group_roles_inherited_to_projects": {
+      "href-template": "/OS-INHERIT/domains/{domain_id}/groups/{group_id}/roles/inherited_to_projects",
+      "href-vars": {
+        "domain_id": "https://docs.openstack.org/api/openstack-identity/3/param/domain_id",
+        "group_id": "https://docs.openstack.org/api/openstack-identity/3/param/group_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-INHERIT/1.0/rel/project_user_role_inherited_to_projects": {
+      "href-template": "/OS-INHERIT/projects/{project_id}/users/{user_id}/roles/{role_id}/inherited_to_projects",
+      "href-vars": {
+        "project_id": "https://docs.openstack.org/api/openstack-identity/3/param/project_id",
+        "role_id": "https://docs.openstack.org/api/openstack-identity/3/param/role_id",
+        "user_id": "https://docs.openstack.org/api/openstack-identity/3/param/user_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-INHERIT/1.0/rel/project_group_role_inherited_to_projects": {
+      "href-template": "/OS-INHERIT/projects/{project_id}/groups/{group_id}/roles/{role_id}/inherited_to_projects",
+      "href-vars": {
+        "project_id": "https://docs.openstack.org/api/openstack-identity/3/param/project_id",
+        "group_id": "https://docs.openstack.org/api/openstack-identity/3/param/group_id",
+        "role_id": "https://docs.openstack.org/api/openstack-identity/3/param/role_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/domain_config": {
+      "href-template": "/domains/{domain_id}/config",
+      "href-vars": {
+        "domain_id": "https://docs.openstack.org/api/openstack-identity/3/param/domain_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/domain_config_group": {
+      "href-template": "/domains/{domain_id}/config/{group}",
+      "href-vars": {
+        "domain_id": "https://docs.openstack.org/api/openstack-identity/3/param/domain_id",
+        "group": "https://docs.openstack.org/api/openstack-identity/3/param/config_group"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/domain_config_option": {
+      "href-template": "/domains/{domain_id}/config/{group}/{option}",
+      "href-vars": {
+        "domain_id": "https://docs.openstack.org/api/openstack-identity/3/param/domain_id",
+        "group": "https://docs.openstack.org/api/openstack-identity/3/param/config_group",
+        "option": "https://docs.openstack.org/api/openstack-identity/3/param/config_option"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/domain_config_default": {
+      "href": "/domains/config/default"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/domain_config_default_group": {
+      "href-template": "/domains/config/{group}/default",
+      "href-vars": {
+        "group": "https://docs.openstack.org/api/openstack-identity/3/param/config_group"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/domain_config_default_option": {
+      "href-template": "/domains/config/{group}/{option}/default",
+      "href-vars": {
+        "group": "https://docs.openstack.org/api/openstack-identity/3/param/config_group",
+        "option": "https://docs.openstack.org/api/openstack-identity/3/param/config_option"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/registered_limits": {
+      "hints": {
+        "status": "experimental"
+      },
+      "href": "/registered_limits"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/registered_limit": {
+      "href-template": "/registered_limits/{registered_limit_id}",
+      "href-vars": {
+        "registered_limit_id": "https://docs.openstack.org/api/openstack-identity/3/param/registered_limit_id"
+      },
+      "hints": {
+        "status": "experimental"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/limits": {
+      "hints": {
+        "status": "experimental"
+      },
+      "href": "/limits"
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/limit": {
+      "href-template": "/limits/{limit_id}",
+      "href-vars": {
+        "limit_id": "https://docs.openstack.org/api/openstack-identity/3/param/limit_id"
+      },
+      "hints": {
+        "status": "experimental"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/limit_model": {
+      "href": "/limits/model",
+      "hints": {
+        "status": "experimental"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/application_credentials": {
+      "href-template": "/users/{user_id}/application_credentials",
+      "href-vars": {
+        "user_id": "https://docs.openstack.org/api/openstack-identity/3/param/user_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/application_credential": {
+      "href-template": "/users/{user_id}/application_credentials/{application_credential_id}",
+      "href-vars": {
+        "application_credential_id": "https://docs.openstack.org/api/openstack-identity/3/param/application_credential_id",
+        "user_id": "https://docs.openstack.org/api/openstack-identity/3/param/user_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/access_rules": {
+      "href-template": "/users/{user_id}/access_rules",
+      "href-vars": {
+        "user_id": "https://docs.openstack.org/api/openstack-identity/3/param/user_id"
+      }
+    },
+    "https://docs.openstack.org/api/openstack-identity/3/rel/access_rule": {
+      "href-template": "/users/{user_id}/access_rules/{access_rule_id}",
+      "href-vars": {
+        "access_rule_id": "https://docs.openstack.org/api/openstack-identity/3/param/access_rule_id",
+        "user_id": "https://docs.openstack.org/api/openstack-identity/3/param/user_id"
+      }
+    }
+  }
+}

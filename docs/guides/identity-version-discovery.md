@@ -36,18 +36,40 @@ The common [JSON precheck](identity.md#request-bodies) runs before discovery
 and method handling. It also applies to unknown paths under `/identity/`;
 paths outside that service boundary retain their own handling.
 
-This unit serves standard JSON discovery. The JSON Home relationship graph
-and its Accept negotiation are not implemented: requests that prefer
-`application/json-home` still receive standard JSON. No JSON Home
-compatibility is claimed.
+## JSON Home
+
+When the `Accept` header prefers `application/json-home`, all four
+discovery paths return `200` with `Content-Type: application/json-home`
+and a `resources` object keyed by relation URL. Each resource has an
+`href`, or an `href-template` with `href-vars` naming its parameter
+relations. Experimental resources carry `hints.status`. Versioned paths
+use hrefs relative to `/v3`, such as `/auth/tokens`. Unversioned paths
+prefix them with `/v3` and send no `Location`. Neither form includes the
+deployment's `/identity` prefix, which matches Keystone behind a path
+prefix.
+
+Negotiation follows Keystone's [media type selection][mime], which uses
+Werkzeug's best-match rules to choose between `application/json` and
+`application/json-home`. A missing or unmatched `Accept` header, a tie in
+quality and specificity, or a wildcard such as `*/*` selects standard JSON.
+JSON Home wins only with a higher quality or a more specific match, for
+example `application/json-home, application/json;q=0.5`.
+
+The document lists the relations in Keystone's [expected JSON Home
+resources][json-home] that SandStack serves. It omits relations for routes
+that SandStack does not serve: the SAML2 and WebSSO authentication routes,
+the SAML2 IdP metadata, and the federated
+`identity_providers/{idp_id}/protocols/{protocol_id}/auth` route. Resource
+order is not part of the contract.
 
 ## Verification
 
 Real Gophercloud authentication through unversioned endpoints is followed
 by project and catalog reads and compared with the explicit v3 flow. Raw
 HTTP checks cover metadata, self links, Location, public origin, methods,
-unauthenticated access, and body-check ordering. The conformance scenario
-is `identity-version-discovery`.
+unauthenticated access, body-check ordering, and JSON Home negotiation.
+Unit tests check that every advertised JSON Home href matches a registered
+route. The conformance scenario is `identity-version-discovery`.
 
 Expectations follow the [native discovery blueprint][discovery] and
 [URL normalization][normalization]. These checks run against SandStack;
@@ -56,3 +78,5 @@ reference OpenStack deployment.
 
 [discovery]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/discovery.py
 [normalization]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/request_processing/middleware/url_normalize.py
+[mime]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/discovery.py#L42-L54
+[json-home]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/tests/unit/test_versions.py#L179-L792
