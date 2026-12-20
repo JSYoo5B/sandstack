@@ -15,13 +15,17 @@ func parseNetworkListOrder(query url.Values) (app.NetworkListOrder, error) {
 	if len(keys) == 0 && len(directions) == 0 {
 		return app.NetworkOrderID, nil
 	}
-	if len(keys) == 1 && keys[0] == "name" && len(directions) == 1 {
-		switch directions[0] {
-		case "asc":
+	if len(keys) == 1 && len(directions) == 1 {
+		switch [2]string{keys[0], directions[0]} {
+		case [2]string{"name", "asc"}:
 			return app.NetworkOrderNameAscending, nil
-		case "desc":
+		case [2]string{"name", "desc"}:
 			return app.NetworkOrderNameDescending, nil
+		case [2]string{"mtu", "asc"}:
+			return app.NetworkOrderMTUAscending, nil
+		case [2]string{"mtu", "desc"}:
+			return app.NetworkOrderMTUDescending, nil
 		}
 	}
-	return app.NetworkOrderID, errors.New("Network name sorting requires sort_key=name and sort_dir=asc or desc.")
+	return app.NetworkOrderID, errors.New("Network sorting requires sort_key=name or sort_key=mtu and sort_dir=asc or desc.")
 }

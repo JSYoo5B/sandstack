@@ -4,6 +4,7 @@ import (
 	"errors"
 	"regexp"
 	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -70,6 +71,7 @@ type ListFilter struct {
 	Statuses     []string
 	AdminStates  []bool
 	External     []bool
+	MTUs         []string
 	Tags         TagFilter
 	Provider     ProviderFilter
 	AllProjects  bool
@@ -191,6 +193,7 @@ func (s *Service) ListNetworksPage(
 			(len(filter.Descriptions) > 0 && !slices.Contains(filter.Descriptions, network.Description)) ||
 			(len(filter.ProjectIDs) > 0 && !slices.Contains(filter.ProjectIDs, network.ProjectID)) ||
 			(len(filter.TenantIDs) > 0 && !slices.Contains(filter.TenantIDs, network.ProjectID)) ||
+			(len(filter.MTUs) > 0 && !slices.Contains(filter.MTUs, strconv.Itoa(network.MTU()))) ||
 			(len(filter.Statuses) > 0 && !slices.Contains(filter.Statuses, network.Status())) ||
 			(len(filter.AdminStates) > 0 && !slices.Contains(filter.AdminStates, !network.AdminDown)) ||
 			!filter.Tags.matches(network.Tags) || !filter.Provider.matches(network.Segments) {

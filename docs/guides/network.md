@@ -319,6 +319,13 @@ matches no networks. A list without matches returns `{"networks":[]}`.
 The [tag filters](network-tags.md#filter-lists-by-tag) also apply.
 See the [Neutron list reference] and [Neutron network filter schema].
 
+`?mtu=1400` selects networks with that effective MTU, and a repeated key
+matches any value. A value that is not an integer returns `InvalidInput`.
+`sort_key=mtu` with `sort_dir=asc` or `desc` orders the list by MTU, with
+ascending IDs breaking ties. Gophercloud's `networks.ListOpts` has no MTU
+field, so pass the query string through a custom `ListOptsBuilder`. See the
+[Neutron network MTU filter schema].
+
 `?admin_state_up=false` selects administratively disabled networks, and
 `?status=DOWN` selects networks with an injected outage. Combine them to
 narrow either set. With Gophercloud v2.15.0, set `ID`, `Name`, `Description`,
@@ -763,6 +770,7 @@ OpenStack deployment.
 [Neutron external network attribute]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/external_net.py#L37-L50
 [Neutron external network policies]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/network.py#L87-L98
 [Neutron external network update policy]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/network.py#L361-L372
+[Neutron network MTU filter schema]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/network_mtu_writable.py#L57-L65
 [Neutron explicit attribute check]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/policy.py#L122-L134
 [Neutron external network processing]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/external_net_db.py#L104-L154
 

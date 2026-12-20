@@ -216,6 +216,18 @@ func providerString(field string, raw json.RawMessage, maxLength int) (string, e
 	return value, nil
 }
 
+func parseMTUFilter(values []string) ([]string, error) {
+	var mtus []string
+	for _, value := range values {
+		parsed, ok := integers.Parse(value)
+		if !ok {
+			return nil, invalidResourceInput("'%s' is not an integer", value)
+		}
+		mtus = append(mtus, parsed)
+	}
+	return mtus, nil
+}
+
 func parseProviderFilter(query url.Values) (app.ProviderFilter, error) {
 	filter := app.ProviderFilter{
 		NetworkTypes:     query[providerNetworkTypeField],

@@ -84,13 +84,13 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 	}
 	for field := range query {
 		switch field {
-		case "id", "name", "description", "project_id", "tenant_id", "status", "admin_state_up",
+		case "id", "name", "description", "project_id", "tenant_id", "status", "admin_state_up", "mtu",
 			"shared", "router:external", "limit", "marker", "page_reverse", "sort_key", "sort_dir",
 			"tags", "tags-any", "not-tags", "not-tags-any",
 			providerNetworkTypeField, providerPhysicalNetworkField, providerSegmentationIDField:
 		default:
 			writeError(w, http.StatusBadRequest, "BadRequest",
-				"Network lists accept only id, name, description, project_id, tenant_id, status, admin_state_up, "+
+				"Network lists accept only id, name, description, project_id, tenant_id, status, admin_state_up, mtu, "+
 					"shared, router:external, provider:network_type, provider:physical_network, "+
 					"provider:segmentation_id, tags, tags-any, "+
 					"not-tags, not-tags-any, limit, marker, page_reverse, sort_key, and sort_dir query parameters.")
@@ -116,6 +116,10 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 	if writeRequestError(w, err) {
 		return
 	}
+	mtus, err := parseMTUFilter(query["mtu"])
+	if writeRequestError(w, err) {
+		return
+	}
 	options, err := parsePageOptions(query)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
@@ -136,6 +140,7 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 		AdminStates:  adminStates,
 		Shared:       shared,
 		External:     external,
+		MTUs:         mtus,
 		Tags:         parseTagFilter(query),
 		Provider:     provider,
 	}

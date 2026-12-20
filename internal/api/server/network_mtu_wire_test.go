@@ -135,3 +135,56 @@ func TestGophercloudWritesNetworkMTU(t *testing.T) {
 	assert.Equal(t, 1300, updated.MTU)
 	assert.True(t, gophercloud.ResponseCodeIs(tooBigErr, http.StatusBadRequest))
 }
+
+// https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/network_mtu_writable.py#L57-L65
+// https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/converters.py#L61-L76
+func TestNetworkMTUListFilterAndSortWire(t *testing.T) {
+	instance := startServer(t, "")
+	owner := authenticate(t, instance).Token()
+	create := func(body string) {
+		createPolicyNetworkResource(t, instance, networksPath, `{"network":`+body+`}`, owner)
+	}
+	create(`{"name":"low","mtu":1300}`)
+	create(`{"name":"mid","mtu":1400}`)
+	create(`{"name":"default"}`)
+	list := func(query string) (int, []byte) {
+		return networkPolicySend(t, instance, http.MethodGet, networksPath+"?"+query, "", owner)
+	}
+	names := func(body []byte) []string {
+		var envelope struct {
+			Networks []struct {
+				Name string `json:"name"`
+			} `json:"networks"`
+		}
+		require.NoError(t, json.Unmarshal(body, &envelope), "%s", body)
+		var result []string
+		for _, network := range envelope.Networks {
+			result = append(result, network.Name)
+		}
+		return result
+	}
+
+	for _, test := range []struct {
+		query string
+		want  []string
+	}{
+		{"mtu=1400", []string{"mid"}},
+		{"mtu=1300&mtu=1400&sort_key=mtu&sort_dir=asc", []string{"low", "mid"}},
+		{"mtu=%2B1400", []string{"mid"}},
+		{"mtu=1500", []string{"public"}},
+		{"mtu=1501", nil},
+		{"sort_key=mtu&sort_dir=asc&name=low&name=mid&name=default", []string{"low", "mid", "default"}},
+		{"sort_key=mtu&sort_dir=desc&name=low&name=mid&name=default", []string{"default", "mid", "low"}},
+	} {
+		t.Run(test.query, func(t *testing.T) {
+			status, body := list(test.query)
+
+			require.Equal(t, http.StatusOK, status, "%s", body)
+			assert.Equal(t, test.want, names(body))
+		})
+	}
+
+	status, body := list("mtu=big")
+	assert.Equal(t, http.StatusBadRequest, status)
+	assert.JSONEq(t, neutronErrorBody("InvalidInput", "Invalid input for operation: 'big' is not an integer."), string(body))
+}
