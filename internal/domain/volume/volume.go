@@ -21,6 +21,7 @@ const (
 	StateAwaitingTransfer State = "awaiting-transfer"
 	StateReverting        State = "reverting"
 	StateDownloading      State = "downloading"
+	StateMaintenance      State = "maintenance"
 )
 
 type Volume struct {
@@ -37,6 +38,7 @@ type Volume struct {
 	UpdatedAt           time.Time
 	State               State
 	PreviousState       State
+	MigrationStatus     string
 	Attachment          Attachment
 	Metadata            map[string]string
 	AdminMetadata       map[string]string

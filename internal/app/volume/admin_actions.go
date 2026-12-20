@@ -57,6 +57,13 @@ func (s *Service) ResetVolumeStatus(projectID, volumeID string, reset VolumeStat
 	if reset.Status != "" {
 		volume.State = domain.State(reset.Status)
 	}
+	switch reset.MigrationStatus {
+	case "":
+	case "none":
+		volume.MigrationStatus = ""
+	default:
+		volume.MigrationStatus = reset.MigrationStatus
+	}
 	volume.UpdatedAt = s.now().UTC()
 	if reset.AttachStatus == AttachStatusDetached {
 		if volume.Attachment.ID != "" {
@@ -130,7 +137,7 @@ func (s *Service) ForceDeleteVolume(projectID, volumeID string, cascade bool) er
 		}
 	}
 	attached := volume.Attachment.ID != "" && attachmentRecord(volume).Status == domain.AttachStatusAttached
-	if attached || (!cascade && len(snapshotIDs) > 0) {
+	if attached || !migrationSettled(volume) || (!cascade && len(snapshotIDs) > 0) {
 		return ErrForceDeleteVolumeConflict
 	}
 	for _, id := range snapshotIDs {

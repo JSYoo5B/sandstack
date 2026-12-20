@@ -126,6 +126,7 @@ Verify the request body and Content-Type header and try again.`
 | Snapshot and backup `os-reset_status` | `status`, a required string |
 | `os-force_delete` | Any value, such as `{}` or `""` |
 | `os-force_detach` | Optional `connector` (string, object, or `null`) and `attachment_id` (string or `null`) |
+| `os-migrate_volume` | `host` (string, required below 3.16), `force_host_copy`, `lock_volume`; from 3.16 also `cluster` |
 | `os-extend_volume_completion` | Optional `error` (string, boolean, or `null`); see [extension completion](volume-microversion-changes.md#extension-completion) |
 
 Other keys return `400` `Invalid input for field/attribute <action>.
@@ -201,11 +202,43 @@ and `backups.ForceDelete`. It has no force detach client; post
 
 ### Migration
 
-The `os-migrate_volume`, `os-migrate_volume_completion`, and
-`os-extend_volume_completion` actions are not served and return the
-unknown action fault. Migration moves a volume to another backend host or
-cluster, and SandStack models no hosts, clusters, or backends to move
-between, so there is no destination to validate or state to change.
+SandStack emulates one volume service on backend host
+`sandstack@sandstack`, and every volume lives in its pool
+`sandstack@sandstack#sandstack`. SandStack does not show the host in
+volume details, and it has no other host or cluster.
+
+`os-migrate_volume` requires `host` below 3.16. From 3.16, `host` may be
+`null` and `cluster` (string or `null`, up to 255 characters) may be
+given instead. `force_host_copy` and `lock_volume` take boolean words.
+After the schema, the volume is looked up with `volume:get`, and
+`volume_extension:volume_admin_actions:migrate_volume` applies, which
+allows administrators only. Then Cinder's checks run in order:
+
+| Check | Response |
+|---|---|
+| Below 3.16, `host` is empty | `400` `Invalid input received: Host field is missing.` |
+| From 3.16, both or neither of `host` and `cluster` are set | `400` `Invalid input received: One and only one of cluster and host must be set.` |
+| A `cluster`, or a `host` whose part before `#` is not `sandstack@sandstack` | `400` `Invalid host: No available service named '<cluster or host>'` |
+| The volume is not `available` or `in-use`, its migration status is not empty, `deleting`, `error`, or `success`, it has snapshots, or `host` is exactly `sandstack@sandstack#sandstack` | `400` `Invalid volume: Volume <id> status must be available or in-use, must not be migrating, have snapshots, be replicated, be part of a group and destination host/cluster must be different than the current one` |
+
+A destination that passes, such as `sandstack@sandstack` or another pool
+name, returns `202` with an empty body. The migration status becomes
+`starting`, and with a true `lock_volume` an `available` volume becomes
+`maintenance`. The volume cannot be migrated or deleted, with or without
+force, until a test drives the outcome. Send `PUT` with the dedicated
+admin token to `complete-migrate` or `fail-migrate` under
+`/_sandstack/volume/volumes/<volume_id>/`. The migration status becomes
+`success` or `error`, and a `maintenance` volume returns to its earlier
+status. The host does not change. Both controls return `204` for a
+starting migration and `409` otherwise. Cinder decides the outcome in its
+scheduler and volume driver, and SandStack models neither.
+`os-reset_status` writes `migration_status`, and `none` clears it.
+
+`os-migrate_volume_completion` is not served and returns the unknown
+action fault. For `os-extend_volume_completion`, see [extension
+completion](volume-microversion-changes.md#extension-completion). See the
+[Cinder migration action], [Cinder migration destination], and [Cinder
+migration checks].
 
 See the [Cinder admin actions], [Cinder admin action schemas], [Cinder
 status formats], [Cinder statuses], [Cinder volume deletion], [Cinder
@@ -258,6 +291,14 @@ another project, force-deletes each, and force-detaches a volume. HTTP
 tests compare exact bodies for each fault above, the schema messages, the
 member refusals, and the volume summary across projects.
 
+Application tests cover each migration destination and state check, the
+lock, both outcomes, deletion while a migration starts, and migration
+status resets. HTTP tests compare the migration schema, destination,
+state, and policy faults at 3.0, 3.15, and 3.16, and a locked migration
+completed and failed through the controls. These checks follow Cinder
+`a04d1ae208d2fb1273064cce13d83e2756fc598f` and run against SandStack
+without a reference OpenStack deployment.
+
 [Cinder admin actions]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/admin_actions.py#L38-L344
 [Cinder admin action schemas]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/schemas/admin_actions.py#L24-L169
 [Cinder status formats]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/validation/validators.py#L320-L395
@@ -278,3 +319,6 @@ member refusals, and the volume summary across projects.
 [Cinder backup list controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/backups.py#L101-L140
 [Cinder backup view]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/views/backups.py#L24-L40
 [Cinder filter check]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/common.py#L455-L500
+[Cinder migration action]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/admin_actions.py#L162-L183
+[Cinder migration destination]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/common.py#L363-L392
+[Cinder migration checks]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L1726-L1802

@@ -168,6 +168,14 @@ func (h handler) volumeAdminAction(
 		if checkRequestSchema(w, data, forceDetachSchema) {
 			h.forceDetachVolume(w, r, projectID, volumeID, body)
 		}
+	case migrateAction:
+		schema := migrateSchema
+		if volumeVersion(r).AtLeast(3, 16) {
+			schema = migrateV316Schema
+		}
+		if checkRequestSchema(w, data, schema) {
+			h.migrateVolume(w, r, volumeVersion(r), projectID, volumeID, body)
+		}
 	case extendCompletionAction:
 		if checkRequestSchema(w, data, extendCompletionSchema) {
 			h.completeVolumeExtension(w, r, projectID, volumeID)

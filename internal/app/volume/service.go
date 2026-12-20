@@ -168,7 +168,7 @@ func (s *Service) deleteVolume(projectID, volumeID string, cascade bool) error {
 	}
 	deletable := volume.State == domain.StateAvailable || volume.State == domain.StateError ||
 		volume.State == domain.StateErrorExtending || volume.State == domain.StateErrorRestoring
-	if !deletable || volume.Attachment.ID != "" {
+	if !deletable || volume.Attachment.ID != "" || !migrationSettled(volume) {
 		return ErrVolumeStateConflict
 	}
 	for _, id := range snapshotIDs {

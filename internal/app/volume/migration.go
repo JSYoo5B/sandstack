@@ -1,0 +1,107 @@
+package volume
+
+import (
+	"errors"
+	"strings"
+
+	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
+)
+
+const (
+	// VolumeServiceHost is the backend of the single emulated volume service.
+	VolumeServiceHost = "sandstack@sandstack"
+	// VolumeHost is the pool that hosts every volume.
+	VolumeHost = VolumeServiceHost + "#sandstack"
+)
+
+const migrationStarting = "starting"
+
+var ErrMigrationConflict = errors.New("the volume cannot be migrated to the destination")
+
+type MigrationHostError struct {
+	Name string
+}
+
+func (e MigrationHostError) Error() string {
+	return "Invalid host: No available service named '" + e.Name + "'"
+}
+
+type MigrationRequest struct {
+	Host       string
+	Cluster    string
+	LockVolume bool
+}
+
+// StartMigration marks a migration to another pool of the single volume
+// service as starting until FinishMigration applies its outcome.
+func (s *Service) StartMigration(projectID, volumeID string, request MigrationRequest) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	volume, ok := s.ownedVolume(projectID, volumeID)
+	switch {
+	case !ok:
+		return ErrVolumeNotFound
+	case request.Cluster != "":
+		return MigrationHostError{Name: request.Cluster}
+	case strings.SplitN(request.Host, "#", 2)[0] != VolumeServiceHost:
+		return MigrationHostError{Name: request.Host}
+	}
+	if !s.migratableLocked(volume) || request.Host == VolumeHost {
+		return ErrMigrationConflict
+	}
+	volume.PreviousState = volume.State
+	volume.MigrationStatus = migrationStarting
+	state := volume.State
+	if request.LockVolume && state == domain.StateAvailable {
+		state = domain.StateMaintenance
+	}
+	s.updateState(volume, state)
+	return nil
+}
+
+// FinishMigration applies one outcome to a starting migration.
+func (s *Service) FinishMigration(volumeID string, failed bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	volume, ok := s.volumes[volumeID]
+	if !ok {
+		return ErrVolumeNotFound
+	}
+	if volume.MigrationStatus != migrationStarting {
+		return ErrVolumeStateConflict
+	}
+	volume.MigrationStatus = "success"
+	if failed {
+		volume.MigrationStatus = "error"
+	}
+	state := volume.State
+	if state == domain.StateMaintenance {
+		state = volume.PreviousState
+	}
+	s.updateState(volume, state)
+	return nil
+}
+
+func (s *Service) migratableLocked(volume domain.Volume) bool {
+	if volume.State != domain.StateAvailable && volume.State != domain.StateInUse {
+		return false
+	}
+	if !migrationSettled(volume) {
+		return false
+	}
+	for _, snapshot := range s.snapshots {
+		if snapshot.VolumeID == volume.ID {
+			return false
+		}
+	}
+	return true
+}
+
+func migrationSettled(volume domain.Volume) bool {
+	switch volume.MigrationStatus {
+	case "", stateDeleting, "error", "success":
+		return true
+	}
+	return false
+}

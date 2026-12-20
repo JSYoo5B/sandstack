@@ -158,6 +158,7 @@ Requests at a lower microversion keep the earlier behavior.
 | 3.13 | Groups and `group_id` in volume details | [Generic volume groups](volume-groups.md#groups-313), [Volume changes by microversion](volume-microversion-changes.md#group-field-in-volume-details) |
 | 3.14 | Group snapshots and `group_snapshot_id` in snapshot details | [Generic volume groups](volume-groups.md#group-snapshots-314), [Snapshot fields by microversion](volume-snapshots.md#snapshot-fields-by-microversion) |
 | 3.15 | Volume metadata ETags | [Volume changes by microversion](volume-microversion-changes.md#volume-metadata-etags) |
+| 3.16 | Volume migration to a cluster | [Volume administration](volume-administration.md#migration) |
 | 3.19, 3.20 | Group snapshot and group status reset | [Generic volume groups](volume-groups.md) |
 | 3.22 | Snapshot `metadata` list filter | [Microversioned list filters](volume-list-filters.md#filters-before-api-331) |
 | 3.23 | Volume deletion with `force` | [Volume changes by microversion](volume-microversion-changes.md#forced-volume-deletion) |
@@ -199,7 +200,7 @@ Requests at a lower microversion keep the earlier behavior.
 | 3.69 | `shared_targets` may be `null`; SandStack always reports `false` | [Volume changes by microversion](volume-microversion-changes.md#volume-service-fields) |
 | 3.71 | Extension completion action, refused as Cinder refuses it | [Volume changes by microversion](volume-microversion-changes.md#extension-completion) |
 
-Microversions 3.4, 3.6, 3.16 to 3.18, 3.21, 3.26, 3.28, 3.34, 3.35, 3.49,
+Microversions 3.4, 3.6, 3.17, 3.18, 3.21, 3.26, 3.28, 3.34, 3.35, 3.49,
 3.50, 3.58, 3.60, 3.64, and 3.70 change only APIs or fields that SandStack does
 not serve, that a project member cannot reach, or that need configuration
 a default deployment lacks, or they change no API behavior. A request at
