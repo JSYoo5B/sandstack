@@ -32,6 +32,8 @@ The base rules are:
 | `project_reader_api` | `role:reader and project_id:%(project_id)s` |
 | `project_member_or_admin` | `rule:project_member_api or rule:context_is_admin` |
 | `project_reader_or_admin` | `rule:project_reader_api or rule:context_is_admin` |
+| `service_api` | `role:service` |
+| `service_or_admin` | `rule:service_api or rule:context_is_admin` |
 
 See [Nova base rules].
 
@@ -77,6 +79,7 @@ Reads use `project_reader_or_admin` and changes use
 | `GET /os-quota-sets/{project_id}/defaults` | `os_compute_api:os-quota-sets:defaults`: `@` | [Nova quota set policies] |
 | `PUT` and `DELETE /os-quota-sets/{project_id}` | `os_compute_api:os-quota-sets:update`, `:delete`: `context_is_admin` | [Nova quota set policies] |
 | `GET` and `PUT /os-quota-class-sets/{class}` | `os_compute_api:os-quota-class-sets:show`, `:update`: `context_is_admin` | [Nova quota class policies] |
+| `POST /os-server-external-events` | `os_compute_api:os-server-external-events:create`: `service_or_admin` | [Nova external event policies] |
 | `GET /os-availability-zone`, `/detail` | `os_compute_api:os-availability-zone:list`: `@`; `:detail`: `context_is_admin` | [Nova availability zone policies] |
 
 Flavor show and list have no policy rule in Nova and accept any token.
@@ -121,6 +124,9 @@ checks the rule:
   Quota class rules use an empty target. Quota set and class `PUT` check
   their rule after the body schema. See [Compute
   quotas](compute-quotas.md#policy-and-project-checks).
+- Server external events check their rule with an empty target after the
+  body schema and then look up each event's server. See [Server external
+  events](compute-external-events.md).
 
 A denied rule returns `403`:
 
@@ -302,6 +308,7 @@ administrator token.
 [Nova pause policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/pause_server.py
 [Nova suspend policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/suspend_server.py
 [Nova lock policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/lock_server.py
+[Nova external event policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/server_external_events.py
 [Nova shelve policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/shelve.py
 [Nova rescue policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/rescue.py
 [Nova console output policy]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/console_output.py

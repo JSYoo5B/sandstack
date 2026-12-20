@@ -79,15 +79,15 @@ single cell that is always available. 2.72 allows creating servers with
 Neutron ports that carry a resource request, such as a QoS minimum
 bandwidth rule, and SandStack's Network sandbox models no QoS policies or
 resource requests. 2.51 adds the
-`volume-extended` external event and 2.76 the `power-update` event, and
-`os-server-external-events` is not served. 2.51 also returns instance
+`volume-extended` external event and 2.76 the `power-update` event; see
+[Server external events](compute-external-events.md). 2.51 also returns instance
 action `events` to the server's project,
 and SandStack records no action events. 2.62 adds `host` and `hostId` to
 those events, so it changes nothing either. 2.60 allows attaching a
 `multiattach` volume to more than one server, and no Block Storage volume
 in SandStack is `multiattach`. 2.82 adds the `accelerator-request-bound`
-external event, which Cyborg sends, and SandStack models no accelerator
-requests. 2.55 adds no flavor `description` to the
+external event, which Cyborg sends; SandStack answers it as Nova's API
+does but models no accelerator requests. 2.55 adds no flavor `description` to the
 server views, so the [embedded flavor](#embedded-flavor) is unchanged. The proxy routes that return `404` from 2.36, such as `/images`,
 `/os-networks`, `/os-security-groups`, `/os-volumes`, and
 `/os-snapshots`, the image metadata proxy that returns `404` from 2.39,

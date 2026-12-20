@@ -29,6 +29,7 @@ const (
 	ActionRescue           = "rescue"
 	ActionUnrescue         = "unrescue"
 	ActionTriggerCrashDump = "trigger_crash_dump"
+	ActionExtendVolume     = "extend_volume"
 )
 
 // Action is a server action record keyed by the request that started it.

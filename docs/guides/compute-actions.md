@@ -83,6 +83,8 @@ A successful request records one of these actions:
 | [`rescue` and `unrescue`](compute-rescue.md) | `rescue` and `unrescue` |
 | [Interface attachment create](compute-servers.md#attach-and-detach-interfaces) | `attach_interface` |
 | [Interface attachment delete](compute-servers.md#attach-and-detach-interfaces) | `detach_interface` |
+| [`volume-extended` external event](compute-external-events.md#effects) | `extend_volume` |
+| [`power-update` external event](compute-external-events.md#effects) with `POWER_ON` or `POWER_OFF` | `start` or `stop` |
 
 Nova checks the lock, server state, and volume state before it records an
 action, so a request that returns `400`, `404`, or `409` adds no record.

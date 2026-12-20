@@ -132,6 +132,7 @@ func Register(
 	updateQuotaClass := h.withProject(h.updateQuotaClass)
 	listZones := h.withProject(h.listAvailabilityZones)
 	listZonesDetailed := h.withProject(h.listAvailabilityZonesDetailed)
+	createExternalEvents := h.withProject(h.createServerExternalEvents)
 	for _, prefix := range []string{Path, Path + "/{projectID}"} {
 		server := prefix + "/servers/{serverID}"
 		router.Get(server, show)
@@ -205,6 +206,7 @@ func Register(
 		router.Post(serverGroups, createServerGroup)
 		router.Get(serverGroups+"/{serverGroupID}", showServerGroup)
 		router.Delete(serverGroups+"/{serverGroupID}", deleteServerGroup)
+		router.Post(prefix+"/os-server-external-events", createExternalEvents)
 	}
 }
 

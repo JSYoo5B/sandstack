@@ -509,6 +509,10 @@ See [Shelve servers in the Compute sandbox](compute-shelve.md).
 
 See [Rescue servers in the Compute sandbox](compute-rescue.md).
 
+## Report external events
+
+See [Server external events in the Compute sandbox](compute-external-events.md).
+
 ## Manage flavors
 
 See [Flavor management in the Compute sandbox](compute-flavors.md).

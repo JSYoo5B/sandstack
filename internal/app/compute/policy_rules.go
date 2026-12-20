@@ -31,6 +31,16 @@ var policyRules = []policy.RuleDefault{
 		Source: novaPolicySource + "base.py",
 	},
 	{
+		Name:   "service_api",
+		Check:  "role:service",
+		Source: novaPolicySource + "base.py",
+	},
+	{
+		Name:   "service_or_admin",
+		Check:  "rule:service_api or rule:context_is_admin",
+		Source: novaPolicySource + "base.py",
+	},
+	{
 		Name:       "os_compute_api:servers:index",
 		Check:      "rule:project_reader_or_admin",
 		ScopeTypes: []string{policy.ScopeProject},
@@ -623,5 +633,11 @@ var policyRules = []policy.RuleDefault{
 		Check:      "rule:project_member_or_admin",
 		ScopeTypes: []string{policy.ScopeProject},
 		Source:     novaPolicySource + "console_output.py",
+	},
+	{
+		Name:       "os_compute_api:os-server-external-events:create",
+		Check:      "rule:service_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "server_external_events.py",
 	},
 }
