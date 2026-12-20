@@ -85,21 +85,24 @@ func mutationFields(server appcompute.ServerDetail, view serverView) []viewField
 	return fields
 }
 
-func extendedFields(server appcompute.ServerDetail) []viewField {
+func extendedFields(server appcompute.ServerDetail, view serverView) []viewField {
 	var rootDevice *string
 	if !server.LaunchedAt.IsZero() {
 		device := rootDeviceName
 		rootDevice = &device
 	}
-	return []viewField{
+	fields := []viewField{
 		{key: "OS-EXT-SRV-ATTR:hostname", value: appcompute.Hostname(server.Server)},
 		{key: "OS-EXT-SRV-ATTR:kernel_id", value: ""},
 		{key: "OS-EXT-SRV-ATTR:launch_index", value: 0},
 		{key: "OS-EXT-SRV-ATTR:ramdisk_id", value: ""},
 		{key: "OS-EXT-SRV-ATTR:reservation_id", value: reservationID(server.ID)},
 		{key: "OS-EXT-SRV-ATTR:root_device_name", value: rootDevice},
-		{key: "OS-EXT-SRV-ATTR:user_data", value: server.UserData},
 	}
+	if !view.rebuilding {
+		fields = append(fields, viewField{key: "OS-EXT-SRV-ATTR:user_data", value: server.UserData})
+	}
+	return fields
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L6277-L6294

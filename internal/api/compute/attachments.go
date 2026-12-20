@@ -38,13 +38,19 @@ func describeAttachment(attachment appcompute.ServerVolume, version microversion
 }
 
 func (h handler) withAttachmentProject(next func(http.ResponseWriter, *http.Request, requestScope)) http.HandlerFunc {
-	return h.withProject(func(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	return h.withProject(emptyQuery(next))
+}
+
+func emptyQuery(
+	next func(http.ResponseWriter, *http.Request, requestScope),
+) func(http.ResponseWriter, *http.Request, requestScope) {
+	return func(w http.ResponseWriter, r *http.Request, scope requestScope) {
 		if r.URL.RawQuery != "" {
 			writeFault(w, http.StatusBadRequest, "badRequest", "Volume attachment operations require an empty query string.")
 			return
 		}
 		next(w, r, scope)
-	})
+	}
 }
 
 func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, scope requestScope) {

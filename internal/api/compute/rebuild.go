@@ -95,6 +95,14 @@ func (h handler) rebuildServer(w http.ResponseWriter, r *http.Request, scope req
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to rebuild the server.")
+	case scope.version.atLeast(apiCleanupVersion):
+		view := h.fullView(scope, rebuilt.Server.ProjectID)
+		view.rebuilding = true
+		server := h.detailedServer(r, rebuilt.Server, scope.pathProject, view,
+			viewField{key: "adminPass", value: rebuilt.AdminPass},
+			viewField{key: "user_data", value: rebuilt.Server.UserData})
+		w.Header().Set("Location", h.serverLinks(r, rebuilt.Server.ID, computeProjectPath(scope.pathProject))[0].Href)
+		writeJSON(w, http.StatusAccepted, serverResponse{Server: server})
 	default:
 		progress := 0
 		view := h.memberView(scope, rebuilt.Server.ProjectID)

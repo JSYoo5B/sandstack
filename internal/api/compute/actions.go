@@ -161,19 +161,8 @@ func parseActionPage(r *http.Request, version microversion) (appcompute.ActionPa
 	if version.atLeast(changesBeforeMicroversion) {
 		parameters = actionPageParametersV266
 	}
-	var unexpected []string
-	for _, key := range orderedQueryKeys(r.URL.RawQuery) {
-		if !slices.Contains(parameters, key) {
-			unexpected = append(unexpected, pythonRepr(key))
-		}
-	}
-	switch len(unexpected) {
-	case 0:
-	case 1:
-		return appcompute.ActionPage{}, "Additional properties are not allowed (" + unexpected[0] + " was unexpected)"
-	default:
-		return appcompute.ActionPage{}, "Additional properties are not allowed (" +
-			strings.Join(unexpected, ", ") + " were unexpected)"
+	if fault := unexpectedQueryFault(r.URL.RawQuery, parameters); fault != "" {
+		return appcompute.ActionPage{}, fault
 	}
 	for _, key := range parameters {
 		if values := query[key]; len(values) > 1 {

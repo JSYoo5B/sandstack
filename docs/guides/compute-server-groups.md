@@ -47,8 +47,10 @@ member servers in place. See the [Nova server group read and delete] and
 [Nova server group list].
 
 The list accepts `offset` and `limit` as non-negative integers and ignores
-other query keys, as v2.1 does. `limit` `0` or above 1000 returns up to
-1000 groups, Nova's default `max_limit`. A negative or non-numeric value
+other query keys below 2.75, as v2.1 does. From 2.75 keys other than
+`all_projects`, `offset`, and `limit` return `400`; see [2.75
+cleanups](compute-microversion-changes.md#api-cleanups). `limit` `0` or
+above 1000 returns up to 1000 groups, Nova's default `max_limit`. A negative or non-numeric value
 returns `400`. See the [Nova server group list query] and [Nova list
 limits].
 

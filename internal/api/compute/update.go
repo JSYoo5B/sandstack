@@ -38,6 +38,11 @@ func (h handler) updateServer(w http.ResponseWriter, r *http.Request, scope requ
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to update the server.")
 	default:
+		if scope.version.atLeast(apiCleanupVersion) {
+			view := h.fullView(scope, server.ProjectID)
+			writeJSON(w, http.StatusOK, serverResponse{Server: h.detailedServer(r, server, scope.pathProject, view)})
+			return
+		}
 		view := h.memberView(scope, server.ProjectID)
 		writeJSON(w, http.StatusOK, serverResponse{
 			Server: versionedView(h.serverCore(r, server, scope.pathProject, view), mutationFields(server, view)),

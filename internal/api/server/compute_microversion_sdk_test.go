@@ -85,7 +85,7 @@ func TestGophercloudUsesComputeMicroversions(t *testing.T) {
 			require.NoError(t, err)
 
 			require.Len(t, versions, 1)
-			assert.Equal(t, "2.74", versions[0].Version)
+			assert.Equal(t, "2.75", versions[0].Version)
 			assert.Equal(t, "2.1", versions[0].MinVersion)
 			assert.Equal(t, "described", described.Name)
 			require.NotNil(t, described.Description)
@@ -478,4 +478,27 @@ func TestGophercloudUsesComputeMicroversionsThrough274(t *testing.T) {
 	assert.Empty(t, *shown.ServerGroups)
 	require.NoError(t, placedErr)
 	waitForServer(t, compute, placed.ID, "ACTIVE")
+}
+
+// https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/results.go#L303-L314
+// https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/flavors/results.go#L91-L121
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L1044-L1075
+func TestGophercloudUsesComputeMicroversion275(t *testing.T) {
+	instance := startServer(t, "")
+	clients := newBootClients(t, instance)
+	prepareBootNetwork(t, clients.network)
+	compute := clients.compute
+	ctx := t.Context()
+	serverID := bootImageServer(t, compute, "full-view", fixtureImageID)
+
+	compute.Microversion = "2.75"
+	updated, updateErr := servers.Update(ctx, compute, serverID, servers.UpdateOpts{Name: "renamed"}).Extract()
+	flavor, flavorErr := flavors.Get(ctx, compute, "1").Extract()
+
+	require.NoError(t, updateErr)
+	assert.Equal(t, "renamed", updated.Name)
+	assert.Equal(t, "nova", updated.AvailabilityZone)
+	assert.Equal(t, "active", updated.VmState)
+	require.NoError(t, flavorErr)
+	assert.Zero(t, flavor.Swap)
 }

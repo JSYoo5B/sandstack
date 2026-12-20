@@ -139,11 +139,16 @@ func (h handler) showServer(w http.ResponseWriter, r *http.Request, scope reques
 		return
 	}
 
-	target := policy.Target{"project_id": server.ProjectID}
-	view := h.memberView(scope, server.ProjectID)
+	view := h.fullView(scope, server.ProjectID)
+	writeJSON(w, http.StatusOK, serverResponse{Server: h.detailedServer(r, server, scope.pathProject, view)})
+}
+
+func (h handler) fullView(scope requestScope, projectID string) serverView {
+	target := policy.Target{"project_id": projectID}
+	view := h.memberView(scope, projectID)
 	view.extended = h.policy.Authorize(extendedAttributesRule, scope.credentials, target) == nil
 	view.hostStatus = h.policy.Authorize(hostStatusRule, scope.credentials, target) == nil
-	writeJSON(w, http.StatusOK, serverResponse{Server: h.detailedServer(r, server, scope.pathProject, view)})
+	return view
 }
 
 type serverView struct {
@@ -152,6 +157,7 @@ type serverView struct {
 	hostStatus       bool
 	flavorExtraSpecs bool
 	serverGroups     bool
+	rebuilding       bool
 }
 
 func (h handler) memberView(scope requestScope, projectID string) serverView {
@@ -177,8 +183,16 @@ func (h handler) serverView(scope requestScope, projectID string) serverView {
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L355-L388
 func (h handler) detailedServer(
 	r *http.Request, server appcompute.ServerDetail, pathProject string, view serverView,
+	extra ...viewField,
 ) any {
 	body := h.serverBody(r, server, pathProject, view)
+	if view.rebuilding {
+		progress := 0
+		taskState := "rebuilding"
+		body.Status = "REBUILD"
+		body.Progress = &progress
+		body.TaskState = &taskState
+	}
 	if view.version.atLeast(3) {
 		for i := range body.Volumes {
 			deleteOnTermination := server.BootVolume != nil && server.BootVolume.VolumeID == body.Volumes[i].ID &&
@@ -188,12 +202,13 @@ func (h handler) detailedServer(
 	}
 	var fields []viewField
 	if view.extended && view.version.atLeast(3) {
-		fields = extendedFields(server)
+		fields = extendedFields(server, view)
 	}
 	fields = append(fields, mutationFields(server, view)...)
 	if view.hostStatus && view.version.atLeast(16) {
 		fields = append(fields, viewField{key: "host_status", value: hostStatus(server)})
 	}
+	fields = append(fields, extra...)
 	if !view.extended {
 		return versionedView(body, fields)
 	}

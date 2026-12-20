@@ -52,6 +52,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.71 | `server_groups` in show, update, and rebuild | [Server groups of a server](#server-groups-of-a-server) |
 | 2.73 | `locked_reason`, `locked` list filter and sort key | [Lock reason](#lock-reason) |
 | 2.74 | `host` and `hypervisor_hostname` on create | [Requested destination](#requested-destination) |
+| 2.75 | `400` for unknown query parameters, full update and rebuild views, numeric `swap` | [API cleanups](#api-cleanups) |
 
 Microversions 2.4, 2.6, 2.8, 2.11, 2.12, and 2.14 change fixed IPs,
 remote consoles, services, virtual interfaces, and evacuation, which
@@ -60,7 +61,7 @@ SandStack serves both URL forms at every microversion. 2.27 adds the
 `OpenStack-API-Version` header, which SandStack accepts at every
 microversion.
 
-The remaining microversions up to 2.74 change routes or resources
+The remaining microversions up to 2.75 change routes or resources
 SandStack does not serve or model, so they change nothing here: server migrations (2.22 to 2.24),
 live migration (2.25, 2.30, 2.34), hypervisors (2.28, 2.33), evacuation
 (2.29), console authentication tokens (2.31), simple tenant usage
@@ -623,6 +624,36 @@ set `servers.CreateOpts.HypervisorHostname`. See the [Nova requested
 destination], [Nova requested destination policy], and [Nova host
 validation].
 
+## API cleanups
+
+From 2.75, a query parameter outside Nova's query schema returns `400`
+`Additional properties are not allowed ('{name}' was unexpected)`, or
+`('{name}', '{name}' were unexpected)` for several, before policy checks.
+This applies to the key pair list (`user_id`, `limit`, `marker`), show,
+and delete (`user_id`); `GET /limits` (`tenant_id`); the quota set show,
+detail, update, and delete (`user_id`); the server group list
+(`all_projects`, `limit`, `offset`); the volume attachment list (`limit`,
+`offset`); and both flavor lists (`limit`, `marker`, `is_public`,
+`minRam`, `minDisk`, `sort_key`, `sort_dir`). Below 2.75 these routes
+ignore unknown parameters, except that the flavor and volume attachment
+lists and the server lists refuse parameters SandStack does not support
+at every microversion. Parameters in the schema that SandStack does not
+support keep that refusal at 2.75.
+
+From 2.75, `PUT /servers/{id}` and the `rebuild` action return the same
+view as `GET /servers/{id}`, including the availability zone,
+`config_drive`, `key_name`, usage timestamps, `OS-EXT-STS` states,
+security groups, attached volumes, and the extended addresses. The
+extended attributes and `host_status` follow their show policies. The
+rebuild view reports `REBUILD`, `progress` `0`, task state `rebuilding`,
+`adminPass`, and `user_data`, and omits `OS-EXT-SRV-ATTR:user_data`.
+
+From 2.75, flavor views report `swap` as `0` instead of an empty string
+when the flavor has no swap. 2.75 also always returns `servers` in
+hypervisor views, and SandStack does not serve `os-hypervisors`. See the
+[Nova 2.75 query schemas], [Nova update view], [Nova rebuild view], and
+[Nova flavor swap view].
+
 ## Verification
 
 Raw HTTP checks cover each change below and at its microversion: key pair
@@ -649,7 +680,9 @@ type; volume and interface device tags from create and attach in the
 attachment views; `server_groups` in show and update but not the
 detailed list; `locked_reason` validation, storage, and views, and the
 `locked` filter and sort key with their faults; and `host` and
-`hypervisor_hostname` validation, policy, and lookup.
+`hypervisor_hostname` validation, policy, and lookup; and the 2.75
+unknown query parameter refusals, the full update and rebuild views for
+member and administrator tokens, and the numeric `swap`.
 Gophercloud tests at `2.19` and `latest` list the versions, create a
 server with a description, read `description` and `locked`, and create
 and list a typed key pair. Gophercloud tests also manage and filter
@@ -663,7 +696,8 @@ actions with `changes-since` at 2.58. Another reads flavor extra specs at
 2.64, filters actions with `changes-before` at 2.66, and boots from an
 image volume of a chosen type at 2.67. Another reads attachment tags at
 2.70 and `server_groups` at 2.71, and creates a server on the requested
-hypervisor at 2.74. Application tests check the hostname sanitization
+hypervisor at 2.74. Another updates a server and reads its availability
+zone and VM state, and reads a flavor's `swap`, at 2.75. Application tests check the hostname sanitization
 and how lock reasons are kept and replaced.
 
 These checks follow Nova `441df858f0e2ac98f571143797c17c40e5bf21a4`. They
@@ -761,3 +795,7 @@ run against SandStack without a reference OpenStack deployment.
 [Nova requested destination]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L671-L697
 [Nova requested destination policy]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/servers.py#L236-L253
 [Nova host validation]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1267-L1307
+[Nova 2.75 query schemas]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/keypairs.py#L107-L118
+[Nova update view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L1044-L1075
+[Nova rebuild view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L1376-L1419
+[Nova flavor swap view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/flavors.py#L68-L69

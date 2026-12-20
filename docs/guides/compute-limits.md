@@ -83,7 +83,8 @@ that project's counts and leaves the primary project's counts unchanged.
 and its default rule requires the admin role. A token without `admin`
 gets `403` for any `tenant_id`, including its own project. An
 administrator token reads the named project's limits and usage. Other
-query parameters are ignored, as Nova's v2.1 query schema allows. See
+query parameters are ignored below 2.75, as Nova's v2.1 query schema
+allows, and return `400` from 2.75; see [2.75 cleanups](compute-microversion-changes.md#api-cleanups). See
 [Compute policy](compute-policy.md), the [Nova limits policies], and the
 [Nova limits query schema].
 

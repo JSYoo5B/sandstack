@@ -17,6 +17,9 @@ const (
 	flavorExtraSpecsIndexRule    = "os_compute_api:os-flavor-extra-specs:index"
 )
 
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/flavors.py#L117-L139
+var flavorListParameters = []string{"limit", "marker", "is_public", "minRam", "minDisk", "sort_key", "sort_dir"}
+
 type flavorBody struct {
 	ID         string         `json:"id"`
 	Name       string         `json:"name"`
@@ -194,6 +197,9 @@ func (h handler) describeFlavor(
 	r *http.Request, flavor domaincompute.Flavor, scope requestScope, extraSpecs bool,
 ) any {
 	body := h.describeFlavorV21(r, flavor, scope.pathProject)
+	if scope.version.atLeast(apiCleanupVersion) {
+		body.Swap = flavor.SwapMiB
+	}
 	if !scope.version.atLeast(55) {
 		return body
 	}
