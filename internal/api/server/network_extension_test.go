@@ -42,13 +42,13 @@ func TestGophercloudDiscoversNeutronExtensions(t *testing.T) {
 	require.NoError(t, listErr)
 	listed, err := extensions.ExtractExtensions(pages)
 	require.NoError(t, err)
-	require.Len(t, listed, 26)
+	require.Len(t, listed, 28)
 	assert.Equal(t, "address-scope", listed[0].Alias)
 	assert.Equal(t, "allowed-address-pairs", listed[1].Alias)
 	assert.Equal(t, "extra_dhcp_opt", listed[5].Alias)
 	// https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/api/extensions.py#L454-L480
-	assert.Equal(t, *tagCreation, listed[24].Extension)
-	assert.Equal(t, "standard-attr-tag", listed[25].Alias)
+	assert.Equal(t, *tagCreation, listed[26].Extension)
+	assert.Equal(t, "standard-attr-tag", listed[27].Alias)
 
 	// https://github.com/openstack/neutron-lib/blob/5da6489a724035ee44107a2ef114e157c08bff62/neutron_lib/api/definitions/extra_dhcp_opt.py#L58-L86
 	// https://github.com/openstack/neutron/blob/e11d7c9e3d72d53f8eb92b2a9d4c96f1e6e965c5/neutron/api/extensions.py#L454-L492
@@ -97,7 +97,7 @@ func TestNeutronExtensionWire(t *testing.T) {
 		Extensions []json.RawMessage `json:"extensions"`
 	}
 	require.NoError(t, json.Unmarshal(listBody, &listed))
-	require.Len(t, listed.Extensions, 26)
+	require.Len(t, listed.Extensions, 28)
 	assert.JSONEq(t, `{"name":"Allowed Address Pairs","alias":"allowed-address-pairs",`+
 		`"description":"Provides allowed address pairs","updated":"2013-07-23T10:00:00-00:00","links":[]}`,
 		string(listed.Extensions[1]))
@@ -137,7 +137,7 @@ func TestNeutronExtensionWire(t *testing.T) {
 	// https://github.com/openstack/neutron-lib/blob/cca43bd8ff1609f6310487d1f8f9c9bc4640fa6e/neutron_lib/api/definitions/tag_creation.py#L23-L34
 	const tagCreation = `{"name":"Tag creation extension","alias":"tag-creation",` +
 		`"description":"Allow to create multiple tags for a resource","updated":"2024-23-07T10:00:00-00:00","links":[]}`
-	assert.JSONEq(t, tagCreation, string(listed.Extensions[24]))
+	assert.JSONEq(t, tagCreation, string(listed.Extensions[26]))
 	assert.Equal(t, http.StatusOK, tagCreationStatus)
 	requireJSON(t, tagCreationHeaders)
 	assert.JSONEq(t, `{"extension":`+tagCreation+`}`, string(tagCreationBody))
@@ -147,7 +147,7 @@ func TestNeutronExtensionWire(t *testing.T) {
 		`network, subnet, subnetpool, port, router, security_group, floatingip","alias":"standard-attr-tag",` +
 		`"description":"Enables to set tag on resources with standard attribute.",` +
 		`"updated":"2017-01-01T00:00:00-00:00","links":[]}`
-	assert.JSONEq(t, standardTag, string(listed.Extensions[25]))
+	assert.JSONEq(t, standardTag, string(listed.Extensions[27]))
 	assert.JSONEq(t, `{"extension":`+standardTag+`}`, string(tagBody))
 	assert.Equal(t, http.StatusUnauthorized, unauthorized)
 }

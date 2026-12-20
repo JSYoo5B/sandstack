@@ -14,6 +14,7 @@ type Network struct {
 	Tags                  []string
 	AvailabilityZoneHints []string
 	Segments              []Segment
+	ConfiguredMTU         int
 }
 
 const (
@@ -22,6 +23,13 @@ const (
 )
 
 func (n Network) MTU() int {
+	if n.ConfiguredMTU > 0 {
+		return n.ConfiguredMTU
+	}
+	return n.MaxMTU()
+}
+
+func (n Network) MaxMTU() int {
 	if len(n.Segments) > 0 {
 		mtu := 0
 		for _, segment := range n.Segments {

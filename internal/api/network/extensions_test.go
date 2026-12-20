@@ -43,6 +43,8 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"router",
 		"ext-gw-mode",
 		"multi-provider",
+		"net-mtu",
+		"net-mtu-writable",
 		"network_availability_zone",
 		"port-security",
 		"project-id",

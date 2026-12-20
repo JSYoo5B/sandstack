@@ -95,6 +95,18 @@ var implementedExtensions = []extension{
 		updated:     "2013-06-27T10:00:00-00:00",
 	},
 	{
+		name:        "Network MTU",
+		alias:       "net-mtu",
+		description: "Provides MTU attribute for a network resource.",
+		updated:     "2015-03-25T10:00:00-00:00",
+	},
+	{
+		name:        "Network MTU (writable)",
+		alias:       "net-mtu-writable",
+		description: "Provides a writable MTU attribute for a network resource.",
+		updated:     "2017-07-12T00:00:00-00:00",
+	},
+	{
 		name:        "Network Availability Zone",
 		alias:       "network_availability_zone",
 		description: "Availability zone support for network.",

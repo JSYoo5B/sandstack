@@ -141,7 +141,7 @@ Networks also report `mtu`, `ipv4_address_scope`, `ipv6_address_scope`,
 `qinq`, and `vlan_transparent`. The MTU follows the
 [provider segment](#map-networks-to-provider-segments): `1442` for Geneve,
 the ML2/OVN value on a 1500-byte underlay, and `1500` for flat, VLAN, and
-local networks.
+local networks, unless a [requested MTU](#set-a-network-mtu) replaces it.
 Address scopes are `null`, and `qinq` and `vlan_transparent` are `false`.
 Only a network create response includes `is_default`, set to `false`; the
 external network carries it in every response. Network and router
@@ -276,6 +276,35 @@ update reference] and [Gophercloud network options].
 The network reports `DOWN` only while it has an injected outage. The
 administrative state changes `admin_state_up` alone, so a disabled network
 without an outage reports `ACTIVE`, as ML2 does.
+
+## Set a network MTU
+
+Discover `net-mtu-writable`, then send `mtu` on network create or update.
+In Gophercloud v2.15.0, wrap the options in `mtu.CreateOptsExt` or
+`mtu.UpdateOptsExt` and read the value through `mtu.NetworkMTUExt`.
+The value converts as Neutron's integer converter does, so `"1400"` means
+`1400`. A value that does not convert, including `null`, returns `400
+InvalidInput` with `'big' is not an integer`; a negative value returns
+`400` with `Invalid input for mtu. Reason: '-1' should be non-negative.`
+See the [Neutron writable MTU attribute], [Neutron integer converter], and
+[Neutron non-negative validator].
+
+The maximum is the smallest MTU among the network's segments: `1442` for
+Geneve and `1500` for flat and VLAN. Local segments do not limit it, and a
+network with only local segments has a maximum of `1500`. A larger value
+returns `400 InvalidInput` with `Requested MTU is too big, maximum is
+1442.` `0`, the default, selects the maximum. A network reports its
+requested MTU until an update replaces it. See [Neutron MTU calculation].
+
+On update, a value below `68` on a network with subnets returns `409
+NetworkMTUSubnetConflict` with `MTU of {network_id} is not valid, subnet
+requires a minimum of 68`. This check runs before the maximum check and
+also rejects `0`. Networks without subnets accept any non-negative value.
+See [Neutron MTU change validation] and the [Neutron MTU conflict]. Sending
+the current MTU leaves the revision unchanged. Setting `mtu` uses the
+`default` policy rule, which allows the owner and administrators, because
+Neutron registers no `create_network:mtu` or `update_network:mtu` rule.
+See the [Neutron explicit attribute check].
 
 ## Filter the network list
 
@@ -736,3 +765,10 @@ OpenStack deployment.
 [Neutron external network update policy]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/network.py#L361-L372
 [Neutron explicit attribute check]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/policy.py#L122-L134
 [Neutron external network processing]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/external_net_db.py#L104-L154
+
+[Neutron writable MTU attribute]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/network_mtu_writable.py#L25-L82
+[Neutron integer converter]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/converters.py#L61-L76
+[Neutron non-negative validator]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/validators/__init__.py#L1345-L1366
+[Neutron MTU calculation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/plugin.py#L1178-L1228
+[Neutron MTU change validation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/db_base_plugin_v2.py#L553-L584
+[Neutron MTU conflict]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/exceptions/__init__.py#L839-L846

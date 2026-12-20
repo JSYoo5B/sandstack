@@ -235,6 +235,7 @@ type NetworkCreate struct {
 	Shared                bool
 	External              bool
 	Provider              ProviderRequest
+	MTU                   int
 }
 
 func (s *Service) CreateNetworkWithRequest(projectID string, request NetworkCreate) (domain.Network, error) {
@@ -258,6 +259,9 @@ func (s *Service) CreateNetworkWithRequest(projectID string, request NetworkCrea
 	if err != nil {
 		return domain.Network{}, err
 	}
+	if err := checkMaximumMTU(domain.Network{Segments: segments, External: request.External}, request.MTU); err != nil {
+		return domain.Network{}, err
+	}
 	id, err := s.allocateID(nil)
 	if err != nil {
 		return domain.Network{}, err
@@ -272,6 +276,7 @@ func (s *Service) CreateNetworkWithRequest(projectID string, request NetworkCrea
 		AdminDown:             request.AdminDown,
 		PortSecurityDisabled:  request.PortSecurityDisabled,
 		AvailabilityZoneHints: hints,
+		ConfiguredMTU:         request.MTU,
 		StandardAttributes:    s.newStandardAttributes(1),
 	}
 	if request.Shared {
@@ -300,6 +305,7 @@ type NetworkUpdate struct {
 	PortSecurityEnabled *bool
 	External            *bool
 	Provider            ProviderRequest
+	MTU                 *int
 }
 
 func (s *Service) Update(projectID, networkID string, changes NetworkUpdate) (domain.Network, error) {
@@ -316,6 +322,17 @@ func (s *Service) Update(projectID, networkID string, changes NetworkUpdate) (do
 		return domain.Network{}, err
 	}
 	network.Segments = segments
+	if changes.MTU != nil {
+		if err := checkSubnetMTU(network, *changes.MTU); err != nil {
+			return domain.Network{}, err
+		}
+		if err := checkMaximumMTU(network, *changes.MTU); err != nil {
+			return domain.Network{}, err
+		}
+		if mtu := *changes.MTU; mtu != network.MTU() {
+			network.ConfiguredMTU = mtu
+		}
+	}
 	if changes.External != nil {
 		if err := s.setExternalLocked(&network, *changes.External, true); err != nil {
 			return domain.Network{}, err

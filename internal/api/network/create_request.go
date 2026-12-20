@@ -38,6 +38,7 @@ type createNetworkParams struct {
 	portSecurity          bool
 	availabilityZoneHints []string
 	external              bool
+	mtu                   int
 	provider              app.ProviderRequest
 	providerAttributes    []app.PolicyAttribute
 	requestOwnership
@@ -76,6 +77,12 @@ func parseCreateNetwork(data []byte) (createNetworkParams, error) {
 			target = &params.tenantID
 		case availabilityZoneHintsField:
 			params.availabilityZoneHints, err = parseAvailabilityZoneHints(value)
+			if err != nil {
+				return createNetworkParams{}, err
+			}
+			continue
+		case mtuField:
+			params.mtu, err = parseMTU(value)
 			if err != nil {
 				return createNetworkParams{}, err
 			}

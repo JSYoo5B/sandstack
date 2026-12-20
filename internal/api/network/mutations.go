@@ -61,6 +61,9 @@ func (h handler) createNetwork(w http.ResponseWriter, r *http.Request, projectID
 	if params.shared {
 		attributes = append(attributes, app.PolicyAttribute{Name: "shared"})
 	}
+	if params.mtu != 0 {
+		attributes = append(attributes, app.PolicyAttribute{Name: mtuField})
+	}
 	if !params.portSecurity {
 		attributes = append(attributes, app.PolicyAttribute{Name: "port_security_enabled"})
 	}
@@ -76,7 +79,7 @@ func (h handler) createNetwork(w http.ResponseWriter, r *http.Request, projectID
 	network, err := h.service.CreateNetworkWithRequest(owner, app.NetworkCreate{
 		Name: params.name, Description: params.description, AdminDown: !params.adminStateUp,
 		PortSecurityDisabled: !params.portSecurity, AvailabilityZoneHints: params.availabilityZoneHints,
-		Shared: params.shared, External: params.external, Provider: params.provider,
+		Shared: params.shared, External: params.external, Provider: params.provider, MTU: params.mtu,
 	})
 	if writeSecurityGroupRuleQuotaError(w, err) {
 		return
@@ -85,7 +88,7 @@ func (h handler) createNetwork(w http.ResponseWriter, r *http.Request, projectID
 		writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['network'].")
 		return
 	}
-	if writeProviderSegmentError(w, err) || writeAvailabilityZoneError(w, err) {
+	if writeProviderSegmentError(w, err) || writeAvailabilityZoneError(w, err) || writeMTUError(w, err) {
 		return
 	}
 	if err != nil {
@@ -134,7 +137,7 @@ func (h handler) updateNetwork(w http.ResponseWriter, r *http.Request, projectID
 		writePolicyRefusal(w, &app.PolicyError{Rule: "rule:update_network"})
 		return
 	}
-	if writeProviderSegmentError(w, err) || writeExternalNetworkError(w, err) {
+	if writeProviderSegmentError(w, err) || writeExternalNetworkError(w, err) || writeMTUError(w, err) {
 		return
 	}
 	if err != nil {

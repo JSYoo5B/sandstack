@@ -60,7 +60,7 @@ func TestNetworkCreateAndDeleteWire(t *testing.T) {
 		},
 		{
 			name:       "unsupported field",
-			body:       `{"network":{"mtu":1400}}`,
+			body:       `{"network":{"segments_count":1}}`,
 			wantStatus: http.StatusBadRequest,
 		},
 		{

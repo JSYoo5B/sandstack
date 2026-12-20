@@ -11,7 +11,8 @@ The writable floating IP router flow follows Neutron
 An unscoped caller can use a known Networking endpoint as described in
 [unscoped discovery](identity-unscoped.md#resource-api-scope).
 Resource tag behavior and its source revisions are recorded in the
-[tag guide](network-tags.md).
+[tag guide](network-tags.md). Writable MTU behavior is described in
+[Set a network MTU](network.md#set-a-network-mtu).
 
 ## List extensions
 
@@ -41,6 +42,8 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `router` | Neutron L3 Router | `2012-07-20T10:00:00-00:00` | [definition][router] |
 | `ext-gw-mode` | Neutron L3 Configurable external gateway mode | `2013-03-28T10:00:00-00:00` | [definition][ext-gw-mode] |
 | `multi-provider` | Multi Provider Network | `2013-06-27T10:00:00-00:00` | [definition][multi-provider] |
+| `net-mtu` | Network MTU | `2015-03-25T10:00:00-00:00` | [definition][net-mtu] |
+| `net-mtu-writable` | Network MTU (writable) | `2017-07-12T00:00:00-00:00` | [definition][net-mtu-writable] |
 | `network_availability_zone` | Network Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][network_availability_zone] |
 | `port-security` | Port Security | `2012-07-23T10:00:00-00:00` | [definition][port-security] |
 | `project-id` | project_id field enabled | `2016-09-09T09:09:09-09:09` | [definition][project-id] |
@@ -165,7 +168,7 @@ under the extensions that define the resources.
 | `rbac-security-groups`, `security-groups-shared-filtering` | Concrete-target group sharing and read-only shared filtering are supported, while the required RBAC extension remains partial. See [security-group sharing](network-security-group-rbac.md). |
 | `port-mac-address-regenerate` | Null-MAC creation and project-scoped updates are supported under an unplugged-VIF profile. Bound-VIF restrictions are not modeled. See [chosen MAC addresses](network-port-mac-address.md). |
 | `revision-if-match`, `standard-attr-revisions` | [Revision-conditional updates](network-ports.md#update-a-port-at-a-known-revision) cover selected fields on port `PUT`. Conditional deletion and constraints on other resources are outside that profile. |
-| `fip-port-details`, `dns-integration`, `net-mtu`, `agent` | SandStack does not model these attributes or resources. |
+| `fip-port-details`, `dns-integration`, `agent` | SandStack does not model these attributes or resources. |
 
 Neutron refuses to start, or drops a default extension, when an
 extension's required extensions are not loaded. SandStack does not apply
@@ -249,3 +252,5 @@ reference OpenStack deployment.
 [port-security-groups-filtering]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/security_groups_port_filtering.py#L19-L41
 [port group filter implementation]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/plugins/ml2/plugin.py#L2603-L2621
 [ip-substring-filtering]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/ip_substring_port_filtering.py#L20-L63
+[net-mtu]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/network_mtu.py#L23-L76
+[net-mtu-writable]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/network_mtu_writable.py#L25-L82
