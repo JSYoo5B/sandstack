@@ -24,7 +24,7 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 		switch field {
 		case "id", "security_group_id", "remote_group_id", "remote_ip_prefix", "port_range_min", "port_range_max", "protocol",
 			"description", "direction", "ethertype",
-			"project_id", "tenant_id", "limit", "marker", "page_reverse":
+			"project_id", "tenant_id", "limit", "marker", "page_reverse", "fields":
 		default:
 			writeError(w, http.StatusBadRequest, "BadRequest", "The security group rule list query contains an unsupported filter.")
 			return
@@ -73,6 +73,7 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
+	fields := requestedFields(query)
 	caller := h.policyCaller(r)
 	page, err := h.service.ListSecurityGroupRulesPage(projectID, app.SecurityGroupRuleFilter{
 		IDs:               query["id"],
@@ -96,16 +97,16 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to list the security group rules.")
 		return
 	}
-	items := make([]securityGroupRuleBody, 0, len(page.Items))
+	items := make([]any, 0, len(page.Items))
 	for _, detail := range page.Items {
 		target, _ := h.service.SecurityGroupRuleTarget(detail.Rule.ID)
 		if caller.allowed("get_security_group_rule", target) {
-			items = append(items, describeStandaloneSecurityGroupRule(detail))
+			items = append(items, selectFields(describeStandaloneSecurityGroupRule(detail), fields))
 		}
 	}
 	writeJSON(w, http.StatusOK, struct {
-		Rules []securityGroupRuleBody `json:"security_group_rules"`
-		Links []pageLink              `json:"security_group_rules_links,omitempty"`
+		Rules []any      `json:"security_group_rules"`
+		Links []pageLink `json:"security_group_rules_links,omitempty"`
 	}{
 		Rules: items,
 		Links: h.pageLinks(r, Path+"/security-group-rules", page.PageLinks),
@@ -136,7 +137,9 @@ func (h handler) showSecurityGroupRule(w http.ResponseWriter, r *http.Request, p
 		writeError(w, http.StatusInternalServerError, "NeutronError", "Unable to read the security group rule.")
 	case !caller.authorizeShow(w, "get_security_group_rule", target):
 	default:
-		writeJSON(w, http.StatusOK, securityGroupRuleResponse{Rule: describeStandaloneSecurityGroupRule(detail)})
+		writeJSON(w, http.StatusOK, struct {
+			Rule any `json:"security_group_rule"`
+		}{Rule: selectFields(describeStandaloneSecurityGroupRule(detail), requestedFields(r.URL.Query()))})
 	}
 }
 

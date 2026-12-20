@@ -135,6 +135,17 @@ subset without advertising the entire extension. Query values remain
 literal and do not use the body's length validator. See the [Neutron
 description filter] and [Neutron description query parsing].
 
+## Select security group attributes
+
+`fields` on the group and rule list and detail keeps only the named
+attributes, as in [Neutron field selection]. Repeat the parameter to name
+several; empty values and names the resource does not have are ignored, so
+a request with no matching name returns empty objects. Naming
+`security_group_rules` returns the group's embedded rules whole. Attributes
+the caller's policy hides stay hidden even when named. `fields` is
+preserved in page links. Detail accepts no other query parameter and
+returns `400` for one.
+
 ## Update a security group
 
 Use `groups.Update` with `groups.UpdateOpts` to change a group's name,
@@ -535,6 +546,7 @@ body validation, authorization, double encoding, and standalone response
 fields. These checks follow the same Neutron and neutron-lib revisions
 listed above and run against SandStack without a reference deployment.
 
+[Neutron field selection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L290-L345
 [URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
 [URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
 [Neutron group lookup]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/securitygroups_db.py#L208-L224

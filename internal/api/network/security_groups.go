@@ -60,7 +60,7 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 		switch field {
 		case "id", "name", "description", "stateful", "shared", "tenant_id", "project_id",
 			"limit", "marker", "page_reverse", "sort_key", "sort_dir",
-			"tags", "tags-any", "not-tags", "not-tags-any":
+			"tags", "tags-any", "not-tags", "not-tags-any", "fields":
 		default:
 			writeError(w, http.StatusBadRequest, "BadRequest", "The security group list query contains an unsupported filter.")
 			return
@@ -90,6 +90,7 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
+	fields := requestedFields(query)
 	caller := h.policyCaller(r)
 	page, err := h.service.ListSecurityGroupsPage(projectID, app.SecurityGroupFilter{
 		IDs:            query["id"],
@@ -109,7 +110,7 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to list the security groups.")
 		return
 	}
-	items := make([]securityGroupBody, 0, len(page.Items))
+	items := make([]any, 0, len(page.Items))
 	for _, group := range page.Items {
 		target, _ := h.service.SecurityGroupTarget(projectID, group.ID)
 		if !caller.allowed("get_security_group", target) {
@@ -117,11 +118,11 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 		}
 		item := describeListedSecurityGroup(group)
 		item.Shared = h.service.SecurityGroupShared(projectID, group.ID)
-		items = append(items, item)
+		items = append(items, selectFields(item, fields))
 	}
 	writeJSON(w, http.StatusOK, struct {
-		Groups []securityGroupBody `json:"security_groups"`
-		Links  []pageLink          `json:"security_groups_links,omitempty"`
+		Groups []any      `json:"security_groups"`
+		Links  []pageLink `json:"security_groups_links,omitempty"`
 	}{
 		Groups: items,
 		Links:  h.pageLinks(r, Path+"/security-groups", page.PageLinks),
@@ -148,7 +149,9 @@ func (h handler) showSecurityGroup(w http.ResponseWriter, r *http.Request, proje
 		writeError(w, http.StatusInternalServerError, "NeutronError", "Unable to read the security group.")
 	case !caller.authorizeShow(w, "get_security_group", target):
 	default:
-		writeJSON(w, http.StatusOK, securityGroupResponse{Group: h.describeSecurityGroup(projectID, group)})
+		writeJSON(w, http.StatusOK, struct {
+			Group any `json:"security_group"`
+		}{Group: selectFields(h.describeSecurityGroup(projectID, group), requestedFields(r.URL.Query()))})
 	}
 }
 
