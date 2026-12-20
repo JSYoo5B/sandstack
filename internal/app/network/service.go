@@ -71,6 +71,7 @@ type ListFilter struct {
 	AdminStates  []bool
 	External     []bool
 	Tags         TagFilter
+	Provider     ProviderFilter
 	AllProjects  bool
 }
 
@@ -190,7 +191,7 @@ func (s *Service) ListNetworksPage(
 			(len(filter.TenantIDs) > 0 && !slices.Contains(filter.TenantIDs, network.ProjectID)) ||
 			(len(filter.Statuses) > 0 && !slices.Contains(filter.Statuses, network.Status())) ||
 			(len(filter.AdminStates) > 0 && !slices.Contains(filter.AdminStates, !network.AdminDown)) ||
-			!filter.Tags.matches(network.Tags) {
+			!filter.Tags.matches(network.Tags) || !filter.Provider.matches(network.Segment) {
 			continue
 		}
 		networks = append(networks, snapshot(network))
@@ -230,6 +231,7 @@ type NetworkCreate struct {
 	PortSecurityDisabled  bool
 	AvailabilityZoneHints []string
 	Shared                bool
+	Provider              ProviderRequest
 }
 
 func (s *Service) CreateNetworkWithRequest(projectID string, request NetworkCreate) (domain.Network, error) {
@@ -249,7 +251,7 @@ func (s *Service) CreateNetworkWithRequest(projectID string, request NetworkCrea
 	if _, err := s.ensureDefaultSecurityGroup(projectID); err != nil {
 		return domain.Network{}, err
 	}
-	segment, err := s.allocateTenantSegmentLocked()
+	segment, err := s.networkSegmentLocked(request.Provider)
 	if err != nil {
 		return domain.Network{}, err
 	}
@@ -287,6 +289,7 @@ type NetworkUpdate struct {
 	Description         *string
 	AdminStateUp        *bool
 	PortSecurityEnabled *bool
+	Provider            ProviderRequest
 }
 
 func (s *Service) Update(projectID, networkID string, changes NetworkUpdate) (domain.Network, error) {
@@ -298,6 +301,11 @@ func (s *Service) Update(projectID, networkID string, changes NetworkUpdate) (do
 		return domain.Network{}, err
 	}
 	original := snapshot(network)
+	segment, err := s.updateProviderSegmentLocked(network, changes.Provider)
+	if err != nil {
+		return domain.Network{}, err
+	}
+	network.Segment = segment
 	if changes.Name != nil {
 		network.Name = *changes.Name
 	}

@@ -1,25 +1,38 @@
 package network
 
 const (
+	NetworkTypeLocal      = "local"
 	NetworkTypeFlat       = "flat"
+	NetworkTypeVLAN       = "vlan"
 	NetworkTypeGeneve     = "geneve"
 	PublicPhysicalNetwork = "public"
 	MinGeneveSegmentation = 1
 	MaxGeneveSegmentation = 65536
+	MinVLANTag            = 1
+	MaxVLANTag            = 4094
 )
 
 type Segment struct {
 	NetworkType     string
-	PhysicalNetwork string
-	SegmentationID  int
+	PhysicalNetwork *string
+	SegmentationID  *int
 }
 
 func ExternalSegment() Segment {
-	return Segment{NetworkType: NetworkTypeFlat, PhysicalNetwork: PublicPhysicalNetwork}
+	physicalNetwork := PublicPhysicalNetwork
+	return Segment{NetworkType: NetworkTypeFlat, PhysicalNetwork: &physicalNetwork}
 }
 
 func GeneveSegment(segmentationID int) Segment {
-	return Segment{NetworkType: NetworkTypeGeneve, SegmentationID: segmentationID}
+	physicalNetwork := ""
+	return Segment{NetworkType: NetworkTypeGeneve, PhysicalNetwork: &physicalNetwork, SegmentationID: &segmentationID}
+}
+
+func (s Segment) MTU() int {
+	if s.NetworkType == NetworkTypeGeneve {
+		return TenantNetworkMTU
+	}
+	return ExternalNetworkMTU
 }
 
 func LowestFreeSegmentationID(used map[int]struct{}, minimum, maximum int) (int, bool) {

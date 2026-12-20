@@ -9,6 +9,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	app "github.com/JSYoo5B/sandstack/internal/app/network"
 )
 
 const maxResourceNameLength = 255
@@ -35,6 +37,8 @@ type createNetworkParams struct {
 	shared                bool
 	portSecurity          bool
 	availabilityZoneHints []string
+	provider              app.ProviderRequest
+	providerAttributes    []app.PolicyAttribute
 	requestOwnership
 }
 
@@ -75,6 +79,8 @@ func parseCreateNetwork(data []byte) (createNetworkParams, error) {
 				return createNetworkParams{}, err
 			}
 			continue
+		case providerNetworkTypeField, providerPhysicalNetworkField, providerSegmentationIDField:
+			continue
 		default:
 			return createNetworkParams{}, errInvalidCreateRequest
 		}
@@ -84,6 +90,10 @@ func parseCreateNetwork(data []byte) (createNetworkParams, error) {
 	}
 	if !validResourceName(params.name) {
 		return createNetworkParams{}, errInvalidNetworkName
+	}
+	params.provider, params.providerAttributes, err = parseProviderRequest(fields)
+	if err != nil {
+		return createNetworkParams{}, err
 	}
 	return params, nil
 }

@@ -41,7 +41,7 @@ func (h handler) createNetwork(w http.ResponseWriter, r *http.Request, projectID
 		return
 	}
 	params, err := parseCreateNetwork(data)
-	if writeAvailabilityZoneError(w, err) || writeDescriptionError(w, err) {
+	if writeAvailabilityZoneError(w, err) || writeDescriptionError(w, err) || writeRequestError(w, err) {
 		return
 	}
 	if err != nil {
@@ -54,7 +54,7 @@ func (h handler) createNetwork(w http.ResponseWriter, r *http.Request, projectID
 		writeError(w, http.StatusBadRequest, "BadRequest", "Network ownership must match the authenticated project.")
 		return
 	}
-	var attributes []app.PolicyAttribute
+	attributes := params.providerAttributes
 	if params.shared {
 		attributes = append(attributes, app.PolicyAttribute{Name: "shared"})
 	}
@@ -73,7 +73,7 @@ func (h handler) createNetwork(w http.ResponseWriter, r *http.Request, projectID
 	network, err := h.service.CreateNetworkWithRequest(owner, app.NetworkCreate{
 		Name: params.name, Description: params.description, AdminDown: !params.adminStateUp,
 		PortSecurityDisabled: !params.portSecurity, AvailabilityZoneHints: params.availabilityZoneHints,
-		Shared: params.shared,
+		Shared: params.shared, Provider: params.provider,
 	})
 	if writeSecurityGroupRuleQuotaError(w, err) {
 		return
@@ -82,12 +82,7 @@ func (h handler) createNetwork(w http.ResponseWriter, r *http.Request, projectID
 		writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['network'].")
 		return
 	}
-	if errors.Is(err, app.ErrNoNetworkAvailable) {
-		writeError(w, http.StatusServiceUnavailable, "NoNetworkAvailable",
-			"Unable to create the network. No project network is available for allocation.")
-		return
-	}
-	if writeAvailabilityZoneError(w, err) {
+	if writeProviderSegmentError(w, err) || writeAvailabilityZoneError(w, err) {
 		return
 	}
 	if err != nil {
@@ -104,8 +99,8 @@ func (h handler) updateNetwork(w http.ResponseWriter, r *http.Request, projectID
 	if !ok {
 		return
 	}
-	changes, err := parseUpdateNetwork(data)
-	if writeAvailabilityZoneError(w, err) || writeDescriptionError(w, err) {
+	changes, attributes, err := parseUpdateNetwork(data)
+	if writeAvailabilityZoneError(w, err) || writeDescriptionError(w, err) || writeRequestError(w, err) {
 		return
 	}
 	if err != nil {
@@ -121,7 +116,6 @@ func (h handler) updateNetwork(w http.ResponseWriter, r *http.Request, projectID
 		writeNetworkNotFound(w, networkID)
 		return
 	}
-	var attributes []app.PolicyAttribute
 	if changes.PortSecurityEnabled != nil {
 		attributes = append(attributes, app.PolicyAttribute{Name: "port_security_enabled"})
 	}
@@ -135,6 +129,9 @@ func (h handler) updateNetwork(w http.ResponseWriter, r *http.Request, projectID
 	}
 	if errors.Is(err, app.ErrNetworkForbidden) {
 		writePolicyRefusal(w, &app.PolicyError{Rule: "rule:update_network"})
+		return
+	}
+	if writeProviderSegmentError(w, err) {
 		return
 	}
 	if err != nil {

@@ -138,30 +138,76 @@ Neutron's revision plugin records, and stays the same for a no-op update:
 | Floating IP | `0` | Each attribute change and status change |
 
 Networks also report `mtu`, `ipv4_address_scope`, `ipv6_address_scope`,
-`qinq`, and `vlan_transparent`. Project networks report an MTU of `1442`,
-the ML2/OVN default for Geneve tenant networks on a 1500-byte underlay. The
-seeded external network reports `1500`, as a flat provider network does.
+`qinq`, and `vlan_transparent`. The MTU follows the
+[provider segment](#map-networks-to-provider-segments): `1442` for Geneve,
+the ML2/OVN value on a 1500-byte underlay, and `1500` for flat, VLAN, and
+local networks.
 Address scopes are `null`, and `qinq` and `vlan_transparent` are `false`.
 Only a network create response includes `is_default`, set to `false`; the
 external network carries it in every response. Network and router
 `availability_zones` repeat the stored hints, as the OVN mechanism driver
 does. See [network availability zones](network-availability-zones.md).
 
-Administrators also receive the [Neutron provider attributes]. Project
-networks report `provider:network_type` `geneve`, `provider:physical_network`
-`null`, and a `provider:segmentation_id` from the [DevStack ML2/OVN Geneve
-range] `1` to `65536`. SandStack assigns the lowest VNI no other network
-holds, so the seeded private network has `1` after a reset and a deleted
-network's VNI is reused; Neutron picks a free VNI at random. See [Neutron
-segment allocation]. The seeded external network reports `flat`, `public`,
-and `null`. Other callers do not receive the keys, following the [Neutron
-provider read policies]. Create and update requests and list filters do not
-accept them, and `provider` is not listed as an extension.
-
 Subnets report `ipv6_address_mode`, `ipv6_ra_mode`, and `subnetpool_id` as
 `null`, `service_types` as an empty list, and `router:external` from their
 network. Ports report `binding:vnic_type` as `normal` and `extra_dhcp_opts`
 as an empty list.
+
+## Map networks to provider segments
+
+Each network has one segment, shown to administrators as
+`provider:network_type`, `provider:physical_network`, and
+`provider:segmentation_id`. Other callers do not receive these keys, and
+only administrators may set them, following the [Neutron provider
+policies]. See the [Neutron provider attributes].
+
+SandStack follows DevStack's stock ML2/OVN configuration: the `local`,
+`flat`, `vlan`, and `geneve` type drivers, Geneve project networks with
+VNIs `1` to `65536`, flat networks on `public`, and VLANs on `public`
+without a project allocation range. See the [DevStack ML2 options] and
+[DevStack ML2/OVN Geneve range].
+
+| Network | `network_type` | `physical_network` | `segmentation_id` |
+| --- | --- | --- | --- |
+| Project network without provider attributes | `geneve` | `""` | Lowest free VNI |
+| Seeded external network | `flat` | `public` | `null` |
+| `local` | `local` | As sent, or `null` | As sent, or `null` |
+
+Neutron picks a free VNI at random; SandStack assigns the lowest VNI no
+other Geneve network holds, so the seeded private network has `1` after a
+reset and a deleted network's VNI is reused. See [Neutron segment
+allocation].
+
+An administrator can create a network with a chosen segment. A Geneve
+segment without an ID receives the lowest free VNI, and a VLAN segment
+needs both `public` and an ID from `1` to `4094`, because no VLAN range is
+configured. Validation follows the type drivers, with `400 InvalidInput`
+messages such as `network_type required` and `physical_network 'other'
+unknown for flat provider network`. A flat network on `public` while the
+external network exists returns `409 FlatNetworkInUse`; a held VLAN or VNI
+returns `409 VlanIdInUse` or `409 TunnelIdInUse`; and a VLAN request
+without an ID returns `503 NoNetworkAvailable`. See [Neutron segment
+processing] and the [flat], [VLAN], [local], and [tunnel] type drivers.
+
+An update can change only the `provider:segmentation_id` of a VLAN network.
+A zero or omitted ID leaves the segment unchanged, a Geneve network returns
+`Only VLAN type networks can be updated.`, and a changed type or physical
+network returns `Plugin does not support updating the following provider
+network attributes: provider:network_type, provider:physical_network`.
+Neutron builds that list from a set, so its order can differ between
+Neutron processes. Requesting the network's current VLAN ID returns
+`409 VlanIdInUse`, as Neutron does. See [Neutron provider updates].
+
+List filters `provider:network_type`, `provider:physical_network`, and
+`provider:segmentation_id` match exactly, a repeated key matches any of its
+values, and `provider:physical_network=` selects Geneve networks. A
+non-integer segmentation ID returns `400 InvalidInput`. See the [Neutron
+provider filter]. Gophercloud v2.15.0 reads the attributes through
+`provider.NetworkProviderExt`; its `provider.CreateOptsExt` sends only the
+multiple-segment `segments` form, which SandStack does not accept.
+
+OVN's runtime `max_tunid` limit on VNIs and the port binding check on VLAN
+updates are not modeled.
 
 ## Update network metadata
 
@@ -182,7 +228,8 @@ without an outage reports `ACTIVE`, as ML2 does.
 ## Filter the network list
 
 Filter by `id`, `name`, `description`, `project_id`, `tenant_id`, `status`,
-`admin_state_up`, `shared`, or `router:external`. ID, name, description, owner, and
+`admin_state_up`, `shared`, `router:external`, or the
+[provider attributes](#map-networks-to-provider-segments). ID, name, description, owner, and
 status matches are exact. Except for `shared`, a repeated key matches any
 of its values. Different keys must all match. For example,
 `?status=ACTIVE&status=DOWN` selects either status. Omit a key to leave it
@@ -618,6 +665,14 @@ OpenStack deployment.
 [oslo.utils boolean conversion]: https://github.com/openstack/oslo.utils/blob/c235a42180fd192aeec6059cb3ed6c49b326f908/oslo_utils/strutils.py#L187-L224
 [OpenStack dependency constraints]: https://github.com/openstack/requirements/blob/9df5a54ec1a9c0dce52031fdf4490b33c6ddd4ab/upper-constraints.txt#L570
 [Neutron provider attributes]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/provider_net.py#L63-L85
-[Neutron provider read policies]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/network.py#L229-L264
+[Neutron provider policies]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/network.py#L139-L360
+[DevStack ML2 options]: https://github.com/openstack/devstack/blob/42fbe37595cf9f2a2f8d16b4ec02cd44e54c1f61/lib/neutron_plugins/ml2#L86-L111
+[Neutron segment processing]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/managers.py#L106-L135
+[flat]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/drivers/type_flat.py#L78-L109
+[VLAN]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/drivers/type_vlan.py#L212-L270
+[local]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/drivers/type_local.py#L57-L61
+[tunnel]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/drivers/type_tunnel.py#L158-L232
+[Neutron provider updates]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/plugin.py#L1056-L1120
+[Neutron provider filter]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/db_base_plugin_v2.py#L140-L161
 [Neutron segment allocation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/drivers/helpers.py#L134-L173
 [DevStack ML2/OVN Geneve range]: https://github.com/openstack/devstack/blob/42fbe37595cf9f2a2f8d16b4ec02cd44e54c1f61/lib/neutron_plugins/ovn_agent#L184-L186

@@ -32,7 +32,7 @@ func TestNetworksReceiveProviderSegments(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, domain.GeneveSegment(1), storedSeed.Segment)
-	assert.Equal(t, domain.Segment{NetworkType: "flat", PhysicalNetwork: "public"}, storedExternal.Segment)
+	assert.Equal(t, domain.ExternalSegment(), storedExternal.Segment)
 	assert.Equal(t, domain.GeneveSegment(2), first.Segment)
 	assert.Equal(t, domain.GeneveSegment(3), second.Segment)
 	assert.Equal(t, domain.GeneveSegment(2), third.Segment)
@@ -51,4 +51,39 @@ func TestResetRestoresSeedProviderSegment(t *testing.T) {
 
 	assert.Equal(t, domain.GeneveSegment(1), restored.Segment)
 	assert.Equal(t, domain.GeneveSegment(2), recreated.Segment)
+}
+
+func TestProviderSegmentsReserveUpdateAndFilter(t *testing.T) {
+	seed, service := newPortFixture()
+	vlanType, public, tag, nextTag := "vlan", "public", 100, 200
+	vlan, err := service.CreateNetworkWithRequest(seed.ProjectID, app.NetworkCreate{
+		Provider: app.ProviderRequest{NetworkType: &vlanType, PhysicalNetwork: &public, SegmentationID: &tag},
+	})
+	require.NoError(t, err)
+
+	_, duplicateErr := service.CreateNetworkWithRequest(seed.ProjectID, app.NetworkCreate{
+		Provider: app.ProviderRequest{NetworkType: &vlanType, PhysicalNetwork: &public, SegmentationID: &tag},
+	})
+	updated, err := service.Update(seed.ProjectID, vlan.ID, app.NetworkUpdate{
+		Provider: app.ProviderRequest{SegmentationID: &nextTag},
+	})
+	require.NoError(t, err)
+	_, geneveErr := service.Update(seed.ProjectID, seed.ID, app.NetworkUpdate{
+		Provider: app.ProviderRequest{SegmentationID: &nextTag},
+	})
+	filtered := service.List(seed.ProjectID, app.ListFilter{
+		Provider: app.ProviderFilter{NetworkTypes: []string{"vlan"}, SegmentationIDs: []string{"200"}},
+	})
+
+	var inUse *app.SegmentationIDInUseError
+	require.ErrorAs(t, duplicateErr, &inUse)
+	assert.Equal(t, app.SegmentationIDInUseError{NetworkType: "vlan", PhysicalNetwork: "public", SegmentationID: 100},
+		*inUse)
+	assert.Equal(t, nextTag, *updated.Segment.SegmentationID)
+	assert.Equal(t, vlan.RevisionNumber+1, updated.RevisionNumber)
+	assert.Equal(t, 1500, updated.MTU())
+	var input *app.ProviderInputError
+	require.ErrorAs(t, geneveErr, &input)
+	assert.Equal(t, "Only VLAN type networks can be updated.", input.Message)
+	assert.Equal(t, []domain.Network{updated}, filtered)
 }

@@ -86,10 +86,10 @@ func TestNetworkProviderAttributesAreAdminOnlyWire(t *testing.T) {
 		assert.Empty(t, attributes, id)
 	}
 	tenant := map[string]any{
-		"provider:network_type": "geneve", "provider:physical_network": nil, "provider:segmentation_id": float64(2),
+		"provider:network_type": "geneve", "provider:physical_network": "", "provider:segmentation_id": float64(2),
 	}
 	assert.Equal(t, map[string]any{
-		"provider:network_type": "geneve", "provider:physical_network": nil, "provider:segmentation_id": float64(3),
+		"provider:network_type": "geneve", "provider:physical_network": "", "provider:segmentation_id": float64(3),
 	}, providerAttributes(t, adminCreated, "network"))
 	assert.Equal(t, tenant, providerAttributes(t, adminShow, "network"))
 	assert.Equal(t, tenant, providerAttributes(t, adminUpdate, "network"))
@@ -99,7 +99,7 @@ func TestNetworkProviderAttributesAreAdminOnlyWire(t *testing.T) {
 	assert.Equal(t, external, providerAttributes(t, adminExternal, "network"))
 	listed := listedProviderAttributes(t, adminList)
 	assert.Equal(t, map[string]any{
-		"provider:network_type": "geneve", "provider:physical_network": nil, "provider:segmentation_id": float64(1),
+		"provider:network_type": "geneve", "provider:physical_network": "", "provider:segmentation_id": float64(1),
 	}, listed[fixtureNetworkID])
 	assert.Equal(t, tenant, listed[memberNetwork.Network.ID])
 	assert.Equal(t, external, listed[externalNetworkID])

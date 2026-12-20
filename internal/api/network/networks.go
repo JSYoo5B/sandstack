@@ -86,11 +86,13 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 		switch field {
 		case "id", "name", "description", "project_id", "tenant_id", "status", "admin_state_up",
 			"shared", "router:external", "limit", "marker", "page_reverse", "sort_key", "sort_dir",
-			"tags", "tags-any", "not-tags", "not-tags-any":
+			"tags", "tags-any", "not-tags", "not-tags-any",
+			providerNetworkTypeField, providerPhysicalNetworkField, providerSegmentationIDField:
 		default:
 			writeError(w, http.StatusBadRequest, "BadRequest",
 				"Network lists accept only id, name, description, project_id, tenant_id, status, admin_state_up, "+
-					"shared, router:external, tags, tags-any, "+
+					"shared, router:external, provider:network_type, provider:physical_network, "+
+					"provider:segmentation_id, tags, tags-any, "+
 					"not-tags, not-tags-any, limit, marker, page_reverse, sort_key, and sort_dir query parameters.")
 			return
 		}
@@ -108,6 +110,10 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 	external, ok := parseBooleanFilters(query["router:external"])
 	if !ok {
 		writeError(w, http.StatusBadRequest, "InvalidInput", "The network list router:external filter requires a boolean.")
+		return
+	}
+	provider, err := parseProviderFilter(query)
+	if writeRequestError(w, err) {
 		return
 	}
 	options, err := parsePageOptions(query)
@@ -131,6 +137,7 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 		Shared:       shared,
 		External:     external,
 		Tags:         parseTagFilter(query),
+		Provider:     provider,
 	}
 	caller := h.policyCaller(r)
 	filter.AllProjects = caller.global

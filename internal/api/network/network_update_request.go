@@ -2,7 +2,21 @@ package network
 
 import app "github.com/JSYoo5B/sandstack/internal/app/network"
 
-func parseUpdateNetwork(data []byte) (app.NetworkUpdate, error) {
+func parseUpdateNetwork(data []byte) (app.NetworkUpdate, []app.PolicyAttribute, error) {
+	changes, err := parseUpdateNetworkFields(data)
+	if err != nil {
+		return app.NetworkUpdate{}, nil, err
+	}
+	fields, _ := readCreateFields(data, "network")
+	var attributes []app.PolicyAttribute
+	changes.Provider, attributes, err = parseProviderRequest(fields)
+	if err != nil {
+		return app.NetworkUpdate{}, nil, err
+	}
+	return changes, attributes, nil
+}
+
+func parseUpdateNetworkFields(data []byte) (app.NetworkUpdate, error) {
 	fields, err := readCreateFields(data, "network")
 	if err != nil {
 		return app.NetworkUpdate{}, errInvalidCreateRequest
@@ -26,6 +40,8 @@ func parseUpdateNetwork(data []byte) (app.NetworkUpdate, error) {
 			target = &changes.PortSecurityEnabled
 		case availabilityZoneHintsField:
 			return app.NetworkUpdate{}, errReadOnlyAvailabilityZoneHints
+		case providerNetworkTypeField, providerPhysicalNetworkField, providerSegmentationIDField:
+			continue
 		default:
 			return app.NetworkUpdate{}, errInvalidCreateRequest
 		}

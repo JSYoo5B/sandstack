@@ -101,6 +101,12 @@ var implementedExtensions = []extension{
 		updated:     "2016-09-09T09:09:09-09:09",
 	},
 	{
+		name:        "Provider Network",
+		alias:       "provider",
+		description: "Expose mapping of virtual networks to physical networks",
+		updated:     "2012-09-07T10:00:00-00:00",
+	},
+	{
 		name:        "Router Availability Zone",
 		alias:       "router_availability_zone",
 		description: "Availability zone support for router.",

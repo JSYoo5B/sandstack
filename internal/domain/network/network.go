@@ -22,6 +22,9 @@ const (
 )
 
 func (n Network) MTU() int {
+	if n.Segment.NetworkType != "" {
+		return n.Segment.MTU()
+	}
 	if n.External {
 		return ExternalNetworkMTU
 	}
