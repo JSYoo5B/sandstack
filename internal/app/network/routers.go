@@ -94,33 +94,34 @@ func (s *Service) UpdateRouter(projectID, routerID string, changes RouterUpdate)
 		return domain.Router{}, ErrRouterNotFound
 	}
 	original := cloneRouter(router)
+	routes := router.Routes
+	if changes.Routes != nil {
+		routes = slices.Clone(changes.Routes)
+		if len(routes) == 0 {
+			routes = nil
+		}
+		if err := s.validateRouterRoutes(routerID, routes); err != nil {
+			return domain.Router{}, err
+		}
+	}
 	undo := func() {}
 	if changes.Gateway != nil {
 		var err error
 		if undo, err = s.applyRouterGateway(&router, *changes.Gateway); err != nil {
 			return domain.Router{}, err
 		}
-	}
-	if changes.Routes != nil || changes.Gateway != nil {
-		routes := router.Routes
-		if changes.Routes != nil {
-			routes = slices.Clone(changes.Routes)
-		}
-		if len(routes) == 0 {
-			routes = nil
-		}
-		if err := s.validateRouterRoutes(routerID, routes); err != nil {
+		if err := s.validateRouterGatewayRoutes(routerID, routes, router.Gateway); err != nil {
 			undo()
 			return domain.Router{}, err
 		}
-		if changes.Routes != nil {
-			if err := s.checkRouterRouteQuotaLocked(router.ProjectID, len(routes)); err != nil {
-				undo()
-				return domain.Router{}, err
-			}
-		}
-		router.Routes = routes
 	}
+	if changes.Routes != nil {
+		if err := s.checkRouterRouteQuotaLocked(router.ProjectID, len(routes)); err != nil {
+			undo()
+			return domain.Router{}, err
+		}
+	}
+	router.Routes = routes
 	if changes.Name != nil {
 		router.Name = *changes.Name
 	}

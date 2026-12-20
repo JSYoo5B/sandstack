@@ -74,20 +74,38 @@ func (s *Service) changeRouterRoutes(
 
 // validateRouterRoutes checks a full replacement while the write lock is held.
 func (s *Service) validateRouterRoutes(routerID string, routes []domain.RouterRoute) error {
-	if len(routes) == 0 {
-		return nil
+	attached, interfaceIPs := s.routerPortAddresses(routerID, false)
+	return checkRouterRoutes(routes, attached, interfaceIPs)
+}
+
+func (s *Service) validateRouterGatewayRoutes(
+	routerID string, routes []domain.RouterRoute, gateway *domain.RouterGateway,
+) error {
+	attached, interfaceIPs := s.routerPortAddresses(routerID, true)
+	if gateway != nil {
+		for _, subnetID := range s.networks[gateway.NetworkID].SubnetIDs {
+			attached = append(attached, s.subnets[subnetID].CIDR)
+		}
 	}
+	return checkRouterRoutes(routes, attached, interfaceIPs)
+}
+
+func (s *Service) routerPortAddresses(routerID string, skipGateway bool) ([]netip.Prefix, map[netip.Addr]bool) {
 	var attached []netip.Prefix
-	interfaceIPs := make(map[netip.Addr]bool)
+	addresses := make(map[netip.Addr]bool)
 	for _, port := range s.ports {
-		subnets := s.routerPortSubnets(routerID, port)
-		for _, subnet := range subnets {
-			attached = append(attached, subnet.CIDR)
+		if port.DeviceID != routerID || (skipGateway && port.DeviceOwner == domain.DeviceOwnerRouterGateway) {
+			continue
 		}
-		if len(subnets) > 0 && port.FixedIP.IsValid() {
-			interfaceIPs[port.FixedIP] = true
+		for _, fixedIP := range port.FixedIPs() {
+			attached = append(attached, s.subnets[fixedIP.SubnetID].CIDR)
+			addresses[fixedIP.Address] = true
 		}
 	}
+	return attached, addresses
+}
+
+func checkRouterRoutes(routes []domain.RouterRoute, attached []netip.Prefix, interfaceIPs map[netip.Addr]bool) error {
 	seen := make(map[domain.RouterRoute]bool, len(routes))
 	for _, route := range routes {
 		if !validRouterRouteSyntax(route) || interfaceIPs[route.NextHop] || seen[route] {

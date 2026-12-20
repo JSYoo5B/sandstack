@@ -149,11 +149,17 @@ routes with `routers.Get` or `routers.List`. See the [router update reference]
 and [Neutron route attribute definition].
 
 Each route requires a network-aligned IPv4 prefix as `destination` and an
-IPv4 address as `nexthop`. The next hop must belong to an attached subnet
-and differ from the router's own interface addresses. An invalid route
+IPv4 address as `nexthop`. The next hop must belong to the subnet of one of
+the router's interface or gateway addresses and differ from every one of
+those addresses, including each address in `external_fixed_ips`. When a
+request changes `external_gateway_info`, Neutron checks the routes against
+the interface addresses and every subnet of the new gateway network, but
+not against the gateway's own addresses, so a gateway can move to an
+address that a route names as its next hop. An invalid route
 returns `400` and rejects the entire update. The fixture models route
 configuration. Packet forwarding is outside this scope. See
-[Neutron extra route validation].
+[Neutron extra route validation], [Neutron route address collection], and
+[Neutron gateway route check].
 
 ### Add or remove selected extra routes
 
@@ -279,8 +285,9 @@ also releases its gateway address. See [Neutron gateway replacement] and
 See the [Neutron gateway attribute], [Neutron gateway mode attribute],
 [Neutron router gateway policy], [Neutron router gateway update policy],
 [Neutron gateway validation], and [Neutron gateway subnet checks]. With a
-gateway, a static route can use a next hop on the external subnet other
-than the router's own gateway address. See [Neutron route validation].
+gateway, a static route can use a next hop on an external subnet that
+holds a gateway address, other than the gateway's own addresses. See
+[Neutron route validation].
 
 Every project can read the external subnet through subnet lists and
 details, but cannot update or delete it. See
@@ -476,6 +483,8 @@ listed above and run against SandStack without a reference deployment.
 [Neutron gateway mode attribute]: https://github.com/openstack/neutron-lib/blob/5.0.0/neutron_lib/api/definitions/l3_ext_gw_mode.py#L39-L50
 [Neutron router gateway policy]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/conf/policies/router.py#L105-L157
 [Neutron router gateway update policy]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/conf/policies/router.py#L272-L322
+[Neutron route address collection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/extraroute_db.py#L97-L124
+[Neutron gateway route check]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L432-L455
 [Neutron gateway validation]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L413-L457
 [Neutron route validation]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/extraroute_db.py#L83-L124
 [Neutron gateway subnet checks]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L709-L738

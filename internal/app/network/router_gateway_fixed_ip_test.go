@@ -173,7 +173,7 @@ func TestRouterGatewayRejectsUnusableExternalFixedIPs(t *testing.T) {
 	}
 }
 
-func TestRouterGatewayFixedIPRouteFailureRestoresAddress(t *testing.T) {
+func TestRouterGatewayChangeChecksRoutesAgainstTheNewGatewaySubnets(t *testing.T) {
 	seed, external, _, service := newExternalNetworkFixture("203.0.113.0/29")
 	router, err := service.CreateRouterWithGateway(seed.ProjectID, "edge", "", true,
 		app.RouterGatewayUpdate{NetworkID: external.ID})
@@ -182,20 +182,44 @@ func TestRouterGatewayFixedIPRouteFailureRestoresAddress(t *testing.T) {
 		Destination: netip.MustParsePrefix("192.0.2.0/24"), NextHop: netip.MustParseAddr("203.0.113.5"),
 	}}})
 	require.NoError(t, err)
-	requested := app.RouterGatewayUpdate{
-		NetworkID:        external.ID,
-		ExternalFixedIPs: []app.FixedIPRequest{{Address: netip.MustParseAddr("203.0.113.5")}},
-	}
 
-	_, updateErr := service.UpdateRouter(seed.ProjectID, router.ID, app.RouterUpdate{Gateway: &requested})
+	_, clearErr := service.UpdateRouter(seed.ProjectID, router.ID, app.RouterUpdate{Gateway: &app.RouterGatewayUpdate{}})
 	read, err := service.GetRouter(seed.ProjectID, router.ID)
 	require.NoError(t, err)
-	other, otherErr := service.CreateRouterWithGateway(seed.ProjectID, "other", "", true, requested)
+	moved, moveErr := service.UpdateRouter(seed.ProjectID, router.ID, app.RouterUpdate{Gateway: &app.RouterGatewayUpdate{
+		NetworkID:        external.ID,
+		ExternalFixedIPs: []app.FixedIPRequest{{Address: netip.MustParseAddr("203.0.113.5")}},
+	}})
 
-	assert.ErrorIs(t, updateErr, app.ErrInvalidRouterRoutes)
+	assert.ErrorIs(t, clearErr, app.ErrInvalidRouterRoutes)
 	assert.Equal(t, router, read)
+	require.NoError(t, moveErr)
+	assert.Equal(t, netip.MustParseAddr("203.0.113.5"), moved.Gateway.Address)
+	assert.Equal(t, router.Routes, moved.Routes)
+}
+
+func TestRouterRoutesRejectEverySecondaryGatewayAddressAsNextHop(t *testing.T) {
+	seed, external, externalSubnet, service := newExternalNetworkFixture("203.0.113.0/29")
+	router, err := service.CreateRouterWithGateway(seed.ProjectID, "edge", "", true, app.RouterGatewayUpdate{
+		NetworkID: external.ID,
+		ExternalFixedIPs: []app.FixedIPRequest{
+			{Address: netip.MustParseAddr("203.0.113.3")}, {Address: netip.MustParseAddr("203.0.113.4")},
+		},
+	})
+	require.NoError(t, err)
+	require.Equal(t, externalSubnet.ID, router.Gateway.FixedIPs()[1].SubnetID)
+	route := func(nextHop string) []domain.RouterRoute {
+		return []domain.RouterRoute{{
+			Destination: netip.MustParsePrefix("192.0.2.0/24"), NextHop: netip.MustParseAddr(nextHop),
+		}}
+	}
+
+	_, secondaryErr := service.UpdateRouter(seed.ProjectID, router.ID, app.RouterUpdate{Routes: route("203.0.113.4")})
+	updated, otherErr := service.UpdateRouter(seed.ProjectID, router.ID, app.RouterUpdate{Routes: route("203.0.113.5")})
+
+	assert.ErrorIs(t, secondaryErr, app.ErrInvalidRouterRoutes)
 	require.NoError(t, otherErr)
-	assert.Equal(t, netip.MustParseAddr("203.0.113.5"), other.Gateway.Address)
+	assert.Equal(t, route("203.0.113.5"), updated.Routes)
 }
 
 func TestRouterGatewayReleasesRequestedExternalFixedIP(t *testing.T) {
