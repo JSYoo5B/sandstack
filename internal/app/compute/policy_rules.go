@@ -503,6 +503,18 @@ var policyRules = []policy.RuleDefault{
 		Source:     novaPolicySource + "volumes_attachments.py",
 	},
 	{
+		Name:       "os_compute_api:os-volumes-attachments:update",
+		Check:      "rule:project_member_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "volumes_attachments.py",
+	},
+	{
+		Name:       "os_compute_api:os-volumes-attachments:swap",
+		Check:      "rule:service_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "volumes_attachments.py",
+	},
+	{
 		Name:       "os_compute_api:os-volumes-attachments:delete",
 		Check:      "rule:project_member_or_admin",
 		ScopeTypes: []string{policy.ScopeProject},

@@ -60,6 +60,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.78 | `GET /servers/{id}/topology` | [Server topology](#server-topology) |
 | 2.79 | `delete_on_termination` on volume attach and in attachment views | [Delete attached volumes with the server](#delete-attached-volumes-with-the-server) |
 | 2.83 | Instance attribute list filters for project users | [Instance attribute filters](#instance-attribute-filters) |
+| 2.85 | `delete_on_termination` on attachment update | [Update a volume attachment](#update-a-volume-attachment) |
 
 Microversions 2.4, 2.6, 2.8, 2.12, and 2.14 change fixed IPs,
 remote consoles, virtual interfaces, and evacuation, which
@@ -68,7 +69,7 @@ SandStack serves both URL forms at every microversion. 2.27 adds the
 `OpenStack-API-Version` header, which SandStack accepts at every
 microversion.
 
-The remaining microversions up to 2.82 change routes or resources
+The remaining microversions up to 2.84 change routes or resources
 SandStack does not serve or model, so they change nothing here: server migrations (2.22 to 2.24),
 live migration (2.25, 2.30, 2.34), evacuation
 (2.29), console authentication tokens (2.31), simple tenant usage
@@ -82,7 +83,8 @@ returns partial server views from unavailable cells, and SandStack has a
 single cell that is always available. 2.72 allows creating servers with
 Neutron ports that carry a resource request, such as a QoS minimum
 bandwidth rule, and SandStack's Network sandbox models no QoS policies or
-resource requests. 2.51 adds the
+resource requests. 2.84 adds `details` to failed instance action events, and
+SandStack records no action events. 2.51 adds the
 `volume-extended` external event and 2.76 the `power-update` event; see
 [Server external events](compute-external-events.md). 2.51 also returns instance
 action `events` to the server's project,
@@ -750,6 +752,34 @@ matches nothing. With `status`, `vm_state` is ignored, and so is
 See the [Nova search options], [Nova filter removal], [Nova exact
 filters], and [Nova regex filters].
 
+## Update a volume attachment
+
+`PUT /servers/{id}/os-volume_attachments/{volume_id}` takes a
+`volumeAttachment` with `volumeId`, a UUID. Below 2.85 it accepts no
+other field and always asks for a volume swap. From 2.85 it also accepts
+`device`, `tag`, `delete_on_termination`, `serverId`, and `id`, validated
+as on attach, and a `volumeId` equal to the path updates the attachment.
+Schema faults return `400` with Nova's validation message. An unknown
+server returns `404` before the policy check.
+
+An update requires `os_compute_api:os-volumes-attachments:update`,
+`project_member_or_admin` by default. It returns `404` `No volume Block
+Device Mapping with id {volume_id}.` when the volume is not attached,
+`400` `The {field} property is not mutable` when `id`, `serverId`,
+`device`, or `tag` differs from the attachment, and otherwise stores
+`delete_on_termination`, for the root volume too, and returns `202` with
+an empty body.
+
+A swap, below 2.85 or with another `volumeId`, requires
+`os_compute_api:os-volumes-attachments:swap`, `service_or_admin` by
+default; from 2.85 the update fields apply first. An unknown volume
+returns `404`, and a volume without a migration status returns `409`
+`volume {volume_id} is not migrating; this API should only be called by
+Cinder`. A missing new volume then returns `400` `Volume {id} could not be
+found.`, and SandStack refuses the swap itself with `409` `Swapping a
+migrating volume is not supported.` See the [Nova attachment update
+schema], [Nova attachment update], and [Nova volume attachment policies].
+
 ## Verification
 
 Raw HTTP checks cover each change below and at its microversion: key pair
@@ -786,7 +816,8 @@ reader, and administrator tokens, its unknown server, and the route below
 and server views, and the deletion of flagged volumes with the server;
 and each instance attribute filter for member tokens at 2.83, its
 removal below 2.83, administrator use at 2.1, its interaction with
-`status`, and its regex fault.
+`status`, and its regex fault; and the attachment update fields, faults,
+policies, swap refusal, and the stored flag on server delete.
 Gophercloud tests at `2.19` and `latest` list the versions, create a
 server with a description, read `description` and `locked`, and create
 and list a typed key pair. Gophercloud tests also manage and filter
@@ -913,4 +944,7 @@ run against SandStack without a reference OpenStack deployment.
 [Nova filter removal]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L1587-L1603
 [Nova exact filters]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L1826-L1838
 [Nova regex filters]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L1963-L1993
+[Nova attachment update schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/volume_attachments.py#L73-L104
+[Nova attachment update]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L280-L388
+[Nova volume attachment policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/volumes_attachments.py#L58-L86
 [Nova flavor swap view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/flavors.py#L68-L69

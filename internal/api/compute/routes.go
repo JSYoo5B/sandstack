@@ -94,6 +94,7 @@ func Register(
 	showMetadatum := h.withProject(h.showServerMetadatum)
 	writeMetadatum := h.withProject(h.writeServerMetadatum)
 	deleteMetadatum := h.withProject(h.deleteServerMetadatum)
+	updateAttachment := h.withProject(h.updateAttachment)
 	listAttachments := h.withProject(strictQuery(emptyQuery(h.listAttachments), "limit", "offset"))
 	createAttachment := h.withAttachmentProject(h.createAttachment)
 	showAttachment := h.withAttachmentProject(h.showAttachment)
@@ -211,6 +212,7 @@ func Register(
 		router.Get(collection, listAttachments)
 		router.Post(collection, createAttachment)
 		router.Get(collection+"/{volumeID}", showAttachment)
+		router.Put(collection+"/{volumeID}", updateAttachment)
 		router.Delete(collection+"/{volumeID}", deleteAttachment)
 		keyPairs := prefix + "/os-keypairs"
 		router.Get(keyPairs, listKeyPairs)
