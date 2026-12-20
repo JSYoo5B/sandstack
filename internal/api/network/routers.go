@@ -69,9 +69,9 @@ func (h handler) describeRouter(router domain.Router) routerBody {
 			EnableSNAT:       router.Gateway.EnableSNAT,
 			ExternalFixedIPs: []externalFixedIPBody{},
 		}
-		if router.Gateway.Address.IsValid() {
+		for _, fixedIP := range router.Gateway.FixedIPs() {
 			gateway.ExternalFixedIPs = append(gateway.ExternalFixedIPs, externalFixedIPBody{
-				SubnetID: router.Gateway.SubnetID, IPAddress: router.Gateway.Address.String(),
+				SubnetID: fixedIP.SubnetID, IPAddress: fixedIP.Address.String(),
 			})
 		}
 	}
@@ -358,8 +358,6 @@ func writeRouterGatewayError(w http.ResponseWriter, err error) bool {
 		writeError(w, http.StatusBadRequest, "BadRequest", "Bad router request: "+err.Error()+".")
 	case errors.Is(err, app.ErrPortIPAlreadyAllocated):
 		writeError(w, http.StatusConflict, "IpAddressAlreadyAllocated", err.Error())
-	case errors.Is(err, app.ErrRouterGatewayMultipleFixedIPs):
-		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 	case errors.Is(err, app.ErrNetworkNotExternal):
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 	case errors.Is(err, app.ErrRouterSubnetAttached), errors.Is(err, app.ErrRouterSubnetOverlap):

@@ -218,15 +218,24 @@ See the [Neutron gateway mode update], the [Neutron SNAT rules], and the
 [Neutron boolean conversion].
 
 An `admin` token may also send `external_fixed_ips` in
-`external_gateway_info` with one entry holding `subnet_id`, `ip_address`,
-or both. In Gophercloud, set `ExternalFixedIPs` in `routers.GatewayInfo`.
-A `subnet_id` alone takes the lowest free address in that external subnet.
-An `ip_address` alone selects the external subnet that contains it, and
-it may lie outside the allocation pool. An empty list keeps the default
-allocation. When the router already has a gateway on the same network,
-a different entry moves the existing gateway port to the new address and
-keeps its port ID. An entry that names the current subnet without an
-address keeps the current address. The
+`external_gateway_info`, a list of entries each holding `subnet_id`,
+`ip_address`, or both. In Gophercloud, set `ExternalFixedIPs` in
+`routers.GatewayInfo`. A `subnet_id` alone takes the lowest free address
+in that external subnet, and repeating it allocates another address. An
+`ip_address` alone selects the external subnet that contains it, and it
+may lie outside the allocation pool. Entries with `ip_address` are
+allocated first. The gateway port holds every allocated address, and
+`external_fixed_ips` in the response lists them ordered by their text form
+and then by subnet ID. An empty list keeps the default allocation.
+
+When the router already has a gateway on the same network, a list whose
+subnet IDs or addresses differ from the gateway's current ones replaces
+the gateway port's addresses as a [port update](network-ports.md#update-a-port)
+does: listed addresses the port holds stay, a subnet-only entry keeps one
+of the port's remaining addresses on that subnet, other entries are
+allocated, and unlisted addresses are released. The port keeps its ID. A
+list with the same subnet IDs and addresses, or an omitted or empty list,
+keeps the current addresses. The
 `create_router:external_gateway_info:external_fixed_ips` and
 `update_router:external_gateway_info:external_fixed_ips` rules allow only
 `admin`, so another token receives `403` with, for example,
@@ -237,7 +246,8 @@ and return `400` with `HTTPBadRequest` and
 reason follows the [Neutron fixed IP validator]. A rejected request leaves
 the router and its gateway unchanged. See the [Neutron gateway port
 creation], [Neutron gateway address update], [Neutron fixed IP subnet
-selection], and the [Neutron external fixed IP rules].
+selection], the [Neutron fixed IP update matching], and the [Neutron
+external fixed IP rules].
 
 | `external_fixed_ips` entry | Result |
 | --- | --- |
@@ -250,7 +260,6 @@ selection], and the [Neutron external fixed IP rules].
 | `subnet_id` on another network | `400` with `InvalidInput` and `Failed to create port on network {network}, because fixed_ips included invalid subnet {subnet}.` |
 | Neither `subnet_id` nor `ip_address` | `400` with `InvalidInput` and `IP allocation requires subnet_id or ip_address.` |
 | `ip_address` already in use | `409` with `IpAddressAlreadyAllocated`. |
-| More than one entry | `400` with `BadRequest`. SandStack gateway ports hold one address. |
 
 Send `external_gateway_info: null` or `{}` to clear the gateway and release
 its address. In Gophercloud, pass `&routers.GatewayInfo{}`. Deleting a router
@@ -488,5 +497,6 @@ listed above and run against SandStack without a reference deployment.
 [Neutron fixed IP validator]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/validators/__init__.py#L822-L864
 [Neutron gateway port creation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L374-L455
 [Neutron gateway address update]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L562-L606
+[Neutron fixed IP update matching]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_backend_mixin.py#L484-L559
 [Neutron fixed IP subnet selection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_backend_mixin.py#L410-L449
 [Neutron external fixed IP rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/router.py#L144-L157

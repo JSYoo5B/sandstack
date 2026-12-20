@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gophercloud/gophercloud/v2"
@@ -170,10 +171,11 @@ func TestRouterExternalFixedIPsWire(t *testing.T) {
 				"IP address 203.0.113.20 already allocated in subnet "+externalSubnetID),
 		},
 		{
-			name:     "several entries",
-			fixedIPs: `[{"ip_address":"203.0.113.12"},{"ip_address":"203.0.113.13"}]`,
-			status:   http.StatusBadRequest,
-			body:     neutronErrorBody("BadRequest", "external_fixed_ips must be empty or contain one entry"),
+			name:     "allocated address after a free one",
+			fixedIPs: `[{"ip_address":"203.0.113.12"},{"ip_address":"203.0.113.20"}]`,
+			status:   http.StatusConflict,
+			body: neutronErrorBody("IpAddressAlreadyAllocated",
+				"IP address 203.0.113.20 already allocated in subnet "+externalSubnetID),
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -301,4 +303,48 @@ func TestGophercloudSetsRouterExternalFixedIPs(t *testing.T) {
 	assert.Equal(t, routers.GatewayInfo{}, cleared.GatewayInfo)
 	assert.Equal(t, []routers.ExternalFixedIP{{SubnetID: externalSubnetID, IPAddress: "203.0.113.41"}},
 		reused.GatewayInfo.ExternalFixedIPs)
+}
+
+func TestRouterSeveralExternalFixedIPsWire(t *testing.T) {
+	instance := startServer(t, "")
+	admin := issueAdminToken(t, instance, "").ID
+	send := func(method, path, body string) (int, []byte) {
+		t.Helper()
+		return networkPolicySend(t, instance, method, path, body, admin)
+	}
+	gatewayInfo := func(addresses ...string) string {
+		fixedIPs := make([]string, len(addresses))
+		for i, address := range addresses {
+			fixedIPs[i] = fmt.Sprintf(`{"subnet_id":%q,"ip_address":%q}`, externalSubnetID, address)
+		}
+		return fmt.Sprintf(`{"network_id":%q,"enable_snat":true,"external_fixed_ips":[%s]}`,
+			externalNetworkID, strings.Join(fixedIPs, ","))
+	}
+
+	// https://docs.openstack.org/api-ref/network/v2/#create-router
+	status, body := send(http.MethodPost, routersPath, externalFixedIPsGateway(fmt.Sprintf(
+		`[{"subnet_id":%q},{"ip_address":"203.0.113.30"}]`, externalSubnetID)))
+	require.Equal(t, http.StatusCreated, status, "%s", body)
+	var created struct {
+		Router struct {
+			ID string `json:"id"`
+		} `json:"router"`
+	}
+	require.NoError(t, json.Unmarshal(body, &created))
+	assert.JSONEq(t, gatewayInfo("203.0.113.2", "203.0.113.30"), routerGatewayInfo(t, body))
+	path := routersPath + "/" + created.Router.ID
+
+	// https://docs.openstack.org/api-ref/network/v2/#update-router
+	status, body = send(http.MethodPut, path, externalFixedIPsGateway(
+		`[{"ip_address":"203.0.113.30"},{"ip_address":"203.0.113.31"}]`))
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	assert.JSONEq(t, gatewayInfo("203.0.113.30", "203.0.113.31"), routerGatewayInfo(t, body))
+	status, body = send(http.MethodGet, path, "")
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	assert.JSONEq(t, gatewayInfo("203.0.113.30", "203.0.113.31"), routerGatewayInfo(t, body))
+	portIDs := routerGatewayPortIDs(t, instance, created.Router.ID, admin)
+	require.Len(t, portIDs, 1)
+	status, body = send(http.MethodGet, portsPath+"?fixed_ips=ip_address%3D203.0.113.31", "")
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	assert.Equal(t, portIDs, listedIDs(t, body, "ports"))
 }

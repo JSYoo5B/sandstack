@@ -16,11 +16,16 @@ type Router struct {
 }
 
 type RouterGateway struct {
-	NetworkID  string
-	PortID     string
-	SubnetID   string
-	Address    netip.Addr
-	EnableSNAT bool
+	NetworkID     string
+	PortID        string
+	SubnetID      string
+	Address       netip.Addr
+	ExtraFixedIPs []FixedIP
+	EnableSNAT    bool
+}
+
+func (g RouterGateway) FixedIPs() []FixedIP {
+	return Port{SubnetID: g.SubnetID, FixedIP: g.Address, ExtraFixedIPs: g.ExtraFixedIPs}.FixedIPs()
 }
 
 type RouterRoute struct {

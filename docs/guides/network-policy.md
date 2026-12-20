@@ -128,9 +128,6 @@ quotas and default quotas; quota details of another project require
 - Responses contain no attribute that a `get_*` attribute rule hides from
   non-administrators, so no field is removed.
 - Tag routes keep their own role checks, described in [tags](network-tags.md).
-- `external_fixed_ips` remains refused for every role. A router gateway
-  holds one port with one fixed IP, while Neutron accepts a list of fixed
-  IPs on several subnets.
 - Lists of other roles keep SandStack's existing scope: ports, routers,
   floating IPs, security group rules, and RBAC policies of the token's
   project, and networks, subnets, and security groups also shared with it.

@@ -2,14 +2,15 @@ package network
 
 import (
 	"errors"
+	"maps"
 	"net/netip"
+	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
 var (
-	ErrNetworkNotExternal            = errors.New("network is not an external network")
-	ErrRouterGatewayMultipleFixedIPs = errors.New("external_fixed_ips must be empty or contain one entry")
+	ErrNetworkNotExternal = errors.New("network is not an external network")
 )
 
 type RouterGatewaySubnetGatewayIPError struct{ Address netip.Addr }
@@ -50,15 +51,12 @@ func (s *Service) applyRouterGateway(router *domain.Router, change RouterGateway
 			return nil, err
 		}
 	}
-	if len(change.ExternalFixedIPs) > 1 {
-		return nil, ErrRouterGatewayMultipleFixedIPs
-	}
 	if current != nil && current.NetworkID == change.NetworkID {
-		updated := *current
+		updated := *cloneGateway(current)
 		undo := func() {}
-		if len(change.ExternalFixedIPs) == 1 && routerGatewayFixedIPChanged(updated, change.ExternalFixedIPs[0]) {
+		if routerGatewayFixedIPsChanged(updated, change.ExternalFixedIPs) {
 			var err error
-			if undo, err = s.updateRouterGatewayAddress(&updated, change.ExternalFixedIPs[0]); err != nil {
+			if undo, err = s.updateRouterGatewayAddresses(&updated, change.ExternalFixedIPs); err != nil {
 				return nil, err
 			}
 		}
@@ -116,15 +114,9 @@ func (s *Service) createRouterGatewayPort(
 		}
 	}
 
-	var subnet domain.Subnet
-	var requested *netip.Addr
-	if len(fixedIPs) == 1 {
-		var err error
-		if subnet, requested, err = s.fixedIPSubnet(network, fixedIPs[0]); err != nil {
-			return domain.RouterGateway{}, err
-		}
-	} else if len(network.SubnetIDs) > 0 {
-		subnet = s.subnets[network.SubnetIDs[0]]
+	addresses, err := s.routerGatewayPortAddresses(network, fixedIPs)
+	if err != nil {
+		return domain.RouterGateway{}, err
 	}
 	usedMACs := make(map[string]bool)
 	for _, port := range s.ports {
@@ -132,28 +124,42 @@ func (s *Service) createRouterGatewayPort(
 			usedMACs[port.MACAddress] = true
 		}
 	}
-	address, err := selectPortAddress(subnet, requested, s.usedSubnetAddresses(subnet.ID, ""))
-	if err != nil {
-		return domain.RouterGateway{}, err
-	}
-	port, err := s.createPort(domain.Port{
+	prepared := domain.Port{
 		NetworkID:            network.ID,
 		DeviceID:             routerID,
 		DeviceOwner:          domain.DeviceOwnerRouterGateway,
-		SubnetID:             subnet.ID,
-		FixedIP:              address,
 		PortSecurityDisabled: true,
-	}, usedMACs)
+	}
+	prepared.SetFixedIPs(addresses)
+	port, err := s.createPort(prepared, usedMACs)
 	if err != nil {
 		return domain.RouterGateway{}, err
 	}
-	return domain.RouterGateway{
-		NetworkID:  network.ID,
-		PortID:     port.ID,
-		SubnetID:   port.SubnetID,
-		Address:    port.FixedIP,
-		EnableSNAT: true,
-	}, nil
+	gateway := domain.RouterGateway{NetworkID: network.ID, PortID: port.ID, EnableSNAT: true}
+	setRouterGatewayAddresses(&gateway, port)
+	return gateway, nil
+}
+
+func (s *Service) routerGatewayPortAddresses(
+	network domain.Network, fixedIPs []FixedIPRequest,
+) ([]domain.FixedIP, error) {
+	if len(fixedIPs) > 0 {
+		return s.allocatePortFixedIPs(network, "", nil, fixedIPs)
+	}
+	if len(network.SubnetIDs) == 0 {
+		return nil, nil
+	}
+	subnet := s.subnets[network.SubnetIDs[0]]
+	address, err := selectPortAddress(subnet, nil, s.usedSubnetAddresses(subnet.ID, ""))
+	if err != nil {
+		return nil, err
+	}
+	return []domain.FixedIP{{SubnetID: subnet.ID, Address: address}}, nil
+}
+
+func setRouterGatewayAddresses(gateway *domain.RouterGateway, port domain.Port) {
+	gateway.SubnetID, gateway.Address = port.SubnetID, port.FixedIP
+	gateway.ExtraFixedIPs = slices.Clone(port.ExtraFixedIPs)
 }
 
 func (s *Service) checkRouterGatewayFixedIPs(network domain.Network, fixedIPs []FixedIPRequest) error {
@@ -170,34 +176,40 @@ func (s *Service) checkRouterGatewayFixedIPs(network domain.Network, fixedIPs []
 	return nil
 }
 
-func routerGatewayFixedIPChanged(current domain.RouterGateway, fixedIP FixedIPRequest) bool {
-	var subnetID string
-	var address netip.Addr
-	if current.Address.IsValid() {
-		subnetID, address = current.SubnetID, current.Address
+func routerGatewayFixedIPsChanged(current domain.RouterGateway, fixedIPs []FixedIPRequest) bool {
+	if len(fixedIPs) == 0 {
+		return false
 	}
-	return fixedIP.SubnetID != subnetID || fixedIP.Address != address
+	currentSubnets, currentAddresses := make(map[string]bool), make(map[netip.Addr]bool)
+	for _, fixedIP := range current.FixedIPs() {
+		currentSubnets[fixedIP.SubnetID] = true
+		currentAddresses[fixedIP.Address] = true
+	}
+	requestedSubnets, requestedAddresses := make(map[string]bool), make(map[netip.Addr]bool)
+	for _, fixedIP := range fixedIPs {
+		if fixedIP.SubnetID != "" {
+			requestedSubnets[fixedIP.SubnetID] = true
+		}
+		if fixedIP.Address.IsValid() {
+			requestedAddresses[fixedIP.Address] = true
+		}
+	}
+	return !maps.Equal(currentSubnets, requestedSubnets) || !maps.Equal(currentAddresses, requestedAddresses)
 }
 
-func (s *Service) updateRouterGatewayAddress(gateway *domain.RouterGateway, fixedIP FixedIPRequest) (func(), error) {
+func (s *Service) updateRouterGatewayAddresses(
+	gateway *domain.RouterGateway, fixedIPs []FixedIPRequest,
+) (func(), error) {
 	original := clonePort(s.ports[gateway.PortID])
-	subnet, requested, err := s.fixedIPSubnet(s.networks[gateway.NetworkID], fixedIP)
+	addresses, err := s.allocatePortFixedIPs(s.networks[gateway.NetworkID], original.ID, original.FixedIPs(), fixedIPs)
 	if err != nil {
 		return nil, err
 	}
-	address := original.FixedIP
-	if requested != nil || subnet.ID != original.SubnetID || !address.IsValid() {
-		if address, err = selectPortAddress(subnet, requested, s.usedSubnetAddresses(subnet.ID, original.ID)); err != nil {
-			return nil, err
-		}
-	}
 	port := clonePort(original)
-	port.SubnetID = subnet.ID
-	port.FixedIP = address
+	port.SetFixedIPs(addresses)
 	s.reviseIfChanged(original, port, &port.StandardAttributes)
 	s.ports[port.ID] = port
-	gateway.SubnetID = subnet.ID
-	gateway.Address = address
+	setRouterGatewayAddresses(gateway, port)
 	return func() { s.ports[original.ID] = original }, nil
 }
 
@@ -223,5 +235,6 @@ func cloneGateway(gateway *domain.RouterGateway) *domain.RouterGateway {
 		return nil
 	}
 	copied := *gateway
+	copied.ExtraFixedIPs = slices.Clone(gateway.ExtraFixedIPs)
 	return &copied
 }

@@ -152,11 +152,11 @@ func TestRouterGatewayRejectsUnusableExternalFixedIPs(t *testing.T) {
 			want:     &app.PortIPAllocatedError{Address: holder.Gateway.Address, SubnetID: externalSubnet.ID},
 		},
 		{
-			name: "several entries",
+			name: "allocated address after a free one",
 			fixedIPs: []app.FixedIPRequest{
-				{Address: address("203.0.113.5")}, {Address: address("203.0.113.6")},
+				{Address: address("203.0.113.5")}, {Address: holder.Gateway.Address},
 			},
-			want: app.ErrRouterGatewayMultipleFixedIPs,
+			want: &app.PortIPAllocatedError{Address: holder.Gateway.Address, SubnetID: externalSubnet.ID},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -216,4 +216,48 @@ func TestRouterGatewayReleasesRequestedExternalFixedIP(t *testing.T) {
 
 	require.NoError(t, deletedErr)
 	assert.Equal(t, netip.MustParseAddr("203.0.113.4"), reused.Gateway.Address)
+}
+
+func TestRouterGatewayHoldsSeveralExternalFixedIPs(t *testing.T) {
+	seed, external, externalSubnet, service := newExternalNetworkFixture("203.0.113.0/28")
+	address := netip.MustParseAddr
+	fixedIP := func(text string) domain.FixedIP {
+		return domain.FixedIP{SubnetID: externalSubnet.ID, Address: address(text)}
+	}
+
+	router, err := service.CreateRouterWithGateway(seed.ProjectID, "edge", "", true, app.RouterGatewayUpdate{
+		NetworkID: external.ID,
+		ExternalFixedIPs: []app.FixedIPRequest{
+			{SubnetID: externalSubnet.ID}, {Address: address("203.0.113.9")}, {SubnetID: externalSubnet.ID},
+		},
+	})
+	require.NoError(t, err)
+	created := []domain.FixedIP{fixedIP("203.0.113.2"), fixedIP("203.0.113.3"), fixedIP("203.0.113.9")}
+	assert.Equal(t, created, router.Gateway.FixedIPs())
+	port, err := service.GetPort("", router.Gateway.PortID)
+	require.NoError(t, err)
+	assert.Equal(t, created, port.FixedIPs())
+
+	kept, err := service.UpdateRouter(seed.ProjectID, router.ID, app.RouterUpdate{
+		Gateway: &app.RouterGatewayUpdate{NetworkID: external.ID},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, created, kept.Gateway.FixedIPs())
+	updated, err := service.UpdateRouter(seed.ProjectID, router.ID, app.RouterUpdate{
+		Gateway: &app.RouterGatewayUpdate{NetworkID: external.ID, ExternalFixedIPs: []app.FixedIPRequest{
+			{Address: address("203.0.113.9")}, {Address: address("203.0.113.12")},
+		}},
+	})
+	require.NoError(t, err)
+
+	replaced := []domain.FixedIP{fixedIP("203.0.113.12"), fixedIP("203.0.113.9")}
+	assert.Equal(t, replaced, updated.Gateway.FixedIPs())
+	assert.Equal(t, router.Gateway.PortID, updated.Gateway.PortID)
+	port, err = service.GetPort("", router.Gateway.PortID)
+	require.NoError(t, err)
+	assert.Equal(t, replaced, port.FixedIPs())
+	other, err := service.CreateRouterWithGateway(seed.ProjectID, "other", "", true,
+		app.RouterGatewayUpdate{NetworkID: external.ID})
+	require.NoError(t, err)
+	assert.Equal(t, []domain.FixedIP{fixedIP("203.0.113.2")}, other.Gateway.FixedIPs())
 }
