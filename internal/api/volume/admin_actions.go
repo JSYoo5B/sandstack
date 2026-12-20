@@ -16,6 +16,7 @@ const (
 	forceDetachAction = "os-force_detach"
 
 	extendCompletionAction = "os-extend_volume_completion"
+	unmanageAction         = "os-unmanage"
 )
 
 const (
@@ -23,6 +24,7 @@ const (
 	volumeAdminForceDeletePolicy   = "volume_extension:volume_admin_actions:force_delete"
 	volumeAdminForceDetachPolicy   = "volume_extension:volume_admin_actions:force_detach"
 	volumeAdminExtendDonePolicy    = "volume_extension:volume_admin_actions:extend_volume_completion"
+	volumeUnmanagePolicy           = "volume_extension:volume_unmanage"
 	snapshotAdminResetStatusPolicy = "volume_extension:snapshot_admin_actions:reset_status"
 	snapshotAdminForceDeletePolicy = "volume_extension:snapshot_admin_actions:force_delete"
 	backupAdminResetStatusPolicy   = "volume_extension:backup_admin_actions:reset_status"
@@ -46,6 +48,7 @@ var (
 	backupResetStatuses = []string{"available", "error"}
 
 	forceDeleteSchema       = actionSchema(forceDeleteAction, nil)
+	unmanageSchema          = actionSchema(unmanageAction, nil)
 	volumeResetStatusSchema = actionSchema(resetStatusAction, schemaOf(
 		typeIs("object"),
 		formatIs("validate_volume_reset_body", checkVolumeResetBody),
@@ -176,10 +179,31 @@ func (h handler) volumeAdminAction(
 		if checkRequestSchema(w, data, schema) {
 			h.migrateVolume(w, r, volumeVersion(r), projectID, volumeID, body)
 		}
+	case unmanageAction:
+		if checkRequestSchema(w, data, unmanageSchema) {
+			h.unmanageVolume(w, r, projectID, volumeID)
+		}
 	case extendCompletionAction:
 		if checkRequestSchema(w, data, extendCompletionSchema) {
 			h.completeVolumeExtension(w, r, projectID, volumeID)
 		}
+	}
+}
+
+func (h handler) unmanageVolume(w http.ResponseWriter, r *http.Request, projectID, volumeID string) {
+	if !h.guardVolume(w, r, projectID, volumeID, volumeGetPolicy, volumeUnmanagePolicy, volumeDeletePolicy) {
+		return
+	}
+	err := h.service.Delete(projectID, volumeID)
+	switch {
+	case errors.Is(err, app.ErrVolumeNotFound):
+		writeVolumeNotFound(w, volumeID)
+	case errors.Is(err, app.ErrVolumeHasSnapshots), errors.Is(err, app.ErrVolumeStateConflict):
+		writeFault(w, http.StatusBadRequest, "badRequest", volumeDeleteConflictMessage)
+	case err != nil:
+		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
+	default:
+		writeEmptyBody(w, http.StatusAccepted)
 	}
 }
 

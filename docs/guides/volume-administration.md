@@ -126,6 +126,7 @@ Verify the request body and Content-Type header and try again.`
 | Snapshot and backup `os-reset_status` | `status`, a required string |
 | `os-force_delete` | Any value, such as `{}` or `""` |
 | `os-force_detach` | Optional `connector` (string, object, or `null`) and `attachment_id` (string or `null`) |
+| `os-unmanage` | Any value, such as `{}` or `null` |
 | `os-migrate_volume` | `host` (string, required below 3.16), `force_host_copy`, `lock_volume`; from 3.16 also `cluster` |
 | `os-extend_volume_completion` | Optional `error` (string, boolean, or `null`); see [extension completion](volume-microversion-changes.md#extension-completion) |
 
@@ -199,6 +200,18 @@ Gophercloud v2.15.0 provides `volumes.ResetStatus`, `volumes.ForceDelete`,
 and `backups.ForceDelete`. It has no force detach client; post
 `{"os-force_detach": {...}}` to `ServiceClient.ServiceURL("volumes", id,
 "action")` with `OkCodes` of `202`.
+
+### Unmanage
+
+`os-unmanage` looks up the volume with `volume:get`, then checks
+`volume_extension:volume_unmanage`, which allows administrators only, and
+`volume:delete`. The volume must meet the deletion conditions without
+cascade; otherwise the action returns the `400` deletion fault. On success
+it returns `202` with an empty `text/html` body and the volume is gone,
+as after a deletion; SandStack has no backend object to keep. With
+Gophercloud v2.15.0, use `volumes.Unmanage` with an admin token. See the
+[Cinder unmanage action], [Cinder unmanage policy], and [Cinder volume
+deletion].
 
 ### Migration
 
@@ -304,7 +317,9 @@ member refusals, and the volume summary across projects.
 
 Application tests cover each migration destination and state check, the
 lock, both outcomes, deletion while a migration starts, and migration
-status resets. HTTP tests compare the volume attributes for
+status resets. HTTP tests compare the unmanage refusals, deletion
+fault, and empty response, and Gophercloud unmanages a volume. HTTP tests
+compare the volume attributes for
 administrators, members, and readers in show, the detailed list, and the
 update response, and Gophercloud reads `Host`, `TenantID`, and the
 migration status. HTTP tests also compare the migration schema, destination,
@@ -340,3 +355,5 @@ without a reference OpenStack deployment.
 [Cinder migration attribute]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_mig_status_attribute.py#L20-L40
 [Cinder tenant attribute]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_tenant_attribute.py#L20-L39
 [Cinder attribute policies]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/policies/volumes.py#L170-L213
+[Cinder unmanage action]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_unmanage.py#L29-L60
+[Cinder unmanage policy]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/policies/manageable_volumes.py#L52-L61

@@ -543,6 +543,11 @@ var policyRules = []policy.RuleDefault{
 		Source: cinderPolicySource + "volume_actions.py",
 	},
 	{
+		Name:   "volume_extension:volume_unmanage",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "manageable_volumes.py",
+	},
+	{
 		Name:   "volume_extension:volume_admin_actions:migrate_volume",
 		Check:  "rule:admin_api",
 		Source: cinderPolicySource + "volume_actions.py",
