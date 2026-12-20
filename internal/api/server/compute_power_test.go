@@ -116,7 +116,7 @@ func TestNovaPowerActionsWire(t *testing.T) {
 			map[string]string{"X-Auth-Token": provider.Token(), "OpenStack-API-Version": "compute bad"},
 			http.StatusBadRequest, "badRequest"},
 		{"unsupported microversion", action, stop,
-			map[string]string{"X-Auth-Token": provider.Token(), "OpenStack-API-Version": "compute 2.80"},
+			map[string]string{"X-Auth-Token": provider.Token(), "OpenStack-API-Version": "compute 2.83"},
 			http.StatusNotAcceptable, "computeFault"},
 		{"empty action", action, `{}`, auth, http.StatusBadRequest, "badRequest"},
 		{"malformed action", action, `{"os-stop":`, auth, http.StatusBadRequest, "badRequest"},

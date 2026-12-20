@@ -64,14 +64,16 @@ SandStack serves both URL forms at every microversion. 2.27 adds the
 `OpenStack-API-Version` header, which SandStack accepts at every
 microversion.
 
-The remaining microversions up to 2.79 change routes or resources
+The remaining microversions up to 2.82 change routes or resources
 SandStack does not serve or model, so they change nothing here: server migrations (2.22 to 2.24),
 live migration (2.25, 2.30, 2.34), hypervisors (2.28, 2.33), evacuation
 (2.29), console authentication tokens (2.31), simple tenant usage
 (2.40), aggregates (2.41), `os-hosts` (2.43), server diagnostics
 (2.48), service and hypervisor UUIDs (2.53), the `host` of the `migrate`
 action (2.56), migration paging (2.59), aborting queued live
-migrations (2.65), and forced live migration and evacuation (2.68). 2.69
+migrations (2.65), forced live migration and evacuation (2.68),
+migration `user_id` and `project_id` (2.80), and aggregate image caching
+(2.81). 2.69
 returns partial server views from unavailable cells, and SandStack has a
 single cell that is always available. 2.72 allows creating servers with
 Neutron ports that carry a resource request, such as a QoS minimum
@@ -83,7 +85,9 @@ action `events` to the server's project,
 and SandStack records no action events. 2.62 adds `host` and `hostId` to
 those events, so it changes nothing either. 2.60 allows attaching a
 `multiattach` volume to more than one server, and no Block Storage volume
-in SandStack is `multiattach`. 2.55 adds no flavor `description` to the
+in SandStack is `multiattach`. 2.82 adds the `accelerator-request-bound`
+external event, which Cyborg sends, and SandStack models no accelerator
+requests. 2.55 adds no flavor `description` to the
 server views, so the [embedded flavor](#embedded-flavor) is unchanged. The proxy routes that return `404` from 2.36, such as `/images`,
 `/os-networks`, `/os-security-groups`, `/os-volumes`, and
 `/os-snapshots`, the image metadata proxy that returns `404` from 2.39,
