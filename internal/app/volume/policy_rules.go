@@ -528,6 +528,11 @@ var policyRules = []policy.RuleDefault{
 		Source: cinderPolicySource + "volume_type.py",
 	},
 	{
+		Name:   "volume_extension:volume_actions:initialize_connection",
+		Check:  "rule:xena_system_admin_or_project_member",
+		Source: cinderPolicySource + "volume_actions.py",
+	},
+	{
 		Name:   "volume_extension:volume_actions:terminate_connection",
 		Check:  "rule:xena_system_admin_or_project_member",
 		Source: cinderPolicySource + "volume_actions.py",

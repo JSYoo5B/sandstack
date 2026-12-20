@@ -101,6 +101,8 @@ each route guide.
 | `os-volume_upload_image` | `volume:get`, `volume_extension:volume_actions:upload_image`; public images also `volume_extension:volume_actions:upload_public` |
 | `os-show_image_metadata` | `volume:get`, `volume:get_volume_metadata` |
 | `os-reserve`, `os-unreserve`, `os-begin_detaching`, `os-roll_detaching`, `os-attach`, `os-detach` | `volume:get`, `volume_extension:volume_actions:<action>` |
+| `os-initialize_connection` | `volume:get`, `volume_extension:volume_actions:initialize_connection` |
+| `os-terminate_connection` | `volume:get`, `volume_extension:volume_actions:terminate_connection`, `:unreserve` |
 | `GET` volume metadata and items | `volume:get`, `volume:get_volume_metadata` |
 | `POST /volumes/{id}/metadata` | `volume:get`, `volume:create_volume_metadata` |
 | `PUT` volume metadata and items | `volume:get`, `volume:update_volume_metadata` |

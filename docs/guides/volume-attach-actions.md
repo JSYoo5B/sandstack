@@ -5,10 +5,11 @@
 Use the project token and endpoint from the [Block Storage
 sandbox](volume.md) to drive Cinder's volume attach actions directly, as
 a bare-metal or other non-Nova consumer does. Each action is a
-`POST /volumes/{volume_id}/action` at microversion 3.0 and returns `202`
-with an empty body. Behavior follows Cinder
-`e44a02bac805e89eacaf0cf0c0837396c1d94f75`, the latest upstream commit
-when this was added.
+`POST /volumes/{volume_id}/action` at microversion 3.0. All but
+`os-initialize_connection` return `202` with an empty body. Behavior
+follows Cinder `e44a02bac805e89eacaf0cf0c0837396c1d94f75`, the latest
+upstream commit when this was added; the connection actions follow
+`a04d1ae208d2fb1273064cce13d83e2756fc598f`.
 
 | Action | Gophercloud v2.15.0 | Body |
 | --- | --- | --- |
@@ -18,6 +19,8 @@ when this was added.
 | `os-begin_detaching` | `volumes.BeginDetaching` | any value |
 | `os-roll_detaching` | none; use `ServiceClient.Post` with `OkCodes` `202` | any value |
 | `os-detach` | `volumes.Detach` with `volumes.DetachOpts` | optional `attachment_id`, or `null` |
+| `os-initialize_connection` | `volumes.InitializeConnection` with `volumes.InitializeConnectionOpts` | `connector` object or string |
+| `os-terminate_connection` | `volumes.TerminateConnection` with `volumes.TerminateConnectionOpts` | `connector` object, string, or `null` |
 
 See the [Cinder attach action controllers], [Cinder attach action
 schemas], and [Gophercloud attach actions].
@@ -122,7 +125,42 @@ the project returns `400` with `Invalid input received: Mismatched volume
 and attachment`. See the [Cinder attachment deletion check], [Cinder
 conflict error], and [Cinder fault wrapper].
 
-## Interaction with Nova attachments
+## Initialize and terminate a connection
+
+`os-initialize_connection` returns `200` with the fake driver connection
+info described in [Volume attachments](volume-attachments.md), split into
+Cinder's legacy shape. It records no attachment and does not change the
+volume status:
+
+```json
+{
+  "connection_info": {
+    "driver_volume_type": "sandstack",
+    "data": {
+      "volume_id": "<volume_id>",
+      "access_mode": "rw",
+      "qos_specs": null,
+      "encrypted": false,
+      "cacheable": false,
+      "enforce_multipath": false
+    },
+    "enforce_multipath": false
+  }
+}
+```
+
+Both `enforce_multipath` keys copy the connector value and default to
+`false`. A volume in `maintenance` returns `400` with `Invalid volume: The
+volume connection cannot be initialized in maintenance mode.` A string
+connector passes the schema but returns `500`, as Cinder fails reading
+it. See the [Cinder connection controllers], [Cinder connection schemas],
+[Cinder connection requests], and [Cinder connection info].
+
+`os-terminate_connection` returns `202` and then acts as `os-unreserve`.
+A volume attached by Nova returns `409` with `ConflictNovaUsingAttachment:
+Detach volume from instance {server_id} using the Compute API`. See the
+[Cinder attachment deletion check].
+
 
 [Nova attachments](compute.md#attach-and-detach-a-cinder-volume) and
 `os-attach` attachments share one attachment per volume:
@@ -149,7 +187,8 @@ conflict error], and [Cinder fault wrapper].
 | `rw` attach of a read-only volume | `400` |
 | State errors described above | `400` |
 | `os-attach` on a volume in a state other than `available`, `attaching`, or an attached state, or `os-detach` of an `os-attach` attachment while the volume is `backing-up` | `400` |
-| `os-detach` of a Nova attachment or an unknown `attachment_id` | `409` |
+| `os-initialize_connection` or `os-terminate_connection` without `connector`, with a `connector` of another type, or with an extra field | `400` |
+| `os-detach` or `os-terminate_connection` of a Nova attachment, or `os-detach` of an unknown `attachment_id` | `409` |
 | Unknown volume or another project's volume | `404` |
 
 Validation messages follow Cinder's format, for example `Invalid input
@@ -185,7 +224,7 @@ Gophercloud tests run the full reserve-to-detach flow, check the volume
 detail attachment, and exercise read-only attach and the Nova interaction
 through `volumeattach`. Raw HTTP tests check validation messages, `404`
 for unknown and foreign volumes, state errors, the `ro` and `rw` modes,
-`null` attachment fields, and the `409` fault. These checks are derived
+`null` attachment fields, the `409` fault, and the connection actions. These checks are derived
 from the Cinder source above and run against SandStack without a
 reference OpenStack deployment.
 
@@ -197,6 +236,10 @@ reference OpenStack deployment.
 [Cinder attach request]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L832-L864
 [Cinder read-only attach check]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L847-L854
 [Cinder detach request]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L866-L884
+[Cinder connection controllers]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_actions.py#L158-L197
+[Cinder connection schemas]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/schemas/volume_actions.py#L195-L226
+[Cinder connection requests]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L886-L934
+[Cinder connection info]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/manager.py#L1849-L2019
 [Cinder attachment deletion check]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L2591-L2664
 [Cinder attach completion]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/manager.py#L1403-L1488
 [Cinder detach completion]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/manager.py#L1490-L1575

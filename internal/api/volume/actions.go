@@ -38,6 +38,14 @@ func (h handler) volumeAction(w http.ResponseWriter, r *http.Request, projectID 
 		}
 	case actions["os-show_image_metadata"] != nil:
 		h.showVolumeImageMetadata(w, r, projectID, volumeID)
+	case actions[initializeConnectionAction] != nil:
+		if checkRequestSchema(w, data, initializeConnectionSchema) {
+			h.initializeConnection(w, r, projectID, volumeID, actions[initializeConnectionAction])
+		}
+	case actions[terminateConnectionAction] != nil:
+		if checkRequestSchema(w, data, terminateConnectionSchema) {
+			h.terminateConnection(w, r, projectID, volumeID)
+		}
 	case actions["os-reserve"] != nil:
 		h.reserveVolume(w, r, projectID, volumeID)
 	case actions["os-unreserve"] != nil:
