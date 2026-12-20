@@ -42,12 +42,12 @@ func (h handler) registerTags(router chi.Router) {
 			readAccess = h.withIdentity
 		}
 		router.Get(tags, readAccess(h.listTags(resource)))
-		router.Post(tags, h.withProject(withEmptyQuery(h.addTags(resource))))
-		router.Put(tags, h.withProject(withEmptyQuery(h.replaceTags(resource))))
-		router.Delete(tags, h.withProject(withEmptyQuery(h.clearTags(resource))))
+		router.Post(tags, h.withProject(h.addTags(resource)))
+		router.Put(tags, h.withProject(h.replaceTags(resource)))
+		router.Delete(tags, h.withProject(h.clearTags(resource)))
 		router.Get(tags+"/{tag}", readAccess(h.checkTag(resource)))
-		router.Put(tags+"/{tag}", h.withProject(withEmptyQuery(h.addTag(resource))))
-		router.Delete(tags+"/{tag}", h.withProject(withEmptyQuery(h.removeTag(resource))))
+		router.Put(tags+"/{tag}", h.withProject(h.addTag(resource)))
+		router.Delete(tags+"/{tag}", h.withProject(h.removeTag(resource)))
 	}
 }
 
