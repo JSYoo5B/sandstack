@@ -547,6 +547,10 @@ See [Availability zones in the Compute sandbox](compute-availability-zones.md).
 
 See [Hypervisors in the Compute sandbox](compute-hypervisors.md).
 
+## Read migrations
+
+See [Migrations in the Compute sandbox](compute-migrations.md).
+
 ## Find a server action by request ID
 
 See [Server action history in the Compute sandbox](compute-actions.md).

@@ -33,6 +33,9 @@ type Service struct {
 	attachments attachmentLookup
 	flavors     flavorCatalog
 	computeHost computeHostState
+
+	migrations      []domain.Migration
+	nextMigrationID int
 }
 
 type serverRecord struct {
@@ -86,6 +89,8 @@ func (s *Service) restoreSeed() {
 	s.quotas = newQuotaStore()
 	s.holdBuilds = false
 	s.holdImages = false
+	s.migrations = nil
+	s.nextMigrationID = 0
 }
 
 // Mapped reports whether a server with the ID was ever created in any

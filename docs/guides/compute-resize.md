@@ -105,7 +105,8 @@ their pending resizes.
 
 ## Omissions
 
-SandStack does not model migrations or the scheduler, so `RESIZE` and
+SandStack keeps only a finished [migration record](compute-migrations.md)
+and does not model the scheduler, so `RESIZE` and
 `REVERT_RESIZE`, cold migration without a flavor, the automatic confirm
 window, quotas, resizes to zero-disk or disabled flavors, flavor extra
 specs, and the compute service check that rejects shrinking a local disk

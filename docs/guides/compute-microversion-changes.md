@@ -26,6 +26,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.19 | Server `description` | [Server description](#server-description) |
 | 2.20 | Volume attach on `SHELVED_OFFLOADED` servers | [Attach a volume to a shelved server](#attach-a-volume-to-a-shelved-server) |
 | 2.21 | Instance actions of deleted servers | [Actions of deleted servers](#actions-of-deleted-servers) |
+| 2.23 | `migration_type` in migration lists, server migration list and show | [Migrations](compute-migrations.md#list-migrations) |
 | 2.26 | Server tags API, `tags` in server views, tag list filters | [Server tags](#server-tags) |
 | 2.28 | Hypervisor `cpu_info` as an object | [Hypervisors](#hypervisors) |
 | 2.32 | Device `tag` on create networks and block devices | [Device tags and network allocation](#device-tags-and-network-allocation) |
@@ -46,10 +47,11 @@ microversion history] and applies to the routes SandStack implements.
 | 2.55 | Flavor `description` | [Flavor management](compute-flavors.md#microversions) |
 | 2.57 | `personality` removed, `user_data` on rebuild, personality limits and quotas removed | [Personality removal](#personality-removal) |
 | 2.58 | Instance action paging, `changes-since`, and `updated_at` | [Action paging and `updated_at`](#action-paging-and-updated_at) |
+| 2.59 | Migration `uuid`, paging, and `changes-since` | [Migrations](compute-migrations.md#list-migrations) |
 | 2.61 | `extra_specs` in flavor views | [Flavor extra specs](#flavor-extra-specs) |
 | 2.63 | `trusted_image_certificates` on create, rebuild, and server views | [Trusted image certificates](#trusted-image-certificates) |
 | 2.64 | Server group `policy` and `rules`, `policies` and `metadata` removed | [Server group policy and rules](#server-group-policy-and-rules) |
-| 2.66 | `changes-before` server list and instance action filter | [Changes-before filter](#changes-before-filter) |
+| 2.66 | `changes-before` server list, instance action, and migration filter | [Changes-before filter](#changes-before-filter), [Migrations](compute-migrations.md#list-migrations) |
 | 2.67 | Block device `volume_type` on create | [Block device volume type](#block-device-volume-type) |
 | 2.70 | Device `tag` in volume and interface attachment views | [Device tags in attachment views](#device-tags-in-attachment-views) |
 | 2.71 | `server_groups` in show, update, and rebuild | [Server groups of a server](#server-groups-of-a-server) |
@@ -59,6 +61,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.77 | `availability_zone` on unshelve | [Unshelve to an availability zone](#unshelve-to-an-availability-zone) |
 | 2.78 | `GET /servers/{id}/topology` | [Server topology](#server-topology) |
 | 2.79 | `delete_on_termination` on volume attach and in attachment views | [Delete attached volumes with the server](#delete-attached-volumes-with-the-server) |
+| 2.80 | Migration `user_id` and `project_id` fields and filters | [Migrations](compute-migrations.md#list-migrations) |
 | 2.83 | Instance attribute list filters for project users | [Instance attribute filters](#instance-attribute-filters) |
 | 2.85 | `delete_on_termination` on attachment update | [Update a volume attachment](#update-a-volume-attachment) |
 | 2.86 | Flavor extra spec validation on create and update | [Extra spec validation](compute-flavors.md#extra-spec-validation) |
@@ -71,14 +74,13 @@ SandStack serves both URL forms at every microversion. 2.27 adds the
 microversion.
 
 The remaining microversions up to 2.84 change routes or resources
-SandStack does not serve or model, so they change nothing here: server migrations (2.22 to 2.24),
-live migration (2.25, 2.30, 2.34), evacuation
+SandStack does not serve or model, so they change nothing here: the server
+migration `force_complete` and abort actions (2.22, 2.24), live migration (2.25, 2.30, 2.34), evacuation
 (2.29), console authentication tokens (2.31), simple tenant usage
 (2.40), aggregates (2.41), `os-hosts` (2.43), server diagnostics
 (2.48), the `host` of the `migrate`
-action (2.56), migration paging (2.59), aborting queued live
-migrations (2.65), forced live migration and evacuation (2.68),
-migration `user_id` and `project_id` (2.80), and aggregate image caching
+action (2.56), aborting queued live
+migrations (2.65), forced live migration and evacuation (2.68), and aggregate image caching
 (2.81). 2.69
 returns partial server views from unavailable cells, and SandStack has a
 single cell that is always available. 2.72 allows creating servers with

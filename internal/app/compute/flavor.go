@@ -70,7 +70,7 @@ type flavorRecord struct {
 type flavorCatalog struct {
 	mu      sync.RWMutex
 	records []*flavorRecord
-	retired map[string]domain.Flavor
+	retired map[string]*flavorRecord
 	nextID  int
 	newID   func() string
 }
@@ -86,7 +86,7 @@ func (c *flavorCatalog) restore() {
 		})
 	}
 	c.nextID = len(c.records) + 1
-	c.retired = map[string]domain.Flavor{}
+	c.retired = map[string]*flavorRecord{}
 }
 
 func (a FlavorAccess) sees(record *flavorRecord) bool {
@@ -108,8 +108,8 @@ func (s *Service) GetFlavor(flavorID string) (domain.Flavor, error) {
 	if record := s.flavors.find(flavorID); record != nil {
 		return cloneFlavor(record.flavor), nil
 	}
-	if flavor, ok := s.flavors.retired[flavorID]; ok {
-		return cloneFlavor(flavor), nil
+	if record, ok := s.flavors.retired[flavorID]; ok {
+		return cloneFlavor(record.flavor), nil
 	}
 	return domain.Flavor{}, flavorNotFound(flavorID)
 }
@@ -214,7 +214,7 @@ func (s *Service) DeleteFlavor(flavorID string) error {
 	if index < 0 {
 		return flavorNotFound(flavorID)
 	}
-	s.flavors.retired[flavorID] = cloneFlavor(s.flavors.records[index].flavor)
+	s.flavors.retired[flavorID] = s.flavors.records[index]
 	s.flavors.records = slices.Delete(s.flavors.records, index, index+1)
 	return nil
 }
@@ -315,9 +315,14 @@ func (s *Service) instanceFlavor(flavorID string) domain.InstanceFlavor {
 	defer s.flavors.mu.RUnlock()
 
 	if record := s.flavors.find(flavorID); record != nil {
-		return domain.InstanceFlavor{Flavor: cloneFlavor(record.flavor), ExtraSpecs: maps.Clone(record.extraSpecs)}
+		return domain.InstanceFlavor{
+			Flavor: cloneFlavor(record.flavor), InternalID: record.internalID, ExtraSpecs: maps.Clone(record.extraSpecs),
+		}
 	}
-	return domain.InstanceFlavor{Flavor: cloneFlavor(s.flavors.retired[flavorID])}
+	if record, ok := s.flavors.retired[flavorID]; ok {
+		return domain.InstanceFlavor{Flavor: cloneFlavor(record.flavor), InternalID: record.internalID}
+	}
+	return domain.InstanceFlavor{}
 }
 
 func cloneInstanceFlavor(flavor domain.InstanceFlavor) domain.InstanceFlavor {

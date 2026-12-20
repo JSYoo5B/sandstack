@@ -66,6 +66,7 @@ type ResizeOrigin struct {
 // keeps from creation or resize.
 type InstanceFlavor struct {
 	Flavor
+	InternalID int
 	ExtraSpecs map[string]string
 }
 

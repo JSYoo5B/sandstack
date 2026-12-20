@@ -21,6 +21,16 @@ var policyRules = []policy.RuleDefault{
 		Source: novaPolicySource + "base.py",
 	},
 	{
+		Name:   "project_manager_api",
+		Check:  "role:manager and project_id:%(project_id)s",
+		Source: novaPolicySource + "base.py",
+	},
+	{
+		Name:   "project_manager_or_admin",
+		Check:  "rule:project_manager_api or rule:context_is_admin",
+		Source: novaPolicySource + "base.py",
+	},
+	{
 		Name:   "project_member_or_admin",
 		Check:  "rule:project_member_api or rule:context_is_admin",
 		Source: novaPolicySource + "base.py",
@@ -699,6 +709,42 @@ var policyRules = []policy.RuleDefault{
 		Check:      "rule:context_is_admin",
 		ScopeTypes: []string{policy.ScopeProject},
 		Source:     novaPolicySource + "services.py",
+	},
+	{
+		Name:       "os_compute_api:os-migrations:index",
+		Check:      "rule:project_manager_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "migrations.py",
+	},
+	{
+		Name:       "os_compute_api:os-migrations:index:all_projects",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "migrations.py",
+	},
+	{
+		Name:       "os_compute_api:os-migrations:index:host",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "migrations.py",
+	},
+	{
+		Name:       "os_compute_api:servers:migrations:index",
+		Check:      "rule:project_manager_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "servers_migrations.py",
+	},
+	{
+		Name:       "os_compute_api:servers:migrations:index:host",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "servers_migrations.py",
+	},
+	{
+		Name:       "os_compute_api:servers:migrations:show",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "servers_migrations.py",
 	},
 	{
 		Name:       "os_compute_api:os-services:update",

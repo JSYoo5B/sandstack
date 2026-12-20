@@ -83,6 +83,8 @@ Reads use `project_reader_or_admin` and changes use
 | `GET /os-services`; `PUT /os-services/{action}` and `/os-services/{service_id}` | `os_compute_api:os-services:list`, `:update`: `context_is_admin` | [Nova service policies] |
 | `GET /os-availability-zone`, `/detail` | `os_compute_api:os-availability-zone:list`: `@`; `:detail`: `context_is_admin` | [Nova availability zone policies] |
 | `GET /os-hypervisors`, `/detail`, `/{id}`, `/statistics`, `/{pattern}/search`, `/{pattern}/servers`, `/{id}/uptime` | `os_compute_api:os-hypervisors:list`, `:list-detail`, `:show`, `:statistics`, `:search`, `:servers`, `:uptime`: `context_is_admin` | [Nova hypervisor policies] |
+| `GET /os-migrations` | `os_compute_api:os-migrations:index`: `project_manager_or_admin`; `:index:all_projects` unless `project_id` is the token's project and `:index:host` for host fields: `context_is_admin` | [Nova migration policies] |
+| `GET /servers/{id}/migrations`, `/{migration_id}` | `os_compute_api:servers:migrations:index`: `project_manager_or_admin`; `:show`: `context_is_admin` | [Nova server migration policies] |
 
 Flavor show and list have no policy rule in Nova and accept any token.
 A token without `is_admin` sees only public flavors and private flavors
@@ -333,6 +335,8 @@ administrator token.
 [Nova limits policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/limits.py
 [Nova quota set policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/quota_sets.py
 [Nova quota class policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/quota_class_sets.py
+[Nova migration policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/migrations.py
+[Nova server migration policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/servers_migrations.py
 [Nova hypervisor policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/hypervisors.py
 [Nova availability zone policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/availability_zone.py
 [Nova instance lookup]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L463-L471
