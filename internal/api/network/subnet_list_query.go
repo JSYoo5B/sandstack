@@ -26,7 +26,7 @@ func parseSubnetListQuery(query url.Values) (app.SubnetListFilter, error) {
 		switch field {
 		case "id", "name", "description", "project_id", "tenant_id", "ip_version", "network_id", "cidr",
 			"gateway_ip", "enable_dhcp", "limit", "marker", "page_reverse", "sort_key", "sort_dir",
-			"tags", "tags-any", "not-tags", "not-tags-any":
+			"tags", "tags-any", "not-tags", "not-tags-any", "fields":
 		default:
 			return app.SubnetListFilter{}, errors.New("the subnet list query contains an unsupported parameter")
 		}

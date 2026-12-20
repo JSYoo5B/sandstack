@@ -183,6 +183,7 @@ func (h handler) listSubnets(w http.ResponseWriter, r *http.Request, projectID s
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
+	fields := requestedFields(query)
 	caller := h.policyCaller(r)
 	filter.AllProjects = caller.global
 	page, err := h.service.GetSubnetListPage(projectID, filter, app.SubnetPageOptions{
@@ -197,17 +198,17 @@ func (h handler) listSubnets(w http.ResponseWriter, r *http.Request, projectID s
 		return
 	}
 	response := struct {
-		Subnets []subnetBody `json:"subnets"`
-		Links   []pageLink   `json:"subnets_links,omitempty"`
+		Subnets []any      `json:"subnets"`
+		Links   []pageLink `json:"subnets_links,omitempty"`
 	}{
-		Subnets: make([]subnetBody, len(page.Items)),
+		Subnets: make([]any, len(page.Items)),
 		Links:   h.pageLinks(r, Path+"/subnets", page.PageLinks),
 	}
 	response.Subnets = response.Subnets[:0]
 	for _, subnet := range page.Items {
 		target, _ := h.service.SubnetTarget(projectID, subnet.ID)
 		if caller.allowed("get_subnet", target) {
-			response.Subnets = append(response.Subnets, describeSubnet(subnet))
+			response.Subnets = append(response.Subnets, selectFields(describeSubnet(subnet), fields))
 		}
 	}
 	writeJSON(w, http.StatusOK, response)
@@ -225,7 +226,9 @@ func (h handler) showSubnet(w http.ResponseWriter, r *http.Request, projectID st
 	if !caller.authorizeShow(w, "get_subnet", target) {
 		return
 	}
-	writeJSON(w, http.StatusOK, subnetResponse{Subnet: describeSubnet(subnet)})
+	writeJSON(w, http.StatusOK, struct {
+		Subnet any `json:"subnet"`
+	}{Subnet: selectFields(describeSubnet(subnet), requestedFields(r.URL.Query()))})
 }
 
 func (h handler) updateSubnet(w http.ResponseWriter, r *http.Request, projectID string) {

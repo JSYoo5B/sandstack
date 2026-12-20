@@ -164,6 +164,13 @@ query keys and invalid CIDR or DHCP filter values. The
 [subnet list reference], [Neutron subnet schema], [Neutron filter parser],
 and [Neutron query filters].
 
+`fields` on the subnet list and detail keeps only the named attributes, as
+in [Neutron field selection]. Repeat the parameter to name several; empty
+values and names the subnet does not have are ignored, so a request with no
+matching name returns empty objects. Attributes the caller's policy hides
+stay hidden even when named. `fields` is preserved in page links, and subnet
+detail accepts no other query parameter.
+
 The `id` and `gateway_ip` filters match exact values. Gateway updates
 take effect in the next list request. Malformed IDs and addresses that
 decode successfully return no matches, as do empty values and the
@@ -484,6 +491,7 @@ reference OpenStack deployment.
 [Gophercloud subnet page links]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/subnets/results.go#L177-L196
 [subnet update reference]: https://docs.openstack.org/api-ref/network/v2/#update-subnet
 [Neutron filter parser]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/api_common.py#L77-L123
+[Neutron field selection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L290-L345
 [Neutron query filters]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_query.py#L212-L250
 [Neutron subnet schema]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/subnet.py#L42-L119
 [Neutron host route schema]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/api/definitions/subnet.py#L103-L108
