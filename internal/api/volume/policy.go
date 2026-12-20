@@ -19,6 +19,8 @@ const (
 	volumeExtendPolicy          = "volume:extend"
 	volumeExtendAttachedPolicy  = "volume:extend_attached_volume"
 	volumeRevertPolicy          = "volume:revert_to_snapshot"
+	volumeReimagePolicy         = "volume:reimage"
+	volumeReimageReservedPolicy = "volume:reimage_reserved"
 	volumeRetypePolicy          = "volume:retype"
 	volumeReadOnlyPolicy        = "volume:update_readonly_flag"
 	volumeUploadImagePolicy     = "volume_extension:volume_actions:upload_image"

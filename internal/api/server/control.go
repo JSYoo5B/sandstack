@@ -224,6 +224,7 @@ func registerVolumeControls(router chi.Router, service *appvolume.Service, proje
 	registerSnapshotControls(router, service)
 	registerBackupControls(router, service)
 	registerVolumeExtensionControls(router, service)
+	registerVolumeReimageControls(router, service)
 }
 
 func registerFixtureControl(router chi.Router, path, notFound string, set func(string, bool) error) {

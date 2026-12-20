@@ -466,6 +466,56 @@ Links always name the token's project, not the resource owner's. See the
 With Gophercloud v2.15.0, set the Block Storage client's `Endpoint` to
 `/volume/v3/` to send requests without the project ID.
 
+## Volume re-imaging
+
+At microversion 3.68 or later, the `os-reimage` volume action writes a
+Glance image to an existing volume. Below 3.68 it returns `404` with
+`The resource could not be found.`. The body is
+`{"os-reimage": {"image_id": "<uuid>", "reimage_reserved": <boolean>}}`;
+`image_id` is required and `reimage_reserved` defaults to false. Schema
+faults return `400` as for the other volume actions. See the [Cinder
+reimage action] and [Cinder reimage schema].
+
+The request is checked in Cinder's order:
+
+1. The volume is looked up with `volume:get`.
+2. An image the project cannot see returns `404` with `Image <id> could
+   not be found.`.
+3. When the image's `block_device_mapping` property names a boot
+   snapshot, as a Compute snapshot image does, a `volume_size` larger
+   than the volume returns `400` with `Volume size must be greater than
+   the image size. (Image: <image_size>, Volume: <volume_size>).`, and a
+   missing snapshot returns `404` with `Nova specific image is found, but
+   boot volume snapshot id:<id> not found.`. A mapping that cannot be
+   decoded, or a boot mapping without a numeric `volume_size`, returns
+   `500`.
+4. `volume:reimage` applies, or `volume:reimage_reserved` when the volume
+   is `reserved`. Both allow project members.
+5. The volume must be `available` or `error`, or also `reserved` when
+   `reimage_reserved` is true. Otherwise the action returns `400` with
+   `Invalid volume: Volume <id> status must be available or error, but
+   current status is <status>.`, or `available or error or reserved`.
+6. The image must be `active`, its size rounded up to GiB and its
+   `min_disk` must fit the volume, and its `virtual_size`, when set, must
+   fit the volume. A failure returns `400` with Cinder's
+   `Invalid input received: ...` or `Image <id> is unacceptable: ...`
+   message and leaves the volume status unchanged.
+
+On success the action returns `202` with an empty body and the volume
+shows `downloading` until a test drives the outcome, as for
+[extension](volume.md#extend-an-available-volume). Send `PUT` with the
+dedicated admin token to `complete-reimage` or `fail-reimage` under
+`/_sandstack/volume/volumes/<volume_id>/`. `complete-reimage` restores the
+earlier status, marks the volume bootable, and replaces
+`volume_image_metadata` with the new image. `fail-reimage` enters `error`
+and keeps the earlier image metadata. Both return `204` for a pending
+re-image and `409` otherwise. SandStack does not send the Compute
+`reimage_volume` event that Cinder sends for a `reserved` volume. See the
+[Cinder reimage checks] and [Cinder reimage manager].
+
+With Gophercloud v2.15.0, set `ServiceClient.Microversion` to `3.68` and
+call `volumes.ReImage`.
+
 ## Verification
 
 Gophercloud tests set `ServiceClient.Microversion`. They read a metadata
@@ -540,6 +590,15 @@ reads, and lists volumes through an endpoint without the project ID.
 These checks follow Cinder `a04d1ae208d2fb1273064cce13d83e2756fc598f`
 and run against SandStack without a reference OpenStack deployment.
 
+Raw HTTP checks for 3.68 compare the `os-reimage` faults below 3.68, for
+the schema, image, boot snapshot, state, and image checks, and for the
+`volume:reimage` and `volume:reimage_reserved` refusals, then complete
+and fail a re-image through the controls. Gophercloud re-images a volume
+at 3.67 and 3.68. Application tests cover the check order, the state kept
+after an image fault, and both outcomes. These checks follow Cinder
+`a04d1ae208d2fb1273064cce13d83e2756fc598f` and run against SandStack
+without a reference OpenStack deployment.
+
 [Cinder volume v3 view]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/views/volumes.py#L180-L187
 [Cinder volume show]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volumes.py#L97-L107
 [Cinder volume create response]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volumes.py#L475
@@ -602,3 +661,7 @@ and run against SandStack without a reference OpenStack deployment.
 [Cinder link builder]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/common.py#L242-L300
 [Cinder snapshot create 3.66]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/snapshots.py#L183-L233
 [Cinder snapshot state checks]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L983-L1010
+[Cinder reimage action]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_actions.py#L335-L391
+[Cinder reimage schema]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/schemas/volume_actions.py#L244-L259
+[Cinder reimage checks]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L2699-L2751
+[Cinder reimage manager]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/manager.py#L5398-L5462

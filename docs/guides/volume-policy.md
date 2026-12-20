@@ -66,6 +66,8 @@ and status codes.
   size checks follow the rule.
 - Revert checks `volume:revert_to_snapshot` after the latest-snapshot and
   size checks and before the state checks.
+- Re-imaging checks `volume:reimage` or `volume:reimage_reserved` after the
+  image lookup and boot snapshot checks and before the state checks.
 - Metadata item deletion checks the read rules, returns `404` for an
   unknown key, and then checks `volume:delete_volume_metadata` or
   `volume:delete_snapshot_metadata`.
@@ -92,6 +94,7 @@ each route guide.
 | `os-update_readonly_flag` | `volume:get`, `volume:update_readonly_flag` |
 | `os-retype` | `volume:get`, `volume:retype` |
 | `revert` | `volume:get`, `volume:revert_to_snapshot` |
+| `os-reimage` from 3.68 | `volume:get`; `volume:reimage`, or `volume:reimage_reserved` for a `reserved` volume |
 | `os-volume_upload_image` | `volume:get`, `volume_extension:volume_actions:upload_image`; public images also `volume_extension:volume_actions:upload_public` |
 | `os-show_image_metadata` | `volume:get`, `volume:get_volume_metadata` |
 | `os-reserve`, `os-unreserve`, `os-begin_detaching`, `os-roll_detaching`, `os-attach`, `os-detach` | `volume:get`, `volume_extension:volume_actions:<action>` |

@@ -36,6 +36,7 @@ type Service struct {
 	newAuthKey                 func() string
 	attachmentVolumes          map[string]string
 	extensions                 map[string]int
+	reimages                   map[string]domain.ImageSource
 	unavailableDetails         sync.Map
 	unavailableLists           map[string]struct{}
 	staleDetails               map[string]domain.Volume
@@ -262,6 +263,7 @@ func (s *Service) Reset() {
 	s.transfers = make(map[string]domain.Transfer)
 	s.attachmentVolumes = make(map[string]string)
 	s.extensions = make(map[string]int)
+	s.reimages = make(map[string]domain.ImageSource)
 	s.unavailableDetails.Clear()
 	s.unavailableLists = make(map[string]struct{})
 	s.staleDetails = make(map[string]domain.Volume)

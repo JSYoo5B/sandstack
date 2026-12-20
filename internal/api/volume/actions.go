@@ -55,6 +55,10 @@ func (h handler) volumeAction(w http.ResponseWriter, r *http.Request, projectID 
 			return
 		}
 		h.revertVolume(w, r, projectID, volumeID, actions[revertAction])
+	case actions[reimageAction] != nil:
+		if versionAllows(w, r, 3, 68) && checkRequestSchema(w, data, reimageSchema) {
+			h.reimageVolume(w, r, projectID, volumeID, actions[reimageAction])
+		}
 	case actions[resetStatusAction] != nil:
 		h.volumeAdminAction(w, r, projectID, volumeID, resetStatusAction, data, actions[resetStatusAction])
 	case actions[forceDeleteAction] != nil:

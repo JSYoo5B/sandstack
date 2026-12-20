@@ -303,6 +303,16 @@ var policyRules = []policy.RuleDefault{
 		Source: cinderPolicySource + "volume_actions.py",
 	},
 	{
+		Name:   "volume:reimage",
+		Check:  "rule:xena_system_admin_or_project_member",
+		Source: cinderPolicySource + "volume_actions.py",
+	},
+	{
+		Name:   "volume:reimage_reserved",
+		Check:  "rule:xena_system_admin_or_project_member",
+		Source: cinderPolicySource + "volume_actions.py",
+	},
+	{
 		Name:   "volume:retype",
 		Check:  "rule:xena_system_admin_or_project_member",
 		Source: cinderPolicySource + "volume_actions.py",

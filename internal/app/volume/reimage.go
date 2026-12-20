@@ -1,0 +1,214 @@
+package volume
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	imagedomain "github.com/JSYoo5B/sandstack/internal/domain/image"
+	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
+)
+
+var ErrReimageImageMappingMalformed = errors.New("the image block device mapping cannot be decoded")
+
+type ReimageImageNotFoundError struct {
+	ImageID string
+}
+
+func (e ReimageImageNotFoundError) Error() string {
+	return "Image " + e.ImageID + " could not be found."
+}
+
+type ReimageSnapshotSizeError struct {
+	ImageSize  string
+	VolumeSize int
+}
+
+func (e ReimageSnapshotSizeError) Error() string {
+	return fmt.Sprintf("Volume size must be greater than the image size. (Image: %s, Volume: %d).",
+		e.ImageSize, e.VolumeSize)
+}
+
+type ReimageStateError struct {
+	VolumeID      string
+	State         domain.State
+	AllowReserved bool
+}
+
+func (e ReimageStateError) Error() string {
+	statuses := "available or error"
+	if e.AllowReserved {
+		statuses = "available or error or reserved"
+	}
+	return fmt.Sprintf("Invalid volume: Volume %s status must be %s, but current status is %s.",
+		e.VolumeID, statuses, e.State)
+}
+
+type ReimageImageError struct {
+	Message string
+}
+
+func (e ReimageImageError) Error() string {
+	return e.Message
+}
+
+type ReimageRequest struct {
+	ImageID       string
+	AllowReserved bool
+	Authorize     func(reserved bool) error
+}
+
+// StartReimage moves a volume to downloading until FinishReimage applies the
+// image.
+func (s *Service) StartReimage(projectID, volumeID string, request ReimageRequest) error {
+	s.mu.RLock()
+	_, ok := s.ownedVolume(projectID, volumeID)
+	s.mu.RUnlock()
+	if !ok {
+		return ErrVolumeNotFound
+	}
+	image, err := s.reimageImage(projectID, request.ImageID)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	volume, ok := s.ownedVolume(projectID, volumeID)
+	if !ok {
+		return ErrVolumeNotFound
+	}
+	if err := s.checkReimageSnapshot(projectID, image, volume.Size); err != nil {
+		return err
+	}
+	if request.Authorize != nil {
+		if err := request.Authorize(volume.State == domain.StateReserved); err != nil {
+			return err
+		}
+	}
+	allowed := volume.State == domain.StateAvailable || volume.State == domain.StateError ||
+		(request.AllowReserved && volume.State == domain.StateReserved)
+	if !allowed {
+		return ReimageStateError{VolumeID: volumeID, State: volume.State, AllowReserved: request.AllowReserved}
+	}
+	if err := checkReimageImage(image, volume.Size); err != nil {
+		volume.PreviousState = ""
+		s.updateState(volume, volume.State)
+		return err
+	}
+	volume.PreviousState = volume.State
+	s.updateState(volume, domain.StateDownloading)
+	s.reimages[volumeID] = imageSourceOf(image)
+	return nil
+}
+
+// FinishReimage applies one outcome to a pending re-image.
+func (s *Service) FinishReimage(volumeID string, failed bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	volume, ok := s.volumes[volumeID]
+	if !ok {
+		return ErrVolumeNotFound
+	}
+	source, pending := s.reimages[volumeID]
+	if !pending || volume.State != domain.StateDownloading {
+		return ErrVolumeStateConflict
+	}
+	delete(s.reimages, volumeID)
+	if failed {
+		volume.PreviousState = domain.StateDownloading
+		s.updateState(volume, domain.StateError)
+		return nil
+	}
+	volume.Bootable = true
+	volume.ImageSource = source
+	volume.ImageMetadataReady = true
+	s.updateState(volume, volume.PreviousState)
+	return nil
+}
+
+func (s *Service) reimageImage(projectID, imageID string) (imagedomain.Image, error) {
+	if s.images == nil {
+		return imagedomain.Image{}, ReimageImageNotFoundError{ImageID: imageID}
+	}
+	image, err := s.images.Get(projectID, imageID)
+	if err != nil || image.ID != imageID {
+		return imagedomain.Image{}, ReimageImageNotFoundError{ImageID: imageID}
+	}
+	return image, nil
+}
+
+func (s *Service) checkReimageSnapshot(projectID string, image imagedomain.Image, volumeSize int) error {
+	encoded, ok := image.Properties["block_device_mapping"]
+	if !ok {
+		return nil
+	}
+	var mappings []map[string]any
+	if err := json.Unmarshal([]byte(encoded), &mappings); err != nil {
+		return ErrReimageImageMappingMalformed
+	}
+	for _, mapping := range mappings {
+		if mapping["source_type"] != "snapshot" || !bootIndexZero(mapping["boot_index"]) {
+			continue
+		}
+		size, sized := mapping["volume_size"].(float64)
+		if !sized {
+			return ErrReimageImageMappingMalformed
+		}
+		if size > float64(volumeSize) {
+			return ReimageSnapshotSizeError{ImageSize: string(mustJSON(mapping["volume_size"])), VolumeSize: volumeSize}
+		}
+		snapshotID, named := mapping["snapshot_id"].(string)
+		if _, found := s.ownedSnapshot(projectID, snapshotID); !found || !named {
+			if !named {
+				snapshotID = "None"
+			}
+			return ImageSnapshotNotFoundError{SnapshotID: snapshotID}
+		}
+		return nil
+	}
+	return nil
+}
+
+func checkReimageImage(image imagedomain.Image, volumeSize int) error {
+	if image.Status() != "active" {
+		return ReimageImageError{Message: "Invalid input received: Image " + image.ID + " is not active."}
+	}
+	if sizeGiB := ceilGiB(image.Size); sizeGiB > int64(volumeSize) {
+		return ReimageImageError{Message: fmt.Sprintf(
+			"Invalid input received: Size of specified image %dGB is larger than volume size %dGB.",
+			sizeGiB, volumeSize)}
+	}
+	if volumeSize < image.MinDiskGiB {
+		return ReimageImageError{Message: fmt.Sprintf(
+			"Invalid input received: Volume size %dGB cannot be smaller than the image minDisk size %dGB.",
+			volumeSize, image.MinDiskGiB)}
+	}
+	if virtualGiB := ceilGiB(image.VirtualSize); image.VirtualSize > 0 && virtualGiB > int64(volumeSize) {
+		return ReimageImageError{Message: fmt.Sprintf(
+			"Image %s is unacceptable: Image virtual size is %dGB and doesn't fit in a volume of size %dGB.",
+			image.ID, virtualGiB, volumeSize)}
+	}
+	return nil
+}
+
+func ceilGiB(size int64) int64 {
+	return (size + bytesPerGiB - 1) / bytesPerGiB
+}
+
+func imageSourceOf(image imagedomain.Image) domain.ImageSource {
+	return domain.ImageSource{
+		ID:              image.ID,
+		Name:            image.Name,
+		Checksum:        image.Checksum,
+		ContainerFormat: image.ContainerFormat,
+		DiskFormat:      image.DiskFormat,
+		Size:            image.Size,
+		MinDiskGiB:      image.MinDiskGiB,
+		MinRAMMiB:       image.MinRAMMiB,
+	}
+}
+
+func mustJSON(value any) []byte {
+	data, _ := json.Marshal(value)
+	return data
+}

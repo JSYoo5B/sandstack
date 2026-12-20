@@ -147,6 +147,7 @@ func (s *Service) ForceDeleteVolume(projectID, volumeID string, cascade bool) er
 	}
 	delete(s.volumes, volumeID)
 	delete(s.extensions, volumeID)
+	delete(s.reimages, volumeID)
 	s.unavailableDetails.Delete(volumeID)
 	delete(s.staleDetails, volumeID)
 	return nil

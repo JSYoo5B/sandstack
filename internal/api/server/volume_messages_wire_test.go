@@ -34,7 +34,7 @@ func TestVolumeMessagesByMicroversionWire(t *testing.T) {
 			missing: `{"itemNotFound":{"code":404,"message":"Message missing-id could not be found."}}`,
 		},
 		{
-			header: "volume latest", response: "volume 3.67", list: emptyMessageList, listCode: http.StatusOK,
+			header: "volume latest", response: "volume 3.68", list: emptyMessageList, listCode: http.StatusOK,
 			missing: `{"itemNotFound":{"code":404,"message":"Message missing-id could not be found."}}`,
 		},
 	} {
