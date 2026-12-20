@@ -26,8 +26,9 @@ microversion history] and applies to the routes SandStack implements.
 | 2.20 | Volume attach on `SHELVED_OFFLOADED` servers | [Attach a volume to a shelved server](#attach-a-volume-to-a-shelved-server) |
 | 2.21 | Instance actions of deleted servers | [Actions of deleted servers](#actions-of-deleted-servers) |
 | 2.26 | Server tags API, `tags` in server views, tag list filters | [Server tags](#server-tags) |
+| 2.28 | Hypervisor `cpu_info` as an object | [Hypervisors](#hypervisors) |
 | 2.32 | Device `tag` on create networks and block devices | [Device tags and network allocation](#device-tags-and-network-allocation) |
-| 2.33 | Block device `tag` refused again | [Device tags and network allocation](#device-tags-and-network-allocation) |
+| 2.33 | Block device `tag` refused again, hypervisor paging | [Device tags and network allocation](#device-tags-and-network-allocation), [Hypervisors](#hypervisors) |
 | 2.35 | Key pair `limit` and `marker` | [Key pair paging](#key-pair-paging) |
 | 2.36 | Network limits and quota set keys removed | [Limits and image metadata](#limits-and-image-metadata) |
 | 2.37 | `networks` required, `auto` and `none`, network `tag` refused | [Device tags and network allocation](#device-tags-and-network-allocation) |
@@ -39,6 +40,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.49 | Device `tag` on volume and interface attachment | [Tagged attachments](#tagged-attachments) |
 | 2.50 | Quota class `server_groups` keys added, network keys removed | [Quota class keys](#quota-class-keys) |
 | 2.52 | `tags` on server create | [Tags on create](#tags-on-create) |
+| 2.53 | Hypervisor UUIDs, pattern and `with_servers` parameters | [Hypervisors](#hypervisors) |
 | 2.54 | `key_name` on rebuild | [Rebuild key pair and user data](#rebuild-key-pair-and-user-data) |
 | 2.55 | Flavor `description` | [Flavor management](compute-flavors.md#microversions) |
 | 2.57 | `personality` removed, `user_data` on rebuild, personality limits and quotas removed | [Personality removal](#personality-removal) |
@@ -52,7 +54,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.71 | `server_groups` in show, update, and rebuild | [Server groups of a server](#server-groups-of-a-server) |
 | 2.73 | `locked_reason`, `locked` list filter and sort key | [Lock reason](#lock-reason) |
 | 2.74 | `host` and `hypervisor_hostname` on create | [Requested destination](#requested-destination) |
-| 2.75 | `400` for unknown query parameters, full update and rebuild views, numeric `swap` | [API cleanups](#api-cleanups) |
+| 2.75 | `400` for unknown query parameters, full update and rebuild views, numeric `swap`, hypervisor `servers` | [API cleanups](#api-cleanups), [Hypervisors](#hypervisors) |
 | 2.77 | `availability_zone` on unshelve | [Unshelve to an availability zone](#unshelve-to-an-availability-zone) |
 | 2.78 | `GET /servers/{id}/topology` | [Server topology](#server-topology) |
 | 2.79 | `delete_on_termination` on volume attach and in attachment views | [Delete attached volumes with the server](#delete-attached-volumes-with-the-server) |
@@ -67,10 +69,10 @@ microversion.
 
 The remaining microversions up to 2.82 change routes or resources
 SandStack does not serve or model, so they change nothing here: server migrations (2.22 to 2.24),
-live migration (2.25, 2.30, 2.34), hypervisors (2.28, 2.33), evacuation
+live migration (2.25, 2.30, 2.34), evacuation
 (2.29), console authentication tokens (2.31), simple tenant usage
 (2.40), aggregates (2.41), `os-hosts` (2.43), server diagnostics
-(2.48), service and hypervisor UUIDs (2.53), the `host` of the `migrate`
+(2.48), service UUIDs (2.53), the `host` of the `migrate`
 action (2.56), migration paging (2.59), aborting queued live
 migrations (2.65), forced live migration and evacuation (2.68),
 migration `user_id` and `project_id` (2.80), and aggregate image caching
@@ -659,10 +661,18 @@ rebuild view reports `REBUILD`, `progress` `0`, task state `rebuilding`,
 `adminPass`, and `user_data`, and omits `OS-EXT-SRV-ATTR:user_data`.
 
 From 2.75, flavor views report `swap` as `0` instead of an empty string
-when the flavor has no swap. 2.75 also always returns `servers` in
-hypervisor views, and SandStack does not serve `os-hypervisors`. See the
+when the flavor has no swap. See the
 [Nova 2.75 query schemas], [Nova update view], [Nova rebuild view], and
 [Nova flavor swap view].
+
+## Hypervisors
+
+2.28 returns the hypervisor `cpu_info` as an object, 2.33 pages the
+hypervisor lists, 2.53 switches hypervisor and service IDs to UUIDs,
+moves the search and servers routes to the `hypervisor_hostname_pattern`
+and `with_servers` query parameters, and refuses unknown query
+parameters, and 2.75 returns `servers` as `[]` when `with_servers` finds
+no server. See [Hypervisors in the Compute sandbox](compute-hypervisors.md).
 
 ## Unshelve to an availability zone
 

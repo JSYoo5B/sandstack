@@ -133,6 +133,12 @@ func Register(
 	listZones := h.withProject(h.listAvailabilityZones)
 	listZonesDetailed := h.withProject(h.listAvailabilityZonesDetailed)
 	createExternalEvents := h.withProject(h.createServerExternalEvents)
+	listHypervisors := h.withProject(h.listHypervisorsBasic)
+	listHypervisorsDetailed := h.withProject(h.listHypervisorsDetailed)
+	showHypervisor := h.withProject(h.showHypervisor)
+	showHypervisorStatistics := h.withProject(h.showHypervisorStatistics)
+	searchHypervisors := h.withProject(h.searchHypervisors)
+	listHypervisorServers := h.withProject(h.listHypervisorServers)
 	for _, prefix := range []string{Path, Path + "/{projectID}"} {
 		server := prefix + "/servers/{serverID}"
 		router.Get(server, show)
@@ -191,6 +197,13 @@ func Register(
 		router.Put(quotaClass, updateQuotaClass)
 		router.Get(prefix+"/os-availability-zone", listZones)
 		router.Get(prefix+"/os-availability-zone/detail", listZonesDetailed)
+		hypervisors := prefix + "/os-hypervisors"
+		router.Get(hypervisors, listHypervisors)
+		router.Get(hypervisors+"/detail", listHypervisorsDetailed)
+		router.Get(hypervisors+"/statistics", showHypervisorStatistics)
+		router.Get(hypervisors+"/{hypervisorID}", showHypervisor)
+		router.Get(hypervisors+"/{hypervisorID}/search", searchHypervisors)
+		router.Get(hypervisors+"/{hypervisorID}/servers", listHypervisorServers)
 		collection := server + "/os-volume_attachments"
 		router.Get(collection, listAttachments)
 		router.Post(collection, createAttachment)

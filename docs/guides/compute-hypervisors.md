@@ -1,0 +1,105 @@
+# Hypervisors in the Compute sandbox
+
+[Compute sandbox](compute.md)
+
+Use an administrator token to read the compute node of SandStack's single
+compute host. This guide follows Nova at commit
+`441df858f0e2ac98f571143797c17c40e5bf21a4`.
+
+## The compute node
+
+SandStack has one compute host, `sandstack`, whose node has the same
+name. The node reports what Nova's fake virt driver reports: hypervisor
+type `fake`, version `1000`, `1000` vCPUs, `800000` MiB of memory,
+`600000` GiB of local disk, `disk_available_least` `0`, and an empty CPU
+description. `host_ip` is `127.0.0.1`. The node is always `up` and
+`enabled`, and its service has no `disabled_reason`. Below 2.53 the node
+and its service have the ID `1`; from 2.53 they have the UUIDs
+`5f2e9a77-3c1d-4b8e-a0f4-6d7c8e9b1a2f` and
+`8a4b6c2d-9e1f-4a3b-b5c7-d8e9f0a1b2c3`.
+
+Usage follows the Nova resource tracker for every server placed on the
+host, which excludes servers held before scheduling, servers that failed
+to build, and shelved offloaded servers. `vcpus_used` sums the flavor
+vCPUs. `memory_mb_used` starts at Nova's default `reserved_host_memory_mb`,
+`512`, and adds the flavor memory. `local_gb_used` adds the root disk,
+which is `0` for a volume-backed server, the ephemeral disk, and the swap
+in whole GiB. A server waiting for resize confirmation counts both its
+new and its old flavor. `free_ram_mb` and `free_disk_gb` subtract the
+usage from the totals, `running_vms` counts the placed servers, and
+`current_workload` counts those with a task state. Usage reflects the
+current servers at each read. See the [Nova fake driver], [Nova resource
+tracker usage], [Nova resource tracker migrations], and [Nova workload].
+
+## List and show hypervisors
+
+Use `hypervisors.List`, `hypervisors.Get`, and `hypervisors.GetStatistics`
+in Gophercloud v2.15.0. `GET /os-hypervisors` returns `id`,
+`hypervisor_hostname`, `state`, and `status`. `GET /os-hypervisors/detail`
+and `GET /os-hypervisors/{hypervisor_id}` add the usage, the `service`
+with `id`, `host`, and `disabled_reason`, and `cpu_info`, which is the
+string `"{}"` below 2.28 and the object `{}` from 2.28. The `uptime` field
+of 2.88 is above SandStack's microversion range. See the [Nova hypervisor
+view].
+
+Below 2.53, the show route takes the integer ID, and another value
+returns `404` `Hypervisor with ID '{id}' could not be found.`. From 2.53
+it takes the UUID, a value that is not UUID-like returns `400`
+`Invalid uuid {id}`, and another UUID returns the same `404`.
+
+From 2.33, both lists accept `limit` and `marker`. `limit` is capped at
+`1000`, and `0` returns an empty list. The marker is the node's integer
+ID or UUID at any microversion, and another marker returns `400`
+`marker [{marker}] not found`. When the page holds `limit` nodes, or
+`1000` without a limit, the response adds `hypervisors_links` with a
+`next` link whose `marker` is the last `id`. From 2.53 the lists also
+accept `hypervisor_hostname_pattern` and `with_servers`, and the show
+route accepts `with_servers`. The pattern is a case-insensitive SQL
+`LIKE` substring match in which `_` matches one character, `%` any run,
+and `\` escapes the next character; with `limit` or a non-empty `marker`
+it returns `400` `Paging over hypervisors with the
+hypervisor_hostname_pattern query parameter is not supported.`, and a
+pattern that matches nothing returns `404` `No hypervisor matching
+'{pattern}' could be found.`. A true `with_servers` adds `servers`, the
+`name` and `uuid` of each placed server in creation order; with no
+placed server, `servers` is omitted below 2.75 and is `[]` from 2.75.
+
+Query parameters are validated against Nova's schemas before the policy
+check: from 2.33 `limit` must be digits, and from 2.53 each parameter may
+appear once, the pattern must be 1 to 255 letters, digits, `-`, `.`, or
+`_`, `with_servers` must be one of Nova's boolean strings, and another
+parameter returns `400` `Additional properties are not allowed (...)`.
+Below 2.33 query parameters are ignored. See the [Nova hypervisor
+controller], [Nova hypervisor query schemas], and [Nova collection
+links].
+
+## Statistics, search, and servers
+
+`GET /os-hypervisors/statistics` returns `hypervisor_statistics` with
+`count` `1` and the node's totals and usage. Below 2.53,
+`GET /os-hypervisors/{pattern}/search` returns the list view of the nodes
+that match the pattern, and `GET /os-hypervisors/{pattern}/servers` adds
+`servers` when the node has placed servers; a pattern that matches
+nothing returns the `404` above. From 2.53 both routes return `404` `The
+resource could not be found.`. `GET /os-hypervisors/{id}/uptime` is not
+served. See the [Nova hypervisor routes] and [Nova compute node
+statistics].
+
+## Policy
+
+Every route requires its `os_compute_api:os-hypervisors:{list,
+list-detail, show, statistics, search, servers}` rule, which defaults to
+`context_is_admin`. Another token returns `403`. See [Compute
+policies](compute-policy.md) and the [Nova hypervisor policies].
+
+[Nova fake driver]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/fake.py#L136-L155
+[Nova resource tracker usage]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/resource_tracker.py#L1472-L1494
+[Nova resource tracker migrations]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/resource_tracker.py#L1519-L1593
+[Nova workload]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/stats.py#L70-L78
+[Nova hypervisor view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/hypervisors.py#L51-L127
+[Nova hypervisor controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/hypervisors.py#L138-L388
+[Nova hypervisor query schemas]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/hypervisors.py#L19-L65
+[Nova collection links]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L415-L445
+[Nova hypervisor routes]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/hypervisors.py#L443-L553
+[Nova compute node statistics]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L925-L1001
+[Nova hypervisor policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/hypervisors.py#L37-L124

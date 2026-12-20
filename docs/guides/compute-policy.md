@@ -81,6 +81,7 @@ Reads use `project_reader_or_admin` and changes use
 | `GET` and `PUT /os-quota-class-sets/{class}` | `os_compute_api:os-quota-class-sets:show`, `:update`: `context_is_admin` | [Nova quota class policies] |
 | `POST /os-server-external-events` | `os_compute_api:os-server-external-events:create`: `service_or_admin` | [Nova external event policies] |
 | `GET /os-availability-zone`, `/detail` | `os_compute_api:os-availability-zone:list`: `@`; `:detail`: `context_is_admin` | [Nova availability zone policies] |
+| `GET /os-hypervisors`, `/detail`, `/{id}`, `/statistics`, `/{pattern}/search`, `/{pattern}/servers` | `os_compute_api:os-hypervisors:list`, `:list-detail`, `:show`, `:statistics`, `:search`, `:servers`: `context_is_admin` | [Nova hypervisor policies] |
 
 Flavor show and list have no policy rule in Nova and accept any token.
 A token without `is_admin` sees only public flavors and private flavors
@@ -330,6 +331,7 @@ administrator token.
 [Nova limits policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/limits.py
 [Nova quota set policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/quota_sets.py
 [Nova quota class policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/quota_class_sets.py
+[Nova hypervisor policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/hypervisors.py
 [Nova availability zone policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/availability_zone.py
 [Nova instance lookup]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L463-L471
 [Nova user context]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/context.py#L342-L350

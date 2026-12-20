@@ -99,6 +99,12 @@ func TestPolicyAdminOnlyRulesRefuseProjectMembers(t *testing.T) {
 		"os_compute_api:os-availability-zone:detail",
 		"os_compute_api:os-lock-server:unlock:unlock_override",
 		"os_compute_api:limits:other_project",
+		"os_compute_api:os-hypervisors:list",
+		"os_compute_api:os-hypervisors:list-detail",
+		"os_compute_api:os-hypervisors:show",
+		"os_compute_api:os-hypervisors:statistics",
+		"os_compute_api:os-hypervisors:search",
+		"os_compute_api:os-hypervisors:servers",
 	} {
 		assert.EqualError(t, computePolicy.Authorize(rule, member, own),
 			"Policy doesn't allow "+rule+" to be performed.", rule)
@@ -129,9 +135,9 @@ func TestPolicyLimitsKeyPairsToTheTargetUser(t *testing.T) {
 func TestPolicyRefusesUnknownRules(t *testing.T) {
 	computePolicy := newComputePolicy(t)
 
-	err := computePolicy.Authorize("os_compute_api:os-hypervisors:list", projectCredentials("admin"), nil)
+	err := computePolicy.Authorize("os_compute_api:os-services:list", projectCredentials("admin"), nil)
 
-	assert.EqualError(t, err, "Policy doesn't allow os_compute_api:os-hypervisors:list to be performed.")
+	assert.EqualError(t, err, "Policy doesn't allow os_compute_api:os-services:list to be performed.")
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/servers.py#L59-L97
