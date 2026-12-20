@@ -31,11 +31,11 @@ func TestNetworksReceiveProviderSegments(t *testing.T) {
 	storedExternal, err := service.Get("owner", external.ID)
 	require.NoError(t, err)
 
-	assert.Equal(t, domain.GeneveSegment(1), storedSeed.Segment)
-	assert.Equal(t, domain.ExternalSegment(), storedExternal.Segment)
-	assert.Equal(t, domain.GeneveSegment(2), first.Segment)
-	assert.Equal(t, domain.GeneveSegment(3), second.Segment)
-	assert.Equal(t, domain.GeneveSegment(2), third.Segment)
+	assert.Equal(t, []domain.Segment{domain.GeneveSegment(1)}, storedSeed.Segments)
+	assert.Equal(t, []domain.Segment{domain.ExternalSegment()}, storedExternal.Segments)
+	assert.Equal(t, []domain.Segment{domain.GeneveSegment(2)}, first.Segments)
+	assert.Equal(t, []domain.Segment{domain.GeneveSegment(3)}, second.Segments)
+	assert.Equal(t, []domain.Segment{domain.GeneveSegment(2)}, third.Segments)
 }
 
 func TestResetRestoresSeedProviderSegment(t *testing.T) {
@@ -49,8 +49,8 @@ func TestResetRestoresSeedProviderSegment(t *testing.T) {
 	recreated, err := service.CreateNetworkWithRequest(seed.ProjectID, app.NetworkCreate{Name: "again"})
 	require.NoError(t, err)
 
-	assert.Equal(t, domain.GeneveSegment(1), restored.Segment)
-	assert.Equal(t, domain.GeneveSegment(2), recreated.Segment)
+	assert.Equal(t, []domain.Segment{domain.GeneveSegment(1)}, restored.Segments)
+	assert.Equal(t, []domain.Segment{domain.GeneveSegment(2)}, recreated.Segments)
 }
 
 func TestProviderSegmentsReserveUpdateAndFilter(t *testing.T) {
@@ -79,7 +79,7 @@ func TestProviderSegmentsReserveUpdateAndFilter(t *testing.T) {
 	require.ErrorAs(t, duplicateErr, &inUse)
 	assert.Equal(t, app.SegmentationIDInUseError{NetworkType: "vlan", PhysicalNetwork: "public", SegmentationID: 100},
 		*inUse)
-	assert.Equal(t, nextTag, *updated.Segment.SegmentationID)
+	assert.Equal(t, nextTag, *updated.Segments[0].SegmentationID)
 	assert.Equal(t, vlan.RevisionNumber+1, updated.RevisionNumber)
 	assert.Equal(t, 1500, updated.MTU())
 	var input *app.ProviderInputError

@@ -39,6 +39,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `ip-substring-filtering` | IP address substring filtering | `2017-11-28T09:00:00-00:00` | [definition][ip-substring-filtering] |
 | `router` | Neutron L3 Router | `2012-07-20T10:00:00-00:00` | [definition][router] |
 | `ext-gw-mode` | Neutron L3 Configurable external gateway mode | `2013-03-28T10:00:00-00:00` | [definition][ext-gw-mode] |
+| `multi-provider` | Multi Provider Network | `2013-06-27T10:00:00-00:00` | [definition][multi-provider] |
 | `network_availability_zone` | Network Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][network_availability_zone] |
 | `port-security` | Port Security | `2012-07-23T10:00:00-00:00` | [definition][port-security] |
 | `project-id` | project_id field enabled | `2016-09-09T09:09:09-09:09` | [definition][project-id] |
@@ -227,6 +228,7 @@ reference OpenStack deployment.
 [extraroute-atomic]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/extraroute_atomic.py#L20-L26
 [floating-ip-router-writable]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/floatingip_router_writable.py#L21-L61
 [ext-gw-mode]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/l3_ext_gw_mode.py#L28-L35
+[multi-provider]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/multiprovidernet.py#L56-L79
 [network_availability_zone]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/network_availability_zone.py#L22-L28
 [port-security]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/port_security.py#L31-L56
 [project-id]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/project_id.py#L20-L26

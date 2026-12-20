@@ -13,7 +13,7 @@ type Network struct {
 	PortSecurityDisabled  bool
 	Tags                  []string
 	AvailabilityZoneHints []string
-	Segment               Segment
+	Segments              []Segment
 }
 
 const (
@@ -22,8 +22,17 @@ const (
 )
 
 func (n Network) MTU() int {
-	if n.Segment.NetworkType != "" {
-		return n.Segment.MTU()
+	if len(n.Segments) > 0 {
+		mtu := 0
+		for _, segment := range n.Segments {
+			if value := segment.MTU(); value > 0 && (mtu == 0 || value < mtu) {
+				mtu = value
+			}
+		}
+		if mtu == 0 {
+			return ExternalNetworkMTU
+		}
+		return mtu
 	}
 	if n.External {
 		return ExternalNetworkMTU

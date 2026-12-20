@@ -29,10 +29,34 @@ func GeneveSegment(segmentationID int) Segment {
 }
 
 func (s Segment) MTU() int {
-	if s.NetworkType == NetworkTypeGeneve {
+	switch s.NetworkType {
+	case NetworkTypeGeneve:
 		return TenantNetworkMTU
+	case NetworkTypeLocal:
+		return 0
 	}
 	return ExternalNetworkMTU
+}
+
+func (s Segment) Partial() bool {
+	switch s.NetworkType {
+	case NetworkTypeVLAN, NetworkTypeGeneve:
+		return s.SegmentationID == nil
+	}
+	return false
+}
+
+func (s Segment) Equal(other Segment) bool {
+	return s.NetworkType == other.NetworkType &&
+		equalPointer(s.PhysicalNetwork, other.PhysicalNetwork) &&
+		equalPointer(s.SegmentationID, other.SegmentationID)
+}
+
+func equalPointer[T comparable](left, right *T) bool {
+	if left == nil || right == nil {
+		return left == right
+	}
+	return *left == *right
 }
 
 func LowestFreeSegmentationID(used map[int]struct{}, minimum, maximum int) (int, bool) {

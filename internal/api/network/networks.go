@@ -71,7 +71,7 @@ func (h handler) describeNetwork(
 		AvailabilityZones:      h.service.NetworkAvailabilityZones(network),
 		IsDefault:              isDefault,
 		MTU:                    network.MTU(),
-		providerNetworkBody:    describeProviderNetwork(network.Segment, caller, target),
+		providerNetworkBody:    describeProviderNetwork(network.Segments, caller, target),
 		standardAttributesBody: describeStandardAttributes(network.StandardAttributes),
 	}
 }

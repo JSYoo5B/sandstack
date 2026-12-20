@@ -20,6 +20,14 @@ type ProviderRequest struct {
 	NetworkType     *string
 	PhysicalNetwork *string
 	SegmentationID  *int
+	Segments        []SegmentRequest
+	SegmentsSet     bool
+}
+
+type SegmentRequest struct {
+	NetworkType     *string
+	PhysicalNetwork *string
+	SegmentationID  *int
 }
 
 func (r ProviderRequest) set() bool {
@@ -29,6 +37,10 @@ func (r ProviderRequest) set() bool {
 type ProviderInputError struct{ Message string }
 
 func (e *ProviderInputError) Error() string { return e.Message }
+
+type MultiProviderError struct{ Kind, Message string }
+
+func (e *MultiProviderError) Error() string { return e.Message }
 
 func providerInput(format string, args ...any) error {
 	return &ProviderInputError{Message: fmt.Sprintf(format, args...)}
@@ -56,7 +68,14 @@ type ProviderFilter struct {
 	SegmentationIDs  []string
 }
 
-func (f ProviderFilter) matches(segment domain.Segment) bool {
+func (f ProviderFilter) matches(segments []domain.Segment) bool {
+	if len(f.NetworkTypes) == 0 && len(f.PhysicalNetworks) == 0 && len(f.SegmentationIDs) == 0 {
+		return true
+	}
+	return slices.ContainsFunc(segments, f.matchesSegment)
+}
+
+func (f ProviderFilter) matchesSegment(segment domain.Segment) bool {
 	if len(f.NetworkTypes) > 0 && !slices.Contains(f.NetworkTypes, segment.NetworkType) {
 		return false
 	}
@@ -68,9 +87,17 @@ func (f ProviderFilter) matches(segment domain.Segment) bool {
 		segment.SegmentationID != nil && slices.Contains(f.SegmentationIDs, strconv.Itoa(*segment.SegmentationID))
 }
 
-func (s *Service) allocateTenantSegmentLocked() (domain.Segment, error) {
+func (s *Service) heldSegmentsLocked(pending []domain.Segment) []domain.Segment {
+	held := slices.Clone(pending)
+	for _, network := range s.networks {
+		held = append(held, network.Segments...)
+	}
+	return held
+}
+
+func (s *Service) allocateTenantSegmentLocked(pending []domain.Segment) (domain.Segment, error) {
 	id, ok := domain.LowestFreeSegmentationID(
-		s.usedSegmentationIDsLocked(domain.NetworkTypeGeneve, ""),
+		usedSegmentationIDs(s.heldSegmentsLocked(pending), domain.NetworkTypeGeneve, ""),
 		domain.MinGeneveSegmentation, domain.MaxGeneveSegmentation,
 	)
 	if !ok {
@@ -79,10 +106,9 @@ func (s *Service) allocateTenantSegmentLocked() (domain.Segment, error) {
 	return domain.GeneveSegment(id), nil
 }
 
-func (s *Service) usedSegmentationIDsLocked(networkType, physicalNetwork string) map[int]struct{} {
+func usedSegmentationIDs(segments []domain.Segment, networkType, physicalNetwork string) map[int]struct{} {
 	used := make(map[int]struct{})
-	for _, network := range s.networks {
-		segment := network.Segment
+	for _, segment := range segments {
 		if segment.NetworkType == networkType && segment.SegmentationID != nil &&
 			stringValue(segment.PhysicalNetwork) == physicalNetwork {
 			used[*segment.SegmentationID] = struct{}{}
@@ -91,10 +117,54 @@ func (s *Service) usedSegmentationIDsLocked(networkType, physicalNetwork string)
 	return used
 }
 
-func (s *Service) networkSegmentLocked(request ProviderRequest) (domain.Segment, error) {
-	if !request.set() {
-		return s.allocateTenantSegmentLocked()
+func (s *Service) networkSegmentsLocked(request ProviderRequest) ([]domain.Segment, error) {
+	var requested []domain.Segment
+	switch {
+	case request.NetworkType != nil || request.PhysicalNetwork != nil || request.SegmentationID != nil:
+		if request.SegmentsSet {
+			return nil, &MultiProviderError{
+				Kind: "SegmentsSetInConjunctionWithProviders", Message: "Segments and provider values cannot both be set.",
+			}
+		}
+		segment, err := processProviderSegment(SegmentRequest{
+			NetworkType: request.NetworkType, PhysicalNetwork: request.PhysicalNetwork,
+			SegmentationID: request.SegmentationID,
+		})
+		if err != nil {
+			return nil, err
+		}
+		requested = []domain.Segment{segment}
+	case request.SegmentsSet:
+		for _, entry := range request.Segments {
+			segment, err := processProviderSegment(entry)
+			if err != nil {
+				return nil, err
+			}
+			requested = append(requested, segment)
+		}
+		if err := checkDuplicateSegments(requested); err != nil {
+			return nil, err
+		}
 	}
+	if len(requested) == 0 {
+		segment, err := s.allocateTenantSegmentLocked(nil)
+		if err != nil {
+			return nil, err
+		}
+		return []domain.Segment{segment}, nil
+	}
+	reserved := make([]domain.Segment, 0, len(requested))
+	for _, segment := range requested {
+		segment, err := s.reserveProviderSegmentLocked(segment, reserved)
+		if err != nil {
+			return nil, err
+		}
+		reserved = append(reserved, segment)
+	}
+	return reserved, nil
+}
+
+func processProviderSegment(request SegmentRequest) (domain.Segment, error) {
 	if request.NetworkType == nil {
 		return domain.Segment{}, providerInput("network_type required")
 	}
@@ -103,10 +173,23 @@ func (s *Service) networkSegmentLocked(request ProviderRequest) (domain.Segment,
 		PhysicalNetwork: request.PhysicalNetwork,
 		SegmentationID:  request.SegmentationID,
 	}
-	if err := validateProviderSegment(segment); err != nil {
-		return domain.Segment{}, err
+	return segment, validateProviderSegment(segment)
+}
+
+func checkDuplicateSegments(segments []domain.Segment) error {
+	var complete []domain.Segment
+	for _, segment := range segments {
+		if segment.Partial() {
+			continue
+		}
+		if slices.ContainsFunc(complete, segment.Equal) {
+			return &MultiProviderError{
+				Kind: "SegmentsContainDuplicateEntry", Message: "Duplicate segment entry in request.",
+			}
+		}
+		complete = append(complete, segment)
 	}
-	return s.reserveProviderSegmentLocked(segment)
+	return nil
 }
 
 func validateProviderSegment(segment domain.Segment) error {
@@ -152,12 +235,13 @@ func validateProviderSegment(segment domain.Segment) error {
 	return nil
 }
 
-func (s *Service) reserveProviderSegmentLocked(segment domain.Segment) (domain.Segment, error) {
+func (s *Service) reserveProviderSegmentLocked(segment domain.Segment, pending []domain.Segment) (domain.Segment, error) {
+	held := s.heldSegmentsLocked(pending)
 	switch segment.NetworkType {
 	case domain.NetworkTypeFlat:
-		for _, network := range s.networks {
-			if network.Segment.NetworkType == domain.NetworkTypeFlat &&
-				stringValue(network.Segment.PhysicalNetwork) == *segment.PhysicalNetwork {
+		for _, other := range held {
+			if other.NetworkType == domain.NetworkTypeFlat &&
+				stringValue(other.PhysicalNetwork) == *segment.PhysicalNetwork {
 				return domain.Segment{}, &FlatNetworkInUseError{PhysicalNetwork: *segment.PhysicalNetwork}
 			}
 		}
@@ -165,25 +249,25 @@ func (s *Service) reserveProviderSegmentLocked(segment domain.Segment) (domain.S
 		if segment.SegmentationID == nil {
 			return domain.Segment{}, ErrNoNetworkAvailable
 		}
-		if err := s.checkSegmentationIDLocked(segment); err != nil {
+		if err := checkSegmentationID(held, segment); err != nil {
 			return domain.Segment{}, err
 		}
 	case domain.NetworkTypeGeneve:
 		if segment.SegmentationID == nil {
-			return s.allocateTenantSegmentLocked()
+			return s.allocateTenantSegmentLocked(pending)
 		}
 		physicalNetwork := ""
 		segment.PhysicalNetwork = &physicalNetwork
-		if err := s.checkSegmentationIDLocked(segment); err != nil {
+		if err := checkSegmentationID(held, segment); err != nil {
 			return domain.Segment{}, err
 		}
 	}
 	return segment, nil
 }
 
-func (s *Service) checkSegmentationIDLocked(segment domain.Segment) error {
+func checkSegmentationID(held []domain.Segment, segment domain.Segment) error {
 	physicalNetwork := stringValue(segment.PhysicalNetwork)
-	used := s.usedSegmentationIDsLocked(segment.NetworkType, physicalNetwork)
+	used := usedSegmentationIDs(held, segment.NetworkType, physicalNetwork)
 	if _, taken := used[*segment.SegmentationID]; taken {
 		return &SegmentationIDInUseError{
 			NetworkType: segment.NetworkType, PhysicalNetwork: physicalNetwork,
@@ -193,31 +277,38 @@ func (s *Service) checkSegmentationIDLocked(segment domain.Segment) error {
 	return nil
 }
 
-func (s *Service) updateProviderSegmentLocked(network domain.Network, request ProviderRequest) (domain.Segment, error) {
-	current := network.Segment
-	if request.NetworkType != nil && *request.NetworkType != current.NetworkType ||
-		request.PhysicalNetwork != nil &&
-			(current.PhysicalNetwork == nil || *request.PhysicalNetwork != *current.PhysicalNetwork) {
-		return domain.Segment{}, providerInput(
-			"Plugin does not support updating the following provider network attributes: %s",
-			"provider:network_type, provider:physical_network",
-		)
+func (s *Service) updateProviderSegmentsLocked(network domain.Network, request ProviderRequest) ([]domain.Segment, error) {
+	segments := network.Segments
+	if request.NetworkType != nil || request.PhysicalNetwork != nil {
+		if len(segments) != 1 || request.NetworkType != nil && *request.NetworkType != segments[0].NetworkType ||
+			request.PhysicalNetwork != nil &&
+				(segments[0].PhysicalNetwork == nil || *request.PhysicalNetwork != *segments[0].PhysicalNetwork) {
+			return nil, providerInput(
+				"Plugin does not support updating the following provider network attributes: %s",
+				"provider:network_type, provider:physical_network",
+			)
+		}
 	}
 	if request.SegmentationID == nil || *request.SegmentationID == 0 {
-		return current, nil
+		return segments, nil
 	}
+	if len(segments) > 1 {
+		return nil, providerInput(
+			"Provider network attributes can be updated only in provider networks with a single segment.")
+	}
+	current := segments[0]
 	if current.NetworkType != domain.NetworkTypeVLAN {
-		return domain.Segment{}, providerInput("Only VLAN type networks can be updated.")
+		return nil, providerInput("Only VLAN type networks can be updated.")
 	}
 	updated := current
 	updated.SegmentationID = request.SegmentationID
 	if err := validateProviderSegment(updated); err != nil {
-		return domain.Segment{}, err
+		return nil, err
 	}
-	if err := s.checkSegmentationIDLocked(updated); err != nil {
-		return domain.Segment{}, err
+	if err := checkSegmentationID(s.heldSegmentsLocked(nil), updated); err != nil {
+		return nil, err
 	}
-	return updated, nil
+	return []domain.Segment{updated}, nil
 }
 
 func stringValue(value *string) string {

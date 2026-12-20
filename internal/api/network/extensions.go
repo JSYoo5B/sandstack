@@ -83,6 +83,12 @@ var implementedExtensions = []extension{
 		updated:     "2013-03-28T10:00:00-00:00",
 	},
 	{
+		name:        "Multi Provider Network",
+		alias:       "multi-provider",
+		description: "Expose mapping of virtual networks to multiple physical networks",
+		updated:     "2013-06-27T10:00:00-00:00",
+	},
+	{
 		name:        "Network Availability Zone",
 		alias:       "network_availability_zone",
 		description: "Availability zone support for network.",

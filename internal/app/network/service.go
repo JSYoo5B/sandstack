@@ -119,13 +119,14 @@ func (s *Service) restoreFixtures() {
 	seed := snapshot(s.seed)
 	seed.StandardAttributes = s.newStandardAttributes(1)
 	s.networks = map[string]domain.Network{}
-	seed.Segment, _ = s.allocateTenantSegmentLocked()
+	segment, _ := s.allocateTenantSegmentLocked(nil)
+	seed.Segments = []domain.Segment{segment}
 	s.networks[seed.ID] = seed
 	s.subnets = make(map[string]domain.Subnet)
 	if s.external.External {
 		external := snapshot(s.external)
 		external.StandardAttributes = s.newStandardAttributes(1)
-		external.Segment = domain.ExternalSegment()
+		external.Segments = []domain.Segment{domain.ExternalSegment()}
 		s.networks[external.ID] = external
 	}
 	if s.externalSubnet.ID != "" {
@@ -191,7 +192,7 @@ func (s *Service) ListNetworksPage(
 			(len(filter.TenantIDs) > 0 && !slices.Contains(filter.TenantIDs, network.ProjectID)) ||
 			(len(filter.Statuses) > 0 && !slices.Contains(filter.Statuses, network.Status())) ||
 			(len(filter.AdminStates) > 0 && !slices.Contains(filter.AdminStates, !network.AdminDown)) ||
-			!filter.Tags.matches(network.Tags) || !filter.Provider.matches(network.Segment) {
+			!filter.Tags.matches(network.Tags) || !filter.Provider.matches(network.Segments) {
 			continue
 		}
 		networks = append(networks, snapshot(network))
@@ -251,7 +252,7 @@ func (s *Service) CreateNetworkWithRequest(projectID string, request NetworkCrea
 	if _, err := s.ensureDefaultSecurityGroup(projectID); err != nil {
 		return domain.Network{}, err
 	}
-	segment, err := s.networkSegmentLocked(request.Provider)
+	segments, err := s.networkSegmentsLocked(request.Provider)
 	if err != nil {
 		return domain.Network{}, err
 	}
@@ -260,7 +261,7 @@ func (s *Service) CreateNetworkWithRequest(projectID string, request NetworkCrea
 		return domain.Network{}, err
 	}
 	network := domain.Network{
-		Segment:               segment,
+		Segments:              segments,
 		ID:                    id,
 		Name:                  request.Name,
 		Description:           request.Description,
@@ -301,11 +302,11 @@ func (s *Service) Update(projectID, networkID string, changes NetworkUpdate) (do
 		return domain.Network{}, err
 	}
 	original := snapshot(network)
-	segment, err := s.updateProviderSegmentLocked(network, changes.Provider)
+	segments, err := s.updateProviderSegmentsLocked(network, changes.Provider)
 	if err != nil {
 		return domain.Network{}, err
 	}
-	network.Segment = segment
+	network.Segments = segments
 	if changes.Name != nil {
 		network.Name = *changes.Name
 	}
@@ -420,5 +421,6 @@ func snapshot(network domain.Network) domain.Network {
 	network.SubnetIDs = append([]string(nil), network.SubnetIDs...)
 	network.Tags = slices.Clone(network.Tags)
 	network.AvailabilityZoneHints = slices.Clone(network.AvailabilityZoneHints)
+	network.Segments = slices.Clone(network.Segments)
 	return network
 }

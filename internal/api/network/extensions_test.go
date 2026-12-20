@@ -41,6 +41,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"ip-substring-filtering",
 		"router",
 		"ext-gw-mode",
+		"multi-provider",
 		"network_availability_zone",
 		"port-security",
 		"project-id",

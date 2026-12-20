@@ -155,11 +155,13 @@ as an empty list.
 
 ## Map networks to provider segments
 
-Each network has one segment, shown to administrators as
+A network with one segment shows it to administrators as
 `provider:network_type`, `provider:physical_network`, and
 `provider:segmentation_id`. Other callers do not receive these keys, and
 only administrators may set them, following the [Neutron provider
-policies]. See the [Neutron provider attributes].
+policies]. See the [Neutron provider attributes]. A network with several
+segments shows a `segments` list instead, described in
+[multiple segments](#create-a-network-with-several-segments).
 
 SandStack follows DevStack's stock ML2/OVN configuration: the `local`,
 `flat`, `vlan`, and `geneve` type drivers, Geneve project networks with
@@ -200,14 +202,39 @@ Neutron processes. Requesting the network's current VLAN ID returns
 
 List filters `provider:network_type`, `provider:physical_network`, and
 `provider:segmentation_id` match exactly, a repeated key matches any of its
-values, and `provider:physical_network=` selects Geneve networks. A
-non-integer segmentation ID returns `400 InvalidInput`. See the [Neutron
-provider filter]. Gophercloud v2.15.0 reads the attributes through
-`provider.NetworkProviderExt`; its `provider.CreateOptsExt` sends only the
-multiple-segment `segments` form, which SandStack does not accept.
+values, and `provider:physical_network=` selects Geneve networks. The
+filters must all match the same segment of a network. A non-integer
+segmentation ID returns `400 InvalidInput`. See the [Neutron provider
+filter]. Gophercloud v2.15.0 reads the attributes through
+`provider.NetworkProviderExt`.
 
 OVN's runtime `max_tunid` limit on VNIs and the port binding check on VLAN
 updates are not modeled.
+
+### Create a network with several segments
+
+An administrator can send a `segments` list of objects with the three
+provider keys instead of the provider attributes; sending both returns
+`400 SegmentsSetInConjunctionWithProviders`. In Gophercloud v2.15.0, wrap
+`networks.CreateOpts` in `provider.CreateOptsExt` with `Segments`. Each
+entry is validated and reserved in order like a single segment, and a
+missing, `null`, or zero `provider:segmentation_id` leaves the ID to be
+allocated. Another key returns `400` with `Unrecognized attribute(s)`, and
+two identical segments with all values set return `400
+SegmentsContainDuplicateEntry`. An empty list allocates a Geneve segment.
+See the [Neutron multiple segment attribute], [Neutron segment validator],
+and [Neutron segment processing].
+
+A network that ends up with one segment reports the provider attributes.
+With several, administrators receive `segments` in request order and no
+provider attributes, following the [Neutron provider segment view], and the
+MTU is the smallest segment MTU. `segments` on update is validated and
+subject to the `update_network:segments` policy, then ignored, as ML2 does.
+Changing `provider:segmentation_id` on such a network returns `Provider
+network attributes can be updated only in provider networks with a single
+segment.` SandStack rejects a `segments` value that is not a list of
+objects, or a type or physical network that is not a string or `null`,
+with `400`; Neutron fails these with an internal error.
 
 ## Update network metadata
 
@@ -676,3 +703,6 @@ OpenStack deployment.
 [Neutron provider filter]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/db_base_plugin_v2.py#L140-L161
 [Neutron segment allocation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/drivers/helpers.py#L134-L173
 [DevStack ML2/OVN Geneve range]: https://github.com/openstack/devstack/blob/42fbe37595cf9f2a2f8d16b4ec02cd44e54c1f61/lib/neutron_plugins/ovn_agent#L184-L186
+[Neutron multiple segment attribute]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/multiprovidernet.py#L68-L79
+[Neutron segment validator]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/validators/multiprovidernet.py#L26-L44
+[Neutron provider segment view]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/managers.py#L164-L181

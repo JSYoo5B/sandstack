@@ -40,7 +40,7 @@ func parseUpdateNetworkFields(data []byte) (app.NetworkUpdate, error) {
 			target = &changes.PortSecurityEnabled
 		case availabilityZoneHintsField:
 			return app.NetworkUpdate{}, errReadOnlyAvailabilityZoneHints
-		case providerNetworkTypeField, providerPhysicalNetworkField, providerSegmentationIDField:
+		case providerNetworkTypeField, providerPhysicalNetworkField, providerSegmentationIDField, segmentsField:
 			continue
 		default:
 			return app.NetworkUpdate{}, errInvalidCreateRequest

@@ -79,7 +79,7 @@ func parseCreateNetwork(data []byte) (createNetworkParams, error) {
 				return createNetworkParams{}, err
 			}
 			continue
-		case providerNetworkTypeField, providerPhysicalNetworkField, providerSegmentationIDField:
+		case providerNetworkTypeField, providerPhysicalNetworkField, providerSegmentationIDField, segmentsField:
 			continue
 		default:
 			return createNetworkParams{}, errInvalidCreateRequest
