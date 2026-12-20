@@ -94,3 +94,23 @@ func settledState(volume domain.Volume) domain.State {
 	}
 	return domain.StateAvailable
 }
+
+var (
+	ErrVolumeNotExtending           = errors.New("Volume is not being extended.")
+	ErrExtensionAdminMetadataAbsent = errors.New("Required volume admin metadata is malformed or missing.")
+)
+
+// CheckExtensionCompletion reports why an extension completion request is
+// refused.
+func (s *Service) CheckExtensionCompletion(projectID, volumeID string) error {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	volume, ok := s.ownedVolume(projectID, volumeID)
+	switch {
+	case !ok:
+		return ErrVolumeNotFound
+	case volume.State != domain.StateExtending:
+		return ErrVolumeNotExtending
+	}
+	return ErrExtensionAdminMetadataAbsent
+}

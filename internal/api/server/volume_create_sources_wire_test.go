@@ -26,7 +26,7 @@ func (w createSourcesWire) create(version, body string) (int, map[string]any, []
 	w.t.Helper()
 	status, headers, data := w.send(http.MethodPost, w.collection, body, w.auth(version))
 	if version == "latest" {
-		version = "3.70"
+		version = "3.71"
 	}
 	assert.Equal(w.t, "volume "+version, headers.Get("OpenStack-API-Version"))
 	var decoded struct {

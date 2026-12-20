@@ -30,22 +30,22 @@ func TestVolumeMicroversionNegotiationWire(t *testing.T) {
 		{name: "absent header", status: http.StatusOK, response: "volume 3.0"},
 		{name: "explicit minimum", header: "volume 3.0", status: http.StatusOK, response: "volume 3.0"},
 		{name: "explicit middle", header: "volume 3.27", status: http.StatusOK, response: "volume 3.27"},
-		{name: "explicit maximum", header: "volume 3.70", status: http.StatusOK, response: "volume 3.70"},
-		{name: "latest", header: "volume latest", status: http.StatusOK, response: "volume 3.70"},
+		{name: "explicit maximum", header: "volume 3.71", status: http.StatusOK, response: "volume 3.71"},
+		{name: "latest", header: "volume latest", status: http.StatusOK, response: "volume 3.71"},
 		{
 			name: "several services", header: "compute 2.22, volume 3.12, identity 3.0",
 			status: http.StatusOK, response: "volume 3.12",
 		},
 		{
-			name: "above advertised maximum", header: "volume 3.71",
-			status: http.StatusNotAcceptable, response: "volume 3.71",
-			fault: `{"computeFault":{"code":406,"message":"Version 3.71 is not supported by the API. ` +
-				`Minimum is 3.0 and maximum is 3.70."}}`,
+			name: "above advertised maximum", header: "volume 3.72",
+			status: http.StatusNotAcceptable, response: "volume 3.72",
+			fault: `{"computeFault":{"code":406,"message":"Version 3.72 is not supported by the API. ` +
+				`Minimum is 3.0 and maximum is 3.71."}}`,
 		},
 		{
 			name: "legacy version", header: "volume 2.0", status: http.StatusNotAcceptable,
 			fault: `{"computeFault":{"code":406,"message":"Version 2.0 is not supported by the API. ` +
-				`Minimum is 3.0 and maximum is 3.70."}}`,
+				`Minimum is 3.0 and maximum is 3.71."}}`,
 		},
 		{
 			name: "invalid format", header: "volume 3.x", status: http.StatusBadRequest,
@@ -90,7 +90,7 @@ func TestGophercloudListsVolumesAtNegotiatedMicroversions(t *testing.T) {
 	instance := startServer(t, "")
 	provider := authenticate(t, instance)
 
-	for _, microversion := range []string{"", "3.0", "3.44", "3.47", "3.58", "3.66", "3.67", "3.68", "3.69", "3.70", "latest"} {
+	for _, microversion := range []string{"", "3.0", "3.44", "3.47", "3.58", "3.66", "3.67", "3.68", "3.69", "3.70", "3.71", "latest"} {
 		t.Run("microversion "+microversion, func(t *testing.T) {
 			client, err := openstack.NewBlockStorageV3(provider, gophercloud.EndpointOpts{
 				Region: "RegionOne", Availability: gophercloud.AvailabilityPublic,
@@ -112,7 +112,7 @@ func TestGophercloudListsVolumesAtNegotiatedMicroversions(t *testing.T) {
 		Region: "RegionOne", Availability: gophercloud.AvailabilityPublic,
 	})
 	require.NoError(t, err)
-	client.Microversion = "3.71"
+	client.Microversion = "3.72"
 
 	_, err = volumes.List(client, nil).AllPages(t.Context())
 

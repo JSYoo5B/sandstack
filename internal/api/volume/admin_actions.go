@@ -14,12 +14,15 @@ const (
 	resetStatusAction = "os-reset_status"
 	forceDeleteAction = "os-force_delete"
 	forceDetachAction = "os-force_detach"
+
+	extendCompletionAction = "os-extend_volume_completion"
 )
 
 const (
 	volumeAdminResetStatusPolicy   = "volume_extension:volume_admin_actions:reset_status"
 	volumeAdminForceDeletePolicy   = "volume_extension:volume_admin_actions:force_delete"
 	volumeAdminForceDetachPolicy   = "volume_extension:volume_admin_actions:force_detach"
+	volumeAdminExtendDonePolicy    = "volume_extension:volume_admin_actions:extend_volume_completion"
 	snapshotAdminResetStatusPolicy = "volume_extension:snapshot_admin_actions:reset_status"
 	snapshotAdminForceDeletePolicy = "volume_extension:snapshot_admin_actions:force_delete"
 	backupAdminResetStatusPolicy   = "volume_extension:backup_admin_actions:reset_status"
@@ -63,6 +66,9 @@ var (
 	forceDetachSchema = actionSchema(forceDetachAction, closedObject([]schemaProperty{
 		property("connector", schemaOf(typeIs("string", "object", "null"))),
 		property("attachment_id", schemaOf(typeIs("string", "null"))),
+	}))
+	extendCompletionSchema = actionSchema(extendCompletionAction, closedObject([]schemaProperty{
+		property("error", schemaOf(typeIs("string", "null", "boolean"))),
 	}))
 )
 
@@ -162,6 +168,25 @@ func (h handler) volumeAdminAction(
 		if checkRequestSchema(w, data, forceDetachSchema) {
 			h.forceDetachVolume(w, r, projectID, volumeID, body)
 		}
+	case extendCompletionAction:
+		if checkRequestSchema(w, data, extendCompletionSchema) {
+			h.completeVolumeExtension(w, r, projectID, volumeID)
+		}
+	}
+}
+
+func (h handler) completeVolumeExtension(w http.ResponseWriter, r *http.Request, projectID, volumeID string) {
+	if !h.guardVolume(w, r, projectID, volumeID, volumeGetPolicy, volumeAdminExtendDonePolicy) {
+		return
+	}
+	err := h.service.CheckExtensionCompletion(projectID, volumeID)
+	switch {
+	case errors.Is(err, app.ErrVolumeNotFound):
+		writeVolumeNotFound(w, volumeID)
+	case errors.Is(err, app.ErrVolumeNotExtending), errors.Is(err, app.ErrExtensionAdminMetadataAbsent):
+		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid volume: "+err.Error())
+	default:
+		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
 	}
 }
 

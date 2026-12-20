@@ -315,7 +315,7 @@ func TestVolumeGroupFieldByMicroversionWire(t *testing.T) {
 		{header: "", response: "volume 3.0"},
 		{header: "volume 3.12", response: "volume 3.12"},
 		{header: "volume 3.13", response: "volume 3.13", group: true},
-		{header: "volume latest", response: "volume 3.70", group: true},
+		{header: "volume latest", response: "volume 3.71", group: true},
 	} {
 		t.Run(test.response, func(t *testing.T) {
 			headers := map[string]string{"X-Auth-Token": provider.Token()}

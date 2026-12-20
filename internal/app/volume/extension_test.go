@@ -108,3 +108,21 @@ func TestConcurrentExtensionsKeepOnlyAcceptedSize(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, wantSize, volume.Size)
 }
+
+func TestExtensionCompletionIsRefusedWithoutExtensionAdminMetadata(t *testing.T) {
+	seed := domain.Volume{ID: fixtureID, ProjectID: "project", Size: 1, State: domain.StateAvailable}
+	service := app.New(seed, time.Now, nil)
+
+	missing := service.CheckExtensionCompletion("other", seed.ID)
+	idle := service.CheckExtensionCompletion(seed.ProjectID, seed.ID)
+	require.NoError(t, service.StartExtension(seed.ProjectID, seed.ID, 2))
+	extending := service.CheckExtensionCompletion(seed.ProjectID, seed.ID)
+	pending, err := service.Lookup(seed.ProjectID, seed.ID)
+	require.NoError(t, err)
+
+	assert.ErrorIs(t, missing, app.ErrVolumeNotFound)
+	assert.ErrorIs(t, idle, app.ErrVolumeNotExtending)
+	assert.ErrorIs(t, extending, app.ErrExtensionAdminMetadataAbsent)
+	assert.Equal(t, domain.StateExtending, pending.State)
+	assert.Equal(t, 1, pending.Size)
+}

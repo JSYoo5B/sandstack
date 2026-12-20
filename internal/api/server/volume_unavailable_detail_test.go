@@ -47,7 +47,7 @@ func TestGophercloudRetriesCinderDetailAfterOneTransientFailure(t *testing.T) {
 	})
 	require.Equal(t, http.StatusUnauthorized, status, "%s", body)
 	status, _, body = request(t, instance, http.MethodGet, detail, "", map[string]string{
-		"X-Auth-Token": provider.Token(), "OpenStack-API-Version": "volume 3.71",
+		"X-Auth-Token": provider.Token(), "OpenStack-API-Version": "volume 3.72",
 	})
 	require.Equal(t, http.StatusNotAcceptable, status, "%s", body)
 	name := "updated-while-detail-unavailable"

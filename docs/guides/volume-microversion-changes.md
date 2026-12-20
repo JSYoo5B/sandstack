@@ -523,6 +523,34 @@ re-image and `409` otherwise. SandStack does not send the Compute
 With Gophercloud v2.15.0, set `ServiceClient.Microversion` to `3.68` and
 call `volumes.ReImage`.
 
+## Extension completion
+
+Cinder announces the `os-extend_volume_completion` volume action at
+microversion 3.71, but registers it without a microversion check, so
+SandStack serves it at every microversion. The body is
+`{"os-extend_volume_completion": {"error": <value>}}`, where the optional
+`error` is a string, boolean, or `null`; other types and keys return
+`400` schema faults. See the [Cinder extension completion action] and
+[Cinder extension completion schema].
+
+After the schema, the volume is looked up with `volume:get`, and an
+unknown volume returns `404`. Then
+`volume_extension:volume_admin_actions:extend_volume_completion` applies,
+which allows administrators only. See the [Cinder extension completion
+policy].
+
+A volume that is not `extending` returns `400` with `Invalid volume:
+Volume is not being extended.`. An `extending` volume returns `400` with
+`Invalid volume: Required volume admin metadata is malformed or
+missing.`, because Cinder at the pinned commit writes no
+`extend_new_size` or `extend_reservations` admin metadata for the action
+to read. The volume stays `extending`; drive the outcome with
+[`complete-extend` or `fail-extend`](volume.md#extend-an-available-volume).
+See the [Cinder extension completion checks].
+
+Gophercloud v2.15.0 has no request for this action. Send a raw `POST` to
+`/volumes/{volume_id}/action`.
+
 ## Verification
 
 Gophercloud tests set `ServiceClient.Microversion`. They read a metadata
@@ -611,6 +639,13 @@ volume detail and the detailed list. These checks follow Cinder
 `a04d1ae208d2fb1273064cce13d83e2756fc598f` and run against SandStack
 without a reference OpenStack deployment.
 
+Raw HTTP checks for 3.71 compare the extension completion schema fault,
+an unknown volume, the member refusal, and both state faults at 3.0 and
+3.71, and that the volume stays `extending`. Application tests cover the
+completion checks. These checks follow Cinder
+`a04d1ae208d2fb1273064cce13d83e2756fc598f` and run against SandStack
+without a reference OpenStack deployment.
+
 [Cinder volume v3 view]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/views/volumes.py#L180-L187
 [Cinder volume show]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volumes.py#L97-L107
 [Cinder volume create response]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volumes.py#L475
@@ -679,3 +714,7 @@ without a reference OpenStack deployment.
 [Cinder reimage schema]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/schemas/volume_actions.py#L244-L259
 [Cinder reimage checks]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L2699-L2751
 [Cinder reimage manager]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/manager.py#L5398-L5462
+[Cinder extension completion action]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/admin_actions.py#L202-L213
+[Cinder extension completion schema]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/schemas/admin_actions.py#L134-L147
+[Cinder extension completion policy]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/policies/volume_actions.py#L129-L138
+[Cinder extension completion checks]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L1684-L1702

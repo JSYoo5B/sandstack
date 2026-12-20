@@ -126,6 +126,7 @@ Verify the request body and Content-Type header and try again.`
 | Snapshot and backup `os-reset_status` | `status`, a required string |
 | `os-force_delete` | Any value, such as `{}` or `""` |
 | `os-force_detach` | Optional `connector` (string, object, or `null`) and `attachment_id` (string or `null`) |
+| `os-extend_volume_completion` | Optional `error` (string, boolean, or `null`); see [extension completion](volume-microversion-changes.md#extension-completion) |
 
 Other keys return `400` `Invalid input for field/attribute <action>.
 Value: <body>. Additional properties are not allowed ('<key>' was

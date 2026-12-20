@@ -88,6 +88,7 @@ each route guide.
 | `DELETE /volumes/{id}` | `volume:get`, `volume:delete`; with `force`, `volume:get`, `volume:force_delete`, `volume:delete` |
 | `os-reset_status` on a volume | `volume_extension:volume_admin_actions:reset_status` |
 | `os-force_delete` on a volume | `volume:get`, `volume_extension:volume_admin_actions:force_delete`, `volume:delete` |
+| `os-extend_volume_completion` | `volume:get`, `volume_extension:volume_admin_actions:extend_volume_completion` |
 | `os-force_detach` | `volume:get`, `volume_extension:volume_admin_actions:force_detach`, `volume_extension:volume_actions:terminate_connection`, `:unreserve`, `:detach` |
 | `os-extend` | `volume:get`, `volume:extend`; from 3.42 on an `in-use` volume, `volume:extend_attached_volume` |
 | `os-set_bootable` | `volume:get`, `volume:update` |
