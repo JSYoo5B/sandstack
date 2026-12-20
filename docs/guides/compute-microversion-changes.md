@@ -56,6 +56,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.77 | `availability_zone` on unshelve | [Unshelve to an availability zone](#unshelve-to-an-availability-zone) |
 | 2.78 | `GET /servers/{id}/topology` | [Server topology](#server-topology) |
 | 2.79 | `delete_on_termination` on volume attach and in attachment views | [Delete attached volumes with the server](#delete-attached-volumes-with-the-server) |
+| 2.83 | Instance attribute list filters for project users | [Instance attribute filters](#instance-attribute-filters) |
 
 Microversions 2.4, 2.6, 2.8, 2.11, 2.12, and 2.14 change fixed IPs,
 remote consoles, services, virtual interfaces, and evacuation, which
@@ -714,6 +715,30 @@ volume-backed server records each volume's flag in its
 attach delete_on_termination schema], [Nova attachment view], and [Nova
 attachment create response].
 
+## Instance attribute filters
+
+`GET /servers` and `GET /servers/detail` accept `availability_zone`,
+`config_drive`, `key_name`, `created_at`, `launched_at`,
+`terminated_at`, `power_state`, `progress`, `user_id`, `vm_state`, and
+`task_state`, one value each. A token that passes
+`os_compute_api:servers:allow_all_filters`, `context_is_admin` by default,
+applies them at every microversion. Other tokens apply them from 2.83;
+below 2.83 they are validated and then ignored.
+
+`user_id`, `vm_state`, and `task_state` match exactly, as in the server
+view; a server without a task state matches no `task_state`. The others
+are regular expressions searched in the instance column, and an empty or
+invalid expression returns `400` `Invalid input for query parameters
+{name}. Value: {value}. '{value}' is not a 'regex'`. Timestamps are
+matched as `YYYY-MM-DD HH:MM:SS` in UTC, `power_state` as its number,
+`config_drive` as an empty string, and `progress` as `0` for servers
+whose view reports progress. A server without a key name, launch time,
+availability zone, or progress, and every live server's `terminated_at`,
+matches nothing. With `status`, `vm_state` is ignored, and so is
+`task_state` when the status names a task, such as `REBOOT` or `RESIZE`.
+See the [Nova search options], [Nova filter removal], [Nova exact
+filters], and [Nova regex filters].
+
 ## Verification
 
 Raw HTTP checks cover each change below and at its microversion: key pair
@@ -747,7 +772,10 @@ unshelve `availability_zone` validation, its unknown zone refusal, and
 the value ignored at 2.76; and the empty server topology for member,
 reader, and administrator tokens, its unknown server, and the route below
 2.78; and `delete_on_termination` on attach, its faults, its attachment
-and server views, and the deletion of flagged volumes with the server.
+and server views, and the deletion of flagged volumes with the server;
+and each instance attribute filter for member tokens at 2.83, its
+removal below 2.83, administrator use at 2.1, its interaction with
+`status`, and its regex fault.
 Gophercloud tests at `2.19` and `latest` list the versions, create a
 server with a description, read `description` and `locked`, and create
 and list a typed key pair. Gophercloud tests also manage and filter
@@ -871,4 +899,7 @@ run against SandStack without a reference OpenStack deployment.
 [Nova server topology controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/server_topology.py#L29-L82
 [Nova server topology policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/server_topology.py#L21-L46
 [Nova attach delete_on_termination schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/volume_attachments.py#L69-L71
+[Nova filter removal]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L1587-L1603
+[Nova exact filters]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L1826-L1838
+[Nova regex filters]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L1963-L1993
 [Nova flavor swap view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/flavors.py#L68-L69

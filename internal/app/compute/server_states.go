@@ -1,0 +1,104 @@
+package compute
+
+import (
+	"regexp"
+	"strconv"
+
+	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
+)
+
+const (
+	PowerNoState  = 0
+	PowerRunning  = 1
+	PowerPaused   = 3
+	PowerShutdown = 4
+	PowerCrashed  = 6
+)
+
+const instanceTimeLayout = "2006-01-02 15:04:05"
+
+// ServerStates returns the Nova vm_state, power_state, and task_state a server reports.
+func ServerStates(server domain.Server) (string, int, *string) {
+	status := server.Status()
+	vmState, powerState := string(status), PowerRunning
+	var taskState *string
+	switch status {
+	case domain.StatusShutoff:
+		vmState, powerState = "stopped", PowerShutdown
+	case domain.StatusSuspended, domain.StatusShelved, domain.StatusShelvedOffloaded:
+		powerState = PowerShutdown
+	case domain.StatusPaused:
+		powerState = PowerPaused
+	case domain.StatusError:
+		powerState = PowerCrashed
+	case domain.StatusResized:
+		vmState = "resized"
+		if server.Resize != nil && server.Resize.State == domain.StatusShutoff {
+			powerState = PowerShutdown
+		}
+	case domain.StatusRescued:
+		vmState = "rescued"
+	case domain.StatusBuild:
+		scheduling := "scheduling"
+		vmState, powerState, taskState = "building", PowerNoState, &scheduling
+	}
+	if server.TaskState != "" && status != domain.StatusBuild {
+		current := server.TaskState
+		taskState = &current
+	}
+	return vmState, powerState, taskState
+}
+
+// ShowsProgress reports whether Nova reports progress for the server status.
+func ShowsProgress(status domain.Status) bool {
+	switch status {
+	case domain.StatusActive, domain.StatusBuild, domain.StatusResized:
+		return true
+	}
+	return false
+}
+
+// AttributeFilter selects servers by the instance attributes Nova filters on.
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L1826-L1838
+type AttributeFilter struct {
+	UserID    *string
+	VMState   *string
+	TaskState *string
+	Patterns  map[string]*regexp.Regexp
+}
+
+func (f AttributeFilter) matches(server domain.Server) bool {
+	vmState, powerState, taskState := ServerStates(server)
+	if (f.UserID != nil && server.UserID != *f.UserID) || (f.VMState != nil && vmState != *f.VMState) ||
+		(f.TaskState != nil && (taskState == nil || *taskState != *f.TaskState)) {
+		return false
+	}
+	for column, pattern := range f.Patterns {
+		value, present := instanceColumn(server, column, powerState)
+		if !present || !pattern.MatchString(value) {
+			return false
+		}
+	}
+	return true
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L1963-L1993
+func instanceColumn(server domain.Server, column string, powerState int) (string, bool) {
+	switch column {
+	case "availability_zone":
+		return server.AvailabilityZone, server.AvailabilityZone != ""
+	case "config_drive":
+		return "", true
+	case "key_name":
+		return server.KeyName, server.KeyName != ""
+	case "created_at":
+		return server.CreatedAt.UTC().Format(instanceTimeLayout), true
+	case "launched_at":
+		return server.LaunchedAt.UTC().Format(instanceTimeLayout), !server.LaunchedAt.IsZero()
+	case "power_state":
+		return strconv.Itoa(powerState), true
+	case "progress":
+		return "0", ShowsProgress(server.Status())
+	}
+	return "", false
+}

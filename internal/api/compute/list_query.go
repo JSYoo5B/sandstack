@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -28,7 +29,19 @@ type serverListOptions struct {
 	project       *string
 	limitFault    string
 	unknownStatus bool
+	status        string
+	attributes    app.AttributeFilter
 }
+
+const nonAdminAttributeFiltersVersion = 83
+
+var regexAttributeFilters = []string{
+	"availability_zone", "config_drive", "key_name", "created_at", "launched_at", "terminated_at",
+	"power_state", "progress",
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L43-L114
+var taskOnlyStatuses = []string{"reboot", "hard_reboot", "password", "rebuild", "migrating", "resize", "revert_resize"}
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L43-L140
 var novaServerStatuses = map[string]bool{
@@ -65,6 +78,7 @@ func parseVersionedServerListQuery(raw string, version microversion) (serverList
 			status := domain.Status(strings.ToLower(value))
 			options.page.Filter.Status = &status
 			options.unknownStatus = !novaServerStatuses[pythontext.Lower(value)]
+			options.status = pythontext.Lower(value)
 		case "image":
 			options.page.Filter.Image = &value
 		case "flavor":
@@ -120,6 +134,21 @@ func parseVersionedServerListQuery(raw string, version microversion) (serverList
 			if fault := parseLockedListField(&options, field, value); fault != "" {
 				return serverListOptions{}, fault
 			}
+		case "availability_zone", "config_drive", "key_name", "created_at", "launched_at", "terminated_at",
+			"power_state", "progress":
+			if fault := checkRegexFilter(field, value); fault != "" {
+				return serverListOptions{}, fault
+			}
+			if options.attributes.Patterns == nil {
+				options.attributes.Patterns = map[string]*regexp.Regexp{}
+			}
+			options.attributes.Patterns[field] = regexp.MustCompile(value)
+		case "user_id":
+			options.attributes.UserID = &value
+		case "vm_state":
+			options.attributes.VMState = &value
+		case "task_state":
+			options.attributes.TaskState = &value
 		case "all_tenants":
 			options.allTenants = &value
 		case "project_id", "tenant_id":
@@ -252,4 +281,18 @@ func checkIPFilter(field, value string) string {
 		return "The IP filter does not support backslash escaping."
 	}
 	return ""
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L192-L227
+func (o *serverListOptions) applyAttributeFilters(allFilters bool, version microversion) {
+	if !allFilters && !version.atLeast(nonAdminAttributeFiltersVersion) {
+		o.attributes = app.AttributeFilter{}
+	}
+	if o.status != "" {
+		o.attributes.VMState = nil
+		if slices.Contains(taskOnlyStatuses, o.status) {
+			o.attributes.TaskState = nil
+		}
+	}
+	o.page.Filter.Attributes = o.attributes
 }

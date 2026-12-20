@@ -69,6 +69,7 @@ type ListFilter struct {
 	TagsAny       []string
 	NotTags       []string
 	NotTagsAny    []string
+	Attributes    AttributeFilter
 }
 
 type ServerSummary struct {
@@ -169,7 +170,7 @@ func (f ListFilter) matches(projectID string, server domain.Server) bool {
 		(f.Status == nil || server.Status() == *f.Status) &&
 		(f.Locked == nil || server.Locked == *f.Locked) &&
 		(f.Name == nil || f.Name.MatchString(server.Name)) &&
-		f.matchesTags(server.Tags)
+		f.matchesTags(server.Tags) && f.Attributes.matches(server)
 }
 
 func (f ListFilter) matchesTags(tags []string) bool {

@@ -14,11 +14,6 @@ import (
 
 const (
 	computeRoot   = "/compute"
-	powerNoState  = 0
-	powerRunning  = 1
-	powerPaused   = 3
-	powerShutdown = 4
-	powerCrashed  = 6
 	isoTimeLayout = "2006-01-02T15:04:05Z"
 	usageLayout   = "2006-01-02T15:04:05.000000"
 )
@@ -232,12 +227,13 @@ func (h handler) serverBody(
 	for i, volumeID := range server.AttachedVolumeIDs {
 		volumes[i] = attachedVolume{ID: volumeID}
 	}
-	status := server.Status()
+	vmState, powerState, taskState := appcompute.ServerStates(server.Server)
 	body := serverBody{
 		serverCore:       h.serverCore(r, server, pathProject, view),
 		AvailabilityZone: server.AvailabilityZone,
-		VMState:          string(status),
-		PowerState:       powerRunning,
+		VMState:          vmState,
+		PowerState:       powerState,
+		TaskState:        taskState,
 		Volumes:          volumes,
 	}
 	if !server.LaunchedAt.IsZero() {
@@ -251,33 +247,6 @@ func (h handler) serverBody(
 	}
 	for _, name := range server.SecurityGroups {
 		body.SecurityGroups = append(body.SecurityGroups, securityGroupName{Name: name})
-	}
-	switch status {
-	case domaincompute.StatusShutoff:
-		body.VMState = "stopped"
-		body.PowerState = powerShutdown
-	case domaincompute.StatusSuspended, domaincompute.StatusShelved, domaincompute.StatusShelvedOffloaded:
-		body.PowerState = powerShutdown
-	case domaincompute.StatusPaused:
-		body.PowerState = powerPaused
-	case domaincompute.StatusError:
-		body.PowerState = powerCrashed
-	case domaincompute.StatusResized:
-		body.VMState = "resized"
-		if server.Resize != nil && server.Resize.State == domaincompute.StatusShutoff {
-			body.PowerState = powerShutdown
-		}
-	case domaincompute.StatusRescued:
-		body.VMState = "rescued"
-	case domaincompute.StatusBuild:
-		taskState := "scheduling"
-		body.VMState = "building"
-		body.PowerState = powerNoState
-		body.TaskState = &taskState
-	}
-	if server.TaskState != "" && status != domaincompute.StatusBuild {
-		taskState := server.TaskState
-		body.TaskState = &taskState
 	}
 	return body
 }
@@ -334,7 +303,7 @@ func (h handler) serverCore(
 	if server.AutoDiskConfig {
 		body.DiskConfig = "AUTO"
 	}
-	if showsProgress(status) {
+	if appcompute.ShowsProgress(status) {
 		progress := 0
 		body.Progress = &progress
 	}
@@ -359,14 +328,6 @@ func describeEmbeddedFlavor(flavor domaincompute.InstanceFlavor, extraSpecs bool
 		body.ExtraSpecs = &specs
 	}
 	return body
-}
-
-func showsProgress(status domaincompute.Status) bool {
-	switch status {
-	case domaincompute.StatusActive, domaincompute.StatusBuild, domaincompute.StatusResized:
-		return true
-	}
-	return false
 }
 
 func hostID(server domaincompute.Server) string {
