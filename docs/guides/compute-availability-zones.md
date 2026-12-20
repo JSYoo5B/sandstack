@@ -19,9 +19,11 @@ token is allowed, and SandStack returns `200` with:
 Nova builds the summary list from the zones of its compute services and
 always sets `hosts` to `null`. A zone appears only while a service is in
 it, and the `internal_service_availability_zone`, `internal` by default,
-is hidden. SandStack models one enabled compute host in the
+is hidden. SandStack models one compute host in the
 `default_availability_zone`, `nova`, and no aggregates, so the list
-holds that single zone. Query parameters are ignored, as Nova's v2.1
+holds that single zone. While its `nova-compute` service is
+[disabled](compute-services.md#update-the-compute-service), Nova lists
+the zone with `"available": false`. Query parameters are ignored, as Nova's v2.1
 query schema allows. See the [Nova availability zone controller], [Nova
 zone collection], [Nova availability zone options], and [Gophercloud
 availability zones].
@@ -52,7 +54,8 @@ compute service with `400`:
 {"badRequest":{"code":400,"message":"The requested availability zone is not available"}}
 ```
 
-SandStack accepts `nova` and records it on the server as Nova does.
+SandStack accepts `nova` while the compute service is enabled and
+records it on the server as Nova does.
 Any other name, including `internal`, returns that `400`. See the [Nova
 create zone parsing] and [Nova create zone check].
 

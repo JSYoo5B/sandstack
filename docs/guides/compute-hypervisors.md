@@ -12,8 +12,12 @@ SandStack has one compute host, `sandstack`, whose node has the same
 name. The node reports what Nova's fake virt driver reports: hypervisor
 type `fake`, version `1000`, `1000` vCPUs, `800000` MiB of memory,
 `600000` GiB of local disk, `disk_available_least` `0`, and an empty CPU
-description. `host_ip` is `127.0.0.1`. The node is always `up` and
-`enabled`, and its service has no `disabled_reason`. Below 2.53 the node
+description. `host_ip` is `127.0.0.1`. The node's `status` is `disabled`
+while its `nova-compute` service is disabled and `enabled` otherwise, and
+its `state` is `down` while the service is forced down and `up` otherwise.
+The detail `service` carries the service's `disabled_reason`. See
+[Update the compute service](compute-services.md#update-the-compute-service).
+Below 2.53 the node
 and its service have the ID `1`; from 2.53 they have the UUIDs
 `5f2e9a77-3c1d-4b8e-a0f4-6d7c8e9b1a2f` and
 `8a4b6c2d-9e1f-4a3b-b5c7-d8e9f0a1b2c3`.
@@ -76,7 +80,9 @@ links].
 ## Statistics, search, and servers
 
 `GET /os-hypervisors/statistics` returns `hypervisor_statistics` with
-`count` `1` and the node's totals and usage. Below 2.53,
+`count` `1` and the node's totals and usage. Nova counts only nodes of
+enabled `nova-compute` services, so while the service is disabled every
+value is `0`. Below 2.53,
 `GET /os-hypervisors/{pattern}/search` returns the list view of the nodes
 that match the pattern, and `GET /os-hypervisors/{pattern}/servers` adds
 `servers` when the node has placed servers; a pattern that matches
@@ -90,7 +96,10 @@ resource could not be found.`. See the [Nova hypervisor routes] and
 route does, returns the same `404` for another node, and otherwise
 returns `501` `The requested functionality is not supported.` with the
 `notImplemented` fault, because Nova's fake virt driver reports no
-uptime statistic and does not implement the host uptime call. Query
+uptime statistic and does not implement the host uptime call. While the
+`nova-compute` service is [forced down](compute-services.md#effects-on-scheduling),
+Nova refuses the call first with `400` `Compute service of sandstack is
+unavailable at this time.`. Query
 parameters are ignored. In Gophercloud, `hypervisors.GetUptime` returns
 the `501` error. See the [Nova hypervisor uptime], [Nova driver uptime],
 and [Nova feature not supported].

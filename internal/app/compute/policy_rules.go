@@ -700,4 +700,10 @@ var policyRules = []policy.RuleDefault{
 		ScopeTypes: []string{policy.ScopeProject},
 		Source:     novaPolicySource + "services.py",
 	},
+	{
+		Name:       "os_compute_api:os-services:update",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "services.py",
+	},
 }

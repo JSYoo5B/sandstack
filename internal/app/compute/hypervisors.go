@@ -34,6 +34,9 @@ type Hypervisor struct {
 	Host               string
 	ServiceID          int
 	ServiceUUID        string
+	ServiceDisabled    bool
+	DisabledReason     *string
+	ServiceForcedDown  bool
 	Type               string
 	Version            int
 	HostIP             string
@@ -124,9 +127,15 @@ func (s *Service) GetHypervisor(id string) (Hypervisor, error) {
 //
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/hypervisors.py#L381-L442
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/driver.py#L1710-L1718
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L6421-L6451
 func (s *Service) HypervisorUptime(id string) (string, error) {
-	if _, err := s.GetHypervisor(id); err != nil {
+	hypervisor, err := s.GetHypervisor(id)
+	if err != nil {
 		return "", err
+	}
+	if hypervisor.ServiceForcedDown {
+		return "", ErrComputeServiceUnavailable
 	}
 	return "", ErrHypervisorUptimeUnsupported
 }
@@ -143,24 +152,28 @@ func (h Hypervisor) identifiedBy(id string) bool {
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/resource_tracker.py#L1519-L1593
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/stats.py#L70-L78
 func (s *Service) hypervisor() Hypervisor {
+	service := s.reportedService(computeServices[0])
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
 	hypervisor := Hypervisor{
-		ID:            HypervisorID,
-		UUID:          HypervisorUUID,
-		Hostname:      ComputeHost,
-		Host:          ComputeHost,
-		ServiceID:     HypervisorServiceID,
-		ServiceUUID:   HypervisorServiceUUID,
-		Type:          fakeHypervisorType,
-		Version:       fakeHypervisorVersion,
-		HostIP:        hostIP,
-		VCPUs:         fakeVCPUs,
-		MemoryMiB:     fakeMemoryMiB,
-		LocalGiB:      fakeLocalGiB,
-		MemoryMiBUsed: reservedHostMemoryMiB,
-		Servers:       []HypervisorServer{},
+		ID:                HypervisorID,
+		UUID:              HypervisorUUID,
+		Hostname:          ComputeHost,
+		Host:              ComputeHost,
+		ServiceID:         HypervisorServiceID,
+		ServiceUUID:       HypervisorServiceUUID,
+		ServiceDisabled:   service.Disabled,
+		DisabledReason:    service.DisabledReason,
+		ServiceForcedDown: service.ForcedDown,
+		Type:              fakeHypervisorType,
+		Version:           fakeHypervisorVersion,
+		HostIP:            hostIP,
+		VCPUs:             fakeVCPUs,
+		MemoryMiB:         fakeMemoryMiB,
+		LocalGiB:          fakeLocalGiB,
+		MemoryMiBUsed:     reservedHostMemoryMiB,
+		Servers:           []HypervisorServer{},
 	}
 	records := slices.SortedFunc(maps.Values(s.servers), func(a, b *serverRecord) int {
 		return cmp.Or(a.server.CreatedAt.Compare(b.server.CreatedAt), strings.Compare(a.server.ID, b.server.ID))

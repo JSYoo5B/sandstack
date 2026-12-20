@@ -32,9 +32,12 @@ func checkRequestedDestination(host, node string) error {
 	return nil
 }
 
-// ListAvailabilityZones returns the zones that hold enabled compute hosts.
+// ListAvailabilityZones returns the zones of the compute services. A zone
+// whose services are all disabled is not available.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/availability_zones.py#L108-L158
 func (s *Service) ListAvailabilityZones() []domain.AvailabilityZone {
-	return []domain.AvailabilityZone{{Name: DefaultAvailabilityZone, Available: true}}
+	return []domain.AvailabilityZone{{Name: DefaultAvailabilityZone, Available: s.computeHost.enabled()}}
 }
 
 func (s *Service) checkAvailabilityZone(zone string) error {

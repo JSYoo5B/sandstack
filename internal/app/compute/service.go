@@ -32,6 +32,7 @@ type Service struct {
 	now         func() time.Time
 	attachments attachmentLookup
 	flavors     flavorCatalog
+	computeHost computeHostState
 }
 
 type serverRecord struct {
@@ -168,6 +169,7 @@ func (s *Service) Reset() {
 
 	s.restoreSeed()
 	s.flavors.restore()
+	s.computeHost.reset()
 }
 
 // SetUnavailableDetail arms or cancels one failure for the next matching Get.

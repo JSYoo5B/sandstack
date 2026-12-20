@@ -148,6 +148,12 @@ func describeHypervisor(hypervisor appcompute.Hypervisor, view hypervisorView) h
 		State:    "up",
 		Status:   "enabled",
 	}
+	if hypervisor.ServiceForcedDown {
+		body.State = "down"
+	}
+	if hypervisor.ServiceDisabled {
+		body.Status = "disabled"
+	}
 	serviceID := any(hypervisor.ServiceID)
 	if uuidIDs {
 		body.ID = hypervisor.UUID
@@ -159,10 +165,12 @@ func describeHypervisor(hypervisor appcompute.Hypervisor, view hypervisorView) h
 			cpuInfo = struct{}{}
 		}
 		body.hypervisorDetailBody = &hypervisorDetailBody{
-			Type:               hypervisor.Type,
-			Version:            hypervisor.Version,
-			HostIP:             hypervisor.HostIP,
-			Service:            hypervisorServiceBody{ID: serviceID, Host: hypervisor.Host},
+			Type:    hypervisor.Type,
+			Version: hypervisor.Version,
+			HostIP:  hypervisor.HostIP,
+			Service: hypervisorServiceBody{
+				ID: serviceID, Host: hypervisor.Host, DisabledReason: hypervisor.DisabledReason,
+			},
 			VCPUs:              hypervisor.VCPUs,
 			MemoryMiB:          hypervisor.MemoryMiB,
 			LocalGiB:           hypervisor.LocalGiB,
@@ -350,7 +358,12 @@ func (h handler) showHypervisorUptime(w http.ResponseWriter, r *http.Request, sc
 	if !ok {
 		return
 	}
-	if _, err := h.service.HypervisorUptime(id); errors.Is(err, appcompute.ErrHypervisorUptimeUnsupported) {
+	_, err := h.service.HypervisorUptime(id)
+	switch {
+	case errors.Is(err, appcompute.ErrComputeServiceUnavailable):
+		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+		return
+	case errors.Is(err, appcompute.ErrHypervisorUptimeUnsupported):
 		writeFault(w, http.StatusNotImplemented, "notImplemented", "The requested functionality is not supported.")
 		return
 	}
@@ -381,6 +394,9 @@ func (h handler) showHypervisorStatistics(w http.ResponseWriter, _ *http.Request
 	hypervisors, _ := h.service.ListHypervisors(appcompute.HypervisorQuery{})
 	var body hypervisorStatisticsBody
 	for _, hypervisor := range hypervisors {
+		if hypervisor.ServiceDisabled {
+			continue
+		}
 		body.Count++
 		body.VCPUs += hypervisor.VCPUs
 		body.MemoryMiB += hypervisor.MemoryMiB

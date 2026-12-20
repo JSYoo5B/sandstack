@@ -80,7 +80,7 @@ Reads use `project_reader_or_admin` and changes use
 | `PUT` and `DELETE /os-quota-sets/{project_id}` | `os_compute_api:os-quota-sets:update`, `:delete`: `context_is_admin` | [Nova quota set policies] |
 | `GET` and `PUT /os-quota-class-sets/{class}` | `os_compute_api:os-quota-class-sets:show`, `:update`: `context_is_admin` | [Nova quota class policies] |
 | `POST /os-server-external-events` | `os_compute_api:os-server-external-events:create`: `service_or_admin` | [Nova external event policies] |
-| `GET /os-services` | `os_compute_api:os-services:list`: `context_is_admin` | [Nova service policies] |
+| `GET /os-services`; `PUT /os-services/{action}` and `/os-services/{service_id}` | `os_compute_api:os-services:list`, `:update`: `context_is_admin` | [Nova service policies] |
 | `GET /os-availability-zone`, `/detail` | `os_compute_api:os-availability-zone:list`: `@`; `:detail`: `context_is_admin` | [Nova availability zone policies] |
 | `GET /os-hypervisors`, `/detail`, `/{id}`, `/statistics`, `/{pattern}/search`, `/{pattern}/servers`, `/{id}/uptime` | `os_compute_api:os-hypervisors:list`, `:list-detail`, `:show`, `:statistics`, `:search`, `:servers`, `:uptime`: `context_is_admin` | [Nova hypervisor policies] |
 

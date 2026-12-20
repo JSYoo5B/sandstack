@@ -32,8 +32,10 @@ report no state. It places `nova-compute` in its host's zone,
 service in `internal_service_availability_zone`, `internal`. See the
 [Nova service list] and [Nova service zones].
 
-Every service is `enabled` and `up`, with `disabled_reason` `null`.
-Nova reports a service `up` while its last state report is recent.
+`status` is `disabled` while the service is disabled and `enabled`
+otherwise; `disabled_reason` is the recorded reason or `null`. Nova
+reports a service `down` while it is forced down and otherwise `up` while
+its last state report is recent, which SandStack treats as always.
 `updated_at` is the time of that report, and services report every few
 seconds. SandStack reports at the sandbox clock on each read, formatted
 like `2026-12-20T01:02:03.000000`. See the [Nova service group driver].
@@ -50,18 +52,75 @@ and the [Nova service query schema].
 
 | Microversion | Change |
 | --- | --- |
-| 2.11 | Each service adds `forced_down`, `false` here |
-| 2.53 | `id` is the service UUID instead of the integer ID |
+| 2.11 | Each service adds `forced_down`; the `force-down` action |
+| 2.53 | `id` is the service UUID instead of the integer ID; `PUT /os-services/{service_id}` replaces the actions |
 
 2.69 changes the views only for services in an unreachable cell, and
 SandStack's one cell is always reachable. See the [Nova service views].
 
+## Update the compute service
+
+`os_compute_api:os-services:update` requires the `admin` role, and Nova
+checks it after the body schema. Only the `nova-compute` service can be
+updated; another binary returns `400` `Updating a {binary} service is
+not supported. Only nova-compute services can be updated.`.
+
+Below 2.53, send `PUT /os-services/{action}` with `host` and `binary`,
+plus optional `disabled_reason` and, from 2.11, `forced_down`:
+
+| Action | Effect | Response `service` |
+| --- | --- | --- |
+| `enable` | Enables the service and clears the reason | `host`, `binary`, `status` |
+| `disable` | Disables the service without a reason | `host`, `binary`, `status` |
+| `disable-log-reason` | Disables the service with `disabled_reason`, or `400` `Missing disabled reason field` | `host`, `binary`, `status`, `disabled_reason` |
+| `force-down`, from 2.11 | Sets `forced_down`, or `400` `Missing forced_down field` | `host`, `binary`, `forced_down` |
+
+Another action returns `404` `Unknown action`. A `host` other than
+`sandstack` returns `404` `Host '{host}' is not mapped to any cell`.
+See the [Nova service actions].
+
+From 2.53, send `PUT /os-services/{service_id}` with the service UUID and
+at least one of `status` (`enabled` or `disabled`) and `forced_down`;
+`disabled_reason` applies with `disabled`. Nova answers `200` with the
+full service view:
+
+| Request | Response |
+| --- | --- |
+| ID that is not a UUID | `400` `Invalid uuid {id}` |
+| Unknown UUID | `404` `Service {id} could not be found.` |
+| `enabled` with `disabled_reason` | `400` `Specifying 'disabled_reason' with status 'enabled' is invalid.` |
+| No `status` or `forced_down` | `400` `No updates were requested. Fields 'status' or 'forced_down' should be specified.` |
+
+See the [Nova service update].
+
+## Effects on scheduling
+
+While the compute service is disabled, Nova syncs the
+`COMPUTE_STATUS_DISABLED` trait to Placement, which then returns no
+allocation candidates. A new server goes to `ERROR` with the fault `No
+valid host was found. `, the [availability zone
+list](compute-availability-zones.md#list-availability-zones) reports
+`nova` as not available, a create naming `nova` returns `400`, the
+[hypervisor](compute-hypervisors.md) reports `disabled`, and its
+statistics count no node. While the service is forced down but enabled,
+the scheduler's ComputeFilter rejects the host, so a new server goes to
+`ERROR` with `No valid host was found. There are not enough hosts
+available.`, the hypervisor reports `down`, and its uptime returns
+`400` `Compute service of sandstack is unavailable at this time.`. See the [Nova status
+filter], [Nova placement failure], and [Nova compute filter].
+
+Resize, unshelve of an offloaded server, and other moves do not consult
+the service state in SandStack.
+
 ## Not served
 
-`PUT /os-services/{action}` below 2.53, `PUT /os-services/{id}` from
-2.53, and `DELETE /os-services/{id}` return `404`. SandStack does not
-model disabling, forcing down, or deleting a service, or the effect of
-that on scheduling and availability zones.
+`DELETE /os-services/{service_id}` returns `405`.
+
+[Nova service actions]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/services.py#L133-L221
+[Nova service update]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/services.py#L427-L504
+[Nova status filter]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/scheduler/request_filter.py#L248-L260
+[Nova placement failure]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/scheduler/manager.py#L277-L283
+[Nova compute filter]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/scheduler/filters/compute_filter.py#L35-L48
 
 [Nova service policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/services.py#L38-L75
 [Nova service list]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/services.py#L54-L78

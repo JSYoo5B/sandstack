@@ -244,7 +244,11 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	}
 	s.compute.mu.RLock()
 	held := s.compute.holdBuilds
-	unscheduled := !held && s.compute.groupHostTaken(projectID, spec.GroupID, serverID)
+	rejection := s.compute.computeHost.rejection()
+	if rejection == "" && s.compute.groupHostTaken(projectID, spec.GroupID, serverID) {
+		rejection = buildFailureMessage
+	}
+	unscheduled := !held && rejection != ""
 	s.compute.mu.RUnlock()
 	var ports []domain.ServerPort
 	var failure string
@@ -306,7 +310,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	switch {
 	case unscheduled:
 		server.State = domain.StatusError
-		server.Fault = &domain.Fault{Code: 500, Message: buildFailureMessage, CreatedAt: now}
+		server.Fault = &domain.Fault{Code: 500, Message: rejection, CreatedAt: now}
 	case failure != "":
 		server.State = domain.StatusError
 		server.Fault = &domain.Fault{

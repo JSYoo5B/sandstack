@@ -141,18 +141,12 @@ func TestGophercloudListsComputeServices(t *testing.T) {
 	assert.False(t, listed[0].UpdatedAt.IsZero())
 }
 
-func TestNovaComputeServiceChangesAreNotServed(t *testing.T) {
+func TestNovaComputeServiceDeleteIsNotServed(t *testing.T) {
 	instance := startServer(t, "")
 	_, projectID := primaryComputeToken(t, instance)
 	admin := map[string]string{"X-Auth-Token": computeRoleToken(t, instance, projectID, "admin")}
 
-	disable, _, disabled := request(t, instance, http.MethodPut, computePath+"/os-services/disable",
-		`{"host":"sandstack","binary":"nova-compute"}`, admin)
-	update, _, updated := request(t, instance, http.MethodPut,
-		computePath+"/os-services/8a4b6c2d-9e1f-4a3b-b5c7-d8e9f0a1b2c3", `{"status":"disabled"}`, admin)
-	remove, _, removed := request(t, instance, http.MethodDelete, computePath+"/os-services/1", "", admin)
+	status, _, body := request(t, instance, http.MethodDelete, computePath+"/os-services/1", "", admin)
 
-	assert.Equal(t, http.StatusNotFound, disable, "%s", disabled)
-	assert.Equal(t, http.StatusNotFound, update, "%s", updated)
-	assert.Equal(t, http.StatusNotFound, remove, "%s", removed)
+	assert.Equal(t, http.StatusMethodNotAllowed, status, "%s", body)
 }

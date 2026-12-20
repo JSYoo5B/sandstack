@@ -43,13 +43,17 @@ func (s *Servers) FinishBuild(serverID string, failed bool) error {
 	now := s.compute.now().UTC()
 	server.State = domain.StatusActive
 	server.UpdatedAt = now
-	if groupID, ok := s.compute.memberGroupID(serverID); ok &&
+	rejection := s.compute.computeHost.rejection()
+	if groupID, ok := s.compute.memberGroupID(serverID); ok && rejection == "" &&
 		s.compute.groupHostTaken(server.ProjectID, groupID, serverID) {
-		failed = true
+		rejection = buildFailureMessage
 	}
-	if failed {
+	if failed && rejection == "" {
+		rejection = buildFailureMessage
+	}
+	if rejection != "" {
 		server.State = domain.StatusError
-		server.Fault = &domain.Fault{Code: 500, Message: buildFailureMessage, CreatedAt: now}
+		server.Fault = &domain.Fault{Code: 500, Message: rejection, CreatedAt: now}
 		return nil
 	}
 	server.AvailabilityZone = DefaultAvailabilityZone
