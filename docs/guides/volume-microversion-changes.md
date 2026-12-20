@@ -224,6 +224,13 @@ detail view is used by the create (`202`), show, update, and detailed
 list responses. The summary list and requests below 3.48 omit both
 fields. See the [Cinder volume service fields].
 
+From microversion 3.69, Cinder may report `shared_targets` as `null` to
+force host-side locking, and below 3.69 it reports such a value as `true`.
+SandStack deliberately keeps `shared_targets` `false` at every
+microversion from 3.48, including 3.69 and later, because the emulated
+service shares no targets. See the [Cinder shared targets] and [Cinder
+shared targets values].
+
 Gophercloud v2.15.0 `volumes.Volume` has neither field. Decode them with
 `volumes.GetResult.ExtractInto` and a struct of your own.
 
@@ -599,6 +606,11 @@ after an image fault, and both outcomes. These checks follow Cinder
 `a04d1ae208d2fb1273064cce13d83e2756fc598f` and run against SandStack
 without a reference OpenStack deployment.
 
+Raw HTTP checks read `shared_targets` as `false` at 3.69 and 3.70 in the
+volume detail and the detailed list. These checks follow Cinder
+`a04d1ae208d2fb1273064cce13d83e2756fc598f` and run against SandStack
+without a reference OpenStack deployment.
+
 [Cinder volume v3 view]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/views/volumes.py#L180-L187
 [Cinder volume show]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volumes.py#L97-L107
 [Cinder volume create response]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volumes.py#L475
@@ -630,6 +642,8 @@ without a reference OpenStack deployment.
 [Cinder backup source checks]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/flows/api/create_volume.py#L155-L223
 [Cinder create from backup]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/flows/manager/create_volume.py#L1163-L1210
 [Cinder backup restore]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/backup/manager.py#L645-L768
+[Cinder shared targets]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/views/volumes.py#L195-L207
+[Cinder shared targets values]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/manager.py#L864-L906
 [Cinder volume service fields]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/views/volumes.py#L195-L207
 [Cinder backup zone schema]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/schemas/backups.py#L54-L56
 [Cinder backup create]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/backups.py#L147-L202

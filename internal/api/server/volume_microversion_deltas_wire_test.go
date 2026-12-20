@@ -50,6 +50,8 @@ func TestVolumeServiceFieldsByMicroversionWire(t *testing.T) {
 		{"show before 3.48", http.MethodGet, volume, "", "3.47", "volume", false},
 		{"show at 3.48", http.MethodGet, volume, "", "3.48", "volume", true},
 		{"show at latest", http.MethodGet, volume, "", "3.66", "volume", true},
+		{"show at 3.69", http.MethodGet, volume, "", "3.69", "volume", true},
+		{"detail list at 3.70", http.MethodGet, project + "/volumes/detail", "", "3.70", "volumes", true},
 		{"update at 3.48", http.MethodPut, volume, `{"volume":{"name":"renamed"}}`, "3.48", "volume", true},
 		{"create at 3.48", http.MethodPost, project + "/volumes", `{"volume":{"size":1}}`, "3.48", "volume", true},
 		{"detail list at 3.48", http.MethodGet, project + "/volumes/detail", "", "3.48", "volumes", true},
