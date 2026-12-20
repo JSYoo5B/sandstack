@@ -74,6 +74,9 @@ See [Create and delete a security group rule](network-security.md#create-and-del
 
 ## Create a network
 
+Network, subnet, and port `POST`, `PUT`, and `DELETE` requests ignore query
+parameters, including `fields`; responses always carry every attribute.
+
 Send a `network` object with `name` and `admin_state_up` as needed. A name
 may be empty or contain up to 255 printable characters with no surrounding
 whitespace. The administrative state defaults to up. You can also pass

@@ -29,3 +29,21 @@ func TestNeutronNetworkFieldsSelectRequestedAttributes(t *testing.T) {
 	status, _ = wire.call(http.MethodGet, networksPath+"/"+id+"?name=x", "")
 	assert.Equal(t, http.StatusBadRequest, status)
 }
+
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L438-L660
+func TestNeutronNetworkWritesIgnoreQueryParameters(t *testing.T) {
+	wire := newNeutronWire(t)
+
+	status, body := wire.call(http.MethodPost, networksPath+"?fields=id&unknown=1", `{"network":{"name":"query-write"}}`)
+	require.Equal(t, http.StatusCreated, status, "%s", body)
+	assert.Contains(t, string(body), `"name":"query-write"`)
+	assert.Contains(t, string(body), `"mtu"`)
+	id := wire.createNetwork("query-write-2")["id"].(string)
+
+	status, body = wire.call(http.MethodPut, networksPath+"/"+id+"?fields=id", `{"network":{"name":"renamed"}}`)
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	assert.Contains(t, string(body), `"name":"renamed"`)
+
+	status, body = wire.call(http.MethodDelete, networksPath+"/"+id+"?unknown=1", "")
+	assert.Equal(t, http.StatusNoContent, status, "%s", body)
+}
