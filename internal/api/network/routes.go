@@ -66,7 +66,7 @@ func Register(
 	router.Delete(Path+"/subnets/{subnetID}", h.withProject(withEmptyQuery(h.deleteSubnet)))
 	router.Get(Path+"/ports", h.withProject(h.listPorts))
 	router.Post(Path+"/ports", h.withProject(withEmptyQuery(h.createPort)))
-	router.Get(Path+"/ports/{portID}", h.withProject(withEmptyQuery(h.showPort)))
+	router.Get(Path+"/ports/{portID}", h.withProject(withFieldsQuery(h.showPort)))
 	router.Put(Path+"/ports/{portID}", h.withProject(withEmptyQuery(h.updatePort)))
 	router.Delete(Path+"/ports/{portID}", h.withProject(withEmptyQuery(h.deletePort)))
 	router.Get(Path+"/routers", h.withProject(h.listRouters))

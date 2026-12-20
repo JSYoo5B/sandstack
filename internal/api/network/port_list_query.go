@@ -18,7 +18,7 @@ func parsePortListQuery(query url.Values) (app.PortListFilter, error) {
 		case "id", "name", "description", "project_id", "tenant_id", "status", "mac_address", "security_groups",
 			"admin_state_up", "network_id",
 			"device_id", "device_owner", "fixed_ips",
-			"limit", "marker", "page_reverse", "sort_key", "sort_dir", "tags", "tags-any", "not-tags", "not-tags-any":
+			"limit", "marker", "page_reverse", "sort_key", "sort_dir", "tags", "tags-any", "not-tags", "not-tags-any", "fields":
 		default:
 			return app.PortListFilter{}, errors.New("The port list query contains an unsupported parameter.")
 		}

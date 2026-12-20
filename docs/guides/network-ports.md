@@ -13,6 +13,15 @@ their literal percent sequence and return `404`. JSON names and UUID
 references stay literal. See [URI equivalence], [URI decoding], the
 [Neutron port CRUD implementation], and [Neutron port attributes].
 
+### Select port attributes
+
+`fields` on the port list and detail keeps only the named attributes, as
+in [Neutron field selection]. Repeat the parameter to name several; empty
+values and names the port does not have are ignored, so a request with no
+matching name returns empty objects. Attributes the caller's policy hides
+stay hidden even when named. `fields` is preserved in page links. Port
+detail accepts no other query parameter and returns `400` for one.
+
 ## Describe a port
 
 Set `ports.CreateOpts.Description` in Gophercloud v2.15.0 to annotate a
@@ -608,6 +617,7 @@ reference OpenStack deployment.
 [Neutron page links]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/api_common.py#L126-L145
 [Neutron sorting reference]: https://docs.openstack.org/api-ref/network/v2/#sorting
 [Neutron sort parser]: https://github.com/openstack/neutron/blob/master/neutron/api/api_common.py#L205-L236
+[Neutron field selection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L290-L345
 [Neutron marker query]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/db/model_query.py#L300-L316
 [port create reference]: https://docs.openstack.org/api-ref/network/v2/#create-port
 [Neutron port security group binding]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/securitygroups_db.py#L1207-L1302

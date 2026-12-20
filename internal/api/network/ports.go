@@ -277,6 +277,7 @@ func (h handler) listPorts(w http.ResponseWriter, r *http.Request, projectID str
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
+	fields := requestedFields(query)
 	caller := h.policyCaller(r)
 	filter.AllProjects = caller.global
 	page, err := h.service.GetPortListPage(projectID, filter, app.PortPageOptions{PageOptions: options, Order: order})
@@ -289,17 +290,17 @@ func (h handler) listPorts(w http.ResponseWriter, r *http.Request, projectID str
 		return
 	}
 	response := struct {
-		Ports []portBody `json:"ports"`
+		Ports []any      `json:"ports"`
 		Links []pageLink `json:"ports_links,omitempty"`
 	}{
-		Ports: make([]portBody, len(page.Items)),
+		Ports: make([]any, len(page.Items)),
 		Links: h.pageLinks(r, Path+"/ports", page.PageLinks),
 	}
 	response.Ports = response.Ports[:0]
 	for _, port := range page.Items {
 		target, _ := h.service.PortTarget(port.ID)
 		if caller.allowed("get_port", target) {
-			response.Ports = append(response.Ports, describePort(port))
+			response.Ports = append(response.Ports, selectFields(describePort(port), fields))
 		}
 	}
 	writeJSON(w, http.StatusOK, response)
@@ -317,7 +318,9 @@ func (h handler) showPort(w http.ResponseWriter, r *http.Request, projectID stri
 	if !caller.authorizeShow(w, "get_port", target) {
 		return
 	}
-	writeJSON(w, http.StatusOK, portResponse{Port: describePort(port)})
+	writeJSON(w, http.StatusOK, struct {
+		Port any `json:"port"`
+	}{Port: selectFields(describePort(port), requestedFields(r.URL.Query()))})
 }
 
 func (h handler) updatePort(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -398,7 +401,9 @@ func (h handler) updatePort(w http.ResponseWriter, r *http.Request, projectID st
 		}
 		return
 	}
-	writeJSON(w, http.StatusOK, portResponse{Port: describePort(port)})
+	writeJSON(w, http.StatusOK, struct {
+		Port any `json:"port"`
+	}{Port: selectFields(describePort(port), requestedFields(r.URL.Query()))})
 }
 
 func (h handler) deletePort(w http.ResponseWriter, r *http.Request, projectID string) {
