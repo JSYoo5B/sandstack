@@ -147,6 +147,17 @@ external network carries it in every response. Network and router
 `availability_zones` repeat the stored hints, as the OVN mechanism driver
 does. See [network availability zones](network-availability-zones.md).
 
+Administrators also receive the [Neutron provider attributes]. Project
+networks report `provider:network_type` `geneve`, `provider:physical_network`
+`null`, and a `provider:segmentation_id` from the [DevStack ML2/OVN Geneve
+range] `1` to `65536`. SandStack assigns the lowest VNI no other network
+holds, so the seeded private network has `1` after a reset and a deleted
+network's VNI is reused; Neutron picks a free VNI at random. See [Neutron
+segment allocation]. The seeded external network reports `flat`, `public`,
+and `null`. Other callers do not receive the keys, following the [Neutron
+provider read policies]. Create and update requests and list filters do not
+accept them, and `provider` is not listed as an extension.
+
 Subnets report `ipv6_address_mode`, `ipv6_ra_mode`, and `subnetpool_id` as
 `null`, `service_types` as an empty list, and `router:external` from their
 network. Ports report `binding:vnic_type` as `normal` and `extra_dhcp_opts`
@@ -606,3 +617,7 @@ OpenStack deployment.
 [Neutron boolean converter]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/converters.py#L29-L42
 [oslo.utils boolean conversion]: https://github.com/openstack/oslo.utils/blob/c235a42180fd192aeec6059cb3ed6c49b326f908/oslo_utils/strutils.py#L187-L224
 [OpenStack dependency constraints]: https://github.com/openstack/requirements/blob/9df5a54ec1a9c0dce52031fdf4490b33c6ddd4ab/upper-constraints.txt#L570
+[Neutron provider attributes]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/provider_net.py#L63-L85
+[Neutron provider read policies]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/network.py#L229-L264
+[Neutron segment allocation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/drivers/helpers.py#L134-L173
+[DevStack ML2/OVN Geneve range]: https://github.com/openstack/devstack/blob/42fbe37595cf9f2a2f8d16b4ec02cd44e54c1f61/lib/neutron_plugins/ovn_agent#L184-L186

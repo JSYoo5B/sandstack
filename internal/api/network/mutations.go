@@ -82,6 +82,11 @@ func (h handler) createNetwork(w http.ResponseWriter, r *http.Request, projectID
 		writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['network'].")
 		return
 	}
+	if errors.Is(err, app.ErrNoNetworkAvailable) {
+		writeError(w, http.StatusServiceUnavailable, "NoNetworkAvailable",
+			"Unable to create the network. No project network is available for allocation.")
+		return
+	}
 	if writeAvailabilityZoneError(w, err) {
 		return
 	}
@@ -89,7 +94,7 @@ func (h handler) createNetwork(w http.ResponseWriter, r *http.Request, projectID
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to create the network.")
 		return
 	}
-	body := h.describeNetwork(network, projectID)
+	body := h.describeNetwork(network, projectID, caller, target)
 	body.IsDefault = new(bool)
 	writeJSON(w, http.StatusCreated, networkResponse{Network: body})
 }
@@ -136,7 +141,7 @@ func (h handler) updateNetwork(w http.ResponseWriter, r *http.Request, projectID
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to update the network.")
 		return
 	}
-	writeJSON(w, http.StatusOK, networkResponse{Network: h.describeNetwork(network, projectID)})
+	writeJSON(w, http.StatusOK, networkResponse{Network: h.describeNetwork(network, projectID, caller, target)})
 }
 
 func (h handler) deleteNetwork(w http.ResponseWriter, r *http.Request, projectID string) {

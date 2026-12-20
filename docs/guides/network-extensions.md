@@ -163,6 +163,7 @@ under the extensions that define the resources.
 | `rbac-security-groups`, `security-groups-shared-filtering` | Concrete-target group sharing and read-only shared filtering are supported, while the required RBAC extension remains partial. See [security-group sharing](network-security-group-rbac.md). |
 | `port-mac-address-regenerate` | Null-MAC creation and project-scoped updates are supported under an unplugged-VIF profile. Bound-VIF restrictions are not modeled. See [chosen MAC addresses](network-port-mac-address.md). |
 | `revision-if-match`, `standard-attr-revisions` | [Revision-conditional updates](network-ports.md#update-a-port-at-a-known-revision) cover selected fields on port `PUT`. Conditional deletion and constraints on other resources are outside that profile. |
+| `provider` | Administrators [read the provider attributes](network.md#read-standard-and-reference-attributes), but create and update requests and list filters reject them. |
 | `fip-port-details`, `dns-integration`, `net-mtu`, `agent` | SandStack does not model these attributes or resources. |
 
 Neutron refuses to start, or drops a default extension, when an

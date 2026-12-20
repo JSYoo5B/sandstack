@@ -225,16 +225,16 @@
   {
     "scenario": "network-policy-roles",
     "exchange": "POST network /v2.0/networks",
-    "field": "response.body.network.provider:*",
-    "kind": "missing-field",
-    "reason": "Extension outside the implementation scope: Neutron shows provider network attributes to administrators; SandStack does not implement the provider extension"
+    "field": "response.body.network.provider:segmentation_id",
+    "kind": "value",
+    "reason": "Random allocation: Neutron picks a free Geneve VNI at random; SandStack allocates the lowest free VNI"
   },
   {
     "scenario": "network-admin-lists",
     "exchange": "GET network /v2.0/networks?*",
-    "field": "response.body.networks[*].provider:*",
-    "kind": "missing-field",
-    "reason": "Extension outside the implementation scope: Neutron shows provider network attributes to administrators; SandStack does not implement the provider extension"
+    "field": "response.body.networks[*].provider:segmentation_id",
+    "kind": "value",
+    "reason": "Random allocation: Neutron picks a free Geneve VNI at random; SandStack allocates the lowest free VNI"
   },
   {
     "scenario": "network-admin-lists",

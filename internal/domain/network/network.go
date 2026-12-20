@@ -13,6 +13,7 @@ type Network struct {
 	PortSecurityDisabled  bool
 	Tags                  []string
 	AvailabilityZoneHints []string
+	Segment               Segment
 }
 
 const (

@@ -7,6 +7,7 @@ import (
 	"net/url"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
+	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
@@ -31,6 +32,7 @@ type networkBody struct {
 	MTU                   int      `json:"mtu"`
 	QinQ                  bool     `json:"qinq"`
 	VLANTransparent       bool     `json:"vlan_transparent"`
+	providerNetworkBody
 	standardAttributesBody
 }
 
@@ -38,7 +40,9 @@ type networkResponse struct {
 	Network networkBody `json:"network"`
 }
 
-func (h handler) describeNetwork(network domain.Network, projectID string) networkBody {
+func (h handler) describeNetwork(
+	network domain.Network, projectID string, caller policyCaller, target policy.Target,
+) networkBody {
 	subnets := network.SubnetIDs
 	if subnets == nil {
 		subnets = []string{}
@@ -67,6 +71,7 @@ func (h handler) describeNetwork(network domain.Network, projectID string) netwo
 		AvailabilityZones:      h.service.NetworkAvailabilityZones(network),
 		IsDefault:              isDefault,
 		MTU:                    network.MTU(),
+		providerNetworkBody:    describeProviderNetwork(network.Segment, caller, target),
 		standardAttributesBody: describeStandardAttributes(network.StandardAttributes),
 	}
 }
@@ -154,7 +159,7 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 	for _, network := range page.Items {
 		target, _ := h.service.NetworkTarget(projectID, network.ID)
 		if caller.allowed("get_network", target) {
-			response.Networks = append(response.Networks, h.describeNetwork(network, projectID))
+			response.Networks = append(response.Networks, h.describeNetwork(network, projectID, caller, target))
 		}
 	}
 	writeJSON(w, http.StatusOK, response)
@@ -180,7 +185,7 @@ func (h handler) showNetwork(w http.ResponseWriter, r *http.Request, projectID s
 	if !caller.authorizeShow(w, "get_network", target) {
 		return
 	}
-	writeJSON(w, http.StatusOK, networkResponse{Network: h.describeNetwork(network, projectID)})
+	writeJSON(w, http.StatusOK, networkResponse{Network: h.describeNetwork(network, projectID, caller, target)})
 }
 
 func writeNetworkNotFound(w http.ResponseWriter, networkID string) {

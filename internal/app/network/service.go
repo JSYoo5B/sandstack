@@ -117,11 +117,14 @@ func (s *Service) restoreFixtures() {
 	s.standardAttrIDs = 0
 	seed := snapshot(s.seed)
 	seed.StandardAttributes = s.newStandardAttributes(1)
-	s.networks = map[string]domain.Network{seed.ID: seed}
+	s.networks = map[string]domain.Network{}
+	seed.Segment, _ = s.allocateTenantSegmentLocked()
+	s.networks[seed.ID] = seed
 	s.subnets = make(map[string]domain.Subnet)
 	if s.external.External {
 		external := snapshot(s.external)
 		external.StandardAttributes = s.newStandardAttributes(1)
+		external.Segment = domain.ExternalSegment()
 		s.networks[external.ID] = external
 	}
 	if s.externalSubnet.ID != "" {
@@ -246,11 +249,16 @@ func (s *Service) CreateNetworkWithRequest(projectID string, request NetworkCrea
 	if _, err := s.ensureDefaultSecurityGroup(projectID); err != nil {
 		return domain.Network{}, err
 	}
+	segment, err := s.allocateTenantSegmentLocked()
+	if err != nil {
+		return domain.Network{}, err
+	}
 	id, err := s.allocateID(nil)
 	if err != nil {
 		return domain.Network{}, err
 	}
 	network := domain.Network{
+		Segment:               segment,
 		ID:                    id,
 		Name:                  request.Name,
 		Description:           request.Description,
