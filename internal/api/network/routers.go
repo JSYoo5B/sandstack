@@ -167,6 +167,7 @@ func (h handler) listRouters(w http.ResponseWriter, r *http.Request, projectID s
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
+	fields := requestedFields(query)
 	caller := h.policyCaller(r)
 	filter.AllProjects = caller.global
 	page, err := h.service.ListRoutersPage(projectID, filter, app.RouterPageOptions{
@@ -177,17 +178,17 @@ func (h handler) listRouters(w http.ResponseWriter, r *http.Request, projectID s
 		return
 	}
 	response := struct {
-		Routers []routerBody `json:"routers"`
-		Links   []pageLink   `json:"routers_links,omitempty"`
+		Routers []any      `json:"routers"`
+		Links   []pageLink `json:"routers_links,omitempty"`
 	}{
-		Routers: make([]routerBody, len(page.Items)),
+		Routers: make([]any, len(page.Items)),
 		Links:   h.pageLinks(r, Path+"/routers", page.PageLinks),
 	}
 	response.Routers = response.Routers[:0]
 	for _, router := range page.Items {
 		target, _ := h.service.RouterTarget(router.ID)
 		if caller.allowed("get_router", target) {
-			response.Routers = append(response.Routers, h.describeRouter(router))
+			response.Routers = append(response.Routers, selectFields(h.describeRouter(router), fields))
 		}
 	}
 	writeJSON(w, http.StatusOK, response)
@@ -205,7 +206,9 @@ func (h handler) showRouter(w http.ResponseWriter, r *http.Request, projectID st
 	if !caller.authorizeShow(w, "get_router", target) {
 		return
 	}
-	writeJSON(w, http.StatusOK, routerResponse{Router: h.describeRouter(router)})
+	writeJSON(w, http.StatusOK, struct {
+		Router any `json:"router"`
+	}{Router: selectFields(h.describeRouter(router), requestedFields(r.URL.Query()))})
 }
 
 func (h handler) updateRouter(w http.ResponseWriter, r *http.Request, projectID string) {

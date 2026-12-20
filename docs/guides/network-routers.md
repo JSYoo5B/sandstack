@@ -91,6 +91,14 @@ following the `empty-string-filtering` subset described above. Page links
 retain repeated IDs. See the [Neutron router ID filter], [Neutron router
 collection filters], and [Neutron description query parsing].
 
+### Select router attributes
+
+`fields` on the router list and detail keeps only the named attributes, as
+in [Neutron field selection]. Repeat the parameter to name several; empty
+values and names the router does not have are ignored, so a request with no
+matching name returns empty objects. Attributes the caller's policy hides
+stay hidden even when named. `fields` is preserved in page links. Router detail accepts no other query parameter and returns `400` for one.
+
 ### Select routers by name order
 
 See [name-sorted router selection](network-router-name-sort.md) for
@@ -509,3 +517,4 @@ listed above and run against SandStack without a reference deployment.
 [Neutron fixed IP update matching]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_backend_mixin.py#L484-L559
 [Neutron fixed IP subnet selection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_backend_mixin.py#L410-L449
 [Neutron external fixed IP rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/router.py#L144-L157
+[Neutron field selection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L290-L345

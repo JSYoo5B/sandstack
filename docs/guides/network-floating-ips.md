@@ -300,6 +300,15 @@ directions, filtered-out visible anchors, unpaginated behavior, full
 metadata and unchanged detail404. These are source-backed local checks
 without a reference OpenStack deployment.
 
+### Select floating IP attributes
+
+`fields` on the floating IP list and detail keeps only the named
+attributes, as in [Neutron field selection]. Repeat the parameter to name
+several; empty values and names the floating IP does not have are ignored,
+so a request with no matching name returns empty objects. Attributes the caller's policy hides
+stay hidden even when named. `fields` is preserved in page links. Floating
+IP detail accepts no other query parameter and returns `400` for one.
+
 ### Dependent resources
 
 While a floating IP is associated through a router:
@@ -479,3 +488,4 @@ reference OpenStack deployment.
 [Floating IP paged collection]: https://github.com/openstack/neutron/blob/67bc7d90880916d27afca40ac976fd6435888fdf/neutron/db/l3_db.py#L1786-L1801
 [Floating IP object pager]: https://github.com/openstack/neutron/blob/67bc7d90880916d27afca40ac976fd6435888fdf/neutron/objects/base.py#L132-L141
 [Floating IP scoped marker lookup]: https://github.com/openstack/neutron/blob/67bc7d90880916d27afca40ac976fd6435888fdf/neutron/objects/db/api.py#L24-L35
+[Neutron field selection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L290-L345

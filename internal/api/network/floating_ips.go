@@ -273,7 +273,7 @@ func (h handler) listFloatingIPs(w http.ResponseWriter, r *http.Request, project
 		switch field {
 		case "id", "description", "project_id", "tenant_id", "floating_network_id", "port_id", "router_id",
 			"status", "fixed_ip_address",
-			"floating_ip_address", "limit", "marker", "page_reverse", "sort_key", "sort_dir", "tags", "tags-any", "not-tags", "not-tags-any":
+			"floating_ip_address", "limit", "marker", "page_reverse", "sort_key", "sort_dir", "tags", "tags-any", "not-tags", "not-tags-any", "fields":
 		default:
 			writeError(w, http.StatusBadRequest, "BadRequest",
 				"The floating IP list query contains an unsupported parameter.")
@@ -290,6 +290,7 @@ func (h handler) listFloatingIPs(w http.ResponseWriter, r *http.Request, project
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
+	fields := requestedFields(query)
 	caller := h.policyCaller(r)
 	filter.AllProjects = caller.global
 	page, err := h.service.ListFloatingIPsPage(projectID, filter, app.FloatingIPPageOptions{
@@ -300,17 +301,17 @@ func (h handler) listFloatingIPs(w http.ResponseWriter, r *http.Request, project
 		return
 	}
 	response := struct {
-		FloatingIPs []floatingIPBody `json:"floatingips"`
-		Links       []pageLink       `json:"floatingips_links,omitempty"`
+		FloatingIPs []any      `json:"floatingips"`
+		Links       []pageLink `json:"floatingips_links,omitempty"`
 	}{
-		FloatingIPs: make([]floatingIPBody, len(page.Items)),
+		FloatingIPs: make([]any, len(page.Items)),
 		Links:       h.pageLinks(r, Path+"/floatingips", page.PageLinks),
 	}
 	response.FloatingIPs = response.FloatingIPs[:0]
 	for _, floatingIP := range page.Items {
 		target, _ := h.service.FloatingIPTarget(floatingIP.ID)
 		if caller.allowed("get_floatingip", target) {
-			response.FloatingIPs = append(response.FloatingIPs, h.describeFloatingIP(floatingIP))
+			response.FloatingIPs = append(response.FloatingIPs, selectFields(h.describeFloatingIP(floatingIP), fields))
 		}
 	}
 	writeJSON(w, http.StatusOK, response)
@@ -332,7 +333,9 @@ func (h handler) showFloatingIP(w http.ResponseWriter, r *http.Request, projectI
 	if !caller.authorizeShow(w, "get_floatingip", target) {
 		return
 	}
-	writeJSON(w, http.StatusOK, floatingIPResponse{FloatingIP: h.describeFloatingIP(floatingIP)})
+	writeJSON(w, http.StatusOK, struct {
+		FloatingIP any `json:"floatingip"`
+	}{FloatingIP: selectFields(h.describeFloatingIP(floatingIP), requestedFields(r.URL.Query()))})
 }
 
 func (h handler) updateFloatingIP(w http.ResponseWriter, r *http.Request, projectID string) {
