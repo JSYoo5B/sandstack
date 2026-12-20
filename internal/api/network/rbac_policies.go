@@ -56,7 +56,7 @@ func describeRBACPolicy(policy domain.RBACPolicy) rbacPolicyBody {
 func (h handler) registerRBACPolicies(router chi.Router) {
 	router.Get(Path+"/rbac-policies", h.withProject(h.listRBACPolicies))
 	router.Post(Path+"/rbac-policies", h.withProject(withEmptyQuery(h.createRBACPolicy)))
-	router.Get(Path+"/rbac-policies/{policyID}", h.withProject(withEmptyQuery(h.showRBACPolicy)))
+	router.Get(Path+"/rbac-policies/{policyID}", h.withProject(withFieldsQuery(h.showRBACPolicy)))
 	router.Put(Path+"/rbac-policies/{policyID}", h.withProject(withEmptyQuery(h.updateRBACPolicy)))
 	router.Delete(Path+"/rbac-policies/{policyID}", h.withProject(withEmptyQuery(h.deleteRBACPolicy)))
 }
@@ -71,9 +71,10 @@ func (h handler) listRBACPolicies(w http.ResponseWriter, r *http.Request, projec
 	for _, key := range orderedQueryKeys(r.URL.RawQuery) {
 		switch {
 		case slices.Contains(rbacPolicyFilterKeys, key), key == "limit", key == "marker", key == "page_reverse":
-		case key == "fields", key == "sort_key", key == "sort_dir":
+		case key == "fields":
+		case key == "sort_key", key == "sort_dir":
 			writeError(w, http.StatusBadRequest, "BadRequest",
-				"SandStack does not support fields, sort_key, or sort_dir on RBAC policy lists.")
+				"SandStack does not support sort_key or sort_dir on RBAC policy lists.")
 			return
 		default:
 			invalid = append(invalid, key)
@@ -95,6 +96,7 @@ func (h handler) listRBACPolicies(w http.ResponseWriter, r *http.Request, projec
 		objectTypes = append(objectTypes, objectType)
 	}
 
+	fields := requestedFields(query)
 	caller := h.policyCaller(r)
 	policies := h.service.ListRBACPolicies(projectID, app.RBACPolicyFilter{
 		IDs:            query["id"],
@@ -107,12 +109,12 @@ func (h handler) listRBACPolicies(w http.ResponseWriter, r *http.Request, projec
 		AllProjects:    caller.global,
 	})
 	response := struct {
-		RBACPolicies []rbacPolicyBody `json:"rbac_policies"`
-	}{RBACPolicies: make([]rbacPolicyBody, 0, len(policies))}
+		RBACPolicies []any `json:"rbac_policies"`
+	}{RBACPolicies: make([]any, 0, len(policies))}
 	for _, policy := range policies {
 		target, _ := h.service.RBACPolicyTarget(policy.ID)
 		if caller.allowed("get_rbac_policy", target) {
-			response.RBACPolicies = append(response.RBACPolicies, describeRBACPolicy(policy))
+			response.RBACPolicies = append(response.RBACPolicies, selectFields(describeRBACPolicy(policy), fields))
 		}
 	}
 	writeJSON(w, http.StatusOK, response)
@@ -214,7 +216,9 @@ func (h handler) showRBACPolicy(w http.ResponseWriter, r *http.Request, projectI
 	if !caller.authorizeShow(w, "get_rbac_policy", target) {
 		return
 	}
-	writeJSON(w, http.StatusOK, rbacPolicyResponse{RBACPolicy: describeRBACPolicy(policy)})
+	writeJSON(w, http.StatusOK, struct {
+		RBACPolicy any `json:"rbac_policy"`
+	}{RBACPolicy: selectFields(describeRBACPolicy(policy), requestedFields(r.URL.Query()))})
 }
 
 func (h handler) updateRBACPolicy(w http.ResponseWriter, r *http.Request, projectID string) {

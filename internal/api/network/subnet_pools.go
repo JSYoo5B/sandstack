@@ -87,7 +87,7 @@ func describeSubnetPool(pool domain.SubnetPool, numericLengths bool) subnetPoolB
 func (h handler) registerSubnetPools(router chi.Router) {
 	router.Get(Path+"/subnetpools", h.withProject(h.listSubnetPools))
 	router.Post(Path+"/subnetpools", h.withProject(withEmptyQuery(h.createSubnetPool)))
-	router.Get(Path+"/subnetpools/{subnetPoolID}", h.withProject(withEmptyQuery(h.showSubnetPool)))
+	router.Get(Path+"/subnetpools/{subnetPoolID}", h.withProject(withFieldsQuery(h.showSubnetPool)))
 	router.Put(Path+"/subnetpools/{subnetPoolID}", h.withProject(withEmptyQuery(h.updateSubnetPool)))
 	router.Delete(Path+"/subnetpools/{subnetPoolID}", h.withProject(withEmptyQuery(h.deleteSubnetPool)))
 	router.Put(Path+"/subnetpools/{subnetPoolID}/add_prefixes",
@@ -265,7 +265,9 @@ func (h handler) showSubnetPool(w http.ResponseWriter, r *http.Request, projectI
 	if !caller.authorizeShow(w, "get_subnetpool", target) {
 		return
 	}
-	writeJSON(w, http.StatusOK, subnetPoolResponse{SubnetPool: describeSubnetPool(pool, false)})
+	writeJSON(w, http.StatusOK, struct {
+		SubnetPool any `json:"subnetpool"`
+	}{SubnetPool: selectFields(describeSubnetPool(pool, false), requestedFields(r.URL.Query()))})
 }
 
 func (h handler) authorizeSubnetPoolChange(
@@ -408,7 +410,7 @@ func (h handler) listSubnetPools(w http.ResponseWriter, r *http.Request, project
 	for field, values := range query {
 		switch field {
 		case "id", "name", "description", "project_id", "tenant_id", "address_scope_id",
-			"limit", "marker", "page_reverse", "tags", "tags-any", "not-tags", "not-tags-any":
+			"limit", "marker", "page_reverse", "tags", "tags-any", "not-tags", "not-tags-any", "fields":
 		case "ip_version":
 			for _, value := range values {
 				version, err := strconv.Atoi(value)
@@ -435,7 +437,7 @@ func (h handler) listSubnetPools(w http.ResponseWriter, r *http.Request, project
 			writeError(w, http.StatusBadRequest, "BadRequest",
 				"Subnet pool lists accept only id, name, description, project_id, tenant_id, ip_version, shared, "+
 					"is_default, address_scope_id, tags, tags-any, not-tags, not-tags-any, limit, marker, "+
-					"and page_reverse query parameters.")
+					"page_reverse, and fields query parameters.")
 			return
 		}
 	}
@@ -445,17 +447,18 @@ func (h handler) listSubnetPools(w http.ResponseWriter, r *http.Request, project
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
+	fields := requestedFields(query)
 	caller := h.policyCaller(r)
 	filter.AllProjects = caller.global
 	page := h.service.ListSubnetPoolsPage(projectID, filter, options)
 	response := struct {
-		SubnetPools []subnetPoolBody `json:"subnetpools"`
-		Links       []pageLink       `json:"subnetpools_links,omitempty"`
-	}{SubnetPools: []subnetPoolBody{}, Links: h.pageLinks(r, Path+"/subnetpools", page.PageLinks)}
+		SubnetPools []any      `json:"subnetpools"`
+		Links       []pageLink `json:"subnetpools_links,omitempty"`
+	}{SubnetPools: []any{}, Links: h.pageLinks(r, Path+"/subnetpools", page.PageLinks)}
 	for _, pool := range page.Items {
 		target, _ := h.service.SubnetPoolTarget(pool.ID)
 		if caller.allowed("get_subnetpool", target) {
-			response.SubnetPools = append(response.SubnetPools, describeSubnetPool(pool, false))
+			response.SubnetPools = append(response.SubnetPools, selectFields(describeSubnetPool(pool, false), fields))
 		}
 	}
 	writeJSON(w, http.StatusOK, response)

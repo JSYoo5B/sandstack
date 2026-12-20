@@ -39,7 +39,7 @@ func describeAddressScope(scope domain.AddressScope) addressScopeBody {
 func (h handler) registerAddressScopes(router chi.Router) {
 	router.Get(Path+"/address-scopes", h.withProject(h.listAddressScopes))
 	router.Post(Path+"/address-scopes", h.withProject(withEmptyQuery(h.createAddressScope)))
-	router.Get(Path+"/address-scopes/{addressScopeID}", h.withProject(withEmptyQuery(h.showAddressScope)))
+	router.Get(Path+"/address-scopes/{addressScopeID}", h.withProject(withFieldsQuery(h.showAddressScope)))
 	router.Put(Path+"/address-scopes/{addressScopeID}", h.withProject(withEmptyQuery(h.updateAddressScope)))
 	router.Delete(Path+"/address-scopes/{addressScopeID}", h.withProject(withEmptyQuery(h.deleteAddressScope)))
 }
@@ -145,7 +145,9 @@ func (h handler) showAddressScope(w http.ResponseWriter, r *http.Request, projec
 	if !caller.authorizeShow(w, "get_address_scope", target) {
 		return
 	}
-	writeJSON(w, http.StatusOK, addressScopeResponse{AddressScope: describeAddressScope(scope)})
+	writeJSON(w, http.StatusOK, struct {
+		AddressScope any `json:"address_scope"`
+	}{AddressScope: selectFields(describeAddressScope(scope), requestedFields(r.URL.Query()))})
 }
 
 func (h handler) authorizeAddressScopeChange(
@@ -218,7 +220,7 @@ func (h handler) listAddressScopes(w http.ResponseWriter, r *http.Request, proje
 	}
 	for field, values := range query {
 		switch field {
-		case "id", "name", "project_id", "tenant_id", "limit", "marker", "page_reverse":
+		case "id", "name", "project_id", "tenant_id", "limit", "marker", "page_reverse", "fields":
 		case "ip_version":
 			for _, value := range values {
 				version, err := strconv.Atoi(value)
@@ -240,7 +242,7 @@ func (h handler) listAddressScopes(w http.ResponseWriter, r *http.Request, proje
 		default:
 			writeError(w, http.StatusBadRequest, "BadRequest",
 				"Address scope lists accept only id, name, project_id, tenant_id, ip_version, shared, limit, "+
-					"marker, and page_reverse query parameters.")
+					"marker, page_reverse, and fields query parameters.")
 			return
 		}
 	}
@@ -249,17 +251,18 @@ func (h handler) listAddressScopes(w http.ResponseWriter, r *http.Request, proje
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
+	fields := requestedFields(query)
 	caller := h.policyCaller(r)
 	filter.AllProjects = caller.global
 	page := h.service.ListAddressScopesPage(projectID, filter, options)
 	response := struct {
-		AddressScopes []addressScopeBody `json:"address_scopes"`
-		Links         []pageLink         `json:"address_scopes_links,omitempty"`
-	}{AddressScopes: []addressScopeBody{}, Links: h.pageLinks(r, Path+"/address-scopes", page.PageLinks)}
+		AddressScopes []any      `json:"address_scopes"`
+		Links         []pageLink `json:"address_scopes_links,omitempty"`
+	}{AddressScopes: []any{}, Links: h.pageLinks(r, Path+"/address-scopes", page.PageLinks)}
 	for _, scope := range page.Items {
 		target, _ := h.service.AddressScopeTarget(scope.ID)
 		if caller.allowed("get_address_scope", target) {
-			response.AddressScopes = append(response.AddressScopes, describeAddressScope(scope))
+			response.AddressScopes = append(response.AddressScopes, selectFields(describeAddressScope(scope), fields))
 		}
 	}
 	writeJSON(w, http.StatusOK, response)

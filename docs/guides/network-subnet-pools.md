@@ -53,7 +53,10 @@ scope. The response contains `id`, `name`, `project_id`, `tenant_id`,
 Deleting a scope that a visible pool references returns
 `409 AddressScopeInUse`. Lists accept `id`, `name`, `project_id`,
 `tenant_id`, `ip_version`, and `shared` filters with `limit`, `marker`,
-and `page_reverse`.
+and `page_reverse`. `fields` on the list and detail keeps only the named
+attributes, as in [Neutron field selection]; empty values and unknown
+names are ignored, and `fields` is preserved in page links. Detail
+accepts no other query parameter and returns `400` for one.
 
 ## Create a subnet pool
 
@@ -160,7 +163,8 @@ Neutron does:
 
 Lists accept `id`, `name`, `description`, `project_id`, `tenant_id`,
 `ip_version`, `shared`, `is_default`, `address_scope_id`, and the tag
-filters, with `limit`, `marker`, and `page_reverse`. Pools carry tags;
+filters, with `limit`, `marker`, and `page_reverse`. `fields` on the list
+and detail selects attributes as for address scopes. Pools carry tags;
 see [tags](network-tags.md).
 
 ## Omissions
@@ -180,3 +184,4 @@ see [tags](network-tags.md).
 [Neutron subnet creation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/db_base_plugin_v2.py#L904-L1000
 [Neutron subnet allocator]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/ipam/subnet_alloc.py#L34-L198
 [Neutron network address scope extension]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/address_scope_db.py#L131-L160
+[Neutron field selection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L290-L345

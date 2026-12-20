@@ -82,8 +82,11 @@ other than `network` or `security_group` return an empty list. Empty values matc
 registers this collection without pagination. Other keys return
 `400 HTTPBadRequest` naming them, for example
 `['tags'] is invalid attribute for filtering`, which includes the tag
-filters in `rbacpolicies.ListOpts`. `fields`, `sort_key`, and `sort_dir`
-return `400 BadRequest`. See [RBAC list], [filter parsing], and the
+filters in `rbacpolicies.ListOpts`. `sort_key` and `sort_dir` return
+`400 BadRequest`. `fields` on the list and detail keeps only the named
+attributes, as in [Neutron field selection]; empty values and unknown
+names are ignored. Detail accepts no other query parameter and returns
+`400` for one. See [RBAC list], [filter parsing], and the
 [RBAC controller].
 
 ## Move or revoke access
@@ -210,3 +213,4 @@ without a reference OpenStack deployment.
 [InvalidSharedSetting]: https://github.com/openstack/neutron-lib/blob/230215ce9823bcc4fec68adaf4863fed831d6bb4/neutron_lib/exceptions/__init__.py#L647-L649
 [policy refusal message]: https://github.com/openstack/oslo.policy/blob/1ba12b667f931073317b6cc5f1b62ef7e6c7af3e/oslo_policy/policy.py#L298-L308
 [external network RBAC handling]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/external_net_db.py#L104-L257
+[Neutron field selection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L290-L345
