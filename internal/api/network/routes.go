@@ -46,14 +46,14 @@ func Register(
 	router.Get(CatalogPath, h.listVersions)
 	router.Get(CatalogPath+"/", h.listVersions)
 	router.Get(Path+"/security-groups", h.withProject(h.listSecurityGroups))
-	router.Post(Path+"/security-groups", h.withProject(withEmptyQuery(h.createSecurityGroup)))
+	router.Post(Path+"/security-groups", h.withProject(h.createSecurityGroup))
 	router.Get(Path+"/security-groups/{groupID}", h.withProject(withFieldsQuery(h.showSecurityGroup)))
-	router.Put(Path+"/security-groups/{groupID}", h.withProject(withEmptyQuery(h.updateSecurityGroup)))
-	router.Delete(Path+"/security-groups/{groupID}", h.withProject(withEmptyQuery(h.deleteSecurityGroup)))
+	router.Put(Path+"/security-groups/{groupID}", h.withProject(h.updateSecurityGroup))
+	router.Delete(Path+"/security-groups/{groupID}", h.withProject(h.deleteSecurityGroup))
 	router.Get(Path+"/security-group-rules", h.withProject(h.listSecurityGroupRules))
-	router.Post(Path+"/security-group-rules", h.withProject(withEmptyQuery(h.createSecurityGroupRule)))
+	router.Post(Path+"/security-group-rules", h.withProject(h.createSecurityGroupRule))
 	router.Get(Path+"/security-group-rules/{ruleID}", h.withProject(withFieldsQuery(h.showSecurityGroupRule)))
-	router.Delete(Path+"/security-group-rules/{ruleID}", h.withProject(withEmptyQuery(h.deleteSecurityGroupRule)))
+	router.Delete(Path+"/security-group-rules/{ruleID}", h.withProject(h.deleteSecurityGroupRule))
 	router.Get(Path+"/networks", h.withIdentity(h.listNetworks))
 	router.Post(Path+"/networks", h.withProject(h.createNetwork))
 	router.Get(Path+"/networks/{networkID}", h.withIdentity(withFieldsQuery(h.showNetwork)))
@@ -70,23 +70,23 @@ func Register(
 	router.Put(Path+"/ports/{portID}", h.withProject(h.updatePort))
 	router.Delete(Path+"/ports/{portID}", h.withProject(h.deletePort))
 	router.Get(Path+"/routers", h.withProject(h.listRouters))
-	router.Post(Path+"/routers", h.withProject(withEmptyQuery(h.createRouter)))
+	router.Post(Path+"/routers", h.withProject(h.createRouter))
 	router.Get(Path+"/routers/{routerID}", h.withProject(withFieldsQuery(h.showRouter)))
-	router.Put(Path+"/routers/{routerID}", h.withProject(withEmptyQuery(h.updateRouter)))
-	router.Delete(Path+"/routers/{routerID}", h.withProject(withEmptyQuery(h.deleteRouter)))
+	router.Put(Path+"/routers/{routerID}", h.withProject(h.updateRouter))
+	router.Delete(Path+"/routers/{routerID}", h.withProject(h.deleteRouter))
 	router.Get(Path+"/floatingips", h.withProject(h.listFloatingIPs))
-	router.Post(Path+"/floatingips", h.withProject(withEmptyQuery(h.createFloatingIP)))
+	router.Post(Path+"/floatingips", h.withProject(h.createFloatingIP))
 	router.Get(Path+"/floatingips/{floatingIPID}", h.withProject(withFieldsQuery(h.showFloatingIP)))
-	router.Put(Path+"/floatingips/{floatingIPID}", h.withProject(withEmptyQuery(h.updateFloatingIP)))
-	router.Delete(Path+"/floatingips/{floatingIPID}", h.withProject(withEmptyQuery(h.deleteFloatingIP)))
+	router.Put(Path+"/floatingips/{floatingIPID}", h.withProject(h.updateFloatingIP))
+	router.Delete(Path+"/floatingips/{floatingIPID}", h.withProject(h.deleteFloatingIP))
 	router.Put(Path+"/routers/{routerID}/add_router_interface",
-		h.withProject(withEmptyQuery(h.changeRouterInterface(addRouterInterface))))
+		h.withProject(h.changeRouterInterface(addRouterInterface)))
 	router.Put(Path+"/routers/{routerID}/remove_router_interface",
-		h.withProject(withEmptyQuery(h.changeRouterInterface(removeRouterInterface))))
+		h.withProject(h.changeRouterInterface(removeRouterInterface)))
 	router.Put(Path+"/routers/{routerID}/add_extraroutes",
-		h.withProject(withEmptyQuery(h.changeRouterRoutes("add_extraroutes", h.service.AddRouterRoutes))))
+		h.withProject(h.changeRouterRoutes("add_extraroutes", h.service.AddRouterRoutes)))
 	router.Put(Path+"/routers/{routerID}/remove_extraroutes",
-		h.withProject(withEmptyQuery(h.changeRouterRoutes("remove_extraroutes", h.service.RemoveRouterRoutes))))
+		h.withProject(h.changeRouterRoutes("remove_extraroutes", h.service.RemoveRouterRoutes)))
 	h.registerTags(router)
 	router.Get(Path+"/availability_zones", h.withProject(h.listAvailabilityZones))
 	h.registerQuotas(router)
@@ -121,16 +121,6 @@ func (h handler) withIdentity(next projectHandler) http.HandlerFunc {
 			return
 		}
 		w.Header().Set("X-Openstack-Request-Id", h.newRequestID())
-		next(w, r, projectID)
-	}
-}
-
-func withEmptyQuery(next projectHandler) projectHandler {
-	return func(w http.ResponseWriter, r *http.Request, projectID string) {
-		if r.URL.RawQuery != "" {
-			writeError(w, http.StatusBadRequest, "BadRequest", "This operation requires an empty query string.")
-			return
-		}
 		next(w, r, projectID)
 	}
 }

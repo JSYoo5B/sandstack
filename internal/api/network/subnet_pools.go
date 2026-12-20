@@ -86,14 +86,14 @@ func describeSubnetPool(pool domain.SubnetPool, numericLengths bool) subnetPoolB
 
 func (h handler) registerSubnetPools(router chi.Router) {
 	router.Get(Path+"/subnetpools", h.withProject(h.listSubnetPools))
-	router.Post(Path+"/subnetpools", h.withProject(withEmptyQuery(h.createSubnetPool)))
+	router.Post(Path+"/subnetpools", h.withProject(h.createSubnetPool))
 	router.Get(Path+"/subnetpools/{subnetPoolID}", h.withProject(withFieldsQuery(h.showSubnetPool)))
-	router.Put(Path+"/subnetpools/{subnetPoolID}", h.withProject(withEmptyQuery(h.updateSubnetPool)))
-	router.Delete(Path+"/subnetpools/{subnetPoolID}", h.withProject(withEmptyQuery(h.deleteSubnetPool)))
+	router.Put(Path+"/subnetpools/{subnetPoolID}", h.withProject(h.updateSubnetPool))
+	router.Delete(Path+"/subnetpools/{subnetPoolID}", h.withProject(h.deleteSubnetPool))
 	router.Put(Path+"/subnetpools/{subnetPoolID}/add_prefixes",
-		h.withProject(withEmptyQuery(h.changeSubnetPoolPrefixes("add_prefixes"))))
+		h.withProject(h.changeSubnetPoolPrefixes("add_prefixes")))
 	router.Put(Path+"/subnetpools/{subnetPoolID}/remove_prefixes",
-		h.withProject(withEmptyQuery(h.changeSubnetPoolPrefixes("remove_prefixes"))))
+		h.withProject(h.changeSubnetPoolPrefixes("remove_prefixes")))
 }
 
 type subnetPoolCreateParams struct {

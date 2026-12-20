@@ -1,6 +1,7 @@
 package server_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"testing"
 
@@ -45,5 +46,23 @@ func TestNeutronNetworkWritesIgnoreQueryParameters(t *testing.T) {
 	assert.Contains(t, string(body), `"name":"renamed"`)
 
 	status, body = wire.call(http.MethodDelete, networksPath+"/"+id+"?unknown=1", "")
+	assert.Equal(t, http.StatusNoContent, status, "%s", body)
+}
+
+func TestNeutronSecurityGroupWritesIgnoreQueryParameters(t *testing.T) {
+	wire := newNeutronWire(t)
+
+	status, body := wire.call(http.MethodPost, securityGroupsPath+"?fields=id&unknown=1", `{"security_group":{"name":"query-write"}}`)
+	require.Equal(t, http.StatusCreated, status, "%s", body)
+	assert.Contains(t, string(body), `"name":"query-write"`)
+	assert.Contains(t, string(body), `"security_group_rules"`)
+	var created struct {
+		SecurityGroup struct {
+			ID string `json:"id"`
+		} `json:"security_group"`
+	}
+	require.NoError(t, json.Unmarshal(body, &created))
+
+	status, body = wire.call(http.MethodDelete, securityGroupsPath+"/"+created.SecurityGroup.ID+"?unknown=1", "")
 	assert.Equal(t, http.StatusNoContent, status, "%s", body)
 }

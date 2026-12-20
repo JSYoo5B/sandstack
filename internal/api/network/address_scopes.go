@@ -38,10 +38,10 @@ func describeAddressScope(scope domain.AddressScope) addressScopeBody {
 
 func (h handler) registerAddressScopes(router chi.Router) {
 	router.Get(Path+"/address-scopes", h.withProject(h.listAddressScopes))
-	router.Post(Path+"/address-scopes", h.withProject(withEmptyQuery(h.createAddressScope)))
+	router.Post(Path+"/address-scopes", h.withProject(h.createAddressScope))
 	router.Get(Path+"/address-scopes/{addressScopeID}", h.withProject(withFieldsQuery(h.showAddressScope)))
-	router.Put(Path+"/address-scopes/{addressScopeID}", h.withProject(withEmptyQuery(h.updateAddressScope)))
-	router.Delete(Path+"/address-scopes/{addressScopeID}", h.withProject(withEmptyQuery(h.deleteAddressScope)))
+	router.Put(Path+"/address-scopes/{addressScopeID}", h.withProject(h.updateAddressScope))
+	router.Delete(Path+"/address-scopes/{addressScopeID}", h.withProject(h.deleteAddressScope))
 }
 
 func parseCreateAddressScope(data []byte) (app.AddressScopeCreate, requestOwnership, *resourceRequestError) {

@@ -106,8 +106,6 @@ func TestEncodedRouterRouteActionsPreserveWireAndBodyBoundaries(t *testing.T) {
 			status, _, body := request(t, instance, http.MethodPut, path, invalid, auth)
 			assert.Equal(t, http.StatusBadRequest, status, "%s", body)
 		}
-		status, _, body = request(t, instance, http.MethodPut, path+"?fields=id", payload, auth)
-		assert.Equal(t, http.StatusBadRequest, status, "%s", body)
 		after, err := routers.Get(t.Context(), resources.service, resources.routerID).Extract()
 		require.NoError(t, err)
 		assert.Equal(t, before, after)

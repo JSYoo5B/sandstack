@@ -74,7 +74,8 @@ See [Create and delete a security group rule](network-security.md#create-and-del
 
 ## Create a network
 
-Network, subnet, and port `POST`, `PUT`, and `DELETE` requests ignore query
+Neutron resource `POST`, `PUT`, and `DELETE` requests, including router
+interface and route actions and subnet pool prefix actions, ignore query
 parameters, including `fields`; responses always carry every attribute.
 
 Send a `network` object with `name` and `admin_state_up` as needed. A name
