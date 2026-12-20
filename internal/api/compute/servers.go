@@ -197,6 +197,11 @@ func (h handler) detailedServer(
 		for i := range body.Volumes {
 			deleteOnTermination := server.BootVolume != nil && server.BootVolume.VolumeID == body.Volumes[i].ID &&
 				server.BootVolume.DeleteOnTermination
+			for _, mapping := range server.AttachedVolumes {
+				if mapping.VolumeID == body.Volumes[i].ID {
+					deleteOnTermination = mapping.DeleteOnTermination
+				}
+			}
 			body.Volumes[i].DeleteOnTermination = &deleteOnTermination
 		}
 	}

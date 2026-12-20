@@ -560,7 +560,14 @@ func (s *Servers) Delete(request ActionRequest, serverID string) error {
 			s.releaseBootVolume(projectID, serverID, bootVolume)
 			continue
 		}
-		_ = s.volumes.Detach(projectID, serverID, attachment.VolumeID)
+		if err := s.volumes.Detach(projectID, serverID, attachment.VolumeID); err != nil {
+			continue
+		}
+		if slices.ContainsFunc(record.server.AttachedVolumes, func(mapping domain.AttachedVolume) bool {
+			return mapping.VolumeID == attachment.VolumeID && mapping.DeleteOnTermination
+		}) {
+			_ = s.volumes.Delete(projectID, attachment.VolumeID)
+		}
 	}
 	s.releasePorts(projectID, serverID, record.server.Ports)
 	return nil

@@ -9,7 +9,10 @@ import (
 	appvolume "github.com/JSYoo5B/sandstack/internal/app/volume"
 )
 
-const deviceTagViewVersion = 70
+const (
+	deviceTagViewVersion                 = 70
+	attachmentDeleteOnTerminationVersion = 79
+)
 
 type attachmentBody struct {
 	ID       string `json:"id"`
@@ -33,6 +36,9 @@ func describeAttachment(attachment appcompute.ServerVolume, version microversion
 	var fields []viewField
 	if version.atLeast(deviceTagViewVersion) {
 		fields = append(fields, viewField{key: "tag", value: attachment.Tag})
+	}
+	if version.atLeast(attachmentDeleteOnTerminationVersion) {
+		fields = append(fields, viewField{key: "delete_on_termination", value: attachment.DeleteOnTermination})
 	}
 	return versionedView(body, fields)
 }
@@ -70,10 +76,11 @@ func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, scope 
 	}
 	attachment, err := h.attachments.AttachVolume(scope.actionRequest(), pathParam(r, "serverID"),
 		appcompute.VolumeAttach{
-			VolumeID:         request.volumeID,
-			Device:           request.device,
-			Tag:              request.tag,
-			ShelvedOffloaded: scope.version.atLeast(20),
+			VolumeID:            request.volumeID,
+			Device:              request.device,
+			Tag:                 request.tag,
+			DeleteOnTermination: request.deleteOnTermination,
+			ShelvedOffloaded:    scope.version.atLeast(20),
 		})
 	if err != nil {
 		writeAttachmentError(w, r, err, request.volumeID)

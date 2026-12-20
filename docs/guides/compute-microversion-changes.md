@@ -55,6 +55,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.75 | `400` for unknown query parameters, full update and rebuild views, numeric `swap` | [API cleanups](#api-cleanups) |
 | 2.77 | `availability_zone` on unshelve | [Unshelve to an availability zone](#unshelve-to-an-availability-zone) |
 | 2.78 | `GET /servers/{id}/topology` | [Server topology](#server-topology) |
+| 2.79 | `delete_on_termination` on volume attach and in attachment views | [Delete attached volumes with the server](#delete-attached-volumes-with-the-server) |
 
 Microversions 2.4, 2.6, 2.8, 2.11, 2.12, and 2.14 change fixed IPs,
 remote consoles, services, virtual interfaces, and evacuation, which
@@ -63,7 +64,7 @@ SandStack serves both URL forms at every microversion. 2.27 adds the
 `OpenStack-API-Version` header, which SandStack accepts at every
 microversion.
 
-The remaining microversions up to 2.78 change routes or resources
+The remaining microversions up to 2.79 change routes or resources
 SandStack does not serve or model, so they change nothing here: server migrations (2.22 to 2.24),
 live migration (2.25, 2.30, 2.34), hypervisors (2.28, 2.33), evacuation
 (2.29), console authentication tokens (2.31), simple tenant usage
@@ -129,7 +130,8 @@ next to `OS-EXT-SRV-ATTR:host`:
 Rename and rebuild responses do not add them. From 2.3, every
 `os-extended-volumes:volumes_attached` item also carries
 `delete_on_termination`: the boot volume's flag for the root volume and
-`false` for volumes attached later. See the [Nova server view] and [Nova
+the flag given on attach for volumes attached later, `false` unless set
+from 2.79. See the [Nova server view] and [Nova
 attached volumes view].
 
 ## IPv6 list filter
@@ -686,6 +688,21 @@ defaults to `context_is_admin`, would add host NUMA node and CPU pinning
 details to each node. Gophercloud v2.15.0 has no topology call. See the
 [Nova server topology controller] and [Nova server topology policies].
 
+## Delete attached volumes with the server
+
+From 2.79, `POST /servers/{id}/os-volume_attachments` accepts
+`delete_on_termination` as a boolean or one of the v2.1 boolean strings,
+`false` by default; another value returns `400`, and below 2.79 the field
+returns `400`. The attach response, the list, and the show carry
+`delete_on_termination`: the flag given on attach, or the boot volume's
+flag for the root volume. Deleting the server detaches each volume and
+then deletes those attached with the flag set, as it does for the root
+volume; the others become `available`. In Gophercloud, set
+`volumeattach.CreateOpts.DeleteOnTermination` and read
+`volumeattach.VolumeAttachment.DeleteOnTermination`. See the [Nova
+attach delete_on_termination schema], [Nova attachment view], and [Nova
+attachment create response].
+
 ## Verification
 
 Raw HTTP checks cover each change below and at its microversion: key pair
@@ -718,7 +735,8 @@ member and administrator tokens, and the numeric `swap`; and the
 unshelve `availability_zone` validation, its unknown zone refusal, and
 the value ignored at 2.76; and the empty server topology for member,
 reader, and administrator tokens, its unknown server, and the route below
-2.78.
+2.78; and `delete_on_termination` on attach, its faults, its attachment
+and server views, and the deletion of flagged volumes with the server.
 Gophercloud tests at `2.19` and `latest` list the versions, create a
 server with a description, read `description` and `locked`, and create
 and list a typed key pair. Gophercloud tests also manage and filter
@@ -734,7 +752,8 @@ image volume of a chosen type at 2.67. Another reads attachment tags at
 2.70 and `server_groups` at 2.71, and creates a server on the requested
 hypervisor at 2.74. Another updates a server and reads its availability
 zone and VM state, and reads a flavor's `swap`, at 2.75, and another
-unshelves a server into `nova` at 2.77. Application tests check the hostname sanitization
+unshelves a server into `nova` at 2.77. Another attaches a volume and
+reads its `delete_on_termination` at 2.79. Application tests check the hostname sanitization
 and how lock reasons are kept and replaced.
 
 These checks follow Nova `441df858f0e2ac98f571143797c17c40e5bf21a4`. They
@@ -840,4 +859,5 @@ run against SandStack without a reference OpenStack deployment.
 [Nova unshelve zone validation]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L4778-L4799
 [Nova server topology controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/server_topology.py#L29-L82
 [Nova server topology policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/server_topology.py#L21-L46
+[Nova attach delete_on_termination schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/volume_attachments.py#L69-L71
 [Nova flavor swap view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/flavors.py#L68-L69

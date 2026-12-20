@@ -19,9 +19,10 @@ const attachmentDevicePattern = `(^/dev/x{0,1}[a-z]{0,1}d{0,1})([a-z]+)[0-9]*$`
 var attachmentDevice = regexp.MustCompile(attachmentDevicePattern)
 
 type attachmentRequest struct {
-	volumeID string
-	device   string
-	tag      *string
+	volumeID            string
+	device              string
+	tag                 *string
+	deleteOnTermination bool
 }
 
 func parseAttachmentRequest(data []byte, version microversion) (attachmentRequest, error) {
@@ -53,6 +54,16 @@ func parseAttachmentRequest(data []byte, version microversion) (attachmentReques
 				return attachmentRequest{}, errAttachmentRequest
 			}
 			continue
+		case "delete_on_termination":
+			if !version.atLeast(attachmentDeleteOnTerminationVersion) {
+				return attachmentRequest{}, errAttachmentRequest
+			}
+			flag, ok := parseNovaBoolean(value)
+			if !ok {
+				return attachmentRequest{}, errAttachmentRequest
+			}
+			request.deleteOnTermination = flag
+			continue
 		default:
 			return attachmentRequest{}, errAttachmentRequest
 		}
@@ -69,4 +80,18 @@ func parseAttachmentRequest(data []byte, version microversion) (attachmentReques
 	}
 	request.volumeID = strings.ToLower(request.volumeID)
 	return request, nil
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L206-L212
+func parseNovaBoolean(raw json.RawMessage) (bool, bool) {
+	var flag bool
+	if json.Unmarshal(raw, &flag) == nil {
+		return flag, true
+	}
+	var text string
+	if json.Unmarshal(raw, &text) != nil {
+		return false, false
+	}
+	flag, known := booleanValues[text]
+	return flag, known
 }
