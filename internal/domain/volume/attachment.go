@@ -8,6 +8,8 @@ const (
 	AttachStatusReserved  AttachStatus = "reserved"
 	AttachStatusAttaching AttachStatus = "attaching"
 	AttachStatusAttached  AttachStatus = "attached"
+
+	AttachStatusErrorAttaching AttachStatus = "error_attaching"
 )
 
 type Attachment struct {

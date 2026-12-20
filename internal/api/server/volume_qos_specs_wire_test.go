@@ -199,6 +199,61 @@ func TestVolumeConnectionCarriesFrontEndQoSSpecsWire(t *testing.T) {
 	assert.Contains(t, detached, `"qos_specs":null`)
 }
 
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/manager.py#L1849-L1879
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/manager.py#L4965-L4973
+func TestVolumeConnectionParsesPerGBQoSSpecsAsPythonIntegersWire(t *testing.T) {
+	f := newVolumePolicyWireFixture(t)
+	collection := volumePath + "/" + f.adminProject + "/qos-specs"
+	volume := volumePath + "/" + f.project + "/volumes/" + fixtureVolumeID
+	action := volume + "/action"
+	attachments := volumePath + "/" + f.project + "/attachments"
+	attachmentHeaders := map[string]string{}
+	for key, value := range f.owner {
+		attachmentHeaders[key] = value
+	}
+	attachmentHeaders["OpenStack-API-Version"] = "volume 3.44"
+	internalError := `{"computeFault":{"code":500,"message":"The server has either erred or is incapable of ` +
+		`performing\r\nthe requested operation.\r\n"}}`
+	var shown struct {
+		Volume struct {
+			Size int `json:"size"`
+		} `json:"volume"`
+	}
+	require.NoError(t, json.Unmarshal(f.send(t, http.MethodGet, volume, "", f.owner, http.StatusOK), &shown))
+	var created struct {
+		QoSSpecs struct {
+			ID string `json:"id"`
+		} `json:"qos_specs"`
+	}
+	require.NoError(t, json.Unmarshal(f.send(t, http.MethodPost, collection,
+		`{"qos_specs":{"name":"gold","consumer":"front-end","total_iops_sec_per_gb":" 5 ",`+
+			`"total_iops_sec_per_gb_min":"+1","total_iops_sec_max":"1_000"}}`, f.admin, http.StatusOK), &created))
+	id := created.QoSSpecs.ID
+	f.send(t, http.MethodGet, collection+"/"+id+"/associate?vol_type_id="+standardVolumeTypeID,
+		"", f.admin, http.StatusAccepted)
+	initialize := `{"os-initialize_connection":{"connector":{}}}`
+
+	valid := f.send(t, http.MethodPost, action, initialize, f.owner, http.StatusOK)
+	f.send(t, http.MethodPut, collection+"/"+id, `{"qos_specs":{"total_iops_sec_per_gb":"5.0"}}`, f.admin, http.StatusOK)
+	invalid := f.send(t, http.MethodPost, action, initialize, f.owner, http.StatusInternalServerError)
+	reserved := f.send(t, http.MethodPost, attachments,
+		`{"attachment":{"volume_uuid":"`+fixtureVolumeID+`"}}`, attachmentHeaders, http.StatusOK)
+	var reservation struct {
+		Attachment struct {
+			ID string `json:"id"`
+		} `json:"attachment"`
+	}
+	require.NoError(t, json.Unmarshal(reserved, &reservation))
+	rejectedUpdate := f.send(t, http.MethodPut, attachments+"/"+reservation.Attachment.ID,
+		`{"attachment":{"connector":{"host":"compute"}}}`, attachmentHeaders, http.StatusInternalServerError)
+	detail := f.send(t, http.MethodGet, attachments+"/"+reservation.Attachment.ID, "", attachmentHeaders, http.StatusOK)
+
+	assert.Contains(t, string(valid), `"total_iops_sec":`+strconv.Itoa(min(max(1, 5*shown.Volume.Size), 1000)))
+	assert.JSONEq(t, internalError, string(invalid))
+	assert.JSONEq(t, internalError, string(rejectedUpdate))
+	assert.Contains(t, string(detail), `"status":"error_attaching"`)
+}
+
 func createQoSSpecsWire(t *testing.T, f volumePolicyWireFixture, collection, name string) string {
 	t.Helper()
 	var created struct {

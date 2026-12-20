@@ -154,7 +154,13 @@ whose consumer is `front-end` or `both` (see [QoS specs](volume-administration.m
 Then it holds that spec's keys, with each `<option>_per_gb` replaced by
 `<option>` set to the larger of `<option>_per_gb_min` (default 0) and
 `<option>_per_gb` times the volume size in GB, capped by `<option>_max`,
-for the six read, write, and total IOPS and bytes options.
+for the six read, write, and total IOPS and bytes options. The three values
+are parsed as Python `int()` strings, so a sign, surrounding whitespace, and
+underscores between digits are accepted. Any other value, such as `5.0`, fails
+`os-initialize_connection` and attachment create or update with Cinder's
+generic 500 body. A failed attachment create keeps the reservation without
+connection info, and a failed update sets the attachment status to
+`error_attaching`. Neither moves the volume to `attaching`.
 
 Both `enforce_multipath` keys copy the connector value and default to
 `false`. A volume in `maintenance` returns `400` with `Invalid volume: The

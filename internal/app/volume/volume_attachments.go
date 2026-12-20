@@ -3,10 +3,11 @@ package volume
 import (
 	"encoding/json"
 	"errors"
+	"math/big"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
@@ -118,7 +119,15 @@ func (s *Service) CreateAttachment(projectID string, request AttachmentCreateReq
 	response := attachment
 	volume.State = domain.StateReserved
 	if request.Connector != nil {
-		attachment = s.connectAttachment(volume, attachment, *request.Connector, attachment.Mode, now)
+		connected, err := s.connectAttachment(volume, attachment, *request.Connector, attachment.Mode, now)
+		if err != nil {
+			volume.Attachment = attachment
+			volume.UpdatedAt = now
+			s.volumes[volume.ID] = volume
+			s.attachmentVolumes[id] = volume.ID
+			return domain.Attachment{}, err
+		}
+		attachment = connected
 		response.ConnectionInfo = attachment.ConnectionInfo
 		volume.State = domain.StateAttaching
 	}
@@ -161,7 +170,15 @@ func (s *Service) UpdateAttachment(
 	}
 	now := s.now().UTC()
 	response := attachment
-	attachment = s.connectAttachment(volume, attachment, connector, mode, now)
+	connected, err := s.connectAttachment(volume, attachment, connector, mode, now)
+	if err != nil {
+		attachment.Status = domain.AttachStatusErrorAttaching
+		attachment.UpdatedAt = now
+		volume.Attachment = attachment
+		s.volumes[volume.ID] = volume
+		return domain.Attachment{}, err
+	}
+	attachment = connected
 	response.ConnectionInfo = attachment.ConnectionInfo
 	volume.Attachment = attachment
 	volume.State = domain.StateAttaching
@@ -297,18 +314,22 @@ func reservedAttachMode(volume domain.Volume) string {
 
 func (s *Service) connectAttachment(
 	volume domain.Volume, attachment domain.Attachment, connector AttachmentConnector, mode string, now time.Time,
-) domain.Attachment {
+) (domain.Attachment, error) {
 	attachment.Status = domain.AttachStatusAttaching
 	attachment.HostName = optional(connector.Host)
 	attachment.Device = optional(connector.MountPoint)
 	attachment.Mode = mode
 	attachment.AttachedAt = now
 	attachment.UpdatedAt = now
-	attachment.ConnectionInfo = s.fakeConnectionInfo(volume, attachment.ID, connector.EnforceMultipath)
-	return attachment
+	info, err := s.fakeConnectionInfo(volume, attachment.ID, connector.EnforceMultipath)
+	attachment.ConnectionInfo = info
+	return attachment, err
 }
 
-func (s *Service) fakeConnectionInfo(volume domain.Volume, attachmentID string, enforceMultipath any) map[string]any {
+func (s *Service) fakeConnectionInfo(
+	volume domain.Volume, attachmentID string, enforceMultipath any,
+) (map[string]any, error) {
+	qosSpecs, err := s.connectionQoSSpecs(volume)
 	accessMode := volume.AdminMetadata[AttachedModeAdminMetadataKey]
 	if accessMode == "" {
 		accessMode = AttachModeReadWrite
@@ -319,13 +340,13 @@ func (s *Service) fakeConnectionInfo(volume domain.Volume, attachmentID string, 
 	return map[string]any{
 		"driver_volume_type": FakeDriverVolumeType,
 		"volume_id":          volume.ID,
-		"qos_specs":          s.connectionQoSSpecs(volume),
+		"qos_specs":          qosSpecs,
 		"access_mode":        accessMode,
 		"encrypted":          false,
 		"cacheable":          false,
 		"attachment_id":      attachmentID,
 		"enforce_multipath":  enforceMultipath,
-	}
+	}, err
 }
 
 func (s *Service) attachmentRecord(volume domain.Volume) domain.Attachment {
@@ -349,7 +370,7 @@ func (s *Service) attachmentRecord(volume domain.Volume) domain.Attachment {
 	if reservedAttachMode(volume) == AttachModeReadOnly {
 		record.Mode = AttachModeReadOnly
 	}
-	record.ConnectionInfo = s.fakeConnectionInfo(volume, record.ID, false)
+	record.ConnectionInfo, _ = s.fakeConnectionInfo(volume, record.ID, false)
 	return record
 }
 
@@ -448,17 +469,17 @@ var qosPerGBOptions = []string{
 	"read_iops_sec", "read_bytes_sec", "write_iops_sec", "write_bytes_sec", "total_iops_sec", "total_bytes_sec",
 }
 
-func (s *Service) connectionQoSSpecs(volume domain.Volume) any {
+func (s *Service) connectionQoSSpecs(volume domain.Volume) (any, error) {
 	s.typesMu.RLock()
 	defer s.typesMu.RUnlock()
 	volumeType, _ := s.volumeTypeByIDLocked(EffectiveVolumeTypeID(volume.TypeID))
 	index := s.qosSpecsIndexLocked(volumeType.QoSSpecsID)
 	if volumeType.QoSSpecsID == "" || index < 0 {
-		return nil
+		return nil, nil
 	}
 	qos := s.qosSpecs[index]
 	if qos.Consumer != domain.QoSConsumerFrontEnd && qos.Consumer != domain.QoSConsumerBoth {
-		return nil
+		return nil, nil
 	}
 	specs := map[string]any{}
 	for key, value := range qos.Specs {
@@ -468,27 +489,67 @@ func (s *Service) connectionQoSSpecs(volume domain.Volume) any {
 			specs[key] = nil
 		}
 	}
+	size := big.NewInt(int64(volume.Size))
 	for _, option := range qosPerGBOptions {
-		perGB, present := specs[option+"_per_gb"].(string)
-		if !present {
+		if _, present := specs[option+"_per_gb"]; !present {
 			continue
 		}
-		minimum, _ := strconv.Atoi(textOf(specs[option+"_per_gb_min"]))
-		perGBValue, _ := strconv.Atoi(perGB)
-		value := max(minimum, perGBValue*volume.Size)
-		limit := value
-		if text, present := specs[option+"_max"]; present {
-			limit, _ = strconv.Atoi(textOf(text))
+		minimum, err := qosInteger(specs, option+"_per_gb_min", big.NewInt(0))
+		if err != nil {
+			return nil, err
+		}
+		perGB, err := qosInteger(specs, option+"_per_gb", nil)
+		if err != nil {
+			return nil, err
+		}
+		value := new(big.Int).Mul(perGB, size)
+		if value.Cmp(minimum) < 0 {
+			value = minimum
+		}
+		limit, err := qosInteger(specs, option+"_max", value)
+		if err != nil {
+			return nil, err
+		}
+		if limit.Cmp(value) < 0 {
+			value = limit
 		}
 		delete(specs, option+"_per_gb_min")
 		delete(specs, option+"_max")
 		delete(specs, option+"_per_gb")
-		specs[option] = min(value, limit)
+		specs[option] = qosNumber(value)
 	}
-	return specs
+	return specs, nil
 }
 
-func textOf(value any) string {
-	text, _ := value.(string)
-	return text
+func qosInteger(specs map[string]any, key string, fallback *big.Int) (*big.Int, error) {
+	raw, present := specs[key]
+	if !present {
+		return fallback, nil
+	}
+	text, isText := raw.(string)
+	if !isText {
+		return nil, ErrConnectionOptions
+	}
+	value, ok := pythonInteger(text)
+	if !ok {
+		return nil, ErrConnectionOptions
+	}
+	return value, nil
+}
+
+func qosNumber(value *big.Int) any {
+	if value.IsInt64() {
+		return int(value.Int64())
+	}
+	return value
+}
+
+func pythonInteger(text string) (*big.Int, bool) {
+	text = strings.TrimFunc(text, unicode.IsSpace)
+	digits := strings.TrimLeft(text, "+-")
+	if len(text)-len(digits) > 1 || digits == "" || digits[0] == '_' || digits[len(digits)-1] == '_' ||
+		strings.Contains(digits, "__") {
+		return nil, false
+	}
+	return new(big.Int).SetString(strings.ReplaceAll(text, "_", ""), 10)
 }

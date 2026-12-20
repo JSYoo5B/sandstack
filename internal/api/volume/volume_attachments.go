@@ -106,6 +106,8 @@ func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, projec
 		writeJSON(w, http.StatusOK, map[string]attachmentDetailBody{attachmentKey: describeAttachmentDetail(attachment)})
 	case errors.As(err, &stateErr), errors.As(err, &reserveErr):
 		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid volume: "+err.Error())
+	case errors.Is(err, app.ErrConnectionOptions):
+		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
 	default:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to create attachment for volume.")
 	}
@@ -140,6 +142,8 @@ func (h handler) updateAttachment(w http.ResponseWriter, r *http.Request, projec
 		writeJSON(w, http.StatusOK, map[string]attachmentDetailBody{attachmentKey: describeAttachmentDetail(attachment)})
 	case errors.As(err, &stateErr), errors.Is(err, app.ErrUnmanagedAttachmentUpdate):
 		writeFault(w, http.StatusConflict, "conflictingRequest", "Resource conflict: "+err.Error())
+	case errors.Is(err, app.ErrConnectionOptions):
+		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
 	default:
 		writeAttachmentError(w, err)
 	}

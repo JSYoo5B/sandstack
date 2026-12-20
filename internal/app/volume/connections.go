@@ -6,7 +6,10 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
 
-var ErrConnectionInMaintenance = errors.New("The volume connection cannot be initialized in maintenance mode.")
+var (
+	ErrConnectionInMaintenance = errors.New("The volume connection cannot be initialized in maintenance mode.")
+	ErrConnectionOptions       = errors.New("The volume connection options cannot be parsed.")
+)
 
 func (s *Service) InitializeConnection(projectID, volumeID string, enforceMultipath any) (map[string]any, error) {
 	s.mu.RLock()
@@ -21,7 +24,10 @@ func (s *Service) InitializeConnection(projectID, volumeID string, enforceMultip
 	if enforceMultipath == nil {
 		enforceMultipath = false
 	}
-	data := s.fakeConnectionInfo(volume, "", enforceMultipath)
+	data, err := s.fakeConnectionInfo(volume, "", enforceMultipath)
+	if err != nil {
+		return nil, err
+	}
 	delete(data, "driver_volume_type")
 	delete(data, "attachment_id")
 	return map[string]any{
