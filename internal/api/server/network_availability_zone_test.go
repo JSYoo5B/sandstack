@@ -95,7 +95,8 @@ func TestNeutronAvailabilityZoneWire(t *testing.T) {
 	routerZones := send(http.MethodGet, availabilityZonesPath+"?resource=router&state=available", "", http.StatusOK)
 	noZones := send(http.MethodGet, availabilityZonesPath+"?name=zone-a", "", http.StatusOK)
 	badFilter := send(http.MethodGet, availabilityZonesPath+"?agent_type=x&host=y", "", http.StatusBadRequest)
-	unsupported := send(http.MethodGet, availabilityZonesPath+"?fields=name", "", http.StatusBadRequest)
+	selected := send(http.MethodGet, availabilityZonesPath+"?fields=name&fields=bogus", "", http.StatusOK)
+	unsupported := send(http.MethodGet, availabilityZonesPath+"?sort_key=name", "", http.StatusBadRequest)
 	unauthorized, _, _ := request(t, instance, http.MethodGet, availabilityZonesPath, "", nil)
 	network := send(http.MethodPost, networksPath,
 		`{"network":{"name":"zoned","availability_zone_hints":["nova"]}}`, http.StatusCreated)
@@ -126,6 +127,7 @@ func TestNeutronAvailabilityZoneWire(t *testing.T) {
 	assert.JSONEq(t, `{"availability_zones":[]}`, noZones)
 	assert.JSONEq(t, neutronError("HTTPBadRequest",
 		"['agent_type', 'host'] is invalid attribute for filtering"), badFilter)
+	assert.JSONEq(t, `{"availability_zones":[{"name":"nova"},{"name":"nova"}]}`, selected)
 	assert.Contains(t, unsupported, `"type":"BadRequest"`)
 	assert.Equal(t, http.StatusUnauthorized, unauthorized)
 	assert.JSONEq(t, fmt.Sprintf(`{"network":{

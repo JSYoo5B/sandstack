@@ -30,9 +30,9 @@ same collection name as the `resourceType` argument to the
 `attributestags.Confirm` reports `false` for the `404` response. Show and
 list responses for each resource include a `tags` array, which is `[]`
 for an untagged resource. Neutron does not define an order for these
-arrays. SandStack returns tags in ascending order. The tag endpoints
-reject query parameters with `400`, and the `DELETE` requests reject a
-request body with `400`.
+arrays. SandStack returns tags in ascending order. The tag reads ignore
+query parameters, including `fields`, the other tag requests reject them
+with `400`, and the `DELETE` requests reject a request body with `400`.
 
 Each operation decodes its parent resource ID URL segment once. An
 equivalent encoded UUID addresses the same resource. A double-encoded ID

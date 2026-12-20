@@ -51,11 +51,11 @@ type quotaDetailsBody struct {
 }
 
 func (h handler) registerQuotas(router chi.Router) {
-	router.Get(Path+"/quotas", h.withProject(withEmptyQuery(h.listQuotas)))
-	router.Get(Path+"/quotas/{quotaProjectID}", h.withProject(withEmptyQuery(h.showQuota)))
-	router.Get(Path+"/quotas/{quotaProjectID}/default", h.withProject(withEmptyQuery(h.showDefaultQuota)))
-	router.Get(Path+"/quotas/{quotaProjectID}/details", h.withProject(withEmptyQuery(h.showQuotaDetails)))
-	router.Get(Path+"/quotas/{quotaProjectID}/details.json", h.withProject(withEmptyQuery(h.showQuotaDetails)))
+	router.Get(Path+"/quotas", h.withProject(h.listQuotas))
+	router.Get(Path+"/quotas/{quotaProjectID}", h.withProject(h.showQuota))
+	router.Get(Path+"/quotas/{quotaProjectID}/default", h.withProject(h.showDefaultQuota))
+	router.Get(Path+"/quotas/{quotaProjectID}/details", h.withProject(h.showQuotaDetails))
+	router.Get(Path+"/quotas/{quotaProjectID}/details.json", h.withProject(h.showQuotaDetails))
 	router.Put(Path+"/quotas/{quotaProjectID}", h.withProject(h.updateQuota))
 	router.Delete(Path+"/quotas/{quotaProjectID}", h.withProject(h.deleteQuota))
 }

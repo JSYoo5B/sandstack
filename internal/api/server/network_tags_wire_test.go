@@ -265,7 +265,7 @@ func TestNeutronTagsWire(t *testing.T) {
 		status, _, body = send(http.MethodGet, path+"?tag=solo", "")
 		assert.Equal(t, http.StatusBadRequest, status, "%s %s", path, body)
 	}
-	status, _, body = send(http.MethodGet, network+"/tags?fields=tags", "")
-	assert.Equal(t, http.StatusBadRequest, status, "%s", body)
-	assertPortNeutronError(t, body, "BadRequest")
+	status, _, body = send(http.MethodGet, network+"/tags?fields=tags&unknown=1", "")
+	assert.Equal(t, http.StatusOK, status, "%s", body)
+	assert.JSONEq(t, `{"tags":["","a,b","solo"]}`, string(body))
 }

@@ -87,8 +87,9 @@ Both attributes are read-only after creation. A `PUT` that includes
 
 ## Omissions
 
-- The list returns `400` for `fields`, `sort_key`, `sort_dir`, `limit`,
-  `marker`, and `page_reverse` instead of selecting columns or pages.
+- The list returns `400` for `sort_key`, `sort_dir`, `limit`, `marker`, and
+  `page_reverse` instead of sorting or paging. `fields` keeps only the named
+  attributes of each zone.
 - Agents, unavailable zones, and the agent API are not modeled.
 - The zone list follows the agent-based model with one `nova` zone for each
   resource. ML2/OVN lists only `router` zones taken from gateway chassis

@@ -135,7 +135,7 @@ func invalidAvailabilityZoneFilters(rawQuery string) []string {
 			continue
 		}
 		switch key {
-		case "name", "resource", "state":
+		case "name", "resource", "state", "fields":
 		default:
 			invalid = append(invalid, key)
 		}
@@ -157,7 +157,7 @@ func (h handler) listAvailabilityZones(w http.ResponseWriter, r *http.Request, p
 		writeError(w, http.StatusBadRequest, "BadRequest", "The availability zone list query is malformed.")
 		return
 	}
-	for _, field := range []string{"fields", "sort_key", "sort_dir", "limit", "marker", "page_reverse"} {
+	for _, field := range []string{"sort_key", "sort_dir", "limit", "marker", "page_reverse"} {
 		if query.Has(field) {
 			writeError(w, http.StatusBadRequest, "BadRequest",
 				"Availability zone lists accept only name, resource, and state query parameters.")
@@ -175,12 +175,14 @@ func (h handler) listAvailabilityZones(w http.ResponseWriter, r *http.Request, p
 	})
 
 	response := struct {
-		AvailabilityZones []availabilityZoneBody `json:"availability_zones"`
-	}{AvailabilityZones: make([]availabilityZoneBody, 0, len(zones))}
+		AvailabilityZones []any `json:"availability_zones"`
+	}{AvailabilityZones: make([]any, 0, len(zones))}
+	fields := requestedFields(query)
 	caller := h.policyCaller(r)
 	for _, zone := range zones {
 		if caller.allowed("get_availability_zone", policy.Target{"project_id": projectID}) {
-			response.AvailabilityZones = append(response.AvailabilityZones, availabilityZoneBody(zone))
+			response.AvailabilityZones = append(response.AvailabilityZones,
+				selectFields(availabilityZoneBody(zone), fields))
 		}
 	}
 	writeJSON(w, http.StatusOK, response)

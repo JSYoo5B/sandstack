@@ -116,7 +116,7 @@ func TestNeutronQuotaWire(t *testing.T) {
 	otherDetailed := send(http.MethodGet, otherPath+"/details.json", "", http.StatusForbidden)
 	updated := send(http.MethodPut, ownPath, `{"quota":{"network":1}}`, http.StatusForbidden)
 	deleted := send(http.MethodDelete, ownPath, "", http.StatusForbidden)
-	queried := send(http.MethodGet, ownPath+"?fields=network", "", http.StatusBadRequest)
+	queried := send(http.MethodGet, ownPath+"?fields=network&unknown=1", "", http.StatusOK)
 
 	getQuota := refusal("PolicyNotAuthorized", "rule:get_quota is disallowed by policy")
 	assert.JSONEq(t, limits, shown)
@@ -130,6 +130,6 @@ func TestNeutronQuotaWire(t *testing.T) {
 		"Only admin is authorized to access quotas for another project."), otherDetailed)
 	assert.JSONEq(t, refusal("PolicyNotAuthorized", "rule:update_quota is disallowed by policy"), updated)
 	assert.JSONEq(t, refusal("PolicyNotAuthorized", "rule:delete_quota is disallowed by policy"), deleted)
-	assert.Contains(t, queried, "BadRequest")
+	assert.JSONEq(t, limits, queried)
 	assert.JSONEq(t, limits, send(http.MethodGet, ownPath, "", http.StatusOK))
 }

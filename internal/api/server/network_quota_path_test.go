@@ -86,7 +86,7 @@ func TestNeutronQuotaRoutesDecodeProjectIDOnce(t *testing.T) {
 				{encoded + suffix, "", http.StatusUnauthorized},
 				{encoded + suffix, "invalid-token", http.StatusUnauthorized},
 				{encoded + suffix, unscoped.ProviderClient.Token(), http.StatusForbidden},
-				{encoded + suffix + "?fields=network", provider.Token(), http.StatusBadRequest},
+				{encoded + suffix + "?fields=network", "", http.StatusUnauthorized},
 			} {
 				status, _, body := request(t, instance, http.MethodGet, rejected.path, "",
 					map[string]string{"X-Auth-Token": rejected.token})

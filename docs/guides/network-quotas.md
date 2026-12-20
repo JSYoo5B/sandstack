@@ -534,7 +534,7 @@ overridden limits returns `404` with `ProjectQuotaNotFound` and
 `Quota for project {project_id} could not be found.` See the [Neutron
 quota driver] and [neutron-lib ProjectQuotaNotFound].
 
-SandStack returns `400` for query parameters on the quota reads and list.
+The quota reads and list ignore query parameters, including `fields`.
 
 ## Verification
 
