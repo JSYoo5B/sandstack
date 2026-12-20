@@ -665,6 +665,12 @@ var policyRules = []policy.RuleDefault{
 		Source:     novaPolicySource + "hypervisors.py",
 	},
 	{
+		Name:       "os_compute_api:os-hypervisors:uptime",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "hypervisors.py",
+	},
+	{
 		Name:       "os_compute_api:os-hypervisors:search",
 		Check:      "rule:context_is_admin",
 		ScopeTypes: []string{policy.ScopeProject},

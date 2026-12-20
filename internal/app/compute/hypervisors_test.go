@@ -94,3 +94,12 @@ func (s *ServersSuite) TestListHypervisorsMatchesHostnameLikePatterns() {
 		s.ErrorIs(err, app.ErrHypervisorNotFound, pattern)
 	}
 }
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/driver.py#L1710-L1718
+func (s *ServersSuite) TestHypervisorUptimeIsNotImplementedByTheFakeDriver() {
+	_, unsupported := s.compute.HypervisorUptime(app.HypervisorUUID)
+	_, missing := s.compute.HypervisorUptime("2")
+
+	s.ErrorIs(unsupported, app.ErrHypervisorUptimeUnsupported)
+	s.ErrorIs(missing, app.ErrHypervisorNotFound)
+}

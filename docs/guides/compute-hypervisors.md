@@ -81,14 +81,24 @@ links].
 that match the pattern, and `GET /os-hypervisors/{pattern}/servers` adds
 `servers` when the node has placed servers; a pattern that matches
 nothing returns the `404` above. From 2.53 both routes return `404` `The
-resource could not be found.`. `GET /os-hypervisors/{id}/uptime` is not
-served. See the [Nova hypervisor routes] and [Nova compute node
-statistics].
+resource could not be found.`. See the [Nova hypervisor routes] and
+[Nova compute node statistics].
+
+## Uptime
+
+`GET /os-hypervisors/{hypervisor_id}/uptime` validates the ID as the show
+route does, returns the same `404` for another node, and otherwise
+returns `501` `The requested functionality is not supported.` with the
+`notImplemented` fault, because Nova's fake virt driver reports no
+uptime statistic and does not implement the host uptime call. Query
+parameters are ignored. In Gophercloud, `hypervisors.GetUptime` returns
+the `501` error. See the [Nova hypervisor uptime], [Nova driver uptime],
+and [Nova feature not supported].
 
 ## Policy
 
 Every route requires its `os_compute_api:os-hypervisors:{list,
-list-detail, show, statistics, search, servers}` rule, which defaults to
+list-detail, show, statistics, search, servers, uptime}` rule, which defaults to
 `context_is_admin`. Another token returns `403`. See [Compute
 policies](compute-policy.md) and the [Nova hypervisor policies].
 
@@ -102,4 +112,7 @@ policies](compute-policy.md) and the [Nova hypervisor policies].
 [Nova collection links]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L415-L445
 [Nova hypervisor routes]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/hypervisors.py#L443-L553
 [Nova compute node statistics]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L925-L1001
+[Nova hypervisor uptime]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/hypervisors.py#L381-L442
+[Nova driver uptime]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/driver.py#L1710-L1718
+[Nova feature not supported]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L491-L494
 [Nova hypervisor policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/hypervisors.py#L37-L124

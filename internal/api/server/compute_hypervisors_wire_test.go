@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/gophercloud/gophercloud/v2"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/hypervisors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -224,4 +225,44 @@ func TestGophercloudReadsHypervisors(t *testing.T) {
 	assert.Equal(t, 1, shown.RunningVMs)
 	assert.Equal(t, 798976, shown.FreeRamMB)
 	assert.Equal(t, 1, stats.Count)
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/hypervisors.py#L381-L442
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L491-L494
+func TestComputeHypervisorUptimeWire(t *testing.T) {
+	instance := startServer(t, "")
+	admin := issueAdminToken(t, instance, "").ID
+	member, _ := primaryComputeToken(t, instance)
+	unsupported := `{"notImplemented":{"code":501,"message":"The requested functionality is not supported."}}`
+
+	for _, tc := range []struct {
+		token, version, path string
+		status               int
+		body                 string
+	}{
+		{admin, "2.1", "/os-hypervisors/1/uptime?any=1", http.StatusNotImplemented, unsupported},
+		{admin, "2.83", "/os-hypervisors/" + hypervisorUUID + "/uptime", http.StatusNotImplemented, unsupported},
+		{admin, "2.52", "/os-hypervisors/" + hypervisorUUID + "/uptime", http.StatusNotFound,
+			`{"itemNotFound":{"code":404,"message":"Hypervisor with ID '` + hypervisorUUID + `' could not be found."}}`},
+		{admin, "2.1", "/os-hypervisors/2/uptime", http.StatusNotFound,
+			`{"itemNotFound":{"code":404,"message":"Hypervisor with ID '2' could not be found."}}`},
+		{admin, "2.53", "/os-hypervisors/1/uptime", http.StatusBadRequest,
+			`{"badRequest":{"code":400,"message":"Invalid uuid 1"}}`},
+		{member, "2.53", "/os-hypervisors/1/uptime", http.StatusForbidden,
+			`{"forbidden":{"code":403,"message":"Policy doesn't allow os_compute_api:os-hypervisors:uptime to be performed."}}`},
+	} {
+		status, body := hypervisorCall(t, instance, tc.token, tc.version, tc.path)
+
+		require.Equal(t, tc.status, status, "%s %s", tc.path, body)
+		assert.JSONEq(t, tc.body, string(body), tc.path)
+	}
+}
+
+func TestGophercloudReportsUnsupportedHypervisorUptime(t *testing.T) {
+	instance := startServer(t, "")
+	client := adminComputeClient(t, instance, "2.53")
+
+	_, err := hypervisors.GetUptime(t.Context(), client, hypervisorUUID).Extract()
+
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotImplemented), "%v", err)
 }

@@ -20,8 +20,9 @@ const (
 )
 
 var (
-	ErrHypervisorNotFound       = errors.New("compute hypervisor not found")
-	ErrHypervisorMarkerNotFound = errors.New("compute hypervisor marker not found")
+	ErrHypervisorNotFound          = errors.New("compute hypervisor not found")
+	ErrHypervisorMarkerNotFound    = errors.New("compute hypervisor marker not found")
+	ErrHypervisorUptimeUnsupported = errors.New("compute hypervisor uptime unsupported")
 )
 
 // Hypervisor is the compute node of the single compute host as Nova's fake
@@ -116,6 +117,18 @@ func (s *Service) GetHypervisor(id string) (Hypervisor, error) {
 		return Hypervisor{}, ErrHypervisorNotFound
 	}
 	return hypervisor, nil
+}
+
+// HypervisorUptime reports the uptime of the compute node's host. Nova's fake
+// virt driver reports no uptime statistic and does not implement the call.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/hypervisors.py#L381-L442
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/driver.py#L1710-L1718
+func (s *Service) HypervisorUptime(id string) (string, error) {
+	if _, err := s.GetHypervisor(id); err != nil {
+		return "", err
+	}
+	return "", ErrHypervisorUptimeUnsupported
 }
 
 func (h Hypervisor) identifiedBy(id string) bool {

@@ -103,6 +103,7 @@ func TestPolicyAdminOnlyRulesRefuseProjectMembers(t *testing.T) {
 		"os_compute_api:os-hypervisors:list-detail",
 		"os_compute_api:os-hypervisors:show",
 		"os_compute_api:os-hypervisors:statistics",
+		"os_compute_api:os-hypervisors:uptime",
 		"os_compute_api:os-hypervisors:search",
 		"os_compute_api:os-hypervisors:servers",
 	} {

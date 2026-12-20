@@ -140,6 +140,7 @@ func Register(
 	searchHypervisors := h.withProject(h.searchHypervisors)
 	listHypervisorServers := h.withProject(h.listHypervisorServers)
 	listServices := h.withProject(strictQuery(h.listComputeServices, "host", "binary"))
+	showHypervisorUptime := h.withProject(h.showHypervisorUptime)
 	for _, prefix := range []string{Path, Path + "/{projectID}"} {
 		server := prefix + "/servers/{serverID}"
 		router.Get(server, show)
@@ -205,6 +206,7 @@ func Register(
 		router.Get(hypervisors+"/{hypervisorID}", showHypervisor)
 		router.Get(hypervisors+"/{hypervisorID}/search", searchHypervisors)
 		router.Get(hypervisors+"/{hypervisorID}/servers", listHypervisorServers)
+		router.Get(hypervisors+"/{hypervisorID}/uptime", showHypervisorUptime)
 		collection := server + "/os-volume_attachments"
 		router.Get(collection, listAttachments)
 		router.Post(collection, createAttachment)

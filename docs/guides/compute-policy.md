@@ -82,7 +82,7 @@ Reads use `project_reader_or_admin` and changes use
 | `POST /os-server-external-events` | `os_compute_api:os-server-external-events:create`: `service_or_admin` | [Nova external event policies] |
 | `GET /os-services` | `os_compute_api:os-services:list`: `context_is_admin` | [Nova service policies] |
 | `GET /os-availability-zone`, `/detail` | `os_compute_api:os-availability-zone:list`: `@`; `:detail`: `context_is_admin` | [Nova availability zone policies] |
-| `GET /os-hypervisors`, `/detail`, `/{id}`, `/statistics`, `/{pattern}/search`, `/{pattern}/servers` | `os_compute_api:os-hypervisors:list`, `:list-detail`, `:show`, `:statistics`, `:search`, `:servers`: `context_is_admin` | [Nova hypervisor policies] |
+| `GET /os-hypervisors`, `/detail`, `/{id}`, `/statistics`, `/{pattern}/search`, `/{pattern}/servers`, `/{id}/uptime` | `os_compute_api:os-hypervisors:list`, `:list-detail`, `:show`, `:statistics`, `:search`, `:servers`, `:uptime`: `context_is_admin` | [Nova hypervisor policies] |
 
 Flavor show and list have no policy rule in Nova and accept any token.
 A token without `is_admin` sees only public flavors and private flavors

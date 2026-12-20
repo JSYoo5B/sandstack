@@ -304,19 +304,13 @@ func (h handler) showHypervisor(w http.ResponseWriter, r *http.Request, scope re
 	if !h.authorize(w, scope, "os_compute_api:os-hypervisors:show", policy.Target{}) {
 		return
 	}
-	id := pathParam(r, "hypervisorID")
-	notFound := "Hypervisor with ID '" + id + "' could not be found."
-	if uuidIDs && !uuids.IsLike(id) {
-		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid uuid "+id)
-		return
-	}
-	if _, valid := integers.Parse(id); !uuidIDs && !valid {
-		writeFault(w, http.StatusNotFound, "itemNotFound", notFound)
+	id, ok := validHypervisorID(w, r, scope)
+	if !ok {
 		return
 	}
 	hypervisor, err := h.service.GetHypervisor(id)
 	if err != nil {
-		writeFault(w, http.StatusNotFound, "itemNotFound", notFound)
+		writeHypervisorNotFound(w, id)
 		return
 	}
 	if !view.withServers {
@@ -325,6 +319,42 @@ func (h handler) showHypervisor(w http.ResponseWriter, r *http.Request, scope re
 	writeJSON(w, http.StatusOK, struct {
 		Hypervisor hypervisorBody `json:"hypervisor"`
 	}{Hypervisor: describeHypervisor(hypervisor, view)})
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/hypervisors.py#L294-L316
+func validHypervisorID(w http.ResponseWriter, r *http.Request, scope requestScope) (string, bool) {
+	id := pathParam(r, "hypervisorID")
+	uuidIDs := scope.version.atLeast(hypervisorUUIDMicroversion)
+	if uuidIDs && !uuids.IsLike(id) {
+		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid uuid "+id)
+		return "", false
+	}
+	if _, valid := integers.Parse(id); !uuidIDs && !valid {
+		writeHypervisorNotFound(w, id)
+		return "", false
+	}
+	return id, true
+}
+
+func writeHypervisorNotFound(w http.ResponseWriter, id string) {
+	writeFault(w, http.StatusNotFound, "itemNotFound", "Hypervisor with ID '"+id+"' could not be found.")
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/hypervisors.py#L381-L442
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L491-L494
+func (h handler) showHypervisorUptime(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	if !h.authorize(w, scope, "os_compute_api:os-hypervisors:uptime", policy.Target{}) {
+		return
+	}
+	id, ok := validHypervisorID(w, r, scope)
+	if !ok {
+		return
+	}
+	if _, err := h.service.HypervisorUptime(id); errors.Is(err, appcompute.ErrHypervisorUptimeUnsupported) {
+		writeFault(w, http.StatusNotImplemented, "notImplemented", "The requested functionality is not supported.")
+		return
+	}
+	writeHypervisorNotFound(w, id)
 }
 
 type hypervisorStatisticsBody struct {
