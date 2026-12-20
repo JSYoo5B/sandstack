@@ -11,6 +11,7 @@ var (
 	ErrRouterPortNoFixedIP           = errors.New("router interface port requires a fixed IPv4 address")
 	ErrRouterInterfacePortNotFound   = errors.New("router interface for port not found")
 	ErrRouterInterfaceSubnetMismatch = errors.New("port is not on the specified subnet")
+	ErrRouterPortMultipleIPv4        = errors.New("Cannot have multiple IPv4 subnets on router port")
 )
 
 func (s *Service) AddRouterInterfaceByPort(projectID, routerID, portID string) (domain.Port, error) {
@@ -31,10 +32,15 @@ func (s *Service) AddRouterInterfaceByPort(projectID, routerID, portID string) (
 		!port.FixedIP.Is4() || !subnet.CIDR.Contains(port.FixedIP) {
 		return domain.Port{}, ErrRouterPortNoFixedIP
 	}
-	for _, existing := range s.ports {
-		if err := s.checkRouterSubnetConflict(routerID, subnet, existing); err != nil {
-			return domain.Port{}, err
+	for _, fixedIP := range port.FixedIPs() {
+		for _, existing := range s.ports {
+			if err := s.checkRouterSubnetConflict(routerID, s.subnets[fixedIP.SubnetID], existing); err != nil {
+				return domain.Port{}, err
+			}
 		}
+	}
+	if len(port.FixedIPs()) > 1 {
+		return domain.Port{}, ErrRouterPortMultipleIPv4
 	}
 	port.DeviceID = routerID
 	port.DeviceOwner = domain.DeviceOwnerRouterInterface

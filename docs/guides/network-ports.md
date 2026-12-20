@@ -349,9 +349,11 @@ both, and the same subnet may appear more than once to allocate more than
 one address from it. Entries with `ip_address` are allocated before
 subnet-only entries, so an automatic allocation never takes an address that
 another entry of the same request names. The response lists the addresses
-ordered by their text form and then by subnet ID; endpoints that use one
-address of a port, such as router interfaces, Nova interfaces, and floating
-IP association, use the first one. See the [Neutron fixed IP validator],
+ordered by their text form and then by subnet ID. Nova interfaces report
+only the first one. A port with several fixed IPs cannot be
+[attached to a router by port ID](network-routers.md#attach-by-port-id),
+and a floating IP needs `fixed_ip_address` to
+[associate with it](network-floating-ips.md#associate-with-a-port). See the [Neutron fixed IP validator],
 [Neutron fixed IP subnet selection], [Neutron fixed IP allocation order],
 and [Neutron fixed IP response order].
 
@@ -402,7 +404,11 @@ and addresses that no entry kept are released. An allocation conflict
 returns `409` and preserves both the previous addresses and the port
 metadata. SandStack protects managed router interface reservations from
 direct port address updates. See the [Neutron IP allocation update] and
-[Neutron fixed IP update matching].
+[Neutron fixed IP update matching]. An update entry with neither
+`subnet_id` nor `ip_address` returns `500` with `HTTPInternalServerError`
+and `Request Failed: internal server error while processing your request.`,
+because Neutron reads the missing `subnet_id` key while matching entries,
+and leaves the port unchanged.
 
 In Gophercloud, use `ports.Update`. Pass a non-nil empty slice to send
 `fixed_ips: []`.

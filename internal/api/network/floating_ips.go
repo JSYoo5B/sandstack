@@ -456,6 +456,7 @@ func writeFloatingIPError(w http.ResponseWriter, floatingIPID, portID string, er
 		return
 	}
 	var missingNetwork *app.NetworkNotFoundError
+	var multipleIPv4 *app.FloatingIPPortMultipleIPv4Error
 	switch {
 	case errors.Is(err, app.ErrFloatingIPNotFound):
 		writeError(w, http.StatusNotFound, "FloatingIPNotFound",
@@ -466,6 +467,8 @@ func writeFloatingIPError(w http.ResponseWriter, floatingIPID, portID string, er
 		writePortError(w, portID, err)
 	case errors.Is(err, app.ErrExternalGatewayForFloatingIPNotFound):
 		writeError(w, http.StatusNotFound, "ExternalGatewayForFloatingIPNotFound", err.Error())
+	case errors.As(err, &multipleIPv4):
+		writeError(w, http.StatusBadRequest, "BadRequest", "Bad floatingip request: "+multipleIPv4.Error()+".")
 	case errors.Is(err, app.ErrFloatingIPPortAlreadyAssociated):
 		writeError(w, http.StatusConflict, "FloatingIPPortAlreadyAssociated", err.Error())
 	case errors.Is(err, app.ErrNetworkNotExternal), errors.Is(err, app.ErrFloatingIPNoIPv4Subnet),

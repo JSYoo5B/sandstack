@@ -324,8 +324,12 @@ interface creation].
 Pass an existing unbound port with one IPv4 fixed IP. The port keeps its
 original ID, fixed IP, and MAC address. The port's fixed IP is used even
 if the subnet has no usable gateway. A port that is already attached
-returns `409`. A port with no fixed IP returns `400`. See
-[Neutron port validation] and [Neutron attachment by port].
+returns `409`. A port with no fixed IP returns `400`. A port with more
+than one fixed IP, on one subnet or on several, returns `400` with
+`BadRequest` and
+`Bad router request: Cannot have multiple IPv4 subnets on router port.`
+and stays unattached. See [Neutron port validation], [Neutron attachment by
+port], and [Neutron router port subnet checks].
 
 ### Inspect and remove the interface
 
@@ -440,6 +444,7 @@ listed above and run against SandStack without a reference deployment.
 [Neutron extra route validation]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/extraroute_db.py#L83-L155
 [Neutron extra route member actions]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/extraroute_db.py#L173-L252
 [Neutron interface creation]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/l3_db.py#L982-L1042
+[Neutron router port subnet checks]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L814-L838
 [Neutron port validation]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/l3_db.py#L763-L812
 [Neutron attachment by port]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/l3_db.py#L869-L882
 [Neutron router subnet checks]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/l3_db.py#L709-L738

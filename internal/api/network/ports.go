@@ -380,6 +380,11 @@ func (h handler) updatePort(w http.ResponseWriter, r *http.Request, projectID st
 			writeError(w, http.StatusForbidden, "PolicyNotAuthorized", params.macPolicyRule)
 			return
 		}
+		if errors.Is(err, app.ErrPortFixedIPUpdateWithoutKeys) {
+			writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
+				"Request Failed: internal server error while processing your request.")
+			return
+		}
 		var unsupported *app.UnsupportedPortDeviceOwnerError
 		if errors.As(err, &unsupported) {
 			// The pinned ML2 implementation interpolates Python's builtin id.

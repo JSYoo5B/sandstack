@@ -199,6 +199,13 @@ empty string sends `null`. An update without `port_id` keeps the current
 association. See the [floating IP update reference] and [Neutron
 association update].
 
+For a port with several fixed IPv4 addresses, `fixed_ip_address` selects
+one of them, and the router is chosen for that address's subnet. Without
+`fixed_ip_address` the request returns `400` with `BadRequest` and
+`Bad floatingip request: Port {port_id} has multiple fixed IPv4 addresses.  Must provide a specific IPv4 address when assigning a floating IP.`
+A port update that removes an address a floating IP uses returns `400`.
+See [Neutron internal address selection].
+
 | Request | Result |
 | --- | --- |
 | Unknown or inaccessible `floating_network_id` | `404` with `NetworkNotFound`. |
@@ -208,7 +215,8 @@ association update].
 | `subnet_id` on another network | `400` with `InvalidInput` and `Invalid input for operation: Failed to create port on network {network_id}, because fixed_ips included invalid subnet {subnet_id}.` |
 | Unknown port or another project's port | `404` with `PortNotFound`. |
 | `fixed_ip_address` without `port_id` | `400` with `BadRequest`. |
-| Port without a fixed IPv4 address, or `fixed_ip_address` that is not the port's IPv4 address | `400` with `BadRequest`. |
+| Port without a fixed IPv4 address, or `fixed_ip_address` that is not one of the port's IPv4 addresses | `400` with `BadRequest`. |
+| Port with several fixed IPv4 addresses and no `fixed_ip_address` | `400` with `BadRequest`. |
 | No router connects the port's subnet to a gateway on the external network | `404` with `ExternalGatewayForFloatingIPNotFound`. |
 | The port's fixed IP already has a floating IP on the same external network | `409` with `FloatingIPPortAlreadyAssociated`. |
 | External allocation pool is exhausted | `409` with `IpAddressGenerationFailure`. |
@@ -435,6 +443,7 @@ reference OpenStack deployment.
 [Neutron HTTP fault conversion]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/api/api_common.py#L486-L494
 [Neutron HTTP fault body]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/api/api_common.py#L524-L536
 [Neutron router selection]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L1294-L1343
+[Neutron internal address selection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L1376-L1409
 [Neutron port association checks]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L1364-L1410
 [Neutron association update]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/l3_db.py#L1446-L1509
 [Neutron floating IP address policy]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/floatingip.py#L61-L77

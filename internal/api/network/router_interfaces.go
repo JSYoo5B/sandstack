@@ -117,6 +117,8 @@ func writeRouterInterfaceError(w http.ResponseWriter, routerID, portID, subnetID
 	case errors.Is(err, app.ErrRouterSubnetAttached), errors.Is(err, app.ErrRouterSubnetOverlap),
 		errors.Is(err, app.ErrRouterPortNoFixedIP), errors.Is(err, app.ErrRouterSubnetNoGateway):
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+	case errors.Is(err, app.ErrRouterPortMultipleIPv4):
+		writeError(w, http.StatusBadRequest, "BadRequest", "Bad router request: "+err.Error()+".")
 	case errors.Is(err, app.ErrPortInvalidIPForSubnet):
 		writePortAddressError(w, err)
 	case errors.Is(err, app.ErrRouterInterfaceSubnetMismatch):

@@ -131,7 +131,6 @@ func TestPortUpdateWire(t *testing.T) {
 		kind string
 	}{
 		{`{"port":{"fixed_ips":null}}`, "HTTPBadRequest"},
-		{`{"port":{"fixed_ips":[{}]}}`, "InvalidInput"},
 		{`{"port":{"fixed_ips":[{"ip_address":"10.66.0.50"},{"ip_address":"10.66.0.50"}]}}`, "HTTPBadRequest"},
 		{`{"port":{"fixed_ips":[{"ip_address":"2001:db8::1"}]}}`, "InvalidIpForNetwork"},
 		{`{"port":{"name":"must not change","device_owner":"network:router_interface"}}`, "BadRequest"},
@@ -144,6 +143,11 @@ func TestPortUpdateWire(t *testing.T) {
 		requireJSON(t, headers)
 		assertPortNeutronError(t, body, invalid.kind)
 	}
+	status, headers, body = request(t, instance, http.MethodPut, path, `{"port":{"fixed_ips":[{}]}}`, auth)
+	require.Equal(t, http.StatusInternalServerError, status, "%s", body)
+	requireJSON(t, headers)
+	assert.JSONEq(t, neutronErrorBody("HTTPInternalServerError",
+		"Request Failed: internal server error while processing your request."), string(body))
 	status, headers, body = request(t, instance, http.MethodGet, path, "", auth)
 	require.Equal(t, http.StatusOK, status, "%s", body)
 	requireJSON(t, headers)

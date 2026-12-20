@@ -7,7 +7,10 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
-var ErrPortSecurityRequired = errors.New("port security is required to assign security groups")
+var (
+	ErrPortSecurityRequired         = errors.New("port security is required to assign security groups")
+	ErrPortFixedIPUpdateWithoutKeys = errors.New("a fixed_ips update entry has neither subnet_id nor ip_address")
+)
 
 type PortUpdate struct {
 	Name                *string
@@ -55,13 +58,19 @@ func (s *Service) updatePort(
 		if port.DeviceOwner == domain.DeviceOwnerRouterInterface {
 			return domain.Port{}, ErrServicePortInUse
 		}
+		if slices.ContainsFunc(*changes.FixedIPs, func(request FixedIPRequest) bool {
+			return request.SubnetID == "" && !request.Address.IsValid()
+		}) {
+			return domain.Port{}, ErrPortFixedIPUpdateWithoutKeys
+		}
 		fixedIPs, err := s.allocatePortFixedIPs(s.networks[port.NetworkID], port.ID, port.FixedIPs(), *changes.FixedIPs)
 		if err != nil {
 			return domain.Port{}, err
 		}
-		if floatingFixedIP, ok := s.portFloatingIPAddress(portID); ok &&
-			!slices.ContainsFunc(fixedIPs, func(fixedIP domain.FixedIP) bool { return fixedIP.Address == floatingFixedIP }) {
-			return domain.Port{}, ErrPortFixedIPHasFloatingIP
+		for _, floatingFixedIP := range s.portFloatingIPAddresses(portID) {
+			if !slices.ContainsFunc(fixedIPs, func(fixedIP domain.FixedIP) bool { return fixedIP.Address == floatingFixedIP }) {
+				return domain.Port{}, ErrPortFixedIPHasFloatingIP
+			}
 		}
 		port.SetFixedIPs(fixedIPs)
 	}

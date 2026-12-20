@@ -24,6 +24,13 @@ var (
 	ErrFloatingIPRouterGatewayMismatch      = errors.New("router has no gateway on the floating network")
 )
 
+type FloatingIPPortMultipleIPv4Error struct{ PortID string }
+
+func (e *FloatingIPPortMultipleIPv4Error) Error() string {
+	return "Port " + e.PortID + " has multiple fixed IPv4 addresses.  " +
+		"Must provide a specific IPv4 address when assigning a floating IP"
+}
+
 type FloatingIPCreate struct {
 	NetworkID       string
 	SubnetID        string
@@ -289,12 +296,9 @@ func (s *Service) associateFloatingIP(
 	if !ok || port.ProjectID != floatingIP.ProjectID {
 		return ErrPortNotFound
 	}
-	if fixedIP.IsValid() {
-		if !fixedIP.Is4() || port.FixedIP != fixedIP {
-			return ErrFloatingIPFixedIPNotOnPort
-		}
-	} else if !port.FixedIP.Is4() {
-		return ErrFloatingIPPortNoIPv4
+	internal, err := floatingIPInternalAddress(port, fixedIP)
+	if err != nil {
+		return err
 	}
 	routerID := requestedRouterID
 	if routerID != "" {
@@ -302,8 +306,7 @@ func (s *Service) associateFloatingIP(
 			return err
 		}
 	} else {
-		var err error
-		routerID, err = s.floatingIPRouter(port, floatingIP.FloatingNetworkID)
+		routerID, err = s.floatingIPRouter(port.NetworkID, internal, floatingIP.FloatingNetworkID)
 		if err != nil {
 			return err
 		}
@@ -311,7 +314,7 @@ func (s *Service) associateFloatingIP(
 	if target != floatingIP.PortID {
 		for _, other := range s.floatingIPs {
 			if other.ID != floatingIP.ID && other.PortID == target &&
-				other.FloatingNetworkID == floatingIP.FloatingNetworkID && other.FixedIP == port.FixedIP {
+				other.FloatingNetworkID == floatingIP.FloatingNetworkID && other.FixedIP == internal.Address {
 				return ErrFloatingIPPortAlreadyAssociated
 			}
 		}
@@ -321,7 +324,7 @@ func (s *Service) associateFloatingIP(
 	if floatingIP.PortID == "" && floatingIP.RouterID != "" {
 		routerID = floatingIP.RouterID
 	}
-	floatingIP.PortID, floatingIP.FixedIP, floatingIP.RouterID = target, port.FixedIP, routerID
+	floatingIP.PortID, floatingIP.FixedIP, floatingIP.RouterID = target, internal.Address, routerID
 	return nil
 }
 
@@ -336,12 +339,38 @@ func (s *Service) validateFloatingIPRouter(projectID, networkID, routerID string
 	return nil
 }
 
-func (s *Service) floatingIPRouter(port domain.Port, externalNetworkID string) (string, error) {
-	subnet := s.subnets[port.SubnetID]
+func floatingIPInternalAddress(port domain.Port, requested netip.Addr) (domain.FixedIP, error) {
+	if requested.IsValid() {
+		index := slices.IndexFunc(port.FixedIPs(), func(fixedIP domain.FixedIP) bool {
+			return fixedIP.Address == requested
+		})
+		if !requested.Is4() || index < 0 {
+			return domain.FixedIP{}, ErrFloatingIPFixedIPNotOnPort
+		}
+		return port.FixedIPs()[index], nil
+	}
+	var ipv4 []domain.FixedIP
+	for _, fixedIP := range port.FixedIPs() {
+		if fixedIP.Address.Is4() {
+			ipv4 = append(ipv4, fixedIP)
+		}
+	}
+	switch len(ipv4) {
+	case 0:
+		return domain.FixedIP{}, ErrFloatingIPPortNoIPv4
+	case 1:
+		return ipv4[0], nil
+	default:
+		return domain.FixedIP{}, &FloatingIPPortMultipleIPv4Error{PortID: port.ID}
+	}
+}
+
+func (s *Service) floatingIPRouter(networkID string, internal domain.FixedIP, externalNetworkID string) (string, error) {
+	subnet := s.subnets[internal.SubnetID]
 	var candidates []string
 	for _, routerPort := range s.ports {
 		if routerPort.DeviceOwner != domain.DeviceOwnerRouterInterface ||
-			routerPort.NetworkID != port.NetworkID || routerPort.SubnetID != port.SubnetID {
+			routerPort.NetworkID != networkID || routerPort.SubnetID != internal.SubnetID {
 			continue
 		}
 		router, ok := s.routers[routerPort.DeviceID]
@@ -393,18 +422,24 @@ func (s *Service) routerGatewayServesFloatingIPs(routerID string) bool {
 
 func (s *Service) routerInterfaceServesFloatingIPs(routerID, subnetID string) bool {
 	for _, floatingIP := range s.floatingIPs {
-		if floatingIP.RouterID == routerID && s.ports[floatingIP.PortID].SubnetID == subnetID {
-			return true
+		if floatingIP.RouterID != routerID {
+			continue
+		}
+		for _, fixedIP := range s.ports[floatingIP.PortID].FixedIPs() {
+			if fixedIP.Address == floatingIP.FixedIP && fixedIP.SubnetID == subnetID {
+				return true
+			}
 		}
 	}
 	return false
 }
 
-func (s *Service) portFloatingIPAddress(portID string) (netip.Addr, bool) {
+func (s *Service) portFloatingIPAddresses(portID string) []netip.Addr {
+	var addresses []netip.Addr
 	for _, floatingIP := range s.floatingIPs {
 		if floatingIP.PortID == portID {
-			return floatingIP.FixedIP, true
+			addresses = append(addresses, floatingIP.FixedIP)
 		}
 	}
-	return netip.Addr{}, false
+	return addresses
 }
