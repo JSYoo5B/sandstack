@@ -353,8 +353,8 @@ sources](https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c08373
 and [Cinder validators].
 
 The create and update responses omit `os-vol-tenant-attr:tenant_id`.
-Volume detail and the detailed list add it, because Cinder's tenant
-attribute extension extends only those views. `replication_status` is
+Volume detail and the detailed list add it for project readers, because
+Cinder's tenant attribute extension extends only those views. `replication_status` is
 `null`, because Cinder's volume entry creation does not store the
 replication status it computes. See the [Cinder tenant attribute
 extension] and [Cinder volume entry creation].

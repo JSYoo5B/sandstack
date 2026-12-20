@@ -167,8 +167,10 @@ returns `404`. An admin token [manages volume types](volume-administration.md) a
 private volume types.
 [Group type changes](volume-groups.md#group-types-311) and the
 [admin-only operator APIs](volume-admin-refusals.md) return their refusal
-for every token, because SandStack does not perform them. Responses omit
-the attributes SandStack does not model, such as `os-vol-host-attr:host`.
+for every token, because SandStack does not perform them. Volume show and the detailed list add
+`os-vol-host-attr:host` and `os-vol-mig-status-attr:*` for an admin
+token, as described in [lists across
+projects](volume-administration.md#lists-across-projects).
 See the [Cinder admin project filter].
 
 [Cinder base rules]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/policies/base.py#L150-L174

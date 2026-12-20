@@ -428,6 +428,21 @@ var policyRules = []policy.RuleDefault{
 		Source: cinderPolicySource + "volumes.py",
 	},
 	{
+		Name:   "volume_extension:volume_host_attribute",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "volumes.py",
+	},
+	{
+		Name:   "volume_extension:volume_tenant_attribute",
+		Check:  "rule:xena_system_admin_or_project_reader",
+		Source: cinderPolicySource + "volumes.py",
+	},
+	{
+		Name:   "volume_extension:volume_mig_status_attribute",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "volumes.py",
+	},
+	{
 		Name:   "volume:get",
 		Check:  "rule:xena_system_admin_or_project_reader",
 		Source: cinderPolicySource + "volumes.py",

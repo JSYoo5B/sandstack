@@ -204,8 +204,8 @@ and `backups.ForceDelete`. It has no force detach client; post
 
 SandStack emulates one volume service on backend host
 `sandstack@sandstack`, and every volume lives in its pool
-`sandstack@sandstack#sandstack`. SandStack does not show the host in
-volume details, and it has no other host or cluster.
+`sandstack@sandstack#sandstack`, which an administrator reads as
+`os-vol-host-attr:host`. SandStack has no other host or cluster.
 
 `os-migrate_volume` requires `host` below 3.16. From 3.16, `host` may be
 `null` and `cluster` (string or `null`, up to 255 characters) may be
@@ -267,11 +267,22 @@ ASCII characters.` A member's `all_tenants` is ignored, as described in
 counts the token's project without the `project_id` filter; see [List
 counts](volume-microversion-changes.md#list-counts).
 
-Volume details carry `os-vol-tenant-attr:tenant_id` for every token. From
-API 3.18, backup show and detail add `os-backup-project-attr:project_id`
-for an admin, under `backup:backup_project_attribute`. SandStack does not
-model hosts or migrations, so `os-vol-host-attr:host` and
-`os-vol-mig-status-attr:*` are absent. The [volume
+Volume show and the detailed volume list add these attributes when the
+token passes their rule, checked against the token's project:
+
+| Attribute | Value | Rule |
+|---|---|---|
+| `os-vol-tenant-attr:tenant_id` | The owning project | `volume_extension:volume_tenant_attribute`, project readers |
+| `os-vol-host-attr:host` | `sandstack@sandstack#sandstack` | `volume_extension:volume_host_attribute`, administrators |
+| `os-vol-mig-status-attr:migstat` | The migration status, or `null` | `volume_extension:volume_mig_status_attribute`, administrators |
+| `os-vol-mig-status-attr:name_id` | `null`, because SandStack never moves volume data | `volume_extension:volume_mig_status_attribute`, administrators |
+
+Create and update responses carry none of them, because Cinder's
+extensions extend only show and the detailed list. See the [Cinder host
+attribute], [Cinder migration attribute], [Cinder tenant attribute], and
+[Cinder attribute policies]. From API 3.18, backup show and detail add
+`os-backup-project-attr:project_id` for an admin, under
+`backup:backup_project_attribute`. The [volume
 summary](volume-summary.md#query-parameters) takes `all_tenants` with
 boolean words. See the [Cinder volume list controller], [Cinder snapshot
 list controller], [Cinder backup list controller], [Cinder backup view],
@@ -293,7 +304,10 @@ member refusals, and the volume summary across projects.
 
 Application tests cover each migration destination and state check, the
 lock, both outcomes, deletion while a migration starts, and migration
-status resets. HTTP tests compare the migration schema, destination,
+status resets. HTTP tests compare the volume attributes for
+administrators, members, and readers in show, the detailed list, and the
+update response, and Gophercloud reads `Host`, `TenantID`, and the
+migration status. HTTP tests also compare the migration schema, destination,
 state, and policy faults at 3.0, 3.15, and 3.16, and a locked migration
 completed and failed through the controls. These checks follow Cinder
 `a04d1ae208d2fb1273064cce13d83e2756fc598f` and run against SandStack
@@ -322,3 +336,7 @@ without a reference OpenStack deployment.
 [Cinder migration action]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/admin_actions.py#L162-L183
 [Cinder migration destination]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/common.py#L363-L392
 [Cinder migration checks]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L1726-L1802
+[Cinder host attribute]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_host_attribute.py#L20-L39
+[Cinder migration attribute]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_mig_status_attribute.py#L20-L40
+[Cinder tenant attribute]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_tenant_attribute.py#L20-L39
+[Cinder attribute policies]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/policies/volumes.py#L170-L213

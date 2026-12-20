@@ -47,6 +47,8 @@ type volumeBody struct {
 	*volumeClusterFields
 	*volumeTypeIDFields
 	*volumeQuotaFields
+	*volumeHostFields
+	*volumeMigrationFields
 }
 
 type volumeLink struct {

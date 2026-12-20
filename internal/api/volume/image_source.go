@@ -11,7 +11,7 @@ import (
 
 func (h handler) describeDetailedVolume(r *http.Request, volume domain.Volume) volumeBody {
 	body := h.describeVolume(r, volume)
-	body.ProjectID = &volume.ProjectID
+	h.addVolumeAttributes(r, &body, volume)
 	if volume.ImageMetadataReady {
 		body.ImageMetadata = describeVolumeImageMetadata(volume.ImageSource)
 	}
