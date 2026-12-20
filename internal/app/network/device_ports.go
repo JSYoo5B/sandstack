@@ -137,7 +137,7 @@ func (s *Service) AddressDevice(projectID, networkID string, address netip.Addr)
 	defer s.mu.RUnlock()
 
 	for _, port := range s.ports {
-		if port.ProjectID == projectID && port.NetworkID == networkID && port.FixedIP == address {
+		if port.ProjectID == projectID && port.NetworkID == networkID && port.HasFixedIP(address) {
 			return port.DeviceID, true
 		}
 	}

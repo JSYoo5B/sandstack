@@ -126,20 +126,23 @@ func TestPortUpdateWire(t *testing.T) {
 	assert.Equal(t, []wirePortIP{{SubnetID: resources.subnetID, IPAddress: "10.66.0.42"}}, revised.FixedIPs)
 	expected := string(body)
 
-	for _, invalid := range []string{
-		`{"port":{"fixed_ips":null}}`,
-		`{"port":{"fixed_ips":[{}]}}`,
-		`{"port":{"fixed_ips":[{"ip_address":"10.66.0.50"},{"ip_address":"10.66.0.51"}]}}`,
-		`{"port":{"fixed_ips":[{"ip_address":"2001:db8::1"}]}}`,
-		`{"port":{"name":"must not change","device_owner":"network:router_interface"}}`,
-		fmt.Sprintf(`{"port":{"network_id":%q}}`, resources.networkID),
-		`{"port":{"name":null}}`,
-		`{"port":{"admin_state_up":null}}`,
+	for _, invalid := range []struct {
+		body string
+		kind string
+	}{
+		{`{"port":{"fixed_ips":null}}`, "HTTPBadRequest"},
+		{`{"port":{"fixed_ips":[{}]}}`, "InvalidInput"},
+		{`{"port":{"fixed_ips":[{"ip_address":"10.66.0.50"},{"ip_address":"10.66.0.50"}]}}`, "HTTPBadRequest"},
+		{`{"port":{"fixed_ips":[{"ip_address":"2001:db8::1"}]}}`, "InvalidIpForNetwork"},
+		{`{"port":{"name":"must not change","device_owner":"network:router_interface"}}`, "BadRequest"},
+		{fmt.Sprintf(`{"port":{"network_id":%q}}`, resources.networkID), "BadRequest"},
+		{`{"port":{"name":null}}`, "BadRequest"},
+		{`{"port":{"admin_state_up":null}}`, "BadRequest"},
 	} {
-		status, headers, body := request(t, instance, http.MethodPut, path, invalid, auth)
-		require.Equal(t, http.StatusBadRequest, status, "%s: %s", invalid, body)
+		status, headers, body := request(t, instance, http.MethodPut, path, invalid.body, auth)
+		require.Equal(t, http.StatusBadRequest, status, "%s: %s", invalid.body, body)
 		requireJSON(t, headers)
-		assertPortNeutronError(t, body, "BadRequest")
+		assertPortNeutronError(t, body, invalid.kind)
 	}
 	status, headers, body = request(t, instance, http.MethodGet, path, "", auth)
 	require.Equal(t, http.StatusOK, status, "%s", body)

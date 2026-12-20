@@ -69,9 +69,9 @@ func (s *Service) CreateFloatingIP(projectID string, request FloatingIPCreate) (
 		if port.NetworkID == network.ID {
 			usedMACs[port.MACAddress] = true
 		}
-		if port.SubnetID == subnet.ID {
-			usedIPs[port.FixedIP] = true
-		}
+	}
+	for address := range s.usedSubnetAddresses(subnet.ID, "") {
+		usedIPs[address] = true
 	}
 	var requested *netip.Addr
 	if request.FloatingAddress.IsValid() {

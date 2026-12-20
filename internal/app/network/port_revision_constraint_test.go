@@ -134,7 +134,7 @@ func TestPortRevisionConstraintUnsupportedProfilesAreAtomicAndKeepPendingFault(t
 				changes.ExtraDHCPOptions = []app.ExtraDHCPOptionChange{dhcpOption("bootfile-name", "pxe", 4)}
 			case "fixed-ip-with-name":
 				changes.Name = &name
-				changes.FixedIPs = &app.PortFixedIPUpdate{Address: netip.MustParseAddr("10.42.0.4")}
+				changes.FixedIPs = &[]app.FixedIPRequest{{Address: netip.MustParseAddr("10.42.0.4")}}
 			}
 			beforeIDs, beforeQuota := *generated, service.QuotaDetails("owner")
 			require.NoError(t, service.SetPortUpdateUnavailable(original.ID, true))

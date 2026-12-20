@@ -6,13 +6,11 @@ func matchesPortAddressSubstrings(port domain.Port, operands []string) bool {
 	if len(operands) == 0 {
 		return true
 	}
-	if !port.FixedIP.IsValid() {
-		return false
-	}
-	address := port.FixedIP.String()
-	for _, operand := range operands {
-		if matchAddressLike(address, "%"+operand+"%") {
-			return true
+	for _, fixedIP := range port.FixedIPs() {
+		for _, operand := range operands {
+			if matchAddressLike(fixedIP.Address.String(), "%"+operand+"%") {
+				return true
+			}
 		}
 	}
 	return false

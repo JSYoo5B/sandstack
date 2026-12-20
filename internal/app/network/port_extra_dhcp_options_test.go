@@ -142,7 +142,7 @@ func TestPortExtraDHCPOptionsFailedMetadataUpdatePreservesBindingAndIP(t *testin
 	beforeQuota := service.QuotaDetails("owner")
 	invalidIP := netip.MustParseAddr("192.0.2.123")
 	_, err := service.UpdatePort("owner", alpha.ID, app.PortUpdate{
-		FixedIPs:         &app.PortFixedIPUpdate{Address: invalidIP},
+		FixedIPs:         &[]app.FixedIPRequest{{Address: invalidIP}},
 		ExtraDHCPOptions: []app.ExtraDHCPOptionChange{dhcpOption("bootfile-name", "must-not-apply", 4)},
 	})
 	require.ErrorIs(t, err, app.ErrPortInvalidIPForNetwork)
@@ -252,7 +252,7 @@ func TestPortExtraDHCPOptionsUpdateCoreFailurePrecedesDuplicateRows(t *testing.T
 	name := "must-not-commit"
 	_, err := service.UpdatePort("owner", alpha.ID, app.PortUpdate{
 		Name:     &name,
-		FixedIPs: &app.PortFixedIPUpdate{Address: netip.MustParseAddr("192.0.2.123")},
+		FixedIPs: &[]app.FixedIPRequest{{Address: netip.MustParseAddr("192.0.2.123")}},
 		ExtraDHCPOptions: []app.ExtraDHCPOptionChange{
 			dhcpOption("bootfile-name", "first", 0), dhcpOption("bootfile-name", "second", 4),
 		},

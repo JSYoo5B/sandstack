@@ -28,6 +28,7 @@ type Port struct {
 	DeviceOwner          string
 	SubnetID             string
 	FixedIP              netip.Addr
+	ExtraFixedIPs        []FixedIP
 	AdminDown            bool
 	SecurityGroups       []string
 	PortSecurityDisabled bool

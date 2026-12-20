@@ -19,7 +19,7 @@ func TestPortUpdateUnavailableValidFailureIsAtomicAndRetryRevisesOnce(t *testing
 	pairs := []domain.AddressPair{{IPAddress: "192.0.2.8"}}
 	changes := app.PortUpdate{
 		Name: &name, MACAddress: &mac, AllowedAddressPairs: &pairs,
-		FixedIPs:         &app.PortFixedIPUpdate{Address: netip.MustParseAddr("10.42.0.4")},
+		FixedIPs:         &[]app.FixedIPRequest{{Address: netip.MustParseAddr("10.42.0.4")}},
 		ExtraDHCPOptions: []app.ExtraDHCPOptionChange{dhcpOption("bootfile-name", "pxe.efi", 4)},
 	}
 	beforeIDs, beforeQuota := *generated, service.QuotaDetails("owner")
@@ -37,7 +37,7 @@ func TestPortUpdateUnavailableValidFailureIsAtomicAndRetryRevisesOnce(t *testing
 	require.NoError(t, err)
 	assert.Equal(t, name, retry.Name)
 	assert.Equal(t, mac, retry.MACAddress)
-	assert.Equal(t, changes.FixedIPs.Address, retry.FixedIP)
+	assert.Equal(t, (*changes.FixedIPs)[0].Address, retry.FixedIP)
 	assert.Equal(t, mac, retry.AllowedAddressPairs[0].MACAddress)
 	assert.Equal(t, original.RevisionNumber+1, retry.RevisionNumber)
 	assert.Equal(t, *now, retry.UpdatedAt)
@@ -59,7 +59,7 @@ func TestPortUpdateUnavailableValidationAndOtherPortsPreservePendingFailure(t *t
 		app.PortUpdate{MACAddress: &original.MACAddress}, app.PortMACUpdateAccess{})
 	assert.ErrorIs(t, err, app.ErrPortMACUpdateForbidden)
 	_, err = service.UpdatePortWithMACAccess("owner", original.ID, app.PortUpdate{
-		FixedIPs: &app.PortFixedIPUpdate{Address: netip.MustParseAddr("192.0.2.9")},
+		FixedIPs: &[]app.FixedIPRequest{{Address: netip.MustParseAddr("192.0.2.9")}},
 	}, app.PortMACUpdateAccess{})
 	assert.ErrorIs(t, err, app.ErrPortInvalidIPForNetwork)
 	_, err = service.UpdatePortWithMACAccess("owner", original.ID, app.PortUpdate{

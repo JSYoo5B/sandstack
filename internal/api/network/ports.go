@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"strings"
 
@@ -57,8 +56,8 @@ type portResponse struct {
 
 func describePort(port domain.Port) portBody {
 	fixedIPs := []portFixedIP{}
-	if port.FixedIP.IsValid() {
-		fixedIPs = append(fixedIPs, portFixedIP{SubnetID: port.SubnetID, IPAddress: port.FixedIP.String()})
+	for _, fixedIP := range port.FixedIPs() {
+		fixedIPs = append(fixedIPs, portFixedIP{SubnetID: fixedIP.SubnetID, IPAddress: fixedIP.Address.String()})
 	}
 	securityGroups := port.SecurityGroups
 	if securityGroups == nil {
@@ -122,14 +121,10 @@ func (h handler) createPort(w http.ResponseWriter, r *http.Request, projectID st
 		}
 	}
 
-	var address *netip.Addr
-	if params.fixedIP.IsValid() {
-		address = &params.fixedIP
-	}
 	port, err := h.service.CreatePortWithRequest(owner, params.networkID, app.PortCreate{
 		Name: params.name, Description: params.description, AdminDown: !params.adminStateUp,
-		MACAddress: params.macAddress,
-		SubnetID:   params.subnetID, Address: address,
+		MACAddress:     params.macAddress,
+		FixedIPs:       params.fixedIPs,
 		SecurityGroups: params.securityGroups, Security: params.security, Tags: params.tags,
 		ExtraDHCPOptions: params.extraDHCPOptions,
 	})
@@ -197,6 +192,7 @@ func writePortRequestError(w http.ResponseWriter, err error) {
 	var macInvalid portMACRequestError
 	var macConversion portMACConversionError
 	var tagsErr portTagsError
+	var fixedIPsErr portFixedIPsError
 	var descriptionErr descriptionError
 	var dhcpErr extraDHCPOptionsError
 	var dhcpOverflow extraDHCPOptionsOverflowError
@@ -215,6 +211,8 @@ func writePortRequestError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, "HTTPBadRequest", descriptionErr.Error())
 	case errors.As(err, &tagsErr):
 		writeError(w, http.StatusBadRequest, "HTTPBadRequest", tagsErr.Error())
+	case errors.As(err, &fixedIPsErr):
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", fixedIPsErr.Error())
 	case errors.Is(err, errInvalidAddressPairs):
 		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
 	case errors.Is(err, errAddressPairsExhausted):
@@ -232,7 +230,15 @@ func writePortAddressError(w http.ResponseWriter, err error) bool {
 	if writeIPAMError(w, err) {
 		return true
 	}
+	var missingSubnet *app.FixedIPSubnetNotFoundError
+	var foreignSubnet *app.FixedIPSubnetError
 	switch {
+	case errors.As(err, &missingSubnet):
+		writeError(w, http.StatusNotFound, "SubnetNotFound",
+			fmt.Sprintf("Subnet %s could not be found.", missingSubnet.SubnetID))
+	case errors.As(err, &foreignSubnet), errors.Is(err, app.ErrFixedIPRequiresSubnets),
+		errors.Is(err, app.ErrFixedIPSelector):
+		writeError(w, http.StatusBadRequest, "InvalidInput", "Invalid input for operation: "+err.Error()+".")
 	case errors.Is(err, app.ErrPortSubnetRequired), errors.Is(err, app.ErrPortInvalidSubnet):
 		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
 	case errors.Is(err, app.ErrPortIPAlreadyAllocated):

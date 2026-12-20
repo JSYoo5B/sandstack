@@ -40,7 +40,7 @@ func (s *ServersSuite) TestServerIPSelectionUsesLiveAllocatedPortsBeforePaging()
 	options.Filter.Name = regexp.MustCompile("^renamed$")
 	changed := netip.MustParseAddr("10.20.0.99")
 	_, err = s.network.UpdatePort(serverProject, ports[0].ID, appnetwork.PortUpdate{
-		FixedIPs: &appnetwork.PortFixedIPUpdate{Address: changed},
+		FixedIPs: &[]appnetwork.FixedIPRequest{{Address: changed}},
 	})
 	s.Require().NoError(err)
 	page, err = s.servers.ListPage(serverProject, options)

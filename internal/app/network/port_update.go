@@ -2,7 +2,7 @@ package network
 
 import (
 	"errors"
-	"net/netip"
+	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
@@ -14,18 +14,12 @@ type PortUpdate struct {
 	Description         *string
 	AdminStateUp        *bool
 	MACAddress          *string
-	FixedIPs            *PortFixedIPUpdate
+	FixedIPs            *[]FixedIPRequest
 	SecurityGroups      *[]string
 	PortSecurityEnabled *bool
 	AllowedAddressPairs *[]domain.AddressPair
 	ExtraDHCPOptions    []ExtraDHCPOptionChange
 	ExpectedRevision    *string
-}
-
-// PortFixedIPUpdate replaces the port's address. Its zero value clears it.
-type PortFixedIPUpdate struct {
-	SubnetID *string
-	Address  netip.Addr
 }
 
 // UpdatePort is the internal update path and does not consume client faults.
@@ -61,15 +55,15 @@ func (s *Service) updatePort(
 		if port.DeviceOwner == domain.DeviceOwnerRouterInterface {
 			return domain.Port{}, ErrServicePortInUse
 		}
-		subnetID, address, err := s.updatedPortAddress(port, *changes.FixedIPs)
+		fixedIPs, err := s.allocatePortFixedIPs(s.networks[port.NetworkID], port.ID, port.FixedIPs(), *changes.FixedIPs)
 		if err != nil {
 			return domain.Port{}, err
 		}
-		if floatingFixedIP, ok := s.portFloatingIPAddress(portID); ok && address != floatingFixedIP {
+		if floatingFixedIP, ok := s.portFloatingIPAddress(portID); ok &&
+			!slices.ContainsFunc(fixedIPs, func(fixedIP domain.FixedIP) bool { return fixedIP.Address == floatingFixedIP }) {
 			return domain.Port{}, ErrPortFixedIPHasFloatingIP
 		}
-		port.SubnetID = subnetID
-		port.FixedIP = address
+		port.SetFixedIPs(fixedIPs)
 	}
 	if changes.MACAddress != nil {
 		mac, err := s.updatedPortMACAddress(port, *changes.MACAddress)
@@ -128,35 +122,4 @@ func (s *Service) updatePort(
 	}
 	s.ports[portID] = port
 	return clonePort(port), nil
-}
-
-// updatedPortAddress resolves a replacement while the write lock is held.
-func (s *Service) updatedPortAddress(port domain.Port, change PortFixedIPUpdate) (string, netip.Addr, error) {
-	var requested *netip.Addr
-	if change.Address.IsValid() {
-		requested = &change.Address
-	}
-	if change.SubnetID == nil && requested == nil {
-		return "", netip.Addr{}, nil
-	}
-	if change.SubnetID != nil && *change.SubnetID == "" {
-		return "", netip.Addr{}, ErrPortInvalidSubnet
-	}
-
-	subnet, err := s.selectPortSubnet(s.networks[port.NetworkID], change.SubnetID, requested)
-	if err != nil {
-		return "", netip.Addr{}, err
-	}
-	if requested == nil && subnet.ID == port.SubnetID && port.FixedIP.Is4() {
-		return subnet.ID, port.FixedIP, nil
-	}
-
-	used := make(map[netip.Addr]bool)
-	for _, other := range s.ports {
-		if other.ID != port.ID && other.SubnetID == subnet.ID {
-			used[other.FixedIP] = true
-		}
-	}
-	address, err := selectPortAddress(subnet, requested, used)
-	return subnet.ID, address, err
 }

@@ -318,7 +318,7 @@ func (s *Service) DeleteSubnet(projectID, subnetID string) error {
 		return err
 	}
 	for _, port := range s.ports {
-		if port.SubnetID == subnetID {
+		if port.UsesSubnet(subnetID) {
 			return ErrSubnetInUse
 		}
 	}

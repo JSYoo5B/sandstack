@@ -209,7 +209,7 @@ func TestIPv4ExhaustionContextAcrossUpdateRouterAndFloatingIP(t *testing.T) {
 	addressless, err := service.CreatePort("owner", fixtureID(1000), "addressless", false, &noSubnet)
 	require.NoError(t, err)
 	_, err = service.UpdatePort("owner", addressless.ID, app.PortUpdate{
-		FixedIPs: &app.PortFixedIPUpdate{SubnetID: &subnet.ID},
+		FixedIPs: &[]app.FixedIPRequest{{SubnetID: subnet.ID}},
 	})
 	assertExhaustedNetwork(t, err, fixtureID(1000))
 	unchanged, err := service.GetPort("owner", addressless.ID)

@@ -107,7 +107,7 @@ func TestUpdatePortSecurityGroupsCommitsWithOtherChanges(t *testing.T) {
 	adminUp := false
 	missing := []string{fixtureID(100)}
 	change := app.PortUpdate{
-		Name: &newName, AdminStateUp: &adminUp, FixedIPs: &app.PortFixedIPUpdate{}, SecurityGroups: &missing,
+		Name: &newName, AdminStateUp: &adminUp, FixedIPs: &[]app.FixedIPRequest{}, SecurityGroups: &missing,
 	}
 	_, err = service.UpdatePort(seed.ProjectID, original.ID, change)
 	assert.ErrorIs(t, err, app.ErrSecurityGroupNotFound)

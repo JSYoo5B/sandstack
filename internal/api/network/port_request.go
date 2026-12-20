@@ -5,14 +5,18 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/netip"
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 )
 
 var errInvalidPortRequest = errors.New("expected one port object with valid fields")
-var errInvalidFixedIPs = errors.New("fixed_ips must be empty or contain one subnet UUID, IPv4 address, or both")
+
+type portFixedIPsError struct{ reason string }
+
+func (e portFixedIPsError) Error() string {
+	return "Invalid input for fixed_ips. Reason: " + e.reason + "."
+}
 
 type portTagsError struct {
 	reason string
@@ -30,8 +34,7 @@ type createPortParams struct {
 	name             string
 	description      string
 	adminStateUp     bool
-	subnetID         *string
-	fixedIP          netip.Addr
+	fixedIPs         *[]app.FixedIPRequest
 	securityGroups   *[]string
 	security         app.PortSecurity
 	tags             []string
@@ -92,7 +95,7 @@ func parseCreatePort(data []byte) (createPortParams, error) {
 			return createPortParams{}, portTagsError{reason: err.Error()}
 		}
 	}
-	params.subnetID, params.fixedIP, err = parsePortFixedIP(fields["fixed_ips"])
+	params.fixedIPs, err = parsePortFixedIPs(fields["fixed_ips"])
 	if err != nil {
 		return createPortParams{}, err
 	}
@@ -205,14 +208,11 @@ func parseUpdatePort(data []byte) (updatePortParams, error) {
 			changes.AllowedAddressPairs = pairs
 			continue
 		case "fixed_ips":
-			subnetID, address, err := parsePortFixedIP(value)
+			fixedIPs, err := parsePortFixedIPs(value)
 			if err != nil {
 				return updatePortParams{}, err
 			}
-			if subnetID != nil && *subnetID == "" {
-				subnetID = nil
-			}
-			changes.FixedIPs = &app.PortFixedIPUpdate{SubnetID: subnetID, Address: address}
+			changes.FixedIPs = fixedIPs
 			continue
 		default:
 			return updatePortParams{}, errInvalidPortRequest
@@ -231,44 +231,13 @@ func parseUpdatePort(data []byte) (updatePortParams, error) {
 	return params, nil
 }
 
-func parsePortFixedIP(value json.RawMessage) (*string, netip.Addr, error) {
+func parsePortFixedIPs(value json.RawMessage) (*[]app.FixedIPRequest, error) {
 	if value == nil {
-		return nil, netip.Addr{}, nil
+		return nil, nil
 	}
-	var requested []json.RawMessage
-	if !decodeCreateField(value, &requested) || len(requested) > 1 {
-		return nil, netip.Addr{}, errInvalidFixedIPs
+	fixedIPs, err := parseFixedIPRequests(value, func(reason string) error { return portFixedIPsError{reason: reason} })
+	if err != nil {
+		return nil, err
 	}
-	if len(requested) == 0 {
-		noSubnet := ""
-		return &noSubnet, netip.Addr{}, nil
-	}
-	fields, err := readUniqueObject(requested[0])
-	if err != nil || len(fields) == 0 {
-		return nil, netip.Addr{}, errInvalidFixedIPs
-	}
-	var subnetID *string
-	var fixedIP netip.Addr
-	for field, value := range fields {
-		var text string
-		if !decodeCreateField(value, &text) {
-			return nil, netip.Addr{}, errInvalidFixedIPs
-		}
-		switch field {
-		case "subnet_id":
-			if !resourceUUIDPattern.MatchString(text) {
-				return nil, netip.Addr{}, errInvalidFixedIPs
-			}
-			id := strings.ToLower(text)
-			subnetID = &id
-		case "ip_address":
-			fixedIP, err = netip.ParseAddr(text)
-			if err != nil || !fixedIP.Is4() {
-				return nil, netip.Addr{}, errInvalidFixedIPs
-			}
-		default:
-			return nil, netip.Addr{}, errInvalidFixedIPs
-		}
-	}
-	return subnetID, fixedIP, nil
+	return &fixedIPs, nil
 }

@@ -26,6 +26,7 @@ type PortCreate struct {
 	MACAddress       *string
 	SubnetID         *string
 	Address          *netip.Addr
+	FixedIPs         *[]FixedIPRequest
 	SecurityGroups   *[]string
 	Security         PortSecurity
 	Tags             []string
@@ -106,24 +107,15 @@ func (s *Service) CreatePortWithRequest(
 			}
 		}
 	}
-	subnet, err := s.selectPortSubnet(network, request.SubnetID, request.Address)
+	fixedIPs, err := s.createPortFixedIPs(network, request)
 	if err != nil {
 		return domain.Port{}, err
 	}
-
 	usedMACs := make(map[string]bool)
-	usedIPs := make(map[netip.Addr]bool)
 	for _, port := range s.ports {
 		if port.NetworkID == networkID {
 			usedMACs[port.MACAddress] = true
 		}
-		if subnet.ID != "" && port.SubnetID == subnet.ID {
-			usedIPs[port.FixedIP] = true
-		}
-	}
-	fixedIP, err := selectPortAddress(subnet, request.Address, usedIPs)
-	if err != nil {
-		return domain.Port{}, err
 	}
 	enabled := !network.PortSecurityDisabled
 	if request.Security.Enabled != nil {
@@ -148,20 +140,20 @@ func (s *Service) CreatePortWithRequest(
 	if request.MACAddress != nil {
 		requestedMAC = *request.MACAddress
 	}
-	port, err := s.preparePort(domain.Port{
+	prepared := domain.Port{
 		NetworkID:            networkID,
 		MACAddress:           requestedMAC,
 		ProjectID:            projectID,
 		Name:                 request.Name,
 		Description:          request.Description,
-		SubnetID:             subnet.ID,
-		FixedIP:              fixedIP,
 		AdminDown:            request.AdminDown,
 		SecurityGroups:       groupIDs,
 		PortSecurityDisabled: !enabled,
 		AllowedAddressPairs:  pairs,
 		Tags:                 normalizeTags(request.Tags),
-	}, usedMACs)
+	}
+	prepared.SetFixedIPs(fixedIPs)
+	port, err := s.preparePort(prepared, usedMACs)
 	if err != nil {
 		return domain.Port{}, err
 	}
@@ -170,6 +162,21 @@ func (s *Service) CreatePortWithRequest(
 		return domain.Port{}, err
 	}
 	return s.publishPort(port), nil
+}
+
+func (s *Service) createPortFixedIPs(network domain.Network, request PortCreate) ([]domain.FixedIP, error) {
+	if request.FixedIPs != nil {
+		return s.allocatePortFixedIPs(network, "", nil, *request.FixedIPs)
+	}
+	subnet, err := s.selectPortSubnet(network, request.SubnetID, request.Address)
+	if err != nil || subnet.ID == "" {
+		return nil, err
+	}
+	address, err := selectPortAddress(subnet, request.Address, s.usedSubnetAddresses(subnet.ID, ""))
+	if err != nil {
+		return nil, err
+	}
+	return []domain.FixedIP{{SubnetID: subnet.ID, Address: address}}, nil
 }
 
 // createPort prepares and publishes internal ports with the service write lock held.
@@ -225,6 +232,7 @@ func clonePort(port domain.Port) domain.Port {
 	port.AllowedAddressPairs = slices.Clone(port.AllowedAddressPairs)
 	port.Tags = slices.Clone(port.Tags)
 	port.ExtraDHCPOptions = slices.Clone(port.ExtraDHCPOptions)
+	port.ExtraFixedIPs = slices.Clone(port.ExtraFixedIPs)
 	return port
 }
 
@@ -263,11 +271,13 @@ func (f PortListFilter) matches(port domain.Port) bool {
 		(len(f.NetworkIDs) == 0 || slices.Contains(f.NetworkIDs, port.NetworkID)) &&
 		(len(f.DeviceIDs) == 0 || slices.Contains(f.DeviceIDs, port.DeviceID)) &&
 		(len(f.DeviceOwners) == 0 || slices.Contains(f.DeviceOwners, port.DeviceOwner)) &&
-		(len(f.FixedAddresses) == 0 ||
-			(port.FixedIP.IsValid() && slices.Contains(f.FixedAddresses, port.FixedIP.String()))) &&
+		(len(f.FixedAddresses) == 0 || slices.ContainsFunc(port.FixedIPs(), func(fixedIP domain.FixedIP) bool {
+			return slices.Contains(f.FixedAddresses, fixedIP.Address.String())
+		})) &&
 		matchesPortAddressSubstrings(port, f.FixedAddressSubstrings) &&
-		(len(f.FixedSubnetIDs) == 0 ||
-			(port.SubnetID != "" && slices.Contains(f.FixedSubnetIDs, port.SubnetID))) &&
+		(len(f.FixedSubnetIDs) == 0 || slices.ContainsFunc(port.FixedIPs(), func(fixedIP domain.FixedIP) bool {
+			return slices.Contains(f.FixedSubnetIDs, fixedIP.SubnetID)
+		})) &&
 		f.Tags.matches(port.Tags)
 }
 

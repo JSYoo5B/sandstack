@@ -133,14 +133,14 @@ func TestFixedIPv4PortCreateWire(t *testing.T) {
 		{"no matching subnet", `[{"ip_address":"10.68.0.50"}]`, http.StatusBadRequest, "InvalidIpForNetwork"},
 		{"broadcast address", fmt.Sprintf(`[{"subnet_id":%q,"ip_address":"10.66.0.255"}]`, resources.subnetID),
 			http.StatusBadRequest, "InvalidIpForSubnet"},
-		{"IPv6", `[{"ip_address":"2001:db8::7"}]`, http.StatusBadRequest, "BadRequest"},
-		{"malformed address", `[{"ip_address":"10.66.0.999"}]`, http.StatusBadRequest, "BadRequest"},
-		{"null address", `[{"ip_address":null}]`, http.StatusBadRequest, "BadRequest"},
-		{"missing selector", `[{}]`, http.StatusBadRequest, "BadRequest"},
-		{"multiple", `[{"ip_address":"10.66.0.51"},{"ip_address":"10.66.0.52"}]`,
-			http.StatusBadRequest, "BadRequest"},
+		{"IPv6", `[{"ip_address":"2001:db8::7"}]`, http.StatusBadRequest, "InvalidIpForNetwork"},
+		{"malformed address", `[{"ip_address":"10.66.0.999"}]`, http.StatusBadRequest, "HTTPBadRequest"},
+		{"null address", `[{"ip_address":null}]`, http.StatusBadRequest, "HTTPBadRequest"},
+		{"missing selector", `[{}]`, http.StatusBadRequest, "InvalidInput"},
+		{"duplicate address", `[{"ip_address":"10.66.0.51"},{"ip_address":"10.66.0.51"}]`,
+			http.StatusBadRequest, "HTTPBadRequest"},
 		{"duplicate key", `[{"ip_address":"10.66.0.51","ip_address":"10.66.0.52"}]`,
-			http.StatusBadRequest, "BadRequest"},
+			http.StatusBadRequest, "HTTPBadRequest"},
 	} {
 		t.Run(rejected.name, func(t *testing.T) {
 			status, headers, body := request(t, instance, http.MethodPost, portsPath, payload(rejected.fixedIPs), auth)

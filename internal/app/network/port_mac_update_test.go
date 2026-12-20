@@ -106,7 +106,7 @@ func TestPortMACUpdateServiceOwnerGuardPrecedesOtherValidation(t *testing.T) {
 	beforeIDs := *generated
 	mac := "fa:16:3e:01:02:05"
 	_, err = service.UpdatePortWithMACAccess("owner", managed.ID, app.PortUpdate{
-		MACAddress: &mac, FixedIPs: &app.PortFixedIPUpdate{Address: netip.MustParseAddr("192.0.2.9")},
+		MACAddress: &mac, FixedIPs: &[]app.FixedIPRequest{{Address: netip.MustParseAddr("192.0.2.9")}},
 	}, app.PortMACUpdateAccess{Manager: true})
 	require.ErrorIs(t, err, app.ErrUnsupportedPortDeviceOwner)
 	var unsupported *app.UnsupportedPortDeviceOwnerError
@@ -130,7 +130,7 @@ func TestPortMACUpdateFixedIPFailurePrecedesMACDuplicateAndLateErrorsRollback(t 
 	beforeIDs, beforeQuota := *generated, service.QuotaDetails("owner")
 	_, err := service.UpdatePortWithMACAccess("owner", original.ID, app.PortUpdate{
 		Name: &name, MACAddress: &occupied.MACAddress,
-		FixedIPs: &app.PortFixedIPUpdate{Address: occupied.FixedIP},
+		FixedIPs: &[]app.FixedIPRequest{{Address: occupied.FixedIP}},
 	}, app.PortMACUpdateAccess{Manager: true})
 	assert.ErrorIs(t, err, app.ErrPortIPAlreadyAllocated)
 	_, err = service.UpdatePortWithMACAccess("owner", original.ID, app.PortUpdate{MACAddress: &occupied.MACAddress},

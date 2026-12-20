@@ -39,19 +39,19 @@ func TestPortUpdatePreservesAndReplacesFixedAddressAtomically(t *testing.T) {
 	_, err = service.UpdatePort(seed.ProjectID, "unallocated port", app.PortUpdate{Name: &name})
 	assert.ErrorIs(t, err, app.ErrPortNotFound)
 	unchanged, err := service.UpdatePort(seed.ProjectID, port.ID, app.PortUpdate{
-		FixedIPs: &app.PortFixedIPUpdate{SubnetID: &first.ID},
+		FixedIPs: &[]app.FixedIPRequest{{SubnetID: first.ID}},
 	})
 	require.NoError(t, err)
 	assert.Equal(t, port, unchanged)
 	unchanged, err = service.UpdatePort(seed.ProjectID, port.ID, app.PortUpdate{
-		FixedIPs: &app.PortFixedIPUpdate{Address: port.FixedIP},
+		FixedIPs: &[]app.FixedIPRequest{{Address: port.FixedIP}},
 	})
 	require.NoError(t, err)
 	assert.Equal(t, port, unchanged)
 
 	_, err = service.UpdatePort(seed.ProjectID, port.ID, app.PortUpdate{
 		Name: &name, AdminStateUp: &adminUp,
-		FixedIPs: &app.PortFixedIPUpdate{SubnetID: &second.ID, Address: occupied.FixedIP},
+		FixedIPs: &[]app.FixedIPRequest{{SubnetID: second.ID, Address: occupied.FixedIP}},
 	})
 	assert.ErrorIs(t, err, app.ErrPortIPAlreadyAllocated)
 	loaded, err := service.GetPort(seed.ProjectID, port.ID)
@@ -62,7 +62,7 @@ func TestPortUpdatePreservesAndReplacesFixedAddressAtomically(t *testing.T) {
 
 	moved, err := service.UpdatePort(seed.ProjectID, port.ID, app.PortUpdate{
 		Name: &name, AdminStateUp: &adminUp,
-		FixedIPs: &app.PortFixedIPUpdate{SubnetID: &second.ID},
+		FixedIPs: &[]app.FixedIPRequest{{SubnetID: second.ID}},
 	})
 	require.NoError(t, err)
 	expected := port
@@ -75,7 +75,7 @@ func TestPortUpdatePreservesAndReplacesFixedAddressAtomically(t *testing.T) {
 	_, err = service.CreatePortWithFixedIP(seed.ProjectID, seed.ID, "", false, &first.ID, port.FixedIP)
 	assert.NoError(t, err)
 
-	cleared, err := service.UpdatePort(seed.ProjectID, port.ID, app.PortUpdate{FixedIPs: &app.PortFixedIPUpdate{}})
+	cleared, err := service.UpdatePort(seed.ProjectID, port.ID, app.PortUpdate{FixedIPs: &[]app.FixedIPRequest{}})
 	require.NoError(t, err)
 	expected.SubnetID = ""
 	expected.FixedIP = netip.Addr{}
@@ -100,7 +100,7 @@ func TestManagedPortMetadataCanChangeWithoutChangingItsAddress(t *testing.T) {
 
 	name = "prohibited rename"
 	_, err = service.UpdatePort(router.ProjectID, port.ID, app.PortUpdate{
-		Name: &name, FixedIPs: &app.PortFixedIPUpdate{},
+		Name: &name, FixedIPs: &[]app.FixedIPRequest{},
 	})
 	assert.ErrorIs(t, err, app.ErrServicePortInUse)
 	loaded, err := service.GetPort(router.ProjectID, port.ID)
@@ -125,7 +125,7 @@ func TestConcurrentPortUpdatesCannotClaimSameAddress(t *testing.T) {
 	require.Len(t, subnet.AllocationPools, 1)
 	address := subnet.AllocationPools[0].End
 	change := app.PortUpdate{
-		Name: &name, FixedIPs: &app.PortFixedIPUpdate{Address: address},
+		Name: &name, FixedIPs: &[]app.FixedIPRequest{{Address: address}},
 	}
 	var firstErr, secondErr error
 	var wait sync.WaitGroup

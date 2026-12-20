@@ -58,13 +58,13 @@ func TestPortAddressSubstringsUseLikeWildcardsAndAllocatedAddresses(t *testing.T
 
 	changedAddress := netip.MustParseAddr("10.12.13.15")
 	changed, err := service.UpdatePort(seed.ProjectID, first.ID, app.PortUpdate{
-		FixedIPs: &app.PortFixedIPUpdate{SubnetID: &subnet.ID, Address: changedAddress},
+		FixedIPs: &[]app.FixedIPRequest{{SubnetID: subnet.ID, Address: changedAddress}},
 	})
 	require.NoError(t, err)
 	assert.Empty(t, service.ListPorts(seed.ProjectID, app.PortListFilter{FixedAddressSubstrings: []string{"13.14"}}))
 	assert.Equal(t, []domain.Port{changed}, service.ListPorts(seed.ProjectID,
 		app.PortListFilter{FixedAddressSubstrings: []string{"13.15"}}))
-	_, err = service.UpdatePort(seed.ProjectID, first.ID, app.PortUpdate{FixedIPs: &app.PortFixedIPUpdate{}})
+	_, err = service.UpdatePort(seed.ProjectID, first.ID, app.PortUpdate{FixedIPs: &[]app.FixedIPRequest{}})
 	require.NoError(t, err)
 	assert.Empty(t, service.ListPorts(seed.ProjectID, app.PortListFilter{FixedAddressSubstrings: []string{"13.15"}}))
 	replacement, err := service.CreatePortWithFixedIP(seed.ProjectID, seed.ID, "replacement", false, &subnet.ID, changedAddress)

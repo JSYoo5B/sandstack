@@ -34,10 +34,10 @@ func TestPortDescriptionFiltersAndRejectedUpdatePreserveState(t *testing.T) {
 	missingSubnet, replacement := fixtureID(99), "must not be stored"
 	_, err = service.UpdatePort(seed.ProjectID, described.ID, app.PortUpdate{
 		Description: &replacement,
-		FixedIPs:    &app.PortFixedIPUpdate{SubnetID: &missingSubnet},
+		FixedIPs:    &[]app.FixedIPRequest{{SubnetID: missingSubnet}},
 	})
 
-	assert.ErrorIs(t, err, app.ErrPortInvalidSubnet)
+	assert.ErrorIs(t, err, app.ErrFixedIPRequiresSubnets)
 	retained, err := service.GetPort(seed.ProjectID, described.ID)
 	require.NoError(t, err)
 	assert.Equal(t, described, retained)

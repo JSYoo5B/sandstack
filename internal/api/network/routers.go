@@ -342,8 +342,8 @@ func writeRouterGatewayError(w http.ResponseWriter, err error) bool {
 		return true
 	}
 	var missing *app.NetworkNotFoundError
-	var missingSubnet *app.RouterGatewaySubnetNotFoundError
-	var foreignSubnet *app.RouterGatewayFixedIPSubnetError
+	var missingSubnet *app.FixedIPSubnetNotFoundError
+	var foreignSubnet *app.FixedIPSubnetError
 	var subnetGateway *app.RouterGatewaySubnetGatewayIPError
 	switch {
 	case errors.As(err, &missing):
@@ -351,8 +351,8 @@ func writeRouterGatewayError(w http.ResponseWriter, err error) bool {
 	case errors.As(err, &missingSubnet):
 		writeError(w, http.StatusNotFound, "SubnetNotFound",
 			fmt.Sprintf("Subnet %s could not be found.", missingSubnet.SubnetID))
-	case errors.As(err, &foreignSubnet), errors.Is(err, app.ErrRouterGatewayFixedIPRequiresSubnets),
-		errors.Is(err, app.ErrRouterGatewayFixedIPSelector):
+	case errors.As(err, &foreignSubnet), errors.Is(err, app.ErrFixedIPRequiresSubnets),
+		errors.Is(err, app.ErrFixedIPSelector):
 		writeError(w, http.StatusBadRequest, "InvalidInput", "Invalid input for operation: "+err.Error()+".")
 	case errors.As(err, &subnetGateway):
 		writeError(w, http.StatusBadRequest, "BadRequest", "Bad router request: "+err.Error()+".")

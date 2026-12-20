@@ -159,12 +159,13 @@ reports `DOWN` and has empty `device_id` and `device_owner` fields.
 
 With one subnet on the network, omitting `fixed_ips` assigns the first free
 address in its pool. With no subnets, the port has no fixed IP. If the
-network has several subnets, pass one entry such as
-`"fixed_ips":[{"subnet_id":"SUBNET_ID"}]` to select a pool. Pass
+network has several subnets, pass entries such as
+`"fixed_ips":[{"subnet_id":"SUBNET_ID"}]` to select pools. Pass
 `"fixed_ips":[]` to create a port without an address. An exhausted pool
 returns `409 IpAddressGenerationFailure` with
-`No more IP addresses available on network <network_id>.` The fixture
-supports one IPv4 allocation per port. See the
+`No more IP addresses available on network <network_id>.` See
+[several fixed IPs on one port](#hold-several-fixed-ips-on-one-port) for
+lists with more than one entry, and the
 [`/31` and `/32` scenario](network-subnets.md#allocate-ports-on-31-and-32-subnets)
 for automatic endpoint allocation and its distinct explicit-IP checks.
 
@@ -259,8 +260,11 @@ same request. See the [port list
 reference], [Neutron fixed IP filter parser], and [Neutron fixed IP filter
 query].
 
-Ports without a fixed IP are excluded when either fixed IP filter is
-present. Exact values are matched as strings, so an unmatched literal
+A port with several fixed IPs matches an `ip_address` condition when any of
+its addresses matches, and a `subnet_id` condition when any of its
+addresses is on that subnet; the two conditions may match different
+addresses. Ports without a fixed IP are excluded when either fixed IP
+filter is present. Exact values are matched as strings, so an unmatched literal
 returns `200` with `ports: []`. Malformed entries and unsupported inner
 keys return `400`. Use [fixed-IP substring selection](network-port-ip-substring.md)
 with `IPAddressSubstr` to select part of an allocated address, including
@@ -313,7 +317,7 @@ read `ports_links` from the raw response and pass the `previous` URL to
 
 ### Request a specific IPv4 address
 
-Send one `fixed_ips` entry with `ip_address` to request that address. You
+Send a `fixed_ips` entry with `ip_address` to request that address. You
 can also include `subnet_id` to select a subnet on the project's network.
 If you omit it, SandStack selects the subnet on that network that contains
 the address. A network address, broadcast address, or address outside the
@@ -337,6 +341,45 @@ allocation skips the gateway. A router interface and a port requesting the
 same gateway conflict with `409`. Deleting an unbound port releases its
 address so it can be requested again.
 
+### Hold several fixed IPs on one port
+
+A `fixed_ips` list may contain several entries, on one subnet or on several
+subnets of the port's network. Each entry has `subnet_id`, `ip_address`, or
+both, and the same subnet may appear more than once to allocate more than
+one address from it. Entries with `ip_address` are allocated before
+subnet-only entries, so an automatic allocation never takes an address that
+another entry of the same request names. The response lists the addresses
+ordered by their text form and then by subnet ID; endpoints that use one
+address of a port, such as router interfaces, Nova interfaces, and floating
+IP association, use the first one. See the [Neutron fixed IP validator],
+[Neutron fixed IP subnet selection], [Neutron fixed IP allocation order],
+and [Neutron fixed IP response order].
+
+```go
+port, err := ports.Create(ctx, client, ports.CreateOpts{
+    NetworkID: networkID,
+    FixedIPs: []ports.IP{
+        {SubnetID: firstSubnetID},
+        {SubnetID: secondSubnetID, IPAddress: "198.51.100.20"},
+    },
+}).Extract()
+```
+
+Every entry is checked before any address is allocated, and a failed
+request stores no port and no address.
+
+| Request | Response |
+| --- | --- |
+| The same `ip_address` twice | `400` `HTTPBadRequest` with `Invalid input for fixed_ips. Reason: Duplicate IP address '{ip_address}'.` |
+| An entry with neither `subnet_id` nor `ip_address` | `400` `InvalidInput` with `Invalid input for operation: IP allocation requires subnet_id or ip_address.` |
+| Any entry on a network without subnets | `400` `InvalidInput` with `Invalid input for operation: IP allocation requires subnets for network.` |
+| `subnet_id` of a subnet on another network | `400` `InvalidInput` with `Invalid input for operation: Failed to create port on network {network_id}, because fixed_ips included invalid subnet {subnet_id}.` |
+| `subnet_id` that does not exist | `404` `SubnetNotFound` |
+| `ip_address` outside every subnet of the network | `400` `InvalidIpForNetwork` |
+| `ip_address` outside the named subnet | `400` `InvalidIpForSubnet` |
+| `ip_address` held by another port | `409` `IpAddressAlreadyAllocated` |
+| More subnet-only entries than free addresses | `409` `IpAddressGenerationFailure` |
+
 ### Update a port
 
 Use `PUT /network/v2.0/ports/{port_id}` with a `port` object containing
@@ -351,13 +394,15 @@ networks. See [MAC updates and regeneration](network-port-mac-address.md)
 for role requirements, address-pair behavior, and the unplugged-port profile.
 
 Omit `fixed_ips` to keep the current allocation or send `[]` to release
-it. Send one entry to select an IPv4 address or subnet on the port's
-current network. If the entry specifies only the subnet that already
-holds the port's address, the existing address stays allocated. An
-allocation conflict returns `409` and preserves both the previous address
-and the port metadata. SandStack protects managed router interface
-reservations from direct port address updates. See the [Neutron IP
-allocation update].
+it. A list replaces the port's addresses. An entry whose `ip_address` the
+port already holds keeps that address. A subnet-only entry keeps one of the
+port's remaining addresses on that subnet, the last one in response order,
+when there is one. Other entries are checked and allocated as on create,
+and addresses that no entry kept are released. An allocation conflict
+returns `409` and preserves both the previous addresses and the port
+metadata. SandStack protects managed router interface reservations from
+direct port address updates. See the [Neutron IP allocation update] and
+[Neutron fixed IP update matching].
 
 In Gophercloud, use `ports.Update`. Pass a non-nil empty slice to send
 `fixed_ips: []`.
@@ -576,7 +621,12 @@ reference OpenStack deployment.
 [revision comparison]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/services/revisions/revision_plugin.py#L301-L330
 [fault response]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/api/api_common.py#L524-L536
 [Neutron fixed IP filter parser]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/api/converters.py#L110-L137
-[Neutron fixed IP filter query]: https://github.com/openstack/neutron/blob/master/neutron/db/db_base_plugin_v2.py#L1552-L1583
+[Neutron fixed IP filter query]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/db_base_plugin_v2.py#L1724-L1742
+[Neutron fixed IP validator]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/validators/__init__.py#L822-L864
+[Neutron fixed IP subnet selection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_backend_mixin.py#L410-L449
+[Neutron fixed IP allocation order]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_pluggable_backend.py#L114-L131
+[Neutron fixed IP response order]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/models_v2.py#L132-L138
+[Neutron fixed IP update matching]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_backend_mixin.py#L484-L559
 [Neutron IP allocation validation]: https://github.com/openstack/neutron/blob/master/neutron/ipam/drivers/neutrondb_ipam/driver.py#L125-L141
 [Neutron IP allocation update]: https://github.com/openstack/neutron/blob/master/neutron/db/ipam_pluggable_backend.py#L439-L506
 [Neutron database implementation]: https://github.com/openstack/neutron/blob/master/neutron/db/db_base_plugin_v2.py

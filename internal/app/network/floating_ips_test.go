@@ -214,7 +214,7 @@ func TestFloatingIPKeepsItsRouterPathInUse(t *testing.T) {
 	_, gatewayErr := f.service.UpdateRouter(projectID, f.router.ID, app.RouterUpdate{Gateway: &clear})
 	_, interfaceErr := f.service.RemoveRouterInterface(projectID, f.router.ID, f.subnet.ID)
 	_, addressErr := f.service.UpdatePort(projectID, f.port.ID, app.PortUpdate{
-		FixedIPs: &app.PortFixedIPUpdate{Address: moved},
+		FixedIPs: &[]app.FixedIPRequest{{Address: moved}},
 	})
 	renamed := "renamed"
 	_, renameErr := f.service.UpdatePort(projectID, f.port.ID, app.PortUpdate{Name: &renamed})
