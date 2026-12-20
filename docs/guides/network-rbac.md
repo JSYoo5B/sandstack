@@ -109,6 +109,28 @@ network itself still returns `409 NetworkInUse` while any project has
 ports on it. See [RBAC update and delete], [network RBAC validation],
 [RbacPolicyInUse], and [InvalidSharedSetting].
 
+## Grant external access
+
+An administrator can create `access_as_external` policies on any network.
+A project can read an external network, and use it for router gateways and
+floating IPs, when the network has an `access_as_external` policy for `*`
+or for that project. The seeded external network carries a `*` policy owned
+by its project, so it counts toward that project's `rbac_policy` quota.
+Creating a network with `router:external: true`, or updating it to `true`,
+adds a `*` policy; updating it to `false` removes every
+`access_as_external` policy of the network.
+
+Creating a policy on an internal network makes it external without adding
+a `*` policy, so only the named projects gain access. Deleting or moving a
+targeted policy returns `409 RbacPolicyInUse` with `There are routers
+attached to this network that depend on this policy for access.` while a
+router of that project uses the network as its gateway and no `*` policy
+remains. Deleting or moving the `*` policy returns the same error while a
+gateway router belongs to a project without its own policy. After the last
+`access_as_external` policy is deleted, the network becomes internal unless
+a router gateway still uses it. Administrators bypass the network owner
+check for both actions. See [external network RBAC handling].
+
 ## Errors
 
 | Case | Response |
@@ -132,8 +154,8 @@ composition], and [policy refusal message].
 
 ## Omissions
 
-- Object types other than `network` and `security_group`, the `access_as_external` action,
-  and wildcard targets need administrator roles or resources SandStack
+- Object types other than `network` and `security_group`, and wildcard
+  `access_as_shared` targets, need administrator roles or resources SandStack
   does not model. The application layer evaluates `*` policies, but the
   API refuses to create them.
 - Neutron wraps callback failures with the callback name and a
@@ -187,3 +209,4 @@ without a reference OpenStack deployment.
 [RbacPolicyInUse]: https://github.com/openstack/neutron/blob/d1f42cc3c03afe83c7b58c7630abb2a3af1c682a/neutron/extensions/rbac.py#L35-L37
 [InvalidSharedSetting]: https://github.com/openstack/neutron-lib/blob/230215ce9823bcc4fec68adaf4863fed831d6bb4/neutron_lib/exceptions/__init__.py#L647-L649
 [policy refusal message]: https://github.com/openstack/oslo.policy/blob/1ba12b667f931073317b6cc5f1b62ef7e6c7af3e/oslo_policy/policy.py#L298-L308
+[external network RBAC handling]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/external_net_db.py#L104-L257

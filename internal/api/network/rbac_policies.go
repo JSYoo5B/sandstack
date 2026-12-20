@@ -156,6 +156,7 @@ func (h handler) createRBACPolicy(w http.ResponseWriter, r *http.Request, projec
 		return
 	}
 
+	request.Admin = caller.admin()
 	created, err := h.service.CreateRBACPolicy(projectID, request)
 	var invalidGroup *app.RBACSecurityGroupInvalidError
 	if errors.As(err, &invalidGroup) {
@@ -240,7 +241,7 @@ func (h handler) updateRBACPolicy(w http.ResponseWriter, r *http.Request, projec
 		return
 	}
 
-	updated, err := h.service.UpdateRBACPolicyTarget(projectID, policyID, targetProject)
+	updated, err := h.service.UpdateRBACPolicyTargetAs(projectID, policyID, targetProject, caller.admin())
 	if errors.Is(err, app.ErrRBACPolicyNotFound) {
 		writeRBACPolicyNotFound(w, policyID)
 		return
@@ -307,6 +308,9 @@ func sharingInUseDetail(networkID string) string {
 }
 
 func rbacSharingInUseDetail(objectID string, err error) string {
+	if errors.Is(err, app.ErrRBACExternalInUse) {
+		return "There are routers attached to this network that depend on this policy for access."
+	}
 	var inUse *app.RBACPolicyInUseError
 	if errors.As(err, &inUse) {
 		return "project_id=" + inUse.TargetProject

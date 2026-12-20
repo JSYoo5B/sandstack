@@ -50,7 +50,7 @@ func TestQuotaDetailsCountProjectResources(t *testing.T) {
 		SecurityGroup: 2, SecurityGroupRule: 6,
 	}, details.Used)
 	assert.Equal(t, app.QuotaSet{Network: 1, SecurityGroup: 1, SecurityGroupRule: 4}, other.Used)
-	assert.Equal(t, app.QuotaSet{Network: 1, Subnet: 1}, admin.Used)
+	assert.Equal(t, app.QuotaSet{Network: 1, Subnet: 1, RBACPolicy: 1}, admin.Used)
 }
 
 func TestQuotaDetailsDoNotCreateDefaultSecurityGroup(t *testing.T) {

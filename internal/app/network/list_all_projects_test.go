@@ -70,7 +70,7 @@ func TestAllProjectListsIncludeEveryProjectsResources(t *testing.T) {
 	rules, ruleErr := service.ListSecurityGroupRules(seed.ProjectID, app.SecurityGroupRuleFilter{
 		AllProjects: true, GroupIDs: []string{group.ID},
 	})
-	policies := service.ListRBACPolicies(seed.ProjectID, app.RBACPolicyFilter{AllProjects: true})
+	policies := service.ListRBACPolicies(seed.ProjectID, app.RBACPolicyFilter{AllProjects: true, ObjectTypes: []string{"security_group"}})
 	subnets := service.ListSubnets("third", app.SubnetListFilter{AllProjects: true})
 
 	assert.Empty(t, ownPorts)

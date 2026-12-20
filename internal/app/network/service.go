@@ -141,6 +141,7 @@ func (s *Service) restoreFixtures() {
 	s.routers = make(map[string]domain.Router)
 	s.floatingIPs = make(map[string]domain.FloatingIP)
 	s.rbacPolicies = make(map[string]domain.RBACPolicy)
+	s.restoreExternalPolicy()
 	s.addressScopes = make(map[string]domain.AddressScope)
 	s.subnetPools = make(map[string]domain.SubnetPool)
 	s.fipDetailUnavailable = make(map[string]struct{})
@@ -283,6 +284,11 @@ func (s *Service) CreateNetworkWithRequest(projectID string, request NetworkCrea
 			TargetProject: domain.RBACTargetAllProjects, Action: domain.RBACActionAccessShared,
 		}
 	}
+	if request.External {
+		if err := s.addExternalPolicyLocked(projectID, id); err != nil {
+			return domain.Network{}, err
+		}
+	}
 	s.networks[id] = network
 	return snapshot(network), nil
 }
@@ -311,7 +317,7 @@ func (s *Service) Update(projectID, networkID string, changes NetworkUpdate) (do
 	}
 	network.Segments = segments
 	if changes.External != nil {
-		if err := s.setExternalLocked(&network, *changes.External); err != nil {
+		if err := s.setExternalLocked(&network, *changes.External, true); err != nil {
 			return domain.Network{}, err
 		}
 	}

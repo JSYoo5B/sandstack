@@ -257,8 +257,9 @@ Geneve segment, because DevStack sets no `external_network_type`, so its
 MTU is `1442`. Making a network internal again returns `409
 ExternalNetworkInUse` while a router gateway uses it, and otherwise hides
 it from other projects. See [Neutron external network processing].
-Neutron also records an `access_as_external` RBAC policy for each external
-network; SandStack does not, as described in [network RBAC](network-rbac.md).
+Becoming external adds an `access_as_external` RBAC policy for `*`, and
+becoming internal removes the network's `access_as_external` policies. See
+[external access](network-rbac.md#grant-external-access).
 
 ## Update network metadata
 
