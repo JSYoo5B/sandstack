@@ -129,6 +129,9 @@ each route guide.
 | `GET /types/{id}/extra_specs`; `GET /types/{id}/extra_specs/{key}` | `volume_extension:types_extra_specs:index`; `volume_extension:types_extra_specs:show` |
 | `POST /types`; `PUT /types/{id}`; `DELETE /types/{id}` | `volume_extension:type_create`; `volume_extension:type_update`; `volume_extension:type_delete` |
 | `POST /types/{id}/extra_specs`; `PUT`, `DELETE /types/{id}/extra_specs/{key}` | `volume_extension:types_extra_specs:create`; `:update`; `:delete` |
+| `GET /qos-specs`; `GET /qos-specs/{id}` | `volume_extension:qos_specs_manage:get_all`; `:get` |
+| `POST /qos-specs`; `PUT /qos-specs/{id}` | `volume_extension:qos_specs_manage:create`; `:update` |
+| `DELETE /qos-specs/{id}`; `PUT /qos-specs/{id}/delete_keys` | `volume_extension:qos_specs_manage:delete` |
 | `GET /types/{id}/os-volume-type-access` | `volume_extension:volume_type_access:get_all_for_type` |
 | `addProjectAccess`, `removeProjectAccess` | `volume_extension:volume_type_access:addProjectAccess`, `:removeProjectAccess` |
 | `GET /os-quota-sets/{project_id}`, `/defaults` | `volume_extension:quotas:show` for the quota project |

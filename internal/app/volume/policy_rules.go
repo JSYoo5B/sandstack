@@ -548,6 +548,31 @@ var policyRules = []policy.RuleDefault{
 		Source: cinderPolicySource + "volume_actions.py",
 	},
 	{
+		Name:   "volume_extension:qos_specs_manage:get_all",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "qos_specs.py",
+	},
+	{
+		Name:   "volume_extension:qos_specs_manage:get",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "qos_specs.py",
+	},
+	{
+		Name:   "volume_extension:qos_specs_manage:create",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "qos_specs.py",
+	},
+	{
+		Name:   "volume_extension:qos_specs_manage:update",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "qos_specs.py",
+	},
+	{
+		Name:   "volume_extension:qos_specs_manage:delete",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "qos_specs.py",
+	},
+	{
 		Name:   "volume_extension:volume_unmanage",
 		Check:  "rule:admin_api",
 		Source: cinderPolicySource + "manageable_volumes.py",

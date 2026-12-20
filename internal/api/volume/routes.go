@@ -83,6 +83,7 @@ func Register(
 		h.registerGroupRoutes,
 		h.registerQuotaRoutes,
 		h.registerDefaultTypeRoutes,
+		h.registerQoSSpecsRoutes,
 	} {
 		register(projectOptionalRouter{router})
 	}

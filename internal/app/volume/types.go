@@ -49,6 +49,7 @@ func (s *Service) resetVolumeTypes() {
 		s.volumeTypes[i] = cloneVolumeType(volumeType)
 	}
 	s.typeAccess = make(map[string][]string)
+	s.qosSpecs = nil
 	s.projectDefaultTypes = make(map[string]string)
 }
 

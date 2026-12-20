@@ -44,6 +44,7 @@ type Service struct {
 	quotaLimits                map[string]map[string]int
 	typesMu                    sync.RWMutex
 	volumeTypes                []domain.VolumeType
+	qosSpecs                   []domain.QoSSpecs
 	typeAccess                 map[string][]string
 	projectDefaultTypes        map[string]string
 }
