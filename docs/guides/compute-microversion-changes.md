@@ -53,6 +53,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.73 | `locked_reason`, `locked` list filter and sort key | [Lock reason](#lock-reason) |
 | 2.74 | `host` and `hypervisor_hostname` on create | [Requested destination](#requested-destination) |
 | 2.75 | `400` for unknown query parameters, full update and rebuild views, numeric `swap` | [API cleanups](#api-cleanups) |
+| 2.77 | `availability_zone` on unshelve | [Unshelve to an availability zone](#unshelve-to-an-availability-zone) |
 
 Microversions 2.4, 2.6, 2.8, 2.11, 2.12, and 2.14 change fixed IPs,
 remote consoles, services, virtual interfaces, and evacuation, which
@@ -61,7 +62,7 @@ SandStack serves both URL forms at every microversion. 2.27 adds the
 `OpenStack-API-Version` header, which SandStack accepts at every
 microversion.
 
-The remaining microversions up to 2.75 change routes or resources
+The remaining microversions up to 2.77 change routes or resources
 SandStack does not serve or model, so they change nothing here: server migrations (2.22 to 2.24),
 live migration (2.25, 2.30, 2.34), hypervisors (2.28, 2.33), evacuation
 (2.29), console authentication tokens (2.31), simple tenant usage
@@ -74,8 +75,9 @@ single cell that is always available. 2.72 allows creating servers with
 Neutron ports that carry a resource request, such as a QoS minimum
 bandwidth rule, and SandStack's Network sandbox models no QoS policies or
 resource requests. 2.51 adds the
-`volume-extended` external event, and `os-server-external-events` is not
-served; it also returns instance action `events` to the server's project,
+`volume-extended` external event and 2.76 the `power-update` event, and
+`os-server-external-events` is not served. 2.51 also returns instance
+action `events` to the server's project,
 and SandStack records no action events. 2.62 adds `host` and `hostId` to
 those events, so it changes nothing either. 2.60 allows attaching a
 `multiattach` volume to more than one server, and no Block Storage volume
@@ -654,6 +656,21 @@ hypervisor views, and SandStack does not serve `os-hypervisors`. See the
 [Nova 2.75 query schemas], [Nova update view], [Nova rebuild view], and
 [Nova flavor swap view].
 
+## Unshelve to an availability zone
+
+From 2.77, the `unshelve` action accepts `null` or an object with only
+`availability_zone`, a name of 1 to 255 characters. `{}`, another field,
+another type, or an invalid name returns `400` with Nova's validation
+message, such as `Invalid input for field/attribute unshelve. Value: {}.
+'availability_zone' is a required property`. Below 2.77 any value is
+accepted and ignored. After the lock and state checks, a zone other than
+`nova`, the only available zone, returns `400` `The requested
+availability zone is not available`. The server unshelves into `nova`.
+Shelving always offloads in SandStack, so the `409` for a zone on a
+`SHELVED` server does not occur. In Gophercloud, set
+`servers.UnshelveOpts.AvailabilityZone`. See the [Nova unshelve schema
+v2.77], [Nova unshelve controller], and [Nova unshelve zone validation].
+
 ## Verification
 
 Raw HTTP checks cover each change below and at its microversion: key pair
@@ -682,7 +699,9 @@ detailed list; `locked_reason` validation, storage, and views, and the
 `locked` filter and sort key with their faults; and `host` and
 `hypervisor_hostname` validation, policy, and lookup; and the 2.75
 unknown query parameter refusals, the full update and rebuild views for
-member and administrator tokens, and the numeric `swap`.
+member and administrator tokens, and the numeric `swap`; and the
+unshelve `availability_zone` validation, its unknown zone refusal, and
+the value ignored at 2.76.
 Gophercloud tests at `2.19` and `latest` list the versions, create a
 server with a description, read `description` and `locked`, and create
 and list a typed key pair. Gophercloud tests also manage and filter
@@ -697,7 +716,8 @@ actions with `changes-since` at 2.58. Another reads flavor extra specs at
 image volume of a chosen type at 2.67. Another reads attachment tags at
 2.70 and `server_groups` at 2.71, and creates a server on the requested
 hypervisor at 2.74. Another updates a server and reads its availability
-zone and VM state, and reads a flavor's `swap`, at 2.75. Application tests check the hostname sanitization
+zone and VM state, and reads a flavor's `swap`, at 2.75, and another
+unshelves a server into `nova` at 2.77. Application tests check the hostname sanitization
 and how lock reasons are kept and replaced.
 
 These checks follow Nova `441df858f0e2ac98f571143797c17c40e5bf21a4`. They
@@ -798,4 +818,7 @@ run against SandStack without a reference OpenStack deployment.
 [Nova 2.75 query schemas]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/keypairs.py#L107-L118
 [Nova update view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L1044-L1075
 [Nova rebuild view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L1376-L1419
+[Nova unshelve schema v2.77]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/shelve.py#L49-L66
+[Nova unshelve controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/shelve.py#L92-L153
+[Nova unshelve zone validation]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L4778-L4799
 [Nova flavor swap view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/flavors.py#L68-L69

@@ -62,6 +62,16 @@ func (s *Service) ShelveOffload(request ActionRequest, serverID string) error {
 }
 
 func (s *Servers) Unshelve(request ActionRequest, serverID string) error {
+	return s.unshelve(request, serverID, nil)
+}
+
+// UnshelveToZone unshelves a server into the requested availability zone.
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L4778-L4799
+func (s *Servers) UnshelveToZone(request ActionRequest, serverID, zone string) error {
+	return s.unshelve(request, serverID, &zone)
+}
+
+func (s *Servers) unshelve(request ActionRequest, serverID string, zone *string) error {
 	projectID := request.ProjectID
 	s.compute.mu.Lock()
 	defer s.compute.mu.Unlock()
@@ -76,6 +86,11 @@ func (s *Servers) Unshelve(request ActionRequest, serverID string) error {
 	}
 	if err := checkInstanceState("unshelve", *server, shelvedStates...); err != nil {
 		return err
+	}
+	if zone != nil {
+		if err := s.compute.checkAvailabilityZone(*zone); err != nil {
+			return err
+		}
 	}
 	now := s.compute.now().UTC()
 	server.UpdatedAt = now

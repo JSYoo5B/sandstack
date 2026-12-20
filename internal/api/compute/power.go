@@ -64,8 +64,8 @@ func (h handler) changeServerPower(w http.ResponseWriter, r *http.Request, scope
 	}
 
 	for _, action := range []string{"shelve", "shelveOffload", "unshelve"} {
-		if _, ok := actions[action]; ok {
-			h.shelveServer(w, r, scope, action)
+		if body, ok := actions[action]; ok {
+			h.shelveServer(w, r, scope, action, body)
 			return
 		}
 	}

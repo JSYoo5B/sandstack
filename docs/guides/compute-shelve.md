@@ -66,9 +66,10 @@ shelveOffload API], and the [Nova shelve policies].
 Use `servers.Unshelve` with `servers.UnshelveOpts{}`. It sends
 `{"unshelve":null}`. Nova v2.1 accepts any value for `unshelve`, and it
 ignores `availability_zone` because that field takes effect from
-microversion 2.77. The action returns `202` with an empty body and
-records an `unshelve` action. See the [Nova unshelve handler] and
-[Gophercloud unshelve].
+microversion 2.77; see [Unshelve to an availability
+zone](compute-microversion-changes.md#unshelve-to-an-availability-zone).
+The action returns `202` with an empty body and records an `unshelve`
+action. See the [Nova unshelve handler] and [Gophercloud unshelve].
 
 The server must be `SHELVED` or `SHELVED_OFFLOADED`. A locked server
 returns `409` `Instance {server_id} is locked`, and a server in another
@@ -121,8 +122,8 @@ Deleting a shelved server also deletes its `-shelved` image. See the
 
 SandStack does not model compute hosts, port bindings, or the scheduler
 beyond anti-affinity, so a positive or negative `shelved_offload_time`,
-the `SHELVED` state, unshelve to a host or zone from microversions 2.77
-and 2.91, quota checks for unshelving, accelerators, vTPM, and shares are
+the `SHELVED` state, unshelve to a host from microversion 2.91, quota
+checks for unshelving, accelerators, vTPM, and shares are
 absent. Volume attachment to a `SHELVED_OFFLOADED` server returns `409`
 below microversion 2.20; see [Attach a volume to a shelved
 server](compute-microversion-changes.md#attach-a-volume-to-a-shelved-server).
