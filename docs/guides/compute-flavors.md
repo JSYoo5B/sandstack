@@ -15,10 +15,10 @@ policy](compute-policy.md).
 
 ## Microversions
 
-Flavor routes accept the Compute range of 2.1 through 2.85; see
+Flavor routes accept the Compute range of 2.1 through 2.86; see
 [Microversions](compute.md#microversions). Set
 `ServiceClient.Microversion` to `"2.55"` or later in Gophercloud, or send
-`OpenStack-API-Version: compute 2.55`. `latest` selects 2.85.
+`OpenStack-API-Version: compute 2.55`. `latest` selects 2.86.
 
 From 2.55, flavor views from show, both lists, create, and update carry
 `description`, which is `null` when unset. From 2.61, the views from
@@ -148,9 +148,38 @@ mismatch`. Deleting a missing key returns `404` with `Flavor {id} has no
 extra specs with key {key}.`. See the [Nova extra spec controller] and
 [Nova extra spec schema].
 
-Nova checks extra spec names and values against its namespace validators
-only from 2.86, so SandStack stores any key and value that pass the
-schema above.
+### Extra spec validation
+
+From 2.86, create and update check each spec, in request order, against
+Nova's extra spec validator registry after the policy check and before
+the flavor lookup and the URI mismatch check. Below 2.86, any key and
+value that pass the schema above are stored. A failed check returns
+`400` `badRequest` with Nova's message:
+
+| Spec | Result |
+|---|---|
+| Known name, such as `hw:cpu_policy`, `hw:numa_cpus.{num}`, `resources{group}:VCPU`, or `trait{group}:CUSTOM_{trait}` | The value is checked by type |
+| Unknown name in a registered namespace, such as `hw:bogus` or `trait:UNKNOWN` | `Validation failed; extra spec '{key}' does not appear to be a valid extra spec.` |
+| Name without `:`, or with an unregistered namespace such as `vendor:key` | Stored unchecked |
+
+| Value type | Rule | Message |
+|---|---|---|
+| Integer | Python `int()`: surrounding whitespace, a sign, `_` between digits, and Unicode decimal digits; then `min` and `max` | `Validation failed; '{value}' is not a valid integer value.`, `... '{int}' is less than the min value of '{min}'.`, `... '{int}' is greater than the max value of '{max}'.` |
+| Boolean | `1`, `t`, `true`, `on`, `y`, `yes`, `0`, `f`, `false`, `off`, `n`, `no`, case-insensitive and stripped | `Validation failed; '{value}' is not a valid boolean-like value.` |
+| String pattern | Full match of the Python pattern, with Unicode `\d` and `\s` | `Validation failed; '{value}' is not of the format '{pattern}'.` |
+| String enum | Exact member | `Validation failed; '{value}' is not one of: {a, b}.` |
+
+Number values are checked as their string form, so `2` passes an integer
+rule and `1.5` fails it. The registry holds Nova's `accel`,
+`aggregate_instance_extra_specs`, `capabilities`, `hw`, `hw_rng`,
+`hw_video`, `os`, `pci_passthrough`, `quota`, `resources`, `trait`, and
+`vmware` validators and the unnamespaced `hide_hypervisor_id` and
+`group_policy`. Standard resource classes and traits come from
+os-resource-classes 1.1.0 and os-traits 3.9.0, the releases in the
+[upper constraints]; `CUSTOM_` names match `[A-Z0-9_]+`. In Gophercloud,
+`flavors.CreateExtraSpecs` and `flavors.UpdateExtraSpec` return a `400`
+error. See the [Nova extra spec validators], [Nova extra spec validator
+base], and the [Nova extra spec registry].
 
 ## Reset
 
@@ -191,3 +220,7 @@ server from it, and deletes it.
 [Nova flavor list query]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/flavor.py#L600-L656
 [Nova extra spec controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/flavors_extraspecs.py#L38-L149
 [Nova extra spec schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/flavors_extraspecs.py#L19-L40
+[Nova extra spec validators]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/extra_specs/validators.py#L31-L61
+[Nova extra spec validator base]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/extra_specs/base.py#L24-L120
+[Nova extra spec registry]: https://github.com/openstack/nova/tree/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/extra_specs
+[upper constraints]: https://opendev.org/openstack/requirements/src/commit/345c8eb22194bb1e67604340a4901f3522e39674/upper-constraints.txt

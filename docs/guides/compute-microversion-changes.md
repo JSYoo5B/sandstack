@@ -61,6 +61,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.79 | `delete_on_termination` on volume attach and in attachment views | [Delete attached volumes with the server](#delete-attached-volumes-with-the-server) |
 | 2.83 | Instance attribute list filters for project users | [Instance attribute filters](#instance-attribute-filters) |
 | 2.85 | `delete_on_termination` on attachment update | [Update a volume attachment](#update-a-volume-attachment) |
+| 2.86 | Flavor extra spec validation on create and update | [Extra spec validation](compute-flavors.md#extra-spec-validation) |
 
 Microversions 2.4, 2.6, 2.8, 2.12, and 2.14 change fixed IPs,
 remote consoles, virtual interfaces, and evacuation, which
@@ -817,7 +818,9 @@ and server views, and the deletion of flagged volumes with the server;
 and each instance attribute filter for member tokens at 2.83, its
 removal below 2.83, administrator use at 2.1, its interaction with
 `status`, and its regex fault; and the attachment update fields, faults,
-policies, swap refusal, and the stored flag on server delete.
+policies, swap refusal, and the stored flag on server delete; and the
+extra spec validation faults at 2.86, their order before the flavor
+lookup and URI mismatch check, and unchecked specs below 2.86.
 Gophercloud tests at `2.19` and `latest` list the versions, create a
 server with a description, read `description` and `locked`, and create
 and list a typed key pair. Gophercloud tests also manage and filter
@@ -834,7 +837,8 @@ image volume of a chosen type at 2.67. Another reads attachment tags at
 hypervisor at 2.74. Another updates a server and reads its availability
 zone and VM state, and reads a flavor's `swap`, at 2.75, and another
 unshelves a server into `nova` at 2.77. Another attaches a volume and
-reads its `delete_on_termination` at 2.79. Application tests check the hostname sanitization
+reads its `delete_on_termination` at 2.79, and another writes valid and
+invalid flavor extra specs at 2.85 and 2.86. Application tests check the extra spec registry, the hostname sanitization
 and how lock reasons are kept and replaced.
 
 These checks follow Nova `441df858f0e2ac98f571143797c17c40e5bf21a4`. They

@@ -1,6 +1,9 @@
 package integers
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // NormalizeDecimalDigits converts a nonempty string of Unicode 16 decimal
 // digits to ASCII, preserving leading zeros. Signs, underscores, whitespace,
@@ -54,4 +57,8 @@ func decimalDigit(character rune) (byte, bool) {
 		}
 	}
 	return 0, false
+}
+
+func DecimalRanges() [][2]rune {
+	return slices.Clone(decimalRanges16[:])
 }

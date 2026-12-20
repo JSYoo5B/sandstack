@@ -83,7 +83,7 @@ func (h handler) updateFlavorExtraSpec(w http.ResponseWriter, r *http.Request, s
 	if !h.authorize(w, scope, "os_compute_api:os-flavor-extra-specs:update", policy.Target{}) {
 		return
 	}
-	if message, ok := extraSpecValueError(body); !ok {
+	if message, ok := extraSpecValueError(body, scope.version); !ok {
 		writeFault(w, http.StatusBadRequest, "badRequest", message)
 		return
 	}
@@ -97,7 +97,7 @@ func (h handler) updateFlavorExtraSpec(w http.ResponseWriter, r *http.Request, s
 func (h handler) mergeFlavorExtraSpecs(
 	w http.ResponseWriter, r *http.Request, scope requestScope, specs, response pyValue,
 ) {
-	if message, ok := extraSpecValueError(specs); !ok {
+	if message, ok := extraSpecValueError(specs, scope.version); !ok {
 		writeFault(w, http.StatusBadRequest, "badRequest", message)
 		return
 	}
@@ -112,11 +112,16 @@ func (h handler) mergeFlavorExtraSpecs(
 	writeJSON(w, http.StatusOK, response)
 }
 
-func extraSpecValueError(specs pyValue) (string, bool) {
+func extraSpecValueError(specs pyValue, version microversion) (string, bool) {
 	for _, key := range specs.keys {
 		value := specs.fields[key]
 		if length := utf8.RuneCountInString(value.str()); value.isNumber() && length > 255 {
 			return fmt.Sprintf("extra_specs value has %d characters, more than 255.", length), false
+		}
+		if version.atLeast(flavorExtraSpecValidationVersion) {
+			if message, ok := validateFlavorExtraSpec(key, value.str()); !ok {
+				return message, false
+			}
 		}
 	}
 	return "", true
