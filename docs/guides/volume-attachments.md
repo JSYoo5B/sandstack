@@ -70,6 +70,8 @@ returns this fake driver connection info instead of a driver's:
 `access_mode` is `ro` when the volume's
 [read-only flag](volume.md#set-the-volume-read-only-flag) is `"True"`.
 `enforce_multipath` copies the connector value and defaults to `false`.
+`qos_specs` follows the volume type's front-end QoS spec as for
+[`os-initialize_connection`](volume-attach-actions.md).
 The other keys are the ones Cinder adds around driver data. No client
 can connect to the volume with this info. See the [Cinder connection
 info].

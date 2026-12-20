@@ -21,7 +21,7 @@ func (s *Service) InitializeConnection(projectID, volumeID string, enforceMultip
 	if enforceMultipath == nil {
 		enforceMultipath = false
 	}
-	data := fakeConnectionInfo(volume, "", enforceMultipath)
+	data := s.fakeConnectionInfo(volume, "", enforceMultipath)
 	delete(data, "driver_volume_type")
 	delete(data, "attachment_id")
 	return map[string]any{

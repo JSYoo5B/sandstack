@@ -149,6 +149,13 @@ volume status:
 }
 ```
 
+`qos_specs` is `null` unless the volume's type has an associated QoS spec
+whose consumer is `front-end` or `both` (see [QoS specs](volume-administration.md#qos-specs)).
+Then it holds that spec's keys, with each `<option>_per_gb` replaced by
+`<option>` set to the larger of `<option>_per_gb_min` (default 0) and
+`<option>_per_gb` times the volume size in GB, capped by `<option>_max`,
+for the six read, write, and total IOPS and bytes options.
+
 Both `enforce_multipath` keys copy the connector value and default to
 `false`. A volume in `maintenance` returns `400` with `Invalid volume: The
 volume connection cannot be initialized in maintenance mode.` A string

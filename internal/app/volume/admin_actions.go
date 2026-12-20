@@ -136,7 +136,7 @@ func (s *Service) ForceDeleteVolume(projectID, volumeID string, cascade bool) er
 			snapshotIDs = append(snapshotIDs, id)
 		}
 	}
-	attached := volume.Attachment.ID != "" && attachmentRecord(volume).Status == domain.AttachStatusAttached
+	attached := volume.Attachment.ID != "" && s.attachmentRecord(volume).Status == domain.AttachStatusAttached
 	if attached || !migrationSettled(volume) || (!cascade && len(snapshotIDs) > 0) {
 		return ErrForceDeleteVolumeConflict
 	}

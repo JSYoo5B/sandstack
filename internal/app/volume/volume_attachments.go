@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -117,7 +118,7 @@ func (s *Service) CreateAttachment(projectID string, request AttachmentCreateReq
 	response := attachment
 	volume.State = domain.StateReserved
 	if request.Connector != nil {
-		attachment = connectAttachment(volume, attachment, *request.Connector, attachment.Mode, now)
+		attachment = s.connectAttachment(volume, attachment, *request.Connector, attachment.Mode, now)
 		response.ConnectionInfo = attachment.ConnectionInfo
 		volume.State = domain.StateAttaching
 	}
@@ -160,7 +161,7 @@ func (s *Service) UpdateAttachment(
 	}
 	now := s.now().UTC()
 	response := attachment
-	attachment = connectAttachment(volume, attachment, connector, mode, now)
+	attachment = s.connectAttachment(volume, attachment, connector, mode, now)
 	response.ConnectionInfo = attachment.ConnectionInfo
 	volume.Attachment = attachment
 	volume.State = domain.StateAttaching
@@ -217,7 +218,7 @@ func (s *Service) ShowAttachment(projectID, attachmentID string) (domain.Attachm
 	if !ok {
 		return domain.Attachment{}, AttachmentNotFoundError{ID: attachmentID}
 	}
-	return attachmentRecord(volume), nil
+	return s.attachmentRecord(volume), nil
 }
 
 func (s *Service) ListProjectAttachments(projectID string, options AttachmentListOptions) ([]domain.Attachment, error) {
@@ -238,7 +239,7 @@ func (s *Service) ListProjectAttachments(projectID string, options AttachmentLis
 		if volume.ProjectID != projectID || volume.Attachment.ID != attachmentID {
 			continue
 		}
-		record := attachmentRecord(volume)
+		record := s.attachmentRecord(volume)
 		if options.Marker != nil && *options.Marker == attachmentID {
 			marker = &record
 		}
@@ -294,7 +295,7 @@ func reservedAttachMode(volume domain.Volume) string {
 	return AttachModeUnset
 }
 
-func connectAttachment(
+func (s *Service) connectAttachment(
 	volume domain.Volume, attachment domain.Attachment, connector AttachmentConnector, mode string, now time.Time,
 ) domain.Attachment {
 	attachment.Status = domain.AttachStatusAttaching
@@ -303,11 +304,11 @@ func connectAttachment(
 	attachment.Mode = mode
 	attachment.AttachedAt = now
 	attachment.UpdatedAt = now
-	attachment.ConnectionInfo = fakeConnectionInfo(volume, attachment.ID, connector.EnforceMultipath)
+	attachment.ConnectionInfo = s.fakeConnectionInfo(volume, attachment.ID, connector.EnforceMultipath)
 	return attachment
 }
 
-func fakeConnectionInfo(volume domain.Volume, attachmentID string, enforceMultipath any) map[string]any {
+func (s *Service) fakeConnectionInfo(volume domain.Volume, attachmentID string, enforceMultipath any) map[string]any {
 	accessMode := volume.AdminMetadata[AttachedModeAdminMetadataKey]
 	if accessMode == "" {
 		accessMode = AttachModeReadWrite
@@ -318,7 +319,7 @@ func fakeConnectionInfo(volume domain.Volume, attachmentID string, enforceMultip
 	return map[string]any{
 		"driver_volume_type": FakeDriverVolumeType,
 		"volume_id":          volume.ID,
-		"qos_specs":          nil,
+		"qos_specs":          s.connectionQoSSpecs(volume),
 		"access_mode":        accessMode,
 		"encrypted":          false,
 		"cacheable":          false,
@@ -327,7 +328,7 @@ func fakeConnectionInfo(volume domain.Volume, attachmentID string, enforceMultip
 	}
 }
 
-func attachmentRecord(volume domain.Volume) domain.Attachment {
+func (s *Service) attachmentRecord(volume domain.Volume) domain.Attachment {
 	record := volume.Attachment
 	if record.Managed {
 		return record
@@ -348,7 +349,7 @@ func attachmentRecord(volume domain.Volume) domain.Attachment {
 	if reservedAttachMode(volume) == AttachModeReadOnly {
 		record.Mode = AttachModeReadOnly
 	}
-	record.ConnectionInfo = fakeConnectionInfo(volume, record.ID, false)
+	record.ConnectionInfo = s.fakeConnectionInfo(volume, record.ID, false)
 	return record
 }
 
@@ -441,4 +442,53 @@ func optional(value *string) string {
 		return ""
 	}
 	return *value
+}
+
+var qosPerGBOptions = []string{
+	"read_iops_sec", "read_bytes_sec", "write_iops_sec", "write_bytes_sec", "total_iops_sec", "total_bytes_sec",
+}
+
+func (s *Service) connectionQoSSpecs(volume domain.Volume) any {
+	s.typesMu.RLock()
+	defer s.typesMu.RUnlock()
+	volumeType, _ := s.volumeTypeByIDLocked(EffectiveVolumeTypeID(volume.TypeID))
+	index := s.qosSpecsIndexLocked(volumeType.QoSSpecsID)
+	if volumeType.QoSSpecsID == "" || index < 0 {
+		return nil
+	}
+	qos := s.qosSpecs[index]
+	if qos.Consumer != domain.QoSConsumerFrontEnd && qos.Consumer != domain.QoSConsumerBoth {
+		return nil
+	}
+	specs := map[string]any{}
+	for key, value := range qos.Specs {
+		if value.Valid {
+			specs[key] = value.Value
+		} else {
+			specs[key] = nil
+		}
+	}
+	for _, option := range qosPerGBOptions {
+		perGB, present := specs[option+"_per_gb"].(string)
+		if !present {
+			continue
+		}
+		minimum, _ := strconv.Atoi(textOf(specs[option+"_per_gb_min"]))
+		perGBValue, _ := strconv.Atoi(perGB)
+		value := max(minimum, perGBValue*volume.Size)
+		limit := value
+		if text, present := specs[option+"_max"]; present {
+			limit, _ = strconv.Atoi(textOf(text))
+		}
+		delete(specs, option+"_per_gb_min")
+		delete(specs, option+"_max")
+		delete(specs, option+"_per_gb")
+		specs[option] = min(value, limit)
+	}
+	return specs
+}
+
+func textOf(value any) string {
+	text, _ := value.(string)
+	return text
 }

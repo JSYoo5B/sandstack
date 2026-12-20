@@ -3,6 +3,7 @@ package server_test
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -154,6 +155,48 @@ func TestVolumeQoSSpecsAssociationsWire(t *testing.T) {
 	assert.JSONEq(t, `{"qos_associations":[]}`, string(cleared))
 	assert.Contains(t, string(forcedType), `"qos_specs_id":null`)
 	assert.Contains(t, string(missingAll), "No such QoS spec "+gold+".")
+}
+
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/manager.py#L1850-L1883
+func TestVolumeConnectionCarriesFrontEndQoSSpecsWire(t *testing.T) {
+	f := newVolumePolicyWireFixture(t)
+	collection := volumePath + "/" + f.adminProject + "/qos-specs"
+	action := volumePath + "/" + f.project + "/volumes/" + fixtureVolumeID + "/action"
+	initialize := func() string {
+		return string(f.send(t, http.MethodPost, action,
+			`{"os-initialize_connection":{"connector":{}}}`, f.owner, http.StatusOK))
+	}
+	var shown struct {
+		Volume struct {
+			Size int `json:"size"`
+		} `json:"volume"`
+	}
+	require.NoError(t, json.Unmarshal(f.send(t, http.MethodGet,
+		volumePath+"/"+f.project+"/volumes/"+fixtureVolumeID, "", f.owner, http.StatusOK), &shown))
+	size := shown.Volume.Size
+	var created struct {
+		QoSSpecs struct {
+			ID string `json:"id"`
+		} `json:"qos_specs"`
+	}
+	require.NoError(t, json.Unmarshal(f.send(t, http.MethodPost, collection,
+		`{"qos_specs":{"name":"gold","consumer":"back-end","total_iops_sec":"500"}}`, f.admin, http.StatusOK), &created))
+	id := created.QoSSpecs.ID
+	associate := collection + "/" + id + "/associate?vol_type_id=" + standardVolumeTypeID
+
+	f.send(t, http.MethodGet, associate, "", f.admin, http.StatusAccepted)
+	backEnd := initialize()
+	f.send(t, http.MethodPut, collection+"/"+id,
+		`{"qos_specs":{"consumer":"front-end","total_iops_sec_per_gb":"10","total_iops_sec_per_gb_min":"1",`+
+			`"total_iops_sec_max":"15","read_bytes_sec":"100"}}`, f.admin, http.StatusOK)
+	front := initialize()
+	f.send(t, http.MethodGet, collection+"/"+id+"/disassociate_all", "", f.admin, http.StatusAccepted)
+	detached := initialize()
+
+	expectedIOPS := min(max(1, 10*size), 15)
+	assert.Contains(t, backEnd, `"qos_specs":null`)
+	assert.Contains(t, front, `"qos_specs":{"read_bytes_sec":"100","total_iops_sec":`+strconv.Itoa(expectedIOPS)+`}`)
+	assert.Contains(t, detached, `"qos_specs":null`)
 }
 
 func createQoSSpecsWire(t *testing.T, f volumePolicyWireFixture, collection, name string) string {

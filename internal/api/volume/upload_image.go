@@ -178,6 +178,7 @@ func describeUploadedImage(uploaded app.UploadedImage) uploadImageBody {
 			Description: volumeType.Description,
 			IsPublic:    volumeType.Public,
 			ExtraSpecs:  map[string]string{},
+			QOSSpecsID:  optionalText(volumeType.QoSSpecsID),
 		},
 		ImageID:         image.ID,
 		ContainerFormat: optionalText(image.ContainerFormat),

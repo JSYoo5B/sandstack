@@ -64,7 +64,7 @@ The response is `202` with an `os-volume_upload_image` object:
 Cinder adds `protected` and `visibility` from the image that Glance
 returns, so they appear below 3.1 as well. The `volume_type` object has `id`,
 `name`, `description`, `is_public`, `extra_specs`, `qos_specs_id`
-(`null`), `deleted` (`false`), and `deleted_at` (`null`). Gophercloud
+(the type's associated QoS spec, or `null`), `deleted` (`false`), and `deleted_at` (`null`). Gophercloud
 v2.15.0 reads the type description from `display_description`, so
 `VolumeImage.VolumeType.Description` stays empty. See [Cinder copy volume
 to image], [Cinder Glance translation], and the [Cinder volume type
