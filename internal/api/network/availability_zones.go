@@ -135,7 +135,7 @@ func invalidAvailabilityZoneFilters(rawQuery string) []string {
 			continue
 		}
 		switch key {
-		case "name", "resource", "state", "fields":
+		case "name", "resource", "state", "fields", "sort_key", "sort_dir", "limit", "marker", "page_reverse":
 		default:
 			invalid = append(invalid, key)
 		}
@@ -156,13 +156,6 @@ func (h handler) listAvailabilityZones(w http.ResponseWriter, r *http.Request, p
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "The availability zone list query is malformed.")
 		return
-	}
-	for _, field := range []string{"sort_key", "sort_dir", "limit", "marker", "page_reverse"} {
-		if query.Has(field) {
-			writeError(w, http.StatusBadRequest, "BadRequest",
-				"Availability zone lists accept only name, resource, and state query parameters.")
-			return
-		}
 	}
 	if invalid := invalidAvailabilityZoneFilters(r.URL.RawQuery); len(invalid) > 0 {
 		writeError(w, http.StatusBadRequest, "HTTPBadRequest", pythonStringList(invalid)+
