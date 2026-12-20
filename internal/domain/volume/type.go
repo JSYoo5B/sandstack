@@ -6,6 +6,7 @@ type VolumeType struct {
 	Description *string
 	Public      bool
 	ExtraSpecs  map[string]NullableText
+	QoSSpecsID  string
 }
 
 type ProjectDefaultType struct {

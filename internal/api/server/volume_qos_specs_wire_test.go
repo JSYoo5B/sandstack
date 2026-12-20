@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/gophercloud/gophercloud/v2/openstack/blockstorage/v3/qos"
+	"github.com/gophercloud/gophercloud/v2/openstack/blockstorage/v3/volumetypes"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -85,6 +86,88 @@ func TestVolumeQoSSpecsWire(t *testing.T) {
 	assert.Contains(t, string(missing), "No such QoS spec "+id+".")
 }
 
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/qos_specs_manage.py#L158-L408
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/views/qos_specs.py#L50-L54
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/qos_specs.py#L97-L240
+func TestVolumeQoSSpecsAssociationsWire(t *testing.T) {
+	f := newVolumePolicyWireFixture(t)
+	collection := volumePath + "/" + f.adminProject + "/qos-specs"
+	gold := createQoSSpecsWire(t, f, collection, "gold")
+	silver := createQoSSpecsWire(t, f, collection, "silver")
+	typeBody := f.send(t, http.MethodPost, volumePath+"/"+f.adminProject+"/types",
+		`{"volume_type":{"name":"fast"}}`, f.admin, http.StatusOK)
+	var volumeType struct {
+		VolumeType struct {
+			ID string `json:"id"`
+		} `json:"volume_type"`
+	}
+	require.NoError(t, json.Unmarshal(typeBody, &volumeType))
+	typeID := volumeType.VolumeType.ID
+	associate := collection + "/" + gold + "/associate?vol_type_id=" + typeID
+
+	member := f.send(t, http.MethodGet, volumePath+"/"+f.project+"/qos-specs/"+gold+"/associate?vol_type_id="+typeID,
+		"", f.owner, http.StatusForbidden)
+	memberList := f.send(t, http.MethodGet, volumePath+"/"+f.project+"/qos-specs/"+gold+"/associations",
+		"", f.owner, http.StatusForbidden)
+	noType := f.send(t, http.MethodGet, collection+"/"+gold+"/associate", "", f.admin, http.StatusBadRequest)
+	emptyType := f.send(t, http.MethodGet, collection+"/"+gold+"/disassociate?vol_type_id=",
+		"", f.admin, http.StatusBadRequest)
+	missingSpecs := f.send(t, http.MethodGet, collection+"/"+missingSourceID+"/associate?vol_type_id="+typeID,
+		"", f.admin, http.StatusNotFound)
+	missingType := f.send(t, http.MethodGet, collection+"/"+gold+"/associate?vol_type_id="+missingSourceID,
+		"", f.admin, http.StatusNotFound)
+	status, headers, associated := request(t, f.instance, http.MethodGet, associate, "", f.admin)
+	f.send(t, http.MethodGet, associate, "", f.admin, http.StatusAccepted)
+	other := f.send(t, http.MethodGet, collection+"/"+silver+"/associate?vol_type_id="+typeID,
+		"", f.admin, http.StatusBadRequest)
+	listed := f.send(t, http.MethodGet, collection+"/"+gold+"/associations", "", f.admin, http.StatusOK)
+	empty := f.send(t, http.MethodGet, collection+"/"+silver+"/associations", "", f.admin, http.StatusOK)
+	shownType := f.send(t, http.MethodGet, volumePath+"/"+f.adminProject+"/types/"+typeID, "", f.admin, http.StatusOK)
+	inUse := f.send(t, http.MethodDelete, collection+"/"+gold, "", f.admin, http.StatusBadRequest)
+	f.send(t, http.MethodGet, collection+"/"+silver+"/disassociate?vol_type_id="+typeID, "", f.admin, http.StatusAccepted)
+	stillListed := f.send(t, http.MethodGet, collection+"/"+gold+"/associations", "", f.admin, http.StatusOK)
+	f.send(t, http.MethodGet, collection+"/"+gold+"/disassociate_all", "", f.admin, http.StatusAccepted)
+	cleared := f.send(t, http.MethodGet, collection+"/"+gold+"/associations", "", f.admin, http.StatusOK)
+	f.send(t, http.MethodGet, associate, "", f.admin, http.StatusAccepted)
+	f.send(t, http.MethodDelete, collection+"/"+gold+"?force=true", "", f.admin, http.StatusAccepted)
+	f.send(t, http.MethodGet, collection+"/"+gold, "", f.admin, http.StatusNotFound)
+	forcedType := f.send(t, http.MethodGet, volumePath+"/"+f.adminProject+"/types/"+typeID, "", f.admin, http.StatusOK)
+	missingAll := f.send(t, http.MethodGet, collection+"/"+gold+"/disassociate_all", "", f.admin, http.StatusNotFound)
+
+	assertCinderPolicyRefusal(t, member, "volume_extension:qos_specs_manage:update")
+	assertCinderPolicyRefusal(t, memberList, "volume_extension:qos_specs_manage:get_all")
+	assert.Contains(t, string(noType), "Volume Type id must not be None.")
+	assert.Contains(t, string(emptyType), "Volume Type id must not be None.")
+	assert.Contains(t, string(missingSpecs), "No such QoS spec "+missingSourceID+".")
+	assert.Contains(t, string(missingType), "Volume type "+missingSourceID+" could not be found.")
+	assert.Equal(t, http.StatusAccepted, status)
+	assert.Equal(t, "text/html; charset=UTF-8", headers.Get("Content-Type"))
+	assert.Empty(t, associated)
+	assert.Contains(t, string(other), "Invalid volume type: Type "+typeID+
+		" is already associated with another qos specs: "+gold)
+	assert.JSONEq(t, `{"qos_associations":[{"association_type":"volume_type","name":"fast","id":"`+typeID+`"}]}`,
+		string(listed))
+	assert.JSONEq(t, `{"qos_associations":[]}`, string(empty))
+	assert.Contains(t, string(shownType), `"qos_specs_id":"`+gold+`"`)
+	assert.Contains(t, string(inUse), "Qos specs still in use.")
+	assert.Contains(t, string(stillListed), typeID)
+	assert.JSONEq(t, `{"qos_associations":[]}`, string(cleared))
+	assert.Contains(t, string(forcedType), `"qos_specs_id":null`)
+	assert.Contains(t, string(missingAll), "No such QoS spec "+gold+".")
+}
+
+func createQoSSpecsWire(t *testing.T, f volumePolicyWireFixture, collection, name string) string {
+	t.Helper()
+	var created struct {
+		QoSSpecs struct {
+			ID string `json:"id"`
+		} `json:"qos_specs"`
+	}
+	body := f.send(t, http.MethodPost, collection, `{"qos_specs":{"name":"`+name+`"}}`, f.admin, http.StatusOK)
+	require.NoError(t, json.Unmarshal(body, &created))
+	return created.QoSSpecs.ID
+}
+
 // https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/qos/requests.go#L21-L243
 func TestGophercloudManagesQoSSpecs(t *testing.T) {
 	f := newVolumePolicyWireFixture(t)
@@ -116,4 +199,34 @@ func TestGophercloudManagesQoSSpecs(t *testing.T) {
 	assert.Equal(t, []qos.QoS{*shown}, listed)
 	assert.NoError(t, deleteErr)
 	assert.Error(t, missingErr)
+}
+
+// https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/qos/requests.go#L245-L326
+func TestGophercloudAssociatesQoSSpecs(t *testing.T) {
+	f := newVolumePolicyWireFixture(t)
+	client := adminVolumeClient(t, f)
+	ctx := t.Context()
+
+	created, err := qos.Create(ctx, client, qos.CreateOpts{Name: "gold"}).Extract()
+	require.NoError(t, err)
+	volumeType, err := volumetypes.Create(ctx, client, volumetypes.CreateOpts{Name: "fast"}).Extract()
+	require.NoError(t, err)
+	associateErr := qos.Associate(ctx, client, created.ID, qos.AssociateOpts{VolumeTypeID: volumeType.ID}).ExtractErr()
+	pages, err := qos.ListAssociations(client, created.ID).AllPages(ctx)
+	require.NoError(t, err)
+	associations, err := qos.ExtractAssociations(pages)
+	require.NoError(t, err)
+	disassociateErr := qos.Disassociate(ctx, client, created.ID,
+		qos.DisassociateOpts{VolumeTypeID: volumeType.ID}).ExtractErr()
+	allErr := qos.DisassociateAll(ctx, client, created.ID).ExtractErr()
+	pages, err = qos.ListAssociations(client, created.ID).AllPages(ctx)
+	require.NoError(t, err)
+	cleared, err := qos.ExtractAssociations(pages)
+	require.NoError(t, err)
+
+	assert.NoError(t, associateErr)
+	assert.Equal(t, []qos.QosAssociation{{Name: "fast", ID: volumeType.ID, AssociationType: "volume_type"}}, associations)
+	assert.NoError(t, disassociateErr)
+	assert.NoError(t, allErr)
+	assert.Empty(t, cleared)
 }

@@ -12,6 +12,7 @@ const qosConsumerKey = "consumer"
 
 var (
 	ErrQoSSpecsNotFound   = errors.New("qos specs not found")
+	ErrQoSSpecsInUse      = errors.New("qos specs in use")
 	ErrInvalidQoSConsumer = errors.New("Valid consumer of QoS specs are: QoSConsumerValues(" +
 		"default=<class 'oslo_versionedobjects.fields.UnspecifiedDefault'>,nullable=False," +
 		"valid_values=('back-end', 'front-end', 'both'))")
@@ -22,6 +23,20 @@ type QoSSpecsExistsError struct {
 }
 
 func (e QoSSpecsExistsError) Error() string { return "QoS Specs " + e.Name + " already exists." }
+
+type QoSSpecsAssociatedError struct {
+	TypeID string
+	SpecID string
+}
+
+func (e QoSSpecsAssociatedError) Error() string {
+	return "Invalid volume type: Type " + e.TypeID + " is already associated with another qos specs: " + e.SpecID
+}
+
+type QoSAssociation struct {
+	ID   string
+	Name string
+}
 
 type QoSSpecsKeyNotFoundError struct {
 	ID  string
@@ -132,12 +147,18 @@ func (s *Service) UpdateQoSSpecs(id string, specs map[string]domain.NullableText
 	return nil
 }
 
-func (s *Service) DeleteQoSSpecs(id string) error {
+func (s *Service) DeleteQoSSpecs(id string, force bool) error {
 	s.typesMu.Lock()
 	defer s.typesMu.Unlock()
 	index := s.qosSpecsIndexLocked(id)
 	if index < 0 {
 		return ErrQoSSpecsNotFound
+	}
+	if len(s.qosAssociationsLocked(id)) > 0 {
+		if !force {
+			return ErrQoSSpecsInUse
+		}
+		s.disassociateAllLocked(id)
 	}
 	s.qosSpecs = slices.Delete(s.qosSpecs, index, index+1)
 	return nil
@@ -160,6 +181,81 @@ func (s *Service) DeleteQoSSpecsKeys(id string, keys []string) error {
 		delete(current.Specs, key)
 	}
 	return nil
+}
+
+func (s *Service) QoSSpecsAssociations(id string) ([]QoSAssociation, error) {
+	s.typesMu.RLock()
+	defer s.typesMu.RUnlock()
+	if s.qosSpecsIndexLocked(id) < 0 {
+		return nil, ErrQoSSpecsNotFound
+	}
+	return s.qosAssociationsLocked(id), nil
+}
+
+func (s *Service) AssociateQoSSpecs(id, typeID string) error {
+	s.typesMu.Lock()
+	defer s.typesMu.Unlock()
+	if s.qosSpecsIndexLocked(id) < 0 {
+		return ErrQoSSpecsNotFound
+	}
+	index := s.typeIndexLocked(typeID)
+	if index < 0 {
+		return ErrVolumeTypeNotFound
+	}
+	volumeType := s.volumeTypes[index]
+	switch volumeType.QoSSpecsID {
+	case id:
+		return nil
+	case "":
+		volumeType.QoSSpecsID = id
+		s.volumeTypes[index] = volumeType
+		return nil
+	}
+	return QoSSpecsAssociatedError{TypeID: typeID, SpecID: volumeType.QoSSpecsID}
+}
+
+func (s *Service) DisassociateQoSSpecs(id, typeID string) error {
+	s.typesMu.Lock()
+	defer s.typesMu.Unlock()
+	if s.qosSpecsIndexLocked(id) < 0 {
+		return ErrQoSSpecsNotFound
+	}
+	index := s.typeIndexLocked(typeID)
+	if index < 0 {
+		return ErrVolumeTypeNotFound
+	}
+	if s.volumeTypes[index].QoSSpecsID == id {
+		s.volumeTypes[index].QoSSpecsID = ""
+	}
+	return nil
+}
+
+func (s *Service) DisassociateAllQoSSpecs(id string) error {
+	s.typesMu.Lock()
+	defer s.typesMu.Unlock()
+	if s.qosSpecsIndexLocked(id) < 0 {
+		return ErrQoSSpecsNotFound
+	}
+	s.disassociateAllLocked(id)
+	return nil
+}
+
+func (s *Service) qosAssociationsLocked(id string) []QoSAssociation {
+	associations := []QoSAssociation{}
+	for _, volumeType := range s.volumeTypes {
+		if volumeType.QoSSpecsID == id {
+			associations = append(associations, QoSAssociation{ID: volumeType.ID, Name: volumeType.Name})
+		}
+	}
+	return associations
+}
+
+func (s *Service) disassociateAllLocked(id string) {
+	for i := range s.volumeTypes {
+		if s.volumeTypes[i].QoSSpecsID == id {
+			s.volumeTypes[i].QoSSpecsID = ""
+		}
+	}
 }
 
 func qosConsumer(specs map[string]domain.NullableText) (string, error) {

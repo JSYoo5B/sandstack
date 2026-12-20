@@ -1,6 +1,7 @@
 package volume
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
@@ -21,9 +22,14 @@ type volumeTypeBody struct {
 	QoSSpecsID   *nullField          `json:"qos_specs_id,omitempty"`
 }
 
-type nullField struct{}
+type nullField struct{ value string }
 
-func (nullField) MarshalJSON() ([]byte, error) { return []byte("null"), nil }
+func (f nullField) MarshalJSON() ([]byte, error) {
+	if f.value == "" {
+		return []byte("null"), nil
+	}
+	return json.Marshal(f.value)
+}
 
 type volumeTypeView struct {
 	extraSpecs    bool
@@ -71,7 +77,7 @@ func (v volumeTypeView) describe(volumeType domain.VolumeType) volumeTypeBody {
 		body.ExtraSpecs = &specs
 	}
 	if v.qosSpecs {
-		body.QoSSpecsID = &nullField{}
+		body.QoSSpecsID = &nullField{value: volumeType.QoSSpecsID}
 	}
 	if v.legacyPublic {
 		body.LegacyPublic = &body.IsPublic

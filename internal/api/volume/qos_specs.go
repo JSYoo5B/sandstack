@@ -17,14 +17,18 @@ import (
 )
 
 const (
-	qosSpecsCollection   = "qos-specs"
-	qosSpecsPath         = projectPath + "/" + qosSpecsCollection
-	qosSpecPath          = qosSpecsPath + "/{qosID}"
-	qosSpecsGetAllPolicy = "volume_extension:qos_specs_manage:get_all"
-	qosSpecsGetPolicy    = "volume_extension:qos_specs_manage:get"
-	qosSpecsCreatePolicy = "volume_extension:qos_specs_manage:create"
-	qosSpecsUpdatePolicy = "volume_extension:qos_specs_manage:update"
-	qosSpecsDeletePolicy = "volume_extension:qos_specs_manage:delete"
+	qosSpecsCollection       = "qos-specs"
+	qosSpecsPath             = projectPath + "/" + qosSpecsCollection
+	qosSpecPath              = qosSpecsPath + "/{qosID}"
+	qosSpecsGetAllPolicy     = "volume_extension:qos_specs_manage:get_all"
+	qosSpecsGetPolicy        = "volume_extension:qos_specs_manage:get"
+	qosSpecsCreatePolicy     = "volume_extension:qos_specs_manage:create"
+	qosSpecsUpdatePolicy     = "volume_extension:qos_specs_manage:update"
+	qosSpecsAssociationsPath = qosSpecPath + "/associations"
+	qosSpecsAssociatePath    = qosSpecPath + "/associate"
+	qosSpecsDisassociatePath = qosSpecPath + "/disassociate"
+	qosSpecsDisassociateAll  = qosSpecPath + "/disassociate_all"
+	qosSpecsDeletePolicy     = "volume_extension:qos_specs_manage:delete"
 )
 
 var (
@@ -54,6 +58,10 @@ func (h handler) registerQoSSpecsRoutes(router chi.Router) {
 	router.Put(qosSpecPath, h.withProject(h.updateQoSSpecs))
 	router.Delete(qosSpecPath, h.withProject(h.deleteQoSSpecs))
 	router.Put(qosSpecPath+"/delete_keys", h.withProject(h.deleteQoSSpecsKeys))
+	router.Get(qosSpecsAssociationsPath, h.withProject(h.listQoSSpecsAssociations))
+	router.Get(qosSpecsAssociatePath, h.withProject(h.associateQoSSpecs))
+	router.Get(qosSpecsDisassociatePath, h.withProject(h.disassociateQoSSpecs))
+	router.Get(qosSpecsDisassociateAll, h.withProject(h.disassociateAllQoSSpecs))
 }
 
 func (h handler) listQoSSpecs(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -217,15 +225,96 @@ func (h handler) deleteQoSSpecs(w http.ResponseWriter, r *http.Request, projectI
 		return
 	}
 	query, _ := url.ParseQuery(r.URL.RawQuery)
+	var force bool
 	if values, present := query["force"]; present {
-		force := values[len(values)-1]
-		if _, valid := parseBoolString(strings.ToLower(force)); !valid {
-			writeFault(w, http.StatusBadRequest, "badRequest", "Value '"+force+"' for 'force' is not a boolean.")
+		text := values[len(values)-1]
+		parsed, valid := parseBoolString(strings.ToLower(text))
+		if !valid {
+			writeFault(w, http.StatusBadRequest, "badRequest", "Value '"+text+"' for 'force' is not a boolean.")
 			return
 		}
+		force = parsed
 	}
 	id := pathParam(r, "qosID")
-	if err := h.service.DeleteQoSSpecs(id); err != nil {
+	switch err := h.service.DeleteQoSSpecs(id, force); {
+	case errors.Is(err, app.ErrQoSSpecsInUse):
+		writeFault(w, http.StatusBadRequest, "badRequest", "Qos specs still in use.")
+	case err != nil:
+		writeQoSSpecsNotFound(w, id)
+	default:
+		writeEmptyBody(w, http.StatusAccepted)
+	}
+}
+
+func (h handler) listQoSSpecsAssociations(w http.ResponseWriter, r *http.Request, projectID string) {
+	if !h.authorize(w, r, projectID, qosSpecsGetAllPolicy) {
+		return
+	}
+	id := pathParam(r, "qosID")
+	associations, err := h.service.QoSSpecsAssociations(id)
+	if err != nil {
+		writeQoSSpecsNotFound(w, id)
+		return
+	}
+	type association struct {
+		Type string `json:"association_type"`
+		Name string `json:"name"`
+		ID   string `json:"id"`
+	}
+	response := struct {
+		Associations []association `json:"qos_associations"`
+	}{Associations: make([]association, len(associations))}
+	for i, item := range associations {
+		response.Associations[i] = association{Type: "volume_type", Name: item.Name, ID: item.ID}
+	}
+	writeJSON(w, http.StatusOK, response)
+}
+
+func (h handler) associateQoSSpecs(w http.ResponseWriter, r *http.Request, projectID string) {
+	h.changeQoSSpecsAssociation(w, r, projectID, h.service.AssociateQoSSpecs)
+}
+
+func (h handler) disassociateQoSSpecs(w http.ResponseWriter, r *http.Request, projectID string) {
+	h.changeQoSSpecsAssociation(w, r, projectID, h.service.DisassociateQoSSpecs)
+}
+
+func (h handler) changeQoSSpecsAssociation(
+	w http.ResponseWriter,
+	r *http.Request,
+	projectID string,
+	change func(id, typeID string) error,
+) {
+	if !h.authorize(w, r, projectID, qosSpecsUpdatePolicy) {
+		return
+	}
+	typeID := ""
+	if values := r.URL.Query()["vol_type_id"]; len(values) > 0 {
+		typeID = values[len(values)-1]
+	}
+	if typeID == "" {
+		writeFault(w, http.StatusBadRequest, "badRequest", "Volume Type id must not be None.")
+		return
+	}
+	id := pathParam(r, "qosID")
+	var associated app.QoSSpecsAssociatedError
+	switch err := change(id, typeID); {
+	case errors.Is(err, app.ErrQoSSpecsNotFound):
+		writeQoSSpecsNotFound(w, id)
+	case errors.Is(err, app.ErrVolumeTypeNotFound):
+		writeVolumeTypeIDNotFound(w, typeID)
+	case errors.As(err, &associated):
+		writeFault(w, http.StatusBadRequest, "badRequest", associated.Error())
+	default:
+		writeEmptyBody(w, http.StatusAccepted)
+	}
+}
+
+func (h handler) disassociateAllQoSSpecs(w http.ResponseWriter, r *http.Request, projectID string) {
+	if !h.authorize(w, r, projectID, qosSpecsUpdatePolicy) {
+		return
+	}
+	id := pathParam(r, "qosID")
+	if err := h.service.DisassociateAllQoSSpecs(id); err != nil {
 		writeQoSSpecsNotFound(w, id)
 		return
 	}

@@ -132,6 +132,8 @@ each route guide.
 | `GET /qos-specs`; `GET /qos-specs/{id}` | `volume_extension:qos_specs_manage:get_all`; `:get` |
 | `POST /qos-specs`; `PUT /qos-specs/{id}` | `volume_extension:qos_specs_manage:create`; `:update` |
 | `DELETE /qos-specs/{id}`; `PUT /qos-specs/{id}/delete_keys` | `volume_extension:qos_specs_manage:delete` |
+| `GET /qos-specs/{id}/associations` | `volume_extension:qos_specs_manage:get_all` |
+| `GET /qos-specs/{id}/associate`; `/disassociate`; `/disassociate_all` | `volume_extension:qos_specs_manage:update` |
 | `GET /types/{id}/os-volume-type-access` | `volume_extension:volume_type_access:get_all_for_type` |
 | `addProjectAccess`, `removeProjectAccess` | `volume_extension:volume_type_access:addProjectAccess`, `:removeProjectAccess` |
 | `GET /os-quota-sets/{project_id}`, `/defaults` | `volume_extension:quotas:show` for the quota project |

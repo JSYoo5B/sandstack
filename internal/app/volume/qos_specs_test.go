@@ -40,7 +40,7 @@ func TestQoSSpecsLifecycle(t *testing.T) {
 		Limit: 10, Filters: map[string]string{"consumer": "both"},
 	})
 	require.NoError(t, err)
-	require.NoError(t, service.DeleteQoSSpecs(silver.ID))
+	require.NoError(t, service.DeleteQoSSpecs(silver.ID, false))
 	_, deletedErr := service.GetQoSSpecs(silver.ID)
 
 	assert.Equal(t, "front-end", gold.Consumer)
@@ -67,4 +67,54 @@ func qosIDs(specs []domain.QoSSpecs) []string {
 		ids[i] = spec.ID
 	}
 	return ids
+}
+
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/qos_specs.py#L97-L240
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/objects/qos_specs.py#L177-L191
+func TestQoSSpecsAssociations(t *testing.T) {
+	service := newBackupFixture(domain.Volume{ID: fixtureID, ProjectID: "project", Size: 1}).service
+	gold, err := service.CreateQoSSpecs("gold", nil)
+	require.NoError(t, err)
+	silver, err := service.CreateQoSSpecs("silver", nil)
+	require.NoError(t, err)
+	volumeType, err := service.CreateVolumeType(app.VolumeTypeCreate{Name: "fast", Public: true})
+	require.NoError(t, err)
+
+	associateErr := service.AssociateQoSSpecs(gold.ID, volumeType.ID)
+	repeatErr := service.AssociateQoSSpecs(gold.ID, volumeType.ID)
+	otherErr := service.AssociateQoSSpecs(silver.ID, volumeType.ID)
+	missingTypeErr := service.AssociateQoSSpecs(gold.ID, "absent")
+	missingSpecsErr := service.AssociateQoSSpecs("absent", volumeType.ID)
+	associations, listErr := service.QoSSpecsAssociations(gold.ID)
+	_, missingListErr := service.QoSSpecsAssociations("absent")
+	shown, showErr := service.GetVolumeType(volumeType.ID)
+	inUseErr := service.DeleteQoSSpecs(gold.ID, false)
+	otherDisassociateErr := service.DisassociateQoSSpecs(silver.ID, volumeType.ID)
+	stillAssociated, _ := service.QoSSpecsAssociations(gold.ID)
+	forceErr := service.DeleteQoSSpecs(gold.ID, true)
+	cleared, clearedErr := service.GetVolumeType(volumeType.ID)
+	require.NoError(t, service.AssociateQoSSpecs(silver.ID, volumeType.ID))
+	disassociateTypeErr := service.DisassociateQoSSpecs(silver.ID, "absent")
+	disassociateAllErr := service.DisassociateAllQoSSpecs(silver.ID)
+	emptied, _ := service.QoSSpecsAssociations(silver.ID)
+
+	assert.NoError(t, associateErr)
+	assert.NoError(t, repeatErr)
+	assert.Equal(t, app.QoSSpecsAssociatedError{TypeID: volumeType.ID, SpecID: gold.ID}, otherErr)
+	assert.ErrorIs(t, missingTypeErr, app.ErrVolumeTypeNotFound)
+	assert.ErrorIs(t, missingSpecsErr, app.ErrQoSSpecsNotFound)
+	require.NoError(t, listErr)
+	assert.Equal(t, []app.QoSAssociation{{ID: volumeType.ID, Name: "fast"}}, associations)
+	assert.ErrorIs(t, missingListErr, app.ErrQoSSpecsNotFound)
+	require.NoError(t, showErr)
+	assert.Equal(t, gold.ID, shown.QoSSpecsID)
+	assert.ErrorIs(t, inUseErr, app.ErrQoSSpecsInUse)
+	assert.NoError(t, otherDisassociateErr)
+	assert.Len(t, stillAssociated, 1)
+	assert.NoError(t, forceErr)
+	require.NoError(t, clearedErr)
+	assert.Empty(t, cleared.QoSSpecsID)
+	assert.ErrorIs(t, disassociateTypeErr, app.ErrVolumeTypeNotFound)
+	assert.NoError(t, disassociateAllErr)
+	assert.Empty(t, emptied)
 }

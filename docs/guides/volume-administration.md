@@ -112,7 +112,8 @@ member and an admin. See the
 Every `/qos-specs` route requires an admin. The rules are
 `volume_extension:qos_specs_manage:get_all`, `:get`, `:create`,
 `:update`, and `:delete`. Request schemas run before the rule. SandStack
-stores QoS specs without applying them to volumes. See the [Cinder QoS
+stores QoS specs and their volume type associations without applying them
+to volumes. See the [Cinder QoS
 specs controller], [Cinder QoS specs schemas], and [Cinder QoS specs
 API].
 
@@ -145,7 +146,24 @@ in order and stops at the first missing key with `404` `QoS spec <id>
 has no spec with key <key>.`, keeping the earlier removals.
 `DELETE /qos-specs/{id}` returns `202` with an empty body. A `force` that
 is not a boolean word returns `400` `Value '<force>' for 'force' is not a
-boolean.`
+boolean.` A spec that still has associated volume types returns `400`
+`Qos specs still in use.` unless `force` is true, which removes the
+associations first.
+
+`GET /qos-specs/{id}/associations` uses the `get_all` rule and returns
+`{"qos_associations": [{"association_type": "volume_type", "name": "<type
+name>", "id": "<type id>"}]}`. `GET /qos-specs/{id}/associate`,
+`/disassociate`, and `/disassociate_all` use the `update` rule and return
+`202` with an empty body. `associate` and `disassociate` take a
+`vol_type_id` query parameter, and a missing or empty one returns `400`
+`Volume Type id must not be None.` before the spec is read. An unknown spec
+returns `404` `No such QoS spec <id>.`, then an unknown type returns `404`
+`Volume type <id> could not be found.` A type holds one spec. Associating
+it again with the same spec succeeds, and with another spec returns `400`
+`Invalid volume type: Type <type> is already associated with another qos
+specs: <spec>.` `disassociate` changes nothing when the type has a
+different spec. A type's `qos_specs_id` shows its associated spec, or
+`null`, to callers allowed `volume_extension:access_types_qos_specs_id`.
 
 `GET /qos-specs` lists newest first with `limit`, `offset`, and `marker`,
 and adds `qos_specs_links` when the page is full. An unknown marker
@@ -154,7 +172,8 @@ view, so only `id`, `value` (the name), and `key=QoS_Specs_Name` match
 anything. Any other filter, including `name` and `consumer`, returns an
 empty list. Sort keys and directions are validated against those columns,
 but the order is not changed. Gophercloud v2.15.0 covers these routes in
-the `qos` package.
+the `qos` package, including `Associate`, `Disassociate`, `DisassociateAll`,
+and `ListAssociations`.
 
 ## Admin actions
 
@@ -375,7 +394,8 @@ migration status. HTTP tests also compare the migration schema, destination,
 state, and policy faults at 3.0, 3.15, and 3.16, and a locked migration
 completed and failed through the controls. HTTP tests compare the QoS specs bodies, schema and
 consumer faults, missing keys, markers, and filters, and Gophercloud runs
-`qos.Create`, `Update`, `DeleteKeys`, `Get`, `List`, and `Delete`. These
+`qos.Create`, `Update`, `DeleteKeys`, `Get`, `List`, `Delete`, and the
+association calls, with the in-use and forced delete faults. These
 checks follow Cinder
 `a04d1ae208d2fb1273064cce13d83e2756fc598f` and run against SandStack
 without a reference OpenStack deployment.
@@ -389,9 +409,9 @@ without a reference OpenStack deployment.
 [Cinder attachment deletion check]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L2591-L2663
 [Cinder detach]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L866-L934
 [Cinder exception faults]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/openstack/wsgi.py#L598-L615
-[Cinder QoS specs controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/qos_specs_manage.py#L59-L227
+[Cinder QoS specs controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/qos_specs_manage.py#L59-L408
 [Cinder QoS specs schemas]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/schemas/qos_specs.py
-[Cinder QoS specs API]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/qos_specs.py#L36-L148
+[Cinder QoS specs API]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/qos_specs.py#L36-L240
 [Cinder type manage controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/types_manage.py#L54-L181
 [Cinder type view]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/views/types.py#L21-L34
 [Cinder type deletion]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/volume_types.py#L110-L148
