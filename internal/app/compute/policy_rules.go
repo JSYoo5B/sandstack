@@ -247,6 +247,18 @@ var policyRules = []policy.RuleDefault{
 		Source:     novaPolicySource + "server_tags.py",
 	},
 	{
+		Name:       "compute:server:topology:index",
+		Check:      "rule:project_reader_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "server_topology.py",
+	},
+	{
+		Name:       "compute:server:topology:host:index",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "server_topology.py",
+	},
+	{
 		Name:       "os_compute_api:os-server-tags:index",
 		Check:      "rule:project_reader_or_admin",
 		ScopeTypes: []string{policy.ScopeProject},

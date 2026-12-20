@@ -54,6 +54,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.74 | `host` and `hypervisor_hostname` on create | [Requested destination](#requested-destination) |
 | 2.75 | `400` for unknown query parameters, full update and rebuild views, numeric `swap` | [API cleanups](#api-cleanups) |
 | 2.77 | `availability_zone` on unshelve | [Unshelve to an availability zone](#unshelve-to-an-availability-zone) |
+| 2.78 | `GET /servers/{id}/topology` | [Server topology](#server-topology) |
 
 Microversions 2.4, 2.6, 2.8, 2.11, 2.12, and 2.14 change fixed IPs,
 remote consoles, services, virtual interfaces, and evacuation, which
@@ -62,7 +63,7 @@ SandStack serves both URL forms at every microversion. 2.27 adds the
 `OpenStack-API-Version` header, which SandStack accepts at every
 microversion.
 
-The remaining microversions up to 2.77 change routes or resources
+The remaining microversions up to 2.78 change routes or resources
 SandStack does not serve or model, so they change nothing here: server migrations (2.22 to 2.24),
 live migration (2.25, 2.30, 2.34), hypervisors (2.28, 2.33), evacuation
 (2.29), console authentication tokens (2.31), simple tenant usage
@@ -671,6 +672,20 @@ Shelving always offloads in SandStack, so the `409` for a zone on a
 `servers.UnshelveOpts.AvailabilityZone`. See the [Nova unshelve schema
 v2.77], [Nova unshelve controller], and [Nova unshelve zone validation].
 
+## Server topology
+
+From 2.78, `GET /servers/{id}/topology` returns `200` with the server's
+NUMA topology. SandStack servers have none, so every server returns
+`{"nodes":[],"pagesize_kb":null}`, as Nova does for a server without a
+NUMA topology. An unknown server returns `404` `Instance {id} could not
+be found.`, the query string is ignored, and below 2.78 the route returns
+`404` `The resource could not be found.`. The route requires
+`compute:server:topology:index`, which defaults to
+`project_reader_or_admin`. `compute:server:topology:host:index`, which
+defaults to `context_is_admin`, would add host NUMA node and CPU pinning
+details to each node. Gophercloud v2.15.0 has no topology call. See the
+[Nova server topology controller] and [Nova server topology policies].
+
 ## Verification
 
 Raw HTTP checks cover each change below and at its microversion: key pair
@@ -701,7 +716,9 @@ detailed list; `locked_reason` validation, storage, and views, and the
 unknown query parameter refusals, the full update and rebuild views for
 member and administrator tokens, and the numeric `swap`; and the
 unshelve `availability_zone` validation, its unknown zone refusal, and
-the value ignored at 2.76.
+the value ignored at 2.76; and the empty server topology for member,
+reader, and administrator tokens, its unknown server, and the route below
+2.78.
 Gophercloud tests at `2.19` and `latest` list the versions, create a
 server with a description, read `description` and `locked`, and create
 and list a typed key pair. Gophercloud tests also manage and filter
@@ -821,4 +838,6 @@ run against SandStack without a reference OpenStack deployment.
 [Nova unshelve schema v2.77]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/shelve.py#L49-L66
 [Nova unshelve controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/shelve.py#L92-L153
 [Nova unshelve zone validation]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L4778-L4799
+[Nova server topology controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/server_topology.py#L29-L82
+[Nova server topology policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/server_topology.py#L21-L46
 [Nova flavor swap view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/flavors.py#L68-L69

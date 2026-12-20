@@ -61,6 +61,7 @@ Reads use `project_reader_or_admin` and changes use
 | `/servers/{id}/ips` and `/ips/{label}` | `os_compute_api:ips:index`, `:show` | [Nova IP policies] |
 | `/servers/{id}/os-instance-actions` | `os_compute_api:os-instance-actions:list`, `:show` | [Nova instance action policies] |
 | `/servers/{id}/tags` and `/tags/{tag}` | `os_compute_api:os-server-tags:index`, `:show`, `:update_all` (`PUT` collection), `:update`, `:delete_all` (`DELETE` collection), `:delete` | [Nova server tag policies] |
+| `/servers/{id}/topology` | `compute:server:topology:index`; `compute:server:topology:host:index`, `context_is_admin`, would add host NUMA details, and SandStack servers have none | [Nova server topology policies] |
 | `/servers/{id}/os-interface` | `os_compute_api:os-attach-interfaces:list`, `:show`, `:create`, `:delete` | [Nova interface policies] |
 | `/servers/{id}/os-volume_attachments` | `os_compute_api:os-volumes-attachments:index`, `:show`, `:create`, `:delete` | [Nova volume attachment policies] |
 | `/os-keypairs` | `os_compute_api:os-keypairs:index`, `:create`, `:show`, `:delete`: `(rule:context_is_admin) or user_id:%(user_id)s` | [Nova key pair policies] |
@@ -308,6 +309,7 @@ administrator token.
 [Nova metadata policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/server_metadata.py
 [Nova IP policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/ips.py
 [Nova instance action policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/instance_actions.py
+[Nova server topology policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/server_topology.py#L21-L46
 [Nova server tag policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/server_tags.py#L20-L93
 [Nova interface policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/attach_interfaces.py
 [Nova volume attachment policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/volumes_attachments.py
