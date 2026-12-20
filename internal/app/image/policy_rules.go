@@ -80,6 +80,12 @@ var policyRules = []policy.RuleDefault{
 		Source:     glancePolicySource + "image.py",
 	},
 	{
+		Name:       "fetch_image_location",
+		Check:      "rule:service_api",
+		ScopeTypes: projectScope,
+		Source:     glancePolicySource + "image.py",
+	},
+	{
 		Name:       "upload_image",
 		Check:      adminOrProjectMember,
 		ScopeTypes: projectScope,

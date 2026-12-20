@@ -530,6 +530,20 @@ actions. See [Deactivate and reactivate Glance images](image-deactivate.md).
 The fixture image also has a control; see
 [Deactivate and reactivate the fixture image](image-data.md#deactivate-and-reactivate-the-fixture-image).
 
+## Read image locations
+
+`GET /v2/images/{image_id}/locations` returns the stored locations of an
+image as a JSON array of `url` and `metadata` objects. The rule
+`fetch_image_location` allows `service` and `admin` tokens; see
+[Image policy](image-policy.md#rules). An image the project cannot see
+returns `404` with `No image found with ID {image_id}`.
+
+SandStack models the Glance single filesystem store with its default data
+directory. An `active` or `deactivated` image has one location,
+`file:///var/lib/glance/images/{image_id}`, with empty `metadata`; an image
+without data returns `[]`. See the [Glance location list] and the
+[glance_store filesystem store].
+
 ## Fail the next image download
 
 See [Fail the next image download](image-data.md#fail-the-next-image-download).
@@ -751,3 +765,5 @@ against SandStack without a reference OpenStack deployment.
 [Glance protected list filter]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L536-L543
 [Glance discovery controller]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/discovery.py#L47-L311
 [Glance optional image properties]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/etc/schema-image.json
+[Glance location list]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L1484-L1503
+[glance_store filesystem store]: https://github.com/openstack/glance_store/blob/b2a68a286e2e52431b7ff89849aadb62e8e57a61/glance_store/_drivers/filesystem.py#L46-L48

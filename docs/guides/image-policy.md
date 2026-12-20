@@ -36,6 +36,7 @@ apply as follows, where the owner project is the image's `owner`:
 | `add_member`, `delete_member` | member create and delete | `member` of the owner project |
 | `modify_member` | member status update | `member` of a member project |
 | `import_info_detail` | `GET /v2/info/import/detail` | `service` |
+| `fetch_image_location` | `GET /v2/images/{id}/locations` | `service` |
 
 Schemas, `GET /v2/info/import`, `GET /v2/info/stores`, and
 `GET /v2/info/usage` have no rule. `GET /v2/info/stores/detail` returns
@@ -168,11 +169,9 @@ owner default] and the [Glance add image check].
 from every token, so `get_image_location`, `set_image_location`, and
 `delete_image_location` guard nothing that SandStack serves, and this
 revision defines no `show_image_location` rule. The `add_image_location`
-and `fetch_image_location` rules belong to the `v2.17` location API, which
-SandStack does not advertise, as described in
-[API version](image-import.md#api-version). The cache rules need an image
-cache directory, and `copy_image` needs the `copy-image` import method,
-which SandStack does not offer. See the [Glance location display] and the
+rule guards `POST /v2/images/{id}/locations`, which SandStack does not
+serve. The cache rules need an image cache directory, and `copy_image`
+needs the `copy-image` import method, which SandStack does not offer. See the [Glance location display] and the
 [Glance location rules].
 
 [Glance base rules]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/policies/base.py

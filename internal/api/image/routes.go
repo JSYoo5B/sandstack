@@ -59,6 +59,7 @@ func Register(
 	router.Put(resource+"/stage", h.withProject(h.stageImage))
 	router.Post(resource+"/import", h.withProject(h.importImage))
 	router.Get(resource+"/tasks", h.withProject(rejectBody(h.listImageTasks)))
+	router.Get(resource+"/locations", h.withProject(h.listLocations))
 	router.Post(resource+"/actions/deactivate", h.withProject(h.deactivateImage))
 	router.Post(resource+"/actions/reactivate", h.withProject(h.reactivateImage))
 	router.Put(resource+"/tags/{tag}", h.withProject(h.addTag))
