@@ -69,6 +69,7 @@ func Register(
 		registerMappings,
 		registerFederationProviders,
 		registerFederationServiceProviders,
+		registerSAML2Metadata,
 	} {
 		register(router, h)
 	}

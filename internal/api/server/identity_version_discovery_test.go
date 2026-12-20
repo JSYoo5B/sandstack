@@ -153,7 +153,7 @@ func TestIdentityVersionDiscoveryJSONHome(t *testing.T) {
 				Resources map[string]map[string]any `json:"resources"`
 			}
 			require.NoError(t, json.Unmarshal(body, &document))
-			assert.Len(t, document.Resources, 115)
+			assert.Len(t, document.Resources, 116)
 			assert.Equal(t, map[string]any{"href": test.prefix + "/auth/tokens"},
 				document.Resources["https://docs.openstack.org/api/openstack-identity/3/rel/auth_tokens"])
 			assert.Equal(t, map[string]any{
@@ -165,6 +165,8 @@ func TestIdentityVersionDiscoveryJSONHome(t *testing.T) {
 			}, document.Resources["https://docs.openstack.org/api/openstack-identity/3/rel/registered_limit"])
 			assert.NotContains(t, document.Resources,
 				"https://docs.openstack.org/api/openstack-identity/3/ext/OS-FEDERATION/1.0/rel/saml2")
+			assert.Equal(t, map[string]any{"href": test.prefix + "/OS-FEDERATION/saml2/metadata"},
+				document.Resources["https://docs.openstack.org/api/openstack-identity/3/ext/OS-FEDERATION/1.0/rel/metadata"])
 			assert.Equal(t, http.StatusOK, headStatus)
 			assert.Equal(t, responseHeaders.Get("Content-Length"), headHeaders.Get("Content-Length"))
 			assert.Empty(t, headBody)

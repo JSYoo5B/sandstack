@@ -63,7 +63,7 @@ func TestJSONHomeAdvertisesRegisteredRoutes(t *testing.T) {
 
 	require.NoError(t, json.Unmarshal(jsonHomeV3, &document))
 
-	assert.Len(t, document.Resources, 115)
+	assert.Len(t, document.Resources, 116)
 	for relation, resource := range document.Resources {
 		path := resource.Href + resource.HrefTemplate
 		for _, name := range regexp.MustCompile(`\{(\w+)\}`).FindAllStringSubmatch(path, -1) {

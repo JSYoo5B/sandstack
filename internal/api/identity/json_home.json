@@ -316,6 +316,9 @@
     "https://docs.openstack.org/api/openstack-identity/3/ext/OS-FEDERATION/1.0/rel/projects": {
       "href": "/auth/projects"
     },
+    "https://docs.openstack.org/api/openstack-identity/3/ext/OS-FEDERATION/1.0/rel/metadata": {
+      "href": "/OS-FEDERATION/saml2/metadata"
+    },
     "https://docs.openstack.org/api/openstack-identity/3/ext/OS-FEDERATION/1.0/rel/identity_providers": {
       "href": "/OS-FEDERATION/identity_providers"
     },
