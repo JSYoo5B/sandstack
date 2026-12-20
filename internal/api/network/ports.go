@@ -239,7 +239,7 @@ func writePortAddressError(w http.ResponseWriter, err error) bool {
 	case errors.As(err, &foreignSubnet), errors.Is(err, app.ErrFixedIPRequiresSubnets),
 		errors.Is(err, app.ErrFixedIPSelector):
 		writeError(w, http.StatusBadRequest, "InvalidInput", "Invalid input for operation: "+err.Error()+".")
-	case errors.Is(err, app.ErrPortSubnetRequired), errors.Is(err, app.ErrPortInvalidSubnet):
+	case errors.Is(err, app.ErrPortInvalidSubnet):
 		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
 	case errors.Is(err, app.ErrPortIPAlreadyAllocated):
 		writeError(w, http.StatusConflict, "IpAddressAlreadyAllocated", err.Error())

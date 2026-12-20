@@ -157,13 +157,16 @@ a specific address on an owned network, see
 [chosen MAC addresses](network-port-mac-address.md). The unbound port
 reports `DOWN` and has empty `device_id` and `device_owner` fields.
 
-With one subnet on the network, omitting `fixed_ips` assigns the first free
-address in its pool. With no subnets, the port has no fixed IP. If the
-network has several subnets, pass entries such as
-`"fixed_ips":[{"subnet_id":"SUBNET_ID"}]` to select pools. Pass
-`"fixed_ips":[]` to create a port without an address. An exhausted pool
-returns `409 IpAddressGenerationFailure` with
-`No more IP addresses available on network <network_id>.` See
+Omitting `fixed_ips` assigns one address: the first free address in the
+pool of the network's subnet with the lowest ID, or of the next subnet in
+ID order when that pool is full. Neutron tries the IPv4 subnets in random
+order; SandStack uses ID order so that allocations are reproducible. With
+no subnets, the port has no fixed IP. Pass entries such as
+`"fixed_ips":[{"subnet_id":"SUBNET_ID"}]` to select pools, or
+`"fixed_ips":[]` to create a port without an address. When no pool has a
+free address, the request returns `409 IpAddressGenerationFailure` with
+`No more IP addresses available on network <network_id>.` See the
+[Neutron automatic address selection]. See
 [several fixed IPs on one port](#hold-several-fixed-ips-on-one-port) for
 lists with more than one entry, and the
 [`/31` and `/32` scenario](network-subnets.md#allocate-ports-on-31-and-32-subnets)
@@ -628,6 +631,7 @@ reference OpenStack deployment.
 [fault response]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/api/api_common.py#L524-L536
 [Neutron fixed IP filter parser]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/api/converters.py#L110-L137
 [Neutron fixed IP filter query]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/db_base_plugin_v2.py#L1724-L1742
+[Neutron automatic address selection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_pluggable_backend.py#L264-L310
 [Neutron fixed IP validator]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/validators/__init__.py#L822-L864
 [Neutron fixed IP subnet selection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_backend_mixin.py#L410-L449
 [Neutron fixed IP allocation order]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_pluggable_backend.py#L114-L131

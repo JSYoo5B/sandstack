@@ -18,17 +18,7 @@ func (s *Service) selectPortSubnet(
 }
 
 func (s *Service) portSubnet(network domain.Network, requested *string) (domain.Subnet, error) {
-	if requested == nil {
-		switch len(network.SubnetIDs) {
-		case 0:
-			return domain.Subnet{}, nil
-		case 1:
-			return s.subnets[network.SubnetIDs[0]], nil
-		default:
-			return domain.Subnet{}, ErrPortSubnetRequired
-		}
-	}
-	if *requested == "" {
+	if requested == nil || *requested == "" {
 		return domain.Subnet{}, nil
 	}
 	subnet, ok := s.subnets[*requested]

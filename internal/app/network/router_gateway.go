@@ -146,15 +146,7 @@ func (s *Service) routerGatewayPortAddresses(
 	if len(fixedIPs) > 0 {
 		return s.allocatePortFixedIPs(network, "", nil, fixedIPs)
 	}
-	if len(network.SubnetIDs) == 0 {
-		return nil, nil
-	}
-	subnet := s.subnets[network.SubnetIDs[0]]
-	address, err := selectPortAddress(subnet, nil, s.usedSubnetAddresses(subnet.ID, ""))
-	if err != nil {
-		return nil, err
-	}
-	return []domain.FixedIP{{SubnetID: subnet.ID, Address: address}}, nil
+	return s.automaticPortFixedIPs(network)
 }
 
 func setRouterGatewayAddresses(gateway *domain.RouterGateway, port domain.Port) {

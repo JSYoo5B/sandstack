@@ -233,3 +233,32 @@ func (s *portFixedIPsSuite) TestSecondaryAddressesTakePartInFiltersAndSubnetUse(
 	assert.Equal(t, []domain.Port{port}, listed(app.PortListFilter{FixedAddressSubstrings: []string{"0.3."}}))
 	assert.ErrorIs(t, s.service.DeleteSubnet(s.network.ProjectID, s.second.ID), app.ErrSubnetInUse)
 }
+
+func (s *portFixedIPsSuite) TestOmittedFixedIPsTakeOneAddressFromTheFirstSubnetWithRoom() {
+	t := s.T()
+	fill := func(subnetID string, count int) {
+		requests := make([]app.FixedIPRequest, count)
+		for i := range requests {
+			requests[i] = app.FixedIPRequest{SubnetID: subnetID}
+		}
+		_, err := s.createPort(requests...)
+		require.NoError(t, err)
+	}
+	automatic := func() (domain.Port, error) {
+		return s.service.CreatePortWithRequest(s.network.ProjectID, s.network.ID, app.PortCreate{})
+	}
+
+	first, err := automatic()
+	require.NoError(t, err)
+	fill(s.first.ID, 4)
+	second, err := automatic()
+	require.NoError(t, err)
+	fill(s.second.ID, 4)
+	_, err = automatic()
+
+	assert.Equal(t, []domain.FixedIP{{SubnetID: s.first.ID, Address: netip.MustParseAddr("10.0.2.2")}}, first.FixedIPs())
+	assert.Equal(t, []domain.FixedIP{{SubnetID: s.second.ID, Address: netip.MustParseAddr("10.0.3.2")}}, second.FixedIPs())
+	var exhausted *app.PortIPExhaustedError
+	require.ErrorAs(t, err, &exhausted)
+	assert.Equal(t, s.network.ID, exhausted.NetworkID)
+}

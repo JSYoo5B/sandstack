@@ -198,8 +198,8 @@ when you create or update a router. In Gophercloud, pass
 `routers.GatewayInfo{NetworkID: id}` as `GatewayInfo` in
 `routers.CreateOpts` or `routers.UpdateOpts`. The response then shows the
 network ID, `enable_snat: true`, and `external_fixed_ips` with the
-allocated external subnet address. Addresses come from the lowest free
-address in the external allocation pool. The gateway port belongs to no project, so port reads and lists in the
+allocated external subnet address, chosen as for a
+[port without `fixed_ips`](network-ports.md#allocate-and-release-a-port-address). The gateway port belongs to no project, so port reads and lists in the
 router's project do not show it. Setting the same network again keeps the
 current address. See the [router update reference], [Neutron gateway
 response], [Neutron gateway mode response], and [Neutron SNAT default].

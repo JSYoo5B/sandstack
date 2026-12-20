@@ -78,8 +78,10 @@ func TestPortSubnetSelectionAndProjectScope(t *testing.T) {
 	)
 	require.NoError(t, err)
 
-	_, err = service.CreatePort(seed.ProjectID, seed.ID, "ambiguous", false, nil)
-	assert.ErrorIs(t, err, app.ErrPortSubnetRequired)
+	automatic, err := service.CreatePort(seed.ProjectID, seed.ID, "automatic", false, nil)
+	require.NoError(t, err)
+	assert.Equal(t, []domain.FixedIP{{SubnetID: first.ID, Address: first.AllocationPools[0].Start}}, automatic.FixedIPs())
+	require.NoError(t, service.DeletePort(seed.ProjectID, automatic.ID))
 	withIP, err := service.CreatePort(seed.ProjectID, seed.ID, "selected", false, &first.ID)
 	require.NoError(t, err)
 	assert.Equal(t, first.ID, withIP.SubnetID)

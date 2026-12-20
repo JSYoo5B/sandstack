@@ -1,6 +1,7 @@
 package network
 
 import (
+	"errors"
 	"net/netip"
 	"slices"
 
@@ -49,6 +50,23 @@ func (s *Service) allocatePortFixedIPs(
 		allocated = append(allocated, domain.FixedIP{SubnetID: entry.subnet.ID, Address: address})
 	}
 	return allocated, nil
+}
+
+func (s *Service) automaticPortFixedIPs(network domain.Network) ([]domain.FixedIP, error) {
+	if len(network.SubnetIDs) == 0 {
+		return nil, nil
+	}
+	for _, subnetID := range network.SubnetIDs {
+		address, err := selectPortAddress(s.subnets[subnetID], nil, s.usedSubnetAddresses(subnetID, ""))
+		if errors.Is(err, ErrPortIPExhausted) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		return []domain.FixedIP{{SubnetID: subnetID, Address: address}}, nil
+	}
+	return nil, &PortIPExhaustedError{NetworkID: network.ID}
 }
 
 func splitPortFixedIPRequests(

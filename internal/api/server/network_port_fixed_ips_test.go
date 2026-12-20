@@ -115,3 +115,27 @@ func TestPortFixedIPListWireErrors(t *testing.T) {
 		`"fixed_ips":[{"subnet_id":%q,"ip_address":"10.66.0.20"},{"subnet_id":%q,"ip_address":"10.66.0.3"}]`,
 		resources.subnetID, resources.subnetID))
 }
+
+func TestPortWithoutFixedIPsOnNetworkWithSeveralSubnetsWire(t *testing.T) {
+	instance := startServer(t, "")
+	provider := authenticate(t, instance)
+	resources := createRouterInterfaceResources(t, provider)
+	other, err := subnets.Create(t.Context(), resources.service, subnets.CreateOpts{
+		NetworkID: resources.networkID, CIDR: "10.67.0.0/24", IPVersion: gophercloud.IPv4,
+	}).Extract()
+	require.NoError(t, err)
+	auth := map[string]string{"X-Auth-Token": provider.Token()}
+	expectedSubnet, expectedAddress := resources.subnetID, "10.66.0.2"
+	if other.ID < resources.subnetID {
+		expectedSubnet, expectedAddress = other.ID, "10.67.0.2"
+	}
+
+	// https://docs.openstack.org/api-ref/network/v2/#create-port
+	status, headers, body := request(t, instance, http.MethodPost, portsPath,
+		fmt.Sprintf(`{"port":{"network_id":%q}}`, resources.networkID), auth)
+
+	require.Equal(t, http.StatusCreated, status, "%s", body)
+	requireJSON(t, headers)
+	assert.Contains(t, string(body),
+		fmt.Sprintf(`"fixed_ips":[{"subnet_id":%q,"ip_address":%q}]`, expectedSubnet, expectedAddress))
+}

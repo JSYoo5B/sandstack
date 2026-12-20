@@ -10,7 +10,6 @@ import (
 
 var (
 	ErrPortNotFound            = errors.New("port not found")
-	ErrPortSubnetRequired      = errors.New("port requires a subnet selection on a network with multiple subnets")
 	ErrPortInvalidSubnet       = errors.New("port subnet does not belong to the network")
 	ErrPortIPExhausted         = domain.ErrPortIPExhausted
 	ErrServicePortInUse        = errors.New("port is managed by a network service")
@@ -167,6 +166,9 @@ func (s *Service) CreatePortWithRequest(
 func (s *Service) createPortFixedIPs(network domain.Network, request PortCreate) ([]domain.FixedIP, error) {
 	if request.FixedIPs != nil {
 		return s.allocatePortFixedIPs(network, "", nil, *request.FixedIPs)
+	}
+	if request.SubnetID == nil && request.Address == nil {
+		return s.automaticPortFixedIPs(network)
 	}
 	subnet, err := s.selectPortSubnet(network, request.SubnetID, request.Address)
 	if err != nil || subnet.ID == "" {
