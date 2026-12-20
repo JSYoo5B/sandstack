@@ -41,6 +41,7 @@ func Register(
 	for _, register := range []func(chi.Router, handler){
 		registerVersions,
 		registerRevocations,
+		registerRetiredPKI,
 		registerAuth,
 		registerProjects,
 		registerProjectAdministration,
