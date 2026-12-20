@@ -37,6 +37,7 @@ type createNetworkParams struct {
 	shared                bool
 	portSecurity          bool
 	availabilityZoneHints []string
+	external              bool
 	provider              app.ProviderRequest
 	providerAttributes    []app.PolicyAttribute
 	requestOwnership
@@ -79,7 +80,8 @@ func parseCreateNetwork(data []byte) (createNetworkParams, error) {
 				return createNetworkParams{}, err
 			}
 			continue
-		case providerNetworkTypeField, providerPhysicalNetworkField, providerSegmentationIDField, segmentsField:
+		case providerNetworkTypeField, providerPhysicalNetworkField, providerSegmentationIDField, segmentsField,
+			externalField:
 			continue
 		default:
 			return createNetworkParams{}, errInvalidCreateRequest
@@ -95,6 +97,11 @@ func parseCreateNetwork(data []byte) (createNetworkParams, error) {
 	if err != nil {
 		return createNetworkParams{}, err
 	}
+	external, err := parseExternal(fields)
+	if err != nil {
+		return createNetworkParams{}, err
+	}
+	params.external = external != nil && *external
 	return params, nil
 }
 

@@ -236,6 +236,30 @@ segment.` SandStack rejects a `segments` value that is not a list of
 objects, or a type or physical network that is not a string or `null`,
 with `400`; Neutron fails these with an internal error.
 
+## Make a network external
+
+An administrator can send `router:external` on network create or update.
+Values convert as Neutron's boolean converter does, so `"Yes"` and `1` mean
+`true`, and an unconvertible value returns `400 InvalidInput` with `'maybe'
+cannot be converted to boolean`. Creating with `true`, or sending the key
+on any update, requires the admin-only `create_network:router:external` or
+`update_network:router:external` rule; `false` on create matches the
+default and needs no extra rule. See the [Neutron external network
+attribute], the [create][Neutron external network policies] and
+[update][Neutron external network update policy] rules, and the [Neutron
+explicit attribute check]. In Gophercloud v2.15.0, wrap the options in
+`external.CreateOptsExt` or `external.UpdateOptsExt`.
+
+An external network is readable by every project, can hold router gateways
+and floating IPs, and reports `is_default: false`. Its subnets report
+`router:external: true`. A network created as external still receives a
+Geneve segment, because DevStack sets no `external_network_type`, so its
+MTU is `1442`. Making a network internal again returns `409
+ExternalNetworkInUse` while a router gateway uses it, and otherwise hides
+it from other projects. See [Neutron external network processing].
+Neutron also records an `access_as_external` RBAC policy for each external
+network; SandStack does not, as described in [network RBAC](network-rbac.md).
+
 ## Update network metadata
 
 Send `PUT /network/v2.0/networks/{network_id}` with a `network` object
@@ -706,3 +730,8 @@ OpenStack deployment.
 [Neutron multiple segment attribute]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/multiprovidernet.py#L68-L79
 [Neutron segment validator]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/validators/multiprovidernet.py#L26-L44
 [Neutron provider segment view]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/managers.py#L164-L181
+[Neutron external network attribute]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/external_net.py#L37-L50
+[Neutron external network policies]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/network.py#L87-L98
+[Neutron external network update policy]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/network.py#L361-L372
+[Neutron explicit attribute check]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/policy.py#L122-L134
+[Neutron external network processing]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/external_net_db.py#L104-L154

@@ -118,6 +118,7 @@ func (s *Service) CreateSubnet(projectID, networkID string, options SubnetCreate
 		ID:                 id,
 		NetworkID:          networkID,
 		ProjectID:          network.ProjectID,
+		External:           network.External,
 		Name:               options.Name,
 		Description:        options.Description,
 		CIDR:               prefix,

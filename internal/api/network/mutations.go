@@ -55,6 +55,9 @@ func (h handler) createNetwork(w http.ResponseWriter, r *http.Request, projectID
 		return
 	}
 	attributes := params.providerAttributes
+	if params.external {
+		attributes = append(attributes, app.PolicyAttribute{Name: externalField})
+	}
 	if params.shared {
 		attributes = append(attributes, app.PolicyAttribute{Name: "shared"})
 	}
@@ -62,7 +65,7 @@ func (h handler) createNetwork(w http.ResponseWriter, r *http.Request, projectID
 		attributes = append(attributes, app.PolicyAttribute{Name: "port_security_enabled"})
 	}
 	target := policy.Target{
-		"project_id": owner, "tenant_id": owner, "shared": params.shared, "router:external": false,
+		"project_id": owner, "tenant_id": owner, "shared": params.shared, "router:external": params.external,
 		"port_security_enabled": params.portSecurity,
 	}
 	if h.service.WithinQuota("network", owner, 1) &&
@@ -73,7 +76,7 @@ func (h handler) createNetwork(w http.ResponseWriter, r *http.Request, projectID
 	network, err := h.service.CreateNetworkWithRequest(owner, app.NetworkCreate{
 		Name: params.name, Description: params.description, AdminDown: !params.adminStateUp,
 		PortSecurityDisabled: !params.portSecurity, AvailabilityZoneHints: params.availabilityZoneHints,
-		Shared: params.shared, Provider: params.provider,
+		Shared: params.shared, External: params.external, Provider: params.provider,
 	})
 	if writeSecurityGroupRuleQuotaError(w, err) {
 		return
@@ -131,7 +134,7 @@ func (h handler) updateNetwork(w http.ResponseWriter, r *http.Request, projectID
 		writePolicyRefusal(w, &app.PolicyError{Rule: "rule:update_network"})
 		return
 	}
-	if writeProviderSegmentError(w, err) {
+	if writeProviderSegmentError(w, err) || writeExternalNetworkError(w, err) {
 		return
 	}
 	if err != nil {

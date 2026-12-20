@@ -232,6 +232,7 @@ type NetworkCreate struct {
 	PortSecurityDisabled  bool
 	AvailabilityZoneHints []string
 	Shared                bool
+	External              bool
 	Provider              ProviderRequest
 }
 
@@ -262,6 +263,7 @@ func (s *Service) CreateNetworkWithRequest(projectID string, request NetworkCrea
 	}
 	network := domain.Network{
 		Segments:              segments,
+		External:              request.External,
 		ID:                    id,
 		Name:                  request.Name,
 		Description:           request.Description,
@@ -290,6 +292,7 @@ type NetworkUpdate struct {
 	Description         *string
 	AdminStateUp        *bool
 	PortSecurityEnabled *bool
+	External            *bool
 	Provider            ProviderRequest
 }
 
@@ -307,6 +310,11 @@ func (s *Service) Update(projectID, networkID string, changes NetworkUpdate) (do
 		return domain.Network{}, err
 	}
 	network.Segments = segments
+	if changes.External != nil {
+		if err := s.setExternalLocked(&network, *changes.External); err != nil {
+			return domain.Network{}, err
+		}
+	}
 	if changes.Name != nil {
 		network.Name = *changes.Name
 	}

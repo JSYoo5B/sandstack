@@ -29,7 +29,7 @@ func TestGophercloudDiscoversNeutronExtensions(t *testing.T) {
 	shown, showErr := extensions.Get(ctx, client, "extraroute-atomic").Extract()
 	dhcp, dhcpErr := extensions.Get(ctx, client, "extra_dhcp_opt").Extract()
 	tagCreation, tagCreationErr := extensions.Get(ctx, client, "tag-creation").Extract()
-	_, missingErr := extensions.Get(ctx, client, "external-net").Extract()
+	_, missingErr := extensions.Get(ctx, client, "quotas").Extract()
 
 	// https://github.com/openstack/neutron-lib/blob/cca43bd8ff1609f6310487d1f8f9c9bc4640fa6e/neutron_lib/api/definitions/tag_creation.py#L23-L34
 	require.NoError(t, tagCreationErr)
@@ -42,13 +42,13 @@ func TestGophercloudDiscoversNeutronExtensions(t *testing.T) {
 	require.NoError(t, listErr)
 	listed, err := extensions.ExtractExtensions(pages)
 	require.NoError(t, err)
-	require.Len(t, listed, 25)
+	require.Len(t, listed, 26)
 	assert.Equal(t, "address-scope", listed[0].Alias)
 	assert.Equal(t, "allowed-address-pairs", listed[1].Alias)
-	assert.Equal(t, "extra_dhcp_opt", listed[4].Alias)
+	assert.Equal(t, "extra_dhcp_opt", listed[5].Alias)
 	// https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/api/extensions.py#L454-L480
-	assert.Equal(t, *tagCreation, listed[23].Extension)
-	assert.Equal(t, "standard-attr-tag", listed[24].Alias)
+	assert.Equal(t, *tagCreation, listed[24].Extension)
+	assert.Equal(t, "standard-attr-tag", listed[25].Alias)
 
 	// https://github.com/openstack/neutron-lib/blob/5da6489a724035ee44107a2ef114e157c08bff62/neutron_lib/api/definitions/extra_dhcp_opt.py#L58-L86
 	// https://github.com/openstack/neutron/blob/e11d7c9e3d72d53f8eb92b2a9d4c96f1e6e965c5/neutron/api/extensions.py#L454-L492
@@ -60,7 +60,7 @@ func TestGophercloudDiscoversNeutronExtensions(t *testing.T) {
 		"be specified (e.g. tftp-server, server-ip-address, bootfile-name)", dhcp.Description)
 	assert.Equal(t, "2013-03-17T12:00:00-00:00", dhcp.Updated)
 	assert.Empty(t, dhcp.Links)
-	assert.Equal(t, *dhcp, listed[4].Extension)
+	assert.Equal(t, *dhcp, listed[5].Extension)
 	require.NoError(t, showErr)
 	assert.Equal(t, "Atomically add/remove extra routes", shown.Name)
 	assert.Equal(t, "2019-07-10T00:00:00+00:00", shown.Updated)
@@ -97,7 +97,7 @@ func TestNeutronExtensionWire(t *testing.T) {
 		Extensions []json.RawMessage `json:"extensions"`
 	}
 	require.NoError(t, json.Unmarshal(listBody, &listed))
-	require.Len(t, listed.Extensions, 25)
+	require.Len(t, listed.Extensions, 26)
 	assert.JSONEq(t, `{"name":"Allowed Address Pairs","alias":"allowed-address-pairs",`+
 		`"description":"Provides allowed address pairs","updated":"2013-07-23T10:00:00-00:00","links":[]}`,
 		string(listed.Extensions[1]))
@@ -107,20 +107,20 @@ func TestNeutronExtensionWire(t *testing.T) {
 		`For example PXE boot options to DHCP clients can `+
 		`be specified (e.g. tftp-server, server-ip-address, bootfile-name)",`+
 		`"updated":"2013-03-17T12:00:00-00:00","links":[]}`,
-		string(listed.Extensions[4]))
+		string(listed.Extensions[5]))
 	assert.JSONEq(t, `{"name":"Neutron L3 Router","alias":"router",`+
 		`"description":"Router abstraction for basic L3 forwarding between L2 Neutron networks and `+
 		`access to external networks via a NAT gateway.","updated":"2012-07-20T10:00:00-00:00","links":[]}`,
-		string(listed.Extensions[9]))
+		string(listed.Extensions[10]))
 	// https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/ip_substring_port_filtering.py#L20-L41
 	assert.JSONEq(t, `{"name":"IP address substring filtering","alias":"ip-substring-filtering",`+
 		`"description":"Provides IP address substring filtering when listing ports",`+
-		`"updated":"2017-11-28T09:00:00-00:00","links":[]}`, string(listed.Extensions[8]))
+		`"updated":"2017-11-28T09:00:00-00:00","links":[]}`, string(listed.Extensions[9]))
 	// https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/floatingip_router_writable.py#L21-L48
 	assert.JSONEq(t, `{"name":"Floating IP Router (writable)","alias":"floating-ip-router-writable",`+
 		`"description":"Provides a writable router_id attribute for a floating IP resource.",`+
 		`"updated":"2026-08-05T00:00:00-00:00","links":[]}`,
-		string(listed.Extensions[7]))
+		string(listed.Extensions[8]))
 	assert.Equal(t, http.StatusOK, groupStatus)
 	assert.JSONEq(t, `{"extension":{"name":"security-group","alias":"security-group",`+
 		`"description":"The security groups extension.","updated":"2012-10-05T10:00:00-00:00","links":[]}}`,
@@ -137,7 +137,7 @@ func TestNeutronExtensionWire(t *testing.T) {
 	// https://github.com/openstack/neutron-lib/blob/cca43bd8ff1609f6310487d1f8f9c9bc4640fa6e/neutron_lib/api/definitions/tag_creation.py#L23-L34
 	const tagCreation = `{"name":"Tag creation extension","alias":"tag-creation",` +
 		`"description":"Allow to create multiple tags for a resource","updated":"2024-23-07T10:00:00-00:00","links":[]}`
-	assert.JSONEq(t, tagCreation, string(listed.Extensions[23]))
+	assert.JSONEq(t, tagCreation, string(listed.Extensions[24]))
 	assert.Equal(t, http.StatusOK, tagCreationStatus)
 	requireJSON(t, tagCreationHeaders)
 	assert.JSONEq(t, `{"extension":`+tagCreation+`}`, string(tagCreationBody))
@@ -147,7 +147,7 @@ func TestNeutronExtensionWire(t *testing.T) {
 		`network, subnet, subnetpool, port, router, security_group, floatingip","alias":"standard-attr-tag",` +
 		`"description":"Enables to set tag on resources with standard attribute.",` +
 		`"updated":"2017-01-01T00:00:00-00:00","links":[]}`
-	assert.JSONEq(t, standardTag, string(listed.Extensions[24]))
+	assert.JSONEq(t, standardTag, string(listed.Extensions[25]))
 	assert.JSONEq(t, `{"extension":`+standardTag+`}`, string(tagBody))
 	assert.Equal(t, http.StatusUnauthorized, unauthorized)
 }

@@ -39,6 +39,12 @@ var implementedExtensions = []extension{
 		updated:     "2016-02-18T18:00:00-00:00",
 	},
 	{
+		name:        "Neutron external network",
+		alias:       "external-net",
+		description: "Adds external network attribute to network resource.",
+		updated:     "2013-01-14T10:00:00-00:00",
+	},
+	{
 		name:  "Neutron Extra DHCP options",
 		alias: "extra_dhcp_opt",
 		description: "Extra options configuration for DHCP. " +

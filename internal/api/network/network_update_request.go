@@ -13,6 +13,13 @@ func parseUpdateNetwork(data []byte) (app.NetworkUpdate, []app.PolicyAttribute, 
 	if err != nil {
 		return app.NetworkUpdate{}, nil, err
 	}
+	changes.External, err = parseExternal(fields)
+	if err != nil {
+		return app.NetworkUpdate{}, nil, err
+	}
+	if changes.External != nil {
+		attributes = append(attributes, app.PolicyAttribute{Name: externalField})
+	}
 	return changes, attributes, nil
 }
 
@@ -40,7 +47,8 @@ func parseUpdateNetworkFields(data []byte) (app.NetworkUpdate, error) {
 			target = &changes.PortSecurityEnabled
 		case availabilityZoneHintsField:
 			return app.NetworkUpdate{}, errReadOnlyAvailabilityZoneHints
-		case providerNetworkTypeField, providerPhysicalNetworkField, providerSegmentationIDField, segmentsField:
+		case providerNetworkTypeField, providerPhysicalNetworkField, providerSegmentationIDField, segmentsField,
+			externalField:
 			continue
 		default:
 			return app.NetworkUpdate{}, errInvalidCreateRequest
