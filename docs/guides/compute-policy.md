@@ -80,6 +80,7 @@ Reads use `project_reader_or_admin` and changes use
 | `PUT` and `DELETE /os-quota-sets/{project_id}` | `os_compute_api:os-quota-sets:update`, `:delete`: `context_is_admin` | [Nova quota set policies] |
 | `GET` and `PUT /os-quota-class-sets/{class}` | `os_compute_api:os-quota-class-sets:show`, `:update`: `context_is_admin` | [Nova quota class policies] |
 | `POST /os-server-external-events` | `os_compute_api:os-server-external-events:create`: `service_or_admin` | [Nova external event policies] |
+| `GET /os-services` | `os_compute_api:os-services:list`: `context_is_admin` | [Nova service policies] |
 | `GET /os-availability-zone`, `/detail` | `os_compute_api:os-availability-zone:list`: `@`; `:detail`: `context_is_admin` | [Nova availability zone policies] |
 | `GET /os-hypervisors`, `/detail`, `/{id}`, `/statistics`, `/{pattern}/search`, `/{pattern}/servers` | `os_compute_api:os-hypervisors:list`, `:list-detail`, `:show`, `:statistics`, `:search`, `:servers`: `context_is_admin` | [Nova hypervisor policies] |
 
@@ -310,6 +311,7 @@ administrator token.
 [Nova suspend policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/suspend_server.py
 [Nova lock policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/lock_server.py
 [Nova external event policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/server_external_events.py
+[Nova service policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/services.py
 [Nova shelve policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/shelve.py
 [Nova rescue policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/rescue.py
 [Nova console output policy]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/console_output.py

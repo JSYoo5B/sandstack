@@ -22,6 +22,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.15 | `soft-affinity` and `soft-anti-affinity` | [Server group fields and policies](#server-group-fields-and-policies) |
 | 2.16 | `host_status` for administrators | [Host status](#host-status) |
 | 2.17 | `trigger_crash_dump` server action | [Trigger a crash dump](#trigger-a-crash-dump) |
+| 2.11 | `forced_down` in the service list | [Compute services](compute-services.md#microversions) |
 | 2.19 | Server `description` | [Server description](#server-description) |
 | 2.20 | Volume attach on `SHELVED_OFFLOADED` servers | [Attach a volume to a shelved server](#attach-a-volume-to-a-shelved-server) |
 | 2.21 | Instance actions of deleted servers | [Actions of deleted servers](#actions-of-deleted-servers) |
@@ -40,7 +41,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.49 | Device `tag` on volume and interface attachment | [Tagged attachments](#tagged-attachments) |
 | 2.50 | Quota class `server_groups` keys added, network keys removed | [Quota class keys](#quota-class-keys) |
 | 2.52 | `tags` on server create | [Tags on create](#tags-on-create) |
-| 2.53 | Hypervisor UUIDs, pattern and `with_servers` parameters | [Hypervisors](#hypervisors) |
+| 2.53 | Hypervisor UUIDs, pattern and `with_servers` parameters; service UUIDs as `id` | [Hypervisors](#hypervisors), [Compute services](compute-services.md#microversions) |
 | 2.54 | `key_name` on rebuild | [Rebuild key pair and user data](#rebuild-key-pair-and-user-data) |
 | 2.55 | Flavor `description` | [Flavor management](compute-flavors.md#microversions) |
 | 2.57 | `personality` removed, `user_data` on rebuild, personality limits and quotas removed | [Personality removal](#personality-removal) |
@@ -60,8 +61,8 @@ microversion history] and applies to the routes SandStack implements.
 | 2.79 | `delete_on_termination` on volume attach and in attachment views | [Delete attached volumes with the server](#delete-attached-volumes-with-the-server) |
 | 2.83 | Instance attribute list filters for project users | [Instance attribute filters](#instance-attribute-filters) |
 
-Microversions 2.4, 2.6, 2.8, 2.11, 2.12, and 2.14 change fixed IPs,
-remote consoles, services, virtual interfaces, and evacuation, which
+Microversions 2.4, 2.6, 2.8, 2.12, and 2.14 change fixed IPs,
+remote consoles, virtual interfaces, and evacuation, which
 SandStack does not serve. 2.18 makes the project ID in the URL optional;
 SandStack serves both URL forms at every microversion. 2.27 adds the
 `OpenStack-API-Version` header, which SandStack accepts at every
@@ -72,7 +73,7 @@ SandStack does not serve or model, so they change nothing here: server migration
 live migration (2.25, 2.30, 2.34), evacuation
 (2.29), console authentication tokens (2.31), simple tenant usage
 (2.40), aggregates (2.41), `os-hosts` (2.43), server diagnostics
-(2.48), service UUIDs (2.53), the `host` of the `migrate`
+(2.48), the `host` of the `migrate`
 action (2.56), migration paging (2.59), aborting queued live
 migrations (2.65), forced live migration and evacuation (2.68),
 migration `user_id` and `project_id` (2.80), and aggregate image caching
@@ -645,7 +646,7 @@ This applies to the key pair list (`user_id`, `limit`, `marker`), show,
 and delete (`user_id`); `GET /limits` (`tenant_id`); the quota set show,
 detail, update, and delete (`user_id`); the server group list
 (`all_projects`, `limit`, `offset`); the volume attachment list (`limit`,
-`offset`); and both flavor lists (`limit`, `marker`, `is_public`,
+`offset`); the service list (`host`, `binary`); and both flavor lists (`limit`, `marker`, `is_public`,
 `minRam`, `minDisk`, `sort_key`, `sort_dir`). Below 2.75 these routes
 ignore unknown parameters, except that the flavor and volume attachment
 lists and the server lists refuse parameters SandStack does not support

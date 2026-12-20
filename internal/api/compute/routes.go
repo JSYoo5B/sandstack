@@ -139,6 +139,7 @@ func Register(
 	showHypervisorStatistics := h.withProject(h.showHypervisorStatistics)
 	searchHypervisors := h.withProject(h.searchHypervisors)
 	listHypervisorServers := h.withProject(h.listHypervisorServers)
+	listServices := h.withProject(strictQuery(h.listComputeServices, "host", "binary"))
 	for _, prefix := range []string{Path, Path + "/{projectID}"} {
 		server := prefix + "/servers/{serverID}"
 		router.Get(server, show)
@@ -220,6 +221,7 @@ func Register(
 		router.Get(serverGroups+"/{serverGroupID}", showServerGroup)
 		router.Delete(serverGroups+"/{serverGroupID}", deleteServerGroup)
 		router.Post(prefix+"/os-server-external-events", createExternalEvents)
+		router.Get(prefix+"/os-services", listServices)
 	}
 }
 

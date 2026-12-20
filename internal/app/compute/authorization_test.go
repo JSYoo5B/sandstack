@@ -135,9 +135,9 @@ func TestPolicyLimitsKeyPairsToTheTargetUser(t *testing.T) {
 func TestPolicyRefusesUnknownRules(t *testing.T) {
 	computePolicy := newComputePolicy(t)
 
-	err := computePolicy.Authorize("os_compute_api:os-services:list", projectCredentials("admin"), nil)
+	err := computePolicy.Authorize("os_compute_api:os-migrations:index", projectCredentials("admin"), nil)
 
-	assert.EqualError(t, err, "Policy doesn't allow os_compute_api:os-services:list to be performed.")
+	assert.EqualError(t, err, "Policy doesn't allow os_compute_api:os-migrations:index to be performed.")
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/servers.py#L59-L97

@@ -513,6 +513,10 @@ See [Rescue servers in the Compute sandbox](compute-rescue.md).
 
 See [Server external events in the Compute sandbox](compute-external-events.md).
 
+## List compute services
+
+See [Compute services in the Compute sandbox](compute-services.md).
+
 ## Manage flavors
 
 See [Flavor management in the Compute sandbox](compute-flavors.md).

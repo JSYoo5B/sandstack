@@ -676,4 +676,10 @@ var policyRules = []policy.RuleDefault{
 		ScopeTypes: []string{policy.ScopeProject},
 		Source:     novaPolicySource + "hypervisors.py",
 	},
+	{
+		Name:       "os_compute_api:os-services:list",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "services.py",
+	},
 }
