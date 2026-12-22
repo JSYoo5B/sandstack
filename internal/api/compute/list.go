@@ -81,10 +81,6 @@ func (h handler) listServers(w http.ResponseWriter, r *http.Request, scope reque
 			projectID = *options.project
 		}
 	}
-	if options.limitFault != "" {
-		writeFault(w, http.StatusBadRequest, "badRequest", options.limitFault)
-		return
-	}
 	if options.adminSortKey != "" && !admin {
 		writeFault(w, http.StatusForbidden, "forbidden",
 			"Only administrators can sort servers by "+options.adminSortKey)
@@ -98,6 +94,7 @@ func (h handler) listServers(w http.ResponseWriter, r *http.Request, scope reque
 		writeFault(w, http.StatusBadRequest, "badRequest", "The server list filter "+field+" is not supported.")
 		return
 	}
+	options.page.Filter.Deleted = options.deletedScope(allFilters)
 	listOptions := appcompute.ServerListOptions{PageOptions: options.page, IP: options.ip, IP6: options.ip6}
 	if !detailed {
 		page, err := h.servers.ListBasicPage(projectID, listOptions)

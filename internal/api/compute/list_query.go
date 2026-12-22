@@ -25,7 +25,7 @@ type serverListOptions struct {
 	ip6           *string
 	allTenants    *string
 	project       *string
-	limitFault    string
+	deleted       *bool
 	unknownStatus bool
 	status        string
 	attributes    app.AttributeFilter
@@ -122,9 +122,8 @@ func parseVersionedServerListQuery(raw string, version microversion) (serverList
 			}
 			options.page.Filter.Locked = &locked
 		case "deleted":
-			if deleted, _ := strictBoolean(value); deleted {
-				options.unsupported = append(options.unsupported, field)
-			}
+			deleted, _ := strictBoolean(value)
+			options.deleted = &deleted
 		case "sort_key":
 			if fault := sortKeyFault(values, version); fault != "" {
 				return serverListOptions{}, fault
@@ -148,7 +147,11 @@ func parseVersionedServerListQuery(raw string, version microversion) (serverList
 		case "marker":
 			options.page.Marker = value
 		case "limit":
-			options.page.Limit, options.limitFault = parseServerListLimit(value)
+			page, fault := parseLimitMarkerPage(url.Values{field: values})
+			if fault != "" {
+				return serverListOptions{}, fault
+			}
+			options.page.Limit = page.limit
 		}
 	}
 	if version.atLeast(apiCleanupVersion) {
@@ -204,6 +207,25 @@ func (o serverListOptions) listsDeletedOnly() bool {
 	status := o.page.Filter.Status
 	return status != nil && *status == "deleted" &&
 		!slices.ContainsFunc(o.page.Filter.OrStatuses, func(other domain.Status) bool { return other != "deleted" })
+}
+
+// deletedScope selects what Nova lists. Deleted servers join a changes-since or
+// changes-before list unless a token with all filters says otherwise.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L259-L283
+func (o serverListOptions) deletedScope(allFilters bool) app.DeletedScope {
+	switch {
+	case o.listsDeletedOnly():
+		return app.DeletedServers
+	case o.deleted != nil && allFilters:
+		if *o.deleted {
+			return app.DeletedServers
+		}
+		return app.LiveServers
+	case o.page.Filter.ChangesSince != nil || o.page.Filter.ChangesBefore != nil:
+		return app.LiveAndDeletedServers
+	}
+	return app.LiveServers
 }
 
 // unsupportedFilter returns the first filter Nova would apply that SandStack

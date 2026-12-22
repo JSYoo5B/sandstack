@@ -16,7 +16,7 @@ func TestUsagesCountHoursWithinThePeriod(t *testing.T) {
 		ID: "server", ProjectID: "project", State: domain.StatusShutoff, LaunchedAt: launched,
 	}, func() time.Time { return now }, nil)
 	record := service.servers["server"]
-	record.terminatedAt = launched.Add(10 * time.Hour)
+	record.server.TerminatedAt = launched.Add(10 * time.Hour)
 	service.deleted["server"] = record
 	delete(service.servers, "server")
 	now = launched.Add(24 * time.Hour)
@@ -27,7 +27,7 @@ func TestUsagesCountHoursWithinThePeriod(t *testing.T) {
 	usages, err := service.Usages(UsageQuery{Period: period, Limit: 10})
 	require.NoError(t, err)
 	after, err := service.Usages(UsageQuery{
-		Period: UsagePeriod{Start: record.terminatedAt, Stop: now}, Limit: 10,
+		Period: UsagePeriod{Start: record.server.TerminatedAt, Stop: now}, Limit: 10,
 	})
 	require.NoError(t, err)
 

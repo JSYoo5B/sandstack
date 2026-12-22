@@ -97,11 +97,11 @@ func TestComputeAllTenantsRefusalsFollowNovaOrder(t *testing.T) {
 	admin := issueAdminToken(t, instance, "").ID
 
 	indexStatus, indexHeaders, index := computeCall(t, instance, member, http.MethodGet,
-		"/servers?all_tenants=1&limit=-1", "")
+		"/servers?all_tenants=1&limit=1", "")
 	detailStatus, detailHeaders, detail := computeCall(t, instance, member, http.MethodGet,
 		"/servers/detail?all_tenants=true", "")
 	statusFirst, _, unknown := computeCall(t, instance, member, http.MethodGet,
-		"/servers/detail?all_tenants=1&status=bogus&limit=x", "")
+		"/servers/detail?all_tenants=1&status=bogus", "")
 	invalidStatus, invalidHeaders, invalid := computeCall(t, instance, admin, http.MethodGet,
 		"/servers?all_tenants=maybe", "")
 

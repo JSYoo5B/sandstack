@@ -47,7 +47,6 @@ type serverRecord struct {
 	detailUnavailable atomic.Bool
 	actions           []domain.Action
 	console           []byte
-	terminatedAt      time.Time
 }
 
 type attachmentLookup interface {
@@ -252,7 +251,7 @@ func (s *Service) liveDetail(record *serverRecord) ServerDetail {
 	if groupID, ok := s.memberGroupID(record.server.ID); ok {
 		detail.ServerGroups = []string{groupID}
 	}
-	if s.attachments != nil {
+	if s.attachments != nil && record.server.TerminatedAt.IsZero() {
 		for _, attachment := range s.attachments.ListAttachments(record.server.ProjectID, record.server.ID) {
 			detail.AttachedVolumeIDs = append(detail.AttachedVolumeIDs, attachment.VolumeID)
 		}

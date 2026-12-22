@@ -23,6 +23,8 @@ func ServerStates(server domain.Server) (string, int, *string) {
 	vmState, powerState := string(status), PowerRunning
 	var taskState *string
 	switch status {
+	case domain.StatusDeleted:
+		powerState = PowerNoState
 	case domain.StatusShutoff:
 		vmState, powerState = "stopped", PowerShutdown
 	case domain.StatusSuspended, domain.StatusShelved, domain.StatusShelvedOffloaded:
@@ -95,6 +97,8 @@ func instanceColumn(server domain.Server, column string, powerState int) (string
 		return server.CreatedAt.UTC().Format(instanceTimeLayout), true
 	case "launched_at":
 		return server.LaunchedAt.UTC().Format(instanceTimeLayout), !server.LaunchedAt.IsZero()
+	case "terminated_at":
+		return server.TerminatedAt.UTC().Format(instanceTimeLayout), !server.TerminatedAt.IsZero()
 	case "power_state":
 		return strconv.Itoa(powerState), true
 	case "progress":

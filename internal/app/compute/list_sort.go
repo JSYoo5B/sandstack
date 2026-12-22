@@ -39,6 +39,8 @@ func compareServerColumn(column string, a, b domain.Server) int {
 		return a.UpdatedAt.Compare(b.UpdatedAt)
 	case "launched_at":
 		return a.LaunchedAt.Compare(b.LaunchedAt)
+	case "terminated_at":
+		return a.TerminatedAt.Compare(b.TerminatedAt)
 	case "locked":
 		return compareBool(a.Locked, b.Locked)
 	case "host", "node":

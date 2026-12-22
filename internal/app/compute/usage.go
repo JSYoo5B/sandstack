@@ -112,7 +112,7 @@ func (s *Service) Usages(query UsageQuery) ([]ServerUsage, error) {
 }
 
 func usageSelects(query UsageQuery, record *serverRecord) bool {
-	server, ended := record.server, record.terminatedAt
+	server, ended := record.server, record.server.TerminatedAt
 	return !server.LaunchedAt.IsZero() && server.LaunchedAt.Before(query.Period.Stop) &&
 		(ended.IsZero() || ended.After(query.Period.Start)) &&
 		(query.ProjectID == "" || server.ProjectID == query.ProjectID)
@@ -123,7 +123,7 @@ func compareUsed(a, b domain.Server) int {
 }
 
 func serverUsage(record *serverRecord, period UsagePeriod, now time.Time) ServerUsage {
-	server, ended := record.server, record.terminatedAt
+	server, ended := record.server, record.server.TerminatedAt
 	start, stop, until := server.LaunchedAt, period.Stop, now
 	if start.Before(period.Start) {
 		start = period.Start

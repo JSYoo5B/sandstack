@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+	"time"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 	imagedomain "github.com/JSYoo5B/sandstack/internal/domain/image"
@@ -553,7 +554,7 @@ func (s *Servers) Delete(request ActionRequest, serverID string) error {
 		s.compute.recordAction(record, request, domain.ActionDelete)
 	}
 	s.compute.deleted[serverID] = &serverRecord{
-		server: cloneServer(record.server), actions: record.actions, terminatedAt: s.compute.now().UTC(),
+		server: deletedServer(record.server, s.compute.now().UTC()), actions: record.actions,
 	}
 	s.compute.leaveGroups(serverID)
 	if record.server.PendingImageID != "" {
@@ -694,4 +695,18 @@ func (s *Servers) describeNetworks(detail ServerDetail, hideAddresses bool) Serv
 		})
 	}
 	return detail
+}
+
+// deletedServer keeps what Nova still reads from a destroyed instance: its
+// columns and flavor, but none of the soft-deleted records joined to it.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L3420-L3439
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L1310-L1368
+func deletedServer(server domain.Server, now time.Time) domain.Server {
+	deleted := cloneServer(server)
+	deleted.State, deleted.TaskState, deleted.Fault = domain.StatusDeleted, "", nil
+	deleted.UpdatedAt, deleted.TerminatedAt = now, now
+	deleted.Metadata, deleted.Tags, deleted.LockedReason = nil, nil, ""
+	deleted.Ports, deleted.BootVolume, deleted.AttachedVolumes = nil, nil, nil
+	return deleted
 }

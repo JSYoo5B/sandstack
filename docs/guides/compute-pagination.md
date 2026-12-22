@@ -51,12 +51,11 @@ The default and maximum page size are 1,000. Larger positive limits cap to
 1,000, including values beyond a machine integer's range. A raw zero limit
 returns `{"servers":[]}` without a next link; Gophercloud omits a
 zero-valued `ListOpts.Limit`, so use raw HTTP to request zero explicitly.
-Python decimal integer syntax supports signs, surrounding integer
-whitespace, Unicode decimal digits and single underscores between digits.
-Negative zero is zero. Malformed or negative limits return `400`, with
-`Invalid input received: limit must be an integer` or
-`Invalid input received: limit must be >= 0`, respectively. Configurable
-extreme digit-count limits in a Python deployment are outside these claims.
+Each `limit` value must be ASCII digits. An empty value returns `400`
+`Invalid input for query parameters limit. Value: . '' should be non-empty`,
+and any other returns `400` `Invalid input for query parameters limit.
+Value: {value}. '{value}' does not match '^[0-9]*$'`, both before the policy
+check. See the [Nova server list query schema].
 
 [Changes-since
 polling](compute-changes-since.md) filters current update times without
@@ -82,12 +81,28 @@ byte by byte. See the [Nova server list], [Nova server list query schema], and
 
 A token passing `os_compute_api:servers:allow_all_filters` has every schema
 filter applied; other filters are ignored for other tokens. SandStack returns
-`400` `The server list filter {name} is not supported.` for `deleted=true`,
-`soft_deleted`, `uuid`, `host`, `node`, `hostname`, `reservation_id`,
+`400` `The server list filter {name} is not supported.` for `uuid`, `host`, `node`, `hostname`, `reservation_id`,
 `launch_index`, `image_ref`, `kernel_id`, `ramdisk_id`, `description`,
 `display_name`, `display_description`, `locked_by`, `root_device_name`,
 `access_ip_v4`, `access_ip_v6`, and `auto_disk_config` when Nova would apply
-them. Deleted servers are never listed, including with `changes-since`.
+them.
+
+## Deleted servers
+
+A token with all filters lists only deleted servers with `deleted=true` or
+`status=DELETED`; `status=DELETED` returns `403` for other tokens. Without a
+`deleted` filter, `changes-since` and `changes-before` lists include the
+servers deleted in that window, for every token, within the project scope. A
+deletion sets `updated` to its time. Other lists show only live servers, and
+`GET /servers/{id}` of a deleted server returns `404`. A marker may name a
+deleted server.
+
+A deleted server has status `DELETED`, `OS-EXT-STS:vm_state` `deleted`, no
+task state, `OS-EXT-STS:power_state` `0`, and `OS-SRV-USG:terminated_at`. It
+has no addresses, security groups, metadata, tags, attached volumes, fault, or
+lock reason, and keeps its flavor, image, host, and other attributes. Deleted
+servers stay listed until [reset](reset.md). See the [Nova server list] and
+[Nova deleted filter].
 
 The source-backed pagination checks exercise The source-backed pagination checks exercise
 hosted `ACTIVE` instances. Native build-request and cell0 aggregation,
@@ -134,3 +149,4 @@ against SandStack. No reference Nova deployment was run for this scenario.
 [Nova server list]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L192-L366
 [Nova server list query schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L596-L733
 [Nova sort defaults]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/utils.py#L52-L128
+[Nova deleted filter]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L1739-L1762

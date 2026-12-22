@@ -129,13 +129,13 @@ func TestNovaPageWireLimitsEmptyMarkersAndExactErrors(t *testing.T) {
 		if detailed {
 			path += "/detail"
 		}
-		for _, limit := range []string{"0", "-0"} {
+		for _, limit := range []string{"0", "00"} {
 			query := url.Values{"limit": {limit}, "marker": {""}}
 			status, _, body := request(t, instance, http.MethodGet, path+"?"+query.Encode(), "", auth)
 			assert.Equal(t, http.StatusOK, status)
 			assert.JSONEq(t, `{"servers":[]}`, string(body))
 		}
-		for _, limit := range []string{"1", "+1", "00_1", "١", "１", "1001", strings.Repeat("9", 80)} {
+		for _, limit := range []string{"1", "001", "1001", strings.Repeat("9", 80)} {
 			query := url.Values{"limit": {limit}, "marker": {""}}
 			status, _, body := request(t, instance, http.MethodGet, path+"?"+query.Encode(), "", auth)
 			require.Equal(t, http.StatusOK, status, "%s", body)
@@ -159,9 +159,10 @@ func TestNovaPageWireLimitsEmptyMarkersAndExactErrors(t *testing.T) {
 			query url.Values
 			want  string
 		}{
-			{url.Values{"limit": {""}}, "Invalid input received: limit must be an integer"},
-			{url.Values{"limit": {"1.0"}}, "Invalid input received: limit must be an integer"},
-			{url.Values{"limit": {"-1"}}, "Invalid input received: limit must be >= 0"},
+			{url.Values{"limit": {""}}, "Invalid input for query parameters limit. Value: . '' should be non-empty"},
+			{url.Values{"limit": {"1.0"}}, limitPatternFault("1.0")},
+			{url.Values{"limit": {"+1"}}, limitPatternFault("+1")},
+			{url.Values{"limit": {"-1"}}, limitPatternFault("-1")},
 			{url.Values{"limit": {"0"}, "marker": {missingNetworkMarker}}, "marker [" + missingNetworkMarker + "] not found"},
 		} {
 			status, headers, body := request(t, instance, http.MethodGet, path+"?"+test.query.Encode(), "", auth)
@@ -175,4 +176,8 @@ func TestNovaPageWireLimitsEmptyMarkersAndExactErrors(t *testing.T) {
 		status, _, body := request(t, instance, http.MethodGet, path+"?limit=0&limit=1", "", auth)
 		assert.Equal(t, http.StatusOK, status, "%s", body)
 	}
+}
+
+func limitPatternFault(value string) string {
+	return "Invalid input for query parameters limit. Value: " + value + ". '" + value + "' does not match '^[0-9]*$'"
 }

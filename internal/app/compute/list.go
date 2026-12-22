@@ -1,7 +1,9 @@
 package compute
 
 import (
+	"cmp"
 	"errors"
+	"maps"
 	"regexp"
 	"slices"
 	"time"
@@ -28,7 +30,17 @@ type ServerSummaryPage struct {
 	NextMarker string
 }
 
+// DeletedScope selects live servers, deleted servers, or both.
+type DeletedScope int
+
+const (
+	LiveServers DeletedScope = iota
+	DeletedServers
+	LiveAndDeletedServers
+)
+
 type ListFilter struct {
+	Deleted       DeletedScope
 	AllProjects   bool
 	CandidateIDs  map[string]struct{}
 	Status        *domain.Status
@@ -105,7 +117,7 @@ func (s *Service) listPageRecords(projectID string, options PageOptions) ([]*ser
 	}
 	var anchor *serverRecord
 	if options.Marker != "" {
-		anchor = s.servers[options.Marker]
+		anchor = cmp.Or(s.servers[options.Marker], s.deleted[options.Marker])
 		if anchor == nil {
 			return nil, "", ErrServerMarkerNotFound
 		}
@@ -113,7 +125,7 @@ func (s *Service) listPageRecords(projectID string, options PageOptions) ([]*ser
 	if options.Limit == 0 {
 		return nil, "", nil
 	}
-	sorted := s.sortedRecords()
+	sorted := s.listedRecords(options.Filter.Deleted)
 	slices.SortStableFunc(sorted, func(a, b *serverRecord) int { return options.compare(a.server, b.server) })
 	records := make([]*serverRecord, 0)
 	for _, record := range sorted {
@@ -128,6 +140,18 @@ func (s *Service) listPageRecords(projectID string, options PageOptions) ([]*ser
 		next = records[options.Limit-1].server.ID
 	}
 	return records, next, nil
+}
+
+func (s *Service) listedRecords(scope DeletedScope) []*serverRecord {
+	var records []*serverRecord
+	if scope != DeletedServers {
+		records = s.sortedRecords()
+	}
+	if scope != LiveServers {
+		records = append(records, slices.Collect(maps.Values(s.deleted))...)
+		slices.SortFunc(records, func(a, b *serverRecord) int { return compareListedServers(a.server, b.server) })
+	}
+	return records
 }
 
 func (f ListFilter) matches(projectID string, server domain.Server) bool {

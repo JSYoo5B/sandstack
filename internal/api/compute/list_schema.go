@@ -26,7 +26,7 @@ var (
 	unsupportedListFilters = []string{
 		"launch_index", "image_ref", "kernel_id", "ramdisk_id", "hostname", "host", "node", "reservation_id",
 		"display_name", "description", "display_description", "locked_by", "uuid", "root_device_name",
-		"access_ip_v4", "access_ip_v6", "auto_disk_config", "soft_deleted",
+		"access_ip_v4", "access_ip_v6", "auto_disk_config",
 	}
 
 	ignoredSortKeys = []string{

@@ -240,6 +240,10 @@ func (h handler) serverBody(
 		launchedAt := server.LaunchedAt.UTC().Format(usageLayout)
 		body.LaunchedAt = &launchedAt
 	}
+	if !server.TerminatedAt.IsZero() {
+		terminatedAt := server.TerminatedAt.UTC().Format(usageLayout)
+		body.TerminatedAt = &terminatedAt
+	}
 	body.Addresses = serverAddresses(server.Networks, true)
 	if server.KeyName != "" {
 		keyName := server.KeyName

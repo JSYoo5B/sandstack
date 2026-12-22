@@ -106,7 +106,7 @@ func TestNovaFlavorFilterWireLiteralLookupErrorsAndMarkerPrecedence(t *testing.T
 			{url.Values{"flavor": {""}}, "Invalid input for query parameters flavor. Value: . '' is not a 'regex'"},
 			{url.Values{"flavor": {"["}}, "Invalid input for query parameters flavor. Value: [. '[' is not a 'regex'"},
 			{url.Values{"flavor": {"1"}, "marker": {missingNetworkMarker}, "limit": {"0"}}, "marker [" + missingNetworkMarker + "] not found"},
-			{url.Values{"flavor": {"unknown"}, "limit": {"-1"}}, "Invalid input received: limit must be >= 0"},
+			{url.Values{"flavor": {"unknown"}, "limit": {"-1"}}, limitPatternFault("-1")},
 		} {
 			status, headers, body := request(t, instance, http.MethodGet, path+"?"+test.query.Encode(), "", auth)
 			requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)

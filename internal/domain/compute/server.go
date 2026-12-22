@@ -15,6 +15,7 @@ const (
 	StatusShelved          Status = "shelved"
 	StatusShelvedOffloaded Status = "shelved_offloaded"
 	StatusRescued          Status = "rescue"
+	StatusDeleted          Status = "deleted"
 )
 
 const (
@@ -38,6 +39,7 @@ type Server struct {
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
 	LaunchedAt       time.Time
+	TerminatedAt     time.Time
 	State            Status
 	Locked           bool
 	LockedBy         string

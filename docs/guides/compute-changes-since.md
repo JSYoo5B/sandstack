@@ -66,8 +66,9 @@ still shows the old state. Lists leave a pending
 one failed GET and an ordinary retained or current retry.
 
 Use `Status: "ACTIVE"` for this source-backed hosted-instance scenario.
-Native change queries can include deleted instances and have separate
-build-request behavior. Deleted/archived records, cell0 and cross-cell
+A change query also lists
+[deleted servers](compute-pagination.md#deleted-servers). Native
+build-request behavior, archived records, cell0 and cross-cell
 aggregation or failure behavior are outside these claims. The filter
 does not add snapshot pagination across concurrent updates.
 
@@ -78,7 +79,7 @@ verified as the latest default-branch commit for this scenario. The
 [date schema] and [format validator] delegate to [time parsing and UTC
 normalization]. The [SQL predicate] compares updated time inclusively,
 without a creation fallback. The [controller's deleted-record handling]
-defines the boundary excluded above.
+lists deleted records with a change filter.
 
 The OpenStack [dependency constraints] at
 `9df5a54ec1a9c0dce52031fdf4490b33c6ddd4ab` pin iso8601 2.1.0, whose
