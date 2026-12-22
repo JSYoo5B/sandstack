@@ -58,7 +58,12 @@ func (s *Service) AuthenticateFederatedUser(
 ) (FederatedAuthentication, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.authenticateFederatedUserLocked(idpID, protocolID, assertion)
+}
 
+func (s *Service) authenticateFederatedUserLocked(
+	idpID, protocolID string, assertion map[string]any,
+) (FederatedAuthentication, error) {
 	provider, err := s.identityProvider(idpID)
 	if err != nil {
 		return FederatedAuthentication{}, err

@@ -39,6 +39,7 @@ type authenticationProof struct {
 	token         *session
 	projectID     string
 	accessTokenID string
+	federation    *domain.TokenFederation
 }
 
 // AuthenticateMethods validates all proofs before issuing once. MFA failure
@@ -164,10 +165,17 @@ func (s *Service) authenticateMethodsLocked(request AuthenticationRequest) (doma
 		}
 		context.credential = &credential
 	}
-	token, err := s.issueScoped(issuance{
+	issued := issuance{
 		userID: context.userID, methods: context.methods, scope: scope,
 		credential: context.credential, proof: context.token,
-	})
+	}
+	if context.federation != nil {
+		if !scope.System && scope.TrustID == "" {
+			issued.scope.Federation = context.federation
+		}
+		issued.proof, issued.federatedProof = nil, context.token
+	}
+	token, err := s.issueScoped(issued)
 	if context.accessTokenID != "" && errors.Is(err, ErrNoProjectAccess) {
 		return domain.Token{}, ErrInvalidCredentials
 	}
@@ -219,6 +227,9 @@ func (context *authenticationProof) merge(proof authenticationProof) error {
 	}
 	if proof.token != nil {
 		context.token = proof.token
+	}
+	if proof.federation != nil {
+		context.federation = proof.federation
 	}
 	context.methods = unionAuthenticationMethods(context.methods, proof.methods)
 	return nil

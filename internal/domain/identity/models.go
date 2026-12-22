@@ -56,6 +56,13 @@ type Token struct {
 	TrustRoles            []RoleRecord
 	TrustProject          *Project
 	OAuth1                *OAuth1Token
+	Federation            *TokenFederation
+}
+
+type TokenFederation struct {
+	IdentityProviderID string
+	ProtocolID         string
+	GroupIDs           []string
 }
 
 type TokenTrust struct {
@@ -88,6 +95,7 @@ type TokenRecord struct {
 	TrustID       string
 	TrustorID     string
 	Revoked       bool
+	Federation    *TokenFederation
 }
 
 func (r TokenRecord) Unscoped() bool {

@@ -1,10 +1,10 @@
 # Federated sign-in
 
 The identity service can turn an external assertion into a local user,
-groups, projects and grants. No HTTP route reaches this step. SandStack has
-no authentication module that supplies assertions, and the `mapped` auth
+groups, projects, grants and a token. No HTTP route reaches this step. SandStack
+has no authentication module that supplies assertions, and the `mapped` auth
 method and `/identity_providers/{idp}/protocols/{protocol}/auth` are not
-served, so no token is issued.
+served. The token such a sign-in produces is accepted by the HTTP routes.
 
 ## Order and results
 
@@ -32,6 +32,22 @@ With mapping schema `3.0`, direct project roles of the user that the mapping
 no longer names are removed. Earlier schemas only add roles. Changes made
 before a later failure remain.
 
+## Federated tokens
+
+The token's auth method is the protocol ID, which must be `mapped`, `saml2` or
+`openid`; another ID is `401`. It is unscoped unless the user has a usable
+default project. An ephemeral user's token carries the mapped group IDs, the
+identity provider and the protocol, rendered as `user.OS-FEDERATION` without
+`password_expires_at`. A `local` user's token carries none of these.
+
+| With a federated token | Behavior |
+| --- | --- |
+| Project or domain scope | Roles are those of the user and of the token's groups on the target, plus their system roles. |
+| `token` method rescoping | Keeps the expiry, the federation fields and the `token` and protocol methods, and starts a new audit chain. It requires an enabled provider (`403`), its protocol and mapping (`404`) and the token's groups (`500`). |
+| System scope | The new token carries no federation fields. Keystone includes them in the issue response only. |
+| `/v3/auth/projects`, `/domains`, `/system` | Include what the token's groups reach. |
+| Deleted identity provider | Validating the token answers `404`. |
+
 ## Expiring memberships
 
 A membership from a mapping lasts `authorization_ttl` minutes of the identity
@@ -50,10 +66,14 @@ group; another sign-in refreshes it.
 
 This step follows Keystone `f6ee80e153b7309b04bca598846431fe9c4a7249`:
 [mapped auth plugin], [mapping application], [shadow users],
-[membership expiry] and [group queries].
+[membership expiry] and [group queries],
+[federated auth route], [token rescoping] and [token roles].
 
 [mapped auth plugin]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/auth/plugins/mapped.py
 [mapping application]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/federation/utils.py#L335-L440
 [shadow users]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/core.py#L1731-L1830
 [membership expiry]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/backends/sql_model.py#L467-L493
 [group queries]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/backends/sql.py#L374-L452
+[federated auth route]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/os_federation.py#L517-L557
+[token rescoping]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/auth/plugins/mapped.py#L72-L118
+[token roles]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/models/token_model.py#L353-L404

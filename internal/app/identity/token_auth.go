@@ -47,6 +47,9 @@ func (s *Service) prepareTokenAuthentication(auth domain.TokenAuth) (authenticat
 	if err != nil {
 		return authenticationProof{}, err
 	}
+	if proof.record.Federation != nil {
+		return s.prepareFederatedRescope(proof)
+	}
 	if proof.oauth1 != nil {
 		return authenticationProof{}, forbiddenAction(oauth1ScopedProofAction)
 	}
@@ -56,13 +59,17 @@ func (s *Service) prepareTokenAuthentication(auth domain.TokenAuth) (authenticat
 	if proof.credential != nil || proof.delegatedMethod() {
 		return authenticationProof{}, ErrDelegatedToken
 	}
+	return tokenProof(proof), nil
+}
+
+func tokenProof(proof session) authenticationProof {
 	methods := []string{"token"}
 	for _, method := range proof.record.Methods {
 		if !slices.Contains(methods, method) {
 			methods = append(methods, method)
 		}
 	}
-	return authenticationProof{userID: proof.user.ID, methods: methods, token: &proof}, nil
+	return authenticationProof{userID: proof.user.ID, methods: methods, token: &proof}
 }
 
 func (s *Service) AuthenticateApplicationCredential(auth domain.ApplicationCredentialAuth) (domain.Token, error) {

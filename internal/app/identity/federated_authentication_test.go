@@ -242,3 +242,9 @@ func (s *federatedSuite) TestLocalUserMapping() {
 	s.Equal("local-jane", result.User.ID)
 	s.ErrorIs(unknown, app.ErrInvalidCredentials)
 }
+
+func (s *federatedSuite) TestFederatedTokenRefusals() {
+	_, unsupported := s.service.IssueFederatedToken("corp", "custom", map[string]any{})
+
+	s.EqualError(unsupported, "Attempted to authenticate with an unsupported method.")
+}

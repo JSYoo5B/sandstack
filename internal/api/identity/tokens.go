@@ -55,6 +55,12 @@ type resourceID struct {
 	ID string `json:"id"`
 }
 
+type federatedToken struct {
+	Groups           []resourceID `json:"groups"`
+	IdentityProvider resourceID   `json:"identity_provider"`
+	Protocol         resourceID   `json:"protocol"`
+}
+
 type systemScope struct {
 	All bool `json:"all"`
 }
@@ -78,7 +84,8 @@ type scopedResource struct {
 
 type tokenUser struct {
 	scopedResource
-	PasswordExpiresAt *time.Time `json:"password_expires_at"`
+	PasswordExpiresAt any             `json:"password_expires_at,omitempty"`
+	Federation        *federatedToken `json:"OS-FEDERATION,omitempty"`
 }
 
 func (h handler) issueToken(w http.ResponseWriter, r *http.Request) {
@@ -178,6 +185,18 @@ func (h handler) describeToken(r *http.Request, token domainidentity.Token) toke
 			Domain:        namedResource{ID: user.Domain.ID, Name: user.Domain.Name},
 		}, PasswordExpiresAt: token.PasswordExpiresAt},
 	}}
+	if federation := token.Federation; federation != nil {
+		groups := make([]resourceID, 0, len(federation.GroupIDs))
+		for _, id := range federation.GroupIDs {
+			groups = append(groups, resourceID{ID: id})
+		}
+		response.Token.User.PasswordExpiresAt = nil
+		response.Token.User.Federation = &federatedToken{
+			Groups:           groups,
+			IdentityProvider: resourceID{ID: federation.IdentityProviderID},
+			Protocol:         resourceID{ID: federation.ProtocolID},
+		}
+	}
 	if token.AuditChainID != "" {
 		response.Token.AuditIDs = append(response.Token.AuditIDs, token.AuditChainID)
 	}

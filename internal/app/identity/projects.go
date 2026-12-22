@@ -24,7 +24,7 @@ func (s *Service) ListTokenProjects(token string) ([]domain.ProjectRecord, error
 	if err := s.enforce(current, PolicyRequest{Action: "identity:get_auth_projects"}); err != nil {
 		return nil, err
 	}
-	return s.projectsForUser(current.user.ID), nil
+	return s.projectsByID(s.tokenGraph(current.record).ProjectIDsForUser(current.user.ID)), nil
 }
 
 func (s *Service) ListUserProjects(
@@ -60,8 +60,12 @@ func (s *Service) ListUserProjects(
 }
 
 func (s *Service) projectsForUser(userID string) []domain.ProjectRecord {
+	return s.projectsByID(s.assignmentGraph().ProjectIDsForUser(userID))
+}
+
+func (s *Service) projectsByID(ids []string) []domain.ProjectRecord {
 	projects := []domain.ProjectRecord{}
-	for _, projectID := range s.assignmentGraph().ProjectIDsForUser(userID) {
+	for _, projectID := range ids {
 		if project, found := s.resources.GetProject(projectID); found {
 			projects = append(projects, project)
 		}

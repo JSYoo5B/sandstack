@@ -102,6 +102,13 @@ func (s *Service) subject(subjectID string, allowExpired bool) (session, error) 
 
 func (s *Service) resolve(record domain.TokenRecord) (session, error) {
 	current := session{record: record}
+	if federation := record.Federation; federation != nil {
+		if _, found := s.resources.GetIdentityProvider(federation.IdentityProviderID); !found {
+			return session{}, SubjectTokenError{
+				Message: "Could not find Identity Provider: " + federation.IdentityProviderID + ".",
+			}
+		}
+	}
 	if record.ProjectID != "" {
 		project, found := s.resources.GetProject(record.ProjectID)
 		if !found {
@@ -195,6 +202,8 @@ func (s *Service) scopeRoles(record domain.TokenRecord, credential *domain.Appli
 	graph := s.assignmentGraph()
 	var ids []string
 	switch {
+	case record.Federation != nil && !record.Unscoped() && !record.System:
+		return s.rolesByID(s.federatedRoleIDs(record))
 	case record.System:
 		ids = graph.SystemRoleIDs(record.UserID)
 	case record.DomainID != "":
@@ -225,12 +234,13 @@ func (s *Service) rolesByID(ids []string) []domain.Role {
 }
 
 type issuance struct {
-	userID     string
-	methods    []string
-	scope      domain.TokenRecord
-	credential *domain.ApplicationCredential
-	proof      *session
-	trust      *domain.TrustRecord
+	userID         string
+	methods        []string
+	scope          domain.TokenRecord
+	credential     *domain.ApplicationCredential
+	proof          *session
+	trust          *domain.TrustRecord
+	federatedProof *session
 	// Direct EC2 exchange passes project_id independently from trust_id.
 	preserveProjectScope bool
 }
@@ -259,6 +269,9 @@ func (s *Service) issue(request issuance) (domain.Token, error) {
 		if record.AuditChainID == "" {
 			record.AuditChainID = request.proof.record.AuditID
 		}
+	}
+	if request.federatedProof != nil {
+		record.ExpiresAt = request.federatedProof.record.ExpiresAt
 	}
 	if trust := request.trust; trust != nil {
 		record.TrustID, record.TrustorID = trust.ID, trust.TrustorUserID
@@ -302,6 +315,7 @@ func (c session) token() domain.Token {
 		PasswordExpiresAt: c.user.PasswordExpiresAt(),
 		System:            c.record.System,
 		Roles:             slices.Clone(c.roles),
+		Federation:        c.record.Federation,
 	}
 	if c.oauth1 != nil {
 		token.OAuth1 = &domain.OAuth1Token{AccessTokenID: c.oauth1.ID, ConsumerID: c.oauth1.ConsumerID}
