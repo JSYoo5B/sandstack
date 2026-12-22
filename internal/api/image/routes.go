@@ -134,6 +134,11 @@ func writeJSON(w http.ResponseWriter, code int, body any) {
 }
 
 func writeUnauthorized(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("WWW-Authenticate", "Keystone")
+	WriteUnauthorized(w, r, "Keystone")
+}
+
+// WriteUnauthorized writes Glance's refusal of an unconfirmed identity.
+func WriteUnauthorized(w http.ResponseWriter, r *http.Request, challenge string) {
+	w.Header().Set("WWW-Authenticate", challenge)
 	writeError(w, r, unauthorizedExplanation, http.StatusUnauthorized)
 }

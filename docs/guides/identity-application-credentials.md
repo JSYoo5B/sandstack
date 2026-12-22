@@ -165,12 +165,46 @@ until the user is enabled again, as Keystone's [application credential
 manager] receives no user-disabled notification.
 
 A token from a credential with rules carries them in
-`token.application_credential.access_rules`. SandStack services do not
-enforce them. As in Keystone, `GET`, `HEAD`, and `DELETE` on
+`token.application_credential.access_rules`, and every service
+[enforces them](#enforcement-by-the-services). As in Keystone, `GET`, `HEAD`, and `DELETE` on
 `/identity/v3/auth/tokens` for such a subject token return `404` with
 `Failed to validate token` unless the request sends
 `OpenStack-Identity-Access-Rules` with version `1.0` or later. See the
 [Keystone access rule validation].
+
+### Enforcement by the services
+
+Each service checks a request before routing it, as keystonemiddleware's
+[auth_token] does. A token from a credential with rules may call only the
+requests that one of its rules matches:
+
+- `service` is the catalog type: `identity`, `compute`, `network`,
+  `image`, or `block-storage`. The token's catalog must contain the type.
+- `method` must equal the request method, so `GET` does not allow `HEAD`.
+- `path` is matched against the whole URL path without the query, such as
+  `/compute/v2.1/{project_id}/servers` or `/network/v2.0/ports.json`,
+  percent-encoded as WebOb's `Request.path` is. Because SandStack serves
+  each service under a prefix, a rule must include it. `*` and `{tag}`
+  match one or more characters of one segment, `**` matches anything
+  including `/` or nothing, and every other character is literal. Matching
+  stops after a fixed amount of work and then refuses.
+
+A refused request returns `401` with `WWW-Authenticate: Keystone
+uri="{identity URL}"`. Identity, Compute, Networking, and Block Storage
+answer `{"error": {"code": 401, "title": "Unauthorized", "message": "The
+request you have made requires authentication."}}`. Image answers with
+Glance's own `401`, because Glance [delays the decision]. Version documents
+at `/compute`, `/network`, `/image`, and `/volume` need no token. `GET
+/identity/v3/auth/tokens` is always allowed by the rules.
+
+Compute, Networking, Image, and Block Storage allow any request of the
+catalog's services when `X-Service-Token` holds a live token with the
+`service` role, which marks a call one service makes on the user's behalf.
+Identity has [no such exception][Keystone auth context]. Compute,
+Networking, and Block Storage also return the `401` above for any request
+whose `X-Service-Token` is invalid or lacks the role; Identity and Image
+ignore such a token. SandStack does not accept an expired user token on the
+strength of a service token.
 
 ## Restricted credentials and revocation
 
@@ -245,3 +279,6 @@ was run for this scenario.
 [Keystone access rule storage]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/application_credential/backends/sql.py#L156-L227
 [Keystone access rule validation]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/token/provider.py#L256-L274
 [application credential manager]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/application_credential/core.py
+[auth_token]: https://github.com/openstack/keystonemiddleware/blob/eb759f0972cd82615e28f65370a339b364096461/keystonemiddleware/auth_token/__init__.py
+[delays the decision]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/etc/glance-api-paste.ini
+[Keystone auth context]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/request_processing/middleware/auth_context.py

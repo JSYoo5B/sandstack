@@ -168,8 +168,8 @@ strings of at most 255 characters and default to empty. Other values return
 
 As with Neutron's default policy, the admin and `service` roles may set them.
 Neutron also allows a member or network owner whose request carries a service
-token; SandStack does not read service tokens, so other callers receive
-`403 PolicyNotAuthorized`. An empty value in a create request is the default
+token; SandStack's policy does not read a service token's roles, so other
+callers receive `403 PolicyNotAuthorized`. An empty value in a create request is the default
 and needs no extra role.
 
 - Unless the caller is an admin, giving a port a router-interface

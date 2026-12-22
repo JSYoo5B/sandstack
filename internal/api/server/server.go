@@ -163,13 +163,14 @@ func New(config Config) (http.Handler, error) {
 	)
 
 	router := chi.NewRouter()
-	services := router.With(guardSandboxState(state), recordServiceRequests(journal))
 	endpointURL := func(r *http.Request, path string) string {
 		return resolveEndpointURL(publicURL, r, path)
 	}
+	authToken := authTokenMiddleware(identityService, endpointURL)
+	services := router.With(guardSandboxState(state), recordServiceRequests(journal), authToken)
 	identityRouter := chi.NewRouter()
 	identityRouter.Use(
-		guardSandboxState(state), recordServiceRequests(journal),
+		guardSandboxState(state), recordServiceRequests(journal), authToken,
 		apiidentity.PreprocessRequests(identityRouter, openstackRequestID),
 	)
 	apiidentity.Register(identityRouter, identityService, endpointURL, openstackRequestID)
@@ -216,7 +217,7 @@ func New(config Config) (http.Handler, error) {
 		func(r chi.Router) { registerRequestJournal(r, journal) },
 	)
 	unrouted := func(path string, handler http.Handler, ownsMethods bool) unroutedService {
-		return unroutedService{path: path, handler: guardSandboxState(state)(handler), ownsMethods: ownsMethods}
+		return unroutedService{path: path, handler: guardSandboxState(state)(authToken(handler)), ownsMethods: ownsMethods}
 	}
 	registerUnrouted(router,
 		unrouted(apicompute.Path, apicompute.Unrouted(identityService.TokenContext, openstackRequestID), true),

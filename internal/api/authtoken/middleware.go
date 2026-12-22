@@ -1,0 +1,77 @@
+// Package authtoken applies keystonemiddleware's auth_token checks to every service.
+package authtoken
+
+import (
+	"net/http"
+	"net/url"
+	"strings"
+
+	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
+)
+
+type Service struct {
+	Type  string
+	Mount string
+	// Anonymous version documents are served outside the auth_token pipeline.
+	VersionsAreAnonymous bool
+	Refuse               http.HandlerFunc
+}
+
+func (s Service) guards(path string) bool {
+	rest, mounted := strings.CutPrefix(path, s.Mount)
+	if !mounted || (rest != "" && rest[0] != '/') {
+		return false
+	}
+	return !s.VersionsAreAnonymous || (strings.HasPrefix(rest, "/v") && rest != "/versions")
+}
+
+func Middleware(
+	authorize func(appidentity.ServiceRequest) error, services ...Service,
+) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			path := requestPath(r)
+			for _, service := range services {
+				if !service.guards(path) {
+					continue
+				}
+				err := authorize(appidentity.ServiceRequest{
+					Token:        r.Header.Get("X-Auth-Token"),
+					ServiceToken: r.Header.Get("X-Service-Token"),
+					ServiceType:  service.Type,
+					Method:       r.Method,
+					Path:         quotePath(path),
+				})
+				if err != nil {
+					service.Refuse(w, r)
+					return
+				}
+				break
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+// requestPath is the path as received, before any routing rewrite.
+func requestPath(r *http.Request) string {
+	if received, err := url.ParseRequestURI(r.RequestURI); err == nil {
+		return received.Path
+	}
+	return r.URL.Path
+}
+
+// quotePath encodes a path the way WebOb's Request.path does.
+func quotePath(path string) string {
+	const safe = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-~/!$&'()*+,;=:@"
+	const digits = "0123456789ABCDEF"
+	var quoted strings.Builder
+	for _, value := range []byte(path) {
+		if strings.IndexByte(safe, value) >= 0 {
+			quoted.WriteByte(value)
+			continue
+		}
+		quoted.Write([]byte{'%', digits[value>>4], digits[value&0x0f]})
+	}
+	return quoted.String()
+}
