@@ -674,6 +674,10 @@ See [Compute discovery](compute-discovery.md).
 
 See [Compute security group proxy](compute-security-group-proxy.md).
 
+## Use the volume proxies
+
+See [Compute volume proxies](compute-volume-proxy.md).
+
 ## Use the image proxy
 
 See [Compute image proxy](compute-image-proxy.md).

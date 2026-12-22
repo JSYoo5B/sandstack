@@ -180,10 +180,21 @@ func New(config Config) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	volumePolicy, err := appvolume.NewPolicy()
+	if err != nil {
+		return nil, err
+	}
+	volumeAPI := chi.NewRouter()
+	apivolume.Register(
+		volumeAPI, volumeService, identityService.ProjectForToken, identityService.UserForToken,
+		identityService.TokenContext, identityService.HasProject, volumePolicy, endpointURL, openstackRequestID,
+		apivolume.MaxVersion,
+	)
 	apicompute.Register(
 		services, computeService, servers, appcompute.NewAttachments(computeService, volumeService), keyPairs,
 		appcompute.NewServerGroups(computeService, randomUUID),
-		appcompute.NewAggregates(computeService, randomUUID), imageService, computePolicy, identityService.HasProject,
+		appcompute.NewAggregates(computeService, randomUUID), imageService, volumeAPI,
+		computePolicy, identityService.HasProject,
 		identityService.ProjectForToken, identityService.UserForToken, identityService.TokenContext,
 		endpointURL, openstackRequestID,
 	)
@@ -191,10 +202,6 @@ func New(config Config) (http.Handler, error) {
 		identityService.ProjectForToken, identityService.TokenContext,
 		endpointURL, openstackRequestID)
 	apiimage.Register(services, imageService, identityService.TokenContext, endpointURL, openstackRequestID)
-	volumePolicy, err := appvolume.NewPolicy()
-	if err != nil {
-		return nil, err
-	}
 	apivolume.Register(
 		services, volumeService, identityService.ProjectForToken, identityService.UserForToken,
 		identityService.TokenContext, identityService.HasProject, volumePolicy, endpointURL, openstackRequestID,

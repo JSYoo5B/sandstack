@@ -111,11 +111,10 @@ does but models no accelerator requests. 2.55 adds no flavor `description` to th
 server views, so the [embedded flavor](#embedded-flavor) is unchanged. The
 [image proxy](compute-image-proxy.md) returns `404` from 2.36 and its metadata
 routes from 2.39,
-as does the [security group proxy](compute-security-group-proxy.md) from 2.36. The proxy routes that return `404` from 2.36,
-such as `/os-volumes`, and
-`/os-snapshots`, and the `addFixedIp` and
-`removeFixedIp` actions and `os-virtual-interfaces` route that return `404`
-from 2.44 are not served at any microversion. The
+as do the [security group proxy](compute-security-group-proxy.md) and the
+[volume and snapshot proxies](compute-volume-proxy.md) from 2.36. The
+`addFixedIp` and `removeFixedIp` actions and `os-virtual-interfaces` route
+that return `404` from 2.44 are not served at any microversion. The
 [Networking proxies](compute-network-proxies.md) for networks and floating IPs
 are served below their limits. 2.46 only signals
 that responses carry `X-OpenStack-Request-ID` next to

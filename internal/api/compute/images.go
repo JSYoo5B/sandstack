@@ -24,8 +24,7 @@ const (
 	maxImageCollectionItems          = 1000
 )
 
-const imageUnavailableFault = "Unexpected API Error. Please report this at http://bugs.launchpad.net/nova/ " +
-	"and attach the Nova API log if possible.\n<class 'glanceclient.exc.HTTPServiceUnavailable'>"
+const imageUnavailableFault = unexpectedFaultPrefix + "<class 'glanceclient.exc.HTTPServiceUnavailable'>"
 
 type imageBasicBody struct {
 	ID    string      `json:"id"`
@@ -300,18 +299,8 @@ var positiveIntegerText = regexp.MustCompile(`^[0-9]*$`)
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/images.py#L45-L76
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/image/glance.py#L774-L813
 func proxyImageListOptions(query url.Values) (appimage.PageOptions, int, string) {
-	for _, name := range []string{"limit", "page_size", "offset"} {
-		for _, value := range query[name] {
-			rule := "does not match '^[0-9]*$'"
-			if positiveIntegerText.MatchString(value) {
-				if value != "" {
-					continue
-				}
-				rule = "should be non-empty"
-			}
-			return appimage.PageOptions{}, 0, "Invalid input for query parameters " + name + ". Value: " + value +
-				". " + pythonRepr(value) + " " + rule
-		}
+	if fault := integerQueryFault(query, "limit", "page_size", "offset"); fault != "" {
+		return appimage.PageOptions{}, 0, fault
 	}
 
 	forwarded := url.Values{}
@@ -389,6 +378,23 @@ func proxyImageListOptions(query url.Values) (appimage.PageOptions, int, string)
 		limit = maxImageCollectionItems
 	}
 	return options, limit, ""
+}
+
+func integerQueryFault(query url.Values, names ...string) string {
+	for _, name := range names {
+		for _, value := range query[name] {
+			rule := "does not match '^[0-9]*$'"
+			if positiveIntegerText.MatchString(value) {
+				if value != "" {
+					continue
+				}
+				rule = "should be non-empty"
+			}
+			return "Invalid input for query parameters " + name + ". Value: " + value +
+				". " + pythonRepr(value) + " " + rule
+		}
+	}
+	return ""
 }
 
 func (h handler) readImageProperties(

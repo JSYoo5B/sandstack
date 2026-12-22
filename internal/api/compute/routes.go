@@ -27,6 +27,7 @@ type handler struct {
 	projectExists   func(string) bool
 	projectForToken func(string) (string, error)
 	userForToken    func(string) (string, error)
+	volumeAPI       http.Handler
 	tokenContext    func(string) (appidentity.TokenContext, error)
 	endpointURL     func(*http.Request, string) string
 }
@@ -52,6 +53,7 @@ func Register(
 	serverGroups *appcompute.ServerGroups,
 	aggregates *appcompute.Aggregates,
 	images *appimage.Service,
+	volumeAPI http.Handler,
 	policy *appcompute.Policy,
 	projectExists func(string) bool,
 	projectForToken func(string) (string, error),
@@ -64,6 +66,7 @@ func Register(
 		service: service, servers: servers, attachments: attachments, keyPairs: keyPairs,
 		serverGroups: serverGroups, policy: policy, projectExists: projectExists, projectForToken: projectForToken, userForToken: userForToken,
 		tokenContext: tokenContext, endpointURL: endpointURL, aggregates: aggregates, images: images,
+		volumeAPI: volumeAPI,
 	}
 	router.Get(computeRoot, h.listVersions)
 	router.Get(computeRoot+"/", h.listVersions)
@@ -277,6 +280,10 @@ func Register(
 		h.registerDiscovery(router, prefix)
 		h.registerImageProxy(router, prefix)
 		h.registerSecurityGroupProxy(router, prefix)
+		h.registerVolumeProxy(router, prefix)
+		h.registerVolumesBoot(router, prefix, serversBoot{
+			index: listBasic, detail: list, create: create, show: show, update: update, remove: remove, action: power,
+		})
 	}
 }
 
