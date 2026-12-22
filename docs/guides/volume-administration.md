@@ -265,6 +265,8 @@ Verify the request body and Content-Type header and try again.`
 | `os-force_delete` | Any value, such as `{}` or `""` |
 | `os-force_detach` | Optional `connector` (string, object, or `null`) and `attachment_id` (string or `null`) |
 | `os-unmanage` | Any value, such as `{}` or `null` |
+| Snapshot `os-update_snapshot_status` | `status`, a required string, and optional `progress`; see [snapshot status update](#snapshot-status-update) |
+| `os-migrate_volume_completion` | `new_volume`, a required UUID, and optional `error` (string, boolean, or `null`); see [migration completion](#migration-completion) |
 | `os-migrate_volume` | `host` (string, required below 3.16), `force_host_copy`, `lock_volume`; from 3.16 also `cluster` |
 | `os-extend_volume_completion` | Optional `error` (string, boolean, or `null`); see [extension completion](volume-microversion-changes.md#extension-completion) |
 
@@ -351,6 +353,62 @@ Gophercloud v2.15.0, use `volumes.Unmanage` with an admin token. See the
 [Cinder unmanage action], [Cinder unmanage policy], and [Cinder volume
 deletion].
 
+Snapshot `os-unmanage` checks `volume:get_snapshot`,
+`snapshot_extension:snapshot_unmanage`, which allows administrators only,
+and `volume:delete_snapshot`. A snapshot that is not `available` or
+`error` returns `400` `Invalid snapshot: Snapshot status must be
+available or error and must not be part of a group.` On success it
+returns `202` with an empty `text/html` body and the snapshot is gone.
+Gophercloud v2.15.0 has no snapshot unmanage client. See the [Cinder
+snapshot unmanage action] and [Cinder snapshot unmanage policy].
+
+### Snapshot status update
+
+`os-update_snapshot_status` checks
+`snapshot_extension:snapshot_actions:update_snapshot_status`, which
+allows the owning project's members and administrators. A `creating`
+snapshot accepts `creating`, `available`, or `error`, and a `deleting`
+one accepts `deleting` or `error_deleting`. Status values are case
+sensitive. Another current status returns `400` `Snapshot status
+<current> not allowed for update_snapshot_status`, and another requested
+status `400` `Provided snapshot status <status> not allowed for snapshot
+with status <current>.`
+
+A non-empty `progress` must be an integer followed by one character, or
+the schema returns `400` `Invalid input received: progress must be an
+integer percentage`; outside 0 to 100, or with a character other than
+`%`, the message ends `percentage between 0 and 100`. A truthy
+`progress` that is not a string returns `500`. An accepted value is
+reported as `os-extended-snapshot-attributes:progress`; without one the
+progress stays as it was, so a snapshot made `available` this way still
+reports `0%`. Success is `202` with an empty `text/html` body. With
+Gophercloud v2.15.0, use `snapshots.UpdateStatus`. See the [Cinder
+snapshot status action] and [Cinder progress format].
+
+### Migration completion
+
+`os-migrate_volume_completion` checks `volume:get` and
+`volume_extension:volume_admin_actions:migrate_volume_completion`, which
+allows administrators only, then looks up `new_volume`. When neither
+volume has a migration status, the action returns `200`
+`{"save_volume_id": "<new_volume>"}`. Unless `error` is true in Python's
+sense, an attachment of the source volume also moves to the new volume
+in `rw` mode; that needs `volume_extension:volume_actions:detach` and
+`:attach`, and follows the [detach and attach
+actions](volume-attach-actions.md) conditions. A failure to attach leaves
+the source already detached. Unlike Cinder, the new volume must be
+`available` or `attaching` to receive the attachment, and the source
+`in-use` or `detaching`.
+
+A source without a migration status returns `400` `Invalid volume:
+Source volume not mid-migration.`, a new volume without one `Destination
+volume not mid-migration.`, and both set `Destination has
+migration_status <value>, expected target:<id>.` SandStack's
+`os-migrate_volume` creates no destination volume, so a migration it
+started cannot be completed with this action. See the [Cinder migration
+completion action] and [Cinder migration completion]. Gophercloud
+v2.15.0 has no client for it.
+
 ### Migration
 
 SandStack emulates one volume service on backend host
@@ -385,8 +443,7 @@ starting migration and `409` otherwise. Cinder decides the outcome in its
 scheduler and volume driver, and SandStack models neither.
 `os-reset_status` writes `migration_status`, and `none` clears it.
 
-`os-migrate_volume_completion` is not served and returns the unknown
-action fault. For `os-extend_volume_completion`, see [extension
+For `os-extend_volume_completion`, see [extension
 completion](volume-microversion-changes.md#extension-completion). See the
 [Cinder migration action], [Cinder migration destination], and [Cinder
 migration checks].
@@ -395,6 +452,12 @@ See the [Cinder admin actions], [Cinder admin action schemas], [Cinder
 status formats], [Cinder statuses], [Cinder volume deletion], [Cinder
 backup deletion], [Cinder attachment deletion check], [Cinder detach],
 and [Cinder exception faults].
+[Cinder snapshot unmanage action]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/snapshot_unmanage.py#L37-L64
+[Cinder snapshot unmanage policy]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/policies/manageable_snapshots.py#L51-L62
+[Cinder snapshot status action]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/snapshot_actions.py#L35-L95
+[Cinder progress format]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/validation/validators.py#L185-L197
+[Cinder migration completion action]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/admin_actions.py#L185-L200
+[Cinder migration completion]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L1821-L1863
 
 ## Lists across projects
 

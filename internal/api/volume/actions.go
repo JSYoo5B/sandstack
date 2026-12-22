@@ -77,6 +77,8 @@ func (h handler) volumeAction(w http.ResponseWriter, r *http.Request, projectID 
 		h.volumeAdminAction(w, r, projectID, volumeID, migrateAction, data, actions[migrateAction])
 	case actions[unmanageAction] != nil:
 		h.volumeAdminAction(w, r, projectID, volumeID, unmanageAction, data, actions[unmanageAction])
+	case actions[migrateCompletionAction] != nil:
+		h.volumeAdminAction(w, r, projectID, volumeID, migrateCompletionAction, data, actions[migrateCompletionAction])
 	case actions[extendCompletionAction] != nil:
 		h.volumeAdminAction(w, r, projectID, volumeID, extendCompletionAction, data, actions[extendCompletionAction])
 	default:

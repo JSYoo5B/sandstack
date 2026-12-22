@@ -90,6 +90,9 @@ each route guide.
 | `os-force_delete` on a volume | `volume:get`, `volume_extension:volume_admin_actions:force_delete`, `volume:delete` |
 | `os-unmanage` | `volume:get`, `volume_extension:volume_unmanage`, `volume:delete` |
 | `os-migrate_volume` | `volume:get`, `volume_extension:volume_admin_actions:migrate_volume` |
+| `os-migrate_volume_completion` | `volume:get`, `volume_extension:volume_admin_actions:migrate_volume_completion`; moving an attachment, `volume_extension:volume_actions:detach`, `:attach` |
+| Snapshot `os-update_snapshot_status` | `snapshot_extension:snapshot_actions:update_snapshot_status` |
+| Snapshot `os-unmanage` | `volume:get_snapshot`, `snapshot_extension:snapshot_unmanage`, `volume:delete_snapshot` |
 | `os-extend_volume_completion` | `volume:get`, `volume_extension:volume_admin_actions:extend_volume_completion` |
 | `os-force_detach` | `volume:get`, `volume_extension:volume_admin_actions:force_detach`, `volume_extension:volume_actions:terminate_connection`, `:unreserve`, `:detach` |
 | `os-extend` | `volume:get`, `volume:extend`; from 3.42 on an `in-use` volume, `volume:extend_attached_volume` |

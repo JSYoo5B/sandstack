@@ -86,6 +86,9 @@ func describeSnapshotDetail(snapshot domain.Snapshot, version Version) snapshotD
 	if snapshot.State == domain.StateAvailable {
 		progress = "100%"
 	}
+	if snapshot.Progress != "" {
+		progress = snapshot.Progress
+	}
 	return snapshotDetailBody{
 		snapshotView: describeSnapshotView(snapshot, version),
 		ProjectID:    snapshot.ProjectID,

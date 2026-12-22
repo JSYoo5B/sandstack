@@ -183,6 +183,10 @@ func (h handler) volumeAdminAction(
 		if checkRequestSchema(w, data, unmanageSchema) {
 			h.unmanageVolume(w, r, projectID, volumeID)
 		}
+	case migrateCompletionAction:
+		if checkRequestSchema(w, data, migrateCompletionSchema) {
+			h.completeVolumeMigration(w, r, projectID, volumeID, body)
+		}
 	case extendCompletionAction:
 		if checkRequestSchema(w, data, extendCompletionSchema) {
 			h.completeVolumeExtension(w, r, projectID, volumeID)
@@ -304,6 +308,10 @@ func (h handler) snapshotAction(w http.ResponseWriter, r *http.Request, projectI
 			return
 		}
 		h.writeSnapshotAdminResult(w, snapshotID, h.service.ForceDeleteSnapshot(projectID, snapshotID))
+	case updateSnapshotStatusAction:
+		h.updateSnapshotStatus(w, r, projectID, snapshotID, data, body)
+	case unmanageAction:
+		h.unmanageSnapshot(w, r, projectID, snapshotID, data)
 	default:
 		writeNoSuchAction(w, action)
 	}

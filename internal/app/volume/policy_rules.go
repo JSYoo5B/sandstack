@@ -618,6 +618,21 @@ var policyRules = []policy.RuleDefault{
 		Source: cinderPolicySource + "volume_actions.py",
 	},
 	{
+		Name:   "volume_extension:volume_admin_actions:migrate_volume_completion",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "volume_actions.py",
+	},
+	{
+		Name:   "snapshot_extension:snapshot_actions:update_snapshot_status",
+		Check:  "rule:xena_system_admin_or_project_member",
+		Source: cinderPolicySource + "snapshot_actions.py",
+	},
+	{
+		Name:   "snapshot_extension:snapshot_unmanage",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "manageable_snapshots.py",
+	},
+	{
 		Name:   "volume_extension:snapshot_admin_actions:reset_status",
 		Check:  "rule:admin_api",
 		Source: cinderPolicySource + "snapshot_actions.py",

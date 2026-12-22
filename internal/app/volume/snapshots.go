@@ -285,6 +285,9 @@ func (s *Service) FinishSnapshotCreation(snapshotID string, failed bool) error {
 			snapshot.ImageSource = original.ImageSource
 		}
 	}
+	if !failed {
+		snapshot.Progress = ""
+	}
 	snapshot.UpdatedAt = s.now().UTC()
 	snapshot.State = state
 	s.snapshots[snapshotID] = snapshot

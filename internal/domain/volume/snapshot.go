@@ -13,6 +13,7 @@ type Snapshot struct {
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 	State       State
+	Progress    string
 	Metadata    map[string]string
 	ImageSource ImageSource
 }

@@ -88,3 +88,21 @@ func TestGophercloudAdminActionsAcrossProjects(t *testing.T) {
 	assert.Empty(t, detached.Attachments)
 	assert.True(t, gophercloud.ResponseCodeIs(missingVolume, http.StatusNotFound), "%v", missingVolume)
 }
+
+// https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/snapshots/requests.go#L246-L282
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/snapshot_actions.py#L35-L95
+func TestGophercloudSnapshotStatusUpdate(t *testing.T) {
+	f := newVolumePolicyWireFixture(t)
+	owner := ownerVolumeClient(t, f)
+	ctx := t.Context()
+	snapshot, err := snapshots.Create(ctx, owner, snapshots.CreateOpts{VolumeID: fixtureVolumeID}).Extract()
+	require.NoError(t, err)
+
+	require.NoError(t, snapshots.UpdateStatus(ctx, owner, snapshot.ID, snapshots.UpdateStatusOpts{
+		Status: "error", Progress: "70%",
+	}).ExtractErr())
+	updated, err := snapshots.Get(ctx, owner, snapshot.ID).Extract()
+	require.NoError(t, err)
+
+	assert.Equal(t, "error", updated.Status)
+}
