@@ -88,6 +88,19 @@ and backup filter values are compared without literal evaluation.
 Repeated `metadata`, volume `bootable`, and snapshot `volume_id` use their
 last value. Other repeated keys return `400`.
 
+## Image metadata filter
+
+`glance_metadata` is a string dictionary such as `{'os_distro':'cirros'}`
+on the volume lists from API 3.4, parsed like the
+[metadata filter](volume-metadata-filter.md#query-representation). A volume
+matches when its image metadata holds every pair; `{}` adds no restriction
+and a value that is not a dictionary selects nothing. The last repeated
+value wins. Cinder's default filter file does not configure the key, so it
+takes effect for an admin token only: a project member's filter is ignored
+below 3.31 and returns `400` from 3.31. Below 3.4 it is ignored for admins
+too. See the [image metadata filter version], [version gating], and
+[image metadata matching].
+
 ## Sorting and offsets
 
 Snapshot lists accept `sort=name:asc` and `sort=name:desc` from 3.30, and
@@ -127,6 +140,9 @@ versions. Application tests check the filter, sort, and offset matching.
 Run `go test ./...` to execute these source-backed checks against
 SandStack. No reference Cinder deployment was run for this scenario.
 
+[image metadata filter version]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/microversions.py#L48
+[version gating]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/volumes.py#L44-L53
+[image metadata matching]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L3139-L3143
 [volume controller]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volumes.py#L44-L189
 [non-administrator stripping]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/api_utils.py#L69-L84
 [general filter framework]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/common.py#L455-L526

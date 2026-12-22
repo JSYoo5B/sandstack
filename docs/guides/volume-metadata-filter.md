@@ -4,8 +4,9 @@ Use `Metadata: map[string]string{"role": "boot", "env": "test"}` in
 Gophercloud v2.15.0 `volumes.ListOpts` to select matching volumes. Combine
 it with name, status, bootable, and pagination options, then call
 `volumes.List(client, options).AllPages(ctx)`. Only the token's project is
-searched. Metadata filtering is available at the supported API version 3.0;
-this does not add the later `glance_metadata` filter.
+searched. Metadata filtering is available at the supported API version 3.0.
+For image metadata, see the
+[`glance_metadata` filter](volume-list-filters.md#image-metadata-filter).
 
 Every supplied key/value pair must match. Each pair can match either the
 volume's user metadata or its administrator metadata. These maps are

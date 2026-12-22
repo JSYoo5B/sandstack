@@ -31,6 +31,9 @@ func (options *detailListOptions) selectAdminFilters(
 		}
 	}
 	known := slices.Concat(enabledResourceFilters(resource), legacyListFilters(resource, Version{Major: 3, Minor: 65}))
+	if resource == "volume" {
+		known = append(known, glanceMetadataFilter)
+	}
 	var gated []string
 	if !version.AtLeast(3, 31) {
 		gated = versionGatedFilters(resource, version)

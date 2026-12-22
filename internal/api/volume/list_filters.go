@@ -9,13 +9,15 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
 
+const glanceMetadataFilter = "glance_metadata"
+
 type versionedFilter struct {
 	before Version
 	key    string
 }
 
 var volumeFiltersAddedLater = []versionedFilter{
-	{before: Version{Major: 3, Minor: 4}, key: "glance_metadata"},
+	{before: Version{Major: 3, Minor: 4}, key: glanceMetadataFilter},
 	{before: Version{Major: 3, Minor: 10}, key: "group_id"},
 	{before: Version{Major: 3, Minor: 60}, key: "created_at"},
 	{before: Version{Major: 3, Minor: 60}, key: "updated_at"},
@@ -68,7 +70,7 @@ func singleFilterValues(filters []queryParam, resource string) (map[string]strin
 }
 
 func lastFilterValueWins(key, resource string) bool {
-	return key == "metadata" || (key == "bootable" && resource == "volume") ||
+	return key == "metadata" || key == glanceMetadataFilter || (key == "bootable" && resource == "volume") ||
 		(key == "volume_id" && resource == "snapshot")
 }
 
@@ -117,6 +119,9 @@ func applyVolumeFilters(values map[string]string, version Version) (app.ListFilt
 	}
 	if value, ok := values["metadata"]; ok {
 		filter.Metadata = parseVolumeMetadataFilter(value)
+	}
+	if value, ok := values[glanceMetadataFilter]; ok {
+		filter.ImageMetadata = parseVolumeMetadataFilter(value)
 	}
 	if value, ok := values["status"]; ok {
 		if literal := evalFilterLiteral(value); literal.kind == literalText {

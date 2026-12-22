@@ -12,6 +12,7 @@ type ListFilter struct {
 	Status           *domain.State
 	Bootable         *bool
 	Metadata         map[string]string
+	ImageMetadata    map[string]string
 	AvailabilityZone *FieldMatch
 	MigrationStatus  *FieldMatch
 	GroupID          *FieldMatch
