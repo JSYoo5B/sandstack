@@ -21,7 +21,7 @@ func (s *Service) setExternalLocked(network *domain.Network, external, allowAll 
 	if network.External == external {
 		return nil
 	}
-	if !external && len(s.gatewayRouterProjectsLocked(network.ID)) > 0 {
+	if !external && s.hasGatewayPortLocked(network.ID) {
 		return &ExternalNetworkInUseError{NetworkID: network.ID}
 	}
 	network.External = external
@@ -57,11 +57,20 @@ func (s *Service) addExternalPolicyLocked(projectID, networkID string) error {
 	return nil
 }
 
-func (s *Service) gatewayRouterProjectsLocked(networkID string) []string {
-	var projects []string
+func (s *Service) hasGatewayPortLocked(networkID string) bool {
 	for _, port := range s.ports {
 		if port.NetworkID == networkID && port.DeviceOwner == domain.DeviceOwnerRouterGateway {
-			projects = append(projects, s.routers[port.DeviceID].ProjectID)
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Service) gatewayRouterProjectsLocked(networkID string) []string {
+	var projects []string
+	for _, router := range s.routers {
+		if router.Gateway != nil && router.Gateway.NetworkID == networkID {
+			projects = append(projects, router.ProjectID)
 		}
 	}
 	return projects

@@ -74,14 +74,16 @@ func (s *Service) changeRouterRoutes(
 
 // validateRouterRoutes checks a full replacement while the write lock is held.
 func (s *Service) validateRouterRoutes(routerID string, routes []domain.RouterRoute) error {
-	attached, interfaceIPs := s.routerPortAddresses(routerID, false)
+	attached, interfaceIPs := s.routerPortAddresses(func(port domain.Port) bool { return port.DeviceID == routerID })
 	return checkRouterRoutes(routes, attached, interfaceIPs)
 }
 
 func (s *Service) validateRouterGatewayRoutes(
 	routerID string, routes []domain.RouterRoute, gateway *domain.RouterGateway,
 ) error {
-	attached, interfaceIPs := s.routerPortAddresses(routerID, true)
+	attached, interfaceIPs := s.routerPortAddresses(func(port domain.Port) bool {
+		return recordedRouterInterface(port, routerID)
+	})
 	if gateway != nil {
 		for _, subnetID := range s.networks[gateway.NetworkID].SubnetIDs {
 			attached = append(attached, s.subnets[subnetID].CIDR)
@@ -90,11 +92,11 @@ func (s *Service) validateRouterGatewayRoutes(
 	return checkRouterRoutes(routes, attached, interfaceIPs)
 }
 
-func (s *Service) routerPortAddresses(routerID string, skipGateway bool) ([]netip.Prefix, map[netip.Addr]bool) {
+func (s *Service) routerPortAddresses(member func(domain.Port) bool) ([]netip.Prefix, map[netip.Addr]bool) {
 	var attached []netip.Prefix
 	addresses := make(map[netip.Addr]bool)
 	for _, port := range s.ports {
-		if port.DeviceID != routerID || (skipGateway && port.DeviceOwner == domain.DeviceOwnerRouterGateway) {
+		if !member(port) {
 			continue
 		}
 		for _, fixedIP := range port.FixedIPs() {

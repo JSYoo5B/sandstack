@@ -219,7 +219,7 @@ func (s *Service) DeleteRouter(projectID, routerID string) error {
 		return ErrRouterNotFound
 	}
 	for _, port := range s.ports {
-		if port.DeviceOwner == domain.DeviceOwnerRouterInterface && port.DeviceID == routerID {
+		if recordedRouterInterface(port, routerID) {
 			return ErrRouterInUse
 		}
 	}

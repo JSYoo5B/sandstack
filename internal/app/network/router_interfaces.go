@@ -60,6 +60,8 @@ func (s *Service) AddRouterInterface(projectID, routerID, subnetID string) (doma
 		DeviceID:             routerID,
 		DeviceOwner:          domain.DeviceOwnerRouterInterface,
 		Binding:              domain.PortBinding{Host: domain.BindingHost},
+		RouterID:             routerID,
+		RouterPortType:       domain.DeviceOwnerRouterInterface,
 		SubnetID:             subnetID,
 		FixedIP:              subnet.Gateway,
 		PortSecurityDisabled: true,
@@ -83,23 +85,49 @@ func (s *Service) RemoveRouterInterface(projectID, routerID, subnetID string) (d
 		return domain.Port{}, err
 	}
 	for id, port := range s.ports {
-		if port.DeviceOwner == domain.DeviceOwnerRouterInterface &&
-			port.DeviceID == routerID && port.SubnetID == subnetID {
-			if s.routerRoutesUseSubnet(routerID, subnetID) {
-				return domain.Port{}, ErrRouterInterfaceInUseByRoute
-			}
-			if s.routerInterfaceServesFloatingIPs(routerID, subnetID) {
-				return domain.Port{}, ErrRouterInterfaceInUseByFloatingIP
-			}
+		if !removableRouterInterface(port, routerID) || !port.UsesSubnet(subnetID) {
+			continue
+		}
+		if err := s.checkRouterInterfaceUnused(routerID, subnetID); err != nil {
+			return domain.Port{}, err
+		}
+		removed := clonePort(port)
+		if addresses := port.FixedIPs(); len(addresses) > 1 {
+			port.SetFixedIPs(slices.DeleteFunc(addresses, func(fixedIP domain.FixedIP) bool {
+				return fixedIP.SubnetID == subnetID
+			}))
+			s.revise(&port.StandardAttributes)
+			s.ports[id] = port
+		} else {
 			if err := s.trunkPortDeletion(id); err != nil {
 				return domain.Port{}, err
 			}
 			s.deletePort(id)
-			s.reviseRouter(routerID)
-			return clonePort(port), nil
 		}
+		removed.SubnetID = subnetID
+		s.reviseRouter(routerID)
+		return removed, nil
 	}
 	return domain.Port{}, ErrRouterInterfaceNotFound
+}
+
+func recordedRouterInterface(port domain.Port, routerID string) bool {
+	return port.RouterID == routerID && port.RouterPortType == domain.DeviceOwnerRouterInterface
+}
+
+func removableRouterInterface(port domain.Port, routerID string) bool {
+	return recordedRouterInterface(port, routerID) ||
+		port.DeviceID == routerID && port.DeviceOwner == domain.DeviceOwnerRouterInterface
+}
+
+func (s *Service) checkRouterInterfaceUnused(routerID, subnetID string) error {
+	if s.routerRoutesUseSubnet(routerID, subnetID) {
+		return ErrRouterInterfaceInUseByRoute
+	}
+	if s.routerInterfaceServesFloatingIPs(routerID, subnetID) {
+		return ErrRouterInterfaceInUseByFloatingIP
+	}
+	return nil
 }
 
 func (s *Service) checkRouterSubnetConflict(routerID string, subnet domain.Subnet, port domain.Port) error {

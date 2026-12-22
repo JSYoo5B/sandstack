@@ -414,15 +414,21 @@ func (s *Service) floatingIPRouter(networkID string, internal domain.FixedIP, ex
 	subnet := s.subnets[internal.SubnetID]
 	var candidates []string
 	for _, routerPort := range s.ports {
-		if routerPort.DeviceOwner != domain.DeviceOwnerRouterInterface ||
-			routerPort.NetworkID != networkID || routerPort.SubnetID != internal.SubnetID {
+		if routerPort.RouterPortType != domain.DeviceOwnerRouterInterface ||
+			routerPort.NetworkID != networkID || !routerPort.UsesSubnet(internal.SubnetID) {
 			continue
 		}
-		router, ok := s.routers[routerPort.DeviceID]
+		router, ok := s.routers[routerPort.RouterID]
 		if !ok || router.Gateway == nil || router.Gateway.NetworkID != externalNetworkID {
 			continue
 		}
-		if subnet.Gateway.IsValid() && routerPort.FixedIP == subnet.Gateway {
+		if gateway := s.ports[router.Gateway.PortID]; gateway.DeviceID != router.ID ||
+			gateway.DeviceOwner != domain.DeviceOwnerRouterGateway {
+			continue
+		}
+		if subnet.Gateway.IsValid() && slices.ContainsFunc(routerPort.FixedIPs(), func(fixedIP domain.FixedIP) bool {
+			return fixedIP.SubnetID == internal.SubnetID && fixedIP.Address == subnet.Gateway
+		}) {
 			return router.ID, nil
 		}
 		candidates = append(candidates, router.ID)

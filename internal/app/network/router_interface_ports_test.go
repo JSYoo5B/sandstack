@@ -35,6 +35,8 @@ func TestExistingRouterInterfaceRetainsPortAndReleasesIPOnRemoval(t *testing.T) 
 	expected.DeviceID = router.ID
 	expected.DeviceOwner = domain.DeviceOwnerRouterInterface
 	expected.Binding.Host = domain.BindingHost
+	expected.RouterID = router.ID
+	expected.RouterPortType = domain.DeviceOwnerRouterInterface
 	expected.RevisionNumber += 2
 	assert.Equal(t, expected, attached)
 	assert.Equal(t, []domain.Port{expected}, service.ListPorts(seed.ProjectID, app.PortListFilter{}))

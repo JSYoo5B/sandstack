@@ -66,7 +66,7 @@ func (h handler) changeRouterInterface(action routerInterfaceAction) projectHand
 			return
 		}
 		writeJSON(w, http.StatusOK, routerInterfaceBody{
-			ID:        port.DeviceID,
+			ID:        routerID,
 			PortID:    port.ID,
 			NetworkID: port.NetworkID,
 			SubnetID:  port.SubnetID,

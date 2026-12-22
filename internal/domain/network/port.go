@@ -38,7 +38,9 @@ type Port struct {
 	ExtraDHCPOptions     []ExtraDHCPOption
 	Binding              PortBinding
 	// TrunkWired marks a subport that the trunk of a plugged parent wired.
-	TrunkWired bool
+	TrunkWired     bool
+	RouterID       string
+	RouterPortType string
 }
 
 func (p Port) Status() string {

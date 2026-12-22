@@ -3,6 +3,7 @@ package network
 import (
 	"errors"
 	"net/netip"
+	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
@@ -64,8 +65,9 @@ func (s *Service) validateSubnetGatewayChange(subnet domain.Subnet, requested *n
 	}
 	if subnet.Gateway.IsValid() {
 		for _, port := range s.ports {
-			if port.SubnetID == subnet.ID && port.FixedIP == subnet.Gateway &&
-				port.DeviceOwner == domain.DeviceOwnerRouterInterface {
+			if port.RouterID != "" && slices.ContainsFunc(port.FixedIPs(), func(fixedIP domain.FixedIP) bool {
+				return fixedIP.SubnetID == subnet.ID && fixedIP.Address == subnet.Gateway
+			}) {
 				return netip.Addr{}, ErrSubnetGatewayAttached
 			}
 		}

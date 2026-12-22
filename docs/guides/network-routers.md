@@ -379,8 +379,16 @@ Interface removal also returns `409` while a floating IP is associated
 through that interface. See [Dependent
 resources](network-floating-ips.md#dependent-resources).
 
-Each interface has one IPv4 fixed IP. Packet forwarding is outside this
-scope.
+The router records its interface and gateway ports separately from their
+`device_id` and `device_owner` attributes. Updating those attributes does not
+create an interface, and clearing them does not remove one: the router still
+refuses deletion and overlapping subnets. Removing an interface also accepts a
+port that only carries the router's ID and `network:router_interface`, as
+[Neutron router port lookup] does. Direct port deletion is refused according to
+the port's current attributes. See [Neutron router port records].
+
+Each interface that SandStack creates has one IPv4 fixed IP. Packet forwarding
+is outside this scope.
 [Reset the sandbox](reset.md) to clear the created routers, interfaces, and
 ports.
 
@@ -519,3 +527,5 @@ listed above and run against SandStack without a reference deployment.
 [Neutron fixed IP subnet selection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_backend_mixin.py#L410-L449
 [Neutron external fixed IP rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/router.py#L144-L157
 [Neutron field selection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L290-L345
+[Neutron router port records]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L1050-L1111
+[Neutron router port lookup]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/objects/ports.py#L649-L686

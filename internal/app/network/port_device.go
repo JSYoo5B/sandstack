@@ -62,6 +62,9 @@ func (s *Service) checkServicePortDeletion(port domain.Port) error {
 		"network:ha_router_replicated_interface":
 		_, inUse = s.routers[port.DeviceID]
 	}
+	if router, found := s.routers[port.RouterID]; found && router.Gateway != nil && router.Gateway.PortID == port.ID {
+		inUse = true
+	}
 	if inUse {
 		return &ServicePortInUseError{PortID: port.ID, DeviceOwner: port.DeviceOwner}
 	}

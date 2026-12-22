@@ -129,6 +129,8 @@ func (s *Service) createRouterGatewayPort(
 		DeviceID:             routerID,
 		DeviceOwner:          domain.DeviceOwnerRouterGateway,
 		Binding:              domain.PortBinding{Host: domain.BindingHost},
+		RouterID:             routerID,
+		RouterPortType:       domain.DeviceOwnerRouterGateway,
 		PortSecurityDisabled: true,
 	}
 	prepared.SetFixedIPs(addresses)
@@ -215,20 +217,20 @@ func (s *Service) updateRouterGatewayAddresses(
 }
 
 func (s *Service) routerPortSubnets(routerID string, port domain.Port) []domain.Subnet {
-	if port.DeviceID != routerID {
+	if port.RouterID != routerID {
 		return nil
 	}
-	switch port.DeviceOwner {
-	case domain.DeviceOwnerRouterInterface:
-		return []domain.Subnet{s.subnets[port.SubnetID]}
-	case domain.DeviceOwnerRouterGateway:
-		subnets := make([]domain.Subnet, 0, len(s.networks[port.NetworkID].SubnetIDs))
+	var subnets []domain.Subnet
+	if port.DeviceOwner == domain.DeviceOwnerRouterGateway {
 		for _, id := range s.networks[port.NetworkID].SubnetIDs {
 			subnets = append(subnets, s.subnets[id])
 		}
 		return subnets
 	}
-	return nil
+	for _, fixedIP := range port.FixedIPs() {
+		subnets = append(subnets, s.subnets[fixedIP.SubnetID])
+	}
+	return subnets
 }
 
 func cloneGateway(gateway *domain.RouterGateway) *domain.RouterGateway {
