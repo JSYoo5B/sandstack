@@ -37,7 +37,7 @@ type FixedIPRequest struct {
 }
 
 func (s *Service) fixedIPSubnet(
-	network domain.Network, fixedIP FixedIPRequest,
+	network domain.Network, fixedIP FixedIPRequest, deviceOwner string,
 ) (domain.Subnet, *netip.Addr, error) {
 	if len(network.SubnetIDs) == 0 {
 		return domain.Subnet{}, nil, ErrFixedIPRequiresSubnets
@@ -56,7 +56,7 @@ func (s *Service) fixedIPSubnet(
 			}
 		}
 		subnet := s.subnets[fixedIP.SubnetID]
-		if requested != nil && !isUsableIPv4(subnet, *requested) {
+		if requested != nil && !isUsableAddress(subnet, *requested, deviceOwner) {
 			return domain.Subnet{}, nil, &PortInvalidIPForSubnetError{Address: *requested}
 		}
 		return subnet, requested, nil
@@ -65,7 +65,7 @@ func (s *Service) fixedIPSubnet(
 		return domain.Subnet{}, nil, ErrFixedIPSelector
 	}
 	for _, id := range network.SubnetIDs {
-		if subnet := s.subnets[id]; isUsableIPv4(subnet, *requested) {
+		if subnet := s.subnets[id]; isUsableAddress(subnet, *requested, deviceOwner) {
 			return subnet, requested, nil
 		}
 	}

@@ -9,7 +9,7 @@ import (
 )
 
 var (
-	ErrSubnetAllocationPool        = errors.New("allocation pool requires IPv4 addresses in ascending order")
+	ErrSubnetAllocationPool        = errors.New("allocation pool requires addresses of the subnet IP version in ascending order")
 	ErrSubnetAllocationPoolBounds  = errors.New("allocation pool must be within the usable subnet address range")
 	ErrSubnetAllocationPoolGateway = errors.New("allocation pool overlaps the subnet gateway")
 	ErrSubnetAllocationPoolOverlap = errors.New("subnet allocation pools overlap")
@@ -36,7 +36,7 @@ func subnetAllocationPools(
 func validateAllocationPools(prefix netip.Prefix, requested []domain.AllocationPool) ([]domain.AllocationPool, error) {
 	first, last := subnetPoolBounds(prefix)
 	for _, pool := range requested {
-		if !pool.Start.Is4() || !pool.End.Is4() || pool.Start.Compare(pool.End) > 0 {
+		if pool.Start.Is4() != prefix.Addr().Is4() || pool.End.Is4() != prefix.Addr().Is4() || pool.Start.Compare(pool.End) > 0 {
 			return nil, ErrSubnetAllocationPool
 		}
 		if pool.Start.Compare(first) < 0 || pool.End.Compare(last) > 0 {
@@ -80,10 +80,16 @@ func defaultAllocationPools(prefix netip.Prefix, gateway netip.Addr) []domain.Al
 	return pools
 }
 
-// Pool generation includes all addresses in /31 and /32 prefixes. Explicit
-// fixed-address validation has different endpoint rules and must stay separate.
+// Pool generation includes all addresses in IPv4 /31 and /32 and in IPv6 /128
+// prefixes. Explicit fixed-address validation has different endpoint rules.
 func subnetPoolBounds(prefix netip.Prefix) (netip.Addr, netip.Addr) {
-	first, last := prefix.Addr(), lastIPv4Address(prefix)
+	first, last := prefix.Addr(), lastAddress(prefix)
+	if !first.Is4() {
+		if first != last {
+			first = first.Next()
+		}
+		return first, last
+	}
 	if prefix.Bits() <= 30 {
 		return first.Next(), last.Prev()
 	}

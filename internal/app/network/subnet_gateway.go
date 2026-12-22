@@ -7,8 +7,8 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
-var ErrSubnetGateway = errors.New("the gateway must be an IPv4 address other than the subnet network or broadcast address")
-var ErrSubnetGatewayOverflow = errors.New("default gateway exceeds the IPv4 address range")
+var ErrSubnetGateway = errors.New("the gateway must be an address other than the subnet network or broadcast address")
+var ErrSubnetGatewayOverflow = errors.New("default gateway exceeds the address range")
 var ErrSubnetGatewayAttached = errors.New("the existing gateway IP is assigned to a router interface")
 
 type SubnetGatewayError struct {
@@ -31,7 +31,10 @@ func (e *SubnetGatewayIPAMError) Error() string {
 func (e *SubnetGatewayIPAMError) Unwrap() error { return ErrSubnetGateway }
 
 func subnetGateway(prefix netip.Prefix, requested *netip.Addr) (netip.Addr, error) {
-	gateway := prefix.Addr().Next()
+	gateway := prefix.Addr()
+	if gateway.Is4() {
+		gateway = gateway.Next()
+	}
 	if requested != nil {
 		gateway = *requested
 		if !gateway.IsValid() {
@@ -41,10 +44,10 @@ func subnetGateway(prefix netip.Prefix, requested *netip.Addr) (netip.Addr, erro
 	if requested == nil && !gateway.IsValid() {
 		return netip.Addr{}, ErrSubnetGatewayOverflow
 	}
-	if !gateway.Is4() {
+	if gateway.Is4() != prefix.Addr().Is4() {
 		return netip.Addr{}, ErrSubnetGateway
 	}
-	if prefix.Contains(gateway) && (gateway == prefix.Addr() || gateway == lastIPv4Address(prefix)) {
+	if gateway.Is4() && prefix.Contains(gateway) && (gateway == prefix.Addr() || gateway == lastAddress(prefix)) {
 		if requested == nil {
 			return netip.Addr{}, &SubnetGatewayIPAMError{Gateway: gateway, CIDR: prefix}
 		}

@@ -11,7 +11,6 @@ import (
 const maxSubnetHostRoutes = 20
 
 var errInvalidHostRoutes = errors.New("expected unique host routes with a network CIDR and a next-hop IP address")
-var errHostRouteIPVersion = errors.New("host routes on an IPv4 subnet must use IPv4 destinations and next hops")
 var errHostRouteLimit = errors.New("the number of subnet host routes exceeds the limit 20")
 
 func parseSubnetHostRoutes(data json.RawMessage) ([]domain.SubnetHostRoute, error) {
@@ -45,11 +44,6 @@ func parseSubnetHostRoutes(data json.RawMessage) ([]domain.SubnetHostRoute, erro
 	}
 	if len(routes) > maxSubnetHostRoutes {
 		return nil, errHostRouteLimit
-	}
-	for _, route := range routes {
-		if !route.Destination.Addr().Is4() || !route.NextHop.Is4() {
-			return nil, errHostRouteIPVersion
-		}
 	}
 	return routes, nil
 }

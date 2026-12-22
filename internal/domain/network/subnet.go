@@ -21,7 +21,15 @@ type Subnet struct {
 
 	ServiceTypes      []string
 	DNSPublishFixedIP bool
+	IPv6AddressMode   string
+	IPv6RAMode        string
 }
+
+const (
+	IPv6ModeSLAAC           = "slaac"
+	IPv6ModeDHCPv6Stateful  = "dhcpv6-stateful"
+	IPv6ModeDHCPv6Stateless = "dhcpv6-stateless"
+)
 
 type AllocationPool struct {
 	Start netip.Addr

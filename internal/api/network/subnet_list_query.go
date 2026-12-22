@@ -31,6 +31,9 @@ func parseSubnetListQuery(query url.Values) (app.SubnetListFilter, error) {
 		PoolIDs:      query["subnetpool_id"],
 		GatewayIPs:   query["gateway_ip"],
 		Tags:         parseTagFilter(query),
+
+		IPv6AddressModes: query["ipv6_address_mode"],
+		IPv6RAModes:      query["ipv6_ra_mode"],
 	}
 	for _, value := range query["ip_version"] {
 		version, ok := integers.Parse(value)

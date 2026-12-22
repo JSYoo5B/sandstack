@@ -122,7 +122,7 @@ func TestSubnetOwnershipAndNetworkScopedOverlap(t *testing.T) {
 		})
 		assert.ErrorIs(t, err, app.ErrSubnetOverlap)
 	}
-	for _, invalid := range []string{"0.0.0.0/0", "2001:db8::/24"} {
+	for _, invalid := range []string{"0.0.0.0/0", "::/0"} {
 		_, err = service.CreateSubnet(seed.ProjectID, seed.ID, app.SubnetCreate{
 			Name:       "invalid",
 			CIDR:       netip.MustParsePrefix(invalid),

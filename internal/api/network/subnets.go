@@ -78,7 +78,9 @@ func describeSubnet(subnet domain.Subnet) subnetBody {
 		TenantID:               subnet.ProjectID,
 		CIDR:                   subnet.CIDR.String(),
 		GatewayIP:              gateway,
-		IPVersion:              4,
+		IPVersion:              subnetIPVersion(subnet),
+		IPv6AddressMode:        optionalString(subnet.IPv6AddressMode),
+		IPv6RAMode:             optionalString(subnet.IPv6RAMode),
 		EnableDHCP:             subnet.EnableDHCP,
 		External:               subnet.External,
 		ServiceTypes:           append([]string{}, subnet.ServiceTypes...),
@@ -89,6 +91,13 @@ func describeSubnet(subnet domain.Subnet) subnetBody {
 		HostRoutes:             hostRoutes,
 		Tags:                   describeTags(subnet.Tags),
 	}
+}
+
+func subnetIPVersion(subnet domain.Subnet) int {
+	if subnet.CIDR.Addr().Is4() {
+		return 4
+	}
+	return 6
 }
 
 func (h handler) createSubnet(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -138,8 +147,9 @@ func (h handler) planSubnetCreate(
 		writeError(w, http.StatusBadRequest, "BadRequest", "Subnet ownership must match the authenticated project.")
 		return subnetCreatePlan{}, false
 	}
-	if params.ipVersion != 4 {
-		writeError(w, http.StatusBadRequest, "InvalidInput", "This endpoint supports IPv4 subnets.")
+	if params.ipVersion != 4 && params.ipVersion != 6 {
+		writeResourceRequestError(w, invalidAttribute("ip_version",
+			fmt.Sprintf("%d is not in valid_values", params.ipVersion)))
 		return subnetCreatePlan{}, false
 	}
 	var prefix netip.Prefix
@@ -171,6 +181,8 @@ func (h handler) planSubnetCreate(
 			AllocationPools: params.allocationPools,
 
 			IPVersion:            params.ipVersion,
+			IPv6AddressMode:      params.ipv6AddressMode,
+			IPv6RAMode:           params.ipv6RAMode,
 			SubnetPoolID:         params.subnetPoolID,
 			UseDefaultSubnetPool: params.useDefaultPool,
 			PrefixLen:            params.prefixLen,
@@ -205,7 +217,8 @@ func (h handler) listSubnets(w http.ResponseWriter, r *http.Request, projectID s
 		return
 	}
 	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "name", "description", "project_id", "tenant_id", "ip_version", "network_id",
-		"subnetpool_id", "cidr", "gateway_ip", "enable_dhcp", "tags", "tags-any", "not-tags", "not-tags-any") {
+		"subnetpool_id", "cidr", "gateway_ip", "enable_dhcp", "ipv6_address_mode", "ipv6_ra_mode",
+		"tags", "tags-any", "not-tags", "not-tags-any") {
 		return
 	}
 	filter, err := parseSubnetListQuery(query)
@@ -308,8 +321,7 @@ func writeSubnetRequestError(w http.ResponseWriter, err error) {
 	case errors.Is(err, errInvalidNameservers), errors.Is(err, errInvalidHostRoutes),
 		errors.Is(err, errInvalidSubnetPoolRequest):
 		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
-	case errors.Is(err, errNameserverIPVersion), errors.Is(err, errHostRouteIPVersion),
-		errors.Is(err, app.ErrSubnetGateway):
+	case errors.Is(err, app.ErrSubnetGateway):
 		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
 	case errors.Is(err, errNameserverLimit):
 		writeError(w, http.StatusBadRequest, "DNSNameServersExhausted", err.Error())
@@ -357,10 +369,13 @@ func writeSubnetError(w http.ResponseWriter, subnetID string, err error) {
 	var overlap *app.SubnetOverlapError
 	var gateway *app.SubnetGatewayError
 	var gatewayIPAM *app.SubnetGatewayIPAMError
+	var input *app.SubnetInputError
 	if writeSubnetAllocationError(w, err) {
 		return
 	}
 	switch {
+	case errors.As(err, &input):
+		writeError(w, http.StatusBadRequest, "InvalidInput", input.Error())
 	case errors.Is(err, app.ErrSubnetNotFound):
 		writeError(w, http.StatusNotFound, "SubnetNotFound", fmt.Sprintf("Subnet %s could not be found.", subnetID))
 	case errors.Is(err, app.ErrSubnetForbidden):

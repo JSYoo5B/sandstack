@@ -240,8 +240,10 @@ external network carries it in every response. Network and router
 `availability_zones` repeat the stored hints, as the OVN mechanism driver
 does. See [network availability zones](network-availability-zones.md).
 
-Subnets report `ipv6_address_mode`, `ipv6_ra_mode`, and `subnetpool_id` as
-`null`, and `router:external` from their network. See
+IPv4 subnets report `ipv6_address_mode` and `ipv6_ra_mode` as `null`
+([IPv6 subnets](network-subnets.md#ipv6-subnets-and-dual-stack-ports)), and
+every subnet takes `router:external` from its network. `subnetpool_id` is
+`null` without a pool. See
 [service types and DNS publishing](network-subnets.md#reserve-subnets-with-service-types). New ports report `binding:vnic_type` as `normal` and
 `extra_dhcp_opts` as an empty list. See [port binding](network-port-binding.md).
 

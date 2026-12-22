@@ -76,7 +76,6 @@ func TestSubnetCreateAndDeleteWire(t *testing.T) {
 		status    int
 		kind      string
 	}{
-		{"IPv6 outside fixture scope", fixtureNetworkID, "2001:db8::/64", 6, http.StatusBadRequest, "InvalidInput"},
 		{"IPv6 CIDR with IPv4 version", fixtureNetworkID, "2001:db8::/64", 4, http.StatusBadRequest, "InvalidInput"},
 		{"narrow prefix", fixtureNetworkID, "10.43.0.0/31", 4, http.StatusBadRequest, "InvalidInput"},
 		{"same-network overlap", fixtureNetworkID, "10.42.0.128/25", 4, http.StatusBadRequest, "InvalidInput"},

@@ -19,7 +19,7 @@ func (s *Service) allocatePortFixedIPs(
 	kept, added := splitPortFixedIPRequests(original, requests)
 	pending := make([]pendingFixedIP, 0, len(added))
 	for _, request := range added {
-		subnet, requested, err := s.fixedIPSubnet(network, request)
+		subnet, requested, err := s.fixedIPSubnet(network, request, s.ports[portID].DeviceOwner)
 		if err != nil {
 			return nil, err
 		}
@@ -56,17 +56,40 @@ func (s *Service) automaticPortFixedIPs(network domain.Network) ([]domain.FixedI
 	if len(network.SubnetIDs) == 0 {
 		return nil, nil
 	}
+	var allocated []domain.FixedIP
+	for _, version := range []int{4, 6} {
+		fixedIP, found, err := s.automaticPortFixedIP(network, version)
+		if err != nil {
+			return nil, err
+		}
+		if found {
+			allocated = append(allocated, fixedIP)
+		}
+	}
+	return allocated, nil
+}
+
+func (s *Service) automaticPortFixedIP(network domain.Network, version int) (domain.FixedIP, bool, error) {
+	candidates := false
 	for _, subnetID := range network.SubnetIDs {
-		address, err := selectPortAddress(s.subnets[subnetID], nil, s.usedSubnetAddresses(subnetID, ""))
+		subnet := s.subnets[subnetID]
+		if prefixIPVersion(subnet.CIDR) != version {
+			continue
+		}
+		candidates = true
+		address, err := selectPortAddress(subnet, nil, s.usedSubnetAddresses(subnetID, ""))
 		if errors.Is(err, ErrPortIPExhausted) {
 			continue
 		}
 		if err != nil {
-			return nil, err
+			return domain.FixedIP{}, false, err
 		}
-		return []domain.FixedIP{{SubnetID: subnetID, Address: address}}, nil
+		return domain.FixedIP{SubnetID: subnetID, Address: address}, true, nil
 	}
-	return nil, &PortIPExhaustedError{NetworkID: network.ID}
+	if candidates {
+		return domain.FixedIP{}, false, &PortIPExhaustedError{NetworkID: network.ID}
+	}
+	return domain.FixedIP{}, false, nil
 }
 
 func splitPortFixedIPRequests(

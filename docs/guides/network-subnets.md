@@ -199,7 +199,7 @@ shared and external subnet reads with project scope; the unscoped view
 described here is a SandStack behavior.
 
 Use `subnets.ListOpts.IPVersion` to filter by IP version. SandStack
-currently creates IPv4 subnets only, so `4` selects visible IPv4 subnets
+`4` selects visible IPv4 subnets
 and `6` matches none. The SDK omits a zero value; a raw `ip_version=0`
 query matches none. Other converted integers such as `5` and `-1` also
 match none because query conversion does not use the body's `[4, 6]`
@@ -319,6 +319,33 @@ failure on a readable resource instead of hiding it. SandStack does not
 allocate ports on the external network, and a port request for it returns
 `404`. See the [Neutron subnet update policy], [Neutron subnet delete policy],
 [Neutron update authorization], and [Neutron delete authorization].
+
+## IPv6 subnets and dual-stack ports
+
+Send `ip_version: 6` with an IPv6 `cidr`. Without `gateway_ip` the gateway is
+the network address, and the allocation pool runs from the next address to the
+end of the prefix. `ipv6_address_mode` and `ipv6_ra_mode` accept
+`dhcpv6-stateful` or `null`; when both are set they must match, and either
+requires `enable_dhcp`. `slaac` and `dhcpv6-stateless` are not supported and
+return `400 InvalidInput`. The modes cannot be updated, and DHCP cannot be
+disabled while one is set. Subnet lists filter on both modes. CIDR, gateway,
+nameserver and host route addresses must match `ip_version`. DHCP requires a
+prefix of at most `/126`. See the [IPv6 subnet validation],
+[default gateway] and [pool generation].
+
+A port created without `fixed_ips` takes one address from the IPv4 subnets and
+one from the IPv6 subnets of its network, and fails when either family has
+subnets but no free address ([port allocation]).
+[Service subnets](#reserve-subnets-with-service-types) narrow both families,
+automatic addresses included. Gophercloud sets
+`subnets.CreateOpts.IPv6AddressMode` and `IPv6RAMode`.
+
+Router interfaces do not accept IPv6 subnets.
+
+[IPv6 subnet validation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/db_base_plugin_v2.py#L392-L455
+[default gateway]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_backend_mixin.py#L55-L63
+[pool generation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/ipam/utils.py#L50-L90
+[port allocation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_pluggable_backend.py#L249-L293
 
 ## Allocate ports on /31 and /32 subnets
 

@@ -3,6 +3,7 @@ package network
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/netip"
 	"strings"
 
@@ -13,7 +14,6 @@ import (
 var errInvalidSubnetRequest = errors.New("expected one subnet object with valid fields")
 var errInvalidSubnetName = errors.New("subnet name must be printable and contain at most 255 characters")
 var errInvalidNameservers = errors.New("expected a list of unique DNS nameserver IP addresses")
-var errNameserverIPVersion = errors.New("DNS nameservers on an IPv4 subnet must use IPv4 addresses")
 var errNameserverLimit = errors.New("the number of DNS nameservers exceeds the limit 5")
 
 type createSubnetParams struct {
@@ -32,6 +32,8 @@ type createSubnetParams struct {
 	useDefaultPool  bool
 	serviceTypes    []string
 	publishFixedIP  bool
+	ipv6AddressMode string
+	ipv6RAMode      string
 	requestOwnership
 }
 
@@ -67,6 +69,16 @@ func parseCreateSubnet(data []byte) (createSubnetParams, error) {
 			continue
 		case "ip_version":
 			target = &params.ipVersion
+		case "ipv6_address_mode":
+			if params.ipv6AddressMode, err = parseIPv6Mode(field, value); err != nil {
+				return createSubnetParams{}, err
+			}
+			continue
+		case "ipv6_ra_mode":
+			if params.ipv6RAMode, err = parseIPv6Mode(field, value); err != nil {
+				return createSubnetParams{}, err
+			}
+			continue
 		case "enable_dhcp":
 			enabled, err := parseBooleanAttribute(value)
 			if err != nil {
@@ -130,6 +142,20 @@ func parseCreateSubnet(data []byte) (createSubnetParams, error) {
 	}
 	params.networkID = strings.ToLower(params.networkID)
 	return params, nil
+}
+
+func parseIPv6Mode(field string, value json.RawMessage) (string, error) {
+	var mode any
+	if json.Unmarshal(value, &mode) != nil {
+		return "", errInvalidSubnetRequest
+	}
+	switch mode {
+	case nil:
+		return "", nil
+	case domain.IPv6ModeSLAAC, domain.IPv6ModeDHCPv6Stateful, domain.IPv6ModeDHCPv6Stateless:
+		return mode.(string), nil
+	}
+	return "", invalidAttribute(field, fmt.Sprintf("%v is not in valid_values", mode))
 }
 
 func parseSubnetGateway(value json.RawMessage) (*netip.Addr, error) {
@@ -241,11 +267,6 @@ func parseDNSNameservers(value json.RawMessage) ([]netip.Addr, error) {
 	}
 	if len(addresses) > 5 {
 		return nil, errNameserverLimit
-	}
-	for _, address := range addresses {
-		if !address.Is4() {
-			return nil, errNameserverIPVersion
-		}
 	}
 	return addresses, nil
 }

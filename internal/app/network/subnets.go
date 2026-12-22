@@ -1,7 +1,6 @@
 package network
 
 import (
-	"encoding/binary"
 	"errors"
 	"net/netip"
 	"slices"
@@ -12,7 +11,7 @@ import (
 var (
 	ErrSubnetNotFound         = errors.New("subnet not found")
 	ErrSubnetDHCPIncompatible = errors.New("subnet has a prefix length that is incompatible with DHCP service enabled")
-	ErrSubnetCIDR             = errors.New("subnet requires an IPv4 prefix from /1 through /32")
+	ErrSubnetCIDR             = errors.New("subnet requires an IP prefix of at least /1")
 	ErrSubnetOverlap          = errors.New("subnet CIDR overlaps another subnet on the network")
 	ErrSubnetInUse            = errors.New("subnet has allocated port addresses")
 )
@@ -44,6 +43,8 @@ type SubnetCreate struct {
 	AllocationPools []domain.AllocationPool
 
 	IPVersion            int
+	IPv6AddressMode      string
+	IPv6RAMode           string
 	SubnetPoolID         string
 	UseDefaultSubnetPool bool
 	PrefixLen            *int
@@ -79,14 +80,18 @@ func (s *Service) createSubnetLocked(projectID, networkID string, options Subnet
 		return domain.Subnet{}, &SubnetRequestError{Message: errSubnetPoolAllocationPools}
 	}
 	prefix := options.CIDR
+	version := options.IPVersion
 	if prefix.IsValid() {
-		if !prefix.Addr().Is4() || prefix.Bits() < 1 || prefix.Bits() > 32 {
+		if prefix.Bits() < 1 {
 			return domain.Subnet{}, ErrSubnetCIDR
 		}
-		if options.EnableDHCP && prefix.Bits() >= 31 {
-			return domain.Subnet{}, ErrSubnetDHCPIncompatible
-		}
 		prefix = prefix.Masked()
+		if version == 0 {
+			version = prefixIPVersion(prefix)
+		}
+	}
+	if err := validateSubnetCreate(version, prefix, options); err != nil {
+		return domain.Subnet{}, err
 	}
 
 	network, ok := s.networks[networkID]
@@ -135,6 +140,8 @@ func (s *Service) createSubnetLocked(projectID, networkID string, options Subnet
 		HostRoutes:         slices.Clone(options.HostRoutes),
 		Gateway:            gateway,
 		AllocationPools:    pools,
+		IPv6AddressMode:    options.IPv6AddressMode,
+		IPv6RAMode:         options.IPv6RAMode,
 		StandardAttributes: s.newStandardAttributes(0),
 		ServiceTypes:       slices.Clone(options.ServiceTypes),
 		DNSPublishFixedIP:  options.DNSPublishFixedIP,
@@ -147,12 +154,13 @@ func (s *Service) createSubnetLocked(projectID, networkID string, options Subnet
 	return copySubnet(subnet), nil
 }
 
-func lastIPv4Address(prefix netip.Prefix) netip.Addr {
-	broadcast := prefix.Addr().As4()
-	networkAddress := binary.BigEndian.Uint32(broadcast[:])
-	hostMask := (uint32(1) << (32 - prefix.Bits())) - 1
-	binary.BigEndian.PutUint32(broadcast[:], networkAddress|hostMask)
-	return netip.AddrFrom4(broadcast)
+func lastAddress(prefix netip.Prefix) netip.Addr {
+	address := prefix.Masked().Addr().AsSlice()
+	for bit := prefix.Bits(); bit < len(address)*8; bit++ {
+		address[bit/8] |= 0x80 >> (bit % 8)
+	}
+	last, _ := netip.AddrFromSlice(address)
+	return last
 }
 
 func (s *Service) GetSubnet(projectID, subnetID string) (domain.Subnet, error) {
@@ -203,8 +211,8 @@ func (s *Service) UpdateSubnet(projectID, subnetID string, changes SubnetUpdate)
 	if err != nil {
 		return domain.Subnet{}, err
 	}
-	if changes.EnableDHCP != nil && *changes.EnableDHCP && subnet.CIDR.Bits() >= 31 {
-		return domain.Subnet{}, ErrSubnetDHCPIncompatible
+	if err := validateSubnetUpdate(subnet, changes); err != nil {
+		return domain.Subnet{}, err
 	}
 	original := subnet
 	originalGateway := subnet.Gateway
@@ -273,6 +281,9 @@ type SubnetListFilter struct {
 	DHCPStates   []bool
 	Tags         TagFilter
 	AllProjects  bool
+
+	IPv6AddressModes []string
+	IPv6RAModes      []string
 }
 
 func (f SubnetListFilter) matches(subnet domain.Subnet) bool {
@@ -286,6 +297,8 @@ func (f SubnetListFilter) matches(subnet domain.Subnet) bool {
 		(len(f.Names) == 0 || slices.Contains(f.Names, subnet.Name)) &&
 		(len(f.Descriptions) == 0 || slices.Contains(f.Descriptions, subnet.Description)) &&
 		(len(f.PoolIDs) == 0 || slices.Contains(f.PoolIDs, subnet.SubnetPoolID)) &&
+		(len(f.IPv6AddressModes) == 0 || slices.Contains(f.IPv6AddressModes, subnet.IPv6AddressMode)) &&
+		(len(f.IPv6RAModes) == 0 || slices.Contains(f.IPv6RAModes, subnet.IPv6RAMode)) &&
 		(len(f.IPVersions) == 0 || slices.Contains(f.IPVersions, ipVersion)) &&
 		(len(f.ProjectIDs) == 0 || slices.Contains(f.ProjectIDs, subnet.ProjectID)) &&
 		(len(f.TenantIDs) == 0 || slices.Contains(f.TenantIDs, subnet.ProjectID)) &&
