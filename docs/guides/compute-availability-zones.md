@@ -59,6 +59,29 @@ records it on the server as Nova does.
 Any other name, including `internal`, returns that `400`. See the [Nova
 create zone parsing] and [Nova create zone check].
 
+## Force a host or node
+
+`availability_zone` also accepts `zone:host`, `zone:host:node`, and
+`zone::node`. More than two `:` returns `400` `Invalid input received:
+Unable to parse availability_zone`. A named host or node needs
+`os_compute_api:servers:create:forced_host`, which defaults to
+`context_is_admin`. From 2.74 it cannot be combined with `host` or
+`hypervisor_hostname`, which returns `400`.
+
+The API keeps the requested zone only when it matches the zone of the
+forced host, or `nova` for an unknown host or a node alone, and drops it
+otherwise. A dropped zone is neither checked nor pinned. A kept zone is
+checked against the listed zones only when no host position is given, as
+in `zone::node`.
+
+Unlike the [2.74 fields](compute-microversion-changes.md), which return
+`400` for an unknown destination, a forced destination is not validated.
+The server is accepted and reaches `ERROR` with `No valid host was found. `.
+The host name matches without regard to case; the node name is exact. A
+forced server takes the same scheduling failures from a disabled compute
+service. See the [Nova zone parsing], [Nova forced zone], and [Nova forced
+hosts].
+
 ## Show the server zone
 
 Server show and `GET /servers/detail` include
@@ -89,13 +112,12 @@ update and rebuild views].
 
 ## Omissions
 
-- The `zone:host`, `zone:host:node`, and `zone::node` forms force a host
-  and need the admin-only `os_compute_api:servers:create:forced_host`
-  rule in Nova. SandStack returns `400` for any zone that contains `:`
-  instead of Nova's `403`.
 - Nova reports `UNKNOWN` for a server in a down cell. SandStack has no
   cells.
-- Aggregates, disabled services, and unavailable zones are not modeled.
+- A forced-down compute service fails a forced server as it fails any
+  other. Nova skips its service filter for a forced destination.
+- A forced server that exceeds an anti-affinity group fails with the
+  scheduler's message. Nova fails it later, on the compute host.
 
 ## Verification
 
@@ -127,3 +149,7 @@ deployment was observed.
 [Nova scheduled zone]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/conductor/manager.py#L1751-L1756
 [Nova update and rebuild views]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/api/openstack/compute/servers.py#L1046-L1051
 [Gophercloud availability zones]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/availabilityzones/requests.go#L1-L20
+
+[Nova zone parsing]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L653-L681
+[Nova forced zone]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L592-L668
+[Nova forced hosts]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/scheduler/host_manager.py#L511-L542

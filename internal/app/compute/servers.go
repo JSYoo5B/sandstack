@@ -132,6 +132,8 @@ type ServerCreate struct {
 	LegacyBlockDevices []LegacyBlockDevice
 	GroupID            string
 	Zone               string
+	ForcedHost         *string
+	ForcedNode         string
 	Tags               []string
 	TrustedCerts       []string
 	Host               string
@@ -143,6 +145,11 @@ type ServerCreate struct {
 	AccessIPv4         string
 	AccessIPv6         string
 	InjectedFiles      []InjectedFile
+}
+
+// Forced reports whether the zone string named a host or node.
+func (s ServerCreate) Forced() bool {
+	return (s.ForcedHost != nil && *s.ForcedHost != "") || s.ForcedNode != ""
 }
 
 // NetworkRequest selects either an existing port or a network for a new port.
@@ -225,8 +232,11 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		return CreatedServer{}, createError(ErrMultipleInstances,
 			"Unable to allocate a single hostname to multiple instances")
 	}
-	if err := s.compute.checkAvailabilityZone(spec.Zone); err != nil {
-		return CreatedServer{}, err
+	spec.Zone = s.compute.forcedZone(spec)
+	if spec.ForcedHost == nil {
+		if err := s.compute.checkAvailabilityZone(spec.Zone); err != nil {
+			return CreatedServer{}, err
+		}
 	}
 	if len(spec.TrustedCerts) > 0 && spec.ImageID == "" {
 		return CreatedServer{}, createError(ErrCertificateValidation,
@@ -309,7 +319,11 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	if rejection == "" && s.compute.groupHostExceeded(projectID, spec.GroupID, "", count) {
 		rejection = buildFailureMessage
 	}
-	unscheduled := !held && rejection != ""
+	missed := s.compute.missesDestination(spec)
+	if missed {
+		rejection = noValidHostMessage
+	}
+	unscheduled := rejection != "" && (!held || missed)
 	s.compute.mu.RUnlock()
 
 	var builds []serverBuild

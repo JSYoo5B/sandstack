@@ -90,7 +90,7 @@ func TestNovaServerCreateAvailabilityZoneWire(t *testing.T) {
 
 	unknownStatus, unknownBody := create(`"internal"`)
 	blankStatus, _ := create(`""`)
-	forcedStatus, _ := create(`"nova:compute-1"`)
+	forcedStatus, forcedBody := create(`"nova:compute-1"`)
 	acceptedStatus, acceptedBody := create(`"nova"`)
 
 	assert.Equal(t, http.StatusBadRequest, unknownStatus)
@@ -98,7 +98,9 @@ func TestNovaServerCreateAvailabilityZoneWire(t *testing.T) {
 		`{"badRequest":{"code":400,"message":"The requested availability zone is not available"}}`,
 		string(unknownBody))
 	assert.Equal(t, http.StatusBadRequest, blankStatus)
-	assert.Equal(t, http.StatusBadRequest, forcedStatus)
+	assert.Equal(t, http.StatusForbidden, forcedStatus)
+	assert.JSONEq(t, `{"forbidden":{"code":403,"message":`+
+		`"Policy doesn't allow os_compute_api:servers:create:forced_host to be performed."}}`, string(forcedBody))
 	assert.Equal(t, http.StatusAccepted, acceptedStatus, "%s", acceptedBody)
 }
 

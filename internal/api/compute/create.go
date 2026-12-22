@@ -79,8 +79,21 @@ func (h handler) createServer(w http.ResponseWriter, r *http.Request, scope requ
 	if len(spec.TrustedCerts) > 0 && !h.authorize(w, scope, "os_compute_api:servers:create:trusted_certs", target) {
 		return
 	}
+	if spec.Zone, spec.ForcedHost, spec.ForcedNode, err = parseForcedDestination(spec.Zone); err != nil {
+		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+		return
+	}
+	forced := spec.Forced()
+	if forced && !h.authorize(w, scope, "os_compute_api:servers:create:forced_host", target) {
+		return
+	}
 	requested := spec.Host != "" || spec.HypervisorHostname != ""
 	if requested && !h.authorize(w, scope, "compute:servers:create:requested_destination", target) {
+		return
+	}
+	if requested && forced {
+		writeFault(w, http.StatusBadRequest, "badRequest", "One mechanism with host and/or "+
+			"hypervisor_hostname and another mechanism with zone:host:node are mutually exclusive.")
 		return
 	}
 	spec.LegacyBlockDevices = request.legacyBlockDevices
@@ -251,10 +264,6 @@ func parseServerCreate(data []byte, version microversion) (serverCreateRequest, 
 	if spec.Zone, err = parseNameField(fields, "availability_zone", false); err != nil {
 		return serverCreateRequest{}, err
 	}
-	if strings.Contains(spec.Zone, ":") {
-		return serverCreateRequest{}, badCreateRequest(
-			"Forced hosts and nodes in 'availability_zone' are not supported.")
-	}
 	if spec.Host, err = parseDestinationField(fields, "host"); err != nil {
 		return serverCreateRequest{}, err
 	}
@@ -348,6 +357,26 @@ func versionedCreateField(key string, version microversion) bool {
 		return !version.atLeast(personalityMicroversion)
 	}
 	return false
+}
+
+// parseForcedDestination splits the zone:host, zone:host:node, and zone::node
+// forms. A nil host means that no host position was given.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L653-L681
+func parseForcedDestination(value string) (zone string, host *string, node string, err error) {
+	parts := strings.Split(value, ":")
+	switch {
+	case len(parts) == 1:
+		return value, nil, "", nil
+	case len(parts) == 2:
+		return parts[0], &parts[1], "", nil
+	case len(parts) == 3 && strings.Contains(value, "::"):
+		zone, node, _ = strings.Cut(value, "::")
+		return zone, nil, node, nil
+	case len(parts) == 3:
+		return parts[0], &parts[1], parts[2], nil
+	}
+	return "", nil, "", badCreateRequest("Invalid input received: Unable to parse availability_zone")
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L268-L278

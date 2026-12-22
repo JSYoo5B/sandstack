@@ -652,8 +652,9 @@ they are additional properties. Either one requires
 node has the same name. Before the instance quota check, another `host`
 returns `400` `Compute host {host} could not be found.`, another
 `hypervisor_hostname` with a `host` names the host, and one without a
-`host` names the node. The `zone:host:node` form that Nova refuses next
-to these fields is not supported at any microversion. In Gophercloud,
+`host` names the node. A [forced host or
+node](compute-availability-zones.md#force-a-host-or-node) in
+`availability_zone` cannot be combined with these fields. In Gophercloud,
 set `servers.CreateOpts.HypervisorHostname`. See the [Nova requested
 destination], [Nova requested destination policy], and [Nova host
 validation].

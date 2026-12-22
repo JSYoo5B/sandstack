@@ -120,7 +120,7 @@ func (c *computeHostState) rejection() string {
 
 	switch {
 	case c.disabled, c.removed[HypervisorServiceID]:
-		return "No valid host was found. "
+		return noValidHostMessage
 	case c.forcedDown:
 		return buildFailureMessage
 	}

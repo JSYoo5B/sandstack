@@ -2,6 +2,7 @@ package compute
 
 import (
 	"errors"
+	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
@@ -30,6 +31,37 @@ func (s *Service) checkRequestedDestination(host, node string) error {
 		return createError(ErrComputeHostNotFound, "Compute host %s could not be found.", missing)
 	}
 	return nil
+}
+
+// forcedZone drops a requested zone that a forced destination contradicts.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L592-L668
+func (s *Service) forcedZone(spec ServerCreate) string {
+	if !spec.Forced() {
+		return spec.Zone
+	}
+	zone := DefaultAvailabilityZone
+	if spec.ForcedHost != nil && *spec.ForcedHost == ComputeHost {
+		zone = s.hostZone()
+	}
+	if spec.Zone != zone {
+		return ""
+	}
+	return zone
+}
+
+// missesDestination reports that the scheduler finds no host for a forced
+// host, a forced node, or a zone the API did not check.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/scheduler/host_manager.py#L511-L542
+func (s *Service) missesDestination(spec ServerCreate) bool {
+	if spec.ForcedHost != nil && *spec.ForcedHost != "" && !strings.EqualFold(*spec.ForcedHost, ComputeHost) {
+		return true
+	}
+	if spec.ForcedNode != "" && spec.ForcedNode != ComputeHost {
+		return true
+	}
+	return spec.Zone != "" && spec.Zone != s.hostZone()
 }
 
 // ListAvailabilityZones returns the zones of the compute services. A zone

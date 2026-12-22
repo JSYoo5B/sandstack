@@ -9,7 +9,10 @@ import (
 
 var ErrBuildNotPending = errors.New("the server build cannot change to the requested outcome")
 
-const buildFailureMessage = "No valid host was found. There are not enough hosts available."
+const (
+	noValidHostMessage  = "No valid host was found. "
+	buildFailureMessage = "No valid host was found. There are not enough hosts available."
+)
 
 // SetHoldBuilds keeps servers created afterwards in BUILD until FinishBuild.
 func (s *Service) SetHoldBuilds(enabled bool) {
