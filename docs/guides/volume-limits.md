@@ -118,6 +118,22 @@ default, and returns `200` with an empty body. Use `quotasets.Delete`.
 [Reset the sandbox](reset.md) removes every stored quota change. See the
 [Cinder quota update].
 
+## Quota classes
+
+`GET` and `PUT /os-quota-class-sets/{class}` read and change a quota class
+with an admin token; other tokens receive `403`. `GET` returns a
+`quota_class_set` with every quota resource and the class name as `id`.
+`PUT` takes a `quota_class_set` of integer or digit-string limits, stores
+them, and returns the class without `id`. Unknown keys return `400`. A
+resource the class does not set shows the default class value. See the
+[Cinder quota class controller] and [Cinder quota class validator].
+
+The `default` class supplies the default quotas. Changing it changes the
+quota set defaults, and at once the limits of every project that has no
+limit of its own for that resource. Other classes are stored and readable
+but apply to no project. [Reset](reset.md) restores the original defaults.
+See [Cinder default quota lookup].
+
 ## Enforcement
 
 Volume, snapshot, and backup creation check the project's limits before
@@ -212,3 +228,6 @@ acceptance, member refusals for update and delete, and reset.
 [Cinder transfer controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_transfer.py#L112-L135
 [Cinder fault body]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/openstack/wsgi.py#L1310-L1344
 [Gophercloud limits]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/limits/requests.go
+[Cinder quota class controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/quota_classes.py#L37-L76
+[Cinder quota class validator]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/validation/validators.py#L264-L275
+[Cinder default quota lookup]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/quota.py#L107-L232

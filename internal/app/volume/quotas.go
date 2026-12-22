@@ -67,9 +67,11 @@ func (s *Service) QuotaResourceNames() []string {
 // QuotaDefaults returns Cinder's default quota for every resource.
 func (s *Service) QuotaDefaults() []QuotaItem {
 	names := s.QuotaResourceNames()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	items := make([]QuotaItem, len(names))
 	for i, name := range names {
-		items[i] = QuotaItem{Resource: name, Limit: defaultQuota(name)}
+		items[i] = QuotaItem{Resource: name, Limit: s.defaultQuotaLocked(name)}
 	}
 	return items
 }
@@ -152,22 +154,24 @@ func (s *Service) quotaLimitLocked(projectID, resource string) int {
 	if limit, ok := s.quotaLimits[projectID][resource]; ok {
 		return limit
 	}
-	return defaultQuota(resource)
+	return s.defaultQuotaLocked(resource)
 }
 
 func (s *Service) renameTypeQuotasLocked(oldName, newName string) {
-	for projectID, limits := range s.quotaLimits {
-		renamed := make(map[string]int, len(limits))
-		for resource, limit := range limits {
-			for _, part := range typedQuotaParts {
-				if resource == part+"_"+oldName {
-					resource = part + "_" + newName
-					break
+	for _, stored := range []map[string]map[string]int{s.quotaLimits, s.quotaClasses} {
+		for owner, limits := range stored {
+			renamed := make(map[string]int, len(limits))
+			for resource, limit := range limits {
+				for _, part := range typedQuotaParts {
+					if resource == part+"_"+oldName {
+						resource = part + "_" + newName
+						break
+					}
 				}
+				renamed[resource] = limit
 			}
-			renamed[resource] = limit
+			stored[owner] = renamed
 		}
-		s.quotaLimits[projectID] = renamed
 	}
 }
 

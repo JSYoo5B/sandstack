@@ -81,6 +81,7 @@ func Register(
 		h.registerAttachmentRoutes,
 		h.registerGroupRoutes,
 		h.registerQuotaRoutes,
+		h.registerQuotaClassRoutes,
 		h.registerDefaultTypeRoutes,
 		h.registerQoSSpecsRoutes,
 		h.registerSchedulerRoutes,

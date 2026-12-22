@@ -722,4 +722,14 @@ var policyRules = []policy.RuleDefault{
 		Check:  "rule:admin_api",
 		Source: cinderPolicySource + "services.py",
 	},
+	{
+		Name:   "volume_extension:quota_classes:get",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "quota_class.py",
+	},
+	{
+		Name:   "volume_extension:quota_classes:update",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "quota_class.py",
+	},
 }
