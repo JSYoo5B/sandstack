@@ -49,6 +49,9 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `port-security` | Port Security | `2012-07-23T10:00:00-00:00` | [definition][port-security] |
 | `project-id` | project_id field enabled | `2016-09-09T09:09:09-09:09` | [definition][project-id] |
 | `provider` | Provider Network | `2012-09-07T10:00:00-00:00` | [definition][provider] |
+| `rbac-policies` | RBAC Policies | `2015-06-17T12:15:12-00:00` | [extension][rbac-policies] |
+| `rbac-address-group` | Add address_group type to RBAC | `2021-01-20T00:00:00-00:00` | [definition][rbac-address-group] |
+| `rbac-security-groups` | Add security_group type to network RBAC | `2019-02-14T00:00:00-00:00` | [definition][rbac-security-groups] |
 | `router_availability_zone` | Router Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][router_availability_zone] |
 | `port-security-groups-filtering` | Port filtering on security groups | `2018-01-09T09:00:00-00:00` | [definition][port-security-groups-filtering] |
 | `security-groups-remote-address-group` | Remote address group id field for security group rules | `2020-08-25T10:00:00-00:00` | [definition][security-groups-remote-address-group] |
@@ -166,8 +169,8 @@ under the extensions that define the resources.
 | `pagination` | Rule pagination is bounded to explicit owned-group selection; native cross-project policy filtering is not modeled. |
 | `sorting` | Ports, networks, subnets, routers, security groups, and floating IPs support the documented sort subsets; security-group rules cannot be sorted. |
 | `filter-validation`, `empty-string-filtering` | Filter coverage differs by resource. |
-| `rbac-policies` | Network and security-group `access_as_shared` policies are implemented. Other object types, `access_as_external`, bulk creation, and sorting are not. See [network](network-rbac.md) and [security-group](network-security-group-rbac.md) RBAC. |
-| `rbac-security-groups`, `security-groups-shared-filtering` | Concrete-target group sharing and read-only shared filtering are supported, while the required RBAC extension remains partial. See [security-group sharing](network-security-group-rbac.md). |
+| `rbac-address-scope`, `rbac-subnetpool` | RBAC policies do not accept `address_scope` or `subnetpool` objects. |
+| `security-groups-shared-filtering` | Read-only [shared filtering](network-security-group-rbac.md) is supported; the extension is not yet advertised. |
 | `port-mac-address-regenerate` | Null-MAC creation and project-scoped updates are supported under an unplugged-VIF profile. Bound-VIF restrictions are not modeled. See [chosen MAC addresses](network-port-mac-address.md). |
 | `revision-if-match`, `standard-attr-revisions` | [Revision-conditional updates](network-ports.md#update-a-port-at-a-known-revision) cover selected fields on port `PUT`. Conditional deletion and constraints on other resources are outside that profile. |
 | `fip-port-details`, `dns-integration`, `agent` | SandStack does not model these attributes or resources. |
@@ -253,6 +256,9 @@ reference OpenStack deployment.
 [description attribute mapping]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/stdattrs_common.py#L21-L31
 [Neutron extension enumeration]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/extensions.py#L126-L130
 [security-groups-remote-address-group]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/security_groups_remote_address_group.py#L19-L37
+[rbac-policies]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/rbac.py#L122-L142
+[rbac-address-group]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/rbac_address_groups.py
+[rbac-security-groups]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/rbac_security_groups.py
 [port-security-groups-filtering]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/security_groups_port_filtering.py#L19-L41
 [port group filter implementation]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/plugins/ml2/plugin.py#L2603-L2621
 [ip-substring-filtering]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/ip_substring_port_filtering.py#L20-L63

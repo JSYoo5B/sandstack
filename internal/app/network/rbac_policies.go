@@ -295,7 +295,7 @@ func rbacObjectActions(objectType string) []string {
 func (s *Service) validateRBACObjectOwner(projectID, objectType, objectID string, admin bool) error {
 	if objectType == domain.RBACObjectSecurityGroup {
 		group, exists := s.securityGroups[objectID]
-		if !exists || group.ProjectID != projectID {
+		if !exists || !admin && group.ProjectID != projectID {
 			return &RBACSecurityGroupInvalidError{ID: objectID, ProjectID: projectID, Missing: !exists}
 		}
 		return nil

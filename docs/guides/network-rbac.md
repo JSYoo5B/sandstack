@@ -22,9 +22,11 @@ Security groups use the same collection; see
 [security-group sharing](network-security-group-rbac.md) for attachment and
 revocation rules.
 
-All routes require a project-scoped token. The `rbac-policies` extension
-stays unadvertised because only part of it is implemented; see
-[omitted extensions](network-extensions.md#omissions).
+All routes require a project-scoped token. SandStack advertises
+[`rbac-policies`, `rbac-security-groups`, and
+`rbac-address-group`](network-extensions.md#list-extensions). Policies
+accept `network`, `security_group`, and
+[`address_group`](network-address-groups.md#sharing) objects.
 
 ## Share a network
 
@@ -158,11 +160,8 @@ composition], and [policy refusal message].
 
 ## Omissions
 
-- Object types other than `network`, `security_group`, and
-  [`address_group`](network-address-groups.md#sharing), and wildcard
-  `access_as_shared` targets, need administrator roles or resources SandStack
-  does not model. The application layer evaluates `*` policies, but the
-  API refuses to create them.
+- `qos_policy`, `address_scope`, and `subnetpool` objects are not accepted.
+- `sort_key` and `sort_dir` are not supported.
 - Neutron wraps callback failures with the callback name and a
   process-specific hash. SandStack returns the inner message only.
 - A `null` or missing `object_type`, non-string `object_type`, bulk

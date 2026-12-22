@@ -137,6 +137,24 @@ var implementedExtensions = []extension{
 		updated:     "2012-09-07T10:00:00-00:00",
 	},
 	{
+		name:        "RBAC Policies",
+		alias:       "rbac-policies",
+		description: "Allows creation and modification of policies that control project access to resources.",
+		updated:     "2015-06-17T12:15:12-00:00",
+	},
+	{
+		name:        "Add address_group type to RBAC",
+		alias:       "rbac-address-group",
+		description: "Add address_group type to network RBAC",
+		updated:     "2021-01-20T00:00:00-00:00",
+	},
+	{
+		name:        "Add security_group type to network RBAC",
+		alias:       "rbac-security-groups",
+		description: "Add security_group type to network RBAC",
+		updated:     "2019-02-14T00:00:00-00:00",
+	},
+	{
 		name:        "Router Availability Zone",
 		alias:       "router_availability_zone",
 		description: "Availability zone support for router.",

@@ -65,8 +65,7 @@ Create an [RBAC policy](network-rbac.md) with `object_type: "address_group"`,
 Only the owner or `admin` can share a group. Projects it is shared with can
 read it and name it in their security group rules, but a change or delete
 returns `403`. A group reports no `shared` field. Deleting a group removes
-its policies. The `rbac-address-group` extension is not advertised, like the
-other RBAC extensions.
+its policies. SandStack advertises `rbac-address-group`.
 
 A policy cannot be deleted or moved while its target project has a rule that
 names the group, unless a `*` policy still covers it. Removing a `*` policy

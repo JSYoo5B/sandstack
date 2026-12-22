@@ -73,8 +73,8 @@ of a rule in a visible foreign group return generic `404 HTTPNotFound`
 with `The resource could not be found.`; a nonexistent rule keeps the
 ordinary `SecurityGroupRuleNotFound` response.
 
-Only the owner sees the RBAC policy itself. Creating a policy on another
-project's group returns `400 InvalidInput`, even when the group is
+Only the project that created the RBAC policy, or an administrator, sees
+it. A non-administrator creating a policy on another project's group gets `400 InvalidInput`, even when the group is
 otherwise hidden, because the native ownership callback uses an elevated
 lookup. Missing groups also return callback-derived `400 InvalidInput`.
 SandStack preserves the inner diagnostic and omits callback hashes.
@@ -83,11 +83,9 @@ Unknown actions return `400 InvalidActionForType`, with the valid tuple
 `access_as_external` still return `403` before model action validation.
 No target-project existence check is added beyond the UUID validation.
 
-The supported surface is concrete-target sharing through RBAC policies.
-The `rbac-policies`, `rbac-security-groups`, and
-`security-groups-shared-filtering` extensions remain unadvertised while
-their full resource and administrator scopes are incomplete. `shared` is
-read-only here. Nova's existing owner-only group selection stays separate;
+An `admin` token may also create or move a policy on a group it does not
+own, and may target `*`. `shared` is read-only here, and
+`security-groups-shared-filtering` is not advertised. Nova's existing owner-only group selection stays separate;
 its native owner-first shared-group fallback is outside this scenario.
 
 ## Source and verification
