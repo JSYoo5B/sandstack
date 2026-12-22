@@ -242,10 +242,14 @@ func (h handler) restoreBackup(w http.ResponseWriter, r *http.Request, projectID
 	}
 	restore, err := h.service.RestoreBackup(
 		projectID, userID, pathParam(r, "backupID"), params.volumeID, params.name,
+		w.Header().Get("X-Openstack-Request-Id"),
 	)
+	var creationErr app.RestoreVolumeCreationError
 	switch {
 	case errors.Is(err, app.ErrBackupNotFound):
 		writeBackupNotFound(w, pathParam(r, "backupID"))
+	case errors.As(err, &creationErr):
+		writeFault(w, http.StatusBadRequest, "badRequest", creationErr.Error())
 	case errors.Is(err, app.ErrVolumeNotFound):
 		writeVolumeNotFound(w, params.volumeID)
 	case errors.Is(err, app.ErrBackupStateConflict):

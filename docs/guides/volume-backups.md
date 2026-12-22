@@ -139,7 +139,12 @@ backup restore controller], [Cinder backup restore schema], and
 
 Without `volume_id`, Cinder creates a volume of the backup size with the
 default type and waits until it leaves `creating`. SandStack creates the
-volume immediately. Its name is the requested `name` or
+volume immediately, with the same scheduling checks as [volume
+creation](volume.md#volume-types-the-backend-cannot-host). When the backend
+cannot host it, the restore returns `400` `Invalid volume: Error while
+creating volume <id> for restoring backup <backup_id>.`, the backup stays
+`available`, and the volume remains in `error` with a [user
+message](volume-messages.md) for the restore request. Its name is the requested `name` or
 `restore_backup_<backup_id>`. Its description is
 `auto-created_from_restore_from_backup`. With `volume_id`, the target must be
 an `available` volume at least as large as the backup, and `name` is

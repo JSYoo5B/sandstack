@@ -4,7 +4,8 @@
 
 Cinder records user messages when an asynchronous operation fails.
 SandStack records one when [a new volume's type cannot be
-scheduled](volume.md#volume-types-the-backend-cannot-host) and when [an
+scheduled](volume.md#volume-types-the-backend-cannot-host), including the
+[volume that a restore creates](volume-backups.md#restore-a-backup), and when [an
 extension cannot be scheduled](volume.md#extend-an-available-volume). No
 other operation records a message.
 

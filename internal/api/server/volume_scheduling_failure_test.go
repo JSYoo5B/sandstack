@@ -325,3 +325,44 @@ func TestGophercloudExtendBeyondPoolCapacityKeepsTheVolume(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "extending", accepted.Status)
 }
+
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/backup/api.py#L371-L413
+func TestGophercloudRestoreToNewVolumeBeyondPoolCapacityFails(t *testing.T) {
+	f := newVolumePolicyWireFixture(t)
+	client := adminVolumeClient(t, f)
+	ctx := t.Context()
+	_, err := quotasets.Update(ctx, client, f.adminProject, quotasets.UpdateOpts{
+		Gigabytes: gophercloud.IntToPointer(-1),
+	}).Extract()
+	require.NoError(t, err)
+	source, err := volumes.Create(ctx, client, volumes.CreateOpts{Size: 1}, nil).Extract()
+	require.NoError(t, err)
+	completeVolumeControl(t, f, "/_sandstack/volume/volumes/"+source.ID+"/complete-create")
+	backup, err := backups.Create(ctx, client, backups.CreateOpts{VolumeID: source.ID}).Extract()
+	require.NoError(t, err)
+	completeVolumeControl(t, f, "/_sandstack/volume/backups/"+backup.ID+"/complete-create")
+	pages, err := schedulerstats.List(client, schedulerstats.ListOpts{Detail: true}).AllPages(ctx)
+	require.NoError(t, err)
+	pools, err := schedulerstats.ExtractStoragePools(pages)
+	require.NoError(t, err)
+	_, err = volumes.Create(ctx, client, volumes.CreateOpts{Size: int(pools[0].Capabilities.FreeCapacityGB)}, nil).Extract()
+	require.NoError(t, err)
+
+	_, restoreErr := backups.RestoreFromBackup(ctx, client, backup.ID, backups.RestoreOpts{Name: "copy"}).Extract()
+	listed, err := volumes.List(client, volumes.ListOpts{Name: "copy"}).AllPages(ctx)
+	require.NoError(t, err)
+	targets, err := volumes.ExtractVolumes(listed)
+	require.NoError(t, err)
+	require.Len(t, targets, 1)
+	shown, err := backups.Get(ctx, client, backup.ID).Extract()
+	require.NoError(t, err)
+
+	var fault gophercloud.ErrUnexpectedResponseCode
+	require.ErrorAs(t, restoreErr, &fault)
+	assert.Equal(t, http.StatusBadRequest, fault.Actual)
+	assert.JSONEq(t, `{"badRequest":{"code":400,"message":"Invalid volume: Error while creating volume `+
+		targets[0].ID+` for restoring backup `+backup.ID+`."}}`, string(fault.Body))
+	assert.Equal(t, "error", targets[0].Status)
+	assert.Equal(t, "available", shown.Status)
+	assert.Equal(t, []string{targets[0].ID}, f.messageResources(t, "?event_id=VOLUME_VOLUME_001_003"))
+}

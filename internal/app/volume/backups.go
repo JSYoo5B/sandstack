@@ -324,8 +324,23 @@ func (s *Service) FinishBackupCreation(backupID string, failed bool) error {
 	return nil
 }
 
+// RestoreVolumeCreationError reports a new restore target that no backend accepted.
+type RestoreVolumeCreationError struct {
+	VolumeID string
+	BackupID string
+}
+
+func (e RestoreVolumeCreationError) Error() string {
+	return "Invalid volume: Error while creating volume " + e.VolumeID +
+		" for restoring backup " + e.BackupID + "."
+}
+
 // RestoreBackup restores into an available volume, or into a new volume when volumeID is empty.
-func (s *Service) RestoreBackup(projectID, userID, backupID, volumeID string, name *string) (domain.Restore, error) {
+func (s *Service) RestoreBackup(
+	projectID, userID, backupID, volumeID string, name *string, requestID ...string,
+) (domain.Restore, error) {
+	defaultTypeID := s.projectDefaultTypeID(projectID)
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -338,33 +353,23 @@ func (s *Service) RestoreBackup(projectID, userID, backupID, volumeID string, na
 	}
 	var volume domain.Volume
 	if volumeID == "" {
-		if err := s.checkVolumeQuotaLocked(projectID, "", backup.Size); err != nil {
-			return domain.Restore{}, err
-		}
 		volumeName := restoreVolumeNamePrefix + backupID
 		if name != nil {
 			volumeName = *name
 		}
-		id, err := s.allocateID()
+		creator := owner{projectID: projectID, userID: userID, requestID: strings.Join(requestID, "")}
+		created, err := s.createVolume(creator, volumeName, restoreVolumeDescription, backup.Size, nil,
+			volumeSource{typeID: defaultTypeID})
 		if err != nil {
 			return domain.Restore{}, err
 		}
-		keyID, err := s.newVolumeEncryptionKeyID("")
-		if err != nil {
-			return domain.Restore{}, err
+		volume = s.volumes[created.ID]
+		volume.Name = domain.NullableText{Value: volumeName, Valid: true}
+		s.volumes[volume.ID] = volume
+		if volume.Unscheduled {
+			return domain.Restore{}, RestoreVolumeCreationError{VolumeID: volume.ID, BackupID: backupID}
 		}
-		volume = domain.Volume{
-			ID:          id,
-			Name:        domain.NullableText{Value: volumeName, Valid: true},
-			Description: domain.NullableText{Value: restoreVolumeDescription, Valid: true},
-			ProjectID:   projectID,
-			UserID:      userID,
-			Size:        backup.Size,
-			CreatedAt:   s.now().UTC(),
-			State:       domain.StateAvailable,
-
-			EncryptionKeyID: keyID,
-		}
+		volume.State = domain.StateAvailable
 	} else {
 		volume, ok = s.ownedVolume(projectID, volumeID)
 		if !ok {
