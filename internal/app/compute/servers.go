@@ -53,6 +53,7 @@ type serverImages interface {
 
 type serverNetworks interface {
 	floatingIPNetworks
+	securityGroupNetworks
 	Get(projectID, networkID string) (networkdomain.Network, error)
 	AvailableNetworks(projectID string) []networkdomain.Network
 	ProjectSecurityGroups(projectID string) ([]networkdomain.SecurityGroup, error)

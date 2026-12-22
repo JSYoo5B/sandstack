@@ -14,6 +14,9 @@ var (
 	ErrSecurityGroupCannotBeApplied = errors.New("security group cannot be applied")
 	ErrSecurityGroupStateConflict   = errors.New("security group connection state conflict")
 	ErrSecurityGroupNameEmpty       = errors.New("security group name is empty")
+	ErrSecurityGroupInvalid         = errors.New("security group request is invalid")
+	ErrSecurityGroupLimit           = errors.New("security group limit exceeded")
+	ErrSecurityGroupUnexpected      = errors.New("unexpected Networking response")
 )
 
 const securityGroupCannotBeApplied = "Network requires port_security_enabled and subnet associated in order to " +

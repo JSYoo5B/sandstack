@@ -673,6 +673,10 @@ See [Hosts in the Compute sandbox](compute-hosts.md).
 
 See [Compute discovery](compute-discovery.md).
 
+## Use the security group proxy
+
+See [Compute security group proxy](compute-security-group-proxy.md).
+
 ## Use the image proxy
 
 See [Compute image proxy](compute-image-proxy.md).

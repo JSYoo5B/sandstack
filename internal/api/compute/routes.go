@@ -276,6 +276,7 @@ func Register(
 		h.registerHostAdministration(router, prefix)
 		h.registerDiscovery(router, prefix)
 		h.registerImageProxy(router, prefix)
+		h.registerSecurityGroupProxy(router, prefix)
 	}
 }
 

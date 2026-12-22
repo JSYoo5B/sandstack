@@ -107,8 +107,9 @@ external event, which Cyborg sends; SandStack answers it as Nova's API
 does but models no accelerator requests. 2.55 adds no flavor `description` to the
 server views, so the [embedded flavor](#embedded-flavor) is unchanged. The
 [image proxy](compute-image-proxy.md) returns `404` from 2.36 and its metadata
-routes from 2.39. The proxy routes that return `404` from 2.36,
-such as `/os-security-groups`, `/os-volumes`, and
+routes from 2.39,
+as does the [security group proxy](compute-security-group-proxy.md) from 2.36. The proxy routes that return `404` from 2.36,
+such as `/os-volumes`, and
 `/os-snapshots`, and the `addFixedIp` and
 `removeFixedIp` actions and `os-virtual-interfaces` route that return `404`
 from 2.44 are not served at any microversion. The
