@@ -39,6 +39,12 @@ var implementedExtensions = []extension{
 		updated:     "2015-01-01T10:00:00-00:00",
 	},
 	{
+		name:        "Availability Zone Filter Extension",
+		alias:       "availability_zone_filter",
+		description: "Add filter parameters to AvailabilityZone resource",
+		updated:     "2018-06-22T10:00:00-00:00",
+	},
+	{
 		name:        "Default Subnetpools",
 		alias:       "default-subnetpools",
 		description: "Provides ability to mark and use a subnetpool as the default.",
@@ -93,6 +99,12 @@ var implementedExtensions = []extension{
 		alias:       "floating-ip-port-forwarding-port-ranges",
 		description: "Add support to port ranges",
 		updated:     "2020-07-01T10:00:00-00:00",
+	},
+	{
+		name:        "Floating IP Port Details Extension",
+		alias:       "fip-port-details",
+		description: "Add port_details attribute to Floating IP resource",
+		updated:     "2018-04-09T10:00:00-00:00",
 	},
 	{
 		name:        "Floating IP Port Forwarding",
@@ -245,10 +257,22 @@ var implementedExtensions = []extension{
 		updated:     "2018-01-09T09:00:00-00:00",
 	},
 	{
+		name:        "Normalized CIDR field for security group rules",
+		alias:       "security-groups-normalized-cidr",
+		description: "Add new field with normalized remote_ip_prefix cidr in SG rule",
+		updated:     "2020-07-28T10:00:00-00:00",
+	},
+	{
 		name:        "Remote address group id field for security group rules",
 		alias:       "security-groups-remote-address-group",
 		description: "Add new field of remote address group id in SG rules",
 		updated:     "2020-08-25T10:00:00-00:00",
+	},
+	{
+		name:        "Security group rule belongs to the project's default security group",
+		alias:       "security-groups-rules-belongs-to-default-sg",
+		description: "Flag to determine if the security group rule belongs to the project's default security group",
+		updated:     "2023-05-23T10:00:00-00:00",
 	},
 	{
 		name:        "Security group filtering on the shared field",

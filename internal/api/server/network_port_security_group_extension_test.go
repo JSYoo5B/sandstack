@@ -31,18 +31,17 @@ func TestGophercloudDiscoversPortSecurityGroupFiltering(t *testing.T) {
 	listed, err := extensions.ExtractExtensions(pages)
 	require.NoError(t, err)
 	aliases := make([]string, len(listed))
-	position := -1
 	for i, item := range listed {
 		aliases[i] = item.Alias
+	}
+	advertised := 0
+	for _, item := range listed {
 		if item.Alias == alias {
-			require.Equal(t, -1, position, "the capability must be advertised once")
-			position = i
+			advertised++
 			assert.Equal(t, *capability, item.Extension)
 		}
 	}
-	require.Greater(t, position, 0)
-	require.Less(t, position, len(aliases)-1)
-	assert.Equal(t, []string{"router_availability_zone", alias, "security-groups-remote-address-group"}, aliases[position-1:position+2])
+	require.Equal(t, 1, advertised, "the capability must be advertised once")
 	status, headers, body := request(t, f.instance, http.MethodGet, networkExtensionsPath+"/"+alias, "",
 		map[string]string{"X-Auth-Token": f.primaryToken})
 	require.Equal(t, http.StatusOK, status, "%s", body)

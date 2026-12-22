@@ -33,6 +33,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `address-scope` | Address scope | `2015-07-26T10:00:00-00:00` | [definition][address-scope] |
 | `allowed-address-pairs` | Allowed Address Pairs | `2013-07-23T10:00:00-00:00` | [definition][allowed-address-pairs] |
 | `availability_zone` | Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][availability_zone] |
+| `availability_zone_filter` | Availability Zone Filter Extension | `2018-06-22T10:00:00-00:00` | [definition][availability_zone_filter] |
 | `default-subnetpools` | Default Subnetpools | `2016-02-18T18:00:00-00:00` | [definition][default-subnetpools] |
 | `expose-port-forwarding-in-fip` | Expose Floating IP port forwardings | `2018-06-28T16:00:00-00:00` | [definition][expose-port-forwarding-in-fip] |
 | `external-net` | Neutron external network | `2013-01-14T10:00:00-00:00` | [definition][external-net] |
@@ -43,6 +44,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `floating-ip-port-forwarding-description` | Floating IP Port Forwarding new attribute description | `2019-11-01T10:00:00-00:00` | [definition][floating-ip-port-forwarding-description] |
 | `floating-ip-port-forwarding-detail` | Floating IP port forwarding detail | `2022-05-06T10:00:00-00:00` | [definition][floating-ip-port-forwarding-detail] |
 | `floating-ip-port-forwarding-port-ranges` | Floating IP Port Forwarding support port ranges | `2020-07-01T10:00:00-00:00` | [definition][floating-ip-port-forwarding-port-ranges] |
+| `fip-port-details` | Floating IP Port Details Extension | `2018-04-09T10:00:00-00:00` | [definition][fip-port-details] |
 | `floating-ip-router-writable` | Floating IP Router (writable) | `2026-08-05T00:00:00-00:00` | [definition][floating-ip-router-writable] |
 | `ip-substring-filtering` | IP address substring filtering | `2017-11-28T09:00:00-00:00` | [definition][ip-substring-filtering] |
 | `router` | Neutron L3 Router | `2012-07-20T10:00:00-00:00` | [definition][router] |
@@ -66,7 +68,9 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `rbac-subnetpool` | Add subnetpool type to RBAC | `2020-02-05T00:00:00-00:00` | [definition][rbac-subnetpool] |
 | `router_availability_zone` | Router Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][router_availability_zone] |
 | `port-security-groups-filtering` | Port filtering on security groups | `2018-01-09T09:00:00-00:00` | [definition][port-security-groups-filtering] |
+| `security-groups-normalized-cidr` | Normalized CIDR field for security group rules | `2020-07-28T10:00:00-00:00` | [definition][security-groups-normalized-cidr] |
 | `security-groups-remote-address-group` | Remote address group id field for security group rules | `2020-08-25T10:00:00-00:00` | [definition][security-groups-remote-address-group] |
+| `security-groups-rules-belongs-to-default-sg` | Security group rule belongs to the project's default security group | `2023-05-23T10:00:00-00:00` | [definition][security-groups-rules-belongs-to-default-sg] |
 | `security-groups-shared-filtering` | Security group filtering on the shared field | `2021-10-05T09:00:00-00:00` | [definition][security-groups-shared-filtering] |
 | `security-group` | security-group | `2012-10-05T10:00:00-00:00` | [extension][security-group] |
 | `standard-attr-description` | standard-attr-description | `2016-02-10T10:00:00-00:00` | [extension][standard-attr-description] |
@@ -185,7 +189,7 @@ under the extensions that define the resources.
 | `filter-validation`, `empty-string-filtering` | Filter coverage differs by resource. |
 | `port-mac-address-regenerate` | Null-MAC creation and project-scoped updates are supported under an unplugged-VIF profile. Bound-VIF restrictions are not modeled. See [chosen MAC addresses](network-port-mac-address.md). |
 | `revision-if-match`, `standard-attr-revisions` | [Revision-conditional updates](network-ports.md#update-a-port-at-a-known-revision) cover selected fields on port `PUT`. Conditional deletion and constraints on other resources are outside that profile. |
-| `fip-port-details`, `dns-integration`, `agent` | SandStack does not model these attributes or resources. |
+| `dns-integration`, `agent` | SandStack does not model these attributes or resources. |
 
 Neutron refuses to start, or drops a default extension, when an
 extension's required extensions are not loaded. SandStack does not apply
@@ -235,6 +239,10 @@ reference OpenStack deployment.
 [Neutron extension loading]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/extensions.py#L454-L492
 [Neutron exception conversion]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/api/api_common.py#L486-L494
 [Neutron required extensions]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/api/extensions.py#L339-L421
+[availability_zone_filter]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/availability_zone_filter.py
+[fip-port-details]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/fip_port_details.py
+[security-groups-normalized-cidr]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/security_groups_normalized_cidr.py
+[security-groups-rules-belongs-to-default-sg]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/security_groups_rules_belongs_to_default_sg.py
 [address-group]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/address_group.py#L17-L25
 [address-scope]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/address_scope.py#L29-L35
 [external-net]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/external_net.py#L28-L50
