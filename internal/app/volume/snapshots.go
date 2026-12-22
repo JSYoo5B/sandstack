@@ -276,6 +276,9 @@ func (s *Service) deleteSnapshot(projectID, snapshotID string, unmanage bool) er
 	if !unmanage && s.frozenLocked(s.volumes[snapshot.VolumeID].Unscheduled) {
 		return ErrBackendFrozen
 	}
+	if snapshot.GroupSnapshotID != "" {
+		return ErrSnapshotInGroup
+	}
 	if snapshot.State != domain.StateAvailable && snapshot.State != domain.StateError {
 		return ErrSnapshotStateConflict
 	}

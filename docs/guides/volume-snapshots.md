@@ -313,8 +313,9 @@ Gophercloud v2.15.0 has no helper for single metadata keys. Use
 ## Snapshot fields by microversion
 
 Requests at Block Storage microversion 3.14 or later receive
-`group_snapshot_id` in the snapshot detail view. SandStack has no group
-snapshots, so the value is always `null`. At 3.41 or later the detail
+`group_snapshot_id` in the snapshot detail view. It names the [group
+snapshot](volume-groups.md#group-snapshots-314) a snapshot belongs to, or
+is `null`. At 3.41 or later the detail
 view also contains `user_id`, the ID of the user whose token created the
 snapshot. Snapshots that Nova creates for a
 [volume-backed server image](compute-snapshots.md#volume-backed-servers) record the user who requested
@@ -411,7 +412,7 @@ snapshot behind a volume-backed Nova server image at 3.41. Raw HTTP
 checks compare the create, show, update, detailed list, and basic list
 bodies at 3.0, 3.13, 3.14, 3.40, 3.41, and `latest`, checking that each
 field is present only at its microversion and that `group_snapshot_id`
-is `null`. Application tests cover the stored user for direct and
+is `null` outside a group snapshot. Application tests cover the stored user for direct and
 Nova-created snapshots and after transfer acceptance. These checks
 follow Cinder `e44a02bac805e89eacaf0cf0c0837396c1d94f75`, verified as
 the latest upstream commit when added. They run against SandStack

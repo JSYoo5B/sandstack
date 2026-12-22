@@ -327,6 +327,8 @@ func (h handler) writeSnapshotAdminResult(w http.ResponseWriter, snapshotID stri
 		writeSnapshotNotFound(w, snapshotID)
 	case errors.Is(err, app.ErrBackendFrozen):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+	case errors.Is(err, app.ErrSnapshotInGroup):
+		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid snapshot: Snapshot  must not be part of a group.")
 	default:
 		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
 	}

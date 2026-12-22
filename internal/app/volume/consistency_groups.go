@@ -9,6 +9,7 @@ import (
 
 const (
 	stateCreating domain.State = "creating"
+	stateUpdating domain.State = "updating"
 
 	GroupLimitQuotaKind = "GroupLimitExceeded"
 
@@ -108,22 +109,4 @@ func (s *Service) CreateConsistencyGroupFromSource(
 func groupQuotaError(limit int) error {
 	return QuotaExceededError{Kind: GroupLimitQuotaKind,
 		Message: "Maximum number of groups allowed (" + strconv.Itoa(limit) + ") exceeded"}
-}
-
-// CheckCgsnapshotCreate reports why Cinder cannot snapshot a group, which
-// never holds a volume.
-func (s *Service) CheckCgsnapshotCreate(id string) error {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	index := s.groupIndexLocked(id)
-	switch {
-	case index < 0:
-		return ErrGroupNotFound
-	case s.groups[index].Scheduled && s.serviceStates[VolumeServiceTopic].frozen:
-		return GroupRefusalError{Message: frozenBackendMessage}
-	case len(s.groupVolumesLocked(id)) > 0:
-		return GroupRefusalError{Message: ErrGroupCopyUnsupported.Error()}
-	}
-	return GroupRefusalError{Message: "Invalid Group: Source group cannot be empty or in 'creating' or " +
-		"'updating' state. No group snapshot will be created."}
 }

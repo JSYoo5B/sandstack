@@ -162,6 +162,9 @@ func (s *Service) DeleteGroup(id string, deleteVolumes bool) error {
 		return GroupRefusalError{Message: "Invalid Group: Group status must be available or error, " +
 			"but current status is: " + string(group.State)}
 	}
+	if s.groupHasSnapshotsLocked(id) {
+		return GroupRefusalError{Message: "Invalid Group: Group has existing snapshots."}
+	}
 	volumes := s.groupVolumesLocked(id)
 	if len(volumes) > 0 && !deleteVolumes {
 		return GroupRefusalError{Message: "Invalid Group: Group " + id +

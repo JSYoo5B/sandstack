@@ -108,6 +108,21 @@ var policyRules = []policy.RuleDefault{
 		Source: cinderPolicySource + "group_snapshots.py",
 	},
 	{
+		Name:   "group:delete_group_snapshot",
+		Check:  "rule:xena_system_admin_or_project_member",
+		Source: cinderPolicySource + "group_snapshots.py",
+	},
+	{
+		Name:   "group:group_snapshot_project_attribute",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "group_snapshots.py",
+	},
+	{
+		Name:   "group:reset_group_snapshot_status",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "group_snapshot_actions.py",
+	},
+	{
 		Name:   "group:group_types:create",
 		Check:  "rule:admin_api",
 		Source: cinderPolicySource + "group_types.py",

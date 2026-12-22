@@ -207,8 +207,8 @@ Microversions 3.4, 3.6, 3.17, 3.18, 3.21, 3.26, 3.28, 3.34, 3.35, 3.49,
 not serve, that a project member cannot reach, or that need configuration
 a default deployment lacks, or they change no API behavior. A request at
 those microversions behaves as at the previous one. 3.58 adds
-`project_id` to group and group snapshot details, and SandStack has no
-groups or group snapshots to show. 3.60 announces the volume `created_at`
+`project_id` to group and group snapshot details, which only
+administrators see. 3.60 announces the volume `created_at`
 and `updated_at` time filters, which the [generic
 filters](volume-list-filters.md#filter-values) already accept from 3.31.
 3.64 adds `encryption_key_id` to volume and backup details only when the key

@@ -68,7 +68,9 @@ func describeSnapshot(snapshot domain.Snapshot) snapshotBody {
 func describeSnapshotView(snapshot domain.Snapshot, version Version) snapshotView {
 	view := snapshotView{snapshotBody: describeSnapshot(snapshot)}
 	if version.AtLeast(3, 14) {
-		view.snapshotGroupFields = &snapshotGroupFields{}
+		view.snapshotGroupFields = &snapshotGroupFields{GroupSnapshotID: describeNullableText(domain.NullableText{
+			Value: snapshot.GroupSnapshotID, Valid: snapshot.GroupSnapshotID != "",
+		})}
 	}
 	if version.AtLeast(3, 41) {
 		view.snapshotUserFields = &snapshotUserFields{UserID: describeNullableText(domain.NullableText{
@@ -256,6 +258,8 @@ func (h handler) deleteSnapshot(w http.ResponseWriter, r *http.Request, projectI
 		writeSnapshotNotFound(w, pathParam(r, "snapshotID"))
 	case errors.Is(err, app.ErrBackendFrozen):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+	case errors.Is(err, app.ErrSnapshotInGroup):
+		writeFault(w, http.StatusBadRequest, "badRequest", snapshotInGroupMessage)
 	case errors.Is(err, app.ErrSnapshotStateConflict):
 		writeFault(w, http.StatusBadRequest, "badRequest", "Snapshot deletion requires an available or error state.")
 	case err != nil:

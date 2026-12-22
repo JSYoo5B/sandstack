@@ -155,7 +155,7 @@ project from 3.18. `all_tenants` is honored when `context_is_admin` passes.
 Availability zones, limits, resource filters, group types, version
 discovery, and attachment reads have no hard policy check in Cinder.
 Group, group snapshot, and message reads by ID return `404` before any rule
-because SandStack stores none of them.
+for an ID that names none.
 
 ## Administrators
 

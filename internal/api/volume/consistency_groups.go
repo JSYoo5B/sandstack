@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -53,11 +54,11 @@ func (h handler) registerConsistencyGroupRoutes(router chi.Router) {
 	router.Put(consistencyGroupPath, h.withProject(h.updateConsistencyGroup(false)))
 	router.Put(consistencyGroupPath+"/update", h.withProject(h.updateConsistencyGroup(true)))
 	router.Post(consistencyGroupPath+"/delete", h.withProject(h.deleteConsistencyGroup))
-	router.Get(cgsnapshotsPath, h.withProject(h.listCgsnapshots))
-	router.Get(cgsnapshotsPath+"/detail", h.withProject(h.listCgsnapshots))
+	router.Get(cgsnapshotsPath, h.withProject(h.listCgsnapshots(false)))
+	router.Get(cgsnapshotsPath+"/detail", h.withProject(h.listCgsnapshots(true)))
 	router.Post(cgsnapshotsPath, h.withProject(h.createCgsnapshot))
-	router.Get(cgsnapshotPath, h.withProject(findCgsnapshot))
-	router.Delete(cgsnapshotPath, h.withProject(findCgsnapshot))
+	router.Get(cgsnapshotPath, h.withProject(h.showCgsnapshot))
+	router.Delete(cgsnapshotPath, h.withProject(h.deleteCgsnapshot))
 }
 
 func (h handler) visibleGroup(
@@ -279,15 +280,21 @@ func (h handler) listConsistencyGroups(detail bool) projectHandler {
 
 // groupPage filters, sorts, and pages groups. It reports whether
 // the page is as long as the limit, which Cinder answers with a next link.
-func groupPage(
-	params, filters []queryParam, groups []domain.Group,
-) ([]domain.Group, bool) {
-	groups = slices.DeleteFunc(groups, func(group domain.Group) bool {
+func groupPage(params, filters []queryParam, groups []domain.Group) ([]domain.Group, bool) {
+	return pageByColumns(params, filters, groups, groupColumn,
+		func(group domain.Group) time.Time { return group.CreatedAt })
+}
+
+func pageByColumns[T any](
+	params, filters []queryParam, items []T,
+	column func(T, string) (string, bool), createdAt func(T) time.Time,
+) ([]T, bool) {
+	items = slices.DeleteFunc(items, func(item T) bool {
 		return slices.ContainsFunc(filters, func(filter queryParam) bool {
 			if filter.key == "backend_match_level" {
 				return false
 			}
-			value, ok := groupColumn(group, filter.key)
+			value, ok := column(item, filter.key)
 			return !ok || value != filter.value
 		})
 	})
@@ -301,13 +308,13 @@ func groupPage(
 			keys, directions = append(keys, key), append(directions, first)
 		}
 	}
-	slices.SortStableFunc(groups, func(a, b domain.Group) int {
+	slices.SortStableFunc(items, func(a, b T) int {
 		for i, key := range keys {
-			left, _ := groupColumn(a, key)
-			right, _ := groupColumn(b, key)
+			left, _ := column(a, key)
+			right, _ := column(b, key)
 			order := strings.Compare(left, right)
 			if key == "created_at" {
-				order = a.CreatedAt.Compare(b.CreatedAt)
+				order = createdAt(a).Compare(createdAt(b))
 			}
 			if i < len(directions) && directions[i] == "desc" {
 				order = -order
@@ -319,20 +326,23 @@ func groupPage(
 		return 0
 	})
 	if marker, ok := messageQueryParam(params, "marker"); ok {
-		index := slices.IndexFunc(groups, func(group domain.Group) bool { return group.ID == marker })
-		groups = groups[index+1:]
+		index := slices.IndexFunc(items, func(item T) bool {
+			id, _ := column(item, "id")
+			return id == marker
+		})
+		items = items[index+1:]
 	}
 	if value, ok := messageQueryParam(params, "offset"); ok {
 		offset, _ := parseVolumeListOffset(value)
-		groups = groups[min(offset, len(groups)):]
+		items = items[min(offset, len(items)):]
 	}
 	limit := maxDetailPageLimit
 	if value, ok := messageQueryParam(params, "limit"); ok {
 		parsed, _ := parseLimitParam(value)
 		limit = min(parsed, limit)
 	}
-	groups = groups[:min(limit, len(groups))]
-	return groups, len(groups) > 0 && limit <= len(groups)
+	items = items[:min(limit, len(items))]
+	return items, len(items) > 0 && limit <= len(items)
 }
 
 func groupColumn(group domain.Group, column string) (string, bool) {
@@ -361,43 +371,6 @@ func groupColumn(group domain.Group, column string) (string, bool) {
 		return replicationDisabled, true
 	}
 	return "", false
-}
-
-func (h handler) listCgsnapshots(w http.ResponseWriter, r *http.Request, projectID string) {
-	if !h.authorize(w, r, projectID, groupSnapshotGetAllPolicy) {
-		return
-	}
-	params := orderedQuery(r.URL.RawQuery)
-	if value, ok := messageQueryParam(params, "limit"); ok {
-		if _, err := parseLimitParam(value); err != nil {
-			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
-			return
-		}
-	}
-	if value, ok := messageQueryParam(params, "offset"); ok {
-		if _, err := parseVolumeListOffset(value); err != nil {
-			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
-			return
-		}
-	}
-	writeJSON(w, http.StatusOK, map[string][]struct{}{"cgsnapshots": {}})
-}
-
-func (h handler) createCgsnapshot(w http.ResponseWriter, r *http.Request, projectID string) {
-	body, ok := checkConsistencyGroupBody(w, r, cgsnapshotCreateSchema)
-	if !ok {
-		return
-	}
-	id := body.fields["cgsnapshot"].fields["consistencygroup_id"].text
-	group, ok := h.lookupGroup(w, r, projectID, id)
-	if !ok || !h.authorize(w, r, group.ProjectID, groupSnapshotCreatePolicy) {
-		return
-	}
-	writeConsistencyGroupError(w, h.service.CheckCgsnapshotCreate(id), id)
-}
-
-func findCgsnapshot(w http.ResponseWriter, r *http.Request, _ string) {
-	writeGroupSnapshotNotFound(w, pathParam(r, "cgsnapshotID"))
 }
 
 func checkConsistencyGroupBody(w http.ResponseWriter, r *http.Request, schema jsonSchema) (*jsonValue, bool) {

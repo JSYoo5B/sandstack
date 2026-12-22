@@ -119,14 +119,40 @@ snapshots or group copies.`
 
 | Request | Response |
 | --- | --- |
-| `GET /group_snapshots`, `GET /group_snapshots/detail` | `200` `{"group_snapshots": []}` |
-| `GET /group_snapshots/{id}`, `DELETE /group_snapshots/{id}` | `404` `GroupSnapshot <id> could not be found.` |
-| `POST /group_snapshots` | schema, then `404` `Group <group_id> could not be found.`, or `400` for an existing group |
-| `POST /group_snapshots/{id}/action` `reset_status` (3.19) | schema, then `404` for the group snapshot |
+| `GET /group_snapshots`, `GET /group_snapshots/detail` | `200`, with `group_snapshot_links` when the page fills `limit` |
+| `GET /group_snapshots/{id}` | `200`, or `404` `GroupSnapshot <id> could not be found.` |
+| `POST /group_snapshots` | `202` `{"group_snapshot": {"id", "name", "group_type_id"}}` |
+| `DELETE /group_snapshots/{id}` | `202` |
+| `POST /group_snapshots/{id}/action` `reset_status` (3.19) | `202` for administrators |
+
+A group snapshot takes one snapshot of every volume in the group, attached
+or not. Each carries the group snapshot's name, description, and
+`group_snapshot_id`, which snapshot views report from 3.14. The group
+snapshot and its snapshots are `available` at once. Detail views add
+`project_id` for administrators from 3.58.
+
+Create checks the schema, the group, the reserved type, the policy, and
+then the following:
+
+| Condition | Status | Message |
+| --- | --- | --- |
+| The backend is frozen | `400` | `Invalid input received: Modification operations are not allowed on frozen storage backends.` |
+| The group has no volume, or is `creating` or `updating` | `400` | `Invalid Group: Source group cannot be empty or in 'creating' or 'updating' state. No group snapshot will be created.` |
+| A volume is unscheduled, in `maintenance`, migrating, `error`, or `replica_*` | `400` | `Invalid volume: ...` |
+| The member snapshots exceed the `snapshots` or `gigabytes` quota | `413` | the snapshot quota message |
+
+Delete removes the member snapshots. It requires a group snapshot that is
+`available` or `error` and that no `creating` group copies; otherwise it
+returns `400` `Invalid GroupSnapshot: ...`. While the group snapshot
+exists, a member snapshot cannot be deleted on its own, force deleted,
+unmanaged, or removed by a cascading volume delete, and its group cannot
+be deleted. A group snapshot of `default_cgsnapshot_type` is served only
+by `/cgsnapshots`: the lists hide it, and show and delete return `400`.
 
 The `reset_status` status must be a group snapshot status; otherwise
 Cinder returns `400` `Invalid GroupSnapshot Status: ...`. See the [Cinder
-group snapshots controller].
+group snapshots controller at this commit], [Cinder group service], and
+[Cinder snapshot service].
 
 ## Consistency groups
 
@@ -148,9 +174,9 @@ controller], [Cinder group service], and [Cinder volume manager].
 | `POST /consistencygroups/create_from_src` | see below |
 | `PUT /consistencygroups/{id}`, `/{id}/update` | `202` or `400` |
 | `POST /consistencygroups/{id}/delete` | `202` |
-| `GET /cgsnapshots`, `/detail` | `200` `{"cgsnapshots": []}` |
-| `GET`, `DELETE /cgsnapshots/{id}` | `404` `GroupSnapshot <id> could not be found.` |
-| `POST /cgsnapshots` | the group `404`, or `400` |
+| `GET /cgsnapshots`, `/detail` | `200` |
+| `GET`, `DELETE /cgsnapshots/{id}` | `200`, `202`, or `404` `GroupSnapshot <id> could not be found.` |
+| `POST /cgsnapshots` | `202` `{"cgsnapshot": {"id", "name"}}` |
 
 Create requires `volume_types`, a comma-separated string of names or IDs.
 It returns `400` `volume_types must be provided to create consistency
@@ -168,13 +194,16 @@ driver, and leaves both the group and that volume in `error`.
 `PUT /consistencygroups/{id}` accepts empty strings; `/{id}/update` does
 not.
 
-`create_from_src` returns `404` for any `cgsnapshot_id`, because no
-cgsnapshot can exist. For a `source_cgid` it returns `400` `Invalid Group:
-Source Group is empty. No group will be created.` A source that was never
-placed returns `No valid host to create group <new id>.` and leaves the
-new group behind in `creating`. `POST /cgsnapshots` returns `400` `Invalid
-Group: Source group cannot be empty or in 'creating' or 'updating' state.
-No group snapshot will be created.`
+`/cgsnapshots` serves the group snapshots of every group type, and names
+the group as `consistencygroup_id`. Create follows the group snapshot
+checks above, so a consistency group, which holds no volume, returns
+`400`. The list reads only `limit` and `offset`.
+
+`create_from_src` returns `404` for any `cgsnapshot_id`. For a
+`source_cgid` it returns `400` `Invalid Group: Source Group is empty. No
+group will be created.` A source that was never placed returns `No valid
+host to create group <new id>.` and leaves the new group behind in
+`creating`.
 
 ## List queries
 
@@ -215,9 +244,11 @@ migrated on its own. From 3.13 volume details report `group_id`, and the
 
 ## Differences
 
-- Group snapshots and group copies are not served. A consistency group
-  request that would snapshot or copy a group with volumes returns `400`
-  `SandStack does not support group snapshots or group copies.`
+- Group copies are not served. A request that would copy a group with
+  volumes returns `400` `SandStack does not support group snapshots or
+  group copies.`
+- A group snapshot reaches its final status at once, and its snapshots
+  skip `creating`.
 - The volume type refusal of `POST /volumes` names the type ID, where
   Cinder prints the whole type object.
 - A generic group reaches its final status at once.
@@ -260,7 +291,7 @@ below each route's version, the group type list, show, default lookup,
 pagination, and next link, every member refusal with its schema
 errors, the empty group and group snapshot lists with every row of the
 query table, the group create order, the update and action schemas and
-lookups, `create-from-src`, group snapshot create and `reset_status`, and
+lookups, `create-from-src`, group snapshot schema and lookup errors, and
 the group lookup during volume create. Application tests cover the group
 create order and that a refused volume is not created. These are
 source-backed checks against SandStack; no reference OpenStack deployment
@@ -268,10 +299,13 @@ was run.
 
 Consistency groups follow Cinder commit
 `a04d1ae208d2fb1273064cce13d83e2756fc598f`. Raw HTTP tests cover their
-create, list, update, delete, copy, and cgsnapshot refusals, a group that
+create, list, update, delete, copy, and cgsnapshot refusals, group
+snapshot and cgsnapshot creation and deletion, a group that
 is never placed, adding a volume, the generic group routes, the
 administrator reset, and the `groups` quota.
 
+[Cinder group snapshots controller at this commit]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/group_snapshots.py
+[Cinder snapshot service]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py
 [Cinder generic group manager]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/manager.py
 [Cinder initial group type]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/migrations/versions/921e1a36b076_initial.py#L1031-L1059
 [Cinder reserved group type check]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/group_types.py#L141-L164

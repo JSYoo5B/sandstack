@@ -134,13 +134,15 @@ func (s *Service) ForceDeleteVolume(projectID, volumeID string, cascade bool) er
 		return ErrBackendFrozen
 	}
 	var snapshotIDs []string
+	grouped := false
 	for id, snapshot := range s.snapshots {
 		if snapshot.VolumeID == volumeID {
+			grouped = grouped || snapshot.GroupSnapshotID != ""
 			snapshotIDs = append(snapshotIDs, id)
 		}
 	}
 	attached := volume.Attachment.ID != "" && s.attachmentRecord(volume).Status == domain.AttachStatusAttached
-	if attached || volume.GroupID != "" || !migrationSettled(volume) || (!cascade && len(snapshotIDs) > 0) {
+	if attached || volume.GroupID != "" || !migrationSettled(volume) || grouped || (!cascade && len(snapshotIDs) > 0) {
 		return ErrForceDeleteVolumeConflict
 	}
 	for _, id := range snapshotIDs {
@@ -189,6 +191,9 @@ func (s *Service) ForceDeleteSnapshot(projectID, snapshotID string) error {
 	}
 	if s.frozenLocked(s.volumes[snapshot.VolumeID].Unscheduled) {
 		return ErrBackendFrozen
+	}
+	if snapshot.GroupSnapshotID != "" {
+		return ErrSnapshotInGroup
 	}
 	delete(s.snapshots, snapshotID)
 	delete(s.unavailableSnapshotDetails, snapshotID)

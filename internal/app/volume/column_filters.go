@@ -60,10 +60,13 @@ var volumeTextColumns = columnText[domain.Volume]{
 }
 
 var snapshotTextColumns = columnText[domain.Snapshot]{
-	"id":                  textColumn(func(s domain.Snapshot) string { return s.ID }),
-	"user_id":             textColumn(func(s domain.Snapshot) string { return s.UserID }),
-	"project_id":          textColumn(func(s domain.Snapshot) string { return s.ProjectID }),
-	"volume_id":           textColumn(func(s domain.Snapshot) string { return s.VolumeID }),
+	"id":         textColumn(func(s domain.Snapshot) string { return s.ID }),
+	"user_id":    textColumn(func(s domain.Snapshot) string { return s.UserID }),
+	"project_id": textColumn(func(s domain.Snapshot) string { return s.ProjectID }),
+	"volume_id":  textColumn(func(s domain.Snapshot) string { return s.VolumeID }),
+	"group_snapshot_id": nullableColumn(func(s domain.Snapshot) domain.NullableText {
+		return domain.NullableText{Value: s.GroupSnapshotID, Valid: s.GroupSnapshotID != ""}
+	}),
 	"display_name":        nullableColumn(func(s domain.Snapshot) domain.NullableText { return s.Name }),
 	"display_description": nullableColumn(func(s domain.Snapshot) domain.NullableText { return s.Description }),
 	"status":              textColumn(func(s domain.Snapshot) string { return string(s.State) }),

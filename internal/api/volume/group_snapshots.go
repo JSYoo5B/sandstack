@@ -1,9 +1,17 @@
 package volume
 
 import (
+	"errors"
 	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
+
+	app "github.com/JSYoo5B/sandstack/internal/app/volume"
+	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
 
 const (
@@ -29,47 +37,275 @@ var groupSnapshotList = groupListSpec{
 	},
 }
 
-func (h handler) registerGroupSnapshotRoutes(router chi.Router) {
-	router.Get(groupSnapshotsPath, h.withProject(fromVersion(3, 14, h.listGroupSnapshots)))
-	router.Get(groupSnapshotsPath+"/detail", h.withProject(fromVersion(3, 14, h.listGroupSnapshots)))
-	router.Post(groupSnapshotsPath, h.withProject(h.createGroupSnapshot))
-	router.Get(groupSnapshotPath, h.withProject(fromVersion(3, 14, findGroupSnapshot)))
-	router.Delete(groupSnapshotPath, h.withProject(fromVersion(3, 14, findGroupSnapshot)))
-	router.Post(groupSnapshotPath+"/action", h.withProject(groupSnapshotAction))
+type groupSnapshotSummary struct {
+	ID          string  `json:"id"`
+	Name        *string `json:"name"`
+	GroupTypeID string  `json:"group_type_id,omitempty"`
 }
 
-func (h handler) listGroupSnapshots(w http.ResponseWriter, r *http.Request, projectID string) {
-	version := volumeVersion(r)
-	if version.AtLeast(3, 29) {
-		fault := checkGroupListQuery(orderedQuery(r.URL.RawQuery), version, groupSnapshotList)
-		if fault != nil {
-			writeFault(w, fault.status, fault.kind, fault.message)
+type groupSnapshotDetail struct {
+	ID          string  `json:"id"`
+	GroupID     string  `json:"group_id"`
+	GroupTypeID string  `json:"group_type_id"`
+	Status      string  `json:"status"`
+	CreatedAt   string  `json:"created_at"`
+	Name        *string `json:"name"`
+	Description *string `json:"description"`
+	ProjectID   string  `json:"project_id,omitempty"`
+}
+
+type groupSnapshotsResponse struct {
+	GroupSnapshots any          `json:"group_snapshots"`
+	Links          []volumeLink `json:"group_snapshot_links,omitempty"`
+}
+
+func (h handler) registerGroupSnapshotRoutes(router chi.Router) {
+	router.Get(groupSnapshotsPath, h.withProject(fromVersion(3, 14, h.listGroupSnapshots(false))))
+	router.Get(groupSnapshotsPath+"/detail", h.withProject(fromVersion(3, 14, h.listGroupSnapshots(true))))
+	router.Post(groupSnapshotsPath, h.withProject(h.createGroupSnapshot))
+	router.Get(groupSnapshotPath, h.withProject(fromVersion(3, 14, h.findGroupSnapshot)))
+	router.Delete(groupSnapshotPath, h.withProject(fromVersion(3, 14, h.deleteGroupSnapshot)))
+	router.Post(groupSnapshotPath+"/action", h.withProject(h.groupSnapshotAction))
+}
+
+func (h handler) listGroupSnapshots(detail bool) projectHandler {
+	return func(w http.ResponseWriter, r *http.Request, projectID string) {
+		version := volumeVersion(r)
+		var params, filters []queryParam
+		matches, allProjects := true, false
+		spec := groupSnapshotList
+		spec.knownMarker = func(marker string) bool {
+			_, ok := h.visibleGroupSnapshot(r, projectID, marker)
+			return ok
+		}
+		if version.AtLeast(3, 29) {
+			params = orderedQuery(r.URL.RawQuery)
+			if fault := checkGroupListQuery(params, version, spec); fault != nil {
+				writeFault(w, fault.status, fault.kind, fault.message)
+				return
+			}
+			filters = generalFilters(params)
+			if _, all := messageQueryParam(params, "all_tenants"); all && h.isAdmin(r) {
+				filters, allProjects = withoutFirstParam(filters, "all_tenants"), true
+			}
+			matches = groupFiltersMatch(filters, spec)
+		}
+		if !h.authorize(w, r, projectID, groupSnapshotGetAllPolicy) {
 			return
 		}
+		owner := projectID
+		if allProjects {
+			owner = ""
+		}
+		var snapshots []domain.GroupSnapshot
+		if matches {
+			snapshots = h.service.GroupSnapshots(owner)
+		}
+		page, _ := pageByColumns(params, filters, snapshots, groupSnapshotColumn,
+			func(snapshot domain.GroupSnapshot) time.Time { return snapshot.CreatedAt })
+		full := pageReachesLimit(params, len(page))
+		var last string
+		if full {
+			last = page[len(page)-1].ID
+		}
+		reserved := h.service.DefaultCGSnapshotGroupTypeID()
+		page = slices.DeleteFunc(page, func(snapshot domain.GroupSnapshot) bool {
+			return snapshot.GroupTypeID == reserved
+		})
+		response := groupSnapshotsResponse{}
+		if detail {
+			details := make([]groupSnapshotDetail, len(page))
+			for i, snapshot := range page {
+				details[i] = h.describeGroupSnapshot(r, snapshot)
+			}
+			response.GroupSnapshots = details
+		} else {
+			summaries := make([]groupSnapshotSummary, len(page))
+			for i, snapshot := range page {
+				summaries[i] = groupSnapshotSummary{ID: snapshot.ID, Name: nullableString(snapshot.Name)}
+			}
+			response.GroupSnapshots = summaries
+		}
+		if query, err := url.ParseQuery(r.URL.RawQuery); err == nil && full {
+			response.Links = h.detailListLinks(r, query, Path+projectLinkPath(r)+"/group_snapshots", last)
+		}
+		writeJSON(w, http.StatusOK, response)
 	}
-	if !h.authorize(w, r, projectID, groupSnapshotGetAllPolicy) {
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string][]struct{}{"group_snapshots": {}})
 }
 
-func findGroupSnapshot(w http.ResponseWriter, r *http.Request, _ string) {
-	writeGroupSnapshotNotFound(w, pathParam(r, "groupSnapshotID"))
+func groupSnapshotColumn(snapshot domain.GroupSnapshot, column string) (string, bool) {
+	switch column {
+	case "id":
+		return snapshot.ID, true
+	case "group_id":
+		return snapshot.GroupID, true
+	case "user_id":
+		return snapshot.UserID, snapshot.UserID != ""
+	case "project_id":
+		return snapshot.ProjectID, true
+	case "name":
+		return snapshot.Name.Value, snapshot.Name.Valid
+	case "description":
+		return snapshot.Description.Value, snapshot.Description.Valid
+	case "status":
+		return string(snapshot.State), true
+	case "group_type_id":
+		return snapshot.GroupTypeID, true
+	}
+	return "", false
+}
+
+func (h handler) describeGroupSnapshot(r *http.Request, snapshot domain.GroupSnapshot) groupSnapshotDetail {
+	detail := groupSnapshotDetail{
+		ID: snapshot.ID, GroupID: snapshot.GroupID, GroupTypeID: snapshot.GroupTypeID,
+		Status: string(snapshot.State), CreatedAt: snapshot.CreatedAt.UTC().Format(timestampLayout),
+		Name: nullableString(snapshot.Name), Description: nullableString(snapshot.Description),
+	}
+	if volumeVersion(r).AtLeast(3, 58) && h.allowed(r, snapshot.ProjectID, groupSnapshotProjectPolicy) {
+		detail.ProjectID = snapshot.ProjectID
+	}
+	return detail
+}
+
+func (h handler) visibleGroupSnapshot(r *http.Request, projectID, id string) (domain.GroupSnapshot, bool) {
+	snapshot, ok := h.service.GroupSnapshot(id)
+	return snapshot, ok && (snapshot.ProjectID == projectID || h.isAdmin(r))
+}
+
+// lookupGroupSnapshot looks a group snapshot up and applies the get policy, as
+// every Cinder route that names one does.
+func (h handler) lookupGroupSnapshot(
+	w http.ResponseWriter, r *http.Request, projectID, id string,
+) (domain.GroupSnapshot, bool) {
+	snapshot, ok := h.visibleGroupSnapshot(r, projectID, id)
+	if !ok {
+		writeGroupSnapshotNotFound(w, id)
+		return snapshot, false
+	}
+	return snapshot, h.authorize(w, r, snapshot.ProjectID, groupSnapshotGetPolicy)
+}
+
+func (h handler) genericGroupSnapshot(
+	w http.ResponseWriter, r *http.Request, projectID string,
+) (domain.GroupSnapshot, bool) {
+	snapshot, ok := h.lookupGroupSnapshot(w, r, projectID, pathParam(r, "groupSnapshotID"))
+	if ok && snapshot.GroupTypeID == h.service.DefaultCGSnapshotGroupTypeID() {
+		writeReservedGroupSnapshotType(w, snapshot.GroupTypeID)
+		return snapshot, false
+	}
+	return snapshot, ok
+}
+
+func writeReservedGroupSnapshotType(w http.ResponseWriter, typeID string) {
+	writeFault(w, http.StatusBadRequest, "badRequest", "Group_type "+typeID+
+		" is reserved for migrating CGs to groups. Migrated group snapshots can only be operated by CG "+
+		"snapshot APIs.")
+}
+
+func (h handler) findGroupSnapshot(w http.ResponseWriter, r *http.Request, projectID string) {
+	if snapshot, ok := h.genericGroupSnapshot(w, r, projectID); ok {
+		writeJSON(w, http.StatusOK,
+			map[string]groupSnapshotDetail{"group_snapshot": h.describeGroupSnapshot(r, snapshot)})
+	}
 }
 
 func (h handler) createGroupSnapshot(w http.ResponseWriter, r *http.Request, projectID string) {
 	body, ok := checkGroupBody(w, r, 3, 14, groupSnapshotCreateSchema)
+	if !ok {
+		return
+	}
+	fields := body.fields["group_snapshot"].fields
+	group, ok := h.lookupGroup(w, r, projectID, fields["group_id"].text)
+	if !ok {
+		return
+	}
+	if group.GroupTypeID == h.service.DefaultCGSnapshotGroupTypeID() {
+		writeReservedGroupSnapshotType(w, group.GroupTypeID)
+		return
+	}
+	created, ok := h.takeGroupSnapshot(w, r, projectID, group,
+		givenText(fields["name"]), givenText(fields["description"]))
 	if ok {
-		if _, found := h.genericGroup(w, r, projectID, body.fields["group_snapshot"].fields["group_id"].text); found {
-			writeUnsupportedGroupCopy(w)
-		}
+		writeJSON(w, http.StatusAccepted, map[string]groupSnapshotSummary{"group_snapshot": {
+			ID: created.ID, Name: nullableString(created.Name), GroupTypeID: created.GroupTypeID,
+		}})
 	}
 }
 
-func groupSnapshotAction(w http.ResponseWriter, r *http.Request, _ string) {
-	if _, _, ok := checkGroupAction(w, r, groupSnapshotActions, false); ok {
-		writeGroupSnapshotNotFound(w, pathParam(r, "groupSnapshotID"))
+func givenText(value *jsonValue) domain.NullableText {
+	if value == nil || value.kind != kindString {
+		return domain.NullableText{}
 	}
+	return domain.NullableText{Value: value.text, Valid: true}
+}
+
+func (h handler) takeGroupSnapshot(
+	w http.ResponseWriter, r *http.Request, projectID string, group domain.Group,
+	name, description domain.NullableText,
+) (domain.GroupSnapshot, bool) {
+	if !h.authorize(w, r, group.ProjectID, groupSnapshotCreatePolicy) {
+		return domain.GroupSnapshot{}, false
+	}
+	userID, ok := h.requestUser(w, r)
+	if !ok {
+		return domain.GroupSnapshot{}, false
+	}
+	created, err := h.service.CreateGroupSnapshot(app.NewGroupSnapshot{
+		ProjectID: projectID, UserID: userID, GroupID: group.ID, Name: name, Description: description,
+	})
+	if err != nil {
+		writeGroupError(w, err, group.ID)
+		return created, false
+	}
+	return created, true
+}
+
+func (h handler) deleteGroupSnapshot(w http.ResponseWriter, r *http.Request, projectID string) {
+	if snapshot, ok := h.genericGroupSnapshot(w, r, projectID); ok {
+		h.removeGroupSnapshot(w, r, snapshot, "Error occurred when deleting group snapshot "+snapshot.ID+".")
+	}
+}
+
+// removeGroupSnapshot deletes a group snapshot. Cinder's controllers replace a
+// frozen backend's refusal with their own message.
+func (h handler) removeGroupSnapshot(
+	w http.ResponseWriter, r *http.Request, snapshot domain.GroupSnapshot, frozen string,
+) {
+	if !h.authorize(w, r, snapshot.ProjectID, groupSnapshotDeletePolicy) {
+		return
+	}
+	err := h.service.DeleteGroupSnapshot(snapshot.ID)
+	var refusal app.GroupRefusalError
+	switch {
+	case errors.Is(err, app.ErrBackendFrozen):
+		writeFault(w, http.StatusBadRequest, "badRequest", frozen)
+	case errors.As(err, &refusal):
+		writeFault(w, http.StatusBadRequest, "badRequest", refusal.Message)
+	case errors.Is(err, app.ErrGroupSnapshotNotFound):
+		writeGroupSnapshotNotFound(w, snapshot.ID)
+	case err != nil:
+		writeConsistencyGroupServerError(w)
+	default:
+		writeEmptyBody(w, http.StatusAccepted)
+	}
+}
+
+func (h handler) groupSnapshotAction(w http.ResponseWriter, r *http.Request, projectID string) {
+	_, body, ok := checkGroupAction(w, r, groupSnapshotActions, false)
+	if !ok {
+		return
+	}
+	id := pathParam(r, "groupSnapshotID")
+	snapshot, ok := h.lookupGroupSnapshot(w, r, projectID, id)
+	if !ok || !h.authorize(w, r, snapshot.ProjectID, groupSnapshotResetStatusPolicy) {
+		return
+	}
+	status := domain.State(strings.ToLower(body.fields["status"].text))
+	if err := h.service.ResetGroupSnapshot(id, status); err != nil {
+		writeGroupSnapshotNotFound(w, id)
+		return
+	}
+	writeEmptyBody(w, http.StatusAccepted)
 }
 
 func writeGroupSnapshotNotFound(w http.ResponseWriter, id string) {

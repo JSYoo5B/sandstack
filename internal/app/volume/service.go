@@ -54,6 +54,7 @@ type Service struct {
 	serviceStates              map[string]blockServiceState
 	quotaClasses               map[string]map[string]int
 	groups                     []domain.Group
+	groupSnapshots             []domain.GroupSnapshot
 	groupTypes                 []domain.GroupType
 }
 
@@ -177,7 +178,7 @@ func (s *Service) deleteVolume(projectID, volumeID string, cascade, unmanage boo
 		if snapshot.VolumeID != volumeID {
 			continue
 		}
-		cascadable := snapshot.ProjectID == projectID &&
+		cascadable := snapshot.ProjectID == projectID && snapshot.GroupSnapshotID == "" &&
 			(snapshot.State == domain.StateAvailable || snapshot.State == domain.StateError)
 		if !cascade || !cascadable {
 			return ErrVolumeHasSnapshots
@@ -291,6 +292,7 @@ func (s *Service) Reset() {
 	s.serviceStates = make(map[string]blockServiceState)
 	s.quotaClasses = make(map[string]map[string]int)
 	s.groups = nil
+	s.groupSnapshots = nil
 	s.resetGroupTypesLocked()
 	s.resetVolumeTypes()
 	if s.seed.Attachment.ID != "" {

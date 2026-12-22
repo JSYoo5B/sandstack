@@ -1,0 +1,181 @@
+package volume
+
+import (
+	"errors"
+	"maps"
+	"slices"
+	"strings"
+
+	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
+)
+
+var (
+	ErrGroupSnapshotNotFound = errors.New("group snapshot not found")
+	ErrSnapshotInGroup       = errors.New("snapshot belongs to a group snapshot")
+)
+
+const emptyGroupSnapshotMessage = "Invalid Group: Source group cannot be empty or in 'creating' or " +
+	"'updating' state. No group snapshot will be created."
+
+type NewGroupSnapshot struct {
+	ProjectID   string
+	UserID      string
+	GroupID     string
+	Name        domain.NullableText
+	Description domain.NullableText
+}
+
+// CreateGroupSnapshot snapshots every volume of a group, in use or not. The
+// snapshots are available at once.
+func (s *Service) CreateGroupSnapshot(request NewGroupSnapshot) (domain.GroupSnapshot, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	index := s.groupIndexLocked(request.GroupID)
+	if index < 0 {
+		return domain.GroupSnapshot{}, ErrGroupNotFound
+	}
+	group := s.groups[index]
+	if s.frozenLocked(!group.Scheduled) {
+		return domain.GroupSnapshot{}, GroupRefusalError{Message: frozenBackendMessage}
+	}
+	volumes := s.groupVolumesLocked(group.ID)
+	if len(volumes) == 0 || group.State == stateCreating || group.State == stateUpdating {
+		return domain.GroupSnapshot{}, GroupRefusalError{Message: emptyGroupSnapshotMessage}
+	}
+	for _, volume := range volumes {
+		if err := checkGroupSnapshotSource(volume); err != nil {
+			return domain.GroupSnapshot{}, err
+		}
+	}
+	if err := s.checkGroupSnapshotQuotaLocked(request.ProjectID, volumes); err != nil {
+		return domain.GroupSnapshot{}, err
+	}
+	created := domain.GroupSnapshot{
+		ID: s.newID(), ProjectID: request.ProjectID, UserID: request.UserID, GroupID: group.ID,
+		GroupTypeID: group.GroupTypeID, Name: request.Name, Description: request.Description,
+		State: domain.StateAvailable, CreatedAt: s.now().UTC(),
+	}
+	s.groupSnapshots = append(s.groupSnapshots, created)
+	for _, volume := range volumes {
+		snapshot := domain.Snapshot{
+			ID: s.newID(), ProjectID: request.ProjectID, UserID: request.UserID, VolumeID: volume.ID,
+			GroupSnapshotID: created.ID, Name: request.Name, Description: request.Description,
+			Size: volume.Size, CreatedAt: created.CreatedAt, UpdatedAt: created.CreatedAt,
+			State: domain.StateAvailable, Metadata: map[string]string{},
+		}
+		if volume.Bootable {
+			snapshot.ImageMetadata = maps.Clone(volume.ImageMetadata)
+		}
+		s.snapshots[snapshot.ID] = snapshot
+	}
+	return created, nil
+}
+
+func checkGroupSnapshotSource(volume domain.Volume) error {
+	var reason string
+	switch {
+	case volume.Unscheduled:
+		reason = "The snapshot cannot be created because volume has not been scheduled to any host."
+	case volume.State == stateMaintenance:
+		reason = "The snapshot cannot be created when the volume is in maintenance mode."
+	case !migrationSettled(volume):
+		reason = "Snapshot cannot be created while volume is migrating."
+	case volume.State == domain.StateError:
+		reason = "The snapshot cannot be created when the volume is in error status."
+	case strings.HasPrefix(string(volume.State), "replica_"):
+		reason = "Snapshot of secondary replica is not allowed."
+	default:
+		return nil
+	}
+	return GroupRefusalError{Message: "Invalid volume: " + reason}
+}
+
+// checkGroupSnapshotQuotaLocked reserves the snapshots of all member volumes at once.
+func (s *Service) checkGroupSnapshotQuotaLocked(projectID string, volumes []domain.Volume) error {
+	deltas, size := map[string]int{}, 0
+	for _, volume := range volumes {
+		typeName := s.VolumeTypeName(volume.TypeID)
+		size += volume.Size
+		deltas["snapshots"]++
+		deltas["gigabytes"] += volume.Size
+		deltas["snapshots_"+typeName]++
+		deltas["gigabytes_"+typeName] += volume.Size
+	}
+	return s.checkCreateQuotaLocked(projectID, "snapshots", size, deltas)
+}
+
+// GroupSnapshot returns a group snapshot of any project.
+func (s *Service) GroupSnapshot(id string) (domain.GroupSnapshot, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	index := s.groupSnapshotIndexLocked(id)
+	if index < 0 {
+		return domain.GroupSnapshot{}, false
+	}
+	return s.groupSnapshots[index], true
+}
+
+// GroupSnapshots returns the project's group snapshots, or all of them for an
+// empty project.
+func (s *Service) GroupSnapshots(projectID string) []domain.GroupSnapshot {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	var snapshots []domain.GroupSnapshot
+	for _, snapshot := range s.groupSnapshots {
+		if projectID == "" || snapshot.ProjectID == projectID {
+			snapshots = append(snapshots, snapshot)
+		}
+	}
+	return snapshots
+}
+
+// DeleteGroupSnapshot removes a group snapshot and its snapshots.
+func (s *Service) DeleteGroupSnapshot(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	index := s.groupSnapshotIndexLocked(id)
+	if index < 0 {
+		return ErrGroupSnapshotNotFound
+	}
+	target := s.groupSnapshots[index]
+	if group := s.groupIndexLocked(target.GroupID); group >= 0 && s.frozenLocked(!s.groups[group].Scheduled) {
+		return ErrBackendFrozen
+	}
+	copying := slices.ContainsFunc(s.groups, func(group domain.Group) bool {
+		return group.GroupSnapshotID == id && group.State == stateCreating
+	})
+	if copying || target.State != domain.StateAvailable && target.State != domain.StateError {
+		return GroupRefusalError{Message: "Invalid GroupSnapshot: GroupSnapshot status must be available or " +
+			"error, and no Group can be currently using it as source for its creation."}
+	}
+	for snapshotID, snapshot := range s.snapshots {
+		if snapshot.GroupSnapshotID == id {
+			delete(s.snapshots, snapshotID)
+			delete(s.unavailableSnapshotDetails, snapshotID)
+		}
+	}
+	s.groupSnapshots = slices.Delete(s.groupSnapshots, index, index+1)
+	return nil
+}
+
+// ResetGroupSnapshot sets the status an administrator names.
+func (s *Service) ResetGroupSnapshot(id string, state domain.State) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	index := s.groupSnapshotIndexLocked(id)
+	if index < 0 {
+		return ErrGroupSnapshotNotFound
+	}
+	s.groupSnapshots[index].State = state
+	return nil
+}
+
+func (s *Service) groupSnapshotIndexLocked(id string) int {
+	return slices.IndexFunc(s.groupSnapshots, func(snapshot domain.GroupSnapshot) bool { return snapshot.ID == id })
+}
+
+func (s *Service) groupHasSnapshotsLocked(groupID string) bool {
+	return slices.ContainsFunc(s.groupSnapshots, func(snapshot domain.GroupSnapshot) bool {
+		return snapshot.GroupID == groupID
+	})
+}

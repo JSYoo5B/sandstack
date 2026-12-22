@@ -22,6 +22,9 @@ var updateSnapshotStatusSchema = actionSchema(updateSnapshotStatusAction, closed
 	property("progress", schemaOf(formatIs("progress", checkProgressFormat))),
 }, required("status")))
 
+const snapshotInGroupMessage = "Invalid snapshot: Snapshot status must be available or error " +
+	"and must not be part of a group."
+
 func checkProgressFormat(node schemaNode) (bool, *schemaFault) {
 	if node.value.kind != kindString || node.value.text == "" {
 		return true, nil
@@ -104,9 +107,9 @@ func (h handler) unmanageSnapshot(
 		writeEmptyBody(w, http.StatusAccepted)
 	case errors.Is(err, app.ErrSnapshotNotFound):
 		writeSnapshotNotFound(w, snapshotID)
-	case errors.Is(err, app.ErrSnapshotStateConflict):
+	case errors.Is(err, app.ErrSnapshotStateConflict), errors.Is(err, app.ErrSnapshotInGroup):
 		writeFault(w, http.StatusBadRequest, "badRequest",
-			"Invalid snapshot: Snapshot status must be available or error and must not be part of a group.")
+			snapshotInGroupMessage)
 	default:
 		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
 	}
