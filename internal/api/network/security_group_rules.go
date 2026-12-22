@@ -22,7 +22,7 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 	}
 	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "security_group_id", "remote_group_id",
 		"remote_address_group_id", "remote_ip_prefix", "port_range_min", "port_range_max", "protocol", "description",
-		"direction", "ethertype", "project_id", "tenant_id") {
+		"direction", "ethertype", "project_id", "tenant_id", "belongs_to_default_sg") {
 		return
 	}
 	var prefixes []netip.Prefix
@@ -62,6 +62,10 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 			return
 		}
 		etherTypes = append(etherTypes, etherType)
+	}
+	if _, err := parseNativeBooleanFilters(query["belongs_to_default_sg"]); err != nil {
+		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
+		return
 	}
 	options, err := parsePageOptions(query)
 	if err != nil {

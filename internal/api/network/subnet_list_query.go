@@ -54,5 +54,9 @@ func parseSubnetListQuery(query url.Values) (app.SubnetListFilter, error) {
 		return app.SubnetListFilter{}, err
 	}
 	filter.DHCPStates = dhcpStates
+	filter.Shared, err = parseNativeBooleanFilters(query["shared"])
+	if err != nil {
+		return app.SubnetListFilter{}, err
+	}
 	return filter, nil
 }

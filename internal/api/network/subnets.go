@@ -217,7 +217,7 @@ func (h handler) listSubnets(w http.ResponseWriter, r *http.Request, projectID s
 		return
 	}
 	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "name", "description", "project_id", "tenant_id", "ip_version", "network_id",
-		"subnetpool_id", "cidr", "gateway_ip", "enable_dhcp", "ipv6_address_mode", "ipv6_ra_mode",
+		"subnetpool_id", "cidr", "gateway_ip", "enable_dhcp", "ipv6_address_mode", "ipv6_ra_mode", "shared",
 		"tags", "tags-any", "not-tags", "not-tags-any") {
 		return
 	}

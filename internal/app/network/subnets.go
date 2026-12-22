@@ -283,6 +283,7 @@ type SubnetListFilter struct {
 	GatewayIPs   []string
 	DHCPStates   []bool
 	Tags         TagFilter
+	Shared       []bool
 	AllProjects  bool
 
 	IPv6AddressModes []string
@@ -329,7 +330,8 @@ func (s *Service) ListSubnetsPage(
 		}
 	}
 	for _, subnet := range s.subnets {
-		if (filter.AllProjects || s.visibleSubnet(subnet, projectID)) && filter.matches(subnet) {
+		if (filter.AllProjects || s.visibleSubnet(subnet, projectID)) && filter.matches(subnet) &&
+			(len(filter.Shared) == 0 || filter.Shared[0] == s.networkSharedWith(subnet.NetworkID, projectID)) {
 			subnets = append(subnets, copySubnet(subnet))
 		}
 	}

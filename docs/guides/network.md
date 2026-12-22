@@ -147,7 +147,11 @@ compare byte by byte, so no database collation is reproduced. See the
 Every list above also refuses a query key that is not one of its filters
 with `400 HTTPBadRequest`, for example
 `['changed_since'] is invalid attribute for filtering`, naming the keys in
-request order. Subnet lists also filter by `subnetpool_id`. Filters that
+request order. Subnet lists also filter by `subnetpool_id` and `shared`,
+and subnet pool lists by `default_quota`, `default_prefixlen`,
+`min_prefixlen`, and `max_prefixlen`. Security group rule lists accept
+`belongs_to_default_sg` without narrowing the result, as Neutron does.
+Filters that
 neutron-lib defines on attributes outside a list's served set, including
 `revision_number`, are refused the same way. See
 [Neutron filter validation].
