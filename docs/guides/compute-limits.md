@@ -28,8 +28,8 @@ response schema].
 | `maxTotalRAMSize` | `ram` | 51200 (MiB) | Yes, on server create and resize |
 | `maxServerMeta` | `metadata_items` | 128 | Yes, on server create, rebuild, and metadata writes |
 | `maxImageMeta` | `metadata_items` | 128 | Yes, on server snapshots |
-| `maxPersonality` | `injected_files` | 5 | No |
-| `maxPersonalitySize` | `injected_file_content_bytes` | 10240 | No |
+| `maxPersonality` | `injected_files` | 5 | Yes, on server create and rebuild |
+| `maxPersonalitySize` | `injected_file_content_bytes` | 10240 | Yes, on server create and rebuild |
 | `maxTotalKeypairs` | `key_pairs` | 100 | Yes, per user |
 | `maxServerGroups` | `server_groups` | 10 | Yes, per project and user |
 | `maxServerGroupMembers` | `server_group_members` | 10 | Yes, per user in a group |

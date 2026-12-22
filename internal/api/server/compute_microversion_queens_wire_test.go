@@ -97,7 +97,6 @@ func TestComputeRebuildKeyPairAndUserDataWire(t *testing.T) {
 		{"user data before 2.57", "2.56", `,"user_data":"aGVsbG8="`,
 			"Additional properties are not allowed ('user_data' was unexpected)."},
 		{"user data not base64", "2.57", `,"user_data":"not base64!"`, "Invalid input for field 'user_data'."},
-		{"personality before 2.57", "2.56", `,"personality":[]`, "The rebuild field 'personality' is not supported."},
 		{"personality at 2.57", "2.57", `,"personality":[]`,
 			"Additional properties are not allowed ('personality' was unexpected)."},
 	} {
@@ -155,7 +154,6 @@ func TestComputeCreatePersonalityRemovedWire(t *testing.T) {
 		version string
 		message string
 	}{
-		{"2.56", "The server field 'personality' is not supported."},
 		{"2.57", "Additional properties are not allowed ('personality' was unexpected)."},
 	} {
 		t.Run(test.version, func(t *testing.T) {

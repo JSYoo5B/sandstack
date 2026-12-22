@@ -14,7 +14,7 @@ import (
 var errInvalidRebuild = errors.New(
 	"Invalid input for rebuild: expected an imageRef and optional name, adminPass, metadata, and OS-DCF:diskConfig.")
 
-var unsupportedRebuildFields = []string{"preserve_ephemeral", "personality"}
+var unsupportedRebuildFields = []string{"preserve_ephemeral"}
 
 var supportedRebuildFields = []string{"imageRef", "name", "adminPass", "metadata", diskConfigField,
 	accessIPv4Field, accessIPv6Field,
@@ -33,6 +33,8 @@ func versionedRebuildField(key string, version microversion) bool {
 		return version.atLeast(hostnameMicroversion)
 	case "key_name":
 		return version.atLeast(rebuildKeyPairMicroversion)
+	case personalityField:
+		return !version.atLeast(personalityMicroversion)
 	case "user_data":
 		return version.atLeast(personalityMicroversion)
 	case trustedCertsField:
@@ -69,6 +71,10 @@ type rebuiltServerBody struct {
 
 func (h handler) rebuildServer(w http.ResponseWriter, r *http.Request, scope requestScope, raw json.RawMessage) {
 	spec, err := parseRebuild(raw, scope.version)
+	if errors.Is(err, errIncompletePersonality) {
+		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to rebuild the server.")
+		return
+	}
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
@@ -95,7 +101,7 @@ func (h handler) rebuildServer(w http.ResponseWriter, r *http.Request, scope req
 		writeServerNotFound(w, r)
 	case errors.As(err, &lockedErr), errors.As(err, &stateErr):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
-	case errors.Is(err, appcompute.ErrServerMetadataQuota):
+	case errors.Is(err, appcompute.ErrServerMetadataQuota), errors.Is(err, appcompute.ErrPersonalityQuota):
 		writeFault(w, http.StatusForbidden, "forbidden", err.Error())
 	case errors.Is(err, appcompute.ErrKeyPairNotFound):
 		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid key_name provided.")
@@ -133,8 +139,7 @@ func parseRebuild(raw json.RawMessage, version microversion) (appcompute.ServerR
 		return appcompute.ServerRebuild{}, errInvalidRebuild
 	}
 	for key := range fields {
-		if slices.Contains(unsupportedRebuildFields, key) &&
-			(key != "personality" || !version.atLeast(personalityMicroversion)) {
+		if slices.Contains(unsupportedRebuildFields, key) {
 			return appcompute.ServerRebuild{}, errors.New("The rebuild field '" + key + "' is not supported.")
 		}
 		if !slices.Contains(supportedRebuildFields, key) && !versionedRebuildField(key, version) {
@@ -159,6 +164,9 @@ func parseRebuild(raw json.RawMessage, version microversion) (appcompute.ServerR
 		spec.Name = &name
 	}
 	if spec.AccessIPv4, spec.AccessIPv6, err = parseAccessIPs(fields); err != nil {
+		return appcompute.ServerRebuild{}, err
+	}
+	if spec.InjectedFiles, err = parsePersonality(fields); err != nil {
 		return appcompute.ServerRebuild{}, err
 	}
 	if value, ok := fields["hostname"]; ok {

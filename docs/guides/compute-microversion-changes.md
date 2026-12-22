@@ -465,7 +465,8 @@ rebuild schemas], [Nova rebuild handler], and [Nova rebuild key pair].
 
 From 2.57, `personality` in server create and rebuild returns `400`
 `Additional properties are not allowed ('personality' was unexpected).`
-Below 2.57 SandStack refuses it as an unsupported field. `GET /limits`
+Below 2.57 both accept [personality
+files](compute-servers.md#personality-files). From 2.57, `GET /limits`
 omits `maxPersonality` and `maxPersonalitySize`, and quota set and quota
 class responses omit `injected_files`, `injected_file_content_bytes`, and
 `injected_file_path_bytes`; quota set and quota class `PUT` refuse those

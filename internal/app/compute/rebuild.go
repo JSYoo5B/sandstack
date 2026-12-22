@@ -41,6 +41,7 @@ type ServerRebuild struct {
 	Hostname        *string
 	AccessIPv4      *string
 	AccessIPv6      *string
+	InjectedFiles   []InjectedFile
 	// ReimageBootVolume lets a volume-backed server change its image.
 	ReimageBootVolume bool
 }
@@ -112,6 +113,10 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	if limit, ok := s.compute.metadataQuota(request.actorProject(), request.UserID, len(spec.Metadata)); !ok {
 		return ServerDetail{}, rebuildError(ErrServerMetadataQuota,
 			"Maximum number of metadata items exceeds %d", limit)
+	}
+	message := s.compute.checkInjectedFileQuota(request.actorProject(), request.UserID, spec.InjectedFiles)
+	if message != "" {
+		return ServerDetail{}, rebuildError(ErrPersonalityQuota, "%s", message)
 	}
 	flavor, err := s.compute.GetFlavor(server.FlavorID)
 	if err != nil {

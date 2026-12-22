@@ -28,7 +28,7 @@ const (
 var fqdnPattern = regexp.MustCompile(`^[a-zA-Z0-9-._]*$`)
 
 var unsupportedCreateFields = []string{
-	"personality", "block_device_mapping",
+	"block_device_mapping",
 }
 
 var novaBooleanStrings = []string{
@@ -64,6 +64,10 @@ func (h handler) createServer(w http.ResponseWriter, r *http.Request, scope requ
 		return
 	}
 	request, err := parseServerCreate(data, scope.version)
+	if errors.Is(err, errIncompletePersonality) {
+		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to create the server.")
+		return
+	}
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
@@ -140,7 +144,7 @@ func writeCreateError(w http.ResponseWriter, err error) {
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case errors.Is(err, appcompute.ErrServerMetadataQuota), errors.Is(err, appcompute.ErrServerGroupMemberQuota),
 		errors.Is(err, appcompute.ErrQuotaExceeded),
-		errors.Is(err, appcompute.ErrPortLimitExceeded):
+		errors.Is(err, appcompute.ErrPortLimitExceeded), errors.Is(err, appcompute.ErrPersonalityQuota):
 		writeFault(w, http.StatusForbidden, "forbidden", err.Error())
 	case errors.As(err, new(*appcompute.CreateError)):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
@@ -200,8 +204,7 @@ func parseServerCreate(data []byte, version microversion) (serverCreateRequest, 
 		return serverCreateRequest{}, badCreateRequest("Expected a JSON object with a server object.")
 	}
 	for key := range fields {
-		if slices.Contains(unsupportedCreateFields, key) &&
-			(key != "personality" || !version.atLeast(personalityMicroversion)) {
+		if slices.Contains(unsupportedCreateFields, key) {
 			return serverCreateRequest{}, badCreateRequest("The server field '" + key + "' is not supported.")
 		}
 		if !slices.Contains(supportedCreateFields, key) && !versionedCreateField(key, version) {
@@ -300,6 +303,9 @@ func parseServerCreate(data []byte, version microversion) (serverCreateRequest, 
 	if ipv6 != nil {
 		spec.AccessIPv6 = *ipv6
 	}
+	if spec.InjectedFiles, err = parsePersonality(fields); err != nil {
+		return serverCreateRequest{}, err
+	}
 	networks, err := parseNetworks(fields, version, &spec)
 	if err != nil {
 		return serverCreateRequest{}, err
@@ -332,6 +338,8 @@ func versionedCreateField(key string, version microversion) bool {
 		return version.atLeast(requestedDestinationVersion)
 	case "hostname":
 		return version.atLeast(hostnameMicroversion)
+	case personalityField:
+		return !version.atLeast(personalityMicroversion)
 	}
 	return false
 }

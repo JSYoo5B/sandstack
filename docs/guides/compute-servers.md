@@ -38,6 +38,7 @@ with a `server` object. SandStack accepts these fields:
 | `min_count`, `max_count` | Optional. See [Create several servers](#create-several-servers) |
 | `return_reservation_id` | Optional. Nova boolean or boolean string |
 | `config_drive` | Optional. Nova boolean or boolean string. See [Config drive](#config-drive) |
+| `personality` | Optional below microversion 2.57. See [Personality files](#personality-files) |
 | `block_device_mapping_v2` | Optional. See [Boot from a volume](#boot-from-a-volume) |
 
 Put a server in a [server group](compute-server-groups.md#add-a-server-to-a-group)
@@ -102,6 +103,16 @@ Each must be a string holding an address of its family without a zone;
 omitted field keeps its value. It does not fill them from a network, as Nova
 does only with `default_access_ip_network_name`. See the [Nova access IP
 schema] and [Nova access IP handling].
+
+## Personality files
+
+Below microversion 2.57, create and rebuild accept `personality`, an array
+of objects with a `path` and base64 `contents`. SandStack checks the files
+against the injected file quotas and discards them. More files than
+`injected_files`, a longer path than `injected_file_path_bytes`, or longer
+encoded contents than `injected_file_content_bytes` return `403`. As in
+Nova, an item without `path` or `contents` returns `500`. See the [Nova
+personality schema] and [Nova injected file quota].
 
 ## Create several servers
 
@@ -683,8 +694,7 @@ fixture server if it was deleted, and stops holding builds.
 ## Omissions
 
 SandStack does not support the legacy `block_device_mapping`,
-`personality`, or scheduler hints other than `group`. These fields return
-`400`. `availability_zone`
+or scheduler hints other than `group`. These fields return `400`. `availability_zone`
 accepts only the listed `nova` zone; see
 [Availability zones in the Compute sandbox](compute-availability-zones.md). Fields added
 after v2.1, such as `description`, `tags`, or network `tag`, and the
@@ -697,7 +707,7 @@ device record, so `volumes_attached` omits the released root volume.
 Server reads while a volume-backed build is held list the reserved root
 volume, which has not been checked against a reference deployment.
 
-Rebuild does not support `preserve_ephemeral` or `personality`. These fields return `400`. Fields added
+Rebuild does not support `preserve_ephemeral`, which returns `400`. Fields added
 after v2.1, such as `description`, `key_name`, `user_data`, and
 `hostname`, also return `400` below their microversion, as Nova does. SandStack does not
 reimage boot volumes, reject images uploaded from encrypted volumes, or
@@ -975,3 +985,5 @@ OpenStack deployment.
 [Nova config drive requirement]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/configdrive.py#L156-L181
 [Nova access IP schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L484-L492
 [Nova access IP handling]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/helpers.py#L91-L94
+[Nova personality schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L499-L512
+[Nova injected file quota]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L479-L528

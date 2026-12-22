@@ -229,10 +229,9 @@ limit, so all routes return the defaults again. See [Reset](reset.md).
   fail.
 - Nova's quota recheck after creating a server or group member is not
   modelled.
-- `injected_files`, `injected_file_content_bytes`,
-  `injected_file_path_bytes`, and the nova-network limits are stored and
-  returned but not enforced, as SandStack accepts no personality files
-  and Nova does not count the nova-network resources.
+- The nova-network limits are stored and returned but not enforced, as Nova
+  does not count those resources. The injected file limits apply to
+  [personality files](compute-servers.md#personality-files).
 - Unified limits and the no-op quota driver are not modelled.
 
 ## Verification

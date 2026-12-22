@@ -132,6 +132,7 @@ type ServerCreate struct {
 	ConfigDrive        bool
 	AccessIPv4         string
 	AccessIPv6         string
+	InjectedFiles      []InjectedFile
 }
 
 // NetworkRequest selects either an existing port or a network for a new port.
@@ -249,6 +250,9 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	if limit, ok := s.compute.metadataQuotaUnlocked(projectID, request.UserID, len(spec.Metadata)); !ok {
 		return CreatedServer{}, createError(ErrServerMetadataQuota,
 			"Maximum number of metadata items exceeds %d", limit)
+	}
+	if message := s.compute.injectedFileQuotaUnlocked(projectID, request.UserID, spec.InjectedFiles); message != "" {
+		return CreatedServer{}, createError(ErrPersonalityQuota, "%s", message)
 	}
 	if err := checkBootImage(source); err != nil {
 		return CreatedServer{}, err
