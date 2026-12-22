@@ -38,6 +38,9 @@ apply as follows, where the owner project is the image's `owner`:
 | `import_info_detail` | `GET /v2/info/import/detail` | `service` |
 | `fetch_image_location` | `GET /v2/images/{id}/locations` | `service` |
 
+The [metadata definition namespace](image-metadefs.md) routes use their own
+rules and order of checks.
+
 Schemas, `GET /v2/info/import`, `GET /v2/info/stores`, and
 `GET /v2/info/usage` have no rule. `GET /v2/info/stores/detail` returns
 `404` before its rule, because there are no multiple stores. See the

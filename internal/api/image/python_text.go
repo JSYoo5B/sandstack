@@ -42,11 +42,18 @@ func pythonStringRepr(value string) string {
 }
 
 func pythonPrettyString(value string) string {
+	return pythonPrettyStringAt(value, 0, 0, true)
+}
+
+func pythonPrettyStringAt(value string, indent, allowance int, top bool) string {
 	whole := pythonStringRepr(value)
-	if value == "" || utf8.RuneCountInString(whole) <= pythonPrettyWidth {
+	if value == "" || utf8.RuneCountInString(whole) <= pythonPrettyWidth-indent-allowance {
 		return whole
 	}
-	const indent, allowance = 1, 1
+	if top {
+		indent++
+		allowance++
+	}
 	lines := pythonSplitLines(value)
 	var chunks []string
 	lineWidth, partWidth := pythonPrettyWidth-indent, pythonPrettyWidth-indent
@@ -82,7 +89,11 @@ func pythonPrettyString(value string) string {
 	if len(chunks) == 1 {
 		return pythonStringRepr(lines[len(lines)-1])
 	}
-	return "(" + strings.Join(chunks, "\n"+strings.Repeat(" ", indent)) + ")"
+	joined := strings.Join(chunks, "\n"+strings.Repeat(" ", indent))
+	if top {
+		return "(" + joined + ")"
+	}
+	return joined
 }
 
 func pythonSplitLines(value string) []string {

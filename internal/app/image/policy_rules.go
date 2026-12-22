@@ -15,6 +15,12 @@ const (
 
 var projectScope = []string{policy.ScopeProject}
 
+const (
+	metadefAdmin           = "rule:metadef_admin"
+	adminOrNamespaceReader = "rule:context_is_admin or (role:reader and " +
+		"(project_id:%(project_id)s or 'public':%(visibility)s))"
+)
+
 var policyRules = []policy.RuleDefault{
 	{
 		Name:   "default",
@@ -138,5 +144,46 @@ var policyRules = []policy.RuleDefault{
 		Check:      "rule:context_is_admin or rule:service_api",
 		ScopeTypes: projectScope,
 		Source:     glancePolicySource + "discovery.py",
+	},
+	{
+		Name:   "metadef_admin",
+		Check:  "rule:context_is_admin",
+		Source: glancePolicySource + "metadef.py",
+	},
+	{
+		Name:       "get_metadef_namespace",
+		Check:      adminOrNamespaceReader,
+		ScopeTypes: projectScope,
+		Source:     glancePolicySource + "metadef.py",
+	},
+	{
+		Name:       "get_metadef_namespaces",
+		Check:      adminOrProjectReader,
+		ScopeTypes: projectScope,
+		Source:     glancePolicySource + "metadef.py",
+	},
+	{
+		Name:       "modify_metadef_namespace",
+		Check:      metadefAdmin,
+		ScopeTypes: projectScope,
+		Source:     glancePolicySource + "metadef.py",
+	},
+	{
+		Name:       "add_metadef_namespace",
+		Check:      metadefAdmin,
+		ScopeTypes: projectScope,
+		Source:     glancePolicySource + "metadef.py",
+	},
+	{
+		Name:       "delete_metadef_namespace",
+		Check:      metadefAdmin,
+		ScopeTypes: projectScope,
+		Source:     glancePolicySource + "metadef.py",
+	},
+	{
+		Name:       "list_metadef_resource_types",
+		Check:      adminOrNamespaceReader,
+		ScopeTypes: projectScope,
+		Source:     glancePolicySource + "metadef.py",
 	},
 }

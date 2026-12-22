@@ -50,6 +50,7 @@ func Register(
 	router.Get(storesDetailInfoPath, h.withProject(showStoresInfo))
 	router.Get(usageInfoPath, h.withProject(showUsageInfo))
 	registerGoneTasks(router, h)
+	registerMetadefNamespaces(router, h)
 	resource := Path + "/images/{imageID}"
 	router.Get(resource, h.withProject(h.showImage))
 	router.Patch(resource, h.withProject(h.updateImage))

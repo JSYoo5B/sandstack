@@ -417,6 +417,10 @@ See [Project-scoped image list failures](image-list-fault.md) to inject one
 
 See [Image members in the Glance sandbox](image-members.md).
 
+## Metadata definition namespaces
+
+See [Metadata definition namespaces](image-metadefs.md).
+
 ## Discover image schemas
 
 Follow the `schema` link in an image detail or list response using the
