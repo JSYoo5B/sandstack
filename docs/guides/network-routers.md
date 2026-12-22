@@ -277,15 +277,16 @@ external fixed IP rules].
 | `ip_address` already in use | `409` with `IpAddressAlreadyAllocated`. |
 
 Send `external_gateway_info: null` or `{}` to clear the gateway and release
-its address. In Gophercloud, pass `&routers.GatewayInfo{}`. Deleting a router
-also releases its gateway address. See [Neutron gateway replacement] and
-[Neutron router deletion].
+its address. Like Neutron, SandStack treats `false`, `0`, `""`, and `[]` the
+same way. See the [Neutron dictionary validators]. In Gophercloud, pass
+`&routers.GatewayInfo{}`. Deleting a router also releases its gateway
+address. See [Neutron gateway replacement] and [Neutron router deletion].
 
 | Request | Result |
 | --- | --- |
 | Unknown or inaccessible `network_id` | `404` with `NetworkNotFound`. |
 | Network without `router:external` | `400` with `BadRequest`. |
-| `network_id` missing or not a UUID | `400` with `BadRequest`. |
+| `external_gateway_info` not a dictionary, without `network_id`, with another key, or with a `network_id` that is not a UUID | `400` with `HTTPBadRequest` and `Invalid input for external_gateway_info. Reason: {reason}.` |
 | External subnet overlaps a router interface subnet | `400`. The reverse order, attaching an overlapping interface after the gateway, also returns `400`. |
 | Clearing a gateway that a static route uses for its next hop | `400` with `InvalidRoutes`. The gateway remains. |
 | External allocation pool is exhausted | `409` with `IpAddressGenerationFailure`. A router creation request creates nothing. |
@@ -494,6 +495,7 @@ listed above and run against SandStack without a reference deployment.
 [Neutron gateway response]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L237-L256
 [Neutron gateway mode response]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_gwmode_db.py#L35-L76
 [Neutron SNAT default]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/conf/db/l3_gwmode_db.py#L19-L23
+[Neutron dictionary validators]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/validators/__init__.py
 [Neutron gateway replacement]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L464-L586
 [Neutron router deletion]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/l3_db.py#L639-L681
 [Neutron gateway attribute]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/l3.py#L92-L104

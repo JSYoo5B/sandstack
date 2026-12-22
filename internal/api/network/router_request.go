@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/netip"
+	"slices"
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
@@ -34,8 +36,6 @@ func parseCreateRouter(data []byte) (createRouterParams, error) {
 	return params, err
 }
 
-var errInvalidRouterGateway = errors.New("external_gateway_info requires a network_id UUID")
-
 type routerGatewayFieldError struct{ reason string }
 
 func (e routerGatewayFieldError) Error() string {
@@ -43,24 +43,30 @@ func (e routerGatewayFieldError) Error() string {
 }
 
 func parseRouterGateway(data json.RawMessage) (*app.RouterGatewayUpdate, error) {
-	if bytes.Equal(data, []byte("null")) {
+	if falsyJSON(data) {
 		return &app.RouterGatewayUpdate{}, nil
+	}
+	if !bytes.HasPrefix(bytes.TrimSpace(data), []byte("{")) {
+		return nil, routerGatewayFieldError{reason: "'" + pythonText(data) + "' is not a dictionary"}
 	}
 	fields, err := readUniqueObject(data)
 	if err != nil {
-		return nil, errInvalidRouterGateway
+		return nil, errInvalidRouterRequest
 	}
-	if len(fields) == 0 {
-		return &app.RouterGatewayUpdate{}, nil
+	provided := slices.Sorted(maps.Keys(fields))
+	if _, ok := fields["network_id"]; !ok {
+		return nil, routerGatewayFieldError{reason: "Validation of dictionary's keys failed. " +
+			"Expected keys: {'network_id'} Provided keys: {'" + strings.Join(provided, "', '") + "'}"}
 	}
-	for field := range fields {
-		if field != "network_id" && field != "enable_snat" && field != "external_fixed_ips" {
-			return nil, errInvalidRouterGateway
-		}
+	unexpected := slices.DeleteFunc(provided, func(field string) bool {
+		return field == "network_id" || field == "enable_snat" || field == "external_fixed_ips"
+	})
+	if len(unexpected) > 0 {
+		return nil, routerGatewayFieldError{reason: "Unexpected keys supplied: " + strings.Join(unexpected, ", ")}
 	}
 	var networkID string
 	if !decodeCreateField(fields["network_id"], &networkID) || !resourceUUIDPattern.MatchString(networkID) {
-		return nil, errInvalidRouterGateway
+		return nil, routerGatewayFieldError{reason: "'" + pythonText(fields["network_id"]) + "' is not a valid UUID"}
 	}
 	update := &app.RouterGatewayUpdate{NetworkID: strings.ToLower(networkID)}
 	if value, ok := fields["external_fixed_ips"]; ok {
@@ -74,6 +80,28 @@ func parseRouterGateway(data json.RawMessage) (*app.RouterGatewayUpdate, error) 
 		}
 	}
 	return update, nil
+}
+
+func falsyJSON(data json.RawMessage) bool {
+	var value any
+	if json.Unmarshal(data, &value) != nil {
+		return false
+	}
+	switch typed := value.(type) {
+	case nil:
+		return true
+	case bool:
+		return !typed
+	case float64:
+		return typed == 0
+	case string:
+		return typed == ""
+	case []any:
+		return len(typed) == 0
+	case map[string]any:
+		return len(typed) == 0
+	}
+	return false
 }
 
 func parseExternalFixedIPs(value json.RawMessage) ([]app.FixedIPRequest, error) {

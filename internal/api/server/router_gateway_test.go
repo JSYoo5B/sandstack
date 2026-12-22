@@ -185,7 +185,10 @@ func TestRouterExternalGatewayWire(t *testing.T) {
 		status int
 		kind   string
 	}{
-		{name: "missing network ID", body: `{"router":{"external_gateway_info":{"other":1}}}`, status: http.StatusBadRequest, kind: "BadRequest"},
+		{
+			name: "missing network ID", body: `{"router":{"external_gateway_info":{"other":1}}}`,
+			status: http.StatusBadRequest, kind: "HTTPBadRequest",
+		},
 		{
 			name:   "unknown network",
 			body:   fmt.Sprintf(`{"router":{"external_gateway_info":{"network_id":%q}}}`, missingNetworkMarker),

@@ -131,7 +131,7 @@ func TestRouterUpdateWire(t *testing.T) {
 		{"null name", `{"router":{"name":null}}`, "BadRequest"},
 		{"null description", `{"router":{"description":null}}`, "HTTPBadRequest"},
 		{"null administrative state", `{"router":{"admin_state_up":null}}`, "InvalidInput"},
-		{"malformed external gateway", `{"router":{"external_gateway_info":{"network_id":"public"}}}`, "BadRequest"},
+		{"malformed external gateway", `{"router":{"external_gateway_info":{"network_id":"public"}}}`, "HTTPBadRequest"},
 		{"unexpected field", `{"router":{"name":"must not be applied","unexpected":true}}`, "HTTPBadRequest"},
 		{"own project field", fmt.Sprintf(`{"router":{"project_id":%q}}`, projectID), "HTTPBadRequest"},
 		{"own tenant field", fmt.Sprintf(`{"router":{"tenant_id":%q}}`, projectID), "HTTPBadRequest"},
