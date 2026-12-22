@@ -9,6 +9,7 @@ import (
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
+	appimage "github.com/JSYoo5B/sandstack/internal/app/image"
 )
 
 // Path is the base path of the Compute v2.1 service.
@@ -21,6 +22,7 @@ type handler struct {
 	keyPairs        *appcompute.KeyPairs
 	serverGroups    *appcompute.ServerGroups
 	aggregates      *appcompute.Aggregates
+	images          *appimage.Service
 	policy          *appcompute.Policy
 	projectExists   func(string) bool
 	projectForToken func(string) (string, error)
@@ -49,6 +51,7 @@ func Register(
 	keyPairs *appcompute.KeyPairs,
 	serverGroups *appcompute.ServerGroups,
 	aggregates *appcompute.Aggregates,
+	images *appimage.Service,
 	policy *appcompute.Policy,
 	projectExists func(string) bool,
 	projectForToken func(string) (string, error),
@@ -60,7 +63,7 @@ func Register(
 	h := handler{
 		service: service, servers: servers, attachments: attachments, keyPairs: keyPairs,
 		serverGroups: serverGroups, policy: policy, projectExists: projectExists, projectForToken: projectForToken, userForToken: userForToken,
-		tokenContext: tokenContext, endpointURL: endpointURL, aggregates: aggregates,
+		tokenContext: tokenContext, endpointURL: endpointURL, aggregates: aggregates, images: images,
 	}
 	router.Get(computeRoot, h.listVersions)
 	router.Get(computeRoot+"/", h.listVersions)
@@ -272,6 +275,7 @@ func Register(
 		h.registerInstanceUsageAuditLog(router, prefix)
 		h.registerHostAdministration(router, prefix)
 		h.registerDiscovery(router, prefix)
+		h.registerImageProxy(router, prefix)
 	}
 }
 

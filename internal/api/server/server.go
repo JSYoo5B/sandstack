@@ -183,7 +183,7 @@ func New(config Config) (http.Handler, error) {
 	apicompute.Register(
 		services, computeService, servers, appcompute.NewAttachments(computeService, volumeService), keyPairs,
 		appcompute.NewServerGroups(computeService, randomUUID),
-		appcompute.NewAggregates(computeService, randomUUID), computePolicy, identityService.HasProject,
+		appcompute.NewAggregates(computeService, randomUUID), imageService, computePolicy, identityService.HasProject,
 		identityService.ProjectForToken, identityService.UserForToken, identityService.TokenContext,
 		endpointURL, openstackRequestID,
 	)

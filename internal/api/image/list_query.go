@@ -23,6 +23,15 @@ var imageMemberStatuses = map[string]bool{
 	app.MemberStatusAll:   true,
 }
 
+// ParseListOptions reads an image list query for a caller that forwards it
+// to the Image service.
+func ParseListOptions(query url.Values) (app.PageOptions, error) {
+	options, err := parseImageListQuery(query)
+	return app.PageOptions{
+		Filter: options.filter, Marker: options.marker, Limit: options.limit, Sort: options.sort,
+	}, err
+}
+
 type imageListOptions struct {
 	filter app.ListFilter
 	marker *string

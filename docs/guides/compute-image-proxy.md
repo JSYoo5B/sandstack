@@ -1,0 +1,37 @@
+# Compute image proxy
+
+[Compute sandbox](compute.md)
+
+Nova forwards these calls to the Image service with the caller's token,
+so [image](image.md) visibility and policy apply. Use the Image API for
+new code.
+
+| Path | Methods | Removed from |
+| --- | --- | --- |
+| `/images`, `/images/detail` | `GET` | 2.36 |
+| `/images/{id}` | `GET`, `DELETE` | 2.36 |
+| `/images/{id}/metadata` | `GET`, `POST`, `PUT` | 2.39 |
+| `/images/{id}/metadata/{key}` | `GET`, `PUT`, `DELETE` | 2.39 |
+
+From those microversions the routes return `404`.
+
+An image has `status` `ACTIVE` or, while queued, `SAVING`; other Image
+statuses show as `UNKNOWN`. Its `metadata` is the custom properties.
+
+The lists accept `name`, `status`, `changes-since`, `server`, `type`,
+`minRam`, `minDisk`, `property-*`, `limit`, and `marker`, and order by
+name. Nova strips the characters of `property-` from the front of a
+`property-*` name, not the prefix, so `property-os_distro` filters on
+`s_distro`; SandStack does the same. `images_links` has a `next` link
+when a page holds `limit` images, or 1000 without a limit.
+
+A metadata write replaces the image's properties and is limited by the
+`metadata_items` quota, which returns `403` `Image metadata limit
+exceeded`. Deleting a protected or unowned image gets `403`.
+
+See the [Nova image proxy], [Nova image metadata], and [Nova Glance
+client].
+
+[Nova image proxy]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/images.py
+[Nova image metadata]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/image_metadata.py
+[Nova Glance client]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/image/glance.py#L774-L813

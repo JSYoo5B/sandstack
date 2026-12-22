@@ -25,6 +25,8 @@ type ListFilter struct {
 	Visibility       *string
 	MemberStatus     string
 	Hidden           bool
+	MinDiskGiB       *int
+	MinRAMMiB        *int
 }
 
 func (f ListFilter) matches(image domain.Image) bool {
@@ -48,6 +50,10 @@ func (f ListFilter) matches(image domain.Image) bool {
 		if _, match := f.DiskFormats[image.DiskFormat]; image.DiskFormat == "" || !match {
 			return false
 		}
+	}
+	if (f.MinDiskGiB != nil && *f.MinDiskGiB != image.MinDiskGiB) ||
+		(f.MinRAMMiB != nil && *f.MinRAMMiB != image.MinRAMMiB) {
+		return false
 	}
 	if f.Hidden != image.Hidden {
 		return false
