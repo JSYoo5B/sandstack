@@ -17,9 +17,9 @@ without a valid marker. Both directions display ID ascending. The pinned
 SDK has no rule `PageReverse` field.
 
 Zero or omitted limits return all matches and ignore markers and reverse
-navigation. Negative, noninteger or repeated limits, repeated markers,
-and repeated reverse flags return `400 BadRequest` in the `NeutronError`
-wrapper. Empty lists return
+navigation. A negative or noninteger limit returns
+`400 BadRequest` in the `NeutronError` wrapper. A repeated `limit`, `marker`, or `page_reverse`
+uses its last value. Empty lists return
 `{"security_group_rules":[]}`.
 
 Next and previous links are absolute and retain the original filters and

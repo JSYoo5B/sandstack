@@ -17,9 +17,9 @@ window without a valid marker. Both directions preserve the requested presentati
 The pinned SDK has no `PageReverse` field for groups.
 
 Zero or omitted limits return all matches and ignore markers and reverse
-navigation. Negative, noninteger or repeated limits, repeated markers,
-and repeated reverse flags return `400 BadRequest` in the `NeutronError`
-wrapper. Name sorting is available through the separately documented name-sorting
+navigation. A negative or noninteger limit returns
+`400 BadRequest` in the `NeutronError` wrapper. A repeated `limit`, `marker`, or `page_reverse`
+uses its last value. Name sorting is available through the separately documented name-sorting
 options.
 
 `security_groups_links` holds absolute next and previous links that

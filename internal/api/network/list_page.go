@@ -1,7 +1,7 @@
 package network
 
 import (
-	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -12,22 +12,26 @@ import (
 )
 
 func parsePageOptions(query url.Values) (app.PageOptions, error) {
-	if len(query["limit"]) > 1 || len(query["marker"]) > 1 || len(query["page_reverse"]) > 1 {
-		return app.PageOptions{}, errors.New("Pagination parameters cannot be repeated.")
+	last := func(key string) string {
+		if values := query[key]; len(values) > 0 {
+			return values[len(values)-1]
+		}
+		return ""
 	}
-	values := query["limit"]
 	var limit int
-	if len(values) != 0 {
+	if query.Has("limit") {
+		value := last("limit")
 		var err error
-		limit, err = strconv.Atoi(strings.TrimSpace(values[0]))
+		limit, err = strconv.Atoi(strings.TrimSpace(value))
 		if err != nil || limit < 0 {
-			return app.PageOptions{}, errors.New("The list limit must be an integer of zero or more.")
+			return app.PageOptions{}, fmt.Errorf(
+				"Bad limit request: Limit must be an integer 0 or greater and not '%s'.", value)
 		}
 	}
 	return app.PageOptions{
-		Marker:  query.Get("marker"),
+		Marker:  last("marker"),
 		Limit:   limit,
-		Reverse: strings.EqualFold(query.Get("page_reverse"), "true"),
+		Reverse: strings.EqualFold(last("page_reverse"), "true"),
 	}, nil
 }
 

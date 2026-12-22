@@ -116,8 +116,9 @@ to get the last page. Both directions preserve the requested presentation
 order, including name sorting. A router visible to the token can serve as a marker even if the
 current filters exclude it. Unknown or inaccessible markers return
 `404`. With `limit` omitted or set to `0`, the response is unpaged and
-ignores the marker and direction. Repeated pagination keys and invalid
-limits return `400`. Only `true`, matched without regard to letter case,
+ignores the marker and direction. Invalid limits return `400`.
+A repeated `limit`, `marker`, or `page_reverse`
+uses its last value. Only `true`, matched without regard to letter case,
 enables reverse navigation. See the [Neutron pagination reference] and
 [Neutron router marker lookup].
 

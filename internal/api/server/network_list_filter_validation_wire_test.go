@@ -45,3 +45,23 @@ func TestNeutronFiltersSubnetsBySubnetPoolWire(t *testing.T) {
 	require.Len(t, response.Subnets, 1)
 	assert.Equal(t, pooled, response.Subnets[0].ID)
 }
+
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/api_common.py#L189-L219
+func TestNeutronListsTakeTheLastRepeatedPageParameterWire(t *testing.T) {
+	wire := newNeutronWire(t)
+	wire.createNetwork("a")
+	wire.createNetwork("b")
+
+	status, body := wire.call(http.MethodGet, networksPath+"?limit=bad&limit=1", "")
+	badStatus, bad := wire.call(http.MethodGet, networksPath+"?limit=1&limit=bad", "")
+
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	var response struct {
+		Networks []any
+	}
+	require.NoError(t, json.Unmarshal(body, &response))
+	assert.Len(t, response.Networks, 1)
+	assert.Equal(t, http.StatusBadRequest, badStatus)
+	assert.JSONEq(t, neutronError("BadRequest",
+		"Bad limit request: Limit must be an integer 0 or greater and not 'bad'."), string(bad))
+}

@@ -303,8 +303,9 @@ must identify an existing port in the token's project, even if the port
 falls outside the current filters. With name sorting, SandStack uses the
 marker port's current name and ID to find its position. An unknown marker
 returns `404`. Omit `limit` or set it to `0` for an unpaged list, which
-ignores the marker and direction. Repeated pagination keys and invalid
-limits return `400`. See the [Neutron pagination reference], [Neutron marker query],
+ignores the marker and direction. Invalid limits return `400`.
+A repeated `limit`, `marker`, or `page_reverse`
+uses its last value. See the [Neutron pagination reference], [Neutron marker query],
 and [port list reference].
 
 Set `page_reverse=true` to read the page immediately before the marker,

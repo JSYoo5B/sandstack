@@ -243,9 +243,9 @@ and [Neutron object marker lookup].
 `subnets_links` holds absolute `next` and `previous` links that preserve
 the page size and all filters, including repeated values. Link presence
 and markers follow the [network page links](network.md#page-links).
-Omit `limit` or use `0` for an unpaged response without links. Repeated
-pagination keys and invalid
-limits return `400`. Only `true`, matched without regard to letter case,
+Omit `limit` or use `0` for an unpaged response without links. Invalid limits return `400`.
+A repeated `limit`, `marker`, or `page_reverse`
+uses its last value. Only `true`, matched without regard to letter case,
 enables reverse navigation.
 
 In Gophercloud v2.15.0, set `Limit` and optionally `Marker` in
