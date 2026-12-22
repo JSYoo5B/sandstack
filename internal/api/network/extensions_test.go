@@ -58,6 +58,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"router_availability_zone",
 		"port-security-groups-filtering",
 		"security-groups-remote-address-group",
+		"security-groups-shared-filtering",
 		"security-group",
 		"standard-attr-description",
 		"stateful-security-group",

@@ -84,8 +84,9 @@ Unknown actions return `400 InvalidActionForType`, with the valid tuple
 No target-project existence check is added beyond the UUID validation.
 
 An `admin` token may also create or move a policy on a group it does not
-own, and may target `*`. `shared` is read-only here, and
-`security-groups-shared-filtering` is not advertised. Nova's existing owner-only group selection stays separate;
+own, and may target `*`. `shared` is read-only here, and SandStack
+advertises [`security-groups-shared-filtering`](network-extensions.md#list-extensions)
+for its filter. Nova's existing owner-only group selection stays separate;
 its native owner-first shared-group fallback is outside this scenario.
 
 ## Source and verification

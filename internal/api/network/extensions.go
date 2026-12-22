@@ -185,6 +185,12 @@ var implementedExtensions = []extension{
 		updated:     "2020-08-25T10:00:00-00:00",
 	},
 	{
+		name:        "Security group filtering on the shared field",
+		alias:       "security-groups-shared-filtering",
+		description: "Support filtering security groups on the shared field",
+		updated:     "2021-10-05T09:00:00-00:00",
+	},
+	{
 		name:        "security-group",
 		alias:       "security-group",
 		description: "The security groups extension.",
