@@ -342,7 +342,7 @@ func (s *Service) fakeConnectionInfo(
 		"volume_id":          volume.ID,
 		"qos_specs":          qosSpecs,
 		"access_mode":        accessMode,
-		"encrypted":          false,
+		"encrypted":          volume.EncryptionKeyID != "",
 		"cacheable":          false,
 		"attachment_id":      attachmentID,
 		"enforce_multipath":  enforceMultipath,

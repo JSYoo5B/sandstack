@@ -97,6 +97,7 @@ func (h handler) describeVolume(r *http.Request, volume domain.Volume) volumeBod
 		Attachments:      attachments,
 		Metadata:         metadata,
 		Bootable:         strconv.FormatBool(volume.Bootable),
+		Encrypted:        volume.EncryptionKeyID != "",
 		Links: []volumeLink{
 			{Href: h.endpointURL(r, Path+resourcePath), Rel: "self"},
 			{Href: h.endpointURL(r, serviceRoot+resourcePath), Rel: "bookmark"},

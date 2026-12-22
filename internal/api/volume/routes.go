@@ -114,6 +114,7 @@ func (h handler) registerVolumeRoutes(router chi.Router) {
 	router.Post(metadata, h.withProject(h.asVolumeOwner(
 		h.changeVolumeMetadata(h.service.MergeVolumeMetadata, false, volumeMetadataCreatePolicy))))
 	h.registerMetadataItems(router, metadata, h.volumeMetadataItems(), h.asVolumeOwner)
+	h.registerVolumeEncryptionRoutes(router)
 }
 
 func (h handler) registerSnapshotRoutes(router chi.Router) {

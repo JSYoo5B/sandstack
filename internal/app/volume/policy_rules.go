@@ -443,6 +443,11 @@ var policyRules = []policy.RuleDefault{
 		Source: cinderPolicySource + "volumes.py",
 	},
 	{
+		Name:   "volume_extension:volume_encryption_metadata",
+		Check:  "rule:xena_system_admin_or_project_reader",
+		Source: cinderPolicySource + "volumes.py",
+	},
+	{
 		Name:   "volume:get",
 		Check:  "rule:xena_system_admin_or_project_reader",
 		Source: cinderPolicySource + "volumes.py",

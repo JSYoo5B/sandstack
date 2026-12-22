@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/gophercloud/gophercloud/v2/openstack/blockstorage/v3/volumes"
 	"github.com/gophercloud/gophercloud/v2/openstack/blockstorage/v3/volumetypes"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -121,4 +122,54 @@ func TestGophercloudAdminManagesVolumeTypeEncryption(t *testing.T) {
 	assert.NotEmpty(t, got.UpdatedAt)
 	assert.Equal(t, map[string]any{"provider": "plain"}, spec)
 	assert.ErrorContains(t, deleteAgain, "404")
+}
+
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_encryption_metadata.py
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/flows/api/create_volume.py#L355-L500
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L298-L316
+func TestEncryptedVolumeWire(t *testing.T) {
+	f := newVolumePolicyWireFixture(t)
+	client := adminVolumeClient(t, f)
+	ctx := t.Context()
+	base := volumePath + "/" + f.adminProject
+	volumeType, err := volumetypes.Create(ctx, client, volumetypes.CreateOpts{Name: "secret"}).Extract()
+	require.NoError(t, err)
+	_, err = volumetypes.CreateEncryption(ctx, client, volumeType.ID, volumetypes.CreateEncryptionOpts{
+		KeySize: 256, Provider: "luks", ControlLocation: "front-end",
+	}).Extract()
+	require.NoError(t, err)
+
+	source, err := volumes.Create(ctx, client, volumes.CreateOpts{Size: 1, VolumeType: "secret"}, nil).Extract()
+	require.NoError(t, err)
+	item := base + "/volumes/" + source.ID
+	f.send(t, http.MethodPost, base+"/volumes/"+source.ID+"/action", `{"os-reset_status":{"status":"available"}}`,
+		f.admin, http.StatusAccepted)
+	clone, err := volumes.Create(ctx, client, volumes.CreateOpts{SourceVolID: source.ID}, nil).Extract()
+	require.NoError(t, err)
+	mismatch := f.send(t, http.MethodPost, base+"/volumes",
+		`{"volume":{"source_volid":"`+source.ID+`","volume_type":"standard"}}`, f.admin, http.StatusBadRequest)
+	shown, err := volumes.Get(ctx, client, clone.ID).Extract()
+	require.NoError(t, err)
+	all := f.send(t, http.MethodGet, item+"/encryption", "", f.admin, http.StatusOK)
+	status, headers, provider := request(t, f.instance, http.MethodGet, item+"/encryption/provider", "", f.admin)
+	emptyStatus, _, empty := request(t, f.instance, http.MethodGet, item+"/encryption/cipher", "", f.admin)
+	f.send(t, http.MethodGet, item+"/encryption/key_size", "", f.admin, http.StatusInternalServerError)
+	f.send(t, http.MethodGet, item+"/encryption/absent", "", f.admin, http.StatusInternalServerError)
+	missing := f.send(t, http.MethodGet, base+"/volumes/"+missingSourceID+"/encryption", "",
+		f.admin, http.StatusNotFound)
+	connection := f.send(t, http.MethodPost, item+"/action",
+		`{"os-initialize_connection":{"connector":{}}}`, f.admin, http.StatusOK)
+
+	assert.True(t, source.Encrypted)
+	assert.True(t, shown.Encrypted)
+	assert.Contains(t, string(mismatch), "Invalid volume_type provided: ")
+	assert.JSONEq(t, `{"encryption_key_id":"00000000-0000-0000-0000-000000000000",`+
+		`"control_location":"front-end","provider":"luks","cipher":"","key_size":256}`, string(all))
+	assert.Equal(t, http.StatusOK, status)
+	assert.Equal(t, "text/html; charset=UTF-8", headers.Get("Content-Type"))
+	assert.Equal(t, "luks", string(provider))
+	assert.Equal(t, http.StatusOK, emptyStatus)
+	assert.Empty(t, empty)
+	assert.Contains(t, string(missing), "Volume "+missingSourceID+" could not be found.")
+	assert.Contains(t, string(connection), `"encrypted":true`)
 }

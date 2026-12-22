@@ -345,6 +345,10 @@ func (s *Service) RestoreBackup(projectID, userID, backupID, volumeID string, na
 		if err != nil {
 			return domain.Restore{}, err
 		}
+		keyID, err := s.newVolumeEncryptionKeyID("")
+		if err != nil {
+			return domain.Restore{}, err
+		}
 		volume = domain.Volume{
 			ID:          id,
 			Name:        domain.NullableText{Value: volumeName, Valid: true},
@@ -354,6 +358,8 @@ func (s *Service) RestoreBackup(projectID, userID, backupID, volumeID string, na
 			Size:        backup.Size,
 			CreatedAt:   s.now().UTC(),
 			State:       domain.StateAvailable,
+
+			EncryptionKeyID: keyID,
 		}
 	} else {
 		volume, ok = s.ownedVolume(projectID, volumeID)

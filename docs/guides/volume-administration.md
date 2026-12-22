@@ -196,15 +196,39 @@ request, and returns `500` for a name that is not a column. `DELETE` returns
 Create, update and delete return `400` while any volume uses the type.
 Deleting a type removes its encryption.
 
-SandStack stores the entry only. Volumes of an encrypted type still report
-`encrypted: false` and have no encryption key, and
-`/volumes/{volume_id}/encryption` is not served. `encryption_id` and
-`volume_type_id` sent in a request are replaced on create and ignored on
-update, as are the timestamp and deletion columns on update.
+### Encrypted volumes
+
+A volume created while its type has encryption reports `encrypted: true` in
+show, detailed list and connection info, with every source: blank, image,
+snapshot, clone, and backup, including a restore into a new volume. SandStack
+has no key manager. The key ID is the all-zero UUID that Cinder's
+[ConfKeyManager] yields, so `encryption_key_id` never appears in volume
+details. No data is encrypted.
+
+Naming a type whose encryption differs from the source volume or snapshot
+returns `400`, as does an encrypted type with `multiattach` `<is> True`.
+
+`GET /volumes/{volume_id}/encryption` returns `encryption_key_id`, `null` for
+an unencrypted volume, plus `control_location`, `cipher`, `key_size` and
+`provider` when the type has encryption, under
+`volume_extension:volume_encryption_metadata`. Appending a name returns the
+bare value as `text/html`, an empty body for `null`, and `500` for `key_size`
+or an unknown name, as Cinder's controller would. See the [Cinder encryption
+metadata controller] and [Cinder encryption key assignment].
+
+Retype, transfer, backup, restore and image upload do not yet apply Cinder's
+encryption rules.
+
+`encryption_id` and `volume_type_id` sent in a type encryption request are
+replaced on create and ignored on update, as are the timestamp and deletion
+columns on update.
 
 [Cinder encryption controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_type_encryption.py#L37-L162
 [Cinder encryption schema]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/schemas/volume_type_encryption.py
 [Cinder encryption storage]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L6003-L6072
+[ConfKeyManager]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/keymgr/conf_key_mgr.py
+[Cinder encryption metadata controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_encryption_metadata.py
+[Cinder encryption key assignment]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/flows/api/create_volume.py#L355-L500
 
 ## Admin actions
 

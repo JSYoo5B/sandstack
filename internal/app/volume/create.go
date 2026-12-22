@@ -63,6 +63,9 @@ func (s *Service) createFromSnapshot(
 	if !ok {
 		return domain.Volume{}, ErrSnapshotNotFound
 	}
+	if err := s.checkSourceEncryption(typeID, s.volumes[snapshot.VolumeID].TypeID, false); err != nil {
+		return domain.Volume{}, err
+	}
 	if snapshot.State != domain.StateAvailable {
 		return domain.Volume{}, ErrSnapshotStateConflict
 	}
@@ -102,6 +105,10 @@ func (s *Service) createVolume(
 	metadata map[string]string,
 	source volumeSource,
 ) (domain.Volume, error) {
+	keyID, err := s.newVolumeEncryptionKeyID(source.typeID)
+	if err != nil {
+		return domain.Volume{}, err
+	}
 	if err := s.checkVolumeQuotaLocked(creator.projectID, source.typeID, size); err != nil {
 		return domain.Volume{}, err
 	}
@@ -119,6 +126,7 @@ func (s *Service) createVolume(
 		SourceVolumeID:      source.volumeID,
 		Size:                size,
 		TypeID:              source.typeID,
+		EncryptionKeyID:     keyID,
 		CreatedAt:           s.now().UTC(),
 		State:               domain.StateCreating,
 		Metadata:            maps.Clone(metadata),

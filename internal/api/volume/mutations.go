@@ -81,6 +81,7 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 	var refusal app.PolicyError
 	var imageSnapshot app.ImageSnapshotNotFoundError
 	var backupSize app.VolumeSmallerThanBackupError
+	var mismatch app.EncryptionTypeMismatchError
 	switch {
 	case errors.As(err, &refusal):
 		writePolicyRefusal(w, refusal.Action)
@@ -112,6 +113,8 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 	case errors.Is(err, app.ErrVolumeSourceState), errors.Is(err, app.ErrVolumeSmallerThanSource):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case errors.Is(err, app.ErrInvalidVolumeSize), errors.Is(err, app.ErrVolumeSmallerThanSnapshot):
+		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+	case errors.As(err, &mismatch), errors.Is(err, app.ErrEncryptedMultiattach):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case writeQuotaFault(w, err):
 	case err != nil:

@@ -34,6 +34,7 @@ type Volume struct {
 	SourceVolumeID      string
 	Size                int
 	TypeID              string
+	EncryptionKeyID     string
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
 	State               State
