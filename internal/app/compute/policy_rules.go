@@ -309,6 +309,18 @@ var policyRules = []policy.RuleDefault{
 		Source:     novaPolicySource + "server_tags.py",
 	},
 	{
+		Name:       "os_compute_api:os-assisted-volume-snapshots:create",
+		Check:      "rule:service_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "assisted_volume_snapshots.py",
+	},
+	{
+		Name:       "os_compute_api:os-assisted-volume-snapshots:delete",
+		Check:      "rule:service_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "assisted_volume_snapshots.py",
+	},
+	{
 		Name:       "os_compute_api:os-volumes:list",
 		Check:      "rule:project_reader_or_admin",
 		ScopeTypes: []string{policy.ScopeProject},

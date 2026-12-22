@@ -43,6 +43,20 @@ calls under another name. Its `action` accepts only `confirmResize`,
 `os-stop`, and `trigger_crash_dump`; others return `400`
 `There is no such action: {name}`.
 
+## Assisted volume snapshots
+
+Block Storage drivers call `POST /os-assisted-volume-snapshots` and
+`DELETE /os-assisted-volume-snapshots/{id}?delete_info={json}`, at every
+microversion. Both need `service_or_admin` by default.
+
+The `volume_id` must be attached to a server in any project, and that server
+must have a host and no task; otherwise the response is `400`. A delete with
+`merge_target_file` also needs an active server. Create returns `200` with
+`create_info.id`, or `null`, and delete returns `204`. SandStack has no
+compute host, so neither call changes a snapshot.
+
+See the [Nova assisted snapshot controller] and [Nova compute API].
+
 See the [Nova volume proxy], [Nova snapshot proxy], [Nova volume boot
 controller], [Nova volume client], and [Nova volume policies].
 
@@ -51,3 +65,5 @@ controller], [Nova volume client], and [Nova volume policies].
 [Nova volume boot controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volumes_boot.py
 [Nova volume client]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/volume/cinder.py
 [Nova volume policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/volumes.py
+[Nova assisted snapshot controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/assisted_volume_snapshots.py
+[Nova compute API]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L6121-L6169
