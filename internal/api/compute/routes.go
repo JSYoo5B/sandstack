@@ -153,6 +153,9 @@ func Register(
 	listMigrations := h.withProject(h.listMigrations)
 	listServerMigrations := h.withProject(h.listServerMigrations)
 	showServerMigration := h.withProject(h.showServerMigration)
+	showPassword := h.withProject(h.showServerPassword)
+	clearPassword := h.withProject(h.clearServerPassword)
+	showDiagnostics := h.withProject(h.showServerDiagnostics)
 	for _, prefix := range []string{Path, Path + "/{projectID}"} {
 		server := prefix + "/servers/{serverID}"
 		router.Get(server, show)
@@ -167,6 +170,9 @@ func Register(
 		router.Put(item, writeMetadatum)
 		router.Delete(item, deleteMetadatum)
 		router.Get(server+"/topology", showTopology)
+		router.Get(server+"/os-server-password", showPassword)
+		router.Delete(server+"/os-server-password", clearPassword)
+		router.Get(server+"/diagnostics", showDiagnostics)
 		router.Get(server+"/tags", listTags)
 		router.Put(server+"/tags", replaceTags)
 		router.Delete(server+"/tags", deleteTags)

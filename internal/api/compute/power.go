@@ -33,6 +33,10 @@ func (h handler) changeServerPower(w http.ResponseWriter, r *http.Request, scope
 		h.resetServerState(w, r, scope, data)
 		return
 	}
+	if _, ok := actions["changePassword"]; ok {
+		h.changeAdminPassword(w, r, scope, data)
+		return
+	}
 	if _, ok := actions["injectNetworkInfo"]; ok {
 		h.injectNetworkInfo(w, r, scope)
 		return

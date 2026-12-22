@@ -31,6 +31,7 @@ const (
 	ActionTriggerCrashDump = "trigger_crash_dump"
 	ActionExtendVolume     = "extend_volume"
 	ActionResetState       = "resetState"
+	ActionChangePassword   = "changePassword"
 )
 
 // Action is a server action record keyed by the request that started it.

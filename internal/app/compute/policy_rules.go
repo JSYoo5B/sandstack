@@ -339,6 +339,30 @@ var policyRules = []policy.RuleDefault{
 		Source:     novaPolicySource + "admin_actions.py",
 	},
 	{
+		Name:       "os_compute_api:os-admin-password",
+		Check:      "rule:project_member_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "admin_password.py",
+	},
+	{
+		Name:       "os_compute_api:os-server-password:show",
+		Check:      "rule:project_reader_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "server_password.py",
+	},
+	{
+		Name:       "os_compute_api:os-server-password:clear",
+		Check:      "rule:project_member_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "server_password.py",
+	},
+	{
+		Name:       "os_compute_api:os-server-diagnostics",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "server_diagnostics.py",
+	},
+	{
 		Name:       "os_compute_api:os-attach-interfaces:list",
 		Check:      "rule:project_reader_or_admin",
 		ScopeTypes: []string{policy.ScopeProject},

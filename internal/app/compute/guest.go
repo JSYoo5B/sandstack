@@ -1,0 +1,86 @@
+package compute
+
+import (
+	"fmt"
+
+	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
+)
+
+const taskUpdatingPassword = "updating_password"
+
+var powerStateNames = map[int]string{
+	PowerNoState: "pending", PowerRunning: "running", PowerPaused: "paused",
+	PowerShutdown: "shutdown", PowerCrashed: "crashed",
+}
+
+// UnlaunchedError refuses an action on a server that never started.
+type UnlaunchedError struct {
+	ServerID string
+}
+
+func (e *UnlaunchedError) Error() string {
+	return fmt.Sprintf("Instance %s has not been launched", e.ServerID)
+}
+
+// ChangeAdminPassword records Nova's changePassword action. The password is
+// not stored.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5109-L5126
+func (s *Service) ChangeAdminPassword(request ActionRequest, serverID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	record, ok := s.find(request.ProjectID, serverID)
+	if !ok {
+		return ErrServerNotFound
+	}
+	server := &record.server
+	if err := request.checkLock(*server); err != nil {
+		return err
+	}
+	if err := checkInstanceState(domain.ActionChangePassword, *server, domain.StatusActive); err != nil {
+		return err
+	}
+	if server.LaunchedAt.IsZero() {
+		return &UnlaunchedError{ServerID: serverID}
+	}
+	server.UpdatedAt = s.now().UTC()
+	s.recordAction(record, request, domain.ActionChangePassword)
+	if !server.Placed {
+		server.TaskState = taskUpdatingPassword
+		return ErrServerWithoutHost
+	}
+	return nil
+}
+
+// CheckDiagnostics reports whether Nova can read the server's diagnostics.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L7117-L7147
+func (s *Service) CheckDiagnostics(projectID, serverID string) error {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	record, ok := s.find(projectID, serverID)
+	if !ok {
+		return ErrServerNotFound
+	}
+	if !record.server.Placed {
+		return &NotReadyError{ServerID: serverID}
+	}
+	if _, power, _ := ServerStates(record.server); power != PowerRunning {
+		return &InvalidStateError{Message: fmt.Sprintf(
+			"Cannot 'get_diagnostics' instance %s while it is in power state %s", serverID, powerStateNames[power])}
+	}
+	return nil
+}
+
+// CheckServer reports whether the project holds the server.
+func (s *Service) CheckServer(projectID, serverID string) error {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	if _, ok := s.find(projectID, serverID); !ok {
+		return ErrServerNotFound
+	}
+	return nil
+}

@@ -73,6 +73,7 @@ A successful request records one of these actions:
 | `pause` and `unpause` | `pause` and `unpause` |
 | `suspend` and `resume` | `suspend` and `resume` |
 | `lock` and `unlock` | `lock` and `unlock` |
+| [`changePassword`](compute.md#passwords-and-diagnostics) | `changePassword` |
 | [`os-resetState`](compute.md#administrator-server-actions) | `resetState` |
 | Volume attachment create | `attach_volume` |
 | Volume attachment delete | `detach_volume` |

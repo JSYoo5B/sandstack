@@ -472,6 +472,35 @@ returns `500` `computeFault`, as in Nova. See the [Nova host lookup].
 [Nova admin action policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/admin_actions.py
 [Nova host lookup]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/rpcapi.py#L61-L77
 
+## Passwords and diagnostics
+
+`{"changePassword":{"adminPass":"..."}}` on the action route uses
+`os_compute_api:os-admin-password`. It returns `202`, records a
+`changePassword` action, and stores no password. The server must be
+`ACTIVE` without a task, or the request returns `409`. A lock also returns
+`409`, with Nova's `Instance {server_id} is in an invalid state for
+'changePassword'`. A server reset to `active` that never launched returns
+the same message, and one without a host returns `500` and keeps the
+`updating_password` task, as in Nova. See the [Nova password action] and
+[Nova password checks].
+
+`GET /servers/{server_id}/os-server-password` returns `{"password":""}`
+and `DELETE` returns `204`. SandStack has no metadata service through which
+a guest posts an encrypted password, so `changePassword` does not set one.
+See the [Nova server password].
+
+`GET /servers/{server_id}/diagnostics` is admin only. It returns the fixed
+values of Nova's fake driver: a flat counter map below 2.48 and the
+standardized shape from 2.48. A server without a host returns `409`
+`Instance {server_id} is not ready`, and a server whose power state is not
+running returns `409`. See the [Nova diagnostics] and [Nova fake driver].
+
+[Nova password action]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/admin_password.py
+[Nova password checks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5109-L5126
+[Nova server password]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/server_password.py
+[Nova diagnostics]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/server_diagnostics.py
+[Nova fake driver]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/fake.py#L409-L450
+
 ## Attach and detach a Cinder volume
 
 Use Gophercloud's `volumeattach.Create` with the fixture server ID and an
