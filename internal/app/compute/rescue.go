@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
+	volumedomain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
 
 var ErrInvalidRescue = errors.New("the rescue request is invalid")
@@ -17,13 +18,22 @@ func (e *RescueError) Error() string { return e.Message }
 
 func (e *RescueError) Unwrap() error { return ErrInvalidRescue }
 
+type RescueVolumeError struct {
+	Message string
+}
+
+func (e *RescueVolumeError) Error() string { return e.Message }
+
+func (e *RescueVolumeError) Unwrap() error { return ErrInvalidRescue }
+
 type ServerRescue struct {
-	AdminPass *string
-	ImageID   string
+	AdminPass         *string
+	ImageID           string
+	AllowVolumeBacked bool
 }
 
 func (s *Servers) Rescue(request ActionRequest, serverID string, spec ServerRescue) (string, error) {
-	if err := s.rescue(request, serverID, spec.ImageID); err != nil {
+	if err := s.rescue(request, serverID, spec); err != nil {
 		return "", err
 	}
 	if spec.AdminPass != nil {
@@ -32,7 +42,7 @@ func (s *Servers) Rescue(request ActionRequest, serverID string, spec ServerResc
 	return s.newPassword(), nil
 }
 
-func (s *Servers) rescue(request ActionRequest, serverID, imageID string) error {
+func (s *Servers) rescue(request ActionRequest, serverID string, spec ServerRescue) error {
 	projectID := request.ProjectID
 	s.compute.mu.Lock()
 	defer s.compute.mu.Unlock()
@@ -49,15 +59,33 @@ func (s *Servers) rescue(request ActionRequest, serverID, imageID string) error 
 		domain.StatusActive, domain.StatusShutoff, domain.StatusError); err != nil {
 		return err
 	}
-	if imageID != "" {
-		image, err := s.images.Get(projectID, imageID)
+	var properties map[string]string
+	if spec.ImageID != "" {
+		image, err := s.images.Get(projectID, spec.ImageID)
 		if err != nil || hasBlockDeviceMapping(image.Properties) {
-			return &RescueError{Message: fmt.Sprintf("Requested rescue image '%s' is not supported", imageID)}
+			return &RescueError{Message: fmt.Sprintf("Requested rescue image '%s' is not supported", spec.ImageID)}
 		}
+		properties = image.Properties
+	}
+	if err := s.checkRescueVolumes(projectID, *server); err != nil {
+		return err
 	}
 	if server.BootVolume != nil {
-		return &RescueError{Message: fmt.Sprintf(
-			"Instance %s cannot be rescued: Cannot rescue a volume-backed instance", server.ID)}
+		if spec.ImageID == "" {
+			properties = s.snapshotImageMeta(projectID, *server).Properties
+		}
+		_, hasBus := properties["hw_rescue_bus"]
+		_, hasDevice := properties["hw_rescue_device"]
+		if !spec.AllowVolumeBacked || !hasBus || !hasDevice {
+			return &RescueError{Message: fmt.Sprintf(
+				"Instance %s cannot be rescued: Cannot rescue a volume-backed instance", server.ID)}
+		}
+		if spec.ImageID == "" {
+			if _, err := s.images.Get(projectID, properties[baseImageRefProperty]); err != nil {
+				s.compute.recordAction(record, request, domain.ActionRescue)
+				return nil
+			}
+		}
 	}
 
 	server.State = domain.StatusRescued
@@ -86,6 +114,25 @@ func (s *Service) Unrescue(request ActionRequest, serverID string) error {
 	server.State = domain.StatusActive
 	server.UpdatedAt = s.now().UTC()
 	s.recordAction(record, request, domain.ActionUnrescue)
+	return nil
+}
+
+func (s *Servers) checkRescueVolumes(projectID string, server domain.Server) error {
+	var volumeIDs []string
+	if server.BootVolume != nil {
+		volumeIDs = append(volumeIDs, server.BootVolume.VolumeID)
+	}
+	for _, attached := range server.AttachedVolumes {
+		volumeIDs = append(volumeIDs, attached.VolumeID)
+	}
+	for _, volumeID := range volumeIDs {
+		volume, err := s.volumes.Lookup(projectID, volumeID)
+		if err != nil || volume.State == volumedomain.StateInUse {
+			continue
+		}
+		return &RescueVolumeError{Message: fmt.Sprintf(
+			"Invalid volume: volume '%s' status must be 'in-use'. Currently in '%s' status", volumeID, volume.State)}
+	}
 	return nil
 }
 

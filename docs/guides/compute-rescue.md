@@ -3,8 +3,9 @@
 [Compute sandbox](compute.md)
 
 Use Nova v2.1 `rescue` to put a server into rescue mode, then return it
-with `unrescue`. Start with an image-backed server from
-[Boot and delete servers](compute-servers.md).
+with `unrescue`. Start with a server from
+[Boot and delete servers](compute-servers.md). A volume-backed server needs
+[microversion 2.87](#rescue-a-volume-backed-server).
 
 ## Rescue a server
 
@@ -51,18 +52,35 @@ After the schema, Nova checks these conditions in order:
 | Server not `ACTIVE`, `SHUTOFF`, or `ERROR` | `409` `Cannot 'rescue' instance {server_id} while it is in vm_state {state}` |
 | A task in progress, such as a held snapshot | `409` with `task_state {task}` |
 | `rescue_image_ref` names no visible image, or an image with a `block_device_mapping` property | `400` `Requested rescue image '{image_id}' is not supported` |
-| Volume-backed server | `400` `Instance {server_id} cannot be rescued: Cannot rescue a volume-backed instance` |
+| The root volume or an attached volume is not `in-use` | `409` `Invalid volume: volume '{volume_id}' status must be 'in-use'. Currently in '{status}' status` |
+| Volume-backed server below 2.87, or a rescue image without `hw_rescue_bus` and `hw_rescue_device` | `400` `Instance {server_id} cannot be rescued: Cannot rescue a volume-backed instance` |
 
 `{state}` is, for example, `paused`, `suspended`, `resized`,
 `shelved_offloaded`, or `rescued`. A volume snapshot from
 [`createImage`](compute-snapshots.md) carries `block_device_mapping`, so
-it cannot be a rescue image. Microversion 2.87 allows rescuing a
-volume-backed server on hosts with the `COMPUTE_RESCUE_BFV` trait, but
-SandStack serves only v2.1, so the volume-backed check always applies. A
-rejected request records no action. See the [Nova rescue API], the [Nova
-lock check], the [Nova state check], the [Nova state conflict], the [Nova
-unsupported rescue image], the [Nova unrescuable instance], and the [Nova
-image property names].
+it cannot be a rescue image. A rejected request records no action. See the
+[Nova rescue API], the [Nova lock check], the [Nova state check], the [Nova
+state conflict], the [Nova unsupported rescue image], the [Nova volume status
+check], the [Nova unrescuable instance], and the [Nova image property names].
+
+## Rescue a volume-backed server
+
+From microversion 2.87, a volume-backed server can be rescued when the image
+properties include both `hw_rescue_bus` and `hw_rescue_device`. They come
+from the `rescue_image_ref` image, or, without one, from the image metadata
+kept for the server. SandStack's emulated host always supports this, so there
+is no `Host unable to rescue a volume-backed instance` refusal. See the [Nova
+2.87 rescue handler] and the [Nova volume-backed rescue check].
+
+Volumes in SandStack do not keep custom image properties. A server booted
+from an existing volume therefore needs `rescue_image_ref`, where Nova would
+also accept properties copied to the volume.
+
+Without `rescue_image_ref`, Nova looks for the `base_image_ref` image of the
+server, which a volume-backed server normally lacks. The request then returns
+`200` and records a `rescue` action, but the server does not change. Pass
+`rescue_image_ref` to rescue a volume-backed server. See the [Nova rescue
+image lookup].
 
 ## Unrescue a server
 
@@ -170,3 +188,7 @@ SandStack without a reference OpenStack deployment.
 [Nova interface state]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/api.py#L5496-L5501
 [Nova metadata state]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/api.py#L5567-L5570
 [Nova console host check]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/api.py#L5040-L5044
+[Nova 2.87 rescue handler]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/rescue.py#L62-L67
+[Nova volume-backed rescue check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5065-L5087
+[Nova volume status check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L4039-L4048
+[Nova rescue image lookup]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L4864-L4901

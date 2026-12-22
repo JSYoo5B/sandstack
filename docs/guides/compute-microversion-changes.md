@@ -65,6 +65,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.83 | Instance attribute list filters for project users | [Instance attribute filters](#instance-attribute-filters) |
 | 2.85 | `delete_on_termination` on attachment update | [Update a volume attachment](#update-a-volume-attachment) |
 | 2.86 | Flavor extra spec validation on create and update | [Extra spec validation](compute-flavors.md#extra-spec-validation) |
+| 2.87 | Rescue of volume-backed servers | [Rescue a volume-backed server](compute-rescue.md#rescue-a-volume-backed-server) |
 
 Microversions 2.4, 2.6, 2.8, 2.12, and 2.14 change fixed IPs,
 remote consoles, virtual interfaces, and evacuation, which
@@ -846,7 +847,7 @@ and how lock reasons are kept and replaced.
 These checks follow Nova `441df858f0e2ac98f571143797c17c40e5bf21a4`. They
 run against SandStack without a reference OpenStack deployment.
 
-[Nova microversion history]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/rest_api_version_history.rst#L25-L990
+[Nova microversion history]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/rest_api_version_history.rst#L25-L1144
 [Nova key pair controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/keypairs.py#L35-L224
 [Nova key pair schemas]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/keypairs.py#L44-L86
 [Nova key pair views]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/keypairs.py#L19-L74
