@@ -206,22 +206,29 @@ func requestedBlockDevices(items []blockDeviceItem, imageRef string) ([]appcompu
 		device := item.device
 		device.SourceType = sourceType
 		device.UUID = uuid
+		device.Local = destinationType == "local" && sourceType == "image"
 		devices = append(devices, device)
 	}
 
-	unsupported := badCreateRequest("SandStack supports one block device from a volume or an image to a volume " +
-		"without imageRef.")
-	if len(items) > 1 || imageRef != "" {
-		return nil, unsupported
-	}
-	for key := range items[0].fields {
-		if !slices.Contains(supportedBlockDeviceFields, key) {
-			return nil, badCreateRequest("The block device field '" + key + "' is not supported.")
+	unsupported := badCreateRequest("SandStack supports block devices with destination_type 'volume' " +
+		"and the image entry for imageRef.")
+	local, volumeRoot := false, false
+	for i, item := range items {
+		for key := range item.fields {
+			if !slices.Contains(supportedBlockDeviceFields, key) {
+				return nil, badCreateRequest("The block device field '" + key + "' is not supported.")
+			}
 		}
+		if devices[i].Local {
+			local = true
+			continue
+		}
+		if item.destinationType == nil || *item.destinationType != "volume" {
+			return nil, unsupported
+		}
+		volumeRoot = volumeRoot || (devices[i].BootIndex != nil && *devices[i].BootIndex == 0)
 	}
-	if items[0].destinationType == nil || *items[0].destinationType != "volume" ||
-		(devices[0].SourceType != appcompute.BlockDeviceSourceVolume &&
-			devices[0].SourceType != appcompute.BlockDeviceSourceImage) {
+	if imageRef != "" && !local && volumeRoot {
 		return nil, unsupported
 	}
 	return devices, nil

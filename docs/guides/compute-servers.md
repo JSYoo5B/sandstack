@@ -26,7 +26,7 @@ with a `server` object. SandStack accepts these fields:
 | Field | Rule |
 | --- | --- |
 | `name` | Required. The same rules as a [rename](compute.md#rename-a-server) |
-| `imageRef` | Required unless `block_device_mapping_v2` is set. UUID of an `active` image owned by the project |
+| `imageRef` | Required unless `block_device_mapping_v2` names the root disk. UUID of an `active` image owned by the project |
 | `flavorRef` | Required. Flavor ID, integer, or a link whose last segment is the ID |
 | `networks` | Optional. See [Choose networks](#choose-networks) |
 | `security_groups` | Optional. Array of `{"name": ...}` objects with a group name or ID |
@@ -121,29 +121,40 @@ network checks].
 
 ## Boot from a volume
 
-Leave `imageRef` empty and set `servers.CreateOpts.BlockDevice` in
-Gophercloud v2.15.0. It sends `block_device_mapping_v2` with one item per
-`servers.BlockDevice`, and always sends `boot_index` and
-`delete_on_termination`. SandStack supports one item with
-`destination_type` `volume` and `boot_index` `0`:
+Set `servers.CreateOpts.BlockDevice` in Gophercloud v2.15.0. It sends
+`block_device_mapping_v2` with one item per `servers.BlockDevice`, and
+always sends `boot_index` and `delete_on_termination`. Each item with
+`destination_type` `volume` names one of these sources:
 
-- `source_type` `volume` with `uuid` set to a bootable Cinder volume of
-  the project. See [Volume sources](volume-sources.md) for creating one
-  from an image.
-- `source_type` `image` with `uuid` set to a Glance image and
-  `volume_size` in GiB. Nova creates the volume when the build completes.
-  From microversion 2.67, `volume_type` selects its Cinder volume type;
-  see [Block device volume
-  type](compute-microversion-changes.md#block-device-volume-type).
+| `source_type` | `uuid` | `volume_size` in GiB |
+| --- | --- | --- |
+| `volume` | Available Cinder volume of the project. See [Volume sources](volume-sources.md) | Ignored |
+| `snapshot` | Cinder snapshot of the project | Defaults to the snapshot size |
+| `image` | Glance image | Required |
+| `blank` | Omitted | Required |
 
-`delete_on_termination` is optional and defaults to `false`. The item
-also accepts `boot_index` and `volume_size` as strings and
-`delete_on_termination` as one of the v2.1 boolean strings, as the [Nova
-block device schema] does. Other v2.1 item fields, more than one item, an
-item together with `imageRef`, and other source or destination types
-return `400`. An empty array is ignored, so `imageRef` is then required.
-See the [Nova block device processing] and [Gophercloud block device
-options].
+The device with `boot_index` `0` is the root disk. Boot indexes of `0`
+and above must be consecutive and unique. A negative, `null`, or omitted
+value marks a data volume. A `volume` root must be bootable, and a
+`snapshot` root needs a bootable source volume.
+
+To boot from an image on a local disk and attach data volumes, set
+`imageRef` and add an item with `source_type` `image`, `destination_type`
+`local`, `boot_index` `0`, and that image as `uuid`, as
+python-openstackclient does. Without that item Nova rejects the boot
+sequence. From microversion 2.67, `volume_type` selects the Cinder volume
+type of a new volume; see [Block device volume
+type](compute-microversion-changes.md#block-device-volume-type).
+
+`delete_on_termination` is optional and defaults to `false`. An item
+also accepts `tag` where the microversion allows it, `boot_index` and
+`volume_size` as strings, and `delete_on_termination` as one of the v2.1
+boolean strings, as the [Nova block device schema] does. Other v2.1 item
+fields, `destination_type` `local` for anything but the `imageRef` entry,
+and a `volume` destination at `boot_index` `0` beside `imageRef` without
+that entry return `400`. An empty array is ignored, so `imageRef` is then
+required. See the [Nova block device processing] and [Gophercloud block
+device options].
 
 ### Rejected block device requests
 
@@ -155,6 +166,8 @@ order and records no server and no volume change:
 | Missing `uuid` | `Block Device Mapping is Invalid: Missing device UUID.` |
 | `uuid` with `source_type` `blank` | `Block Device Mapping is Invalid: Invalid device UUID.` |
 | `source_type` `image` with `destination_type` `local` | `Block Device Mapping is Invalid: Mapping image to local is not supported.` |
+| Blank source without `volume_size` | `Blank volumes (source: 'blank', dest: 'volume') need to have non-zero size` |
+| Unknown data snapshot | `Block Device Mapping is Invalid: failed to get snapshot {id}.` |
 | Unknown boot volume | `Block Device Mapping is Invalid: failed to get volume {id}.` |
 | Boot volume that is not bootable | `Block Device {id} is not bootable.` |
 | Unknown boot image | `Block Device Mapping is Invalid: failed to get image {id}.` |
@@ -165,7 +178,12 @@ order and records no server and no volume change:
 | Image source without `volume_size` | `Images with destination_type 'volume' need to have a non-zero size specified` |
 | Volume that is not `available` | `Invalid volume: Invalid input received: Invalid volume: Volume {id} status must be available or downloading to reserve, but the current status is {status}. (HTTP 400)` |
 
-The boot volume and image lookups run after the flavor check and before
+A volume named twice reports the status `reserved`. An unknown snapshot
+at `boot_index` `0` is not a client error in Nova: it answers `500`
+`computeFault` with `Unexpected API Error. ...
+<class 'nova.exception.SnapshotNotFound'>`.
+
+The boot volume, snapshot, and image lookups run after the flavor check and before
 the security group, network, key pair, and metadata checks. The image
 status and minimum disk checks follow the metadata quota. The boot
 sequence and volume state checks follow the server group lookup and
@@ -177,39 +195,44 @@ error. A real deployment appends Cinder's request ID, which SandStack
 omits. See the [Nova volume boot metadata], [Nova boot image checks],
 [Nova block device validation], and [Cinder attachment reservation].
 
-### Root volume
+### Server volumes
 
 Nova reserves an existing volume when it accepts the request. Cinder
 then reports it as `reserved` and lists no attachments. When the build
-completes, SandStack attaches the volume as `/dev/vda` and Cinder reports
-it `in-use` with the attachment. For an image source, SandStack creates a
+completes, SandStack attaches the root volume as `/dev/vda` and Cinder
+reports it `in-use` with the attachment. For an image source, SandStack creates a
 volume with an empty name and description in the default volume type,
 provisions it as [Cinder does for an image source](volume-sources.md), and
 attaches it the same way. The new volume is bootable and exposes the
 image metadata. See the [Nova volume creation] and [Cinder attachment
 view].
 
+Data volumes follow from `/dev/vdb`: existing volumes first, then the
+volumes created from snapshots, images, and blank sources, each group in
+request order. A blank volume is named `{server_id}-blank-vol` and the
+other new volumes have an empty name. See the [Nova block device
+attach order].
+
 A volume-backed server shows `"image": ""` at v2.1, which Gophercloud
 reads as a nil `Server.Image`. The root volume appears in
 `os-extended-volumes:volumes_attached` and `volumeattach.List`, and more
 volumes attach from `/dev/vdb`. Detaching the root volume returns `400`
 with `Cannot detach a root device volume` after the volume and attachment
-lookups. See the [Nova server image view] and [Nova root detach check].
+lookups. Data volumes detach like any attached volume. See the [Nova server image view] and [Nova root detach check].
 
-Deleting the server detaches the root volume. With
-`delete_on_termination` set, SandStack then deletes the volume, unless
+Deleting the server detaches its volumes. For each one with
+`delete_on_termination` set, SandStack then deletes it, unless
 Cinder refuses, for example because the volume has snapshots. Otherwise
 the volume becomes `available`. See the [Nova BDM cleanup].
 
 With [held builds](#wait-for-the-server), an existing volume stays
-`reserved` and an image source creates no volume until `complete-create`.
+`reserved` and no new volume is created until `complete-create`.
 `fail-create` models Nova's scheduling failure. The server keeps its
-reserved volume until it is deleted, and an image source creates no
-volume. See the [Nova cell0 block devices]. A build that fails on the
+reserved volumes until it is deleted, and no new volume is created. See the [Nova cell0 block devices]. A build that fails on the
 compute host, such as a [network failure](#choose-networks), detaches
-the reserved volume and deletes it when `delete_on_termination` is set.
-If Cinder rejects the image source volume when the build completes, for
-example because the image was deactivated, the server reports `ERROR`
+the server's volumes and deletes those with `delete_on_termination` set.
+If Cinder rejects a new volume when the build completes, for example
+because the image was deactivated, the server reports `ERROR`
 with the fault `Build of instance {server_id} aborted: Failure prepping
 block device.` and releases its ports. See the [Nova build cleanup] and
 [Nova block device preparation failure].
@@ -797,6 +820,7 @@ OpenStack deployment.
 [Nova server image view]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/views/servers.py#L621-L650
 [Nova root detach check]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/volume_attachments.py#L411-L428
 [Nova BDM cleanup]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L2695-L2724
+[Nova block device attach order]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/block_device.py#L963-L971
 [Nova cell0 block devices]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/conductor/manager.py#L1650-L1655
 [Nova build cleanup]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/manager.py#L3340-L3368
 [Nova block device preparation failure]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/manager.py#L2963-L2969

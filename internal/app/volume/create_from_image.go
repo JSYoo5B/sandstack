@@ -29,16 +29,18 @@ func (s *Service) CreateFromImage(
 }
 
 func (s *Service) CreateServerVolume(
-	projectID, userID, imageID string, size int, volumeType string,
+	projectID, userID string, source domain.ServerVolumeSource,
 ) (domain.Volume, error) {
-	volume, err := s.CreateVolume(projectID, userID, CreateRequest{ImageID: imageID, Size: size, VolumeType: volumeType})
+	volume, err := s.CreateVolume(projectID, userID, CreateRequest{
+		ImageID: source.ImageID, SnapshotID: source.SnapshotID, Size: source.Size, VolumeType: source.VolumeType,
+	})
 	if err != nil {
 		return domain.Volume{}, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	stored := s.volumes[volume.ID]
-	stored.Name = domain.NullableText{Valid: true}
+	stored.Name = domain.NullableText{Value: source.Name, Valid: true}
 	stored.Description = domain.NullableText{Valid: true}
 	s.volumes[volume.ID] = stored
 	return cloneVolume(stored), nil

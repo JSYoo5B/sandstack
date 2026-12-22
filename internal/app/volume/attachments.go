@@ -47,6 +47,22 @@ func (s *Service) ReserveRoot(projectID, serverID, volumeID string) (domain.Atta
 	return s.attach(volume, serverID, rootDevice, domain.StateReserved)
 }
 
+// ReserveData reserves a boot data volume at the server's next free device.
+func (s *Service) ReserveData(projectID, serverID, volumeID string) (domain.Attachment, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	volume, err := s.attachableVolume(projectID, serverID, volumeID)
+	if err != nil {
+		return domain.Attachment{}, err
+	}
+	device, err := s.attachmentDevice(serverID, "")
+	if err != nil {
+		return domain.Attachment{}, err
+	}
+	return s.attach(volume, serverID, device, domain.StateReserved)
+}
+
 func (s *Service) CompleteReservation(projectID, volumeID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -76,7 +76,11 @@ type serverVolumes interface {
 	Lookup(projectID, volumeID string) (volumedomain.Volume, error)
 	ReserveRoot(projectID, serverID, volumeID string) (volumedomain.Attachment, error)
 	CompleteReservation(projectID, volumeID string) error
-	CreateServerVolume(projectID, userID, imageID string, size int, volumeType string) (volumedomain.Volume, error)
+	CreateServerVolume(
+		projectID, userID string, source volumedomain.ServerVolumeSource,
+	) (volumedomain.Volume, error)
+	GetSnapshot(projectID, snapshotID string) (volumedomain.Snapshot, error)
+	ReserveData(projectID, serverID, volumeID string) (volumedomain.Attachment, error)
 	VisibleVolumeTypeName(projectID string, admin bool, idOrName string) (string, bool)
 	CompleteCreation(volumeID string) error
 	ReimageRoot(projectID, volumeID, imageID string) error
@@ -231,21 +235,21 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		return CreatedServer{}, err
 	}
 	if len(spec.BlockDevices) > 0 {
-		if err := s.validateBlockDevices(request, spec.BlockDevices); err != nil {
+		if err := s.validateBlockDevices(request, spec.ImageID, spec.BlockDevices); err != nil {
 			return CreatedServer{}, err
 		}
 	}
 	if err := s.checkGroupMemberQuota(request, spec.GroupID); err != nil {
 		return CreatedServer{}, err
 	}
-	bootVolume := newBootVolume(spec.BlockDevices)
+	mappings := newVolumeMappings(spec.BlockDevices)
 	imageMeta := s.bootImageMeta(projectID, spec, source, flavor.DiskGiB)
 
 	serverID, err := s.allocateServerID()
 	if err != nil {
 		return CreatedServer{}, err
 	}
-	if err := s.reserveBootVolume(projectID, serverID, bootVolume); err != nil {
+	if err := s.reserveVolumes(projectID, serverID, &mappings); err != nil {
 		return CreatedServer{}, err
 	}
 	s.compute.mu.RLock()
@@ -262,20 +266,19 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		var err error
 		ports, failure, err = s.allocatePorts(projectID, serverID, plan, groupIDs)
 		if err != nil {
-			if bootVolume != nil && bootVolume.VolumeID != "" {
-				_ = s.volumes.Detach(projectID, serverID, bootVolume.VolumeID)
-			}
+			s.unreserveVolumes(projectID, serverID, mappings)
 			return CreatedServer{}, err
 		}
 	}
 	switch {
 	case unscheduled:
 	case failure != "":
-		s.releaseBootVolume(projectID, serverID, bootVolume)
+		s.releaseVolumes(projectID, serverID, &mappings)
 	case !held:
-		if failure = s.prepareBootVolume(projectID, request.UserID, serverID, bootVolume); failure != "" {
+		if failure = s.prepareVolumes(projectID, request.UserID, serverID, &mappings); failure != "" {
 			s.releasePorts(projectID, serverID, ports)
 			ports = nil
+			s.releaseVolumes(projectID, serverID, &mappings)
 		}
 	}
 	password := spec.AdminPass
@@ -306,7 +309,9 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		Tags:             distinctTags(spec.Tags),
 		TrustedCerts:     slices.Clone(spec.TrustedCerts),
 		Ports:            ports,
-		BootVolume:       bootVolume,
+		BootVolume:       mappings.root,
+		AttachedVolumes:  mappings.attached,
+		PendingVolumes:   mappings.pending,
 		ImageMeta:        imageMeta,
 		AvailabilityZone: spec.Zone,
 		RequestedZone:    spec.Zone,

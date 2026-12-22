@@ -10,8 +10,10 @@ import (
 )
 
 const (
-	BlockDeviceSourceVolume = "volume"
-	BlockDeviceSourceImage  = "image"
+	BlockDeviceSourceVolume   = "volume"
+	BlockDeviceSourceImage    = "image"
+	BlockDeviceSourceSnapshot = "snapshot"
+	BlockDeviceSourceBlank    = "blank"
 
 	bytesPerGiB               int64 = 1 << 30
 	blockDevicePrepareFailure       = "Failure prepping block device."
@@ -21,6 +23,8 @@ var (
 	ErrBlockDeviceImage          = errors.New("block device image could not be read")
 	ErrBlockDeviceVolume         = errors.New("block device volume could not be read")
 	ErrBlockDeviceVolumeNotFound = errors.New("block device volume not found")
+	ErrBlockDeviceSnapshot       = errors.New("block device snapshot could not be read")
+	ErrBootSnapshotNotFound      = errors.New("boot snapshot not found")
 	ErrVolumeNotBootable         = errors.New("block device volume is not bootable")
 	ErrBootSequence              = errors.New("block device boot sequence is invalid")
 	ErrBlockDeviceSizeRequired   = errors.New("image block device requires a volume size")
@@ -38,6 +42,8 @@ type BlockDevice struct {
 	DeleteOnTermination bool
 	VolumeType          string
 	Tag                 *string
+	// Local marks the imageRef entry for a root disk on the host.
+	Local bool
 }
 
 type bootSource struct {
@@ -46,6 +52,7 @@ type bootSource struct {
 	status     string
 	minDiskGiB int
 	root       *BlockDevice
+	volumeID   string
 }
 
 func (d BlockDevice) boots() bool {
@@ -66,15 +73,23 @@ func (s *Servers) volumeBootSource(projectID string, devices []BlockDevice) (boo
 			}
 			return bootSource{label: "None", status: image.Status(), minDiskGiB: image.MinDiskGiB, root: device}, nil
 		}
-		volume, err := s.volumes.Lookup(projectID, device.UUID)
+		volumeID := device.UUID
+		if device.SourceType == BlockDeviceSourceSnapshot {
+			snapshot, err := s.volumes.GetSnapshot(projectID, device.UUID)
+			if err != nil {
+				return bootSource{}, createError(ErrBootSnapshotNotFound, "Snapshot %s could not be found.", device.UUID)
+			}
+			volumeID = snapshot.VolumeID
+		}
+		volume, err := s.volumes.Lookup(projectID, volumeID)
 		if err != nil {
 			return bootSource{}, createError(ErrBlockDeviceVolume,
-				"Block Device Mapping is Invalid: failed to get volume %s.", device.UUID)
+				"Block Device Mapping is Invalid: failed to get volume %s.", volumeID)
 		}
 		if !volume.Bootable {
-			return bootSource{}, createError(ErrVolumeNotBootable, "Block Device %s is not bootable.", device.UUID)
+			return bootSource{}, createError(ErrVolumeNotBootable, "Block Device %s is not bootable.", volumeID)
 		}
-		source := bootSource{label: "None", status: "active", root: device}
+		source := bootSource{label: "None", status: "active", root: device, volumeID: volumeID}
 		source.minDiskGiB = imageMetadataNumber(volume, "min_disk")
 		return source, nil
 	}
@@ -106,7 +121,7 @@ func checkBootImage(source bootSource) error {
 	return nil
 }
 
-func (s *Servers) validateBlockDevices(request ActionRequest, devices []BlockDevice) error {
+func (s *Servers) validateBlockDevices(request ActionRequest, imageID string, devices []BlockDevice) error {
 	projectID := request.ProjectID
 	volumes := map[string]volumedomain.Volume{}
 	for _, device := range devices {
@@ -137,31 +152,57 @@ func (s *Servers) validateBlockDevices(request ActionRequest, devices []BlockDev
 		return createError(ErrBootSequence, "Block Device Mapping is Invalid: Boot sequence for the instance "+
 			"and image/block device mapping combination is not valid.")
 	}
-	for i, device := range devices {
-		if device.VolumeType == "" {
-			continue
+	for i := range devices {
+		if err := s.validateBlockDevice(request, imageID, &devices[i], volumes); err != nil {
+			return err
 		}
+	}
+	return nil
+}
+
+func (s *Servers) validateBlockDevice(
+	request ActionRequest, imageID string, device *BlockDevice, volumes map[string]volumedomain.Volume,
+) error {
+	projectID := request.ProjectID
+	if device.VolumeType != "" {
 		name, ok := s.volumes.VisibleVolumeTypeName(request.actorProject(), request.Admin, device.VolumeType)
 		if !ok {
 			return createError(ErrVolumeTypeNotFound, "Volume type %s could not be found.", device.VolumeType)
 		}
-		devices[i].VolumeType = name
+		device.VolumeType = name
 	}
-
-	for _, device := range devices {
-		if device.SourceType == BlockDeviceSourceImage {
+	switch device.SourceType {
+	case BlockDeviceSourceImage:
+		if device.UUID != imageID {
 			if _, err := s.images.Get(projectID, device.UUID); err != nil {
 				return createError(ErrBlockDeviceImage,
 					"Block Device Mapping is Invalid: failed to get image %s.", device.UUID)
 			}
-			if device.VolumeSize == 0 {
-				return createError(ErrBlockDeviceSizeRequired,
-					"Images with destination_type 'volume' need to have a non-zero size specified")
-			}
-			continue
 		}
-		if volume := volumes[device.UUID]; volume.State != volumedomain.StateAvailable {
+		if !device.Local && device.VolumeSize == 0 {
+			return createError(ErrBlockDeviceSizeRequired,
+				"Images with destination_type 'volume' need to have a non-zero size specified")
+		}
+	case BlockDeviceSourceVolume:
+		volume := volumes[device.UUID]
+		if volume.State != volumedomain.StateAvailable {
 			return reservationError(device.UUID, volume.State)
+		}
+		volume.State = volumedomain.StateReserved
+		volumes[device.UUID] = volume
+	case BlockDeviceSourceSnapshot:
+		snapshot, err := s.volumes.GetSnapshot(projectID, device.UUID)
+		if err != nil {
+			return createError(ErrBlockDeviceSnapshot,
+				"Block Device Mapping is Invalid: failed to get snapshot %s.", device.UUID)
+		}
+		if device.VolumeSize == 0 {
+			device.VolumeSize = snapshot.Size
+		}
+	case BlockDeviceSourceBlank:
+		if device.VolumeSize == 0 {
+			return createError(ErrBlockDeviceSizeRequired,
+				"Blank volumes (source: 'blank', dest: 'volume') need to have non-zero size")
 		}
 	}
 	return nil
@@ -173,64 +214,177 @@ func reservationError(volumeID string, state volumedomain.State) error {
 			"downloading to reserve, but the current status is %s. (HTTP 400)", volumeID, state)
 }
 
-func newBootVolume(devices []BlockDevice) *domain.BootVolume {
-	for _, device := range devices {
-		if !device.boots() {
+// volumeMappings are a server's boot-time volumes. Existing data volumes are
+// attached from the start and the others wait in pending until the build.
+type volumeMappings struct {
+	root     *domain.VolumeMapping
+	attached []domain.AttachedVolume
+	pending  []domain.VolumeMapping
+}
+
+// Nova attaches data volumes by source type, then in request order.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/block_device.py#L963-L971
+var dataVolumeOrder = []string{
+	BlockDeviceSourceVolume, BlockDeviceSourceSnapshot, BlockDeviceSourceImage, BlockDeviceSourceBlank,
+}
+
+func newVolumeMappings(devices []BlockDevice) volumeMappings {
+	var mappings volumeMappings
+	ordered := slices.Clone(devices)
+	slices.SortStableFunc(ordered, func(a, b BlockDevice) int {
+		return slices.Index(dataVolumeOrder, a.SourceType) - slices.Index(dataVolumeOrder, b.SourceType)
+	})
+	for _, device := range ordered {
+		if device.Local {
 			continue
 		}
-		bootVolume := &domain.BootVolume{
+		mapping := domain.VolumeMapping{
 			Size: device.VolumeSize, DeleteOnTermination: device.DeleteOnTermination, VolumeType: device.VolumeType,
-			Tag: device.Tag,
+			Tag: device.Tag, BootIndex: device.BootIndex,
 		}
-		if device.SourceType == BlockDeviceSourceVolume {
-			bootVolume.VolumeID = device.UUID
-		} else {
-			bootVolume.ImageID = device.UUID
+		switch device.SourceType {
+		case BlockDeviceSourceVolume:
+			mapping.VolumeID = device.UUID
+		case BlockDeviceSourceSnapshot:
+			mapping.SnapshotID = device.UUID
+		case BlockDeviceSourceImage:
+			mapping.ImageID = device.UUID
 		}
-		return bootVolume
+		switch {
+		case device.boots():
+			mappings.root = &mapping
+		case device.SourceType == BlockDeviceSourceVolume:
+			mappings.attached = append(mappings.attached, attachedVolume(mapping))
+		default:
+			mappings.pending = append(mappings.pending, mapping)
+		}
 	}
-	return nil
+	return mappings
 }
 
-func (s *Servers) reserveBootVolume(projectID, serverID string, bootVolume *domain.BootVolume) error {
-	if bootVolume == nil || bootVolume.VolumeID == "" {
+func serverVolumeMappings(server domain.Server) volumeMappings {
+	return volumeMappings{root: server.BootVolume, attached: server.AttachedVolumes, pending: server.PendingVolumes}
+}
+
+func attachedVolume(mapping domain.VolumeMapping) domain.AttachedVolume {
+	return domain.AttachedVolume{
+		VolumeID: mapping.VolumeID, Tag: mapping.Tag, DeleteOnTermination: mapping.DeleteOnTermination,
+		BootIndex: mapping.BootIndex,
+	}
+}
+
+func (s *Servers) reserveVolumes(projectID, serverID string, mappings *volumeMappings) error {
+	reserve := func(volumeID string, reservation func(string, string, string) (volumedomain.Attachment, error)) error {
+		if _, err := reservation(projectID, serverID, volumeID); err != nil {
+			volume, lookupErr := s.volumes.Lookup(projectID, volumeID)
+			s.unreserveVolumes(projectID, serverID, *mappings)
+			if lookupErr != nil {
+				return createError(ErrBlockDeviceVolumeNotFound, "Volume %s could not be found.", volumeID)
+			}
+			return reservationError(volumeID, volume.State)
+		}
 		return nil
 	}
-	if _, err := s.volumes.ReserveRoot(projectID, serverID, bootVolume.VolumeID); err != nil {
-		volume, lookupErr := s.volumes.Lookup(projectID, bootVolume.VolumeID)
-		if lookupErr != nil {
-			return createError(ErrBlockDeviceVolumeNotFound, "Volume %s could not be found.", bootVolume.VolumeID)
+	if root := mappings.root; root != nil && root.VolumeID != "" {
+		if err := reserve(root.VolumeID, s.volumes.ReserveRoot); err != nil {
+			return err
 		}
-		return reservationError(bootVolume.VolumeID, volume.State)
+	}
+	for _, attached := range mappings.attached {
+		if err := reserve(attached.VolumeID, s.volumes.ReserveData); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
-func (s *Servers) prepareBootVolume(projectID, userID, serverID string, bootVolume *domain.BootVolume) string {
-	if bootVolume == nil {
-		return ""
+func (s *Servers) unreserveVolumes(projectID, serverID string, mappings volumeMappings) {
+	if root := mappings.root; root != nil && root.VolumeID != "" {
+		_ = s.volumes.Detach(projectID, serverID, root.VolumeID)
 	}
-	if bootVolume.VolumeID == "" {
-		volume, err := s.volumes.CreateServerVolume(
-			projectID, userID, bootVolume.ImageID, bootVolume.Size, bootVolume.VolumeType)
-		if err != nil {
+	for _, attached := range mappings.attached {
+		_ = s.volumes.Detach(projectID, serverID, attached.VolumeID)
+	}
+}
+
+func (s *Servers) prepareVolumes(projectID, userID, serverID string, mappings *volumeMappings) string {
+	if root := mappings.root; root != nil {
+		if root.VolumeID == "" {
+			volumeID, ok := s.createMappedVolume(projectID, userID, serverID, *root, s.volumes.ReserveRoot)
+			if !ok {
+				return blockDevicePrepareFailure
+			}
+			root.VolumeID = volumeID
+		}
+		if err := s.volumes.CompleteReservation(projectID, root.VolumeID); err != nil {
 			return blockDevicePrepareFailure
 		}
-		if err := s.volumes.CompleteCreation(volume.ID); err != nil {
+	}
+	for _, attached := range mappings.attached {
+		if err := s.volumes.CompleteReservation(projectID, attached.VolumeID); err != nil {
 			return blockDevicePrepareFailure
 		}
-		if _, err := s.volumes.ReserveRoot(projectID, serverID, volume.ID); err != nil {
+	}
+	for _, mapping := range mappings.pending {
+		volumeID, ok := s.createMappedVolume(projectID, userID, serverID, mapping, s.volumes.ReserveData)
+		if !ok {
 			return blockDevicePrepareFailure
 		}
-		bootVolume.VolumeID = volume.ID
+		mapping.VolumeID = volumeID
+		mappings.attached = append(mappings.attached, attachedVolume(mapping))
+		if err := s.volumes.CompleteReservation(projectID, volumeID); err != nil {
+			return blockDevicePrepareFailure
+		}
 	}
-	if err := s.volumes.CompleteReservation(projectID, bootVolume.VolumeID); err != nil {
-		return blockDevicePrepareFailure
-	}
+	mappings.pending = nil
 	return ""
 }
 
-func (s *Servers) releaseBootVolume(projectID, serverID string, bootVolume *domain.BootVolume) {
+func (s *Servers) createMappedVolume(
+	projectID, userID, serverID string,
+	mapping domain.VolumeMapping,
+	reservation func(string, string, string) (volumedomain.Attachment, error),
+) (string, bool) {
+	source := volumedomain.ServerVolumeSource{
+		ImageID: mapping.ImageID, SnapshotID: mapping.SnapshotID, Size: mapping.Size, VolumeType: mapping.VolumeType,
+	}
+	if mapping.ImageID == "" && mapping.SnapshotID == "" {
+		source.Name = serverID + "-blank-vol"
+	}
+	volume, err := s.volumes.CreateServerVolume(projectID, userID, source)
+	if err != nil {
+		return "", false
+	}
+	err = s.volumes.CompleteCreation(volume.ID)
+	if err == nil {
+		_, err = reservation(projectID, serverID, volume.ID)
+	}
+	if err != nil {
+		if mapping.DeleteOnTermination {
+			_ = s.volumes.Delete(projectID, volume.ID)
+		}
+		return "", false
+	}
+	return volume.ID, true
+}
+
+// releaseVolumes detaches what a failed build holds and deletes the volumes
+// marked delete_on_termination.
+func (s *Servers) releaseVolumes(projectID, serverID string, mappings *volumeMappings) {
+	s.releaseBootVolume(projectID, serverID, mappings.root)
+	for _, attached := range mappings.attached {
+		if err := s.volumes.Detach(projectID, serverID, attached.VolumeID); err != nil {
+			continue
+		}
+		if attached.DeleteOnTermination {
+			_ = s.volumes.Delete(projectID, attached.VolumeID)
+		}
+	}
+	mappings.attached, mappings.pending = nil, nil
+}
+
+func (s *Servers) releaseBootVolume(projectID, serverID string, bootVolume *domain.VolumeMapping) {
 	if bootVolume == nil || bootVolume.VolumeID == "" {
 		return
 	}

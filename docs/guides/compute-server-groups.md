@@ -95,7 +95,7 @@ valid host. The server joins the group and reports `ERROR` with a code
 `500` fault and the message `No valid host was found. There are not
 enough hosts available.` It has no ports, because Nova creates them on
 the compute host. A root volume stays reserved as after
-[`fail-create`](compute-servers.md#root-volume). Delete it, or delete the other member, before booting
+[`fail-create`](compute-servers.md#server-volumes). Delete it, or delete the other member, before booting
 another member. See the [Nova anti-affinity filter] and [Nova scheduler
 failure].
 

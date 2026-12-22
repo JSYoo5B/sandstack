@@ -57,10 +57,15 @@ func (s *Servers) FinishBuild(serverID string, failed bool) error {
 		return nil
 	}
 	server.AvailabilityZone = s.compute.hostZone()
-	if failure := s.prepareBootVolume(server.ProjectID, server.UserID, serverID, server.BootVolume); failure != "" {
+	mappings := serverVolumeMappings(*server)
+	failure := s.prepareVolumes(server.ProjectID, server.UserID, serverID, &mappings)
+	if failure != "" {
+		s.releaseVolumes(server.ProjectID, serverID, &mappings)
+	}
+	server.AttachedVolumes, server.PendingVolumes = mappings.attached, mappings.pending
+	if failure != "" {
 		s.releasePorts(server.ProjectID, serverID, server.Ports)
 		server.Ports = nil
-		s.releaseBootVolume(server.ProjectID, serverID, server.BootVolume)
 		server.State = domain.StatusError
 		server.Fault = &domain.Fault{
 			Code:      500,

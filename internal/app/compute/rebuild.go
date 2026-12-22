@@ -175,7 +175,7 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	return s.compute.liveDetail(record), nil
 }
 
-func (s *Servers) rootVolumeImage(projectID string, bootVolume domain.BootVolume) string {
+func (s *Servers) rootVolumeImage(projectID string, bootVolume domain.VolumeMapping) string {
 	volume, err := s.volumes.Lookup(projectID, bootVolume.VolumeID)
 	if err != nil {
 		return ""
@@ -183,7 +183,7 @@ func (s *Servers) rootVolumeImage(projectID string, bootVolume domain.BootVolume
 	return volume.ImageMetadata["image_id"]
 }
 
-func checkRebuildImage(image imagedomain.Image, flavor domain.Flavor, bootVolume *domain.BootVolume) error {
+func checkRebuildImage(image imagedomain.Image, flavor domain.Flavor, bootVolume *domain.VolumeMapping) error {
 	if image.Status() != "active" {
 		return rebuildError(ErrImageNotActive, "Image %s is not active.", image.ID)
 	}

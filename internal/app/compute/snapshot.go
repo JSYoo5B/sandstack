@@ -261,6 +261,7 @@ func snapshotMapping(
 	for _, mapping := range server.AttachedVolumes {
 		if mapping.VolumeID == volume.ID {
 			values["delete_on_termination"] = mapping.DeleteOnTermination
+			values["boot_index"] = mapping.BootIndex
 		}
 	}
 	fields := make([]string, len(snapshotMappingFields))
@@ -311,7 +312,7 @@ func (s *Servers) bootImageMeta(projectID string, spec ServerCreate, source boot
 		return &meta
 	}
 	meta := domain.ImageMeta{MinDiskGiB: flavorDisk, Properties: map[string]string{baseImageRefProperty: ""}}
-	if volume, err := s.volumes.Lookup(projectID, source.root.UUID); err == nil {
+	if volume, err := s.volumes.Lookup(projectID, source.volumeID); err == nil {
 		for key, value := range volume.ImageMetadata {
 			if !slices.Contains(volumeImageAttributes, key) && !slices.Contains(skippedImageProperties, key) {
 				meta.Properties[key] = value

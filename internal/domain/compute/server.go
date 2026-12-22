@@ -48,8 +48,9 @@ type Server struct {
 	Metadata         map[string]string
 	Tags             []string
 	Ports            []ServerPort
-	BootVolume       *BootVolume
+	BootVolume       *VolumeMapping
 	AttachedVolumes  []AttachedVolume
+	PendingVolumes   []VolumeMapping
 	ImageMeta        *ImageMeta
 	TaskState        string
 	PendingImageID   string
@@ -84,19 +85,24 @@ type ImageMeta struct {
 	Properties      map[string]string
 }
 
-type BootVolume struct {
+// VolumeMapping is a block device requested at boot. Without a volume, image,
+// or snapshot ID it names a blank volume.
+type VolumeMapping struct {
 	VolumeID            string
 	ImageID             string
+	SnapshotID          string
 	Size                int
 	DeleteOnTermination bool
 	VolumeType          string
 	Tag                 *string
+	BootIndex           *int
 }
 
 type AttachedVolume struct {
 	VolumeID            string
 	Tag                 *string
 	DeleteOnTermination bool
+	BootIndex           *int
 }
 
 // ServerPort is a Neutron port bound to the server. Nova unbinds preserved

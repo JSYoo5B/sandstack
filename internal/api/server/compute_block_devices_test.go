@@ -1,0 +1,255 @@
+package server_test
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/gophercloud/gophercloud/v2"
+	"github.com/gophercloud/gophercloud/v2/openstack/blockstorage/v3/snapshots"
+	"github.com/gophercloud/gophercloud/v2/openstack/blockstorage/v3/volumes"
+	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/servers"
+	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/volumeattach"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func serverDevices(t *testing.T, client *gophercloud.ServiceClient, serverID string) map[string]string {
+	t.Helper()
+	pages, err := volumeattach.List(client, serverID).AllPages(t.Context())
+	require.NoError(t, err)
+	attachments, err := volumeattach.ExtractVolumeAttachments(pages)
+	require.NoError(t, err)
+	devices := map[string]string{}
+	for _, attachment := range attachments {
+		devices[attachment.Device] = attachment.VolumeID
+	}
+	return devices
+}
+
+func createVolumeSnapshot(
+	t *testing.T, instance *httptest.Server, client *gophercloud.ServiceClient, volumeID string,
+) string {
+	t.Helper()
+	snapshot, err := snapshots.Create(t.Context(), client, snapshots.CreateOpts{VolumeID: volumeID}).Extract()
+	require.NoError(t, err)
+	status, _, body := request(t, instance, http.MethodPut, snapshotControlPath(snapshot.ID, "complete-create"), "",
+		map[string]string{"X-SandStack-Admin-Token": adminToken})
+	require.Equal(t, http.StatusNoContent, status, "%s", body)
+	return snapshot.ID
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/block_device.py#L870-L933
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/block_device.py#L963-L971
+func TestGophercloudBootsImageServerWithDataVolumes(t *testing.T) {
+	instance := startServer(t, "")
+	clients := newBootClients(t, instance)
+	ctx := t.Context()
+	prepareBootNetwork(t, clients.network)
+	existingID := createBootableVolume(t, instance, clients.volume)
+	snapshotID := createVolumeSnapshot(
+		t, instance, clients.volume, createBootableVolume(t, instance, clients.volume))
+
+	created, err := servers.Create(ctx, clients.compute, servers.CreateOpts{
+		Name: "web", FlavorRef: "1", ImageRef: fixtureImageID,
+		BlockDevice: []servers.BlockDevice{
+			{
+				SourceType: servers.SourceImage, DestinationType: servers.DestinationLocal, UUID: fixtureImageID,
+				BootIndex: 0, DeleteOnTermination: true,
+			},
+			{
+				SourceType: servers.SourceBlank, DestinationType: servers.DestinationVolume, VolumeSize: 1,
+				BootIndex: -1, DeleteOnTermination: true,
+			},
+			{
+				SourceType: servers.SourceSnapshot, DestinationType: servers.DestinationVolume, UUID: snapshotID,
+				BootIndex: -1,
+			},
+			{
+				SourceType: servers.SourceVolume, DestinationType: servers.DestinationVolume, UUID: existingID,
+				BootIndex: -1,
+			},
+		},
+	}, nil).Extract()
+
+	require.NoError(t, err)
+	waitForServer(t, clients.compute, created.ID, "ACTIVE")
+	server, err := servers.Get(ctx, clients.compute, created.ID).Extract()
+	require.NoError(t, err)
+	assert.Equal(t, fixtureImageID, server.Image["id"])
+	devices := serverDevices(t, clients.compute, created.ID)
+	require.Len(t, devices, 3)
+	assert.Equal(t, existingID, devices["/dev/vdb"])
+	fromSnapshot, err := volumes.Get(ctx, clients.volume, devices["/dev/vdc"]).Extract()
+	require.NoError(t, err)
+	assert.Equal(t, snapshotID, fromSnapshot.SnapshotID)
+	assert.Equal(t, "in-use", fromSnapshot.Status)
+	blank, err := volumes.Get(ctx, clients.volume, devices["/dev/vdd"]).Extract()
+	require.NoError(t, err)
+	assert.Equal(t, created.ID+"-blank-vol", blank.Name)
+	assert.Equal(t, "in-use", blank.Status)
+
+	require.NoError(t, servers.Delete(ctx, clients.compute, created.ID).ExtractErr())
+
+	_, err = volumes.Get(ctx, clients.volume, blank.ID).Extract()
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)
+	for _, id := range []string{existingID, fromSnapshot.ID} {
+		volume, err := volumes.Get(ctx, clients.volume, id).Extract()
+		require.NoError(t, err)
+		assert.Equal(t, "available", volume.Status)
+	}
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/block_device.py#L615-L667
+func TestGophercloudBootsServerFromSnapshotWithImageDataVolume(t *testing.T) {
+	instance := startServer(t, "")
+	clients := newBootClients(t, instance)
+	ctx := t.Context()
+	prepareBootNetwork(t, clients.network)
+	snapshotID := createVolumeSnapshot(
+		t, instance, clients.volume, createBootableVolume(t, instance, clients.volume))
+
+	created, err := servers.Create(ctx, clients.compute, servers.CreateOpts{
+		Name: "web", FlavorRef: "1",
+		BlockDevice: []servers.BlockDevice{
+			{
+				SourceType: servers.SourceSnapshot, DestinationType: servers.DestinationVolume, UUID: snapshotID,
+				BootIndex: 0, DeleteOnTermination: true,
+			},
+			{
+				SourceType: servers.SourceImage, DestinationType: servers.DestinationVolume, UUID: fixtureImageID,
+				VolumeSize: 2, BootIndex: 1, DeleteOnTermination: true,
+			},
+		},
+	}, nil).Extract()
+
+	require.NoError(t, err)
+	waitForServer(t, clients.compute, created.ID, "ACTIVE")
+	devices := serverDevices(t, clients.compute, created.ID)
+	require.Len(t, devices, 2)
+	root, err := volumes.Get(ctx, clients.volume, devices["/dev/vda"]).Extract()
+	require.NoError(t, err)
+	assert.Equal(t, snapshotID, root.SnapshotID)
+	assert.Equal(t, "true", root.Bootable)
+	data, err := volumes.Get(ctx, clients.volume, devices["/dev/vdb"]).Extract()
+	require.NoError(t, err)
+	assert.Equal(t, 2, data.Size)
+	assert.Equal(t, fixtureImageID, data.VolumeImageMetadata["image_id"])
+
+	require.NoError(t, servers.Delete(ctx, clients.compute, created.ID).ExtractErr())
+
+	for _, id := range []string{root.ID, data.ID} {
+		_, err = volumes.Get(ctx, clients.volume, id).Extract()
+		assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)
+	}
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1984-L2074
+func TestNovaDataBlockDeviceRefusalsWire(t *testing.T) {
+	instance := startServer(t, "")
+	provider := authenticate(t, instance)
+	clients := newBootClients(t, instance)
+	auth := map[string]string{"X-Auth-Token": provider.Token()}
+	prepareBootNetwork(t, clients.network)
+	volumeID := createBootableVolume(t, instance, clients.volume)
+	const missing = "00000000-0000-4000-8000-000000000000"
+	local := `{"source_type":"image","destination_type":"local","uuid":"` + fixtureImageID + `","boot_index":0}`
+	data := `{"source_type":"volume","destination_type":"volume","uuid":"` + volumeID + `"}`
+	create := func(imageRef, devices string) (int, http.Header, []byte) {
+		t.Helper()
+		return request(t, instance, http.MethodPost, computePath+"/servers",
+			`{"server":{"name":"web","flavorRef":"1","imageRef":"`+imageRef+`","block_device_mapping_v2":[`+
+				devices+`]}}`, auth)
+	}
+
+	for _, test := range []struct {
+		imageRef string
+		devices  string
+		message  string
+	}{
+		{fixtureImageID, data, "Boot sequence for the instance and image/block device mapping combination"},
+		{fixtureImageID, local + `,{"source_type":"blank","destination_type":"volume"}`,
+			"Blank volumes (source: 'blank', dest: 'volume') need to have non-zero size"},
+		{fixtureImageID, local + `,{"source_type":"snapshot","destination_type":"volume","uuid":"` + missing + `"}`,
+			"Block Device Mapping is Invalid: failed to get snapshot " + missing + "."},
+		{fixtureImageID, local + "," + data + "," + data, "but the current status is reserved."},
+	} {
+		status, headers, body := create(test.imageRef, test.devices)
+
+		requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)
+		assert.Contains(t, string(body), test.message)
+	}
+
+	status, headers, body := create("",
+		`{"source_type":"snapshot","destination_type":"volume","uuid":"`+missing+`","boot_index":0}`)
+
+	requireNovaFault(t, http.StatusInternalServerError, "computeFault", status, headers, body)
+	assert.Contains(t, string(body), "nova.exception.SnapshotNotFound")
+	volume, err := volumes.Get(t.Context(), clients.volume, volumeID).Extract()
+	require.NoError(t, err)
+	assert.Equal(t, "available", volume.Status)
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L2956-L2969
+func TestNovaHeldBuildWithDataVolumesWire(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		size     int
+		expected string
+	}{
+		{"completed", 1, "ACTIVE"},
+		{"data volume smaller than its image", 0, "ERROR"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			instance := startServer(t, "")
+			provider := authenticate(t, instance)
+			clients := newBootClients(t, instance)
+			auth := map[string]string{"X-Auth-Token": provider.Token()}
+			admin := map[string]string{"X-SandStack-Admin-Token": adminToken}
+			prepareBootNetwork(t, clients.network)
+			volumeID := createBootableVolume(t, instance, clients.volume)
+			snapshotID := createVolumeSnapshot(
+				t, instance, clients.volume, createBootableVolume(t, instance, clients.volume))
+			second := `{"source_type":"blank","destination_type":"volume","volume_size":1,` +
+				`"delete_on_termination":true}`
+			if test.size == 0 {
+				second = `{"source_type":"snapshot","destination_type":"volume","uuid":"` + snapshotID + `",` +
+					`"volume_size":1000000}`
+			}
+			status, _, body := request(t, instance, http.MethodPut, "/_sandstack/compute/hold-builds", "", admin)
+			require.Equal(t, http.StatusNoContent, status, "%s", body)
+			status, _, body = request(t, instance, http.MethodPost, computePath+"/servers",
+				`{"server":{"name":"web","flavorRef":"1","imageRef":"`+fixtureImageID+`","block_device_mapping_v2":[`+
+					`{"source_type":"image","destination_type":"local","uuid":"`+fixtureImageID+`","boot_index":0},`+
+					`{"source_type":"volume","destination_type":"volume","uuid":"`+volumeID+`"},`+second+`]}}`, auth)
+			require.Equal(t, http.StatusAccepted, status, "%s", body)
+			var created struct {
+				Server struct {
+					ID string `json:"id"`
+				} `json:"server"`
+			}
+			require.NoError(t, json.Unmarshal(body, &created))
+			reserved, err := volumes.Get(t.Context(), clients.volume, volumeID).Extract()
+			require.NoError(t, err)
+			assert.Equal(t, "reserved", reserved.Status)
+
+			status, _, body = request(t, instance, http.MethodPut,
+				"/_sandstack/compute/servers/"+created.Server.ID+"/complete-create", "", admin)
+
+			require.Equal(t, http.StatusNoContent, status, "%s", body)
+			server, err := servers.Get(t.Context(), clients.compute, created.Server.ID).Extract()
+			require.NoError(t, err)
+			assert.Equal(t, test.expected, server.Status)
+			volume, err := volumes.Get(t.Context(), clients.volume, volumeID).Extract()
+			require.NoError(t, err)
+			if test.expected == "ACTIVE" {
+				assert.Equal(t, "in-use", volume.Status)
+				assert.Len(t, server.AttachedVolumes, 2)
+				return
+			}
+			assert.Equal(t, "available", volume.Status)
+			assert.Empty(t, server.AttachedVolumes)
+		})
+	}
+}
