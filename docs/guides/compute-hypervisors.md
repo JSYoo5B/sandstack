@@ -42,9 +42,14 @@ in Gophercloud v2.15.0. `GET /os-hypervisors` returns `id`,
 `hypervisor_hostname`, `state`, and `status`. `GET /os-hypervisors/detail`
 and `GET /os-hypervisors/{hypervisor_id}` add the usage, the `service`
 with `id`, `host`, and `disabled_reason`, and `cpu_info`, which is the
-string `"{}"` below 2.28 and the object `{}` from 2.28. The `uptime` field
-of 2.88 is above SandStack's microversion range. See the [Nova hypervisor
-view].
+string `"{}"` below 2.28 and the object `{}` from 2.28. See the [Nova
+hypervisor view].
+
+From 2.88, the detailed views drop `cpu_info` and the usage fields
+(`vcpus`, `vcpus_used`, `memory_mb`, `memory_mb_used`, `local_gb`,
+`local_gb_used`, `free_ram_mb`, `free_disk_gb`, `disk_available_least`,
+`current_workload`, and `running_vms`) and add `uptime`, which is `null`
+because the emulated virt driver reports no uptime.
 
 Below 2.53, the show route takes the integer ID, and another value
 returns `404` `Hypervisor with ID '{id}' could not be found.`. From 2.53
@@ -79,10 +84,11 @@ links].
 
 ## Statistics, search, and servers
 
-`GET /os-hypervisors/statistics` returns `hypervisor_statistics` with
+Through 2.87, `GET /os-hypervisors/statistics` returns `hypervisor_statistics` with
 `count` `1` and the node's totals and usage. Nova counts only nodes of
 enabled `nova-compute` services, so while the service is disabled every
-value is `0`. Below 2.53,
+value is `0`. From 2.88 the route returns `404` `The resource could not be
+found.`. Below 2.53,
 `GET /os-hypervisors/{pattern}/search` returns the list view of the nodes
 that match the pattern, and `GET /os-hypervisors/{pattern}/servers` adds
 `servers` when the node has placed servers; a pattern that matches
@@ -92,8 +98,8 @@ resource could not be found.`. See the [Nova hypervisor routes] and
 
 ## Uptime
 
-`GET /os-hypervisors/{hypervisor_id}/uptime` validates the ID as the show
-route does, returns the same `404` for another node, and otherwise
+Through 2.87, `GET /os-hypervisors/{hypervisor_id}/uptime` validates the ID
+as the show route does, returns the same `404` for another node, and otherwise
 returns `501` `The requested functionality is not supported.` with the
 `notImplemented` fault, because Nova's fake virt driver reports no
 uptime statistic and does not implement the host uptime call. While the
@@ -101,7 +107,8 @@ uptime statistic and does not implement the host uptime call. While the
 Nova refuses the call first with `400` `Compute service of sandstack is
 unavailable at this time.`. Query
 parameters are ignored. In Gophercloud, `hypervisors.GetUptime` returns
-the `501` error. See the [Nova hypervisor uptime], [Nova driver uptime],
+the `501` error. From 2.88 the route returns `404` `The resource could not
+be found.`. See the [Nova hypervisor uptime], [Nova driver uptime],
 and [Nova feature not supported].
 
 ## Policy

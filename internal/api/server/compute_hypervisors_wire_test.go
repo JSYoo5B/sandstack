@@ -1,8 +1,11 @@
 package server_test
 
 import (
+	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"testing"
 
@@ -265,4 +268,55 @@ func TestGophercloudReportsUnsupportedHypervisorUptime(t *testing.T) {
 	_, err := hypervisors.GetUptime(t.Context(), client, hypervisorUUID).Extract()
 
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotImplemented), "%v", err)
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/hypervisors.py#L86-L112
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/hypervisors.py#L381-L385
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/wsgi.py#L661-L667
+func TestComputeHypervisorMicroversion288Wire(t *testing.T) {
+	instance := startServer(t, "")
+	admin := issueAdminToken(t, instance, "").ID
+	detailKeys := []string{
+		"id", "hypervisor_hostname", "state", "status", "hypervisor_type", "hypervisor_version", "host_ip",
+		"service", "uptime",
+	}
+
+	status, body := hypervisorCall(t, instance, admin, "2.88", "/os-hypervisors/"+hypervisorUUID)
+
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	var shown struct {
+		Hypervisor map[string]any `json:"hypervisor"`
+	}
+	require.NoError(t, json.Unmarshal(body, &shown))
+	assert.ElementsMatch(t, detailKeys, slices.Collect(maps.Keys(shown.Hypervisor)))
+	assert.Nil(t, shown.Hypervisor["uptime"])
+
+	status, body = hypervisorCall(t, instance, admin, "2.88", "/os-hypervisors/detail")
+
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	var listed struct {
+		Hypervisors []map[string]any `json:"hypervisors"`
+	}
+	require.NoError(t, json.Unmarshal(body, &listed))
+	require.Len(t, listed.Hypervisors, 1)
+	assert.ElementsMatch(t, detailKeys, slices.Collect(maps.Keys(listed.Hypervisors[0])))
+
+	for _, path := range []string{"/os-hypervisors/statistics", "/os-hypervisors/" + hypervisorUUID + "/uptime"} {
+		status, body = hypervisorCall(t, instance, admin, "2.88", path)
+
+		require.Equal(t, http.StatusNotFound, status, "%s %s", path, body)
+		assert.JSONEq(t, `{"itemNotFound":{"code":404,"message":"The resource could not be found."}}`,
+			string(body), path)
+	}
+}
+
+func TestGophercloudReadsHypervisorsAtMicroversion288(t *testing.T) {
+	instance := startServer(t, "")
+	client := adminComputeClient(t, instance, "2.88")
+
+	shown, err := hypervisors.Get(t.Context(), client, hypervisorUUID).Extract()
+
+	require.NoError(t, err)
+	assert.Equal(t, hypervisorUUID, shown.ID)
+	assert.Zero(t, shown.VCPUs)
 }

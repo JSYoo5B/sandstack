@@ -1,6 +1,7 @@
 package compute
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -17,6 +18,7 @@ const (
 	hypervisorPagingMicroversion       = 33
 	hypervisorUUIDMicroversion         = 53
 	hypervisorEmptyServersMicroversion = 75
+	hypervisorUptimeMicroversion       = 88
 )
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L229-L234
@@ -103,22 +105,27 @@ type hypervisorBody struct {
 }
 
 type hypervisorDetailBody struct {
-	Type               string                `json:"hypervisor_type"`
-	Version            int                   `json:"hypervisor_version"`
-	HostIP             string                `json:"host_ip"`
-	Service            hypervisorServiceBody `json:"service"`
-	VCPUs              int                   `json:"vcpus"`
-	MemoryMiB          int                   `json:"memory_mb"`
-	LocalGiB           int                   `json:"local_gb"`
-	VCPUsUsed          int                   `json:"vcpus_used"`
-	MemoryMiBUsed      int                   `json:"memory_mb_used"`
-	LocalGiBUsed       int                   `json:"local_gb_used"`
-	FreeRAMMiB         int                   `json:"free_ram_mb"`
-	FreeDiskGiB        int                   `json:"free_disk_gb"`
-	CurrentWorkload    int                   `json:"current_workload"`
-	RunningVMs         int                   `json:"running_vms"`
-	DiskAvailableLeast int                   `json:"disk_available_least"`
-	CPUInfo            any                   `json:"cpu_info"`
+	Type    string                `json:"hypervisor_type"`
+	Version int                   `json:"hypervisor_version"`
+	HostIP  string                `json:"host_ip"`
+	Service hypervisorServiceBody `json:"service"`
+	Uptime  json.RawMessage       `json:"uptime,omitempty"`
+	*hypervisorUsageBody
+}
+
+type hypervisorUsageBody struct {
+	VCPUs              int `json:"vcpus"`
+	MemoryMiB          int `json:"memory_mb"`
+	LocalGiB           int `json:"local_gb"`
+	VCPUsUsed          int `json:"vcpus_used"`
+	MemoryMiBUsed      int `json:"memory_mb_used"`
+	LocalGiBUsed       int `json:"local_gb_used"`
+	FreeRAMMiB         int `json:"free_ram_mb"`
+	FreeDiskGiB        int `json:"free_disk_gb"`
+	CurrentWorkload    int `json:"current_workload"`
+	RunningVMs         int `json:"running_vms"`
+	DiskAvailableLeast int `json:"disk_available_least"`
+	CPUInfo            any `json:"cpu_info"`
 }
 
 type hypervisorServiceBody struct {
@@ -160,10 +167,6 @@ func describeHypervisor(hypervisor appcompute.Hypervisor, view hypervisorView) h
 		serviceID = hypervisor.ServiceUUID
 	}
 	if view.detail {
-		var cpuInfo any = "{}"
-		if view.version.atLeast(hypervisorCPUInfoMicroversion) {
-			cpuInfo = struct{}{}
-		}
 		body.hypervisorDetailBody = &hypervisorDetailBody{
 			Type:    hypervisor.Type,
 			Version: hypervisor.Version,
@@ -171,18 +174,11 @@ func describeHypervisor(hypervisor appcompute.Hypervisor, view hypervisorView) h
 			Service: hypervisorServiceBody{
 				ID: serviceID, Host: hypervisor.Host, DisabledReason: hypervisor.DisabledReason,
 			},
-			VCPUs:              hypervisor.VCPUs,
-			MemoryMiB:          hypervisor.MemoryMiB,
-			LocalGiB:           hypervisor.LocalGiB,
-			VCPUsUsed:          hypervisor.VCPUsUsed,
-			MemoryMiBUsed:      hypervisor.MemoryMiBUsed,
-			LocalGiBUsed:       hypervisor.LocalGiBUsed,
-			FreeRAMMiB:         hypervisor.FreeRAMMiB(),
-			FreeDiskGiB:        hypervisor.FreeDiskGiB(),
-			CurrentWorkload:    hypervisor.CurrentWorkload,
-			RunningVMs:         hypervisor.RunningVMs,
-			DiskAvailableLeast: hypervisor.DiskAvailableLeast,
-			CPUInfo:            cpuInfo,
+		}
+		if view.version.atLeast(hypervisorUptimeMicroversion) {
+			body.Uptime = json.RawMessage("null")
+		} else {
+			body.hypervisorUsageBody = describeHypervisorUsage(hypervisor, view.version)
 		}
 	}
 	if view.servers && (len(hypervisor.Servers) > 0 ||
@@ -194,6 +190,27 @@ func describeHypervisor(hypervisor appcompute.Hypervisor, view hypervisorView) h
 		body.Servers = &servers
 	}
 	return body
+}
+
+func describeHypervisorUsage(hypervisor appcompute.Hypervisor, version microversion) *hypervisorUsageBody {
+	var cpuInfo any = "{}"
+	if version.atLeast(hypervisorCPUInfoMicroversion) {
+		cpuInfo = struct{}{}
+	}
+	return &hypervisorUsageBody{
+		VCPUs:              hypervisor.VCPUs,
+		MemoryMiB:          hypervisor.MemoryMiB,
+		LocalGiB:           hypervisor.LocalGiB,
+		VCPUsUsed:          hypervisor.VCPUsUsed,
+		MemoryMiBUsed:      hypervisor.MemoryMiBUsed,
+		LocalGiBUsed:       hypervisor.LocalGiBUsed,
+		FreeRAMMiB:         hypervisor.FreeRAMMiB(),
+		FreeDiskGiB:        hypervisor.FreeDiskGiB(),
+		CurrentWorkload:    hypervisor.CurrentWorkload,
+		RunningVMs:         hypervisor.RunningVMs,
+		DiskAvailableLeast: hypervisor.DiskAvailableLeast,
+		CPUInfo:            cpuInfo,
+	}
 }
 
 func (h handler) listHypervisorsBasic(w http.ResponseWriter, r *http.Request, scope requestScope) {
@@ -351,6 +368,10 @@ func writeHypervisorNotFound(w http.ResponseWriter, id string) {
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/hypervisors.py#L381-L442
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L491-L494
 func (h handler) showHypervisorUptime(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	if scope.version.atLeast(hypervisorUptimeMicroversion) {
+		writeFault(w, http.StatusNotFound, "itemNotFound", "The resource could not be found.")
+		return
+	}
 	if !h.authorize(w, scope, "os_compute_api:os-hypervisors:uptime", policy.Target{}) {
 		return
 	}
@@ -388,6 +409,10 @@ type hypervisorStatisticsBody struct {
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/hypervisors.py#L540-L553
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L925-L1001
 func (h handler) showHypervisorStatistics(w http.ResponseWriter, _ *http.Request, scope requestScope) {
+	if scope.version.atLeast(hypervisorUptimeMicroversion) {
+		writeFault(w, http.StatusNotFound, "itemNotFound", "The resource could not be found.")
+		return
+	}
 	if !h.authorize(w, scope, "os_compute_api:os-hypervisors:statistics", policy.Target{}) {
 		return
 	}
