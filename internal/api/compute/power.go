@@ -25,7 +25,11 @@ func (h handler) changeServerPower(w http.ResponseWriter, r *http.Request, scope
 		return
 	}
 
-	if body, ok := actions["trigger_crash_dump"]; ok && scope.version.atLeast(17) {
+	if body, ok := actions["trigger_crash_dump"]; ok {
+		if !scope.version.atLeast(17) {
+			writeFault(w, http.StatusNotFound, "itemNotFound", resourceNotFoundFault)
+			return
+		}
 		h.triggerCrashDump(w, r, scope, body)
 		return
 	}

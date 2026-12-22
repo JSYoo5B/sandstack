@@ -309,6 +309,18 @@ var policyRules = []policy.RuleDefault{
 		Source:     novaPolicySource + "server_tags.py",
 	},
 	{
+		Name:       "os_compute_api:os-baremetal-nodes:list",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "baremetal_nodes.py",
+	},
+	{
+		Name:       "os_compute_api:os-baremetal-nodes:show",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "baremetal_nodes.py",
+	},
+	{
 		Name:       "os_compute_api:os-multinic:add",
 		Check:      "rule:project_member_or_admin",
 		ScopeTypes: []string{policy.ScopeProject},

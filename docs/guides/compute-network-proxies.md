@@ -53,9 +53,20 @@ the server does not have, or a full subnet still returns `202` and changes
 nothing. A locked server returns `500` to a non-administrator. See the
 [multinic controller] and [Nova Networking client].
 
+## Bare metal and share routes
+
+SandStack has no Ironic. Up to `2.35`, `os-baremetal-nodes` reads require an
+administrator and return `500`, creating or deleting a node and the
+`add_interface` and `remove_interface` actions return `400` naming the Ironic
+command, and from `2.36` all return `404`. The `/servers/{id}/shares` routes
+begin at `2.97`, which is not served, so they return `404`. See the
+[bare metal controller] and [server shares controller].
+
 [networks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/networks.py#L34-L97
 [tenant networks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/tenant_networks.py#L40-L108
 [floating IP pools]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/floating_ip_pools.py#L27-L58
 [floating IPs]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/floating_ips.py#L44-L345
 [multinic controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/multinic.py
 [Nova Networking client]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/network/neutron.py#L2114-L2175
+[bare metal controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/baremetal_nodes.py
+[server shares controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/server_shares.py

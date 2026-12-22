@@ -432,7 +432,7 @@ func TestComputeTriggerCrashDumpWire(t *testing.T) {
 
 	status, headers, body := computeVersionCall(t, instance, member, "2.16", http.MethodPost, action,
 		`{"trigger_crash_dump":null}`)
-	requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)
+	requireNovaFault(t, http.StatusNotFound, "itemNotFound", status, headers, body)
 	status, headers, body = computeVersionCall(t, instance, member, "2.17", http.MethodPost, action,
 		`{"trigger_crash_dump":{}}`)
 	requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)

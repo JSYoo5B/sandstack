@@ -222,8 +222,8 @@ state does not change. A locked server returns `409` `Instance {id} is
 locked`, a server without a host returns `409` `Instance {id} is not
 ready`, and a server outside `ACTIVE`, `PAUSED`, `RESCUE`,
 `VERIFY_RESIZE`, and `ERROR` returns `409` with the `vm_state` message.
-Another value than `null` returns `400`, and below 2.17 the action is
-unknown and returns `400`. See the [Nova crash dump action], [Nova crash
+Another value than `null` returns `400`, and below 2.17 the action returns
+`404`. See the [Nova crash dump action], [Nova crash
 dump checks], and [Nova crash dump states].
 
 ## Server description

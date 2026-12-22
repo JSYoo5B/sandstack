@@ -282,6 +282,8 @@ func Register(
 		h.registerSecurityGroupProxy(router, prefix)
 		h.registerVolumeProxy(router, prefix)
 		h.registerAssistedSnapshots(router, prefix)
+		h.registerBaremetalNodes(router, prefix)
+		h.registerServerShares(router, prefix)
 		h.registerVolumesBoot(router, prefix, serversBoot{
 			index: listBasic, detail: list, create: create, show: show, update: update, remove: remove, action: power,
 		})
