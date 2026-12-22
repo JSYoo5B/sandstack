@@ -90,7 +90,7 @@ All operations require the `admin` role by default, through the
 
 `POST /os-aggregates/{id}/images`, from microversion 2.81, takes `cache`,
 a list of image `id` values, and needs
-`os_compute_api:os-aggregates:images`, the `admin` role. It answers `202`
+`compute:aggregates:images`, the `admin` role. It answers `202`
 and caches nothing: SandStack keeps no image cache. A repeated ID gets
 `400` `Duplicate images in request`. As in Nova, the images are not
 looked up. See the [Nova image caching].

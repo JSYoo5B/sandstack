@@ -30,6 +30,14 @@ func interfaceError(kind error, format string, args ...any) error {
 	return &InterfaceError{Kind: kind, Message: fmt.Sprintf(format, args...)}
 }
 
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/network/neutron.py#L581-L591
+func (s *Servers) externalAttachForbidden(request ActionRequest, network networkdomain.Network) bool {
+	if !network.External || s.networks.NetworkShared(request.ProjectID, network.ID) {
+		return false
+	}
+	return !request.Admin || network.ProjectID != request.ProjectID
+}
+
 type InterfaceAttach struct {
 	NetworkID string
 	PortID    string
@@ -136,7 +144,7 @@ func (s *Servers) AttachInterface(
 	if err != nil {
 		return ServerInterface{}, interfaceError(ErrNetworkNotFound, "Network %s could not be found.", networkID)
 	}
-	if network.External && network.ProjectID != projectID {
+	if s.externalAttachForbidden(request, network) {
 		return ServerInterface{}, interfaceError(ErrExternalNetworkAttach,
 			"It is not allowed to create an interface on external network %s", network.ID)
 	}

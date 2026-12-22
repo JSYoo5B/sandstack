@@ -150,7 +150,11 @@ func describeAggregate(aggregate domaincompute.Aggregate, version microversion, 
 }
 
 func (h handler) authorizeAggregate(w http.ResponseWriter, scope requestScope, action string) bool {
-	return h.authorize(w, scope, aggregatePolicyPrefix+action, policy.Target{})
+	rule := aggregatePolicyPrefix + action
+	if action == "images" {
+		rule = "compute:aggregates:images"
+	}
+	return h.authorize(w, scope, rule, policy.Target{})
 }
 
 func (h handler) listAggregates(w http.ResponseWriter, _ *http.Request, scope requestScope) {

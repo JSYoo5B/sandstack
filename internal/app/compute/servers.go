@@ -57,6 +57,7 @@ type serverNetworks interface {
 	floatingIPNetworks
 	securityGroupNetworks
 	Get(projectID, networkID string) (networkdomain.Network, error)
+	NetworkShared(projectID, networkID string) bool
 	AvailableNetworks(projectID string) []networkdomain.Network
 	ProjectSecurityGroups(projectID string) ([]networkdomain.SecurityGroup, error)
 	GetPort(projectID, portID string) (networkdomain.Port, error)
@@ -233,7 +234,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	if err != nil {
 		return CreatedServer{}, err
 	}
-	plan, err := s.planNetworks(projectID, spec.Networks, spec.Allocation)
+	plan, err := s.planNetworks(request, spec.Networks, spec.Allocation)
 	if err != nil {
 		return CreatedServer{}, err
 	}
@@ -261,6 +262,10 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	}
 	if err := checkBootImage(source); err != nil {
 		return CreatedServer{}, err
+	}
+	volumeBacked := slices.ContainsFunc(spec.BlockDevices, func(d BlockDevice) bool { return d.boots() && !d.Local })
+	if !volumeBacked && flavor.DiskGiB == 0 && !request.Admin {
+		return CreatedServer{}, createError(ErrZeroDiskFlavor, zeroDiskFlavorMessage)
 	}
 	if err := s.requestedGroup(projectID, spec.GroupID); err != nil {
 		return CreatedServer{}, err
@@ -487,8 +492,9 @@ func (s *Servers) resolveSecurityGroups(projectID string, requested []string) ([
 }
 
 func (s *Servers) planNetworks(
-	projectID string, requests []NetworkRequest, allocation NetworkAllocation,
+	request ActionRequest, requests []NetworkRequest, allocation NetworkAllocation,
 ) ([]plannedPort, error) {
+	projectID := request.ProjectID
 	if allocation == NetworkAllocationNone {
 		return nil, nil
 	}
@@ -559,7 +565,7 @@ func (s *Servers) planNetworks(
 				"Network %s requires a subnet in order to boot instances on.", network.ID)
 		}
 		plan[i].hasSubnet = true
-		plan[i].external = network.External && network.ProjectID != projectID
+		plan[i].external = s.externalAttachForbidden(request, network)
 	}
 	if len(missing) > 0 {
 		return nil, createError(ErrNetworkNotFound, "Network %s could not be found.", strings.Join(missing, ", "))

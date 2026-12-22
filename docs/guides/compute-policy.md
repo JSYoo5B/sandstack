@@ -68,7 +68,7 @@ Reads use `project_reader_or_admin` and changes use
 | `/servers/{id}/os-interface` | `os_compute_api:os-attach-interfaces:list`, `:show`, `:create`, `:delete` | [Nova interface policies] |
 | `/servers/{id}/os-volume_attachments` | `os_compute_api:os-volumes-attachments:index`, `:show`, `:create`, `:delete`; `PUT` checks `:update`, or `:swap`, `service_or_admin`, below 2.85 or for another `volumeId` | [Nova volume attachment policies] |
 | `/os-keypairs` | `os_compute_api:os-keypairs:index`, `:create`, `:show`, `:delete`: `(rule:context_is_admin) or user_id:%(user_id)s` | [Nova key pair policies] |
-| `/os-server-groups` | `os_compute_api:os-server-groups:index`, `:show`, `:create`, `:delete` | [Nova server group policies] |
+| `/os-server-groups` | `os_compute_api:os-server-groups:index`, `:show`, `:create`, `:delete`; `all_projects` from an administrator also `:index:all_projects` | [Nova server group policies] |
 | `GET /flavors/{id}/os-extra_specs` and `/os-extra_specs/{key}` | `os_compute_api:os-flavor-extra-specs:index`, `:show` | [Nova extra spec policies] |
 | `extra_specs` in flavor views from 2.61 | `os_compute_api:os-flavor-extra-specs:index` | [Nova extra spec policies] |
 | `POST /flavors/{id}/os-extra_specs`; `PUT` and `DELETE /os-extra_specs/{key}` | `os_compute_api:os-flavor-extra-specs:create`, `:update`, `:delete`: `context_is_admin` | [Nova extra spec policies] |
@@ -281,10 +281,10 @@ See the [Nova server view].
   `os_compute_api` policy refusal instead.
 - Other server list parameters that `allow_all_filters` admits, such as
   `user_id` and `host`, are not supported.
-- `all_projects` on `GET /os-server-groups` is not supported, so
-  `os_compute_api:os-server-groups:index:all_projects` is not evaluated.
-- `network:attach_external_network` is not evaluated. Server create and
-  interface attach keep their external network check described in
+- `network:attach_external_network` and
+  `os_compute_api:servers:create:zero_disk_flavor` are applied as their
+  `admin` defaults, not looked up as rules. The external network check is
+  described in
   [Choose networks](compute-servers.md#choose-networks).
 
 ## Verification

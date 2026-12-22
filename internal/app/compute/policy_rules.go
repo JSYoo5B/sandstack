@@ -1185,7 +1185,7 @@ var policyRules = []policy.RuleDefault{
 		Source:     novaPolicySource + "hosts.py",
 	},
 	{
-		Name:       "os_compute_api:os-aggregates:images",
+		Name:       "compute:aggregates:images",
 		Check:      "rule:context_is_admin",
 		ScopeTypes: []string{policy.ScopeProject},
 		Source:     novaPolicySource + "aggregates.py",

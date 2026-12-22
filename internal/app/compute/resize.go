@@ -12,6 +12,10 @@ const gibibyte = 1 << 30
 
 var ErrInvalidResize = errors.New("the resize request is invalid")
 
+const zeroDiskFlavorMessage = "Only volume-backed servers are allowed for flavors with zero disk."
+
+var ErrZeroDiskFlavor = errors.New(zeroDiskFlavorMessage)
+
 // ResizeError carries Nova's message for a resize rejected with 400.
 type ResizeError struct {
 	Message string
@@ -74,6 +78,9 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 	}
 	if flavor.RAMMiB < imageMeta.MinRAMMiB {
 		return resizeError("Flavor's memory is too small for requested image.")
+	}
+	if server.BootVolume == nil && flavor.DiskGiB == 0 && !request.Admin {
+		return ErrZeroDiskFlavor
 	}
 	if server.BootVolume == nil && flavor.DiskGiB != 0 && imageMeta.MinDiskGiB > flavor.DiskGiB {
 		return resizeError("Flavor's disk is smaller than the minimum size specified in image metadata. "+

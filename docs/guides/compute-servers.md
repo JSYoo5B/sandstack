@@ -169,7 +169,9 @@ the same `device_id` and `device_owner`. See the [Nova port creation] and
 
 Two cases pass Nova's API checks and fail later on the compute host:
 selecting a network without a subnet by omitting `networks`, and
-requesting an external network that belongs to another project. SandStack
+requesting an external network that is not shared. An administrator may
+use such a network when the server's project owns it; Nova also lets an
+administrator use another project's, which SandStack refuses. SandStack
 accepts the request and reports the server in `ERROR` with a code `500`
 fault whose message starts with `Build of instance {server_id} aborted:`
 followed by Nova's exception message. No port remains. SandStack also
@@ -650,7 +652,7 @@ Nova checks the request in this order:
 | Unknown network | `404` `Network {network_id} could not be found.` |
 | No `net_id` or `port_id` and no project network | `400` `No specific network was requested and none are available for project '{project_id}'.` |
 | No `net_id` or `port_id` and more than one project network | `400` `Multiple possible networks found, use a Network ID to be more specific.` |
-| External network of another project | `403` `It is not allowed to create an interface on external network {network_id}` |
+| External network that is not shared, unless an administrator's project owns it | `403` `It is not allowed to create an interface on external network {network_id}` |
 | Network with port security and no subnet | `400` `Network requires port_security_enabled and subnet associated in order to apply security groups.` |
 | Requested address already allocated | `409` `Fixed IP {address} is already in use.` |
 | No free address on the network | `400` `No fixed IP addresses available for network: {network_id}` |
