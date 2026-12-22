@@ -1,6 +1,7 @@
 package volume
 
 import (
+	"cmp"
 	"errors"
 	"maps"
 
@@ -135,16 +136,17 @@ func (s *Service) createVolume(
 		Bootable:             source.bootable,
 		BootableOnProvision:  source.bootable || len(source.imageMetadata) > 0,
 	}
+	detail := s.scheduleFailureLocked(source.typeID)
 	s.volumes[id] = volume
 	accepted := cloneVolume(volume)
-	if detail := s.scheduleFailureLocked(source.typeID); detail != "" {
+	if detail != "" {
 		volume.State, volume.Unscheduled = domain.StateError, true
 		volume.UpdatedAt = volume.CreatedAt
 		s.volumes[id] = volume
 		s.messages = append(s.messages, domain.Message{
 			ID:           s.newID(),
 			ProjectID:    creator.projectID,
-			RequestID:    creator.requestID,
+			RequestID:    cmp.Or(creator.requestID, "req-"+s.newID()),
 			ResourceUUID: id,
 			DetailID:     detail,
 			CreatedAt:    volume.CreatedAt,

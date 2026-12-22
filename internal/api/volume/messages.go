@@ -73,13 +73,12 @@ func (h handler) listMessages(w http.ResponseWriter, r *http.Request, projectID 
 	if !h.authorize(w, r, projectID, messageGetAllPolicy) {
 		return
 	}
-	query, empty, fault := h.messageListQuery(orderedQuery(r.URL.RawQuery), volumeVersion(r))
+	viewer := app.MessageQuery{ProjectID: projectID, Admin: h.allowed(r, projectID, "context_is_admin")}
+	query, empty, fault := h.messageListQuery(viewer, orderedQuery(r.URL.RawQuery), volumeVersion(r))
 	if fault != nil {
 		writeFault(w, fault.status, fault.kind, fault.message)
 		return
 	}
-	query.ProjectID = projectID
-	query.Admin = h.allowed(r, projectID, "context_is_admin")
 	var messages []app.MessageView
 	if !empty {
 		var err error
@@ -149,8 +148,10 @@ func writeMessageNotFound(w http.ResponseWriter, id string) {
 
 // messageListQuery checks a list query in Cinder's order. It reports an empty
 // list for a filter that names no message column.
-func (h handler) messageListQuery(params []queryParam, version Version) (app.MessageQuery, bool, *messageFault) {
-	query := app.MessageQuery{Limit: maxDetailPageLimit}
+func (h handler) messageListQuery(
+	query app.MessageQuery, params []queryParam, version Version,
+) (app.MessageQuery, bool, *messageFault) {
+	query.Limit = maxDetailPageLimit
 	if limit, ok := messageQueryParam(params, "limit"); ok {
 		parsed, err := parseLimitParam(limit)
 		if err != nil {
@@ -195,7 +196,7 @@ func (h handler) messageListQuery(params []queryParam, version Version) (app.Mes
 		query.Filters = append(query.Filters, app.MessageFilter{Key: filter.key, Value: filter.value})
 	}
 	if hasMarker {
-		if _, err := h.service.Message(marker); err != nil {
+		if message, err := h.service.Message(marker); err != nil || !query.Admin && message.ProjectID != query.ProjectID {
 			return query, false, &messageFault{
 				status: http.StatusNotFound, kind: "itemNotFound",
 				message: "Message " + marker + " could not be found.",
