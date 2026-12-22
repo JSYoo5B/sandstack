@@ -12,4 +12,20 @@ type MetadefNamespace struct {
 	Owner       string
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+
+	Associations []MetadefResourceTypeAssociation
+}
+
+type MetadefResourceType struct {
+	Name      string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type MetadefResourceTypeAssociation struct {
+	Name             string
+	Prefix           *string
+	PropertiesTarget *string
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
 }

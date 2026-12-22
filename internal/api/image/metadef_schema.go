@@ -6,6 +6,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -13,20 +14,28 @@ import (
 var (
 	//go:embed schemas/metadef_namespace.json
 	metadefNamespaceSchemaDocument []byte
+	//go:embed schemas/metadef_resource_type.json
+	metadefAssociationSchemaDocument []byte
 
 	metadefNamespaceSchema     = decodeSchema(metadefNamespaceSchemaDocument)
 	metadefNamespaceListSchema = metadefListSchema("namespaces", metadefNamespaceSchema)
+
+	metadefAssociationSchema     = decodeSchema(metadefAssociationSchemaDocument)
+	metadefAssociationListSchema = metadefListSchema("resource_type_associations", metadefAssociationSchema)
 )
 
-var metadefNamespaceFields = []string{
-	"namespace", "display_name", "description", "visibility", "protected", "owner",
-	"resource_type_associations", "properties", "objects", "tags",
-}
+var (
+	metadefNamespaceFields = []string{
+		"namespace", "display_name", "description", "visibility", "protected", "owner",
+		"resource_type_associations", "properties", "objects", "tags",
+	}
+	metadefAssociationFields = []string{"name", "prefix", "properties_target"}
+)
 
 func metadefListSchema(name string, item map[string]any) map[string]any {
 	items := maps.Clone(item)
 	delete(items, "definitions")
-	return map[string]any{
+	list := map[string]any{
 		"name": name,
 		"properties": map[string]any{
 			name:     map[string]any{"type": "array", "items": items},
@@ -39,16 +48,55 @@ func metadefListSchema(name string, item map[string]any) map[string]any {
 			{"rel": "next", "href": "{next}"},
 			{"rel": "describedby", "href": "{schema}"},
 		},
-		"definitions": item["definitions"],
 	}
+	if definitions, ok := item["definitions"]; ok {
+		list["definitions"] = definitions
+	}
+	return list
 }
 
 func validateMetadefNamespace(object map[string]any) error {
+	if err := validateMetadef(metadefNamespaceSchema, metadefNamespaceFields, object); err != nil {
+		return err
+	}
+	associations, _ := object["resource_type_associations"].([]any)
+	if len(associations) == 0 {
+		return nil
+	}
+	name := metadefNamespaceSchema["name"].(string)
 	properties := metadefNamespaceSchema["properties"].(map[string]any)
+	item := properties["resource_type_associations"].(map[string]any)["items"].(map[string]any)
+	path := "['properties']['resource_type_associations']['items']"
+	instancePath := func(index int) string {
+		return "['resource_type_associations'][" + strconv.Itoa(index) + "]"
+	}
+	for index, association := range associations {
+		if !metadefHasType(association, "object") {
+			return metadefSchemaError(name, pythonValueRepr(association)+" is not of type 'object'", "type",
+				path, instancePath(index), item, association)
+		}
+	}
+	for index, association := range associations {
+		for _, field := range metadefAssociationFields {
+			value, present := association.(map[string]any)[field]
+			if !present || metadefHasType(value, "string") {
+				continue
+			}
+			schema := item["properties"].(map[string]any)[field]
+			return metadefSchemaError(name, pythonValueRepr(value)+" is not of type 'string'", "type",
+				path+"['properties']['"+field+"']", instancePath(index)+"['"+field+"']", schema, value)
+		}
+	}
+	return nil
+}
+
+func validateMetadef(document map[string]any, fields []string, object map[string]any) error {
+	name := document["name"].(string)
+	properties := document["properties"].(map[string]any)
 	var unknown []string
-	for name := range object {
-		if _, known := properties[name]; !known {
-			unknown = append(unknown, pythonStringRepr(name))
+	for member := range object {
+		if _, known := properties[member]; !known {
+			unknown = append(unknown, pythonStringRepr(member))
 		}
 	}
 	if len(unknown) != 0 {
@@ -57,39 +105,43 @@ func validateMetadefNamespace(object map[string]any) error {
 		if len(unknown) > 1 {
 			verb = "were"
 		}
-		return metadefSchemaError("Additional properties are not allowed ("+strings.Join(unknown, ", ")+
-			" "+verb+" unexpected)", "additionalProperties", "", metadefNamespaceSchema, object)
+		return metadefSchemaError(name, "Additional properties are not allowed ("+strings.Join(unknown, ", ")+
+			" "+verb+" unexpected)", "additionalProperties", "", "", document, object)
 	}
-	if _, present := object["namespace"]; !present {
-		return metadefSchemaError("'namespace' is a required property", "required", "",
-			metadefNamespaceSchema, object)
+	for _, required := range document["required"].([]any) {
+		if _, present := object[required.(string)]; !present {
+			return metadefSchemaError(name, pythonValueRepr(required)+" is a required property", "required",
+				"", "", document, object)
+		}
 	}
 	var constraint error
-	for _, field := range metadefNamespaceFields {
+	for _, field := range fields {
 		value, present := object[field]
 		if !present {
 			continue
 		}
 		schema := properties[field].(map[string]any)
 		if reference, ok := schema["$ref"].(string); ok {
-			definitions := metadefNamespaceSchema["definitions"].(map[string]any)
+			definitions := document["definitions"].(map[string]any)
 			schema = definitions[reference[strings.LastIndex(reference, "/")+1:]].(map[string]any)
+		}
+		path, instancePath := "['properties']['"+field+"']", "['"+field+"']"
+		refuse := func(message, validator string) error {
+			return metadefSchemaError(name, message, validator, path, instancePath, schema, value)
 		}
 		kind := schema["type"].(string)
 		if !metadefHasType(value, kind) {
-			return metadefSchemaError(pythonValueRepr(value)+" is not of type '"+kind+"'", "type", field,
-				schema, value)
+			return refuse(pythonValueRepr(value)+" is not of type '"+kind+"'", "type")
 		}
 		text, isText := value.(string)
 		if constraint != nil || !isText {
 			continue
 		}
 		if limit, ok := schema["maxLength"].(float64); ok && utf8.RuneCountInString(text) > int(limit) {
-			constraint = metadefSchemaError(pythonStringRepr(text)+" is too long", "maxLength", field, schema, value)
+			constraint = refuse(pythonStringRepr(text)+" is too long", "maxLength")
 		}
 		if choices, ok := schema["enum"].([]any); ok && !slices.Contains(choices, value) {
-			constraint = metadefSchemaError(pythonStringRepr(text)+" is not one of "+pythonValueRepr(choices),
-				"enum", field, schema, value)
+			constraint = refuse(pythonStringRepr(text)+" is not one of "+pythonValueRepr(choices), "enum")
 		}
 	}
 	return constraint
@@ -109,16 +161,13 @@ func metadefHasType(value any, kind string) bool {
 	return false
 }
 
-func metadefSchemaError(message, validator, field string, schema, instance any) error {
-	path, instancePath := "", ""
-	if field != "" {
-		path = "['properties']['" + field + "']"
-		instancePath = "['" + field + "']"
-	}
+func metadefSchemaError(
+	name, message, validator, path, instancePath string, schema, instance any,
+) error {
 	indented := func(value any) string {
 		return "    " + strings.ReplaceAll(pythonPretty(value, 0, 0, 0), "\n", "\n    ")
 	}
-	return errors.New("Provided object does not match schema 'namespace': " + message + "\n\n" +
+	return errors.New("Provided object does not match schema '" + name + "': " + message + "\n\n" +
 		"Failed validating '" + validator + "' in schema" + path + ":\n" + indented(schema) + "\n\n" +
 		"On instance" + instancePath + ":\n" + indented(instance))
 }

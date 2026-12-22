@@ -21,6 +21,7 @@ import (
 const (
 	metadefNamespacesPath = Path + "/metadefs/namespaces"
 	metadefTimeLayout     = "2006-01-02T15:04:05Z"
+	metadefUnavailable    = "Unable to serve the metadata definition request."
 )
 
 func registerMetadefNamespaces(router chi.Router, h handler) {
@@ -33,6 +34,7 @@ func registerMetadefNamespaces(router chi.Router, h handler) {
 	router.Get(Path+"/schemas/metadefs/namespace", h.withProject(rejectBody(showSchema(metadefNamespaceSchema))))
 	router.Get(Path+"/schemas/metadefs/namespaces",
 		h.withProject(rejectBody(showSchema(metadefNamespaceListSchema))))
+	registerMetadefResourceTypes(router, h)
 }
 
 type metadefNamespaceBody struct {
@@ -46,14 +48,14 @@ type metadefNamespaceBody struct {
 	UpdatedAt    string          `json:"updated_at"`
 	Self         string          `json:"self"`
 	Schema       string          `json:"schema"`
-	Associations json.RawMessage `json:"resource_type_associations,omitempty"`
+	Associations any             `json:"resource_type_associations,omitempty"`
 	Properties   json.RawMessage `json:"properties,omitempty"`
 	Objects      json.RawMessage `json:"objects,omitempty"`
 	Tags         json.RawMessage `json:"tags,omitempty"`
 }
 
 func describeMetadefNamespace(namespace domain.MetadefNamespace) metadefNamespaceBody {
-	return metadefNamespaceBody{
+	body := metadefNamespaceBody{
 		Namespace:   namespace.Namespace,
 		DisplayName: namespace.DisplayName,
 		Description: namespace.Description,
@@ -65,6 +67,10 @@ func describeMetadefNamespace(namespace domain.MetadefNamespace) metadefNamespac
 		Self:        apiLink(metadefNamespacesPath) + "/" + namespace.Namespace,
 		Schema:      apiLink(Path + "/schemas/metadefs/namespace"),
 	}
+	if len(namespace.Associations) != 0 {
+		body.Associations = describeAssociations(namespace.Associations)
+	}
+	return body
 }
 
 func writeMetadefError(w http.ResponseWriter, r *http.Request, err error) {
@@ -73,7 +79,7 @@ func writeMetadefError(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	}
 	if !errors.As(err, &refusal) {
-		writeError(w, r, "Unable to serve the metadata definition request.", http.StatusInternalServerError)
+		writeError(w, r, metadefUnavailable, http.StatusInternalServerError)
 		return
 	}
 	status := map[app.MetadefErrorKind]int{
@@ -163,7 +169,9 @@ func parseMetadefNamespaceQuery(raw string) (app.MetadefNamespaceQuery, int, str
 		marker := values.Get("marker")
 		query.Marker = &marker
 	}
-	query.ResourceTypes = values.Has("resource_types")
+	if types := values["resource_types"]; len(types) != 0 {
+		query.ResourceTypes = strings.Split(types[len(types)-1], ",")
+	}
 	return query, 0, ""
 }
 
@@ -210,13 +218,15 @@ func (h handler) createMetadefNamespace(w http.ResponseWriter, r *http.Request, 
 	if !ok {
 		return
 	}
-	namespace, err := h.service.CreateMetadefNamespace(caller, input.fields, input.nested())
+	namespace, err := h.service.CreateMetadefNamespace(caller, input.fields, input.associations, input.unsupported())
 	if err != nil {
 		writeMetadefError(w, r, err)
 		return
 	}
 	body := describeMetadefNamespace(namespace)
-	body.Associations = input.contents["resource_type_associations"]
+	if input.echo != nil {
+		body.Associations = input.echo
+	}
 	body.Properties = input.contents["properties"]
 	body.Objects = input.contents["objects"]
 	body.Tags = input.contents["tags"]
@@ -254,11 +264,13 @@ func (h handler) deleteMetadefNamespace(w http.ResponseWriter, r *http.Request, 
 }
 
 type metadefNamespaceInput struct {
-	fields   app.MetadefNamespaceFields
-	contents map[string]json.RawMessage
+	fields       app.MetadefNamespaceFields
+	associations []app.MetadefAssociationFields
+	echo         []metadefAssociationBody
+	contents     map[string]json.RawMessage
 }
 
-func (i metadefNamespaceInput) nested() bool {
+func (i metadefNamespaceInput) unsupported() bool {
 	for _, content := range i.contents {
 		var compact bytes.Buffer
 		if json.Compact(&compact, content) != nil || compact.String() != "[]" && compact.String() != "{}" {
@@ -268,11 +280,12 @@ func (i metadefNamespaceInput) nested() bool {
 	return false
 }
 
-func readMetadefNamespace(w http.ResponseWriter, r *http.Request) (metadefNamespaceInput, bool) {
-	input := metadefNamespaceInput{contents: map[string]json.RawMessage{}}
-	refuse := func(message string, status int) (metadefNamespaceInput, bool) {
+func readMetadefBody(
+	w http.ResponseWriter, r *http.Request, readOnly []string,
+) ([]byte, map[string]any, bool) {
+	refuse := func(message string, status int) ([]byte, map[string]any, bool) {
 		writeError(w, r, message, status)
-		return input, false
+		return nil, nil, false
 	}
 	if r.ContentLength == 0 {
 		return refuse("Body expected in request.", http.StatusBadRequest)
@@ -280,7 +293,7 @@ func readMetadefNamespace(w http.ResponseWriter, r *http.Request) (metadefNamesp
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxImageCreateBody))
 	var sizeError *http.MaxBytesError
 	if errors.As(err, &sizeError) {
-		return refuse("The namespace request is too large.", http.StatusRequestEntityTooLarge)
+		return refuse("The metadata definition request is too large.", http.StatusRequestEntityTooLarge)
 	}
 	var body any
 	decoder := json.NewDecoder(bytes.NewReader(data))
@@ -293,7 +306,7 @@ func readMetadefNamespace(w http.ResponseWriter, r *http.Request) (metadefNamesp
 	if !isObject && !isList {
 		return refuse("Unexpected body type. Expected list/dict.", http.StatusBadRequest)
 	}
-	for _, key := range []string{"self", "schema", "created_at", "updated_at"} {
+	for _, key := range readOnly {
 		_, present := object[key]
 		for _, item := range list {
 			present = present || item == key
@@ -303,24 +316,37 @@ func readMetadefNamespace(w http.ResponseWriter, r *http.Request) (metadefNamesp
 		}
 	}
 	if isList {
-		return refuse("Unable to serve the metadata definition request.", http.StatusInternalServerError)
+		return refuse(metadefUnavailable, http.StatusInternalServerError)
+	}
+	return data, object, true
+}
+
+func textMember(object map[string]any, key string) *string {
+	if value, ok := object[key].(string); ok {
+		return &value
+	}
+	return nil
+}
+
+func readMetadefNamespace(w http.ResponseWriter, r *http.Request) (metadefNamespaceInput, bool) {
+	input := metadefNamespaceInput{contents: map[string]json.RawMessage{}}
+	refuse := func(message string, status int) (metadefNamespaceInput, bool) {
+		writeError(w, r, message, status)
+		return input, false
+	}
+	data, object, ok := readMetadefBody(w, r, []string{"self", "schema", "created_at", "updated_at"})
+	if !ok {
+		return input, false
 	}
 	if err := validateMetadefNamespace(object); err != nil {
 		return refuse(err.Error(), http.StatusBadRequest)
 	}
-
-	text := func(key string) *string {
-		if value, ok := object[key].(string); ok {
-			return &value
-		}
-		return nil
-	}
 	input.fields = app.MetadefNamespaceFields{
 		Namespace:   object["namespace"].(string),
-		DisplayName: text("display_name"),
-		Description: text("description"),
-		Visibility:  text("visibility"),
-		Owner:       text("owner"),
+		DisplayName: textMember(object, "display_name"),
+		Description: textMember(object, "description"),
+		Visibility:  textMember(object, "visibility"),
+		Owner:       textMember(object, "owner"),
 	}
 	if protected, ok := object["protected"].(bool); ok {
 		input.fields.Protected = &protected
@@ -329,10 +355,23 @@ func readMetadefNamespace(w http.ResponseWriter, r *http.Request) (metadefNamesp
 	if json.Unmarshal(data, &raw) != nil {
 		return refuse("Malformed JSON in request body.", http.StatusBadRequest)
 	}
-	for _, key := range []string{"resource_type_associations", "properties", "objects", "tags"} {
+	for _, key := range []string{"properties", "objects", "tags"} {
 		if content, present := raw[key]; present {
 			input.contents[key] = content
 		}
+	}
+	associations, present := object["resource_type_associations"].([]any)
+	if present {
+		input.echo = []metadefAssociationBody{}
+	}
+	for _, item := range associations {
+		association := item.(map[string]any)
+		echo, ok := echoedAssociation(association)
+		if !ok {
+			return refuse(metadefUnavailable, http.StatusInternalServerError)
+		}
+		input.echo = append(input.echo, echo)
+		input.associations = append(input.associations, associationFields(association))
 	}
 	return input, true
 }

@@ -44,7 +44,7 @@ type MetadefNamespaceQuery struct {
 	SortKey       string
 	SortDir       string
 	Visibility    *string
-	ResourceTypes bool
+	ResourceTypes []string
 }
 
 type MetadefNamespacePage struct {
@@ -108,7 +108,7 @@ func (s *Service) ListMetadefNamespaces(
 		}
 		marker = &namespace
 	}
-	if query.ResourceTypes {
+	if query.ResourceTypes != nil && !s.anyAssociated(query.ResourceTypes) {
 		return page, nil
 	}
 	if query.Marker != nil && *query.Marker == "" {
@@ -128,10 +128,11 @@ func (s *Service) ListMetadefNamespaces(
 	for _, namespace := range s.namespaces {
 		if !access.seesNamespace(namespace) ||
 			query.Visibility != nil && namespace.Visibility != *query.Visibility ||
+			query.ResourceTypes != nil && !associated(namespace, query.ResourceTypes) ||
 			marker != nil && compare(namespace, *marker) <= 0 {
 			continue
 		}
-		listed = append(listed, namespace)
+		listed = append(listed, namespaceSnapshot(namespace))
 	}
 	slices.SortFunc(listed, compare)
 	listed = listed[:min(len(listed), query.Limit)]
@@ -204,11 +205,11 @@ func (s *Service) GetMetadefNamespace(caller Caller, name string) (domain.Metade
 			return domain.MetadefNamespace{}, err
 		}
 	}
-	return namespace, nil
+	return namespaceSnapshot(namespace), nil
 }
 
 func (s *Service) CreateMetadefNamespace(
-	caller Caller, fields MetadefNamespaceFields, nested bool,
+	caller Caller, fields MetadefNamespaceFields, associations []MetadefAssociationFields, unsupported bool,
 ) (domain.MetadefNamespace, error) {
 	access := authorize(caller)
 	var none domain.MetadefNamespace
@@ -216,11 +217,15 @@ func (s *Service) CreateMetadefNamespace(
 	if err := access.enforceNamespace("add_metadef_namespace", own); err != nil {
 		return none, err
 	}
-	if nested {
+	if len(associations) != 0 {
+		if err := access.enforceNamespace("add_metadef_resource_type_association", own); err != nil {
+			return none, err
+		}
+	}
+	if unsupported {
 		return none, &MetadefError{
-			Kind: MetadefInvalid,
-			Message: "SandStack does not store metadata definition objects, properties, tags, " +
-				"or resource type associations.",
+			Kind:    MetadefInvalid,
+			Message: "SandStack does not store metadata definition objects, properties, or tags.",
 		}
 	}
 	owner := access.projectID
@@ -248,8 +253,16 @@ func (s *Service) CreateMetadefNamespace(
 	namespace.ID = s.namespaceSequence
 	namespace.CreatedAt = created
 	namespace.UpdatedAt = created
+	for _, association := range associations {
+		if err := s.associate(&namespace, association); err != nil {
+			if namespace.Protected {
+				s.namespaces[namespace.Namespace] = namespace
+			}
+			return none, err
+		}
+	}
 	s.namespaces[namespace.Namespace] = namespace
-	return namespace, nil
+	return namespaceSnapshot(namespace), nil
 }
 
 func (s *Service) UpdateMetadefNamespace(
@@ -287,6 +300,7 @@ func (s *Service) UpdateMetadefNamespace(
 	updated.ID = current.ID
 	updated.CreatedAt = current.CreatedAt
 	updated.UpdatedAt = current.UpdatedAt
+	updated.Associations = current.Associations
 	response := updated
 	if !sameNamespace(current, updated) {
 		updated.UpdatedAt = s.now().UTC().Truncate(time.Second)
