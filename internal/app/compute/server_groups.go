@@ -61,12 +61,20 @@ func (g *ServerGroups) allocateID() (string, error) {
 }
 
 func (g *ServerGroups) List(projectID string) []domain.ServerGroup {
+	return g.list(func(group domain.ServerGroup) bool { return group.ProjectID == projectID })
+}
+
+func (g *ServerGroups) ListAll() []domain.ServerGroup {
+	return g.list(func(domain.ServerGroup) bool { return true })
+}
+
+func (g *ServerGroups) list(selected func(domain.ServerGroup) bool) []domain.ServerGroup {
 	g.compute.mu.RLock()
 	defer g.compute.mu.RUnlock()
 
 	var groups []domain.ServerGroup
 	for _, group := range g.compute.groups {
-		if group.ProjectID == projectID {
+		if selected(*group) {
 			groups = append(groups, cloneServerGroup(group))
 		}
 	}

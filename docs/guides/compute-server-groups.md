@@ -54,10 +54,10 @@ above 1000 returns up to 1000 groups, Nova's default `max_limit`. A negative or 
 returns `400`. See the [Nova server group list query] and [Nova list
 limits].
 
-`all_projects` lists every project's groups only for an administrator.
-Nova returns the caller's own groups to anyone else. SandStack has no
-administrator role for Compute requests, so the list always contains the
-project's groups. See the [Nova server group policies].
+With an [administrator token](identity.md#administrator-tokens),
+`all_projects`, whatever its value, lists every project's groups in creation
+order. Other tokens get their own project's groups. See the
+[Nova server group list] and [Nova all-projects policy].
 
 An unknown ID, including a group of another project, returns `404` with
 `Instance group {id} could not be found.` Nova looks groups up within the
@@ -153,3 +153,4 @@ observed.
 [Nova build failure cleanup]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/manager.py#L2594-L2610
 [Nova default filters]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/conf/scheduler.py#L323-L333
 [Nova schema errors]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/api/validation/validators.py#L292-L301
+[Nova all-projects policy]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/server_groups.py#L61-L72

@@ -109,6 +109,12 @@ func (h handler) listServerGroups(w http.ResponseWriter, r *http.Request, scope 
 		return
 	}
 	groups := h.serverGroups.List(scope.projectID)
+	if r.URL.Query().Has("all_projects") && h.policy.Authorize("context_is_admin", scope.credentials, nil) == nil {
+		if !h.authorizeProject(w, scope, "os_compute_api:os-server-groups:index:all_projects") {
+			return
+		}
+		groups = h.serverGroups.ListAll()
+	}
 	offset = min(offset, len(groups))
 	groups = groups[offset:min(len(groups), offset+limit)]
 	response := struct {

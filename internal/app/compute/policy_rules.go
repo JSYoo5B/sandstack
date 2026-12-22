@@ -711,6 +711,12 @@ var policyRules = []policy.RuleDefault{
 		Source:     novaPolicySource + "server_groups.py",
 	},
 	{
+		Name:       "os_compute_api:os-server-groups:index:all_projects",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "server_groups.py",
+	},
+	{
 		Name:       "os_compute_api:os-server-groups:show",
 		Check:      "rule:project_reader_or_admin",
 		ScopeTypes: []string{policy.ScopeProject},
