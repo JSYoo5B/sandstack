@@ -28,7 +28,7 @@ The `nova-compute` record is the `service` of the [hypervisor](compute-hyperviso
 
 Nova leaves out `nova-osapi_compute` and `nova-metadata` because they
 report no state. It places `nova-compute` in its host's zone,
-`default_availability_zone` `nova` without aggregates, and every other
+`default_availability_zone` `nova` unless an [aggregate](compute-aggregates.md) sets it, and every other
 service in `internal_service_availability_zone`, `internal`. See the
 [Nova service list] and [Nova service zones].
 

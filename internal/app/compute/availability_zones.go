@@ -37,7 +37,7 @@ func checkRequestedDestination(host, node string) error {
 //
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/availability_zones.py#L108-L158
 func (s *Service) ListAvailabilityZones() []domain.AvailabilityZone {
-	return []domain.AvailabilityZone{{Name: DefaultAvailabilityZone, Available: s.computeHost.enabled()}}
+	return []domain.AvailabilityZone{{Name: s.hostZone(), Available: s.computeHost.enabled()}}
 }
 
 func (s *Service) checkAvailabilityZone(zone string) error {

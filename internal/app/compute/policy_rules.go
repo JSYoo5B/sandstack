@@ -717,6 +717,24 @@ var policyRules = []policy.RuleDefault{
 		Source:     novaPolicySource + "server_external_events.py",
 	},
 	{
+		Name:       "os_compute_api:os-aggregates:set_metadata",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "aggregates.py",
+	},
+	{
+		Name:       "os_compute_api:os-aggregates:add_host",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "aggregates.py",
+	},
+	{
+		Name:       "os_compute_api:os-aggregates:remove_host",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "aggregates.py",
+	},
+	{
 		Name:       "os_compute_api:os-aggregates:create",
 		Check:      "rule:context_is_admin",
 		ScopeTypes: []string{policy.ScopeProject},

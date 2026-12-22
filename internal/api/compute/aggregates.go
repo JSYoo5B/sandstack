@@ -45,6 +45,31 @@ var (
 	})
 )
 
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/aggregates.py#L80-L134
+var aggregateActionSchemas = map[string]schema{
+	"add_host":    aggregateHostSchema("add_host"),
+	"remove_host": aggregateHostSchema("remove_host"),
+	"set_metadata": envelopeSchema("set_metadata", schema{
+		typeRule("object"),
+		propertiesRule(property{"metadata", schema{
+			typeRule("object"),
+			patternPropertiesRule(extraSpecKeyPattern, schema{typeRule("string", "null"), maxLengthRule(255)}),
+			closedPatternRule(extraSpecKeyPattern),
+		}}),
+		requiredRule("metadata"),
+		closedRule("metadata"),
+	}),
+}
+
+func aggregateHostSchema(action string) schema {
+	return envelopeSchema(action, schema{
+		typeRule("object"),
+		propertiesRule(property{"host", fqdnParameter}),
+		requiredRule("host"),
+		closedRule("host"),
+	})
+}
+
 func spacedNameRule() schemaRule {
 	return func(value pyValue, path []string) *schemaError {
 		if value.kind != pyString || validSpacedName(value.text) {
@@ -116,7 +141,7 @@ func describeAggregate(aggregate domaincompute.Aggregate, version microversion, 
 	}
 	var fields []viewField
 	if members {
-		fields = []viewField{{key: "hosts", value: []string{}}, {key: "metadata", value: aggregate.Metadata}}
+		fields = []viewField{{key: "hosts", value: aggregate.Hosts}, {key: "metadata", value: aggregate.Metadata}}
 	}
 	if version.atLeast(aggregateUUIDMicroversion) {
 		fields = append(fields, viewField{key: "uuid", value: aggregate.UUID})
@@ -153,7 +178,7 @@ func (h handler) createAggregate(w http.ResponseWriter, r *http.Request, scope r
 	normalized := pythontext.TrimSpace(name.text)
 	aggregate, err := h.aggregates.Create(normalized, pythontext.TrimSpace(zone.text))
 	if err != nil {
-		writeAggregateError(w, err, "", domaincompute.Aggregate{Name: normalized})
+		writeAggregateError(w, err, "", domaincompute.Aggregate{Name: normalized}, aggregateEdit)
 		return
 	}
 	writeJSON(w, http.StatusOK, aggregateResponse{describeAggregate(aggregate, scope.version, false)})
@@ -170,7 +195,7 @@ func (h handler) showAggregate(w http.ResponseWriter, r *http.Request, scope req
 	}
 	aggregate, err := h.aggregates.Get(id)
 	if err != nil {
-		writeAggregateError(w, err, rawID, aggregate)
+		writeAggregateError(w, err, rawID, aggregate, aggregateEdit)
 		return
 	}
 	writeJSON(w, http.StatusOK, aggregateResponse{describeAggregate(aggregate, scope.version, true)})
@@ -200,7 +225,7 @@ func (h handler) updateAggregate(w http.ResponseWriter, r *http.Request, scope r
 		if update.Name != nil && errors.Is(err, appcompute.ErrAggregateNameExists) {
 			aggregate.Name = *update.Name
 		}
-		writeAggregateError(w, err, rawID, aggregate)
+		writeAggregateError(w, err, rawID, aggregate, aggregateEdit)
 		return
 	}
 	writeJSON(w, http.StatusOK, aggregateResponse{describeAggregate(aggregate, scope.version, true)})
@@ -216,11 +241,79 @@ func (h handler) deleteAggregate(w http.ResponseWriter, r *http.Request, scope r
 		return
 	}
 	if err := h.aggregates.Delete(id); err != nil {
-		writeAggregateError(w, err, rawID, domaincompute.Aggregate{})
+		writeAggregateError(w, err, rawID, domaincompute.Aggregate{}, aggregateDeletion)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeEmpty(w, http.StatusOK)
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/aggregates.py#L175-L268
+func (h handler) aggregateAction(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	action, body, ok := readAction(w, r, "aggregate action")
+	if !ok {
+		return
+	}
+	rules, known := aggregateActionSchemas[action]
+	if !known {
+		writeFault(w, http.StatusBadRequest, "badRequest", "There is no such action: "+action)
+		return
+	}
+	if !validateNovaBody(w, body, rules) || !h.authorizeAggregate(w, scope, action) {
+		return
+	}
+	rawID := pathParam(r, "aggregateID")
+	id, ok := parseAggregateID(w, rawID)
+	if !ok {
+		return
+	}
+	arguments := body.fields[action].fields
+	host := arguments["host"].text
+	var aggregate domaincompute.Aggregate
+	var err error
+	switch action {
+	case "add_host":
+		aggregate, err = h.aggregates.AddHost(id, host)
+		if errors.Is(err, appcompute.ErrComputeHostNotFound) {
+			writeFault(w, http.StatusNotFound, "itemNotFound", "Compute host "+host+" could not be found.")
+			return
+		}
+		if errors.Is(err, appcompute.ErrAggregateHostExists) {
+			writeFault(w, http.StatusConflict, "conflictingRequest",
+				"Aggregate "+strconv.Itoa(aggregate.ID)+" already has host "+host+".")
+			return
+		}
+		if err != nil {
+			writeAggregateError(w, err, rawID, aggregate, aggregateAdd)
+			return
+		}
+	case "remove_host":
+		aggregate, err = h.aggregates.RemoveHost(id, host)
+		if errors.Is(err, appcompute.ErrComputeHostNotFound) || errors.Is(err, appcompute.ErrAggregateNotFound) ||
+			errors.Is(err, appcompute.ErrAggregateHostNotFound) {
+			writeFault(w, http.StatusNotFound, "itemNotFound",
+				"Cannot remove host "+host+" in aggregate "+rawID)
+			return
+		}
+		if err != nil {
+			writeAggregateError(w, err, rawID, aggregate, aggregateRemove)
+			return
+		}
+	default:
+		items := map[string]*string{}
+		for key, value := range arguments["metadata"].fields {
+			items[key] = nil
+			if value.kind == pyString {
+				items[key] = &value.text
+			}
+		}
+		aggregate, err = h.aggregates.SetMetadata(id, items)
+		if err != nil {
+			writeAggregateError(w, err, rawID, aggregate, aggregateMetadata)
+			return
+		}
+	}
+	writeJSON(w, http.StatusOK, aggregateResponse{describeAggregate(aggregate, scope.version, true)})
 }
 
 func parseAggregateID(w http.ResponseWriter, raw string) (int, bool) {
@@ -236,16 +329,50 @@ func parseAggregateID(w http.ResponseWriter, raw string) (int, bool) {
 	return id, true
 }
 
-func writeAggregateError(w http.ResponseWriter, err error, rawID string, aggregate domaincompute.Aggregate) {
+type aggregateChange struct {
+	prefix     string
+	status     int
+	usesPathID bool
+}
+
+var (
+	aggregateAdd      = aggregateChange{prefix: "add host to aggregate", status: http.StatusConflict}
+	aggregateRemove   = aggregateChange{prefix: "remove host from aggregate", status: http.StatusConflict}
+	aggregateEdit     = aggregateChange{prefix: "update aggregate", status: http.StatusBadRequest}
+	aggregateMetadata = aggregateChange{prefix: "update metadata of aggregate", status: http.StatusBadRequest}
+	aggregateDeletion = aggregateChange{
+		prefix: "remove host from aggregate", status: http.StatusBadRequest, usesPathID: true,
+	}
+)
+
+func writeAggregateError(
+	w http.ResponseWriter, err error, rawID string, aggregate domaincompute.Aggregate, change aggregateChange,
+) {
+	var refusal *appcompute.AggregateRefusal
 	switch {
+	case errors.As(err, &refusal):
+		writeAggregateRefusal(w, refusal, rawID, change)
 	case errors.Is(err, appcompute.ErrAggregateNotFound):
 		writeFault(w, http.StatusNotFound, "itemNotFound", "Aggregate "+rawID+" could not be found.")
 	case errors.Is(err, appcompute.ErrAggregateNameExists):
 		writeFault(w, http.StatusConflict, "conflictingRequest", "Aggregate "+aggregate.Name+" already exists.")
-	case errors.Is(err, appcompute.ErrAggregateEmptyZone):
-		writeFault(w, http.StatusBadRequest, "badRequest", "Cannot update aggregate "+strconv.Itoa(aggregate.ID)+
-			". Reason: Aggregate "+aggregate.Name+" does not support empty named availability zone.")
 	default:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to process the aggregate request.")
 	}
+}
+
+func writeAggregateRefusal(
+	w http.ResponseWriter, refusal *appcompute.AggregateRefusal, rawID string, change aggregateChange,
+) {
+	kind, id, reason := "badRequest", strconv.Itoa(refusal.ID), refusal.Reason
+	if change.status == http.StatusConflict {
+		kind = "conflictingRequest"
+	}
+	if change.usesPathID {
+		id = rawID
+	}
+	if refusal.Zones != nil {
+		reason = "One or more hosts already in availability zone(s) [" + reprList(refusal.Zones) + "]"
+	}
+	writeFault(w, change.status, kind, "Cannot "+change.prefix+" "+id+". Reason: "+reason+".")
 }

@@ -19,9 +19,9 @@ token is allowed, and SandStack returns `200` with:
 Nova builds the summary list from the zones of its compute services and
 always sets `hosts` to `null`. A zone appears only while a service is in
 it, and the `internal_service_availability_zone`, `internal` by default,
-is hidden. SandStack models one compute host in the
-`default_availability_zone`, `nova`, and no aggregates, so the list
-holds that single zone. While its `nova-compute` service is
+is hidden. SandStack models one compute host, so the list holds its
+single zone: the zone of its [host aggregates](compute-aggregates.md), or
+the `default_availability_zone`, `nova`, without one. While its `nova-compute` service is
 [disabled](compute-services.md#update-the-compute-service), Nova lists
 the zone with `"available": false`. Query parameters are ignored, as Nova's v2.1
 query schema allows. See the [Nova availability zone controller], [Nova

@@ -128,6 +128,7 @@ func (s *Service) ListComputeServices() []ComputeService {
 func (s *Service) reportedService(service ComputeService) ComputeService {
 	service.UpdatedAt = s.now().UTC().Truncate(time.Microsecond)
 	if service.Binary == ComputeBinary {
+		service.Zone = s.hostZone()
 		s.computeHost.fill(&service)
 	}
 	return service

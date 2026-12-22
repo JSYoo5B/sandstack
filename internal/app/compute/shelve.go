@@ -115,7 +115,7 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, zone *string)
 	}
 	server.State = domain.StatusActive
 	server.Placed = true
-	server.AvailabilityZone = DefaultAvailabilityZone
+	server.AvailabilityZone = s.compute.hostZone()
 	server.LaunchedAt = now
 	return nil
 }

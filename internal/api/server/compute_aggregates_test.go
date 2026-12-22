@@ -7,6 +7,7 @@ import (
 
 	"github.com/gophercloud/gophercloud/v2"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/aggregates"
+	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/servers"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -156,4 +157,103 @@ func TestNovaAggregatesRequireAdmin(t *testing.T) {
 
 	assert.Equal(t, http.StatusForbidden, status, "%s", data)
 	assert.Contains(t, string(data), "Policy doesn't allow os_compute_api:os-aggregates:index to be performed.")
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/aggregates.py#L175-L268
+// https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/aggregates/requests.go#L110-L181
+func TestGophercloudManagesAggregateHostsAndMetadata(t *testing.T) {
+	instance := startServer(t, "")
+	client := adminComputeClient(t, instance, "2.41")
+	ctx := t.Context()
+	require.NoError(t, servers.Delete(ctx, client, fixtureServerID).ExtractErr())
+	created, err := aggregates.Create(ctx, client, aggregates.CreateOpts{Name: "rack"}).Extract()
+	require.NoError(t, err)
+
+	added, err := aggregates.AddHost(ctx, client, created.ID, aggregates.AddHostOpts{Host: "sandstack"}).Extract()
+	require.NoError(t, err)
+	tagged, err := aggregates.SetMetadata(ctx, client, created.ID, aggregates.SetMetadataOpts{
+		Metadata: map[string]any{"ssd": "true", "availability_zone": "az1"},
+	}).Extract()
+	require.NoError(t, err)
+	untagged, err := aggregates.SetMetadata(ctx, client, created.ID, aggregates.SetMetadataOpts{
+		Metadata: map[string]any{"ssd": nil},
+	}).Extract()
+	require.NoError(t, err)
+	removed, err := aggregates.RemoveHost(ctx, client, created.ID, aggregates.RemoveHostOpts{Host: "sandstack"}).Extract()
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"sandstack"}, added.Hosts)
+	assert.Equal(t, map[string]string{"ssd": "true", "availability_zone": "az1"}, tagged.Metadata)
+	assert.Equal(t, "az1", tagged.AvailabilityZone)
+	assert.Equal(t, map[string]string{"availability_zone": "az1"}, untagged.Metadata)
+	assert.Empty(t, removed.Hosts)
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L6873-L7146
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/availability_zones.py#L44-L158
+func TestNovaAggregateHostWire(t *testing.T) {
+	instance := startServer(t, "")
+	admin := issueAdminToken(t, instance, "").ID
+	call := func(method, path, body string) (int, []byte) {
+		t.Helper()
+		status, _, data := computeVersionCall(t, instance, admin, "", method, path, body)
+		return status, data
+	}
+	fails := func(method, path, body string, status int, message string) {
+		t.Helper()
+		got, data := call(method, path, body)
+		assert.Equal(t, status, got, "%s %s %s", method, path, data)
+		var fault map[string]struct {
+			Message string `json:"message"`
+		}
+		require.NoError(t, json.Unmarshal(data, &fault), "%s", data)
+		for _, detail := range fault {
+			assert.Equal(t, message, detail.Message)
+		}
+	}
+	succeeds := func(method, path, body string) string {
+		t.Helper()
+		status, data := call(method, path, body)
+		require.Equal(t, http.StatusOK, status, "%s %s %s", method, path, data)
+		return string(data)
+	}
+	action := aggregatesPath + "/1/action"
+	addHost := `{"add_host":{"host":"sandstack"}}`
+	removeHost := `{"remove_host":{"host":"sandstack"}}`
+	moved := "Changing the AZ of an existing instance is not supported by this action. " +
+		"Move the instances away from this host then try again. If you need to move the instances " +
+		"between AZs then you can use shelve_offload and unshelve to achieve this.."
+
+	succeeds(http.MethodPost, aggregatesPath, `{"aggregate":{"name":"rack","availability_zone":"az1"}}`)
+	succeeds(http.MethodPost, aggregatesPath, `{"aggregate":{"name":"row","availability_zone":"az2"}}`)
+
+	fails(http.MethodPost, action, addHost, http.StatusConflict,
+		"Cannot add host to aggregate 1. Reason: The host cannot be added to the aggregate as the "+
+			"availability zone of the host would change from 'None' to 'az1' but the host already has "+
+			"1 instance(s). "+moved)
+	deleted, _ := call(http.MethodDelete, "/servers/"+fixtureServerID, "")
+	require.Equal(t, http.StatusNoContent, deleted)
+	succeeds(http.MethodPost, action, addHost)
+
+	fails(http.MethodPost, action, addHost, http.StatusConflict, "Aggregate 1 already has host sandstack.")
+	fails(http.MethodPost, aggregatesPath+"/2/action", addHost, http.StatusConflict,
+		"Cannot add host to aggregate 2. Reason: One or more hosts already in availability zone(s) ['az1'].")
+	fails(http.MethodPost, action, `{"add_host":{"host":"other"}}`, http.StatusNotFound,
+		"Compute host other could not be found.")
+	fails(http.MethodPost, aggregatesPath+"/2/action", removeHost, http.StatusNotFound,
+		"Cannot remove host sandstack in aggregate 2")
+	fails(http.MethodDelete, aggregatesPath+"/1", "", http.StatusBadRequest,
+		"Cannot remove host from aggregate 1. Reason: Host aggregate is not empty.")
+	fails(http.MethodPost, action, `{"set_metadata":{"metadata":{"availability_zone":null}}}`, http.StatusBadRequest,
+		"Cannot update metadata of aggregate 1. Reason: Aggregate rack does not support empty named "+
+			"availability zone.")
+	fails(http.MethodPost, action, `{"set_metadata":{"metadata":{"a":1}}}`, http.StatusBadRequest,
+		"Invalid input for field/attribute a. Value: 1. 1 is not of type 'string', 'null'")
+	fails(http.MethodPost, action, `{"reboot":null}`, http.StatusBadRequest, "There is no such action: reboot")
+	assert.Contains(t, succeeds(http.MethodGet, "/os-availability-zone", ""), `"zoneName":"az1"`)
+	assert.Contains(t, succeeds(http.MethodGet, "/os-services?binary=nova-compute", ""), `"zone":"az1"`)
+
+	succeeds(http.MethodPost, action, removeHost)
+
+	assert.Contains(t, succeeds(http.MethodGet, "/os-availability-zone", ""), `"zoneName":"nova"`)
 }

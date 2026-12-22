@@ -305,7 +305,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		AvailabilityZone: spec.Zone,
 	}
 	if !unscheduled && !held {
-		server.AvailabilityZone = DefaultAvailabilityZone
+		server.AvailabilityZone = s.compute.hostZone()
 	}
 	switch {
 	case unscheduled:

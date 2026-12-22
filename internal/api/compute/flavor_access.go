@@ -44,27 +44,35 @@ func (h handler) listFlavorAccess(w http.ResponseWriter, r *http.Request, scope 
 	writeFlavorAccess(w, flavorID, projects)
 }
 
-func (h handler) flavorAction(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	data, ok := readRequestBody(w, r, "flavor action")
+func readAction(w http.ResponseWriter, r *http.Request, operation string) (string, pyValue, bool) {
+	data, ok := readRequestBody(w, r, operation)
 	if !ok {
-		return
+		return "", pyValue{}, false
 	}
 	peeked, err := decodePython(data)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", "Malformed request body")
-		return
+		return "", pyValue{}, false
 	}
 	switch {
 	case peeked.kind == pyDict && len(peeked.keys) == 1:
 	case (peeked.kind == pyDict || peeked.kind == pyList) && len(peeked.keys)+len(peeked.items) != 1,
 		peeked.kind == pyString && utf8.RuneCountInString(peeked.text) != 1:
 		writeFault(w, http.StatusBadRequest, "badRequest", "Malformed request body")
-		return
+		return "", pyValue{}, false
 	default:
 		writeFault(w, http.StatusNotFound, "itemNotFound", "The resource could not be found.")
+		return "", pyValue{}, false
+	}
+	return peeked.keys[0], peeked, true
+}
+
+func (h handler) flavorAction(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	action, peeked, ok := readAction(w, r, "flavor action")
+	if !ok {
 		return
 	}
-	switch action := peeked.keys[0]; action {
+	switch action {
 	case "addTenantAccess", "removeTenantAccess":
 		h.changeFlavorAccess(w, r, scope, action, peeked)
 	default:
