@@ -58,6 +58,39 @@ func NewListFilters(query map[string][]string, supported ...string) ListFilters 
 	return filters
 }
 
+func InexactListFilters(query map[string][]string, supported ...string) []ListFilter {
+	inexact := map[string][]string{}
+	for key, values := range query {
+		if strings.Contains(key, "__") {
+			inexact[key] = values
+		}
+	}
+	return NewListFilters(inexact, supported...).Filters
+}
+
+func matchStoredFilters(filters []ListFilter, attributes map[string]any) bool {
+	for _, filter := range filters {
+		if !filter.storageSatisfies() {
+			continue
+		}
+		if matched, possible := filter.matchStorage(attributes, directoryColumnLengths); !matched || !possible {
+			return false
+		}
+	}
+	return true
+}
+
+func matchDeferredFilters(filters []ListFilter, attributes map[string]any) bool {
+	for _, filter := range filters {
+		if !filter.storageSatisfies() && !filter.matchAttribute(attributes) {
+			return false
+		}
+	}
+	return true
+}
+
+var directoryColumnLengths = map[string]int{"name": maxColumnLength, "domain_id": maxColumnLength}
+
 func (f ListFilters) has(name string) bool {
 	for _, filter := range f.Filters {
 		if filter.Name == name && filter.Comparator == comparatorEquals {

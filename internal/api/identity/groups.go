@@ -71,6 +71,7 @@ func (h handler) listGroups(w http.ResponseWriter, r *http.Request) {
 	groups, page, err := h.service.ListGroups(token, appidentity.GroupFilter{
 		DomainIDs: query["domain_id"],
 		Names:     query["name"],
+		Inexact:   appidentity.InexactListFilters(query, "domain_id", "name"),
 	}, pageRequest(query))
 	if err != nil {
 		h.writeGroupError(w, r, err, "identity:list_groups", "Unable to list groups.")
@@ -145,6 +146,7 @@ func (h handler) listGroupUsers(w http.ResponseWriter, r *http.Request) {
 		Enabled:           query["enabled"],
 		Names:             query["name"],
 		PasswordExpiresAt: query["password_expires_at"],
+		Inexact:           appidentity.InexactListFilters(query, "domain_id", "name"),
 	}, query.Get("limit"))
 	if err != nil {
 		h.writeGroupError(w, r, err, "identity:list_users_in_group", "Unable to list users.")

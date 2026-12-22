@@ -12,6 +12,7 @@ import (
 type GroupFilter struct {
 	DomainIDs []string
 	Names     []string
+	Inexact   []ListFilter
 }
 
 type GroupUserFilter struct {
@@ -19,6 +20,7 @@ type GroupUserFilter struct {
 	Enabled           []string
 	Names             []string
 	PasswordExpiresAt []string
+	Inexact           []ListFilter
 }
 
 type MembershipNotFoundError struct {
@@ -72,7 +74,8 @@ func (s *Service) ListGroups(
 	})
 	groups, page := driverPage(groups, groupID, paging.Marker, limit)
 	groups = slices.DeleteFunc(groups, func(group domain.GroupRecord) bool {
-		return current.domain != nil && group.DomainID != current.domain.ID
+		return !matchDeferredFilters(filter.Inexact, groupAttributes(group)) ||
+			(current.domain != nil && group.DomainID != current.domain.ID)
 	})
 	if groups == nil {
 		groups = []domain.GroupRecord{}
@@ -277,7 +280,8 @@ func (s *Service) ListGroupUsers(
 	})
 	users, page := cutPage(users, limit)
 	users = slices.DeleteFunc(users, func(user domain.UserRecord) bool {
-		return current.domain != nil && user.DomainID != current.domain.ID
+		return !matchDeferredFilters(filter.Inexact, directoryAttributes(user.Name, user.DomainID)) ||
+			(current.domain != nil && user.DomainID != current.domain.ID)
 	})
 	if users == nil {
 		users = []domain.UserRecord{}
@@ -395,7 +399,15 @@ func (f GroupFilter) matches(group domain.GroupRecord) bool {
 			return false
 		}
 	}
-	return true
+	return matchStoredFilters(f.Inexact, groupAttributes(group))
+}
+
+func groupAttributes(group domain.GroupRecord) map[string]any {
+	return directoryAttributes(group.Name, group.DomainID)
+}
+
+func directoryAttributes(name, domainID string) map[string]any {
+	return map[string]any{"name": name, "domain_id": domainID}
 }
 
 func (f GroupUserFilter) values() map[string]string {
@@ -431,7 +443,7 @@ func (f GroupUserFilter) matches(user domain.UserRecord, expiries []passwordExpi
 			return false
 		}
 	}
-	return true
+	return matchStoredFilters(f.Inexact, directoryAttributes(user.Name, user.DomainID))
 }
 
 type passwordExpiryFilter struct {

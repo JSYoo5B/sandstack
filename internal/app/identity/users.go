@@ -57,7 +57,7 @@ func (s *Service) ListUserGroups(
 		return nil, ListPage{}, NotFoundError{Kind: "user", ID: userID}
 	}
 	groups := slices.DeleteFunc(s.resources.ListUserGroups(userID), func(group domain.GroupRecord) bool {
-		return !GroupFilter{Names: filter.Names}.matches(group)
+		return !GroupFilter{Names: filter.Names, Inexact: filter.Inexact}.matches(group)
 	})
 	active, err := s.activeMemberships(userID)
 	if err != nil {
@@ -76,7 +76,8 @@ func (s *Service) ListUserGroups(
 	}
 	groups, _ = cutPage(groups, limit)
 	groups = slices.DeleteFunc(groups, func(group domain.GroupRecord) bool {
-		return current.domain != nil && group.DomainID != current.domain.ID
+		return !matchDeferredFilters(filter.Inexact, groupAttributes(group)) ||
+			(current.domain != nil && group.DomainID != current.domain.ID)
 	})
 	if groups == nil {
 		groups = []domain.GroupRecord{}

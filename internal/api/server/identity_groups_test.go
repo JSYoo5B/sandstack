@@ -217,6 +217,9 @@ func TestKeystoneGroupsWithGophercloud(t *testing.T) {
 	updated, updateErr := groups.Update(ctx, client, created.ID, groups.UpdateOpts{Description: &description}).
 		Extract()
 	pages, listErr := groups.List(client, groups.ListOpts{Name: "sdk-group"}).AllPages(ctx)
+	inexact, inexactErr := groups.List(client, groups.ListOpts{
+		Filters: map[string]string{"name__icontains": "SDK-GR"},
+	}).AllPages(ctx)
 	addErr := users.AddToGroup(ctx, client, created.ID, user.ID).ExtractErr()
 	member, memberErr := users.IsMemberOfGroup(ctx, client, created.ID, user.ID).Extract()
 	userPages, inGroupErr := users.ListInGroup(client, created.ID, nil).AllPages(ctx)
@@ -231,6 +234,11 @@ func TestKeystoneGroupsWithGophercloud(t *testing.T) {
 	require.NoError(t, updateErr)
 	assert.Equal(t, "second", updated.Description)
 	require.NoError(t, listErr)
+	require.NoError(t, inexactErr)
+	matched, err := groups.ExtractGroups(inexact)
+	require.NoError(t, err)
+	require.Len(t, matched, 1)
+	assert.Equal(t, created.ID, matched[0].ID)
 	listed, err := groups.ExtractGroups(pages)
 	require.NoError(t, err)
 	require.Len(t, listed, 1)

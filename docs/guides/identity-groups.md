@@ -66,7 +66,11 @@ entry found with name {name} at domain ID {domain_id}.`.
 ## List groups
 
 The list is sorted by group ID. The `domain_id` and `name` query parameters
-filter by exact value, and a repeated parameter must match every value. A
+filter by exact value, and a repeated parameter must match every value. Both
+also take the `__contains`, `__startswith`, and `__endswith` [inexact filters]
+and their case-insensitive `__i` forms, as do `domain_id` and `name` on a
+group's users and `name` on a user's groups. Case-insensitive forms apply
+before the page is cut; case-sensitive forms narrow the page afterwards. A
 domain-scoped token sees only groups in its domain.
 
 ## Read, update, and delete a group
@@ -151,8 +155,7 @@ Adding a member does not affect existing tokens.
 
 ## Not implemented
 
-- `sort_key` and `sort_dir`, which Keystone also ignores, and inexact filters
-  such as `name__contains` are ignored.
+- `sort_key` and `sort_dir` are ignored, as Keystone ignores them.
 - Query parameters are not validated against Keystone's query schema.
 - Role grants to groups are not routed; see the
   [supported operations](identity.md#supported-operations).
@@ -162,3 +165,4 @@ Adding a member does not affect existing tokens.
 [Keystone group manager]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/core.py#L1434-L1688
 [Keystone group SQL driver]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/backends/sql.py#L359-L580
 [Keystone group policies]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/policies/group.py
+[inexact filters]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/common.py#L900-L960
