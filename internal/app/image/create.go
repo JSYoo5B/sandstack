@@ -2,6 +2,7 @@ package image
 
 import (
 	"errors"
+	"maps"
 	"regexp"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/image"
@@ -24,6 +25,7 @@ type CreateOptions struct {
 	Hidden          bool
 	Visibility      string
 	Owner           *Owner
+	Properties      map[string]string
 }
 
 // Create stores a queued image record before image bytes are available.
@@ -61,6 +63,9 @@ func (s *Service) create(projectID string, options CreateOptions) (domain.Image,
 	if err := checkVisibility(visibility); err != nil {
 		return domain.Image{}, err
 	}
+	if attempted := countedProperties(options.Properties); attempted > MaxImageProperties {
+		return domain.Image{}, &PropertyQuotaError{Attempted: attempted, Maximum: MaxImageProperties}
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -84,8 +89,11 @@ func (s *Service) create(projectID string, options CreateOptions) (domain.Image,
 		Protected:       options.Protected,
 		Hidden:          options.Hidden,
 	}
+	if len(options.Properties) != 0 {
+		image.Properties = maps.Clone(options.Properties)
+	}
 	s.images[id] = image
-	return image, nil
+	return snapshot(image), nil
 }
 
 // allocateID runs with the write lock held.

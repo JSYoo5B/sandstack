@@ -92,7 +92,7 @@ func TestGlanceQueuedImageCreateWire(t *testing.T) {
 		{`{"name":"public is restricted","visibility":"public"}`, http.StatusForbidden},
 		{`{"name":""}`, http.StatusBadRequest},
 		{`{"name":9}`, http.StatusBadRequest},
-		{`{"name":"readonly","status":"active"}`, http.StatusBadRequest},
+		{`{"name":"readonly","status":"active"}`, http.StatusForbidden},
 		{`{"name":"wrong format","disk_format":"not-a-format"}`, http.StatusBadRequest},
 		{`{"name":"invalid shape","tags":[false]}`, http.StatusBadRequest},
 	} {

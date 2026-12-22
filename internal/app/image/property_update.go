@@ -50,12 +50,7 @@ func applyPropertyChange(properties map[string]string, change PropertyChange) (m
 	switch change.Operation {
 	case PropertyAdd:
 		if !exists {
-			attempted := 0
-			for name := range properties {
-				if !strings.HasPrefix(name, "os_glance") {
-					attempted++
-				}
-			}
+			attempted := countedProperties(properties)
 			if !strings.HasPrefix(change.Name, "os_glance") {
 				attempted++
 			}
@@ -80,4 +75,14 @@ func applyPropertyChange(properties map[string]string, change PropertyChange) (m
 		updated[change.Name] = change.Value
 	}
 	return updated, nil
+}
+
+func countedProperties(properties map[string]string) int {
+	count := 0
+	for name := range properties {
+		if !strings.HasPrefix(name, "os_glance") {
+			count++
+		}
+	}
+	return count
 }

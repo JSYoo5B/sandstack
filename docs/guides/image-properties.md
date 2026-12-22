@@ -75,8 +75,30 @@ failed changes, lists, uploads, and downloads leave the
 
 Error responses use the [error format](image.md#error-responses).
 This scenario does not add property filtering, custom schemas, configurable
-property protections or quota, additional properties on image creation, or
-arbitrary JSON Patch operations.
+property protections or quota, or arbitrary JSON Patch operations.
+
+## Custom properties on create
+
+Image creation accepts further members as custom properties. Values are
+strings, except that `kernel_id` and `ramdisk_id` also accept `null`, which
+SandStack leaves unset, and must otherwise be UUIDs. A value the schema
+refuses returns `400` with the schema explanation. A name longer than 255
+characters returns `400`.
+
+`location`, `locations`, `deleted`, `deleted_at` and names beginning with
+`os_glance` are reserved. `direct_url`, `self`, `file`, `schema`, `stores`,
+`created_at`, `updated_at`, `status`, `checksum`, `size` and `virtual_size`
+are read-only. Both return `403`. `os_hash_algo` and `os_hash_value` are
+ignored. More than 128 properties return `413`.
+
+The `os_encrypt_*` properties are checked as Glance checks them: the format
+and key ID are required together, the formats must be `bare` with `qcow2`,
+and the image must be `private`. SandStack has no key manager, so it does not
+register or verify the secret.
+
+Creation still requires a name and does not accept `id` or `tags`. See the
+[create deserializer](https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L1546-L1590)
+and [encryption checks](https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L146-L235).
 
 ## Sources and verification
 

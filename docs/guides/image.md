@@ -63,8 +63,9 @@ serializer], and [Gophercloud image create options].
 Read the new image through `images.Get` and find it in `images.List`.
 Images that Nova creates from [server snapshots](compute-snapshots.md)
 also carry additional properties, which appear as top-level string fields
-and in Gophercloud's `Image.Properties`. The create operation does not
-accept additional properties.
+and in Gophercloud's `Image.Properties`. Set
+`images.CreateOpts.Properties` to record them at creation, as described in
+[Custom properties on create](image-properties.md#custom-properties-on-create).
 Use [string annotation updates](image-properties.md) to add, replace, or
 remove a supported custom property after creation.
 Cinder creates `shared` images when it [uploads a

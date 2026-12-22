@@ -6,6 +6,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -38,14 +39,26 @@ func (h handler) createImage(w http.ResponseWriter, r *http.Request, caller app.
 		return
 	}
 	options, err := parseImageCreate(data)
-	if err != nil {
+	var permission *imagePatchPermissionError
+	var reserved *reservedPropertyError
+	switch {
+	case errors.As(err, &permission):
+		writeError(w, r, err.Error(), http.StatusForbidden)
+		return
+	case errors.As(err, &reserved):
+		writeErrorDetail(w, r, accessDenied, err.Error(), http.StatusForbidden)
+		return
+	case err != nil:
 		writeError(w, r, err.Error(), http.StatusBadRequest)
 		return
 	}
 
 	image, err := h.service.CreateImage(caller, options)
 	var ownerForbidden *app.OwnerCreateForbiddenError
+	var quota *app.PropertyQuotaError
 	switch {
+	case errors.As(err, &quota):
+		writeError(w, r, err.Error(), http.StatusRequestEntityTooLarge)
 	case errors.As(err, &ownerForbidden):
 		writeErrorDetail(w, r, accessDenied, err.Error(), http.StatusForbidden)
 	case writePolicyError(w, r, err):
@@ -64,8 +77,13 @@ func parseImageCreate(data []byte) (app.CreateOptions, error) {
 	if !utf8.Valid(data) || json.Unmarshal(data, &fields) != nil || fields == nil {
 		return app.CreateOptions{}, errImageCreate
 	}
+	if err := checkDisallowedAttributes(fields); err != nil {
+		return app.CreateOptions{}, err
+	}
 	var options app.CreateOptions
-	for field, raw := range fields {
+	var custom []string
+	for _, field := range objectKeys(data) {
+		raw := fields[field]
 		switch field {
 		case "protected", "os_hidden":
 			value, err := parseImageBoolean(raw, field)
@@ -107,6 +125,16 @@ func parseImageCreate(data []byte) (app.CreateOptions, error) {
 				options.DiskFormat = *format
 			}
 			continue
+		case "name", "visibility":
+		case "id", "tags":
+			return app.CreateOptions{}, errImageCreate
+		case "os_hash_algo", "os_hash_value":
+			continue
+		default:
+			if !slices.Contains(readOnlyCreateAttributes, field) && field != "locations" {
+				custom = append(custom, field)
+			}
+			continue
 		}
 		var value *string
 		if err := json.Unmarshal(raw, &value); err != nil {
@@ -123,12 +151,26 @@ func parseImageCreate(data []byte) (app.CreateOptions, error) {
 				return app.CreateOptions{}, errImageVisibility
 			}
 			options.Visibility = *value
-		default:
-			return app.CreateOptions{}, errImageCreate
 		}
+	}
+	properties, err := parseCreateProperties(custom, fields)
+	if err != nil {
+		return app.CreateOptions{}, err
+	}
+	options.Properties = properties
+	for _, name := range readOnlyCreateAttributes {
+		if _, found := fields[name]; found {
+			return app.CreateOptions{}, &imagePatchPermissionError{name: name, reason: "read-only"}
+		}
+	}
+	if _, found := fields["locations"]; found {
+		return app.CreateOptions{}, &imagePatchPermissionError{name: "locations", reason: "reserved"}
 	}
 	if options.Name == "" {
 		return app.CreateOptions{}, errImageCreate
+	}
+	if err := validateEncryption(options); err != nil {
+		return app.CreateOptions{}, err
 	}
 	return options, nil
 }
