@@ -93,6 +93,9 @@ func (r *Resources) deleteUser(id string) {
 		return row.UserID == id
 	})
 	r.users = slices.DeleteFunc(r.users, func(u domain.UserRecord) bool { return u.ID == id })
+	r.expiringMemberships = slices.DeleteFunc(r.expiringMemberships, func(m domain.ExpiringMembership) bool {
+		return m.UserID == id
+	})
 	r.memberships = slices.DeleteFunc(r.memberships, func(m domain.Membership) bool { return m.UserID == id })
 	r.assignments = slices.DeleteFunc(r.assignments, func(a domain.Assignment) bool {
 		return a.ActorKind == domain.ActorUser && a.ActorID == id && !a.System()

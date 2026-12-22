@@ -201,6 +201,8 @@ func (h handler) groupBody(r *http.Request, group domainidentity.GroupRecord) ma
 	return body
 }
 
+const membershipTimeLayout = "2006-01-02T15:04:05.000000"
+
 func (h handler) writeGroupList(
 	w http.ResponseWriter, r *http.Request, groups []domainidentity.GroupRecord, extra map[string]any,
 ) {
@@ -209,6 +211,9 @@ func (h handler) writeGroupList(
 		body := h.groupBody(r, group)
 		for key, value := range extra {
 			body[key] = value
+		}
+		if group.MembershipExpiresAt != nil {
+			body["membership_expires_at"] = group.MembershipExpiresAt.Format(membershipTimeLayout)
 		}
 		bodies = append(bodies, body)
 	}

@@ -8,6 +8,8 @@ type AssignmentGraph struct {
 	Implications []ImpliedRole
 	Memberships  []Membership
 	Assignments  []Assignment
+
+	ExpiringMemberships []Membership
 }
 
 func (g AssignmentGraph) Direct(filter AssignmentFilter) []Assignment {
@@ -433,6 +435,11 @@ func (g AssignmentGraph) groupIDsForUser(userID string) []string {
 	var ids []string
 	for _, membership := range g.Memberships {
 		if membership.UserID == userID {
+			ids = append(ids, membership.GroupID)
+		}
+	}
+	for _, membership := range g.ExpiringMemberships {
+		if membership.UserID == userID && !slices.Contains(ids, membership.GroupID) {
 			ids = append(ids, membership.GroupID)
 		}
 	}

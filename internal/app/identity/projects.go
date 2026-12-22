@@ -50,7 +50,7 @@ func (s *Service) ListUserProjects(token, userID string, filters ListFilters) ([
 
 func (s *Service) projectsForUser(userID string) []domain.ProjectRecord {
 	projects := []domain.ProjectRecord{}
-	for _, projectID := range s.resources.AssignmentGraph().ProjectIDsForUser(userID) {
+	for _, projectID := range s.assignmentGraph().ProjectIDsForUser(userID) {
 		if project, found := s.resources.GetProject(projectID); found {
 			projects = append(projects, project)
 		}

@@ -245,7 +245,7 @@ func (s *Service) requireTrustorRoles(body map[string]any, roleIDs []string) err
 
 func (s *Service) trustorRoleIDs(trustorID, projectID string) []string {
 	var ids []string
-	for _, ref := range s.resources.AssignmentGraph().Effective(domain.AssignmentFilter{
+	for _, ref := range s.assignmentGraph().Effective(domain.AssignmentFilter{
 		UserID: trustorID, ProjectID: projectID, KeepDomainRoles: true,
 	}) {
 		if !slices.Contains(ids, ref.RoleID) {

@@ -48,6 +48,10 @@ type GroupRepository interface {
 	IsGroupMember(groupID, userID string) bool
 	ListGroupMembers(groupID string) []domain.UserRecord
 	ListUserGroups(userID string) []domain.GroupRecord
+	VerifyExpiringMembership(record domain.ExpiringMembership) bool
+	RemoveStaleExpiringMemberships(userID, idpID string, keepGroupIDs []string)
+	ListExpiringMemberships(userID string) []domain.ExpiringMembership
+	ListExpiringMembershipUserIDs() []string
 }
 
 type RoleRepository interface {

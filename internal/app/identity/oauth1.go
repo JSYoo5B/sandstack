@@ -97,7 +97,7 @@ func (s *Service) AuthorizeOAuth1RequestToken(
 	if err != nil {
 		return "", err
 	}
-	granted := s.resources.AssignmentGraph().ProjectRoleIDs(current.user.ID, request.ProjectID)
+	granted := s.assignmentGraph().ProjectRoleIDs(current.user.ID, request.ProjectID)
 	for _, roleID := range roleIDs {
 		if !slices.Contains(granted, roleID) {
 			return "", AuthenticationError{Message: oauth1UnauthorizedMessage}

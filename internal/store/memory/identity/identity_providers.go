@@ -71,6 +71,9 @@ func (r *Resources) deleteIdentityProvider(id string) bool {
 	r.userFederated = slices.DeleteFunc(r.userFederated, func(row domain.UserFederatedAssociation) bool {
 		return row.IdentityProviderID == id
 	})
+	r.expiringMemberships = slices.DeleteFunc(r.expiringMemberships, func(m domain.ExpiringMembership) bool {
+		return m.IdentityProviderID == id
+	})
 	r.identityProviders = slices.Delete(r.identityProviders, index, index+1)
 	return true
 }

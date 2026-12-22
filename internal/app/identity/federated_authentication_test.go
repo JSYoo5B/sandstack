@@ -1,7 +1,9 @@
 package identity_test
 
 import (
+	"math/big"
 	"testing"
+	"time"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/identity"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
@@ -180,4 +182,63 @@ func (s *federatedSuite) TestProviderChecks() {
 	assert.ErrorIs(s.T(), missing, app.ErrInvalidCredentials)
 	assert.ErrorIs(s.T(), foreign, app.ErrForbidden)
 	assert.EqualError(s.T(), disabled, "Identity Provider corp is disabled")
+}
+
+func (s *federatedSuite) TestExpiringMembershipFollowsAuthorizationTTL() {
+	require.True(s.T(), s.resources.AddAssignment(domain.Assignment{
+		RoleID: app.MemberRoleID, ActorKind: domain.ActorGroup, ActorID: "operators-id",
+		TargetKind: domain.TargetProject, TargetID: "project-id",
+	}))
+	expired, err := s.signIn("jane", "jane@example.test")
+	s.Require().NoError(err)
+	userID := expired.User.ID
+	groups, err := s.service.ListUserGroups(s.admin, userID, app.GroupFilter{})
+	s.Require().NoError(err)
+	s.Empty(groups)
+
+	s.provider.AuthorizationTTL = big.NewInt(60)
+	require.True(s.T(), s.resources.UpdateIdentityProvider(s.provider))
+	groups, err = s.service.ListUserGroups(s.admin, userID, app.GroupFilter{Names: []string{"other"}})
+
+	s.Require().NoError(err)
+	s.Require().Len(groups, 1)
+	s.Equal("operators-id", groups[0].ID)
+	s.Require().NotNil(groups[0].MembershipExpiresAt)
+	s.Equal(time.Date(2026, 12, 8, 1, 0, 0, 0, time.UTC), *groups[0].MembershipExpiresAt)
+	s.NoError(s.service.CheckGroupMember(s.admin, "operators-id", userID))
+	members, err := s.service.ListGroupUsers(s.admin, "operators-id", app.GroupUserFilter{})
+	s.Require().NoError(err)
+	s.Empty(members)
+	projects, err := s.service.ListUserProjects(s.admin, userID, app.ListFilters{})
+	s.Require().NoError(err)
+	s.Len(projects, 2)
+	s.Error(s.service.RemoveGroupMember(s.admin, "operators-id", userID))
+}
+
+func (s *federatedSuite) TestSignInRemovesUnassertedMemberships() {
+	s.provider.AuthorizationTTL = big.NewInt(60)
+	require.True(s.T(), s.resources.UpdateIdentityProvider(s.provider))
+	first, err := s.signIn("jane", "jane@example.test")
+	s.Require().NoError(err)
+	s.rules("1.0", `[{"remote": [{"type": "UserName"}], "local": [{"user": {"name": "{0}"}}]}]`)
+
+	_, err = s.signIn("jane", "jane@example.test")
+
+	s.Require().NoError(err)
+	s.Empty(s.resources.ListExpiringMemberships(first.User.ID))
+}
+
+func (s *federatedSuite) TestLocalUserMapping() {
+	require.True(s.T(), s.resources.CreateUser(domain.UserRecord{
+		ID: "local-jane", Name: "jane", DomainID: "provider-domain", Enabled: true,
+	}))
+	s.rules("1.0", `[{"remote": [{"type": "UserName"}], "local": [
+		{"user": {"type": "local", "name": "{0}", "domain": {"name": "Provider"}}}]}]`)
+
+	result, err := s.signIn("jane", "jane@example.test")
+	_, unknown := s.signIn("john", "john@example.test")
+
+	s.Require().NoError(err)
+	s.Equal("local-jane", result.User.ID)
+	s.ErrorIs(unknown, app.ErrInvalidCredentials)
 }

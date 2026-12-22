@@ -192,7 +192,7 @@ func (s *Service) resolve(record domain.TokenRecord) (session, error) {
 }
 
 func (s *Service) scopeRoles(record domain.TokenRecord, credential *domain.ApplicationCredential) []domain.Role {
-	graph := s.resources.AssignmentGraph()
+	graph := s.assignmentGraph()
 	var ids []string
 	switch {
 	case record.System:

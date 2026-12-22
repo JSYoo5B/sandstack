@@ -151,6 +151,9 @@ func (r *Resources) groupIndex(id string) (int, bool) {
 func (r *Resources) deleteGroup(id string) {
 	r.groups = slices.DeleteFunc(r.groups, func(g domain.GroupRecord) bool { return g.ID == id })
 	r.memberships = slices.DeleteFunc(r.memberships, func(m domain.Membership) bool { return m.GroupID == id })
+	r.expiringMemberships = slices.DeleteFunc(r.expiringMemberships, func(m domain.ExpiringMembership) bool {
+		return m.GroupID == id
+	})
 	r.assignments = slices.DeleteFunc(r.assignments, func(a domain.Assignment) bool {
 		return a.ActorKind == domain.ActorGroup && a.ActorID == id && !a.System()
 	})

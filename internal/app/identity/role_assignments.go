@@ -145,7 +145,7 @@ func (s *Service) authorizeRoleAssignments(current session, query RoleAssignment
 }
 
 func (s *Service) roleAssignmentRefs(query RoleAssignmentQuery) ([]domain.EffectiveAssignment, error) {
-	graph := s.resources.AssignmentGraph()
+	graph := s.assignmentGraph()
 	if query.Effective {
 		readsProject := query.ProjectID != "" && (query.Inherited == nil || *query.Inherited)
 		if readsProject {

@@ -108,7 +108,7 @@ func (s *Service) ListGrants(token string, grant Grant) ([]domain.RoleRecord, er
 	}
 	actor := grant.assignment("")
 	assigned := map[string]bool{}
-	for _, assignment := range s.resources.AssignmentGraph().Assignments {
+	for _, assignment := range s.assignmentGraph().Assignments {
 		if assignment.ActorID == actor.ActorID && assignment.TargetID == actor.TargetID &&
 			assignment.System() == actor.System() && assignment.Inherited == grant.Inherited {
 			assigned[assignment.RoleID] = true

@@ -16,7 +16,7 @@ func (s *Service) ListTokenDomains(token string) ([]domain.DomainRecord, error) 
 		return nil, err
 	}
 	domains := []domain.DomainRecord{}
-	for _, domainID := range s.resources.AssignmentGraph().DomainIDsForUser(current.user.ID) {
+	for _, domainID := range s.assignmentGraph().DomainIDsForUser(current.user.ID) {
 		if found, ok := s.resources.GetDomain(domainID); ok {
 			domains = append(domains, found)
 		}
@@ -36,7 +36,7 @@ func (s *Service) HasSystemAccess(token string) (bool, error) {
 	if err := s.enforce(current, PolicyRequest{Action: "identity:get_auth_system"}); err != nil {
 		return false, err
 	}
-	return len(s.resources.AssignmentGraph().Direct(domain.AssignmentFilter{
+	return len(s.assignmentGraph().Direct(domain.AssignmentFilter{
 		UserID: current.user.ID, System: true,
 	})) > 0, nil
 }

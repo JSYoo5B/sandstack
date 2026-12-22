@@ -51,8 +51,20 @@ func (s *Service) ListUserGroups(token, userID string, filter GroupFilter) ([]do
 		return nil, NotFoundError{Kind: "user", ID: userID}
 	}
 	groups := slices.DeleteFunc(s.resources.ListUserGroups(userID), func(group domain.GroupRecord) bool {
-		return !GroupFilter{Names: filter.Names}.matches(group) ||
-			(current.domain != nil && group.DomainID != current.domain.ID)
+		return !GroupFilter{Names: filter.Names}.matches(group)
+	})
+	active, err := s.activeMemberships(userID)
+	if err != nil {
+		return nil, err
+	}
+	for _, membership := range active {
+		if group, found := s.resources.GetGroup(membership.groupID); found {
+			group.MembershipExpiresAt = &membership.expiresAt
+			groups = append(groups, group)
+		}
+	}
+	groups = slices.DeleteFunc(groups, func(group domain.GroupRecord) bool {
+		return current.domain != nil && group.DomainID != current.domain.ID
 	})
 	if groups == nil {
 		groups = []domain.GroupRecord{}
@@ -260,7 +272,7 @@ func (s *Service) DeleteUser(token, userID string) error {
 	if !s.resources.DeleteUser(userID) {
 		return NotFoundError{Kind: "user", ID: userID}
 	}
-	for _, assignment := range s.resources.AssignmentGraph().Direct(domain.AssignmentFilter{
+	for _, assignment := range s.assignmentGraph().Direct(domain.AssignmentFilter{
 		UserID: userID, System: true,
 	}) {
 		s.resources.RemoveAssignment(assignment)

@@ -214,7 +214,7 @@ func (s *Service) DeleteGroup(token, groupID string) error {
 	}); err != nil {
 		return err
 	}
-	graph := s.resources.AssignmentGraph()
+	graph := s.assignmentGraph()
 	granted := len(graph.Direct(domain.AssignmentFilter{GroupID: groupID})) > 0
 	members := s.resources.ListGroupMembers(groupID)
 	for _, assignment := range graph.Direct(domain.AssignmentFilter{GroupID: groupID, System: true}) {
@@ -265,6 +265,13 @@ func (s *Service) ListGroupUsers(token, groupID string, filter GroupUserFilter) 
 func (s *Service) CheckGroupMember(token, groupID, userID string) error {
 	return s.changeMembership(token, "identity:check_user_in_group", groupID, userID,
 		func(member bool) error {
+			if !member {
+				active, err := s.activeMemberships(userID)
+				if err != nil {
+					return err
+				}
+				member = slices.ContainsFunc(active, func(m activeMembership) bool { return m.groupID == groupID })
+			}
 			if !member {
 				return MembershipNotFoundError{GroupID: groupID, UserID: userID}
 			}

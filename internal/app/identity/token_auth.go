@@ -162,7 +162,7 @@ func (s *Service) defaultScope(user domain.UserRecord) domain.TokenRecord {
 	if projectDomain, found := s.resources.GetDomain(project.DomainID); !found || !projectDomain.Enabled {
 		return domain.TokenRecord{}
 	}
-	if len(s.resources.AssignmentGraph().ProjectRoleIDs(user.ID, project.ID)) == 0 {
+	if len(s.assignmentGraph().ProjectRoleIDs(user.ID, project.ID)) == 0 {
 		return domain.TokenRecord{}
 	}
 	return domain.TokenRecord{ProjectID: project.ID}

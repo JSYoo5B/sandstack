@@ -162,7 +162,7 @@ func (s *Service) authenticateSignedExchange(
 		roleIDs = access.RoleIDs
 		request.scope.AccessTokenID = oauthID
 	} else {
-		roleIDs = s.resources.AssignmentGraph().ProjectRoleIDs(user.ID, project.ID)
+		roleIDs = s.assignmentGraph().ProjectRoleIDs(user.ID, project.ID)
 	}
 	if len(roleIDs) == 0 {
 		return domain.Token{}, ec2Unauthorized()

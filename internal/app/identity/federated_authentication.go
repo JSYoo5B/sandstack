@@ -70,8 +70,12 @@ func (s *Service) AuthenticateFederatedUser(
 	if err != nil {
 		return FederatedAuthentication{}, err
 	}
-	if mapped.User["type"] != "ephemeral" {
-		return FederatedAuthentication{}, ErrUnexpected
+	if mapped.User["type"] == "local" {
+		user, err := s.localMappedUser(mapped.User)
+		if err != nil {
+			return FederatedAuthentication{}, err
+		}
+		return FederatedAuthentication{User: user}, nil
 	}
 	prepared, err := s.prepareFederatedUser(mapped.User, provider.DomainID, assertion)
 	if err != nil {
@@ -81,6 +85,7 @@ func (s *Service) AuthenticateFederatedUser(
 	if err != nil {
 		return FederatedAuthentication{}, err
 	}
+	s.verifyMappedMemberships(user.ID, idpID, groupIDs)
 	if err := s.provisionMappedProjects(mapping, mapped.Projects, user, prepared.domainID, provider); err != nil {
 		return FederatedAuthentication{}, err
 	}
@@ -298,6 +303,21 @@ func (s *Service) shadowFederatedUser(
 	return user, nil
 }
 
+// https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/shadow_backends/sql.py#L233-L288
+func (s *Service) verifyMappedMemberships(userID, idpID string, groupIDs []string) {
+	membershipProvider := idpID
+	if rows := s.resources.ListUserFederatedAssociations(userID); len(rows) > 0 {
+		membershipProvider = rows[0].IdentityProviderID
+	}
+	now := s.now()
+	for _, groupID := range groupIDs {
+		s.resources.VerifyExpiringMembership(domain.ExpiringMembership{
+			GroupID: groupID, UserID: userID, IdentityProviderID: membershipProvider, LastVerified: now,
+		})
+	}
+	s.resources.RemoveStaleExpiringMemberships(userID, idpID, groupIDs)
+}
+
 type mappedProject struct {
 	name     string
 	domainID string
@@ -315,7 +335,7 @@ func (s *Service) provisionMappedProjects(
 	}
 	var assignedProjects []string
 	assigned := map[string][]string{}
-	for _, assignment := range s.resources.AssignmentGraph().Assignments {
+	for _, assignment := range s.assignmentGraph().Assignments {
 		if assignment.ActorKind != domain.ActorUser || assignment.ActorID != user.ID ||
 			assignment.TargetKind != domain.TargetProject {
 			continue
@@ -456,4 +476,81 @@ func (s *Service) createOrShowMappedProject(mapped mappedProject) (domain.Projec
 				"name is %s, project id %s", project.Name, project.ID)}
 	}
 	return project, nil
+}
+
+// https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/auth/plugins/core.py#L113-L209
+func (s *Service) localMappedUser(info map[string]any) (domain.UserRecord, error) {
+	fail := func(err error) (domain.UserRecord, error) { return domain.UserRecord{}, err }
+	id, name := info["id"], info["name"]
+	if !pyTruthy(id) && !pyTruthy(name) {
+		return fail(missingAttribute("id or name", "user"))
+	}
+	var user domain.UserRecord
+	var found bool
+	if pyTruthy(name) {
+		value, declared := info["domain"]
+		if !declared {
+			return fail(missingAttribute("domain", "user"))
+		}
+		namespace, err := s.localMappedDomain(value)
+		if err != nil {
+			return fail(err)
+		}
+		text, ok := name.(string)
+		if !ok {
+			return fail(ErrUnexpected)
+		}
+		user, found = s.resources.FindUser(namespace.ID, text)
+	} else {
+		text, ok := id.(string)
+		if !ok {
+			return fail(ErrUnexpected)
+		}
+		user, found = s.resources.GetUser(text)
+	}
+	if !found {
+		return fail(UnauthorizedError{Message: "local user was not found"})
+	}
+	namespace, found := s.resources.GetDomain(user.DomainID)
+	if !found {
+		return fail(NotFoundError{Kind: "domain", ID: user.DomainID})
+	}
+	if !namespace.Enabled || !user.Enabled {
+		return fail(UnauthorizedError{Message: "local user or domain is disabled"})
+	}
+	return user, nil
+}
+
+func (s *Service) localMappedDomain(value any) (domain.DomainRecord, error) {
+	fail := func(err error) (domain.DomainRecord, error) { return domain.DomainRecord{}, err }
+	info, ok := value.(map[string]any)
+	if !ok {
+		return fail(ErrUnexpected)
+	}
+	id, name := info["id"], info["name"]
+	if !pyTruthy(id) && !pyTruthy(name) {
+		return fail(missingAttribute("id or name", "domain"))
+	}
+	var record domain.DomainRecord
+	var found bool
+	if pyTruthy(name) {
+		text, _ := name.(string)
+		record, found = s.resources.FindDomain(text)
+	} else {
+		text, _ := id.(string)
+		record, found = s.resources.GetDomain(text)
+	}
+	if !found {
+		return fail(UnauthorizedError{Message: "local user domain was not found"})
+	}
+	if !record.Enabled {
+		return fail(UnauthorizedError{Message: "local user domain is disabled"})
+	}
+	return record, nil
+}
+
+func missingAttribute(attribute, target string) error {
+	return ValidationError{Message: "Expecting to find " + attribute + " in " + target + ". The server could not " +
+		"comply with the request since it is either malformed or otherwise incorrect. The client is assumed " +
+		"to be in error."}
 }

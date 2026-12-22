@@ -64,7 +64,7 @@ func (s *Service) GetProjectDetail(token, projectID string, view ProjectView) (P
 }
 
 func (s *Service) visibleProjects(userID string, projects []domain.ProjectRecord) []domain.ProjectRecord {
-	assigned := s.resources.AssignmentGraph().ProjectIDsForUser(userID)
+	assigned := s.assignmentGraph().ProjectIDsForUser(userID)
 	visible := []domain.ProjectRecord{}
 	for _, project := range projects {
 		if slices.Contains(assigned, project.ID) {

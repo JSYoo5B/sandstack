@@ -190,7 +190,7 @@ func (s *Service) purgeDomain(domainID string) {
 	var projectIDs, userIDs []string
 	var groupMemberIDs []string
 	actors := map[string]bool{}
-	graph := s.resources.AssignmentGraph()
+	graph := s.assignmentGraph()
 	for _, project := range s.resources.ListProjects() {
 		if !project.IsDomain && project.DomainID == domainID {
 			projectIDs = append(projectIDs, project.ID)

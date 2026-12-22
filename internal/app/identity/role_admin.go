@@ -296,7 +296,7 @@ func (s *Service) DeleteRole(token, roleID string) error {
 		return RefusedError{Message: "Unable to delete immutable role resource: `" + roleID +
 			". Set resource option \"immutable\" to false first."}
 	}
-	for _, assignment := range s.resources.AssignmentGraph().Assignments {
+	for _, assignment := range s.assignmentGraph().Assignments {
 		if assignment.RoleID != roleID || assignment.ActorKind != domain.ActorUser ||
 			assignment.TargetKind != domain.TargetProject {
 			continue

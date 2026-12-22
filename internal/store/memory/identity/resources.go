@@ -13,6 +13,7 @@ type Resources struct {
 	users               []domain.UserRecord
 	groups              []domain.GroupRecord
 	memberships         []domain.Membership
+	expiringMemberships []domain.ExpiringMembership
 	roles               []domain.RoleRecord
 	implications        []domain.ImpliedRole
 	assignments         []domain.Assignment
@@ -61,6 +62,7 @@ func (r *Resources) Clear() {
 	r.federationProtocols = nil
 	r.serviceProviders = nil
 	r.userFederated = nil
+	r.expiringMemberships = nil
 	r.authReceipts = nil
 	r.revocations = nil
 }
