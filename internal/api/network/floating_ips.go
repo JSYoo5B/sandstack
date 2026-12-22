@@ -475,7 +475,10 @@ func writeFloatingIPError(w http.ResponseWriter, floatingIPID, portID string, er
 	}
 	var missingNetwork *app.NetworkNotFoundError
 	var multipleIPv4 *app.FloatingIPPortMultipleIPv4Error
+	var foreignSubnet *app.FixedIPSubnetError
 	switch {
+	case errors.As(err, &foreignSubnet):
+		writeError(w, http.StatusBadRequest, "InvalidInput", "Invalid input for operation: "+err.Error()+".")
 	case errors.Is(err, app.ErrFloatingIPInUseByForwarding):
 		writeError(w, http.StatusConflict, "FipInUseByPortForwarding",
 			fmt.Sprintf("Floating IP %s in use by Port Forwarding resources.", floatingIPID))

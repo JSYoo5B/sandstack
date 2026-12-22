@@ -101,7 +101,12 @@ func parseRouterInterface(data []byte) (portID, subnetID string, err error) {
 }
 
 func writeRouterInterfaceError(w http.ResponseWriter, routerID, portID, subnetID string, err error) {
-	if writeTrunkRefusal(w, err) {
+	if writeTrunkRefusal(w, err) || writeIPAMError(w, err) {
+		return
+	}
+	var foreignSubnet *app.FixedIPSubnetError
+	if errors.As(err, &foreignSubnet) {
+		writeError(w, http.StatusBadRequest, "InvalidInput", "Invalid input for operation: "+err.Error()+".")
 		return
 	}
 	switch {

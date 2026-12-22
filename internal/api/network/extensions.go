@@ -281,6 +281,18 @@ var implementedExtensions = []extension{
 		updated:     "2015-03-30T10:00:00-00:00",
 	},
 	{
+		name:        "Subnet DNS publish fixed IP",
+		alias:       "subnet-dns-publish-fixed-ip",
+		description: "Support choosing to publish DNS records for IPs from a subnet",
+		updated:     "2019-05-24T10:00:00-00:00",
+	},
+	{
+		name:        "Subnet service types",
+		alias:       "subnet-service-types",
+		description: "Provides ability to set the subnet service_types field",
+		updated:     "2016-03-15T18:00:00-00:00",
+	},
+	{
 		name:        "Subnet Pool Prefix Operations",
 		alias:       "subnetpool-prefix-ops",
 		description: "Provides support for adjusting the prefix list of subnet pools",

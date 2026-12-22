@@ -30,6 +30,8 @@ type createSubnetParams struct {
 	subnetPoolID    string
 	prefixLen       *int
 	useDefaultPool  bool
+	serviceTypes    []string
+	publishFixedIP  bool
 	requestOwnership
 }
 
@@ -95,6 +97,19 @@ func parseCreateSubnet(data []byte) (createSubnetParams, error) {
 			if err != nil {
 				return createSubnetParams{}, err
 			}
+			continue
+		case serviceTypesField:
+			params.serviceTypes, err = parseServiceTypes(value)
+			if err != nil {
+				return createSubnetParams{}, err
+			}
+			continue
+		case dnsPublishFixedIPField:
+			publish, err := parseDNSPublishFixedIP(value)
+			if err != nil {
+				return createSubnetParams{}, err
+			}
+			params.publishFixedIP = *publish
 			continue
 		case "project_id":
 			target = &params.projectID
@@ -177,6 +192,18 @@ func parseUpdateSubnet(data []byte) (app.SubnetUpdate, error) {
 			continue
 		case "host_routes":
 			changes.HostRoutes, err = parseSubnetHostRoutes(value)
+			if err != nil {
+				return app.SubnetUpdate{}, err
+			}
+			continue
+		case serviceTypesField:
+			changes.ServiceTypes, err = parseServiceTypes(value)
+			if err != nil {
+				return app.SubnetUpdate{}, err
+			}
+			continue
+		case dnsPublishFixedIPField:
+			changes.DNSPublishFixedIP, err = parseDNSPublishFixedIP(value)
 			if err != nil {
 				return app.SubnetUpdate{}, err
 			}

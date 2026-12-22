@@ -13,7 +13,10 @@ func writeIPAMError(w http.ResponseWriter, err error) bool {
 	var networkIP *app.PortInvalidIPForNetworkError
 	var subnetIP *app.PortInvalidIPForSubnetError
 	var floatingIP *app.FloatingIPInvalidIPForSubnetError
+	var noServiceSubnet *app.NoServiceSubnetError
 	switch {
+	case errors.As(err, &noServiceSubnet):
+		writeError(w, http.StatusConflict, "IpAddressGenerationFailureNoMatchingSubnet", noServiceSubnet.Error())
 	case errors.As(err, &exhausted):
 		writeError(w, http.StatusConflict, "IpAddressGenerationFailure",
 			fmt.Sprintf("No more IP addresses available on network %s.", exhausted.NetworkID))

@@ -70,6 +70,10 @@ func (s *Service) createFloatingIPLocked(projectID string, request FloatingIPCre
 	if len(network.SubnetIDs) == 0 {
 		return domain.FloatingIP{}, ErrFloatingIPNoIPv4Subnet
 	}
+	network, err := s.narrowToServiceSubnets(network, domain.DeviceOwnerFloatingIP)
+	if err != nil {
+		return domain.FloatingIP{}, err
+	}
 	subnet, err := s.floatingIPSubnet(network, request)
 	if err != nil {
 		return domain.FloatingIP{}, err
@@ -136,6 +140,11 @@ func cloneFloatingIP(floatingIP domain.FloatingIP) domain.FloatingIP {
 func (s *Service) floatingIPSubnet(network domain.Network, request FloatingIPCreate) (domain.Subnet, error) {
 	if request.SubnetID == "" {
 		if !request.FloatingAddress.IsValid() {
+			for _, id := range network.SubnetIDs {
+				if _, err := selectPortAddress(s.subnets[id], nil, s.usedSubnetAddresses(id, "")); err == nil {
+					return s.subnets[id], nil
+				}
+			}
 			return s.subnets[network.SubnetIDs[0]], nil
 		}
 		for _, id := range network.SubnetIDs {
@@ -151,6 +160,9 @@ func (s *Service) floatingIPSubnet(network domain.Network, request FloatingIPCre
 	}
 	if subnet.NetworkID != network.ID {
 		return domain.Subnet{}, ErrFloatingIPSubnetNotOnNetwork
+	}
+	if !slices.Contains(network.SubnetIDs, subnet.ID) {
+		return domain.Subnet{}, &FixedIPSubnetError{NetworkID: network.ID, SubnetID: subnet.ID}
 	}
 	if request.FloatingAddress.IsValid() && !isUsableIPv4(subnet, request.FloatingAddress) {
 		return domain.Subnet{}, &FloatingIPInvalidIPForSubnetError{Address: request.FloatingAddress}

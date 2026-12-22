@@ -1,6 +1,7 @@
 package network
 
 import (
+	"cmp"
 	"errors"
 	"net/netip"
 	"slices"
@@ -34,6 +35,7 @@ type PortCreate struct {
 	DeviceID         string
 	DeviceOwner      string
 	Admin            bool
+	AllocationOwner  string
 }
 
 func (s *Service) CreatePort(
@@ -183,6 +185,10 @@ func (s *Service) createPortLocked(
 }
 
 func (s *Service) createPortFixedIPs(network domain.Network, request PortCreate) ([]domain.FixedIP, error) {
+	network, err := s.narrowToServiceSubnets(network, cmp.Or(request.AllocationOwner, request.DeviceOwner))
+	if err != nil {
+		return nil, err
+	}
 	if request.FixedIPs != nil {
 		return s.allocatePortFixedIPs(network, "", nil, *request.FixedIPs)
 	}

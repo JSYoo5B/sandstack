@@ -234,8 +234,8 @@ external network carries it in every response. Network and router
 does. See [network availability zones](network-availability-zones.md).
 
 Subnets report `ipv6_address_mode`, `ipv6_ra_mode`, and `subnetpool_id` as
-`null`, `service_types` as an empty list, and `router:external` from their
-network. New ports report `binding:vnic_type` as `normal` and
+`null`, and `router:external` from their network. See
+[service types and DNS publishing](network-subnets.md#reserve-subnets-with-service-types). New ports report `binding:vnic_type` as `normal` and
 `extra_dhcp_opts` as an empty list. See [port binding](network-port-binding.md).
 
 ## Map networks to provider segments

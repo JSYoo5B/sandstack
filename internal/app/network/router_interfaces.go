@@ -2,6 +2,7 @@ package network
 
 import (
 	"errors"
+	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
@@ -43,6 +44,14 @@ func (s *Service) AddRouterInterface(projectID, routerID, subnetID string) (doma
 	}
 	if gatewayInUse {
 		return domain.Port{}, ErrRouterGatewayInUse
+	}
+
+	eligible, err := s.narrowToServiceSubnets(s.networks[subnet.NetworkID], domain.DeviceOwnerRouterInterface)
+	if err != nil {
+		return domain.Port{}, err
+	}
+	if !slices.Contains(eligible.SubnetIDs, subnetID) {
+		return domain.Port{}, &FixedIPSubnetError{NetworkID: subnet.NetworkID, SubnetID: subnetID}
 	}
 
 	port, err := s.createPort(domain.Port{

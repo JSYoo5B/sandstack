@@ -31,6 +31,7 @@ type subnetBody struct {
 	IPv6RAMode      *string          `json:"ipv6_ra_mode"`
 	External        bool             `json:"router:external"`
 	ServiceTypes    []string         `json:"service_types"`
+	PublishFixedIP  bool             `json:"dns_publish_fixed_ip"`
 	SubnetPoolID    *string          `json:"subnetpool_id"`
 	standardAttributesBody
 }
@@ -80,7 +81,8 @@ func describeSubnet(subnet domain.Subnet) subnetBody {
 		IPVersion:              4,
 		EnableDHCP:             subnet.EnableDHCP,
 		External:               subnet.External,
-		ServiceTypes:           []string{},
+		ServiceTypes:           append([]string{}, subnet.ServiceTypes...),
+		PublishFixedIP:         subnet.DNSPublishFixedIP,
 		standardAttributesBody: describeStandardAttributes(subnet.StandardAttributes),
 		AllocationPools:        pools,
 		DNSNameservers:         nameservers,
@@ -173,6 +175,8 @@ func (h handler) planSubnetCreate(
 			UseDefaultSubnetPool: params.useDefaultPool,
 			PrefixLen:            params.prefixLen,
 			Caller:               caller.appCaller(),
+			ServiceTypes:         params.serviceTypes,
+			DNSPublishFixedIP:    params.publishFixedIP,
 		},
 	}, true
 }
@@ -180,7 +184,8 @@ func (h handler) planSubnetCreate(
 func (h handler) authorizeSubnetCreate(w http.ResponseWriter, r *http.Request, plan subnetCreatePlan) bool {
 	caller := h.policyCaller(r)
 	return !plan.parentIsOwned || !h.service.WithinQuota("subnet", plan.owner, 1) ||
-		caller.authorizeCreate(w, "create_subnet", nil, plan.target)
+
+		caller.authorizeCreate(w, "create_subnet", serviceTypeAttributes(plan.params.serviceTypes), plan.target)
 }
 
 func writeSubnetCreateError(w http.ResponseWriter, networkID string, err error) {
@@ -282,7 +287,8 @@ func (h handler) updateSubnet(w http.ResponseWriter, r *http.Request, projectID 
 		return
 	}
 	subnetID := pathParam(r, "subnetID")
-	acting, ok := h.authorizeSubnetChange(w, r, projectID, subnetID, "update_subnet")
+	acting, ok := h.authorizeSubnetChange(w, r, projectID, subnetID, "update_subnet",
+		serviceTypeAttributes(changes.ServiceTypes))
 	if !ok {
 		return
 	}
@@ -319,7 +325,7 @@ func (h handler) deleteSubnet(w http.ResponseWriter, r *http.Request, projectID 
 		return
 	}
 	subnetID := pathParam(r, "subnetID")
-	acting, ok := h.authorizeSubnetChange(w, r, projectID, subnetID, "delete_subnet")
+	acting, ok := h.authorizeSubnetChange(w, r, projectID, subnetID, "delete_subnet", nil)
 	if !ok {
 		return
 	}
@@ -332,6 +338,7 @@ func (h handler) deleteSubnet(w http.ResponseWriter, r *http.Request, projectID 
 
 func (h handler) authorizeSubnetChange(
 	w http.ResponseWriter, r *http.Request, projectID, subnetID, action string,
+	attributes []app.PolicyAttribute,
 ) (string, bool) {
 	caller := h.policyCaller(r)
 	target, found := h.service.SubnetTarget(projectID, subnetID)
@@ -340,7 +347,7 @@ func (h handler) authorizeSubnetChange(
 		writeSubnetError(w, subnetID, err)
 		return "", false
 	}
-	if !caller.authorizeChange(w, action, "get_subnet", nil, target) {
+	if !caller.authorizeChange(w, action, "get_subnet", attributes, target) {
 		return "", false
 	}
 	return acting, true

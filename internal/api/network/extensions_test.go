@@ -74,6 +74,8 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"standard-attr-description",
 		"stateful-security-group",
 		"subnet_allocation",
+		"subnet-dns-publish-fixed-ip",
+		"subnet-service-types",
 		"subnetpool-prefix-ops",
 		"tag-ports-during-bulk-creation",
 		"tag-creation",

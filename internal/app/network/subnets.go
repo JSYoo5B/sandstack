@@ -48,6 +48,9 @@ type SubnetCreate struct {
 	UseDefaultSubnetPool bool
 	PrefixLen            *int
 	Caller               Caller
+
+	ServiceTypes      []string
+	DNSPublishFixedIP bool
 }
 
 func (s *Service) CreateSubnet(projectID, networkID string, options SubnetCreate) (domain.Subnet, error) {
@@ -133,6 +136,8 @@ func (s *Service) createSubnetLocked(projectID, networkID string, options Subnet
 		Gateway:            gateway,
 		AllocationPools:    pools,
 		StandardAttributes: s.newStandardAttributes(0),
+		ServiceTypes:       slices.Clone(options.ServiceTypes),
+		DNSPublishFixedIP:  options.DNSPublishFixedIP,
 	}
 	s.subnets[id] = subnet
 	network.SubnetIDs = append(network.SubnetIDs, id)
@@ -184,6 +189,10 @@ type SubnetUpdate struct {
 	AllocationPools []domain.AllocationPool
 	DNSNameservers  []netip.Addr
 	HostRoutes      []domain.SubnetHostRoute
+
+	// A nil ServiceTypes keeps the stored list.
+	ServiceTypes      []string
+	DNSPublishFixedIP *bool
 }
 
 func (s *Service) UpdateSubnet(projectID, subnetID string, changes SubnetUpdate) (domain.Subnet, error) {
@@ -233,7 +242,14 @@ func (s *Service) UpdateSubnet(projectID, subnetID string, changes SubnetUpdate)
 	if changes.HostRoutes != nil {
 		subnet.HostRoutes = slices.Clone(changes.HostRoutes)
 	}
-	if subnetCoreAttributes(original) != subnetCoreAttributes(subnet) {
+	if changes.ServiceTypes != nil {
+		subnet.ServiceTypes = slices.Clone(changes.ServiceTypes)
+	}
+	if changes.DNSPublishFixedIP != nil {
+		subnet.DNSPublishFixedIP = *changes.DNSPublishFixedIP
+	}
+	if subnetCoreAttributes(original) != subnetCoreAttributes(subnet) ||
+		!slices.Equal(original.ServiceTypes, subnet.ServiceTypes) {
 		s.revise(&subnet.StandardAttributes)
 		network := s.networks[subnet.NetworkID]
 		s.revise(&network.StandardAttributes)
@@ -313,6 +329,7 @@ func copySubnet(subnet domain.Subnet) domain.Subnet {
 	subnet.HostRoutes = slices.Clone(subnet.HostRoutes)
 	subnet.AllocationPools = slices.Clone(subnet.AllocationPools)
 	subnet.Tags = slices.Clone(subnet.Tags)
+	subnet.ServiceTypes = slices.Clone(subnet.ServiceTypes)
 	return subnet
 }
 
@@ -341,10 +358,12 @@ type subnetCore struct {
 	name, description string
 	enableDHCP        bool
 	gateway           netip.Addr
+	dnsPublishFixedIP bool
 }
 
 func subnetCoreAttributes(subnet domain.Subnet) subnetCore {
 	return subnetCore{
 		name: subnet.Name, description: subnet.Description, enableDHCP: subnet.EnableDHCP, gateway: subnet.Gateway,
+		dnsPublishFixedIP: subnet.DNSPublishFixedIP,
 	}
 }

@@ -387,6 +387,34 @@ unchanged. See [default gateway generation], [IPAM gateway validation],
 The scenario covers private IPv4 subnet and port data APIs. It adds no
 IPv6 or narrow-prefix router/Floating IP dataplane contract.
 
+## Reserve subnets with service types
+
+Administrators can set `service_types`, a list of device owners, when creating
+or updating a subnet. An address for a port is then taken only from subnets
+that list the port's `device_owner` or list nothing, preferring those that list
+it. Router gateways, router interfaces, floating IPs, and server ports follow
+the same selection. A port create request selects as a port without an owner.
+
+When no subnet of the network qualifies, the request returns
+`409 IpAddressGenerationFailureNoMatchingSubnet`. Naming a subnet that does not
+qualify while another one does returns `400 InvalidInput`. Updating
+`service_types` does not move existing addresses.
+
+Each entry must start with `network:`, `neutron:`, `baremetal:`, `manila:`, or
+`compute:`; otherwise the request returns `400 InvalidSubnetServiceType`.
+SandStack stores a repeated entry once. See the [service type validator], the
+[subnet selection query], and the [address allocation].
+
+Subnets also accept and report the boolean `dns_publish_fixed_ip`, which
+defaults to `false`. SandStack publishes no DNS records and does not implement
+the `dns-integration` extension that Neutron requires beside it. See the
+[DNS publishing definition].
+
+[service type validator]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/validators/__init__.py#L1492-L1520
+[subnet selection query]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/objects/subnet.py#L170-L196
+[address allocation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_pluggable_backend.py#L255-L292
+[DNS publishing definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/subnet_dns_publish_fixed_ip.py
+
 ## Subnet quota exhaustion
 
 Use the [subnet quota scenario](network-quotas.md#exercise-subnet-quota-exhaustion)

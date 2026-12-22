@@ -144,6 +144,10 @@ func (s *Service) createRouterGatewayPort(
 func (s *Service) routerGatewayPortAddresses(
 	network domain.Network, fixedIPs []FixedIPRequest,
 ) ([]domain.FixedIP, error) {
+	network, err := s.narrowToServiceSubnets(network, domain.DeviceOwnerRouterGateway)
+	if err != nil {
+		return nil, err
+	}
 	if len(fixedIPs) > 0 {
 		return s.allocatePortFixedIPs(network, "", nil, fixedIPs)
 	}
@@ -194,7 +198,11 @@ func (s *Service) updateRouterGatewayAddresses(
 	gateway *domain.RouterGateway, fixedIPs []FixedIPRequest,
 ) (func(), error) {
 	original := clonePort(s.ports[gateway.PortID])
-	addresses, err := s.allocatePortFixedIPs(s.networks[gateway.NetworkID], original.ID, original.FixedIPs(), fixedIPs)
+	network, err := s.narrowToServiceSubnets(s.networks[gateway.NetworkID], domain.DeviceOwnerRouterGateway)
+	if err != nil {
+		return nil, err
+	}
+	addresses, err := s.allocatePortFixedIPs(network, original.ID, original.FixedIPs(), fixedIPs)
 	if err != nil {
 		return nil, err
 	}

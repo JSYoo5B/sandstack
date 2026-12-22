@@ -18,6 +18,9 @@ type Subnet struct {
 	Gateway         netip.Addr
 	AllocationPools []AllocationPool
 	Tags            []string
+
+	ServiceTypes      []string
+	DNSPublishFixedIP bool
 }
 
 type AllocationPool struct {
