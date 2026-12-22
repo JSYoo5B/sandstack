@@ -94,6 +94,15 @@ and as `""` otherwise. SandStack creates no drive. It accepts other
 `img_config_drive` values, which Nova fails with `500`. See the [Nova config
 drive request check] and [Nova config drive requirement].
 
+## Access IP addresses
+
+Server create, update, and rebuild accept `accessIPv4` and `accessIPv6`.
+Each must be a string holding an address of its family without a zone;
+`null` and `""` return `400`. SandStack stores the canonical form, and an
+omitted field keeps its value. It does not fill them from a network, as Nova
+does only with `default_access_ip_network_name`. See the [Nova access IP
+schema] and [Nova access IP handling].
+
 ## Create several servers
 
 `min_count` defaults to `1` and `max_count` to `min_count`. SandStack creates
@@ -369,7 +378,8 @@ addition to the [fixture server fields](compute.md):
   compute host name `sandstack`, or `""` while the server has no host:
   during a held build, after a failed build, and when shelved offloaded.
 - `progress` is `0` for `ACTIVE`, `BUILD`, and `VERIFY_RESIZE` servers and
-  absent otherwise. `accessIPv4` and `accessIPv6` are `""`.
+  absent otherwise. `accessIPv4` and `accessIPv6` are `""` until set. See
+  [Access IP addresses](#access-ip-addresses).
 
 SandStack reads the ports when it answers, so a floating IP associated in
 Neutron appears immediately. Nova reads its cached network information,
@@ -673,8 +683,7 @@ fixture server if it was deleted, and stops holding builds.
 ## Omissions
 
 SandStack does not support the legacy `block_device_mapping`,
-`personality`, `accessIPv4`,
-`accessIPv6`, or scheduler hints other than `group`. These fields return
+`personality`, or scheduler hints other than `group`. These fields return
 `400`. `availability_zone`
 accepts only the listed `nova` zone; see
 [Availability zones in the Compute sandbox](compute-availability-zones.md). Fields added
@@ -688,8 +697,7 @@ device record, so `volumes_attached` omits the released root volume.
 Server reads while a volume-backed build is held list the reserved root
 volume, which has not been checked against a reference deployment.
 
-Rebuild does not support `preserve_ephemeral`, `accessIPv4`,
-`accessIPv6`, or `personality`. These fields return `400`. Fields added
+Rebuild does not support `preserve_ephemeral` or `personality`. These fields return `400`. Fields added
 after v2.1, such as `description`, `key_name`, `user_data`, and
 `hostname`, also return `400` below their microversion, as Nova does. SandStack does not
 reimage boot volumes, reject images uploaded from encrypted volumes, or
@@ -965,3 +973,5 @@ OpenStack deployment.
 [Nova port quota check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/network/neutron.py#L2674-L2711
 [Nova config drive request check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L707-L720
 [Nova config drive requirement]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/configdrive.py#L156-L181
+[Nova access IP schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L484-L492
+[Nova access IP handling]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/helpers.py#L91-L94

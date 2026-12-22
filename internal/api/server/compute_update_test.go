@@ -93,7 +93,7 @@ func TestNovaNameUpdateWire(t *testing.T) {
 		`{"server":{"name":"one\u0007two"}}`,
 		`{"server":{"name":"outside BMP 😀"}}`,
 		`{"server":{"name":"cannot apply","name":"duplicate"}}`,
-		`{"server":{"name":"cannot apply","accessIPv4":"192.0.2.1"}}`,
+		`{"server":{"name":"cannot apply","accessIPv4":"2001:db8::1"}}`,
 		fmt.Sprintf(`{"server":{"name":%q}}`, atLimit+"한"),
 	} {
 		status, headers, body := request(t, instance, http.MethodPut, path, invalid, auth)

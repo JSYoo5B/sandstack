@@ -130,6 +130,8 @@ type ServerCreate struct {
 	MinCount           int
 	MaxCount           int
 	ConfigDrive        bool
+	AccessIPv4         string
+	AccessIPv6         string
 }
 
 // NetworkRequest selects either an existing port or a network for a new port.
@@ -330,6 +332,8 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 			ReservationID:    derivedReservationID(serverIDs[0]),
 			LaunchIndex:      index,
 			ConfigDrive:      spec.ConfigDrive,
+			AccessIPv4:       spec.AccessIPv4,
+			AccessIPv6:       spec.AccessIPv6,
 			UserData:         cloneString(spec.UserData),
 			ProjectID:        projectID,
 			UserID:           request.UserID,

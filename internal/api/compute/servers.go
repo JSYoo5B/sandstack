@@ -270,6 +270,8 @@ func (h handler) serverCore(
 		metadata = map[string]string{}
 	}
 	body := serverCore{
+		AccessIPv4: server.AccessIPv4,
+		AccessIPv6: server.AccessIPv6,
 		ID:         server.ID,
 		Name:       server.Name,
 		ProjectID:  server.ProjectID,

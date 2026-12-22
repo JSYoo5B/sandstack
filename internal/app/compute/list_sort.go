@@ -80,6 +80,10 @@ func serverSortText(column string, server domain.Server) string {
 		return server.AvailabilityZone
 	case "config_drive":
 		return configDriveValue(server)
+	case "access_ip_v4":
+		return server.AccessIPv4
+	case "access_ip_v6":
+		return server.AccessIPv6
 	case "vm_state":
 		return vmState
 	case "task_state":

@@ -14,9 +14,11 @@ import (
 var errInvalidRebuild = errors.New(
 	"Invalid input for rebuild: expected an imageRef and optional name, adminPass, metadata, and OS-DCF:diskConfig.")
 
-var unsupportedRebuildFields = []string{"preserve_ephemeral", "accessIPv4", "accessIPv6", "personality"}
+var unsupportedRebuildFields = []string{"preserve_ephemeral", "personality"}
 
-var supportedRebuildFields = []string{"imageRef", "name", "adminPass", "metadata", diskConfigField}
+var supportedRebuildFields = []string{"imageRef", "name", "adminPass", "metadata", diskConfigField,
+	accessIPv4Field, accessIPv6Field,
+}
 
 const (
 	rebuildKeyPairMicroversion    = 54
@@ -155,6 +157,9 @@ func parseRebuild(raw json.RawMessage, version microversion) (appcompute.ServerR
 			return appcompute.ServerRebuild{}, errors.New("Invalid input for field 'name'.")
 		}
 		spec.Name = &name
+	}
+	if spec.AccessIPv4, spec.AccessIPv6, err = parseAccessIPs(fields); err != nil {
+		return appcompute.ServerRebuild{}, err
 	}
 	if value, ok := fields["hostname"]; ok {
 		hostname, err := parseHostname(value, version)

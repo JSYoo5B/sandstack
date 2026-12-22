@@ -31,6 +31,8 @@ type Server struct {
 	ReservationID    string
 	LaunchIndex      int
 	ConfigDrive      bool
+	AccessIPv4       string
+	AccessIPv6       string
 	UserData         *string
 	ProjectID        string
 	UserID           string

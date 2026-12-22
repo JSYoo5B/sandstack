@@ -90,7 +90,7 @@ filter applied; other filters are ignored for other tokens. See the
 | `node`, `display_description`, `locked_by`, `root_device_name` | Regular expression; a server without the value never matches |
 | `kernel_id`, `ramdisk_id` | Regular expression against an empty value |
 | `config_drive` | Regular expression against `True` or an empty value |
-| `access_ip_v4`, `access_ip_v6` | No server has the value, so nothing matches |
+| `access_ip_v4`, `access_ip_v6` | Regular expression; a server without the address never matches |
 | `auto_disk_config`, `launch_index` | Regular expression against `0` or `1`, and `0` |
 | `reservation_id` | Regular expression |
 | `description` | Accepted and ignored, as Nova has no such column |

@@ -7,6 +7,8 @@ type ServerUpdate struct {
 	SetDescription bool
 	Description    *string
 	Hostname       *string
+	AccessIPv4     *string
+	AccessIPv6     *string
 }
 
 // UpdateName changes only the server name and returns its current live detail.
@@ -35,6 +37,15 @@ func (s *Service) Update(projectID, serverID string, update ServerUpdate) (Serve
 	if update.Hostname != nil && record.server.Hostname != *update.Hostname {
 		record.server.Hostname = *update.Hostname
 		changed = true
+	}
+	for _, field := range []struct{ current, requested *string }{
+		{&record.server.AccessIPv4, update.AccessIPv4},
+		{&record.server.AccessIPv6, update.AccessIPv6},
+	} {
+		if field.requested != nil && *field.current != *field.requested {
+			*field.current = *field.requested
+			changed = true
+		}
 	}
 	if changed {
 		record.server.UpdatedAt = s.now().UTC()

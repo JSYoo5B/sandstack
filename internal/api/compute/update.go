@@ -91,17 +91,17 @@ func (h handler) updateServer(w http.ResponseWriter, r *http.Request, scope requ
 }
 
 func parseServerUpdate(data []byte, version microversion) (appcompute.ServerUpdate, error) {
-	if !version.atLeast(19) {
-		name, err := parseServerNameUpdate(data)
-		return appcompute.ServerUpdate{Name: name}, err
+	invalid := errInvalidServerUpdate
+	if version.atLeast(19) {
+		invalid = errInvalidServerDescriptionUpdate
 	}
 	envelope, err := readUniqueObject(data)
 	if err != nil || !utf8.Valid(data) || len(envelope) != 1 {
-		return appcompute.ServerUpdate{}, errInvalidServerDescriptionUpdate
+		return appcompute.ServerUpdate{}, invalid
 	}
 	fields, err := readUniqueObject(envelope["server"])
 	if err != nil {
-		return appcompute.ServerUpdate{}, errInvalidServerDescriptionUpdate
+		return appcompute.ServerUpdate{}, invalid
 	}
 	var update appcompute.ServerUpdate
 	for key, value := range fields {
@@ -109,18 +109,19 @@ func parseServerUpdate(data []byte, version microversion) (appcompute.ServerUpda
 		case "name":
 			var name string
 			if json.Unmarshal(value, &name) != nil || !validServerName(name) {
-				return appcompute.ServerUpdate{}, errInvalidServerDescriptionUpdate
+				return appcompute.ServerUpdate{}, invalid
 			}
 			update.Name = &name
+		case accessIPv4Field, accessIPv6Field:
 		case "description":
 			description, valid := parseDescription(value)
-			if !valid {
-				return appcompute.ServerUpdate{}, errInvalidServerDescriptionUpdate
+			if !version.atLeast(19) || !valid {
+				return appcompute.ServerUpdate{}, invalid
 			}
 			update.SetDescription, update.Description = true, description
 		case "hostname":
 			if !version.atLeast(hostnameMicroversion) {
-				return appcompute.ServerUpdate{}, errInvalidServerDescriptionUpdate
+				return appcompute.ServerUpdate{}, invalid
 			}
 			hostname, err := parseHostname(value, version)
 			if err != nil {
@@ -128,29 +129,13 @@ func parseServerUpdate(data []byte, version microversion) (appcompute.ServerUpda
 			}
 			update.Hostname = &hostname
 		default:
-			return appcompute.ServerUpdate{}, errInvalidServerDescriptionUpdate
+			return appcompute.ServerUpdate{}, invalid
 		}
 	}
+	if update.AccessIPv4, update.AccessIPv6, err = parseAccessIPs(fields); err != nil {
+		return appcompute.ServerUpdate{}, err
+	}
 	return update, nil
-}
-
-func parseServerNameUpdate(data []byte) (*string, error) {
-	envelope, err := readUniqueObject(data)
-	if err != nil || !utf8.Valid(data) || len(envelope) != 1 {
-		return nil, errInvalidServerUpdate
-	}
-	fields, err := readUniqueObject(envelope["server"])
-	if err != nil {
-		return nil, errInvalidServerUpdate
-	}
-	if len(fields) == 0 {
-		return nil, nil
-	}
-	var name string
-	if len(fields) != 1 || json.Unmarshal(fields["name"], &name) != nil || !validServerName(name) {
-		return nil, errInvalidServerUpdate
-	}
-	return &name, nil
 }
 
 func validServerName(name string) bool {

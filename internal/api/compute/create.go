@@ -29,7 +29,6 @@ var fqdnPattern = regexp.MustCompile(`^[a-zA-Z0-9-._]*$`)
 
 var unsupportedCreateFields = []string{
 	"personality", "block_device_mapping",
-	"accessIPv4", "accessIPv6",
 }
 
 var novaBooleanStrings = []string{
@@ -44,7 +43,7 @@ var supportedCreateFields = []string{
 	"security_groups", "OS-DCF:diskConfig", "user_data", "min_count", "max_count", blockDeviceField,
 	"availability_zone",
 	"return_reservation_id",
-	"config_drive",
+	"config_drive", accessIPv4Field, accessIPv6Field,
 }
 
 type createdServerBody struct {
@@ -290,6 +289,16 @@ func parseServerCreate(data []byte, version microversion) (serverCreateRequest, 
 	}
 	if spec.ConfigDrive, err = parseConfigDrive(fields["config_drive"]); err != nil {
 		return serverCreateRequest{}, err
+	}
+	ipv4, ipv6, err := parseAccessIPs(fields)
+	if err != nil {
+		return serverCreateRequest{}, err
+	}
+	if ipv4 != nil {
+		spec.AccessIPv4 = *ipv4
+	}
+	if ipv6 != nil {
+		spec.AccessIPv6 = *ipv6
 	}
 	networks, err := parseNetworks(fields, version, &spec)
 	if err != nil {

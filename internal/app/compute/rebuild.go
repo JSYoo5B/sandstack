@@ -39,6 +39,8 @@ type ServerRebuild struct {
 	SetTrustedCerts bool
 	TrustedCerts    []string
 	Hostname        *string
+	AccessIPv4      *string
+	AccessIPv6      *string
 	// ReimageBootVolume lets a volume-backed server change its image.
 	ReimageBootVolume bool
 }
@@ -137,6 +139,12 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	}
 	if spec.Hostname != nil {
 		server.Hostname = *spec.Hostname
+	}
+	if spec.AccessIPv4 != nil {
+		server.AccessIPv4 = *spec.AccessIPv4
+	}
+	if spec.AccessIPv6 != nil {
+		server.AccessIPv6 = *spec.AccessIPv6
 	}
 	if spec.Metadata != nil {
 		server.Metadata = copyMetadata(spec.Metadata)
