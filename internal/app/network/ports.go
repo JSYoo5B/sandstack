@@ -31,6 +31,9 @@ type PortCreate struct {
 	Tags             []string
 	ExtraDHCPOptions []ExtraDHCPOptionChange
 	Binding          domain.PortBinding
+	DeviceID         string
+	DeviceOwner      string
+	Admin            bool
 }
 
 func (s *Service) CreatePort(
@@ -102,6 +105,11 @@ func (s *Service) createPortLocked(
 	if request.MACAddress != nil && network.ProjectID != projectID {
 		return domain.Port{}, ErrPortMACAddressForbidden
 	}
+	if request.DeviceOwner != "" {
+		if err := s.checkRouterDeviceID(projectID, request.DeviceID, request.DeviceOwner, request.Admin); err != nil {
+			return domain.Port{}, err
+		}
+	}
 	if _, err := s.ensureDefaultSecurityGroup(projectID); err != nil {
 		return domain.Port{}, err
 	}
@@ -154,6 +162,8 @@ func (s *Service) createPortLocked(
 		Name:                 request.Name,
 		Description:          request.Description,
 		AdminDown:            request.AdminDown,
+		DeviceID:             request.DeviceID,
+		DeviceOwner:          request.DeviceOwner,
 		SecurityGroups:       groupIDs,
 		PortSecurityDisabled: !enabled,
 		AllowedAddressPairs:  pairs,
@@ -302,8 +312,8 @@ func (s *Service) DeletePort(projectID, portID string) error {
 	if !ok || port.ProjectID != projectID {
 		return ErrPortNotFound
 	}
-	if port.DeviceOwner == domain.DeviceOwnerRouterInterface {
-		return ErrServicePortInUse
+	if err := s.checkServicePortDeletion(port); err != nil {
+		return err
 	}
 	if err := s.trunkPortDeletion(portID); err != nil {
 		return err

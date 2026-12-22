@@ -6,10 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
+
+const maxDeviceFieldLength = 255
 
 var errInvalidPortRequest = errors.New("expected one port object with valid fields")
 
@@ -41,6 +44,9 @@ type createPortParams struct {
 	tags             []string
 	extraDHCPOptions []app.ExtraDHCPOptionChange
 	binding          domain.PortBinding
+	deviceID         string
+	deviceOwner      string
+	admin            bool
 	requestOwnership
 }
 
@@ -63,6 +69,17 @@ func parseCreatePort(data []byte) (createPortParams, error) {
 				return createPortParams{}, err
 			}
 			params.description = *description
+			continue
+		case "device_id", "device_owner":
+			device, err := parsePortDevice(field, value)
+			if err != nil {
+				return createPortParams{}, err
+			}
+			if field == "device_id" {
+				params.deviceID = *device
+			} else {
+				params.deviceOwner = *device
+			}
 			continue
 		case "admin_state_up":
 			target = &params.adminStateUp
@@ -116,6 +133,12 @@ func parseCreatePort(data []byte) (createPortParams, error) {
 	params.extraDHCPOptions, err = parseExtraDHCPOptions(fields["extra_dhcp_opts"])
 	if err != nil {
 		return createPortParams{}, err
+	}
+	if params.deviceID == "" {
+		delete(fields, "device_id")
+	}
+	if params.deviceOwner == "" {
+		delete(fields, "device_owner")
 	}
 	if params.macAddress != nil {
 		params.macPolicyRule = portMACCreatePolicyRule(fields)
@@ -195,6 +218,17 @@ func parseUpdatePort(data []byte) (updatePortParams, error) {
 			continue
 		case "admin_state_up":
 			target = &changes.AdminStateUp
+		case "device_id", "device_owner":
+			device, err := parsePortDevice(field, value)
+			if err != nil {
+				return updatePortParams{}, err
+			}
+			if field == "device_id" {
+				changes.DeviceID = device
+			} else {
+				changes.DeviceOwner = device
+			}
+			continue
 		case "security_groups":
 			groups, err := parsePortSecurityGroups(value)
 			if err != nil {
@@ -259,4 +293,25 @@ func parsePortFixedIPs(value json.RawMessage) (*[]app.FixedIPRequest, error) {
 		return nil, err
 	}
 	return &fixedIPs, nil
+}
+
+type portDeviceError struct {
+	attribute string
+	reason    string
+}
+
+func (e portDeviceError) Error() string {
+	return "Invalid input for " + e.attribute + ". Reason: " + e.reason + "."
+}
+
+func parsePortDevice(attribute string, raw json.RawMessage) (*string, error) {
+	var value string
+	if !decodeCreateField(raw, &value) {
+		return nil, portDeviceError{attribute, fmt.Sprintf("'%s' is not a valid string", pythonText(raw))}
+	}
+	if utf8.RuneCountInString(value) > maxDeviceFieldLength {
+		return nil, portDeviceError{attribute, fmt.Sprintf(
+			"'%s' exceeds maximum length of %d", value, maxDeviceFieldLength)}
+	}
+	return &value, nil
 }

@@ -25,6 +25,9 @@ type PortUpdate struct {
 	ExtraDHCPOptions    []ExtraDHCPOptionChange
 	ExpectedRevision    *string
 	PortBindingUpdate
+	DeviceID    *string
+	DeviceOwner *string
+	Admin       bool
 }
 
 // UpdatePort is the internal update path and does not consume client faults.
@@ -49,8 +52,19 @@ func (s *Service) updatePort(
 	if !ok || port.ProjectID != projectID {
 		return domain.Port{}, ErrPortNotFound
 	}
-	if err := s.checkPortMACUpdateAccess(port, changes.MACAddress, access); err != nil {
+	owned := port
+	if changes.DeviceOwner != nil && *changes.DeviceOwner != "" {
+		owned.DeviceOwner = *changes.DeviceOwner
+	}
+	accessErr := s.checkPortMACUpdateAccess(owned, changes.MACAddress, access)
+	if errors.Is(accessErr, ErrPortMACUpdateForbidden) {
+		return domain.Port{}, accessErr
+	}
+	if err := s.checkPortDeviceUpdate(port, changes); err != nil {
 		return domain.Port{}, err
+	}
+	if accessErr != nil {
+		return domain.Port{}, accessErr
 	}
 	if err := validatePortRevisionConstraintProfile(changes); err != nil {
 		return domain.Port{}, err
@@ -112,6 +126,12 @@ func (s *Service) updatePort(
 	}
 	if changes.AdminStateUp != nil {
 		port.AdminDown = !*changes.AdminStateUp
+	}
+	if changes.DeviceID != nil {
+		port.DeviceID = *changes.DeviceID
+	}
+	if changes.DeviceOwner != nil {
+		port.DeviceOwner = *changes.DeviceOwner
 	}
 	if changes.PortSecurityEnabled != nil {
 		port.PortSecurityDisabled = !*changes.PortSecurityEnabled

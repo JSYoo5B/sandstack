@@ -157,6 +157,37 @@ SandStack accepts only JSON booleans for `port_security_enabled`. For explicit a
 uses Go's `net.ParseMAC`, which accepts colon, hyphen, and dotted 48-bit
 forms.
 
+## Bind a port to a device
+
+`device_id` and `device_owner` are accepted on create and update. Both are
+strings of at most 255 characters and default to empty. Other values return
+`400 HTTPBadRequest`. In Gophercloud v2.15.0, set them through
+`ports.CreateOpts` and `ports.UpdateOpts`.
+
+As with Neutron's default policy, the admin and `service` roles may set them.
+Neutron also allows a member or network owner whose request carries a service
+token; SandStack does not read service tokens, so other callers receive
+`403 PolicyNotAuthorized`. An empty value in a create request is the default
+and needs no extra role.
+
+- Unless the caller is an admin, giving a port a router-interface
+  `device_owner` with the ID of another project's router returns
+  `409 DeviceIDNotOwnedByProject`.
+- Deleting a port that is owned by a router interface, router gateway, or
+  floating IP returns `409 ServicePortInUse` while the router or floating IP
+  named by `device_id` exists.
+
+SandStack derives router interfaces from port attributes, so a port that an
+admin or service caller gives `network:router_interface` and a router ID acts
+as an interface of that router. Neutron records interfaces separately and
+changes them only through the [router actions](network-routers.md#attach-and-remove-an-ipv4-router-interface).
+See the [Neutron port policy], [Neutron port ownership check], and
+[Neutron router port protection].
+
+[Neutron port policy]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/port.py
+[Neutron port ownership check]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/db_base_plugin_v2.py
+[Neutron router port protection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py
+
 ## Allocate and release a port address
 
 Use `POST /network/v2.0/ports` with a `port` object containing `network_id`.

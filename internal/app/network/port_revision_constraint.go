@@ -21,7 +21,8 @@ func validatePortRevisionConstraintProfile(changes PortUpdate) error {
 		return nil
 	}
 	if changes.FixedIPs != nil ||
-		(changes.Name == nil && changes.Description == nil && changes.AdminStateUp == nil && changes.MACAddress == nil) {
+		(changes.Name == nil && changes.Description == nil && changes.AdminStateUp == nil && changes.MACAddress == nil &&
+			changes.DeviceID == nil && changes.DeviceOwner == nil) {
 		return ErrUnsupportedPortRevisionConstraint
 	}
 	return nil

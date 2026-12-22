@@ -135,6 +135,9 @@ func (p portCreatePlan) request() app.PortCreate {
 		SecurityGroups: params.securityGroups, Security: params.security, Tags: params.tags,
 		Binding:          params.binding,
 		ExtraDHCPOptions: params.extraDHCPOptions,
+		DeviceID:         params.deviceID,
+		DeviceOwner:      params.deviceOwner,
+		Admin:            params.admin,
 	}
 }
 
@@ -151,6 +154,7 @@ func (h handler) planPortCreate(
 		writeError(w, http.StatusBadRequest, "BadRequest", "Port ownership must match the authenticated project.")
 		return portCreatePlan{}, false
 	}
+	params.admin = app.IsAdmin(h.policyCaller(r).credentials)
 	return portCreatePlan{params: params, owner: owner}, true
 }
 
@@ -186,6 +190,13 @@ func writePortCreateError(w http.ResponseWriter, params createPortParams, err er
 }
 
 func writePortFieldError(w http.ResponseWriter, err error) bool {
+	var device *app.DeviceIDNotOwnedByProjectError
+	if errors.As(err, &device) {
+		writeError(w, http.StatusConflict, "DeviceIDNotOwnedByProject", fmt.Sprintf(
+			"The following device_id %s is not owned by your project or matches another project router.",
+			device.DeviceID))
+		return true
+	}
 	var duplicateMAC *app.PortMACAddressInUseError
 	var duplicatePair *app.DuplicateAddressPairError
 	var missingGroup *app.SecurityGroupNotFoundError
@@ -232,6 +243,7 @@ func writePortRequestError(w http.ResponseWriter, err error) {
 	var bindingErr portBindingError
 	var fixedIPsErr portFixedIPsError
 	var descriptionErr descriptionError
+	var deviceErr portDeviceError
 	var dhcpErr extraDHCPOptionsError
 	var dhcpOverflow extraDHCPOptionsOverflowError
 	switch {
@@ -249,6 +261,8 @@ func writePortRequestError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, "HTTPBadRequest", descriptionErr.Error())
 	case errors.As(err, &bindingErr):
 		writeError(w, http.StatusBadRequest, bindingErr.kind, bindingErr.message)
+	case errors.As(err, &deviceErr):
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", deviceErr.Error())
 	case errors.As(err, &tagsErr):
 		writeError(w, http.StatusBadRequest, "HTTPBadRequest", tagsErr.Error())
 	case errors.As(err, &fixedIPsErr):
@@ -389,6 +403,7 @@ func (h handler) updatePort(w http.ResponseWriter, r *http.Request, projectID st
 	if !ok {
 		return
 	}
+	params.changes.Admin = app.IsAdmin(h.policyCaller(r).credentials)
 	var access app.PortMACUpdateAccess
 	if params.changes.MACAddress != nil {
 		context, err := h.tokenContext(r.Header.Get("X-Auth-Token"))
@@ -489,6 +504,13 @@ func writePortError(w http.ResponseWriter, portID string, err error) {
 	}
 	if errors.Is(err, app.ErrPortNotFound) {
 		writeError(w, http.StatusNotFound, "PortNotFound", fmt.Sprintf("Port %s could not be found.", portID))
+		return
+	}
+	var servicePort *app.ServicePortInUseError
+	if errors.As(err, &servicePort) {
+		writeError(w, http.StatusConflict, "ServicePortInUse", fmt.Sprintf(
+			"Port %s cannot be deleted directly via the port API: has device owner %s.",
+			servicePort.PortID, servicePort.DeviceOwner))
 		return
 	}
 	if errors.Is(err, app.ErrServicePortInUse) {

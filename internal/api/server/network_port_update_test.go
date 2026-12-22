@@ -133,7 +133,7 @@ func TestPortUpdateWire(t *testing.T) {
 		{`{"port":{"fixed_ips":null}}`, "HTTPBadRequest"},
 		{`{"port":{"fixed_ips":[{"ip_address":"10.66.0.50"},{"ip_address":"10.66.0.50"}]}}`, "HTTPBadRequest"},
 		{`{"port":{"fixed_ips":[{"ip_address":"2001:db8::1"}]}}`, "InvalidIpForNetwork"},
-		{`{"port":{"name":"must not change","device_owner":"network:router_interface"}}`, "BadRequest"},
+		{`{"port":{"name":"must not change","status":"ACTIVE"}}`, "BadRequest"},
 		{fmt.Sprintf(`{"port":{"network_id":%q}}`, resources.networkID), "BadRequest"},
 		{`{"port":{"name":null}}`, "BadRequest"},
 		{`{"port":{"admin_state_up":null}}`, "BadRequest"},

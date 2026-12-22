@@ -31,7 +31,9 @@ func portMACPolicyRule(action string, fields map[string]json.RawMessage) string 
 
 func portPolicyAttributes(fields map[string]json.RawMessage) []app.PolicyAttribute {
 	var attributes []app.PolicyAttribute
-	for _, name := range []string{"mac_address", "fixed_ips", "allowed_address_pairs", "port_security_enabled"} {
+	for _, name := range []string{
+		"mac_address", "fixed_ips", "device_id", "device_owner", "allowed_address_pairs", "port_security_enabled",
+	} {
 		value, present := fields[name]
 		if !present {
 			continue
