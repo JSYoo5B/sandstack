@@ -204,4 +204,34 @@ var policyRules = []policy.RuleDefault{
 		ScopeTypes: projectScope,
 		Source:     glancePolicySource + "metadef.py",
 	},
+	{
+		Name:       "get_metadef_property",
+		Check:      adminOrNamespaceReader,
+		ScopeTypes: projectScope,
+		Source:     glancePolicySource + "metadef.py",
+	},
+	{
+		Name:       "get_metadef_properties",
+		Check:      adminOrNamespaceReader,
+		ScopeTypes: projectScope,
+		Source:     glancePolicySource + "metadef.py",
+	},
+	{
+		Name:       "add_metadef_property",
+		Check:      metadefAdmin,
+		ScopeTypes: projectScope,
+		Source:     glancePolicySource + "metadef.py",
+	},
+	{
+		Name:       "modify_metadef_property",
+		Check:      metadefAdmin,
+		ScopeTypes: projectScope,
+		Source:     glancePolicySource + "metadef.py",
+	},
+	{
+		Name:       "remove_metadef_property",
+		Check:      metadefAdmin,
+		ScopeTypes: projectScope,
+		Source:     glancePolicySource + "metadef.py",
+	},
 }

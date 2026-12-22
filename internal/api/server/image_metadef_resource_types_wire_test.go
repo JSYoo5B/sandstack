@@ -43,7 +43,7 @@ func TestGlanceMetadefResourceTypeAssociationsWire(t *testing.T) {
 
 	created := send(http.MethodPost, metadefNamespacesPath, `{"namespace":"compute","visibility":"public",`+
 		`"resource_type_associations":`+
-		`[{"name":"OS::Glance::Image","prefix":"hw_","extra":1}]}`, admin, http.StatusCreated)
+		`[{"name":"OS::Glance::Image","prefix":"hw_"}]}`, admin, http.StatusCreated)
 
 	assert.Equal(t, []any{map[string]any{"name": "OS::Glance::Image", "prefix": "hw_"}},
 		created["resource_type_associations"])
@@ -129,6 +129,13 @@ func TestGlanceMetadefResourceTypeRefusalsWire(t *testing.T) {
 		}
 		require.NoError(t, json.Unmarshal(data, &refusal))
 		assert.Contains(t, refusal.Message, test.message)
+	}
+
+	for _, item := range []string{`{"name":"a","extra":1}`, `{"prefix":"p"}`, `{"name":"a","created_at":1}`} {
+		status, data := imagePolicySend(t, instance, http.MethodPost, metadefNamespacesPath,
+			`{"namespace":"unmodelled","resource_type_associations":[`+item+`]}`, admin, nil)
+
+		assert.Equal(t, http.StatusInternalServerError, status, "%s: %s", item, data)
 	}
 
 	for _, protected := range []bool{false, true} {

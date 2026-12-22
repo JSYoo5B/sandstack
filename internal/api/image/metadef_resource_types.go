@@ -32,19 +32,17 @@ type metadefAssociationBody struct {
 	Name             string  `json:"name"`
 	Prefix           *string `json:"prefix,omitempty"`
 	PropertiesTarget *string `json:"properties_target,omitempty"`
-	CreatedAt        *string `json:"created_at,omitempty"`
-	UpdatedAt        *string `json:"updated_at,omitempty"`
+	CreatedAt        string  `json:"created_at"`
+	UpdatedAt        string  `json:"updated_at"`
 }
 
 func describeAssociation(association domain.MetadefResourceTypeAssociation) metadefAssociationBody {
-	created := association.CreatedAt.UTC().Format(metadefTimeLayout)
-	updated := association.UpdatedAt.UTC().Format(metadefTimeLayout)
 	return metadefAssociationBody{
 		Name:             association.Name,
 		Prefix:           association.Prefix,
 		PropertiesTarget: association.PropertiesTarget,
-		CreatedAt:        &created,
-		UpdatedAt:        &updated,
+		CreatedAt:        association.CreatedAt.UTC().Format(metadefTimeLayout),
+		UpdatedAt:        association.UpdatedAt.UTC().Format(metadefTimeLayout),
 	}
 }
 
@@ -65,23 +63,17 @@ func associationFields(object map[string]any) app.MetadefAssociationFields {
 	}
 }
 
-func echoedAssociation(object map[string]any) (metadefAssociationBody, bool) {
-	if _, named := object["name"].(string); !named {
-		return metadefAssociationBody{}, false
-	}
-	for _, key := range []string{"created_at", "updated_at"} {
-		if value, present := object[key]; present && value != nil && textMember(object, key) == nil {
-			return metadefAssociationBody{}, false
+func modelledAssociation(object map[string]any) bool {
+	for key, value := range object {
+		if _, known := metadefAssociationSchema["properties"].(map[string]any)[key]; !known {
+			return false
+		}
+		if _, text := value.(string); !text && value != nil {
+			return false
 		}
 	}
-	fields := associationFields(object)
-	return metadefAssociationBody{
-		Name:             fields.Name,
-		Prefix:           fields.Prefix,
-		PropertiesTarget: fields.PropertiesTarget,
-		CreatedAt:        textMember(object, "created_at"),
-		UpdatedAt:        textMember(object, "updated_at"),
-	}, true
+	_, named := object["name"].(string)
+	return named
 }
 
 func (h handler) listMetadefResourceTypes(w http.ResponseWriter, r *http.Request, caller app.Caller) {
@@ -123,7 +115,7 @@ func (h handler) createMetadefAssociation(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	if err := validateMetadef(metadefAssociationSchema, metadefAssociationFields, object); err != nil {
+	if err := validateMetadef(metadefAssociationSchema, object); err != nil {
 		writeError(w, r, err.Error(), http.StatusBadRequest)
 		return
 	}

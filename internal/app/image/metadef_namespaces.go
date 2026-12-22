@@ -209,7 +209,7 @@ func (s *Service) GetMetadefNamespace(caller Caller, name string) (domain.Metade
 }
 
 func (s *Service) CreateMetadefNamespace(
-	caller Caller, fields MetadefNamespaceFields, associations []MetadefAssociationFields, unsupported bool,
+	caller Caller, fields MetadefNamespaceFields, content MetadefContent,
 ) (domain.MetadefNamespace, error) {
 	access := authorize(caller)
 	var none domain.MetadefNamespace
@@ -217,15 +217,20 @@ func (s *Service) CreateMetadefNamespace(
 	if err := access.enforceNamespace("add_metadef_namespace", own); err != nil {
 		return none, err
 	}
-	if len(associations) != 0 {
+	if len(content.Associations) != 0 {
 		if err := access.enforceNamespace("add_metadef_resource_type_association", own); err != nil {
 			return none, err
 		}
 	}
-	if unsupported {
+	if len(content.Properties) != 0 {
+		if err := access.enforceNamespace("add_metadef_property", own); err != nil {
+			return none, err
+		}
+	}
+	if content.Unsupported {
 		return none, &MetadefError{
 			Kind:    MetadefInvalid,
-			Message: "SandStack does not store metadata definition objects, properties, or tags.",
+			Message: "SandStack does not store metadata definition objects or tags.",
 		}
 	}
 	owner := access.projectID
@@ -253,11 +258,17 @@ func (s *Service) CreateMetadefNamespace(
 	namespace.ID = s.namespaceSequence
 	namespace.CreatedAt = created
 	namespace.UpdatedAt = created
-	for _, association := range associations {
+	for _, association := range content.Associations {
 		if err := s.associate(&namespace, association); err != nil {
 			if namespace.Protected {
 				s.namespaces[namespace.Namespace] = namespace
 			}
+			return none, err
+		}
+	}
+	for _, property := range content.Properties {
+		if err := addProperty(&namespace, property, "Couldn't create metadata namespace: "); err != nil {
+			s.namespaces[namespace.Namespace] = namespace
 			return none, err
 		}
 	}
@@ -301,6 +312,7 @@ func (s *Service) UpdateMetadefNamespace(
 	updated.CreatedAt = current.CreatedAt
 	updated.UpdatedAt = current.UpdatedAt
 	updated.Associations = current.Associations
+	updated.Properties = current.Properties
 	response := updated
 	if !sameNamespace(current, updated) {
 		updated.UpdatedAt = s.now().UTC().Truncate(time.Second)

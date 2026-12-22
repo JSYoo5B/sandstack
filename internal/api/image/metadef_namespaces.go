@@ -35,6 +35,7 @@ func registerMetadefNamespaces(router chi.Router, h handler) {
 	router.Get(Path+"/schemas/metadefs/namespaces",
 		h.withProject(rejectBody(showSchema(metadefNamespaceListSchema))))
 	registerMetadefResourceTypes(router, h)
+	registerMetadefProperties(router, h)
 }
 
 type metadefNamespaceBody struct {
@@ -49,7 +50,7 @@ type metadefNamespaceBody struct {
 	Self         string          `json:"self"`
 	Schema       string          `json:"schema"`
 	Associations any             `json:"resource_type_associations,omitempty"`
-	Properties   json.RawMessage `json:"properties,omitempty"`
+	Properties   any             `json:"properties,omitempty"`
 	Objects      json.RawMessage `json:"objects,omitempty"`
 	Tags         json.RawMessage `json:"tags,omitempty"`
 }
@@ -201,7 +202,24 @@ func (h handler) showMetadefNamespace(w http.ResponseWriter, r *http.Request, ca
 		writeError(w, r, "Unable to show the metadata definition namespace.", http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, http.StatusOK, describeMetadefNamespace(namespace))
+	body := describeMetadefNamespace(namespace)
+	if len(namespace.Properties) != 0 {
+		body.Properties = describeProperties(namespace.Properties, resourceTypePrefix(namespace, values))
+	}
+	writeJSON(w, http.StatusOK, body)
+}
+
+func resourceTypePrefix(namespace domain.MetadefNamespace, values url.Values) string {
+	types := values["resource_type"]
+	if len(types) == 0 {
+		return ""
+	}
+	for _, association := range namespace.Associations {
+		if association.Name == types[len(types)-1] && association.Prefix != nil {
+			return *association.Prefix
+		}
+	}
+	return ""
 }
 
 func metadefNamespaceName(w http.ResponseWriter, r *http.Request) (string, bool) {
@@ -218,7 +236,8 @@ func (h handler) createMetadefNamespace(w http.ResponseWriter, r *http.Request, 
 	if !ok {
 		return
 	}
-	namespace, err := h.service.CreateMetadefNamespace(caller, input.fields, input.associations, input.unsupported())
+	input.content.Unsupported = input.unsupported()
+	namespace, err := h.service.CreateMetadefNamespace(caller, input.fields, input.content)
 	if err != nil {
 		writeMetadefError(w, r, err)
 		return
@@ -227,7 +246,9 @@ func (h handler) createMetadefNamespace(w http.ResponseWriter, r *http.Request, 
 	if input.echo != nil {
 		body.Associations = input.echo
 	}
-	body.Properties = input.contents["properties"]
+	if input.properties != nil {
+		body.Properties = input.properties
+	}
 	body.Objects = input.contents["objects"]
 	body.Tags = input.contents["tags"]
 	w.Header().Set("Location", h.endpointURL(r, body.Self))
@@ -264,10 +285,11 @@ func (h handler) deleteMetadefNamespace(w http.ResponseWriter, r *http.Request, 
 }
 
 type metadefNamespaceInput struct {
-	fields       app.MetadefNamespaceFields
-	associations []app.MetadefAssociationFields
-	echo         []metadefAssociationBody
-	contents     map[string]json.RawMessage
+	fields     app.MetadefNamespaceFields
+	content    app.MetadefContent
+	echo       []map[string]any
+	properties map[string]map[string]any
+	contents   map[string]json.RawMessage
 }
 
 func (i metadefNamespaceInput) unsupported() bool {
@@ -338,7 +360,7 @@ func readMetadefNamespace(w http.ResponseWriter, r *http.Request) (metadefNamesp
 	if !ok {
 		return input, false
 	}
-	if err := validateMetadefNamespace(object); err != nil {
+	if err := validateMetadef(metadefNamespaceSchema, object); err != nil {
 		return refuse(err.Error(), http.StatusBadRequest)
 	}
 	input.fields = app.MetadefNamespaceFields{
@@ -355,23 +377,34 @@ func readMetadefNamespace(w http.ResponseWriter, r *http.Request) (metadefNamesp
 	if json.Unmarshal(data, &raw) != nil {
 		return refuse("Malformed JSON in request body.", http.StatusBadRequest)
 	}
-	for _, key := range []string{"properties", "objects", "tags"} {
+	for _, key := range []string{"objects", "tags"} {
 		if content, present := raw[key]; present {
 			input.contents[key] = content
 		}
 	}
 	associations, present := object["resource_type_associations"].([]any)
 	if present {
-		input.echo = []metadefAssociationBody{}
+		input.echo = []map[string]any{}
 	}
 	for _, item := range associations {
 		association := item.(map[string]any)
-		echo, ok := echoedAssociation(association)
-		if !ok {
+		if !modelledAssociation(association) {
 			return refuse(metadefUnavailable, http.StatusInternalServerError)
 		}
-		input.echo = append(input.echo, echo)
-		input.associations = append(input.associations, associationFields(association))
+		input.echo = append(input.echo, association)
+		input.content.Associations = append(input.content.Associations, associationFields(association))
+	}
+	if properties, present := object["properties"].(map[string]any); present {
+		input.properties = map[string]map[string]any{}
+		for _, name := range orderedMembers(raw["properties"]) {
+			fields, ok := convertProperty(properties[name].(map[string]any))
+			if !ok {
+				return refuse(metadefUnavailable, http.StatusInternalServerError)
+			}
+			fields.Name = name
+			input.properties[name] = fields.Schema
+			input.content.Properties = append(input.content.Properties, fields)
+		}
 	}
 	return input, true
 }

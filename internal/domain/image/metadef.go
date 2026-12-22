@@ -14,6 +14,12 @@ type MetadefNamespace struct {
 	UpdatedAt   time.Time
 
 	Associations []MetadefResourceTypeAssociation
+	Properties   []MetadefProperty
+}
+
+type MetadefProperty struct {
+	Name   string
+	Schema map[string]any
 }
 
 type MetadefResourceType struct {
