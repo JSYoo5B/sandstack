@@ -22,7 +22,7 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 	}
 	for field := range query {
 		switch field {
-		case "id", "security_group_id", "remote_group_id", "remote_ip_prefix", "port_range_min", "port_range_max", "protocol",
+		case "id", "security_group_id", "remote_group_id", "remote_address_group_id", "remote_ip_prefix", "port_range_min", "port_range_max", "protocol",
 			"description", "direction", "ethertype",
 			"project_id", "tenant_id", "limit", "marker", "page_reverse", "fields":
 		default:
@@ -76,9 +76,12 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 	fields := requestedFields(query)
 	caller := h.policyCaller(r)
 	page, err := h.service.ListSecurityGroupRulesPage(projectID, app.SecurityGroupRuleFilter{
-		IDs:               query["id"],
-		GroupIDs:          query["security_group_id"],
-		RemoteGroupIDs:    query["remote_group_id"],
+		IDs:            query["id"],
+		GroupIDs:       query["security_group_id"],
+		RemoteGroupIDs: query["remote_group_id"],
+
+		RemoteAddressGroupIDs: query["remote_address_group_id"],
+
 		RemoteIPPrefixes:  prefixes,
 		PortRangeMinimums: portRanges["port_range_min"],
 		PortRangeMaximums: portRanges["port_range_max"],

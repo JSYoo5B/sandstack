@@ -16,6 +16,14 @@ var (
 func (s *Service) CreateSecurityGroupRules(
 	projectID, groupID string, rules []domain.SecurityGroupRule,
 ) ([]SecurityGroupRuleDetail, error) {
+	return s.CreateSecurityGroupRulesAs(Caller{ProjectID: projectID}, projectID, groupID, rules)
+}
+
+// CreateSecurityGroupRulesAs resolves remote address groups as Neutron does for
+// the caller: an administrator may reference another project's group.
+func (s *Service) CreateSecurityGroupRulesAs(
+	caller Caller, projectID, groupID string, rules []domain.SecurityGroupRule,
+) ([]SecurityGroupRuleDetail, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -33,12 +41,17 @@ func (s *Service) CreateSecurityGroupRules(
 		return nil, ErrSecurityGroupRuleForbidden
 	}
 	for _, rule := range rules {
-		if rule.RemoteGroupID == "" {
-			continue
+		if rule.RemoteGroupID != "" {
+			remote, found := s.securityGroups[rule.RemoteGroupID]
+			if !found || !s.visibleSecurityGroup(remote, projectID) {
+				return nil, &SecurityGroupNotFoundError{ID: rule.RemoteGroupID}
+			}
 		}
-		remote, found := s.securityGroups[rule.RemoteGroupID]
-		if !found || !s.visibleSecurityGroup(remote, projectID) {
-			return nil, &SecurityGroupNotFoundError{ID: rule.RemoteGroupID}
+		if rule.RemoteAddressGroupID != "" {
+			addresses, found := s.addressGroups[rule.RemoteAddressGroupID]
+			if !found || !(caller.Admin || addresses.ProjectID == projectID) {
+				return nil, &AddressGroupLookupError{ID: rule.RemoteAddressGroupID}
+			}
 		}
 	}
 

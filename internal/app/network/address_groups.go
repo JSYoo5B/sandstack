@@ -9,7 +9,15 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
-var ErrAddressGroupNotFound = errors.New("address group not found")
+var (
+	ErrAddressGroupNotFound = errors.New("address group not found")
+	ErrAddressGroupInUse    = errors.New("address group is in use")
+)
+
+type AddressGroupLookupError struct{ ID string }
+
+func (e *AddressGroupLookupError) Error() string { return ErrAddressGroupNotFound.Error() }
+func (e *AddressGroupLookupError) Unwrap() error { return ErrAddressGroupNotFound }
 
 type AddressesExistError struct {
 	Addresses []string
@@ -233,6 +241,13 @@ func (s *Service) DeleteAddressGroup(projectID, id string) error {
 
 	if _, err := s.ownedAddressGroup(projectID, id); err != nil {
 		return err
+	}
+	for _, securityGroup := range s.securityGroups {
+		for _, rule := range securityGroup.Rules {
+			if rule.RemoteAddressGroupID == id {
+				return ErrAddressGroupInUse
+			}
+		}
 	}
 	delete(s.addressGroups, id)
 	return nil

@@ -93,13 +93,16 @@ func (h handler) createSecurityGroupRules(
 	if !ok {
 		return
 	}
-	details, err := h.service.CreateSecurityGroupRules(projectID, groupID, rules)
+	details, err := h.service.CreateSecurityGroupRulesAs(h.policyCaller(r).appCaller(), projectID, groupID, rules)
 	if writeSecurityGroupRuleQuotaError(w, err) {
 		return
 	}
 	var existing *app.SecurityGroupRuleExistsError
 	var missing *app.SecurityGroupNotFoundError
+	var addresses *app.AddressGroupLookupError
 	switch {
+	case errors.As(err, &addresses):
+		writeAddressGroupError(w, addresses.ID, err)
 	case errors.Is(err, app.ErrSecurityGroupRuleForbidden):
 		writeError(w, http.StatusForbidden, "PolicyNotAuthorized", "rule:create_security_group_rule is disallowed by policy")
 	case errors.Is(err, app.ErrSecurityGroupNotFound):

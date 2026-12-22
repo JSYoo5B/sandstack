@@ -38,6 +38,12 @@ text order. Netmask and abbreviated address forms are not accepted.
 
 A refused action changes nothing.
 
+## Use in security group rules
+
+A rule names a group with `remote_address_group_id`; see
+[security group rules](network-security.md#rule-remote-address-groups).
+Deleting a group that any rule names returns `409 AddressGroupInUse`.
+
 ## Lists
 
 Lists accept `id`, `name`, `description`, `project_id`, `tenant_id`,
@@ -55,8 +61,6 @@ actions, needs the `member` role in the owning project or `admin`, as the
 ## Not supported
 
 - Sharing a group through RBAC policies.
-- `remote_address_group_id` on security group rules, so no group is ever in
-  use.
 - Bulk create.
 
 [definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/address_group.py#L27-L69

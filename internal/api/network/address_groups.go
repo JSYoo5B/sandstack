@@ -378,6 +378,9 @@ func writeAddressGroupError(w http.ResponseWriter, groupID string, err error) {
 	case errors.Is(err, app.ErrAddressGroupNotFound):
 		writeError(w, http.StatusNotFound, "AddressGroupNotFound",
 			fmt.Sprintf("Address group %s could not be found.", groupID))
+	case errors.Is(err, app.ErrAddressGroupInUse):
+		writeError(w, http.StatusConflict, "AddressGroupInUse", fmt.Sprintf(
+			"Address group %s is in use on one or more security group rules.", groupID))
 	case errors.As(err, &exist):
 		writeError(w, http.StatusBadRequest, "AddressesAlreadyExist", fmt.Sprintf(
 			"Addresses %s already exist in the address group %s.", pythonStringList(exist.Addresses), groupID))

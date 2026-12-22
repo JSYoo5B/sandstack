@@ -7,6 +7,7 @@ import (
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
+	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
 func (h handler) createSecurityGroupRule(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -35,12 +36,16 @@ func (h handler) createSecurityGroupRule(w http.ResponseWriter, r *http.Request,
 	if !ok {
 		return
 	}
-	detail, err := h.service.CreateSecurityGroupRule(projectID, params.groupID, params.rule)
+	details, err := h.service.CreateSecurityGroupRulesAs(h.policyCaller(r).appCaller(), projectID, params.groupID,
+		[]domain.SecurityGroupRule{params.rule})
 	if writeSecurityGroupRuleQuotaError(w, err) {
 		return
 	}
 	var existing *app.SecurityGroupRuleExistsError
+	var addresses *app.AddressGroupLookupError
 	switch {
+	case errors.As(err, &addresses):
+		writeAddressGroupError(w, addresses.ID, err)
 	case errors.Is(err, app.ErrSecurityGroupNotFound):
 		writeSecurityGroupNotFound(w, params.groupID)
 	case errors.Is(err, app.ErrSecurityGroupRuleForbidden):
@@ -51,7 +56,7 @@ func (h handler) createSecurityGroupRule(w http.ResponseWriter, r *http.Request,
 	case err != nil:
 		writeError(w, http.StatusInternalServerError, "NeutronError", "Unable to create the security group rule.")
 	default:
-		writeJSON(w, http.StatusCreated, securityGroupRuleResponse{Rule: describeStandaloneSecurityGroupRule(detail)})
+		writeJSON(w, http.StatusCreated, securityGroupRuleResponse{Rule: describeStandaloneSecurityGroupRule(details[0])})
 	}
 }
 

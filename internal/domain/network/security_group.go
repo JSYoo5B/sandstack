@@ -31,4 +31,6 @@ type SecurityGroupRule struct {
 	PortRangeMax    *int
 	RemoteGroupID   string
 	RemoteIPPrefix  netip.Prefix
+
+	RemoteAddressGroupID string
 }

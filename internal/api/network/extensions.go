@@ -149,6 +149,12 @@ var implementedExtensions = []extension{
 		updated:     "2018-01-09T09:00:00-00:00",
 	},
 	{
+		name:        "Remote address group id field for security group rules",
+		alias:       "security-groups-remote-address-group",
+		description: "Add new field of remote address group id in SG rules",
+		updated:     "2020-08-25T10:00:00-00:00",
+	},
+	{
 		name:        "security-group",
 		alias:       "security-group",
 		description: "The security groups extension.",

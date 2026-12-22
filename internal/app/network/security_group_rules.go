@@ -31,10 +31,13 @@ type SecurityGroupRuleDetail struct {
 }
 
 type SecurityGroupRuleFilter struct {
-	IDs               []string
-	Descriptions      []string
-	GroupIDs          []string
-	RemoteGroupIDs    []string
+	IDs            []string
+	Descriptions   []string
+	GroupIDs       []string
+	RemoteGroupIDs []string
+
+	RemoteAddressGroupIDs []string
+
 	RemoteIPPrefixes  []netip.Prefix
 	PortRangeMinimums []int
 	PortRangeMaximums []int
@@ -52,6 +55,8 @@ func (f SecurityGroupRuleFilter) matches(detail SecurityGroupRuleDetail) bool {
 		(len(f.GroupIDs) == 0 || slices.Contains(f.GroupIDs, detail.GroupID)) &&
 		(len(f.RemoteGroupIDs) == 0 || (detail.Rule.RemoteGroupID != "" &&
 			slices.Contains(f.RemoteGroupIDs, detail.Rule.RemoteGroupID))) &&
+		(len(f.RemoteAddressGroupIDs) == 0 || (detail.Rule.RemoteAddressGroupID != "" &&
+			slices.Contains(f.RemoteAddressGroupIDs, detail.Rule.RemoteAddressGroupID))) &&
 		(len(f.RemoteIPPrefixes) == 0 || (detail.Rule.RemoteIPPrefix.IsValid() &&
 			slices.Contains(f.RemoteIPPrefixes, detail.Rule.RemoteIPPrefix))) &&
 		(len(f.PortRangeMinimums) == 0 || (detail.Rule.PortRangeMin != nil &&
@@ -169,6 +174,8 @@ type securityGroupRuleKey struct {
 	portRangeMax   int
 	remoteGroupID  string
 	remoteIPPrefix netip.Prefix
+
+	remoteAddressGroupID string
 }
 
 var (
@@ -181,6 +188,7 @@ func securityGroupRuleSignature(rule domain.SecurityGroupRule) securityGroupRule
 	key := securityGroupRuleKey{
 		direction: rule.Direction, etherType: rule.EtherType, protocol: rule.Protocol,
 		portRangeMin: -1, portRangeMax: -1, remoteGroupID: rule.RemoteGroupID, remoteIPPrefix: rule.RemoteIPPrefix,
+		remoteAddressGroupID: rule.RemoteAddressGroupID,
 	}
 	if number, found := ruleProtocolNumbers[rule.Protocol]; found {
 		key.protocol = number

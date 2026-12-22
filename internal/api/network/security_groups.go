@@ -210,6 +210,9 @@ func describeSecurityGroupRule(rule domain.SecurityGroupRule, groupID, projectID
 	if rule.RemoteGroupID != "" {
 		body.RemoteGroupID = &rule.RemoteGroupID
 	}
+	if rule.RemoteAddressGroupID != "" {
+		body.RemoteAddressGroupID = &rule.RemoteAddressGroupID
+	}
 	if rule.Protocol != "" {
 		body.Protocol = &rule.Protocol
 	}

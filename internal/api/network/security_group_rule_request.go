@@ -35,7 +35,7 @@ func parseCreateSecurityGroupRule(data []byte) (createSecurityGroupRuleParams, *
 	}
 	var params createSecurityGroupRuleParams
 	var minPort, maxPort *int
-	var remoteIPPrefix, remoteGroupID *string
+	var remoteIPPrefix, remoteGroupID, remoteAddressGroupID *string
 	for field, value := range fields {
 		var target any
 		nullable := false
@@ -52,6 +52,8 @@ func parseCreateSecurityGroupRule(data []byte) (createSecurityGroupRuleParams, *
 			target, nullable = &remoteIPPrefix, true
 		case "remote_group_id":
 			target, nullable = &remoteGroupID, true
+		case "remote_address_group_id":
+			target, nullable = &remoteAddressGroupID, true
 		case "port_range_min":
 			target, nullable = &minPort, true
 		case "port_range_max":
@@ -121,7 +123,18 @@ func parseCreateSecurityGroupRule(data []byte) (createSecurityGroupRuleParams, *
 	if remoteGroupID != nil {
 		params.rule.RemoteGroupID = *remoteGroupID
 	}
-	if prefix.IsValid() && params.rule.RemoteGroupID != "" {
+	if remoteAddressGroupID != nil {
+		params.rule.RemoteAddressGroupID = *remoteAddressGroupID
+	}
+	remotes := 0
+	for _, set := range []bool{
+		prefix.IsValid(), params.rule.RemoteGroupID != "", params.rule.RemoteAddressGroupID != "",
+	} {
+		if set {
+			remotes++
+		}
+	}
+	if remotes > 1 {
 		return createSecurityGroupRuleParams{}, &neutronError{
 			Type:    "SecurityGroupMultipleRemoteEntites",
 			Message: "Only one of remote_ip_prefix or remote_group_id or remote_address_group_id may be provided.",

@@ -316,9 +316,11 @@ are not supported and return `400`. See the [Neutron rule protocols] and
 [Neutron IPv6 ICMP normalization].
 
 Restrict the remote end with an address or CIDR of the rule's IP version,
-or with `remote_group_id` naming an owned or
-[shared group](network-security-group-rbac.md). A
-standalone address uses a host mask. Supplying both returns `400
+with `remote_group_id` naming an owned or
+[shared group](network-security-group-rbac.md), or with
+`remote_address_group_id` naming an
+[address group](#rule-remote-address-groups). A
+standalone address uses a host mask. Supplying more than one returns `400
 SecurityGroupMultipleRemoteEntites`. A missing or inaccessible remote group
 returns `404 SecurityGroupNotFound`. Deleting a group also deletes the
 rules in other groups that use it as their remote group. See the [Neutron
@@ -340,6 +342,18 @@ comparison treats a protocol name and its number as equal, and
 an owned rule, including rules in the default group. It returns `204`
 with an empty body. Reset restores the default rules. See the [Neutron
 rule deletion].
+
+### Rule remote address groups
+
+The `security-groups-remote-address-group` extension adds
+`remote_address_group_id` to rules. It is set on create only. The
+[address group](network-address-groups.md) must belong to the rule's
+project; `admin` may name any group. Otherwise the response is `404
+AddressGroupNotFound`. An empty string is read as no group. Rules that
+differ only in the address group are distinct, and rule lists accept
+`remote_address_group_id` as a filter. In Gophercloud v2.15.0, set
+`rules.CreateOpts.RemoteAddressGroupID`. See the [Neutron address group
+rule validation] and [address group deletion].
 
 ### Describe a rule at creation
 
@@ -570,6 +584,8 @@ listed above and run against SandStack without a reference deployment.
 [Neutron rule protocols]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/extensions/securitygroup.py#L151-L167
 [Neutron IPv6 ICMP normalization]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/securitygroups_db.py#L821-L888
 [Neutron remote validation]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/securitygroups_db.py#L890-L913
+[Neutron address group rule validation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/securitygroups_db.py#L881-L911
+[address group deletion]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/address_group_db.py#L181-L190
 [Neutron remote group cascade]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/models/securitygroup.py#L73-L101
 [Neutron bulk rule request]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/api/v2/base.py#L723-L765
 [Neutron bulk rule response]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/api/v2/base.py#L549-L567

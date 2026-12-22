@@ -42,7 +42,7 @@ func TestGophercloudDiscoversPortSecurityGroupFiltering(t *testing.T) {
 	}
 	require.Greater(t, position, 0)
 	require.Less(t, position, len(aliases)-1)
-	assert.Equal(t, []string{"router_availability_zone", alias, "security-group"}, aliases[position-1:position+2])
+	assert.Equal(t, []string{"router_availability_zone", alias, "security-groups-remote-address-group"}, aliases[position-1:position+2])
 	status, headers, body := request(t, f.instance, http.MethodGet, networkExtensionsPath+"/"+alias, "",
 		map[string]string{"X-Auth-Token": f.primaryToken})
 	require.Equal(t, http.StatusOK, status, "%s", body)
