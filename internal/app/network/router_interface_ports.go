@@ -30,20 +30,31 @@ func (s *Service) AddRouterInterfaceByPort(projectID, routerID, portID string) (
 		return domain.Port{}, refuseRouter(ErrPortInUse, "Unable to complete operation on port %s for network %s. "+
 			"Port already has an attached device %s.", port.ID, port.NetworkID, device)
 	}
-	subnet, ok := s.subnets[port.SubnetID]
-	if !ok || subnet.ProjectID != projectID || subnet.NetworkID != port.NetworkID ||
-		!port.FixedIP.Is4() || !subnet.CIDR.Contains(port.FixedIP) {
-		return domain.Port{}, refuseRouter(ErrRouterPortNoFixedIP,
-			"Bad router request: Router port must have at least one fixed IP.")
-	}
+	noFixedIP := refuseRouter(ErrRouterPortNoFixedIP,
+		"Bad router request: Router port must have at least one fixed IP.")
 	var subnets []domain.Subnet
+	ipv4 := 0
 	for _, fixedIP := range port.FixedIPs() {
-		subnets = append(subnets, s.subnets[fixedIP.SubnetID])
+		subnet, ok := s.subnets[fixedIP.SubnetID]
+		if !ok || subnet.ProjectID != projectID || subnet.NetworkID != port.NetworkID ||
+			!subnet.CIDR.Contains(fixedIP.Address) {
+			return domain.Port{}, noFixedIP
+		}
+		if err := checkRouterSubnetAddressMode(subnet); err != nil {
+			return domain.Port{}, err
+		}
+		if subnet.CIDR.Addr().Is4() {
+			ipv4++
+		}
+		subnets = append(subnets, subnet)
+	}
+	if len(subnets) == 0 {
+		return domain.Port{}, noFixedIP
 	}
 	if err := s.checkRouterSubnetConflicts(routerID, subnets); err != nil {
 		return domain.Port{}, err
 	}
-	if len(port.FixedIPs()) > 1 {
+	if ipv4 > 1 {
 		return domain.Port{}, ErrRouterPortMultipleIPv4
 	}
 	port.DeviceID = routerID

@@ -5,7 +5,7 @@ private network. [Add an IPv4 subnet](network-subnets.md#add-an-ipv4-subnet)
 before testing address allocation. The client uses the network's ID and
 supplies a subnet ID when choosing a specific allocation pool.
 To connect an existing port to a router, follow the
-[router interface guide](network-routers.md#attach-and-remove-an-ipv4-router-interface).
+[router interface guide](network-routers.md#attach-and-remove-a-router-interface).
 
 Port detail, update, and deletion decode the port ID in the URL once.
 Equivalent encoded UUIDs address the same port; double-encoded IDs keep
@@ -185,7 +185,7 @@ and needs no extra role.
 SandStack derives router interfaces from port attributes, so a port that an
 admin or service caller gives `network:router_interface` and a router ID acts
 as an interface of that router. Neutron records interfaces separately and
-changes them only through the [router actions](network-routers.md#attach-and-remove-an-ipv4-router-interface).
+changes them only through the [router actions](network-routers.md#attach-and-remove-a-router-interface).
 See the [Neutron port policy], [Neutron port ownership check], and
 [Neutron router port protection].
 

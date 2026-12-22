@@ -8,7 +8,7 @@ a public address in four steps:
 1. Discover the external network and connect a router to it, as described
    in [Set an external gateway](network-routers.md#set-an-external-gateway).
 2. Attach the port's IPv4 subnet to the same router, as described in
-   [Attach and remove an IPv4 router interface](network-routers.md#attach-and-remove-an-ipv4-router-interface).
+   [Attach and remove a router interface](network-routers.md#attach-and-remove-a-router-interface).
 3. Create a port with a fixed IPv4 address on that subnet, as described in
    [Allocate and release a port address](network-ports.md#allocate-and-release-a-port-address).
 4. Allocate a floating IP on the external network and associate it with

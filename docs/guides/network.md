@@ -626,9 +626,9 @@ discover extensions through a known Networking endpoint. Lists include
 external resources only. Private network/subnet details return `404`.
 Writes and other read routes, including ports, require project scope.
 
-### Attach and remove an IPv4 router interface
+### Attach and remove a router interface
 
-Use the [router interface guide](network-routers.md#attach-and-remove-an-ipv4-router-interface)
+Use the [router interface guide](network-routers.md#attach-and-remove-a-router-interface)
 to attach by subnet or existing port and inspect the resulting interface.
 
 ## Fail the next network list

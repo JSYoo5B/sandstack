@@ -133,8 +133,8 @@ func (s *Service) checkRouterRouteQuotaLocked(projectID string, routes int) erro
 }
 
 func validRouterRouteSyntax(route domain.RouterRoute) bool {
-	return route.Destination.Addr().Is4() && route.Destination == route.Destination.Masked() &&
-		!route.Destination.Addr().IsLoopback() && route.NextHop.Is4()
+	return route.Destination.IsValid() && route.Destination == route.Destination.Masked() &&
+		!route.Destination.Addr().IsLoopback() && route.NextHop.IsValid() && route.NextHop.Zone() == ""
 }
 
 // routerRoutesUseSubnet runs with the write lock held before removing an interface.

@@ -147,7 +147,7 @@ string or `false` to send those values in `Description` or `AdminStateUp`
 respectively. To clear the router name, send `{"router":{"name":""}}` as
 a raw request. Gophercloud omits an empty `UpdateOpts.Name`.
 
-### Replace static IPv4 routes
+### Replace static routes
 
 Use `PUT /network/v2.0/routers/{router_id}` with `routes` in the `router`
 object. In Gophercloud, pass a pointer to a `[]routers.Route` as
@@ -157,8 +157,8 @@ current routes. Omit `routes` to preserve them. Use an empty slice, or send
 routes with `routers.Get` or `routers.List`. See the [router update reference]
 and [Neutron route attribute definition].
 
-Each route requires a network-aligned IPv4 prefix as `destination` and an
-IPv4 address as `nexthop`. The next hop must belong to the subnet of one of
+Each route requires a network-aligned IPv4 or IPv6 prefix as `destination` and
+an IP address as `nexthop`. The next hop must belong to the subnet of one of
 the router's interface or gateway addresses and differ from every one of
 those addresses, including each address in `external_fixed_ips`. When a
 request changes `external_gateway_info`, Neutron checks the routes against
@@ -311,7 +311,7 @@ Multiple external gateways and packet forwarding are outside this section.
 To give a port a public address through the gateway, see
 [Floating IPs](network-floating-ips.md).
 
-## Attach and remove an IPv4 router interface
+## Attach and remove a router interface
 
 Use the project token for both interface actions. The router and port must
 belong to that project, and so must the subnet, unless an `access_as_shared`
@@ -357,16 +357,38 @@ interface creation].
 
 ### Attach by port ID
 
-Pass an existing port with an empty `device_id` and one IPv4 fixed IP. Its
+Pass an existing port with an empty `device_id` and at least one fixed IP:
+at most one IPv4 address and any number of IPv6 addresses. Its
 `device_owner` may be set; the attachment replaces it. The port keeps its
 original ID, fixed IP, and MAC address. The port's fixed IP is used even
 if the subnet has no usable gateway. A port that is already attached
-returns `409` with `PortInUse`. A port with no fixed IP returns `400`. A port with more
-than one fixed IP, on one subnet or on several, returns `400` with
+returns `409` with `PortInUse`. A port with no fixed IP returns `400`. A port
+with more
+than one IPv4 fixed IP, on one subnet or on several, returns `400` with
 `BadRequest` and
 `Bad router request: Cannot have multiple IPv4 subnets on router port.`
 and stays unattached. See [Neutron port validation], [Neutron attachment by
 port], and [Neutron router port subnet checks].
+
+### IPv6 subnets
+
+Attaching an IPv6 subnet by ID adds its gateway address to the router's
+existing IPv6 interface port on the same network, so one port holds several
+prefixes. `subnet_id` and `subnet_ids` then name only the added subnet.
+Without such a port, SandStack creates one. Attaching by port reports every
+subnet of the port. A subnet with `ipv6_address_mode` but no `ipv6_ra_mode`
+takes router advertisements from an external router and returns `400`. As
+under ML2/OVN, a router can hold several IPv6 ports of one network. See
+[Neutron interface creation] and [Neutron IPv6 port rule].
+
+Removing an IPv6 subnet from a port that has other addresses releases only
+that subnet's address and keeps the port. Removing by port ID removes the port
+and reports all its subnets, with `subnet_id` naming the first one. See
+[Neutron interface removal].
+
+A gateway on an external network with IPv6 subnets takes an address from them
+as other ports do, including the automatic addresses of SLAAC subnets. See
+[Neutron automatic addresses].
 
 ### Inspect and remove the interface
 
@@ -403,8 +425,7 @@ the port's current attributes. A gateway port whose attributes no longer name
 the router is still referenced by it, so deleting that port returns `500` and
 keeps it; Neutron's [gateway port foreign key] has no delete action. See [Neutron router port records].
 
-Each interface that SandStack creates has one IPv4 fixed IP. Packet forwarding
-is outside this scope.
+Packet forwarding is outside this scope.
 [Reset the sandbox](reset.md) to clear the created routers, interfaces, and
 ports.
 
@@ -548,3 +569,5 @@ listed above and run against SandStack without a reference deployment.
 [Neutron router port lookup]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/objects/ports.py#L649-L686
 [Neutron route validator]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/validators/__init__.py
 [gateway port foreign key]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/models/l3.py
+[Neutron IPv6 port rule]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py
+[Neutron automatic addresses]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_pluggable_backend.py#L295-L350

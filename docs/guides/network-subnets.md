@@ -355,7 +355,8 @@ Floating IPs come from IPv4 subnets of the external network. A network
 without one returns `400 BadRequest`, and naming an IPv6 `subnet_id` returns
 `400 ExternalIpAddressExhausted` ([floating IP address family]).
 
-Router interfaces do not accept IPv6 subnets.
+[Router interfaces](network-routers.md#ipv6-subnets) accept IPv6 subnets
+whose router advertisements do not come from an external router.
 
 [automatic address allocation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_pluggable_backend.py#L295-L350
 [automatic addresses on existing ports]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_pluggable_backend.py#L556-L620

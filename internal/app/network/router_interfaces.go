@@ -13,6 +13,7 @@ var (
 	ErrRouterSubnetOverlap     = errors.New("subnet CIDR overlaps a router interface")
 	ErrRouterSubnetNoGateway   = errors.New("the subnet has no gateway IP address")
 	ErrRouterSubnetNotOwned    = errors.New("subnet is not owned by the project")
+	ErrRouterSubnetExternalRA  = errors.New("subnet receives RAs from an external router")
 	ErrRouterInterfaceNotFound = errors.New("router interface for subnet not found")
 )
 
@@ -38,14 +39,17 @@ func (s *Service) AddRouterInterface(projectID, routerID, subnetID string) (doma
 		if port.NetworkID == subnet.NetworkID {
 			usedMACs[port.MACAddress] = true
 		}
-		if port.SubnetID == subnetID && port.FixedIP == subnet.Gateway {
+		if slices.Contains(port.FixedIPs(), domain.FixedIP{SubnetID: subnetID, Address: subnet.Gateway}) {
 			gatewayInUse = true
 		}
+	}
+	if err := checkRouterSubnetAddressMode(subnet); err != nil {
+		return domain.Port{}, err
 	}
 	if err := s.checkRouterSubnetConflicts(routerID, []domain.Subnet{subnet}); err != nil {
 		return domain.Port{}, err
 	}
-	if !isUsableIPv4(subnet, subnet.Gateway) {
+	if !isUsableAddress(subnet, subnet.Gateway, domain.DeviceOwnerRouterInterface) {
 		return domain.Port{}, &PortInvalidIPForSubnetError{Address: subnet.Gateway}
 	}
 	if gatewayInUse {
@@ -58,6 +62,19 @@ func (s *Service) AddRouterInterface(projectID, routerID, subnetID string) (doma
 	}
 	if !slices.Contains(eligible.SubnetIDs, subnetID) {
 		return domain.Port{}, &FixedIPSubnetError{NetworkID: subnet.NetworkID, SubnetID: subnetID}
+	}
+
+	added := domain.FixedIP{SubnetID: subnetID, Address: subnet.Gateway}
+	if !subnet.Gateway.Is4() {
+		if port, found := s.routerIPv6Port(routerID, subnet.NetworkID); found {
+			updated := clonePort(port)
+			updated.SetFixedIPs(append(updated.FixedIPs(), added))
+			s.revise(&updated.StandardAttributes)
+			s.ports[updated.ID] = updated
+			view := clonePort(updated)
+			view.SetFixedIPs([]domain.FixedIP{added})
+			return view, nil
+		}
 	}
 
 	port, err := s.createPort(domain.Port{
@@ -76,6 +93,29 @@ func (s *Service) AddRouterInterface(projectID, routerID, subnetID string) (doma
 		s.reviseRouter(routerID)
 	}
 	return port, err
+}
+
+// routerIPv6Port returns the router's interface port that takes further IPv6 prefixes of a network.
+func (s *Service) routerIPv6Port(routerID, networkID string) (domain.Port, bool) {
+	var found domain.Port
+	for _, port := range s.ports {
+		if !recordedRouterInterface(port, routerID) || port.DeviceOwner != domain.DeviceOwnerRouterInterface ||
+			port.NetworkID != networkID || (found.ID != "" && found.ID < port.ID) {
+			continue
+		}
+		if slices.ContainsFunc(port.FixedIPs(), func(fixedIP domain.FixedIP) bool { return fixedIP.Address.Is6() }) {
+			found = port
+		}
+	}
+	return found, found.ID != ""
+}
+
+func checkRouterSubnetAddressMode(subnet domain.Subnet) error {
+	if subnet.CIDR.Addr().Is6() && subnet.IPv6RAMode == "" && subnet.IPv6AddressMode != "" {
+		return refuseRouter(ErrRouterSubnetExternalRA, "Bad router request: IPv6 subnet %s configured to receive RAs "+
+			"from an external router cannot be added to Neutron Router.", subnet.ID)
+	}
+	return nil
 }
 
 func (s *Service) reviseRouter(routerID string) {
@@ -98,19 +138,21 @@ func (s *Service) RemoveRouterInterface(projectID, routerID, subnetID string) (d
 			return domain.Port{}, err
 		}
 		removed := clonePort(port)
+		removed.SetFixedIPs(slices.DeleteFunc(removed.FixedIPs(), func(fixedIP domain.FixedIP) bool {
+			return fixedIP.SubnetID != subnetID
+		}))
 		if addresses := port.FixedIPs(); len(addresses) > 1 {
 			port.SetFixedIPs(slices.DeleteFunc(addresses, func(fixedIP domain.FixedIP) bool {
 				return fixedIP.SubnetID == subnetID
 			}))
 			s.revise(&port.StandardAttributes)
 			s.ports[id] = port
-		} else {
-			if err := s.trunkPortDeletion(id); err != nil {
-				return domain.Port{}, err
-			}
-			s.deletePort(id)
+			return removed, nil
 		}
-		removed.SubnetID = subnetID
+		if err := s.trunkPortDeletion(id); err != nil {
+			return domain.Port{}, err
+		}
+		s.deletePort(id)
 		s.reviseRouter(routerID)
 		return removed, nil
 	}

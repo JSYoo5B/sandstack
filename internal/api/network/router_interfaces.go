@@ -67,12 +67,20 @@ func (h handler) changeRouterInterface(action routerInterfaceAction) projectHand
 			writeRouterInterfaceError(w, routerID, portID, subnetID, err)
 			return
 		}
+		var subnetIDs []string
+		for _, fixedIP := range port.FixedIPs() {
+			subnetIDs = append(subnetIDs, fixedIP.SubnetID)
+		}
+		primary := subnetIDs[0]
+		if action == addRouterInterface {
+			primary = subnetIDs[len(subnetIDs)-1]
+		}
 		writeJSON(w, http.StatusOK, routerInterfaceBody{
 			ID:        routerID,
 			PortID:    port.ID,
 			NetworkID: port.NetworkID,
-			SubnetID:  port.SubnetID,
-			SubnetIDs: []string{port.SubnetID},
+			SubnetID:  primary,
+			SubnetIDs: subnetIDs,
 			ProjectID: port.ProjectID,
 		})
 	}
@@ -128,7 +136,7 @@ func writeRouterInterfaceError(w http.ResponseWriter, routerID, portID, subnetID
 			fmt.Sprintf("Router %s has no interface on subnet %s", routerID, subnetID))
 	case errors.Is(err, app.ErrRouterSubnetAttached), errors.Is(err, app.ErrRouterSubnetOverlap),
 		errors.Is(err, app.ErrRouterPortNoFixedIP), errors.Is(err, app.ErrRouterSubnetNoGateway),
-		errors.Is(err, app.ErrRouterSubnetNotOwned):
+		errors.Is(err, app.ErrRouterSubnetNotOwned), errors.Is(err, app.ErrRouterSubnetExternalRA):
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 	case errors.Is(err, app.ErrRouterPortMultipleIPv4):
 		writeError(w, http.StatusBadRequest, "BadRequest", "Bad router request: "+err.Error()+".")

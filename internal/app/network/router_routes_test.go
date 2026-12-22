@@ -47,7 +47,6 @@ func TestRouterRouteReplacementValidatesAndKeepsDetachedSnapshots(t *testing.T) 
 	for _, invalid := range [][]domain.RouterRoute{
 		{{Destination: netip.MustParsePrefix("192.0.2.3/24"), NextHop: nextHop}},
 		{{Destination: netip.MustParsePrefix("127.0.0.0/8"), NextHop: nextHop}},
-		{{Destination: netip.MustParsePrefix("2001:db8::/64"), NextHop: nextHop}},
 		{{Destination: destination, NextHop: netip.MustParseAddr("2001:db8::1")}},
 		{{Destination: destination, NextHop: port.FixedIP}},
 		{{Destination: destination, NextHop: otherPort.FixedIP}},

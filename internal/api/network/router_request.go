@@ -212,7 +212,7 @@ func parseRouterFields(data []byte, changes *app.RouterUpdate, create *createRou
 	return nil
 }
 
-var errInvalidRouterRouteRequest = errors.New("routes must be an array of IPv4 destination CIDRs and next-hop addresses")
+var errInvalidRouterRouteRequest = errors.New("routes must be an array of destination CIDRs and next-hop addresses")
 
 type routerRouteFieldError struct{ reason string }
 
@@ -273,7 +273,7 @@ func parseRouterRoute(entry json.RawMessage) (domain.RouterRoute, error) {
 		return domain.RouterRoute{}, invalidDestination
 	}
 	prefix, err := netip.ParsePrefix(destination)
-	if err != nil || !prefix.Addr().Is4() || prefix != prefix.Masked() {
+	if err != nil || prefix != prefix.Masked() {
 		return domain.RouterRoute{}, invalidDestination
 	}
 	if prefix.Addr().IsLoopback() {
@@ -284,7 +284,7 @@ func parseRouterRoute(entry json.RawMessage) (domain.RouterRoute, error) {
 		return domain.RouterRoute{}, invalidNextHop
 	}
 	address, err := netip.ParseAddr(nextHop)
-	if err != nil || !address.Is4() {
+	if err != nil || address.Zone() != "" {
 		return domain.RouterRoute{}, invalidNextHop
 	}
 	return domain.RouterRoute{Destination: prefix, NextHop: address}, nil
