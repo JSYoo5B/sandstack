@@ -21,9 +21,9 @@ Gophercloud v2.15.0 serves it through
 
 A trunk reports `id`, `name`, `description`, `port_id`, `status`,
 `admin_state_up`, `project_id`, `tenant_id`, `sub_ports`, `tags`,
-`created_at`, `updated_at`, and `revision_number`. Its status is `ACTIVE`
-while the parent port is [bound](network-port-binding.md) with `vif_type`
-`ovs`, and `DOWN` otherwise. See [resource tags](network-tags.md) for `tags`.
+`created_at`, `updated_at`, and `revision_number`. Its status is `DOWN`
+until a server holds the parent port [bound](network-port-binding.md) with
+`vif_type` `ovs`; see [subport binding](#subport-binding). See [resource tags](network-tags.md) for `tags`.
 
 ## Subports
 
@@ -64,6 +64,22 @@ become a parent (`409 ParentPortInUse`), and a trunk whose parent has one
 cannot be deleted (`409 TrunkInUse`). Create the trunk before booting a server
 with its parent port.
 
+## Subport binding
+
+While a server holds the parent port with `vif_type` `ovs`, the trunk is
+`ACTIVE` and each subport is bound to the parent's host, as the
+[Open vSwitch trunk driver] does: `device_owner` becomes `trunk:subport`,
+`device_id` stays empty, and the status is `ACTIVE` unless `admin_state_up` is
+false. Adding subports binds them at once.
+
+A subport whose `binding:vnic_type` cannot bind puts the trunk in `ERROR`; the
+subports of that attempt stay `DOWN`, and adding subports returns `409
+TrunkInErrorState` until a removal or a new server binding clears it.
+
+Removing a subport, or releasing the parent from its server, leaves the
+subports' `binding:host_id` and `device_owner` in place and reports them
+`DOWN`. Neutron does not unbind them either.
+
 ## Port details
 
 The `trunk-details` extension adds `trunk_details` to a parent port. It holds
@@ -89,10 +105,11 @@ actions, needs the `member` role in the owning project or `admin`, as the
 ## Not supported
 
 - Trunk quotas.
-- Binding subports to the parent's host.
+- The transient `BUILD` status, and `DEGRADED`.
 
 [definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/trunk.py#L17-L115
 [port details definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/trunk_details.py#L17-L57
 [trunk plugin]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/trunk/plugin.py
 [validation rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/trunk/rules.py
+[Open vSwitch trunk driver]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/trunk/rpc/server.py#L127-L193
 [policy rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/trunk.py

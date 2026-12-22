@@ -14,6 +14,7 @@ const (
 	DeviceOwnerRouterInterface = "network:router_interface"
 	DeviceOwnerRouterGateway   = "network:router_gateway"
 	DeviceOwnerCompute         = "compute:nova"
+	DeviceOwnerSubPort         = "trunk:subport"
 )
 
 type Port struct {
@@ -36,15 +37,21 @@ type Port struct {
 	Tags                 []string
 	ExtraDHCPOptions     []ExtraDHCPOption
 	Binding              PortBinding
+	// TrunkWired marks a subport that the trunk of a plugged parent wired.
+	TrunkWired bool
 }
 
 func (p Port) Status() string {
-	wired := p.DeviceOwner == DeviceOwnerCompute && p.DeviceID != "" && !p.AdminDown &&
-		p.Binding.VIFType() == VIFTypeOVS
+	wired := (p.Plugged() || p.TrunkWired && p.Binding.VIFType() == VIFTypeOVS) && !p.AdminDown
 	if wired || p.DeviceOwner == DeviceOwnerRouterInterface {
 		return "ACTIVE"
 	}
 	return "DOWN"
+}
+
+// Plugged reports whether a server holds the port on the compute host.
+func (p Port) Plugged() bool {
+	return p.DeviceOwner == DeviceOwnerCompute && p.DeviceID != "" && p.Binding.VIFType() == VIFTypeOVS
 }
 
 type AddressPair struct {

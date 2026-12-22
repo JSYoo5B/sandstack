@@ -206,3 +206,80 @@ func TestShelveUnbindsServerPortsUntilUnshelve(t *testing.T) {
 	assert.Equal(t, "ovs", unshelved.VIFType)
 	assert.Equal(t, "ACTIVE", unshelved.Status)
 }
+
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/trunk/rpc/server.py#L127-L193
+func TestTrunkSubportsFollowTheParentBinding(t *testing.T) {
+	instance := startServer(t, "")
+	clients := newBootClients(t, instance)
+	client := clients.network
+	ctx := t.Context()
+	_, err := subnets.Create(ctx, client, subnets.CreateOpts{
+		NetworkID: fixtureNetworkID, CIDR: "10.20.0.0/24", IPVersion: gophercloud.IPv4,
+	}).Extract()
+	require.NoError(t, err)
+	admin := &gophercloud.ServiceClient{
+		ProviderClient: &gophercloud.ProviderClient{TokenID: issueAdminToken(t, instance, "").ID},
+		Endpoint:       instance.URL + "/network/", ResourceBase: instance.URL + "/network/v2.0/",
+	}
+	ids := createTrunkPorts(t, client, 4)
+	status, _, body := request(t, instance, http.MethodPut, "/network/v2.0/ports/"+ids[3],
+		`{"port":{"binding:vnic_type":"baremetal"}}`, map[string]string{"X-Auth-Token": client.Token()})
+	require.Equal(t, http.StatusOK, status, string(body))
+	subPort := func(index int) trunks.Subport {
+		return trunks.Subport{PortID: ids[index], SegmentationType: "vlan", SegmentationID: 100 + index}
+	}
+	trunk, err := trunks.Create(ctx, client, trunks.CreateOpts{
+		PortID: ids[0], Subports: []trunks.Subport{subPort(1)},
+	}).Extract()
+	require.NoError(t, err)
+	show := func(index int) boundPort {
+		var port boundPort
+		require.NoError(t, ports.Get(ctx, admin, ids[index]).ExtractInto(&port))
+		return port
+	}
+	add := func(index int) (*trunks.Trunk, error) {
+		return trunks.AddSubports(ctx, client, trunk.ID, trunks.AddSubportsOpts{
+			Subports: []trunks.Subport{subPort(index)},
+		}).Extract()
+	}
+
+	server, err := servers.Create(ctx, clients.compute, servers.CreateOpts{
+		Name: "trunked", ImageRef: fixtureImageID, FlavorRef: "1",
+		Networks: []servers.Network{{Port: ids[0]}},
+	}, nil).Extract()
+	require.NoError(t, err)
+	booted := show(1)
+	added, err := add(2)
+	require.NoError(t, err)
+	hotAdded := show(2)
+	failed, err := add(3)
+	require.NoError(t, err)
+	unwired := show(3)
+	_, refused := add(3)
+	removed, err := trunks.RemoveSubports(ctx, client, trunk.ID, trunks.RemoveSubportsOpts{
+		Subports: []trunks.RemoveSubport{{PortID: ids[3]}, {PortID: ids[2]}},
+	}).Extract()
+	require.NoError(t, err)
+	detached := show(2)
+	require.NoError(t, servers.Delete(ctx, clients.compute, server.ID).ExtractErr())
+	released, err := trunks.Get(ctx, client, trunk.ID).Extract()
+	require.NoError(t, err)
+	leftover := show(1)
+
+	assert.Equal(t, "sandstack", booted.HostID)
+	assert.Equal(t, "trunk:subport", booted.DeviceOwner)
+	assert.Empty(t, booted.DeviceID)
+	assert.Equal(t, "ACTIVE", booted.Status)
+	assert.Equal(t, "ACTIVE", added.Status)
+	assert.Equal(t, "ACTIVE", hotAdded.Status)
+	assert.Equal(t, "ERROR", failed.Status)
+	assert.Equal(t, "binding_failed", unwired.VIFType)
+	assert.Equal(t, "DOWN", unwired.Status)
+	assert.True(t, gophercloud.ResponseCodeIs(refused, http.StatusConflict), "%v", refused)
+	assert.Equal(t, "ACTIVE", removed.Status)
+	assert.Equal(t, "DOWN", detached.Status)
+	assert.Equal(t, "DOWN", released.Status)
+	assert.Equal(t, "sandstack", leftover.HostID)
+	assert.Equal(t, "trunk:subport", leftover.DeviceOwner)
+	assert.Equal(t, "DOWN", leftover.Status)
+}

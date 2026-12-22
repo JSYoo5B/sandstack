@@ -64,7 +64,8 @@ Setting `binding:host_id` needs `admin` or `service`, `binding:profile` needs
 
 ## Not supported
 
-- Binding router, DHCP, or Floating IP ports, and binding subports of a trunk.
+- Binding router, DHCP, or Floating IP ports. See [trunks](network-trunks.md)
+  for how subports are bound.
 - A failed binding during unshelve. A port whose `binding:vnic_type` changed
   while shelved reports `binding_failed`, and the server becomes `ACTIVE`.
 - The `binding-extended` extension.

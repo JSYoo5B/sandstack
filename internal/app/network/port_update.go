@@ -138,5 +138,6 @@ func (s *Service) updatePort(
 		s.removePortForwardings(portID, port.FixedIPs())
 		port = s.ports[portID]
 	}
+	s.replugTrunk(portID)
 	return clonePort(port), nil
 }

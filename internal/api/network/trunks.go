@@ -579,6 +579,7 @@ var trunkErrorStatuses = map[string]int{
 	"DuplicateSubPort":                  http.StatusConflict,
 	"SubPortMtuGreaterThanTrunkPortMtu": http.StatusConflict,
 	"TrunkDisabled":                     http.StatusConflict,
+	"TrunkInErrorState":                 http.StatusConflict,
 	"PortInUseAsTrunkParent":            http.StatusConflict,
 	"PortInUseAsSubPort":                http.StatusConflict,
 }
