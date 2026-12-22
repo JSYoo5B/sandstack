@@ -134,3 +134,16 @@ without a reference OpenStack deployment.
 [Cinder zone response]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/views/availability_zones.py#L20-L30
 [Gophercloud zone operations]: https://github.com/gophercloud/gophercloud/tree/v2.15.0/openstack/blockstorage/v3/availabilityzones
 [Cinder collection links]: https://github.com/openstack/cinder/blob/master/cinder/api/common.py#L270-L323
+
+## API extensions
+
+`GET /extensions` returns `200` with the 32 standard extensions Cinder
+loads by default, each with `name`, `alias`, `description`, `updated`,
+and an empty `links` array. `GET /extensions/{alias}` returns one as
+`{"extension": {...}}`, or `404` `The resource could not be found.` The
+list is ordered by Cinder module name; Cinder's own order follows its
+file system. Gophercloud's `common/extensions` package reads both routes.
+See the [Cinder extensions resource] and [Cinder standard extensions].
+
+[Cinder extensions resource]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/extensions.py#L80-L108
+[Cinder standard extensions]: https://github.com/openstack/cinder/tree/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib
