@@ -633,6 +633,16 @@ var policyRules = []policy.RuleDefault{
 		Source: cinderPolicySource + "manageable_snapshots.py",
 	},
 	{
+		Name:   "volume_extension:volume_image_metadata:set",
+		Check:  "rule:xena_system_admin_or_project_member",
+		Source: cinderPolicySource + "volume_metadata.py",
+	},
+	{
+		Name:   "volume_extension:volume_image_metadata:remove",
+		Check:  "rule:xena_system_admin_or_project_member",
+		Source: cinderPolicySource + "volume_metadata.py",
+	},
+	{
 		Name:   "volume_extension:snapshot_admin_actions:reset_status",
 		Check:  "rule:admin_api",
 		Source: cinderPolicySource + "snapshot_actions.py",

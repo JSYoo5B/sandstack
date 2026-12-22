@@ -216,10 +216,10 @@ func (s *Service) finishProvisioning(volume *domain.Volume) error {
 		}
 		if original := s.volumes[snapshot.VolumeID]; original.Bootable {
 			volume.Bootable = true
-			volume.ImageSource = snapshot.ImageSource
+			volume.PendingImageMetadata = snapshot.ImageMetadata
 		}
 	}
-	volume.ImageMetadataReady = volume.ImageSource.ID != ""
+	publishImageMetadata(volume)
 	if volume.BootableOnProvision {
 		volume.Bootable = true
 		volume.BootableOnProvision = false

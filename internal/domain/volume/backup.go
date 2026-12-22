@@ -27,13 +27,12 @@ type Backup struct {
 
 // BackupSource is the volume metadata a completed backup can restore.
 type BackupSource struct {
-	Name               NullableText
-	Description        NullableText
-	Metadata           map[string]string
-	ImageSource        ImageSource
-	ImageMetadataReady bool
-	TypeID             string
-	EncryptionKeyID    string
+	Name            NullableText
+	Description     NullableText
+	Metadata        map[string]string
+	ImageMetadata   map[string]string
+	TypeID          string
+	EncryptionKeyID string
 }
 
 type Restore struct {

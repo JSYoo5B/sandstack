@@ -14,9 +14,9 @@ import (
 func TestCloneVolumeCapturesPublishedImageSourceAndLeavesSourceIndependent(t *testing.T) {
 	seed := domain.Volume{
 		ID: fixtureID, ProjectID: "project", Size: 5, State: domain.StateInUse, Bootable: true,
-		ImageSource: domain.ImageSource{ID: "image", Name: "source image"}, ImageMetadataReady: true,
-		Attachment: domain.Attachment{ID: "attachment", VolumeID: fixtureID, ServerID: "server"},
-		Metadata:   map[string]string{"source": "preserved"},
+		ImageMetadata: map[string]string{"image_id": "image", "image_name": "source image"},
+		Attachment:    domain.Attachment{ID: "attachment", VolumeID: fixtureID, ServerID: "server"},
+		Metadata:      map[string]string{"source": "preserved"},
 	}
 	service := app.New(seed, time.Now, func() string { return createdID })
 	require.NoError(t, service.SetUnavailableDetail(seed.ID, true))
@@ -27,8 +27,8 @@ func TestCloneVolumeCapturesPublishedImageSourceAndLeavesSourceIndependent(t *te
 	assert.Equal(t, seed.Size, created.Size)
 	assert.Equal(t, domain.StateCreating, created.State)
 	assert.True(t, created.Bootable)
-	assert.False(t, created.ImageMetadataReady)
-	assert.Equal(t, seed.ImageSource, created.ImageSource)
+	assert.Empty(t, created.ImageMetadata)
+	assert.Equal(t, seed.ImageMetadata, created.PendingImageMetadata)
 	assert.Empty(t, created.Attachment)
 	assert.Equal(t, map[string]string{"new": "metadata"}, created.Metadata)
 	_, err = service.Get(seed.ProjectID, seed.ID)
@@ -43,14 +43,14 @@ func TestCloneVolumeCapturesPublishedImageSourceAndLeavesSourceIndependent(t *te
 	available, err := service.Get(seed.ProjectID, created.ID)
 	require.NoError(t, err)
 	assert.True(t, available.Bootable)
-	assert.True(t, available.ImageMetadataReady)
-	assert.Equal(t, seed.ImageSource, available.ImageSource)
+	assert.NotEmpty(t, available.ImageMetadata)
+	assert.Equal(t, seed.ImageMetadata, available.ImageMetadata)
 }
 
 func TestCloneVolumeValidatesSourceAndDoesNotPublishUnreadyImageMetadata(t *testing.T) {
 	seed := domain.Volume{
 		ID: fixtureID, ProjectID: "project", Size: 5, State: domain.StateAvailable, Bootable: true,
-		ImageSource: domain.ImageSource{ID: "not published"},
+		PendingImageMetadata: map[string]string{"image_id": "not published"},
 	}
 	service := app.New(seed, time.Now, func() string { return createdID })
 	_, err := service.CreateFromVolume("foreign", "foreign-user", seed.ID, "clone", "", 5, nil)
@@ -66,14 +66,14 @@ func TestCloneVolumeValidatesSourceAndDoesNotPublishUnreadyImageMetadata(t *test
 	require.NoError(t, err)
 	assert.Equal(t, 6, created.Size)
 	assert.True(t, created.Bootable)
-	assert.Empty(t, created.ImageSource)
+	assert.Empty(t, created.PendingImageMetadata)
 	_, err = service.CreateFromVolume(seed.ProjectID, seed.UserID, created.ID, "too early", "", 6, nil)
 	assert.ErrorIs(t, err, app.ErrVolumeSourceState)
 	require.NoError(t, service.CompleteCreation(created.ID))
 	current, err := service.Get(seed.ProjectID, created.ID)
 	require.NoError(t, err)
 	assert.True(t, current.Bootable)
-	assert.False(t, current.ImageMetadataReady)
+	assert.Empty(t, current.ImageMetadata)
 	require.NoError(t, service.SetFailed(created.ID, true))
 	_, err = service.CreateFromVolume(seed.ProjectID, seed.UserID, created.ID, "error source", "", 6, nil)
 	assert.ErrorIs(t, err, app.ErrVolumeSourceState)

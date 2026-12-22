@@ -281,8 +281,8 @@ func (s *Service) FinishSnapshotCreation(snapshotID string, failed bool) error {
 	}
 	if !failed {
 		original := s.volumes[snapshot.VolumeID]
-		if original.Bootable && original.ImageMetadataReady {
-			snapshot.ImageSource = original.ImageSource
+		if original.Bootable {
+			snapshot.ImageMetadata = maps.Clone(original.ImageMetadata)
 		}
 	}
 	if !failed {

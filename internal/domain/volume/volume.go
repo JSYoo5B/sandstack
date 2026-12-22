@@ -1,6 +1,9 @@
 package volume
 
-import "time"
+import (
+	"strconv"
+	"time"
+)
 
 type State string
 
@@ -25,28 +28,28 @@ const (
 )
 
 type Volume struct {
-	ID                  string
-	Name                NullableText
-	Description         NullableText
-	ProjectID           string
-	UserID              string
-	SnapshotID          string
-	SourceVolumeID      string
-	Size                int
-	TypeID              string
-	EncryptionKeyID     string
-	CreatedAt           time.Time
-	UpdatedAt           time.Time
-	State               State
-	PreviousState       State
-	MigrationStatus     string
-	Attachment          Attachment
-	Metadata            map[string]string
-	AdminMetadata       map[string]string
-	ImageSource         ImageSource
-	ImageMetadataReady  bool
-	Bootable            bool
-	BootableOnProvision bool
+	ID                   string
+	Name                 NullableText
+	Description          NullableText
+	ProjectID            string
+	UserID               string
+	SnapshotID           string
+	SourceVolumeID       string
+	Size                 int
+	TypeID               string
+	EncryptionKeyID      string
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
+	State                State
+	PreviousState        State
+	MigrationStatus      string
+	Attachment           Attachment
+	Metadata             map[string]string
+	AdminMetadata        map[string]string
+	ImageMetadata        map[string]string
+	PendingImageMetadata map[string]string
+	Bootable             bool
+	BootableOnProvision  bool
 }
 
 // ImageSource is the Glance image metadata captured for volume provisioning.
@@ -59,6 +62,30 @@ type ImageSource struct {
 	Size            int64
 	MinDiskGiB      int
 	MinRAMMiB       int
+}
+
+// Metadata renders the image as the volume image metadata Cinder stores.
+func (source ImageSource) Metadata() map[string]string {
+	if source.ID == "" {
+		return nil
+	}
+	metadata := map[string]string{
+		"image_id": source.ID,
+		"size":     strconv.FormatInt(source.Size, 10),
+		"min_disk": strconv.Itoa(source.MinDiskGiB),
+		"min_ram":  strconv.Itoa(source.MinRAMMiB),
+	}
+	for key, value := range map[string]string{
+		"image_name":       source.Name,
+		"container_format": source.ContainerFormat,
+		"disk_format":      source.DiskFormat,
+		"checksum":         source.Checksum,
+	} {
+		if value != "" {
+			metadata[key] = value
+		}
+	}
+	return metadata
 }
 
 // NullableText distinguishes a stored empty string from an unset field.

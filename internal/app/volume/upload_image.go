@@ -2,6 +2,8 @@ package volume
 
 import (
 	"errors"
+	"slices"
+	"strings"
 
 	imagedomain "github.com/JSYoo5B/sandstack/internal/domain/image"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
@@ -14,6 +16,14 @@ var (
 )
 
 const compressedContainerFormat = "compressed"
+
+var (
+	uploadImageCoreProperties = []string{
+		"checksum", "container_format", "disk_format", imageIDMetadataKey, "image_name", "min_disk", "min_ram",
+		"name", "size", "visibility", "protected",
+	}
+	reservedImageNamespaces = []string{"os_glance", "img_signature", "signature_verified"}
+)
 
 type imageUploads interface {
 	CreateVolumeImage(projectID string, template imagedomain.Image) (imagedomain.Image, error)
@@ -61,6 +71,7 @@ func (s *Service) UploadImage(projectID, volumeID string, request UploadImageReq
 			"cinder_encryption_key_deletion_policy": "on_image_deletion",
 		}
 	}
+	properties = uploadImageProperties(volume.ImageMetadata, properties)
 	if volume.State != domain.StateAvailable {
 		return UploadedImage{}, ErrVolumeStateConflict
 	}
@@ -84,13 +95,27 @@ func (s *Service) UploadImage(projectID, volumeID string, request UploadImageReq
 	volumeType, _ := s.findVolumeType(EffectiveVolumeTypeID(volume.TypeID))
 	uploaded := UploadedImage{Volume: cloneVolume(volume), VolumeType: volumeType, Image: image}
 
-	var sourceImageID string
-	if volume.ImageMetadataReady {
-		sourceImageID = volume.ImageSource.ID
-	}
+	sourceImageID := volume.ImageMetadata[imageIDMetadataKey]
 	if err := s.uploads.UploadImageData(projectID, image.ID, sourceImageID); err != nil {
 		_ = s.uploads.Delete(projectID, image.ID)
 	}
 	s.updateState(volume, domain.StateAvailable)
 	return uploaded, nil
+}
+
+// uploadImageProperties adds the volume's custom image metadata to the new image.
+func uploadImageProperties(metadata, properties map[string]string) map[string]string {
+	for key, value := range metadata {
+		reserved := slices.ContainsFunc(reservedImageNamespaces, func(namespace string) bool {
+			return strings.HasPrefix(key, namespace)
+		})
+		if _, set := properties[key]; set || reserved || slices.Contains(uploadImageCoreProperties, key) {
+			continue
+		}
+		if properties == nil {
+			properties = map[string]string{}
+		}
+		properties[key] = value
+	}
+	return properties
 }

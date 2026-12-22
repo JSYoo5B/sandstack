@@ -43,13 +43,14 @@ func TestImageVolumeProvisioningCapturesSourceAndBecomesBootableOnSuccess(t *tes
 	require.NoError(t, err)
 	assert.Equal(t, domain.StateCreating, provisioning.State)
 	assert.False(t, provisioning.Bootable)
-	assert.False(t, provisioning.ImageMetadataReady)
+	assert.Empty(t, provisioning.ImageMetadata)
 	assert.Equal(t, now, provisioning.CreatedAt)
-	assert.Equal(t, domain.ImageSource{
+	captured := domain.ImageSource{
 		ID: image.ID, Name: image.Name, Checksum: image.Checksum, Size: image.Size,
 		ContainerFormat: image.ContainerFormat, DiskFormat: image.DiskFormat,
 		MinDiskGiB: image.MinDiskGiB, MinRAMMiB: image.MinRAMMiB,
-	}, provisioning.ImageSource)
+	}.Metadata()
+	assert.Equal(t, captured, provisioning.PendingImageMetadata)
 	image.Name = "renamed after lookup"
 	metadata["stage"] = "changed caller map"
 	now = now.Add(time.Minute)
@@ -57,10 +58,10 @@ func TestImageVolumeProvisioningCapturesSourceAndBecomesBootableOnSuccess(t *tes
 	available, err := service.Get(seed.ProjectID, provisioning.ID)
 	require.NoError(t, err)
 	assert.True(t, available.Bootable)
-	assert.True(t, available.ImageMetadataReady)
+	assert.NotEmpty(t, available.ImageMetadata)
 	assert.Equal(t, domain.StateAvailable, available.State)
 	assert.Equal(t, now, available.UpdatedAt)
-	assert.Equal(t, provisioning.ImageSource, available.ImageSource)
+	assert.Equal(t, captured, available.ImageMetadata)
 	assert.Equal(t, map[string]string{"stage": "initial"}, available.Metadata)
 
 	second, err := service.CreateFromImage(seed.ProjectID, seed.UserID, image.ID, "fail", "", 2, nil)
@@ -71,7 +72,7 @@ func TestImageVolumeProvisioningCapturesSourceAndBecomesBootableOnSuccess(t *tes
 	require.NoError(t, err)
 	assert.Equal(t, domain.StateError, failed.State)
 	assert.False(t, failed.Bootable)
-	assert.False(t, failed.ImageMetadataReady)
+	assert.Empty(t, failed.ImageMetadata)
 }
 
 func TestImageVolumeProvisioningChecksVisibilityStateAndSize(t *testing.T) {
@@ -123,5 +124,5 @@ func TestImageVolumeProvisioningAcceptsAnotherProjectsVisibleImage(t *testing.T)
 
 	require.NoError(t, err)
 	assert.Equal(t, seed.ProjectID, created.ProjectID)
-	assert.Equal(t, image.ID, created.ImageSource.ID)
+	assert.Equal(t, image.ID, created.PendingImageMetadata["image_id"])
 }

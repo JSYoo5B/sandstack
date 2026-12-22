@@ -297,9 +297,10 @@ Cinder's check also names `error_deleting` and `detaching`, but a missing
 comma joins them into one string, so both are accepted. An
 `attach_status` of `detached` removes the volume's attachment and its
 `attached_mode` admin metadata; a volume that had an attachment then
-becomes `available` unless its status is `uploading`. SandStack keeps no
-separate attach status or migration status, so `attached` and every
-`migration_status` are validated and then change nothing.
+becomes `available` unless its status is `uploading`. A
+`migration_status` is stored, and `none` clears it. SandStack keeps no
+separate attach status, so `attached` is validated and then changes
+nothing.
 
 ### Forced deletion
 

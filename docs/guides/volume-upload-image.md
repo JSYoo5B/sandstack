@@ -95,11 +95,11 @@ the image has the requested `visibility` and `protected` values, `private`
 and not protected by default. Both have `min_disk` and `min_ram` `0`. The image has no members until its owner
 [adds them](image-members.md). See the [Glance image defaults]. Cinder copies the volume's
 image metadata into the image properties except the Glance core
-properties and reserved namespaces. SandStack records only core keys as
-volume image metadata (`image_id`, `image_name`, `checksum`,
-`container_format`, `disk_format`, `size`, `min_disk`, and `min_ram`),
-so the image has no additional properties. See [Cinder image metadata
-merge], [Cinder core properties], and [Cinder reserved namespaces].
+properties and reserved namespaces. SandStack captures only core keys
+from a source image, so the image has additional properties only for keys
+added with [`os-set_image_metadata`](volume-sources.md#set-and-remove-volume-image-metadata).
+See [Cinder image metadata merge], [Cinder core properties], and [Cinder
+reserved namespaces].
 
 The image is `active` when the response arrives. Its bytes follow the
 [server snapshot](compute-snapshots.md#image-backed-servers) model: a

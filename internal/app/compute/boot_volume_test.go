@@ -93,8 +93,8 @@ func (s *ServersSuite) TestBootFromImageCreatesBootableRootVolume() {
 	s.Equal("/dev/vda", root.Attachment.Device)
 	s.Equal(2, root.Size)
 	s.True(root.Bootable)
-	s.True(root.ImageMetadataReady)
-	s.Equal(serverImage, root.ImageSource.ID)
+	s.NotEmpty(root.ImageMetadata)
+	s.Equal(serverImage, root.ImageMetadata["image_id"])
 	s.Equal(volumedomain.NullableText{Valid: true}, root.Name)
 
 	s.Require().NoError(s.servers.Delete(s.request("req-delete"), created.Server.ID))

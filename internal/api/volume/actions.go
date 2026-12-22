@@ -38,6 +38,10 @@ func (h handler) volumeAction(w http.ResponseWriter, r *http.Request, projectID 
 		}
 	case actions["os-show_image_metadata"] != nil:
 		h.showVolumeImageMetadata(w, r, projectID, volumeID)
+	case actions[setImageMetadataAction] != nil:
+		h.setImageMetadata(w, r, projectID, volumeID, data, actions[setImageMetadataAction])
+	case actions[unsetImageMetadataAction] != nil:
+		h.unsetImageMetadata(w, r, projectID, volumeID, data, actions[unsetImageMetadataAction])
 	case actions[initializeConnectionAction] != nil:
 		if checkRequestSchema(w, data, initializeConnectionSchema) {
 			h.initializeConnection(w, r, projectID, volumeID, actions[initializeConnectionAction])

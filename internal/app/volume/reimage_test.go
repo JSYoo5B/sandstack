@@ -28,7 +28,7 @@ func newReimageFixture(t *testing.T, state domain.State) reimageFixture {
 	now := time.Date(2026, time.December, 4, 9, 0, 0, 0, time.UTC)
 	seed := domain.Volume{
 		ID: fixtureID, ProjectID: "project", Size: 2, State: state, CreatedAt: now, UpdatedAt: now,
-		ImageSource: domain.ImageSource{ID: "previous"}, ImageMetadataReady: true,
+		ImageMetadata: map[string]string{"image_id": "previous"},
 	}
 	image := &imagedomain.Image{
 		ID: reimageImageID, ProjectID: seed.ProjectID, Name: "fresh", Checksum: "sum", Size: 1 << 30,
@@ -67,15 +67,15 @@ func TestReimageDownloadsUntilCompletionAppliesTheImage(t *testing.T) {
 
 	assert.Equal(t, domain.StateDownloading, downloading.State)
 	assert.Equal(t, domain.StateError, downloading.PreviousState)
-	assert.Equal(t, "previous", downloading.ImageSource.ID)
+	assert.Equal(t, "previous", downloading.ImageMetadata["image_id"])
 	assert.Equal(t, start.Add(time.Minute), downloading.UpdatedAt)
 	assert.Equal(t, domain.StateError, finished.State)
 	assert.True(t, finished.Bootable)
-	assert.True(t, finished.ImageMetadataReady)
+	assert.NotEmpty(t, finished.ImageMetadata)
 	assert.Equal(t, domain.ImageSource{
 		ID: reimageImageID, Name: "fresh", Checksum: "sum", Size: 1 << 30, MinDiskGiB: 1, MinRAMMiB: 64,
 		ContainerFormat: imagedomain.ContainerFormatBare, DiskFormat: imagedomain.DiskFormatRaw,
-	}, finished.ImageSource)
+	}.Metadata(), finished.ImageMetadata)
 	assert.ErrorIs(t, fixture.service.FinishReimage(fixture.seed.ID, false), app.ErrVolumeStateConflict)
 }
 
@@ -90,7 +90,7 @@ func TestReimageFailureLeavesTheVolumeInError(t *testing.T) {
 	assert.Equal(t, domain.StateError, failed.State)
 	assert.Equal(t, domain.StateDownloading, failed.PreviousState)
 	assert.False(t, failed.Bootable)
-	assert.Equal(t, "previous", failed.ImageSource.ID)
+	assert.Equal(t, "previous", failed.ImageMetadata["image_id"])
 }
 
 func TestReimageAuthorizesByCurrentStateBeforeCheckingIt(t *testing.T) {

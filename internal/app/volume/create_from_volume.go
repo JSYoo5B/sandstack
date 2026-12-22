@@ -2,6 +2,7 @@ package volume
 
 import (
 	"errors"
+	"maps"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
@@ -52,8 +53,8 @@ func (s *Service) createFromVolume(
 		typeID = source.TypeID
 	}
 	provenance := volumeSource{volumeID: source.ID, bootable: source.Bootable, typeID: typeID}
-	if source.Bootable && source.ImageMetadataReady {
-		provenance.image = source.ImageSource
+	if source.Bootable {
+		provenance.imageMetadata = maps.Clone(source.ImageMetadata)
 	}
 	return s.createVolume(creator, name, description, size, metadata, provenance)
 }

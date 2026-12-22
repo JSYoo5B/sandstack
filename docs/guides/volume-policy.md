@@ -103,6 +103,8 @@ each route guide.
 | `os-reimage` from 3.68 | `volume:get`; `volume:reimage`, or `volume:reimage_reserved` for a `reserved` volume |
 | `os-volume_upload_image` | `volume:get`, `volume_extension:volume_actions:upload_image`; public images also `volume_extension:volume_actions:upload_public` |
 | `os-show_image_metadata` | `volume:get`, `volume:get_volume_metadata` |
+| `os-set_image_metadata` | `volume_extension:volume_image_metadata:set`, `volume:get`, `volume:update_volume_metadata` |
+| `os-unset_image_metadata` | `volume_extension:volume_image_metadata:remove`, `volume:get`, `volume:get_volume_metadata`, `volume:delete_volume_metadata` |
 | `os-reserve`, `os-unreserve`, `os-begin_detaching`, `os-roll_detaching`, `os-attach`, `os-detach` | `volume:get`, `volume_extension:volume_actions:<action>` |
 | `os-initialize_connection` | `volume:get`, `volume_extension:volume_actions:initialize_connection` |
 | `os-terminate_connection` | `volume:get`, `volume_extension:volume_actions:terminate_connection`, `:unreserve` |

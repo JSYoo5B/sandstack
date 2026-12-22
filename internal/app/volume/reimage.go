@@ -120,8 +120,7 @@ func (s *Service) FinishReimage(volumeID string, failed bool) error {
 		return nil
 	}
 	volume.Bootable = true
-	volume.ImageSource = source
-	volume.ImageMetadataReady = true
+	volume.ImageMetadata = source.Metadata()
 	s.updateState(volume, volume.PreviousState)
 	return nil
 }

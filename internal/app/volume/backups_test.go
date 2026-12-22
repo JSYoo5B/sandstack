@@ -215,11 +215,11 @@ func TestSnapshotBackupKeepsVolumeStatusAndSelectsEarlierParent(t *testing.T) {
 // https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/backup/manager.py#L645-L768
 // https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/backup/driver.py#L175-L305
 func TestRestoreBackupIntoNewAndExistingVolumes(t *testing.T) {
-	image := domain.ImageSource{ID: "image", Name: "cirros"}
+	image := domain.ImageSource{ID: "image", Name: "cirros"}.Metadata()
 	seed := domain.Volume{
 		ID: fixtureID, ProjectID: "project", UserID: "user", Size: 2, State: domain.StateAvailable,
 		Name: domain.NullableText{Value: "source", Valid: true}, Description: domain.NullableText{Value: "origin", Valid: true},
-		Metadata: map[string]string{"team": "storage"}, ImageSource: image, ImageMetadataReady: true, Bootable: true,
+		Metadata: map[string]string{"team": "storage"}, ImageMetadata: image, Bootable: true,
 	}
 	fixture := newBackupFixture(seed)
 	service := fixture.service
@@ -278,8 +278,8 @@ func TestRestoreBackupIntoNewAndExistingVolumes(t *testing.T) {
 	assert.Equal(t, seed.Name, restored.Name)
 	assert.Equal(t, seed.Description, restored.Description)
 	assert.Equal(t, map[string]string{"team": "storage", "src_backup_id": backup.ID}, restored.Metadata)
-	assert.Equal(t, image, restored.ImageSource)
-	assert.True(t, restored.ImageMetadataReady)
+	assert.Equal(t, image, restored.ImageMetadata)
+	assert.NotEmpty(t, restored.ImageMetadata)
 	assert.True(t, restored.Bootable)
 	assert.Equal(t, domain.StateAvailable, fixture.backup(t, backup.ID).State)
 

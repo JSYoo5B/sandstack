@@ -44,12 +44,41 @@ with a `metadata` object when image metadata is present. A provisioned
 image-backed volume returns the same image metadata as its detail
 response, even if its bootable flag was later cleared. An unknown volume
 or a volume without published image metadata returns `404`. This
-includes blank volumes and pending image-backed volumes. The action
-leaves scheduled detail failures pending. See the [Cinder show image
+includes blank volumes and pending image-backed volumes, unless image
+metadata was set on them. The `404` message is `Glance metadata for
+volume/snapshot <id> cannot be found.` The action leaves scheduled detail failures pending. See the [Cinder show image
 metadata action] and [Cinder image metadata lookup].
 
 Use Gophercloud v2.15.0's `ServiceClient.Post` with the action URL and
 `200` as the accepted response code.
+
+### Set and remove volume image metadata
+
+`os-set_image_metadata` takes a `metadata` object of string values under
+keys of 1 to 255 letters, digits, `-`, `_`, `:`, `.`, `/`, or spaces. A
+value holds up to 65535 bytes. It adds or overwrites those keys and
+returns `200` with all image metadata of the volume. It works on any
+volume, including a blank one, and does not change the bootable flag. It
+checks `volume_extension:volume_image_metadata:set`, `volume:get`, and
+`volume:update_volume_metadata`.
+
+`os-unset_image_metadata` takes a `key` of 1 to 255 characters and
+removes it, returning `200` with an empty body. A volume without that key
+returns the `404` above. It checks
+`volume_extension:volume_image_metadata:remove`, `volume:get`,
+`volume:get_volume_metadata`, and then `volume:delete_volume_metadata`.
+On a `maintenance` or `uploading` volume both actions return `400`
+`Invalid volume: Updating volume metadata is not allowed for volumes in
+<status> status.`, with `Deleting` for removal. Gophercloud v2.15.0 has
+`volumes.SetImageMetadata`; remove a key with `ServiceClient.Post`.
+
+The stored metadata is what volume details report. A snapshot or clone of
+a bootable volume copies it, a volume created from that snapshot receives
+the snapshot's copy, and a backup keeps it whether or not the volume is
+bootable. Restoring a backup that has image metadata replaces the
+target's, and a re-image replaces it with the new image's. Compute reads
+`min_disk`, `min_ram`, and `image_id` from it for volume-backed servers.
+See the [Cinder image metadata actions].
 
 ## Create a volume from a snapshot
 
@@ -129,3 +158,4 @@ source and size validation.
 [Cinder restore worker failure]: https://github.com/openstack/cinder/blob/10.0.0/cinder/volume/flows/manager/create_volume.py#L76-L90
 [Cinder size default]: https://github.com/openstack/cinder/blob/master/cinder/api/v3/volumes.py#L408-L414
 [Cinder volume creation flow]: https://github.com/openstack/cinder/blob/master/cinder/volume/flows/api/create_volume.py#L127-L205
+[Cinder image metadata actions]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_image_metadata.py#L87-L148

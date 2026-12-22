@@ -77,5 +77,5 @@ func (s *Service) createFromImage(
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.createVolume(creator, name, description, size, metadata, volumeSource{image: source, typeID: typeID})
+	return s.createVolume(creator, name, description, size, metadata, volumeSource{imageMetadata: source.Metadata(), typeID: typeID})
 }

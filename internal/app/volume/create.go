@@ -90,11 +90,11 @@ type owner struct {
 }
 
 type volumeSource struct {
-	snapshotID string
-	volumeID   string
-	image      domain.ImageSource
-	bootable   bool
-	typeID     string
+	snapshotID    string
+	volumeID      string
+	imageMetadata map[string]string
+	bootable      bool
+	typeID        string
 }
 
 // createVolume runs with the service's write lock held.
@@ -117,22 +117,22 @@ func (s *Service) createVolume(
 		return domain.Volume{}, err
 	}
 	volume := domain.Volume{
-		ID:                  id,
-		Name:                domain.NullableText{Value: name, Valid: name != ""},
-		Description:         domain.NullableText{Value: description, Valid: description != ""},
-		ProjectID:           creator.projectID,
-		UserID:              creator.userID,
-		SnapshotID:          source.snapshotID,
-		SourceVolumeID:      source.volumeID,
-		Size:                size,
-		TypeID:              source.typeID,
-		EncryptionKeyID:     keyID,
-		CreatedAt:           s.now().UTC(),
-		State:               domain.StateCreating,
-		Metadata:            maps.Clone(metadata),
-		ImageSource:         source.image,
-		Bootable:            source.bootable,
-		BootableOnProvision: source.bootable || source.image.ID != "",
+		ID:                   id,
+		Name:                 domain.NullableText{Value: name, Valid: name != ""},
+		Description:          domain.NullableText{Value: description, Valid: description != ""},
+		ProjectID:            creator.projectID,
+		UserID:               creator.userID,
+		SnapshotID:           source.snapshotID,
+		SourceVolumeID:       source.volumeID,
+		Size:                 size,
+		TypeID:               source.typeID,
+		EncryptionKeyID:      keyID,
+		CreatedAt:            s.now().UTC(),
+		State:                domain.StateCreating,
+		Metadata:             maps.Clone(metadata),
+		PendingImageMetadata: source.imageMetadata,
+		Bootable:             source.bootable,
+		BootableOnProvision:  source.bootable || len(source.imageMetadata) > 0,
 	}
 	s.volumes[id] = volume
 	return cloneVolume(volume), nil

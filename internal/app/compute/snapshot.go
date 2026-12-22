@@ -308,9 +308,9 @@ func (s *Servers) bootImageMeta(projectID string, spec ServerCreate, source boot
 		return &meta
 	}
 	meta := domain.ImageMeta{MinDiskGiB: flavorDisk, Properties: map[string]string{baseImageRefProperty: ""}}
-	if volume, err := s.volumes.Lookup(projectID, source.root.UUID); err == nil && volume.ImageMetadataReady {
-		meta.MinRAMMiB = volume.ImageSource.MinRAMMiB
-		meta.MinDiskGiB = max(volume.ImageSource.MinDiskGiB, flavorDisk)
+	if volume, err := s.volumes.Lookup(projectID, source.root.UUID); err == nil {
+		meta.MinRAMMiB = imageMetadataNumber(volume, "min_ram")
+		meta.MinDiskGiB = max(imageMetadataNumber(volume, "min_disk"), flavorDisk)
 	}
 	return &meta
 }

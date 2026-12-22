@@ -303,13 +303,12 @@ func (s *Service) FinishBackupCreation(backupID string, failed bool) error {
 	} else {
 		backup.Size = volume.Size
 		backup.Source = domain.BackupSource{
-			Name:               volume.Name,
-			Description:        volume.Description,
-			Metadata:           maps.Clone(volume.Metadata),
-			ImageSource:        volume.ImageSource,
-			ImageMetadataReady: volume.ImageMetadataReady,
-			TypeID:             volume.TypeID,
-			EncryptionKeyID:    volume.EncryptionKeyID,
+			Name:            volume.Name,
+			Description:     volume.Description,
+			Metadata:        maps.Clone(volume.Metadata),
+			ImageMetadata:   maps.Clone(volume.ImageMetadata),
+			TypeID:          volume.TypeID,
+			EncryptionKeyID: volume.EncryptionKeyID,
 		}
 		if parent, found := s.backups[backup.ParentID]; found {
 			parent.DependentBackups++
@@ -423,9 +422,8 @@ func restoreSource(volume domain.Volume, backup domain.Backup) domain.Volume {
 	if len(source.Metadata) > 0 {
 		volume.Metadata = maps.Clone(source.Metadata)
 	}
-	if source.ImageMetadataReady && source.ImageSource.ID != "" {
-		volume.ImageSource = source.ImageSource
-		volume.ImageMetadataReady = true
+	if len(source.ImageMetadata) > 0 {
+		volume.ImageMetadata = maps.Clone(source.ImageMetadata)
 		volume.Bootable = true
 	}
 	if backup.VolumeID != volume.ID || (volume.Metadata[restoredBackupMetadataKey] != "" &&

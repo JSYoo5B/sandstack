@@ -3,6 +3,7 @@ package compute
 import (
 	"errors"
 	"slices"
+	"strconv"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 	volumedomain "github.com/JSYoo5B/sandstack/internal/domain/volume"
@@ -74,12 +75,18 @@ func (s *Servers) volumeBootSource(projectID string, devices []BlockDevice) (boo
 			return bootSource{}, createError(ErrVolumeNotBootable, "Block Device %s is not bootable.", device.UUID)
 		}
 		source := bootSource{label: "None", status: "active", root: device}
-		if volume.ImageMetadataReady {
-			source.minDiskGiB = volume.ImageSource.MinDiskGiB
-		}
+		source.minDiskGiB = imageMetadataNumber(volume, "min_disk")
 		return source, nil
 	}
 	return bootSource{}, nil
+}
+
+func imageMetadataNumber(volume volumedomain.Volume, key string) int {
+	number, err := strconv.Atoi(volume.ImageMetadata[key])
+	if err != nil {
+		return 0
+	}
+	return number
 }
 
 func checkBootImage(source bootSource) error {

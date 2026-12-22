@@ -18,7 +18,7 @@ func TestSetBootableRefreshesTimestampAndKeepsDetailFailure(t *testing.T) {
 	seed := domain.Volume{
 		ID: fixtureID, ProjectID: "project", State: domain.StateInUse, UpdatedAt: start,
 		Attachment: domain.Attachment{ID: "attachment", VolumeID: fixtureID, ServerID: "server"},
-		Bootable:   true, ImageMetadataReady: true, ImageSource: domain.ImageSource{ID: "image"},
+		Bootable:   true, ImageMetadata: map[string]string{"image_id": "image"},
 		Metadata: map[string]string{"tag": "kept"},
 	}
 	service := app.New(seed, func() time.Time { return now }, nil)
@@ -72,6 +72,6 @@ func TestVolumeProvisioningReassertsCapturedBootability(t *testing.T) {
 		require.NoError(t, err)
 		assert.True(t, available.Bootable)
 		assert.False(t, available.BootableOnProvision)
-		assert.Equal(t, id == fromImage.ID, available.ImageMetadataReady)
+		assert.Equal(t, id == fromImage.ID, len(available.ImageMetadata) > 0)
 	}
 }

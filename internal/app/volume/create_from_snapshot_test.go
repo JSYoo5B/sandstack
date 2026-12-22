@@ -81,7 +81,7 @@ func TestCreateFromSnapshotPreservesSizeAndProvenance(t *testing.T) {
 	assert.Equal(t, domain.StateError, missingSource.State)
 	assert.Equal(t, snapshot.ID, missingSource.SnapshotID)
 	assert.True(t, missingSource.Bootable)
-	assert.False(t, missingSource.ImageMetadataReady)
+	assert.Empty(t, missingSource.ImageMetadata)
 	completed, err := service.Get(seed.ProjectID, defaultSize.ID)
 	require.NoError(t, err)
 	assert.Equal(t, domain.StateAvailable, completed.State)
@@ -115,7 +115,7 @@ func TestCreateFromSnapshotRejectsFailedSnapshot(t *testing.T) {
 func TestRestoreUsesCapturedImageSourceAndLiveOriginalBootability(t *testing.T) {
 	seed := domain.Volume{
 		ID: fixtureID, ProjectID: "project", Size: 5, State: domain.StateAvailable,
-		Bootable: true, ImageMetadataReady: true, ImageSource: domain.ImageSource{ID: "image", Name: "origin"},
+		Bootable: true, ImageMetadata: map[string]string{"image_id": "image", "image_name": "origin"},
 	}
 	id := 32
 	service := app.New(seed, time.Now, func() string {
@@ -125,22 +125,22 @@ func TestRestoreUsesCapturedImageSourceAndLiveOriginalBootability(t *testing.T) 
 	require.NoError(t, service.SetUnavailableDetail(seed.ID, true))
 	snapshot, err := service.CreateSnapshot(seed.ProjectID, seed.ID, app.SnapshotCreateOptions{})
 	require.NoError(t, err)
-	assert.Empty(t, snapshot.ImageSource)
+	assert.Empty(t, snapshot.ImageMetadata)
 	require.NoError(t, service.FinishSnapshotCreation(snapshot.ID, false))
 	snapshot, err = service.GetSnapshot(seed.ProjectID, snapshot.ID)
 	require.NoError(t, err)
-	assert.Equal(t, seed.ImageSource, snapshot.ImageSource)
+	assert.Equal(t, seed.ImageMetadata, snapshot.ImageMetadata)
 
 	fromBootable, err := service.CreateFromSnapshot(seed.ProjectID, seed.UserID, snapshot.ID, "bootable", "", 0)
 	require.NoError(t, err)
 	assert.False(t, fromBootable.Bootable)
-	assert.False(t, fromBootable.ImageMetadataReady)
+	assert.Empty(t, fromBootable.ImageMetadata)
 	require.NoError(t, service.CompleteCreation(fromBootable.ID))
 	available, err := service.Get(seed.ProjectID, fromBootable.ID)
 	require.NoError(t, err)
 	assert.True(t, available.Bootable)
-	assert.True(t, available.ImageMetadataReady)
-	assert.Equal(t, seed.ImageSource, available.ImageSource)
+	assert.NotEmpty(t, available.ImageMetadata)
+	assert.Equal(t, seed.ImageMetadata, available.ImageMetadata)
 
 	fromUnbootable, err := service.CreateFromSnapshot(seed.ProjectID, seed.UserID, snapshot.ID, "manual bootable", "", 0)
 	require.NoError(t, err)
@@ -150,8 +150,7 @@ func TestRestoreUsesCapturedImageSourceAndLiveOriginalBootability(t *testing.T) 
 	manual, err := service.Get(seed.ProjectID, fromUnbootable.ID)
 	require.NoError(t, err)
 	assert.True(t, manual.Bootable)
-	assert.False(t, manual.ImageMetadataReady)
-	assert.Empty(t, manual.ImageSource)
+	assert.Empty(t, manual.ImageMetadata)
 	_, err = service.Get(seed.ProjectID, seed.ID)
 	assert.ErrorIs(t, err, app.ErrDetailUnavailable)
 
@@ -165,8 +164,8 @@ func TestRestoreUsesCapturedImageSourceAndLiveOriginalBootability(t *testing.T) 
 	current, err := service.Get(seed.ProjectID, withoutSource.ID)
 	require.NoError(t, err)
 	assert.True(t, current.Bootable)
-	assert.False(t, current.ImageMetadataReady)
-	assert.Empty(t, current.ImageSource)
+	assert.Empty(t, current.ImageMetadata)
+	assert.Empty(t, current.PendingImageMetadata)
 
 	require.NoError(t, service.DeleteSnapshot(seed.ProjectID, snapshot.ID))
 	current, err = service.Get(seed.ProjectID, fromBootable.ID)
