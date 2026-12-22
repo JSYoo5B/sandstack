@@ -665,6 +665,14 @@ See [Console output in the Compute sandbox](compute-console.md).
 
 See [Networking proxies in the Compute sandbox](compute-network-proxies.md).
 
+## Manage hosts
+
+See [Hosts in the Compute sandbox](compute-hosts.md).
+
+## Read extensions and version documents
+
+See [Compute discovery](compute-discovery.md).
+
 ## Call a removed resource
 
 See [Removed Compute resources](compute-removed.md).

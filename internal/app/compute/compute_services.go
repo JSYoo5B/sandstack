@@ -15,6 +15,8 @@ const ComputeBinary = "nova-compute"
 var (
 	ErrServiceHostNotMapped = errors.New("compute service host not mapped")
 	ErrServiceNotFound      = errors.New("compute service not found")
+	ErrServiceHostsServers  = errors.New("Unable to delete compute service that is hosting instances. " +
+		"Migrate or delete the instances first.")
 
 	ErrComputeServiceUnavailable = errors.New("Compute service of " + ComputeHost + " is unavailable at this time.")
 )
@@ -52,6 +54,7 @@ type computeHostState struct {
 	disabled       bool
 	disabledReason *string
 	forcedDown     bool
+	removed        map[int]bool
 }
 
 func (c *computeHostState) apply(update ComputeServiceUpdate) {
@@ -69,6 +72,33 @@ func (c *computeHostState) apply(update ComputeServiceUpdate) {
 
 func (c *computeHostState) reset() {
 	c.apply(ComputeServiceUpdate{Disabled: new(bool), ForcedDown: new(bool)})
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.removed = nil
+}
+
+func (c *computeHostState) remove(id int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if c.removed == nil {
+		c.removed = map[int]bool{}
+	}
+	c.removed[id] = true
+}
+
+func (c *computeHostState) deleted(id int) bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
+	return c.removed[id]
+}
+
+// gone reports whether the nova-compute record, and with it the host's cell
+// mapping and compute node, was deleted.
+func (c *computeHostState) gone() bool {
+	return c.deleted(HypervisorServiceID)
 }
 
 func (c *computeHostState) fill(service *ComputeService) {
@@ -89,7 +119,7 @@ func (c *computeHostState) rejection() string {
 	defer c.mu.RUnlock()
 
 	switch {
-	case c.disabled:
+	case c.disabled, c.removed[HypervisorServiceID]:
 		return "No valid host was found. "
 	case c.forcedDown:
 		return buildFailureMessage
@@ -125,9 +155,11 @@ var computeServices = []ComputeService{
 //
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/availability_zones.py#L67-L86
 func (s *Service) ListComputeServices() []ComputeService {
-	services := make([]ComputeService, len(computeServices))
-	for i, service := range computeServices {
-		services[i] = s.reportedService(service)
+	services := make([]ComputeService, 0, len(computeServices))
+	for _, service := range computeServices {
+		if !s.computeHost.deleted(service.ID) {
+			services = append(services, s.reportedService(service))
+		}
 	}
 	return services
 }
@@ -146,11 +178,11 @@ func (s *Service) reportedService(service ComputeService) ComputeService {
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L6324-L6337
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L6645-L6669
 func (s *Service) FindComputeService(host, binary string) (ComputeService, error) {
-	if host != ComputeHost {
+	if host != ComputeHost || s.computeHost.gone() {
 		return ComputeService{}, ErrServiceHostNotMapped
 	}
 	for _, service := range computeServices {
-		if service.Binary == binary {
+		if service.Binary == binary && !s.computeHost.deleted(service.ID) {
 			return s.reportedService(service), nil
 		}
 	}
@@ -162,11 +194,40 @@ func (s *Service) FindComputeService(host, binary string) (ComputeService, error
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L6355-L6411
 func (s *Service) GetComputeService(uuid string) (ComputeService, error) {
 	for _, service := range computeServices {
-		if service.UUID == uuid {
+		if service.UUID == uuid && !s.computeHost.deleted(service.ID) {
 			return s.reportedService(service), nil
 		}
 	}
 	return ComputeService{}, ErrServiceNotFound
+}
+
+// FindComputeServiceByID returns the service with the record number.
+func (s *Service) FindComputeServiceByID(id int) (ComputeService, error) {
+	for _, service := range computeServices {
+		if service.ID == id && !s.computeHost.deleted(id) {
+			return s.reportedService(service), nil
+		}
+	}
+	return ComputeService{}, ErrServiceNotFound
+}
+
+// DeleteComputeService removes the service record until the sandbox resets.
+// Deleting nova-compute also unmaps its host and takes it out of every
+// aggregate, and is refused while the host has servers.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/services.py#L242-L325
+func (s *Service) DeleteComputeService(id int) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if id == HypervisorServiceID {
+		if s.placedServers() > 0 {
+			return ErrServiceHostsServers
+		}
+		s.aggregates.removeHost()
+	}
+	s.computeHost.remove(id)
+	return nil
 }
 
 // UpdateComputeHostService changes the nova-compute record and returns it.

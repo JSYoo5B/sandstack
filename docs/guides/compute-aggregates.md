@@ -88,7 +88,14 @@ All operations require the `admin` role by default, through the
 
 ## Omissions
 
-Image caching is not implemented. Aggregate metadata other than
+`POST /os-aggregates/{id}/images`, from microversion 2.81, takes `cache`,
+a list of image `id` values, and needs
+`os_compute_api:os-aggregates:images`, the `admin` role. It answers `202`
+and caches nothing: SandStack keeps no image cache. A repeated ID gets
+`400` `Duplicate images in request`. As in Nova, the images are not
+looked up. See the [Nova image caching].
+
+Aggregate metadata other than
 `availability_zone` does not affect scheduling.
 
 [Nova aggregates API].
@@ -183,3 +190,4 @@ scheduling.
 [Nova aggregate actions]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/aggregates.py#L175-L268
 [Nova host zone]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/availability_zones.py#L44-L158
 [Nova aggregate rules]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L6873-L7146
+[Nova image caching]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/aggregates.py#L293-L327

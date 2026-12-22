@@ -112,10 +112,25 @@ filter], [Nova placement failure], and [Nova compute filter].
 Resize, unshelve of an offloaded server, and other moves do not consult
 the service state in SandStack.
 
-## Not served
+## Delete a service
 
-`DELETE /os-services/{service_id}` returns `405`.
+`DELETE /os-services/{service_id}` needs
+`os_compute_api:os-services:delete`, the `admin` role, and answers `204`.
+The ID is the integer below 2.53, where another value gets `400`
+`Invalid input received: id must be an integer`, and the UUID from 2.53,
+where another value gets `400` `Invalid uuid {id}`. An unknown service
+gets `404` `Service {id} not found.`. The record stays deleted until the
+sandbox resets.
 
+Deleting `nova-compute` gets `409` while the host has a server. Otherwise
+it also takes `sandstack` out of every aggregate and unmaps it: hosts
+calls, service updates, and aggregate host actions answer `404`, no
+hypervisor or availability zone is listed, and a new server finds no
+valid host. Unshelving an offloaded server still ignores service state.
+Deleting the scheduler or conductor record only removes it from the
+lists. See the [Nova service delete].
+
+[Nova service delete]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/services.py#L242-L325
 [Nova service actions]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/services.py#L133-L221
 [Nova service update]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/services.py#L427-L504
 [Nova status filter]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/scheduler/request_filter.py#L248-L260

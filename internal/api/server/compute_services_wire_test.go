@@ -140,13 +140,3 @@ func TestGophercloudListsComputeServices(t *testing.T) {
 	assert.Equal(t, "enabled", listed[0].Status)
 	assert.False(t, listed[0].UpdatedAt.IsZero())
 }
-
-func TestNovaComputeServiceDeleteIsNotServed(t *testing.T) {
-	instance := startServer(t, "")
-	_, projectID := primaryComputeToken(t, instance)
-	admin := map[string]string{"X-Auth-Token": computeRoleToken(t, instance, projectID, "admin")}
-
-	status, _, body := request(t, instance, http.MethodDelete, computePath+"/os-services/1", "", admin)
-
-	assert.Equal(t, http.StatusMethodNotAllowed, status, "%s", body)
-}

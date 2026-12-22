@@ -83,12 +83,16 @@ func parseAuditTimestamp(value string) (time.Time, bool) {
 
 func instanceUsageAudit(audit appcompute.InstanceUsageAudit) instanceUsageAuditBody {
 	hosts := len(audit.Hosts)
+	done := "ALL"
+	if hosts > 0 {
+		done = fmt.Sprintf("0 of %d", hosts)
+	}
 	return instanceUsageAuditBody{
 		PeriodBeginning: audit.PeriodBeginning.Format(auditPeriodLayout),
 		PeriodEnding:    audit.PeriodEnding.Format(auditPeriodLayout),
 		Hosts:           hosts,
 		HostsNotRun:     hosts,
 		NotRun:          audit.Hosts,
-		OverallStatus:   fmt.Sprintf("0 of %d hosts done. 0 errors.", hosts),
+		OverallStatus:   done + " hosts done. 0 errors.",
 	}
 }

@@ -156,7 +156,7 @@ func (s *Servers) checkUnshelveDestination(server domain.Server, destination Ser
 	if !destination.AuthorizeHost() {
 		return "", ErrUnshelveHostForbidden
 	}
-	if err := checkRequestedDestination(destination.Host, ""); err != nil {
+	if err := s.compute.checkRequestedDestination(destination.Host, ""); err != nil {
 		return "", err
 	}
 	if zone != "" && zone != s.compute.hostZone() {

@@ -270,6 +270,8 @@ func Register(
 		router.Put(prefix+"/os-services/{serviceID}", updateService)
 		h.registerRemovedResources(router, prefix)
 		h.registerInstanceUsageAuditLog(router, prefix)
+		h.registerHostAdministration(router, prefix)
+		h.registerDiscovery(router, prefix)
 	}
 }
 

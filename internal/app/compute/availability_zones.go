@@ -18,10 +18,10 @@ var (
 )
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1267-L1307
-func checkRequestedDestination(host, node string) error {
+func (s *Service) checkRequestedDestination(host, node string) error {
 	missing := ""
 	switch {
-	case host != "" && (host != ComputeHost || (node != "" && node != ComputeHost)):
+	case host != "" && (s.computeHost.gone() || host != ComputeHost || (node != "" && node != ComputeHost)):
 		missing = host
 	case host == "" && node != "" && node != ComputeHost:
 		missing = node
@@ -37,6 +37,9 @@ func checkRequestedDestination(host, node string) error {
 //
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/availability_zones.py#L108-L158
 func (s *Service) ListAvailabilityZones() []domain.AvailabilityZone {
+	if s.computeHost.gone() {
+		return []domain.AvailabilityZone{}
+	}
 	return []domain.AvailabilityZone{{Name: s.hostZone(), Available: s.computeHost.enabled()}}
 }
 

@@ -23,9 +23,13 @@ func (s *Service) InstanceUsageAudit(before *time.Time) InstanceUsageAudit {
 	if !end.Before(moment) {
 		end = end.AddDate(0, -1, 0)
 	}
+	hosts := []string{ComputeHost}
+	if s.computeHost.gone() {
+		hosts = []string{}
+	}
 	return InstanceUsageAudit{
 		PeriodBeginning: end.AddDate(0, -1, 0),
 		PeriodEnding:    end,
-		Hosts:           []string{ComputeHost},
+		Hosts:           hosts,
 	}
 }

@@ -162,7 +162,7 @@ func (a *Aggregates) AddHost(id int, host string) (domain.Aggregate, error) {
 	a.compute.mu.Lock()
 	defer a.compute.mu.Unlock()
 
-	if host != ComputeHost {
+	if host != ComputeHost || a.compute.computeHost.gone() {
 		return domain.Aggregate{}, ErrComputeHostNotFound
 	}
 	aggregate, ok := a.compute.aggregates.find(id)
@@ -190,7 +190,7 @@ func (a *Aggregates) RemoveHost(id int, host string) (domain.Aggregate, error) {
 	a.compute.mu.Lock()
 	defer a.compute.mu.Unlock()
 
-	if host != ComputeHost {
+	if host != ComputeHost || a.compute.computeHost.gone() {
 		return domain.Aggregate{}, ErrComputeHostNotFound
 	}
 	aggregate, ok := a.compute.aggregates.find(id)
@@ -292,6 +292,13 @@ func (s *aggregateStore) zoneOfHost(except int) *string {
 		}
 	}
 	return nil
+}
+
+func (s *aggregateStore) removeHost() {
+	for _, aggregate := range s.records {
+		aggregate.Hosts = slices.DeleteFunc(aggregate.Hosts, func(member string) bool { return member == ComputeHost })
+	}
+	s.refreshHostZone()
 }
 
 func (s *aggregateStore) refreshHostZone() {

@@ -92,18 +92,22 @@ const (
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L779-L791
 func (s *Service) ListHypervisors(query HypervisorQuery) ([]Hypervisor, error) {
 	hypervisor := s.hypervisor()
+	gone := s.computeHost.gone()
 	if query.Pattern != nil {
-		if !likeSubstring(hypervisor.Hostname, *query.Pattern) {
+		if gone || !likeSubstring(hypervisor.Hostname, *query.Pattern) {
 			return nil, ErrHypervisorNotFound
 		}
 		return []Hypervisor{hypervisor}, nil
 	}
 	nodes := []Hypervisor{hypervisor}
 	if query.Marker != nil {
-		if !hypervisor.identifiedBy(*query.Marker) {
+		if gone || !hypervisor.identifiedBy(*query.Marker) {
 			return nil, ErrHypervisorMarkerNotFound
 		}
 		nodes = nil
+	}
+	if gone {
+		nodes = []Hypervisor{}
 	}
 	if query.Limit != nil && len(nodes) > *query.Limit {
 		nodes = nodes[:*query.Limit]
@@ -116,7 +120,7 @@ func (s *Service) ListHypervisors(query HypervisorQuery) ([]Hypervisor, error) {
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L6685-L6706
 func (s *Service) GetHypervisor(id string) (Hypervisor, error) {
 	hypervisor := s.hypervisor()
-	if !hypervisor.identifiedBy(id) {
+	if s.computeHost.gone() || !hypervisor.identifiedBy(id) {
 		return Hypervisor{}, ErrHypervisorNotFound
 	}
 	return hypervisor, nil

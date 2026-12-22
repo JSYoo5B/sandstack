@@ -1004,4 +1004,58 @@ var policyRules = []policy.RuleDefault{
 		ScopeTypes: []string{policy.ScopeProject},
 		Source:     novaPolicySource + "instance_usage_audit_log.py",
 	},
+	{
+		Name:       "os_compute_api:os-hosts:list",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "hosts.py",
+	},
+	{
+		Name:       "os_compute_api:os-hosts:show",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "hosts.py",
+	},
+	{
+		Name:       "os_compute_api:os-hosts:update",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "hosts.py",
+	},
+	{
+		Name:       "os_compute_api:os-hosts:reboot",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "hosts.py",
+	},
+	{
+		Name:       "os_compute_api:os-hosts:shutdown",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "hosts.py",
+	},
+	{
+		Name:       "os_compute_api:os-hosts:start",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "hosts.py",
+	},
+	{
+		Name:       "os_compute_api:os-aggregates:images",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "aggregates.py",
+	},
+	{
+		Name:       "os_compute_api:os-services:delete",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "services.py",
+	},
+	{
+		Name:       "os_compute_api:extensions",
+		Check:      "@",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "extensions.py",
+	},
 }

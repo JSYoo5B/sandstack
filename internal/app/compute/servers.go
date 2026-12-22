@@ -223,7 +223,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	if err := s.requestedGroup(projectID, spec.GroupID); err != nil {
 		return CreatedServer{}, err
 	}
-	if err := checkRequestedDestination(spec.Host, spec.HypervisorHostname); err != nil {
+	if err := s.compute.checkRequestedDestination(spec.Host, spec.HypervisorHostname); err != nil {
 		return CreatedServer{}, err
 	}
 	if err := s.compute.checkInstanceQuota(projectID, request.UserID, flavor); err != nil {
