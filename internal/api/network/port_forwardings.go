@@ -50,6 +50,28 @@ func describePortForwarding(forwarding domain.PortForwarding) portForwardingBody
 	}
 }
 
+type exposedPortForwarding struct {
+	ID             string `json:"id"`
+	ExternalPort   int    `json:"external_port"`
+	InternalPort   int    `json:"internal_port"`
+	InternalIP     string `json:"internal_ip_address"`
+	Protocol       string `json:"protocol"`
+	InternalPortID string `json:"internal_port_id"`
+}
+
+func (h handler) exposedPortForwardings(floatingIPID string) []exposedPortForwarding {
+	forwardings := h.service.FloatingIPPortForwardings(floatingIPID)
+	exposed := make([]exposedPortForwarding, len(forwardings))
+	for i, forwarding := range forwardings {
+		exposed[i] = exposedPortForwarding{
+			ID: forwarding.ID, ExternalPort: forwarding.ExternalPort, InternalPort: forwarding.InternalPort,
+			InternalIP: forwarding.InternalIP.String(), Protocol: forwarding.Protocol,
+			InternalPortID: forwarding.InternalPortID,
+		}
+	}
+	return exposed
+}
+
 func (h handler) registerPortForwardings(router chi.Router) {
 	collection := Path + "/floatingips/{floatingIPID}/port_forwardings"
 	router.Get(collection, h.withProject(h.listPortForwardings))

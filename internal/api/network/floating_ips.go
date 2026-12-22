@@ -26,20 +26,21 @@ func (e floatingIPFieldError) Error() string {
 }
 
 type floatingIPBody struct {
-	ID                string                 `json:"id"`
-	ProjectID         string                 `json:"project_id"`
-	TenantID          string                 `json:"tenant_id"`
-	Description       string                 `json:"description"`
-	FloatingNetworkID string                 `json:"floating_network_id"`
-	FloatingIPAddress string                 `json:"floating_ip_address"`
-	RouterID          *string                `json:"router_id"`
-	PortID            *string                `json:"port_id"`
-	FixedIPAddress    *string                `json:"fixed_ip_address"`
-	Status            string                 `json:"status"`
-	Tags              []string               `json:"tags"`
-	DNSDomain         string                 `json:"dns_domain"`
-	DNSName           string                 `json:"dns_name"`
-	PortDetails       *floatingIPPortDetails `json:"port_details"`
+	ID                string                  `json:"id"`
+	ProjectID         string                  `json:"project_id"`
+	TenantID          string                  `json:"tenant_id"`
+	Description       string                  `json:"description"`
+	FloatingNetworkID string                  `json:"floating_network_id"`
+	FloatingIPAddress string                  `json:"floating_ip_address"`
+	RouterID          *string                 `json:"router_id"`
+	PortID            *string                 `json:"port_id"`
+	FixedIPAddress    *string                 `json:"fixed_ip_address"`
+	Status            string                  `json:"status"`
+	Tags              []string                `json:"tags"`
+	DNSDomain         string                  `json:"dns_domain"`
+	DNSName           string                  `json:"dns_name"`
+	PortDetails       *floatingIPPortDetails  `json:"port_details"`
+	PortForwardings   []exposedPortForwarding `json:"port_forwardings"`
 	standardAttributesBody
 }
 
@@ -81,6 +82,7 @@ func (h handler) describeFloatingIP(floatingIP domain.FloatingIP) floatingIPBody
 		Status:                 floatingIP.Status,
 		Tags:                   describeTags(floatingIP.Tags),
 		PortDetails:            h.floatingIPPortDetails(floatingIP),
+		PortForwardings:        h.exposedPortForwardings(floatingIP.ID),
 		standardAttributesBody: describeStandardAttributes(floatingIP.StandardAttributes),
 	}
 }

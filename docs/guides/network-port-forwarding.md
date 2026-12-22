@@ -42,6 +42,14 @@ internal port. Deleting the internal port deletes its entries. Replacing the
 port's fixed addresses deletes the entries of removed addresses, unless no IPv4
 address remains.
 
+## Floating IP responses
+
+A floating IP reports `port_forwardings`, an array with the `id`,
+`external_port`, `internal_port`, `internal_ip_address`, `protocol`, and
+`internal_port_id` of each entry, as the `expose-port-forwarding-in-fip` and
+`floating-ip-port-forwarding-detail` extensions declare. Gophercloud v2.15.0
+floating IP results have no field for it.
+
 ## Lists
 
 Lists accept the filters `id`, `external_port`, `protocol`,
@@ -60,8 +68,7 @@ a create returns `403`.
 
 ## Not supported
 
-- Port ranges, the detail extension, and `port_forwardings` in
-  floating IP responses.
+- Port ranges.
 - Filtering by a port range.
 - Bulk create.
 

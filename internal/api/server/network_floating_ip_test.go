@@ -269,7 +269,7 @@ func TestFloatingIPWire(t *testing.T) {
 			"id":%q,"project_id":%q,"tenant_id":%q,"description":"",
 			"floating_network_id":%q,"floating_ip_address":"203.0.113.3",
 			"router_id":%q,"port_id":%q,"fixed_ip_address":%q,"status":%q,"tags":[],
-			"dns_domain":"","dns_name":"","revision_number":%d,
+			"dns_domain":"","dns_name":"","port_forwardings":[],"revision_number":%d,
 			"port_details":{"admin_state_up":true,"device_id":"","device_owner":"","mac_address":%q,
 				"name":%q,"network_id":%q,"status":"DOWN"}
 		}}`, floatingIPID, projectID, projectID, resources.externalNetworkID,
@@ -375,7 +375,7 @@ func TestFloatingIPWire(t *testing.T) {
 		"id":%q,"project_id":%q,"tenant_id":%q,"description":"idle",
 		"floating_network_id":%q,"floating_ip_address":"203.0.113.3",
 		"router_id":null,"port_id":null,"fixed_ip_address":null,"status":"ACTIVE","tags":[],
-		"dns_domain":"","dns_name":"","port_details":null,"revision_number":2
+		"dns_domain":"","dns_name":"","port_details":null,"port_forwardings":[],"revision_number":2
 	}}`, floatingIPID, projectID, projectID, resources.externalNetworkID), withoutTimestamps(t, string(body)))
 	status, body = send(http.MethodGet, path, "")
 	require.Equal(t, http.StatusOK, status, "%s", body)

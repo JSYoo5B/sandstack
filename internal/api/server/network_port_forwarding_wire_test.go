@@ -134,6 +134,8 @@ func TestPortForwardingPolicyAndPortLifecycleWire(t *testing.T) {
 		portForwardingRequest(81, 81, "tcp", resources.portID, resources.fixedIP), token)
 	_, page := networkPolicySend(t, instance, http.MethodGet, collection+"?limit=1", "", token)
 
+	_, exposed := networkPolicySend(t, instance, http.MethodGet,
+		floatingIPsPath+"/"+floating.ID+"?fields=port_forwardings", "", token)
 	createStatus, create := networkPolicySend(t, instance, http.MethodPost, collection, valid, reader)
 	deleteStatus, deleted := networkPolicySend(t, instance, http.MethodDelete, collection+"/"+id, "", reader)
 	fieldsStatus, fields := networkPolicySend(t, instance, http.MethodGet,
@@ -147,6 +149,17 @@ func TestPortForwardingPolicyAndPortLifecycleWire(t *testing.T) {
 	_, released := networkPolicySend(t, instance, http.MethodGet, floatingIPsPath+"/"+floating.ID, "", token)
 
 	assert.Contains(t, string(page), `"port_forwardings_links":[{"rel":"next","href":"`)
+	var shown struct {
+		FloatingIP struct {
+			PortForwardings []map[string]any `json:"port_forwardings"`
+		} `json:"floatingip"`
+	}
+	require.NoError(t, json.Unmarshal(exposed, &shown))
+	require.Len(t, shown.FloatingIP.PortForwardings, 2)
+	assert.Contains(t, shown.FloatingIP.PortForwardings, map[string]any{
+		"id": id, "external_port": 80.0, "internal_port": 80.0, "protocol": "tcp",
+		"internal_ip_address": resources.fixedIP, "internal_port_id": resources.portID,
+	})
 	assert.Equal(t, http.StatusForbidden, createStatus)
 	assert.JSONEq(t, neutronPolicyRefusal("rule:create_floatingip_port_forwarding"), string(create))
 	assert.Equal(t, http.StatusForbidden, deleteStatus)

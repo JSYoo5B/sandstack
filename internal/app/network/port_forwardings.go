@@ -167,6 +167,16 @@ func (f PortForwardingListFilter) matches(forwarding domain.PortForwarding) bool
 		(len(f.Descriptions) == 0 || slices.Contains(f.Descriptions, forwarding.Description))
 }
 
+// FloatingIPPortForwardings returns the forwardings shown on a floating IP.
+func (s *Service) FloatingIPPortForwardings(floatingIPID string) []domain.PortForwarding {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	return s.sortedForwardingsLocked(func(forwarding domain.PortForwarding) bool {
+		return forwarding.FloatingIPID == floatingIPID
+	})
+}
+
 // PortForwardingParentTarget describes the floating IP that owns the forwardings.
 func (s *Service) PortForwardingParentTarget(floatingIPID string) (policy.Target, bool) {
 	s.mu.RLock()

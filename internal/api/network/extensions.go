@@ -45,6 +45,12 @@ var implementedExtensions = []extension{
 		updated:     "2016-02-18T18:00:00-00:00",
 	},
 	{
+		name:        "Expose Floating IP port forwardings",
+		alias:       "expose-port-forwarding-in-fip",
+		description: "Expose port forwarding fields in floating IP response",
+		updated:     "2018-06-28T16:00:00-00:00",
+	},
+	{
 		name:        "Neutron external network",
 		alias:       "external-net",
 		description: "Adds external network attribute to network resource.",
@@ -75,6 +81,12 @@ var implementedExtensions = []extension{
 		alias:       "floating-ip-port-forwarding-description",
 		description: "Add a description field to Port Forwarding rules",
 		updated:     "2019-11-01T10:00:00-00:00",
+	},
+	{
+		name:        "Floating IP port forwarding detail",
+		alias:       "floating-ip-port-forwarding-detail",
+		description: "Allow list floating ip return more port forwarding data, include'id' and 'internal_port_id'",
+		updated:     "2022-05-06T10:00:00-00:00",
 	},
 	{
 		name:        "Floating IP Port Forwarding",
