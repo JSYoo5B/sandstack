@@ -20,6 +20,7 @@ type handler struct {
 	attachments     *appcompute.Attachments
 	keyPairs        *appcompute.KeyPairs
 	serverGroups    *appcompute.ServerGroups
+	aggregates      *appcompute.Aggregates
 	policy          *appcompute.Policy
 	projectExists   func(string) bool
 	projectForToken func(string) (string, error)
@@ -47,6 +48,7 @@ func Register(
 	attachments *appcompute.Attachments,
 	keyPairs *appcompute.KeyPairs,
 	serverGroups *appcompute.ServerGroups,
+	aggregates *appcompute.Aggregates,
 	policy *appcompute.Policy,
 	projectExists func(string) bool,
 	projectForToken func(string) (string, error),
@@ -58,7 +60,7 @@ func Register(
 	h := handler{
 		service: service, servers: servers, attachments: attachments, keyPairs: keyPairs,
 		serverGroups: serverGroups, policy: policy, projectExists: projectExists, projectForToken: projectForToken, userForToken: userForToken,
-		tokenContext: tokenContext, endpointURL: endpointURL,
+		tokenContext: tokenContext, endpointURL: endpointURL, aggregates: aggregates,
 	}
 	router.Get(computeRoot, h.listVersions)
 	router.Get(computeRoot+"/", h.listVersions)
@@ -107,6 +109,11 @@ func Register(
 	createServerGroup := h.withProject(h.createServerGroup)
 	showServerGroup := h.withProject(h.showServerGroup)
 	deleteServerGroup := h.withProject(h.deleteServerGroup)
+	listAggregates := h.withProject(h.listAggregates)
+	createAggregate := h.withProject(h.createAggregate)
+	showAggregate := h.withProject(h.showAggregate)
+	updateAggregate := h.withProject(h.updateAggregate)
+	deleteAggregate := h.withProject(h.deleteAggregate)
 	listActions := h.withProject(h.listServerActions)
 	showAction := h.withProject(h.showServerAction)
 	listSecurityGroups := h.withProject(h.listServerSecurityGroups)
@@ -231,6 +238,12 @@ func Register(
 		router.Post(serverGroups, createServerGroup)
 		router.Get(serverGroups+"/{serverGroupID}", showServerGroup)
 		router.Delete(serverGroups+"/{serverGroupID}", deleteServerGroup)
+		aggregates := prefix + "/os-aggregates"
+		router.Get(aggregates, listAggregates)
+		router.Post(aggregates, createAggregate)
+		router.Get(aggregates+"/{aggregateID}", showAggregate)
+		router.Put(aggregates+"/{aggregateID}", updateAggregate)
+		router.Delete(aggregates+"/{aggregateID}", deleteAggregate)
 		router.Post(prefix+"/os-server-external-events", createExternalEvents)
 		router.Get(prefix+"/os-services", listServices)
 		router.Put(prefix+"/os-services/{serviceID}", updateService)

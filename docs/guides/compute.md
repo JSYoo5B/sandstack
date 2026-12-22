@@ -569,6 +569,10 @@ checks, and removes server tags, and server lists filter by them. See
 
 See [Server groups in the Compute sandbox](compute-server-groups.md).
 
+## Manage host aggregates
+
+See [Host aggregates in the Compute sandbox](compute-aggregates.md).
+
 ## Read limits and usage
 
 See [Limits in the Compute sandbox](compute-limits.md).

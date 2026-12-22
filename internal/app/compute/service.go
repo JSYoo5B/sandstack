@@ -26,6 +26,7 @@ type Service struct {
 	servers     map[string]*serverRecord
 	deleted     map[string]*serverRecord
 	groups      []*domain.ServerGroup
+	aggregates  aggregateStore
 	quotas      quotaStore
 	holdBuilds  bool
 	holdImages  bool
@@ -175,6 +176,7 @@ func (s *Service) Reset() {
 	s.restoreSeed()
 	s.flavors.restore()
 	s.computeHost.reset()
+	s.aggregates = aggregateStore{}
 }
 
 // SetUnavailableDetail arms or cancels one failure for the next matching Get.

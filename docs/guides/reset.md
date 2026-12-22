@@ -9,6 +9,7 @@ tokens and restores the original fixture values, timestamps, and
 [uploaded volume images](volume-upload-image.md),
 [Nova servers](compute-servers.md), [Nova flavors](compute-flavors.md),
 Nova key pairs,
+[host aggregates](compute-aggregates.md),
 [server groups](compute-server-groups.md), Glance image members,
 networks, subnets, subnet pools, address scopes, ports, routers, volumes, volume snapshots, volume
 backups, and volume transfers created by clients, including pending

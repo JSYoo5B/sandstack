@@ -675,6 +675,36 @@ var policyRules = []policy.RuleDefault{
 		Source:     novaPolicySource + "server_external_events.py",
 	},
 	{
+		Name:       "os_compute_api:os-aggregates:create",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "aggregates.py",
+	},
+	{
+		Name:       "os_compute_api:os-aggregates:update",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "aggregates.py",
+	},
+	{
+		Name:       "os_compute_api:os-aggregates:index",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "aggregates.py",
+	},
+	{
+		Name:       "os_compute_api:os-aggregates:delete",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "aggregates.py",
+	},
+	{
+		Name:       "os_compute_api:os-aggregates:show",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "aggregates.py",
+	},
+	{
 		Name:       "os_compute_api:os-hypervisors:list",
 		Check:      "rule:context_is_admin",
 		ScopeTypes: []string{policy.ScopeProject},
