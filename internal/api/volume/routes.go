@@ -76,6 +76,7 @@ func Register(
 		h.registerSummaryRoutes,
 		h.registerMessageRoutes,
 		h.registerAdminRefusalRoutes,
+		h.registerBlockServiceRoutes,
 		h.registerResourceFilterRoutes,
 		h.registerAttachmentRoutes,
 		h.registerGroupRoutes,

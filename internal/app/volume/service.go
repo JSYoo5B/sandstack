@@ -48,6 +48,7 @@ type Service struct {
 	typeAccess                 map[string][]string
 	typeEncryptions            map[string]domain.TypeEncryption
 	projectDefaultTypes        map[string]string
+	serviceStates              map[string]blockServiceState
 }
 
 // New takes a seeded volume and a non-nil clock. The generator supplies
@@ -271,6 +272,7 @@ func (s *Service) Reset() {
 	s.staleDetails = make(map[string]domain.Volume)
 	s.unavailableSnapshotDetails = make(map[string]struct{})
 	s.quotaLimits = make(map[string]map[string]int)
+	s.serviceStates = make(map[string]blockServiceState)
 	s.resetVolumeTypes()
 	if s.seed.Attachment.ID != "" {
 		s.attachmentVolumes[s.seed.Attachment.ID] = s.seed.ID

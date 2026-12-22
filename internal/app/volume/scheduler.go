@@ -23,31 +23,19 @@ type ServiceHost struct {
 	Updated string
 }
 
-// ServiceHosts lists the enabled Block Storage services, all of which report now.
+// ServiceHosts lists the enabled Block Storage services.
 func (s *Service) ServiceHosts() []ServiceHost {
-	updated := s.timestamp()
-	return []ServiceHost{
-		{Host: VolumeNodeHost, Binary: "cinder-scheduler", Updated: updated},
-		{Host: VolumeServiceHost, Binary: VolumeServiceTopic, Updated: updated},
-		{Host: VolumeNodeHost, Binary: "cinder-backup", Updated: updated},
+	hosts := []ServiceHost{}
+	for _, service := range s.BlockServices() {
+		if !service.Disabled {
+			hosts = append(hosts, ServiceHost{Host: service.Host, Binary: service.Binary, Updated: service.Updated})
+		}
 	}
+	return hosts
 }
 
 func (s *Service) timestamp() string {
 	return s.now().UTC().Format(cinderTimestampForm)
-}
-
-// IsVolumeServiceHost applies Cinder's host matching to the single volume
-// service: a pool name matches exactly, a backend name also matches its pools,
-// and a bare host name also matches its backends.
-func IsVolumeServiceHost(name string) bool {
-	switch {
-	case name == VolumeServiceHost:
-		return true
-	case strings.ContainsAny(name, "#@"):
-		return false
-	}
-	return name == VolumeNodeHost
 }
 
 type HostUsage struct {
@@ -176,7 +164,7 @@ func (e PoolTypeNotFoundError) Error() string {
 // Pools returns the pools of the volume service that pass the filter.
 func (s *Service) Pools(filter PoolFilter) ([]Pool, error) {
 	pool := Pool{Name: VolumeHost, Capabilities: s.poolCapabilities()}
-	matches := filter.Name == "" || filter.Name == pool.Name
+	matches := s.VolumeBackendActive() && (filter.Name == "" || filter.Name == pool.Name)
 	for key, value := range filter.Capabilities {
 		matches = matches && capabilityEquals(pool.Capabilities[key], value)
 	}

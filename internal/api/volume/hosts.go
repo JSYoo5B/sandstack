@@ -63,7 +63,7 @@ func (h handler) showHost(w http.ResponseWriter, r *http.Request, projectID stri
 		return
 	}
 	host := pathParam(r, "host")
-	if !app.IsVolumeServiceHost(host) {
+	if !app.MatchesServiceHost(app.VolumeServiceHost, host) || !h.volumeServiceEnabled() {
 		writeFault(w, http.StatusNotFound, "itemNotFound",
 			"Service "+app.VolumeServiceTopic+" could not be found on host "+host+".")
 		return
@@ -82,6 +82,12 @@ func (h handler) showHost(w http.ResponseWriter, r *http.Request, projectID stri
 		}})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"host": resources})
+}
+
+func (h handler) volumeServiceEnabled() bool {
+	return slices.ContainsFunc(h.service.ServiceHosts(), func(s app.ServiceHost) bool {
+		return s.Binary == app.VolumeServiceTopic
+	})
 }
 
 var updateHostSchema = schemaOf(

@@ -78,8 +78,8 @@ Creates beyond a quota limit return `413`, and an admin token can
 [change a quota set](volume-limits.md#change-a-quota-set). An admin token
 also [manages volume types and lists every project](volume-administration.md).
 From microversion 3.12, [summarize the project's volumes](volume-summary.md).
-An admin token [reads the backend's pools, capabilities, and
-hosts](volume-backend.md).
+An admin token [reads the backend's pools, capabilities, hosts,
+and services](volume-backend.md).
 
 ## Microversions
 

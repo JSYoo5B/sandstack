@@ -123,7 +123,7 @@ func (h handler) showCapabilities(w http.ResponseWriter, r *http.Request, projec
 		return
 	}
 	host := pathParam(r, "host")
-	if !app.IsVolumeServiceHost(host) {
+	if !app.MatchesServiceHost(app.VolumeServiceHost, host) {
 		writeFault(w, http.StatusNotFound, "itemNotFound", "Can't find service: "+host)
 		return
 	}

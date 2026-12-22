@@ -697,4 +697,24 @@ var policyRules = []policy.RuleDefault{
 		Check:  "rule:admin_api",
 		Source: cinderPolicySource + "hosts.py",
 	},
+	{
+		Name:   "volume_extension:services:index",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "services.py",
+	},
+	{
+		Name:   "volume:freeze_host",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "services.py",
+	},
+	{
+		Name:   "volume:thaw_host",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "services.py",
+	},
+	{
+		Name:   "volume:failover_host",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "services.py",
+	},
 }

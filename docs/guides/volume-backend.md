@@ -2,8 +2,36 @@
 
 [Block Storage sandbox](volume.md)
 
-An admin token reads the pools, driver capabilities, and service hosts of
-the single emulated backend. Other tokens receive `403`.
+An admin token reads the pools, driver capabilities, and services of the
+single emulated backend. Other tokens receive `403`.
+
+## Services
+
+Gophercloud v2.15.0's `services.List` sends `GET /os-services`. The services
+are `cinder-scheduler` and `cinder-backup` on `sandstack` and `cinder-volume`
+on `sandstack@sandstack`, all `up`. `binary` matches exactly. `host` accepts a
+host name, which also matches its backends, or a backend name. Entries add
+`cluster` from microversion 3.7, and the volume service adds `backend_state`
+from 3.49. See the [Cinder services controller].
+
+Each action is a `PUT` under `/os-services` with `host` and, for the first
+three, `binary` or `service`:
+
+| Action | Result |
+| --- | --- |
+| `disable-log-reason` | Disables the service and stores `disabled_reason` |
+| `enable`, `disable` | `200`, but the service is not changed, as in Cinder |
+| `freeze` | `200` with an empty body; disables the volume service with reason `frozen` |
+| `thaw` | `200` with an empty body; enables it and clears the reason |
+| `failover_host` | `400`, because the backend does not replicate |
+
+From 3.26, `freeze`, `thaw`, and `failover_host` accept exactly one of `host`
+and `cluster`; no cluster exists. Repeating `freeze` or `thaw` returns `400`.
+See the [Cinder replication checks] and [Cinder backend freeze].
+
+A disabled or frozen volume service leaves the pool list empty and reports a
+`null` `backend_state`. Volume creation and other volume operations still
+succeed. [Reset](reset.md) enables every service.
 
 ## Pools
 
@@ -38,11 +66,10 @@ names, including the pool name, return `404`. See the
 
 ## Hosts
 
-`GET /os-hosts` lists the scheduler, volume, and backup services, all
-enabled and available. `zone` other than `nova` returns an empty list.
+`GET /os-hosts` lists the enabled [services](#services), all available. `zone` other than `nova` returns an empty list.
 `GET /os-hosts/{host}` accepts the same names as capabilities and returns
 volume and snapshot totals, followed by one entry for each project that owns
-a volume.
+a volume. It returns `404` while the volume service is disabled.
 
 `PUT /os-hosts/{host}` validates the listed host name and the body. An empty
 object returns `200`. A valid `status` returns `500`, because Cinder does
@@ -55,3 +82,6 @@ not implement enabling or disabling a host through this API. See the
 [extra spec operators]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/scheduler/filters/extra_specs_ops.py
 [Cinder capabilities controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/capabilities.py#L39-L55
 [Cinder hosts controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/hosts.py
+[Cinder services controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/services.py#L43-L325
+[Cinder replication checks]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L2228-L2343
+[Cinder backend freeze]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/manager.py#L4709-L4766
