@@ -1,0 +1,26 @@
+package compute
+
+import (
+	"net/http"
+
+	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
+)
+
+// Unrouted answers requests that match no Compute route or method.
+func Unrouted(
+	tokenContext func(string) (appidentity.TokenContext, error),
+	newRequestID func() string,
+) http.HandlerFunc {
+	return assignRequestIDs(newRequestID)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		tokens := r.Header.Values("X-Auth-Token")
+		if len(tokens) == 1 && tokens[0] != "" {
+			if _, err := tokenContext(tokens[0]); err == nil {
+				w.Header().Set("Cache-Control", "no-store")
+				webob.Write(w, r, http.StatusNotFound, "The resource could not be found.", "")
+				return
+			}
+		}
+		writeFault(w, http.StatusUnauthorized, "unauthorized", "A valid authentication token is required.")
+	})).ServeHTTP
+}

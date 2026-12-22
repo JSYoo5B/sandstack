@@ -215,6 +215,15 @@ func New(config Config) (http.Handler, error) {
 		func(r chi.Router) { registerVolumeControls(r, volumeService, identityService.HasProject) },
 		func(r chi.Router) { registerRequestJournal(r, journal) },
 	)
+	unrouted := func(path string, handler http.Handler, ownsMethods bool) unroutedService {
+		return unroutedService{path: path, handler: guardSandboxState(state)(handler), ownsMethods: ownsMethods}
+	}
+	registerUnrouted(router,
+		unrouted(apicompute.Path, apicompute.Unrouted(identityService.TokenContext, openstackRequestID), true),
+		unrouted(apinetwork.Path, apinetwork.Unrouted(identityService.TokenContext, openstackRequestID), false),
+		unrouted(apiimage.Path, apiimage.Unrouted(identityService.TokenContext, openstackRequestID), false),
+		unrouted(apivolume.Path, apivolume.Unrouted(identityService.TokenContext, openstackRequestID), true),
+	)
 	identityPath := strings.TrimSuffix(apiidentity.KeystoneCatalogEntry().Path, "/v3")
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == identityPath || strings.HasPrefix(r.URL.Path, identityPath+"/") {

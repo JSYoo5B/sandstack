@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/image"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 var routedMethods = []string{
@@ -88,8 +89,8 @@ func rejectMethod(allowed string) func(http.ResponseWriter, *http.Request, app.C
 	return func(w http.ResponseWriter, r *http.Request, _ app.Caller) {
 		const middle = " is not allowed for this resource. <br /><br />\n"
 		w.Header().Set("Allow", allowed)
-		writeErrorBody(w, r, http.StatusMethodNotAllowed, "The method "+r.Method+middle,
-			"The method "+escapeErrorHTML(r.Method)+middle)
+		webob.WriteBody(w, r, http.StatusMethodNotAllowed, "The method "+r.Method+middle,
+			"The method "+webob.EscapeHTML(r.Method)+middle)
 	}
 }
 

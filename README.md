@@ -80,6 +80,9 @@ covers provisioning, metadata, and errors, with separate
 [policy](docs/guides/volume-policy.md) guides.
 The [resource control guide](docs/guides/resource-controls.md) describes shared
 admin-token and resource-ID behavior for fault controls.
+[Unknown paths and unsupported methods](docs/guides/unmatched-requests.md)
+describes error responses outside the supported operations.
+
 [Inspect recent requests](docs/guides/requests.md) to verify what a client
 attempted. [Reset the sandbox](docs/guides/reset.md) between test cases to
 restore fixtures and invalidate issued tokens.

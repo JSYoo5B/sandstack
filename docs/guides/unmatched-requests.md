@@ -1,0 +1,27 @@
+# Unknown paths and unsupported methods
+
+Under the Compute, Block Storage, Image and Networking version paths, a request
+that matches no operation is authenticated first. Without a valid token it
+receives that service's `401`.
+
+With a valid token:
+
+| Service | Unknown path | Unsupported method on a known path |
+| --- | --- | --- |
+| Compute, Block Storage | `404` | `404` |
+| Image | `404` | `405` with the upstream `Allow` list |
+| Networking | `404` `HTTPNotFound` as a `NeutronError` | `405` with `Allow`, no body |
+
+Compute, Block Storage and Image render the error as `text/html`,
+`application/json` or `text/plain` according to `Accept`. A path that SandStack
+does not implement is answered like an unknown one, even when upstream serves
+it. These requests stay out of the [request journal](requests.md).
+
+Identity and paths outside the version paths keep a plain-text `404`.
+
+## Upstream references
+
+- [Nova router](https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/wsgi.py#L207-L222)
+- [Cinder pipeline](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/etc/cinder/api-paste.ini)
+- [Glance reject routes](https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/router.py)
+- [Neutron error translation](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/translation.py)
