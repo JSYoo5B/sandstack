@@ -193,3 +193,32 @@ func TestQoSRuleConflictsWire(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, typeStatus)
 	assert.JSONEq(t, neutronError("NotAuthorized", "Not authorized."), string(ruleType))
 }
+
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/rbac_db_models.py#L110-L118
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/objects/rbac_db.py
+func TestQoSPolicyRBACSharingWire(t *testing.T) {
+	instance := startServer(t, "")
+	owner := authenticate(t, instance)
+	member := owner.Token()
+	admin := issueAdminToken(t, instance, "").ID
+	policyID := createPolicyNetworkResource(t, instance, qosPoliciesPath, `{"policy":{}}`, admin)
+	path := qosPoliciesPath + "/" + policyID
+	rbacPath := networkPath + "/v2.0/rbac-policies"
+
+	hiddenStatus, _ := networkPolicySend(t, instance, http.MethodGet, path, "", member)
+	rbacID := createPolicyNetworkResource(t, instance, rbacPath, `{"rbac_policy":{"object_type":"qos_policy",`+
+		`"object_id":"`+policyID+`","action":"access_as_shared","target_tenant":"`+
+		tokenProjectID(t, owner)+`"}}`, admin)
+	visibleStatus, visible := networkPolicySend(t, instance, http.MethodGet, path+"?fields=shared", "", member)
+	createPolicyNetworkResource(t, instance, networkPath+"/v2.0/networks",
+		`{"network":{"qos_policy_id":"`+policyID+`"}}`, member)
+	revokeStatus, revoke := networkPolicySend(t, instance, http.MethodDelete, rbacPath+"/"+rbacID, "", admin)
+
+	assert.Equal(t, http.StatusNotFound, hiddenStatus)
+	assert.Equal(t, http.StatusOK, visibleStatus)
+	assert.JSONEq(t, `{"policy":{"shared":true}}`, string(visible))
+	assert.Equal(t, http.StatusConflict, revokeStatus)
+	assert.JSONEq(t, neutronError("RbacPolicyInUse", "RBAC policy on object "+policyID+
+		" cannot be removed because other objects depend on it.\nDetails: project_id="+tokenProjectID(t, owner)),
+		string(revoke))
+}

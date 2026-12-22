@@ -6,6 +6,7 @@ const (
 	RBACObjectAddressGroup  = "address_group"
 	RBACObjectAddressScope  = "address_scope"
 	RBACObjectSubnetPool    = "subnetpool"
+	RBACObjectQoSPolicy     = "qos_policy"
 
 	RBACActionAccessShared   = "access_as_shared"
 	RBACActionAccessExternal = "access_as_external"

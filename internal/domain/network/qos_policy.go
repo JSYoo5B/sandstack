@@ -5,7 +5,6 @@ type QoSPolicy struct {
 	ProjectID   string
 	Name        string
 	Description string
-	Shared      bool
 	Rules       []QoSRule
 	StandardAttributes
 }

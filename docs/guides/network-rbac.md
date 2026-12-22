@@ -28,8 +28,8 @@ All routes require a project-scoped token. SandStack advertises
 `rbac-subnetpool`](network-extensions.md#list-extensions). Policies
 accept `network`, `security_group`,
 [`address_group`](network-address-groups.md#sharing),
-[`address_scope`, and `subnetpool`](network-subnet-pools.md#share-scopes-and-pools)
-objects.
+[`address_scope`, and `subnetpool`](network-subnet-pools.md#share-scopes-and-pools),
+and [`qos_policy`](network-qos.md#sharing) objects.
 
 ## Share a network
 
@@ -81,9 +81,7 @@ receives `404 RbacPolicyNotFound` for the ID. The list is ordered by ID.
 `id`, `object_type`, `object_id`, `target_tenant`, `action`,
 `project_id`, and `tenant_id` filters are exact and accept repeated
 values as alternatives. `object_type` values are normalized like the
-create field, and an unknown type returns `400 InvalidInput`. Known types
-other than `network`, `security_group`, or `address_group` return an empty
-list. Empty values match nothing.
+create field, and an unknown type returns `400 InvalidInput`. Empty values match nothing.
 `limit`, `marker`, and `page_reverse` are ignored, because Neutron
 registers this collection without pagination. Other keys return
 `400 HTTPBadRequest` naming them, for example
@@ -168,7 +166,6 @@ composition], and [policy refusal message].
 
 ## Omissions
 
-- `qos_policy` objects are not accepted.
 - Neutron wraps callback failures with the callback name and a
   process-specific hash. SandStack returns the inner message only.
 - A `null` or missing `object_type`, non-string `object_type`, and an

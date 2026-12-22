@@ -21,6 +21,7 @@ var (
 var rbacSupportedObjects = []string{
 	domain.RBACObjectNetwork, domain.RBACObjectSecurityGroup, domain.RBACObjectAddressGroup,
 	domain.RBACObjectAddressScope, domain.RBACObjectSubnetPool,
+	domain.RBACObjectQoSPolicy,
 }
 
 func SupportsRBACObject(objectType string) bool {
@@ -314,6 +315,13 @@ func (s *Service) validateRBACObjectOwner(projectID, objectType, objectID string
 		}
 		return nil
 	}
+	if objectType == domain.RBACObjectQoSPolicy {
+		item, exists := s.qosPolicies[objectID]
+		if !exists || !admin && item.ProjectID != projectID {
+			return &RBACSecurityGroupInvalidError{ID: objectID, ProjectID: projectID, Missing: !exists}
+		}
+		return nil
+	}
 	if objectType == domain.RBACObjectAddressScope {
 		scope, exists := s.addressScopes[objectID]
 		if !exists || !admin && scope.ProjectID != projectID {
@@ -353,6 +361,9 @@ func (s *Service) ensureRBACPolicyTargetReleasable(policy domain.RBACPolicy) err
 	}
 	if policy.ObjectType == domain.RBACObjectAddressScope || policy.ObjectType == domain.RBACObjectSubnetPool {
 		return s.ensureIPAMTargetReleasable(policy)
+	}
+	if policy.ObjectType == domain.RBACObjectQoSPolicy {
+		return s.ensureQoSPolicyTargetReleasable(policy)
 	}
 	if policy.Action == domain.RBACActionAccessExternal {
 		return s.ensureExternalTargetReleasable(policy, "")

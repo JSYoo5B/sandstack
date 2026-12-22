@@ -58,8 +58,6 @@ type QoSPolicyInUseError struct {
 
 func (e *QoSPolicyInUseError) Error() string { return "the QoS policy is in use" }
 
-var ErrQoSPolicyUnshare = errors.New("the shared QoS policy is in use")
-
 type QoSPolicyCreate struct {
 	Name        string
 	Description string
@@ -120,13 +118,13 @@ type QoSPolicyListFilter struct {
 	AllProjects  bool
 }
 
-func (f QoSPolicyListFilter) matches(item domain.QoSPolicy) bool {
+func (f QoSPolicyListFilter) matches(item domain.QoSPolicy, shared bool) bool {
 	return (len(f.IDs) == 0 || slices.Contains(f.IDs, item.ID)) &&
 		(len(f.Names) == 0 || slices.Contains(f.Names, item.Name)) &&
 		(len(f.Descriptions) == 0 || slices.Contains(f.Descriptions, item.Description)) &&
 		(len(f.ProjectIDs) == 0 || slices.Contains(f.ProjectIDs, item.ProjectID)) &&
 		(len(f.TenantIDs) == 0 || slices.Contains(f.TenantIDs, item.ProjectID)) &&
-		(len(f.Shared) == 0 || slices.Contains(f.Shared, item.Shared))
+		(len(f.Shared) == 0 || slices.Contains(f.Shared, shared))
 }
 
 type QoSRuleListFilter struct {
@@ -153,7 +151,7 @@ func cloneQoSPolicy(item domain.QoSPolicy) domain.QoSPolicy {
 
 func (s *Service) visibleQoSPolicy(projectID, id string) (domain.QoSPolicy, error) {
 	item, ok := s.qosPolicies[id]
-	if !ok || (item.ProjectID != projectID && !item.Shared) {
+	if !ok || (item.ProjectID != projectID && !s.qosPolicySharedWith(id, projectID)) {
 		return domain.QoSPolicy{}, ErrQoSPolicyNotFound
 	}
 	return cloneQoSPolicy(item), nil
@@ -173,7 +171,8 @@ func (s *Service) checkQoSAttachment(current string, attachment *QoSAttachment) 
 	}
 	accessible := func(id string) bool {
 		item, ok := s.qosPolicies[id]
-		return ok && (attachment.AllProjects || item.ProjectID == attachment.ProjectID || item.Shared)
+		return ok && (attachment.AllProjects || item.ProjectID == attachment.ProjectID ||
+			s.qosPolicySharedWith(id, attachment.ProjectID))
 	}
 	if current != "" && !accessible(current) {
 		return &QoSAttachmentError{PolicyID: current, Removal: true}
@@ -268,7 +267,10 @@ func (s *Service) CreateQoSPolicy(projectID string, request QoSPolicyCreate) (do
 	}
 	item := domain.QoSPolicy{
 		ID: id, ProjectID: projectID, Name: request.Name, Description: request.Description,
-		Shared: request.Shared, StandardAttributes: s.newStandardAttributes(0),
+		StandardAttributes: s.newStandardAttributes(0),
+	}
+	if err := s.setQoSPolicyShared(projectID, id, request.Shared); err != nil {
+		return domain.QoSPolicy{}, err
 	}
 	s.qosPolicies[id] = item
 	return cloneQoSPolicy(item), nil
@@ -281,7 +283,7 @@ func (s *Service) GetQoSPolicy(projectID, id string) (domain.QoSPolicy, error) {
 	return s.visibleQoSPolicy(projectID, id)
 }
 
-func (s *Service) QoSPolicyTarget(id string) (policy.Target, bool) {
+func (s *Service) QoSPolicyTarget(viewerProjectID, id string) (policy.Target, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -290,7 +292,7 @@ func (s *Service) QoSPolicyTarget(id string) (policy.Target, bool) {
 		return nil, false
 	}
 	target := ownerTarget(item.ID, item.ProjectID)
-	target["shared"] = item.Shared
+	target["shared"] = s.qosPolicySharedWith(id, viewerProjectID)
 	return target, true
 }
 
@@ -299,7 +301,7 @@ func (s *Service) ListQoSPoliciesPage(
 ) Page[domain.QoSPolicy] {
 	s.mu.RLock()
 	visible := func(item domain.QoSPolicy) bool {
-		return filter.AllProjects || item.ProjectID == projectID || item.Shared
+		return filter.AllProjects || item.ProjectID == projectID || s.qosPolicySharedWith(item.ID, projectID)
 	}
 	var marker *domain.QoSPolicy
 	if item, ok := s.qosPolicies[options.Marker]; ok && options.Limit > 0 && visible(item) {
@@ -307,7 +309,7 @@ func (s *Service) ListQoSPoliciesPage(
 	}
 	items := []domain.QoSPolicy{}
 	for _, item := range s.qosPolicies {
-		if visible(item) && filter.matches(item) {
+		if visible(item) && filter.matches(item, s.qosPolicySharedWith(item.ID, projectID)) {
 			items = append(items, cloneQoSPolicy(item))
 		}
 	}
@@ -333,10 +335,9 @@ func (s *Service) UpdateQoSPolicy(projectID, id string, changes QoSPolicyUpdate)
 		item.Description = *changes.Description
 	}
 	if changes.Shared != nil {
-		if item.Shared && !*changes.Shared && s.qosPolicyUse(id) != nil {
-			return domain.QoSPolicy{}, ErrQoSPolicyUnshare
+		if err := s.setQoSPolicyShared(item.ProjectID, id, *changes.Shared); err != nil {
+			return domain.QoSPolicy{}, err
 		}
-		item.Shared = *changes.Shared
 	}
 	s.reviseIfChanged(before, item, &item.StandardAttributes)
 	s.qosPolicies[id] = item
@@ -354,6 +355,7 @@ func (s *Service) DeleteQoSPolicy(projectID, id string) error {
 		return use
 	}
 	delete(s.qosPolicies, id)
+	s.deleteRBACPoliciesForObject(domain.RBACObjectQoSPolicy, id)
 	return nil
 }
 

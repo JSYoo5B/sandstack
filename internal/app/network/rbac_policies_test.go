@@ -80,7 +80,7 @@ func TestRBACPolicyCreationRequiresOwnedNetworkAndValidAction(t *testing.T) {
 	_, actionErr := service.CreateRBACPolicy(seed.ProjectID, invalid)
 	_, duplicateErr := service.CreateRBACPolicy(seed.ProjectID, shareRequest(seed.ID, rbacTargetProject))
 	otherType := shareRequest(seed.ID, rbacThirdProject)
-	otherType.ObjectType = "qos_policy"
+	otherType.ObjectType = "floating_ip"
 	_, typeErr := service.CreateRBACPolicy(seed.ProjectID, otherType)
 
 	assert.ErrorIs(t, unknownErr, app.ErrNetworkNotFound)

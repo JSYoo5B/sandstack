@@ -67,6 +67,15 @@ it as a filter. See the [core extension] and the [RBAC checks].
 | Deleting a bound policy | `409 QosPolicyInUse` |
 | Unsharing a bound policy, even one bound only by its owner | `409 RbacPolicyInUse` |
 
+## Sharing
+
+Setting `shared` on a policy adds or removes its wildcard
+[RBAC policy](network-rbac.md). `/network/v2.0/rbac-policies` also accepts
+`qos_policy` objects with the `access_as_shared` action, and `shared` then
+reports whether the caller's project is granted. Removing a grant that bound
+networks or ports depend on returns `409 RbacPolicyInUse`. Deleting the policy
+deletes its grants.
+
 ## Lists
 
 Policy lists accept `id`, `name`, `description`, `shared`, `project_id`,
@@ -94,7 +103,6 @@ needs the `reader` role. See [Networking policy](network-policy.md).
 - Default policies (`is_default`), rule type details, policy tag routes, and
   tags on create.
 - Checking rules against the ports that use a policy.
-- RBAC policies for `qos_policy` objects.
 
 [definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos.py
 [service plugin]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/qos/qos_plugin.py

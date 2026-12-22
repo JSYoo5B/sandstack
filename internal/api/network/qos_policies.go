@@ -97,7 +97,7 @@ func writeQoSAttachmentError(w http.ResponseWriter, err error) bool {
 	return true
 }
 
-func describeQoSPolicy(item domain.QoSPolicy) qosPolicyBody {
+func describeQoSPolicy(item domain.QoSPolicy, shared bool) qosPolicyBody {
 	rules := []map[string]any{}
 	for _, rule := range item.Rules {
 		body := describeQoSRule(rule)
@@ -108,7 +108,7 @@ func describeQoSPolicy(item domain.QoSPolicy) qosPolicyBody {
 		rules = append(rules, body)
 	}
 	return qosPolicyBody{
-		ID: item.ID, Name: item.Name, Description: item.Description, Shared: item.Shared,
+		ID: item.ID, Name: item.Name, Description: item.Description, Shared: shared,
 		ProjectID: item.ProjectID, TenantID: item.ProjectID, Rules: rules, Tags: []string{},
 		standardAttributesBody: describeStandardAttributes(item.StandardAttributes),
 	}
@@ -298,13 +298,15 @@ func (h handler) createQoSPolicy(w http.ResponseWriter, r *http.Request, project
 		writeQoSError(w, "", "", err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, qosPolicyResponse{Policy: describeQoSPolicy(item)})
+	writeJSON(w, http.StatusCreated, qosPolicyResponse{
+		Policy: describeQoSPolicy(item, h.service.QoSPolicyShared(projectID, item.ID)),
+	})
 }
 
 func (h handler) showQoSPolicy(w http.ResponseWriter, r *http.Request, projectID string) {
 	policyID := pathParam(r, "policyID")
 	caller := h.policyCaller(r)
-	target, found := h.service.QoSPolicyTarget(policyID)
+	target, found := h.service.QoSPolicyTarget(projectID, policyID)
 	item, err := h.service.GetQoSPolicy(caller.acting(projectID, target, found), policyID)
 	if err != nil {
 		writeQoSError(w, policyID, "", err)
@@ -315,14 +317,15 @@ func (h handler) showQoSPolicy(w http.ResponseWriter, r *http.Request, projectID
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Policy any `json:"policy"`
-	}{Policy: selectFields(describeQoSPolicy(item), requestedFields(r.URL.Query()))})
+	}{Policy: selectFields(
+		describeQoSPolicy(item, h.service.QoSPolicyShared(projectID, item.ID)), requestedFields(r.URL.Query()))})
 }
 
 func (h handler) authorizeQoSPolicyChange(
 	w http.ResponseWriter, r *http.Request, projectID, policyID, action string,
 ) (string, bool) {
 	caller := h.policyCaller(r)
-	target, found := h.service.QoSPolicyTarget(policyID)
+	target, found := h.service.QoSPolicyTarget(projectID, policyID)
 	acting := caller.acting(projectID, target, found)
 	if _, err := h.service.GetQoSPolicy(acting, policyID); err != nil {
 		writeQoSError(w, policyID, "", err)
@@ -351,7 +354,9 @@ func (h handler) updateQoSPolicy(w http.ResponseWriter, r *http.Request, project
 		writeQoSError(w, policyID, "", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, qosPolicyResponse{Policy: describeQoSPolicy(item)})
+	writeJSON(w, http.StatusOK, qosPolicyResponse{
+		Policy: describeQoSPolicy(item, h.service.QoSPolicyShared(projectID, item.ID)),
+	})
 }
 
 func (h handler) deleteQoSPolicy(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -373,7 +378,7 @@ func (h handler) deleteQoSPolicy(w http.ResponseWriter, r *http.Request, project
 // qosRuleTarget carries the owner of the parent policy, which the rule
 // policies check instead of an owner of the rule.
 func (h handler) qosRuleTarget(policyID string) (policy.Target, policy.Target, bool) {
-	parent, found := h.service.QoSPolicyTarget(policyID)
+	parent, found := h.service.QoSPolicyTarget("", policyID)
 	owner := app.TargetOwner(parent)
 	return parent, policy.Target{"ext_parent_policy_id": policyID, "ext_parent:project_id": owner}, found
 }
@@ -532,9 +537,10 @@ func (h handler) listQoSPolicies(w http.ResponseWriter, r *http.Request, project
 		Links    []pageLink `json:"policies_links,omitempty"`
 	}{Policies: []any{}, Links: h.pageLinks(r, qosPoliciesPath, page.PageLinks)}
 	for _, item := range page.Items {
-		target, _ := h.service.QoSPolicyTarget(item.ID)
+		target, _ := h.service.QoSPolicyTarget(projectID, item.ID)
 		if caller.allowed("get_policy", target) {
-			response.Policies = append(response.Policies, selectFields(describeQoSPolicy(item), fields))
+			response.Policies = append(response.Policies, selectFields(
+				describeQoSPolicy(item, h.service.QoSPolicyShared(projectID, item.ID)), fields))
 		}
 	}
 	writeJSON(w, http.StatusOK, response)
@@ -652,10 +658,10 @@ func writeQoSError(w http.ResponseWriter, policyID, ruleID string, err error) {
 	case errors.As(err, &inUse):
 		writeError(w, http.StatusConflict, "QosPolicyInUse", fmt.Sprintf(
 			"QoS Policy %s is used by %s %s.", policyID, inUse.ObjectType, inUse.ObjectID))
-	case errors.Is(err, app.ErrQoSPolicyUnshare):
+	case errors.Is(err, app.ErrRBACPolicyInUse):
 		writeError(w, http.StatusConflict, "RbacPolicyInUse", fmt.Sprintf(
-			"RBAC policy on object %s cannot be removed because other objects depend on it.\nDetails: project_id=*",
-			policyID))
+			"RBAC policy on object %s cannot be removed because other objects depend on it.\nDetails: %s",
+			policyID, rbacSharingInUseDetail(policyID, err)))
 	case errors.Is(err, app.ErrQoSPlacementUpdate):
 		writeJSON(w, http.StatusNotImplemented, map[string]neutronError{"NotImplementedError": {
 			Type:    "NotImplementedError",
