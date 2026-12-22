@@ -18,7 +18,8 @@ func parsePortListQuery(query url.Values) (app.PortListFilter, error) {
 		case "id", "name", "description", "project_id", "tenant_id", "status", "mac_address", "security_groups",
 			"admin_state_up", "network_id",
 			"device_id", "device_owner", "fixed_ips",
-			"limit", "marker", "page_reverse", "sort_key", "sort_dir", "tags", "tags-any", "not-tags", "not-tags-any", "fields":
+			"limit", "marker", "page_reverse", "sort_key", "sort_dir", "tags", "tags-any", "not-tags", "not-tags-any", "fields",
+			bindingHostField:
 		default:
 			return app.PortListFilter{}, errors.New("The port list query contains an unsupported parameter.")
 		}
@@ -40,6 +41,7 @@ func parsePortListQuery(query url.Values) (app.PortListFilter, error) {
 		DeviceIDs:        query["device_id"],
 		DeviceOwners:     query["device_owner"],
 		Tags:             parseTagFilter(query),
+		BindingHosts:     query[bindingHostField],
 	}
 	for _, value := range query["mac_address"] {
 		filter.MACAddresses = append(filter.MACAddresses, normalizePortMACFilter(value))

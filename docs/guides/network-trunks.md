@@ -21,9 +21,9 @@ Gophercloud v2.15.0 serves it through
 
 A trunk reports `id`, `name`, `description`, `port_id`, `status`,
 `admin_state_up`, `project_id`, `tenant_id`, `sub_ports`, `tags`,
-`created_at`, `updated_at`, and `revision_number`. Its status is `DOWN`
-because SandStack has no trunk driver. See [resource tags](network-tags.md)
-for `tags`.
+`created_at`, `updated_at`, and `revision_number`. Its status is `ACTIVE`
+while the parent port is [bound](network-port-binding.md) with `vif_type`
+`ovs`, and `DOWN` otherwise. See [resource tags](network-tags.md) for `tags`.
 
 ## Subports
 
@@ -57,8 +57,12 @@ A port that a trunk uses cannot be deleted. `DELETE /network/v2.0/ports/{id}`
 returns `409 PortInUseAsTrunkParent` or `409 PortInUseAsSubPort`, and removing
 a router interface on such a port returns the same refusal.
 
-SandStack ports have no host binding, so any visible port can become a parent,
-and deleting a trunk never returns `TrunkInUse`.
+## Bound parents
+
+As with Neutron's Open vSwitch driver, a port with a `binding:host_id` cannot
+become a parent (`409 ParentPortInUse`), and a trunk whose parent has one
+cannot be deleted (`409 TrunkInUse`). Create the trunk before booting a server
+with its parent port.
 
 ## Port details
 
@@ -85,8 +89,7 @@ actions, needs the `member` role in the owning project or `admin`, as the
 ## Not supported
 
 - Trunk quotas.
-- The `binding` extension. Neutron requires it for trunks; SandStack
-  advertises `trunk` without it.
+- Binding subports to the parent's host.
 
 [definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/trunk.py#L17-L115
 [port details definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/trunk_details.py#L17-L57

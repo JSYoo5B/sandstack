@@ -13,25 +13,25 @@ import (
 )
 
 type portBody struct {
-	ID             string                `json:"id"`
-	Name           string                `json:"name"`
-	Description    string                `json:"description"`
-	NetworkID      string                `json:"network_id"`
-	ProjectID      string                `json:"project_id"`
-	TenantID       string                `json:"tenant_id"`
-	MACAddress     string                `json:"mac_address"`
-	AdminStateUp   bool                  `json:"admin_state_up"`
-	Status         string                `json:"status"`
-	DeviceID       string                `json:"device_id"`
-	DeviceOwner    string                `json:"device_owner"`
-	FixedIPs       []portFixedIP         `json:"fixed_ips"`
-	SecurityGroups []string              `json:"security_groups"`
-	PortSecurity   bool                  `json:"port_security_enabled"`
-	AddressPairs   []addressPair         `json:"allowed_address_pairs"`
-	Tags           []string              `json:"tags"`
-	VNICType       string                `json:"binding:vnic_type"`
-	ExtraDHCPOpts  []extraDHCPOptionBody `json:"extra_dhcp_opts"`
-	TrunkDetails   *trunkDetailsBody     `json:"trunk_details,omitempty"`
+	ID             string        `json:"id"`
+	Name           string        `json:"name"`
+	Description    string        `json:"description"`
+	NetworkID      string        `json:"network_id"`
+	ProjectID      string        `json:"project_id"`
+	TenantID       string        `json:"tenant_id"`
+	MACAddress     string        `json:"mac_address"`
+	AdminStateUp   bool          `json:"admin_state_up"`
+	Status         string        `json:"status"`
+	DeviceID       string        `json:"device_id"`
+	DeviceOwner    string        `json:"device_owner"`
+	FixedIPs       []portFixedIP `json:"fixed_ips"`
+	SecurityGroups []string      `json:"security_groups"`
+	PortSecurity   bool          `json:"port_security_enabled"`
+	AddressPairs   []addressPair `json:"allowed_address_pairs"`
+	Tags           []string      `json:"tags"`
+	portBindingBody
+	ExtraDHCPOpts []extraDHCPOptionBody `json:"extra_dhcp_opts"`
+	TrunkDetails  *trunkDetailsBody     `json:"trunk_details,omitempty"`
 	standardAttributesBody
 }
 
@@ -91,7 +91,6 @@ func describePort(port domain.Port) portBody {
 		PortSecurity:           !port.PortSecurityDisabled,
 		AddressPairs:           addressPairs,
 		Tags:                   describeTags(port.Tags),
-		VNICType:               "normal",
 		ExtraDHCPOpts:          dhcpOptions,
 		standardAttributesBody: describeStandardAttributes(port.StandardAttributes),
 	}
@@ -119,7 +118,7 @@ func (h handler) createPort(w http.ResponseWriter, r *http.Request, projectID st
 		writePortCreateError(w, plan.params, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, portResponse{Port: h.describePortWithTrunk(port)})
+	writeJSON(w, http.StatusCreated, portResponse{Port: h.describePortFor(h.policyCaller(r), port)})
 }
 
 type portCreatePlan struct {
@@ -134,6 +133,7 @@ func (p portCreatePlan) request() app.PortCreate {
 		MACAddress:     params.macAddress,
 		FixedIPs:       params.fixedIPs,
 		SecurityGroups: params.securityGroups, Security: params.security, Tags: params.tags,
+		Binding:          params.binding,
 		ExtraDHCPOptions: params.extraDHCPOptions,
 	}
 }
@@ -229,6 +229,7 @@ func writePortRequestError(w http.ResponseWriter, err error) {
 	var macInvalid portMACRequestError
 	var macConversion portMACConversionError
 	var tagsErr portTagsError
+	var bindingErr portBindingError
 	var fixedIPsErr portFixedIPsError
 	var descriptionErr descriptionError
 	var dhcpErr extraDHCPOptionsError
@@ -246,6 +247,8 @@ func writePortRequestError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, "InvalidInput", dhcpErr.Error())
 	case errors.As(err, &descriptionErr):
 		writeError(w, http.StatusBadRequest, "HTTPBadRequest", descriptionErr.Error())
+	case errors.As(err, &bindingErr):
+		writeError(w, http.StatusBadRequest, bindingErr.kind, bindingErr.message)
 	case errors.As(err, &tagsErr):
 		writeError(w, http.StatusBadRequest, "HTTPBadRequest", tagsErr.Error())
 	case errors.As(err, &fixedIPsErr):
@@ -337,7 +340,7 @@ func (h handler) listPorts(w http.ResponseWriter, r *http.Request, projectID str
 	for _, port := range page.Items {
 		target, _ := h.service.PortTarget(port.ID)
 		if caller.allowed("get_port", target) {
-			response.Ports = append(response.Ports, selectFields(h.describePortWithTrunk(port), fields))
+			response.Ports = append(response.Ports, selectFields(h.describePortFor(caller, port), fields))
 		}
 	}
 	writeJSON(w, http.StatusOK, response)
@@ -357,7 +360,7 @@ func (h handler) showPort(w http.ResponseWriter, r *http.Request, projectID stri
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Port any `json:"port"`
-	}{Port: selectFields(h.describePortWithTrunk(port), requestedFields(r.URL.Query()))})
+	}{Port: selectFields(h.describePortFor(caller, port), requestedFields(r.URL.Query()))})
 }
 
 func (h handler) updatePort(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -440,7 +443,7 @@ func (h handler) updatePort(w http.ResponseWriter, r *http.Request, projectID st
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Port any `json:"port"`
-	}{Port: selectFields(h.describePortWithTrunk(port), requestedFields(r.URL.Query()))})
+	}{Port: selectFields(h.describePortFor(h.policyCaller(r), port), requestedFields(r.URL.Query()))})
 }
 
 func (h handler) deletePort(w http.ResponseWriter, r *http.Request, projectID string) {

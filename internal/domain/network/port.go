@@ -35,6 +35,7 @@ type Port struct {
 	AllowedAddressPairs  []AddressPair
 	Tags                 []string
 	ExtraDHCPOptions     []ExtraDHCPOption
+	Binding              PortBinding
 }
 
 func (p Port) Status() string {

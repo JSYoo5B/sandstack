@@ -79,9 +79,11 @@ type trunkDetailsBody struct {
 	SubPorts []trunkDetailsSubPortBody `json:"sub_ports"`
 }
 
-// describePortWithTrunk adds trunk_details, which only a trunk's parent reports.
-func (h handler) describePortWithTrunk(port domain.Port) portBody {
+// describePortFor adds the binding attributes the caller can read and, for a
+// trunk's parent, trunk_details.
+func (h handler) describePortFor(caller policyCaller, port domain.Port) portBody {
 	body := describePort(port)
+	body.portBindingBody = h.describePortBinding(caller, port)
 	details, found := h.service.PortTrunkDetails(port.ID)
 	if !found {
 		return body
@@ -554,6 +556,7 @@ var trunkErrorStatuses = map[string]int{
 	"TrunkPortInUse":                    http.StatusConflict,
 	"ParentPortInUse":                   http.StatusConflict,
 	"PortInUse":                         http.StatusConflict,
+	"TrunkInUse":                        http.StatusConflict,
 	"DuplicateSubPort":                  http.StatusConflict,
 	"SubPortMtuGreaterThanTrunkPortMtu": http.StatusConflict,
 	"TrunkDisabled":                     http.StatusConflict,

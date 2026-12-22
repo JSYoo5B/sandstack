@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
+	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
 var errInvalidPortRequest = errors.New("expected one port object with valid fields")
@@ -39,6 +40,7 @@ type createPortParams struct {
 	security         app.PortSecurity
 	tags             []string
 	extraDHCPOptions []app.ExtraDHCPOptionChange
+	binding          domain.PortBinding
 	requestOwnership
 }
 
@@ -65,7 +67,7 @@ func parseCreatePort(data []byte) (createPortParams, error) {
 		case "admin_state_up":
 			target = &params.adminStateUp
 		case "fixed_ips", "security_groups", "port_security_enabled", "allowed_address_pairs", "tags", "extra_dhcp_opts",
-			"mac_address":
+			"mac_address", bindingHostField, bindingVNICField, bindingProfileField:
 			continue
 		case "project_id":
 			target = &params.projectID
@@ -118,7 +120,12 @@ func parseCreatePort(data []byte) (createPortParams, error) {
 	if params.macAddress != nil {
 		params.macPolicyRule = portMACCreatePolicyRule(fields)
 	}
-	params.policyAttributes = portPolicyAttributes(fields)
+	binding, err := parsePortBinding(fields)
+	if err != nil {
+		return createPortParams{}, err
+	}
+	params.binding = binding.binding()
+	params.policyAttributes = append(portPolicyAttributes(fields), portBindingPolicyAttributes(fields)...)
 	return params, nil
 }
 
@@ -175,6 +182,8 @@ func parseUpdatePort(data []byte) (updatePortParams, error) {
 			}
 			changes.ExtraDHCPOptions = options
 			continue
+		case bindingHostField, bindingVNICField, bindingProfileField:
+			continue
 		case "name":
 			target = &changes.Name
 		case "description":
@@ -224,7 +233,17 @@ func parseUpdatePort(data []byte) (updatePortParams, error) {
 	if changes.Name != nil && !validResourceName(*changes.Name) {
 		return updatePortParams{}, errors.New("port name must be printable and contain at most 255 characters")
 	}
-	params := updatePortParams{changes: changes, policyAttributes: portPolicyAttributes(fields)}
+	binding, err := parsePortBinding(fields)
+	if err != nil {
+		return updatePortParams{}, err
+	}
+	changes.PortBindingUpdate = app.PortBindingUpdate{
+		BindingHost: binding.host, VNICType: binding.vnic, BindingProfile: binding.profile,
+	}
+	params := updatePortParams{
+		changes:          changes,
+		policyAttributes: append(portPolicyAttributes(fields), portBindingPolicyAttributes(fields)...),
+	}
 	if changes.MACAddress != nil {
 		params.macPolicyRule = portMACUpdatePolicyRule(fields)
 	}

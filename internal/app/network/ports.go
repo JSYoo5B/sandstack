@@ -30,6 +30,7 @@ type PortCreate struct {
 	Security         PortSecurity
 	Tags             []string
 	ExtraDHCPOptions []ExtraDHCPOptionChange
+	Binding          domain.PortBinding
 }
 
 func (s *Service) CreatePort(
@@ -157,6 +158,7 @@ func (s *Service) createPortLocked(
 		PortSecurityDisabled: !enabled,
 		AllowedAddressPairs:  pairs,
 		Tags:                 normalizeTags(request.Tags),
+		Binding:              request.Binding,
 	}
 	prepared.SetFixedIPs(fixedIPs)
 	port, err := s.preparePort(prepared, usedMACs)
@@ -246,6 +248,7 @@ func clonePort(port domain.Port) domain.Port {
 }
 
 type PortListFilter struct {
+	BindingHosts           []string
 	IDs                    []string
 	Names                  []string
 	Descriptions           []string
@@ -287,6 +290,7 @@ func (f PortListFilter) matches(port domain.Port) bool {
 		(len(f.FixedSubnetIDs) == 0 || slices.ContainsFunc(port.FixedIPs(), func(fixedIP domain.FixedIP) bool {
 			return slices.Contains(f.FixedSubnetIDs, fixedIP.SubnetID)
 		})) &&
+		(len(f.BindingHosts) == 0 || slices.Contains(f.BindingHosts, port.Binding.Host)) &&
 		f.Tags.matches(port.Tags)
 }
 

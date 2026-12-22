@@ -119,6 +119,12 @@ var implementedExtensions = []extension{
 		updated:     "2015-01-01T10:00:00-00:00",
 	},
 	{
+		name:        "Port Binding",
+		alias:       "binding",
+		description: "Expose port bindings of a virtual port to external application",
+		updated:     "2014-02-03T10:00:00-00:00",
+	},
+	{
 		name:        "Port Security",
 		alias:       "port-security",
 		description: "Provides port security",

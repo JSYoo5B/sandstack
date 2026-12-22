@@ -188,7 +188,7 @@ func (h handler) createPorts(w http.ResponseWriter, r *http.Request, projectID s
 		Ports []portBody `json:"ports"`
 	}{Ports: make([]portBody, len(ports))}
 	for i, port := range ports {
-		response.Ports[i] = h.describePortWithTrunk(port)
+		response.Ports[i] = h.describePortFor(h.policyCaller(r), port)
 	}
 	writeJSON(w, http.StatusCreated, response)
 }

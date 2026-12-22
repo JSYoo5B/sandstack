@@ -54,6 +54,7 @@ func (s *Service) CreateDevicePort(
 	}
 	stored.DeviceID = deviceID
 	stored.DeviceOwner = deviceOwner
+	bindDeviceHost(&stored, deviceOwner)
 	s.revise(&stored.StandardAttributes)
 	s.ports[port.ID] = stored
 	return clonePort(stored), nil
@@ -73,6 +74,7 @@ func (s *Service) BindPort(projectID, portID, deviceID, deviceOwner string) (dom
 	}
 	port.DeviceID = deviceID
 	port.DeviceOwner = deviceOwner
+	bindDeviceHost(&port, deviceOwner)
 	s.revise(&port.StandardAttributes)
 	s.ports[portID] = port
 	return clonePort(port), nil
@@ -90,6 +92,7 @@ func (s *Service) UnbindPort(projectID, portID, deviceID string) error {
 	if port.DeviceID == deviceID {
 		port.DeviceID = ""
 		port.DeviceOwner = ""
+		port.Binding.Host = ""
 		s.revise(&port.StandardAttributes)
 		s.ports[portID] = port
 	}

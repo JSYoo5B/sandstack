@@ -23,6 +23,7 @@ type PortUpdate struct {
 	AllowedAddressPairs *[]domain.AddressPair
 	ExtraDHCPOptions    []ExtraDHCPOptionChange
 	ExpectedRevision    *string
+	PortBindingUpdate
 }
 
 // UpdatePort is the internal update path and does not consume client faults.
@@ -101,6 +102,7 @@ func (s *Service) updatePort(
 		}
 		port.SecurityGroups = groupIDs
 	}
+	changes.PortBindingUpdate.apply(&port.Binding)
 	if changes.Name != nil {
 		port.Name = *changes.Name
 	}
