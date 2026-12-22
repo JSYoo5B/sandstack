@@ -12,12 +12,18 @@ type AccessRuleFilter struct {
 	Service string
 	Path    string
 	Method  string
+	Inexact []ListFilter
 }
 
 func (f AccessRuleFilter) matches(rule domain.AccessRule) bool {
 	return (f.Service == "" || rule.Service == f.Service) &&
 		(f.Path == "" || rule.Path == f.Path) &&
-		(f.Method == "" || rule.Method == f.Method)
+		(f.Method == "" || rule.Method == f.Method) &&
+		matchStoredFilters(f.Inexact, accessRuleAttributes(rule), accessRuleColumnLengths)
+}
+
+func accessRuleAttributes(rule domain.AccessRule) map[string]any {
+	return map[string]any{"service": rule.Service, "path": rule.Path, "method": rule.Method}
 }
 
 func blockDelegatedApplicationCredentials(current session) error {
@@ -81,7 +87,7 @@ func (s *Service) ListAccessRules(token, userID string, filter AccessRuleFilter)
 		return nil, err
 	}
 	return slices.DeleteFunc(s.credentials.ListAccessRules(userID), func(rule domain.AccessRule) bool {
-		return !filter.matches(rule)
+		return !filter.matches(rule) || !matchDeferredFilters(filter.Inexact, accessRuleAttributes(rule))
 	}), nil
 }
 

@@ -399,7 +399,7 @@ func (f GroupFilter) matches(group domain.GroupRecord) bool {
 			return false
 		}
 	}
-	return matchStoredFilters(f.Inexact, groupAttributes(group))
+	return matchStoredFilters(f.Inexact, groupAttributes(group), directoryColumnLengths)
 }
 
 func groupAttributes(group domain.GroupRecord) map[string]any {
@@ -443,7 +443,7 @@ func (f GroupUserFilter) matches(user domain.UserRecord, expiries []passwordExpi
 			return false
 		}
 	}
-	return matchStoredFilters(f.Inexact, directoryAttributes(user.Name, user.DomainID))
+	return matchStoredFilters(f.Inexact, directoryAttributes(user.Name, user.DomainID), directoryColumnLengths)
 }
 
 type passwordExpiryFilter struct {

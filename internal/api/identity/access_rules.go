@@ -30,6 +30,7 @@ func (h handler) listAccessRules(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	rules, err := h.service.ListAccessRules(token, pathParam(r, "userID"), appidentity.AccessRuleFilter{
 		Service: query.Get("service"), Path: query.Get("path"), Method: query.Get("method"),
+		Inexact: appidentity.InexactListFilters(query, "service", "path", "method"),
 	})
 	if err != nil {
 		h.writeServiceError(w, r, err, "identity:list_access_rules", "Unable to process the access rule.")

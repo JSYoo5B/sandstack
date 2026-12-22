@@ -81,7 +81,8 @@ Use `applicationcredentials.List`, `applicationcredentials.Get`, and
 `200` with `application_credentials` in creation order and `links` with
 `self`, which repeats the request path and query, and `previous` and
 `next` set to `null`. `ListOpts.Name` filters by
-exact name. A user ID other than the token's user returns `403` unless the
+exact name, and `name__contains`, `name__startswith`, `name__endswith`, and
+their `__i` forms also filter. A user ID other than the token's user returns `403` unless the
 caller is an administrator or a system reader. See the
 [Keystone list handler].
 
@@ -151,7 +152,8 @@ storage].
 | `DELETE /identity/v3/users/{user_id}/access_rules/{access_rule_id}` | `204` | `applicationcredentials.DeleteAccessRule` |
 
 `GET` routes also accept `HEAD`. Lists filter by exact `service`, `path`,
-and `method`. Each rule has a self link to
+and `method`, each of which also takes `__contains`, `__startswith`,
+`__endswith`, and their `__i` forms. Each rule has a self link to
 `/identity/v3/access_rules/{id}`, as Keystone builds it. The owner and
 system readers may list and read a user's rules, and the owner and system
 administrators may delete them; project administrators may not, as in

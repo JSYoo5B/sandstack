@@ -12,7 +12,7 @@ const invalidBlobMessage = "Invalid blob in credential"
 var credentialScopeKeys = []string{"trust_id", "app_cred_id", "access_token_id", "access_id"}
 
 func (s *Service) ListCredentials(
-	token string, filter domain.CredentialFilter, limit string,
+	token string, filter domain.CredentialFilter, limit string, inexact ...ListFilter,
 ) ([]domain.CredentialRecord, ListPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -32,7 +32,8 @@ func (s *Service) ListCredentials(
 		return nil, ListPage{}, err
 	}
 	stored := slices.DeleteFunc(s.credentialRecords.List(), func(record domain.CredentialRecord) bool {
-		return !filter.Matches(record)
+		return !filter.Matches(record) ||
+			!matchStoredFilters(inexact, credentialAttributes(record), credentialColumnLengths)
 	})
 	// The driver cuts the stored rows before the per-credential policy check.
 	stored, page, err := limitPage(stored, limit)
@@ -41,7 +42,7 @@ func (s *Service) ListCredentials(
 	}
 	credentials := []domain.CredentialRecord{}
 	for _, record := range stored {
-		if current.delegated() {
+		if current.delegated() || !matchDeferredFilters(inexact, credentialAttributes(record)) {
 			continue
 		}
 		if s.enforce(current, PolicyRequest{
@@ -52,6 +53,10 @@ func (s *Service) ListCredentials(
 		}
 	}
 	return credentials, page, nil
+}
+
+func credentialAttributes(record domain.CredentialRecord) map[string]any {
+	return map[string]any{"user_id": record.UserID, "type": record.Type}
 }
 
 func (s *Service) GetCredential(token, credentialID string) (domain.CredentialRecord, error) {

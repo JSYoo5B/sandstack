@@ -52,7 +52,8 @@ Administrators and system readers read any credential; other users read,
 update, and delete only their own. An unknown ID returns `403` to a
 non-administrator, because Keystone checks the policy before existence, and
 `404` with `Could not find credential: {id}.` to an administrator. Lists
-apply exact `user_id` and `type` filters and keep only the credentials the
+apply exact `user_id` and `type` filters and their `__contains`,
+`__startswith`, `__endswith`, and `__i` forms, and keep only the credentials the
 caller may read.
 
 Tokens from trusts and application credentials receive `403` with `You are

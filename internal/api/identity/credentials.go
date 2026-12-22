@@ -53,7 +53,7 @@ func (h handler) listCredentials(w http.ResponseWriter, r *http.Request) {
 	credentials, page, err := h.service.ListCredentials(token, domainidentity.CredentialFilter{
 		UserIDs: query["user_id"],
 		Types:   query["type"],
-	}, query.Get("limit"))
+	}, query.Get("limit"), appidentity.InexactListFilters(query, "user_id", "type")...)
 	if err != nil {
 		h.writeCredentialError(w, r, err, "identity:list_credentials")
 		return

@@ -68,12 +68,12 @@ func InexactListFilters(query map[string][]string, supported ...string) []ListFi
 	return NewListFilters(inexact, supported...).Filters
 }
 
-func matchStoredFilters(filters []ListFilter, attributes map[string]any) bool {
+func matchStoredFilters(filters []ListFilter, attributes map[string]any, lengths map[string]int) bool {
 	for _, filter := range filters {
 		if !filter.storageSatisfies() {
 			continue
 		}
-		if matched, possible := filter.matchStorage(attributes, directoryColumnLengths); !matched || !possible {
+		if matched, possible := filter.matchStorage(attributes, lengths); !matched || !possible {
 			return false
 		}
 	}
@@ -89,7 +89,12 @@ func matchDeferredFilters(filters []ListFilter, attributes map[string]any) bool 
 	return true
 }
 
-var directoryColumnLengths = map[string]int{"name": maxColumnLength, "domain_id": maxColumnLength}
+var (
+	directoryColumnLengths            = map[string]int{"name": maxColumnLength, "domain_id": maxColumnLength}
+	applicationCredentialColumnLength = map[string]int{"name": 255}
+	accessRuleColumnLengths           = map[string]int{"service": 64, "path": 128, "method": 16}
+	credentialColumnLengths           = map[string]int{"user_id": maxColumnLength, "type": 255}
+)
 
 func (f ListFilters) has(name string) bool {
 	for _, filter := range f.Filters {

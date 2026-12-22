@@ -140,7 +140,9 @@ func (s *Service) CreateApplicationCredential(
 	return credential, secret, nil
 }
 
-func (s *Service) ListApplicationCredentials(token, userID, name string) ([]domain.ApplicationCredential, error) {
+func (s *Service) ListApplicationCredentials(
+	token, userID, name string, inexact ...ListFilter,
+) ([]domain.ApplicationCredential, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -157,7 +159,11 @@ func (s *Service) ListApplicationCredentials(token, userID, name string) ([]doma
 	if err := blockDelegatedApplicationCredentials(session); err != nil {
 		return nil, err
 	}
-	return s.credentials.List(userID, name), nil
+	return slices.DeleteFunc(s.credentials.List(userID, name), func(credential domain.ApplicationCredential) bool {
+		attributes := map[string]any{"name": credential.Name}
+		return !matchStoredFilters(inexact, attributes, applicationCredentialColumnLength) ||
+			!matchDeferredFilters(inexact, attributes)
+	}), nil
 }
 
 func (s *Service) GetApplicationCredential(token, userID, id string) (domain.ApplicationCredential, error) {
