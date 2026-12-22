@@ -30,6 +30,9 @@ func (s *Service) resolveTrust(current *session) error {
 	if !found || !trustorDomain.Enabled {
 		return SubjectTokenError{Message: "Trustor domain is disabled."}
 	}
+	if !current.userDomain.Enabled {
+		return SubjectTokenError{Message: "Trustee domain is disabled."}
+	}
 	if !trustor.Enabled {
 		return RefusedError{Message: forbiddenMessage}
 	}

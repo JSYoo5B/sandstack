@@ -159,8 +159,10 @@ system readers may list and read a user's rules, and the owner and system
 administrators may delete them; project administrators may not, as in
 Keystone's `access_rule` policies. A rule of another user returns `404`.
 Deleting a rule that a credential still uses returns `403` with `May not
-delete access rule in use`. Deleting the user or disabling it deletes its
-credentials and rules.
+delete access rule in use`. Deleting the user deletes its credentials and
+rules. Disabling the user keeps them: authentication with them returns `401`
+until the user is enabled again, as Keystone's [application credential
+manager] receives no user-disabled notification.
 
 A token from a credential with rules carries them in
 `token.application_credential.access_rules`. SandStack services do not
@@ -242,3 +244,4 @@ was run for this scenario.
 [Keystone missing credential error]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/exception.py#L611-L614
 [Keystone access rule storage]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/application_credential/backends/sql.py#L156-L227
 [Keystone access rule validation]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/token/provider.py#L256-L274
+[application credential manager]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/application_credential/core.py

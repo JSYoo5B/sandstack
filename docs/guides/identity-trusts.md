@@ -141,9 +141,10 @@ a trust with `remaining_uses` uses one; the trust then disappears from reads
 and further scoping returns `401`. Tokens already issued from it stay valid
 until they expire.
 
-A token stops working, and inspecting it returns `404`, when the trust is
-deleted or expires, the trustor loses a delegated role or is disabled or
-deleted, or the trustor's domain is disabled. Deleting a project deletes
+A token stops working when the trust is deleted or expires, the trustor
+loses a delegated role or is disabled or deleted, or the trustor's or
+trustee's domain is disabled. Inspecting it returns `404`, or `403` when the
+trustor lost a delegated role or is disabled. Deleting a project deletes
 its trusts, and deleting a user deletes the trusts in which the user is
 trustor or trustee.
 

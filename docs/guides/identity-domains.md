@@ -95,8 +95,10 @@ or `null` (an `enabled: null` alongside is ignored). Anything else returns
 ### Disabling a domain
 
 Disabling a domain makes every token of its users, and every token scoped
-to it or to its projects, fail validation, and password authentication of
-its users returns `401`. The tokens are not revoked: enabling the domain
+to its projects, fail validation, and password authentication of its users
+returns `401`. A token scoped to the domain itself and held by a user of
+another domain stays valid, as Keystone's [token model] does not check the
+scoped domain; new authentication with that scope returns `401`. The tokens are not revoked: enabling the domain
 again makes the unexpired tokens valid, as in Keystone, which only drops its
 token cache on disable. The `default` domain follows the same rules,
 including for the bootstrap `admin` user: disabling it stops the
@@ -155,3 +157,4 @@ after a domain is re-enabled.
 [Keystone domain disable]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/resource/core.py#L459-L480
 [Keystone domain deletion]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/resource/core.py#L899-L989
 [Keystone policy enforcer]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/rbac_enforcer/enforcer.py#L182-L247
+[token model]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/models/token_model.py

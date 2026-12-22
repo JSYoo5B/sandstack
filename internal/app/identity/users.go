@@ -260,9 +260,6 @@ func (s *Service) UpdateUser(token, userID string, request map[string]any) (doma
 		s.store.RemoveUser(userID)
 		s.emitRevocation(domain.RevocationEvent{UserID: &userID})
 	}
-	if wasEnabled && !user.Enabled {
-		s.purgeApplicationCredentials(userID)
-	}
 	updated, _ := s.resources.GetUser(userID)
 	return s.withUserFederated(updated), nil
 }

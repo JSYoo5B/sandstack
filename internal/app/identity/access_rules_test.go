@@ -120,7 +120,7 @@ func (s *credentialSuite) TestTrustTokensCannotManageApplicationCredentials() {
 	s.Equal(app.RefusedError{Message: "You are not authorized to perform the requested action."}, listErr)
 }
 
-func (s *credentialSuite) TestDisablingAUserRemovesApplicationCredentialsAndRules() {
+func (s *credentialSuite) TestDisablingAUserKeepsApplicationCredentialsAndRules() {
 	s.createWithRules(s.other, s.otherID, "other", serversRule)
 
 	_, err := s.service.UpdateUser(s.admin, s.otherID, map[string]any{"user": map[string]any{"enabled": false}})
@@ -131,9 +131,9 @@ func (s *credentialSuite) TestDisablingAUserRemovesApplicationCredentialsAndRule
 	rules, rulesErr := s.service.ListAccessRules(system.ID, s.otherID, app.AccessRuleFilter{})
 
 	s.Require().NoError(listErr)
-	s.Empty(credentials)
+	s.Len(credentials, 1)
 	s.Require().NoError(rulesErr)
-	s.Empty(rules)
+	s.Len(rules, 1)
 }
 
 func (s *credentialSuite) TestAccessRuleTokensNeedTheAccessRulesHeader() {
