@@ -65,6 +65,26 @@ func TestNovaImageProxyListsAndShowsImages(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, status, "%s", body)
 }
 
+// https://github.com/openstack/python-glanceclient/blob/616dbd4bba8b36100dae6e3307426376af814d2b/glanceclient/v2/images.py#L84-L181
+func TestNovaImageProxyListsNewestImagesFirst(t *testing.T) {
+	instance := startServer(t, "")
+	member, _ := primaryComputeToken(t, instance)
+	for _, name := range []string{"a-older", "z-newer"} {
+		waitForImageSecond(t)
+		status, _, body := request(t, instance, http.MethodPost, "/image/v2/images", `{"name":"`+name+`"}`,
+			map[string]string{"X-Auth-Token": member})
+		require.Equal(t, http.StatusCreated, status, "%s", body)
+	}
+
+	status, _, body := computeCall(t, instance, member, http.MethodGet, "/images?limit=2", "")
+
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	var listed proxyImageList
+	require.NoError(t, json.Unmarshal(body, &listed))
+	require.Len(t, listed.Images, 2)
+	assert.Equal(t, []string{"z-newer", "a-older"}, []string{listed.Images[0].Name, listed.Images[1].Name})
+}
+
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/image_metadata.py
 func TestNovaImageProxyMetadataAndDelete(t *testing.T) {
 	instance := startServer(t, "")

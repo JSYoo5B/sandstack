@@ -19,8 +19,8 @@ An image has `status` `ACTIVE` or, while queued, `SAVING`; other Image
 statuses show as `UNKNOWN`. Its `metadata` is the custom properties.
 
 The lists accept `name`, `status`, `changes-since`, `server`, `type`,
-`minRam`, `minDisk`, `property-*`, `limit`, and `marker`, and order by
-name. Nova strips the characters of `property-` from the front of a
+`minRam`, `minDisk`, `property-*`, `limit`, and `marker`, and use the
+Image default order, newest first. Nova strips the characters of `property-` from the front of a
 `property-*` name, not the prefix, so `property-os_distro` filters on
 `s_distro`; SandStack does the same. `images_links` has a `next` link
 when a page holds `limit` images, or 1000 without a limit.
@@ -29,9 +29,10 @@ A metadata write replaces the image's properties and is limited by the
 `metadata_items` quota, which returns `403` `Image metadata limit
 exceeded`. Deleting a protected or unowned image gets `403`.
 
-See the [Nova image proxy], [Nova image metadata], and [Nova Glance
-client].
+See the [Nova image proxy], [Nova image metadata], [Nova Glance client],
+and [python-glanceclient list].
 
 [Nova image proxy]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/images.py
 [Nova image metadata]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/image_metadata.py
 [Nova Glance client]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/image/glance.py#L774-L813
+[python-glanceclient list]: https://github.com/openstack/python-glanceclient/blob/616dbd4bba8b36100dae6e3307426376af814d2b/glanceclient/v2/images.py#L84-L181

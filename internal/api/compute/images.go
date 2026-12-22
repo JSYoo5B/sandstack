@@ -314,7 +314,7 @@ func proxyImageListOptions(query url.Values) (appimage.PageOptions, int, string)
 		}
 	}
 
-	forwarded := url.Values{"sort_key": {"name"}, "sort_dir": {"asc"}}
+	forwarded := url.Values{}
 	properties := map[string]string{}
 	var minRAM, minDisk *int
 	for name, values := range query {
