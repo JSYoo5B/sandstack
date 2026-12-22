@@ -28,8 +28,9 @@ func (h handler) createSecurityGroupRule(w http.ResponseWriter, r *http.Request,
 		writeError(w, http.StatusBadRequest, fault.Type, fault.Message)
 		return
 	}
-	if !params.matches(projectID) {
-		writeError(w, http.StatusBadRequest, "BadRequest", "Security group rule ownership must match the authenticated project.")
+	projectID, ownership := h.policyCaller(r).resourceOwner(projectID, params.requestOwnership)
+	if ownership != nil {
+		writeResourceRequestError(w, ownership)
 		return
 	}
 	projectID, ok = h.authorizeSecurityGroupRuleCreate(w, r, projectID, params.groupID, 1)

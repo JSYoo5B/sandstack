@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/netip"
 	"slices"
+	"strconv"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
@@ -179,9 +180,8 @@ type securityGroupRuleKey struct {
 }
 
 var (
-	ruleProtocolNumbers = map[string]string{"icmp": "1", "tcp": "6", "udp": "17", "ipv6-icmp": "58"}
-	anyIPv4Prefix       = netip.MustParsePrefix("0.0.0.0/0")
-	anyIPv6Prefix       = netip.MustParsePrefix("::/0")
+	anyIPv4Prefix = netip.MustParsePrefix("0.0.0.0/0")
+	anyIPv6Prefix = netip.MustParsePrefix("::/0")
 )
 
 func securityGroupRuleSignature(rule domain.SecurityGroupRule) securityGroupRuleKey {
@@ -190,8 +190,8 @@ func securityGroupRuleSignature(rule domain.SecurityGroupRule) securityGroupRule
 		portRangeMin: -1, portRangeMax: -1, remoteGroupID: rule.RemoteGroupID, remoteIPPrefix: rule.RemoteIPPrefix,
 		remoteAddressGroupID: rule.RemoteAddressGroupID,
 	}
-	if number, found := ruleProtocolNumbers[rule.Protocol]; found {
-		key.protocol = number
+	if number, found := domain.IPProtocolNumbers[rule.Protocol]; found {
+		key.protocol = strconv.Itoa(number)
 	}
 	if rule.PortRangeMin != nil {
 		key.portRangeMin = *rule.PortRangeMin

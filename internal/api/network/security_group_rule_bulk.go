@@ -28,12 +28,15 @@ func parseBulkSecurityGroupRules(data []byte) ([]createSecurityGroupRuleParams, 
 func (h handler) createSecurityGroupRules(
 	w http.ResponseWriter, r *http.Request, projectID string, params []createSecurityGroupRuleParams,
 ) {
-	for _, item := range params {
-		if !item.matches(projectID) {
-			writeError(w, http.StatusBadRequest, "HTTPBadRequest",
-				"Specifying 'project_id' other than the authenticated project in request is not allowed for the current user.")
+	caller := h.policyCaller(r)
+	owners := make([]string, len(params))
+	for i, item := range params {
+		owner, fault := caller.resourceOwner(projectID, item.requestOwnership)
+		if fault != nil {
+			writeResourceRequestError(w, fault)
 			return
 		}
+		owners[i] = owner
 	}
 	groupID := params[0].groupID
 	rules := make([]domain.SecurityGroupRule, len(params))
@@ -43,8 +46,14 @@ func (h handler) createSecurityGroupRules(
 				"Only allowed to update rules for one security profile at a time")
 			return
 		}
+		if owners[i] != owners[0] {
+			writeError(w, http.StatusBadRequest, "SecurityGroupRulesNotSingleProject",
+				"Multiple project_ids in bulk security group rule create not allowed")
+			return
+		}
 		rules[i] = item.rule
 	}
+	projectID = owners[0]
 	projectID, ok := h.authorizeSecurityGroupRuleCreate(w, r, projectID, groupID, len(rules))
 	if !ok {
 		return

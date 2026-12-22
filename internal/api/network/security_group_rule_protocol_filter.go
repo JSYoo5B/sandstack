@@ -23,7 +23,29 @@ func parseRuleProtocolFilter(value string) (string, *neutronError) {
 	if value == "any" {
 		return "", nil
 	}
-	invalid := &neutronError{
+	if converted, ok := integers.Parse(value); ok {
+		number, err := strconv.Atoi(converted)
+		if err == nil && number >= 0 && number <= 255 {
+			return value, nil
+		}
+		return "", ruleProtocolError(value)
+	}
+	// Accepted names are ASCII. Avoid Unicode casing folds that differ from
+	// Python's lower() and could turn an unsupported name into an ASCII name.
+	for i := range len(value) {
+		if value[i] > 127 {
+			return "", ruleProtocolError(value)
+		}
+	}
+	name := strings.ToLower(value)
+	if slices.Contains(ruleProtocolFilterNames, name) {
+		return name, nil
+	}
+	return "", ruleProtocolError(value)
+}
+
+func ruleProtocolError(value string) *neutronError {
+	return &neutronError{
 		Type: "SecurityGroupRuleInvalidProtocol",
 		Message: fmt.Sprintf(
 			"Security group rule protocol %s not supported. Only protocol values "+
@@ -31,23 +53,4 @@ func parseRuleProtocolFilter(value string) (string, *neutronError) {
 			value, strings.Join(ruleProtocolFilterNames, "', '"),
 		),
 	}
-	if converted, ok := integers.Parse(value); ok {
-		number, err := strconv.Atoi(converted)
-		if err == nil && number >= 0 && number <= 255 {
-			return value, nil
-		}
-		return "", invalid
-	}
-	// Accepted names are ASCII. Avoid Unicode casing folds that differ from
-	// Python's lower() and could turn an unsupported name into an ASCII name.
-	for i := range len(value) {
-		if value[i] > 127 {
-			return "", invalid
-		}
-	}
-	name := strings.ToLower(value)
-	if slices.Contains(ruleProtocolFilterNames, name) {
-		return name, nil
-	}
-	return "", invalid
 }

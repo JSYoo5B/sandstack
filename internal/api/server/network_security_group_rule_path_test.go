@@ -108,7 +108,7 @@ func TestNeutronSecurityGroupRuleRoutesDecodeIDOnce(t *testing.T) {
 				fmt.Sprintf(`{"security_group_rule":{"security_group_id":%q,"direction":"ingress","ethertype":"IPv4"}}`,
 					strings.Replace(group.ID, "-", "%2D", 1)), auth)
 			require.Equal(t, http.StatusBadRequest, status, "%s", body)
-			assertPortNeutronError(t, body, "BadRequest")
+			assertPortNeutronError(t, body, "HTTPBadRequest")
 			expected := fmt.Sprintf(`{"security_group_rule":{
 				"id":%q,"security_group_id":%q,"project_id":%q,"tenant_id":%q,
 				"description":"wire%%2D-description","direction":"ingress","ethertype":"IPv4",

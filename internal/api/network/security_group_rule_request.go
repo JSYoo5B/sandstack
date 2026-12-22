@@ -2,24 +2,30 @@ package network
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/integers"
 )
 
-const (
-	protocolNumberICMP     = 1
-	protocolNumberTCP      = 6
-	protocolNumberUDP      = 17
-	protocolNumberIPv6ICMP = 58
+var (
+	securityGroupRuleCreateAttributes = []string{
+		"security_group_id", "remote_group_id", "direction", "protocol", "port_range_min", "port_range_max",
+		"ethertype", "remote_ip_prefix", "remote_address_group_id", "description", "project_id", "tenant_id",
+	}
+	securityGroupRuleReadOnlyAttributes = []string{
+		"id", "normalized_cidr", "belongs_to_default_sg", "revision_number", "created_at", "updated_at",
+	}
+	portRuleProtocols = []string{"dccp", "sctp", "tcp", "udp", "udplite"}
+	ipv6RuleProtocols = []string{
+		"ipv6-encap", "ipv6-frag", "ipv6-icmp", "icmpv6", "ipv6-nonxt", "ipv6-opts", "ipv6-route",
+		"41", "44", "58", "59", "60", "43",
+	}
 )
-
-var ruleProtocolNumbers = map[string]int{
-	"icmp": protocolNumberICMP, "tcp": protocolNumberTCP, "udp": protocolNumberUDP,
-	"ipv6-icmp": protocolNumberIPv6ICMP, "icmpv6": protocolNumberIPv6ICMP,
-}
 
 type createSecurityGroupRuleParams struct {
 	groupID string
@@ -27,165 +33,213 @@ type createSecurityGroupRuleParams struct {
 	requestOwnership
 }
 
+// https://github.com/openstack/neutron/blob/93b49a8f/neutron/extensions/securitygroup.py#L230-L285
 func parseCreateSecurityGroupRule(data []byte) (createSecurityGroupRuleParams, *neutronError) {
-	invalid := &neutronError{Type: "BadRequest", Message: "Expected one security_group_rule object with valid fields."}
-	fields, err := readCreateFields(data, "security_group_rule")
-	if err != nil {
-		return createSecurityGroupRuleParams{}, invalid
-	}
 	var params createSecurityGroupRuleParams
-	var minPort, maxPort *int
-	var remoteIPPrefix, remoteGroupID, remoteAddressGroupID *string
-	for field, value := range fields {
-		var target any
-		nullable := false
-		switch field {
-		case "security_group_id":
-			target = &params.groupID
-		case "direction":
-			target = &params.rule.Direction
-		case "ethertype":
-			target = &params.rule.EtherType
-		case "protocol":
-			continue
-		case "remote_ip_prefix":
-			target, nullable = &remoteIPPrefix, true
-		case "remote_group_id":
-			target, nullable = &remoteGroupID, true
-		case "remote_address_group_id":
-			target, nullable = &remoteAddressGroupID, true
-		case "port_range_min":
-			target, nullable = &minPort, true
-		case "port_range_max":
-			target, nullable = &maxPort, true
-		case "description":
-			description, err := parseDescription(value)
-			if err != nil {
-				return createSecurityGroupRuleParams{}, &neutronError{
-					Type: "HTTPBadRequest", Message: err.Error(),
-				}
-			}
-			params.rule.Description = *description
-			continue
-		case "project_id":
-			target = &params.projectID
-		case "tenant_id":
-			target = &params.tenantID
-		default:
-			return createSecurityGroupRuleParams{}, invalid
-		}
-		if nullable {
-			if json.Unmarshal(value, target) != nil {
-				return createSecurityGroupRuleParams{}, invalid
-			}
-		} else if !decodeCreateField(value, target) {
-			return createSecurityGroupRuleParams{}, invalid
+	attributes, requestFault := readResourceAttributes(data, "security_group_rule",
+		slices.Concat(securityGroupRuleCreateAttributes, securityGroupRuleReadOnlyAttributes))
+	if requestFault != nil {
+		return params, ruleRequestError(requestFault)
+	}
+	ownership, requestFault := attributes.ownership()
+	if requestFault != nil {
+		return params, ruleRequestError(requestFault)
+	}
+	params.requestOwnership = ownership
+	for _, field := range securityGroupRuleReadOnlyAttributes {
+		if attributes.has(field) {
+			return params, ruleRequestError(badResourceRequest("Attribute '%s' not allowed in POST", field))
 		}
 	}
-	if !resourceUUIDPattern.MatchString(params.groupID) ||
-		(params.rule.Direction != "ingress" && params.rule.Direction != "egress") {
-		return createSecurityGroupRuleParams{}, invalid
+	if requestFault := attributes.require("security_group_id", "direction"); requestFault != nil {
+		return params, ruleRequestError(requestFault)
+	}
+	if requestFault := attributes.string("security_group_id", &params.groupID, false, 36); requestFault != nil {
+		return params, ruleRequestError(requestFault)
 	}
 	params.groupID = strings.ToLower(params.groupID)
-	params.rule.EtherType = canonicalRuleEtherType(params.rule.EtherType)
-	if params.rule.EtherType == "" {
-		return createSecurityGroupRuleParams{}, &neutronError{
-			Type: "SecurityGroupRuleInvalidEtherType", Message: "The rule ethertype must be IPv4 or IPv6.",
-		}
+	params.rule.RemoteGroupID = optionalRuleText(attributes.fields["remote_group_id"])
+	direction := attributes.fields["direction"]
+	if json.Unmarshal(direction, &params.rule.Direction) != nil ||
+		(params.rule.Direction != "ingress" && params.rule.Direction != "egress") {
+		return params, ruleRequestError(invalidAttribute("direction", pythonText(direction)+" is not in valid_values"))
 	}
-	protocol, fault := parseRuleProtocol(fields["protocol"])
+	protocol, fault := parseRuleProtocol(attributes.fields["protocol"])
 	if fault != nil {
-		return createSecurityGroupRuleParams{}, fault
+		return params, fault
 	}
-	if fault := checkRulePortValues(minPort, maxPort); fault != nil {
-		return createSecurityGroupRuleParams{}, fault
-	}
-	prefix, fault := parseRulePrefix(remoteIPPrefix)
+	minimum, fault := parseRulePort(attributes.fields["port_range_min"])
 	if fault != nil {
-		return createSecurityGroupRuleParams{}, fault
+		return params, fault
 	}
-	params.rule.Protocol = canonicalRuleProtocol(protocol, params.rule.EtherType)
-	params.rule.PortRangeMin, params.rule.PortRangeMax, fault = parseRulePorts(params.rule.Protocol, minPort, maxPort)
+	maximum, fault := parseRulePort(attributes.fields["port_range_max"])
 	if fault != nil {
-		return createSecurityGroupRuleParams{}, fault
+		return params, fault
 	}
-	if prefix.IsValid() && prefix.Addr().Is4() != (params.rule.EtherType == "IPv4") {
-		return createSecurityGroupRuleParams{}, &neutronError{
-			Type: "SecurityGroupRuleParameterConflict", Message: "The remote IP prefix must match the rule ethertype.",
+	params.rule.EtherType, fault = parseRuleEtherType(attributes.fields["ethertype"])
+	if fault != nil {
+		return params, fault
+	}
+	prefix, fault := parseRulePrefix(attributes.fields["remote_ip_prefix"])
+	if fault != nil {
+		return params, fault
+	}
+	if value, found := attributes.fields["description"]; found {
+		description, err := parseDescription(value)
+		if err != nil {
+			return params, &neutronError{Type: "HTTPBadRequest", Message: err.Error()}
 		}
+		params.rule.Description = *description
 	}
-	if params.rule.EtherType == "IPv4" && ruleProtocolNumber(params.rule.Protocol) == protocolNumberIPv6ICMP {
-		return createSecurityGroupRuleParams{}, &neutronError{
-			Type: "SecurityGroupEthertypeConflictWithProtocol", Message: "IPv6 ICMP requires the IPv6 ethertype.",
-		}
-	}
+	params.rule.RemoteAddressGroupID = optionalRuleText(attributes.fields["remote_address_group_id"])
 	params.rule.RemoteIPPrefix = prefix
-	if remoteGroupID != nil {
-		params.rule.RemoteGroupID = *remoteGroupID
+	params.rule.Protocol = canonicalRuleProtocol(protocol, params.rule.EtherType)
+	return params, checkSecurityGroupRule(&params.rule, minimum, maximum)
+}
+
+func ruleRequestError(fault *resourceRequestError) *neutronError {
+	return &neutronError{Type: fault.kind, Message: fault.message}
+}
+
+func ruleError(kind, format string, args ...any) *neutronError {
+	return &neutronError{Type: kind, Message: fmt.Sprintf(format, args...)}
+}
+
+func optionalRuleText(value json.RawMessage) string {
+	if value == nil || string(value) == "null" {
+		return ""
 	}
-	if remoteAddressGroupID != nil {
-		params.rule.RemoteAddressGroupID = *remoteAddressGroupID
+	return pythonText(value)
+}
+
+// https://github.com/openstack/neutron/blob/93b49a8f/neutron/db/securitygroups_db.py#L767-L890
+func checkSecurityGroupRule(rule *domain.SecurityGroupRule, minimum, maximum *int) *neutronError {
+	if minimum != nil && maximum != nil && *minimum == 1 && *maximum == 65535 {
+		minimum, maximum = nil, nil
+	}
+	if minimum != nil || maximum != nil {
+		if fault := checkRulePortRange(rule.Protocol, minimum, maximum); fault != nil {
+			return fault
+		}
+	}
+	rule.PortRangeMin, rule.PortRangeMax = minimum, maximum
+	prefix := rule.RemoteIPPrefix
+	if prefix.IsValid() && prefix.Addr().Is4() != (rule.EtherType == "IPv4") {
+		return ruleError("SecurityGroupRuleParameterConflict",
+			"Conflicting value ethertype %s for CIDR %s", rule.EtherType, prefix)
+	}
+	if rule.EtherType == "IPv4" && slices.Contains(ipv6RuleProtocols, rule.Protocol) {
+		return ruleError("SecurityGroupEthertypeConflictWithProtocol",
+			"Invalid ethertype %s for protocol %s.", rule.EtherType, rule.Protocol)
 	}
 	remotes := 0
-	for _, set := range []bool{
-		prefix.IsValid(), params.rule.RemoteGroupID != "", params.rule.RemoteAddressGroupID != "",
-	} {
+	for _, set := range []bool{prefix.IsValid(), rule.RemoteGroupID != "", rule.RemoteAddressGroupID != ""} {
 		if set {
 			remotes++
 		}
 	}
 	if remotes > 1 {
-		return createSecurityGroupRuleParams{}, &neutronError{
-			Type:    "SecurityGroupMultipleRemoteEntites",
-			Message: "Only one of remote_ip_prefix or remote_group_id or remote_address_group_id may be provided.",
-		}
+		return ruleError("SecurityGroupMultipleRemoteEntites",
+			"Only one of remote_ip_prefix or remote_group_id or remote_address_group_id may be provided.")
 	}
-	return params, nil
+	return nil
+}
+
+func checkRulePortRange(protocol string, minimum, maximum *int) *neutronError {
+	if protocol == "" {
+		return ruleError("SecurityGroupProtocolRequiredWithPorts",
+			"Must also specify protocol if port range is given.")
+	}
+	number, known := ruleProtocolNumber(protocol)
+	switch {
+	case known && slices.ContainsFunc(portRuleProtocols, func(name string) bool {
+		return domain.IPProtocolNumbers[name] == number
+	}):
+		if (minimum != nil && *minimum == 0) || (maximum != nil && *maximum == 0) {
+			return ruleError("SecurityGroupInvalidPortValue", "Invalid value for port 0")
+		}
+		if minimum == nil || maximum == nil || *minimum > *maximum {
+			return ruleError("SecurityGroupInvalidPortRange",
+				"For TCP/UDP protocols, port_range_min must be <= port_range_max")
+		}
+	case known && (number == domain.IPProtocolNumbers["icmp"] || number == domain.IPProtocolNumbers["ipv6-icmp"]):
+		for _, endpoint := range []struct {
+			value       *int
+			field, name string
+		}{{minimum, "type", "port_range_min"}, {maximum, "code", "port_range_max"}} {
+			if endpoint.value != nil && *endpoint.value > 255 {
+				return ruleError("SecurityGroupInvalidIcmpValue",
+					"Invalid value for ICMP %s (%s) %d. It must be 0 to 255.",
+					endpoint.field, endpoint.name, *endpoint.value)
+			}
+		}
+		if minimum == nil {
+			return ruleError("SecurityGroupMissingIcmpType",
+				"ICMP code (port-range-max) %d is provided but ICMP type (port-range-min) is missing.", *maximum)
+		}
+	default:
+		text := "None"
+		if known {
+			text = strconv.Itoa(number)
+		}
+		return ruleError("SecurityGroupInvalidProtocolForPort",
+			"Ports cannot be specified for protocol %s. Ports are only supported for %s.",
+			text, strings.ToUpper(strings.Join(portRuleProtocols, ", ")))
+	}
+	return nil
+}
+
+func ruleProtocolNumber(protocol string) (int, bool) {
+	if number, found := domain.IPProtocolNumbers[protocol]; found {
+		return number, true
+	}
+	converted, ok := integers.Parse(protocol)
+	number, err := strconv.Atoi(converted)
+	return number, ok && err == nil
 }
 
 func parseRuleProtocol(value json.RawMessage) (string, *neutronError) {
-	invalid := &neutronError{
-		Type:    "SecurityGroupRuleInvalidProtocol",
-		Message: "The rule protocol must be TCP, UDP, ICMP, IPv6 ICMP, or any protocol.",
-	}
-	if value == nil {
+	if value == nil || string(value) == "null" {
 		return "", nil
 	}
-	var protocol *string
-	if json.Unmarshal(value, &protocol) != nil {
-		var number int
-		if json.Unmarshal(value, &number) != nil {
-			return "", invalid
-		}
-		text := strconv.Itoa(number)
-		protocol = &text
-	}
-	if protocol == nil || *protocol == "any" {
+	text := pythonText(value)
+	if text == "any" {
 		return "", nil
 	}
-	if number, err := strconv.Atoi(*protocol); err == nil {
-		if strconv.Itoa(number) != *protocol || ruleProtocolNumber(*protocol) < 0 {
-			return "", invalid
-		}
-		return *protocol, nil
+	if number, ok := pythonInteger(value); ok && number >= 0 && number <= 255 {
+		return text, nil
 	}
-	name := strings.ToLower(*protocol)
-	if _, supported := ruleProtocolNumbers[name]; !supported {
-		return "", invalid
+	var name string
+	if json.Unmarshal(value, &name) != nil {
+		return "", ruleProtocolError(text)
 	}
-	return name, nil
+	return parseRuleProtocolFilter(name)
 }
 
-func ruleProtocolNumber(protocol string) int {
-	if number, supported := ruleProtocolNumbers[protocol]; supported {
-		return number
+func parseRulePort(value json.RawMessage) (*int, *neutronError) {
+	if value == nil || string(value) == "null" {
+		return nil, nil
 	}
-	switch number, _ := strconv.Atoi(protocol); number {
-	case protocolNumberICMP, protocolNumberTCP, protocolNumberUDP, protocolNumberIPv6ICMP:
-		return number
-	default:
-		return -1
+	port, ok := pythonInteger(value)
+	if !ok || port < 0 || port > 65535 {
+		return nil, ruleError("SecurityGroupInvalidPortValue", "Invalid value for port %s", pythonText(value))
 	}
+	return &port, nil
+}
+
+func parseRuleEtherType(value json.RawMessage) (string, *neutronError) {
+	if value == nil {
+		return "IPv4", nil
+	}
+	var text string
+	if json.Unmarshal(value, &text) == nil {
+		if etherType := canonicalRuleEtherType(text); etherType != "" {
+			return etherType, nil
+		}
+	}
+	return "", ruleError("SecurityGroupRuleInvalidEtherType",
+		"Security group rule for ethertype '%s' not supported. Allowed values are ['IPv4', 'IPv6'].",
+		pythonText(value))
 }
 
 func canonicalRuleProtocol(protocol, etherType string) string {
@@ -195,69 +249,27 @@ func canonicalRuleProtocol(protocol, etherType string) string {
 	switch protocol {
 	case "icmp", "icmpv6":
 		return "ipv6-icmp"
-	case strconv.Itoa(protocolNumberICMP):
-		return strconv.Itoa(protocolNumberIPv6ICMP)
+	case "1":
+		return "58"
 	default:
 		return protocol
 	}
 }
 
-func parseRulePrefix(value *string) (netip.Prefix, *neutronError) {
-	if value == nil || *value == "" {
+func parseRulePrefix(value json.RawMessage) (netip.Prefix, *neutronError) {
+	switch string(value) {
+	case "", "null", `""`, "false", "0":
 		return netip.Prefix{}, nil
 	}
-	prefix, err := netip.ParsePrefix(*value)
+	text := pythonText(value)
+	prefix, err := netip.ParsePrefix(text)
 	if err != nil {
-		if address, err := netip.ParseAddr(*value); err == nil && address.Zone() == "" {
+		if address, err := netip.ParseAddr(text); err == nil && address.Zone() == "" {
 			prefix = netip.PrefixFrom(address, address.BitLen())
 		}
 	}
 	if !prefix.IsValid() {
-		return netip.Prefix{}, &neutronError{Type: "InvalidCIDR", Message: "The rule requires an IPv4 or IPv6 address or CIDR."}
+		return netip.Prefix{}, ruleError("InvalidCIDR", "Invalid CIDR %s given as IP prefix.", text)
 	}
 	return prefix, nil
-}
-
-func checkRulePortValues(minimum, maximum *int) *neutronError {
-	for _, port := range []*int{minimum, maximum} {
-		if port != nil && (*port < 0 || *port > 65535) {
-			return &neutronError{Type: "SecurityGroupInvalidPortValue", Message: "Port numbers must be between 0 and 65535."}
-		}
-	}
-	return nil
-}
-
-func parseRulePorts(protocol string, minimum, maximum *int) (*int, *int, *neutronError) {
-	if (minimum == nil && maximum == nil) || (minimum != nil && maximum != nil && *minimum == 1 && *maximum == 65535) {
-		return nil, nil, nil
-	}
-	switch ruleProtocolNumber(protocol) {
-	case protocolNumberTCP, protocolNumberUDP:
-		if (minimum != nil && *minimum == 0) || (maximum != nil && *maximum == 0) {
-			return nil, nil, &neutronError{
-				Type: "SecurityGroupInvalidPortValue", Message: "Port numbers must be between 1 and 65535.",
-			}
-		}
-		if minimum == nil || maximum == nil || *minimum > *maximum {
-			return nil, nil, &neutronError{
-				Type: "SecurityGroupInvalidPortRange", Message: "Supply both port endpoints in ascending order.",
-			}
-		}
-	case protocolNumberICMP, protocolNumberIPv6ICMP:
-		if (minimum != nil && *minimum > 255) || (maximum != nil && *maximum > 255) {
-			return nil, nil, &neutronError{
-				Type: "SecurityGroupInvalidIcmpValue", Message: "ICMP type and code must be between 0 and 255.",
-			}
-		}
-		if minimum == nil {
-			return nil, nil, &neutronError{
-				Type: "SecurityGroupMissingIcmpType", Message: "An ICMP code requires an ICMP type.",
-			}
-		}
-	default:
-		return nil, nil, &neutronError{
-			Type: "SecurityGroupProtocolRequiredWithPorts", Message: "A port range requires a protocol.",
-		}
-	}
-	return minimum, maximum, nil
 }

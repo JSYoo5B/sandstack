@@ -286,34 +286,38 @@ which does not select null protocols. Repeated values are alternatives;
 `protocol=any&protocol=tcp` selects both null and stored `tcp` protocols.
 Other selectors must also match. See the [Neutron nullable filter matching].
 
-Query conversion accepts the native supported names, including names
-outside SandStack's creation subset; they match no rule when no stored
-rule uses them. All repeated values are converted before listing.
+Query conversion accepts the native supported names; a name matches no rule
+when no stored rule uses it. All repeated values are converted before listing.
 Unknown names, empty values under the supported empty-string filtering
 subset, and numbers outside `0..255` return
 `400 SecurityGroupRuleInvalidProtocol`, with empty `detail`. The error
 retains the original input and enumerates the native supported names in
 order followed by integer representations `[0 to 255]`. See the
 [Neutron protocol error] and [Neutron supported protocol values]. Rule
-lists support the [owned-group pagination scenario](network-security-rule-pagination.md),
-and creation protocol support stays as described
-below.
+lists support the [owned-group pagination scenario](network-security-rule-pagination.md).
 
 ## Create and delete a security group rule
 
-Use `rules.Create` on an owned group. Supply its ID, an ingress or egress
-direction, and an IPv4 or IPv6 EtherType. The request returns `201` with a
-`security_group_rule` object. Use the returned ID in standalone lookups or
-read the rule through the group's detail. See the [Neutron rule creation]
-and [Gophercloud rule create options].
+Use `rules.Create` on an owned group. Supply its ID and an ingress or egress
+direction; every other attribute is optional. An omitted EtherType is `IPv4`,
+and `IPv4` and `IPv6` are accepted in any case. The request returns `201` with
+a `security_group_rule` object. Use the returned ID in standalone lookups or
+read the rule through the group's detail. See the [Neutron rule attributes],
+[Neutron rule creation], and [Gophercloud rule create options].
 
-The protocol can be TCP, UDP, ICMP, or IPv6 ICMP, by case-insensitive
-name or by number (`6`, `17`, `1`, or `58`). Omit it, or send null or `any`,
-to match any protocol. The response keeps the name or number as sent. An
-IPv6 rule stores `icmp` and `icmpv6` as `ipv6-icmp` and `1` as `58`. IPv6
-ICMP on an IPv4 rule returns `400`. Other protocols that Neutron accepts
-are not supported and return `400`. See the [Neutron rule protocols] and
-[Neutron IPv6 ICMP normalization].
+The body is checked as Neutron checks it. An unknown attribute, a read-only
+attribute, a missing `security_group_id` or `direction`, or a value the
+attribute converter rejects returns `400` with Neutron's error type and
+message. A `project_id` other than the token's project is refused unless the
+caller is an administrator, and the group must belong to the named project.
+
+The protocol can be any name that Neutron supports or a number from `0` to
+`255`. Omit it, or send null or `any`, to match any protocol. A name is stored
+lowercase and a number as sent. An IPv6 rule stores `icmp` and `icmpv6` as
+`ipv6-icmp` and `1` as `58`. An IPv6-only protocol on an IPv4 rule returns
+`400 SecurityGroupEthertypeConflictWithProtocol`. Rules that differ only in
+spelling a protocol by name or by number are duplicates. See the [Neutron rule
+protocols] and [Neutron IPv6 ICMP normalization].
 
 Restrict the remote end with an address or CIDR of the rule's IP version,
 with `remote_group_id` naming an owned or
@@ -326,10 +330,13 @@ returns `404 SecurityGroupNotFound`. Deleting a group also deletes the
 rules in other groups that use it as their remote group. See the [Neutron
 remote validation] and [Neutron remote group cascade].
 
-For TCP and UDP, supply both port endpoints in the range 1 to 65535. For
+For TCP, UDP, UDP-Lite, SCTP, and DCCP, supply both port endpoints in the
+range 1 to 65535. For
 ICMP and IPv6 ICMP, `port_range_min` is the type and `port_range_max` is
 the code, each from 0 to 255. A code without a type returns `400
-SecurityGroupMissingIcmpType`. Ports without a protocol return `400`.
+SecurityGroupMissingIcmpType`. Ports without a protocol return `400`, and
+so do ports with any other protocol
+(`SecurityGroupInvalidProtocolForPort`).
 Omitting both bounds, or supplying 1 to 65535 for any protocol, stores
 null bounds. See the [Neutron rule port ranges].
 
@@ -577,6 +584,7 @@ listed above and run against SandStack without a reference deployment.
 [Neutron rule lookups]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/securitygroups_db.py#L1046-L1099
 [Neutron rule response]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/securitygroups_db.py#L929-L963
 [Gophercloud rule operations]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/extensions/security/rules/requests.go#L19-L64
+[Neutron rule attributes]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/securitygroup.py#L230-L285
 [Neutron rule creation]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/securitygroups_db.py#L965-L1032
 [Neutron rule port ranges]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/securitygroups_db.py#L770-L819
 [Neutron rule deletion]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/securitygroups_db.py#L1101-L1128
