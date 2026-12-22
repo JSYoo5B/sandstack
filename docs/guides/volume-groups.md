@@ -84,7 +84,7 @@ See the [Cinder group type list] and [Cinder group type marker lookup].
 | `PUT /groups/{id}` | `202` |
 | `POST /groups/{id}/action` `delete` | `202` |
 | `POST /groups/{id}/action` `reset_status` (3.20) | `202` for administrators |
-| `POST /groups/{id}/action` replication actions (3.38) | `400` `Invalid group type: Group <id> is not a replication group type.` |
+| `POST /groups/{id}/action` replication actions (3.38) | `400`, see [Replication actions](#replication-actions) |
 | `POST /groups/action` `create-from-src` (3.14) | `202` `{"group": {"id", "name"}}` |
 
 The generic routes hide consistency groups from lists, and show, update,
@@ -132,6 +132,20 @@ and type for each member of the source. The group and its volumes are
 A source volume that is `in-use` passes these checks, but the copy and its
 volumes end in `error`. While a copy is `creating`, its source group cannot
 be deleted. See the [Cinder group service] and [Cinder volume manager].
+
+### Replication actions
+
+`enable_replication`, `disable_replication`, `failover_replication`, and
+`list_replication_targets` look the group up, apply their own policy, and
+refuse the group:
+
+| Group | Message |
+| --- | --- |
+| Its type sets neither `group_replication_enabled` nor `consistent_group_replication_enabled` to `<is> True` | `Invalid group type: Group <id> is not a replication group type.` |
+| A volume type lacks a true `replication_enabled` spec | `Invalid volume type: Volume type <type id> does not have 'replication_enabled' spec key set to '<is> True'.` |
+| Both are replicated | `SandStack does not support replication groups.` |
+
+See the [Cinder group service] and [Cinder group action policies].
 
 ## Group snapshots (3.14)
 
@@ -255,7 +269,7 @@ sort key check].
 requires a `volume_type` the group supports and a group that is
 `available` or `creating`. An unknown group returns `404` `Group <id>
 could not be found.` A volume in a group cannot be deleted, retyped, or
-migrated on its own. From 3.13 volume details report `group_id`, and the
+migrated on its own; each request returns `400`. From 3.13 volume details report `group_id`, and the
 `group_id` list filter matches it. See the [Cinder volume create] and
 [Cinder volume create schema].
 
@@ -270,6 +284,7 @@ migrated on its own. From 3.13 volume details report `group_id`, and the
 - The volume type refusal of `POST /volumes` names the type ID, where
   Cinder prints the whole type object.
 - A generic group reaches its final status at once.
+- Group replication is not served.
 - SandStack puts no volume in a consistency group: creating a volume in an
   `available` or `creating` one returns `400` `SandStack does not support
   volumes in a consistency group.`
@@ -317,7 +332,8 @@ was run.
 
 Consistency groups follow Cinder commit
 `a04d1ae208d2fb1273064cce13d83e2756fc598f`. Raw HTTP tests cover their
-create, list, update, delete, copy, and cgsnapshot refusals, group copies
+create, list, update, delete, copy, and cgsnapshot refusals, replication
+refusals, the refusals for grouped volumes, group copies
 from a group, a group snapshot, and a cgsnapshot, group
 snapshot and cgsnapshot creation and deletion, a group that
 is never placed, adding a volume, the generic group routes, the

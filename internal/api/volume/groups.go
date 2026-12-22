@@ -324,9 +324,9 @@ func (h handler) groupMemberAction(w http.ResponseWriter, r *http.Request, proje
 		return
 	}
 	if strings.Contains(name, "replication") {
-		if _, ok := h.lookupGroup(w, r, projectID, id); ok {
-			writeFault(w, http.StatusBadRequest, "badRequest",
-				"Invalid group type: Group "+id+" is not a replication group type.")
+		group, ok := h.lookupGroup(w, r, projectID, id)
+		if ok && h.authorize(w, r, group.ProjectID, "group:"+name) {
+			writeGroupError(w, h.service.CheckGroupReplication(id), id)
 		}
 		return
 	}

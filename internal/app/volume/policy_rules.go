@@ -203,6 +203,26 @@ var policyRules = []policy.RuleDefault{
 		Source: cinderPolicySource + "group_actions.py",
 	},
 	{
+		Name:   "group:enable_replication",
+		Check:  "rule:xena_system_admin_or_project_member",
+		Source: cinderPolicySource + "group_actions.py",
+	},
+	{
+		Name:   "group:disable_replication",
+		Check:  "rule:xena_system_admin_or_project_member",
+		Source: cinderPolicySource + "group_actions.py",
+	},
+	{
+		Name:   "group:failover_replication",
+		Check:  "rule:xena_system_admin_or_project_member",
+		Source: cinderPolicySource + "group_actions.py",
+	},
+	{
+		Name:   "group:list_replication_targets",
+		Check:  "rule:xena_system_admin_or_project_member",
+		Source: cinderPolicySource + "group_actions.py",
+	},
+	{
 		Name:   "snapshot_extension:list_manageable",
 		Check:  "rule:admin_api",
 		Source: cinderPolicySource + "manageable_snapshots.py",
