@@ -27,10 +27,6 @@ const (
 
 var fqdnPattern = regexp.MustCompile(`^[a-zA-Z0-9-._]*$`)
 
-var unsupportedCreateFields = []string{
-	"block_device_mapping",
-}
-
 var novaBooleanStrings = []string{
 	"True", "TRUE", "true", "1", "ON", "On", "on", "YES", "Yes", "yes",
 	"False", "FALSE", "false", "0", "OFF", "Off", "off", "NO", "No", "no",
@@ -41,7 +37,7 @@ var schedulerHintFields = []string{"os:scheduler_hints", "OS-SCH-HNT:scheduler_h
 var supportedCreateFields = []string{
 	"name", "imageRef", "flavorRef", "adminPass", "metadata", "networks", "key_name",
 	"security_groups", "OS-DCF:diskConfig", "user_data", "min_count", "max_count", blockDeviceField,
-	"availability_zone",
+	"availability_zone", legacyBlockDeviceField,
 	"return_reservation_id",
 	"config_drive", accessIPv4Field, accessIPv6Field,
 }
@@ -87,14 +83,21 @@ func (h handler) createServer(w http.ResponseWriter, r *http.Request, scope requ
 	if requested && !h.authorize(w, scope, "compute:servers:create:requested_destination", target) {
 		return
 	}
+	spec.LegacyBlockDevices = request.legacyBlockDevices
+	if len(spec.LegacyBlockDevices) > 0 && len(request.blockDevices) > 0 {
+		writeFault(w, http.StatusBadRequest, "badRequest",
+			"Using different block_device_mapping syntaxes is not allowed in the same request.")
+		return
+	}
 	if spec.BlockDevices, err = requestedBlockDevices(request.blockDevices, request.imageRef); err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
 	}
-	if len(spec.BlockDevices) > 0 && !h.authorize(w, scope, "os_compute_api:servers:create:attach_volume", target) {
+	mapped := len(spec.BlockDevices) > 0 || len(spec.LegacyBlockDevices) > 0
+	if mapped && !h.authorize(w, scope, "os_compute_api:servers:create:attach_volume", target) {
 		return
 	}
-	if request.imageRef == "" && len(spec.BlockDevices) == 0 {
+	if request.imageRef == "" && !mapped {
 		writeFault(w, http.StatusBadRequest, "badRequest", "Missing imageRef attribute")
 		return
 	}
@@ -180,6 +183,7 @@ type serverCreateRequest struct {
 	blockDevices   []blockDeviceItem
 
 	returnReservationID bool
+	legacyBlockDevices  []appcompute.LegacyBlockDevice
 }
 
 // parseServerCreate applies the v2.1 create schema. Nova checks imageRef,
@@ -204,9 +208,6 @@ func parseServerCreate(data []byte, version microversion) (serverCreateRequest, 
 		return serverCreateRequest{}, badCreateRequest("Expected a JSON object with a server object.")
 	}
 	for key := range fields {
-		if slices.Contains(unsupportedCreateFields, key) {
-			return serverCreateRequest{}, badCreateRequest("The server field '" + key + "' is not supported.")
-		}
 		if !slices.Contains(supportedCreateFields, key) && !versionedCreateField(key, version) {
 			return serverCreateRequest{}, badCreateRequest("Additional properties are not allowed ('" + key +
 				"' was unexpected).")
@@ -319,10 +320,15 @@ func parseServerCreate(data []byte, version microversion) (serverCreateRequest, 
 	if err != nil {
 		return serverCreateRequest{}, err
 	}
+	legacyBlockDevices, err := parseLegacyBlockDevices(fields[legacyBlockDeviceField])
+	if err != nil {
+		return serverCreateRequest{}, err
+	}
 
 	return serverCreateRequest{
 		spec: spec, securityGroups: securityGroups, imageRef: imageRef, networks: networks, blockDevices: blockDevices,
 		returnReservationID: returnReservationID,
+		legacyBlockDevices:  legacyBlockDevices,
 	}, nil
 }
 

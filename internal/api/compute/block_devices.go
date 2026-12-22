@@ -13,6 +13,8 @@ import (
 
 const (
 	blockDeviceField              = "block_device_mapping_v2"
+	legacyBlockDeviceField        = "block_device_mapping"
+	maxBlockDeviceConnectionInfo  = 16777215
 	maxVolumeSize                 = 0x7FFFFFFF
 	blockDeviceVolumeTypeVersion  = 67
 	maxBlockDeviceVolumeTypeChars = 255
@@ -27,6 +29,10 @@ var (
 	supportedBlockDeviceFields = []string{
 		"source_type", "uuid", "destination_type", "boot_index", "delete_on_termination", "volume_size", "tag",
 		"volume_type", "device_name", "disk_bus", "device_type", "guest_format", "no_device",
+	}
+	legacyBlockDeviceFields = []string{
+		"virtual_name", "volume_id", "snapshot_id", "volume_size", "device_name", "delete_on_termination",
+		"no_device", "connection_info",
 	}
 	blockDeviceNamePattern = regexp.MustCompile(`^[a-zA-Z0-9._/-]*$`)
 	blockDeviceUUIDPattern = regexp.MustCompile(`^[a-zA-Z0-9._-]*$`)
@@ -211,6 +217,62 @@ func parseSchemaInteger(raw json.RawMessage, pattern *regexp.Regexp) (int64, boo
 	}
 	value, err := strconv.ParseInt(text, 10, 64)
 	return value, err == nil
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L21-L44
+func parseLegacyBlockDevices(raw json.RawMessage) ([]appcompute.LegacyBlockDevice, error) {
+	if raw == nil {
+		return nil, nil
+	}
+	invalid := badCreateRequest("Invalid input for field '" + legacyBlockDeviceField + "'.")
+	var values []json.RawMessage
+	if json.Unmarshal(raw, &values) != nil || values == nil {
+		return nil, invalid
+	}
+	devices := make([]appcompute.LegacyBlockDevice, 0, len(values))
+	for _, value := range values {
+		fields, err := readUniqueObject(value)
+		if err != nil {
+			return nil, invalid
+		}
+		item := blockDeviceItem{fields: fields}
+		var device appcompute.LegacyBlockDevice
+		for key, field := range fields {
+			if !slices.Contains(legacyBlockDeviceFields, key) || !validLegacyField(key, field, &item, &device) {
+				return nil, invalid
+			}
+		}
+		device.DeviceName, device.NoDevice = item.device.DeviceName, item.device.NoDevice
+		device.VolumeSize, device.DeleteOnTermination = item.device.VolumeSize, item.device.DeleteOnTermination
+		devices = append(devices, device)
+	}
+	return devices, nil
+}
+
+func validLegacyField(
+	key string, raw json.RawMessage, item *blockDeviceItem, device *appcompute.LegacyBlockDevice,
+) bool {
+	switch key {
+	case "virtual_name":
+		return parseDeviceHint(raw, &device.VirtualName)
+	case "volume_id", "snapshot_id":
+		var value *string
+		if json.Unmarshal(raw, &value) != nil || value == nil || !isUUIDLike(*value) {
+			return false
+		}
+		if key == "volume_id" {
+			device.VolumeID = *value
+		} else {
+			device.SnapshotID = *value
+		}
+		return true
+	case "connection_info":
+		var value *string
+		return json.Unmarshal(raw, &value) == nil && value != nil &&
+			utf8.RuneCountInString(*value) <= maxBlockDeviceConnectionInfo
+	default:
+		return validBlockDeviceField(key, raw, item)
+	}
 }
 
 func requestedBlockDevices(items []blockDeviceItem, imageRef string) ([]appcompute.BlockDevice, error) {

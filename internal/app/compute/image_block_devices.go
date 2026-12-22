@@ -39,51 +39,65 @@ func invalidImageBlockDevice(detail string) error {
 	return createError(ErrImageBlockDeviceFormat, "Block Device Mapping is Invalid: %s", detail)
 }
 
-// mergeImageBlockDevices adds the block devices of the booted image to the
-// requested ones.
+// transformBlockDevices converts legacy entries and adds the block devices of
+// the booted image.
 //
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L954-L1067
-func (s *Servers) mergeImageBlockDevices(
-	projectID string, imageID string, flavor domain.Flavor, requested []BlockDevice, source *bootSource,
+func (s *Servers) transformBlockDevices(
+	projectID string, flavor domain.Flavor, spec ServerCreate, source *bootSource,
 ) ([]BlockDevice, error) {
-	metaImageID := imageID
-	if metaImageID == "" {
-		metaImageID = source.metaImageID
-	}
-	if metaImageID == "" {
-		return requested, nil
-	}
-	image, err := s.images.Get(projectID, metaImageID)
-	if err != nil {
-		return requested, nil
-	}
-	defined, err := imageDefinedBlockDevices(image, flavor)
-	if err != nil || len(defined) == 0 {
-		return requested, err
+	metaImageID := cmp.Or(spec.ImageID, source.metaImageID)
+	var image imagedomain.Image
+	var defined []BlockDevice
+	if metaImageID != "" {
+		found, err := s.images.Get(projectID, metaImageID)
+		if err == nil {
+			image = found
+			if defined, err = imageDefinedBlockDevices(image, flavor); err != nil {
+				return nil, err
+			}
+		}
 	}
 
-	devices := requested
+	devices := spec.BlockDevices
+	imageRoot := slices.ContainsFunc(defined, BlockDevice.boots)
 	switch {
-	case slices.ContainsFunc(defined, BlockDevice.boots):
-		devices = slices.DeleteFunc(slices.Clone(requested), func(device BlockDevice) bool {
+	case len(spec.LegacyBlockDevices) > 0:
+		var err error
+		devices, err = fromLegacyMapping(
+			spec.LegacyBlockDevices, spec.ImageID, rootDeviceNameOf(image), imageRoot)
+		if err != nil {
+			return nil, err
+		}
+	case imageRoot:
+		devices = slices.DeleteFunc(slices.Clone(devices), func(device BlockDevice) bool {
 			return device.boots() && device.SourceType == BlockDeviceSourceImage
 		})
-	case len(requested) == 0:
-		boot := 0
-		devices = []BlockDevice{{
-			SourceType: BlockDeviceSourceImage, UUID: imageID, BootIndex: &boot, Local: true,
-			DeleteOnTermination: true,
-		}}
+	case len(devices) == 0 && len(defined) > 0:
+		devices = []BlockDevice{imageRootDevice(spec.ImageID)}
+	}
+	if len(defined) == 0 && len(spec.LegacyBlockDevices) == 0 {
+		return devices, nil
 	}
 	devices = mergeBlockDevices(defined, devices)
 
 	source.root = nil
 	for i := range devices {
 		if device := &devices[i]; device.boots() && !device.Local && !device.NoDevice {
-			source.root, source.minDiskGiB = device, image.MinDiskGiB
+			source.root = device
+			if spec.ImageID != "" {
+				source.minDiskGiB = image.MinDiskGiB
+			}
 		}
 	}
 	return devices, nil
+}
+
+func imageRootDevice(imageID string) BlockDevice {
+	boot := 0
+	return BlockDevice{
+		SourceType: BlockDeviceSourceImage, UUID: imageID, BootIndex: &boot, Local: true, DeleteOnTermination: true,
+	}
 }
 
 func mergeBlockDevices(overridable, overriding []BlockDevice) []BlockDevice {
@@ -116,17 +130,23 @@ func imageDefinedBlockDevices(image imagedomain.Image, flavor domain.Flavor) ([]
 			return nil, errImageBlockDeviceData
 		}
 	}
-	if len(entries) > 0 && image.Properties["bdm_v2"] == "" {
-		return nil, createError(ErrImageBlockDevices,
-			"Booting from an image with a block device mapping is not supported.")
-	}
-	devices := make([]BlockDevice, 0, len(entries))
-	for _, entry := range entries {
-		device, err := imageBlockDevice(entry)
+	var devices []BlockDevice
+	if image.Properties["bdm_v2"] == "" {
+		legacy, err := imageLegacyBlockDevices(entries)
 		if err != nil {
 			return nil, err
 		}
-		devices = append(devices, device)
+		if devices, err = fromLegacyMapping(legacy, "", rootDeviceNameOf(image), false); err != nil {
+			return nil, err
+		}
+	} else {
+		for _, entry := range entries {
+			device, err := imageBlockDevice(entry)
+			if err != nil {
+				return nil, err
+			}
+			devices = append(devices, device)
+		}
 	}
 	mapped, err := imageMappedDisks(image, flavor)
 	if err != nil {
@@ -323,10 +343,24 @@ func localDisks(flavor domain.Flavor, devices []BlockDevice) []domain.LocalDisk 
 	return append(ephemerals, swaps...)
 }
 
-func mapsRootDevice(image imagedomain.Image) bool {
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/block_device.py#L347-L362
+func imageRootDeviceName(image imagedomain.Image) string {
+	if name, ok := image.Properties["root_device_name"]; ok {
+		return name
+	}
 	var entries []map[string]any
 	if json.Unmarshal([]byte(image.Properties[imageMappingsProperty]), &entries) != nil {
-		return false
+		return ""
 	}
-	return slices.ContainsFunc(entries, func(entry map[string]any) bool { return entry["virtual"] == "root" })
+	name := ""
+	for _, entry := range entries {
+		if entry["virtual"] == "root" {
+			name = textValue(entry["device"])
+		}
+	}
+	return name
+}
+
+func rootDeviceNameOf(image imagedomain.Image) string {
+	return cmp.Or(imageRootDeviceName(image), "vda")
 }

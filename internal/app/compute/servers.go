@@ -125,6 +125,7 @@ type ServerCreate struct {
 	Allocation         NetworkAllocation
 	SecurityGroups     []string
 	BlockDevices       []BlockDevice
+	LegacyBlockDevices []LegacyBlockDevice
 	GroupID            string
 	Zone               string
 	Tags               []string
@@ -250,7 +251,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	if err := s.checkRootDeviceName(projectID, spec); err != nil {
 		return CreatedServer{}, err
 	}
-	spec.BlockDevices, err = s.mergeImageBlockDevices(projectID, spec.ImageID, flavor, spec.BlockDevices, &source)
+	spec.BlockDevices, err = s.transformBlockDevices(projectID, flavor, spec, &source)
 	if err != nil {
 		return CreatedServer{}, err
 	}
@@ -423,6 +424,9 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 }
 
 func (s *Servers) bootSource(projectID string, spec ServerCreate) (bootSource, error) {
+	if spec.ImageID == "" && len(spec.LegacyBlockDevices) > 0 {
+		return s.legacyBootSource(projectID, spec.LegacyBlockDevices)
+	}
 	if spec.ImageID == "" {
 		return s.volumeBootSource(projectID, spec.BlockDevices)
 	}

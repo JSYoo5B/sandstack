@@ -273,13 +273,35 @@ SandStack merges those entries with the request as Nova does:
 disks of the flavor's size, unless the flavor has none or an image block
 device uses the same device. Image entries pass the same size, limit, and
 reference checks as request entries, and unknown fields or a missing
-`source_type` return `Block Device Mapping is Invalid: ...`. SandStack
-refuses image entries for `destination_type` `local` other than blank
-disks, and a non-empty `block_device_mapping` without `bdm_v2`. See the
+`source_type` return `Block Device Mapping is Invalid: ...`. Without
+`bdm_v2` the entries use the [legacy form](#legacy-block_device_mapping),
+and the root entry is the one on the image's root device. SandStack refuses
+image entries for `destination_type` `local` other than blank disks. See the
 [Nova image block devices] and [Nova image mappings].
 
 The image that `createImage` makes records the flavor disk as `min_disk`,
 so a mapped root snapshot smaller than it is rejected, as in Nova.
+
+### Legacy block_device_mapping
+
+`block_device_mapping` accepts `virtual_name`, `volume_id`, `snapshot_id`,
+`volume_size`, `device_name`, `delete_on_termination`, `no_device`, and
+`connection_info`, at every microversion. Gophercloud has no option for it.
+SandStack converts it as Nova does:
+
+- `virtual_name` `swap` or `ephemeralN` is a local disk that is deleted
+  with the server. Otherwise `snapshot_id` or else `volume_id` names the
+  source. An entry with none of these and no true `no_device` returns
+  `Block Device Mapping is Invalid: Unrecognized legacy format.`
+- The volume or snapshot entry whose `device_name` is the root device is
+  the root disk. The root device is the image's `root_device_name`, or
+  `vda`. Without such an entry, `imageRef` is the root disk.
+- Without `imageRef`, the first volume or snapshot on device letter `a`
+  supplies the boot metadata.
+
+A request with both non-empty syntaxes returns `400` with `Using different
+block_device_mapping syntaxes is not allowed in the same request.` See the
+[Nova legacy mapping] and [Nova block device processing].
 
 ### Rejected block device requests
 
@@ -723,8 +745,8 @@ fixture server if it was deleted, and stops holding builds.
 
 ## Omissions
 
-SandStack does not support the legacy `block_device_mapping`,
-or scheduler hints other than `group`. These fields return `400`. `availability_zone`
+SandStack does not support scheduler hints other than `group`, which return
+`400`. `availability_zone`
 accepts only the listed `nova` zone; see
 [Availability zones in the Compute sandbox](compute-availability-zones.md). Fields added
 after v2.1, such as `description`, `tags`, or network `tag`, and the
@@ -946,6 +968,7 @@ OpenStack deployment.
 [Nova root device name check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1008-L1025
 [Nova libvirt device names]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/libvirt/driver.py#L13548-L13567
 [Nova image block devices]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L954-L1067
+[Nova legacy mapping]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/block_device.py#L305-L344
 [Nova image mappings]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1893-L1930
 [Nova flavor block devices]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L977-L992
 [Nova local disk limits]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2089-L2117

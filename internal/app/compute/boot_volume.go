@@ -321,7 +321,7 @@ func (s *Servers) checkRootDeviceName(projectID string, spec ServerCreate) error
 		return nil
 	}
 	image, err := s.images.Get(projectID, spec.ImageID)
-	if err != nil || image.Properties["root_device_name"] != "" || mapsRootDevice(image) {
+	if err != nil || imageRootDeviceName(image) != "" {
 		return nil
 	}
 	for _, device := range spec.BlockDevices {
