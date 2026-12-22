@@ -430,39 +430,28 @@ func (h handler) listSubnetPools(w http.ResponseWriter, r *http.Request, project
 		IDs: query["id"], Names: query["name"], Descriptions: query["description"],
 		ProjectIDs: query["project_id"], TenantIDs: query["tenant_id"], AddressScopeIDs: query["address_scope_id"],
 	}
-	for field, values := range query {
-		switch field {
-		case "id", "name", "description", "project_id", "tenant_id", "address_scope_id",
-			"limit", "marker", "page_reverse", "sort_key", "sort_dir", "tags", "tags-any", "not-tags", "not-tags-any", "fields":
-		case "ip_version":
-			for _, value := range values {
-				version, err := strconv.Atoi(value)
-				if err != nil {
-					writeError(w, http.StatusBadRequest, "InvalidInput",
-						fmt.Sprintf("Invalid input for operation: '%s' is not an integer.", value))
-					return
-				}
-				filter.IPVersions = append(filter.IPVersions, version)
-			}
-		case "shared", "is_default":
-			states, ok := parseBooleanFilters(values)
-			if !ok {
-				writeError(w, http.StatusBadRequest, "InvalidInput",
-					"The subnet pool list "+field+" filter requires a boolean.")
-				return
-			}
-			if field == "shared" {
-				filter.Shared = states
-			} else {
-				filter.IsDefault = states
-			}
-		default:
-			writeError(w, http.StatusBadRequest, "BadRequest",
-				"Subnet pool lists accept only id, name, description, project_id, tenant_id, ip_version, shared, "+
-					"is_default, address_scope_id, tags, tags-any, not-tags, not-tags-any, limit, marker, "+
-					"page_reverse, and fields query parameters.")
+	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "name", "description", "project_id", "tenant_id",
+		"address_scope_id", "ip_version", "shared", "is_default", "tags", "tags-any", "not-tags", "not-tags-any") {
+		return
+	}
+	for _, value := range query["ip_version"] {
+		version, err := strconv.Atoi(value)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "InvalidInput",
+				fmt.Sprintf("Invalid input for operation: '%s' is not an integer.", value))
 			return
 		}
+		filter.IPVersions = append(filter.IPVersions, version)
+	}
+	filter.Shared, err = parseNativeBooleanFilters(query["shared"])
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
+		return
+	}
+	filter.IsDefault, err = parseNativeBooleanFilters(query["is_default"])
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
+		return
 	}
 	filter.Tags = parseTagFilter(query)
 	options, err := parsePageOptions(query)

@@ -56,15 +56,9 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 		writeError(w, http.StatusBadRequest, "BadRequest", "The security group list query is malformed.")
 		return
 	}
-	for field := range query {
-		switch field {
-		case "id", "name", "description", "stateful", "shared", "tenant_id", "project_id",
-			"limit", "marker", "page_reverse", "sort_key", "sort_dir",
-			"tags", "tags-any", "not-tags", "not-tags-any", "fields":
-		default:
-			writeError(w, http.StatusBadRequest, "BadRequest", "The security group list query contains an unsupported filter.")
-			return
-		}
+	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "name", "description", "stateful", "shared", "tenant_id",
+		"project_id", "tags", "tags-any", "not-tags", "not-tags-any") {
+		return
 	}
 	states, err := parseNativeBooleanFilters(query["stateful"])
 	if err != nil {

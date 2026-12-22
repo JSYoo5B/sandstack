@@ -251,6 +251,7 @@ type SubnetListFilter struct {
 	ProjectIDs   []string
 	TenantIDs    []string
 	NetworkIDs   []string
+	PoolIDs      []string
 	CIDRs        []netip.Prefix
 	GatewayIPs   []string
 	DHCPStates   []bool
@@ -268,6 +269,7 @@ func (f SubnetListFilter) matches(subnet domain.Subnet) bool {
 	return (len(f.IDs) == 0 || slices.Contains(f.IDs, subnet.ID)) &&
 		(len(f.Names) == 0 || slices.Contains(f.Names, subnet.Name)) &&
 		(len(f.Descriptions) == 0 || slices.Contains(f.Descriptions, subnet.Description)) &&
+		(len(f.PoolIDs) == 0 || slices.Contains(f.PoolIDs, subnet.SubnetPoolID)) &&
 		(len(f.IPVersions) == 0 || slices.Contains(f.IPVersions, ipVersion)) &&
 		(len(f.ProjectIDs) == 0 || slices.Contains(f.ProjectIDs, subnet.ProjectID)) &&
 		(len(f.TenantIDs) == 0 || slices.Contains(f.TenantIDs, subnet.ProjectID)) &&

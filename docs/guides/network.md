@@ -110,6 +110,16 @@ or `desc` return `400 HTTPBadRequest` with Neutron's message. Strings
 compare byte by byte, so no database collation is reproduced. See the
 [Neutron sort parser].
 
+## Refused list filters
+
+Every list above also refuses a query key that is not one of its filters
+with `400 HTTPBadRequest`, for example
+`['changed_since'] is invalid attribute for filtering`, naming the keys in
+request order. Subnet lists also filter by `subnetpool_id`. Filters that
+neutron-lib defines on attributes outside a list's served set, including
+`revision_number`, are refused the same way. See
+[Neutron filter validation].
+
 ## Create several resources in one request
 
 `POST /network/v2.0/networks`, `/subnets`, `/ports`, `/routers`,
@@ -856,4 +866,5 @@ OpenStack deployment.
 [Neutron bulk creation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/resource.py#L165-L180
 [Neutron emulated bulk creation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/utils.py#L229-L259
 [Neutron sort parser]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/api_common.py#L222-L254
+[Neutron filter validation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/api_common.py#L69-L119
 [ML2 bulk transaction]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/plugin.py#L1135-L1180

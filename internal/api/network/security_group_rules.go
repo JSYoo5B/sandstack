@@ -20,15 +20,10 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 		writeError(w, http.StatusBadRequest, "BadRequest", "The security group rule list query is malformed.")
 		return
 	}
-	for field := range query {
-		switch field {
-		case "id", "security_group_id", "remote_group_id", "remote_address_group_id", "remote_ip_prefix", "port_range_min", "port_range_max", "protocol",
-			"description", "direction", "ethertype",
-			"project_id", "tenant_id", "limit", "marker", "page_reverse", "sort_key", "sort_dir", "fields":
-		default:
-			writeError(w, http.StatusBadRequest, "BadRequest", "The security group rule list query contains an unsupported filter.")
-			return
-		}
+	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "security_group_id", "remote_group_id",
+		"remote_address_group_id", "remote_ip_prefix", "port_range_min", "port_range_max", "protocol", "description",
+		"direction", "ethertype", "project_id", "tenant_id") {
+		return
 	}
 	var prefixes []netip.Prefix
 	for _, value := range query["remote_ip_prefix"] {

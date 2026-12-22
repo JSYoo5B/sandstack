@@ -199,11 +199,15 @@ func (h handler) listSubnets(w http.ResponseWriter, r *http.Request, projectID s
 		writeError(w, http.StatusBadRequest, "BadRequest", "the subnet list query is malformed")
 		return
 	}
+	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "name", "description", "project_id", "tenant_id", "ip_version", "network_id",
+		"subnetpool_id", "cidr", "gateway_ip", "enable_dhcp", "tags", "tags-any", "not-tags", "not-tags-any") {
+		return
+	}
 	filter, err := parseSubnetListQuery(query)
 	if err != nil {
 		kind := "BadRequest"
 		var versionErr subnetIPVersionFilterError
-		if errors.Is(err, errSubnetListCIDR) || errors.Is(err, errSubnetListDHCP) || errors.As(err, &versionErr) {
+		if errors.Is(err, errSubnetListCIDR) || errors.As(err, new(booleanFilterError)) || errors.As(err, &versionErr) {
 			kind = "InvalidInput"
 		}
 		writeError(w, http.StatusBadRequest, kind, err.Error())

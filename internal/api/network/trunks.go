@@ -495,20 +495,8 @@ func (h handler) listTrunks(w http.ResponseWriter, r *http.Request, projectID st
 		writeError(w, http.StatusBadRequest, "BadRequest", "The trunk list query is malformed.")
 		return
 	}
-	var invalid []string
-	for _, key := range orderedQueryKeys(r.URL.RawQuery) {
-		switch key {
-		case "id", "name", "description", "port_id", "status", "admin_state_up", "project_id", "tenant_id",
-			"tags", "tags-any", "not-tags", "not-tags-any",
-			"limit", "marker", "page_reverse", "sort_key", "sort_dir", "fields":
-		default:
-			invalid = append(invalid, key)
-		}
-	}
-	if len(invalid) > 0 {
-		encoded, _ := json.Marshal(invalid)
-		writeError(w, http.StatusBadRequest, "HTTPBadRequest",
-			pythonRepr(encoded)+" is invalid attribute for filtering")
+	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "name", "description", "port_id", "status", "admin_state_up",
+		"project_id", "tenant_id", "tags", "tags-any", "not-tags", "not-tags-any") {
 		return
 	}
 	adminStates, err := parseNativeBooleanFilters(query["admin_state_up"])

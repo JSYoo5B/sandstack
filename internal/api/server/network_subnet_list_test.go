@@ -135,7 +135,7 @@ func TestSubnetListFiltersWire(t *testing.T) {
 		{"cidr=", "InvalidInput"},
 		{"enable_dhcp=false&enable_dhcp=maybe", "InvalidInput"},
 		{"enable_dhcp=", "InvalidInput"},
-		{"unknown_filter=4", "BadRequest"},
+		{"unknown_filter=4", "HTTPBadRequest"},
 		{"sort_key=name", "HTTPBadRequest"},
 	} {
 		status, headers, body := request(t, instance, http.MethodGet, subnetsPath+"?"+bad.query, "", auth)

@@ -172,5 +172,5 @@ func TestPortDeviceFilterWire(t *testing.T) {
 		portsPath+"?device_id="+resources.routerID+"&unknown_filter=value", "", auth)
 	require.Equal(t, http.StatusBadRequest, status, "%s", body)
 	requireJSON(t, headers)
-	assertPortNeutronError(t, body, "BadRequest")
+	assertPortNeutronError(t, body, "HTTPBadRequest")
 }

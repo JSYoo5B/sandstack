@@ -1,7 +1,6 @@
 package network
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -67,19 +66,7 @@ func (h handler) listRBACPolicies(w http.ResponseWriter, r *http.Request, projec
 		writeError(w, http.StatusBadRequest, "BadRequest", "The RBAC policy list query is malformed.")
 		return
 	}
-	var invalid []string
-	for _, key := range orderedQueryKeys(r.URL.RawQuery) {
-		switch {
-		case slices.Contains(rbacPolicyFilterKeys, key), key == "limit", key == "marker", key == "page_reverse":
-		case key == "fields", key == "sort_key", key == "sort_dir":
-		default:
-			invalid = append(invalid, key)
-		}
-	}
-	if len(invalid) > 0 {
-		encoded, _ := json.Marshal(invalid)
-		writeError(w, http.StatusBadRequest, "HTTPBadRequest",
-			pythonRepr(encoded)+" is invalid attribute for filtering")
+	if rejectInvalidFilters(w, r.URL.RawQuery, rbacPolicyFilterKeys...) {
 		return
 	}
 	if _, err := parseSort(query); err != nil {

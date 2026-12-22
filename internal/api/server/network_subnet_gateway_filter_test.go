@@ -104,5 +104,5 @@ func TestSubnetIDAndGatewayFiltersWire(t *testing.T) {
 		subnetsPath+"?gateway_ip="+first.GatewayIP+"&unknown_field=value", "", auth)
 	require.Equal(t, http.StatusBadRequest, status, "%s", body)
 	requireJSON(t, headers)
-	assertPortNeutronError(t, body, "BadRequest")
+	assertPortNeutronError(t, body, "HTTPBadRequest")
 }

@@ -327,19 +327,7 @@ func (h handler) listAddressGroups(w http.ResponseWriter, r *http.Request, proje
 		writeError(w, http.StatusBadRequest, "BadRequest", "The address group list query is malformed.")
 		return
 	}
-	var invalid []string
-	for _, key := range orderedQueryKeys(r.URL.RawQuery) {
-		switch key {
-		case "id", "name", "description", "project_id", "tenant_id",
-			"limit", "marker", "page_reverse", "sort_key", "sort_dir", "fields":
-		default:
-			invalid = append(invalid, key)
-		}
-	}
-	if len(invalid) > 0 {
-		encoded, _ := json.Marshal(invalid)
-		writeError(w, http.StatusBadRequest, "HTTPBadRequest",
-			pythonRepr(encoded)+" is invalid attribute for filtering")
+	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "name", "description", "project_id", "tenant_id") {
 		return
 	}
 	options, err := parsePageOptions(query)

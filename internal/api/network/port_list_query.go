@@ -9,23 +9,10 @@ import (
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
-var errPortListAdminState = errors.New("the port list admin_state_up filter requires a boolean")
-
 func parsePortListQuery(query url.Values) (app.PortListFilter, error) {
-	for key := range query {
-		switch key {
-		case "id", "name", "description", "project_id", "tenant_id", "status", "mac_address", "security_groups",
-			"admin_state_up", "network_id",
-			"device_id", "device_owner", "fixed_ips",
-			"limit", "marker", "page_reverse", "sort_key", "sort_dir", "tags", "tags-any", "not-tags", "not-tags-any", "fields",
-			bindingHostField:
-		default:
-			return app.PortListFilter{}, errors.New("The port list query contains an unsupported parameter.")
-		}
-	}
-	states, ok := parseBooleanFilters(query["admin_state_up"])
-	if !ok {
-		return app.PortListFilter{}, errPortListAdminState
+	states, err := parseNativeBooleanFilters(query["admin_state_up"])
+	if err != nil {
+		return app.PortListFilter{}, err
 	}
 	filter := app.PortListFilter{
 		IDs:              query["id"],

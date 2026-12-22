@@ -240,33 +240,22 @@ func (h handler) listAddressScopes(w http.ResponseWriter, r *http.Request, proje
 	filter := app.AddressScopeListFilter{
 		IDs: query["id"], Names: query["name"], ProjectIDs: query["project_id"], TenantIDs: query["tenant_id"],
 	}
-	for field, values := range query {
-		switch field {
-		case "id", "name", "project_id", "tenant_id", "limit", "marker", "page_reverse", "sort_key", "sort_dir", "fields":
-		case "ip_version":
-			for _, value := range values {
-				version, err := strconv.Atoi(value)
-				if err != nil {
-					writeError(w, http.StatusBadRequest, "InvalidInput",
-						fmt.Sprintf("Invalid input for operation: '%s' is not an integer.", value))
-					return
-				}
-				filter.IPVersions = append(filter.IPVersions, version)
-			}
-		case "shared":
-			states, ok := parseBooleanFilters(values)
-			if !ok {
-				writeError(w, http.StatusBadRequest, "InvalidInput",
-					"The address scope list shared filter requires a boolean.")
-				return
-			}
-			filter.Shared = states
-		default:
-			writeError(w, http.StatusBadRequest, "BadRequest",
-				"Address scope lists accept only id, name, project_id, tenant_id, ip_version, shared, limit, "+
-					"marker, page_reverse, and fields query parameters.")
+	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "name", "project_id", "tenant_id", "ip_version", "shared") {
+		return
+	}
+	for _, value := range query["ip_version"] {
+		version, err := strconv.Atoi(value)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "InvalidInput",
+				fmt.Sprintf("Invalid input for operation: '%s' is not an integer.", value))
 			return
 		}
+		filter.IPVersions = append(filter.IPVersions, version)
+	}
+	filter.Shared, err = parseNativeBooleanFilters(query["shared"])
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
+		return
 	}
 	options, err := parsePageOptions(query)
 	if err != nil {

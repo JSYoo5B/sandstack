@@ -82,34 +82,24 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 		writeError(w, http.StatusBadRequest, "BadRequest", "The network list query is malformed.")
 		return
 	}
-	for field := range query {
-		switch field {
-		case "id", "name", "description", "project_id", "tenant_id", "status", "admin_state_up", "mtu",
-			"shared", "router:external", "limit", "marker", "page_reverse", "sort_key", "sort_dir",
-			"tags", "tags-any", "not-tags", "not-tags-any", "fields",
-			providerNetworkTypeField, providerPhysicalNetworkField, providerSegmentationIDField:
-		default:
-			writeError(w, http.StatusBadRequest, "BadRequest",
-				"Network lists accept only id, name, description, project_id, tenant_id, status, admin_state_up, mtu, "+
-					"shared, router:external, provider:network_type, provider:physical_network, "+
-					"provider:segmentation_id, tags, tags-any, "+
-					"not-tags, not-tags-any, fields, limit, marker, page_reverse, sort_key, and sort_dir query parameters.")
-			return
-		}
+	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "name", "description", "project_id", "tenant_id", "status",
+		"admin_state_up", "mtu", "shared", "router:external", "tags", "tags-any", "not-tags", "not-tags-any",
+		providerNetworkTypeField, providerPhysicalNetworkField, providerSegmentationIDField) {
+		return
 	}
 	shared, err := parseSharedFilter(query["shared"])
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
 		return
 	}
-	adminStates, ok := parseBooleanFilters(query["admin_state_up"])
-	if !ok {
-		writeError(w, http.StatusBadRequest, "InvalidInput", "The network list admin_state_up filter requires a boolean.")
+	adminStates, err := parseNativeBooleanFilters(query["admin_state_up"])
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
 		return
 	}
-	external, ok := parseBooleanFilters(query["router:external"])
-	if !ok {
-		writeError(w, http.StatusBadRequest, "InvalidInput", "The network list router:external filter requires a boolean.")
+	external, err := parseNativeBooleanFilters(query["router:external"])
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
 		return
 	}
 	provider, err := parseProviderFilter(query)

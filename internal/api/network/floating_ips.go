@@ -291,16 +291,9 @@ func (h handler) listFloatingIPs(w http.ResponseWriter, r *http.Request, project
 		FloatingAddresses: query["floating_ip_address"],
 		Tags:              parseTagFilter(query),
 	}
-	for field := range query {
-		switch field {
-		case "id", "description", "project_id", "tenant_id", "floating_network_id", "port_id", "router_id",
-			"status", "fixed_ip_address",
-			"floating_ip_address", "limit", "marker", "page_reverse", "sort_key", "sort_dir", "tags", "tags-any", "not-tags", "not-tags-any", "fields":
-		default:
-			writeError(w, http.StatusBadRequest, "BadRequest",
-				"The floating IP list query contains an unsupported parameter.")
-			return
-		}
+	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "description", "project_id", "tenant_id", "floating_network_id",
+		"port_id", "router_id", "status", "fixed_ip_address", "floating_ip_address", "tags", "tags-any", "not-tags", "not-tags-any") {
+		return
 	}
 	options, err := parsePageOptions(query)
 	if err != nil {

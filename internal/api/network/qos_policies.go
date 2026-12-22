@@ -425,20 +425,7 @@ func parseQoSListQuery(w http.ResponseWriter, r *http.Request, known ...string) 
 		writeError(w, http.StatusBadRequest, "BadRequest", "The QoS list query is malformed.")
 		return nil, false
 	}
-	var invalid []string
-	for _, key := range orderedQueryKeys(r.URL.RawQuery) {
-		switch key {
-		case "limit", "marker", "page_reverse", "sort_key", "sort_dir", "fields":
-		default:
-			if !slices.Contains(known, key) {
-				invalid = append(invalid, key)
-			}
-		}
-	}
-	if len(invalid) > 0 {
-		encoded, _ := json.Marshal(invalid)
-		writeError(w, http.StatusBadRequest, "HTTPBadRequest",
-			pythonRepr(encoded)+" is invalid attribute for filtering")
+	if rejectInvalidFilters(w, r.URL.RawQuery, known...) {
 		return nil, false
 	}
 	return query, true
@@ -454,9 +441,9 @@ func (h handler) listQoSPolicies(w http.ResponseWriter, r *http.Request, project
 		ProjectIDs: query["project_id"], TenantIDs: query["tenant_id"],
 	}
 	if values := query["shared"]; len(values) > 0 {
-		states, valid := parseBooleanFilters(values)
-		if !valid {
-			writeError(w, http.StatusBadRequest, "InvalidInput", "The QoS policy shared filter requires a boolean.")
+		states, err := parseNativeBooleanFilters(values)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
 			return
 		}
 		filter.Shared = states

@@ -99,7 +99,7 @@ func TestRouterListFiltersWire(t *testing.T) {
 		{"admin_state_up=maybe", "InvalidInput"},
 		{"admin_state_up=", "InvalidInput"},
 		{"admin_state_up=false&admin_state_up=maybe", "InvalidInput"},
-		{"status=ACTIVE", "BadRequest"},
+		{"status=ACTIVE", "HTTPBadRequest"},
 	} {
 		status, headers, body := request(t, instance, http.MethodGet, routersPath+"?"+bad.query, "", auth)
 		require.Equal(t, http.StatusBadRequest, status, "%s: %s", bad.query, body)
