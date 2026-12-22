@@ -179,7 +179,7 @@ func (h handler) messageListQuery(
 	filters := generalFilters(params)
 	if version.AtLeast(3, 31) {
 		var err error
-		if filters, err = rejectInvalidFilters(filters, "message"); err != nil {
+		if filters, err = checkFilterKeys(filters, "message", query.Admin); err != nil {
 			return query, false, badMessageQuery(err.Error())
 		}
 	}

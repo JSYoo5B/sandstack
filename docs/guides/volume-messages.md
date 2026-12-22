@@ -48,7 +48,9 @@ the `message` resource in the default `resource_filters.json`:
 `message_level`. `all_tenants` is dropped, and `key~` filters stay
 rejected at 3.34 because none are configured. Only the first `limit`,
 `marker`, `offset`, `sort`, `sort_key`, and `sort_dir` are list controls;
-a repeated one is a filter. A list that fills `limit` carries a `messages_links` next link.
+a repeated one is a filter. An admin token may send any other ASCII key,
+including `key~` on a message column, and a key that is not a column
+selects nothing. A list that fills `limit` carries a `messages_links` next link.
 See the [Cinder pagination parameters],
 [Cinder sort parameters], [Cinder filter rejection], and [Cinder default
 resource filters].

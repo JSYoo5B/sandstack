@@ -59,7 +59,7 @@ func writeResourceNotFound(w http.ResponseWriter, _ *http.Request, _ string) {
 
 func (h handler) listAttachments(detail bool) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
-		options, fault := parseAttachmentListQuery(orderedQuery(r.URL.RawQuery), volumeVersion(r))
+		options, fault := parseAttachmentListQuery(orderedQuery(r.URL.RawQuery), volumeVersion(r), h.isAdmin(r))
 		if fault != nil {
 			writeFault(w, fault.status, fault.kind, fault.message)
 			return
@@ -251,7 +251,9 @@ func writeAttachmentError(w http.ResponseWriter, err error) {
 	}
 }
 
-func parseAttachmentListQuery(params []queryParam, version Version) (app.AttachmentListOptions, *messageFault) {
+func parseAttachmentListQuery(
+	params []queryParam, version Version, admin bool,
+) (app.AttachmentListOptions, *messageFault) {
 	sortKeys, sortDirs, fault := messageSortParams(params)
 	if fault != nil {
 		return app.AttachmentListOptions{}, fault
@@ -282,10 +284,10 @@ func parseAttachmentListQuery(params []queryParam, version Version) (app.Attachm
 	filters := generalFilters(params)
 	if version.AtLeast(3, 31) {
 		var err error
-		if filters, err = rejectInvalidFilters(filters, attachmentKey); err != nil {
+		if filters, err = checkFilterKeys(filters, attachmentKey, admin); err != nil {
 			return app.AttachmentListOptions{}, badMessageQuery(err.Error())
 		}
-	} else {
+	} else if !admin {
 		filters = slices.DeleteFunc(filters, func(param queryParam) bool {
 			return !slices.Contains(legacyAttachmentFilters, param.key)
 		})
@@ -293,6 +295,16 @@ func parseAttachmentListQuery(params []queryParam, version Version) (app.Attachm
 	options.Filters = make(map[string]string, len(filters))
 	for _, param := range filters {
 		options.Filters[param.key] = param.value
+	}
+	if admin {
+		if _, ok := options.Filters["all_tenants"]; ok {
+			options.AllProjects = true
+			delete(options.Filters, "all_tenants")
+			if projectID, ok := options.Filters["project_id"]; ok && projectID != "" {
+				options.ProjectID = &projectID
+			}
+		}
+		delete(options.Filters, "project_id")
 	}
 	if instanceID := options.Filters["instance_id"]; instanceID != "" {
 		delete(options.Filters, "instance_id")

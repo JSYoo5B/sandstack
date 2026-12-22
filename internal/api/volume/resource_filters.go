@@ -106,6 +106,15 @@ func rejectInvalidFilters(filters []queryParam, resource string) ([]queryParam, 
 	return filters, nil
 }
 
+// checkFilterKeys applies the configured filter list to a project member. An
+// administrator may send any ASCII key.
+func checkFilterKeys(filters []queryParam, resource string, admin bool) ([]queryParam, error) {
+	if !admin || slices.ContainsFunc(filters, func(param queryParam) bool { return !isASCII(param.key) }) {
+		return rejectInvalidFilters(filters, resource)
+	}
+	return filters, nil
+}
+
 func withoutFirstParam(params []queryParam, key string) []queryParam {
 	index := slices.IndexFunc(params, func(param queryParam) bool { return param.key == key })
 	if index < 0 {

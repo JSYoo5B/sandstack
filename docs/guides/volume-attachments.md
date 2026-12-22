@@ -194,6 +194,12 @@ is dropped. `instance_id` matches `instance` and `attach_status` matches
 `status` filter, including Gophercloud's `ListOpts.Status`, returns an
 empty list, as does `instance_id` with an empty value.
 
+An admin token skips both rules and may filter by any attachment column,
+with `<column>~` for a substring that is matched with case and without
+wildcards. With `all_tenants`, whatever its value, the list covers every
+project and `project_id` narrows it; without it, `project_id` is ignored.
+See the [Cinder attachment project query] and [Cinder substring filters].
+
 The default order is `created_at` descending, then `id`. Cinder appends
 `created_at` and `id` to any requested sort keys with the first
 direction. The sort keys are attachment columns: `id`, `volume_id`,
@@ -291,6 +297,8 @@ OpenStack deployment.
 [Cinder attachment list]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/attachments.py#L64-L106
 [Cinder sort parameters]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/common.py#L141-L187
 [Cinder pagination parameters]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/common.py#L63-L117
+[Cinder attachment project query]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/attachments.py#L43-L67
+[Cinder substring filters]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L2290-L2328
 [Cinder filter rejection]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/common.py#L455-L526
 [Cinder filter removal]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/api_utils.py#L69-L84
 [Cinder default resource filters]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/etc/cinder/resource_filters.json#L11

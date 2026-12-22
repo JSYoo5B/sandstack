@@ -78,12 +78,16 @@ type AttachmentCreateRequest struct {
 }
 
 type AttachmentListOptions struct {
-	Filters  map[string]string
-	SortKeys []string
-	SortDirs []string
-	Marker   *string
-	Limit    int
-	Offset   int
+	Filters map[string]string
+	// AllProjects lists every project's attachments for an administrator,
+	// narrowed to ProjectID when it is set.
+	AllProjects bool
+	ProjectID   *string
+	SortKeys    []string
+	SortDirs    []string
+	Marker      *string
+	Limit       int
+	Offset      int
 }
 
 func (s *Service) CreateAttachment(projectID string, request AttachmentCreateRequest) (domain.Attachment, error) {
@@ -253,14 +257,15 @@ func (s *Service) ListProjectAttachments(projectID string, options AttachmentLis
 	var marker *domain.Attachment
 	for attachmentID, volumeID := range s.attachmentVolumes {
 		volume := s.volumes[volumeID]
-		if volume.ProjectID != projectID || volume.Attachment.ID != attachmentID {
+		if !options.AllProjects && volume.ProjectID != projectID || volume.Attachment.ID != attachmentID {
 			continue
 		}
 		record := s.attachmentRecord(volume)
 		if options.Marker != nil && *options.Marker == attachmentID {
 			marker = &record
 		}
-		if attachmentMatches(record, options.Filters) {
+		if (options.ProjectID == nil || volume.ProjectID == *options.ProjectID) &&
+			attachmentMatches(record, options.Filters) {
 			records = append(records, record)
 		}
 	}
@@ -399,8 +404,9 @@ func cinderSortOrder(keys, dirs []string) ([]string, []string, error) {
 
 func attachmentMatches(record domain.Attachment, filters map[string]string) bool {
 	for key, value := range filters {
-		text, null := attachmentColumnText(record, key)
-		if null || text != value {
+		column, like := strings.CutSuffix(key, "~")
+		text, null := attachmentColumnText(record, column)
+		if null || like && !strings.Contains(text, value) || !like && text != value {
 			return false
 		}
 	}
