@@ -33,10 +33,11 @@ func (h handler) extendVolume(
 	if !h.guardVolume(w, r, projectID, volumeID, volumeGetPolicy, h.extendPolicy(version, projectID, volumeID)) {
 		return
 	}
+	requestID := w.Header().Get("X-Openstack-Request-Id")
 	if version.AtLeast(3, 42) {
-		err = h.service.StartInUseExtension(projectID, volumeID, newSize)
+		err = h.service.StartInUseExtension(projectID, volumeID, newSize, requestID)
 	} else {
-		err = h.service.StartExtension(projectID, volumeID, newSize)
+		err = h.service.StartExtension(projectID, volumeID, newSize, requestID)
 	}
 	var sizeErr app.ExtensionSizeError
 	var stateErr app.ExtensionStateError

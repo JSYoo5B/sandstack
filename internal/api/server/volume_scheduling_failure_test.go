@@ -282,3 +282,46 @@ func TestVolumeBeyondPoolCapacityEndsInErrorWire(t *testing.T) {
 	assert.ElementsMatch(t, []string{oversized.ID, full.ID},
 		f.messageResources(t, "?event_id=VOLUME_VOLUME_001_003"))
 }
+
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/scheduler/manager.py#L456-L487
+func TestGophercloudExtendBeyondPoolCapacityKeepsTheVolume(t *testing.T) {
+	f := newVolumePolicyWireFixture(t)
+	client := adminVolumeClient(t, f)
+	ctx := t.Context()
+	_, err := quotasets.Update(ctx, client, f.adminProject, quotasets.UpdateOpts{
+		Gigabytes: gophercloud.IntToPointer(-1),
+	}).Extract()
+	require.NoError(t, err)
+	created, err := volumes.Create(ctx, client, volumes.CreateOpts{Size: 1}, nil).Extract()
+	require.NoError(t, err)
+	control := "/_sandstack/volume/volumes/" + created.ID
+	completeVolumeControl(t, f, control+"/complete-create")
+	pages, err := schedulerstats.List(client, schedulerstats.ListOpts{Detail: true}).AllPages(ctx)
+	require.NoError(t, err)
+	pools, err := schedulerstats.ExtractStoragePools(pages)
+	require.NoError(t, err)
+	fits := created.Size + int(pools[0].Capabilities.FreeCapacityGB)
+	before, err := quotasets.GetUsage(ctx, client, f.adminProject).Extract()
+	require.NoError(t, err)
+
+	require.NoError(t, volumes.ExtendSize(ctx, client, created.ID,
+		volumes.ExtendSizeOpts{NewSize: fits + 1}).ExtractErr())
+	refused, err := volumes.Get(ctx, client, created.ID).Extract()
+	require.NoError(t, err)
+	after, err := quotasets.GetUsage(ctx, client, f.adminProject).Extract()
+	require.NoError(t, err)
+	status, _, body := request(t, f.instance, http.MethodPut, control+"/complete-extend", "",
+		map[string]string{"X-SandStack-Admin-Token": adminToken})
+
+	assert.Equal(t, "available", refused.Status)
+	assert.Equal(t, 1, refused.Size)
+	assert.Equal(t, before.Gigabytes, after.Gigabytes)
+	assert.Equal(t, http.StatusConflict, status, "%s", body)
+	assert.Equal(t, []string{created.ID}, f.messageResources(t, "?event_id=VOLUME_VOLUME_007_003"))
+
+	require.NoError(t, volumes.ExtendSize(ctx, client, created.ID,
+		volumes.ExtendSizeOpts{NewSize: fits}).ExtractErr())
+	accepted, err := volumes.Get(ctx, client, created.ID).Extract()
+	require.NoError(t, err)
+	assert.Equal(t, "extending", accepted.Status)
+}

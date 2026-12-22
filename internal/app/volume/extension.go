@@ -2,6 +2,7 @@ package volume
 
 import (
 	"errors"
+	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
@@ -35,17 +36,19 @@ func (e ExtensionStateError) Is(target error) bool {
 
 // StartExtension records the requested size of an available volume without
 // changing the current size.
-func (s *Service) StartExtension(projectID, volumeID string, newSize int) error {
-	return s.startExtension(projectID, volumeID, newSize, false)
+func (s *Service) StartExtension(projectID, volumeID string, newSize int, requestID ...string) error {
+	return s.startExtension(projectID, volumeID, newSize, false, requestID)
 }
 
 // StartInUseExtension is StartExtension that also accepts in-use volumes,
 // which return to in-use when the extension succeeds.
-func (s *Service) StartInUseExtension(projectID, volumeID string, newSize int) error {
-	return s.startExtension(projectID, volumeID, newSize, true)
+func (s *Service) StartInUseExtension(projectID, volumeID string, newSize int, requestID ...string) error {
+	return s.startExtension(projectID, volumeID, newSize, true, requestID)
 }
 
-func (s *Service) startExtension(projectID, volumeID string, newSize int, allowInUse bool) error {
+func (s *Service) startExtension(
+	projectID, volumeID string, newSize int, allowInUse bool, requestID []string,
+) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	volume, ok := s.ownedVolume(projectID, volumeID)
@@ -61,8 +64,16 @@ func (s *Service) startExtension(projectID, volumeID string, newSize int, allowI
 	if err := s.checkExtendQuotaLocked(projectID, volume, newSize); err != nil {
 		return err
 	}
-	s.updateState(volume, domain.StateExtending)
-	s.extensions[volumeID] = newSize
+	switch s.scheduleFailureLocked(volume.TypeID, newSize-volume.Size) {
+	case messageNoBackend:
+		s.updateState(volume, volume.State)
+		s.recordMessageLocked(projectID, strings.Join(requestID, ""), volumeID, messageExtendAction, messageNoBackend)
+	case messageUnknownError:
+		s.updateState(volume, domain.StateExtending)
+	default:
+		s.updateState(volume, domain.StateExtending)
+		s.extensions[volumeID] = newSize
+	}
 	return nil
 }
 

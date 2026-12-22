@@ -651,6 +651,15 @@ Volume <id> status must be '{'status': 'available'}' to extend, currently
 Volume detail and detailed list show `extending` with the original size
 until the test drives an outcome.
 
+The [Cinder extend scheduler] also places the added size on the pool. When
+the increase exceeds the free capacity, or the volume type's extra specs no
+longer match the backend, the request still returns `202`, the volume keeps
+its status and size, the quota increase is released, and a [user
+message](volume-messages.md) `VOLUME_VOLUME_007_003` with `extend
+volume:Could not find any available weighted backend.` is recorded. No
+extension is pending. An extra spec that Cinder fails to evaluate leaves the
+volume `extending` with no pending extension.
+
 Send `PUT` to a SandStack control with the dedicated admin token.
 
 ```sh
@@ -922,6 +931,7 @@ above; they have not yet been run against the reference deployment.
 [Cinder volume size type]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/validation/parameter_types.py#L220-L227
 [Cinder tenant attribute extension]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/contrib/volume_tenant_attribute.py#L20-L37
 [Cinder volume entry creation]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/flows/api/create_volume.py#L548-L555
+[Cinder extend scheduler]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/scheduler/manager.py#L456-L487
 [Cinder extend checks]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L1576-L1600
 [Cinder microversion header parsing]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/openstack/wsgi.py#L292-L326
 [Cinder version format]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/openstack/api_version_request.py#L165-L201

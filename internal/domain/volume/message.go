@@ -8,6 +8,7 @@ type Message struct {
 	ProjectID    string
 	RequestID    string
 	ResourceUUID string
+	ActionID     string
 	DetailID     string
 	CreatedAt    time.Time
 	ExpiresAt    time.Time

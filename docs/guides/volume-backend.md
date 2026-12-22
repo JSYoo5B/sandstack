@@ -46,7 +46,8 @@ snapshots. Backups use no pool capacity. See the [Cinder pool controller].
 A new volume larger than the free capacity is accepted and then ends in
 `error` like [an unschedulable type](volume.md#volume-types-the-backend-cannot-host),
 as in the [Cinder capacity filter]. The pool is thick-provisioned with no
-reserved share. Snapshots and extensions are not checked against capacity,
+reserved share. An [extension](volume.md#extend-an-available-volume) checks only the added
+size. Snapshots are not checked against capacity,
 and a retype needs no new space.
 
 Filters follow the microversion, as in [Cinder pool filtering]:

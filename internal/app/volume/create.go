@@ -1,7 +1,6 @@
 package volume
 
 import (
-	"cmp"
 	"errors"
 	"maps"
 
@@ -143,15 +142,7 @@ func (s *Service) createVolume(
 		volume.State, volume.Unscheduled = domain.StateError, true
 		volume.UpdatedAt = volume.CreatedAt
 		s.volumes[id] = volume
-		s.messages = append(s.messages, domain.Message{
-			ID:           s.newID(),
-			ProjectID:    creator.projectID,
-			RequestID:    cmp.Or(creator.requestID, "req-"+s.newID()),
-			ResourceUUID: id,
-			DetailID:     detail,
-			CreatedAt:    volume.CreatedAt,
-			ExpiresAt:    volume.CreatedAt.Add(messageTTL),
-		})
+		s.recordMessageLocked(creator.projectID, creator.requestID, id, messageScheduleAction, detail)
 	}
 	return accepted, nil
 }

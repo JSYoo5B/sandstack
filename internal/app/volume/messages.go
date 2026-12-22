@@ -16,10 +16,16 @@ const (
 	messageResourceType   = "VOLUME"
 	messageLevel          = "ERROR"
 	messageScheduleAction = "001"
+	messageExtendAction   = "007"
 	messageUnknownError   = "001"
 	messageNoBackend      = "003"
 	messageTTL            = 30 * 24 * time.Hour
 )
+
+var messageActions = map[string]string{
+	messageScheduleAction: "schedule allocate volume",
+	messageExtendAction:   "extend volume",
+}
 
 var messageDetails = map[string]string{
 	messageUnknownError: "An unknown error occurred.",
@@ -39,8 +45,8 @@ func describeMessage(message domain.Message) MessageView {
 		Message:      message,
 		ResourceType: messageResourceType,
 		Level:        messageLevel,
-		EventID:      messageResourceType + "_" + messageResourceType + "_" + messageScheduleAction + "_" + message.DetailID,
-		UserMessage:  "schedule allocate volume:" + messageDetails[message.DetailID],
+		EventID:      messageResourceType + "_" + messageResourceType + "_" + message.ActionID + "_" + message.DetailID,
+		UserMessage:  messageActions[message.ActionID] + ":" + messageDetails[message.DetailID],
 	}
 }
 
@@ -63,7 +69,7 @@ func (m MessageView) column(name string) (string, bool) {
 	case "detail_id":
 		return m.DetailID, true
 	case "action_id":
-		return messageScheduleAction, true
+		return m.ActionID, true
 	case "created_at":
 		return m.CreatedAt.Format(cinderTimestampForm), true
 	case "expires_at":
@@ -171,6 +177,20 @@ func (s *Service) DeleteMessage(messageID string) error {
 
 func (s *Service) messageIndexLocked(messageID string) int {
 	return slices.IndexFunc(s.messages, func(message domain.Message) bool { return message.ID == messageID })
+}
+
+func (s *Service) recordMessageLocked(projectID, requestID, volumeID, actionID, detailID string) {
+	createdAt := s.now().UTC()
+	s.messages = append(s.messages, domain.Message{
+		ID:           s.newID(),
+		ProjectID:    projectID,
+		RequestID:    cmp.Or(requestID, "req-"+s.newID()),
+		ResourceUUID: volumeID,
+		ActionID:     actionID,
+		DetailID:     detailID,
+		CreatedAt:    createdAt,
+		ExpiresAt:    createdAt.Add(messageTTL),
+	})
 }
 
 // scheduleFailureLocked returns the message detail for a volume that the single
