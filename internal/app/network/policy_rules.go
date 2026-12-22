@@ -1184,6 +1184,12 @@ var policyRules = []policy.RuleDefault{
 		Source:     neutronPolicySource + "quotas.py",
 	},
 	{
+		Name:       "get_network_ip_availability",
+		Check:      "(rule:admin_only) or (rule:service_api)",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "network_ip_availability.py",
+	},
+	{
 		Name:       "get_availability_zone",
 		Check:      "role:reader",
 		ScopeTypes: projectScope,

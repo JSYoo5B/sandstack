@@ -565,6 +565,11 @@ Use the [subnet pool guide](network-subnet-pools.md) to create address
 scopes and subnet pools and to create subnets whose CIDRs are allocated
 from a pool.
 
+### Count allocated addresses
+
+The [IP availability guide](network-ip-availability.md) reports allocated and
+total addresses per network and subnet.
+
 ### Place resources in availability zones
 
 Use the [availability zone guide](network-availability-zones.md) to list
