@@ -165,7 +165,12 @@ request changes `external_gateway_info`, Neutron checks the routes against
 the interface addresses and every subnet of the new gateway network, but
 not against the gateway's own addresses, so a gateway can move to an
 address that a route names as its next hop. An invalid route
-returns `400` and rejects the entire update. The fixture models route
+returns `400` and rejects the entire update. A next hop that fails these checks
+returns `InvalidRoutes` with `Invalid format for routes: {routes}, {reason}`,
+where the reason is `the nexthop is not connected with router` or `the nexthop
+is used by router`. A malformed list in a router update returns
+`HTTPBadRequest` with `Invalid input for routes. Reason: {reason}.`; so do
+repeated routes and loopback destinations. See the [Neutron route validator]. The fixture models route
 configuration. Packet forwarding is outside this scope. See
 [Neutron extra route validation], [Neutron route address collection], and
 [Neutron gateway route check].
@@ -308,14 +313,19 @@ To give a port a public address through the gateway, see
 
 ## Attach and remove an IPv4 router interface
 
-Use the project token for both interface actions. The router and its subnet
-or port must belong to that project. The request fields are top-level
-`subnet_id` and `port_id`.
+Use the project token for both interface actions. The router and port must
+belong to that project, and so must the subnet, unless an `access_as_shared`
+RBAC policy names the project as its target. The request fields are top-level
+`subnet_id` and `port_id`; other fields are ignored. A missing or forbidden
+router is refused before the fields are checked. Request errors return
+`BadRequest` with `Bad router request: {reason}.`
 
 - `PUT /network/v2.0/routers/{router_id}/add_router_interface` uses
   Gophercloud's `routers.AddInterface` with exactly one of `SubnetID` and
   `PortID` in `AddInterfaceOpts`. An HTTP request with both or neither
-  returns `400`.
+  returns `400`. Attaching a subnet of a visible network that the project may
+  not use, such as the external subnet, returns `400` saying that the subnet is
+  not owned by project making the request.
 - `PUT /network/v2.0/routers/{router_id}/remove_router_interface` uses
   `routers.RemoveInterface` with one or both fields in
   `RemoveInterfaceOpts`. If you send both, they must identify the same
@@ -342,15 +352,16 @@ with `Router {router_id} could not be found`, without a final period.
 SandStack creates a port with the subnet's gateway address as its fixed
 IP. The subnet must have a usable gateway within its CIDR. A missing or
 off-subnet gateway returns `400` for this attachment method. A subnet
-gateway already in use by another router returns `409`. See [Neutron
+gateway already in use returns `409` with `IpAddressAlreadyAllocated`. See [Neutron
 interface creation].
 
 ### Attach by port ID
 
-Pass an existing unbound port with one IPv4 fixed IP. The port keeps its
+Pass an existing port with an empty `device_id` and one IPv4 fixed IP. Its
+`device_owner` may be set; the attachment replaces it. The port keeps its
 original ID, fixed IP, and MAC address. The port's fixed IP is used even
 if the subnet has no usable gateway. A port that is already attached
-returns `409`. A port with no fixed IP returns `400`. A port with more
+returns `409` with `PortInUse`. A port with no fixed IP returns `400`. A port with more
 than one fixed IP, on one subnet or on several, returns `400` with
 `BadRequest` and
 `Bad router request: Cannot have multiple IPv4 subnets on router port.`
@@ -363,11 +374,13 @@ Use `ports.Get` on the returned `port_id`. To discover a router's managed
 interface ports, call `ports.List` with `DeviceID` set to the router ID and
 `DeviceOwner` set to `network:router_interface` in `ports.ListOpts`.
 Adding a new interface on a subnet already present on the router, or on a
-subnet that overlaps one already present, returns `400`. See
-[Neutron router subnet checks].
+subnet that overlaps one already present, returns `400` with `Router already
+has a port on subnet {id}` or `Cidr {cidr} of subnet {id} overlaps with cidr
+{cidr} of subnet {id}`. See [Neutron router subnet checks].
 
 While the interface exists, deleting its port, router, subnet, or network
-directly returns `409`. Remove the interface first. Removing it deletes
+directly returns `409`; router deletion reports `RouterInUse` and lists the
+attached port IDs. Remove the interface first. Removing it deletes
 the interface port and releases its fixed IP, including when you supplied
 an existing port. The remaining resources can then be deleted if their
 other dependencies are clear. See [Neutron interface removal] and
@@ -386,7 +399,9 @@ create an interface, and clearing them does not remove one: the router still
 refuses deletion and overlapping subnets. Removing an interface also accepts a
 port that only carries the router's ID and `network:router_interface`, as
 [Neutron router port lookup] does. Direct port deletion is refused according to
-the port's current attributes. See [Neutron router port records].
+the port's current attributes. A gateway port whose attributes no longer name
+the router is still referenced by it, so deleting that port returns `500` and
+keeps it; Neutron's [gateway port foreign key] has no delete action. See [Neutron router port records].
 
 Each interface that SandStack creates has one IPv4 fixed IP. Packet forwarding
 is outside this scope.
@@ -531,3 +546,5 @@ listed above and run against SandStack without a reference deployment.
 [Neutron field selection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L290-L345
 [Neutron router port records]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L1050-L1111
 [Neutron router port lookup]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/objects/ports.py#L649-L686
+[Neutron route validator]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/validators/__init__.py
+[gateway port foreign key]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/models/l3.py

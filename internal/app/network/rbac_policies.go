@@ -245,6 +245,16 @@ func (s *Service) networkSharedWith(networkID, projectID string) bool {
 	return false
 }
 
+func (s *Service) networkTargets(networkID, projectID string) bool {
+	for _, policy := range s.rbacPolicies {
+		if policy.ObjectType == domain.RBACObjectNetwork && policy.ObjectID == networkID &&
+			policy.Action == domain.RBACActionAccessShared && policy.TargetProject == projectID {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Service) visibleNetwork(network domain.Network, projectID string) bool {
 	return network.ProjectID == projectID || s.networkExternalTo(network, projectID) ||
 		s.networkSharedWith(network.ID, projectID)

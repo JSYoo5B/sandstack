@@ -530,6 +530,11 @@ func writePortError(w http.ResponseWriter, portID string, err error) {
 			servicePort.PortID, servicePort.DeviceOwner))
 		return
 	}
+	if errors.Is(err, app.ErrGatewayPortReferenced) {
+		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
+			"Request Failed: internal server error while processing your request.")
+		return
+	}
 	var addressChange app.PortIPChangeNotAllowedError
 	if errors.As(err, &addressChange) {
 		writeError(w, http.StatusBadRequest, "IPAddressChangeNotAllowed", addressChange.Error())

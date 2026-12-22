@@ -53,6 +53,8 @@ func (s *Service) checkPortDeviceUpdate(port domain.Port, changes PortUpdate) er
 	return s.checkRouterDeviceID(port.ProjectID, deviceID, deviceOwner, changes.Admin)
 }
 
+var ErrGatewayPortReferenced = errors.New("port is referenced as a router gateway")
+
 func (s *Service) checkServicePortDeletion(port domain.Port) error {
 	var inUse bool
 	switch port.DeviceOwner {
@@ -62,11 +64,11 @@ func (s *Service) checkServicePortDeletion(port domain.Port) error {
 		"network:ha_router_replicated_interface":
 		_, inUse = s.routers[port.DeviceID]
 	}
-	if router, found := s.routers[port.RouterID]; found && router.Gateway != nil && router.Gateway.PortID == port.ID {
-		inUse = true
-	}
 	if inUse {
 		return &ServicePortInUseError{PortID: port.ID, DeviceOwner: port.DeviceOwner}
+	}
+	if router, found := s.routers[port.RouterID]; found && router.Gateway != nil && router.Gateway.PortID == port.ID {
+		return ErrGatewayPortReferenced
 	}
 	return nil
 }

@@ -45,7 +45,8 @@ func (s *Service) applyRouterGateway(router *domain.Router, change RouterGateway
 			return nil, &NetworkNotFoundError{ID: change.NetworkID}
 		}
 		if !network.External {
-			return nil, ErrNetworkNotExternal
+			return nil, refuseRouter(ErrNetworkNotExternal,
+				"Bad router request: Network %s is not an external network.", network.ID)
 		}
 		if err := s.checkRouterGatewayFixedIPs(network, change.ExternalFixedIPs); err != nil {
 			return nil, err
@@ -69,7 +70,7 @@ func (s *Service) applyRouterGateway(router *domain.Router, change RouterGateway
 	var removedPending bool
 	if current != nil {
 		if s.routerGatewayServesFloatingIPs(router.ID) {
-			return nil, ErrRouterGatewayInUseByFloatingIP
+			return nil, gatewayInUseByFloatingIP(router.ID, current.NetworkID)
 		}
 		port := s.ports[current.PortID]
 		removed = &port
@@ -106,12 +107,12 @@ func (s *Service) applyRouterGateway(router *domain.Router, change RouterGateway
 func (s *Service) createRouterGatewayPort(
 	routerID string, network domain.Network, fixedIPs []FixedIPRequest,
 ) (domain.RouterGateway, error) {
-	for _, port := range s.ports {
-		for _, subnetID := range network.SubnetIDs {
-			if err := s.checkRouterSubnetConflict(routerID, s.subnets[subnetID], port); err != nil {
-				return domain.RouterGateway{}, err
-			}
-		}
+	subnets := make([]domain.Subnet, len(network.SubnetIDs))
+	for i, subnetID := range network.SubnetIDs {
+		subnets[i] = s.subnets[subnetID]
+	}
+	if err := s.checkRouterSubnetConflicts(routerID, subnets); err != nil {
+		return domain.RouterGateway{}, err
 	}
 
 	addresses, err := s.routerGatewayPortAddresses(network, fixedIPs)

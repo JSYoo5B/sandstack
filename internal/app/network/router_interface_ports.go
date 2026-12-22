@@ -1,6 +1,7 @@
 package network
 
 import (
+	"cmp"
 	"errors"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
@@ -8,7 +9,7 @@ import (
 
 var (
 	ErrPortInUse                     = errors.New("port is already bound to a device")
-	ErrRouterPortNoFixedIP           = errors.New("router interface port requires a fixed IPv4 address")
+	ErrRouterPortNoFixedIP           = errors.New("router interface port requires a fixed IP address")
 	ErrRouterInterfacePortNotFound   = errors.New("router interface for port not found")
 	ErrRouterInterfaceSubnetMismatch = errors.New("port is not on the specified subnet")
 	ErrRouterPortMultipleIPv4        = errors.New("Cannot have multiple IPv4 subnets on router port")
@@ -24,20 +25,23 @@ func (s *Service) AddRouterInterfaceByPort(projectID, routerID, portID string) (
 	if !ok || port.ProjectID != projectID {
 		return domain.Port{}, ErrPortNotFound
 	}
-	if port.DeviceID != "" || port.DeviceOwner != "" || port.RouterID != "" && port.RouterID != routerID {
-		return domain.Port{}, ErrPortInUse
+	if port.DeviceID != "" || port.RouterID != "" && port.RouterID != routerID {
+		device := cmp.Or(port.DeviceID, port.RouterID)
+		return domain.Port{}, refuseRouter(ErrPortInUse, "Unable to complete operation on port %s for network %s. "+
+			"Port already has an attached device %s.", port.ID, port.NetworkID, device)
 	}
 	subnet, ok := s.subnets[port.SubnetID]
 	if !ok || subnet.ProjectID != projectID || subnet.NetworkID != port.NetworkID ||
 		!port.FixedIP.Is4() || !subnet.CIDR.Contains(port.FixedIP) {
-		return domain.Port{}, ErrRouterPortNoFixedIP
+		return domain.Port{}, refuseRouter(ErrRouterPortNoFixedIP,
+			"Bad router request: Router port must have at least one fixed IP.")
 	}
+	var subnets []domain.Subnet
 	for _, fixedIP := range port.FixedIPs() {
-		for _, existing := range s.ports {
-			if err := s.checkRouterSubnetConflict(routerID, s.subnets[fixedIP.SubnetID], existing); err != nil {
-				return domain.Port{}, err
-			}
-		}
+		subnets = append(subnets, s.subnets[fixedIP.SubnetID])
+	}
+	if err := s.checkRouterSubnetConflicts(routerID, subnets); err != nil {
+		return domain.Port{}, err
 	}
 	if len(port.FixedIPs()) > 1 {
 		return domain.Port{}, ErrRouterPortMultipleIPv4
@@ -66,7 +70,8 @@ func (s *Service) RemoveRouterInterfaceByPort(projectID, routerID, portID, subne
 		return domain.Port{}, ErrRouterInterfacePortNotFound
 	}
 	if subnetID != "" && !port.UsesSubnet(subnetID) {
-		return domain.Port{}, ErrRouterInterfaceSubnetMismatch
+		return domain.Port{}, refuseRouter(ErrRouterInterfaceSubnetMismatch,
+			"Subnet on port %s does not match the requested subnet %s.", portID, subnetID)
 	}
 	for _, fixedIP := range port.FixedIPs() {
 		if err := s.checkRouterInterfaceUnused(routerID, fixedIP.SubnetID); err != nil {

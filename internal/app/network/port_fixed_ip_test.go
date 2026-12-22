@@ -85,7 +85,7 @@ func TestExplicitGatewayReservationIntegratesWithRouterInterfacesAndRoutes(t *te
 	fixed, err := service.CreatePortWithFixedIP(seed.ProjectID, seed.ID, "gateway", false, &subnet.ID, subnet.Gateway)
 	require.NoError(t, err)
 	_, err = service.AddRouterInterface(seed.ProjectID, router.ID, subnet.ID)
-	assert.ErrorIs(t, err, app.ErrRouterGatewayInUse)
+	assert.ErrorIs(t, err, app.ErrPortIPAlreadyAllocated)
 	attached, err := service.AddRouterInterfaceByPort(seed.ProjectID, router.ID, fixed.ID)
 	require.NoError(t, err)
 	assert.Equal(t, subnet.Gateway, attached.FixedIP)

@@ -333,7 +333,8 @@ func writeRouterRequestError(w http.ResponseWriter, err error) {
 		return
 	}
 	var gatewayErr routerGatewayFieldError
-	if errors.As(err, &gatewayErr) {
+	var routeErr routerRouteFieldError
+	if errors.As(err, &gatewayErr) || errors.As(err, &routeErr) {
 		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
 		return
 	}
@@ -351,7 +352,7 @@ func writeRouterError(w http.ResponseWriter, routerID string, err error) {
 		return
 	}
 	if errors.Is(err, app.ErrRouterInUse) {
-		writeError(w, http.StatusConflict, "RouterInUse", "Remove the router interfaces before deleting the router.")
+		writeError(w, http.StatusConflict, "RouterInUse", err.Error())
 		return
 	}
 	if errors.Is(err, app.ErrInvalidRouterRoutes) {

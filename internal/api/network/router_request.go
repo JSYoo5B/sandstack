@@ -175,7 +175,7 @@ func parseRouterFields(data []byte, changes *app.RouterUpdate, create *createRou
 			if ownership != nil {
 				return refuseAttribute("router", field, true, errInvalidRouterRequest)
 			}
-			changes.Routes, err = parseRouterRoutes(value)
+			changes.Routes, err = parseRouterRoutes(value, true)
 			if err != nil {
 				return err
 			}
@@ -214,37 +214,78 @@ func parseRouterFields(data []byte, changes *app.RouterUpdate, create *createRou
 
 var errInvalidRouterRouteRequest = errors.New("routes must be an array of IPv4 destination CIDRs and next-hop addresses")
 
+type routerRouteFieldError struct{ reason string }
+
+func (e routerRouteFieldError) Error() string {
+	return "Invalid input for routes. Reason: " + e.reason + "."
+}
+
 func parseRouterRouteAction(data []byte) ([]domain.RouterRoute, error) {
 	fields, err := readCreateFields(data, "router")
 	if err != nil || len(fields) != 1 || bytes.Equal(fields["routes"], []byte("null")) {
 		return nil, errInvalidRouterRouteRequest
 	}
-	return parseRouterRoutes(fields["routes"])
+	routes, err := parseRouterRoutes(fields["routes"], false)
+	if err != nil {
+		return nil, errInvalidRouterRouteRequest
+	}
+	return routes, nil
 }
 
-func parseRouterRoutes(data json.RawMessage) ([]domain.RouterRoute, error) {
+func parseRouterRoutes(data json.RawMessage, unique bool) ([]domain.RouterRoute, error) {
 	var entries []json.RawMessage
 	if err := json.Unmarshal(data, &entries); err != nil {
-		return nil, errInvalidRouterRouteRequest
+		return nil, routerRouteFieldError{reason: "Invalid data format for hostroute: '" + pythonText(data) + "'"}
 	}
 	// Neutron normalizes a null route list to an explicit empty replacement.
 	routes := make([]domain.RouterRoute, 0, len(entries))
+	seen := make(map[domain.RouterRoute]bool, len(entries))
 	for _, entry := range entries {
-		fields, err := readUniqueObject(entry)
-		var destination, nextHop string
-		if err != nil || len(fields) != 2 || !decodeCreateField(fields["destination"], &destination) ||
-			!decodeCreateField(fields["nexthop"], &nextHop) {
-			return nil, errInvalidRouterRouteRequest
+		route, err := parseRouterRoute(entry)
+		if err != nil {
+			return nil, err
 		}
-		prefix, err := netip.ParsePrefix(destination)
-		if err != nil || !prefix.Addr().Is4() || prefix != prefix.Masked() || prefix.Addr().IsLoopback() {
-			return nil, errInvalidRouterRouteRequest
+		if unique && seen[route] {
+			return nil, routerRouteFieldError{reason: "Duplicate hostroute '" + pythonText(entry) + "'"}
 		}
-		address, err := netip.ParseAddr(nextHop)
-		if err != nil || !address.Is4() {
-			return nil, errInvalidRouterRouteRequest
-		}
-		routes = append(routes, domain.RouterRoute{Destination: prefix, NextHop: address})
+		seen[route] = true
+		routes = append(routes, route)
 	}
 	return routes, nil
+}
+
+func parseRouterRoute(entry json.RawMessage) (domain.RouterRoute, error) {
+	fields, err := readUniqueObject(entry)
+	if err != nil {
+		return domain.RouterRoute{}, routerRouteFieldError{reason: "Invalid input. '" + pythonText(entry) +
+			"' must be a dictionary with keys: ['destination', 'nexthop']"}
+	}
+	_, hasDestination := fields["destination"]
+	_, hasNextHop := fields["nexthop"]
+	if len(fields) != 2 || !hasDestination || !hasNextHop {
+		return domain.RouterRoute{}, routerRouteFieldError{reason: "Validation of dictionary's keys failed. " +
+			"Expected keys: {'destination', 'nexthop'} Provided keys: {'" +
+			strings.Join(slices.Sorted(maps.Keys(fields)), "', '") + "'}"}
+	}
+	var destination, nextHop string
+	invalidDestination := routerRouteFieldError{reason: "'" + pythonText(fields["destination"]) + "' is not a valid CIDR"}
+	if !decodeCreateField(fields["destination"], &destination) {
+		return domain.RouterRoute{}, invalidDestination
+	}
+	prefix, err := netip.ParsePrefix(destination)
+	if err != nil || !prefix.Addr().Is4() || prefix != prefix.Masked() {
+		return domain.RouterRoute{}, invalidDestination
+	}
+	if prefix.Addr().IsLoopback() {
+		return domain.RouterRoute{}, routerRouteFieldError{reason: "'" + destination + "' is not a routable CIDR"}
+	}
+	invalidNextHop := routerRouteFieldError{reason: "'" + pythonText(fields["nexthop"]) + "' is not a valid IP address"}
+	if !decodeCreateField(fields["nexthop"], &nextHop) {
+		return domain.RouterRoute{}, invalidNextHop
+	}
+	address, err := netip.ParseAddr(nextHop)
+	if err != nil || !address.Is4() {
+		return domain.RouterRoute{}, invalidNextHop
+	}
+	return domain.RouterRoute{Destination: prefix, NextHop: address}, nil
 }

@@ -110,11 +110,14 @@ func (s *Service) routerPortAddresses(member func(domain.Port) bool) ([]netip.Pr
 func checkRouterRoutes(routes []domain.RouterRoute, attached []netip.Prefix, interfaceIPs map[netip.Addr]bool) error {
 	seen := make(map[domain.RouterRoute]bool, len(routes))
 	for _, route := range routes {
-		if !validRouterRouteSyntax(route) || interfaceIPs[route.NextHop] || seen[route] {
+		if !validRouterRouteSyntax(route) || seen[route] {
 			return ErrInvalidRouterRoutes
 		}
 		if !slices.ContainsFunc(attached, func(cidr netip.Prefix) bool { return cidr.Contains(route.NextHop) }) {
-			return ErrInvalidRouterRoutes
+			return invalidRouterRoutes(routes, "the nexthop is not connected with router")
+		}
+		if interfaceIPs[route.NextHop] {
+			return invalidRouterRoutes(routes, "the nexthop is used by router")
 		}
 		seen[route] = true
 	}

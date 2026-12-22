@@ -120,7 +120,7 @@ func TestRouterInterfaceRejectsWrongScopeAndConflictingSubnets(t *testing.T) {
 	_, err = service.AddRouterInterface(seed.ProjectID, router.ID, overlap.ID)
 	assert.ErrorIs(t, err, app.ErrRouterSubnetOverlap)
 	_, err = service.AddRouterInterface(seed.ProjectID, otherRouter.ID, subnet.ID)
-	assert.ErrorIs(t, err, app.ErrRouterGatewayInUse)
+	assert.ErrorIs(t, err, app.ErrPortIPAlreadyAllocated)
 	_, err = service.RemoveRouterInterface(seed.ProjectID, otherRouter.ID, subnet.ID)
 	assert.ErrorIs(t, err, app.ErrRouterInterfaceNotFound)
 	assert.Equal(t, []domain.Port{attached}, service.ListPorts(seed.ProjectID, app.PortListFilter{}))
@@ -153,9 +153,9 @@ func TestConcurrentRouterInterfacesAllocateGatewayOnlyOnce(t *testing.T) {
 	wait.Wait()
 
 	if firstErr == nil {
-		assert.ErrorIs(t, secondErr, app.ErrRouterGatewayInUse)
+		assert.ErrorIs(t, secondErr, app.ErrPortIPAlreadyAllocated)
 	} else {
-		assert.ErrorIs(t, firstErr, app.ErrRouterGatewayInUse)
+		assert.ErrorIs(t, firstErr, app.ErrPortIPAlreadyAllocated)
 		assert.NoError(t, secondErr)
 	}
 	assert.Len(t, service.ListPorts(seed.ProjectID, app.PortListFilter{}), 1)

@@ -3,6 +3,7 @@ package network
 import (
 	"errors"
 	"slices"
+	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
@@ -10,8 +11,8 @@ import (
 var (
 	ErrRouterSubnetAttached    = errors.New("subnet is already attached to the router")
 	ErrRouterSubnetOverlap     = errors.New("subnet CIDR overlaps a router interface")
-	ErrRouterGatewayInUse      = errors.New("subnet gateway IP is already in use")
 	ErrRouterSubnetNoGateway   = errors.New("the subnet has no gateway IP address")
+	ErrRouterSubnetNotOwned    = errors.New("subnet is not owned by the project")
 	ErrRouterInterfaceNotFound = errors.New("router interface for subnet not found")
 )
 
@@ -23,10 +24,12 @@ func (s *Service) AddRouterInterface(projectID, routerID, subnetID string) (doma
 		return domain.Port{}, err
 	}
 	if !subnet.Gateway.IsValid() {
-		return domain.Port{}, ErrRouterSubnetNoGateway
+		return domain.Port{}, refuseRouter(ErrRouterSubnetNoGateway,
+			"Bad router request: Subnet for router interface must have a gateway IP.")
 	}
-	if !isUsableIPv4(subnet, subnet.Gateway) {
-		return domain.Port{}, &PortInvalidIPForSubnetError{Address: subnet.Gateway}
+	if subnet.ProjectID != projectID && !s.networkTargets(subnet.NetworkID, projectID) {
+		return domain.Port{}, refuseRouter(ErrRouterSubnetNotOwned, "Bad router request: Cannot add interface to router "+
+			"because subnet %s is not owned by project making the request.", subnetID)
 	}
 
 	gatewayInUse := false
@@ -38,12 +41,15 @@ func (s *Service) AddRouterInterface(projectID, routerID, subnetID string) (doma
 		if port.SubnetID == subnetID && port.FixedIP == subnet.Gateway {
 			gatewayInUse = true
 		}
-		if err := s.checkRouterSubnetConflict(routerID, subnet, port); err != nil {
-			return domain.Port{}, err
-		}
+	}
+	if err := s.checkRouterSubnetConflicts(routerID, []domain.Subnet{subnet}); err != nil {
+		return domain.Port{}, err
+	}
+	if !isUsableIPv4(subnet, subnet.Gateway) {
+		return domain.Port{}, &PortInvalidIPForSubnetError{Address: subnet.Gateway}
 	}
 	if gatewayInUse {
-		return domain.Port{}, ErrRouterGatewayInUse
+		return domain.Port{}, &PortIPAllocatedError{Address: subnet.Gateway, SubnetID: subnetID}
 	}
 
 	eligible, err := s.narrowToServiceSubnets(s.networks[subnet.NetworkID], domain.DeviceOwnerRouterInterface)
@@ -121,34 +127,47 @@ func removableRouterInterface(port domain.Port, routerID string) bool {
 }
 
 func (s *Service) checkRouterInterfaceUnused(routerID, subnetID string) error {
-	if s.routerRoutesUseSubnet(routerID, subnetID) {
-		return ErrRouterInterfaceInUseByRoute
-	}
+	const refusal = "Router interface for subnet %s on router %s cannot be deleted, as it is required by one or more %s."
 	if s.routerInterfaceServesFloatingIPs(routerID, subnetID) {
-		return ErrRouterInterfaceInUseByFloatingIP
+		return refuseRouter(ErrRouterInterfaceInUseByFloatingIP, refusal, subnetID, routerID, "floating IPs")
+	}
+	if s.routerRoutesUseSubnet(routerID, subnetID) {
+		return refuseRouter(ErrRouterInterfaceInUseByRoute, refusal, subnetID, routerID, "routes")
 	}
 	return nil
 }
 
-func (s *Service) checkRouterSubnetConflict(routerID string, subnet domain.Subnet, port domain.Port) error {
-	for _, attached := range s.routerPortSubnets(routerID, port) {
-		if attached.ID == subnet.ID {
-			return ErrRouterSubnetAttached
+func (s *Service) checkRouterSubnetConflicts(routerID string, subnets []domain.Subnet) error {
+	var attached []domain.Subnet
+	for _, port := range s.ports {
+		attached = append(attached, s.routerPortSubnets(routerID, port)...)
+	}
+	slices.SortFunc(attached, func(a, b domain.Subnet) int { return strings.Compare(a.ID, b.ID) })
+	for _, subnet := range subnets {
+		if slices.ContainsFunc(attached, func(existing domain.Subnet) bool { return existing.ID == subnet.ID }) {
+			return refuseRouter(ErrRouterSubnetAttached,
+				"Bad router request: Router already has a port on subnet %s.", subnet.ID)
 		}
-		if subnet.CIDR.Overlaps(attached.CIDR) {
-			return ErrRouterSubnetOverlap
+	}
+	for _, existing := range attached {
+		for _, subnet := range subnets {
+			if subnet.CIDR.Overlaps(existing.CIDR) {
+				return refuseRouter(ErrRouterSubnetOverlap,
+					"Bad router request: Cidr %s of subnet %s overlaps with cidr %s of subnet %s.",
+					subnet.CIDR, subnet.ID, existing.CIDR, existing.ID)
+			}
 		}
 	}
 	return nil
 }
 
-// routerSubnet checks ownership of both resources while the write lock is held.
+// routerSubnet checks that the project sees both resources while the write lock is held.
 func (s *Service) routerSubnet(projectID, routerID, subnetID string) (domain.Subnet, error) {
 	if !s.ownsRouter(projectID, routerID) {
 		return domain.Subnet{}, ErrRouterNotFound
 	}
 	subnet, ok := s.subnets[subnetID]
-	if !ok || subnet.ProjectID != projectID {
+	if !ok || subnet.ProjectID != projectID && !s.visibleNetwork(s.networks[subnet.NetworkID], projectID) {
 		return domain.Subnet{}, ErrSubnetNotFound
 	}
 	return subnet, nil

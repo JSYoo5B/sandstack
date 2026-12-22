@@ -112,6 +112,9 @@ func (s *Service) UpdateRouter(projectID, routerID string, changes RouterUpdate)
 		if err := s.validateRouterRoutes(routerID, routes); err != nil {
 			return domain.Router{}, err
 		}
+		if err := s.checkRouterRouteQuotaLocked(router.ProjectID, len(routes)); err != nil {
+			return domain.Router{}, err
+		}
 	}
 	undo := func() {}
 	if changes.Gateway != nil {
@@ -120,12 +123,6 @@ func (s *Service) UpdateRouter(projectID, routerID string, changes RouterUpdate)
 			return domain.Router{}, err
 		}
 		if err := s.validateRouterGatewayRoutes(routerID, routes, router.Gateway); err != nil {
-			undo()
-			return domain.Router{}, err
-		}
-	}
-	if changes.Routes != nil {
-		if err := s.checkRouterRouteQuotaLocked(router.ProjectID, len(routes)); err != nil {
 			undo()
 			return domain.Router{}, err
 		}
@@ -218,14 +215,18 @@ func (s *Service) DeleteRouter(projectID, routerID string) error {
 	if !ok || router.ProjectID != projectID {
 		return ErrRouterNotFound
 	}
+	var attached []string
 	for _, port := range s.ports {
 		if recordedRouterInterface(port, routerID) {
-			return ErrRouterInUse
+			attached = append(attached, port.ID)
 		}
+	}
+	if len(attached) > 0 {
+		return routerInUse(routerID, attached)
 	}
 	if router.Gateway != nil {
 		if s.routerGatewayServesFloatingIPs(routerID) {
-			return ErrRouterGatewayInUseByFloatingIP
+			return gatewayInUseByFloatingIP(routerID, router.Gateway.NetworkID)
 		}
 		s.deletePort(router.Gateway.PortID)
 	}

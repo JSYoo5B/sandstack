@@ -1,6 +1,7 @@
 package network
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -32,13 +33,9 @@ func (h handler) changeRouterInterface(action routerInterfaceAction) projectHand
 		if !ok {
 			return
 		}
-		portID, subnetID, err := parseRouterInterface(data)
+		fields, err := readUniqueObject(data)
 		if err != nil {
-			writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
-			return
-		}
-		if action == addRouterInterface && portID != "" && subnetID != "" {
-			writeError(w, http.StatusBadRequest, "BadRequest", "Adding a router interface requires exactly one resource UUID.")
+			writeError(w, http.StatusBadRequest, "BadRequest", "the router interface request must be one JSON object")
 			return
 		}
 		routerID := pathParam(r, "routerID")
@@ -48,6 +45,11 @@ func (h handler) changeRouterInterface(action routerInterfaceAction) projectHand
 		}
 		projectID, ok = h.authorizeRouterAction(w, r, projectID, routerID, policyAction)
 		if !ok {
+			return
+		}
+		portID, subnetID, err := parseRouterInterface(fields, action)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "BadRequest", "Bad router request: "+err.Error()+".")
 			return
 		}
 		var port domain.Port
@@ -76,28 +78,30 @@ func (h handler) changeRouterInterface(action routerInterfaceAction) projectHand
 	}
 }
 
-var errInvalidInterfaceRequest = errors.New("a router interface request requires a valid port_id or subnet_id UUID")
-
-func parseRouterInterface(data []byte) (portID, subnetID string, err error) {
-	fields, err := readUniqueObject(data)
-	if err != nil || len(fields) == 0 {
-		return "", "", errInvalidInterfaceRequest
+func parseRouterInterface(
+	fields map[string]json.RawMessage, action routerInterfaceAction,
+) (portID, subnetID string, err error) {
+	_, hasPort := fields["port_id"]
+	_, hasSubnet := fields["subnet_id"]
+	if !hasPort && !hasSubnet {
+		return "", "", errors.New("Either subnet_id or port_id must be specified")
 	}
-	for field, value := range fields {
+	ids := map[string]string{}
+	for _, field := range []string{"port_id", "subnet_id"} {
+		value, ok := fields[field]
+		if !ok {
+			continue
+		}
 		var id string
 		if !decodeCreateField(value, &id) || !resourceUUIDPattern.MatchString(id) {
-			return "", "", errInvalidInterfaceRequest
+			return "", "", errors.New("'" + pythonText(value) + "' is not a valid UUID")
 		}
-		switch field {
-		case "port_id":
-			portID = strings.ToLower(id)
-		case "subnet_id":
-			subnetID = strings.ToLower(id)
-		default:
-			return "", "", errInvalidInterfaceRequest
-		}
+		ids[field] = strings.ToLower(id)
 	}
-	return portID, subnetID, nil
+	if action == addRouterInterface && hasPort && hasSubnet {
+		return "", "", errors.New("Cannot specify both subnet-id and port-id")
+	}
+	return ids["port_id"], ids["subnet_id"], nil
 }
 
 func writeRouterInterfaceError(w http.ResponseWriter, routerID, portID, subnetID string, err error) {
@@ -118,28 +122,28 @@ func writeRouterInterfaceError(w http.ResponseWriter, routerID, portID, subnetID
 		writePortError(w, portID, err)
 	case errors.Is(err, app.ErrRouterInterfacePortNotFound):
 		writeError(w, http.StatusNotFound, "RouterInterfaceNotFound",
-			fmt.Sprintf("Router %s has no interface with port %s.", routerID, portID))
+			fmt.Sprintf("Router %s does not have an interface with id %s", routerID, portID))
 	case errors.Is(err, app.ErrRouterInterfaceNotFound):
 		writeError(w, http.StatusNotFound, "RouterInterfaceNotFoundForSubnet",
-			fmt.Sprintf("Router %s has no interface on subnet %s.", routerID, subnetID))
+			fmt.Sprintf("Router %s has no interface on subnet %s", routerID, subnetID))
 	case errors.Is(err, app.ErrRouterSubnetAttached), errors.Is(err, app.ErrRouterSubnetOverlap),
-		errors.Is(err, app.ErrRouterPortNoFixedIP), errors.Is(err, app.ErrRouterSubnetNoGateway):
+		errors.Is(err, app.ErrRouterPortNoFixedIP), errors.Is(err, app.ErrRouterSubnetNoGateway),
+		errors.Is(err, app.ErrRouterSubnetNotOwned):
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 	case errors.Is(err, app.ErrRouterPortMultipleIPv4):
 		writeError(w, http.StatusBadRequest, "BadRequest", "Bad router request: "+err.Error()+".")
 	case errors.Is(err, app.ErrPortInvalidIPForSubnet):
 		writePortAddressError(w, err)
+	case errors.Is(err, app.ErrPortIPAlreadyAllocated):
+		writeError(w, http.StatusConflict, "IpAddressAlreadyAllocated", err.Error())
 	case errors.Is(err, app.ErrRouterInterfaceSubnetMismatch):
-		writeError(w, http.StatusBadRequest, "SubnetMismatchForPort",
-			fmt.Sprintf("Port %s does not belong to subnet %s.", portID, subnetID))
+		writeError(w, http.StatusBadRequest, "SubnetMismatchForPort", err.Error())
 	case errors.Is(err, app.ErrRouterInterfaceInUseByFloatingIP):
 		writeError(w, http.StatusConflict, "RouterInterfaceInUseByFloatingIP", err.Error())
 	case errors.Is(err, app.ErrRouterInterfaceInUseByRoute):
-		writeError(w, http.StatusConflict, "RouterInterfaceInUseByRoute", "Remove the routes using the interface before detaching it.")
+		writeError(w, http.StatusConflict, "RouterInterfaceInUseByRoute", err.Error())
 	case errors.Is(err, app.ErrPortInUse):
-		writeError(w, http.StatusConflict, "PortInUse", fmt.Sprintf("Port %s is already in use.", portID))
-	case errors.Is(err, app.ErrRouterGatewayInUse):
-		writeError(w, http.StatusConflict, "IpAddressInUse", "The subnet gateway IP address is already in use.")
+		writeError(w, http.StatusConflict, "PortInUse", err.Error())
 	default:
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to process the router interface request.")
 	}

@@ -178,6 +178,9 @@ and needs no extra role.
 - Deleting a port that is owned by a router interface, router gateway, or
   floating IP returns `409 ServicePortInUse` while the router or floating IP
   named by `device_id` exists.
+- A router gateway port whose `device_owner` or `device_id` no longer names its
+  router cannot be deleted either: the request returns `500`. See
+  [router interfaces](network-routers.md#inspect-and-remove-the-interface).
 
 SandStack derives router interfaces from port attributes, so a port that an
 admin or service caller gives `network:router_interface` and a router ID acts
