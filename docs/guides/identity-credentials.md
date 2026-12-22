@@ -63,6 +63,11 @@ a project deletes its credentials.
 EC2 credentials stored here are also served by the
 [EC2 credential routes](identity-ec2-credentials.md).
 
+## List limits
+
+`GET /identity/v3/credentials` applies `limit` as described in
+[List limits](identity-catalog.md#list-limits).
+
 ## Verification
 
 Run `go test ./...`. Application tests cover generic and EC2 creation, blob

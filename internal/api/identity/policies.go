@@ -54,8 +54,8 @@ func registerPolicies(router chi.Router, h handler) {
 }
 
 func (h handler) listPolicies(w http.ResponseWriter, r *http.Request) {
-	policies, err := h.service.ListPolicies(authToken(r),
-		appidentity.NewListFilters(r.URL.Query(), appidentity.PolicyListFilters...))
+	policies, page, err := h.service.ListPolicies(authToken(r),
+		appidentity.NewListFilters(r.URL.Query(), appidentity.PolicyListFilters...), r.URL.Query().Get("limit"))
 	if err != nil {
 		h.writeServiceError(w, r, err, "identity:list_policies", "Unable to list policies.")
 		return
@@ -65,9 +65,13 @@ func (h handler) listPolicies(w http.ResponseWriter, r *http.Request) {
 		bodies = append(bodies, h.policyEntry(r, policy, identityPath+"/policies/"))
 	}
 	writeJSON(w, r, http.StatusOK, struct {
-		Policies []map[string]any `json:"policies"`
-		Links    projectListLinks `json:"links"`
-	}{Policies: bodies, Links: projectListLinks{Self: h.requestURL(r)}})
+		Policies  []map[string]any `json:"policies"`
+		Links     projectListLinks `json:"links"`
+		Truncated bool             `json:"truncated,omitempty"`
+	}{
+		Policies: bodies, Truncated: page.Truncated,
+		Links: h.pageLinks(r, lastID(policies, func(record domainidentity.Policy) string { return record.ID }), page),
+	})
 }
 
 func (h handler) getPolicy(w http.ResponseWriter, r *http.Request) {
@@ -108,7 +112,7 @@ func (h handler) listPolicyEndpoints(w http.ResponseWriter, r *http.Request) {
 		h.writeServiceError(w, r, err, "identity:list_endpoints_for_policy", "Unable to list endpoints.")
 		return
 	}
-	h.writeEndpointList(w, r, endpoints, false)
+	h.writeEndpointList(w, r, endpoints, false, appidentity.ListPage{})
 }
 
 func (h handler) checkPolicyAssociation(w http.ResponseWriter, r *http.Request) {

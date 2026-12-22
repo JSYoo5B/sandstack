@@ -1,6 +1,7 @@
 package identity
 
 import (
+	"slices"
 	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
@@ -10,27 +11,37 @@ const invalidBlobMessage = "Invalid blob in credential"
 
 var credentialScopeKeys = []string{"trust_id", "app_cred_id", "access_token_id", "access_id"}
 
-func (s *Service) ListCredentials(token string, filter domain.CredentialFilter) ([]domain.CredentialRecord, error) {
+func (s *Service) ListCredentials(
+	token string, filter domain.CredentialFilter, limit string,
+) ([]domain.CredentialRecord, ListPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	if s.credentialRecords == nil {
-		return nil, ErrEC2CredentialsUnavailable
+		return nil, ListPage{}, ErrEC2CredentialsUnavailable
 	}
 	current, err := s.session(token)
 	if err != nil {
-		return nil, err
+		return nil, ListPage{}, err
 	}
 	request := PolicyRequest{Action: "identity:list_credentials"}
 	if !current.record.System {
 		request.Target = map[string]any{"credential": map[string]any{"user_id": current.userID()}}
 	}
 	if err := s.enforce(current, request); err != nil {
-		return nil, err
+		return nil, ListPage{}, err
+	}
+	stored := slices.DeleteFunc(s.credentialRecords.List(), func(record domain.CredentialRecord) bool {
+		return !filter.Matches(record)
+	})
+	// The driver cuts the stored rows before the per-credential policy check.
+	stored, page, err := limitPage(stored, limit)
+	if err != nil {
+		return nil, ListPage{}, err
 	}
 	credentials := []domain.CredentialRecord{}
-	for _, record := range s.credentialRecords.List() {
-		if !filter.Matches(record) || current.delegated() {
+	for _, record := range stored {
+		if current.delegated() {
 			continue
 		}
 		if s.enforce(current, PolicyRequest{
@@ -40,7 +51,7 @@ func (s *Service) ListCredentials(token string, filter domain.CredentialFilter) 
 			credentials = append(credentials, record)
 		}
 	}
-	return credentials, nil
+	return credentials, page, nil
 }
 
 func (s *Service) GetCredential(token, credentialID string) (domain.CredentialRecord, error) {

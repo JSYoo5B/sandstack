@@ -6,14 +6,16 @@ import (
 
 var PolicyListFilters = []string{"type"}
 
-func (s *Service) ListPolicies(token string, filters ListFilters) ([]domain.Policy, error) {
+func (s *Service) ListPolicies(
+	token string, filters ListFilters, limit string,
+) ([]domain.Policy, ListPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	if err := s.enforceToken(token, PolicyRequest{Action: "identity:list_policies", Filters: filters.Policy}); err != nil {
-		return nil, err
+		return nil, ListPage{}, err
 	}
-	return filterRecords(s.resources.ListPolicies(), filters, catalogColumns{}, PolicyTarget), nil
+	return limitPage(filterRecords(s.resources.ListPolicies(), filters, catalogColumns{}, PolicyTarget), limit)
 }
 
 func (s *Service) GetPolicy(token, policyID string) (domain.Policy, error) {

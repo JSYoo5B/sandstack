@@ -386,7 +386,7 @@ func (s *DomainSuite) TestDeleteCascadesToDomainContents() {
 	s.False(s.resources.HasAssignment(systemGrant))
 	s.False(s.resources.HasAssignment(outsiderGrant))
 	s.ErrorIs(s.service.Validate(token), app.ErrInvalidToken)
-	credentials, err := s.service.ListCredentials(s.admin, domain.CredentialFilter{})
+	credentials, _, err := s.service.ListCredentials(s.admin, domain.CredentialFilter{}, "")
 	s.Require().NoError(err)
 	s.Empty(credentials)
 	_, recreated := s.createDomain(map[string]any{"name": "tenant", "explicit_domain_id": tenantDomainID})

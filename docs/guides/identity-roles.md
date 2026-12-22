@@ -167,9 +167,13 @@ For example, a token role named `ADMIN` matches the policy's `admin` role.
 SandStack's case-sensitive role store to exercise these token claims.
 Native SQL role-name uniqueness and collation remain backend-specific.
 
+## List limits
+
+`GET /identity/v3/roles` applies `limit` as described in
+[List limits](identity-catalog.md#list-limits).
+
 ## Not implemented
 
-- `limit` and `marker` on `GET /identity/v3/roles` are ignored.
 - Names compare case-sensitively; a MySQL-backed Keystone may compare them
   case-insensitively.
 - Role changes send no notifications.

@@ -1,0 +1,101 @@
+package server_test
+
+import (
+	"encoding/json"
+	"net/http"
+	"testing"
+
+	"github.com/gophercloud/gophercloud/v2/openstack/identity/v3/roles"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+type limitedCollection struct {
+	records   []struct{ ID string }
+	truncated bool
+	next      *string
+}
+
+func readLimitedCollection(t *testing.T, data []byte, key string) limitedCollection {
+	t.Helper()
+	var body map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(data, &body))
+	var page limitedCollection
+	require.NoError(t, json.Unmarshal(body[key], &page.records))
+	var links struct{ Next *string }
+	require.NoError(t, json.Unmarshal(body["links"], &links))
+	page.next = links.Next
+	_, page.truncated = body["truncated"]
+	return page
+}
+
+func TestKeystoneListLimitOverHTTP(t *testing.T) {
+	instance := startServer(t, "")
+	admin := issueAdminToken(t, instance, "").ID
+	for _, request := range []struct{ path, body string }{
+		{"/services", `{"service":{"type":"one"}}`},
+		{"/policies", `{"policy":{"blob":"{}","type":"application/json"}}`},
+		{"/policies", `{"policy":{"blob":"{}","type":"application/json"}}`},
+		{"/credentials", `{"credential":{"user_id":"first","type":"cert","blob":"a"}}`},
+		{"/credentials", `{"credential":{"user_id":"second","type":"cert","blob":"b"}}`},
+	} {
+		status, data := keystoneRequest(t, instance, admin, http.MethodPost, request.path, request.body)
+		require.Equal(t, http.StatusCreated, status, "%s", data)
+	}
+	get := func(t *testing.T, path, key string) limitedCollection {
+		t.Helper()
+		status, data := keystoneRequest(t, instance, admin, http.MethodGet, path, "")
+		require.Equal(t, http.StatusOK, status, "%s", data)
+		return readLimitedCollection(t, data, key)
+	}
+
+	for _, key := range []string{"services", "endpoints", "roles", "policies", "credentials"} {
+		t.Run(key, func(t *testing.T) {
+			path := "/" + key
+			all := get(t, path, key)
+			require.GreaterOrEqual(t, len(all.records), 2)
+
+			cut := get(t, path+"?limit=1&marker=missing", key)
+			whole := get(t, path+"?limit=1000", key)
+			zero := get(t, path+"?limit=0", key)
+
+			assert.False(t, all.truncated)
+			assert.Equal(t, all.records[:1], cut.records)
+			assert.True(t, cut.truncated)
+			require.NotNil(t, cut.next)
+			assert.Equal(t,
+				instance.URL+identityPath+path+"?limit=1&marker="+cut.records[0].ID, *cut.next)
+			assert.Equal(t, all.records, whole.records)
+			assert.False(t, whole.truncated)
+			assert.Nil(t, whole.next)
+			assert.Empty(t, zero.records)
+			assert.True(t, zero.truncated)
+			assert.Nil(t, zero.next)
+
+			status, _ := keystoneRequest(t, instance, admin, http.MethodGet, path+"?limit=many", "")
+			assert.Equal(t, http.StatusInternalServerError, status)
+		})
+	}
+
+	t.Run("endpoint groups reject a limit", func(t *testing.T) {
+		status, _ := keystoneRequest(t, instance, admin, http.MethodGet, "/OS-EP-FILTER/endpoint_groups?limit=1", "")
+
+		assert.Equal(t, http.StatusBadRequest, status)
+	})
+}
+
+func TestGophercloudSeesTruncatedRoleList(t *testing.T) {
+	instance := startServer(t, "")
+	client := adminIdentityClient(t, instance)
+
+	page, err := roles.List(client, limitedRoles("limit=1000")).AllPages(t.Context())
+
+	require.NoError(t, err)
+	listed, err := roles.ExtractRoles(page)
+	require.NoError(t, err)
+	assert.NotEmpty(t, listed)
+}
+
+type limitedRoles string
+
+func (q limitedRoles) ToRoleListQuery() (string, error) { return "?" + string(q), nil }

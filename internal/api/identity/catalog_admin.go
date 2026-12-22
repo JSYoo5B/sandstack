@@ -33,8 +33,8 @@ func (h handler) listServices(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	services, err := h.service.ListServices(token,
-		appidentity.NewListFilters(r.URL.Query(), appidentity.ServiceListFilters...))
+	services, page, err := h.service.ListServices(token,
+		appidentity.NewListFilters(r.URL.Query(), appidentity.ServiceListFilters...), r.URL.Query().Get("limit"))
 	if err != nil {
 		h.writeServiceError(w, r, err, "identity:list_services", "Unable to list services.")
 		return
@@ -44,9 +44,13 @@ func (h handler) listServices(w http.ResponseWriter, r *http.Request) {
 		bodies = append(bodies, h.serviceBody(r, service))
 	}
 	writeJSON(w, r, http.StatusOK, struct {
-		Services []map[string]any `json:"services"`
-		Links    projectListLinks `json:"links"`
-	}{Services: bodies, Links: projectListLinks{Self: h.requestURL(r)}})
+		Services  []map[string]any `json:"services"`
+		Links     projectListLinks `json:"links"`
+		Truncated bool             `json:"truncated,omitempty"`
+	}{
+		Services: bodies, Truncated: page.Truncated,
+		Links: h.pageLinks(r, lastID(services, func(record domainidentity.Service) string { return record.ID }), page),
+	})
 }
 
 func (h handler) getService(w http.ResponseWriter, r *http.Request) {
@@ -120,13 +124,13 @@ func (h handler) listEndpoints(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, r, http.StatusBadRequest, detail)
 		return
 	}
-	endpoints, err := h.service.ListEndpoints(token,
-		appidentity.NewListFilters(query, appidentity.EndpointListFilters...))
+	endpoints, page, err := h.service.ListEndpoints(token,
+		appidentity.NewListFilters(query, appidentity.EndpointListFilters...), query.Get("limit"))
 	if err != nil {
 		h.writeServiceError(w, r, err, "identity:list_endpoints", "Unable to list endpoints.")
 		return
 	}
-	h.writeEndpointList(w, r, endpoints, true)
+	h.writeEndpointList(w, r, endpoints, true, page)
 }
 
 func (h handler) getEndpoint(w http.ResponseWriter, r *http.Request) {
@@ -186,6 +190,7 @@ func (h handler) writeEndpoint(
 
 func (h handler) writeEndpointList(
 	w http.ResponseWriter, r *http.Request, endpoints []domainidentity.Endpoint, withRegion bool,
+	page appidentity.ListPage,
 ) {
 	bodies := make([]map[string]any, 0, len(endpoints))
 	for _, endpoint := range endpoints {
@@ -194,7 +199,11 @@ func (h handler) writeEndpointList(
 	writeJSON(w, r, http.StatusOK, struct {
 		Endpoints []map[string]any `json:"endpoints"`
 		Links     projectListLinks `json:"links"`
-	}{Endpoints: bodies, Links: projectListLinks{Self: h.requestURL(r)}})
+		Truncated bool             `json:"truncated,omitempty"`
+	}{
+		Endpoints: bodies, Truncated: page.Truncated,
+		Links: h.pageLinks(r, lastID(endpoints, func(record domainidentity.Endpoint) string { return record.ID }), page),
+	})
 }
 
 func (h handler) endpointBody(r *http.Request, endpoint domainidentity.Endpoint, withRegion bool) map[string]any {

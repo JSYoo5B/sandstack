@@ -127,9 +127,24 @@ rest of the catalog. A project with associated endpoints receives only
 those; see [Endpoint filtering](identity-endpoint-filter.md). See the
 [Keystone catalog builder] and the [Keystone URL formatter].
 
+## List limits
+
+Service, endpoint, [role](identity-roles.md), [policy](identity-policies.md),
+and [credential](identity-credentials.md) lists accept `limit`, capped at
+1000, and ignore `marker`, as their [drivers and controllers][Keystone list limits]
+do. A list cut to `limit` adds `"truncated": true` and a `links.next` with
+`marker` and `limit`. Because the marker is ignored, following that link returns
+the same page again, so a client that follows `next` links must not send a
+`limit` smaller than the collection. A cut page with no entries has no
+`links.next`. A `limit` that is not an integer, or is negative, returns `500`.
+
+Lists are cut after their filters, except `GET /credentials`: it cuts the
+stored rows matching `user_id` and `type` and then drops those the caller may
+not read, so a page can be short or empty while marked truncated. Endpoint
+group and region lists reject `limit` with `400`.
+
 ## Not implemented
 
-- `limit` and `marker` on service and endpoint lists are ignored.
 - `$(public_endpoint)s` becomes `None`, Keystone's value when
   `[DEFAULT] public_endpoint` is unset.
 - Python formatting flags and conversions other than `s`, such as
@@ -140,6 +155,7 @@ those; see [Endpoint filtering](identity-endpoint-filter.md). See the
   compare `type` case-insensitively.
 - Catalog changes send no notifications.
 
+[Keystone list limits]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/common.py#L972-L1004
 [Keystone service routes]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/services.py
 [Keystone endpoint routes]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/endpoints.py
 [Keystone service policy]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/policies/service.py

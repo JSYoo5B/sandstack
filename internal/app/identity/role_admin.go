@@ -23,6 +23,7 @@ type RoleListRequest struct {
 	DomainScoped bool
 	Filters      []RoleQueryFilter
 	PolicyValues map[string]string
+	Limit        string
 }
 
 type RoleInference struct {
@@ -30,20 +31,20 @@ type RoleInference struct {
 	Implies []domain.RoleRecord
 }
 
-func (s *Service) ListRoles(token string, request RoleListRequest) ([]domain.RoleRecord, error) {
+func (s *Service) ListRoles(token string, request RoleListRequest) ([]domain.RoleRecord, ListPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	current, err := s.session(token)
 	if err != nil {
-		return nil, err
+		return nil, ListPage{}, err
 	}
 	action := "identity:list_roles"
 	if request.DomainScoped {
 		action = "identity:list_domain_roles"
 	}
 	if err := s.enforce(current, PolicyRequest{Action: action, Filters: request.PolicyValues}); err != nil {
-		return nil, err
+		return nil, ListPage{}, err
 	}
 	filters := slices.Clone(request.Filters)
 	if !request.DomainScoped {
@@ -63,7 +64,7 @@ func (s *Service) ListRoles(token string, request RoleListRequest) ([]domain.Rol
 		for _, role := range roles {
 			match, err := filter.recordMatch(role)
 			if err != nil {
-				return nil, err
+				return nil, ListPage{}, err
 			}
 			if match {
 				kept = append(kept, role)
@@ -74,7 +75,7 @@ func (s *Service) ListRoles(token string, request RoleListRequest) ([]domain.Rol
 	if roles == nil {
 		roles = []domain.RoleRecord{}
 	}
-	return roles, nil
+	return limitPage(roles, request.Limit)
 }
 
 func (f RoleQueryFilter) storeSatisfied() bool {

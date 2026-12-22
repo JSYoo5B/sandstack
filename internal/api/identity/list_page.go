@@ -23,3 +23,10 @@ func (h handler) pageLinks(r *http.Request, lastID string, page appidentity.List
 	}
 	return links
 }
+
+func lastID[T any](records []T, id func(T) string) string {
+	if len(records) == 0 {
+		return ""
+	}
+	return id(records[len(records)-1])
+}

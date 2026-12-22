@@ -127,18 +127,18 @@ func (s *roleAdminSuite) TestListSeparatesGlobalAndDomainRoles() {
 	s.createRole(map[string]any{"name": "Observer"})
 	s.createRole(map[string]any{"name": "auditor", "domain_id": "default"})
 
-	global, globalErr := s.service.ListRoles(s.admin, app.RoleListRequest{})
-	scoped, scopedErr := s.service.ListRoles(s.admin, app.RoleListRequest{
+	global, _, globalErr := s.service.ListRoles(s.admin, app.RoleListRequest{})
+	scoped, _, scopedErr := s.service.ListRoles(s.admin, app.RoleListRequest{
 		DomainScoped: true,
 		Filters:      []app.RoleQueryFilter{{Attribute: "domain_id", Comparator: "equals", Value: "default"}},
 	})
-	named, namedErr := s.service.ListRoles(s.admin, app.RoleListRequest{
+	named, _, namedErr := s.service.ListRoles(s.admin, app.RoleListRequest{
 		Filters: []app.RoleQueryFilter{{Attribute: "name", Comparator: "equals", Value: "member"}},
 	})
-	inexact, inexactErr := s.service.ListRoles(s.admin, app.RoleListRequest{
+	inexact, _, inexactErr := s.service.ListRoles(s.admin, app.RoleListRequest{
 		Filters: []app.RoleQueryFilter{{Attribute: "name", Comparator: "startswith", Value: "obs"}},
 	})
-	_, unmatchable := s.service.ListRoles(s.admin, app.RoleListRequest{
+	_, _, unmatchable := s.service.ListRoles(s.admin, app.RoleListRequest{
 		Filters: []app.RoleQueryFilter{{
 			Attribute: "domain_id", Comparator: "contains", Value: "x", CaseSensitive: true,
 		}},
@@ -160,9 +160,9 @@ func (s *roleAdminSuite) TestListPolicyAdmitsDomainManagersOnlyForGlobalRoles() 
 	manager := s.domainManagerToken()
 	member := s.memberToken()
 
-	_, globalErr := s.service.ListRoles(manager, app.RoleListRequest{})
-	_, domainErr := s.service.ListRoles(manager, app.RoleListRequest{DomainScoped: true})
-	_, memberErr := s.service.ListRoles(member, app.RoleListRequest{})
+	_, _, globalErr := s.service.ListRoles(manager, app.RoleListRequest{})
+	_, _, domainErr := s.service.ListRoles(manager, app.RoleListRequest{DomainScoped: true})
+	_, _, memberErr := s.service.ListRoles(member, app.RoleListRequest{})
 
 	assert.NoError(s.T(), globalErr)
 	assert.EqualError(s.T(), domainErr,

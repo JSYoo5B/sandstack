@@ -18,16 +18,18 @@ var (
 	}
 )
 
-func (s *Service) ListEndpoints(token string, filters ListFilters) ([]domain.Endpoint, error) {
+func (s *Service) ListEndpoints(
+	token string, filters ListFilters, limit string,
+) ([]domain.Endpoint, ListPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	if err := s.enforceToken(token, PolicyRequest{
 		Action: "identity:list_endpoints", Filters: filters.Policy,
 	}); err != nil {
-		return nil, err
+		return nil, ListPage{}, err
 	}
-	return filterRecords(s.resources.ListEndpoints(), filters, endpointColumns, EndpointTarget), nil
+	return limitPage(filterRecords(s.resources.ListEndpoints(), filters, endpointColumns, EndpointTarget), limit)
 }
 
 func (s *Service) GetEndpoint(token, endpointID string) (domain.Endpoint, error) {

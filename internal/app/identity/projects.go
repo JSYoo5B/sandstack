@@ -45,18 +45,9 @@ func (s *Service) ListUserProjects(
 	}); err != nil {
 		return nil, ListPage{}, err
 	}
-	limit, err := parseListLimit(limitText)
-	if err != nil {
-		return nil, ListPage{}, err
-	}
-	projects := slices.DeleteFunc(s.projectsForUser(userID), func(project domain.ProjectRecord) bool {
+	return limitPage(slices.DeleteFunc(s.projectsForUser(userID), func(project domain.ProjectRecord) bool {
 		return !filters.matchAttributes(ProjectTarget(project))
-	})
-	page := ListPage{Limit: limit}
-	if limit != nil && len(projects) > *limit {
-		projects, page.Truncated = projects[:*limit], true
-	}
-	return projects, page, nil
+	}), limitText)
 }
 
 func (s *Service) projectsForUser(userID string) []domain.ProjectRecord {

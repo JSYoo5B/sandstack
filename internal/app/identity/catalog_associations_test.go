@@ -151,9 +151,9 @@ func (s *CatalogSuite) TestPoliciesStoreBlobsAndExtras() {
 	updated, updateErr := s.service.UpdatePolicy(s.admin, created.ID, map[string]any{"blob": "[]", "x-note": 1}, passing)
 	other, err := s.service.CreatePolicy(s.admin, map[string]any{"type": "text/plain", "blob": ""}, passing)
 	s.Require().NoError(err)
-	listed, listErr := s.service.ListPolicies(s.admin, app.NewListFilters(map[string][]string{
+	listed, _, listErr := s.service.ListPolicies(s.admin, app.NewListFilters(map[string][]string{
 		"type": {"text/plain"},
-	}, app.PolicyListFilters...))
+	}, app.PolicyListFilters...), "")
 	s.Require().NoError(s.service.DeletePolicy(s.admin, other.ID))
 	deleted := s.service.DeletePolicy(s.admin, other.ID)
 

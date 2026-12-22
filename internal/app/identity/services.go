@@ -13,14 +13,16 @@ var (
 	}
 )
 
-func (s *Service) ListServices(token string, filters ListFilters) ([]domain.Service, error) {
+func (s *Service) ListServices(
+	token string, filters ListFilters, limit string,
+) ([]domain.Service, ListPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	if err := s.enforceToken(token, PolicyRequest{Action: "identity:list_services", Filters: filters.Policy}); err != nil {
-		return nil, err
+		return nil, ListPage{}, err
 	}
-	return filterRecords(s.resources.ListServices(), filters, serviceColumns, ServiceTarget), nil
+	return limitPage(filterRecords(s.resources.ListServices(), filters, serviceColumns, ServiceTarget), limit)
 }
 
 func (s *Service) GetService(token, serviceID string) (domain.Service, error) {

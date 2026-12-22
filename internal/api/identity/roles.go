@@ -60,8 +60,9 @@ type roleResponse struct {
 }
 
 type roleList struct {
-	Roles []map[string]any `json:"roles"`
-	Links projectListLinks `json:"links"`
+	Roles     []map[string]any `json:"roles"`
+	Links     projectListLinks `json:"links"`
+	Truncated bool             `json:"truncated,omitempty"`
 }
 
 type roleReference struct {
@@ -120,6 +121,7 @@ func (h handler) listRoles(w http.ResponseWriter, r *http.Request) {
 		request.PolicyValues[key] = value.(string)
 	}
 	request.DomainScoped = request.PolicyValues["domain_id"] != ""
+	request.Limit = r.URL.Query().Get("limit")
 	for _, pair := range pairs {
 		if filter, supported := roleQueryFilter(pair[0], pair[1]); supported {
 			request.Filters = append(request.Filters, filter)
@@ -129,7 +131,7 @@ func (h handler) listRoles(w http.ResponseWriter, r *http.Request) {
 	if request.DomainScoped {
 		action = "identity:list_domain_roles"
 	}
-	roles, err := h.service.ListRoles(token, request)
+	roles, page, err := h.service.ListRoles(token, request)
 	if err != nil {
 		h.writeServiceError(w, r, err, action, "Unable to list roles.")
 		return
@@ -138,7 +140,10 @@ func (h handler) listRoles(w http.ResponseWriter, r *http.Request) {
 	for _, role := range roles {
 		bodies = append(bodies, h.roleBody(r, role))
 	}
-	writeJSON(w, r, http.StatusOK, roleList{Roles: bodies, Links: projectListLinks{Self: h.requestURL(r)}})
+	writeJSON(w, r, http.StatusOK, roleList{
+		Roles: bodies, Truncated: page.Truncated,
+		Links: h.pageLinks(r, lastID(roles, func(role domainidentity.RoleRecord) string { return role.ID }), page),
+	})
 }
 
 func orderedQuery(raw string) [][2]string {

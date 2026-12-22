@@ -138,9 +138,9 @@ func (s *credentialSuite) TestReadsFollowOwnershipAndPolicy() {
 	own := s.create(s.owner, map[string]any{"user_id": s.fixture.User.ID, "type": "cert", "blob": "own"})
 	others := s.create(s.other, map[string]any{"user_id": s.otherID, "type": "totp", "blob": "other"})
 
-	ownerList, ownerErr := s.service.ListCredentials(s.owner, domain.CredentialFilter{})
-	adminList, adminErr := s.service.ListCredentials(s.admin, domain.CredentialFilter{})
-	filtered, filteredErr := s.service.ListCredentials(s.admin, domain.CredentialFilter{Types: []string{"totp"}})
+	ownerList, _, ownerErr := s.service.ListCredentials(s.owner, domain.CredentialFilter{}, "")
+	adminList, _, adminErr := s.service.ListCredentials(s.admin, domain.CredentialFilter{}, "")
+	filtered, _, filteredErr := s.service.ListCredentials(s.admin, domain.CredentialFilter{Types: []string{"totp"}}, "")
 	_, foreignErr := s.service.GetCredential(s.owner, others.ID)
 	_, missingErr := s.service.GetCredential(s.owner, "missing")
 	_, adminMissingErr := s.service.GetCredential(s.admin, "missing")
@@ -196,7 +196,7 @@ func (s *credentialSuite) TestDelegatedTokensCannotTouchCredentials() {
 	})
 	s.Require().NoError(err)
 
-	listed, listErr := s.service.ListCredentials(delegated.ID, domain.CredentialFilter{})
+	listed, _, listErr := s.service.ListCredentials(delegated.ID, domain.CredentialFilter{}, "")
 	_, getErr := s.service.GetCredential(delegated.ID, own.ID)
 	_, createErr := s.service.CreateCredential(delegated.ID, credentialRequest(map[string]any{
 		"user_id": s.fixture.User.ID, "type": "cert", "blob": "x",
@@ -218,7 +218,7 @@ func (s *credentialSuite) TestEC2RoutesServeAdministratorsAndRejectOtherTypes() 
 	_, missingUserErr := s.service.ListEC2Credentials(s.admin, "missing")
 	_, otherTypeErr := s.service.GetCredential(s.owner, cert.ID)
 	_, unknownErr := s.service.GetEC2Credential(s.admin, s.otherID, "unknown")
-	ownerList, ownerListErr := s.service.ListCredentials(s.other, domain.CredentialFilter{Types: []string{"ec2"}})
+	ownerList, _, ownerListErr := s.service.ListCredentials(s.other, domain.CredentialFilter{Types: []string{"ec2"}}, "")
 
 	s.Require().NoError(createErr)
 	s.Equal(s.otherID, created.UserID)
@@ -246,7 +246,7 @@ func (s *credentialSuite) TestUserAndProjectDeletionRemoveCredentials() {
 	kept := s.create(s.owner, map[string]any{"user_id": s.fixture.User.ID, "type": "cert", "blob": "kept"})
 
 	s.Require().NoError(s.service.DeleteUser(s.admin, s.otherID))
-	listed, err := s.service.ListCredentials(s.admin, domain.CredentialFilter{})
+	listed, _, err := s.service.ListCredentials(s.admin, domain.CredentialFilter{}, "")
 
 	s.Require().NoError(err)
 	s.Equal([]domain.CredentialRecord{kept}, listed)

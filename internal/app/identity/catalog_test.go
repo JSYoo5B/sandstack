@@ -176,11 +176,11 @@ func (s *CatalogSuite) TestServicesApplyKeystoneDefaultsAndFilters() {
 	created := s.createService(map[string]any{"type": "object-store", "description": "swift", "x:attr": true})
 	named := s.createService(map[string]any{"type": "object-store", "name": "swift", "enabled": false})
 
-	byType, typeErr := s.service.ListServices(s.admin,
-		app.NewListFilters(map[string][]string{"type": {"object-store"}}, app.ServiceListFilters...))
-	byName, nameErr := s.service.ListServices(s.admin,
-		app.NewListFilters(map[string][]string{"name__icontains": {"SWI"}}, app.ServiceListFilters...))
-	_, memberErr := s.service.ListServices(s.member, app.ListFilters{})
+	byType, _, typeErr := s.service.ListServices(s.admin,
+		app.NewListFilters(map[string][]string{"type": {"object-store"}}, app.ServiceListFilters...), "")
+	byName, _, nameErr := s.service.ListServices(s.admin,
+		app.NewListFilters(map[string][]string{"name__icontains": {"SWI"}}, app.ServiceListFilters...), "")
+	_, _, memberErr := s.service.ListServices(s.member, app.ListFilters{}, "")
 	updated, updateErr := s.service.UpdateService(s.admin, created.ID, map[string]any{"name": "renamed"})
 	_, changeErr := s.service.UpdateService(s.admin, created.ID, map[string]any{"id": "other"})
 	_, missingErr := s.service.GetService(s.admin, "missing")

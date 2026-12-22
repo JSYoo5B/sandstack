@@ -21,7 +21,8 @@ have no Gophercloud client.
 | `GET`, `PUT`, `DELETE /identity/v3/policies/{policy_id}/OS-ENDPOINT-POLICY/services/{service_id}/regions/{region_id}` | `204`: checks, sets, or removes a service and region association. |
 | `GET /identity/v3/endpoints/{endpoint_id}/OS-ENDPOINT-POLICY/policy` | `200` with the policy that applies to the endpoint. |
 
-Every `GET` route accepts `HEAD` too.
+Every `GET` route accepts `HEAD` too. The policy list applies `limit` as
+described in [List limits](identity-catalog.md#list-limits).
 
 ## Policy
 

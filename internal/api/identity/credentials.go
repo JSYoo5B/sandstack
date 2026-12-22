@@ -50,10 +50,10 @@ func (h handler) listCredentials(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	query := r.URL.Query()
-	credentials, err := h.service.ListCredentials(token, domainidentity.CredentialFilter{
+	credentials, page, err := h.service.ListCredentials(token, domainidentity.CredentialFilter{
 		UserIDs: query["user_id"],
 		Types:   query["type"],
-	})
+	}, query.Get("limit"))
 	if err != nil {
 		h.writeCredentialError(w, r, err, "identity:list_credentials")
 		return
@@ -65,7 +65,11 @@ func (h handler) listCredentials(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, r, http.StatusOK, struct {
 		Credentials []map[string]any `json:"credentials"`
 		Links       projectListLinks `json:"links"`
-	}{Credentials: bodies, Links: projectListLinks{Self: h.requestURL(r)}})
+		Truncated   bool             `json:"truncated,omitempty"`
+	}{
+		Credentials: bodies, Truncated: page.Truncated,
+		Links: h.pageLinks(r, lastID(credentials, func(record domainidentity.CredentialRecord) string { return record.ID }), page),
+	})
 }
 
 func (h handler) createCredential(w http.ResponseWriter, r *http.Request) {

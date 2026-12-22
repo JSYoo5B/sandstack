@@ -58,3 +58,22 @@ func (s *Service) checkProjectMarker(marker string) error {
 	}
 	return nil
 }
+
+// Drivers that ignore the marker only cut a filtered list to the limit.
+// https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/common.py#L972-L1004
+func cutPage[T any](records []T, limit *int) ([]T, ListPage) {
+	page := ListPage{Limit: limit}
+	if limit != nil && len(records) > *limit {
+		records, page.Truncated = records[:*limit], true
+	}
+	return records, page
+}
+
+func limitPage[T any](records []T, text string) ([]T, ListPage, error) {
+	limit, err := parseListLimit(text)
+	if err != nil {
+		return nil, ListPage{}, err
+	}
+	records, page := cutPage(records, limit)
+	return records, page, nil
+}
