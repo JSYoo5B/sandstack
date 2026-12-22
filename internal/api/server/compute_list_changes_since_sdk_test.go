@@ -93,5 +93,8 @@ func TestGophercloudPollsUpdatedActiveServersWithInclusiveChangesSince(t *testin
 }
 
 func waitForNextSecond() {
-	time.Sleep(time.Until(time.Now().Truncate(time.Second).Add(time.Second)))
+	next := time.Now().Truncate(time.Second).Add(time.Second)
+	for time.Now().Before(next) {
+		time.Sleep(time.Until(next))
+	}
 }
