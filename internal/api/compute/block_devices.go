@@ -259,12 +259,12 @@ func requestedBlockDevices(items []blockDeviceItem, imageRef string) ([]appcompu
 		device := item.device
 		device.SourceType = sourceType
 		device.UUID = uuid
-		device.Local = destinationType == "local" && sourceType == "image"
+		device.Local = destinationType == "local" && (sourceType == "image" || sourceType == "blank")
 		devices = append(devices, device)
 	}
 
-	unsupported := badCreateRequest("SandStack supports block devices with destination_type 'volume' " +
-		"and the image entry for imageRef.")
+	unsupported := badCreateRequest("SandStack supports block devices with destination_type 'volume', " +
+		"the image entry for imageRef, and local blank disks.")
 	for i, item := range items {
 		for key := range item.fields {
 			if !slices.Contains(supportedBlockDeviceFields, key) {
@@ -276,6 +276,10 @@ func requestedBlockDevices(items []blockDeviceItem, imageRef string) ([]appcompu
 				return nil, badCreateRequest("SandStack does not support no_device at boot_index 0.")
 			}
 			continue
+		}
+		if devices[i].Local && devices[i].SourceType == appcompute.BlockDeviceSourceBlank &&
+			devices[i].BootIndex != nil && *devices[i].BootIndex == 0 {
+			return nil, badCreateRequest("SandStack does not support a blank local root disk.")
 		}
 		if !devices[i].Local && (item.destinationType == nil || *item.destinationType != "volume") {
 			return nil, unsupported

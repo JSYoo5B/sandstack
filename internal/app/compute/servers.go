@@ -81,6 +81,7 @@ type serverVolumes interface {
 	) (volumedomain.Volume, error)
 	GetSnapshot(projectID, snapshotID string) (volumedomain.Snapshot, error)
 	ReserveData(projectID, serverID, volumeID string) (volumedomain.Attachment, error)
+	HoldDevices(serverID string, count int)
 	VisibleVolumeTypeName(projectID string, admin bool, idOrName string) (string, bool)
 	CompleteCreation(volumeID string) error
 	ReimageRoot(projectID, volumeID, imageID string) error
@@ -239,7 +240,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		return CreatedServer{}, err
 	}
 	if len(spec.BlockDevices) > 0 {
-		if err := s.validateBlockDevices(request, spec.ImageID, spec.BlockDevices); err != nil {
+		if err := s.validateBlockDevices(request, spec.ImageID, flavor, spec.BlockDevices); err != nil {
 			return CreatedServer{}, err
 		}
 	}
@@ -253,6 +254,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	if err != nil {
 		return CreatedServer{}, err
 	}
+	s.volumes.HoldDevices(serverID, countLocalDisks(flavor, spec.BlockDevices))
 	if err := s.reserveVolumes(projectID, serverID, &mappings); err != nil {
 		return CreatedServer{}, err
 	}

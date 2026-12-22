@@ -47,6 +47,14 @@ func (s *Service) ReserveRoot(projectID, serverID, volumeID string) (domain.Atta
 	return s.attach(volume, serverID, rootDevice, domain.StateReserved)
 }
 
+// HoldDevices keeps the devices after the root disk for a server's local disks.
+func (s *Service) HoldDevices(serverID string, count int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.localDisks[serverID] = count
+}
+
 // ReserveData reserves a boot data volume at the server's next free device.
 func (s *Service) ReserveData(projectID, serverID, volumeID string) (domain.Attachment, error) {
 	s.mu.Lock()
@@ -222,6 +230,9 @@ func (s *Service) attachmentDevice(serverID, requested string) (string, error) {
 		return "", ErrInvalidAttachmentDevice
 	}
 	used := make(map[string]bool)
+	for i := range min(s.localDisks[serverID], 'z'-'b'+1) {
+		used[devicePrefix+string(rune('b'+i))] = true
+	}
 	for _, volumeID := range s.attachmentVolumes {
 		if volume := s.volumes[volumeID]; computeAttachment(volume, serverID) {
 			used[volume.Attachment.Device] = true

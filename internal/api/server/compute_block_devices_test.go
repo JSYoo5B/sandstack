@@ -9,6 +9,7 @@ import (
 	"github.com/gophercloud/gophercloud/v2"
 	"github.com/gophercloud/gophercloud/v2/openstack/blockstorage/v3/snapshots"
 	"github.com/gophercloud/gophercloud/v2/openstack/blockstorage/v3/volumes"
+	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/flavors"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/servers"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/volumeattach"
 	"github.com/stretchr/testify/assert"
@@ -342,4 +343,63 @@ func TestNovaBlockDeviceAttributesWire(t *testing.T) {
 	require.NoError(t, json.Unmarshal(body, &created))
 	devices := serverDevices(t, clients.compute, created.Server.ID)
 	assert.Equal(t, map[string]string{"/dev/vda": rootID}, devices)
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L977-L992
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2089-L2117
+func TestNovaSwapAndEphemeralDisksWire(t *testing.T) {
+	instance := startServerWithSecondFixture(t, "")
+	ctx := t.Context()
+	admin := adminComputeClient(t, instance, "2.55")
+	provider := authenticate(t, instance)
+	clients := newBootClients(t, instance)
+	auth := map[string]string{"X-Auth-Token": provider.Token()}
+	prepareBootNetwork(t, clients.network)
+	disk, swap, ephemeral := 1, 128, 5
+	flavor, err := flavors.Create(ctx, admin, flavors.CreateOpts{
+		Name: "local.disks", RAM: 512, VCPUs: 1, Disk: &disk, Swap: &swap, Ephemeral: &ephemeral,
+	}).Extract()
+	require.NoError(t, err)
+	local := `{"source_type":"image","destination_type":"local","uuid":"` + fixtureImageID + `","boot_index":0}`
+	blank := func(fields string) string {
+		return `{"source_type":"blank","destination_type":"local","boot_index":-1` + fields + `}`
+	}
+	create := func(devices string) (int, http.Header, []byte) {
+		t.Helper()
+		return request(t, instance, http.MethodPost, computePath+"/servers",
+			`{"server":{"name":"web","flavorRef":"`+flavor.ID+`","imageRef":"`+fixtureImageID+
+				`","block_device_mapping_v2":[`+devices+`]}}`, auth)
+	}
+
+	for _, test := range []struct {
+		devices string
+		message string
+	}{
+		{blank(`,"volume_size":6`), "Ephemeral disks requested are larger than the instance type allows."},
+		{blank(`,"volume_size":3`) + "," + blank(""), "Ephemeral disks requested are larger"},
+		{blank(`,"guest_format":"swap"`) + "," + blank(`,"guest_format":"swap"`),
+			"Block Device Mapping is Invalid: More than one swap drive requested."},
+		{blank(`,"guest_format":"swap","volume_size":129`),
+			"Swap drive requested is larger than instance type allows."},
+		{blank(`,"volume_size":1`) + "," + blank(`,"volume_size":1`), "You specified more local devices"},
+	} {
+		status, headers, body := create(local + "," + test.devices)
+
+		requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)
+		assert.Contains(t, string(body), test.message)
+	}
+
+	status, _, body := create(local + "," + blank(`,"volume_size":2`) + "," +
+		`{"source_type":"blank","destination_type":"volume","volume_size":1}`)
+
+	require.Equal(t, http.StatusAccepted, status, "%s", body)
+	var created struct {
+		Server struct {
+			ID string `json:"id"`
+		} `json:"server"`
+	}
+	require.NoError(t, json.Unmarshal(body, &created))
+	devices := serverDevices(t, clients.compute, created.Server.ID)
+	require.Len(t, devices, 1)
+	assert.Contains(t, devices, "/dev/vdd")
 }

@@ -23,18 +23,20 @@ const volumeIDAttempts = 8
 var volumeIDPattern = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 
 type Service struct {
-	mu                         sync.RWMutex
-	seed                       domain.Volume
-	now                        func() time.Time
-	newID                      func() string
-	images                     imageLookup
-	uploads                    imageUploads
-	volumes                    map[string]domain.Volume
-	snapshots                  map[string]domain.Snapshot
-	backups                    map[string]domain.Backup
-	transfers                  map[string]domain.Transfer
-	newAuthKey                 func() string
-	attachmentVolumes          map[string]string
+	mu                sync.RWMutex
+	seed              domain.Volume
+	now               func() time.Time
+	newID             func() string
+	images            imageLookup
+	uploads           imageUploads
+	volumes           map[string]domain.Volume
+	snapshots         map[string]domain.Snapshot
+	backups           map[string]domain.Backup
+	transfers         map[string]domain.Transfer
+	newAuthKey        func() string
+	attachmentVolumes map[string]string
+	// localDisks counts the guest devices a server's swap and ephemeral disks take.
+	localDisks                 map[string]int
 	extensions                 map[string]int
 	reimages                   map[string]domain.ImageSource
 	unavailableDetails         sync.Map
@@ -276,6 +278,7 @@ func (s *Service) Reset() {
 	s.backups = make(map[string]domain.Backup)
 	s.transfers = make(map[string]domain.Transfer)
 	s.attachmentVolumes = make(map[string]string)
+	s.localDisks = make(map[string]int)
 	s.extensions = make(map[string]int)
 	s.reimages = make(map[string]domain.ImageSource)
 	s.unavailableDetails.Clear()

@@ -168,9 +168,29 @@ device name as the root device vda`. See the [Nova root device name check]
 and [Nova libvirt device names].
 
 Other v2.1 item fields, and `destination_type` `local` for anything but the
-`imageRef` entry, return `400`. An empty array is ignored, so `imageRef` is
+`imageRef` entry and blank disks, return `400`. An empty array is ignored, so `imageRef` is
 then required. See the [Nova block device processing] and [Gophercloud block
 device options].
+
+### Swap and ephemeral disks
+
+An item with `source_type` `blank` and `destination_type` `local` is a disk
+on the host: swap with `guest_format` `swap`, and ephemeral otherwise.
+`volume_size` is in MiB for swap and GiB for ephemeral disks, and defaults
+to the flavor value. A flavor with swap or ephemeral space adds that disk
+when the request names none. Such an item is refused at `boot_index` `0`.
+
+| Condition | Message |
+| --- | --- |
+| Ephemeral sizes above the flavor's ephemeral GiB | `Ephemeral disks requested are larger than the instance type allows. ...` |
+| Two swap items | `Block Device Mapping is Invalid: More than one swap drive requested.` |
+| Swap size above the flavor's swap MiB | `Swap drive requested is larger than instance type allows.` |
+| More than 3 local disks, counting the `imageRef` entry | `Block Device Mapping is Invalid: You specified more local devices than the limit allows` |
+
+Local disks take the devices after `/dev/vda`, so volumes attached at boot
+or later start after them. They have no volume and appear in no API
+response. SandStack uses Nova's default `max_local_block_devices` of 3.
+See the [Nova flavor block devices] and [Nova local disk limits].
 
 ### Rejected block device requests
 
@@ -222,7 +242,7 @@ attaches it the same way. The new volume is bootable and exposes the
 image metadata. See the [Nova volume creation] and [Cinder attachment
 view].
 
-Data volumes follow from `/dev/vdb`: existing volumes first, then the
+Data volumes follow from `/dev/vdb`, or after the local disks: existing volumes first, then the
 volumes created from snapshots, images, and blank sources, each group in
 request order. A blank volume is named `{server_id}-blank-vol` and the
 other new volumes have an empty name. See the [Nova block device
@@ -839,6 +859,8 @@ OpenStack deployment.
 [Nova create block device faults]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L858-L900
 [Nova root device name check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1008-L1025
 [Nova libvirt device names]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/libvirt/driver.py#L13548-L13567
+[Nova flavor block devices]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L977-L992
+[Nova local disk limits]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2089-L2117
 [Nova cell0 block devices]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/conductor/manager.py#L1650-L1655
 [Nova build cleanup]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/manager.py#L3340-L3368
 [Nova block device preparation failure]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/manager.py#L2963-L2969

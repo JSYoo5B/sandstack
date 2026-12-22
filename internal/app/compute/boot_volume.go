@@ -1,6 +1,7 @@
 package compute
 
 import (
+	"cmp"
 	"errors"
 	"slices"
 	"strconv"
@@ -28,6 +29,7 @@ var (
 	ErrVolumeNotBootable         = errors.New("block device volume is not bootable")
 	ErrBlockDeviceDiskBus        = errors.New("block device disk bus is invalid")
 	ErrBlockDeviceName           = errors.New("block device name is taken by the root device")
+	ErrBlockDeviceLocalDisk      = errors.New("local block device exceeds the flavor or the limit")
 	ErrBootSequence              = errors.New("block device boot sequence is invalid")
 	ErrBlockDeviceSizeRequired   = errors.New("image block device requires a volume size")
 	ErrVolumeSmallerThanMinDisk  = errors.New("volume is smaller than the image minimum disk")
@@ -44,7 +46,7 @@ type BlockDevice struct {
 	DeleteOnTermination bool
 	VolumeType          string
 	Tag                 *string
-	// Local marks the imageRef entry for a root disk on the host.
+	// Local marks a disk on the host: the imageRef root, swap, or ephemeral.
 	Local bool
 	// NoDevice marks an entry that suppresses a mapping and attaches nothing.
 	NoDevice   bool
@@ -130,7 +132,9 @@ func checkBootImage(source bootSource) error {
 	return nil
 }
 
-func (s *Servers) validateBlockDevices(request ActionRequest, imageID string, devices []BlockDevice) error {
+func (s *Servers) validateBlockDevices(
+	request ActionRequest, imageID string, flavor domain.Flavor, devices []BlockDevice,
+) error {
 	projectID := request.ProjectID
 	volumes := map[string]volumedomain.Volume{}
 	for _, device := range devices {
@@ -172,6 +176,70 @@ func (s *Servers) validateBlockDevices(request ActionRequest, imageID string, de
 			// Nova's InvalidBDMDiskBus falls back to the generic message.
 			return createError(ErrBlockDeviceDiskBus, "Block Device Mapping is Invalid.")
 		}
+	}
+	return checkLocalDisks(flavor, devices)
+}
+
+// maxLocalBlockDevices is Nova's max_local_block_devices default.
+const maxLocalBlockDevices = 3
+
+func (d BlockDevice) swap() bool {
+	return d.Local && !d.NoDevice && d.SourceType == BlockDeviceSourceBlank && d.Hints.GuestFormat == "swap"
+}
+
+func (d BlockDevice) ephemeral() bool {
+	return d.Local && !d.NoDevice && d.SourceType == BlockDeviceSourceBlank && d.Hints.GuestFormat != "swap"
+}
+
+// countLocalDisks counts the ephemeral and swap disks, including those the
+// flavor adds when the request names none.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L977-L992
+func countLocalDisks(flavor domain.Flavor, devices []BlockDevice) int {
+	ephemerals, swaps := 0, 0
+	for _, device := range devices {
+		switch {
+		case device.ephemeral():
+			ephemerals++
+		case device.swap():
+			swaps++
+		}
+	}
+	if ephemerals == 0 && flavor.EphemeralGiB > 0 {
+		ephemerals = 1
+	}
+	if swaps == 0 && flavor.SwapMiB > 0 {
+		swaps = 1
+	}
+	return ephemerals + swaps
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2089-L2117
+func checkLocalDisks(flavor domain.Flavor, devices []BlockDevice) error {
+	ephemeralGiB, swaps, swapMiB, images := 0, 0, 0, 0
+	for _, device := range devices {
+		switch {
+		case device.ephemeral():
+			ephemeralGiB += cmp.Or(device.VolumeSize, flavor.EphemeralGiB)
+		case device.swap():
+			swaps++
+			swapMiB = device.VolumeSize
+		case device.Local:
+			images++
+		}
+	}
+	switch {
+	case ephemeralGiB > flavor.EphemeralGiB:
+		return createError(ErrBlockDeviceLocalDisk, "Ephemeral disks requested are larger than the instance "+
+			"type allows. If no size is given in one block device mapping, flavor ephemeral size will be used.")
+	case swaps > 1:
+		return createError(ErrBlockDeviceLocalDisk,
+			"Block Device Mapping is Invalid: More than one swap drive requested.")
+	case swapMiB > flavor.SwapMiB:
+		return createError(ErrBlockDeviceLocalDisk, "Swap drive requested is larger than instance type allows.")
+	case images+countLocalDisks(flavor, devices) > maxLocalBlockDevices:
+		return createError(ErrBlockDeviceLocalDisk,
+			"Block Device Mapping is Invalid: You specified more local devices than the limit allows")
 	}
 	return nil
 }
@@ -216,7 +284,7 @@ func (s *Servers) validateBlockDevice(
 			device.VolumeSize = snapshot.Size
 		}
 	case BlockDeviceSourceBlank:
-		if device.VolumeSize == 0 {
+		if !device.Local && device.VolumeSize == 0 {
 			return createError(ErrBlockDeviceSizeRequired,
 				"Blank volumes (source: 'blank', dest: 'volume') need to have non-zero size")
 		}
