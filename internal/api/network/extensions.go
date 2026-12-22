@@ -113,6 +113,12 @@ var implementedExtensions = []extension{
 		updated:     "2018-01-19T10:00:00-00:00",
 	},
 	{
+		name:        "Floating IP Pools Extension",
+		alias:       "floatingip-pools",
+		description: "Provides a floating IP pools API.",
+		updated:     "2018-03-21T10:00:00-00:00",
+	},
+	{
 		name:        "Floating IP Router (writable)",
 		alias:       "floating-ip-router-writable",
 		description: "Provides a writable router_id attribute for a floating IP resource.",
@@ -135,6 +141,12 @@ var implementedExtensions = []extension{
 		alias:       "ext-gw-mode",
 		description: "Extension of the router abstraction for specifying whether SNAT should occur on the external gateway",
 		updated:     "2013-03-28T10:00:00-00:00",
+	},
+	{
+		name:        "Prevent L3 router ports IP address change extension",
+		alias:       "l3-port-ip-change-not-allowed",
+		description: "Prevent change of IP address for some L3 router ports",
+		updated:     "2018-10-09T10:00:00-00:00",
 	},
 	{
 		name:        "Multi Provider Network",

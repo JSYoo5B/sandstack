@@ -99,6 +99,7 @@ func Register(
 	h.registerTrunks(router)
 	h.registerPortForwardings(router)
 	h.registerIPAvailabilities(router)
+	h.registerFloatingIPPools(router)
 	h.registerExtensions(router)
 }
 

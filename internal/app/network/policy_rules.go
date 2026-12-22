@@ -434,6 +434,12 @@ var policyRules = []policy.RuleDefault{
 		Source:     neutronPolicySource + "port.py",
 	},
 	{
+		Name:       "get_floatingip_pool",
+		Check:      "(rule:admin_only) or (role:reader and project_id:%(project_id)s)",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "floatingip_pools.py",
+	},
+	{
 		Name:       "create_port:binding:host_id",
 		Check:      "(rule:admin_only) or (rule:service_api)",
 		ScopeTypes: projectScope,

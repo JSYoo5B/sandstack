@@ -165,9 +165,9 @@ func TestPortUpdateWire(t *testing.T) {
 	require.NoError(t, err)
 	managedPath := portsPath + "/" + interfaceInfo.PortID
 	status, headers, body = request(t, instance, http.MethodPut, managedPath, `{"port":{"fixed_ips":[]}}`, auth)
-	require.Equal(t, http.StatusConflict, status, "%s", body)
+	require.Equal(t, http.StatusBadRequest, status, "%s", body)
 	requireJSON(t, headers)
-	assertPortNeutronError(t, body, "ServicePortInUse")
+	assertPortNeutronError(t, body, "IPAddressChangeNotAllowed")
 	managed, err := ports.Get(ctx, service, interfaceInfo.PortID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, resources.routerID, managed.DeviceID)

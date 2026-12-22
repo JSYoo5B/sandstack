@@ -2,6 +2,7 @@ package network
 
 import (
 	"errors"
+	"net/netip"
 	"slices"
 	"strings"
 
@@ -71,9 +72,6 @@ func (s *Service) updatePort(
 	}
 	original := clonePort(port)
 	if changes.FixedIPs != nil {
-		if port.DeviceOwner == domain.DeviceOwnerRouterInterface {
-			return domain.Port{}, ErrServicePortInUse
-		}
 		if slices.ContainsFunc(*changes.FixedIPs, func(request FixedIPRequest) bool {
 			return request.SubnetID == "" && !request.Address.IsValid()
 		}) {
@@ -86,6 +84,10 @@ func (s *Service) updatePort(
 		fixedIPs, err := s.allocatePortFixedIPs(network, port.ID, port.FixedIPs(), *changes.FixedIPs)
 		if err != nil {
 			return domain.Port{}, err
+		}
+		if port.DeviceOwner == domain.DeviceOwnerRouterInterface &&
+			!slices.Equal(ipv4Addresses(port.FixedIPs()), ipv4Addresses(fixedIPs)) {
+			return domain.Port{}, PortIPChangeNotAllowedError{PortID: port.ID}
 		}
 		for _, floatingFixedIP := range s.portFloatingIPAddresses(portID) {
 			if !slices.ContainsFunc(fixedIPs, func(fixedIP domain.FixedIP) bool { return fixedIP.Address == floatingFixedIP }) {
@@ -164,4 +166,21 @@ func (s *Service) updatePort(
 	}
 	s.replugTrunk(portID)
 	return clonePort(port), nil
+}
+
+type PortIPChangeNotAllowedError struct{ PortID string }
+
+func (e PortIPChangeNotAllowedError) Error() string {
+	return "IP updates for port " + e.PortID + " are not allowed"
+}
+
+func ipv4Addresses(fixedIPs []domain.FixedIP) []netip.Addr {
+	var addresses []netip.Addr
+	for _, fixedIP := range fixedIPs {
+		if fixedIP.Address.Is4() {
+			addresses = append(addresses, fixedIP.Address)
+		}
+	}
+	slices.SortFunc(addresses, netip.Addr.Compare)
+	return addresses
 }

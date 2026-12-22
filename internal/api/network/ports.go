@@ -516,6 +516,11 @@ func writePortError(w http.ResponseWriter, portID string, err error) {
 			servicePort.PortID, servicePort.DeviceOwner))
 		return
 	}
+	var addressChange app.PortIPChangeNotAllowedError
+	if errors.As(err, &addressChange) {
+		writeError(w, http.StatusBadRequest, "IPAddressChangeNotAllowed", addressChange.Error())
+		return
+	}
 	if errors.Is(err, app.ErrServicePortInUse) {
 		writeError(w, http.StatusConflict, "ServicePortInUse", "The port is managed by a router interface.")
 		return

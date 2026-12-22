@@ -41,6 +41,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `extraroute` | Neutron Extra Route | `2013-02-01T10:00:00-00:00` | [definition][extraroute] |
 | `extraroute-atomic` | Atomically add/remove extra routes | `2019-07-10T00:00:00+00:00` | [definition][extraroute-atomic] |
 | `floating-ip-port-forwarding` | Floating IP Port Forwarding | `2018-01-19T10:00:00-00:00` | [definition][floating-ip-port-forwarding] |
+| `floatingip-pools` | Floating IP Pools Extension | `2018-03-21T10:00:00-00:00` | [definition][floatingip-pools] |
 | `floating-ip-port-forwarding-description` | Floating IP Port Forwarding new attribute description | `2019-11-01T10:00:00-00:00` | [definition][floating-ip-port-forwarding-description] |
 | `floating-ip-port-forwarding-detail` | Floating IP port forwarding detail | `2022-05-06T10:00:00-00:00` | [definition][floating-ip-port-forwarding-detail] |
 | `floating-ip-port-forwarding-port-ranges` | Floating IP Port Forwarding support port ranges | `2020-07-01T10:00:00-00:00` | [definition][floating-ip-port-forwarding-port-ranges] |
@@ -49,6 +50,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `ip-substring-filtering` | IP address substring filtering | `2017-11-28T09:00:00-00:00` | [definition][ip-substring-filtering] |
 | `router` | Neutron L3 Router | `2012-07-20T10:00:00-00:00` | [definition][router] |
 | `ext-gw-mode` | Neutron L3 Configurable external gateway mode | `2013-03-28T10:00:00-00:00` | [definition][ext-gw-mode] |
+| `l3-port-ip-change-not-allowed` | Prevent L3 router ports IP address change extension | `2018-10-09T10:00:00-00:00` | [definition][l3-port-ip-change-not-allowed] |
 | `multi-provider` | Multi Provider Network | `2013-06-27T10:00:00-00:00` | [definition][multi-provider] |
 | `net-mtu` | Network MTU | `2015-03-25T10:00:00-00:00` | [definition][net-mtu] |
 | `net-mtu-writable` | Network MTU (writable) | `2017-07-12T00:00:00-00:00` | [definition][net-mtu-writable] |
@@ -175,6 +177,13 @@ This capability follows Neutron
 `e41f4032161fb41dcef9c751c015592ebe769734`, verified as the latest
 default-branch commits for the description scenarios.
 
+The `l3-port-ip-change-not-allowed` extension means a port `PUT` that would
+change the IPv4 addresses of a router interface port returns `400` with
+`IPAddressChangeNotAllowed`. `GET /v2.0/floatingip_pools`, from
+`floatingip-pools`, lists the IPv4 subnets of external networks with the
+token's project ID, under the `get_floatingip_pool` rule; it applies no
+filters or paging. See the [IP change check] and [floating IP pool query].
+
 ## Omissions
 
 SandStack leaves out extensions whose resources, attributes, or actions it
@@ -243,6 +252,10 @@ reference OpenStack deployment.
 [fip-port-details]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/fip_port_details.py
 [security-groups-normalized-cidr]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/security_groups_normalized_cidr.py
 [security-groups-rules-belongs-to-default-sg]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/security_groups_rules_belongs_to_default_sg.py
+[floatingip-pools]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/floatingip_pools.py
+[l3-port-ip-change-not-allowed]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/l3_port_ip_change_not_allowed.py
+[IP change check]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_pluggable_backend.py
+[floating IP pool query]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_fip_pools_db.py
 [address-group]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/address_group.py#L17-L25
 [address-scope]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/address_scope.py#L29-L35
 [external-net]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/external_net.py#L28-L50
