@@ -47,9 +47,11 @@ func (l listedTransfers) ids() []string {
 // https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/common.py#L63-L187
 // https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/common.py#L258-L350
 // https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L6796-L6902
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_transfer.py#L52-L84
 func TestTransferListPaginationByMicroversionWire(t *testing.T) {
 	wire, _, project := newCreateSourcesWire(t)
-	transfers := project + "/os-volume-transfer"
+	transfers := project + "/volume-transfers"
+	legacy := project + "/os-volume-transfer"
 	var ids []string
 	for range 3 {
 		body := `{"transfer":{"volume_id":"` + wire.availableVolume() + `"}}`
@@ -101,7 +103,7 @@ func TestTransferListPaginationByMicroversionWire(t *testing.T) {
 			}
 			require.Len(t, listed.Links, 1)
 			assert.Equal(t, "next", listed.Links[0].Rel)
-			assert.Contains(t, listed.Links[0].Href, transfers+"?")
+			assert.Contains(t, listed.Links[0].Href, legacy+"?")
 			assert.Contains(t, listed.Links[0].Href, "marker="+ids[test.marker])
 		})
 	}
@@ -110,6 +112,19 @@ func TestTransferListPaginationByMicroversionWire(t *testing.T) {
 	assert.Equal(t, []string{ids[2]}, summary.ids())
 	assert.NotContains(t, summary.Transfers[0], "created_at")
 	assert.Len(t, summary.Links, 1)
+
+	for _, query := range []string{"?limit=1", "?offset=1", "?sort=id", "?sort_key=id", "?marker=" + ids[2]} {
+		t.Run("legacy route filters on "+query, func(t *testing.T) {
+			listed := list(t, legacy+query, "3.70")
+
+			assert.Empty(t, listed.ids())
+			assert.Empty(t, listed.Links)
+		})
+	}
+	assert.Equal(t, ids, list(t, legacy+"/detail", "3.70").ids())
+	status, _, data := wire.sendAt(http.MethodGet, legacy+"?limit=x", "", "3.70")
+	assert.Equal(t, http.StatusBadRequest, status)
+	assert.JSONEq(t, cinderBadRequest("limit param must be an integer"), string(data))
 
 	for query, fault := range map[string]string{
 		"?marker=missing":          "Transfer missing could not be found.",

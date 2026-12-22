@@ -20,7 +20,7 @@ type transferListQuery struct {
 	pageOffset int
 }
 
-func parseTransferListQuery(rawQuery string, version Version) (transferListQuery, error) {
+func parseTransferListQuery(rawQuery string, paged bool) (transferListQuery, error) {
 	params := orderedQuery(rawQuery)
 	query := transferListQuery{pageLimit: maxDetailPageLimit}
 	if value, ok := firstQueryValue(params, "limit"); ok {
@@ -39,7 +39,7 @@ func parseTransferListQuery(rawQuery string, version Version) (transferListQuery
 	}
 
 	options := app.TransferListOptions{SortKeys: []string{"created_at", "id"}, SortDirs: []string{"asc", "asc"}}
-	if version.AtLeast(3, 59) {
+	if paged {
 		options.Limit, options.Offset = &query.pageLimit, query.pageOffset
 		if marker, ok := firstQueryValue(params, "marker"); ok {
 			options.Marker = &marker

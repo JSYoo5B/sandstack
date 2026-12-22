@@ -147,8 +147,8 @@ func (h handler) registerTransferRoutes(router chi.Router) {
 		current := collection == volumeTransferCollection
 		transfersPath := projectPath + "/" + collection
 		transferPath := transfersPath + "/{transferID}"
-		router.Get(transfersPath, h.withProject(h.listTransfers(false)))
-		router.Get(transfersPath+"/detail", h.withProject(h.listTransfers(true)))
+		router.Get(transfersPath, h.withProject(h.listTransfers(false, current)))
+		router.Get(transfersPath+"/detail", h.withProject(h.listTransfers(true, current)))
 		router.Post(transfersPath, h.withProject(h.createTransfer(current)))
 		router.Get(transferPath, h.withProject(h.showTransfer))
 		router.Delete(transferPath, h.withProject(h.deleteTransfer))

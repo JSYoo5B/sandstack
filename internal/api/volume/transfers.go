@@ -167,14 +167,19 @@ func (h handler) createVolumeTransfer(w http.ResponseWriter, r *http.Request, pr
 	}
 }
 
-func (h handler) listTransfers(detail bool) projectHandler {
+func (h handler) listTransfers(detail, current bool) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
-		query, err := parseTransferListQuery(r.URL.RawQuery, volumeVersion(r))
-		if err != nil {
+		paged := current && volumeVersion(r).AtLeast(3, 59)
+		query, err := parseTransferListQuery(r.URL.RawQuery, paged)
+		if err != nil && paged {
 			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 			return
 		}
 		if !h.authorize(w, r, projectID, transferGetAllPolicy) {
+			return
+		}
+		if err != nil {
+			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 			return
 		}
 		listed, err := h.service.ListTransferPage(projectID, query.options)

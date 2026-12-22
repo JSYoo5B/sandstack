@@ -71,27 +71,32 @@ without `auth_key`. Use `transfers.List` for
 `GET /os-volume-transfer/detail` to list the same details. `GET
 /os-volume-transfer` lists summaries with `id`, `volume_id`, `name`, and
 `links`. Both lists contain the token's project's transfers. Below
-microversion 3.59 they are in ascending `created_at` order, then by ID. An unknown transfer returns `404` with
-`Transfer <transfer_id> could not be found.` Cinder reads a transfer only
-through the project that owns its volume, so the accepting project also
-receives `404` before it accepts. See the [Cinder transfer reads] and the
-[Cinder transfer lookup].
+microversion 3.59, and on `/os-volume-transfer` at every version, they
+are in ascending `created_at` order, then by ID. An unknown transfer
+returns `404` with `Transfer <transfer_id> could not be found.` Cinder
+reads a transfer only through the project that owns its volume, so the
+accepting project also receives `404` before it accepts. See the [Cinder
+transfer reads] and the [Cinder transfer lookup].
 
-Below 3.59 the lists include `transfers_links` only when they hold at
-least 1000 transfers. Cinder passes every query parameter except
-`all_tenants` to the database as an exact filter, with `name` matching
-the transfer name, and replaces `project_id` with the token's project.
-`id`, `volume_id`, and `name` select matching transfers. A key that is not a transfer column,
-including `limit`, `offset`, `marker`, and `sort`, returns an empty list.
-`limit` and `offset` are still validated afterwards: a non-integer
-`limit` returns `400` `limit param must be an integer`, and an invalid
-`offset` returns the same messages as the volume list. Pass `nil` or
-empty `transfers.ListOpts` in Gophercloud to list every transfer. From
-3.59 the lists take sort and paging parameters; see [transfer list
+The `/os-volume-transfer` lists at every version, and the
+`/volume-transfers` lists below 3.59, include `transfers_links` only
+when they hold at least 1000 transfers. Cinder passes every query
+parameter except `all_tenants` to the database as an exact filter, with
+`name` matching the transfer name, and replaces `project_id` with the
+token's project. `id`, `volume_id`, and `name` select matching
+transfers. A key that is not a transfer column, including `limit`,
+`offset`, `marker`, and `sort`, returns an empty list. `limit` and
+`offset` are still validated afterwards: a non-integer `limit` returns
+`400` `limit param must be an integer`, and an invalid `offset` returns
+the same messages as the volume list. Pass `nil` or empty
+`transfers.ListOpts` in Gophercloud to list every transfer. From 3.59
+the `/volume-transfers` lists take sort and paging parameters; see
+[transfer list
 paging](volume-microversion-changes.md#transfer-list-paging). Show,
 delete, and accept ignore query parameters. See the [Cinder transfer
-list](https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volume_transfer.py#L33-L67) and the
-[Cinder transfer filters](https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/api.py#L6796-L6810).
+list](https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volume_transfer.py#L33-L67)
+and the [Cinder transfer
+filters](https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/api.py#L6796-L6810).
 
 ## Accept a transfer
 

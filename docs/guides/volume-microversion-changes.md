@@ -327,8 +327,8 @@ longer readable, so `destination_project_id` is always `null` and
 
 ## Transfer list paging
 
-At microversion 3.59 or later, `GET /os-volume-transfer` and
-`GET /os-volume-transfer/detail` read `marker`, `limit`, `offset`, and
+At microversion 3.59 or later, `GET /volume-transfers` and
+`GET /volume-transfers/detail` read `marker`, `limit`, `offset`, and
 either `sort` or `sort_key` and `sort_dir` instead of treating them as
 filters. The default order is `created_at` descending, then ID
 descending. `sort` takes comma-separated `<key>[:<dir>]` entries whose
@@ -363,14 +363,20 @@ keeps only the third. A `limit` of 0 returns an empty list.
 
 `transfers_links` holds a `next` link when the page is not empty and the
 `limit`, or 1000 without one, is at most the number of rows the query
-returned. The link points to `/os-volume-transfer` for both lists and
-repeats the query with `marker` set to the last transfer's ID. A
-detailed list therefore continues with summaries. See the [Cinder
-collection links] and [Cinder transfer list view].
+returned. As in Cinder, the link points to `/os-volume-transfer` for
+both lists and repeats the query with `marker` set to the last
+transfer's ID. See the [Cinder collection links] and [Cinder transfer
+list view].
 
-Gophercloud v2.15.0 sends `Sort`, `Limit`, `Offset`, and `Marker` from
-`transfers.ListOpts`. `transfers.List` follows the next links, so
-transfers after the first page have no `CreatedAt`.
+The `/os-volume-transfer` lists never sort or page: they keep the [exact
+filter behavior](volume-transfers.md#read-and-list-transfers) at every
+version, so following a `next` link returns an empty list. See the
+[Cinder legacy transfer list].
+
+Gophercloud v2.15.0 `transfers.List` calls `/os-volume-transfer`, so
+setting `Sort`, `Limit`, `Offset`, or `Marker` in `transfers.ListOpts`
+returns an empty list. Send `/volume-transfers` paging requests with
+`ServiceClient.Get`.
 
 ## Cluster names for administrators
 
@@ -611,7 +617,7 @@ members; `volume_type_id` and `consumes_quota` in volume and snapshot
 details; and snapshot creation from an `in-use` volume with and without
 `force`. Default type checks cover each route for administrators and
 members, schema, type, and project faults, the default type read, volume
-creation, and type deletion. Gophercloud lists transfers across pages and
+creation, and type deletion. Gophercloud lists transfers and
 snapshots an `in-use` volume. Application tests cover transfer sorting
 and paging and project default types. These checks follow Cinder
 `a04d1ae208d2fb1273064cce13d83e2756fc598f` and run against SandStack
@@ -693,6 +699,7 @@ without a reference OpenStack deployment.
 [Cinder transfer create]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/transfer/api.py#L131-L197
 [Cinder transfer views]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/views/transfers.py#L52-L100
 [Cinder backup user attribute]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/backups.py#L63-L107
+[Cinder legacy transfer list]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_transfer.py#L52-L84
 [Cinder transfer list]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/volume_transfer.py#L34-L69
 [Cinder pagination parameters]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/common.py#L63-L187
 [Cinder sort defaults]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L3158-L3228
