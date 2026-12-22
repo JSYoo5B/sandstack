@@ -291,6 +291,7 @@ func (s *Service) Reset() {
 	s.quotaLimits = make(map[string]map[string]int)
 	s.serviceStates = make(map[string]blockServiceState)
 	s.quotaClasses = make(map[string]map[string]int)
+	s.messages = nil
 	s.groups = nil
 	s.groupSnapshots = nil
 	s.resetGroupTypesLocked()

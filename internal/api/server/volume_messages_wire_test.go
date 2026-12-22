@@ -2,10 +2,13 @@ package server_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 )
 
 const emptyMessageList = `{"messages":[]}`
@@ -163,4 +166,33 @@ func TestVolumeMessageListQueryWire(t *testing.T) {
 			assert.JSONEq(t, test.body, string(body))
 		})
 	}
+}
+
+func TestResetRemovesVolumeMessagesWire(t *testing.T) {
+	instance := startServer(t, "")
+	projectID := appidentity.AdminProjectID
+	call := func(token, method, path, body string) (int, []byte) {
+		status, _, response := request(t, instance, method, volumePath+"/"+projectID+path, body,
+			map[string]string{
+				"X-Auth-Token": token, "Content-Type": "application/json", "OpenStack-API-Version": "volume 3.3",
+			})
+		return status, response
+	}
+	admin := issueAdminToken(t, instance, "").ID
+	status, body := call(admin, http.MethodPost, "/types",
+		`{"volume_type":{"name":"nowhere","extra_specs":{"volume_backend_name":"missing"}}}`)
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	status, body = call(admin, http.MethodPost, "/volumes", `{"volume":{"size":1,"volume_type":"nowhere"}}`)
+	require.Equal(t, http.StatusAccepted, status, "%s", body)
+	status, body = call(admin, http.MethodGet, "/messages", "")
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	require.NotEqual(t, emptyMessageList, strings.TrimSpace(string(body)))
+
+	status, _, body = request(t, instance, http.MethodPost, "/_sandstack/reset", "",
+		map[string]string{"X-SandStack-Admin-Token": adminToken})
+	require.Equal(t, http.StatusNoContent, status, "%s", body)
+
+	status, body = call(issueAdminToken(t, instance, "").ID, http.MethodGet, "/messages", "")
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	assert.JSONEq(t, emptyMessageList, string(body))
 }

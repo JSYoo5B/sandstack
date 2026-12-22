@@ -13,7 +13,8 @@ Nova key pairs,
 [server groups](compute-server-groups.md), Glance image members,
 networks, subnets, subnet pools, address scopes, ports, routers, volumes, volume snapshots, volume
 backups, and volume transfers created by clients, including pending
-backup creations and restores. It discards every
+backup creations and restores, and
+[Block Storage user messages](volume-messages.md). It discards every
 [project, user, and grant created through the Identity API](identity.md#additional-identities)
 and reruns the [Identity bootstrap](identity.md#bootstrap), which restores
 the bootstrap resources and the primary fixture with their fixed IDs. Reset also restores a deleted fixture server and deleted seed flavors with
