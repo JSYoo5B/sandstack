@@ -81,6 +81,9 @@ func (s *Service) RemoveRouterInterface(projectID, routerID, subnetID string) (d
 			if s.routerInterfaceServesFloatingIPs(routerID, subnetID) {
 				return domain.Port{}, ErrRouterInterfaceInUseByFloatingIP
 			}
+			if err := s.trunkPortDeletion(id); err != nil {
+				return domain.Port{}, err
+			}
 			s.deletePort(id)
 			s.reviseRouter(routerID)
 			return clonePort(port), nil

@@ -294,6 +294,9 @@ func (s *Service) DeletePort(projectID, portID string) error {
 	if port.DeviceOwner == domain.DeviceOwnerRouterInterface {
 		return ErrServicePortInUse
 	}
+	if err := s.trunkPortDeletion(portID); err != nil {
+		return err
+	}
 	s.disassociatePortFloatingIPs(portID)
 	s.deletePort(portID)
 	return nil

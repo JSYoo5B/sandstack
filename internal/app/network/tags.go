@@ -26,6 +26,7 @@ const (
 	TagSecurityGroup
 	TagFloatingIP
 	TagSubnetPool
+	TagTrunk
 )
 
 type TagFilter struct {
@@ -142,6 +143,18 @@ func (s *Service) taggedResource(projectID string, kind TagResource, id string) 
 				s.reviseTags(&pool.StandardAttributes, pool.Tags, tags)
 				pool.Tags = tags
 				s.subnetPools[id] = pool
+			},
+		}, ok
+	case TagTrunk:
+		trunk, ok := s.trunks[id]
+		return taggedResource{
+			tags:    trunk.Tags,
+			visible: trunk.ProjectID == projectID,
+			owned:   trunk.ProjectID == projectID,
+			store: func(tags []string) {
+				s.reviseTags(&trunk.StandardAttributes, trunk.Tags, tags)
+				trunk.Tags = tags
+				s.trunks[id] = trunk
 			},
 		}, ok
 	}

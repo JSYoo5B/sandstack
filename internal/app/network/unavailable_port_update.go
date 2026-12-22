@@ -16,6 +16,7 @@ func (s *Service) SetPortUpdateUnavailable(portID string, enabled bool) error {
 		s.portUpdateUnavailable[portID] = struct{}{}
 	} else {
 		delete(s.portUpdateUnavailable, portID)
+		s.forgetTrunkPort(portID)
 	}
 	return nil
 }

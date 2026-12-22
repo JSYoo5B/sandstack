@@ -499,6 +499,9 @@ sets of addresses.
 Use the [QoS guide](network-qos.md) to manage QoS policies and their
 bandwidth limit rules.
 
+Use the [trunk guide](network-trunks.md) to group a parent port with VLAN
+subports.
+
 Use the [subnet pool guide](network-subnet-pools.md) to create address
 scopes and subnet pools and to create subnets whose CIDRs are allocated
 from a pool.

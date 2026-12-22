@@ -439,6 +439,9 @@ func (h handler) authorizePortChange(
 }
 
 func writePortError(w http.ResponseWriter, portID string, err error) {
+	if writeTrunkRefusal(w, err) {
+		return
+	}
 	if errors.Is(err, app.ErrPortNotFound) {
 		writeError(w, http.StatusNotFound, "PortNotFound", fmt.Sprintf("Port %s could not be found.", portID))
 		return

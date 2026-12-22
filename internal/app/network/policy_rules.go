@@ -1389,4 +1389,46 @@ var policyRules = []policy.RuleDefault{
 		ScopeTypes: projectScope,
 		Source:     neutronPolicySource + "address_scope.py",
 	},
+	{
+		Name:       "create_trunk",
+		Check:      "(rule:admin_only) or (role:member and project_id:%(project_id)s)",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "trunk.py",
+	},
+	{
+		Name:       "get_trunk",
+		Check:      "(rule:admin_only) or (role:reader and project_id:%(project_id)s)",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "trunk.py",
+	},
+	{
+		Name:       "update_trunk",
+		Check:      "(rule:admin_only) or (role:member and project_id:%(project_id)s)",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "trunk.py",
+	},
+	{
+		Name:       "delete_trunk",
+		Check:      "(rule:admin_only) or (role:member and project_id:%(project_id)s)",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "trunk.py",
+	},
+	{
+		Name:       "get_subports",
+		Check:      "(rule:admin_only) or (role:reader and project_id:%(project_id)s)",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "trunk.py",
+	},
+	{
+		Name:       "add_subports",
+		Check:      "(rule:admin_only) or (role:member and project_id:%(project_id)s)",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "trunk.py",
+	},
+	{
+		Name:       "remove_subports",
+		Check:      "(rule:admin_only) or (role:member and project_id:%(project_id)s)",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "trunk.py",
+	},
 }

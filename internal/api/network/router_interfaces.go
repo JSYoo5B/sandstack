@@ -101,6 +101,9 @@ func parseRouterInterface(data []byte) (portID, subnetID string, err error) {
 }
 
 func writeRouterInterfaceError(w http.ResponseWriter, routerID, portID, subnetID string, err error) {
+	if writeTrunkRefusal(w, err) {
+		return
+	}
 	switch {
 	case errors.Is(err, app.ErrRouterNotFound):
 		writeRouterError(w, routerID, err)

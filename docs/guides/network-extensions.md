@@ -61,7 +61,8 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `subnet_allocation` | Subnet Allocation | `2015-03-30T10:00:00-00:00` | [extension][subnet_allocation] |
 | `subnetpool-prefix-ops` | Subnet Pool Prefix Operations | `2019-02-08T10:00:00-00:00` | [definition][subnetpool-prefix-ops] |
 | `tag-creation` | Tag creation extension | `2024-23-07T10:00:00-00:00` | [definition][tag-creation] |
-| `standard-attr-tag` | Tag support for resources with standard attribute: network, subnet, subnetpool, port, router, security_group, floatingip | `2017-01-01T00:00:00-00:00` | [extension][standard-attr-tag] |
+| `standard-attr-tag` | Tag support for resources with standard attribute: network, subnet, subnetpool, port, router, security_group, floatingip, trunk | `2017-01-01T00:00:00-00:00` | [extension][standard-attr-tag] |
+| `trunk` | Trunk Extension | `2016-01-01T10:00:00-00:00` | [definition][trunk] |
 
 Descriptions are copied from the same sources.
 The IP substring shim advertises the [supported IPv4 query subset](network-port-ip-substring.md),
@@ -71,7 +72,7 @@ resource`. Its `updated` field preserves the upstream literal. Discover it
 before [adding tags to an existing resource](network-tags.md#discover-additive-tag-creation).
 The `standard-attr-tag` extension's name includes the modeled parent resources. Neutron
 constructs this part of the name from its registered models, whose order
-depends on imports. SandStack reports its seven supported parents in the order
+depends on imports. SandStack reports its eight supported parents in the order
 shown above. See [Neutron tag parent mapping].
 
 ## Show an extension
@@ -264,3 +265,4 @@ reference OpenStack deployment.
 [ip-substring-filtering]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/ip_substring_port_filtering.py#L20-L63
 [net-mtu]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/network_mtu.py#L23-L76
 [net-mtu-writable]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/network_mtu_writable.py#L25-L82
+[trunk]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/trunk.py#L17-L35

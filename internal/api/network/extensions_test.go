@@ -63,6 +63,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"subnetpool-prefix-ops",
 		"tag-creation",
 		"standard-attr-tag",
+		"trunk",
 	}, aliases)
 }
 

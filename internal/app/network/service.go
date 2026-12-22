@@ -38,6 +38,7 @@ type Service struct {
 	rbacPolicies                 map[string]domain.RBACPolicy
 	addressScopes                map[string]domain.AddressScope
 	addressGroups                map[string]domain.AddressGroup
+	trunks                       map[string]domain.Trunk
 	subnetPools                  map[string]domain.SubnetPool
 	qosPolicies                  map[string]domain.QoSPolicy
 	fipDetailUnavailable         map[string]struct{}
@@ -148,6 +149,7 @@ func (s *Service) restoreFixtures() {
 	s.restoreExternalPolicy()
 	s.addressScopes = make(map[string]domain.AddressScope)
 	s.addressGroups = make(map[string]domain.AddressGroup)
+	s.trunks = make(map[string]domain.Trunk)
 	s.subnetPools = make(map[string]domain.SubnetPool)
 	s.qosPolicies = make(map[string]domain.QoSPolicy)
 	s.fipDetailUnavailable = make(map[string]struct{})
