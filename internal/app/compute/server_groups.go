@@ -149,7 +149,7 @@ func (s *Servers) requestedGroup(projectID, groupID string) error {
 	return nil
 }
 
-func (s *Servers) checkGroupMemberQuota(request ActionRequest, groupID string) error {
+func (s *Servers) checkGroupMemberQuota(request ActionRequest, groupID string, arriving int) error {
 	if groupID == "" {
 		return nil
 	}
@@ -168,13 +168,17 @@ func (s *Servers) checkGroupMemberQuota(request ActionRequest, groupID string) e
 	}
 	limit := min(s.compute.quotas.projectLimit(request.ProjectID, QuotaServerGroupMembers),
 		s.compute.quotas.userLimit(request.ProjectID, request.UserID, QuotaServerGroupMembers))
-	if !quotaAllows(limit, count+1) {
+	if !quotaAllows(limit, count+arriving) {
 		return createError(ErrServerGroupMemberQuota, "Quota exceeded, too many servers in group")
 	}
 	return nil
 }
 
 func (s *Service) groupHostTaken(projectID, groupID, serverID string) bool {
+	return s.groupHostExceeded(projectID, groupID, serverID, 1)
+}
+
+func (s *Service) groupHostExceeded(projectID, groupID, serverID string, arriving int) bool {
 	group, ok := s.findGroup(projectID, groupID)
 	if !ok || group.Policy != domain.PolicyAntiAffinity {
 		return false
@@ -189,7 +193,7 @@ func (s *Service) groupHostTaken(projectID, groupID, serverID string) bool {
 			placed++
 		}
 	}
-	return placed >= limit
+	return placed+arriving > limit
 }
 
 func (s *Service) memberGroupID(serverID string) (string, bool) {

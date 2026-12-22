@@ -35,7 +35,8 @@ with a `server` object. SandStack accepts these fields:
 | `adminPass` | Optional. Any string |
 | `OS-DCF:diskConfig` | Optional. `AUTO` or `MANUAL` |
 | `user_data` | Optional. Base64 text up to 65535 characters, accepted and not exposed at v2.1 |
-| `min_count`, `max_count` | Optional. Only `1` |
+| `min_count`, `max_count` | Optional. See [Create several servers](#create-several-servers) |
+| `return_reservation_id` | Optional. Nova boolean or boolean string |
 | `block_device_mapping_v2` | Optional. See [Boot from a volume](#boot-from-a-volume) |
 
 Put a server in a [server group](compute-server-groups.md#add-a-server-to-a-group)
@@ -83,6 +84,35 @@ port when it rejects one.
 
 See the [Nova create errors], [Nova create checks], [Nova network
 checks], and [Nova image status check].
+
+## Create several servers
+
+`min_count` defaults to `1` and `max_count` to `min_count`. SandStack creates
+as many servers up to `max_count` as the port and instance quotas allow, and
+rejects the request when that is below `min_count`. With more than one
+server, names and hostnames end in `-1`, `-2`, and so on. Each server has its
+own ports, and its own volume for an image-to-volume block device. All of
+them share the admin password and a `reservation_id`, which the
+[server list](compute-pagination.md) filters by regular expression.
+
+The response holds the first server. With `return_reservation_id`, it is
+`{"reservation_id": "r-..."}` without a `Location` header. As Nova does,
+SandStack treats every accepted string, including `"false"`, as true.
+
+| Condition | Status and message |
+| --- | --- |
+| `fixed_ip` with `max_count` above `1` | `400` `Failed to launch instances: max_count cannot be greater than 1 if an fixed_ip is specified.` |
+| `port` with `max_count` above `1` | `400` `Failed to launch instances: Unable to launch multiple instances with a single configured port ID. Please launch your instance one by one with different ports.` |
+| Volume source with more than one server | `400` `Cannot attach one or more volumes to multiple instances` |
+| Port quota below `min_count` servers | `403` `Maximum number of ports exceeded` |
+| Instance quota below `min_count` servers | `403` `Quota exceeded for instances: Requested {min}-{max}, but already used ...` |
+| Server group member quota below the count | `403` |
+
+An anti-affinity group that the single host cannot satisfy for the whole
+request leaves every server in `ERROR`. SandStack accepts at most 1000
+servers per request; Nova sets no such limit. See the [Nova multiple create
+checks], [Nova instance naming], [Nova instance quota check], and [Nova port
+quota check].
 
 ## Choose networks
 
@@ -636,13 +666,13 @@ fixture server if it was deleted, and stops holding builds.
 
 SandStack does not support the legacy `block_device_mapping`,
 `personality`, `config_drive`, `accessIPv4`,
-`accessIPv6`, `return_reservation_id`, scheduler hints other than `group`, or creating more
-than one server per request. These fields return `400`. `availability_zone`
+`accessIPv6`, or scheduler hints other than `group`. These fields return
+`400`. `availability_zone`
 accepts only the listed `nova` zone; see
 [Availability zones in the Compute sandbox](compute-availability-zones.md). Fields added
 after v2.1, such as `description`, `tags`, or network `tag`, and the
 `auto` and `none` network values also return `400`, as Nova v2.1 does.
-Nova networks shared between projects, port quotas, and soft deletion with
+Nova networks shared between projects and soft deletion with
 `reclaim_instance_interval` are not modeled. Block device mappings for
 snapshots, blank volumes, swap, ephemeral disks, extra volumes, and
 `device_name` are not supported. A failed compute build keeps no block
@@ -921,3 +951,7 @@ OpenStack deployment.
 [Nova interface exceptions]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/exception.py#L895-L1019
 [Nova interface state checks]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L5492-L5552
 [Nova invalid state conflict]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/common.py#L330-L346
+[Nova multiple create checks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2235-L2280
+[Nova instance naming]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2120-L2160
+[Nova instance quota check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/utils.py#L1134-L1230
+[Nova port quota check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/network/neutron.py#L2674-L2711

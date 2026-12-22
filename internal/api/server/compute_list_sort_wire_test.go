@@ -41,7 +41,6 @@ func TestNovaServerListParameterWire(t *testing.T) {
 		{admin, "2.75", "metadata=x", 400, "badRequest", "Invalid filter field: metadata."},
 		{member, "2.75", "unknown=1", 400, "badRequest",
 			"Additional properties are not allowed ('unknown' was unexpected)"},
-		{admin, "2.1", "reservation_id=r-x", 400, "badRequest", "The server list filter reservation_id is not supported."},
 		{member, "2.1", "status=bogus&limit=x", 400, "badRequest",
 			"Invalid input for query parameters limit. Value: x. 'x' does not match '^[0-9]*$'"},
 		{member, "2.1", "status=DELETED", 403, "forbidden", "Only administrators may list deleted instances"},

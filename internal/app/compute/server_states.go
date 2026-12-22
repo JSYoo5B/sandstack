@@ -112,7 +112,7 @@ func instanceColumn(server domain.Server, column string, powerState int) (string
 		}
 		return "0", true
 	case "launch_index":
-		return "0", true
+		return strconv.Itoa(server.LaunchIndex), true
 	case "key_name":
 		return server.KeyName, server.KeyName != ""
 	case "created_at":

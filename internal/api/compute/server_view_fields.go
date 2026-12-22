@@ -2,7 +2,6 @@ package compute
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"encoding/json"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
@@ -99,9 +98,9 @@ func extendedFields(server appcompute.ServerDetail, view serverView) []viewField
 	fields := []viewField{
 		{key: "OS-EXT-SRV-ATTR:hostname", value: appcompute.Hostname(server.Server)},
 		{key: "OS-EXT-SRV-ATTR:kernel_id", value: ""},
-		{key: "OS-EXT-SRV-ATTR:launch_index", value: 0},
+		{key: "OS-EXT-SRV-ATTR:launch_index", value: server.LaunchIndex},
 		{key: "OS-EXT-SRV-ATTR:ramdisk_id", value: ""},
-		{key: "OS-EXT-SRV-ATTR:reservation_id", value: reservationID(server.ID)},
+		{key: "OS-EXT-SRV-ATTR:reservation_id", value: appcompute.ReservationID(server.Server)},
 		{key: "OS-EXT-SRV-ATTR:root_device_name", value: rootDevice},
 	}
 	if !view.rebuilding {
@@ -116,15 +115,6 @@ func hostStatus(server appcompute.ServerDetail) string {
 		return "UP"
 	}
 	return ""
-}
-
-func reservationID(serverID string) string {
-	sum := sha256.Sum256([]byte("reservation:" + serverID))
-	id := make([]byte, 8)
-	for i := range id {
-		id[i] = reservationAlphabet[int(sum[i])%len(reservationAlphabet)]
-	}
-	return "r-" + string(id)
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L230-L245

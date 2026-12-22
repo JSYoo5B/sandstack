@@ -91,14 +91,14 @@ filter applied; other filters are ignored for other tokens. See the
 | `kernel_id`, `ramdisk_id` | Regular expression against an empty value |
 | `access_ip_v4`, `access_ip_v6` | No server has the value, so nothing matches |
 | `auto_disk_config`, `launch_index` | Regular expression against `0` or `1`, and `0` |
+| `reservation_id` | Regular expression |
 | `description` | Accepted and ignored, as Nova has no such column |
 
 With `ip` or `ip6`, a nonempty `uuid` adds that server to a nonempty set of
 address matches instead of narrowing it. An invalid `launch_index` expression
 matches nothing. An empty regular expression, including `name=`, returns
 `400` `Invalid input for query parameters name. Value: . '' is not a 'regex'`
-with the parameter's name. SandStack returns `400`
-`The server list filter reservation_id is not supported.`
+with the parameter's name.
 
 ## Deleted servers
 

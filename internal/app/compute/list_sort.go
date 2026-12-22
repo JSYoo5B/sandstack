@@ -45,6 +45,8 @@ func compareServerColumn(column string, a, b domain.Server) int {
 		return compareBool(a.Locked, b.Locked)
 	case "host", "node":
 		return compareBool(a.Placed, b.Placed)
+	case "launch_index":
+		return cmp.Compare(a.LaunchIndex, b.LaunchIndex)
 	case "instance_type_id":
 		return cmp.Compare(a.Flavor.InternalID, b.Flavor.InternalID)
 	}

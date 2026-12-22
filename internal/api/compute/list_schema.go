@@ -21,8 +21,6 @@ var (
 		"auto_disk_config", "progress", "ip", "ip6", "created_at", "tags", "tags-any", "not-tags", "not-tags-any",
 	}
 
-	unsupportedListFilters = []string{"reservation_id"}
-
 	ignoredSortKeys = []string{
 		"architecture", "cell_name", "cleaned", "default_ephemeral_device", "default_swap_device", "deleted",
 		"deleted_at", "disable_terminate", "ephemeral_gb", "ephemeral_key_uuid", "id", "key_data", "launched_on",

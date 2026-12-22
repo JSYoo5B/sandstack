@@ -57,6 +57,7 @@ type ListFilter struct {
 	NotTags       []string
 	NotTagsAny    []string
 	Attributes    AttributeFilter
+	ReservationID *regexp.Regexp
 }
 
 type ServerSummary struct {
@@ -170,6 +171,7 @@ func (f ListFilter) matches(projectID string, server domain.Server) bool {
 		(f.Status == nil || server.Status() == *f.Status || slices.Contains(f.OrStatuses, server.Status())) &&
 		(f.Locked == nil || server.Locked == *f.Locked) &&
 		(f.Name == nil || f.Name.MatchString(server.Name)) &&
+		(f.ReservationID == nil || f.ReservationID.MatchString(ReservationID(server))) &&
 		f.matchesTags(server.Tags) && f.Attributes.matches(server)
 }
 

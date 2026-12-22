@@ -28,6 +28,8 @@ type Server struct {
 	Name             string
 	Description      *string
 	Hostname         string
+	ReservationID    string
+	LaunchIndex      int
 	UserData         *string
 	ProjectID        string
 	UserID           string

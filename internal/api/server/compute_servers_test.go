@@ -246,7 +246,7 @@ func TestNovaServerCreateAndDeleteWire(t *testing.T) {
 		withServer(`,"networks":[{"port":"` + missing + `"},{"port":"` + missing + `"}]`),
 		withServer(`,"networks":[{"port":"` + missing + `","fixed_ip":"10.0.0.5"}]`),
 		withServer(`,"security_groups":[{"name":"web","id":"x"}]`),
-		withServer(`,"min_count":2`),
+		withServer(`,"min_count":2,"max_count":1`),
 		withServer(`,"block_device_mapping":[]`),
 	} {
 		status, headers, response := create(body)

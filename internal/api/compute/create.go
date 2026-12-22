@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -28,7 +29,12 @@ var fqdnPattern = regexp.MustCompile(`^[a-zA-Z0-9-._]*$`)
 
 var unsupportedCreateFields = []string{
 	"personality", "block_device_mapping",
-	"config_drive", "accessIPv4", "accessIPv6", "return_reservation_id",
+	"config_drive", "accessIPv4", "accessIPv6",
+}
+
+var novaBooleanStrings = []string{
+	"True", "TRUE", "true", "1", "ON", "On", "on", "YES", "Yes", "yes",
+	"False", "FALSE", "false", "0", "OFF", "Off", "off", "NO", "No", "no",
 }
 
 var schedulerHintFields = []string{"os:scheduler_hints", "OS-SCH-HNT:scheduler_hints"}
@@ -37,6 +43,7 @@ var supportedCreateFields = []string{
 	"name", "imageRef", "flavorRef", "adminPass", "metadata", "networks", "key_name",
 	"security_groups", "OS-DCF:diskConfig", "user_data", "min_count", "max_count", blockDeviceField,
 	"availability_zone",
+	"return_reservation_id",
 }
 
 type createdServerBody struct {
@@ -102,6 +109,13 @@ func (h handler) createServer(w http.ResponseWriter, r *http.Request, scope requ
 		return
 	}
 
+	if request.returnReservationID {
+		writeJSON(w, http.StatusAccepted, struct {
+			ReservationID string `json:"reservation_id"`
+		}{ReservationID: appcompute.ReservationID(created.Server)})
+		return
+	}
+
 	links := h.serverLinks(r, created.Server.ID, computeProjectPath(scope.pathProject))
 	body := createdServerBody{
 		ID:             created.Server.ID,
@@ -125,7 +139,8 @@ func writeCreateError(w http.ResponseWriter, err error) {
 		errors.Is(err, appcompute.ErrPortInUse):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case errors.Is(err, appcompute.ErrServerMetadataQuota), errors.Is(err, appcompute.ErrServerGroupMemberQuota),
-		errors.Is(err, appcompute.ErrQuotaExceeded):
+		errors.Is(err, appcompute.ErrQuotaExceeded),
+		errors.Is(err, appcompute.ErrPortLimitExceeded):
 		writeFault(w, http.StatusForbidden, "forbidden", err.Error())
 	case errors.As(err, new(*appcompute.CreateError)):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
@@ -159,6 +174,8 @@ type serverCreateRequest struct {
 	imageRef       string
 	networks       []networkItem
 	blockDevices   []blockDeviceItem
+
+	returnReservationID bool
 }
 
 // parseServerCreate applies the v2.1 create schema. Nova checks imageRef,
@@ -259,7 +276,7 @@ func parseServerCreate(data []byte, version microversion) (serverCreateRequest, 
 		return serverCreateRequest{}, badCreateRequest(err.Error())
 	}
 	spec.Hostname = hostname
-	if err := checkCounts(fields["min_count"], fields["max_count"], hostname != ""); err != nil {
+	if spec.MinCount, spec.MaxCount, err = parseCounts(fields["min_count"], fields["max_count"]); err != nil {
 		return serverCreateRequest{}, err
 	}
 	if spec.Tags, err = parseCreateTags(fields["tags"]); err != nil {
@@ -279,8 +296,14 @@ func parseServerCreate(data []byte, version microversion) (serverCreateRequest, 
 		return serverCreateRequest{}, err
 	}
 
+	returnReservationID, err := parseReturnReservationID(fields["return_reservation_id"])
+	if err != nil {
+		return serverCreateRequest{}, err
+	}
+
 	return serverCreateRequest{
 		spec: spec, securityGroups: securityGroups, imageRef: imageRef, networks: networks, blockDevices: blockDevices,
+		returnReservationID: returnReservationID,
 	}, nil
 }
 
@@ -422,28 +445,44 @@ func checkUserData(raw json.RawMessage) (*string, error) {
 	return &userData, nil
 }
 
-func checkCounts(minRaw, maxRaw json.RawMessage, named bool) error {
+func parseCounts(minRaw, maxRaw json.RawMessage) (int, int, error) {
 	minCount, err := parsePositiveInteger(minRaw, "min_count")
 	if err != nil {
-		return err
+		return 0, 0, err
 	}
 	maxCount, err := parsePositiveInteger(maxRaw, "max_count")
 	if err != nil {
-		return err
+		return 0, 0, err
 	}
 	if maxRaw == nil {
 		maxCount = minCount
 	}
 	if minCount > maxCount {
-		return badCreateRequest("min_count must be <= max_count")
+		return 0, 0, badCreateRequest("min_count must be <= max_count")
 	}
-	if maxCount > 1 && named {
-		return badCreateRequest("Unable to allocate a single hostname to multiple instances")
+	if maxCount > math.MaxInt32 {
+		return 0, 0, badCreateRequest("Invalid input for field 'max_count'.")
 	}
-	if maxCount > 1 {
-		return badCreateRequest("Creating more than one server per request is not supported.")
+	return int(minCount), int(maxCount), nil
+}
+
+// parseReturnReservationID follows Nova's boolean schema and its truthiness
+// test, under which every accepted string requests the reservation ID.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L206-L212
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L911-L913
+func parseReturnReservationID(raw json.RawMessage) (bool, error) {
+	if raw == nil {
+		return false, nil
 	}
-	return nil
+	var flag bool
+	if string(raw) != "null" && json.Unmarshal(raw, &flag) == nil {
+		return flag, nil
+	}
+	if text, ok := jsonString(raw); ok && slices.Contains(novaBooleanStrings, text) {
+		return true, nil
+	}
+	return false, badCreateRequest("Invalid input for field 'return_reservation_id'.")
 }
 
 func parsePositiveInteger(raw json.RawMessage, field string) (int64, error) {

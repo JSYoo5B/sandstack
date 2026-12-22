@@ -101,32 +101,65 @@ func tooManyInstances(over quotaOver, usages map[string]int, requested map[strin
 		overs, strings.Join(reqs, ", "), strings.Join(useds, ", "), strings.Join(alloweds, ", "), overs)}
 }
 
-// checkInstanceQuota checks one more server of the flavor in the project.
+// checkInstanceQuota returns how many servers of the flavor, between
+// minCount and maxCount, the project and user may create.
 //
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/utils.py#L1134-L1230
-func (s *Service) checkInstanceQuota(projectID, userID string, flavor domain.Flavor) error {
+func (s *Service) checkInstanceQuota(
+	projectID, userID string, flavor domain.Flavor, minCount, maxCount int,
+) (int, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	deltas := map[string]int{QuotaInstances: 1, QuotaCores: flavor.VCPUs, QuotaRAM: flavor.RAMMiB}
-	usages := s.quotaUsage(projectID, "")
-	projectValues := addDeltas(usages, deltas, instanceQuotaResources)
-	var userValues map[string]int
+	projectUsages := s.quotaUsage(projectID, "")
 	var userUsages map[string]int
 	if s.quotas.userQuotaSet(projectID, userID, instanceQuotaResources...) {
 		userUsages = s.quotaUsage(projectID, userID)
-		userValues = addDeltas(userUsages, deltas, instanceQuotaResources)
 	}
-	over := s.quotas.checkProjectAndUser(projectID, userID, instanceQuotaResources, projectValues, userValues)
-	if len(over.resources) == 0 {
-		return nil
+	for {
+		deltas := map[string]int{
+			QuotaInstances: maxCount, QuotaCores: maxCount * flavor.VCPUs, QuotaRAM: maxCount * flavor.RAMMiB,
+		}
+		var userValues map[string]int
+		if userUsages != nil {
+			userValues = addDeltas(userUsages, deltas, instanceQuotaResources)
+		}
+		over := s.quotas.checkProjectAndUser(projectID, userID, instanceQuotaResources,
+			addDeltas(projectUsages, deltas, instanceQuotaResources), userValues)
+		if len(over.resources) == 0 {
+			return maxCount, nil
+		}
+		usages := projectUsages
+		if over.userScope {
+			usages = userUsages
+		}
+		allowed := instanceHeadroom(over.quotas, usages, flavor)
+		if allowed >= minCount && allowed < maxCount {
+			maxCount = allowed
+			continue
+		}
+		instances := strconv.Itoa(minCount)
+		if minCount != maxCount {
+			instances += "-" + strconv.Itoa(maxCount)
+		}
+		return 0, tooManyInstances(over, usages, map[string]string{
+			QuotaInstances: instances,
+			QuotaCores:     strconv.Itoa(deltas[QuotaCores]),
+			QuotaRAM:       strconv.Itoa(deltas[QuotaRAM]),
+		})
 	}
-	if over.userScope {
-		usages = userUsages
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/utils.py#L1110-L1131
+func instanceHeadroom(quotas, usages map[string]int, flavor domain.Flavor) int {
+	instances := quotas[QuotaInstances] - usages[QuotaInstances]
+	allowed := instances
+	for resource, size := range map[string]int{QuotaCores: flavor.VCPUs, QuotaRAM: flavor.RAMMiB} {
+		if size > 0 && quotas[resource] >= 0 {
+			allowed = min(allowed, max(quotas[resource]-usages[resource], 0)/size)
+		}
 	}
-	return tooManyInstances(over, usages, map[string]string{
-		QuotaInstances: "1", QuotaCores: strconv.Itoa(flavor.VCPUs), QuotaRAM: strconv.Itoa(flavor.RAMMiB),
-	})
+	return allowed
 }
 
 // checkUpsizeQuota checks the added cores and RAM of a resize with the

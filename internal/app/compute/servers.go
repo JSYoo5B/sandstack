@@ -70,6 +70,7 @@ type serverNetworks interface {
 	DevicePorts(projectID, deviceID string) []networkdomain.Port
 	DeviceIDsByFixedIPSubstring(projectID, operand string) []string
 	AddressDevice(projectID, networkID string, address netip.Addr) (string, bool)
+	PortQuotaUsage(projectID string) (used, limit int)
 }
 
 type serverVolumes interface {
@@ -126,6 +127,8 @@ type ServerCreate struct {
 	Host               string
 	HypervisorHostname string
 	Hostname           string
+	MinCount           int
+	MaxCount           int
 }
 
 // NetworkRequest selects either an existing port or a network for a new port.
@@ -188,14 +191,23 @@ type plannedPort struct {
 	tag       *string
 }
 
-// Create validates the request in Nova's order and records the server with
-// its ports. Failures Nova reports after accepting the request leave the
+// Create validates the request in Nova's order and records the servers with
+// their ports, returning the first one. Failures Nova reports after accepting the request leave the
 // server in ERROR with a fault.
 func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServer, error) {
 	projectID := request.ProjectID
 	flavor, err := s.compute.FindFlavor(request.flavorAccess(), spec.FlavorID)
 	if err != nil {
 		return CreatedServer{}, createError(ErrFlavorNotFound, "Flavor %s could not be found.", spec.FlavorID)
+	}
+	minCount := max(spec.MinCount, 1)
+	maxCount := max(spec.MaxCount, minCount)
+	if err := checkMultipleNetworks(spec.Networks, maxCount); err != nil {
+		return CreatedServer{}, err
+	}
+	if spec.Hostname != "" && maxCount > 1 {
+		return CreatedServer{}, createError(ErrMultipleInstances,
+			"Unable to allocate a single hostname to multiple instances")
 	}
 	if err := s.compute.checkAvailabilityZone(spec.Zone); err != nil {
 		return CreatedServer{}, err
@@ -216,12 +228,19 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	if err != nil {
 		return CreatedServer{}, err
 	}
+	maxCount, err = s.portHeadroomCount(projectID, spec, minCount, maxCount)
+	if err != nil {
+		return CreatedServer{}, err
+	}
 	if spec.KeyName != "" {
 		if _, err := s.keyPairs.Get(request.UserID, spec.KeyName); err != nil {
 			return CreatedServer{}, createError(ErrKeyPairNotFound, "Invalid key_name provided.")
 		}
 	}
 	if err := s.checkRootDeviceName(projectID, spec); err != nil {
+		return CreatedServer{}, err
+	}
+	if err := checkMultipleVolumes(spec.BlockDevices, minCount, maxCount); err != nil {
 		return CreatedServer{}, err
 	}
 	if limit, ok := s.compute.metadataQuotaUnlocked(projectID, request.UserID, len(spec.Metadata)); !ok {
@@ -237,56 +256,64 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	if err := s.compute.checkRequestedDestination(spec.Host, spec.HypervisorHostname); err != nil {
 		return CreatedServer{}, err
 	}
-	if err := s.compute.checkInstanceQuota(projectID, request.UserID, flavor); err != nil {
+	count, err := s.compute.checkInstanceQuota(projectID, request.UserID, flavor, minCount, maxCount)
+	if err != nil {
 		return CreatedServer{}, err
+	}
+	if count > maxServersPerRequest {
+		return CreatedServer{}, createError(ErrServerCount,
+			"Creating more than %d servers per request is not supported.", maxServersPerRequest)
 	}
 	if len(spec.BlockDevices) > 0 {
 		if err := s.validateBlockDevices(request, spec.ImageID, flavor, spec.BlockDevices); err != nil {
 			return CreatedServer{}, err
 		}
 	}
-	if err := s.checkGroupMemberQuota(request, spec.GroupID); err != nil {
+	if err := s.checkGroupMemberQuota(request, spec.GroupID, count); err != nil {
 		return CreatedServer{}, err
 	}
-	mappings := newVolumeMappings(spec.BlockDevices)
 	imageMeta := s.bootImageMeta(projectID, spec, source, flavor.DiskGiB)
 
-	serverID, err := s.allocateServerID()
+	serverIDs, err := s.allocateServerIDs(count)
 	if err != nil {
-		return CreatedServer{}, err
-	}
-	s.volumes.HoldDevices(serverID, countLocalDisks(flavor, spec.BlockDevices))
-	if err := s.reserveVolumes(projectID, serverID, &mappings); err != nil {
 		return CreatedServer{}, err
 	}
 	s.compute.mu.RLock()
 	held := s.compute.holdBuilds
 	rejection := s.compute.computeHost.rejection()
-	if rejection == "" && s.compute.groupHostTaken(projectID, spec.GroupID, serverID) {
+	if rejection == "" && s.compute.groupHostExceeded(projectID, spec.GroupID, "", count) {
 		rejection = buildFailureMessage
 	}
 	unscheduled := !held && rejection != ""
 	s.compute.mu.RUnlock()
-	var ports []domain.ServerPort
-	var failure string
-	if !unscheduled {
-		var err error
-		ports, failure, err = s.allocatePorts(projectID, serverID, plan, groupIDs)
-		if err != nil {
-			s.unreserveVolumes(projectID, serverID, mappings)
+
+	builds := make([]serverBuild, 0, count)
+	for _, serverID := range serverIDs {
+		build := serverBuild{id: serverID, mappings: newVolumeMappings(spec.BlockDevices)}
+		s.volumes.HoldDevices(serverID, countLocalDisks(flavor, spec.BlockDevices))
+		if err := s.reserveVolumes(projectID, serverID, &build.mappings); err != nil {
 			return CreatedServer{}, err
 		}
-	}
-	switch {
-	case unscheduled:
-	case failure != "":
-		s.releaseVolumes(projectID, serverID, &mappings)
-	case !held:
-		if failure = s.prepareVolumes(projectID, request.UserID, serverID, &mappings); failure != "" {
-			s.releasePorts(projectID, serverID, ports)
-			ports = nil
-			s.releaseVolumes(projectID, serverID, &mappings)
+		if !unscheduled {
+			build.ports, build.failure, err = s.allocatePorts(projectID, serverID, plan, groupIDs)
+			if err != nil {
+				s.unreserveVolumes(projectID, serverID, build.mappings)
+				return CreatedServer{}, err
+			}
 		}
+		switch {
+		case unscheduled:
+		case build.failure != "":
+			s.releaseVolumes(projectID, serverID, &build.mappings)
+		case !held:
+			build.failure = s.prepareVolumes(projectID, request.UserID, serverID, &build.mappings)
+			if build.failure != "" {
+				s.releasePorts(projectID, serverID, build.ports)
+				build.ports = nil
+				s.releaseVolumes(projectID, serverID, &build.mappings)
+			}
+		}
+		builds = append(builds, build)
 	}
 	password := spec.AdminPass
 	if password == "" {
@@ -296,58 +323,73 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	s.compute.mu.Lock()
 	defer s.compute.mu.Unlock()
 	now := s.compute.now().UTC()
-	server := domain.Server{
-		ID:               serverID,
-		Name:             spec.Name,
-		Description:      cloneString(spec.Description),
-		Hostname:         cmp.Or(spec.Hostname, defaultHostname(spec.Name, serverID)),
-		UserData:         cloneString(spec.UserData),
-		ProjectID:        projectID,
-		UserID:           request.UserID,
-		ImageID:          source.imageID,
-		FlavorID:         flavor.ID,
-		Flavor:           s.compute.instanceFlavor(flavor.ID),
-		KeyName:          spec.KeyName,
-		AutoDiskConfig:   spec.AutoDiskConfig,
-		CreatedAt:        now,
-		UpdatedAt:        now,
-		State:            domain.StatusActive,
-		Metadata:         copyMetadata(spec.Metadata),
-		Tags:             distinctTags(spec.Tags),
-		TrustedCerts:     slices.Clone(spec.TrustedCerts),
-		Ports:            ports,
-		BootVolume:       mappings.root,
-		AttachedVolumes:  mappings.attached,
-		PendingVolumes:   mappings.pending,
-		ImageMeta:        imageMeta,
-		AvailabilityZone: spec.Zone,
-		RequestedZone:    spec.Zone,
-	}
-	if !unscheduled && !held {
-		server.AvailabilityZone = s.compute.hostZone()
-	}
-	switch {
-	case unscheduled:
-		server.State = domain.StatusError
-		server.Fault = &domain.Fault{Code: 500, Message: rejection, CreatedAt: now}
-	case failure != "":
-		server.State = domain.StatusError
-		server.Fault = &domain.Fault{
-			Code:      500,
-			Message:   fmt.Sprintf("Build of instance %s aborted: %s", serverID, failure),
-			CreatedAt: now,
+	var first domain.Server
+	for index, build := range builds {
+		server := domain.Server{
+			ID:               build.id,
+			Name:             spec.Name,
+			Description:      cloneString(spec.Description),
+			Hostname:         cmp.Or(spec.Hostname, defaultHostname(spec.Name, build.id)),
+			ReservationID:    derivedReservationID(serverIDs[0]),
+			LaunchIndex:      index,
+			UserData:         cloneString(spec.UserData),
+			ProjectID:        projectID,
+			UserID:           request.UserID,
+			ImageID:          source.imageID,
+			FlavorID:         flavor.ID,
+			Flavor:           s.compute.instanceFlavor(flavor.ID),
+			KeyName:          spec.KeyName,
+			AutoDiskConfig:   spec.AutoDiskConfig,
+			CreatedAt:        now,
+			UpdatedAt:        now,
+			State:            domain.StatusActive,
+			Metadata:         copyMetadata(spec.Metadata),
+			Tags:             distinctTags(spec.Tags),
+			TrustedCerts:     slices.Clone(spec.TrustedCerts),
+			Ports:            build.ports,
+			BootVolume:       build.mappings.root,
+			AttachedVolumes:  build.mappings.attached,
+			PendingVolumes:   build.mappings.pending,
+			ImageMeta:        copyImageMeta(imageMeta),
+			AvailabilityZone: spec.Zone,
+			RequestedZone:    spec.Zone,
 		}
-	case held:
-		server.State = domain.StatusBuild
-	default:
-		server.Placed = true
-		server.LaunchedAt = now
+		if count > 1 {
+			suffix := fmt.Sprintf("-%d", index+1)
+			server.Name += suffix
+			if server.Hostname != "Server-"+build.id {
+				server.Hostname += suffix
+			}
+		}
+		if !unscheduled && !held {
+			server.AvailabilityZone = s.compute.hostZone()
+		}
+		switch {
+		case unscheduled:
+			server.State = domain.StatusError
+			server.Fault = &domain.Fault{Code: 500, Message: rejection, CreatedAt: now}
+		case build.failure != "":
+			server.State = domain.StatusError
+			server.Fault = &domain.Fault{
+				Code:      500,
+				Message:   fmt.Sprintf("Build of instance %s aborted: %s", build.id, build.failure),
+				CreatedAt: now,
+			}
+		case held:
+			server.State = domain.StatusBuild
+		default:
+			server.Placed = true
+			server.LaunchedAt = now
+		}
+		record := &serverRecord{server: server, console: []byte{}}
+		s.compute.servers[build.id] = record
+		s.compute.joinGroup(projectID, spec.GroupID, build.id)
+		s.compute.recordAction(record, request, domain.ActionCreate)
+		if index == 0 {
+			first = cloneServer(server)
+		}
 	}
-	record := &serverRecord{server: server, console: []byte{}}
-	s.compute.servers[serverID] = record
-	s.compute.joinGroup(projectID, spec.GroupID, serverID)
-	s.compute.recordAction(record, request, domain.ActionCreate)
-	return CreatedServer{Server: cloneServer(server), AdminPass: password}, nil
+	return CreatedServer{Server: first, AdminPass: password}, nil
 }
 
 func (s *Servers) bootSource(projectID string, spec ServerCreate) (bootSource, error) {
@@ -371,17 +413,26 @@ func (s *Servers) bootSource(projectID string, spec ServerCreate) (bootSource, e
 	return source, nil
 }
 
-func (s *Servers) allocateServerID() (string, error) {
+func (s *Servers) allocateServerIDs(count int) ([]string, error) {
 	s.compute.mu.RLock()
 	defer s.compute.mu.RUnlock()
 
-	for range 8 {
-		id := s.newID()
-		if _, exists := s.compute.servers[id]; id != "" && !exists {
-			return id, nil
+	ids := make([]string, 0, count)
+	for range count {
+		var allocated string
+		for range 8 {
+			id := s.newID()
+			if _, exists := s.compute.servers[id]; id != "" && !exists && !slices.Contains(ids, id) {
+				allocated = id
+				break
+			}
 		}
+		if allocated == "" {
+			return nil, ErrServerIDGeneration
+		}
+		ids = append(ids, allocated)
 	}
-	return "", ErrServerIDGeneration
+	return ids, nil
 }
 
 func (s *Servers) resolveSecurityGroups(projectID string, requested []string) ([]string, error) {

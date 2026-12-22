@@ -25,7 +25,6 @@ const (
 	embeddedFlavorVersion   = 47
 	serverGroupsViewVersion = 71
 	rootDeviceName          = "/dev/vda"
-	reservationAlphabet     = "01234567890abcdefghijklmnopqrstuvwxyz"
 )
 
 type serverResponse struct {

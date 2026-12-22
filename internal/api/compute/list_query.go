@@ -33,7 +33,6 @@ type serverListOptions struct {
 	status        string
 	attributes    app.AttributeFilter
 	invalidFields []string
-	unsupported   []string
 	sortFault     string
 	adminSortKey  string
 }
@@ -92,10 +91,6 @@ func parseVersionedServerListQuery(raw string, version microversion) (serverList
 				}
 			}
 		}
-		if slices.Contains(unsupportedListFilters, field) {
-			options.unsupported = append(options.unsupported, field)
-			continue
-		}
 		value := values[len(values)-1]
 		switch field {
 		case "name":
@@ -104,6 +99,8 @@ func parseVersionedServerListQuery(raw string, version microversion) (serverList
 			options.aliasName = regexp.MustCompile(value)
 		case "status":
 			options.setStatuses(values)
+		case "reservation_id":
+			options.page.Filter.ReservationID = regexp.MustCompile(value)
 		case "image":
 			options.page.Filter.Image, options.imageRef = &value, nil
 		case "image_ref":
@@ -244,17 +241,6 @@ func (o serverListOptions) deletedScope(allFilters bool) app.DeletedScope {
 		return app.LiveAndDeletedServers
 	}
 	return app.LiveServers
-}
-
-// unsupportedFilter returns the first filter Nova would apply that SandStack
-// does not.
-func (o serverListOptions) unsupportedFilter(allFilters bool) string {
-	for _, field := range o.unsupported {
-		if allFilters || field == "reservation_id" {
-			return field
-		}
-	}
-	return ""
 }
 
 // https://github.com/openstack/oslo.utils/blob/c235a42180fd192aeec6059cb3ed6c49b326f908/oslo_utils/strutils.py#L187-L226

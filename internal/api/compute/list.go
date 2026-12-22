@@ -90,10 +90,6 @@ func (h handler) listServers(w http.ResponseWriter, r *http.Request, scope reque
 		writeFault(w, http.StatusBadRequest, "badRequest", options.sortFault)
 		return
 	}
-	if field := options.unsupportedFilter(allFilters); field != "" {
-		writeFault(w, http.StatusBadRequest, "badRequest", "The server list filter "+field+" is not supported.")
-		return
-	}
 	options.page.Filter.Deleted = options.deletedScope(allFilters)
 	listOptions := appcompute.ServerListOptions{PageOptions: options.page, IP: options.ip, IP6: options.ip6}
 	if !detailed {

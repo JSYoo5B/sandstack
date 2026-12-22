@@ -251,6 +251,14 @@ func (s *Service) portUsageLocked(projectID string) int {
 	return used
 }
 
+// PortQuotaUsage returns the project's port count and port limit.
+func (s *Service) PortQuotaUsage(projectID string) (int, int) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	return s.portUsageLocked(projectID), s.quotaLocked(projectID).Port
+}
+
 func (s *Service) checkPortQuotaLocked(projectID string) error {
 	limit := s.quotaLocked(projectID).Port
 	if limit != unlimitedQuota && s.portUsageLocked(projectID) >= limit {
