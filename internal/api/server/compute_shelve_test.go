@@ -48,7 +48,10 @@ func TestGophercloudShelvesAndUnshelvesServer(t *testing.T) {
 	assert.Equal(t, servers.PowerState(servers.SHUTDOWN), shelved.PowerState)
 	assert.Empty(t, shelved.TaskState)
 	assert.NotEmpty(t, shelved.Addresses)
-	assert.Equal(t, portsBefore, serverPorts(t, clients.network, serverID))
+	portsShelved := serverPorts(t, clients.network, serverID)
+	require.Len(t, portsShelved, len(portsBefore))
+	assert.Equal(t, portsBefore[0].ID, portsShelved[0].ID)
+	assert.Equal(t, "DOWN", portsShelved[0].Status)
 	found := imagesNamed(t, imageClient, "web-shelved")
 	require.Len(t, found, 1)
 	image := found[0]

@@ -164,3 +164,45 @@ func TestNeutronPortStatusAndFailedServerBinding(t *testing.T) {
 	assert.Equal(t, server.ID, leftover.DeviceID)
 	assert.Equal(t, "DOWN", leftover.Status)
 }
+
+// https://github.com/openstack/nova/blob/441df85828cd14d4de5aa8ab8a1b0b4e8c3a3f0e/nova/compute/manager.py#L7346-L7349
+func TestShelveUnbindsServerPortsUntilUnshelve(t *testing.T) {
+	instance := startServer(t, "")
+	clients := newBootClients(t, instance)
+	client := clients.network
+	ctx := t.Context()
+	_, err := subnets.Create(ctx, client, subnets.CreateOpts{
+		NetworkID: fixtureNetworkID, CIDR: "10.20.0.0/24", IPVersion: gophercloud.IPv4,
+	}).Extract()
+	require.NoError(t, err)
+	admin := &gophercloud.ServiceClient{
+		ProviderClient: &gophercloud.ProviderClient{TokenID: issueAdminToken(t, instance, "").ID},
+		Endpoint:       instance.URL + "/network/", ResourceBase: instance.URL + "/network/v2.0/",
+	}
+	id := createTrunkPorts(t, client, 1)[0]
+	server, err := servers.Create(ctx, clients.compute, servers.CreateOpts{
+		Name: "shelved", ImageRef: fixtureImageID, FlavorRef: "1",
+		Networks: []servers.Network{{Port: id}},
+	}, nil).Extract()
+	require.NoError(t, err)
+	waitForServer(t, clients.compute, server.ID, "ACTIVE")
+	show := func() boundPort {
+		var port boundPort
+		require.NoError(t, ports.Get(ctx, admin, id).ExtractInto(&port))
+		return port
+	}
+
+	require.NoError(t, servers.Shelve(ctx, clients.compute, server.ID).ExtractErr())
+	shelved := show()
+	require.NoError(t, servers.Unshelve(ctx, clients.compute, server.ID, servers.UnshelveOpts{}).ExtractErr())
+	unshelved := show()
+
+	assert.Equal(t, server.ID, shelved.DeviceID)
+	assert.Equal(t, "compute:nova", shelved.DeviceOwner)
+	assert.Empty(t, shelved.HostID)
+	assert.Equal(t, "unbound", shelved.VIFType)
+	assert.Equal(t, "DOWN", shelved.Status)
+	assert.Equal(t, "sandstack", unshelved.HostID)
+	assert.Equal(t, "ovs", unshelved.VIFType)
+	assert.Equal(t, "ACTIVE", unshelved.Status)
+}

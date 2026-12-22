@@ -27,3 +27,19 @@ func bindDeviceHost(port *domain.Port, deviceOwner string) {
 		port.Binding.Host = domain.BindingHost
 	}
 }
+
+// RebindDevicePorts moves the binding of a server's ports to the host and keeps
+// the device on them. An empty host unbinds them.
+func (s *Service) RebindDevicePorts(projectID, deviceID, host string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for id, port := range s.ports {
+		if port.ProjectID != projectID || port.DeviceID != deviceID || port.Binding.Host == host {
+			continue
+		}
+		port.Binding.Host = host
+		s.revise(&port.StandardAttributes)
+		s.ports[id] = port
+	}
+}

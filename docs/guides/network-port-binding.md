@@ -24,6 +24,13 @@ that survives.
 
 Port lists filter by `binding:host_id`.
 
+## Server moves
+
+[Shelve offload] clears the host of the server's ports, which keep their
+`device_id` and `device_owner` and report `unbound` and `DOWN`. Unshelve
+[binds them again]. Resize leaves the binding alone, as do cold migration, live
+migration, and evacuation, which fail for lack of a second host.
+
 ## Status
 
 A server's port is `ACTIVE` while its `binding:vif_type` is `ovs` and its
@@ -58,11 +65,14 @@ Setting `binding:host_id` needs `admin` or `service`, `binding:profile` needs
 ## Not supported
 
 - Binding router, DHCP, or Floating IP ports, and binding subports of a trunk.
-- Unbinding the ports of a shelved server.
+- A failed binding during unshelve. A port whose `binding:vnic_type` changed
+  while shelved reports `binding_failed`, and the server becomes `ACTIVE`.
 - The `binding-extended` extension.
 
 [definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/portbindings.py#L171-L241
 [ML2 plugin]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/plugin.py#L592-L629
 [L2 agent]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/rpc.py#L70-L80
+[Shelve offload]: https://github.com/openstack/nova/blob/441df85828cd14d4de5aa8ab8a1b0b4e8c3a3f0e/nova/compute/manager.py#L7346-L7349
+[binds them again]: https://github.com/openstack/nova/blob/441df85828cd14d4de5aa8ab8a1b0b4e8c3a3f0e/nova/compute/manager.py#L7500-L7505
 [Nova checks]: https://github.com/openstack/nova/blob/441df85828cd14d4de5aa8ab8a1b0b4e8c3a3f0e/nova/network/neutron.py#L266-L270
 [policy rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/port.py

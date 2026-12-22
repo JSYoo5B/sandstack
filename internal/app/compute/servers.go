@@ -63,6 +63,7 @@ type serverNetworks interface {
 	) (networkdomain.Port, error)
 	BindPort(projectID, portID, deviceID, deviceOwner string) (networkdomain.Port, error)
 	UnbindPort(projectID, portID, deviceID string) error
+	RebindDevicePorts(projectID, deviceID, host string)
 	DeletePort(projectID, portID string) error
 	DescribePort(projectID, portID string) (networkdomain.DeviceInterface, error)
 	SetPortSecurityGroups(projectID, portID string, groupIDs []string) (networkdomain.Port, error)

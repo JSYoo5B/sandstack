@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
+	networkdomain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
 const shelvedImageSuffix = "-shelved"
@@ -43,6 +44,7 @@ func (s *Servers) Shelve(request ActionRequest, serverID string) error {
 		s.completeImage(server, image.ID, imageMeta.ContainerFormat)
 		server.ShelvedImageID = image.ID
 	}
+	s.networks.RebindDevicePorts(projectID, serverID, "")
 	server.State = domain.StatusShelvedOffloaded
 	server.Placed = false
 	server.AvailabilityZone = ""
@@ -134,6 +136,7 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, destination S
 		_ = s.images.Delete(projectID, server.ShelvedImageID)
 		server.ShelvedImageID = ""
 	}
+	s.networks.RebindDevicePorts(projectID, serverID, networkdomain.BindingHost)
 	server.State = domain.StatusActive
 	server.Placed = true
 	server.AvailabilityZone = s.compute.hostZone()
