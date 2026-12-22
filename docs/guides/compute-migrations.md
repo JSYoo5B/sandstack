@@ -2,8 +2,8 @@
 
 [Compute sandbox](compute.md)
 
-Read the migration records that SandStack keeps for resized servers. This
-guide follows Nova at commit `441df858f0e2ac98f571143797c17c40e5bf21a4`.
+Read the migration records that SandStack keeps, and the move requests that a
+single-host cloud answers. This guide follows Nova at commit `441df858f0e2ac98f571143797c17c40e5bf21a4`.
 
 ## Migration records
 
@@ -21,6 +21,49 @@ for confirmation confirms its migration. Each status change sets
 the sandbox](reset.md) removes them. See the [Nova migration creation],
 [Nova destination fields], [Nova finished status], [Nova confirmed
 status], [Nova reverted status], and [Nova confirm on delete].
+
+## Move a server
+
+SandStack has one compute host, so no request moves a server; its state
+stays as it was. Accepted requests add a migration with status `error` and
+record an instance action.
+
+| Action | Migration type and instance action | Result |
+| --- | --- | --- |
+| `migrate` | `migration`, `migrate` | `202`; a host is read from 2.56 |
+| `os-migrateLive` | `live-migration` for both | `400` below 2.34, `202` from 2.34 |
+| `evacuate` | `evacuation`, `evacuate` | `200`, with `adminPass` below 2.14 |
+
+`migrate` accepts an `ACTIVE` or `SHUTOFF` server. A host of `sandstack`
+returns `400` `Cannot migrate to the host where the server exists.`, another
+name `400` `Compute host {host} could not be found.`, and a compute service
+that is forced down `409` `Service is unavailable at this time.`. The
+scheduler excludes the current host, as Nova does without the same-host cold
+migration capability. See the [Nova migrate actions] and [Nova cold migration
+failure].
+
+`os-migrateLive` accepts an `ACTIVE` or `PAUSED` server. The conductor
+failure is `No valid host was found. ` when the scheduler chooses,
+`Unable to migrate instance ({server_id}) to current host (sandstack).` when
+the request forces `sandstack` (any host below 2.30, or `force`), and
+`Compute service of sandstack is unavailable at this time.` when the service
+is forced down. Below 2.34 the request returns that text with `400`. See the
+[Nova live migration task].
+
+`evacuate` is admin only and needs a forced-down compute service; otherwise it
+returns `400` `Compute service of sandstack is still in use.`. Naming
+`sandstack` returns `400` and another host `404`. Its migration has no
+flavor IDs. See the [Nova evacuate action].
+
+No live migration is ever in progress, so `force_complete` (from 2.22) and
+`DELETE /servers/{server_id}/migrations/{migration_id}` (from 2.24) return
+`409`. See the [Nova server migration controls].
+
+[Nova migrate actions]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/migrate_server.py
+[Nova cold migration failure]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/conductor/manager.py#L408-L431
+[Nova live migration task]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/conductor/tasks/live_migrate.py#L81-L115
+[Nova evacuate action]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/evacuate.py
+[Nova server migration controls]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/server_migrations.py#L94-L216
 
 ## List migrations
 
@@ -65,8 +108,10 @@ From 2.23, `GET /servers/{server_id}/migrations` lists the server's
 in-progress live migrations, which are always empty, and
 `GET /servers/{server_id}/migrations/{migration_id}` returns `404`:
 `Migration {id} for server {server_id} is not live-migration.` for a
-resize record of the server, and `In-progress live migration {id} is not
-found for server {server_id}.` otherwise. A missing server returns `404`
+resize or failed cold migration record of the server, `Live migration {id}
+for server {server_id} is not in progress.` for a failed live migration, and
+`In-progress live migration {id} is not found for server {server_id}.`
+otherwise. A missing server returns `404`
 before the policy check. The list requires
 `os_compute_api:servers:migrations:index`, `project_manager_or_admin`, and
 the show route `os_compute_api:servers:migrations:show`,
@@ -79,9 +124,8 @@ migration policies].
 - The `hidden` filter returns `400` `The migration list does not support
   the hidden filter.`; Nova compares its string value with a boolean
   column, and SandStack keeps no hidden migrations.
-- Cold migration, live migration, evacuation, and the server migration
-  abort and force-complete actions are not served, so every record is a
-  resize.
+- No second compute host exists, so no migration succeeds and none is ever
+  in progress.
 
 [Nova migration creation]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/conductor/tasks/migrate.py#L158-L166
 [Nova destination fields]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/resource_tracker.py#L443-L446

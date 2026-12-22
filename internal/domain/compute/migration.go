@@ -3,11 +3,15 @@ package compute
 import "time"
 
 const (
-	MigrationTypeResize = "resize"
+	MigrationTypeResize     = "resize"
+	MigrationTypeCold       = "migration"
+	MigrationTypeLive       = "live-migration"
+	MigrationTypeEvacuation = "evacuation"
 
 	MigrationStatusFinished  = "finished"
 	MigrationStatusConfirmed = "confirmed"
 	MigrationStatusReverted  = "reverted"
+	MigrationStatusError     = "error"
 )
 
 // Migration is the record Nova keeps for a move of a server between flavors

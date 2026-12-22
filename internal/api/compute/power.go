@@ -33,6 +33,18 @@ func (h handler) changeServerPower(w http.ResponseWriter, r *http.Request, scope
 		h.resetServerState(w, r, scope, data)
 		return
 	}
+	if _, ok := actions["migrate"]; ok {
+		h.migrateServer(w, r, scope, data)
+		return
+	}
+	if _, ok := actions["os-migrateLive"]; ok {
+		h.liveMigrateServer(w, r, scope, data)
+		return
+	}
+	if _, ok := actions["evacuate"]; ok {
+		h.evacuateServer(w, r, scope, data)
+		return
+	}
 	if _, ok := actions["createBackup"]; ok {
 		h.createServerBackup(w, r, scope, data)
 		return

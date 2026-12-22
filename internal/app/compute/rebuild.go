@@ -59,6 +59,11 @@ func (s *Servers) Rebuild(request ActionRequest, serverID string, spec ServerReb
 	return RebuiltServer{Server: s.describe(detail), AdminPass: password}, nil
 }
 
+// GeneratePassword returns a new server administrator password.
+func (s *Servers) GeneratePassword() string {
+	return s.newPassword()
+}
+
 func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerRebuild) (ServerDetail, error) {
 	projectID := request.ProjectID
 	s.compute.mu.Lock()

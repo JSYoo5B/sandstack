@@ -32,8 +32,8 @@ func (h handler) changeAdminPassword(w http.ResponseWriter, r *http.Request, sco
 	}
 	serverID := pathParam(r, "serverID")
 	err = h.service.ChangeAdminPassword(scope.actionRequest(), serverID)
-	var unlaunched *appcompute.UnlaunchedError
-	if errors.As(err, &unlaunched) || errors.Is(err, appcompute.ErrServerLocked) {
+	var unqualified *appcompute.UnqualifiedStateError
+	if errors.As(err, &unqualified) || errors.Is(err, appcompute.ErrServerLocked) {
 		writeFault(w, http.StatusConflict, "conflictingRequest",
 			"Instance "+serverID+" is in an invalid state for 'changePassword'")
 		return

@@ -13,13 +13,14 @@ var powerStateNames = map[int]string{
 	PowerShutdown: "shutdown", PowerCrashed: "crashed",
 }
 
-// UnlaunchedError refuses an action on a server that never started.
-type UnlaunchedError struct {
+// UnqualifiedStateError is a state refusal for which Nova names no attribute
+// value, such as a server that never started.
+type UnqualifiedStateError struct {
 	ServerID string
 }
 
-func (e *UnlaunchedError) Error() string {
-	return fmt.Sprintf("Instance %s has not been launched", e.ServerID)
+func (e *UnqualifiedStateError) Error() string {
+	return fmt.Sprintf("Instance %s is in an invalid state", e.ServerID)
 }
 
 // ChangeAdminPassword records Nova's changePassword action. The password is
@@ -42,7 +43,7 @@ func (s *Service) ChangeAdminPassword(request ActionRequest, serverID string) er
 		return err
 	}
 	if server.LaunchedAt.IsZero() {
-		return &UnlaunchedError{ServerID: serverID}
+		return &UnqualifiedStateError{ServerID: serverID}
 	}
 	server.UpdatedAt = s.now().UTC()
 	s.recordAction(record, request, domain.ActionChangePassword)

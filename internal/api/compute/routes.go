@@ -157,6 +157,8 @@ func Register(
 	showPassword := h.withProject(h.showServerPassword)
 	clearPassword := h.withProject(h.clearServerPassword)
 	showDiagnostics := h.withProject(h.showServerDiagnostics)
+	forceComplete := h.withProject(h.forceCompleteMigration)
+	abortMigration := h.withProject(h.abortMigration)
 	for _, prefix := range []string{Path, Path + "/{projectID}"} {
 		server := prefix + "/servers/{serverID}"
 		router.Get(server, show)
@@ -229,6 +231,8 @@ func Register(
 		router.Get(prefix+"/os-migrations", listMigrations)
 		router.Get(server+"/migrations", listServerMigrations)
 		router.Get(server+"/migrations/{migrationID}", showServerMigration)
+		router.Delete(server+"/migrations/{migrationID}", abortMigration)
+		router.Post(server+"/migrations/{migrationID}/action", forceComplete)
 		collection := server + "/os-volume_attachments"
 		router.Get(collection, listAttachments)
 		router.Post(collection, createAttachment)

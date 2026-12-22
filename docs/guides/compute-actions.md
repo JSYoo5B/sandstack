@@ -73,6 +73,7 @@ A successful request records one of these actions:
 | `pause` and `unpause` | `pause` and `unpause` |
 | `suspend` and `resume` | `suspend` and `resume` |
 | `lock` and `unlock` | `lock` and `unlock` |
+| [`migrate`, `os-migrateLive`, `evacuate`](compute-migrations.md#move-a-server) | `migrate`, `live-migration`, `evacuate` |
 | [`createBackup`](compute.md#back-up-a-server) | `createBackup` |
 | [`forceDelete`](compute.md#force-delete-and-restore) | `delete` |
 | [`changePassword`](compute.md#passwords-and-diagnostics) | `changePassword` |

@@ -60,7 +60,7 @@ func (h handler) createServerBackup(w http.ResponseWriter, r *http.Request, scop
 	serverID := pathParam(r, "serverID")
 	imageID, err := h.servers.Backup(scope.actionRequest(), serverID, spec)
 	var stateErr *appcompute.InvalidStateError
-	var unlaunched *appcompute.UnlaunchedError
+	var unqualified *appcompute.UnqualifiedStateError
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
 		writeServerNotFound(w, r)
@@ -68,7 +68,7 @@ func (h handler) createServerBackup(w http.ResponseWriter, r *http.Request, scop
 		writeFault(w, http.StatusForbidden, "forbidden", err.Error())
 	case errors.Is(err, appcompute.ErrBackupVolumeBacked):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
-	case errors.As(err, &unlaunched):
+	case errors.As(err, &unqualified):
 		writeFault(w, http.StatusConflict, "conflictingRequest", invalidStateFault(serverID, "createBackup"))
 	case errors.As(err, &stateErr):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())

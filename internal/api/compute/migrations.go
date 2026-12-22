@@ -64,8 +64,8 @@ type migrationBody struct {
 	DestNode          *string `json:"dest_node"`
 	ID                int     `json:"id"`
 	InstanceUUID      string  `json:"instance_uuid"`
-	NewInstanceTypeID int     `json:"new_instance_type_id"`
-	OldInstanceTypeID int     `json:"old_instance_type_id"`
+	NewInstanceTypeID *int    `json:"new_instance_type_id"`
+	OldInstanceTypeID *int    `json:"old_instance_type_id"`
 	SourceCompute     *string `json:"source_compute"`
 	SourceNode        *string `json:"source_node"`
 	Status            string  `json:"status"`
@@ -79,23 +79,25 @@ type migrationBody struct {
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/migrations.py#L40-L106
 func describeMigration(migration domaincompute.Migration, version microversion, host bool) migrationBody {
 	body := migrationBody{
-		CreatedAt:         migration.CreatedAt.UTC().Format(actionTimeLayout),
-		ID:                migration.ID,
-		InstanceUUID:      migration.ServerID,
-		NewInstanceTypeID: migration.NewFlavorInternalID,
-		OldInstanceTypeID: migration.OldFlavorInternalID,
-		Status:            migration.Status,
+		CreatedAt:    migration.CreatedAt.UTC().Format(actionTimeLayout),
+		ID:           migration.ID,
+		InstanceUUID: migration.ServerID,
+		Status:       migration.Status,
+	}
+	if migration.Type != domaincompute.MigrationTypeEvacuation {
+		body.NewInstanceTypeID = &migration.NewFlavorInternalID
+		body.OldInstanceTypeID = &migration.OldFlavorInternalID
 	}
 	if migration.UpdatedAt != nil {
 		updated := migration.UpdatedAt.UTC().Format(actionTimeLayout)
 		body.UpdatedAt = &updated
 	}
 	if host {
-		body.DestCompute = &migration.DestCompute
-		body.DestHost = &migration.DestHost
-		body.DestNode = &migration.DestNode
-		body.SourceCompute = &migration.SourceCompute
-		body.SourceNode = &migration.SourceNode
+		body.DestCompute = nullable(migration.DestCompute)
+		body.DestHost = nullable(migration.DestHost)
+		body.DestNode = nullable(migration.DestNode)
+		body.SourceCompute = nullable(migration.SourceCompute)
+		body.SourceNode = nullable(migration.SourceNode)
 	}
 	if version.atLeast(migrationTypeMicroversion) {
 		body.MigrationType = migration.Type
@@ -229,13 +231,26 @@ func (h handler) showServerMigration(w http.ResponseWriter, r *http.Request, sco
 	}
 	serverID := pathParam(r, "serverID")
 	id := pathParam(r, "migrationID")
-	if _, err := h.service.FindServerMigration(serverID, id); err != nil {
+	migration, err := h.service.FindServerMigration(serverID, id)
+	if err != nil {
 		writeFault(w, http.StatusNotFound, "itemNotFound",
 			"In-progress live migration "+id+" is not found for server "+serverID+".")
 		return
 	}
+	if migration.Type == domaincompute.MigrationTypeLive {
+		writeFault(w, http.StatusNotFound, "itemNotFound",
+			"Live migration "+id+" for server "+serverID+" is not in progress.")
+		return
+	}
 	writeFault(w, http.StatusNotFound, "itemNotFound",
 		"Migration "+id+" for server "+serverID+" is not live-migration.")
+}
+
+func nullable(value string) *string {
+	if value == "" {
+		return nil
+	}
+	return &value
 }
 
 func (h handler) serverMigrationScope(

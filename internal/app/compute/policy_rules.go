@@ -381,6 +381,48 @@ var policyRules = []policy.RuleDefault{
 		Source:     novaPolicySource + "deferred_delete.py",
 	},
 	{
+		Name:       "os_compute_api:os-migrate-server:migrate",
+		Check:      "rule:project_manager_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "migrate_server.py",
+	},
+	{
+		Name:       "os_compute_api:os-migrate-server:migrate:host",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "migrate_server.py",
+	},
+	{
+		Name:       "os_compute_api:os-migrate-server:migrate_live",
+		Check:      "rule:project_manager_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "migrate_server.py",
+	},
+	{
+		Name:       "os_compute_api:os-migrate-server:migrate_live:host",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "migrate_server.py",
+	},
+	{
+		Name:       "os_compute_api:os-evacuate",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "evacuate.py",
+	},
+	{
+		Name:       "os_compute_api:servers:migrations:force_complete",
+		Check:      "rule:project_manager_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "servers_migrations.py",
+	},
+	{
+		Name:       "os_compute_api:servers:migrations:delete",
+		Check:      "rule:project_manager_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "servers_migrations.py",
+	},
+	{
 		Name:       "os_compute_api:os-attach-interfaces:list",
 		Check:      "rule:project_reader_or_admin",
 		ScopeTypes: []string{policy.ScopeProject},

@@ -46,7 +46,7 @@ func (s *Servers) Backup(request ActionRequest, serverID string, spec BackupSpec
 		return "", err
 	}
 	if server.LaunchedAt.IsZero() {
-		return "", &UnlaunchedError{ServerID: serverID}
+		return "", &UnqualifiedStateError{ServerID: serverID}
 	}
 	if server.BootVolume != nil {
 		return "", ErrBackupVolumeBacked

@@ -97,6 +97,13 @@ func (c *computeHostState) rejection() string {
 	return ""
 }
 
+func (c *computeHostState) down() bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
+	return c.forcedDown
+}
+
 func (c *computeHostState) enabled() bool {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
