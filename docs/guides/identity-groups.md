@@ -73,6 +73,10 @@ group's users and `name` on a user's groups. Case-insensitive forms apply
 before the page is cut; case-sensitive forms narrow the page afterwards. A
 domain-scoped token sees only groups in its domain.
 
+The list validates `domain_id`, `name`, and `sort_dir` (`asc` or `desc`)
+against the [Keystone group query schema] before the policy check, and
+returns `400` for an invalid value.
+
 ## Read, update, and delete a group
 
 `GET` and `PATCH` check the policy before the lookup, with the group as the
@@ -156,7 +160,6 @@ Adding a member does not affect existing tokens.
 ## Not implemented
 
 - `sort_key` and `sort_dir` are ignored, as Keystone ignores them.
-- Query parameters are not validated against Keystone's query schema.
 - Role grants to groups are not routed; see the
   [supported operations](identity.md#supported-operations).
 - Expiring federated group memberships are not modeled.
@@ -166,3 +169,4 @@ Adding a member does not affect existing tokens.
 [Keystone group SQL driver]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/backends/sql.py#L359-L580
 [Keystone group policies]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/policies/group.py
 [inexact filters]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/common.py#L900-L960
+[Keystone group query schema]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/schema.py#L281-L297

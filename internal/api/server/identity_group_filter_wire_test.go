@@ -63,3 +63,16 @@ func TestKeystoneGroupInexactListFiltersOverHTTP(t *testing.T) {
 	assert.Equal(t, []string{"Carol"}, names(members+"?name__icontains=ARO", "users"))
 	assert.Empty(t, names(members+"?name__startswith=car", "users"))
 }
+
+func TestKeystoneGroupListQueryValidationOverHTTP(t *testing.T) {
+	instance := startServer(t, "")
+	admin := issueAdminToken(t, instance, "").ID
+	member := memberProjectToken(t, instance)
+
+	for _, query := range []string{"name=", "domain_id=bad%20id", "sort_dir=up"} {
+		status, data := keystoneRequest(t, instance, member, http.MethodGet, "/groups?"+query, "")
+		assert.Equal(t, http.StatusBadRequest, status, "%s: %s", query, data)
+	}
+	status, data := keystoneRequest(t, instance, admin, http.MethodGet, "/groups?sort_dir=desc&other=1", "")
+	assert.Equal(t, http.StatusOK, status, "%s", data)
+}

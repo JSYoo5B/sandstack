@@ -58,16 +58,32 @@ func registerGroups(router chi.Router, h handler) {
 	router.Delete(memberPath, h.removeGroupMember)
 }
 
+var groupListQuerySchema = schema{
+	types: []string{"object"},
+	properties: []property{
+		{name: "domain_id", schema: idStringSchema},
+		{name: "name", schema: schema{types: []string{"string"}, minLength: 1, maxLength: 255, pattern: `[\S]+`}},
+		{name: "marker", schema: schema{types: []string{"string"}}},
+		{name: "limit", schema: schema{types: []string{"integer", "string"}}},
+		{name: "sort_key", schema: schema{types: []string{"string"}}},
+		{name: "sort_dir", schema: schema{types: []string{"string"}, enum: []any{"asc", "desc"}}},
+	},
+}
+
 type groupResponse struct {
 	Group map[string]any `json:"group"`
 }
 
 func (h handler) listGroups(w http.ResponseWriter, r *http.Request) {
-	token, ok := h.requireToken(w, r)
+	token, ok := h.bodyToken(w, r)
 	if !ok {
 		return
 	}
 	query := r.URL.Query()
+	if detail, valid := groupListQuerySchema.validate(queryObject(query)); !valid {
+		h.writeError(w, r, http.StatusBadRequest, detail)
+		return
+	}
 	groups, page, err := h.service.ListGroups(token, appidentity.GroupFilter{
 		DomainIDs: query["domain_id"],
 		Names:     query["name"],
