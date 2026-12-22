@@ -17,52 +17,54 @@ import (
 )
 
 const (
-	qosPolicyIDField       = "qos_policy_id"
-	qosPoliciesPath        = Path + "/qos/policies"
-	qosBandwidthLimitType  = "bandwidth_limit"
-	qosRuleDirectionEgress = "egress"
+	qosPolicyIDField = "qos_policy_id"
+	qosPoliciesPath  = Path + "/qos/policies"
 )
+
+var qosDSCPMarks = []int{0, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 44, 46, 48, 56}
+
+// qosRuleKind describes the wire shape of one rule type.
+type qosRuleKind struct {
+	name     string
+	fields   []string
+	required string
+}
+
+var qosRuleKinds = []qosRuleKind{
+	{name: domain.QoSRuleBandwidthLimit, fields: []string{"id", "max_kbps", "max_burst_kbps"}, required: "max_kbps"},
+	{name: domain.QoSRuleDSCPMarking, fields: []string{"id", "dscp_mark"}, required: "dscp_mark"},
+	{
+		name:     domain.QoSRuleMinimumBandwidth,
+		fields:   []string{"id", "min_kbps", "direction"},
+		required: "min_kbps",
+	},
+}
+
+func (k qosRuleKind) member() string     { return k.name + "_rule" }
+func (k qosRuleKind) collection() string { return k.name + "_rules" }
+func (k qosRuleKind) action(verb string) string {
+	return verb + "_policy_" + k.member()
+}
 
 var qosPolicyFields = []string{
 	"id", "name", "description", "shared", "project_id", "tenant_id", "rules", "tags",
 	"created_at", "updated_at", "revision_number",
 }
 
-var qosBandwidthLimitRuleFields = []string{"id", "max_kbps", "max_burst_kbps"}
-
-type qosPolicyRuleBody struct {
-	ID           string `json:"id"`
-	PolicyID     string `json:"qos_policy_id"`
-	MaxKBps      int    `json:"max_kbps"`
-	MaxBurstKBps int    `json:"max_burst_kbps"`
-	Direction    string `json:"direction"`
-	Type         string `json:"type"`
-}
-
 type qosPolicyBody struct {
-	ID          string              `json:"id"`
-	Name        string              `json:"name"`
-	Description string              `json:"description"`
-	Shared      bool                `json:"shared"`
-	ProjectID   string              `json:"project_id"`
-	TenantID    string              `json:"tenant_id"`
-	Rules       []qosPolicyRuleBody `json:"rules"`
-	Tags        []string            `json:"tags"`
+	ID          string           `json:"id"`
+	Name        string           `json:"name"`
+	Description string           `json:"description"`
+	Shared      bool             `json:"shared"`
+	ProjectID   string           `json:"project_id"`
+	TenantID    string           `json:"tenant_id"`
+	Rules       []map[string]any `json:"rules"`
+	Tags        []string         `json:"tags"`
 	standardAttributesBody
 }
 
 type qosPolicyResponse struct {
 	Policy qosPolicyBody `json:"policy"`
-}
-
-type qosBandwidthLimitRuleBody struct {
-	ID           string `json:"id"`
-	MaxKBps      int    `json:"max_kbps"`
-	MaxBurstKBps int    `json:"max_burst_kbps"`
-}
-
-type qosBandwidthLimitRuleResponse struct {
-	Rule qosBandwidthLimitRuleBody `json:"bandwidth_limit_rule"`
 }
 
 // parseQoSPolicyID returns nil for an absent attribute and an empty ID for null.
@@ -96,12 +98,14 @@ func writeQoSAttachmentError(w http.ResponseWriter, err error) bool {
 }
 
 func describeQoSPolicy(item domain.QoSPolicy) qosPolicyBody {
-	rules := []qosPolicyRuleBody{}
+	rules := []map[string]any{}
 	for _, rule := range item.Rules {
-		rules = append(rules, qosPolicyRuleBody{
-			ID: rule.ID, PolicyID: item.ID, MaxKBps: rule.MaxKBps, MaxBurstKBps: rule.MaxBurstKBps,
-			Direction: qosRuleDirectionEgress, Type: qosBandwidthLimitType,
-		})
+		body := describeQoSRule(rule)
+		body["qos_policy_id"], body["type"] = item.ID, rule.Type
+		if rule.Direction != "" {
+			body["direction"] = rule.Direction
+		}
+		rules = append(rules, body)
 	}
 	return qosPolicyBody{
 		ID: item.ID, Name: item.Name, Description: item.Description, Shared: item.Shared,
@@ -110,23 +114,33 @@ func describeQoSPolicy(item domain.QoSPolicy) qosPolicyBody {
 	}
 }
 
-func describeQoSBandwidthLimitRule(rule domain.QoSBandwidthLimitRule) qosBandwidthLimitRuleBody {
-	return qosBandwidthLimitRuleBody{ID: rule.ID, MaxKBps: rule.MaxKBps, MaxBurstKBps: rule.MaxBurstKBps}
+func describeQoSRule(rule domain.QoSRule) map[string]any {
+	switch rule.Type {
+	case domain.QoSRuleDSCPMarking:
+		return map[string]any{"id": rule.ID, "dscp_mark": rule.DSCPMark}
+	case domain.QoSRuleMinimumBandwidth:
+		return map[string]any{"id": rule.ID, "min_kbps": rule.MinKBps, "direction": rule.Direction}
+	default:
+		return map[string]any{"id": rule.ID, "max_kbps": rule.MaxKBps, "max_burst_kbps": rule.MaxBurstKBps}
+	}
 }
 
 func (h handler) registerQoS(router chi.Router) {
 	router.Get(Path+"/qos/rule-types", h.withProject(h.listQoSRuleTypes))
+	router.Get(Path+"/qos/rule-types/{ruleType}", h.withProject(withFieldsQuery(h.showQoSRuleType)))
 	router.Get(qosPoliciesPath, h.withProject(h.listQoSPolicies))
 	router.Post(qosPoliciesPath, h.withProject(h.createQoSPolicy))
 	router.Get(qosPoliciesPath+"/{policyID}", h.withProject(withFieldsQuery(h.showQoSPolicy)))
 	router.Put(qosPoliciesPath+"/{policyID}", h.withProject(h.updateQoSPolicy))
 	router.Delete(qosPoliciesPath+"/{policyID}", h.withProject(h.deleteQoSPolicy))
-	rules := qosPoliciesPath + "/{policyID}/bandwidth_limit_rules"
-	router.Get(rules, h.withProject(h.listQoSBandwidthLimitRules))
-	router.Post(rules, h.withProject(h.createQoSBandwidthLimitRule))
-	router.Get(rules+"/{ruleID}", h.withProject(withFieldsQuery(h.showQoSBandwidthLimitRule)))
-	router.Put(rules+"/{ruleID}", h.withProject(h.updateQoSBandwidthLimitRule))
-	router.Delete(rules+"/{ruleID}", h.withProject(h.deleteQoSBandwidthLimitRule))
+	for _, kind := range qosRuleKinds {
+		rules := qosPoliciesPath + "/{policyID}/" + kind.collection()
+		router.Get(rules, h.withProject(h.listQoSRules(kind)))
+		router.Post(rules, h.withProject(h.createQoSRule(kind)))
+		router.Get(rules+"/{ruleID}", h.withProject(withFieldsQuery(h.showQoSRule(kind))))
+		router.Put(rules+"/{ruleID}", h.withProject(h.updateQoSRule(kind)))
+		router.Delete(rules+"/{ruleID}", h.withProject(h.deleteQoSRule(kind)))
+	}
 }
 
 func (a resourceAttributes) qosDescription(target *string) *resourceRequestError {
@@ -214,9 +228,9 @@ func (a resourceAttributes) qosRate(field string, target **int) *resourceRequest
 	return nil
 }
 
-func parseQoSBandwidthLimitRule(data []byte, create bool) (app.QoSBandwidthLimitRuleUpdate, *resourceRequestError) {
-	var rule app.QoSBandwidthLimitRuleUpdate
-	attributes, err := readResourceAttributes(data, "bandwidth_limit_rule", qosBandwidthLimitRuleFields)
+func parseQoSRule(data []byte, kind qosRuleKind, create bool) (app.QoSRuleUpdate, *resourceRequestError) {
+	var rule app.QoSRuleUpdate
+	attributes, err := readResourceAttributes(data, kind.member(), kind.fields)
 	if err != nil {
 		return rule, err
 	}
@@ -224,17 +238,34 @@ func parseQoSBandwidthLimitRule(data []byte, create bool) (app.QoSBandwidthLimit
 		if attributes.has("id") {
 			return rule, badResourceRequest("Attribute 'id' not allowed in POST")
 		}
-		if err := attributes.require("max_kbps"); err != nil {
+		if err := attributes.require(kind.required); err != nil {
 			return rule, err
 		}
 	} else if err := attributes.rejectReadOnly("id"); err != nil {
 		return rule, err
 	}
-	if err := attributes.qosRate("max_kbps", &rule.MaxKBps); err != nil {
+	for field, target := range map[string]**int{
+		"max_kbps": &rule.MaxKBps, "max_burst_kbps": &rule.MaxBurstKBps, "min_kbps": &rule.MinKBps,
+	} {
+		if err := attributes.qosRate(field, target); err != nil {
+			return rule, err
+		}
+	}
+	if err := attributes.integer("dscp_mark", &rule.DSCPMark, false); err != nil {
 		return rule, err
 	}
-	if err := attributes.qosRate("max_burst_kbps", &rule.MaxBurstKBps); err != nil {
-		return rule, err
+	if rule.DSCPMark != nil && !slices.Contains(qosDSCPMarks, *rule.DSCPMark) {
+		return rule, invalidAttribute("dscp_mark", fmt.Sprintf("%d is not in valid_values", *rule.DSCPMark))
+	}
+	if raw, found := attributes.fields["direction"]; found {
+		direction := pythonText(raw)
+		if direction != domain.QoSDirectionEgress {
+			return rule, invalidAttribute("direction", direction+" is not in valid_values")
+		}
+		rule.Direction = &direction
+	} else if create && kind.name == domain.QoSRuleMinimumBandwidth {
+		direction := domain.QoSDirectionEgress
+		rule.Direction = &direction
 	}
 	return rule, nil
 }
@@ -347,107 +378,110 @@ func (h handler) qosRuleTarget(policyID string) (policy.Target, policy.Target, b
 	return parent, policy.Target{"ext_parent_policy_id": policyID, "ext_parent:project_id": owner}, found
 }
 
-func (h handler) createQoSBandwidthLimitRule(w http.ResponseWriter, r *http.Request, projectID string) {
-	data, ok := readCreateBody(w, r, "QoS rule")
-	if !ok {
-		return
+func (h handler) createQoSRule(kind qosRuleKind) projectHandler {
+	return func(w http.ResponseWriter, r *http.Request, projectID string) {
+		data, ok := readCreateBody(w, r, "QoS rule")
+		if !ok {
+			return
+		}
+		request, requestErr := parseQoSRule(data, kind, true)
+		if requestErr != nil {
+			writeResourceRequestError(w, requestErr)
+			return
+		}
+		policyID := pathParam(r, "policyID")
+		caller := h.policyCaller(r)
+		parent, target, found := h.qosRuleTarget(policyID)
+		if !found {
+			writeQoSError(w, policyID, "", app.ErrQoSPolicyNotFound)
+			return
+		}
+		if !caller.authorizeCreate(w, kind.action("create"), nil, target) {
+			return
+		}
+		rule, err := h.service.CreateQoSRule(caller.acting(projectID, parent, found), policyID, kind.name, request)
+		if err != nil {
+			writeQoSError(w, policyID, "", err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, map[string]any{kind.member(): describeQoSRule(rule)})
 	}
-	request, requestErr := parseQoSBandwidthLimitRule(data, true)
-	if requestErr != nil {
-		writeResourceRequestError(w, requestErr)
-		return
-	}
-	policyID := pathParam(r, "policyID")
-	caller := h.policyCaller(r)
-	parent, target, found := h.qosRuleTarget(policyID)
-	if !found {
-		writeQoSError(w, policyID, "", app.ErrQoSPolicyNotFound)
-		return
-	}
-	if !caller.authorizeCreate(w, "create_policy_bandwidth_limit_rule", nil, target) {
-		return
-	}
-	rule := domain.QoSBandwidthLimitRule{MaxKBps: *request.MaxKBps}
-	if request.MaxBurstKBps != nil {
-		rule.MaxBurstKBps = *request.MaxBurstKBps
-	}
-	rule, err := h.service.CreateQoSBandwidthLimitRule(caller.acting(projectID, parent, found), policyID, rule)
-	if err != nil {
-		writeQoSError(w, policyID, "", err)
-		return
-	}
-	writeJSON(w, http.StatusCreated, qosBandwidthLimitRuleResponse{Rule: describeQoSBandwidthLimitRule(rule)})
 }
 
-func (h handler) showQoSBandwidthLimitRule(w http.ResponseWriter, r *http.Request, projectID string) {
-	policyID, ruleID := pathParam(r, "policyID"), pathParam(r, "ruleID")
-	caller := h.policyCaller(r)
-	parent, target, found := h.qosRuleTarget(policyID)
-	rule, err := h.service.GetQoSBandwidthLimitRule(caller.acting(projectID, parent, found), policyID, ruleID)
-	if err != nil {
-		writeQoSError(w, policyID, ruleID, err)
-		return
+func (h handler) showQoSRule(kind qosRuleKind) projectHandler {
+	return func(w http.ResponseWriter, r *http.Request, projectID string) {
+		policyID, ruleID := pathParam(r, "policyID"), pathParam(r, "ruleID")
+		caller := h.policyCaller(r)
+		parent, target, found := h.qosRuleTarget(policyID)
+		rule, err := h.service.GetQoSRule(caller.acting(projectID, parent, found), policyID, kind.name, ruleID)
+		if err != nil {
+			writeQoSError(w, policyID, ruleID, err)
+			return
+		}
+		if !caller.authorizeShow(w, kind.action("get"), target) {
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			kind.member(): selectFields(describeQoSRule(rule), requestedFields(r.URL.Query())),
+		})
 	}
-	if !caller.authorizeShow(w, "get_policy_bandwidth_limit_rule", target) {
-		return
-	}
-	writeJSON(w, http.StatusOK, struct {
-		Rule any `json:"bandwidth_limit_rule"`
-	}{Rule: selectFields(describeQoSBandwidthLimitRule(rule), requestedFields(r.URL.Query()))})
 }
 
 func (h handler) authorizeQoSRuleChange(
-	w http.ResponseWriter, r *http.Request, projectID, policyID, ruleID, action string,
+	w http.ResponseWriter, r *http.Request, projectID string, kind qosRuleKind, verb string,
 ) (string, bool) {
+	policyID, ruleID := pathParam(r, "policyID"), pathParam(r, "ruleID")
 	caller := h.policyCaller(r)
 	parent, target, found := h.qosRuleTarget(policyID)
 	acting := caller.acting(projectID, parent, found)
-	if _, err := h.service.GetQoSBandwidthLimitRule(acting, policyID, ruleID); err != nil {
+	if _, err := h.service.GetQoSRule(acting, policyID, kind.name, ruleID); err != nil {
 		writeQoSError(w, policyID, ruleID, err)
 		return "", false
 	}
-	return acting, caller.authorizeChange(w, action, "get_policy_bandwidth_limit_rule", nil, target)
+	return acting, caller.authorizeChange(w, kind.action(verb), kind.action("get"), nil, target)
 }
 
-func (h handler) updateQoSBandwidthLimitRule(w http.ResponseWriter, r *http.Request, projectID string) {
-	data, ok := readCreateBody(w, r, "QoS rule")
-	if !ok {
-		return
+func (h handler) updateQoSRule(kind qosRuleKind) projectHandler {
+	return func(w http.ResponseWriter, r *http.Request, projectID string) {
+		data, ok := readCreateBody(w, r, "QoS rule")
+		if !ok {
+			return
+		}
+		changes, requestErr := parseQoSRule(data, kind, false)
+		if requestErr != nil {
+			writeResourceRequestError(w, requestErr)
+			return
+		}
+		acting, ok := h.authorizeQoSRuleChange(w, r, projectID, kind, "update")
+		if !ok {
+			return
+		}
+		policyID, ruleID := pathParam(r, "policyID"), pathParam(r, "ruleID")
+		rule, err := h.service.UpdateQoSRule(acting, policyID, kind.name, ruleID, changes)
+		if err != nil {
+			writeQoSError(w, policyID, ruleID, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{kind.member(): describeQoSRule(rule)})
 	}
-	changes, requestErr := parseQoSBandwidthLimitRule(data, false)
-	if requestErr != nil {
-		writeResourceRequestError(w, requestErr)
-		return
-	}
-	policyID, ruleID := pathParam(r, "policyID"), pathParam(r, "ruleID")
-	acting, ok := h.authorizeQoSRuleChange(
-		w, r, projectID, policyID, ruleID, "update_policy_bandwidth_limit_rule")
-	if !ok {
-		return
-	}
-	rule, err := h.service.UpdateQoSBandwidthLimitRule(acting, policyID, ruleID, changes)
-	if err != nil {
-		writeQoSError(w, policyID, ruleID, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, qosBandwidthLimitRuleResponse{Rule: describeQoSBandwidthLimitRule(rule)})
 }
 
-func (h handler) deleteQoSBandwidthLimitRule(w http.ResponseWriter, r *http.Request, projectID string) {
-	if !requireEmptyDeleteBody(w, r) {
-		return
+func (h handler) deleteQoSRule(kind qosRuleKind) projectHandler {
+	return func(w http.ResponseWriter, r *http.Request, projectID string) {
+		if !requireEmptyDeleteBody(w, r) {
+			return
+		}
+		acting, ok := h.authorizeQoSRuleChange(w, r, projectID, kind, "delete")
+		if !ok {
+			return
+		}
+		policyID, ruleID := pathParam(r, "policyID"), pathParam(r, "ruleID")
+		if err := h.service.DeleteQoSRule(acting, policyID, kind.name, ruleID); err != nil {
+			writeQoSError(w, policyID, ruleID, err)
+			return
+		}
+		writeNoContent(w)
 	}
-	policyID, ruleID := pathParam(r, "policyID"), pathParam(r, "ruleID")
-	acting, ok := h.authorizeQoSRuleChange(
-		w, r, projectID, policyID, ruleID, "delete_policy_bandwidth_limit_rule")
-	if !ok {
-		return
-	}
-	if err := h.service.DeleteQoSBandwidthLimitRule(acting, policyID, ruleID); err != nil {
-		writeQoSError(w, policyID, ruleID, err)
-		return
-	}
-	writeNoContent(w)
 }
 
 func parseQoSListQuery(w http.ResponseWriter, r *http.Request, known ...string) (url.Values, bool) {
@@ -506,57 +540,62 @@ func (h handler) listQoSPolicies(w http.ResponseWriter, r *http.Request, project
 	writeJSON(w, http.StatusOK, response)
 }
 
-func (h handler) listQoSBandwidthLimitRules(w http.ResponseWriter, r *http.Request, projectID string) {
-	query, ok := parseQoSListQuery(w, r, qosBandwidthLimitRuleFields...)
-	if !ok {
-		return
-	}
-	filter := app.QoSBandwidthLimitRuleListFilter{IDs: query["id"]}
-	for field, target := range map[string]*[]int{
-		"max_kbps": &filter.MaxKBps, "max_burst_kbps": &filter.MaxBursts,
-	} {
-		for _, value := range query[field] {
-			encoded, _ := json.Marshal(value)
-			number, valid := pythonInteger(encoded)
-			if !valid {
-				writeError(w, http.StatusBadRequest, "InvalidInput",
-					fmt.Sprintf("Invalid input for operation: '%s' is not an integer.", value))
-				return
+func (h handler) listQoSRules(kind qosRuleKind) projectHandler {
+	return func(w http.ResponseWriter, r *http.Request, projectID string) {
+		query, ok := parseQoSListQuery(w, r, kind.fields...)
+		if !ok {
+			return
+		}
+		filter := app.QoSRuleListFilter{IDs: query["id"], Directions: query["direction"]}
+		for field, target := range map[string]*[]int{
+			"max_kbps": &filter.MaxKBps, "max_burst_kbps": &filter.MaxBursts,
+			"min_kbps": &filter.MinKBps, "dscp_mark": &filter.DSCPMarks,
+		} {
+			for _, value := range query[field] {
+				encoded, _ := json.Marshal(value)
+				number, valid := pythonInteger(encoded)
+				if !valid {
+					writeError(w, http.StatusBadRequest, "InvalidInput",
+						fmt.Sprintf("Invalid input for operation: '%s' is not an integer.", value))
+					return
+				}
+				*target = append(*target, number)
 			}
-			*target = append(*target, number)
 		}
-	}
-	// A policy holds at most one rule, so a valid order never changes the list.
-	options, err := parsePageOptions(query)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
-		return
-	}
-	options.Sort, err = parseSort(query, qosRuleSortKeys...)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
-		return
-	}
-	policyID := pathParam(r, "policyID")
-	caller := h.policyCaller(r)
-	parent, target, found := h.qosRuleTarget(policyID)
-	page, err := h.service.ListQoSBandwidthLimitRulesPage(
-		caller.acting(projectID, parent, found), policyID, filter, options)
-	if err != nil {
-		writeQoSError(w, policyID, "", err)
-		return
-	}
-	response := struct {
-		Rules []any      `json:"bandwidth_limit_rules"`
-		Links []pageLink `json:"bandwidth_limit_rules_links,omitempty"`
-	}{Rules: []any{}, Links: h.pageLinks(r, qosPoliciesPath+"/"+policyID+"/bandwidth_limit_rules", page.PageLinks)}
-	fields := requestedFields(query)
-	if caller.allowed("get_policy_bandwidth_limit_rule", target) {
-		for _, rule := range page.Items {
-			response.Rules = append(response.Rules, selectFields(describeQoSBandwidthLimitRule(rule), fields))
+		// A policy holds at most one rule of a type, so a valid order never changes the list.
+		options, err := parsePageOptions(query)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+			return
 		}
+		options.Sort, err = parseSort(query, kind.fields...)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
+			return
+		}
+		policyID := pathParam(r, "policyID")
+		caller := h.policyCaller(r)
+		parent, target, found := h.qosRuleTarget(policyID)
+		page, err := h.service.ListQoSRulesPage(
+			caller.acting(projectID, parent, found), policyID, kind.name, filter, options)
+		if err != nil {
+			writeQoSError(w, policyID, "", err)
+			return
+		}
+		items := []any{}
+		fields := requestedFields(query)
+		if caller.allowed(kind.action("get"), target) {
+			for _, rule := range page.Items {
+				items = append(items, selectFields(describeQoSRule(rule), fields))
+			}
+		}
+		response := map[string]any{kind.collection(): items}
+		path := qosPoliciesPath + "/" + policyID + "/" + kind.collection()
+		if links := h.pageLinks(r, path, page.PageLinks); len(links) > 0 {
+			response[kind.collection()+"_links"] = links
+		}
+		writeJSON(w, http.StatusOK, response)
 	}
-	writeJSON(w, http.StatusOK, response)
 }
 
 func (h handler) listQoSRuleTypes(w http.ResponseWriter, r *http.Request, _ string) {
@@ -568,18 +607,48 @@ func (h handler) listQoSRuleTypes(w http.ResponseWriter, r *http.Request, _ stri
 		RuleTypes []any `json:"rule_types"`
 	}{RuleTypes: []any{}}
 	wanted := query["type"]
-	if h.policyCaller(r).allowed("get_rule_type", policy.Target{}) &&
-		(len(wanted) == 0 || slices.Contains(wanted, qosBandwidthLimitType)) {
-		response.RuleTypes = append(response.RuleTypes,
-			selectFields(map[string]string{"type": qosBandwidthLimitType}, requestedFields(query)))
+	if h.policyCaller(r).allowed("get_rule_type", policy.Target{}) {
+		for _, kind := range qosRuleKinds {
+			if len(wanted) == 0 || slices.Contains(wanted, kind.name) {
+				response.RuleTypes = append(response.RuleTypes,
+					selectFields(map[string]string{"type": kind.name}, requestedFields(query)))
+			}
+		}
 	}
 	writeJSON(w, http.StatusOK, response)
+}
+
+// The plugin admits only administrators to one rule type and accepts any type
+// its field enumerates, including the packet rate types it does not list.
+func (h handler) showQoSRuleType(w http.ResponseWriter, r *http.Request, _ string) {
+	name := pathParam(r, "ruleType")
+	caller := h.policyCaller(r)
+	if !caller.unscoped && !caller.admin() {
+		writeError(w, http.StatusForbidden, "NotAuthorized", "Not authorized.")
+		return
+	}
+	switch name {
+	case domain.QoSRuleBandwidthLimit, domain.QoSRuleDSCPMarking, domain.QoSRuleMinimumBandwidth,
+		"minimum_packet_rate", "packet_rate_limit":
+	default:
+		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
+			"Request Failed: internal server error while processing your request.")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"rule_type": selectFields(map[string]string{"type": name}, requestedFields(r.URL.Query())),
+	})
 }
 
 func writeQoSError(w http.ResponseWriter, policyID, ruleID string, err error) {
 	var conflict *app.QoSRuleConflictError
 	var inUse *app.QoSPolicyInUseError
+	var rates *app.QoSRateConflictError
 	switch {
+	case errors.As(err, &rates):
+		writeError(w, http.StatusConflict, "QoSRuleParameterConflict", fmt.Sprintf(
+			"Unable to add the rule with value %d to the policy %s as the existing rule of type %s has value %d.",
+			rates.Value, policyID, rates.ExistingType, rates.ExistingValue))
 	case errors.As(err, &inUse):
 		writeError(w, http.StatusConflict, "QosPolicyInUse", fmt.Sprintf(
 			"QoS Policy %s is used by %s %s.", policyID, inUse.ObjectType, inUse.ObjectID))
@@ -587,6 +656,11 @@ func writeQoSError(w http.ResponseWriter, policyID, ruleID string, err error) {
 		writeError(w, http.StatusConflict, "RbacPolicyInUse", fmt.Sprintf(
 			"RBAC policy on object %s cannot be removed because other objects depend on it.\nDetails: project_id=*",
 			policyID))
+	case errors.Is(err, app.ErrQoSPlacementUpdate):
+		writeJSON(w, http.StatusNotImplemented, map[string]neutronError{"NotImplementedError": {
+			Type:    "NotImplementedError",
+			Message: "Cannot update QoS policies/rules backed by resources tracked in Placement",
+		}})
 	case errors.Is(err, app.ErrQoSPolicyNotFound):
 		writeError(w, http.StatusNotFound, "QosPolicyNotFound",
 			fmt.Sprintf("QoS policy %s could not be found.", policyID))
@@ -596,7 +670,7 @@ func writeQoSError(w http.ResponseWriter, policyID, ruleID string, err error) {
 	case errors.As(err, &conflict):
 		writeError(w, http.StatusConflict, "QoSRulesConflict", fmt.Sprintf(
 			"Rule %s conflicts with rule %s which already exists in QoS Policy %s.",
-			qosBandwidthLimitType, conflict.RuleID, policyID))
+			conflict.RuleType, conflict.RuleID, policyID))
 	default:
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
 			"Request Failed: internal server error while processing your request.")

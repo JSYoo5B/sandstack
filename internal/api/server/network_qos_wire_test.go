@@ -75,7 +75,8 @@ func TestQoSPolicyRequestErrorsWire(t *testing.T) {
 
 	assert.JSONEq(t, `{"policy":{"name":"p","shared":false}}`, string(fields))
 	assert.JSONEq(t, `{"bandwidth_limit_rules":[{"max_kbps":100}]}`, string(ruleList))
-	assert.JSONEq(t, `{"rule_types":[{"type":"bandwidth_limit"}]}`, string(types))
+	assert.JSONEq(t, `{"rule_types":[{"type":"bandwidth_limit"},{"type":"dscp_marking"},`+
+		`{"type":"minimum_bandwidth"}]}`, string(types))
 }
 
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/qos.py
@@ -158,4 +159,37 @@ func TestQoSPolicyBindingWire(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, removeStatus)
 	assert.JSONEq(t, neutronError("PolicyRemoveAuthorizationError",
 		"Failed to remove provided policy "+privateID+" because you are not authorized."), string(remove))
+}
+
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/objects/qos/qos_policy_validator.py
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/qos/qos_plugin.py#L714-L731
+func TestQoSRuleConflictsWire(t *testing.T) {
+	instance := startServer(t, "")
+	admin := issueAdminToken(t, instance, "").ID
+	member := authenticate(t, instance).Token()
+	policyID := createPolicyNetworkResource(t, instance, qosPoliciesPath, `{"policy":{"shared":true}}`, admin)
+	path := qosPoliciesPath + "/" + policyID
+	createPolicyNetworkResource(t, instance, path+"/bandwidth_limit_rules",
+		`{"bandwidth_limit_rule":{"max_kbps":100}}`, admin)
+
+	highStatus, high := networkPolicySend(t, instance, http.MethodPost, path+"/minimum_bandwidth_rules",
+		`{"minimum_bandwidth_rule":{"min_kbps":101}}`, admin)
+	markStatus, mark := networkPolicySend(t, instance, http.MethodPost, path+"/dscp_marking_rules",
+		`{"dscp_marking_rule":{"dscp_mark":3}}`, admin)
+	directionStatus, direction := networkPolicySend(t, instance, http.MethodPost, path+"/minimum_bandwidth_rules",
+		`{"minimum_bandwidth_rule":{"min_kbps":1,"direction":"ingress"}}`, admin)
+	typeStatus, ruleType := networkPolicySend(t, instance, http.MethodGet,
+		qosRuleTypesPath+"/dscp_marking", "", member)
+
+	assert.Equal(t, http.StatusConflict, highStatus)
+	assert.JSONEq(t, neutronError("QoSRuleParameterConflict", "Unable to add the rule with value 101 to the policy "+
+		policyID+" as the existing rule of type bandwidth_limit has value 100."), string(high))
+	assert.Equal(t, http.StatusBadRequest, markStatus)
+	assert.JSONEq(t, neutronError("HTTPBadRequest",
+		"Invalid input for dscp_mark. Reason: 3 is not in valid_values."), string(mark))
+	assert.Equal(t, http.StatusBadRequest, directionStatus)
+	assert.JSONEq(t, neutronError("HTTPBadRequest",
+		"Invalid input for direction. Reason: ingress is not in valid_values."), string(direction))
+	assert.Equal(t, http.StatusForbidden, typeStatus)
+	assert.JSONEq(t, neutronError("NotAuthorized", "Not authorized."), string(ruleType))
 }

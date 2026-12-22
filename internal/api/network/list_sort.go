@@ -39,7 +39,6 @@ var (
 	}
 	trunkSortKeys     = []string{"id", "admin_state_up", "name", "project_id", "tenant_id", "port_id", "status"}
 	qosPolicySortKeys = []string{"id", "name", "project_id", "tenant_id"}
-	qosRuleSortKeys   = []string{"id", "max_kbps", "max_burst_kbps"}
 )
 
 // parseSort pairs sort_key and sort_dir values as Neutron's get_sorts does.

@@ -1,8 +1,10 @@
 package network
 
 import (
+	"cmp"
 	"errors"
 	"slices"
+	"strings"
 
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
@@ -13,10 +15,11 @@ var (
 	ErrQoSRuleNotFound   = errors.New("QoS rule not found")
 )
 
-// QoSRuleConflictError names the rule that already occupies a policy's
-// bandwidth limit for a direction.
+// QoSRuleConflictError names the rule that already occupies a policy's slot for
+// a type and direction.
 type QoSRuleConflictError struct {
-	RuleID string
+	RuleType string
+	RuleID   string
 }
 
 func (e *QoSRuleConflictError) Error() string {
@@ -69,10 +72,43 @@ type QoSPolicyUpdate struct {
 	Shared      *bool
 }
 
-type QoSBandwidthLimitRuleUpdate struct {
+type QoSRuleUpdate struct {
 	MaxKBps      *int
 	MaxBurstKBps *int
+	MinKBps      *int
+	DSCPMark     *int
+	Direction    *string
 }
+
+func (u QoSRuleUpdate) Apply(rule *domain.QoSRule) {
+	if u.MaxKBps != nil {
+		rule.MaxKBps = *u.MaxKBps
+	}
+	if u.MaxBurstKBps != nil {
+		rule.MaxBurstKBps = *u.MaxBurstKBps
+	}
+	if u.MinKBps != nil {
+		rule.MinKBps = *u.MinKBps
+	}
+	if u.DSCPMark != nil {
+		rule.DSCPMark = *u.DSCPMark
+	}
+	if u.Direction != nil {
+		rule.Direction = *u.Direction
+	}
+}
+
+// QoSRateConflictError reports a rate that would put a minimum bandwidth above
+// the bandwidth limit of the same direction.
+type QoSRateConflictError struct {
+	Value         int
+	ExistingType  string
+	ExistingValue int
+}
+
+func (e *QoSRateConflictError) Error() string { return "the QoS rule rates conflict" }
+
+var ErrQoSPlacementUpdate = errors.New("cannot update QoS rules tracked in placement")
 
 type QoSPolicyListFilter struct {
 	IDs          []string
@@ -93,16 +129,21 @@ func (f QoSPolicyListFilter) matches(item domain.QoSPolicy) bool {
 		(len(f.Shared) == 0 || slices.Contains(f.Shared, item.Shared))
 }
 
-type QoSBandwidthLimitRuleListFilter struct {
-	IDs       []string
-	MaxKBps   []int
-	MaxBursts []int
+type QoSRuleListFilter struct {
+	IDs        []string
+	MaxKBps    []int
+	MaxBursts  []int
+	MinKBps    []int
+	DSCPMarks  []int
+	Directions []string
 }
 
-func (f QoSBandwidthLimitRuleListFilter) matches(rule domain.QoSBandwidthLimitRule) bool {
-	return (len(f.IDs) == 0 || slices.Contains(f.IDs, rule.ID)) &&
+func (f QoSRuleListFilter) matches(rule domain.QoSRule) bool {
+	return matchesAny(f.IDs, rule.ID) && matchesAny(f.Directions, rule.Direction) &&
 		(len(f.MaxKBps) == 0 || slices.Contains(f.MaxKBps, rule.MaxKBps)) &&
-		(len(f.MaxBursts) == 0 || slices.Contains(f.MaxBursts, rule.MaxBurstKBps))
+		(len(f.MaxBursts) == 0 || slices.Contains(f.MaxBursts, rule.MaxBurstKBps)) &&
+		(len(f.MinKBps) == 0 || slices.Contains(f.MinKBps, rule.MinKBps)) &&
+		(len(f.DSCPMarks) == 0 || slices.Contains(f.DSCPMarks, rule.DSCPMark))
 }
 
 func cloneQoSPolicy(item domain.QoSPolicy) domain.QoSPolicy {
@@ -165,14 +206,56 @@ func (s *Service) qosPolicyUse(policyID string) *QoSPolicyInUseError {
 	return nil
 }
 
-func ruleIndex(item domain.QoSPolicy, ruleID string) (int, error) {
-	index := slices.IndexFunc(item.Rules, func(rule domain.QoSBandwidthLimitRule) bool {
-		return rule.ID == ruleID
+func ruleIndex(item domain.QoSPolicy, ruleType, ruleID string) (int, error) {
+	index := slices.IndexFunc(item.Rules, func(rule domain.QoSRule) bool {
+		return rule.ID == ruleID && rule.Type == ruleType
 	})
 	if index < 0 {
 		return 0, ErrQoSRuleNotFound
 	}
 	return index, nil
+}
+
+// checkRateConflict compares a requested rate with the opposite bound that the
+// policy already has. An empty direction matches every rule.
+func checkRateConflict(item domain.QoSPolicy, request QoSRuleUpdate) error {
+	for _, rule := range item.Rules {
+		if rule.Type == domain.QoSRuleDSCPMarking ||
+			(request.Direction != nil && rule.Direction != *request.Direction) {
+			continue
+		}
+		switch {
+		case rule.Type == domain.QoSRuleMinimumBandwidth && request.MaxKBps != nil && rule.MinKBps > *request.MaxKBps:
+			return &QoSRateConflictError{Value: *request.MaxKBps, ExistingType: rule.Type, ExistingValue: rule.MinKBps}
+		case rule.Type == domain.QoSRuleBandwidthLimit && request.MinKBps != nil && rule.MaxKBps < *request.MinKBps:
+			return &QoSRateConflictError{Value: *request.MinKBps, ExistingType: rule.Type, ExistingValue: rule.MaxKBps}
+		}
+	}
+	return nil
+}
+
+func checkDuplicateRule(item domain.QoSPolicy, candidate domain.QoSRule) error {
+	for _, rule := range item.Rules {
+		if rule.ID != candidate.ID && rule.Type == candidate.Type && rule.Direction == candidate.Direction {
+			return &QoSRuleConflictError{RuleType: candidate.Type, RuleID: rule.ID}
+		}
+	}
+	return nil
+}
+
+// checkPlacementUsage refuses minimum bandwidth changes while a server port
+// uses the policy, because Placement would track the bandwidth.
+func (s *Service) checkPlacementUsage(policyID, ruleType string) error {
+	if ruleType != domain.QoSRuleMinimumBandwidth {
+		return nil
+	}
+	for _, port := range s.ports {
+		effective := cmp.Or(port.QoSPolicyID, s.networks[port.NetworkID].QoSPolicyID)
+		if effective == policyID && strings.HasPrefix(port.DeviceOwner, "compute:") {
+			return ErrQoSPlacementUpdate
+		}
+	}
+	return nil
 }
 
 func (s *Service) CreateQoSPolicy(projectID string, request QoSPolicyCreate) (domain.QoSPolicy, error) {
@@ -274,93 +357,111 @@ func (s *Service) DeleteQoSPolicy(projectID, id string) error {
 	return nil
 }
 
-func (s *Service) CreateQoSBandwidthLimitRule(
-	projectID, policyID string, rule domain.QoSBandwidthLimitRule,
-) (domain.QoSBandwidthLimitRule, error) {
+// CreateQoSRule adds a rule of the given type. The request carries the values
+// that the create body and its attribute defaults set.
+func (s *Service) CreateQoSRule(
+	projectID, policyID, ruleType string, request QoSRuleUpdate,
+) (domain.QoSRule, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	item, err := s.ownedQoSPolicy(projectID, policyID)
 	if err != nil {
-		return domain.QoSBandwidthLimitRule{}, err
+		return domain.QoSRule{}, err
 	}
-	if len(item.Rules) > 0 {
-		return domain.QoSBandwidthLimitRule{}, &QoSRuleConflictError{RuleID: item.Rules[0].ID}
+	if err := checkRateConflict(item, request); err != nil {
+		return domain.QoSRule{}, err
+	}
+	rule := domain.QoSRule{Type: ruleType}
+	if ruleType != domain.QoSRuleDSCPMarking {
+		rule.Direction = domain.QoSDirectionEgress
+	}
+	request.Apply(&rule)
+	if err := checkDuplicateRule(item, rule); err != nil {
+		return domain.QoSRule{}, err
+	}
+	if err := s.checkPlacementUsage(policyID, ruleType); err != nil {
+		return domain.QoSRule{}, err
 	}
 	if rule.ID, err = s.allocateID(nil); err != nil {
-		return domain.QoSBandwidthLimitRule{}, err
+		return domain.QoSRule{}, err
 	}
 	item.Rules = append(item.Rules, rule)
+	slices.SortStableFunc(item.Rules, func(a, b domain.QoSRule) int { return strings.Compare(a.Type, b.Type) })
 	s.revise(&item.StandardAttributes)
 	s.qosPolicies[policyID] = item
 	return rule, nil
 }
 
-func (s *Service) GetQoSBandwidthLimitRule(
-	projectID, policyID, ruleID string,
-) (domain.QoSBandwidthLimitRule, error) {
+func (s *Service) GetQoSRule(projectID, policyID, ruleType, ruleID string) (domain.QoSRule, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
 	item, err := s.visibleQoSPolicy(projectID, policyID)
 	if err != nil {
-		return domain.QoSBandwidthLimitRule{}, err
+		return domain.QoSRule{}, err
 	}
-	index, err := ruleIndex(item, ruleID)
+	index, err := ruleIndex(item, ruleType, ruleID)
 	if err != nil {
-		return domain.QoSBandwidthLimitRule{}, err
+		return domain.QoSRule{}, err
 	}
 	return item.Rules[index], nil
 }
 
-func (s *Service) ListQoSBandwidthLimitRulesPage(
-	projectID, policyID string, filter QoSBandwidthLimitRuleListFilter, options PageOptions,
-) (Page[domain.QoSBandwidthLimitRule], error) {
+func (s *Service) ListQoSRulesPage(
+	projectID, policyID, ruleType string, filter QoSRuleListFilter, options PageOptions,
+) (Page[domain.QoSRule], error) {
 	s.mu.RLock()
 	item, err := s.visibleQoSPolicy(projectID, policyID)
 	s.mu.RUnlock()
 	if err != nil {
-		return Page[domain.QoSBandwidthLimitRule]{}, err
+		return Page[domain.QoSRule]{}, err
 	}
-	var marker *domain.QoSBandwidthLimitRule
-	if index, err := ruleIndex(item, options.Marker); err == nil && options.Limit > 0 {
+	var marker *domain.QoSRule
+	if index, err := ruleIndex(item, ruleType, options.Marker); err == nil && options.Limit > 0 {
 		found := item.Rules[index]
 		marker = &found
 	}
-	rules := slices.DeleteFunc(item.Rules, func(rule domain.QoSBandwidthLimitRule) bool {
-		return !filter.matches(rule)
+	rules := slices.DeleteFunc(item.Rules, func(rule domain.QoSRule) bool {
+		return rule.Type != ruleType || !filter.matches(rule)
 	})
 	return paginate(rules, options, marker, qosRuleSortFields,
-		func(rule domain.QoSBandwidthLimitRule) string { return rule.ID }), nil
+		func(rule domain.QoSRule) string { return rule.ID }), nil
 }
 
-func (s *Service) UpdateQoSBandwidthLimitRule(
-	projectID, policyID, ruleID string, changes QoSBandwidthLimitRuleUpdate,
-) (domain.QoSBandwidthLimitRule, error) {
+func (s *Service) UpdateQoSRule(
+	projectID, policyID, ruleType, ruleID string, changes QoSRuleUpdate,
+) (domain.QoSRule, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	item, err := s.ownedQoSPolicy(projectID, policyID)
 	if err != nil {
-		return domain.QoSBandwidthLimitRule{}, err
+		return domain.QoSRule{}, err
 	}
-	index, err := ruleIndex(item, ruleID)
+	if err := checkRateConflict(item, changes); err != nil {
+		return domain.QoSRule{}, err
+	}
+	index, err := ruleIndex(item, ruleType, ruleID)
 	if err != nil {
-		return domain.QoSBandwidthLimitRule{}, err
+		return domain.QoSRule{}, err
 	}
 	before := item.Rules[index]
-	if changes.MaxKBps != nil {
-		item.Rules[index].MaxKBps = *changes.MaxKBps
+	rule := before
+	changes.Apply(&rule)
+	if err := checkDuplicateRule(item, rule); err != nil {
+		return domain.QoSRule{}, err
 	}
-	if changes.MaxBurstKBps != nil {
-		item.Rules[index].MaxBurstKBps = *changes.MaxBurstKBps
+	if err := s.checkPlacementUsage(policyID, ruleType); err != nil {
+		return domain.QoSRule{}, err
 	}
-	s.reviseIfChanged(before, item.Rules[index], &item.StandardAttributes)
+	item.Rules[index] = rule
+	s.reviseIfChanged(before, rule, &item.StandardAttributes)
 	s.qosPolicies[policyID] = item
-	return item.Rules[index], nil
+	return rule, nil
 }
 
-func (s *Service) DeleteQoSBandwidthLimitRule(projectID, policyID, ruleID string) error {
+func (s *Service) DeleteQoSRule(projectID, policyID, ruleType, ruleID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -368,8 +469,11 @@ func (s *Service) DeleteQoSBandwidthLimitRule(projectID, policyID, ruleID string
 	if err != nil {
 		return err
 	}
-	index, err := ruleIndex(item, ruleID)
+	index, err := ruleIndex(item, ruleType, ruleID)
 	if err != nil {
+		return err
+	}
+	if err := s.checkPlacementUsage(policyID, ruleType); err != nil {
 		return err
 	}
 	item.Rules = slices.Delete(item.Rules, index, index+1)

@@ -172,9 +172,12 @@ var (
 		"port_id":        byValue(func(t domain.Trunk) string { return t.PortID }),
 		"status":         byValue(func(t domain.Trunk) string { return t.Status }),
 	}
-	qosRuleSortFields = sortFields[domain.QoSBandwidthLimitRule]{
-		"max_kbps":       byValue(func(r domain.QoSBandwidthLimitRule) int { return r.MaxKBps }),
-		"max_burst_kbps": byValue(func(r domain.QoSBandwidthLimitRule) int { return r.MaxBurstKBps }),
+	qosRuleSortFields = sortFields[domain.QoSRule]{
+		"max_kbps":       byValue(func(r domain.QoSRule) int { return r.MaxKBps }),
+		"max_burst_kbps": byValue(func(r domain.QoSRule) int { return r.MaxBurstKBps }),
+		"min_kbps":       byValue(func(r domain.QoSRule) int { return r.MinKBps }),
+		"dscp_mark":      byValue(func(r domain.QoSRule) int { return r.DSCPMark }),
+		"direction":      byValue(func(r domain.QoSRule) string { return r.Direction }),
 	}
 	qosPolicySortFields = sortFields[domain.QoSPolicy]{
 		"name":       byValue(func(p domain.QoSPolicy) string { return p.Name }),

@@ -67,7 +67,9 @@ func TestGophercloudManagesQoSPolicies(t *testing.T) {
 	require.Len(t, listed, 2)
 	assert.Equal(t, "b", listed[0].Name)
 	assert.Equal(t, "a", listed[1].Name)
-	assert.Equal(t, []ruletypes.RuleType{{Type: "bandwidth_limit"}}, types)
+	assert.Equal(t, []ruletypes.RuleType{
+		{Type: "bandwidth_limit"}, {Type: "dscp_marking"}, {Type: "minimum_bandwidth"},
+	}, types)
 	assert.True(t, gophercloud.ResponseCodeIs(missing, http.StatusNotFound), "%v", missing)
 }
 
@@ -113,4 +115,47 @@ func TestGophercloudBindsQoSPolicies(t *testing.T) {
 	assert.True(t, gophercloud.ResponseCodeIs(usedByNetwork, http.StatusConflict), "%v", usedByNetwork)
 	assert.Empty(t, clearedPort)
 	assert.Empty(t, network.QoSPolicyID)
+}
+
+// https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/extensions/qos/rules/requests.go
+func TestGophercloudManagesQoSMarkingAndMinimumRules(t *testing.T) {
+	instance := startServer(t, "")
+	client := adminNetworkClient(t, instance.URL, issueAdminToken(t, instance, "").ID)
+	ctx := t.Context()
+	policy, err := policies.Create(ctx, client, policies.CreateOpts{Name: "p"}).Extract()
+	require.NoError(t, err)
+
+	marking, err := rules.CreateDSCPMarkingRule(ctx, client, policy.ID,
+		rules.CreateDSCPMarkingRuleOpts{DSCPMark: 26}).ExtractDSCPMarkingRule()
+	require.NoError(t, err)
+	mark := 0
+	marked, err := rules.UpdateDSCPMarkingRule(ctx, client, policy.ID, marking.ID,
+		rules.UpdateDSCPMarkingRuleOpts{DSCPMark: &mark}).ExtractDSCPMarkingRule()
+	require.NoError(t, err)
+	minimum, err := rules.CreateMinimumBandwidthRule(ctx, client, policy.ID,
+		rules.CreateMinimumBandwidthRuleOpts{MinKBps: 100}).ExtractMinimumBandwidthRule()
+	require.NoError(t, err)
+	rate := 200
+	raised, err := rules.UpdateMinimumBandwidthRule(ctx, client, policy.ID, minimum.ID,
+		rules.UpdateMinimumBandwidthRuleOpts{MinKBps: &rate}).ExtractMinimumBandwidthRule()
+	require.NoError(t, err)
+	gotMarking, err := rules.GetDSCPMarkingRule(ctx, client, policy.ID, marking.ID).ExtractDSCPMarkingRule()
+	require.NoError(t, err)
+	pages, err := rules.ListMinimumBandwidthRules(client, policy.ID, rules.MinimumBandwidthRulesListOpts{}).AllPages(ctx)
+	require.NoError(t, err)
+	listed, err := rules.ExtractMinimumBandwidthRules(pages)
+	require.NoError(t, err)
+	shownType, err := ruletypes.GetRuleType(ctx, client, "dscp_marking").Extract()
+	require.NoError(t, err)
+	shown, err := policies.Get(ctx, client, policy.ID).Extract()
+	require.NoError(t, err)
+	require.NoError(t, rules.DeleteDSCPMarkingRule(ctx, client, policy.ID, marking.ID).ExtractErr())
+	require.NoError(t, rules.DeleteMinimumBandwidthRule(ctx, client, policy.ID, minimum.ID).ExtractErr())
+
+	assert.Equal(t, 0, marked.DSCPMark)
+	assert.Equal(t, marked, gotMarking)
+	assert.Equal(t, "egress", raised.Direction)
+	assert.Equal(t, []rules.MinimumBandwidthRule{*raised}, listed)
+	assert.Equal(t, "dscp_marking", shownType.Type)
+	assert.Len(t, shown.Rules, 2)
 }

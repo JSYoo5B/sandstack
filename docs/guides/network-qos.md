@@ -2,13 +2,14 @@
 
 [Networking sandbox](network.md)
 
-The sandbox stores QoS policies and their bandwidth limit rules. Gophercloud
+The sandbox stores QoS policies with their bandwidth limit, DSCP marking, and
+minimum bandwidth rules. Gophercloud
 v2.15.0 serves them through the `policies`, `rules`, and `ruletypes` packages
 under `openstack/networking/v2/extensions/qos`. The behavior follows the
 [definition], the [service plugin], and the [policy rules].
 
 The `qos` extension is not listed by `GET /network/v2.0/extensions`, because
-the DSCP marking and minimum bandwidth rule routes it defines are missing.
+it is not yet declared complete.
 
 | Request | Result |
 | --- | --- |
@@ -17,27 +18,39 @@ the DSCP marking and minimum bandwidth rule routes it defines are missing.
 | `GET /network/v2.0/qos/policies/{id}` | Shows one policy. |
 | `PUT /network/v2.0/qos/policies/{id}` | Changes `name`, `description`, or `shared`. |
 | `DELETE /network/v2.0/qos/policies/{id}` | Deletes the policy and its rules and returns `204`. |
-| `GET`, `POST /network/v2.0/qos/policies/{id}/bandwidth_limit_rules` | Lists or creates rules. |
-| `GET`, `PUT`, `DELETE .../bandwidth_limit_rules/{rule_id}` | Shows, changes, or deletes a rule. |
-| `GET /network/v2.0/qos/rule-types` | Lists `bandwidth_limit`. |
+| `GET`, `POST /network/v2.0/qos/policies/{id}/{type}_rules` | Lists or creates rules of a type. |
+| `GET`, `PUT`, `DELETE .../{type}_rules/{rule_id}` | Shows, changes, or deletes a rule. |
+| `GET /network/v2.0/qos/rule-types` | Lists the three rule types. |
+| `GET /network/v2.0/qos/rule-types/{type}` | Shows one rule type to administrators. |
 
 A policy reports `id`, `name`, `description`, `shared`, `project_id`,
 `tenant_id`, `rules`, `tags`, `created_at`, `updated_at`, and
 `revision_number`. Each entry of `rules` carries `id`, `qos_policy_id`,
-`max_kbps`, `max_burst_kbps`, `direction` (always `egress`), and `type`.
+`type`, and the attributes of its type. Bandwidth limit and minimum bandwidth
+entries include `direction`, which is always `egress`.
 Creating, changing, or deleting a rule raises the policy's revision number.
 
-## Bandwidth limit rules
+## Rules
 
-A rule reports `id`, `max_kbps`, and `max_burst_kbps`. Both rates are integers
-from 0 to 2147483647. `max_kbps` is required on create and `max_burst_kbps`
-defaults to 0. A policy holds one bandwidth limit rule; creating another
-returns `409 QoSRulesConflict`.
+| Type | Attributes besides `id` | Required on create |
+| --- | --- | --- |
+| `bandwidth_limit` | `max_kbps`, `max_burst_kbps` (default 0) | `max_kbps` |
+| `dscp_marking` | `dscp_mark`: 0, 8, 10 to 40 in steps of 2, 44, 46, 48, or 56 | `dscp_mark` |
+| `minimum_bandwidth` | `min_kbps`, `direction` (only `egress`, the default) | `min_kbps` |
+
+Rates are integers from 0 to 2147483647. A policy holds one rule of each type.
 
 | Case | Response |
 | --- | --- |
 | The policy does not exist or is not visible | `404 QosPolicyNotFound` |
 | The policy has no such rule | `404 QosRuleNotFound` |
+| A second rule of the type | `409 QoSRulesConflict` |
+| A minimum bandwidth above the bandwidth limit, or the reverse | `409 QoSRuleParameterConflict` |
+| A minimum bandwidth change while a server port uses the policy | `501 NotImplementedError` |
+
+Showing a rule type returns `403 NotAuthorized` to other callers. It also
+answers for `packet_rate_limit` and `minimum_packet_rate`, as the upstream
+object does, and returns `500` for an unknown type. See the [rule checks].
 
 ## Networks and ports
 
@@ -77,14 +90,16 @@ needs the `reader` role. See [Networking policy](network-policy.md).
 - `qos_policy_id` on routers and floating IPs, and `qos_network_policy_id` on
   ports.
 - Applying rules to traffic.
-- DSCP marking, minimum bandwidth, and packet rate rules, and the rule
-  direction attribute.
+- Packet rate rules, the bandwidth limit direction attribute, ingress minimum
+  bandwidth, and rule alias routes.
 - Default policies (`is_default`), rule type details, policy tag routes, and
   tags on create.
+- Checking rules against the ports that use a policy.
 - RBAC policies for `qos_policy` objects.
 
 [definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos.py
 [service plugin]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/qos/qos_plugin.py
 [policy rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/qos.py
 [core extension]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/core_extensions/qos.py
+[rule checks]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/objects/qos/qos_policy_validator.py
 [RBAC checks]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/objects/rbac_db.py
