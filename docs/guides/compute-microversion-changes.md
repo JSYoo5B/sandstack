@@ -71,6 +71,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.90 | `hostname` on create, update, and rebuild; hostname visible to all | [Hostname](#hostname) |
 | 2.91 | `host` on unshelve and availability zone unpinning | [Unshelve to an availability zone](#unshelve-to-an-availability-zone) |
 | 2.92 | Key pair import only, `@` and `.` in names | [Key pair types](#key-pair-types) |
+| 2.93 | Rebuild of a volume-backed server with a new image | [Rebuild a volume-backed server](#rebuild-a-volume-backed-server) |
 
 Microversions 2.4, 2.12, and 2.14 change fixed IPs,
 virtual interfaces, and evacuation, which
@@ -831,6 +832,27 @@ Gophercloud v2.15.0, `servers.CreateOpts` has no hostname field, so send it
 in the request body directly. See the [Nova hostname schema], [Nova hostname
 view], and [Nova server create].
 
+## Rebuild a volume-backed server
+
+Below 2.93, `rebuild` of a volume-backed server accepts only the image
+already in its root volume. From 2.93 it accepts another image and writes it
+to the root volume, also when the image is unchanged. The volume keeps its
+ID, and the `image` of the server stays empty. SandStack does this before the
+response, without the separate
+[re-image completion](volume-attach-actions.md), and keeps the attachment,
+whereas Nova replaces it.
+
+When Cinder would refuse the image, for one larger than the volume, the
+request still returns `202`. The server goes to `ERROR` with the fault `Build
+of instance {id} aborted: Failed to rebuild volume backed instance.`, its
+`rebuild` action has the message `Error`, and the root volume stays
+`reserved`.
+
+At every microversion, a rebuild of a server with a volume that is not
+`in-use` returns `400` `Invalid volume: volume '{volume_id}' status must be
+'in-use'. Currently in '{status}' status`. See the [Nova rebuild checks] and
+[Nova volume rebuild].
+
 ## Verification
 
 Raw HTTP checks cover each change below and at its microversion: key pair
@@ -894,7 +916,7 @@ and how lock reasons are kept and replaced.
 These checks follow Nova `441df858f0e2ac98f571143797c17c40e5bf21a4`. They
 run against SandStack without a reference OpenStack deployment.
 
-[Nova microversion history]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/rest_api_version_history.rst#L25-L1221
+[Nova microversion history]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/rest_api_version_history.rst#L25-L1230
 [Nova key pair controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/keypairs.py#L35-L224
 [Nova key pair schemas]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/keypairs.py#L44-L86
 [Nova key pair views]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/keypairs.py#L19-L74
@@ -980,6 +1002,8 @@ run against SandStack without a reference OpenStack deployment.
 [Nova unshelve destination checks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L4697-L4776
 [Nova key pair 2.92 schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/keypairs.py#L87-L90
 [Nova key pair 2.92 name]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L310-L320
+[Nova rebuild checks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L3823-L4037
+[Nova volume rebuild]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L3733-L3803
 [Nova attachment view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L36-L76
 [Nova attachment create response]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L264-L274
 [Nova interface attachment view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/attach_interfaces.py#L34-L110

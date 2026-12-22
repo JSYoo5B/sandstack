@@ -126,6 +126,30 @@ func (s *Service) FinishReimage(volumeID string, failed bool) error {
 	return nil
 }
 
+// ReimageRoot applies an image to a server's root volume during a rebuild. A
+// refused image leaves the volume reserved for the server.
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L3733-L3803
+func (s *Service) ReimageRoot(projectID, volumeID, imageID string) error {
+	image, err := s.reimageImage(projectID, imageID)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	volume, ok := s.ownedVolume(projectID, volumeID)
+	if !ok {
+		return ErrVolumeNotFound
+	}
+	if err := checkReimageImage(image, volume.Size); err != nil {
+		s.updateState(volume, domain.StateReserved)
+		return err
+	}
+	volume.Bootable = true
+	volume.ImageMetadata = imageSourceOf(image).Metadata()
+	s.updateState(volume, volume.State)
+	return nil
+}
+
 func (s *Service) reimageImage(projectID, imageID string) (imagedomain.Image, error) {
 	if s.images == nil {
 		return imagedomain.Image{}, ReimageImageNotFoundError{ImageID: imageID}

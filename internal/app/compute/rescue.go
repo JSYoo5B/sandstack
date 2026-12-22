@@ -67,8 +67,8 @@ func (s *Servers) rescue(request ActionRequest, serverID string, spec ServerResc
 		}
 		properties = image.Properties
 	}
-	if err := s.checkRescueVolumes(projectID, *server); err != nil {
-		return err
+	if refusal := s.volumeNotInUse(projectID, *server); refusal != "" {
+		return &RescueVolumeError{Message: refusal}
 	}
 	if server.BootVolume != nil {
 		if spec.ImageID == "" {
@@ -119,7 +119,10 @@ func (s *Service) Unrescue(request ActionRequest, serverID string) error {
 	return nil
 }
 
-func (s *Servers) checkRescueVolumes(projectID string, server domain.Server) error {
+// volumeNotInUse returns Nova's refusal for the first of the server's volumes
+// that is not in use, or "".
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/volume/cinder.py#L383-L388
+func (s *Servers) volumeNotInUse(projectID string, server domain.Server) string {
 	var volumeIDs []string
 	if server.BootVolume != nil {
 		volumeIDs = append(volumeIDs, server.BootVolume.VolumeID)
@@ -132,10 +135,10 @@ func (s *Servers) checkRescueVolumes(projectID string, server domain.Server) err
 		if err != nil || volume.State == volumedomain.StateInUse {
 			continue
 		}
-		return &RescueVolumeError{Message: fmt.Sprintf(
-			"Invalid volume: volume '%s' status must be 'in-use'. Currently in '%s' status", volumeID, volume.State)}
+		return fmt.Sprintf("Invalid volume: volume '%s' status must be 'in-use'. Currently in '%s' status",
+			volumeID, volume.State)
 	}
-	return nil
+	return ""
 }
 
 func hasBlockDeviceMapping(properties map[string]string) bool {

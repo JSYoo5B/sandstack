@@ -18,7 +18,10 @@ var unsupportedRebuildFields = []string{"preserve_ephemeral", "accessIPv4", "acc
 
 var supportedRebuildFields = []string{"imageRef", "name", "adminPass", "metadata", diskConfigField}
 
-const rebuildKeyPairMicroversion = 54
+const (
+	rebuildKeyPairMicroversion    = 54
+	reimageBootVolumeMicroversion = 93
+)
 
 func versionedRebuildField(key string, version microversion) bool {
 	switch key {
@@ -80,6 +83,7 @@ func (h handler) rebuildServer(w http.ResponseWriter, r *http.Request, scope req
 			return
 		}
 	}
+	spec.ReimageBootVolume = scope.version.atLeast(reimageBootVolumeMicroversion)
 	rebuilt, err := h.servers.Rebuild(scope.actionRequest(), pathParam(r, "serverID"), spec)
 	var stateErr *appcompute.InvalidStateError
 	var lockedErr *appcompute.LockedError

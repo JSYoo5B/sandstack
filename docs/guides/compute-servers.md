@@ -327,8 +327,10 @@ omits it, because Nova returns it by default. See the [Nova rebuild
 response schema], [Nova instance password option], and [Nova password
 generation].
 
-A server that boots from a volume can only be rebuilt with the image its
-root volume was created from. Its `image` stays `""`. See the [Nova
+Below microversion 2.93, a server that boots from a volume can only be
+rebuilt with the image its root volume was created from; see [Rebuild a
+volume-backed server](compute-microversion-changes.md#rebuild-a-volume-backed-server).
+Its `image` stays `""`. See the [Nova
 volume-backed rebuild check].
 
 ### Use current image RAM requirements
@@ -360,11 +362,12 @@ Nova checks the request in this order:
 | A task in progress, such as a held snapshot | `409` with `task_state {task}` |
 | Unknown or invisible image | `400` `Cannot find image for rebuild` |
 | `AUTO` disk config on an image with `auto_disk_config` `disabled` | `400` `Requested image {image_id} has automatic disk resize disabled.` |
-| Another image for a volume-backed server | `400` `Image {image_id} is unacceptable: Unable to rebuild with a different image for a volume-backed server.` |
+| Another image for a volume-backed server below 2.93 | `400` `Image {image_id} is unacceptable: Unable to rebuild with a different image for a volume-backed server.` |
 | More than 128 metadata items | `403` `Maximum number of metadata items exceeds 128` |
 | Image not `active` | `400` `Image {image_id} is not active.` |
 | Flavor RAM below the image `min_ram` | `400` `Flavor's memory is too small for requested image.` |
 | Image size or `min_disk` above the flavor's root disk | `400` with both sizes in bytes |
+| A server volume is not `in-use` | `400` `Invalid volume: volume '{volume_id}' status must be 'in-use'. Currently in '{status}' status` |
 
 A volume-backed server compares the image `min_disk` with its root volume
 size instead of the flavor. A rejected request leaves the server unchanged

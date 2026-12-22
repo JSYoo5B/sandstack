@@ -39,6 +39,8 @@ type ServerRebuild struct {
 	SetTrustedCerts bool
 	TrustedCerts    []string
 	Hostname        *string
+	// ReimageBootVolume lets a volume-backed server change its image.
+	ReimageBootVolume bool
 }
 
 type RebuiltServer struct {
@@ -99,7 +101,8 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 		return ServerDetail{}, rebuildError(ErrCertificateValidation,
 			"Image certificate validation is not supported for volume-backed servers.")
 	}
-	if server.BootVolume != nil && s.rootVolumeImage(projectID, *server.BootVolume) != spec.ImageID {
+	if server.BootVolume != nil && !spec.ReimageBootVolume &&
+		s.rootVolumeImage(projectID, *server.BootVolume) != spec.ImageID {
 		return ServerDetail{}, rebuildError(ErrInvalidRebuild,
 			"Image %s is unacceptable: Unable to rebuild with a different image for a volume-backed server.",
 			spec.ImageID)
@@ -114,6 +117,9 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	}
 	if err := checkRebuildImage(image, flavor, server.BootVolume); err != nil {
 		return ServerDetail{}, err
+	}
+	if refusal := s.volumeNotInUse(projectID, *server); refusal != "" {
+		return ServerDetail{}, rebuildError(ErrInvalidRebuild, "%s", refusal)
 	}
 
 	if server.BootVolume == nil {
@@ -154,6 +160,18 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	server.UpdatedAt = s.compute.now().UTC()
 	server.LaunchedAt = server.UpdatedAt
 	s.compute.recordAction(record, request, domain.ActionRebuild)
+	if server.BootVolume != nil && spec.ReimageBootVolume {
+		if err := s.volumes.ReimageRoot(projectID, server.BootVolume.VolumeID, image.ID); err != nil {
+			server.State = domain.StatusError
+			server.Fault = &domain.Fault{
+				Code: 500,
+				Message: fmt.Sprintf(
+					"Build of instance %s aborted: Failed to rebuild volume backed instance.", server.ID),
+				CreatedAt: server.UpdatedAt,
+			}
+			record.actions[len(record.actions)-1].Message = "Error"
+		}
+	}
 	return s.compute.liveDetail(record), nil
 }
 
