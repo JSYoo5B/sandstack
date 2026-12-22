@@ -22,6 +22,7 @@ type Backup struct {
 	DataTimestamp    time.Time
 	RestoreVolumeID  string
 	AvailabilityZone string
+	Service          string
 	Source           BackupSource
 }
 

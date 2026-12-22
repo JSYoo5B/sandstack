@@ -72,6 +72,7 @@ func Register(
 		h.registerVolumeRoutes,
 		h.registerSnapshotRoutes,
 		h.registerBackupRoutes,
+		h.registerBackupRecordRoutes,
 		h.registerTransferRoutes,
 		h.registerSummaryRoutes,
 		h.registerMessageRoutes,

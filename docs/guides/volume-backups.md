@@ -180,7 +180,8 @@ Both controls return `204` for a pending restore and `409` otherwise.
 Use `backups.Delete` for `DELETE /backups/{backup_id}`. An `available` or
 `error` backup is removed and the response is `202` with an empty body. A
 backup in another status returns `400`. A backup with any incremental
-child returns `400` until that child is deleted. Deleting a completed child
+child, or an imported one whose record counted dependents, returns `400`
+until those children are deleted. Deleting a completed child
 clears its parent's `has_dependent_backups`. See the [Cinder backup
 delete request].
 
@@ -188,10 +189,43 @@ Cinder allows deleting a source volume that has backups. Its backups
 remain available for restore. [Reset the sandbox](reset.md) to discard
 all backups and pending outcomes.
 
+## Export and import backup records
+
+An admin token moves a backup's record with `backups.Export`
+(`GET /backups/{backup_id}/export_record`) and `backups.Import`
+(`POST /backups/import_record`). See the [Cinder backup record controller],
+[Cinder backup record checks], and [Cinder backup record import].
+
+Export returns `200` with a `backup-record` of `backup_service`,
+`cinder.backup.drivers.sandstack.SandStackBackupDriver`, and `backup_url`,
+base64 JSON of the backup's fields. `service_metadata` holds the volume
+metadata a restore uses. A backup that is not `available` returns `400`,
+and `404` means no enabled [backup service](volume-backend.md#services) can
+export it.
+
+Import needs both fields. It returns `201` with the backup summary under the
+record's ID, in the importing project, and counts against that project's
+backup [quotas](volume-limits.md#quota-sets).
+
+| Request | Result |
+| --- | --- |
+| `backup_url` with wrong base64 padding | `500`, as in Cinder |
+| No enabled backup service | `503` |
+| Undecodable record, or no `id` or `size` | `400` |
+| The `id` still exists | `400`; delete the backup first |
+| Over quota | `413` |
+
+The record is applied at once. A `backup_service` that is not a prefix of
+the driver name, or a record missing `display_name`, `display_description`,
+`container`, `size`, `service_metadata`, `object_count`, or `id`, leaves an
+`error` backup with the reason in `fail_reason`. An empty `backup_service`
+is accepted. Otherwise the backup is `available` with the record's volume ID,
+names, metadata, incremental parent, and creation time.
+
 ## Omissions
 
 See [Update backups and backup metadata](volume-backup-updates.md) for
-microversions 3.9 and 3.43. SandStack does not implement export and import,
+microversions 3.9 and 3.43. SandStack does not implement
 `os-reset_status`, `os-force_delete`, availability zone selection, quotas,
 or project and user attributes from later microversions. Restores do not copy volume data, and encryption key
 handling does not apply.
@@ -255,3 +289,6 @@ reference OpenStack deployment. See the [Cinder backup read and delete controlle
 [Gophercloud backup restore options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/backups/requests.go#L249-L277
 [Cinder backup tuple ordering]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/db/api.py#L6392-L6417
 [Cinder backup unique keys]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/db/api.py#L3158-L3229
+[Cinder backup record controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/backups.py#L239-L280
+[Cinder backup record checks]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/backup/api.py#L477-L640
+[Cinder backup record import]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/backup/manager.py#L976-L1124

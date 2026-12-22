@@ -732,4 +732,14 @@ var policyRules = []policy.RuleDefault{
 		Check:  "rule:admin_api",
 		Source: cinderPolicySource + "quota_class.py",
 	},
+	{
+		Name:   "backup:backup-import",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "backups.py",
+	},
+	{
+		Name:   "backup:export-import",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "backups.py",
+	},
 }

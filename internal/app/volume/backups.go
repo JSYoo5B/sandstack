@@ -256,6 +256,9 @@ func (s *Service) DeleteBackup(projectID, backupID string) error {
 	if backup.State != domain.StateAvailable && backup.State != domain.StateError {
 		return ErrBackupStateConflict
 	}
+	if backup.DependentBackups > 0 {
+		return ErrBackupHasDependents
+	}
 	for _, other := range s.backups {
 		if other.ParentID == backupID {
 			return ErrBackupHasDependents
