@@ -151,8 +151,8 @@ func TestComputeLockedReasonWire(t *testing.T) {
 	_, _, unlocked := computeVersionCall(t, instance, token, "2.73", http.MethodGet, "/servers?locked=false", "")
 	invalidStatus, invalidHeaders, invalid := computeVersionCall(t, instance, token, "2.73", http.MethodGet,
 		"/servers?locked=maybe", "")
-	earlyStatus, earlyHeaders, early := computeVersionCall(t, instance, token, "2.72", http.MethodGet,
-		"/servers?locked=true", "")
+	earlyStatus, _, early := computeVersionCall(t, instance, token, "2.72", http.MethodGet,
+		"/servers?locked=maybe", "")
 	sortedStatus, _, sorted := computeVersionCall(t, instance, token, "2.73", http.MethodGet,
 		"/servers?sort_key=locked&sort_dir=desc", "")
 	directionStatus, directionHeaders, direction := computeVersionCall(t, instance, token, "2.73", http.MethodGet,
@@ -172,7 +172,7 @@ func TestComputeLockedReasonWire(t *testing.T) {
 		"Unrecognized value 'maybe', acceptable values are: "+
 			"'0', '1', 'f', 'false', 'n', 'no', 'off', 'on', 't', 'true', 'y', 'yes'",
 		invalidStatus, invalidHeaders, invalid)
-	requireNovaFault(t, http.StatusBadRequest, "badRequest", earlyStatus, earlyHeaders, early)
+	require.Equal(t, http.StatusOK, earlyStatus, "%s", early)
 	require.Equal(t, http.StatusOK, sortedStatus, "%s", sorted)
 	assert.Len(t, decodeComputeList(t, sorted, "servers"), 1)
 	requireNovaMessage(t, http.StatusBadRequest, "badRequest",

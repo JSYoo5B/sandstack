@@ -470,7 +470,8 @@ func TestComputeIPv6FilterWire(t *testing.T) {
 	member, _ := primaryComputeToken(t, instance)
 
 	status, headers, body := computeVersionCall(t, instance, member, "2.4", http.MethodGet, "/servers?ip6=fd00", "")
-	requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	assert.NotEmpty(t, decodeComputeList(t, body, "servers"))
 	status, headers, body = computeVersionCall(t, instance, member, "2.5", http.MethodGet, "/servers?ip6=(", "")
 	requireNovaMessage(t, http.StatusBadRequest, "badRequest",
 		"Invalid input for query parameters ip6. Value: (. '(' is not a 'regex'", status, headers, body)

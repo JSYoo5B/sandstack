@@ -117,7 +117,7 @@ func TestNovaChangesSinceWireInclusiveMicrosecondsOffsetsAndPageQueries(t *testi
 			requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)
 		}
 		query = url.Values{"changes-since": {checkpoint, checkpoint}}
-		status, headers, body := request(t, instance, http.MethodGet, path+"?"+query.Encode(), "", auth)
-		requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)
+		status, _, body := request(t, instance, http.MethodGet, path+"?"+query.Encode(), "", auth)
+		require.Equal(t, http.StatusOK, status, "%s", body)
 	}
 }

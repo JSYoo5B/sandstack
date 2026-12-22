@@ -81,7 +81,7 @@ func TestNovaDisplayNameListFilterWire(t *testing.T) {
 	assert.JSONEq(t, `{"servers":[]}`, string(body))
 
 	for _, invalid := range []string{
-		"name=", "name=%5B", "name=%28", "name=fixture&name=server", "name=fixture&name=fixture",
+		"name=", "name=%5B", "name=%28", "name=fixture&name=%28",
 	} {
 		status, headers, body := request(t, instance, http.MethodGet, path+"?"+invalid, "", auth)
 		require.Equal(t, http.StatusBadRequest, status, "%s: %s", invalid, body)

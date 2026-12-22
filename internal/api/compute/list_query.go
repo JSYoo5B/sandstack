@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/compute"
@@ -16,9 +17,6 @@ import (
 )
 
 const maxServerListLimit = 1000
-
-const serverListSubsetFault = "The server list accepts only name, status, image, flavor, ip, " +
-	"changes-since, all_tenants, project_id, tenant_id, limit, and marker."
 
 type serverListOptions struct {
 	page          app.PageOptions
@@ -31,14 +29,13 @@ type serverListOptions struct {
 	unknownStatus bool
 	status        string
 	attributes    app.AttributeFilter
+	invalidFields []string
+	unsupported   []string
+	sortFault     string
+	adminSortKey  string
 }
 
 const nonAdminAttributeFiltersVersion = 83
-
-var regexAttributeFilters = []string{
-	"availability_zone", "config_drive", "key_name", "created_at", "launched_at", "terminated_at",
-	"power_state", "progress",
-}
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L43-L114
 var taskOnlyStatuses = []string{"reboot", "hard_reboot", "password", "rebuild", "migrating", "resize", "revert_resize"}
@@ -61,84 +58,79 @@ func parseVersionedServerListQuery(raw string, version microversion) (serverList
 	if err != nil {
 		return serverListOptions{}, "The server list query is malformed."
 	}
-	options := serverListOptions{page: app.PageOptions{Limit: maxServerListLimit}, query: query}
-	for field, values := range query {
-		if len(values) != 1 {
-			return serverListOptions{}, "The server list accepts one value each for name, status, image, flavor, ip, " +
-				"changes-since, all_tenants, project_id, tenant_id, limit, and marker."
+	options := serverListOptions{page: app.PageOptions{Limit: maxServerListLimit}, query: url.Values{}}
+	known := serverListParameters(version)
+	for _, field := range orderedQueryKeys(raw) {
+		values := query[field]
+		if len(values) == 0 {
+			continue
 		}
-		value := values[0]
+		private := strings.HasPrefix(field, "_")
+		if !private && !slices.Contains(known, field) {
+			continue
+		}
+		// Nova's next link keeps the greatest value of a repeated parameter.
+		options.query.Set(field, slices.Max(values))
+		if private || slices.Contains(joinedTableParameters, field) {
+			options.invalidFields = append(options.invalidFields, field)
+			continue
+		}
+		if slices.Contains(regexListParameters, field) {
+			for _, value := range values {
+				if fault := checkListPattern(field, value); fault != "" {
+					return serverListOptions{}, fault
+				}
+			}
+		}
+		if slices.Contains(unsupportedListFilters, field) {
+			options.unsupported = append(options.unsupported, field)
+			continue
+		}
+		value := values[len(values)-1]
 		switch field {
 		case "name":
-			options.page.Filter.Name, err = regexp.Compile(value)
-			if value == "" || !utf8.ValidString(value) || err != nil {
-				return serverListOptions{}, "The name filter must be a nonempty regular expression."
-			}
+			options.page.Filter.Name = regexp.MustCompile(value)
 		case "status":
-			status := domain.Status(strings.ToLower(value))
-			options.page.Filter.Status = &status
-			options.unknownStatus = !novaServerStatuses[pythontext.Lower(value)]
-			options.status = pythontext.Lower(value)
+			options.setStatuses(values)
 		case "image":
 			options.page.Filter.Image = &value
 		case "flavor":
-			if _, err := regexp.Compile(value); value == "" || !utf8.ValidString(value) || err != nil {
-				return serverListOptions{}, fmt.Sprintf(
-					"Invalid input for query parameters flavor. Value: %s. '%s' is not a 'regex'", value, value,
-				)
-			}
 			options.page.Filter.Flavor = &value
 		case "ip":
-			if fault := checkIPFilter(field, value); fault != "" {
-				return serverListOptions{}, fault
-			}
 			options.ip = &value
 		case "ip6":
-			if !version.atLeast(5) {
-				return serverListOptions{}, "The server list accepts only name, status, image, flavor, ip, " +
-					"changes-since, all_tenants, project_id, tenant_id, limit, and marker."
-			}
-			if fault := checkIPFilter(field, value); fault != "" {
-				return serverListOptions{}, fault
-			}
 			options.ip6 = &value
 		case "tags", "tags-any", "not-tags", "not-tags-any":
-			if !version.atLeast(serverTagsMicroversion) {
-				return serverListOptions{}, "The server list accepts only name, status, image, flavor, ip, " +
-					"changes-since, all_tenants, project_id, tenant_id, limit, and marker."
-			}
-			if fault := checkRegexFilter(field, value); fault != "" {
-				return serverListOptions{}, fault
-			}
 			setTagFilter(&options.page.Filter, field, strings.Split(value, ","))
-		case "changes-since":
-			checkpoint, fault := parseServerChangesSince(value)
-			if fault != "" {
-				return serverListOptions{}, fault
+		case "changes-since", "changes-before":
+			var checkpoint time.Time
+			for _, value := range values {
+				var fault string
+				if checkpoint, fault = parseServerCheckpoint(field, value); fault != "" {
+					return serverListOptions{}, fault
+				}
 			}
-			options.page.Filter.ChangesSince = &checkpoint
-		case "changes-before":
-			if !version.atLeast(changesBeforeMicroversion) {
-				return serverListOptions{}, "The server list accepts only name, status, image, flavor, ip, " +
-					"changes-since, all_tenants, project_id, tenant_id, limit, and marker."
+			if field == "changes-since" {
+				options.page.Filter.ChangesSince = &checkpoint
+			} else {
+				options.page.Filter.ChangesBefore = &checkpoint
 			}
-			checkpoint, fault := parseServerCheckpoint(field, value)
-			if fault != "" {
-				return serverListOptions{}, fault
+		case "locked":
+			locked, recognized := strictBoolean(value)
+			if !recognized {
+				return serverListOptions{}, unrecognizedBooleanFault(value)
 			}
-			options.page.Filter.ChangesBefore = &checkpoint
-		case "locked", "sort_key", "sort_dir":
-			if !version.atLeast(lockedReasonVersion) {
-				return serverListOptions{}, serverListSubsetFault
+			options.page.Filter.Locked = &locked
+		case "deleted":
+			if deleted, _ := strictBoolean(value); deleted {
+				options.unsupported = append(options.unsupported, field)
 			}
-			if fault := parseLockedListField(&options, field, value); fault != "" {
+		case "sort_key":
+			if fault := sortKeyFault(values, version); fault != "" {
 				return serverListOptions{}, fault
 			}
 		case "availability_zone", "config_drive", "key_name", "created_at", "launched_at", "terminated_at",
 			"power_state", "progress":
-			if fault := checkRegexFilter(field, value); fault != "" {
-				return serverListOptions{}, fault
-			}
 			if options.attributes.Patterns == nil {
 				options.attributes.Patterns = map[string]*regexp.Regexp{}
 			}
@@ -152,52 +144,75 @@ func parseVersionedServerListQuery(raw string, version microversion) (serverList
 		case "all_tenants":
 			options.allTenants = &value
 		case "project_id", "tenant_id":
+			options.project = &value
 		case "marker":
 			options.page.Marker = value
 		case "limit":
 			options.page.Limit, options.limitFault = parseServerListLimit(value)
-		default:
-			return serverListOptions{}, "The server list accepts only name, status, image, flavor, ip, " +
-				"changes-since, all_tenants, project_id, tenant_id, limit, and marker."
 		}
 	}
-	if _, sorted := query["sort_dir"]; sorted && options.page.Sort == nil {
-		return serverListOptions{}, serverListSubsetFault
-	}
-	for _, parameter := range strings.Split(raw, "&") {
-		key, _, _ := strings.Cut(parameter, "=")
-		if key, err := url.QueryUnescape(key); err == nil && (key == "project_id" || key == "tenant_id") {
-			project := query.Get(key)
-			options.project = &project
+	if version.atLeast(apiCleanupVersion) {
+		allowed := slices.Clone(known)
+		for field := range query {
+			if strings.HasPrefix(field, "_") {
+				allowed = append(allowed, field)
+			}
+		}
+		if fault := unexpectedQueryFault(raw, allowed); fault != "" {
+			return serverListOptions{}, fault
 		}
 	}
+	options.page.Sort, options.adminSortKey, options.sortFault = serverSort(
+		query["sort_key"], query["sort_dir"], version)
 	return options, ""
 }
 
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L522-L534
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L614-L619
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/utils.py#L71-L110
-func parseLockedListField(options *serverListOptions, field, value string) string {
+// The name filter must also be nonempty, and IP filters take no backslash.
+func checkListPattern(field, value string) string {
 	switch field {
-	case "locked":
-		locked, known := strictBoolean(value)
-		if !known {
-			return unrecognizedBooleanFault(value)
+	case "name":
+		if _, err := regexp.Compile(value); value == "" || !utf8.ValidString(value) || err != nil {
+			return "The name filter must be a nonempty regular expression."
 		}
-		options.page.Filter.Locked = &locked
-	case "sort_key":
-		if strings.TrimSpace(value) != "locked" {
-			return serverListSubsetFault
+		return ""
+	case "ip", "ip6":
+		return checkIPFilter(field, value)
+	}
+	return checkRegexFilter(field, value)
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L126-L140
+func (o *serverListOptions) setStatuses(values []string) {
+	o.unknownStatus = true
+	var statuses []domain.Status
+	for _, value := range values {
+		lower := pythontext.Lower(value)
+		if !novaServerStatuses[lower] {
+			continue
 		}
-		if options.page.Sort == nil {
-			options.page.Sort = &app.LockedSort{Descending: true}
+		o.unknownStatus = false
+		o.status = lower
+		statuses = append(statuses, domain.Status(strings.ToLower(value)))
+	}
+	if len(statuses) > 0 {
+		o.page.Filter.Status, o.page.Filter.OrStatuses = &statuses[0], statuses[1:]
+	}
+}
+
+// listsDeletedOnly reports whether the statuses select only deleted servers.
+func (o serverListOptions) listsDeletedOnly() bool {
+	status := o.page.Filter.Status
+	return status != nil && *status == "deleted" &&
+		!slices.ContainsFunc(o.page.Filter.OrStatuses, func(other domain.Status) bool { return other != "deleted" })
+}
+
+// unsupportedFilter returns the first filter Nova would apply that SandStack
+// does not.
+func (o serverListOptions) unsupportedFilter(allFilters bool, version microversion) string {
+	for _, field := range o.unsupported {
+		if allFilters || field == "reservation_id" || (field == "hostname" && version.atLeast(hostnameFilterVersion)) {
+			return field
 		}
-	default:
-		direction := strings.TrimSpace(value)
-		if direction != "asc" && direction != "desc" {
-			return "Invalid input received: Unknown sort direction, must be 'desc' or 'asc'"
-		}
-		options.page.Sort = &app.LockedSort{Descending: direction == "desc"}
 	}
 	return ""
 }
@@ -285,6 +300,9 @@ func checkIPFilter(field, value string) string {
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L192-L227
 func (o *serverListOptions) applyAttributeFilters(allFilters bool, version microversion) {
+	if !allFilters && !version.atLeast(5) {
+		o.ip6 = nil
+	}
 	if !allFilters && !version.atLeast(nonAdminAttributeFiltersVersion) {
 		o.attributes = app.AttributeFilter{}
 	}

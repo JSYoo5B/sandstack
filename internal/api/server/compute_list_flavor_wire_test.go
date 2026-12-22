@@ -116,7 +116,7 @@ func TestNovaFlavorFilterWireLiteralLookupErrorsAndMarkerPrecedence(t *testing.T
 			require.NoError(t, json.Unmarshal(body, &fault))
 			assert.Equal(t, test.want, fault.BadRequest.Message)
 		}
-		status, headers, body := request(t, instance, http.MethodGet, path+"?flavor=1&flavor=1", "", auth)
-		requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)
+		status, _, body := request(t, instance, http.MethodGet, path+"?flavor=1&flavor=1", "", auth)
+		require.Equal(t, http.StatusOK, status, "%s", body)
 	}
 }

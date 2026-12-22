@@ -33,9 +33,7 @@ servers. This is different from the omitted condition. Gophercloud omits
 an empty `ListOpts.Image`, so use raw HTTP or a list-options builder to
 send an explicit empty value.
 
-SandStack accepts one `image` value, alongside the other single-value
-server selectors. Repeated image parameters return `400` in this subset;
-native Nova's duplicate-value handling is not claimed. The implementation
+The last of repeated `image` values applies. The implementation
 compares literal strings. Backend-specific SQL collation, including case
 and trailing-space padding, is outside the source-backed comparisons here.
 
@@ -70,7 +68,7 @@ image, rebuild one server, and check changed membership, preserved creation
 order, full successful metadata and a pending detail failure on another
 server. Raw HTTP tests check structural literal nonmatches, an unknown
 image, empty versus omitted conditions on an actual volume-backed server,
-page-query retention, repeated-value rejection and an independent Glance
+page-query retention, repeated values and an independent Glance
 failure. Application tests check project/name/status conjunction, failed
 and successful rebuilds, live versus stale reads and empty references.
 Run `go test ./...` to execute these source-backed checks against

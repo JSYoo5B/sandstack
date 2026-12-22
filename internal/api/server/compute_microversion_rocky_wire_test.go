@@ -286,9 +286,6 @@ func TestComputeServerListChangesBeforeWire(t *testing.T) {
 		query   string
 		message string
 	}{
-		{"before 2.66", "2.65", "changes-before=2999-01-01T00:00:00Z",
-			"The server list accepts only name, status, image, flavor, ip, changes-since, all_tenants, project_id, " +
-				"tenant_id, limit, and marker."},
 		{"malformed", "2.66", "changes-before=bad",
 			"Invalid input for query parameters changes-before. Value: bad. 'bad' is not a 'date-time'"},
 		{"before the since checkpoint", "2.66",

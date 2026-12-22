@@ -115,14 +115,6 @@ func TestNovaBasicServerListWire(t *testing.T) {
 			name: "wrong URL project", path: computePath + "/another-project/servers", fault: "badRequest",
 			headers: auth, status: http.StatusBadRequest,
 		},
-		{
-			name: "repeated name", path: base + "?name=fixture&name=server", fault: "badRequest",
-			headers: auth, status: http.StatusBadRequest,
-		},
-		{
-			name: "repeated status", path: base + "?status=ACTIVE&status=ERROR", fault: "badRequest",
-			headers: auth, status: http.StatusBadRequest,
-		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			status, headers, body := request(t, instance, http.MethodGet, tt.path, "", tt.headers)

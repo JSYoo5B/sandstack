@@ -24,8 +24,10 @@ func TestNovaIPQueryValidatesRegexSyntaxAndKeepsSubstringOperandRaw(t *testing.T
 		_, fault := parseServerListQuery(url.Values{"ip": {tc.value}}.Encode())
 		assert.Equal(t, tc.want, fault)
 	}
-	_, fault := parseServerListQuery("ip=a&ip=b")
-	assert.NotEmpty(t, fault)
+	repeated, fault := parseServerListQuery("ip=a&ip=b")
+	require.Empty(t, fault)
+	require.NotNil(t, repeated.ip)
+	assert.Equal(t, "b", *repeated.ip)
 	options, fault := parseServerListQuery("")
 	require.Empty(t, fault)
 	assert.Nil(t, options.ip)

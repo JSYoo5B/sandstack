@@ -113,8 +113,8 @@ func TestNovaImageFilterWireLiteralReferencesEmptyBootAndPageQueries(t *testing.
 		}
 		assert.Equal(t, []string{b, a}, all)
 		query = url.Values{"image": {fixtureImageID, fixtureImageID}}
-		status, headers, body := request(t, instance, http.MethodGet, path+"?"+query.Encode(), "", auth)
-		requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)
+		status, _, body := request(t, instance, http.MethodGet, path+"?"+query.Encode(), "", auth)
+		require.Equal(t, http.StatusOK, status, "%s", body)
 	}
 	_, err = images.Get(t.Context(), imageClient, fixtureImageID).Extract()
 	require.True(t, gophercloud.ResponseCodeIs(err, http.StatusServiceUnavailable), "%v", err)

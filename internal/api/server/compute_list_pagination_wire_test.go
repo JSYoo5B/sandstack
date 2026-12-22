@@ -172,7 +172,7 @@ func TestNovaPageWireLimitsEmptyMarkersAndExactErrors(t *testing.T) {
 			require.NoError(t, json.Unmarshal(body, &fault))
 			assert.Equal(t, test.want, fault.BadRequest.Message)
 		}
-		status, _, body := request(t, instance, http.MethodGet, path+"?limit=1&limit=1", "", auth)
-		assert.Equal(t, http.StatusBadRequest, status, "%s", body)
+		status, _, body := request(t, instance, http.MethodGet, path+"?limit=0&limit=1", "", auth)
+		assert.Equal(t, http.StatusOK, status, "%s", body)
 	}
 }

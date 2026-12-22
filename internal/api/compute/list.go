@@ -44,6 +44,10 @@ func (h handler) listServers(w http.ResponseWriter, r *http.Request, scope reque
 	}
 	allFilters := h.policy.Authorize("os_compute_api:servers:allow_all_filters", scope.credentials, nil) == nil
 	options.applyAttributeFilters(allFilters, scope.version)
+	if allFilters && len(options.invalidFields) > 0 {
+		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid filter field: "+options.invalidFields[0]+".")
+		return
+	}
 	if options.unknownStatus && scope.version.atLeast(38) {
 		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid status value")
 		return
@@ -54,6 +58,11 @@ func (h handler) listServers(w http.ResponseWriter, r *http.Request, scope reque
 	}
 	if changesOutOfOrder(options.page.Filter.ChangesSince, options.page.Filter.ChangesBefore) {
 		writeFault(w, http.StatusBadRequest, "badRequest", changesOrderFault)
+		return
+	}
+	admin := h.policy.Authorize("context_is_admin", scope.credentials, nil) == nil
+	if options.listsDeletedOnly() && !admin {
+		writeFault(w, http.StatusForbidden, "forbidden", "Only administrators may list deleted instances")
 		return
 	}
 	allTenants, fault := parseAllTenants(options.allTenants)
@@ -74,6 +83,19 @@ func (h handler) listServers(w http.ResponseWriter, r *http.Request, scope reque
 	}
 	if options.limitFault != "" {
 		writeFault(w, http.StatusBadRequest, "badRequest", options.limitFault)
+		return
+	}
+	if options.adminSortKey != "" && !admin {
+		writeFault(w, http.StatusForbidden, "forbidden",
+			"Only administrators can sort servers by "+options.adminSortKey)
+		return
+	}
+	if options.sortFault != "" {
+		writeFault(w, http.StatusBadRequest, "badRequest", options.sortFault)
+		return
+	}
+	if field := options.unsupportedFilter(allFilters, scope.version); field != "" {
+		writeFault(w, http.StatusBadRequest, "badRequest", "The server list filter "+field+" is not supported.")
 		return
 	}
 	listOptions := appcompute.ServerListOptions{PageOptions: options.page, IP: options.ip, IP6: options.ip6}

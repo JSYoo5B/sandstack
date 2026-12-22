@@ -155,7 +155,8 @@ From 2.5, `GET /servers` and `GET /servers/detail` accept `ip6`. Nova
 sends it to Neutron as an address substring when the
 `ip-substring-filtering` extension is present, so it behaves like the
 [IP filter](compute-ip-filter.md), and a server matching either `ip` or
-`ip6` is selected. Below 2.5, `ip6` returns `400`. See the [Nova search
+`ip6` is selected. Below 2.5, `ip6` is ignored for tokens without all
+filters. See the [Nova search
 options] and [Nova IP filter through Neutron].
 
 ## Lock state
@@ -289,7 +290,7 @@ From 2.26, show, detailed list, rename, and rebuild responses carry
 tags and must be a valid regular expression. `tags` selects servers with
 every tag, `tags-any` with at least one, `not-tags` without all of them,
 and `not-tags-any` without any of them; filters combine. Below 2.26 the
-filters return `400`. See the [Nova server view tags], [Nova tag
+filters are ignored. See the [Nova server view tags], [Nova tag
 filters], and [Nova tag filter query].
 
 In Gophercloud v2.15.0, the `tags` package sends `List`, `Check`,
@@ -555,7 +556,7 @@ changes-before. Value: {value}. '{value}' is not a 'date-time'`. When
 both filters are present and `changes-before` is earlier, the request
 returns `400` `The value of changes-since must be less than or equal to
 changes-before.` after the policy check. Below 2.66 the server list
-refuses `changes-before` as an unknown filter and the action list
+ignores `changes-before` and the action list
 refuses it as an additional property. Gophercloud
 `instanceactions.ListOpts` sets `ChangesBefore`; `servers.ListOpts` has
 no field for it. See the [Nova server list query schema], [Nova server
@@ -616,14 +617,9 @@ the reason or `null`. `GET /servers` and `GET /servers/detail` accept a
 `locked` filter, parsed as `all_tenants` is; another value returns `400`
 `Unrecognized value '{value}', acceptable values
 are: '0', '1', 'f', 'false', 'n', 'no', 'off', 'on', 't', 'true', 'y',
-'yes'`. They also accept `sort_key=locked` with an optional `sort_dir` of
-`asc` or `desc`, `desc` by default. Servers are ordered by the lock
-state, then by creation time and ID, all in that direction, and `limit`
-and `marker` follow that order. Another direction returns `400` `Invalid
-input received: Unknown sort direction, must be 'desc' or 'asc'`. Other
-sort keys, repeated `sort_key` values, and `sort_dir` without
-`sort_key` stay outside the supported list parameters and return `400`.
-Below 2.73 `locked`, `sort_key`, and `sort_dir` return `400`. See the
+'yes'`. From 2.73 `locked` is also a sort key; see [query
+parameters](compute-pagination.md#query-parameters). Below 2.73 `locked` is
+ignored. See the
 [Nova lock controller], [Nova lock schema v2.73], [Nova lock reason
 storage], [Nova locked sort key], and [Nova sort defaults].
 
@@ -738,7 +734,7 @@ attachment create response].
 `GET /servers` and `GET /servers/detail` accept `availability_zone`,
 `config_drive`, `key_name`, `created_at`, `launched_at`,
 `terminated_at`, `power_state`, `progress`, `user_id`, `vm_state`, and
-`task_state`, one value each. A token that passes
+`task_state`. A token that passes
 `os_compute_api:servers:allow_all_filters`, `context_is_admin` by default,
 applies them at every microversion. Other tokens apply them from 2.83;
 below 2.83 they are validated and then ignored.

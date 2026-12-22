@@ -58,14 +58,38 @@ Negative zero is zero. Malformed or negative limits return `400`, with
 `Invalid input received: limit must be >= 0`, respectively. Configurable
 extreme digit-count limits in a Python deployment are outside these claims.
 
-SandStack accepts one value each for `name`, `status`, `image`, `flavor`,
-`ip`, `changes-since`, `all_tenants`, `project_id`, `tenant_id`, `limit`
-and `marker`, and from 2.66 `changes-before`. [Changes-since
+[Changes-since
 polling](compute-changes-since.md) filters current update times without
-changing creation-based ordering; see also the [changes-before
-filter](compute-microversion-changes.md#changes-before-filter).
-Repeated scalar values, custom sorting, offsets and other list
-queries remain unsupported. The source-backed pagination checks exercise
+changing the order; see also the [changes-before
+filter](compute-microversion-changes.md#changes-before-filter). Offsets
+are ignored.
+
+## Query parameters
+
+A parameter outside the Nova query schema of the request's microversion is
+ignored below 2.75 and returns `400` `Additional properties are not allowed`
+from 2.75. A repeated parameter applies its last value, repeated `status`
+values select any of them, and every value must be valid. A next link keeps
+one value of each repeated parameter, the greatest, as Nova does.
+
+`sort_key` and `sort_dir` may repeat. The keys default to `created_at`, the
+directions to `desc`, and missing directions take the first one. Ties are
+ordered by ascending UUID. With several keys and fewer directions, Nova gives
+the second key `asc`. Keys that Nova ignores are dropped, and only a token
+passing `context_is_admin` may sort by `host` or `node`. Text is compared
+byte by byte. See the [Nova server list], [Nova server list query schema], and
+[Nova sort defaults].
+
+A token passing `os_compute_api:servers:allow_all_filters` has every schema
+filter applied; other filters are ignored for other tokens. SandStack returns
+`400` `The server list filter {name} is not supported.` for `deleted=true`,
+`soft_deleted`, `uuid`, `host`, `node`, `hostname`, `reservation_id`,
+`launch_index`, `image_ref`, `kernel_id`, `ramdisk_id`, `description`,
+`display_name`, `display_description`, `locked_by`, `root_device_name`,
+`access_ip_v4`, `access_ip_v6`, and `auto_disk_config` when Nova would apply
+them. Deleted servers are never listed, including with `changes-since`.
+
+The source-backed pagination checks exercise The source-backed pagination checks exercise
 hosted `ACTIVE` instances. Native build-request and cell0 aggregation,
 cross-cell failures, and markers for deleted or archived instances are
 outside this subset. Lists use current records; this does not provide
@@ -106,3 +130,7 @@ against SandStack. No reference Nova deployment was run for this scenario.
 [cross-cell iteration]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/multi_cell_list.py#L252-L265
 [page link builder]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/api/openstack/common.py#L367-L445
 [marker error mapping]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/api/openstack/compute/servers.py#L351-L353
+
+[Nova server list]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L192-L366
+[Nova server list query schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L596-L733
+[Nova sort defaults]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/utils.py#L52-L128

@@ -48,8 +48,8 @@ and `ip=[` gives
 `Invalid input for query parameters ip. Value: [. '[' is not a 'regex'`.
 The bounded subset uses Go regex syntax validation, as for the existing
 name/flavor selectors; exotic Python regex forms and complete schema
-error rendering remain outside claims. Repeated `ip` parameters return
-`400`, preserving the local single-scalar query subset. Backslashes return
+error rendering remain outside claims. The last of repeated
+`ip` values applies. Backslashes return
 `400` with `The IP filter does not support backslash escaping.` Backend
 LIKE escaping is outside the supported subset. IPv6 selection is separate
 and remains unsupported.

@@ -112,7 +112,7 @@ func TestNovaIPListsUseFixedAddressSubstringModeBeforeMarkers(t *testing.T) {
 		query.Set("ip", resources.fixedIP)
 		status, _, body = request(t, instance, http.MethodGet, path+"?"+query.Encode(), "", auth)
 		assert.Equal(t, http.StatusBadRequest, status, "%s", body)
-		for _, invalid := range []string{"ip=", "ip=%5B", "ip=a&ip=b", "ip=10%5C.20"} {
+		for _, invalid := range []string{"ip=", "ip=%5B", "ip=10%5C.20"} {
 			status, _, body := request(t, instance, http.MethodGet, path+"?"+invalid, "", auth)
 			assert.Equal(t, http.StatusBadRequest, status, "%s: %s", invalid, body)
 		}

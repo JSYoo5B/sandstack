@@ -47,7 +47,8 @@ An empty or malformed value returns `400`. The ordinary empty error is
 `Invalid input for query parameters changes-since. Value: bad. 'bad' is not a 'date-time'`.
 Date-only values, timezone-free timestamps, lowercase separators, comma
 fractions and wider native ISO8601 forms remain outside this initial
-subset. Repeated checkpoint parameters return `400`. Full schema
+subset. The last of repeated
+checkpoints applies. Full schema
 diagnostic rendering and extreme calendar/runtime limits are not claimed.
 
 ## Live changes and independent reads

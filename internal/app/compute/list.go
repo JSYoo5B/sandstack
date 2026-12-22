@@ -1,11 +1,9 @@
 package compute
 
 import (
-	"cmp"
 	"errors"
 	"regexp"
 	"slices"
-	"strings"
 	"time"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
@@ -17,32 +15,7 @@ type PageOptions struct {
 	Filter ListFilter
 	Marker string
 	Limit  int
-	Sort   *LockedSort
-}
-
-type LockedSort struct {
-	Descending bool
-}
-
-func (o PageOptions) compare(a, b domain.Server) int {
-	if o.Sort == nil {
-		return compareListedServers(a, b)
-	}
-	order := cmp.Or(compareLocked(a.Locked, b.Locked), a.CreatedAt.Compare(b.CreatedAt), strings.Compare(a.ID, b.ID))
-	if o.Sort.Descending {
-		return -order
-	}
-	return order
-}
-
-func compareLocked(a, b bool) int {
-	switch {
-	case a == b:
-		return 0
-	case a:
-		return 1
-	}
-	return -1
+	Sort   []SortKey
 }
 
 type ServerPage struct {
@@ -59,6 +32,7 @@ type ListFilter struct {
 	AllProjects   bool
 	CandidateIDs  map[string]struct{}
 	Status        *domain.Status
+	OrStatuses    []domain.Status
 	Locked        *bool
 	Name          *regexp.Regexp
 	Image         *string
@@ -167,7 +141,7 @@ func (f ListFilter) matches(projectID string, server domain.Server) bool {
 		(f.ChangesBefore == nil || (!server.UpdatedAt.IsZero() && !server.UpdatedAt.After(*f.ChangesBefore))) &&
 		(f.Image == nil || server.ImageID == *f.Image) &&
 		(f.Flavor == nil || server.FlavorID == *f.Flavor) &&
-		(f.Status == nil || server.Status() == *f.Status) &&
+		(f.Status == nil || server.Status() == *f.Status || slices.Contains(f.OrStatuses, server.Status())) &&
 		(f.Locked == nil || server.Locked == *f.Locked) &&
 		(f.Name == nil || f.Name.MatchString(server.Name)) &&
 		f.matchesTags(server.Tags) && f.Attributes.matches(server)

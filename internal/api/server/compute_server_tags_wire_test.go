@@ -288,8 +288,9 @@ func TestComputeServerTagViewsAndFiltersWire(t *testing.T) {
 		})
 	}
 
-	status, headers, body := computeVersionCall(t, instance, token, "2.25", http.MethodGet, "/servers?tags=red", "")
-	requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)
+	status, headers, body := computeVersionCall(t, instance, token, "2.25", http.MethodGet, "/servers?tags=unused", "")
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	assert.NotEmpty(t, listedServerIDs(t, body))
 	status, headers, body = computeVersionCall(t, instance, token, "2.26", http.MethodGet, "/servers?tags-any=(", "")
 	requireNovaMessage(t, http.StatusBadRequest, "badRequest",
 		"Invalid input for query parameters tags-any. Value: (. '(' is not a 'regex'", status, headers, body)

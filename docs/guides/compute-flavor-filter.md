@@ -69,8 +69,7 @@ on an unaffected server for its next GET, followed by an unchanged retry.
 
 This flow uses the two public fixture flavors at Nova API 2.1. Private or
 dynamic flavor catalogs, backend-specific SQL collation and padding, and
-native repeated-query semantics are outside its claims. Repeated
-`flavor` values return `400` in SandStack's single-value selector subset.
+the last of repeated `flavor` values applies.
 
 ## Source and verification
 

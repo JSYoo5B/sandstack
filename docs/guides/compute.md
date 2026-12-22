@@ -256,8 +256,9 @@ matches a substring of the current display name. Use `^fixture-server$`
 to match the whole name. When both filters are present the server must
 match both. An omitted filter leaves its field unrestricted. SandStack uses
 Go's regular expression syntax. Nova evaluates patterns in its database,
-where the supported syntax can vary. An empty or malformed name pattern,
-a repeated parameter, or an unrelated query key returns `400`. See the
+where the supported syntax can vary. An empty or malformed name pattern
+returns `400`. See [query parameters](compute-pagination.md#query-parameters)
+for repeated and unrelated keys. See the
 [Compute list reference] and [Gophercloud list options].
 Use the [current image-reference filter](compute-image-filter.md) to select
 servers by their stored image ID alongside these conditions and pagination.
