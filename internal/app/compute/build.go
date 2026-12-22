@@ -76,5 +76,6 @@ func (s *Servers) FinishBuild(serverID string, failed bool) error {
 	}
 	server.Placed = true
 	server.LaunchedAt = now
+	applyImageConfigDrive(server)
 	return nil
 }

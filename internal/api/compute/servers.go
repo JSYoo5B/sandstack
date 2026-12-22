@@ -246,6 +246,9 @@ func (h handler) serverBody(
 		body.TerminatedAt = &terminatedAt
 	}
 	body.Addresses = serverAddresses(server.Networks, true)
+	if server.ConfigDrive {
+		body.ConfigDrive = "True"
+	}
 	if server.KeyName != "" {
 		keyName := server.KeyName
 		body.KeyName = &keyName

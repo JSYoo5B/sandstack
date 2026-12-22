@@ -129,6 +129,7 @@ type ServerCreate struct {
 	Hostname           string
 	MinCount           int
 	MaxCount           int
+	ConfigDrive        bool
 }
 
 // NetworkRequest selects either an existing port or a network for a new port.
@@ -328,6 +329,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 			Hostname:         cmp.Or(spec.Hostname, defaultHostname(spec.Name, build.id)),
 			ReservationID:    derivedReservationID(serverIDs[0]),
 			LaunchIndex:      index,
+			ConfigDrive:      spec.ConfigDrive,
 			UserData:         cloneString(spec.UserData),
 			ProjectID:        projectID,
 			UserID:           request.UserID,
@@ -376,6 +378,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		default:
 			server.Placed = true
 			server.LaunchedAt = now
+			applyImageConfigDrive(&server)
 		}
 		record := &serverRecord{server: server, console: []byte{}}
 		s.compute.servers[build.id] = record

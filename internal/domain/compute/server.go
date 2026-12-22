@@ -30,6 +30,7 @@ type Server struct {
 	Hostname         string
 	ReservationID    string
 	LaunchIndex      int
+	ConfigDrive      bool
 	UserData         *string
 	ProjectID        string
 	UserID           string

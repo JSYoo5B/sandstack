@@ -159,6 +159,7 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	server.Fault = nil
 	server.UpdatedAt = s.compute.now().UTC()
 	server.LaunchedAt = server.UpdatedAt
+	applyImageConfigDrive(server)
 	s.compute.recordAction(record, request, domain.ActionRebuild)
 	reimageFailed := false
 	if server.BootVolume != nil && spec.ReimageBootVolume {

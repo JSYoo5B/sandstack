@@ -37,6 +37,7 @@ with a `server` object. SandStack accepts these fields:
 | `user_data` | Optional. Base64 text up to 65535 characters, accepted and not exposed at v2.1 |
 | `min_count`, `max_count` | Optional. See [Create several servers](#create-several-servers) |
 | `return_reservation_id` | Optional. Nova boolean or boolean string |
+| `config_drive` | Optional. Nova boolean or boolean string. See [Config drive](#config-drive) |
 | `block_device_mapping_v2` | Optional. See [Boot from a volume](#boot-from-a-volume) |
 
 Put a server in a [server group](compute-server-groups.md#add-a-server-to-a-group)
@@ -84,6 +85,14 @@ port when it rejects one.
 
 See the [Nova create errors], [Nova create checks], [Nova network
 checks], and [Nova image status check].
+
+## Config drive
+
+A server reports `config_drive` as `"True"` when it was requested or when
+it is built from an image whose `img_config_drive` property is `mandatory`,
+and as `""` otherwise. SandStack creates no drive. It accepts other
+`img_config_drive` values, which Nova fails with `500`. See the [Nova config
+drive request check] and [Nova config drive requirement].
 
 ## Create several servers
 
@@ -360,8 +369,7 @@ addition to the [fixture server fields](compute.md):
   compute host name `sandstack`, or `""` while the server has no host:
   during a held build, after a failed build, and when shelved offloaded.
 - `progress` is `0` for `ACTIVE`, `BUILD`, and `VERIFY_RESIZE` servers and
-  absent otherwise. `accessIPv4`, `accessIPv6`, and `config_drive` are
-  `""`.
+  absent otherwise. `accessIPv4` and `accessIPv6` are `""`.
 
 SandStack reads the ports when it answers, so a floating IP associated in
 Neutron appears immediately. Nova reads its cached network information,
@@ -665,7 +673,7 @@ fixture server if it was deleted, and stops holding builds.
 ## Omissions
 
 SandStack does not support the legacy `block_device_mapping`,
-`personality`, `config_drive`, `accessIPv4`,
+`personality`, `accessIPv4`,
 `accessIPv6`, or scheduler hints other than `group`. These fields return
 `400`. `availability_zone`
 accepts only the listed `nova` zone; see
@@ -955,3 +963,5 @@ OpenStack deployment.
 [Nova instance naming]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2120-L2160
 [Nova instance quota check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/utils.py#L1134-L1230
 [Nova port quota check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/network/neutron.py#L2674-L2711
+[Nova config drive request check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L707-L720
+[Nova config drive requirement]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/configdrive.py#L156-L181

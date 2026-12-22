@@ -93,7 +93,9 @@ func instanceColumn(server domain.Server, column string, powerState int) (string
 		return Hostname(server), true
 	case "availability_zone":
 		return server.AvailabilityZone, server.AvailabilityZone != ""
-	case "config_drive", "kernel_id", "ramdisk_id":
+	case "config_drive":
+		return configDriveValue(server), true
+	case "kernel_id", "ramdisk_id":
 		return "", true
 	case "node":
 		return ComputeHost, server.Placed

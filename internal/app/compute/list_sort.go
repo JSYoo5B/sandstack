@@ -78,6 +78,8 @@ func serverSortText(column string, server domain.Server) string {
 		return server.UserID
 	case "availability_zone":
 		return server.AvailabilityZone
+	case "config_drive":
+		return configDriveValue(server)
 	case "vm_state":
 		return vmState
 	case "task_state":

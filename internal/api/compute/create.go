@@ -29,7 +29,7 @@ var fqdnPattern = regexp.MustCompile(`^[a-zA-Z0-9-._]*$`)
 
 var unsupportedCreateFields = []string{
 	"personality", "block_device_mapping",
-	"config_drive", "accessIPv4", "accessIPv6",
+	"accessIPv4", "accessIPv6",
 }
 
 var novaBooleanStrings = []string{
@@ -44,6 +44,7 @@ var supportedCreateFields = []string{
 	"security_groups", "OS-DCF:diskConfig", "user_data", "min_count", "max_count", blockDeviceField,
 	"availability_zone",
 	"return_reservation_id",
+	"config_drive",
 }
 
 type createdServerBody struct {
@@ -287,6 +288,9 @@ func parseServerCreate(data []byte, version microversion) (serverCreateRequest, 
 			return serverCreateRequest{}, err
 		}
 	}
+	if spec.ConfigDrive, err = parseConfigDrive(fields["config_drive"]); err != nil {
+		return serverCreateRequest{}, err
+	}
 	networks, err := parseNetworks(fields, version, &spec)
 	if err != nil {
 		return serverCreateRequest{}, err
@@ -463,23 +467,47 @@ func parseCounts(minRaw, maxRaw json.RawMessage) (int, int, error) {
 	return int(min(minCount, math.MaxInt32)), int(min(maxCount, math.MaxInt32)), nil
 }
 
-// parseReturnReservationID follows Nova's boolean schema and its truthiness
-// test, under which every accepted string requests the reservation ID.
+// parseReturnReservationID follows Nova's truthiness test, under which every
+// accepted string requests the reservation ID.
 //
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L206-L212
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L911-L913
 func parseReturnReservationID(raw json.RawMessage) (bool, error) {
 	if raw == nil {
 		return false, nil
 	}
-	var flag bool
+	flag, text, valid := parseNovaBoolean(raw)
+	if !valid {
+		return false, badCreateRequest("Invalid input for field 'return_reservation_id'.")
+	}
+	return flag || text != "", nil
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L707-L720
+func parseConfigDrive(raw json.RawMessage) (bool, error) {
+	if raw == nil {
+		return false, nil
+	}
+	flag, text, valid := parseNovaBoolean(raw)
+	if !valid {
+		return false, badCreateRequest("Invalid input for field 'config_drive'.")
+	}
+	enabled, _ := strictBoolean(text)
+	return flag || enabled, nil
+}
+
+// parseNovaBoolean reads a value of Nova's boolean schema, returning the JSON
+// boolean or the accepted string.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L206-L212
+func parseNovaBoolean(raw json.RawMessage) (flag bool, text string, valid bool) {
 	if string(raw) != "null" && json.Unmarshal(raw, &flag) == nil {
-		return flag, nil
+		return flag, "", true
 	}
-	if text, ok := jsonString(raw); ok && slices.Contains(novaBooleanStrings, text) {
-		return true, nil
+	text, ok := jsonString(raw)
+	if !ok || !slices.Contains(novaBooleanStrings, text) {
+		return false, "", false
 	}
-	return false, badCreateRequest("Invalid input for field 'return_reservation_id'.")
+	return false, text, true
 }
 
 func parsePositiveInteger(raw json.RawMessage, field string) (int64, error) {
