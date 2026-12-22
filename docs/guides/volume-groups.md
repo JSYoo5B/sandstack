@@ -2,15 +2,15 @@
 
 [Block Storage sandbox](volume.md)
 
-SandStack serves Cinder's generic volume group APIs as a default Cinder
-deployment presents them to a project member. That deployment has one
+SandStack serves Cinder's generic volume group APIs. It starts with one
 group type, `default_cgsnapshot_type`, which Cinder's initial database
-migration creates and reserves for migrating consistency groups. Members
-cannot create group types, and Cinder refuses to create a generic group
-of the reserved type, so only [consistency groups](#consistency-groups)
-exist. Group and group snapshot lists are empty, and a group create
-returns the error Cinder reports for the requested types. See the [Cinder initial group type] and the
-[Cinder reserved group type check].
+migration creates and reserves for [consistency
+groups](#consistency-groups). An administrator creates other group types,
+and project members create groups of them. The reference LVM driver
+implements no group operation, and Cinder then serves every group of
+another type with its own generic implementation. See the [Cinder initial
+group type], the [Cinder reserved group type check], and the [Cinder
+generic group manager].
 
 Use the project token and endpoint from the [Block Storage
 sandbox](volume.md) and send `OpenStack-API-Version`. Below the version
@@ -45,31 +45,28 @@ dispatch].
 
 | Request | Response |
 | --- | --- |
-| `GET /group_types` | `200` with the one public type |
-| `GET /group_types/{id}` | `200` `{"group_type": {...}}` for the listed ID |
+| `GET /group_types` | `200` |
+| `GET /group_types/{id}` | `200` `{"group_type": {...}}` |
 | `GET /group_types/default` | `404` `Default group type can not be found.` |
 | `GET /group_types/{other}` | `404` `Group type <id> could not be found.` |
-| `POST /group_types` | schema, then `403` `group:group_types:create` |
-| `PUT /group_types/{id}` | schema, then `403` `group:group_types:update` |
-| `DELETE /group_types/{id}` | `403` `group:group_types:delete` |
-| `GET /group_types/{id}/group_specs` | `403` `group:group_types_specs:get_all` |
-| `POST /group_types/{id}/group_specs` | schema, then `403` `group:group_types_specs:create` |
-| `GET /group_types/{id}/group_specs/{key}` | `403` `group:group_types_specs:get` |
-| `PUT /group_types/{id}/group_specs/{key}` | schema, then `403` `group:group_types_specs:update` |
-| `DELETE /group_types/{id}/group_specs/{key}` | `403` `group:group_types_specs:delete` |
+| `POST /group_types` | `202`, or `409` `Group Type <name> already exists.` |
+| `PUT /group_types/{id}` | `200` |
+| `DELETE /group_types/{id}` | `202`, or `400` while a group has the type |
+| `GET`, `POST /group_types/{id}/group_specs` | `200`, `202` |
+| `GET`, `PUT`, `DELETE /group_types/{id}/group_specs/{key}` | `200`, `200`, `202` |
 
-The type has `name` `default_cgsnapshot_type`, `description` `Default
-group type for migrating cgsnapshot`, and `is_public` `true`. Its ID is a
-fixed SandStack UUID; Cinder generates one per deployment, so clients
-should read it from the list. Members do not see `group_specs`, which
-Cinder shows only to administrators. No default group type is
-configured. A refusal is `403` `forbidden` `Policy doesn't allow <rule>
-to be performed.` See the [Cinder group types controller], [Cinder group
+Every change and every `group_specs` request is for administrators;
+members get `403` `forbidden` `Policy doesn't allow <rule> to be
+performed.` after the schema check. Members see public types only, and
+`group_specs` appears in a type view only for administrators. The
+reserved type's ID is a fixed SandStack UUID; Cinder generates one per
+deployment, so clients should read it from the list. No default group type
+is configured. See the [Cinder group types controller], [Cinder group
 specs controller], [Cinder group type view], and [Cinder group type
 policies].
 
-The list ignores filters, because Cinder only applies `is_public=True`
-for members. It checks `limit`, `offset`, and the sort parameters with
+For members the list ignores filters. Administrators see public types
+unless `is_public` is `false` or `none`. It checks `limit`, `offset`, and the sort parameters with
 the messages in [List queries](#list-queries), checks the sort direction
 and then the sort key against the group type columns, and never rejects
 a `marker`: an unknown marker returns the whole list, and the type's own
@@ -81,49 +78,42 @@ See the [Cinder group type list] and [Cinder group type marker lookup].
 
 | Request | Response |
 | --- | --- |
-| `GET /groups`, `GET /groups/detail` | `200` `{"groups": []}` |
-| `GET /groups/{id}` | `404` `Group <id> could not be found.` |
+| `GET /groups`, `GET /groups/detail` | `200`, with `group_links` when the page fills `limit` |
+| `GET /groups/{id}` | `200`, or `404` `Group <id> could not be found.` |
+| `POST /groups` | `202` `{"group": {"id", "name"}}` |
+| `PUT /groups/{id}` | `202` |
+| `POST /groups/{id}/action` `delete` | `202` |
+| `POST /groups/{id}/action` `reset_status` (3.20) | `202` for administrators |
+| `POST /groups/{id}/action` replication actions (3.38) | `400` `Invalid group type: Group <id> is not a replication group type.` |
+| `POST /groups/action` `create-from-src` (3.14) | see below |
 
-The rows that answer `404` for a group apply to unknown IDs. For a
-consistency group, show, update, `delete`, `create-from-src`, and
-`POST /group_snapshots` return `400` `Group_type <id> is reserved for
-migrating CGs to groups. Migrated group can only be operated by CG APIs.`,
-the replication actions return `400` `Invalid group type: Group <id> is
-not a replication group type.`, and a consistency group `marker` returns
-the empty list. `reset_status` returns `403` `group:reset_status` to
-members and sets the status for an administrator.
-| `POST /groups` | see below |
-| `PUT /groups/{id}` | schema, then `404` for the group |
-| `POST /groups/{id}/action` `delete` | schema, then `404` for the group |
-| `POST /groups/{id}/action` `reset_status` (3.20) | schema, then `404` for the group |
-| `POST /groups/{id}/action` `enable_replication`, `disable_replication`, `failover_replication`, `list_replication_targets` (3.38) | schema, then `404` for the group |
-| `POST /groups/action` `create-from-src` (3.14) | schema, then `404` for the source |
+The generic routes hide consistency groups from lists, and show, update,
+and `delete` return `400` `Group_type <id> is reserved for migrating CGs
+to groups. Migrated group can only be operated by CG APIs.` for one.
 
-`reset_status` accepts a status Cinder lists for group snapshots, so
-`in-use` returns `400` `Invalid Group Status: Group status: in-use is
-invalid, valid status are: (...)`. `create-from-src` looks up
-`group_snapshot_id` with `404` `GroupSnapshot <id> could not be found.`,
-or `source_group_id` with the group `404`. See the [Cinder groups
-controller] and [Cinder group action policies].
+`POST /groups` checks the schema, the group type name, the reserved type,
+the volume types, the group type, the availability zone, and the `groups`
+quota in that order. The group is `available` at once. It is `error` when
+no backend satisfies its volume types or the volume service is disabled.
 
-`POST /groups` checks the schema and then follows Cinder's order:
+A group view adds `group_snapshot_id` and `source_group_id` from 3.14,
+`volumes` with `list_volume=true` from 3.25, `replication_status`
+`disabled` from 3.38, and `project_id` for administrators from 3.58.
 
-| Order | Condition | Status | Message |
-| --- | --- | --- | --- |
-| 1 | `group_type` is not UUID-like and names no type | `404` | `Group type with name <name> could not be found.` |
-| 2 | The type is `default_cgsnapshot_type`, by name or ID | `400` | `Group_type <id> is reserved for migrating CGs to groups. Migrated group can only be operated by CG APIs.` |
-| 3 | A volume type name is unknown | `404` | `Volume type with name <name> could not be found.` |
-| 3 | A UUID-like volume type is unknown | `404` | `Volume type <id> could not be found.` |
-| 4 | The UUID-like group type is unknown | `404` | `Group type <id> could not be found.` |
+`add_volumes` and `remove_volumes` take comma-separated volume IDs. A
+volume to add must be `available` or `in-use`, belong to the group's
+project, have one of its volume types, and be in no group. A change of
+volumes requires an `available` group. A change of name or description
+alone also makes the group `available`.
 
-A request that passes row 2 names a type other than the reserved one, and
-no such type exists, so every create ends at row 3 or 4 before Cinder
-reads the availability zone or reserves quota. See the [Cinder group
-create] and [Cinder group type lookup].
+`delete` requires `"delete-volumes": true` for a group with volumes, and
+then deletes them. It returns `400` while a volume is attached or has a
+snapshot. See the [Cinder groups controller], [Cinder group service], and
+[Cinder group action policies].
 
-From 3.25 a group view can include volumes with `list_volume=true`. No
-generic group exists, so the parameter only matters to the list query,
-where it is removed before filters are checked.
+`create-from-src` answers the source lookup errors. For an existing
+generic source it returns `400` `SandStack does not support group
+snapshots or group copies.`
 
 ## Group snapshots (3.14)
 
@@ -131,7 +121,7 @@ where it is removed before filters are checked.
 | --- | --- |
 | `GET /group_snapshots`, `GET /group_snapshots/detail` | `200` `{"group_snapshots": []}` |
 | `GET /group_snapshots/{id}`, `DELETE /group_snapshots/{id}` | `404` `GroupSnapshot <id> could not be found.` |
-| `POST /group_snapshots` | schema, then `404` `Group <group_id> could not be found.` |
+| `POST /group_snapshots` | schema, then `404` `Group <group_id> could not be found.`, or `400` for an existing group |
 | `POST /group_snapshots/{id}/action` `reset_status` (3.19) | schema, then `404` for the group snapshot |
 
 The `reset_status` status must be a group snapshot status; otherwise
@@ -215,20 +205,22 @@ sort key check].
 
 ## Volumes in a group
 
-`POST /volumes` with a non-null `group_id`, or a `consistencygroup_id`,
-looks the group up after the volume type, `snapshot_id`, and
-`source_volid` lookups and returns `404` `Group <id> could not be found.`
-`consistencygroup_id` is looked up first. A consistency group in `error`
-returns `400` `Invalid Group: Originating group status must be one of
-'available, creating' values`. Cinder reads `group_id` at
-every version, so the lookup also runs below 3.13; the size, image, and
-availability zone checks come later and are not reached. From 3.13 volume
-details report `group_id` as `null`; see [Volume changes by
-microversion](volume-microversion-changes.md). See the [Cinder volume
-create] and [Cinder volume create schema].
+`POST /volumes` with a `group_id` adds the new volume to the group. It
+requires a `volume_type` the group supports and a group that is
+`available` or `creating`. An unknown group returns `404` `Group <id>
+could not be found.` A volume in a group cannot be deleted, retyped, or
+migrated on its own. From 3.13 volume details report `group_id`, and the
+`group_id` list filter matches it. See the [Cinder volume create] and
+[Cinder volume create schema].
 
 ## Differences
 
+- Group snapshots and group copies are not served. A consistency group
+  request that would snapshot or copy a group with volumes returns `400`
+  `SandStack does not support group snapshots or group copies.`
+- The volume type refusal of `POST /volumes` names the type ID, where
+  Cinder prints the whole type object.
+- A generic group reaches its final status at once.
 - SandStack puts no volume in a consistency group: creating a volume in an
   `available` or `creating` one returns `400` `SandStack does not support
   volumes in a consistency group.`
@@ -236,9 +228,8 @@ create] and [Cinder volume create schema].
   through `creating` or `deleting`.
 - Cinder keeps the quota it reserved for a `create_from_src` that fails on
   an empty source; SandStack counts only the groups that exist.
-- Consistency group list filters compare `id`, `name`, `description`,
-  `status`, `availability_zone`, and `project_id`; a filter on another
-  column returns nothing.
+- Group and consistency group list filters compare modeled columns; a
+  filter on another column returns nothing.
 - `PUT` and `DELETE` on `/consistencygroups/{id}` other than the routes
   above, and `POST /consistencygroups/{id}/action`, are not served.
 - SandStack reports a group type ID that stays the same across runs.
@@ -259,16 +250,21 @@ This scenario follows Cinder commit
 upstream commit when implemented. Group list, show, create, update, and
 action policies allow project members, so every fixture token passes them.
 
+Generic groups follow Cinder commit
+`a04d1ae208d2fb1273064cce13d83e2756fc598f`. Raw HTTP tests cover group
+type management and the group lifecycle with its volumes. Gophercloud
+v2.15.0 has no client for these APIs.
+
 Raw HTTP tests against the assembled server cover the generic `404`
 below each route's version, the group type list, show, default lookup,
-pagination, and next link, every administrator refusal with its schema
+pagination, and next link, every member refusal with its schema
 errors, the empty group and group snapshot lists with every row of the
 query table, the group create order, the update and action schemas and
 lookups, `create-from-src`, group snapshot create and `reset_status`, and
 the group lookup during volume create. Application tests cover the group
-type fixture, the create order, and that no volume is created. These are
+create order and that a refused volume is not created. These are
 source-backed checks against SandStack; no reference OpenStack deployment
-was run, and Gophercloud v2.15.0 has no client for these APIs.
+was run.
 
 Consistency groups follow Cinder commit
 `a04d1ae208d2fb1273064cce13d83e2756fc598f`. Raw HTTP tests cover their
@@ -276,6 +272,7 @@ create, list, update, delete, copy, and cgsnapshot refusals, a group that
 is never placed, adding a volume, the generic group routes, the
 administrator reset, and the `groups` quota.
 
+[Cinder generic group manager]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/manager.py
 [Cinder initial group type]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/migrations/versions/921e1a36b076_initial.py#L1031-L1059
 [Cinder reserved group type check]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/group_types.py#L141-L164
 [Cinder schema validator]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/validation/validators.py#L439-L458

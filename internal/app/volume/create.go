@@ -3,6 +3,7 @@ package volume
 import (
 	"errors"
 	"maps"
+	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
@@ -88,6 +89,7 @@ type owner struct {
 	projectID string
 	userID    string
 	requestID string
+	groupID   string
 }
 
 type volumeSource struct {
@@ -125,6 +127,7 @@ func (s *Service) createVolume(
 		UserID:               creator.userID,
 		SnapshotID:           source.snapshotID,
 		SourceVolumeID:       source.volumeID,
+		GroupID:              creator.groupID,
 		Size:                 size,
 		TypeID:               source.typeID,
 		EncryptionKeyID:      keyID,
@@ -176,7 +179,10 @@ func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) 
 	}
 	creator := owner{projectID: projectID, userID: userID, requestID: request.RequestID}
 	if request.GroupID != nil {
-		return domain.Volume{}, s.checkGroupedVolume(projectID, request)
+		if err := s.checkGroupedVolume(projectID, typeID, request); err != nil {
+			return domain.Volume{}, err
+		}
+		creator.groupID = *request.GroupID
 	}
 	if request.ImageSnapshots && request.ImageID != "" {
 		resolved, err := s.resolveImageSnapshot(projectID, request)
@@ -283,7 +289,7 @@ func (s *Service) checkExclusiveSources(projectID string, request CreateRequest)
 	return ErrMultipleVolumeSources
 }
 
-func (s *Service) checkGroupedVolume(projectID string, request CreateRequest) error {
+func (s *Service) checkGroupedVolume(projectID, typeID string, request CreateRequest) error {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if _, ok := s.ownedSnapshot(projectID, request.SnapshotID); request.SnapshotID != "" && !ok {
@@ -292,12 +298,26 @@ func (s *Service) checkGroupedVolume(projectID string, request CreateRequest) er
 	if _, ok := s.ownedVolume(projectID, request.SourceVolumeID); request.SourceVolumeID != "" && !ok {
 		return ErrVolumeSourceNotFound
 	}
-	index := s.consistencyGroupIndexLocked(*request.GroupID)
-	if index < 0 || s.consistencyGroups[index].ProjectID != projectID {
+	index := s.groupIndexLocked(*request.GroupID)
+	if index < 0 || s.groups[index].ProjectID != projectID {
 		return ErrGroupNotFound
 	}
-	if state := s.consistencyGroups[index].State; state != domain.StateAvailable && state != stateCreating {
+	group := s.groups[index]
+	reserved := group.GroupTypeID == s.cgsnapshotTypeIDLocked()
+	switch {
+	case reserved:
+	case typeID == "":
+		return GroupRefusalError{Message: "Invalid input received: volume_type must be provided when " +
+			"creating a volume in a group."}
+	case !slices.Contains(group.VolumeTypeIDs, typeID):
+		return GroupRefusalError{Message: "Invalid input received: Invalid volume_type provided: " + typeID +
+			" (requested type must be supported by this group)."}
+	}
+	if group.State != domain.StateAvailable && group.State != stateCreating {
 		return ErrGroupNotProceedable
 	}
-	return ErrGroupVolumeUnsupported
+	if reserved {
+		return ErrGroupVolumeUnsupported
+	}
+	return nil
 }

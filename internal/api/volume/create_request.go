@@ -119,41 +119,48 @@ func parseCreateVolume(data []byte, version Version) (createVolumeParams, error)
 	if fields["description"] == nil && displayDescription != nil {
 		params.description = *displayDescription
 	}
-	if consistencyGroupID != nil || groupID != nil {
-		return groupedVolumeParams(params, sourceVolumeID, consistencyGroupID, groupID)
-	}
-	if fields["image_id"] != nil {
-		imageRef = imageID
-	}
-	if imageRef != nil {
-		if !resourceUUID.MatchString(*imageRef) {
-			return createVolumeParams{}, errInvalidImageReference
+	complete := func(params createVolumeParams) (createVolumeParams, error) {
+		if fields["image_id"] != nil {
+			imageRef = imageID
 		}
-		params.imageID = *imageRef
+		if imageRef != nil {
+			if !resourceUUID.MatchString(*imageRef) {
+				return createVolumeParams{}, errInvalidImageReference
+			}
+			params.imageID = *imageRef
+		}
+		if enabled, _ := parseCinderBoolean(multiattach); enabled {
+			return createVolumeParams{}, errMultiattachRemoved
+		}
+		if sourceVolumeID != nil {
+			params.sourceVolumeID = *sourceVolumeID
+		}
+		if backupID != nil {
+			params.backupID = *backupID
+		}
+		inheritsSize := params.snapshotID != "" || params.sourceVolumeID != "" || params.backupID != ""
+		switch {
+		case requestedSize != nil:
+			params.size = *requestedSize
+		case inheritsSize, params.imageID != "" && version.AtLeast(3, 46):
+		default:
+			return createVolumeParams{}, errVolumeRequestNotComplied
+		}
+		if requestedZone != nil && *requestedZone != app.StandardAvailabilityZone {
+			return createVolumeParams{}, errors.New("Availability zone '" + *requestedZone + "' is invalid.")
+		}
+		params.name = pythontext.TrimSpace(params.name)
+		params.description = pythontext.TrimSpace(params.description)
+		return params, nil
 	}
-	if enabled, _ := parseCinderBoolean(multiattach); enabled {
-		return createVolumeParams{}, errMultiattachRemoved
+	completed, err := complete(params)
+	if consistencyGroupID == nil && groupID == nil {
+		return completed, err
 	}
-	if sourceVolumeID != nil {
-		params.sourceVolumeID = *sourceVolumeID
+	if err == nil {
+		params = completed
 	}
-	if backupID != nil {
-		params.backupID = *backupID
-	}
-	inheritsSize := params.snapshotID != "" || params.sourceVolumeID != "" || params.backupID != ""
-	switch {
-	case requestedSize != nil:
-		params.size = *requestedSize
-	case inheritsSize, params.imageID != "" && version.AtLeast(3, 46):
-	default:
-		return createVolumeParams{}, errVolumeRequestNotComplied
-	}
-	if requestedZone != nil && *requestedZone != app.StandardAvailabilityZone {
-		return createVolumeParams{}, errors.New("Availability zone '" + *requestedZone + "' is invalid.")
-	}
-	params.name = pythontext.TrimSpace(params.name)
-	params.description = pythontext.TrimSpace(params.description)
-	return params, nil
+	return groupedVolumeParams(params, sourceVolumeID, consistencyGroupID, groupID)
 }
 
 // Check both object levels for repeated keys before accepting field values.

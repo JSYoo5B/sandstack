@@ -148,6 +148,11 @@ var policyRules = []policy.RuleDefault{
 		Source: cinderPolicySource + "group_types.py",
 	},
 	{
+		Name:   "group:access_group_types_specs",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "group_types.py",
+	},
+	{
 		Name:   "group:get_all",
 		Check:  "rule:xena_system_admin_or_project_reader",
 		Source: cinderPolicySource + "groups.py",
@@ -171,6 +176,11 @@ var policyRules = []policy.RuleDefault{
 		Name:   "group:delete",
 		Check:  "rule:xena_system_admin_or_project_member",
 		Source: cinderPolicySource + "group_actions.py",
+	},
+	{
+		Name:   "group:group_project_attribute",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "groups.py",
 	},
 	{
 		Name:   "group:reset_status",

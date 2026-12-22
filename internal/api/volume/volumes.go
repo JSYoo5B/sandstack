@@ -102,7 +102,7 @@ func (h handler) describeVolume(r *http.Request, volume domain.Volume) volumeBod
 			{Href: h.endpointURL(r, Path+resourcePath), Rel: "self"},
 			{Href: h.endpointURL(r, serviceRoot+resourcePath), Rel: "bookmark"},
 		},
-		volumeGroupFields:   describeVolumeGroup(volumeVersion(r)),
+		volumeGroupFields:   describeVolumeGroup(volumeVersion(r), volume.GroupID),
 		volumeServiceFields: describeVolumeService(volumeVersion(r), volume),
 		volumeClusterFields: describeVolumeCluster(volumeVersion(r), h.isAdmin(r)),
 		volumeTypeIDFields:  describeVolumeTypeID(volumeVersion(r), app.EffectiveVolumeTypeID(volume.TypeID)),

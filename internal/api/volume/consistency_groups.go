@@ -60,19 +60,19 @@ func (h handler) registerConsistencyGroupRoutes(router chi.Router) {
 	router.Delete(cgsnapshotPath, h.withProject(findCgsnapshot))
 }
 
-func (h handler) visibleConsistencyGroup(
+func (h handler) visibleGroup(
 	r *http.Request, projectID, id string,
-) (domain.ConsistencyGroup, bool) {
-	group, ok := h.service.ConsistencyGroup(id)
+) (domain.Group, bool) {
+	group, ok := h.service.Group(id)
 	return group, ok && (group.ProjectID == projectID || h.isAdmin(r))
 }
 
 // consistencyGroup looks a group up and applies group:get, as every Cinder
 // route that names a group does.
-func (h handler) consistencyGroup(
+func (h handler) lookupGroup(
 	w http.ResponseWriter, r *http.Request, projectID, id string,
-) (domain.ConsistencyGroup, bool) {
-	group, ok := h.visibleConsistencyGroup(r, projectID, id)
+) (domain.Group, bool) {
+	group, ok := h.visibleGroup(r, projectID, id)
 	if !ok {
 		writeGroupNotFound(w, id)
 		return group, false
@@ -81,7 +81,7 @@ func (h handler) consistencyGroup(
 }
 
 func (h handler) showConsistencyGroup(w http.ResponseWriter, r *http.Request, projectID string) {
-	if group, ok := h.consistencyGroup(w, r, projectID, pathParam(r, "groupID")); ok {
+	if group, ok := h.lookupGroup(w, r, projectID, pathParam(r, "groupID")); ok {
 		writeJSON(w, http.StatusOK,
 			map[string]consistencyGroupDetail{"consistencygroup": describeConsistencyGroup(group)})
 	}
@@ -139,7 +139,7 @@ func (h handler) createConsistencyGroupFromSource(w http.ResponseWriter, r *http
 	case cgsnapshotID != "":
 		writeGroupSnapshotNotFound(w, cgsnapshotID)
 	default:
-		if _, ok := h.consistencyGroup(w, r, projectID, sourceID); !ok {
+		if _, ok := h.lookupGroup(w, r, projectID, sourceID); !ok {
 			return
 		}
 		err := h.service.CreateConsistencyGroupFromSource(
@@ -155,13 +155,13 @@ func (h handler) updateConsistencyGroup(extensionRoute bool) projectHandler {
 			return
 		}
 		id := pathParam(r, "groupID")
-		group, ok := h.consistencyGroup(w, r, projectID, id)
+		group, ok := h.lookupGroup(w, r, projectID, id)
 		if !ok || !h.authorize(w, r, group.ProjectID, groupUpdatePolicy) {
 			return
 		}
 		fields := body.fields["consistencygroup"].fields
 		name, description := strippedText(fields["name"]), strippedText(fields["description"])
-		update := app.ConsistencyGroupUpdate{
+		update := app.GroupUpdate{
 			AddVolumes: textOf(fields["add_volumes"]), RemoveVolumes: textOf(fields["remove_volumes"]),
 		}
 		if name.Valid {
@@ -183,7 +183,7 @@ func (h handler) updateConsistencyGroup(extensionRoute bool) projectHandler {
 				"can not be all empty in the request body.")
 			return
 		}
-		if err := h.service.UpdateConsistencyGroup(id, update); err != nil {
+		if err := h.service.UpdateGroup(id, update); err != nil {
 			writeConsistencyGroupError(w, err, id)
 			return
 		}
@@ -211,11 +211,11 @@ func (h handler) deleteConsistencyGroup(w http.ResponseWriter, r *http.Request, 
 		}
 	}
 	id := pathParam(r, "groupID")
-	group, ok := h.consistencyGroup(w, r, projectID, id)
+	group, ok := h.lookupGroup(w, r, projectID, id)
 	if !ok || !h.authorize(w, r, group.ProjectID, groupDeletePolicy) {
 		return
 	}
-	if err := h.service.DeleteConsistencyGroup(id, force); err != nil {
+	if err := h.service.DeleteGroup(id, force); err != nil {
 		writeConsistencyGroupError(w, err, id)
 		return
 	}
@@ -236,7 +236,7 @@ func (h handler) listConsistencyGroups(detail bool) projectHandler {
 			spec.dropped = []string{"all_tenants"}
 		}
 		spec.knownMarker = func(marker string) bool {
-			_, ok := h.visibleConsistencyGroup(r, projectID, marker)
+			_, ok := h.visibleGroup(r, projectID, marker)
 			return ok
 		}
 		if fault := checkGroupListQuery(params, Version{Major: 3}, spec); fault != nil {
@@ -250,11 +250,11 @@ func (h handler) listConsistencyGroups(detail bool) projectHandler {
 		if allProjects {
 			projectID = ""
 		}
-		var groups []domain.ConsistencyGroup
+		var groups []domain.Group
 		if groupFiltersMatch(filters, spec) {
-			groups = h.service.ConsistencyGroups(projectID)
+			groups = h.service.Groups(projectID)
 		}
-		page, limited := consistencyGroupPage(params, filters, groups)
+		page, limited := groupPage(params, filters, groups)
 		response := consistencyGroupList{}
 		if detail {
 			details := make([]consistencyGroupDetail, len(page))
@@ -277,14 +277,17 @@ func (h handler) listConsistencyGroups(detail bool) projectHandler {
 	}
 }
 
-// consistencyGroupPage filters, sorts, and pages groups. It reports whether
+// groupPage filters, sorts, and pages groups. It reports whether
 // the page is as long as the limit, which Cinder answers with a next link.
-func consistencyGroupPage(
-	params, filters []queryParam, groups []domain.ConsistencyGroup,
-) ([]domain.ConsistencyGroup, bool) {
-	groups = slices.DeleteFunc(groups, func(group domain.ConsistencyGroup) bool {
+func groupPage(
+	params, filters []queryParam, groups []domain.Group,
+) ([]domain.Group, bool) {
+	groups = slices.DeleteFunc(groups, func(group domain.Group) bool {
 		return slices.ContainsFunc(filters, func(filter queryParam) bool {
-			value, ok := consistencyGroupColumn(group, filter.key)
+			if filter.key == "backend_match_level" {
+				return false
+			}
+			value, ok := groupColumn(group, filter.key)
 			return !ok || value != filter.value
 		})
 	})
@@ -298,10 +301,10 @@ func consistencyGroupPage(
 			keys, directions = append(keys, key), append(directions, first)
 		}
 	}
-	slices.SortStableFunc(groups, func(a, b domain.ConsistencyGroup) int {
+	slices.SortStableFunc(groups, func(a, b domain.Group) int {
 		for i, key := range keys {
-			left, _ := consistencyGroupColumn(a, key)
-			right, _ := consistencyGroupColumn(b, key)
+			left, _ := groupColumn(a, key)
+			right, _ := groupColumn(b, key)
 			order := strings.Compare(left, right)
 			if key == "created_at" {
 				order = a.CreatedAt.Compare(b.CreatedAt)
@@ -316,7 +319,7 @@ func consistencyGroupPage(
 		return 0
 	})
 	if marker, ok := messageQueryParam(params, "marker"); ok {
-		index := slices.IndexFunc(groups, func(group domain.ConsistencyGroup) bool { return group.ID == marker })
+		index := slices.IndexFunc(groups, func(group domain.Group) bool { return group.ID == marker })
 		groups = groups[index+1:]
 	}
 	if value, ok := messageQueryParam(params, "offset"); ok {
@@ -332,7 +335,7 @@ func consistencyGroupPage(
 	return groups, len(groups) > 0 && limit <= len(groups)
 }
 
-func consistencyGroupColumn(group domain.ConsistencyGroup, column string) (string, bool) {
+func groupColumn(group domain.Group, column string) (string, bool) {
 	switch column {
 	case "id":
 		return group.ID, true
@@ -346,6 +349,16 @@ func consistencyGroupColumn(group domain.ConsistencyGroup, column string) (strin
 		return group.AvailabilityZone, true
 	case "project_id":
 		return group.ProjectID, true
+	case "user_id":
+		return group.UserID, group.UserID != ""
+	case "group_type_id":
+		return group.GroupTypeID, true
+	case "group_snapshot_id":
+		return group.GroupSnapshotID, group.GroupSnapshotID != ""
+	case "source_group_id":
+		return group.SourceGroupID, group.SourceGroupID != ""
+	case "replication_status":
+		return replicationDisabled, true
 	}
 	return "", false
 }
@@ -376,7 +389,7 @@ func (h handler) createCgsnapshot(w http.ResponseWriter, r *http.Request, projec
 		return
 	}
 	id := body.fields["cgsnapshot"].fields["consistencygroup_id"].text
-	group, ok := h.consistencyGroup(w, r, projectID, id)
+	group, ok := h.lookupGroup(w, r, projectID, id)
 	if !ok || !h.authorize(w, r, group.ProjectID, groupSnapshotCreatePolicy) {
 		return
 	}
@@ -429,7 +442,7 @@ func writeConsistencyGroupSummary(w http.ResponseWriter, id string, name domain.
 	})
 }
 
-func describeConsistencyGroup(group domain.ConsistencyGroup) consistencyGroupDetail {
+func describeConsistencyGroup(group domain.Group) consistencyGroupDetail {
 	types := group.VolumeTypeIDs
 	if types == nil {
 		types = []string{}

@@ -178,7 +178,7 @@ resources up in the token's project only, so another project's resource
 returns `404`. An admin token [manages volume types](volume-administration.md) and
 [changes quota sets](volume-limits.md#change-a-quota-set), and sees
 private volume types.
-[Group type changes](volume-groups.md#group-types-311) and the
+Group type changes are [admin-only](volume-groups.md#group-types-311). The
 [admin-only operator APIs](volume-admin-refusals.md) return their refusal
 for every token, because SandStack does not perform them. Volume show and the detailed list add
 `os-vol-host-attr:host` and `os-vol-mig-status-attr:*` for an admin

@@ -60,7 +60,9 @@ func findGroupSnapshot(w http.ResponseWriter, r *http.Request, _ string) {
 func (h handler) createGroupSnapshot(w http.ResponseWriter, r *http.Request, projectID string) {
 	body, ok := checkGroupBody(w, r, 3, 14, groupSnapshotCreateSchema)
 	if ok {
-		h.refuseReservedGroup(w, r, projectID, body.fields["group_snapshot"].fields["group_id"].text)
+		if _, found := h.genericGroup(w, r, projectID, body.fields["group_snapshot"].fields["group_id"].text); found {
+			writeUnsupportedGroupCopy(w)
+		}
 	}
 }
 

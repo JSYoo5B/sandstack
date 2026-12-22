@@ -53,7 +53,8 @@ type Service struct {
 	projectDefaultTypes        map[string]string
 	serviceStates              map[string]blockServiceState
 	quotaClasses               map[string]map[string]int
-	consistencyGroups          []domain.ConsistencyGroup
+	groups                     []domain.Group
+	groupTypes                 []domain.GroupType
 }
 
 // New takes a seeded volume and a non-nil clock. The generator supplies
@@ -185,7 +186,7 @@ func (s *Service) deleteVolume(projectID, volumeID string, cascade, unmanage boo
 	}
 	deletable := volume.State == domain.StateAvailable || volume.State == domain.StateError ||
 		volume.State == domain.StateErrorExtending || volume.State == domain.StateErrorRestoring
-	if !deletable || volume.Attachment.ID != "" || !migrationSettled(volume) {
+	if !deletable || volume.Attachment.ID != "" || volume.GroupID != "" || !migrationSettled(volume) {
 		return ErrVolumeStateConflict
 	}
 	for _, id := range snapshotIDs {
@@ -289,7 +290,8 @@ func (s *Service) Reset() {
 	s.quotaLimits = make(map[string]map[string]int)
 	s.serviceStates = make(map[string]blockServiceState)
 	s.quotaClasses = make(map[string]map[string]int)
-	s.consistencyGroups = nil
+	s.groups = nil
+	s.resetGroupTypesLocked()
 	s.resetVolumeTypes()
 	if s.seed.Attachment.ID != "" {
 		s.attachmentVolumes[s.seed.Attachment.ID] = s.seed.ID

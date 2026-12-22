@@ -36,6 +36,7 @@ type Volume struct {
 	UserID               string
 	SnapshotID           string
 	SourceVolumeID       string
+	GroupID              string
 	Size                 int
 	TypeID               string
 	EncryptionKeyID      string

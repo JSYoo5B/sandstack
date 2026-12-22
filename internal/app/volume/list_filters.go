@@ -92,7 +92,7 @@ func (f ListFilter) matchesVolume(volume domain.Volume) bool {
 		matchesUserMetadata(f.ImageMetadata, volume.ImageMetadata) &&
 		f.AvailabilityZone.matches(StandardAvailabilityZone, true) &&
 		f.MigrationStatus.matches("", false) &&
-		f.GroupID.matches("", false) &&
+		f.GroupID.matches(volume.GroupID, volume.GroupID != "") &&
 		(f.Size == nil || volume.Size == *f.Size) &&
 		f.CreatedAt.matches(volume.CreatedAt) &&
 		f.UpdatedAt.matches(volume.UpdatedAt) &&

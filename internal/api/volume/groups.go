@@ -3,6 +3,8 @@ package volume
 import (
 	"errors"
 	"net/http"
+	"net/url"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -10,6 +12,7 @@ import (
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
+	"github.com/JSYoo5B/sandstack/internal/platform/uuids"
 )
 
 const (
@@ -48,8 +51,8 @@ var groupList = groupListSpec{
 
 func (h handler) registerGroupRoutes(router chi.Router) {
 	h.registerGroupTypeRoutes(router)
-	router.Get(groupsPath, h.withProject(fromVersion(3, 13, h.listGroups)))
-	router.Get(groupsPath+"/detail", h.withProject(fromVersion(3, 13, h.listGroups)))
+	router.Get(groupsPath, h.withProject(fromVersion(3, 13, h.listGroups(false))))
+	router.Get(groupsPath+"/detail", h.withProject(fromVersion(3, 13, h.listGroups(true))))
 	router.Post(groupsPath, h.withProject(h.createGroup))
 	router.Post(groupsPath+"/action", h.withProject(h.groupCollectionAction))
 	router.Get(groupPath, h.withProject(fromVersion(3, 13, h.findGroup)))
@@ -59,31 +62,150 @@ func (h handler) registerGroupRoutes(router chi.Router) {
 	h.registerConsistencyGroupRoutes(router)
 }
 
-func (h handler) listGroups(w http.ResponseWriter, r *http.Request, projectID string) {
-	spec := groupList
-	spec.knownMarker = func(marker string) bool {
-		_, ok := h.visibleConsistencyGroup(r, projectID, marker)
-		return ok
+type groupSummary struct {
+	ID   string  `json:"id"`
+	Name *string `json:"name"`
+}
+
+type groupSourceFields struct {
+	GroupSnapshotID *string `json:"group_snapshot_id"`
+	SourceGroupID   *string `json:"source_group_id"`
+}
+
+type groupDetail struct {
+	ID               string   `json:"id"`
+	Status           string   `json:"status"`
+	AvailabilityZone string   `json:"availability_zone"`
+	CreatedAt        string   `json:"created_at"`
+	Name             *string  `json:"name"`
+	Description      *string  `json:"description"`
+	GroupType        string   `json:"group_type"`
+	VolumeTypes      []string `json:"volume_types"`
+	*groupSourceFields
+	Volumes           *[]string `json:"volumes,omitempty"`
+	ReplicationStatus string    `json:"replication_status,omitempty"`
+	ProjectID         string    `json:"project_id,omitempty"`
+}
+
+type groupsResponse struct {
+	Groups any          `json:"groups"`
+	Links  []volumeLink `json:"group_links,omitempty"`
+}
+
+const replicationDisabled = "disabled"
+
+func (h handler) listGroups(detail bool) projectHandler {
+	return func(w http.ResponseWriter, r *http.Request, projectID string) {
+		spec := groupList
+		spec.knownMarker = func(marker string) bool {
+			_, ok := h.visibleGroup(r, projectID, marker)
+			return ok
+		}
+		params := orderedQuery(r.URL.RawQuery)
+		if fault := checkGroupListQuery(params, volumeVersion(r), spec); fault != nil {
+			writeFault(w, fault.status, fault.kind, fault.message)
+			return
+		}
+		if !h.authorize(w, r, projectID, groupGetAllPolicy) {
+			return
+		}
+		filters := generalFilters(params)
+		for _, key := range spec.dropped {
+			filters = withoutFirstParam(filters, key)
+		}
+		if _, all := messageQueryParam(params, "all_tenants"); all && h.isAdmin(r) {
+			filters = withoutFirstParam(filters, "all_tenants")
+			projectID = ""
+		}
+		var groups []domain.Group
+		if groupFiltersMatch(filters, spec) {
+			groups = h.service.Groups(projectID)
+		}
+		page, _ := groupPage(params, filters, groups)
+		reserved := h.service.DefaultCGSnapshotGroupTypeID()
+		page = slices.DeleteFunc(page, func(group domain.Group) bool { return group.GroupTypeID == reserved })
+		response := groupsResponse{}
+		if detail {
+			details := make([]groupDetail, len(page))
+			for i, group := range page {
+				details[i] = h.describeGroup(r, group)
+			}
+			response.Groups = details
+		} else {
+			summaries := make([]groupSummary, len(page))
+			for i, group := range page {
+				summaries[i] = groupSummary{ID: group.ID, Name: nullableString(group.Name)}
+			}
+			response.Groups = summaries
+		}
+		if pageReachesLimit(params, len(page)) {
+			if query, err := url.ParseQuery(r.URL.RawQuery); err == nil {
+				response.Links = h.detailListLinks(r, query, Path+projectLinkPath(r)+"/groups", page[len(page)-1].ID)
+			}
+		}
+		writeJSON(w, http.StatusOK, response)
 	}
-	if fault := checkGroupListQuery(orderedQuery(r.URL.RawQuery), volumeVersion(r), spec); fault != nil {
-		writeFault(w, fault.status, fault.kind, fault.message)
-		return
+}
+
+func pageReachesLimit(params []queryParam, length int) bool {
+	limit := maxDetailPageLimit
+	if value, ok := messageQueryParam(params, "limit"); ok {
+		parsed, _ := parseLimitParam(value)
+		limit = min(parsed, limit)
 	}
-	if !h.authorize(w, r, projectID, groupGetAllPolicy) {
-		return
+	return length > 0 && length >= limit
+}
+
+func (h handler) describeGroup(r *http.Request, group domain.Group) groupDetail {
+	version := volumeVersion(r)
+	types := group.VolumeTypeIDs
+	if types == nil {
+		types = []string{}
 	}
-	writeJSON(w, http.StatusOK, map[string][]struct{}{"groups": {}})
+	detail := groupDetail{
+		ID: group.ID, Status: string(group.State), AvailabilityZone: group.AvailabilityZone,
+		CreatedAt: group.CreatedAt.UTC().Format(timestampLayout), Name: nullableString(group.Name),
+		Description: nullableString(group.Description), GroupType: group.GroupTypeID, VolumeTypes: types,
+	}
+	if version.AtLeast(3, 14) {
+		detail.groupSourceFields = &groupSourceFields{
+			GroupSnapshotID: describeNullableText(domain.NullableText{
+				Value: group.GroupSnapshotID, Valid: group.GroupSnapshotID != ""}),
+			SourceGroupID: describeNullableText(domain.NullableText{
+				Value: group.SourceGroupID, Valid: group.SourceGroupID != ""}),
+		}
+	}
+	if list, ok := messageQueryParam(orderedQuery(r.URL.RawQuery), "list_volume"); ok && version.AtLeast(3, 25) {
+		if wanted, _ := parseBoolString(strings.ToLower(list)); wanted {
+			volumes := h.service.GroupVolumeIDs(group.ID)
+			detail.Volumes = &volumes
+		}
+	}
+	if version.AtLeast(3, 38) {
+		detail.ReplicationStatus = replicationDisabled
+	}
+	if version.AtLeast(3, 58) && h.allowed(r, group.ProjectID, "group:group_project_attribute") {
+		detail.ProjectID = group.ProjectID
+	}
+	return detail
+}
+
+// genericGroup looks up a group that the generic routes may operate on.
+func (h handler) genericGroup(w http.ResponseWriter, r *http.Request, projectID, id string) (domain.Group, bool) {
+	group, ok := h.lookupGroup(w, r, projectID, id)
+	if !ok {
+		return group, false
+	}
+	if reserved := h.service.DefaultCGSnapshotGroupTypeID(); group.GroupTypeID == reserved {
+		writeReservedGroupType(w, reserved)
+		return group, false
+	}
+	return group, true
 }
 
 func (h handler) findGroup(w http.ResponseWriter, r *http.Request, projectID string) {
-	h.refuseReservedGroup(w, r, projectID, pathParam(r, "groupID"))
-}
-
-// refuseReservedGroup answers a generic group request for one group: the only
-// groups that exist are consistency groups, which these routes do not operate.
-func (h handler) refuseReservedGroup(w http.ResponseWriter, r *http.Request, projectID, id string) {
-	if _, ok := h.consistencyGroup(w, r, projectID, id); ok {
-		writeReservedGroupType(w, h.service.DefaultCGSnapshotGroupTypeID())
+	if group, ok := h.genericGroup(w, r, projectID, pathParam(r, "groupID")); ok {
+		writeJSON(w, http.StatusOK, map[string]groupDetail{"group": h.describeGroup(r, group)})
 	}
 }
 
@@ -97,39 +219,98 @@ func (h handler) createGroup(w http.ResponseWriter, r *http.Request, projectID s
 	if !ok {
 		return
 	}
-	group := body.fields["group"]
-	volumeTypes := make([]string, len(group.fields["volume_types"].items))
-	for i, item := range group.fields["volume_types"].items {
-		volumeTypes[i] = item.text
+	fields := body.fields["group"].fields
+	typeID := fields["group_type"].text
+	admin := h.isAdmin(r)
+	if !uuids.IsLike(typeID) {
+		groupType, err := h.service.GroupTypeByName(admin, typeID)
+		if err != nil {
+			writeFault(w, http.StatusNotFound, "itemNotFound", "Group type with name "+typeID+" could not be found.")
+			return
+		}
+		typeID = groupType.ID
 	}
-	err := h.service.ValidateGroupCreate(group.fields["group_type"].text, volumeTypes)
-	var missingGroupType app.GroupTypeNotFoundError
-	var missingVolumeType app.VolumeTypeNotFoundError
-	var reserved app.ReservedGroupTypeError
-	switch {
-	case err == nil && !h.authorize(w, r, projectID, groupCreatePolicy):
-	case errors.As(err, &reserved):
-		writeFault(w, http.StatusBadRequest, "badRequest", "Group_type "+reserved.ID+
-			" is reserved for migrating CGs to groups. Migrated group can only be operated by CG APIs.")
-	case errors.As(err, &missingGroupType) && missingGroupType.ByName:
-		writeFault(w, http.StatusNotFound, "itemNotFound",
-			"Group type with name "+missingGroupType.Selector+" could not be found.")
-	case errors.As(err, &missingGroupType):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "Group type "+missingGroupType.Selector+" could not be found.")
-	case errors.As(err, &missingVolumeType) && missingVolumeType.ByName:
-		writeFault(w, http.StatusNotFound, "itemNotFound",
-			"Volume type with name "+missingVolumeType.Selector+" could not be found.")
-	case errors.As(err, &missingVolumeType):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "Volume type "+missingVolumeType.Selector+" could not be found.")
-	default:
-		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to create the group.")
+	if reserved := h.service.DefaultCGSnapshotGroupTypeID(); typeID == reserved {
+		writeReservedGroupType(w, reserved)
+		return
 	}
+	if !h.authorize(w, r, projectID, groupCreatePolicy) {
+		return
+	}
+	userID, ok := h.requestUser(w, r)
+	if !ok {
+		return
+	}
+	request := app.NewGroup{
+		ProjectID: projectID, UserID: userID, Name: strippedText(fields["name"]),
+		Description: strippedText(fields["description"]), GroupTypeID: typeID, Admin: admin,
+	}
+	for _, item := range fields["volume_types"].items {
+		request.VolumeTypes = append(request.VolumeTypes, item.text)
+	}
+	if zone, present := fields["availability_zone"]; present && zone.kind == kindString {
+		request.AvailabilityZone = &zone.text
+	}
+	group, err := h.service.CreateGroup(request)
+	if err != nil {
+		writeGroupError(w, err, "")
+		return
+	}
+	writeJSON(w, http.StatusAccepted, map[string]groupSummary{
+		"group": {ID: group.ID, Name: nullableString(group.Name)},
+	})
+}
+
+func writeGroupError(w http.ResponseWriter, err error, groupID string) {
+	var missing app.GroupTypeNotFoundError
+	if errors.As(err, &missing) {
+		writeFault(w, http.StatusNotFound, "itemNotFound", "Group type "+missing.Selector+" could not be found.")
+		return
+	}
+	writeConsistencyGroupError(w, err, groupID)
 }
 
 func (h handler) updateGroup(w http.ResponseWriter, r *http.Request, projectID string) {
-	if _, ok := checkGroupBody(w, r, 3, 13, groupUpdateSchema); ok {
-		h.refuseReservedGroup(w, r, projectID, pathParam(r, "groupID"))
+	body, ok := checkGroupBody(w, r, 3, 13, groupUpdateSchema)
+	if !ok {
+		return
 	}
+	id := pathParam(r, "groupID")
+	group, ok := h.genericGroup(w, r, projectID, id)
+	if !ok || !h.authorize(w, r, group.ProjectID, groupUpdatePolicy) {
+		return
+	}
+	fields := body.fields["group"].fields
+	update := app.GroupUpdate{
+		AddVolumes: textOf(fields["add_volumes"]), RemoveVolumes: textOf(fields["remove_volumes"]),
+	}
+	if name := strippedText(fields["name"]); name.Valid {
+		update.Name = &name.Value
+	}
+	if description := strippedText(fields["description"]); description.Valid {
+		update.Description = &description.Value
+	}
+	if err := h.service.UpdateGroup(id, update); err != nil {
+		writeGroupError(w, err, id)
+		return
+	}
+	writeEmptyBody(w, http.StatusAccepted)
+}
+
+func (h handler) deleteGroup(w http.ResponseWriter, r *http.Request, projectID, id string, fields *jsonValue) {
+	group, ok := h.genericGroup(w, r, projectID, id)
+	if !ok || !h.authorize(w, r, group.ProjectID, groupDeletePolicy) {
+		return
+	}
+	deleteVolumes := false
+	if value, present := fields.fields["delete-volumes"]; present {
+		deleteVolumes, _ = parseCinderBoolean(value.raw)
+	}
+	if err := h.service.DeleteGroup(id, deleteVolumes); err != nil {
+		writeGroupError(w, err, id)
+		return
+	}
+	writeEmptyBody(w, http.StatusAccepted)
 }
 
 func (h handler) groupMemberAction(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -143,21 +324,21 @@ func (h handler) groupMemberAction(w http.ResponseWriter, r *http.Request, proje
 		return
 	}
 	if strings.Contains(name, "replication") {
-		if _, ok := h.consistencyGroup(w, r, projectID, id); ok {
+		if _, ok := h.lookupGroup(w, r, projectID, id); ok {
 			writeFault(w, http.StatusBadRequest, "badRequest",
 				"Invalid group type: Group "+id+" is not a replication group type.")
 		}
 		return
 	}
-	h.refuseReservedGroup(w, r, projectID, id)
+	h.deleteGroup(w, r, projectID, id, body)
 }
 
 func (h handler) resetGroupStatus(w http.ResponseWriter, r *http.Request, projectID, id, status string) {
-	group, ok := h.consistencyGroup(w, r, projectID, id)
+	group, ok := h.lookupGroup(w, r, projectID, id)
 	if !ok || !h.authorize(w, r, group.ProjectID, groupResetStatusPolicy) {
 		return
 	}
-	if err := h.service.ResetConsistencyGroup(id, domain.State(strings.ToLower(status))); err != nil {
+	if err := h.service.ResetGroup(id, domain.State(strings.ToLower(status))); err != nil {
 		writeGroupNotFound(w, id)
 		return
 	}
@@ -173,7 +354,13 @@ func (h handler) groupCollectionAction(w http.ResponseWriter, r *http.Request, p
 		writeGroupSnapshotNotFound(w, snapshotID.text)
 		return
 	}
-	h.refuseReservedGroup(w, r, projectID, source.fields["source_group_id"].text)
+	if _, found := h.genericGroup(w, r, projectID, source.fields["source_group_id"].text); found {
+		writeUnsupportedGroupCopy(w)
+	}
+}
+
+func writeUnsupportedGroupCopy(w http.ResponseWriter) {
+	writeFault(w, http.StatusBadRequest, "badRequest", app.ErrGroupCopyUnsupported.Error())
 }
 
 func writeGroupNotFound(w http.ResponseWriter, id string) {

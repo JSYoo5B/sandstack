@@ -87,7 +87,7 @@ func (s *Service) migratableLocked(volume domain.Volume) bool {
 	if volume.State != domain.StateAvailable && volume.State != domain.StateInUse {
 		return false
 	}
-	if !migrationSettled(volume) {
+	if !migrationSettled(volume) || volume.GroupID != "" {
 		return false
 	}
 	for _, snapshot := range s.snapshots {

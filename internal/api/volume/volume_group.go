@@ -9,11 +9,11 @@ type volumeGroupFields struct {
 	GroupID *string `json:"group_id"`
 }
 
-func describeVolumeGroup(version Version) *volumeGroupFields {
+func describeVolumeGroup(version Version, groupID string) *volumeGroupFields {
 	if !version.AtLeast(3, 13) {
 		return nil
 	}
-	return &volumeGroupFields{}
+	return &volumeGroupFields{GroupID: describeNullableText(domain.NullableText{Value: groupID, Valid: groupID != ""})}
 }
 
 type volumeServiceFields struct {

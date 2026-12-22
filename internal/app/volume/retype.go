@@ -26,7 +26,7 @@ func (s *Service) Retype(projectID, volumeID, selector string, onDemand bool) er
 	if err := s.checkRetypeQuotaLocked(volume, volumeType.Name); err != nil {
 		return err
 	}
-	if volume.State != domain.StateAvailable && volume.State != domain.StateInUse {
+	if volume.State != domain.StateAvailable && volume.State != domain.StateInUse || volume.GroupID != "" {
 		return ErrVolumeStateConflict
 	}
 	if EffectiveVolumeTypeID(volume.TypeID) == volumeType.ID {

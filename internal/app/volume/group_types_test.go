@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
@@ -13,26 +12,9 @@ import (
 
 const absentGroupTypeID = "0b6ad7e4-3a87-4c9f-9a1e-6f3c2d1b5e70"
 
-func TestOnlyTheReservedGroupTypeExists(t *testing.T) {
+func TestCreateGroupFollowsCinderLookupOrder(t *testing.T) {
 	service := app.New(domain.Volume{ID: fixtureID, ProjectID: "project"}, time.Now, nil)
-
-	types := service.ListGroupTypes()
-	require.Len(t, types, 1)
-	byID, err := service.GetGroupType(types[0].ID)
-	_, missingErr := service.GetGroupType(app.DefaultCGSnapshotGroupTypeName)
-
-	assert.Equal(t, app.DefaultCGSnapshotGroupTypeName, types[0].Name)
-	assert.Equal(t, "Default group type for migrating cgsnapshot", types[0].Description)
-	assert.True(t, types[0].Public)
-	assert.Equal(t, map[string]string{"consistent_group_snapshot_enabled": "<is> True"}, types[0].Specs)
-	require.NoError(t, err)
-	assert.Equal(t, types[0], byID)
-	assert.ErrorIs(t, missingErr, app.ErrGroupTypeNotFound)
-}
-
-func TestValidateGroupCreateFollowsCinderLookupOrder(t *testing.T) {
-	service := app.New(domain.Volume{ID: fixtureID, ProjectID: "project"}, time.Now, nil)
-	reservedID := service.ListGroupTypes()[0].ID
+	reservedID := service.DefaultCGSnapshotGroupTypeID()
 
 	for _, test := range []struct {
 		name        string
@@ -40,18 +22,15 @@ func TestValidateGroupCreateFollowsCinderLookupOrder(t *testing.T) {
 		volumeTypes []string
 		want        error
 	}{
-		{"reserved name", app.DefaultCGSnapshotGroupTypeName, []string{"missing"}, app.ReservedGroupTypeError{ID: reservedID}},
-		{"reserved ID", reservedID, []string{"missing"}, app.ReservedGroupTypeError{ID: reservedID}},
-		{"missing name", "gold", []string{"missing"}, app.GroupTypeNotFoundError{Selector: "gold", ByName: true}},
 		{"missing volume type name", absentGroupTypeID, []string{"standard", "missing"},
 			app.VolumeTypeNotFoundError{Selector: "missing", ByName: true}},
-		{"missing volume type ID", absentGroupTypeID, []string{absentGroupTypeID},
+		{"missing volume type ID", reservedID, []string{absentGroupTypeID},
 			app.VolumeTypeNotFoundError{Selector: absentGroupTypeID}},
 		{"missing group type ID", absentGroupTypeID, []string{"standard", cinderDefaultTypeID},
 			app.GroupTypeNotFoundError{Selector: absentGroupTypeID}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			err := service.ValidateGroupCreate(test.groupType, test.volumeTypes)
+			_, err := service.CreateGroup(app.NewGroup{GroupTypeID: test.groupType, VolumeTypes: test.volumeTypes})
 
 			assert.Equal(t, test.want, err)
 		})
