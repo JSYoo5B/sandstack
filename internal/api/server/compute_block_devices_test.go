@@ -342,7 +342,53 @@ func TestNovaBlockDeviceAttributesWire(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(body, &created))
 	devices := serverDevices(t, clients.compute, created.Server.ID)
-	assert.Equal(t, map[string]string{"/dev/vda": rootID}, devices)
+	assert.Equal(t, map[string]string{"/dev/sda": rootID}, devices)
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/libvirt/blockinfo.py#L567-L706
+func TestNovaDeviceNamesFollowDiskBusWire(t *testing.T) {
+	instance := startServer(t, "")
+	provider := authenticate(t, instance)
+	clients := newBootClients(t, instance)
+	auth := map[string]string{"X-Auth-Token": provider.Token()}
+	prepareBootNetwork(t, clients.network)
+	rootID := createBootableVolume(t, instance, clients.volume)
+	boot := func(imageRef, devices string) map[string]string {
+		t.Helper()
+		status, _, body := request(t, instance, http.MethodPost, computePath+"/servers",
+			`{"server":{"name":"web","flavorRef":"1","imageRef":"`+imageRef+`","block_device_mapping_v2":[`+
+				devices+`]}}`, auth)
+		require.Equal(t, http.StatusAccepted, status, "%s", body)
+		var created struct {
+			Server struct {
+				ID string `json:"id"`
+			} `json:"server"`
+		}
+		require.NoError(t, json.Unmarshal(body, &created))
+		waitForServer(t, clients.compute, created.Server.ID, "ACTIVE")
+		return serverDevices(t, clients.compute, created.Server.ID)
+	}
+	blank := func(fields string) string {
+		return `{"source_type":"blank","destination_type":"volume","volume_size":1` + fields + `}`
+	}
+
+	devices := boot("", `{"source_type":"volume","destination_type":"volume","uuid":"`+rootID+
+		`","boot_index":0,"disk_bus":"scsi"},`+blank(`,"disk_bus":"sata"`)+","+blank(""))
+
+	assert.Len(t, devices, 3)
+	assert.Equal(t, rootID, devices["/dev/sda"])
+	assert.Contains(t, devices, "/dev/sdb")
+	assert.Contains(t, devices, "/dev/vda")
+
+	for _, root := range []string{
+		`{"no_device":true,"boot_index":0}`,
+		`{"source_type":"blank","destination_type":"local","boot_index":0}`,
+	} {
+		devices = boot(fixtureImageID, root+","+blank(`,"disk_bus":"ide"`))
+
+		assert.Len(t, devices, 1)
+		assert.Contains(t, devices, "/dev/hda")
+	}
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L977-L992

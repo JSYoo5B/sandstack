@@ -35,8 +35,8 @@ type Service struct {
 	transfers         map[string]domain.Transfer
 	newAuthKey        func() string
 	attachmentVolumes map[string]string
-	// localDisks counts the guest devices a server's swap and ephemeral disks take.
-	localDisks                 map[string]int
+	// guestDevices are the device names a server's boot disks take.
+	guestDevices               map[string]guestDevices
 	extensions                 map[string]int
 	reimages                   map[string]domain.ImageSource
 	unavailableDetails         sync.Map
@@ -279,7 +279,7 @@ func (s *Service) Reset() {
 	s.backups = make(map[string]domain.Backup)
 	s.transfers = make(map[string]domain.Transfer)
 	s.attachmentVolumes = make(map[string]string)
-	s.localDisks = make(map[string]int)
+	s.guestDevices = make(map[string]guestDevices)
 	s.extensions = make(map[string]int)
 	s.reimages = make(map[string]domain.ImageSource)
 	s.unavailableDetails.Clear()

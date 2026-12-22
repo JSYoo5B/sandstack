@@ -24,7 +24,6 @@ const (
 	flavorExtraSpecsRule    = "os_compute_api:servers:show:flavor-extra-specs"
 	embeddedFlavorVersion   = 47
 	serverGroupsViewVersion = 71
-	rootDeviceName          = "/dev/vda"
 )
 
 type serverResponse struct {

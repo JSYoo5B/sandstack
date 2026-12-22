@@ -81,14 +81,14 @@ type serverNetworks interface {
 type serverVolumes interface {
 	attachmentLookup
 	Lookup(projectID, volumeID string) (volumedomain.Volume, error)
-	ReserveRoot(projectID, serverID, volumeID string) (volumedomain.Attachment, error)
+	ReserveRoot(projectID, serverID, volumeID, device string) (volumedomain.Attachment, error)
 	CompleteReservation(projectID, volumeID string) error
 	CreateServerVolume(
 		projectID, userID string, source volumedomain.ServerVolumeSource,
 	) (volumedomain.Volume, error)
 	GetSnapshot(projectID, snapshotID string) (volumedomain.Snapshot, error)
-	ReserveData(projectID, serverID, volumeID string) (volumedomain.Attachment, error)
-	HoldDevices(serverID string, count int)
+	ReserveData(projectID, serverID, volumeID, device string) (volumedomain.Attachment, error)
+	HoldDevices(serverID, prefix string, held []string)
 	VisibleVolumeTypeName(projectID string, admin bool, idOrName string) (string, bool)
 	CompleteCreation(volumeID string) error
 	ReimageRoot(projectID, volumeID, imageID string) error
@@ -310,7 +310,12 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	var builds []serverBuild
 	for _, serverID := range serverIDs {
 		build := serverBuild{id: serverID, mappings: newVolumeMappings(spec.BlockDevices)}
-		s.volumes.HoldDevices(serverID, countLocalDisks(flavor, spec.BlockDevices))
+		build.local = localDisks(flavor, spec.BlockDevices)
+		var names deviceNames
+		build.rootName, names = assignDeviceNames(imageMeta,
+			s.imageRootName(projectID, cmp.Or(spec.ImageID, source.metaImageID)), spec.BlockDevices,
+			&build.mappings, build.local)
+		s.volumes.HoldDevices(serverID, devicePrefix(names.defaultBus), names.held)
 		if err := s.reserveVolumes(projectID, serverID, &build.mappings); err != nil {
 			return CreatedServer{}, err
 		}
@@ -373,7 +378,8 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 			BootVolume:       build.mappings.root,
 			AttachedVolumes:  build.mappings.attached,
 			PendingVolumes:   build.mappings.pending,
-			LocalDisks:       localDisks(flavor, spec.BlockDevices),
+			LocalDisks:       build.local,
+			RootDeviceName:   build.rootName,
 			ImageMeta:        copyImageMeta(imageMeta),
 			AvailabilityZone: spec.Zone,
 			RequestedZone:    spec.Zone,
@@ -436,7 +442,7 @@ func (s *Servers) bootSource(projectID string, spec ServerCreate) (bootSource, e
 	}
 	source := bootSource{imageID: image.ID, label: image.ID, status: image.Status()}
 	for i := range spec.BlockDevices {
-		if device := &spec.BlockDevices[i]; device.boots() && !device.Local {
+		if device := &spec.BlockDevices[i]; device.boots() && !device.Local && !device.NoDevice {
 			source.root, source.minDiskGiB = device, image.MinDiskGiB
 		}
 	}

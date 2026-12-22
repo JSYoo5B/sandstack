@@ -57,6 +57,7 @@ type Server struct {
 	AttachedVolumes  []AttachedVolume
 	PendingVolumes   []VolumeMapping
 	LocalDisks       []LocalDisk
+	RootDeviceName   string
 	ImageMeta        *ImageMeta
 	TaskState        string
 	PendingImageID   string
@@ -101,6 +102,7 @@ type DeviceHints struct {
 // VolumeMapping is a block device requested at boot. Without a volume, image,
 // or snapshot ID it names a blank volume.
 type VolumeMapping struct {
+	Device              string
 	VolumeID            string
 	ImageID             string
 	SnapshotID          string
@@ -120,9 +122,11 @@ type LocalDisk struct {
 	BootIndex           *int
 	Tag                 *string
 	Hints               DeviceHints
+	DeviceName          string
 }
 
 type AttachedVolume struct {
+	Device              string
 	VolumeID            string
 	Tag                 *string
 	DeleteOnTermination bool
@@ -152,4 +156,12 @@ type Fault struct {
 	Code      int
 	Message   string
 	CreatedAt time.Time
+}
+
+// RootDevice is the guest device of the server's root disk.
+func (s Server) RootDevice() string {
+	if s.RootDeviceName == "" {
+		return "/dev/vda"
+	}
+	return s.RootDeviceName
 }

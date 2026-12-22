@@ -333,15 +333,15 @@ func requestedBlockDevices(items []blockDeviceItem, imageRef string) ([]appcompu
 				return nil, badCreateRequest("The block device field '" + key + "' is not supported.")
 			}
 		}
+		unrooted := imageRef == "" && devices[i].BootIndex != nil && *devices[i].BootIndex == 0
 		if devices[i].NoDevice {
-			if devices[i].BootIndex != nil && *devices[i].BootIndex == 0 {
-				return nil, badCreateRequest("SandStack does not support no_device at boot_index 0.")
+			if unrooted {
+				return nil, badCreateRequest("SandStack does not support no_device at boot_index 0 without imageRef.")
 			}
 			continue
 		}
-		if devices[i].Local && devices[i].SourceType == appcompute.BlockDeviceSourceBlank &&
-			devices[i].BootIndex != nil && *devices[i].BootIndex == 0 {
-			return nil, badCreateRequest("SandStack does not support a blank local root disk.")
+		if unrooted && devices[i].Local && devices[i].SourceType == appcompute.BlockDeviceSourceBlank {
+			return nil, badCreateRequest("SandStack does not support a blank local root disk without imageRef.")
 		}
 		if !devices[i].Local && (item.destinationType == nil || *item.destinationType != "volume") {
 			return nil, unsupported

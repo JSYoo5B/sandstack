@@ -331,7 +331,7 @@ func TestAttachmentDeletionFollowsAttachmentOwner(t *testing.T) {
 		managedAttachmentID, secondAttachmentID, thirdAttachmentID)
 	second := availableVolume(t, service, seed.ProjectID)
 	third := availableVolume(t, service, seed.ProjectID)
-	nova, err := service.ReserveRoot(seed.ProjectID, attachmentServerID, seed.ID)
+	nova, err := service.ReserveRoot(seed.ProjectID, attachmentServerID, seed.ID, "")
 	require.NoError(t, err)
 	legacy, err := service.LegacyAttach(seed.ProjectID, second.ID, app.AttachRequest{
 		InstanceUUID: attachmentServerID, MountPoint: "/dev/vdc", Mode: app.AttachModeReadWrite,

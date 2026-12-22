@@ -125,7 +125,7 @@ The Glance image is `active` at once with size `0`, `disk_format` `raw`,
 `container_format` `bare`, and the checksum of empty data, because Nova
 activates it with an empty upload. Its properties are the inherited boot
 properties with an empty `base_image_ref`, the request `metadata`,
-`root_device_name` `/dev/vda`, `bdm_v2` `True`, and
+`root_device_name` of the server's root disk, `bdm_v2` `True`, and
 `block_device_mapping`, a JSON array with one item per local disk and
 snapshot. Nova does
 not add `instance_uuid`, `user_id`, or `image_type` to this image. See the
@@ -140,7 +140,8 @@ from the volume, `boot_index` `0` and the server's
 `boot_index` and flag from their boot item, or `null` and the flag given
 on attach. Nova writes the remaining block device fields as `null`.
 Each item keeps its boot item's `tag`, `disk_bus`, `device_type`, and
-`guest_format`. Without them, SandStack sets `disk_bus` `virtio` and `device_type` `disk`, the values
+`guest_format`. `disk_bus` is the bus the [device
+name](compute-servers.md#device-names) used. Without a type, SandStack sets `device_type` `disk`, the values
 the libvirt driver records, and orders the keys alphabetically. Nova's key
 order varies. These values have not been checked against a reference
 deployment. See the [Nova snapshot mapping] and [Nova block device

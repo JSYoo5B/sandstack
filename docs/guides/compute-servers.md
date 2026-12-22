@@ -219,14 +219,28 @@ The guest device attributes are accepted as follows:
 | Field | Effect |
 | --- | --- |
 | `device_name` | Ignored for naming, as Nova's libvirt driver does. Beside `imageRef`, `vda` or `/dev/vda` on another device is refused unless the image sets `root_device_name` |
-| `disk_bus` | Empty or a Nova disk bus. Kept for [`createImage`](compute-snapshots.md); device names stay `/dev/vdX` |
+| `disk_bus` | Empty or a Nova disk bus. Selects the [device name](#device-names) and is kept for [`createImage`](compute-snapshots.md) |
 | `device_type`, `guest_format` | Kept for `createImage` without validation of their values |
-| `no_device` | A true value attaches nothing. The item is refused at `boot_index` `0` |
+| `no_device` | A true value attaches nothing |
 
 An invalid `disk_bus` returns `Block Device Mapping is Invalid.`, and a
 root device name collision returns `The volume cannot be assigned the same
 device name as the root device vda`. See the [Nova root device name check]
 and [Nova libvirt device names].
+
+A `no_device` or blank local item at `boot_index` `0` is accepted beside
+`imageRef`, and the server boots from the image. SandStack refuses both
+without `imageRef`.
+
+### Device names
+
+The bus of a disk is its `disk_bus` when that is `virtio`, `scsi`, `sata`,
+`usb`, `ide`, or `fdc`, and otherwise the image's `hw_disk_bus` or `virtio`.
+It gives the prefix `vd`, `sd`, `hd`, or `fd`. The root disk takes the
+image's `root_device_name`, or the first name of its bus. Local disks and
+then data volumes take the next free name of their bus, and later
+attachments use the image's bus. An attach request can name only
+`/dev/vdb` through `/dev/vdz`. See the [Nova disk mapping].
 
 Other v2.1 item fields, and `destination_type` `local` for anything but the
 `imageRef` entry and blank disks, return `400`. An empty array is ignored, so `imageRef` is
@@ -248,8 +262,8 @@ when the request names none. Such an item is refused at `boot_index` `0`.
 | Swap size above the flavor's swap MiB | `Swap drive requested is larger than instance type allows.` |
 | More than 3 local disks, counting the `imageRef` entry | `Block Device Mapping is Invalid: You specified more local devices than the limit allows` |
 
-Local disks take the devices after `/dev/vda`, so volumes attached at boot
-or later start after them. They have no volume and appear in no API
+Local disks take device names before data volumes, so volumes attached at
+boot or later do not reuse them. They have no volume and appear in no API
 response other than the image that [`createImage`](compute-snapshots.md)
 makes of a volume-backed server. SandStack uses Nova's default `max_local_block_devices` of 3.
 See the [Nova flavor block devices] and [Nova local disk limits].
@@ -345,7 +359,8 @@ omits. See the [Nova volume boot metadata], [Nova boot image checks],
 
 Nova reserves an existing volume when it accepts the request. Cinder
 then reports it as `reserved` and lists no attachments. When the build
-completes, SandStack attaches the root volume as `/dev/vda` and Cinder
+completes, SandStack attaches the root volume at its [device
+name](#device-names) and Cinder
 reports it `in-use` with the attachment. For an image source, SandStack creates a
 volume with an empty name and description in the default volume type,
 provisions it as [Cinder does for an image source](volume-sources.md), and
@@ -353,7 +368,7 @@ attaches it the same way. The new volume is bootable and exposes the
 image metadata. See the [Nova volume creation] and [Cinder attachment
 view].
 
-Data volumes follow from `/dev/vdb`, or after the local disks: existing volumes first, then the
+Data volumes follow the root and local disks: existing volumes first, then the
 volumes created from snapshots, images, and blank sources, each group in
 request order. A blank volume is named `{server_id}-blank-vol` and the
 other new volumes have an empty name. See the [Nova block device
@@ -362,7 +377,7 @@ attach order].
 A volume-backed server shows `"image": ""` at v2.1, which Gophercloud
 reads as a nil `Server.Image`. The root volume appears in
 `os-extended-volumes:volumes_attached` and `volumeattach.List`, and more
-volumes attach from `/dev/vdb`. Detaching the root volume returns `400`
+volumes attach after it. Detaching the root volume returns `400`
 with `Cannot detach a root device volume` after the volume and attachment
 lookups. Data volumes detach like any attached volume. See the [Nova server image view] and [Nova root detach check].
 
@@ -970,6 +985,7 @@ OpenStack deployment.
 [Nova image block devices]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L954-L1067
 [Nova legacy mapping]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/block_device.py#L305-L344
 [Nova image mappings]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1893-L1930
+[Nova disk mapping]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/libvirt/blockinfo.py#L567-L706
 [Nova flavor block devices]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L977-L992
 [Nova local disk limits]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2089-L2117
 [Nova cell0 block devices]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/conductor/manager.py#L1650-L1655

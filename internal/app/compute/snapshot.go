@@ -16,7 +16,6 @@ import (
 const (
 	snapshotImageType     = "snapshot"
 	snapshotDiskFormat    = imagedomain.DiskFormatQCOW2
-	rootDeviceName        = "/dev/vda"
 	snapshotDiskBus       = "virtio"
 	snapshotDeviceType    = "disk"
 	baseImageRefProperty  = "base_image_ref"
@@ -188,12 +187,12 @@ func (s *Servers) snapshotVolumeBacked(
 	for _, key := range []string{"block_device_mapping", "bdm_v2", "root_device_name"} {
 		delete(properties, key)
 	}
-	properties["root_device_name"] = rootDeviceName
+	properties["root_device_name"] = server.RootDevice()
 
 	s.compute.recordAction(record, request, domain.ActionCreateImage)
 	var mappings []string
-	for i, disk := range server.LocalDisks {
-		mappings = append(mappings, localDiskMapping(i, disk))
+	for _, disk := range server.LocalDisks {
+		mappings = append(mappings, localDiskMapping(disk))
 	}
 	for _, attachment := range s.rootFirstAttachments(projectID, server) {
 		volume, err := s.volumes.Lookup(projectID, attachment.VolumeID)
@@ -251,7 +250,7 @@ func snapshotMapping(
 		"source_type":      "snapshot",
 		"destination_type": "volume",
 		"snapshot_id":      snapshotID,
-		"disk_bus":         snapshotDiskBus,
+		"disk_bus":         serverDiskBus(server.ImageMeta),
 		"device_type":      snapshotDeviceType,
 		"device_name":      attachment.Device,
 		"volume_size":      volume.Size,
@@ -274,13 +273,13 @@ func snapshotMapping(
 	return encodeMapping(values)
 }
 
-func localDiskMapping(index int, disk domain.LocalDisk) string {
+func localDiskMapping(disk domain.LocalDisk) string {
 	values := map[string]any{
 		"source_type":           "blank",
 		"destination_type":      "local",
 		"disk_bus":              snapshotDiskBus,
 		"device_type":           snapshotDeviceType,
-		"device_name":           "/dev/vd" + string(rune('b'+index)),
+		"device_name":           disk.DeviceName,
 		"volume_size":           disk.Size,
 		"delete_on_termination": disk.DeleteOnTermination,
 		"boot_index":            disk.BootIndex,

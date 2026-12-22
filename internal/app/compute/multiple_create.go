@@ -22,6 +22,8 @@ type serverBuild struct {
 	mappings volumeMappings
 	ports    []domain.ServerPort
 	failure  string
+	local    []domain.LocalDisk
+	rootName string
 }
 
 func copyImageMeta(meta *domain.ImageMeta) *domain.ImageMeta {

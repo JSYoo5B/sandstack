@@ -107,7 +107,7 @@ func instanceColumn(server domain.Server, column string, powerState int) (string
 	case "locked_by":
 		return server.LockedBy, server.LockedBy != ""
 	case "root_device_name":
-		return rootDeviceName, !server.LaunchedAt.IsZero()
+		return server.RootDevice(), !server.LaunchedAt.IsZero()
 	case "auto_disk_config":
 		if server.AutoDiskConfig {
 			return "1", true

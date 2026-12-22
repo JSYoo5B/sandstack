@@ -92,7 +92,7 @@ func mutationFields(server appcompute.ServerDetail, view serverView) []viewField
 func extendedFields(server appcompute.ServerDetail, view serverView) []viewField {
 	var rootDevice *string
 	if !server.LaunchedAt.IsZero() {
-		device := rootDeviceName
+		device := server.RootDevice()
 		rootDevice = &device
 	}
 	fields := []viewField{

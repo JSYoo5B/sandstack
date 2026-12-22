@@ -381,13 +381,16 @@ func serverVolumeMappings(server domain.Server) volumeMappings {
 func attachedVolume(mapping domain.VolumeMapping) domain.AttachedVolume {
 	return domain.AttachedVolume{
 		VolumeID: mapping.VolumeID, Tag: mapping.Tag, DeleteOnTermination: mapping.DeleteOnTermination,
+		Device:    mapping.Device,
 		BootIndex: mapping.BootIndex, Hints: mapping.Hints,
 	}
 }
 
+type deviceReservation func(projectID, serverID, volumeID, device string) (volumedomain.Attachment, error)
+
 func (s *Servers) reserveVolumes(projectID, serverID string, mappings *volumeMappings) error {
-	reserve := func(volumeID string, reservation func(string, string, string) (volumedomain.Attachment, error)) error {
-		if _, err := reservation(projectID, serverID, volumeID); err != nil {
+	reserve := func(volumeID, device string, reservation deviceReservation) error {
+		if _, err := reservation(projectID, serverID, volumeID, device); err != nil {
 			volume, lookupErr := s.volumes.Lookup(projectID, volumeID)
 			s.unreserveVolumes(projectID, serverID, *mappings)
 			if lookupErr != nil {
@@ -398,12 +401,12 @@ func (s *Servers) reserveVolumes(projectID, serverID string, mappings *volumeMap
 		return nil
 	}
 	if root := mappings.root; root != nil && root.VolumeID != "" {
-		if err := reserve(root.VolumeID, s.volumes.ReserveRoot); err != nil {
+		if err := reserve(root.VolumeID, root.Device, s.volumes.ReserveRoot); err != nil {
 			return err
 		}
 	}
 	for _, attached := range mappings.attached {
-		if err := reserve(attached.VolumeID, s.volumes.ReserveData); err != nil {
+		if err := reserve(attached.VolumeID, attached.Device, s.volumes.ReserveData); err != nil {
 			return err
 		}
 	}
@@ -455,7 +458,7 @@ func (s *Servers) prepareVolumes(projectID, userID, serverID string, mappings *v
 func (s *Servers) createMappedVolume(
 	projectID, userID, serverID string,
 	mapping domain.VolumeMapping,
-	reservation func(string, string, string) (volumedomain.Attachment, error),
+	reservation deviceReservation,
 ) (string, bool) {
 	source := volumedomain.ServerVolumeSource{
 		ImageID: mapping.ImageID, SnapshotID: mapping.SnapshotID, Size: mapping.Size, VolumeType: mapping.VolumeType,
@@ -469,7 +472,7 @@ func (s *Servers) createMappedVolume(
 	}
 	err = s.volumes.CompleteCreation(volume.ID)
 	if err == nil {
-		_, err = reservation(projectID, serverID, volume.ID)
+		_, err = reservation(projectID, serverID, volume.ID, mapping.Device)
 	}
 	if err != nil {
 		if mapping.DeleteOnTermination {

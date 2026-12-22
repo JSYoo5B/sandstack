@@ -1,6 +1,7 @@
 package volume
 
 import (
+	"cmp"
 	"errors"
 	"maps"
 	"slices"
@@ -20,6 +21,11 @@ const (
 	rootDevice   = devicePrefix + "a"
 )
 
+type guestDevices struct {
+	prefix string
+	held   []string
+}
+
 // Attach associates an available volume with a server validated by the caller.
 func (s *Service) Attach(projectID, serverID, volumeID, device string) (domain.Attachment, error) {
 	s.mu.Lock()
@@ -36,7 +42,7 @@ func (s *Service) Attach(projectID, serverID, volumeID, device string) (domain.A
 	return s.attach(volume, serverID, device, domain.StateInUse)
 }
 
-func (s *Service) ReserveRoot(projectID, serverID, volumeID string) (domain.Attachment, error) {
+func (s *Service) ReserveRoot(projectID, serverID, volumeID, device string) (domain.Attachment, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -44,19 +50,20 @@ func (s *Service) ReserveRoot(projectID, serverID, volumeID string) (domain.Atta
 	if err != nil {
 		return domain.Attachment{}, err
 	}
-	return s.attach(volume, serverID, rootDevice, domain.StateReserved)
+	return s.attach(volume, serverID, cmp.Or(device, rootDevice), domain.StateReserved)
 }
 
-// HoldDevices keeps the devices after the root disk for a server's local disks.
-func (s *Service) HoldDevices(serverID string, count int) {
+// HoldDevices records a server's boot disk names and the prefix of the devices
+// attached later.
+func (s *Service) HoldDevices(serverID, prefix string, held []string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	s.localDisks[serverID] = count
+	s.guestDevices[serverID] = guestDevices{prefix: prefix, held: slices.Clone(held)}
 }
 
-// ReserveData reserves a boot data volume at the server's next free device.
-func (s *Service) ReserveData(projectID, serverID, volumeID string) (domain.Attachment, error) {
+// ReserveData reserves a boot data volume at the given or next free device.
+func (s *Service) ReserveData(projectID, serverID, volumeID, device string) (domain.Attachment, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -64,9 +71,10 @@ func (s *Service) ReserveData(projectID, serverID, volumeID string) (domain.Atta
 	if err != nil {
 		return domain.Attachment{}, err
 	}
-	device, err := s.attachmentDevice(serverID, "")
-	if err != nil {
-		return domain.Attachment{}, err
+	if device == "" {
+		if device, err = s.attachmentDevice(serverID, ""); err != nil {
+			return domain.Attachment{}, err
+		}
 	}
 	return s.attach(volume, serverID, device, domain.StateReserved)
 }
@@ -229,9 +237,13 @@ func (s *Service) attachmentDevice(serverID, requested string) (string, error) {
 			requested[len(devicePrefix)] < 'b' || requested[len(devicePrefix)] > 'z') {
 		return "", ErrInvalidAttachmentDevice
 	}
+	layout, ok := s.guestDevices[serverID]
+	if !ok {
+		layout = guestDevices{prefix: devicePrefix, held: []string{rootDevice}}
+	}
 	used := make(map[string]bool)
-	for i := range min(s.localDisks[serverID], 'z'-'b'+1) {
-		used[devicePrefix+string(rune('b'+i))] = true
+	for _, name := range layout.held {
+		used[name] = true
 	}
 	for _, volumeID := range s.attachmentVolumes {
 		if volume := s.volumes[volumeID]; computeAttachment(volume, serverID) {
@@ -244,8 +256,8 @@ func (s *Service) attachmentDevice(serverID, requested string) (string, error) {
 		}
 		return requested, nil
 	}
-	for letter := byte('b'); letter <= 'z'; letter++ {
-		candidate := devicePrefix + string(letter)
+	for letter := byte('a'); letter <= 'z'; letter++ {
+		candidate := layout.prefix + string(letter)
 		if !used[candidate] {
 			return candidate, nil
 		}
