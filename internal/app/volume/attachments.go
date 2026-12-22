@@ -62,6 +62,14 @@ func (s *Service) HoldDevices(serverID, prefix string, held []string) {
 	s.guestDevices[serverID] = guestDevices{prefix: prefix, held: slices.Clone(held)}
 }
 
+// ReleaseDevices forgets the device names of a server that was not created.
+func (s *Service) ReleaseDevices(serverID string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	delete(s.guestDevices, serverID)
+}
+
 // ReserveData reserves a boot data volume at the given or next free device.
 func (s *Service) ReserveData(projectID, serverID, volumeID, device string) (domain.Attachment, error) {
 	s.mu.Lock()

@@ -78,8 +78,10 @@ and [Gophercloud scheduler hints].
 The group must be a UUID. Other values return `400`. An unknown group,
 including a group of another project, returns `400` with
 `Instance group {id} could not be found.` Nova looks up the group after
-the image status checks and before the block device volume checks. See
-the [Nova create errors].
+the image status checks and before the block device volume checks. A
+group deleted while the create runs returns the same error when the
+members are added, and nothing is left behind. See the [Nova create
+errors] and [Nova member addition].
 
 Each group can hold Nova's default quota of 10 servers per user. Adding
 one more returns `403` with `Quota exceeded, too many servers in group`.
@@ -146,6 +148,7 @@ observed.
 [Nova requested group]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L1667-L1678
 [Gophercloud scheduler hints]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L139-L279
 [Nova create errors]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/servers.py#L890-L902
+[Nova member addition]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1585-L1603
 [Nova group member quota]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L1577-L1626
 [Nova over quota]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/servers.py#L835-L837
 [Nova anti-affinity filter]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/scheduler/filters/affinity_filter.py#L82-L135

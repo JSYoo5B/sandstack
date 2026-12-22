@@ -93,6 +93,7 @@ type serverVolumes interface {
 	GetSnapshot(projectID, snapshotID string) (volumedomain.Snapshot, error)
 	ReserveData(projectID, serverID, volumeID, device string) (volumedomain.Attachment, error)
 	HoldDevices(serverID, prefix string, held []string)
+	ReleaseDevices(serverID string)
 	VisibleVolumeTypeName(projectID string, admin bool, idOrName string) (string, bool)
 	CompleteCreation(volumeID string) error
 	ReimageRoot(projectID, volumeID, imageID string) error
@@ -340,12 +341,16 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 			&build.mappings, build.local)
 		s.volumes.HoldDevices(serverID, devicePrefix(names.defaultBus), names.held)
 		if err := s.reserveVolumes(projectID, serverID, &build.mappings); err != nil {
+			s.volumes.ReleaseDevices(serverID)
+			s.abandonBuilds(projectID, builds)
 			return CreatedServer{}, err
 		}
 		if !unscheduled {
 			build.ports, build.failure, err = s.allocatePorts(projectID, serverID, plan, groupIDs)
 			if err != nil {
 				s.unreserveVolumes(projectID, serverID, build.mappings)
+				s.volumes.ReleaseDevices(serverID)
+				s.abandonBuilds(projectID, builds)
 				return CreatedServer{}, err
 			}
 		}
@@ -370,6 +375,11 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 
 	s.compute.mu.Lock()
 	defer s.compute.mu.Unlock()
+	if _, ok := s.compute.findGroup(projectID, spec.GroupID); !ok && spec.GroupID != "" {
+		s.abandonBuilds(projectID, builds)
+		return CreatedServer{}, createError(ErrServerGroupNotFound,
+			"Instance group %s could not be found.", spec.GroupID)
+	}
 	now := s.compute.now().UTC()
 	var first domain.Server
 	for index, build := range builds {
@@ -450,6 +460,15 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		}
 	}
 	return CreatedServer{Server: first, AdminPass: password}, nil
+}
+
+// abandonBuilds undoes the claims of servers that will not be recorded.
+func (s *Servers) abandonBuilds(projectID string, builds []serverBuild) {
+	for _, build := range builds {
+		s.releasePorts(projectID, build.id, build.ports)
+		s.releaseVolumes(projectID, build.id, &build.mappings)
+		s.volumes.ReleaseDevices(build.id)
+	}
 }
 
 func (s *Servers) bootSource(projectID string, spec ServerCreate) (bootSource, error) {
