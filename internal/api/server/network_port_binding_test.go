@@ -7,6 +7,7 @@ import (
 	"github.com/gophercloud/gophercloud/v2"
 	"github.com/gophercloud/gophercloud/v2/openstack"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/servers"
+	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/layer3/floatingips"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/portsbinding"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/trunks"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/ports"
@@ -282,4 +283,42 @@ func TestTrunkSubportsFollowTheParentBinding(t *testing.T) {
 	assert.Equal(t, "sandstack", leftover.HostID)
 	assert.Equal(t, "trunk:subport", leftover.DeviceOwner)
 	assert.Equal(t, "DOWN", leftover.Status)
+}
+
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/rpc/handlers/l3_rpc.py#L151-L185
+func TestNeutronRouterAndFloatingIPPortBindings(t *testing.T) {
+	instance := startServer(t, "")
+	provider := authenticate(t, instance)
+	resources := createFloatingIPResources(t, provider)
+	ctx := t.Context()
+	admin := &gophercloud.ServiceClient{
+		ProviderClient: &gophercloud.ProviderClient{TokenID: issueAdminToken(t, instance, "").ID},
+		Endpoint:       instance.URL + "/network/", ResourceBase: instance.URL + "/network/v2.0/",
+	}
+	floating, err := floatingips.Create(ctx, resources.service, floatingips.CreateOpts{
+		FloatingNetworkID: resources.externalNetworkID, PortID: resources.portID,
+	}).Extract()
+	require.NoError(t, err)
+	byOwner := func(owner string) boundPort {
+		pages, err := ports.List(admin, ports.ListOpts{DeviceOwner: owner}).AllPages(ctx)
+		require.NoError(t, err)
+		var found []boundPort
+		require.NoError(t, ports.ExtractPortsInto(pages, &found))
+		require.Len(t, found, 1, owner)
+		return found[0]
+	}
+
+	gateway := byOwner("network:router_gateway")
+	inside := byOwner("network:router_interface")
+	address := byOwner("network:floatingip")
+
+	assert.NotEmpty(t, floating.ID)
+	for _, port := range []boundPort{gateway, inside} {
+		assert.Equal(t, "sandstack", port.HostID)
+		assert.Equal(t, "ovs", port.VIFType)
+		assert.Equal(t, "ACTIVE", port.Status)
+	}
+	assert.Empty(t, address.HostID)
+	assert.Equal(t, "unbound", address.VIFType)
+	assert.Equal(t, "N/A", address.Status)
 }

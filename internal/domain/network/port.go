@@ -42,16 +42,23 @@ type Port struct {
 }
 
 func (p Port) Status() string {
-	wired := (p.Plugged() || p.TrunkWired && p.Binding.VIFType() == VIFTypeOVS) && !p.AdminDown
-	if wired || p.DeviceOwner == DeviceOwnerRouterInterface {
+	if p.DeviceOwner == DeviceOwnerFloatingIP {
+		return "N/A"
+	}
+	wired := p.Plugged() || p.TrunkWired && p.Binding.VIFType() == VIFTypeOVS
+	if wired && !p.AdminDown {
 		return "ACTIVE"
 	}
 	return "DOWN"
 }
 
-// Plugged reports whether a server holds the port on the compute host.
+// Plugged reports whether a server or router holds the port on the compute host.
 func (p Port) Plugged() bool {
-	return p.DeviceOwner == DeviceOwnerCompute && p.DeviceID != "" && p.Binding.VIFType() == VIFTypeOVS
+	switch p.DeviceOwner {
+	case DeviceOwnerCompute, DeviceOwnerRouterInterface, DeviceOwnerRouterGateway:
+		return p.DeviceID != "" && p.Binding.VIFType() == VIFTypeOVS
+	}
+	return false
 }
 
 type AddressPair struct {

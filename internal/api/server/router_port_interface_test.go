@@ -56,7 +56,6 @@ func TestGophercloudUsesExistingPortAsRouterInterface(t *testing.T) {
 	wantBound := *port
 	wantBound.DeviceID = routerID
 	wantBound.DeviceOwner = "network:router_interface"
-	wantBound.Status = "ACTIVE"
 	bound, err := ports.Get(ctx, service, port.ID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, withoutRevisionState(&wantBound), withoutRevisionState(bound))

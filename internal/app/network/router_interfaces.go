@@ -50,6 +50,7 @@ func (s *Service) AddRouterInterface(projectID, routerID, subnetID string) (doma
 		ProjectID:            projectID,
 		DeviceID:             routerID,
 		DeviceOwner:          domain.DeviceOwnerRouterInterface,
+		Binding:              domain.PortBinding{Host: domain.BindingHost},
 		SubnetID:             subnetID,
 		FixedIP:              subnet.Gateway,
 		PortSecurityDisabled: true,

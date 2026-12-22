@@ -128,6 +128,7 @@ func (s *Service) createRouterGatewayPort(
 		NetworkID:            network.ID,
 		DeviceID:             routerID,
 		DeviceOwner:          domain.DeviceOwnerRouterGateway,
+		Binding:              domain.PortBinding{Host: domain.BindingHost},
 		PortSecurityDisabled: true,
 	}
 	prepared.SetFixedIPs(addresses)

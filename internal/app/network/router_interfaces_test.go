@@ -40,6 +40,7 @@ func TestRouterInterfaceOwnsOnlyItsManagedGatewayPort(t *testing.T) {
 		SubnetID:             subnet.ID,
 		FixedIP:              subnet.Gateway,
 		PortSecurityDisabled: true,
+		Binding:              domain.PortBinding{Host: domain.BindingHost},
 	}, managed)
 	assert.NotEmpty(t, managed.MACAddress)
 	assert.NotEqual(t, ordinary.MACAddress, managed.MACAddress)

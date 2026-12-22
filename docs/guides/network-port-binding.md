@@ -35,9 +35,16 @@ migration, and evacuation, which fail for lack of a second host.
 
 A server's port is `ACTIVE` while its `binding:vif_type` is `ovs` and its
 `admin_state_up` is true. Other server ports and unbound ports are `DOWN`,
-including a port that only has `binding:host_id` set and no device. Router
-interface ports are always `ACTIVE`. The status changes at once: SandStack does
-not show the `BUILD` state of an [L2 agent].
+including a port that only has `binding:host_id` set and no device. The status
+changes at once: SandStack does not show the `BUILD` state of an [L2 agent].
+
+## Router and floating IP ports
+
+Router interface and gateway ports are bound to `sandstack` when the router
+takes them, as the [L3 agent] binds them, and report `ACTIVE` unless
+`admin_state_up` is false. This also applies to a router that is
+administratively down, whose ports an agent would leave alone. A floating IP's
+own port is never bound and reports [`N/A`]. SandStack creates no DHCP ports.
 
 ## Failed binding
 
@@ -64,8 +71,6 @@ Setting `binding:host_id` needs `admin` or `service`, `binding:profile` needs
 
 ## Not supported
 
-- Binding router, DHCP, or Floating IP ports. See [trunks](network-trunks.md)
-  for how subports are bound.
 - A failed binding during unshelve. A port whose `binding:vnic_type` changed
   while shelved reports `binding_failed`, and the server becomes `ACTIVE`.
 - The `binding-extended` extension.
@@ -75,5 +80,7 @@ Setting `binding:host_id` needs `admin` or `service`, `binding:profile` needs
 [L2 agent]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/rpc.py#L70-L80
 [Shelve offload]: https://github.com/openstack/nova/blob/441df85828cd14d4de5aa8ab8a1b0b4e8c3a3f0e/nova/compute/manager.py#L7346-L7349
 [binds them again]: https://github.com/openstack/nova/blob/441df85828cd14d4de5aa8ab8a1b0b4e8c3a3f0e/nova/compute/manager.py#L7500-L7505
+[L3 agent]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/rpc/handlers/l3_rpc.py#L151-L185
+[`N/A`]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L1546-L1552
 [Nova checks]: https://github.com/openstack/nova/blob/441df85828cd14d4de5aa8ab8a1b0b4e8c3a3f0e/nova/network/neutron.py#L266-L270
 [policy rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/port.py

@@ -44,9 +44,11 @@ func (s *Service) AddRouterInterfaceByPort(projectID, routerID, portID string) (
 	}
 	port.DeviceID = routerID
 	port.DeviceOwner = domain.DeviceOwnerRouterInterface
+	port.Binding.Host = domain.BindingHost
 	s.revise(&port.StandardAttributes)
 	s.revise(&port.StandardAttributes)
 	s.ports[portID] = port
+	s.replugTrunk(portID)
 	s.reviseRouter(routerID)
 	return clonePort(port), nil
 }
