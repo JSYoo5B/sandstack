@@ -4,12 +4,30 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 )
+
+const hostnameMicroversion = 90
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L261-L266
+var hostnamePattern = regexp.MustCompile(`^[a-zA-Z0-9]+[a-zA-Z0-9-]*[a-zA-Z0-9]+$`)
+
+// parseHostname returns "" for an absent hostname.
+func parseHostname(raw json.RawMessage) (string, bool) {
+	if raw == nil {
+		return "", true
+	}
+	hostname, ok := jsonString(raw)
+	if !ok || len(hostname) < 2 || len(hostname) > 63 || !hostnamePattern.MatchString(hostname) {
+		return "", false
+	}
+	return hostname, true
+}
 
 var (
 	errInvalidServerUpdate            = errors.New("expected a server object containing only an optional valid name")
@@ -78,6 +96,12 @@ func parseServerUpdate(data []byte, version microversion) (appcompute.ServerUpda
 				return appcompute.ServerUpdate{}, errInvalidServerDescriptionUpdate
 			}
 			update.SetDescription, update.Description = true, description
+		case "hostname":
+			hostname, valid := parseHostname(value)
+			if !valid || !version.atLeast(hostnameMicroversion) {
+				return appcompute.ServerUpdate{}, errInvalidServerDescriptionUpdate
+			}
+			update.Hostname = &hostname
 		default:
 			return appcompute.ServerUpdate{}, errInvalidServerDescriptionUpdate
 		}

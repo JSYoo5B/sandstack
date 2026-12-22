@@ -6,6 +6,7 @@ type ServerUpdate struct {
 	Name           *string
 	SetDescription bool
 	Description    *string
+	Hostname       *string
 }
 
 // UpdateName changes only the server name and returns its current live detail.
@@ -29,6 +30,10 @@ func (s *Service) Update(projectID, serverID string, update ServerUpdate) (Serve
 	}
 	if update.SetDescription && !sameString(record.server.Description, update.Description) {
 		record.server.Description = cloneString(update.Description)
+		changed = true
+	}
+	if update.Hostname != nil && record.server.Hostname != *update.Hostname {
+		record.server.Hostname = *update.Hostname
 		changed = true
 	}
 	if changed {

@@ -254,7 +254,12 @@ func parseServerCreate(data []byte, version microversion) (serverCreateRequest, 
 	if spec.UserData, err = checkUserData(fields["user_data"]); err != nil {
 		return serverCreateRequest{}, err
 	}
-	if err := checkCounts(fields["min_count"], fields["max_count"]); err != nil {
+	hostname, valid := parseHostname(fields["hostname"])
+	if !valid {
+		return serverCreateRequest{}, badCreateRequest("Invalid input for field 'hostname'.")
+	}
+	spec.Hostname = hostname
+	if err := checkCounts(fields["min_count"], fields["max_count"], hostname != ""); err != nil {
 		return serverCreateRequest{}, err
 	}
 	if spec.Tags, err = parseCreateTags(fields["tags"]); err != nil {
@@ -289,6 +294,8 @@ func versionedCreateField(key string, version microversion) bool {
 		return version.atLeast(trustedCertsMicroversion)
 	case "host", "hypervisor_hostname":
 		return version.atLeast(requestedDestinationVersion)
+	case "hostname":
+		return version.atLeast(hostnameMicroversion)
 	}
 	return false
 }
@@ -415,7 +422,7 @@ func checkUserData(raw json.RawMessage) (*string, error) {
 	return &userData, nil
 }
 
-func checkCounts(minRaw, maxRaw json.RawMessage) error {
+func checkCounts(minRaw, maxRaw json.RawMessage, named bool) error {
 	minCount, err := parsePositiveInteger(minRaw, "min_count")
 	if err != nil {
 		return err
@@ -429,6 +436,9 @@ func checkCounts(minRaw, maxRaw json.RawMessage) error {
 	}
 	if minCount > maxCount {
 		return badCreateRequest("min_count must be <= max_count")
+	}
+	if maxCount > 1 && named {
+		return badCreateRequest("Unable to allocate a single hostname to multiple instances")
 	}
 	if maxCount > 1 {
 		return badCreateRequest("Creating more than one server per request is not supported.")

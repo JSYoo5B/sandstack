@@ -38,6 +38,7 @@ type ServerRebuild struct {
 	UserData        *string
 	SetTrustedCerts bool
 	TrustedCerts    []string
+	Hostname        *string
 }
 
 type RebuiltServer struct {
@@ -127,6 +128,9 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	}
 	if spec.Name != nil {
 		server.Name = *spec.Name
+	}
+	if spec.Hostname != nil {
+		server.Hostname = *spec.Hostname
 	}
 	if spec.Metadata != nil {
 		server.Metadata = copyMetadata(spec.Metadata)

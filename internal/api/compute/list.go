@@ -90,7 +90,7 @@ func (h handler) listServers(w http.ResponseWriter, r *http.Request, scope reque
 		writeFault(w, http.StatusBadRequest, "badRequest", options.sortFault)
 		return
 	}
-	if field := options.unsupportedFilter(allFilters, scope.version); field != "" {
+	if field := options.unsupportedFilter(allFilters); field != "" {
 		writeFault(w, http.StatusBadRequest, "badRequest", "The server list filter "+field+" is not supported.")
 		return
 	}

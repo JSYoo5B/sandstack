@@ -1,6 +1,7 @@
 package compute
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"net/netip"
@@ -115,6 +116,7 @@ type ServerCreate struct {
 	TrustedCerts       []string
 	Host               string
 	HypervisorHostname string
+	Hostname           string
 }
 
 // NetworkRequest selects either an existing port or a network for a new port.
@@ -286,7 +288,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		ID:               serverID,
 		Name:             spec.Name,
 		Description:      cloneString(spec.Description),
-		Hostname:         defaultHostname(spec.Name, serverID),
+		Hostname:         cmp.Or(spec.Hostname, defaultHostname(spec.Name, serverID)),
 		UserData:         cloneString(spec.UserData),
 		ProjectID:        projectID,
 		UserID:           request.UserID,

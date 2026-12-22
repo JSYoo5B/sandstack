@@ -7,8 +7,6 @@ import (
 	app "github.com/JSYoo5B/sandstack/internal/app/compute"
 )
 
-const hostnameFilterVersion = 90
-
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L574-L733
 var (
 	joinedTableParameters = []string{
@@ -24,7 +22,7 @@ var (
 	}
 
 	unsupportedListFilters = []string{
-		"launch_index", "image_ref", "kernel_id", "ramdisk_id", "hostname", "host", "node", "reservation_id",
+		"launch_index", "image_ref", "kernel_id", "ramdisk_id", "host", "node", "reservation_id",
 		"display_name", "description", "display_description", "locked_by", "uuid", "root_device_name",
 		"access_ip_v4", "access_ip_v6", "auto_disk_config",
 	}

@@ -592,7 +592,7 @@ volume, which has not been checked against a reference deployment.
 Rebuild does not support `preserve_ephemeral`, `accessIPv4`,
 `accessIPv6`, or `personality`. These fields return `400`. Fields added
 after v2.1, such as `description`, `key_name`, `user_data`, and
-`hostname`, also return `400`, as Nova v2.1 does. SandStack does not
+`hostname`, also return `400` below their microversion, as Nova does. SandStack does not
 reimage boot volumes, reject images uploaded from encrypted volumes, or
 check image architecture, NUMA, or trusted certificates on rebuild.
 

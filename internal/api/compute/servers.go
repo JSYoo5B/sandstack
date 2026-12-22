@@ -203,6 +203,8 @@ func (h handler) detailedServer(
 	var fields []viewField
 	if view.extended && view.version.atLeast(3) {
 		fields = extendedFields(server, view)
+	} else if view.version.atLeast(hostnameMicroversion) {
+		fields = append(fields, viewField{key: "OS-EXT-SRV-ATTR:hostname", value: appcompute.Hostname(server.Server)})
 	}
 	fields = append(fields, mutationFields(server, view)...)
 	if view.hostStatus && view.version.atLeast(16) {

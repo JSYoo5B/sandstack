@@ -87,6 +87,8 @@ func (f AttributeFilter) matches(server domain.Server) bool {
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L1963-L1993
 func instanceColumn(server domain.Server, column string, powerState int) (string, bool) {
 	switch column {
+	case "hostname":
+		return Hostname(server), true
 	case "availability_zone":
 		return server.AvailabilityZone, server.AvailabilityZone != ""
 	case "config_drive":

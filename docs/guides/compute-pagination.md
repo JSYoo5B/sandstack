@@ -81,7 +81,8 @@ byte by byte. See the [Nova server list], [Nova server list query schema], and
 
 A token passing `os_compute_api:servers:allow_all_filters` has every schema
 filter applied; other filters are ignored for other tokens. SandStack returns
-`400` `The server list filter {name} is not supported.` for `uuid`, `host`, `node`, `hostname`, `reservation_id`,
+`400` `The server list filter {name} is not supported.` for `uuid`, `host`, `node`,
+`reservation_id`,
 `launch_index`, `image_ref`, `kernel_id`, `ramdisk_id`, `description`,
 `display_name`, `display_description`, `locked_by`, `root_device_name`,
 `access_ip_v4`, `access_ip_v6`, and `auto_disk_config` when Nova would apply

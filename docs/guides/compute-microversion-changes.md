@@ -68,6 +68,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.87 | Rescue of volume-backed servers | [Rescue a volume-backed server](compute-rescue.md#rescue-a-volume-backed-server) |
 | 2.88 | Hypervisor usage fields, statistics, and uptime route removed; `uptime` in detail | [Hypervisors](compute-hypervisors.md#list-and-show-hypervisors) |
 | 2.89 | `attachment_id` and `bdm_uuid` in attachment views, `id` removed | [Attachment identifiers](#attachment-identifiers) |
+| 2.90 | `hostname` on create, update, and rebuild; hostname visible to all | [Hostname](#hostname) |
 
 Microversions 2.4, 2.12, and 2.14 change fixed IPs,
 virtual interfaces, and evacuation, which
@@ -738,7 +739,8 @@ attachment create response].
 `GET /servers` and `GET /servers/detail` accept `availability_zone`,
 `config_drive`, `key_name`, `created_at`, `launched_at`,
 `terminated_at`, `power_state`, `progress`, `user_id`, `vm_state`, and
-`task_state`. A token that passes
+`task_state`, and `hostname`, which other tokens apply only from 2.90. A token
+that passes
 `os_compute_api:servers:allow_all_filters`, `context_is_admin` by default,
 applies them at every microversion. Other tokens apply them from 2.83;
 below 2.83 they are validated and then ignored.
@@ -795,6 +797,21 @@ the volume is detached. The attach response keeps `id` and has neither new
 field. In Gophercloud v2.15.0, `volumeattach.VolumeAttachment.ID` is
 therefore empty at these versions; use `VolumeID`. See the [Nova attachment
 identifier views].
+
+## Hostname
+
+From 2.90, server create, `PUT /servers/{id}`, and `rebuild` accept
+`hostname`: 2 to 63 letters, digits, and `-`, neither starting nor ending with
+`-`. Below 2.90 the field returns `400`. The value is stored as sent and
+replaces the hostname derived from the name; renaming the server does not
+change it. A create with `hostname` and `max_count` above `1` returns `400`
+`Unable to allocate a single hostname to multiple instances`.
+
+From 2.90, show, detailed list, update, and rebuild views carry
+`OS-EXT-SRV-ATTR:hostname` for every token that can read the server. In
+Gophercloud v2.15.0, `servers.CreateOpts` has no hostname field, so send it
+in the request body directly. See the [Nova hostname schema], [Nova hostname
+view], and [Nova server create].
 
 ## Verification
 
@@ -859,7 +876,7 @@ and how lock reasons are kept and replaced.
 These checks follow Nova `441df858f0e2ac98f571143797c17c40e5bf21a4`. They
 run against SandStack without a reference OpenStack deployment.
 
-[Nova microversion history]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/rest_api_version_history.rst#L25-L1190
+[Nova microversion history]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/rest_api_version_history.rst#L25-L1204
 [Nova key pair controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/keypairs.py#L35-L224
 [Nova key pair schemas]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/keypairs.py#L44-L86
 [Nova key pair views]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/keypairs.py#L19-L74
@@ -939,6 +956,8 @@ run against SandStack without a reference OpenStack deployment.
 [Nova block device volume type checks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/block_device.py#L210-L220
 [Nova requested volume type]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1964-L2030
 [Nova attachment identifier views]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L112-L201
+[Nova hostname schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L261-L266
+[Nova hostname view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L454-L460
 [Nova attachment view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L36-L76
 [Nova attachment create response]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L264-L274
 [Nova interface attachment view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/attach_interfaces.py#L34-L110

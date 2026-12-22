@@ -24,6 +24,8 @@ func versionedRebuildField(key string, version microversion) bool {
 	switch key {
 	case "description":
 		return version.atLeast(19)
+	case "hostname":
+		return version.atLeast(hostnameMicroversion)
 	case "key_name":
 		return version.atLeast(rebuildKeyPairMicroversion)
 	case "user_data":
@@ -149,6 +151,13 @@ func parseRebuild(raw json.RawMessage, version microversion) (appcompute.ServerR
 			return appcompute.ServerRebuild{}, errors.New("Invalid input for field 'name'.")
 		}
 		spec.Name = &name
+	}
+	if value, ok := fields["hostname"]; ok {
+		hostname, valid := parseHostname(value)
+		if !valid {
+			return appcompute.ServerRebuild{}, errors.New("Invalid input for field 'hostname'.")
+		}
+		spec.Hostname = &hostname
 	}
 	if value, ok := fields["description"]; ok {
 		description, valid := parseDescription(value)

@@ -129,7 +129,7 @@ func parseVersionedServerListQuery(raw string, version microversion) (serverList
 				return serverListOptions{}, fault
 			}
 		case "availability_zone", "config_drive", "key_name", "created_at", "launched_at", "terminated_at",
-			"power_state", "progress":
+			"power_state", "progress", "hostname":
 			if options.attributes.Patterns == nil {
 				options.attributes.Patterns = map[string]*regexp.Regexp{}
 			}
@@ -230,9 +230,9 @@ func (o serverListOptions) deletedScope(allFilters bool) app.DeletedScope {
 
 // unsupportedFilter returns the first filter Nova would apply that SandStack
 // does not.
-func (o serverListOptions) unsupportedFilter(allFilters bool, version microversion) string {
+func (o serverListOptions) unsupportedFilter(allFilters bool) string {
 	for _, field := range o.unsupported {
-		if allFilters || field == "reservation_id" || (field == "hostname" && version.atLeast(hostnameFilterVersion)) {
+		if allFilters || field == "reservation_id" {
 			return field
 		}
 	}
@@ -327,6 +327,9 @@ func (o *serverListOptions) applyAttributeFilters(allFilters bool, version micro
 	}
 	if !allFilters && !version.atLeast(nonAdminAttributeFiltersVersion) {
 		o.attributes = app.AttributeFilter{}
+	}
+	if !allFilters && !version.atLeast(hostnameMicroversion) {
+		delete(o.attributes.Patterns, "hostname")
 	}
 	if o.status != "" {
 		o.attributes.VMState = nil
