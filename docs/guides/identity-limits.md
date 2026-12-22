@@ -68,8 +68,9 @@ every individual limit.
 
 Individual reads build a policy target from the limit and its owner before
 enforcement. A missing or foreign limit can return `403` to a member,
-while an administrator receives `404` for a missing ID. Writes enforce
-administrator policy before looking up the target.
+while an administrator receives `404` for a missing ID. `PATCH` and `DELETE`
+on one limit look it up before policy, as the [Keystone policy enforcer] loads
+their target, and return `404` to any authenticated caller.
 
 List filters include `service_id`, `region_id`, `resource_name`,
 `project_id` and `domain_id`, with the existing Identity inexact comparator
@@ -94,3 +95,4 @@ in-process comparisons do not establish a reference-cloud result.
 [SQL backend]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/limit/backends/sql.py
 [policies]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/policies/limit.py
 [flat model]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/limit/models/flat.py
+[Keystone policy enforcer]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/rbac_enforcer/enforcer.py#L182-L247

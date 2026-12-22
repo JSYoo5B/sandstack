@@ -224,8 +224,8 @@ func TestDomainRoutesRefuseMembersAndAnonymousCallers(t *testing.T) {
 	for _, test := range []struct{ method, path, body, action string }{
 		{http.MethodGet, "/domains", "", "identity:list_domains"},
 		{http.MethodPost, "/domains", `{"domain":{"name":"x"}}`, "identity:create_domain"},
-		{http.MethodPatch, "/domains/missing", `{"domain":{"name":"x"}}`, "identity:update_domain"},
-		{http.MethodDelete, "/domains/missing", "", "identity:delete_domain"},
+		{http.MethodPatch, "/domains/default", `{"domain":{"name":"x"}}`, "identity:update_domain"},
+		{http.MethodDelete, "/domains/default", "", "identity:delete_domain"},
 	} {
 		t.Run(test.method, func(t *testing.T) {
 			status, data := keystoneRequest(t, instance, member, test.method, test.path, test.body)

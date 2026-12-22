@@ -113,6 +113,9 @@ func (s *Service) UpdateDomain(token, domainID string, request map[string]any) (
 	if err != nil {
 		return domain.DomainRecord{}, err
 	}
+	if _, found := s.resources.GetDomain(domainID); !found {
+		return domain.DomainRecord{}, NotFoundError{Kind: "domain", ID: domainID}
+	}
 	if err := s.enforce(current, PolicyRequest{
 		Action:     "identity:update_domain",
 		PathParams: map[string]string{"domain_id": domainID},
@@ -120,10 +123,7 @@ func (s *Service) UpdateDomain(token, domainID string, request map[string]any) (
 	}); err != nil {
 		return domain.DomainRecord{}, err
 	}
-	record, found := s.resources.GetDomain(domainID)
-	if !found {
-		return domain.DomainRecord{}, NotFoundError{Kind: "domain", ID: domainID}
-	}
+	record, _ := s.resources.GetDomain(domainID)
 	body, _ := request["domain"].(map[string]any)
 	if name, _ := body["name"].(string); federatedDomain(name) {
 		return domain.DomainRecord{}, ErrUnexpected
@@ -162,16 +162,16 @@ func (s *Service) DeleteDomain(token, domainID string) error {
 	if err != nil {
 		return err
 	}
+	if _, found := s.resources.GetDomain(domainID); !found {
+		return NotFoundError{Kind: "domain", ID: domainID}
+	}
 	if err := s.enforce(current, PolicyRequest{
 		Action:     "identity:delete_domain",
 		PathParams: map[string]string{"domain_id": domainID},
 	}); err != nil {
 		return err
 	}
-	project, found := s.resources.GetProject(domainID)
-	if !found {
-		return NotFoundError{Kind: "domain", ID: domainID}
-	}
+	project, _ := s.resources.GetProject(domainID)
 	if project.Immutable() {
 		return RefusedError{Message: "Unable to delete immutable domain resource: `" + domainID +
 			". Set resource option \"immutable\" to false first."}
@@ -179,23 +179,7 @@ func (s *Service) DeleteDomain(token, domainID string) error {
 	if project.Enabled {
 		return RefusedError{Message: "Cannot delete a domain that is enabled, please disable it first."}
 	}
-	if !project.IsDomain {
-		return s.deleteProjectAsDomain(project)
-	}
 	s.purgeDomain(domainID)
-	return nil
-}
-
-func (s *Service) deleteProjectAsDomain(project domain.ProjectRecord) error {
-	if len(s.resources.ListProjectSubtree(project.ID)) > 0 {
-		return RefusedError{Message: "Cannot delete the project " + project.ID + " since it is not a leaf in the " +
-			"hierarchy. Use the cascade option if you want to delete a whole subtree."}
-	}
-	if !s.resources.DeleteProject(project.ID) {
-		return NotFoundError{Kind: "domain", ID: project.ID}
-	}
-	s.purgeProjectDelegations(project.ID)
-	s.emitRevocation(domain.RevocationEvent{ProjectID: &project.ID})
 	return nil
 }
 

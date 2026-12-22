@@ -148,8 +148,8 @@ func (s *DomainSuite) TestMembersCannotManageDomains() {
 	member := s.tenantToken()
 
 	_, createErr := s.service.CreateDomain(member, map[string]any{"domain": map[string]any{"name": "x"}})
-	_, updateErr := s.service.UpdateDomain(member, "missing", map[string]any{"domain": map[string]any{"name": "x"}})
-	deleteErr := s.service.DeleteDomain(member, "missing")
+	_, updateErr := s.service.UpdateDomain(member, app.DefaultDomainID, map[string]any{"domain": map[string]any{"name": "x"}})
+	deleteErr := s.service.DeleteDomain(member, app.DefaultDomainID)
 	_, _, listErr := s.service.ListDomains(member, app.DomainFilter{}, app.PageRequest{})
 
 	s.EqualError(createErr, "You are not authorized to perform the requested action: identity:create_domain.")
@@ -415,25 +415,12 @@ func (s *DomainSuite) TestSubjectTokensReportMissingResourcesBeforeRevocation() 
 	s.EqualError(userErr, "Could not find user: "+tenantUserID+".")
 }
 
-func (s *DomainSuite) TestDeleteThroughDomainsRouteRemovesOnlyDisabledLeafProjects() {
-	parent := domain.ProjectRecord{ID: "parent-id", Name: "parent", DomainID: "default", ParentID: "default"}
-	s.Require().True(s.resources.CreateProject(parent))
-	s.Require().True(s.resources.CreateProject(domain.ProjectRecord{
-		ID: "child-id", Name: "child", DomainID: "default", ParentID: parent.ID,
-	}))
+func (s *DomainSuite) TestDomainRoutesDoNotReachRegularProjects() {
+	deleteErr := s.service.DeleteDomain(s.admin, app.AdminProjectID)
 
-	enabledAdmin := s.service.DeleteDomain(s.admin, app.AdminProjectID)
-	branch := s.service.DeleteDomain(s.admin, parent.ID)
-	leaf := s.service.DeleteDomain(s.admin, "child-id")
-
-	s.EqualError(enabledAdmin, "Cannot delete a domain that is enabled, please disable it first.")
-	s.EqualError(branch, "Cannot delete the project parent-id since it is not a leaf in the hierarchy. "+
-		"Use the cascade option if you want to delete a whole subtree.")
-	s.NoError(leaf)
-	_, childFound := s.resources.GetProject("child-id")
-	_, parentFound := s.resources.GetProject(parent.ID)
-	s.False(childFound)
-	s.True(parentFound)
+	s.EqualError(deleteErr, "Could not find domain: "+app.AdminProjectID+".")
+	_, found := s.resources.GetProject(app.AdminProjectID)
+	s.True(found)
 }
 
 func (s *DomainSuite) TestDomainFilterIgnoresUnknownComparators() {

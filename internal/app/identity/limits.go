@@ -216,12 +216,9 @@ func (s *Service) GetLimit(token, id string) (domain.Limit, error) {
 func (s *Service) UpdateLimit(token, id string, body map[string]any) (domain.Limit, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := s.enforceToken(token, PolicyRequest{Action: "identity:update_limit"}); err != nil {
+	record, err := s.authorizeExistingLimit(token, id, "identity:update_limit")
+	if err != nil {
 		return domain.Limit{}, err
-	}
-	record, found := s.resources.GetLimit(id)
-	if !found {
-		return domain.Limit{}, limitMissing(id)
 	}
 	if value, present := body["resource_limit"]; present {
 		amount, valid := registeredLimitInteger(value)
@@ -242,13 +239,23 @@ func (s *Service) UpdateLimit(token, id string, body map[string]any) (domain.Lim
 func (s *Service) DeleteLimit(token, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := s.enforceToken(token, PolicyRequest{Action: "identity:delete_limit"}); err != nil {
+	if _, err := s.authorizeExistingLimit(token, id, "identity:delete_limit"); err != nil {
 		return err
 	}
-	if !s.resources.DeleteLimit(id) {
-		return limitMissing(id)
-	}
+	s.resources.DeleteLimit(id)
 	return nil
+}
+
+func (s *Service) authorizeExistingLimit(token, id, action string) (domain.Limit, error) {
+	current, err := s.session(token)
+	if err != nil {
+		return domain.Limit{}, err
+	}
+	record, found := s.resources.GetLimit(id)
+	if !found {
+		return domain.Limit{}, limitMissing(id)
+	}
+	return record, s.enforce(current, PolicyRequest{Action: action})
 }
 
 func limitMissing(id string) error {

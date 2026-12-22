@@ -29,8 +29,10 @@ The routes follow Keystone's default policy:
   scoped to the domain, or a token whose project belongs to it.
 - `identity:get_auth_domains` admits any valid token.
 
-Policy is checked before the domain is looked up, so an unknown domain ID
-returns `403` to a caller without the role and `404` to an administrator.
+`GET` checks policy before reporting an unknown domain, so it returns `403`
+to a caller without the role. `PATCH` and `DELETE` look the domain up first,
+as the [Keystone policy enforcer] loads their target, and return `404` to any
+authenticated caller.
 Request bodies and list query parameters are validated before policy, so a
 malformed request returns `400` even without a token. A present but invalid
 token returns `401` first. See [Keystone domain routes] and
@@ -134,12 +136,8 @@ credentials, and grants on the domain itself. Grants of users from other
 domains on its projects are removed with the projects. Domain-specific
 roles stay. See [Keystone domain deletion].
 
-Keystone reads the domain as a project, so `DELETE` on the ID of a regular
-project applies the same checks: an enabled project returns the `403`
-above, a project with children returns `403` with
-`Cannot delete the project <id> since it is not a leaf in the hierarchy. Use the cascade option if you want to delete a whole subtree.`,
-and a disabled leaf project is deleted. `GET` and `PATCH` on a regular
-project ID return `404`.
+The ID of a regular project is not a domain: `GET`, `PATCH`, and `DELETE`
+return `404` for it.
 
 ## Scope and verification
 
@@ -156,3 +154,4 @@ after a domain is re-enabled.
 [Keystone domain creation]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/resource/core.py#L85-L111
 [Keystone domain disable]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/resource/core.py#L459-L480
 [Keystone domain deletion]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/resource/core.py#L899-L989
+[Keystone policy enforcer]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/rbac_enforcer/enforcer.py#L182-L247
