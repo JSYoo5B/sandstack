@@ -101,6 +101,11 @@ Call `rbacpolicies.Update` with a new `TargetTenant` to move the access,
 or `rbacpolicies.Delete` to revoke it. The previous target loses
 visibility immediately. Updating to the current target is a no-op.
 
+A project that created a policy on an object it does not own, such as a
+member of the administrator project, cannot move it: the update returns
+`409 RbacPolicyInUse` with `Only admins can manipulate policies on objects
+they do not own` (`networks` for a network).
+
 Neither operation may strand ports. While the previous target project
 still has ports on the network, update and delete return `409`:
 
