@@ -47,6 +47,7 @@ func (options *detailListOptions) selectAdminFilters(
 		case param.key == "project_id":
 			value := param.value
 			options.projectID = &value
+		case options.selectColumnFilter(param, resource, version):
 		default:
 			options.matchNothing = true
 		}

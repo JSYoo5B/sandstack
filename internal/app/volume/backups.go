@@ -49,12 +49,14 @@ type BackupFilter struct {
 	Status       *domain.State
 	VolumeID     *string
 	ProjectID    *string
+	Columns      []ColumnMatch
 	MatchNothing bool
 }
 
 func (f BackupFilter) matches(backup domain.Backup) bool {
 	return !f.MatchNothing && (f.ProjectID == nil || backup.ProjectID == *f.ProjectID) && ListFilter{Name: f.Name, Status: f.Status}.matches(backup.Name, backup.State) &&
-		(f.VolumeID == nil || backup.VolumeID == *f.VolumeID)
+		(f.VolumeID == nil || backup.VolumeID == *f.VolumeID) &&
+		backupTextColumns.matches(backup, f.Columns)
 }
 
 type BackupPage struct {

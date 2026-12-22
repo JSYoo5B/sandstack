@@ -191,6 +191,7 @@ type SnapshotFilter struct {
 	AvailabilityZone *string
 	ConsumesQuota    *bool
 	ProjectID        *string
+	Columns          []ColumnMatch
 	MatchNothing     bool
 }
 
@@ -198,6 +199,7 @@ func (f SnapshotFilter) matches(snapshot domain.Snapshot) bool {
 	return !f.MatchNothing && (f.ProjectID == nil || snapshot.ProjectID == *f.ProjectID) && ListFilter{Name: f.Name, Status: f.Status}.matches(snapshot.Name, snapshot.State) &&
 		(f.VolumeID == nil || snapshot.VolumeID == *f.VolumeID) &&
 		matchesUserMetadata(f.Metadata, snapshot.Metadata) &&
+		snapshotTextColumns.matches(snapshot, f.Columns) &&
 		(f.AvailabilityZone == nil || *f.AvailabilityZone == StandardAvailabilityZone) &&
 		(f.ConsumesQuota == nil || *f.ConsumesQuota)
 }

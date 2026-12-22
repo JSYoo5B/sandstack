@@ -21,6 +21,7 @@ type ListFilter struct {
 	UpdatedAt        TimeFilter
 	ConsumesQuota    *bool
 	ProjectID        *string
+	Columns          []ColumnMatch
 	MatchNothing     bool
 }
 

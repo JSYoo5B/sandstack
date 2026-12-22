@@ -100,6 +100,25 @@ below 3.31 and returns `400` from 3.31. Below 3.4 it is ignored for admins
 too. See the [image metadata filter version], [version gating], and
 [image metadata matching].
 
+## Administrator column and substring filters
+
+An admin token may also filter by these database columns:
+
+| Resource | Columns |
+|---|---|
+| Volume | `id`, `user_id`, `volume_type_id`, `display_name`, `display_description`, `snapshot_id`, `source_volid`, `encryption_key_id` |
+| Snapshot | `id`, `user_id`, `display_name`, `display_description`, `progress`, `volume_size` |
+| Backup | `id`, `user_id`, `display_name`, `display_description`, `container`, `snapshot_id`, `parent_id`, `size`, `availability_zone`, `fail_reason`, `restore_volume_id` |
+
+`<column>~` matches a substring, also for `status`. From 3.31, `name~` and
+`description~` mean `display_name~` and `display_description~`; below it,
+`name~` restricts nothing, as in Cinder. The substring is matched with case
+and without `%` or `_` wildcards, unlike a database `LIKE`. Any other key
+matches nothing, where Cinder fails with `500` for an unknown `~` column.
+A project member's `~` filter is ignored below 3.31 and returns `400` from
+3.31, because the default filter file configures none. See the
+[substring filters] and [attribute conversion].
+
 ## Sorting and offsets
 
 The volume, snapshot, and backup lists take `sort=<key>[:<dir>],...` or the
@@ -156,6 +175,8 @@ SandStack. No reference Cinder deployment was run for this scenario.
 [image metadata filter version]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/microversions.py#L48
 [version gating]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/volumes.py#L44-L53
 [image metadata matching]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L3139-L3143
+[substring filters]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L2290-L2328
+[attribute conversion]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/common.py#L55-L58
 [sort parser]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/common.py#L141-L195
 [default sort keys]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L2960-L3016
 [volume controller]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volumes.py#L44-L189

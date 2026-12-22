@@ -25,6 +25,7 @@ type detailListOptions struct {
 	allTenants     *string
 	projectID      *string
 	matchNothing   bool
+	columns        []app.ColumnMatch
 	withCount      bool
 }
 
@@ -58,14 +59,16 @@ func parseDetailListQuery(rawQuery, resource string, version Version, admin bool
 	switch resource {
 	case "volume":
 		options.filter, err = applyVolumeFilters(values, version)
-		options.filter.ProjectID = options.projectID
+		options.filter.ProjectID, options.filter.Columns = options.projectID, options.columns
 		options.filter.MatchNothing = options.filter.MatchNothing || options.matchNothing
 	case "snapshot":
 		options.snapshotFilter, err = applySnapshotFilters(values)
 		options.snapshotFilter.ProjectID, options.snapshotFilter.MatchNothing = options.projectID, options.matchNothing
+		options.snapshotFilter.Columns = options.columns
 	case "backup":
 		options.backupFilter = applyBackupFilters(values)
 		options.backupFilter.ProjectID, options.backupFilter.MatchNothing = options.projectID, options.matchNothing
+		options.backupFilter.Columns = options.columns
 	}
 	if err != nil {
 		return detailListOptions{}, err
