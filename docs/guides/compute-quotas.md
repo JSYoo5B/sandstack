@@ -6,7 +6,7 @@ Use an administrator token to change a project's Nova quota limits, and
 the project token from the [Identity fixture](identity.md) to read them
 and to observe refused creates. This guide follows Nova at commit
 `441df858f0e2ac98f571143797c17c40e5bf21a4` with its default
-`DbQuotaDriver`, for microversions 2.1 to 2.91.
+`DbQuotaDriver`, for microversions 2.1 to 2.92.
 
 ## Routes
 

@@ -11,9 +11,15 @@ import (
 )
 
 var (
-	errKeyPairRequest = errors.New("expected one keypair object with a valid name and an optional public_key string")
-	keyPairName       = regexp.MustCompile(`^[-_ a-zA-Z0-9]{1,255}$`)
+	errKeyPairImportRequired = errors.New("'public_key' is a required property")
+	errKeyPairRequest        = errors.New("expected one keypair object with a valid name and an optional public_key string")
+	keyPairName              = regexp.MustCompile(`^[-_ a-zA-Z0-9]{1,255}$`)
+	// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L310-L320
+	extendedKeyPairName = regexp.MustCompile(`^[-_@. a-zA-Z0-9]{1,255}$`)
 )
+
+// Nova forbids key pair generation from this microversion.
+const keyPairImportOnlyMicroversion = 92
 
 type keyPairRequest struct {
 	name      string
@@ -59,7 +65,14 @@ func parseKeyPairRequest(data []byte, version microversion) (keyPairRequest, err
 			return keyPairRequest{}, errKeyPairRequest
 		}
 	}
-	if !keyPairName.MatchString(request.name) || strings.TrimSpace(request.name) != request.name {
+	names := keyPairName
+	if version.atLeast(keyPairImportOnlyMicroversion) {
+		if request.publicKey == nil {
+			return keyPairRequest{}, errKeyPairImportRequired
+		}
+		names = extendedKeyPairName
+	}
+	if !names.MatchString(request.name) || strings.TrimSpace(request.name) != request.name {
 		return keyPairRequest{}, errKeyPairRequest
 	}
 	return request, nil

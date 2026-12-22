@@ -70,6 +70,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.89 | `attachment_id` and `bdm_uuid` in attachment views, `id` removed | [Attachment identifiers](#attachment-identifiers) |
 | 2.90 | `hostname` on create, update, and rebuild; hostname visible to all | [Hostname](#hostname) |
 | 2.91 | `host` on unshelve and availability zone unpinning | [Unshelve to an availability zone](#unshelve-to-an-availability-zone) |
+| 2.92 | Key pair import only, `@` and `.` in names | [Key pair types](#key-pair-types) |
 
 Microversions 2.4, 2.12, and 2.14 change fixed IPs,
 virtual interfaces, and evacuation, which
@@ -132,6 +133,10 @@ when `public_key` is absent; SandStack does not generate them and returns
 
 In Gophercloud, set `keypairs.CreateOpts.Type`. `keypairs.KeyPair.Type`
 holds the returned type.
+
+From 2.92, `public_key` is required, so SandStack and Nova only import key
+pairs; a create without it returns `400`. Names may also contain `@` and `.`.
+See the [Nova key pair 2.92 schema] and [Nova key pair 2.92 name].
 
 ## Extended server attributes
 
@@ -889,7 +894,7 @@ and how lock reasons are kept and replaced.
 These checks follow Nova `441df858f0e2ac98f571143797c17c40e5bf21a4`. They
 run against SandStack without a reference OpenStack deployment.
 
-[Nova microversion history]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/rest_api_version_history.rst#L25-L1214
+[Nova microversion history]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/rest_api_version_history.rst#L25-L1221
 [Nova key pair controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/keypairs.py#L35-L224
 [Nova key pair schemas]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/keypairs.py#L44-L86
 [Nova key pair views]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/keypairs.py#L19-L74
@@ -973,6 +978,8 @@ run against SandStack without a reference OpenStack deployment.
 [Nova hostname view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L454-L460
 [Nova unshelve schema v2.91]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/shelve.py#L93-L111
 [Nova unshelve destination checks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L4697-L4776
+[Nova key pair 2.92 schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/keypairs.py#L87-L90
+[Nova key pair 2.92 name]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L310-L320
 [Nova attachment view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L36-L76
 [Nova attachment create response]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L264-L274
 [Nova interface attachment view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/attach_interfaces.py#L34-L110

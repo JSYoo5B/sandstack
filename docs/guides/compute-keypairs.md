@@ -26,7 +26,8 @@ by single spaces, with padded base64 key data. Nova validates keys with
 the Python `cryptography` library, whose accepted key formats vary by
 release. SandStack returns `400` for any other key type or layout.
 
-Omit `PublicKey` to have SandStack generate a key pair. The response adds
+Below microversion 2.92, omit `PublicKey` to have SandStack generate a key
+pair. The response adds
 `private_key`, a PEM-encoded PKCS #1 RSA key. The public key is the
 matching 2048-bit `ssh-rsa` key with the comment `Generated-by-Nova`, as
 Nova generates it. SandStack draws the key from an injected random source.
@@ -34,7 +35,8 @@ The private key appears only in the create response. See the [Nova key
 generation].
 
 A name has 1 to 255 ASCII letters, digits, spaces, `-`, or `_`, with no
-leading or trailing space. The body accepts only `name` and `public_key`.
+leading or trailing space; from 2.92 it may also contain `@` and `.`. At v2.1
+the body accepts only `name` and `public_key`.
 `type` and `user_id` require microversions 2.2 and 2.10 and return `400`
 below them; see [Key pair types](compute-microversion-changes.md#key-pair-types). A name already
 used by the same user returns `409` `Key pair '{name}' already exists.`
