@@ -39,6 +39,8 @@ func resizeError(format string, args ...any) error {
 // about disk partitioning.
 func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoDiskConfig *bool) error {
 	projectID := request.ProjectID
+	s.allocation.Lock()
+	defer s.allocation.Unlock()
 	s.compute.mu.Lock()
 	defer s.compute.mu.Unlock()
 

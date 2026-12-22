@@ -216,6 +216,9 @@ The checks follow Nova's project and user rules:
 - Metadata checks the project and user limits of the token's project and
   reports the project limit.
 
+Concurrent server creates and resizes are admitted one at a time, so
+together they stay within the limits.
+
 ## Reset
 
 `POST /_sandstack/reset` removes every stored project, user, and class

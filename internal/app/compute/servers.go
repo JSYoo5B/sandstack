@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	appnetwork "github.com/JSYoo5B/sandstack/internal/app/network"
@@ -173,6 +174,7 @@ type Servers struct {
 	keyPairs    *KeyPairs
 	newID       func() string
 	newPassword func() string
+	allocation  sync.Mutex
 }
 
 func NewServers(
@@ -266,6 +268,8 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	if err := s.compute.checkRequestedDestination(spec.Host, spec.HypervisorHostname); err != nil {
 		return CreatedServer{}, err
 	}
+	s.allocation.Lock()
+	defer s.allocation.Unlock()
 	count, err := s.compute.checkInstanceQuota(projectID, request.UserID, flavor, minCount, maxCount)
 	if err != nil {
 		return CreatedServer{}, err
