@@ -9,14 +9,12 @@ import (
 )
 
 const (
-	maxServersPerRequest = 1000
-	reservationAlphabet  = "01234567890abcdefghijklmnopqrstuvwxyz"
+	reservationAlphabet = "01234567890abcdefghijklmnopqrstuvwxyz"
 )
 
 var (
 	ErrMultipleInstances = errors.New("request does not allow multiple instances")
 	ErrPortLimitExceeded = errors.New("port limit exceeded")
-	ErrServerCount       = errors.New("too many servers in one request")
 )
 
 type serverBuild struct {

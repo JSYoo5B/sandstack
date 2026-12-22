@@ -109,8 +109,8 @@ SandStack treats every accepted string, including `"false"`, as true.
 | Server group member quota below the count | `403` |
 
 An anti-affinity group that the single host cannot satisfy for the whole
-request leaves every server in `ERROR`. SandStack accepts at most 1000
-servers per request; Nova sets no such limit. See the [Nova multiple create
+request leaves every server in `ERROR`. As in Nova, only quotas limit the
+number of servers per request. See the [Nova multiple create
 checks], [Nova instance naming], [Nova instance quota check], and [Nova port
 quota check].
 

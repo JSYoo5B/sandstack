@@ -460,10 +460,7 @@ func parseCounts(minRaw, maxRaw json.RawMessage) (int, int, error) {
 	if minCount > maxCount {
 		return 0, 0, badCreateRequest("min_count must be <= max_count")
 	}
-	if maxCount > math.MaxInt32 {
-		return 0, 0, badCreateRequest("Invalid input for field 'max_count'.")
-	}
-	return int(minCount), int(maxCount), nil
+	return int(min(minCount, math.MaxInt32)), int(min(maxCount, math.MaxInt32)), nil
 }
 
 // parseReturnReservationID follows Nova's boolean schema and its truthiness

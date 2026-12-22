@@ -260,10 +260,6 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	if err != nil {
 		return CreatedServer{}, err
 	}
-	if count > maxServersPerRequest {
-		return CreatedServer{}, createError(ErrServerCount,
-			"Creating more than %d servers per request is not supported.", maxServersPerRequest)
-	}
 	if len(spec.BlockDevices) > 0 {
 		if err := s.validateBlockDevices(request, spec.ImageID, flavor, spec.BlockDevices); err != nil {
 			return CreatedServer{}, err
@@ -287,7 +283,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	unscheduled := !held && rejection != ""
 	s.compute.mu.RUnlock()
 
-	builds := make([]serverBuild, 0, count)
+	var builds []serverBuild
 	for _, serverID := range serverIDs {
 		build := serverBuild{id: serverID, mappings: newVolumeMappings(spec.BlockDevices)}
 		s.volumes.HoldDevices(serverID, countLocalDisks(flavor, spec.BlockDevices))
@@ -417,12 +413,13 @@ func (s *Servers) allocateServerIDs(count int) ([]string, error) {
 	s.compute.mu.RLock()
 	defer s.compute.mu.RUnlock()
 
-	ids := make([]string, 0, count)
+	var ids []string
+	taken := map[string]bool{}
 	for range count {
 		var allocated string
 		for range 8 {
 			id := s.newID()
-			if _, exists := s.compute.servers[id]; id != "" && !exists && !slices.Contains(ids, id) {
+			if _, exists := s.compute.servers[id]; id != "" && !exists && !taken[id] {
 				allocated = id
 				break
 			}
@@ -431,6 +428,7 @@ func (s *Servers) allocateServerIDs(count int) ([]string, error) {
 			return nil, ErrServerIDGeneration
 		}
 		ids = append(ids, allocated)
+		taken[allocated] = true
 	}
 	return ids, nil
 }
