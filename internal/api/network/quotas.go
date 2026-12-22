@@ -3,6 +3,7 @@ package network
 import (
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -52,7 +53,7 @@ type quotaDetailsBody struct {
 
 func (h handler) registerQuotas(router chi.Router) {
 	router.Get(Path+"/quotas", h.withProject(h.listQuotas))
-	router.Get(Path+"/quotas/{quotaProjectID}", h.withProject(h.showQuota))
+	router.Get(Path+"/quotas/{quotaProjectID}", h.withIdentity(h.showQuota))
 	router.Get(Path+"/quotas/{quotaProjectID}/default", h.withProject(h.showDefaultQuota))
 	router.Get(Path+"/quotas/{quotaProjectID}/details", h.withProject(h.showQuotaDetails))
 	router.Get(Path+"/quotas/{quotaProjectID}/details.json", h.withProject(h.showQuotaDetails))
@@ -74,6 +75,23 @@ func (h handler) quotaReadAllowed(w http.ResponseWriter, r *http.Request, projec
 }
 
 func (h handler) showQuota(w http.ResponseWriter, r *http.Request, projectID string) {
+	switch name := strings.TrimSuffix(pathParam(r, "quotaProjectID"), ".json"); name {
+	case "tenant", "project":
+		writeQuotaProject(w, name, projectID)
+		return
+	}
+	h.withProject(h.showProjectQuota).ServeHTTP(w, r)
+}
+
+func writeQuotaProject(w http.ResponseWriter, name, projectID string) {
+	if projectID == "" {
+		writeError(w, http.StatusBadRequest, "QuotaMissingTenant", "Tenant-id was missing from quota request.")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]map[string]string{name: {name + "_id": projectID}})
+}
+
+func (h handler) showProjectQuota(w http.ResponseWriter, r *http.Request, projectID string) {
 	if h.quotaReadAllowed(w, r, projectID) {
 		writeQuota(w, h.service.Quota(pathParam(r, "quotaProjectID")))
 	}

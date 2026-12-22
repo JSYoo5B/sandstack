@@ -56,6 +56,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"port-security",
 		"project-id",
 		"provider",
+		"quotas",
 		"rbac-policies",
 		"rbac-address-group",
 		"rbac-address-scope",
@@ -92,7 +93,7 @@ func TestShowExtensionByAlias(t *testing.T) {
 	known := show("port-security")
 	dhcp := show("extra_dhcp_opt")
 	tagCreation := show("tag-creation")
-	omitted := show("quotas")
+	omitted := show("dns-integration")
 
 	assert.Equal(t, http.StatusOK, known.Code)
 	assert.JSONEq(t, `{"extension":{"name":"Port Security","alias":"port-security",`+
@@ -117,5 +118,5 @@ func TestShowExtensionByAlias(t *testing.T) {
 
 	assert.Equal(t, http.StatusNotFound, omitted.Code)
 	assert.JSONEq(t, `{"NeutronError":{"type":"HTTPNotFound",`+
-		`"message":"Extension with alias quotas does not exist","detail":""}}`, omitted.Body.String())
+		`"message":"Extension with alias dns-integration does not exist","detail":""}}`, omitted.Body.String())
 }

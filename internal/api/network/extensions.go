@@ -173,6 +173,12 @@ var implementedExtensions = []extension{
 		updated:     "2012-09-07T10:00:00-00:00",
 	},
 	{
+		name:        "Quota management support",
+		alias:       "quotas",
+		description: "Expose functions for quotas management per project",
+		updated:     "2012-07-29T10:00:00-00:00",
+	},
+	{
 		name:        "RBAC Policies",
 		alias:       "rbac-policies",
 		description: "Allows creation and modification of policies that control project access to resources.",

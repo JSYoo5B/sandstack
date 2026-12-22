@@ -55,6 +55,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `port-security` | Port Security | `2012-07-23T10:00:00-00:00` | [definition][port-security] |
 | `project-id` | project_id field enabled | `2016-09-09T09:09:09-09:09` | [definition][project-id] |
 | `provider` | Provider Network | `2012-09-07T10:00:00-00:00` | [definition][provider] |
+| `quotas` | Quota management support | `2012-07-29T10:00:00-00:00` | [extension][quotas] |
 | `rbac-policies` | RBAC Policies | `2015-06-17T12:15:12-00:00` | [extension][rbac-policies] |
 | `rbac-address-group` | Add address_group type to RBAC | `2021-01-20T00:00:00-00:00` | [definition][rbac-address-group] |
 | `rbac-address-scope` | Add address_scope type to RBAC | `2020-02-12T00:00:00-00:00` | [definition][rbac-address-scope] |
@@ -99,7 +100,7 @@ Gophercloud. A listed alias returns `200` with the entry wrapped in an
 Any other alias returns `404`, including the omitted extensions below:
 
 ```json
-{"NeutronError":{"type":"HTTPNotFound","message":"Extension with alias quotas does not exist","detail":""}}
+{"NeutronError":{"type":"HTTPNotFound","message":"Extension with alias dns-integration does not exist","detail":""}}
 ```
 
 The message comes from the extension controller, and Neutron's exception
@@ -176,7 +177,7 @@ under the extensions that define the resources.
 
 | Alias | Reason |
 | --- | --- |
-| `quotas`, `quota_details` | `GET /v2.0/quotas/project` and `/v2.0/quotas/tenant` are not routed. See the [Neutron quota project lookup]. |
+| `quota_details` | Not advertised. |
 | `pagination` | Rule pagination is bounded to explicit owned-group selection; native cross-project policy filtering is not modeled. |
 | `sorting` | [List sorting](network.md#sort-a-list) covers the served attributes; keys on attributes that are not modeled are refused. |
 | `filter-validation`, `empty-string-filtering` | Filter coverage differs by resource. |
@@ -261,7 +262,6 @@ reference OpenStack deployment.
 [security-group]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/extensions/securitygroup.py#L304-L318
 [stateful-security-group]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/stateful_security_group.py#L25-L38
 [router]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/l3.py#L20-L47
-[Neutron quota project lookup]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/extensions/quotasv2.py#L103-L119
 [standard-attr-tag]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/tagging.py#L323-L341
 [tag-ports-during-bulk-creation]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/tag_ports_during_bulk_creation.py#L23-L32
 [tag-creation]: https://github.com/openstack/neutron-lib/blob/cca43bd8ff1609f6310487d1f8f9c9bc4640fa6e/neutron_lib/api/definitions/tag_creation.py#L23-L34
@@ -271,6 +271,7 @@ reference OpenStack deployment.
 [description attribute mapping]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/stdattrs_common.py#L21-L31
 [Neutron extension enumeration]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/extensions.py#L126-L130
 [security-groups-remote-address-group]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/security_groups_remote_address_group.py#L19-L37
+[quotas]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/quotasv2.py
 [rbac-policies]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/rbac.py#L122-L142
 [rbac-address-group]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/rbac_address_groups.py
 [rbac-address-scope]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/rbac_address_scope.py

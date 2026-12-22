@@ -70,6 +70,16 @@ literal percent sequence and follow the other-project `403` rules below.
 Both `/details` and `/details.json` support equivalent encoded project
 IDs. See [URI equivalence] and [URI decoding].
 
+## Look up the token's project
+
+`GET /v2.0/quotas/tenant` returns
+`{"tenant":{"tenant_id":"..."}}` and `GET /v2.0/quotas/project` returns
+`{"project":{"project_id":"..."}}` for the token's project, with or
+without a `.json` suffix. An unscoped token receives `400` with
+`QuotaMissingTenant`. Gophercloud v2.15.0 has no call for these paths.
+The `quotas` [extension](network-extensions.md) is listed. See the
+[Neutron quota extension controller].
+
 ## Read current usage
 
 Use `quotas.GetDetail` with the token's project ID. Gophercloud sends
@@ -708,3 +718,4 @@ reference OpenStack deployment.
 [Neutron range validation]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/validators/__init__.py#L583-L618
 [Neutron quota driver]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/quota/driver.py#L120-L176
 [neutron-lib ProjectQuotaNotFound]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/exceptions/__init__.py#L782-L783
+[Neutron quota extension controller]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/quotasv2.py

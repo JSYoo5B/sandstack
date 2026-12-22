@@ -29,7 +29,7 @@ func TestGophercloudDiscoversNeutronExtensions(t *testing.T) {
 	shown, showErr := extensions.Get(ctx, client, "extraroute-atomic").Extract()
 	dhcp, dhcpErr := extensions.Get(ctx, client, "extra_dhcp_opt").Extract()
 	tagCreation, tagCreationErr := extensions.Get(ctx, client, "tag-creation").Extract()
-	_, missingErr := extensions.Get(ctx, client, "quotas").Extract()
+	_, missingErr := extensions.Get(ctx, client, "dns-integration").Extract()
 
 	// https://github.com/openstack/neutron-lib/blob/cca43bd8ff1609f6310487d1f8f9c9bc4640fa6e/neutron_lib/api/definitions/tag_creation.py#L23-L34
 	require.NoError(t, tagCreationErr)
@@ -84,7 +84,7 @@ func TestNeutronExtensionWire(t *testing.T) {
 	gatewayStatus, _, gatewayBody := request(t, instance, http.MethodGet,
 		networkExtensionsPath+"/ext-gw-mode", "", auth)
 	missingStatus, _, missingBody := request(t, instance, http.MethodGet,
-		networkExtensionsPath+"/quotas", "", auth)
+		networkExtensionsPath+"/dns-integration", "", auth)
 	tagCreationStatus, tagCreationHeaders, tagCreationBody := request(t, instance, http.MethodGet,
 		networkExtensionsPath+"/tag-creation", "", auth)
 	tagStatus, _, tagBody := request(t, instance, http.MethodGet,
@@ -140,7 +140,7 @@ func TestNeutronExtensionWire(t *testing.T) {
 		string(gatewayBody))
 	assert.Equal(t, http.StatusNotFound, missingStatus)
 	assert.JSONEq(t, `{"NeutronError":{"type":"HTTPNotFound",`+
-		`"message":"Extension with alias quotas does not exist","detail":""}}`,
+		`"message":"Extension with alias dns-integration does not exist","detail":""}}`,
 		string(missingBody))
 	// https://github.com/openstack/neutron-lib/blob/cca43bd8ff1609f6310487d1f8f9c9bc4640fa6e/neutron_lib/api/definitions/tag_creation.py#L23-L34
 	const tagCreation = `{"name":"Tag creation extension","alias":"tag-creation",` +
