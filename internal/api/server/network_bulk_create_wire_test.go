@@ -77,3 +77,27 @@ func TestNeutronBulkCreateIsAllOrNothingWire(t *testing.T) {
 	assert.JSONEq(t, subnets, list(subnetsPath))
 	assert.JSONEq(t, ports, list(portsPath))
 }
+
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/extensions/tag_ports_during_bulk_creation.py#L45-L51
+func TestNeutronBulkCreateTagsPortsWire(t *testing.T) {
+	wire := newNeutronWire(t)
+	network := wire.object(http.MethodPost, networksPath, `{"network":{}}`, http.StatusCreated, "network")
+	id := network["id"].(string)
+
+	rejectedStatus, rejected := wire.call(http.MethodPost, portsPath,
+		`{"ports":[{"network_id":"`+id+`","tags":["a"]},{"network_id":"`+id+`","tags":["b","b"]}]}`)
+	_, afterRejection := wire.call(http.MethodGet, portsPath, "")
+	createdStatus, created := wire.call(http.MethodPost, portsPath,
+		`{"ports":[{"network_id":"`+id+`","tags":["web","blue"]},{"network_id":"`+id+`"}]}`)
+
+	assert.Equal(t, http.StatusBadRequest, rejectedStatus, "%s", rejected)
+	assert.JSONEq(t, `{"ports":[]}`, string(afterRejection))
+	require.Equal(t, http.StatusCreated, createdStatus, "%s", created)
+	var response struct {
+		Ports []struct{ Tags []string }
+	}
+	require.NoError(t, json.Unmarshal(created, &response))
+	require.Len(t, response.Ports, 2)
+	assert.Equal(t, []string{"blue", "web"}, response.Ports[0].Tags)
+	assert.Empty(t, response.Ports[1].Tags)
+}

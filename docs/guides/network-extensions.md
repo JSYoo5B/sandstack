@@ -63,6 +63,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `stateful-security-group` | Stateful security group | `2019-11-26T09:00:00-00:00` | [definition][stateful-security-group] |
 | `subnet_allocation` | Subnet Allocation | `2015-03-30T10:00:00-00:00` | [extension][subnet_allocation] |
 | `subnetpool-prefix-ops` | Subnet Pool Prefix Operations | `2019-02-08T10:00:00-00:00` | [definition][subnetpool-prefix-ops] |
+| `tag-ports-during-bulk-creation` | Tag Ports During Bulk Creation | `2019-12-29T19:00:00-00:00` | [definition][tag-ports-during-bulk-creation] |
 | `tag-creation` | Tag creation extension | `2024-23-07T10:00:00-00:00` | [definition][tag-creation] |
 | `standard-attr-tag` | Tag support for resources with standard attribute: network, subnet, subnetpool, port, router, security_group, floatingip, trunk | `2017-01-01T00:00:00-00:00` | [extension][standard-attr-tag] |
 | `trunk` | Trunk Extension | `2016-01-01T10:00:00-00:00` | [definition][trunk] |
@@ -170,7 +171,6 @@ under the extensions that define the resources.
 | Alias | Reason |
 | --- | --- |
 | `quotas`, `quota_details` | `GET /v2.0/quotas/project` and `/v2.0/quotas/tenant` are not routed. See the [Neutron quota project lookup]. |
-| `tag-ports-during-bulk-creation` | [Single port creation](network-tags.md#create-a-port-with-tags) and [bulk port creation](network.md#create-several-networks-subnets-or-ports) accept inline tags; the alias is not advertised. |
 | `pagination` | Rule pagination is bounded to explicit owned-group selection; native cross-project policy filtering is not modeled. |
 | `sorting` | Ports, networks, subnets, routers, security groups, and floating IPs support the documented sort subsets; security-group rules cannot be sorted. |
 | `filter-validation`, `empty-string-filtering` | Filter coverage differs by resource. |
@@ -252,6 +252,7 @@ reference OpenStack deployment.
 [router]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/l3.py#L20-L47
 [Neutron quota project lookup]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/extensions/quotasv2.py#L103-L119
 [standard-attr-tag]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/tagging.py#L323-L341
+[tag-ports-during-bulk-creation]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/tag_ports_during_bulk_creation.py#L23-L32
 [tag-creation]: https://github.com/openstack/neutron-lib/blob/cca43bd8ff1609f6310487d1f8f9c9bc4640fa6e/neutron_lib/api/definitions/tag_creation.py#L23-L34
 [Neutron tag parent mapping]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/db/standard_attr.py#L235-L248
 

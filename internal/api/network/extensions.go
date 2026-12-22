@@ -221,6 +221,12 @@ var implementedExtensions = []extension{
 		updated:     "2019-02-08T10:00:00-00:00",
 	},
 	{
+		name:        "Tag Ports During Bulk Creation",
+		alias:       "tag-ports-during-bulk-creation",
+		description: "Allow to tag ports during bulk creation",
+		updated:     "2019-12-29T19:00:00-00:00",
+	},
+	{
 		name:        "Tag creation extension",
 		alias:       "tag-creation",
 		description: "Allow to create multiple tags for a resource",

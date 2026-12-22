@@ -104,7 +104,12 @@ driver adds them directly within the port transaction. Invalid tags return
 `400 HTTPBadRequest` with `Invalid input for tags. Reason: <detail>.`, using
 the validation details below. A rejected creation allocates no port or
 address. Inline port updates reject `tags` with `400`. Use the tag endpoints
-to change an existing port's tags. See [Neutron port tag attribute],
+to change an existing port's tags.
+
+The `tag-ports-during-bulk-creation` extension reports that each item of a
+[bulk port creation](network.md#create-several-networks-subnets-or-ports)
+accepts the same field. A rejected item creates none of the ports. See
+[Neutron port tag attribute],
 [Neutron port tag creation], and [Neutron attribute validation].
 
 ## Tag values

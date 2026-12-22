@@ -64,6 +64,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"stateful-security-group",
 		"subnet_allocation",
 		"subnetpool-prefix-ops",
+		"tag-ports-during-bulk-creation",
 		"tag-creation",
 		"standard-attr-tag",
 		"trunk",
