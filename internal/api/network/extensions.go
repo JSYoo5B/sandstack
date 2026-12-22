@@ -203,6 +203,12 @@ var implementedExtensions = []extension{
 		updated:     "2012-09-07T10:00:00-00:00",
 	},
 	{
+		name:        "Quality of Service",
+		alias:       "qos",
+		description: "The Quality of Service extension.",
+		updated:     "2015-06-08T10:00:00-00:00",
+	},
+	{
 		name:        "Quota engine limit check",
 		alias:       "quota-check-limit",
 		description: "Support for checking the resource usage before applying a new quota limit",

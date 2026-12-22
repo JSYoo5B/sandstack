@@ -8,8 +8,7 @@ v2.15.0 serves them through the `policies`, `rules`, and `ruletypes` packages
 under `openstack/networking/v2/extensions/qos`. The behavior follows the
 [definition], the [service plugin], and the [policy rules].
 
-The `qos` extension is not listed by `GET /network/v2.0/extensions`, because
-it is not yet declared complete.
+`GET /network/v2.0/extensions` lists the `qos` extension.
 
 | Request | Result |
 | --- | --- |

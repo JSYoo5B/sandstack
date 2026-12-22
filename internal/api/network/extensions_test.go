@@ -61,6 +61,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"port-security",
 		"project-id",
 		"provider",
+		"qos",
 		"quota-check-limit",
 		"quota-check-limit-default",
 		"quotas",
