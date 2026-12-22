@@ -50,6 +50,18 @@ var policyRules = []policy.RuleDefault{
 		Source:     glancePolicySource + "image.py",
 	},
 	{
+		Name:       "set_image_location",
+		Check:      adminOrProjectMember,
+		ScopeTypes: projectScope,
+		Source:     glancePolicySource + "image.py",
+	},
+	{
+		Name:       "delete_image_location",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: projectScope,
+		Source:     glancePolicySource + "image.py",
+	},
+	{
 		Name:       "get_image",
 		Check:      "rule:context_is_admin or (role:reader and " + visibleImageCheck + ")",
 		ScopeTypes: projectScope,

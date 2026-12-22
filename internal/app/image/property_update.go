@@ -14,6 +14,9 @@ const (
 	PropertyAdd PropertyOperation = iota
 	PropertyReplace
 	PropertyRemove
+	// PropertyCreate refuses a present key; PropertyDiscard ignores an absent one.
+	PropertyCreate
+	PropertyDiscard
 )
 
 type PropertyChange struct {
@@ -42,21 +45,21 @@ func (e *PropertyQuotaError) Error() string {
 	)
 }
 
-// Only additions of new keys trigger Glance's property count check. Existing
-// os_glance-prefixed service properties do not count toward the quota.
-// https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/quota/__init__.py#L101-L120
+type PropertyPresentError struct {
+	Name string
+}
+
+func (e *PropertyPresentError) Error() string {
+	return fmt.Sprintf("Property %s already present.", e.Name)
+}
+
 func applyPropertyChange(properties map[string]string, change PropertyChange) (map[string]string, error) {
 	_, exists := properties[change.Name]
 	switch change.Operation {
-	case PropertyAdd:
-		if !exists {
-			attempted := countedProperties(properties)
-			if !strings.HasPrefix(change.Name, "os_glance") {
-				attempted++
-			}
-			if attempted > MaxImageProperties {
-				return nil, &PropertyQuotaError{Attempted: attempted, Maximum: MaxImageProperties}
-			}
+	case PropertyAdd, PropertyDiscard:
+	case PropertyCreate:
+		if exists {
+			return nil, &PropertyPresentError{Name: change.Name}
 		}
 	case PropertyReplace, PropertyRemove:
 		if !exists {
@@ -66,7 +69,7 @@ func applyPropertyChange(properties map[string]string, change PropertyChange) (m
 		return nil, fmt.Errorf("invalid image property operation: %d", change.Operation)
 	}
 	updated := maps.Clone(properties)
-	if change.Operation == PropertyRemove {
+	if change.Operation == PropertyRemove || change.Operation == PropertyDiscard {
 		delete(updated, change.Name)
 	} else {
 		if updated == nil {
@@ -75,6 +78,22 @@ func applyPropertyChange(properties map[string]string, change PropertyChange) (m
 		updated[change.Name] = change.Value
 	}
 	return updated, nil
+}
+
+// checkAddedProperties counts the properties only when an update adds a key.
+// os_glance-prefixed service properties do not count toward the quota.
+// https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/quota/__init__.py#L101-L120
+func checkAddedProperties(before, after map[string]string) error {
+	for name := range after {
+		if _, present := before[name]; present {
+			continue
+		}
+		if attempted := countedProperties(after); attempted > MaxImageProperties {
+			return &PropertyQuotaError{Attempted: attempted, Maximum: MaxImageProperties}
+		}
+		return nil
+	}
+	return nil
 }
 
 func countedProperties(properties map[string]string) int {

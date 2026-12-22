@@ -1,0 +1,73 @@
+package image
+
+import (
+	"encoding/json"
+	"slices"
+	"strings"
+)
+
+// orderedObject keeps the member order Python dictionaries print in.
+type orderedObject []orderedMember
+
+type orderedMember struct {
+	name  string
+	value any
+}
+
+func (o orderedObject) lookup(name string) (any, bool) {
+	for _, member := range o {
+		if member.name == name {
+			return member.value, true
+		}
+	}
+	return nil, false
+}
+
+// decodeImageValue decodes one valid JSON value, keeping numbers verbatim.
+func decodeImageValue(raw json.RawMessage) (any, error) {
+	decoder := json.NewDecoder(strings.NewReader(string(raw)))
+	decoder.UseNumber()
+	return decodeOrderedValue(decoder)
+}
+
+func decodeOrderedValue(decoder *json.Decoder) (any, error) {
+	token, err := decoder.Token()
+	if err != nil {
+		return nil, err
+	}
+	switch token {
+	case json.Delim('['):
+		items := []any{}
+		for decoder.More() {
+			item, err := decodeOrderedValue(decoder)
+			if err != nil {
+				return nil, err
+			}
+			items = append(items, item)
+		}
+		_, err = decoder.Token()
+		return items, err
+	case json.Delim('{'):
+		object := orderedObject{}
+		for decoder.More() {
+			name, err := decoder.Token()
+			if err != nil {
+				return nil, err
+			}
+			value, err := decodeOrderedValue(decoder)
+			if err != nil {
+				return nil, err
+			}
+			key, _ := name.(string)
+			index := slices.IndexFunc(object, func(member orderedMember) bool { return member.name == key })
+			if index < 0 {
+				object = append(object, orderedMember{name: key, value: value})
+			} else {
+				object[index].value = value
+			}
+		}
+		_, err = decoder.Token()
+		return object, err
+	}
+	return token, nil
+}

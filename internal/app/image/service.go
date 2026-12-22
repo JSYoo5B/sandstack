@@ -82,9 +82,24 @@ type ImageUpdate struct {
 	DiskFormat      *string
 	Owner           *Owner
 	Property        *PropertyChange
+	// Added marks an add operation, which skips the checks Glance applies only
+	// to replace.
+	Added bool
+	// Refusal is returned once RefusalRule, if any, allows the caller.
+	Refusal     error
+	RefusalRule string
 }
 
-func (s *Service) Update(caller Caller, imageID string, changes ImageUpdate) (domain.Image, error) {
+type EncryptedImageError struct {
+	Attribute string
+}
+
+func (e *EncryptedImageError) Error() string {
+	return "Cannot modify " + e.Attribute + " of encrypted images."
+}
+
+// Update applies the changes in order and stores all of them or none.
+func (s *Service) Update(caller Caller, imageID string, changes ...ImageUpdate) (domain.Image, error) {
 	access := authorize(caller)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -93,18 +108,55 @@ func (s *Service) Update(caller Caller, imageID string, changes ImageUpdate) (do
 	if err != nil {
 		return domain.Image{}, err
 	}
-	if changes.Owner != nil && !access.admin {
-		return domain.Image{}, ErrOwnerUpdateForbidden
-	}
-	if changes.Visibility != nil {
-		if err := access.enforceVisibility(*changes.Visibility, access.imageTarget(current)); err != nil {
+	image := current
+	for _, change := range changes {
+		if image, err = applyImageUpdate(access, image, change); err != nil {
 			return domain.Image{}, err
 		}
 	}
-	if err := access.enforceImage("modify_image", current); err != nil {
+	if err := checkAddedProperties(current.Properties, image.Properties); err != nil {
 		return domain.Image{}, err
 	}
-	if current.Status() != "queued" {
+	if image.Name != current.Name || !slices.Equal(image.Tags, current.Tags) ||
+		image.Protected != current.Protected || image.Hidden != current.Hidden ||
+		image.Visibility != current.Visibility || image.MinDiskGiB != current.MinDiskGiB ||
+		image.MinRAMMiB != current.MinRAMMiB || image.ContainerFormat != current.ContainerFormat ||
+		image.DiskFormat != current.DiskFormat || image.ProjectID != current.ProjectID ||
+		!maps.Equal(image.Properties, current.Properties) {
+		image.UpdatedAt = s.now().UTC()
+		s.images[imageID] = image
+		return snapshot(image), nil
+	}
+	return snapshot(current), nil
+}
+
+// https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L833-L901
+func applyImageUpdate(access access, image domain.Image, changes ImageUpdate) (domain.Image, error) {
+	if changes.Refusal != nil {
+		if changes.RefusalRule != "" {
+			if err := access.enforceImage(changes.RefusalRule, image); err != nil {
+				return domain.Image{}, err
+			}
+		}
+		return domain.Image{}, changes.Refusal
+	}
+	if !changes.Added {
+		if err := checkEncryptedUpdate(image, changes); err != nil {
+			return domain.Image{}, err
+		}
+		if changes.Owner != nil && !access.admin {
+			return domain.Image{}, ErrOwnerUpdateForbidden
+		}
+	}
+	if changes.Visibility != nil {
+		if err := access.enforceVisibility(*changes.Visibility, access.imageTarget(image)); err != nil {
+			return domain.Image{}, err
+		}
+	}
+	if err := access.enforceImage("modify_image", image); err != nil {
+		return domain.Image{}, err
+	}
+	if status := image.Status(); status != "queued" && status != "importing" {
 		if changes.ContainerFormat != nil {
 			return domain.Image{}, ErrContainerFormatImmutable
 		}
@@ -112,12 +164,12 @@ func (s *Service) Update(caller Caller, imageID string, changes ImageUpdate) (do
 			return domain.Image{}, ErrDiskFormatImmutable
 		}
 	}
-	image := current
 	if changes.Property != nil {
-		image.Properties, err = applyPropertyChange(current.Properties, *changes.Property)
+		properties, err := applyPropertyChange(image.Properties, *changes.Property)
 		if err != nil {
 			return domain.Image{}, err
 		}
+		image.Properties = properties
 	}
 	if changes.ContainerFormat != nil {
 		image.ContainerFormat = *changes.ContainerFormat
@@ -152,17 +204,22 @@ func (s *Service) Update(caller Caller, imageID string, changes ImageUpdate) (do
 		}
 		image.Visibility = *changes.Visibility
 	}
-	if image.Name != current.Name || !slices.Equal(image.Tags, current.Tags) ||
-		image.Protected != current.Protected || image.Hidden != current.Hidden ||
-		image.Visibility != current.Visibility || image.MinDiskGiB != current.MinDiskGiB ||
-		image.MinRAMMiB != current.MinRAMMiB || image.ContainerFormat != current.ContainerFormat ||
-		image.DiskFormat != current.DiskFormat || image.ProjectID != current.ProjectID ||
-		!maps.Equal(image.Properties, current.Properties) {
-		image.UpdatedAt = s.now().UTC()
-		s.images[imageID] = image
-		return snapshot(image), nil
+	return image, nil
+}
+
+func checkEncryptedUpdate(image domain.Image, changes ImageUpdate) error {
+	if image.Properties["os_encrypt_key_id"] == "" && image.Properties["cinder_encryption_key_id"] == "" {
+		return nil
 	}
-	return snapshot(current), nil
+	switch {
+	case changes.Visibility != nil:
+		return &EncryptedImageError{Attribute: "visibility"}
+	case changes.DiskFormat != nil:
+		return &EncryptedImageError{Attribute: "disk_format"}
+	case changes.ContainerFormat != nil:
+		return &EncryptedImageError{Attribute: "container_format"}
+	}
+	return nil
 }
 
 // Delete removes an owned image and keeps its ID reserved until reset.

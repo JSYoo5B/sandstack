@@ -22,29 +22,34 @@ remain literal, and there is no 255-character value limit. The existing
 64 KiB PATCH body limit still applies. Null and non-string values return
 `400`.
 
-## Supported patch subset
+## Patch operations
 
-Send one operation with the SDK's
-`application/openstack-images-v2.1-json-patch` media type. Add and replace
-need exactly `op`, `path`, and `value`; remove needs `op` and `path` only.
-This newer patch format allows add to overwrite an existing annotation.
-The older patch draft's different add behavior is outside this scenario.
+`PATCH` accepts both `application/openstack-images-v2.1-json-patch`, which the
+SDK sends, and `application/openstack-images-v2.0-json-patch`, whose
+operations name the path under `add`, `remove` or `replace`. Every operation
+is validated before any applies, and either all apply or none. An empty array
+changes nothing.
 
-Names use ASCII letters followed by letters, digits, underscore, dot,
-colon, or hyphen. Leading underscores, whitespace, Unicode names, nested
-paths, and JSON Pointer escapes are outside this subset and return `400`.
-The SDK does not escape its `Name` for JSON Pointer syntax. Existing core
-image updates retain their documented replace-only rules; annotations do
-not add operations for owner, locations, stores, or other core fields.
+Paths decode `~1` to `/` and `~0` to `~` and trim surrounding spaces. In the
+newer format `add` sets a value whether or not it exists. In the older format
+`add` of an existing attribute or property returns `409` with
+`Property <name> already present.` Core attributes accept `add` and
+`replace`; removing one returns `403` with
+`Property <name> may not be removed.`
 
-Read-only attributes such as `id`, `status`, and `size` return `403`.
-The reserved names `location`, `deleted`, and `deleted_at`, and every name
-beginning with `os_glance`, also return `403`. Common implementation
-attributes such as `image_id`, `extra_properties`, `base`, `helper`,
-`member`, and data/lifecycle method names are rejected with `400`.
-Native implementation-attribute collisions, including plugin proxy
-attributes, are outside compatibility claims. This does not emulate
-Python object attribute assignment.
+Values must match the image schema, or the request returns `400` with the
+schema explanation. Read-only, reserved and encryption attributes return
+`403`. On an image with an encryption key ID, `replace` of the visibility or a
+format returns `403`. Location changes always return `403`, as on a deployment
+that hides locations.
+
+Names with a leading underscore and implementation attributes such as
+`image_id`, `extra_properties`, `base`, `helper`, `member` and lifecycle
+method names return `400`. A `null` name is stored as an empty string, and a
+`null` `kernel_id` or `ramdisk_id` removes the property. Negative capacity
+minimums are refused before the image is looked up. See the
+[patch deserializer](https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L1647-L1779)
+and [patch operations](https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L833-L901).
 
 ## Ownership, state, and quota
 
@@ -75,7 +80,7 @@ failed changes, lists, uploads, and downloads leave the
 
 Error responses use the [error format](image.md#error-responses).
 This scenario does not add property filtering, custom schemas, configurable
-property protections or quota, or arbitrary JSON Patch operations.
+property protections or quota.
 
 ## Custom properties on create
 

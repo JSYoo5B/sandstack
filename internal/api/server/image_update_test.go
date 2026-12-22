@@ -122,13 +122,13 @@ func TestImageNamePatchWire(t *testing.T) {
 	require.Equal(t, http.StatusUnauthorized, status, "%s", body)
 	assert.Equal(t, "Keystone", headers.Get("WWW-Authenticate"))
 	for _, mediaType := range []string{
-		"application/json", "application/json-patch+json", "application/openstack-images-v2.0-json-patch",
+		"application/json", "application/json-patch+json",
 	} {
 		status, headers, body = request(t, instance, http.MethodPatch, path, emptyName, map[string]string{
 			"X-Auth-Token": provider.Token(), "Content-Type": mediaType,
 		})
 		require.Equal(t, http.StatusUnsupportedMediaType, status, "%s: %s", mediaType, body)
-		assert.Equal(t, contentType, headers.Get("Accept-Patch"))
+		assert.Equal(t, "application/openstack-images-v2.0-json-patch, "+contentType, headers.Get("Accept-Patch"))
 	}
 
 	// https://docs.openstack.org/api-ref/image/v2/#update-an-image
@@ -153,16 +153,10 @@ func TestImageNamePatchWire(t *testing.T) {
 	assert.JSONEq(t, expected, string(body))
 
 	for _, bad := range []string{
-		`[]`,
 		`{"op":"replace","path":"/name","value":"invalid"}`,
 		`[{"op":"replace","path":"/name","value":}]`,
-		`[{"op":"replace","path":"/name","value":null}]`,
 		`[{"op":"replace","path":"/name","value":35}]`,
-		`[{"op":"add","path":"/name","value":"invalid"}]`,
 		`[{"op":"copy","path":"/name","value":"invalid"}]`,
-		`[{"op":"replace","path":"/name","value":"invalid","extra":true}]`,
-		`[{"op":"replace","path":"/name","value":"one","value":"two"}]`,
-		`[{"op":"replace","path":"/name","value":"one"},{"op":"replace","path":"/name","value":"two"}]`,
 		patch(atLimit + "한"),
 	} {
 		status, _, body := request(t, instance, http.MethodPatch, path, bad, auth)

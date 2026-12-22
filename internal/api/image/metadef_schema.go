@@ -285,7 +285,7 @@ func metadefHasType(value any, kind string) bool {
 		return kind == "boolean"
 	case []any:
 		return kind == "array"
-	case map[string]any:
+	case map[string]any, orderedObject:
 		return kind == "object"
 	case json.Number:
 		number, err := value.Float64()
@@ -316,6 +316,12 @@ func pythonValueRepr(value any) string {
 			items[i] = pythonValueRepr(item)
 		}
 		return "[" + strings.Join(items, ", ") + "]"
+	case orderedObject:
+		members := make([]string, len(value))
+		for i, member := range value {
+			members[i] = pythonStringRepr(member.name) + ": " + pythonValueRepr(member.value)
+		}
+		return "{" + strings.Join(members, ", ") + "}"
 	case map[string]any:
 		members := make([]string, 0, len(value))
 		for _, key := range slices.Sorted(maps.Keys(value)) {
@@ -344,6 +350,18 @@ func pythonPretty(value any, indent, allowance, level int) string {
 			items[i] = pythonPretty(item, indent+1, itemAllowance, level+1)
 		}
 		return "[" + strings.Join(items, ",\n"+strings.Repeat(" ", indent+1)) + "]"
+	case orderedObject:
+		members := make([]string, len(value))
+		for i, member := range value {
+			name := pythonStringRepr(member.name)
+			itemAllowance := 1
+			if i == len(value)-1 {
+				itemAllowance = allowance + 1
+			}
+			column := indent + 1 + utf8.RuneCountInString(name) + 2
+			members[i] = name + ": " + pythonPretty(member.value, column, itemAllowance, level+1)
+		}
+		return "{" + strings.Join(members, ",\n"+strings.Repeat(" ", indent+1)) + "}"
 	case map[string]any:
 		keys := slices.Sorted(maps.Keys(value))
 		members := make([]string, len(keys))

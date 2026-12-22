@@ -126,7 +126,7 @@ func TestGlanceImageRoutesDecodeIDOnce(t *testing.T) {
 				status, headers, body := request(t, instance, method, encoded, payload,
 					map[string]string{"X-Auth-Token": provider.Token(), "Content-Type": "application/json"})
 				require.Equal(t, http.StatusUnsupportedMediaType, status, "%s", body)
-				assert.Equal(t, patchType, headers.Get("Accept-Patch"))
+				assert.Equal(t, "application/openstack-images-v2.0-json-patch, "+patchType, headers.Get("Accept-Patch"))
 			}
 			status, _, baseline := request(t, instance, http.MethodGet, canonical, "", auth)
 			require.Equal(t, http.StatusOK, status, "%s", baseline)

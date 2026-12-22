@@ -45,16 +45,12 @@ func TestImagePropertyWireGuardsAndQuota(t *testing.T) {
 	for _, payload := range []string{
 		`[{"op":"add","path":"/role"}]`,
 		`[{"op":"replace","path":"/role"}]`,
-		`[{"op":"remove","path":"/role","value":null}]`,
-		`[{"op":"add","path":"/role","value":"one","value":"two"}]`,
-		`[{"op":"add","path":"/role","value":"one","extra":true}]`,
-		`[{"op":"add","path":"/role","value":"one"},{"op":"remove","path":"/role"}]`,
 	} {
 		status, _, body := request(t, instance, http.MethodPatch, detail, payload, headers)
 		require.Equal(t, http.StatusBadRequest, status, "%s", body)
 	}
 	for _, name := range []string{
-		"role/kind", "role~1kind", " role", "role ", "역할", "", "owner", "locations", "stores",
+		"role/kind", "locations",
 		"base", "helper", "member", "image_id", "extra_properties", "delete", "deactivate", "reactivate", "set_data", "get_data", "__class__",
 	} {
 		status, _, body := patch("add", name, "blocked", true)
