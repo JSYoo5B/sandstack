@@ -1,6 +1,7 @@
 package compute
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"strings"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
+	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
 
@@ -17,6 +19,9 @@ const (
 	actionTimeLayout           = "2006-01-02T15:04:05.000000"
 	deletedActionsMicroversion = 21
 	actionPagingMicroversion   = 58
+	memberEventsMicroversion   = 51
+	eventHostMicroversion      = 62
+	eventDetailsMicroversion   = 84
 )
 
 type requestIDKey struct{}
@@ -30,6 +35,7 @@ type actionBody struct {
 	StartTime    string  `json:"start_time"`
 	UserID       string  `json:"user_id"`
 	UpdatedAt    *string `json:"updated_at,omitempty"`
+	Events       any     `json:"events,omitempty"`
 }
 
 func assignRequestIDs(newRequestID func() string) func(http.Handler) http.Handler {
@@ -115,9 +121,13 @@ func (h handler) showServerAction(w http.ResponseWriter, r *http.Request, scope 
 		writeActionError(w, r, err)
 		return
 	}
+	body := describeAction(action, scope.version)
+	if events, shown := h.describeActionEvents(action, scope); shown {
+		body.Events = events
+	}
 	writeJSON(w, http.StatusOK, struct {
 		Action actionBody `json:"instanceAction"`
-	}{Action: describeAction(action, scope.version)})
+	}{Action: body})
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/instance_actions.py#L75-L80
@@ -149,6 +159,46 @@ func describeAction(action domaincompute.Action, version microversion) actionBod
 		body.UpdatedAt = &updatedAt
 	}
 	return body
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/instance_actions.py#L57-L73
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/instance_actions.py#L150-L211
+func (h handler) describeActionEvents(action domaincompute.Action, scope requestScope) ([]map[string]any, bool) {
+	target := policy.Target{"project_id": scope.projectID}
+	allowed := func(rule string) bool {
+		return h.policy.Authorize(rule, scope.credentials, target) == nil
+	}
+	privileged := allowed("os_compute_api:os-instance-actions:events")
+	if !privileged && !scope.version.atLeast(memberEventsMicroversion) {
+		return nil, false
+	}
+	details := scope.version.atLeast(eventDetailsMicroversion) &&
+		allowed("os_compute_api:os-instance-actions:events:details")
+	at := action.StartTime.UTC().Format(actionTimeLayout)
+	events := make([]map[string]any, 0, len(action.Events))
+	for _, step := range slices.Backward(action.Events) {
+		event := map[string]any{"event": step.Name, "start_time": at, "finish_time": at, "result": "Success"}
+		if step.Failure != "" {
+			event["result"] = "Error"
+		}
+		if privileged {
+			event["traceback"] = nil
+		}
+		if scope.version.atLeast(eventHostMicroversion) {
+			event["hostId"] = hostIDOf(cmp.Or(action.ProjectID, scope.projectID))
+			if privileged {
+				event["host"] = appcompute.ComputeHost
+			}
+		}
+		if details {
+			event["details"] = nil
+			if step.Failure != "" {
+				event["details"] = step.Failure
+			}
+		}
+		events = append(events, event)
+	}
+	return events, true
 }
 
 var (

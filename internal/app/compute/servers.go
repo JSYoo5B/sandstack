@@ -404,6 +404,12 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		s.compute.servers[build.id] = record
 		s.compute.joinGroup(projectID, spec.GroupID, build.id)
 		s.compute.recordAction(record, request, domain.ActionCreate)
+		switch {
+		case unscheduled:
+			setEvents(record, rejection, eventScheduleBuild)
+		case !held:
+			setEvents(record, "", eventBuild)
+		}
 		if index == 0 {
 			first = cloneServer(server)
 		}

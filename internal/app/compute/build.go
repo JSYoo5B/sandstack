@@ -54,8 +54,10 @@ func (s *Servers) FinishBuild(serverID string, failed bool) error {
 	if rejection != "" {
 		server.State = domain.StatusError
 		server.Fault = &domain.Fault{Code: 500, Message: rejection, CreatedAt: now}
+		finishHeldBuild(record, rejection)
 		return nil
 	}
+	finishHeldBuild(record, "")
 	server.AvailabilityZone = s.compute.hostZone()
 	mappings := serverVolumeMappings(*server)
 	failure := s.prepareVolumes(server.ProjectID, server.UserID, serverID, &mappings)

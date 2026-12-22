@@ -47,4 +47,12 @@ type Action struct {
 	UserID    string
 	StartTime time.Time
 	Message   string
+	Events    []ActionEvent
+}
+
+// ActionEvent is one step a Nova service recorded for an action. A step with
+// a Failure ended in error.
+type ActionEvent struct {
+	Name    string
+	Failure string
 }

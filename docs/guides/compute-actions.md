@@ -31,26 +31,48 @@ Each record has `action`, `instance_uuid`, `request_id`, `project_id`,
 `user_id`, `start_time`, and `message`. The start time is UTC with six
 fractional digits and no zone designator, such as
 `2026-11-25T01:02:03.000000`. Gophercloud decodes this layout. SandStack
-completes actions synchronously, so `message` is `null`, except `Error` for
-a [rescue that fails after it is accepted](compute-rescue.md#rescue-a-volume-backed-server). See the
+completes actions synchronously. `message` is `null`, or `Error` when one of
+the action's events failed. See the
 [Nova action fields] and [Gophercloud action decoding].
 
-At v2.1, Nova returns events only to administrators. The fixture project
-is not an administrator, so show omits `events`. Version 2.1 accepts and
-ignores list and show query parameters such as `limit`. See the [Nova
-action event policy] and [Nova action query schema].
+Version 2.1 accepts and ignores list and show query parameters such as
+`limit`. See the [Nova action query schema].
 
 From microversion 2.21, list and show also read the actions of a deleted
 server, including its `delete` action. See [Actions of deleted
 servers](compute-microversion-changes.md#actions-of-deleted-servers).
 
-From 2.51 Nova also returns `events` to the server's project. SandStack
-records no action events, so show omits `events` at every microversion.
 From 2.58 list reads `limit`, `marker`, and `changes-since`, and both
 routes add `updated_at`. See [Action paging and
 `updated_at`](compute-microversion-changes.md#action-paging-and-updated_at).
 From 2.66 list also reads `changes-before`. See [Changes-before
 filter](compute-microversion-changes.md#changes-before-filter).
+
+## Action events
+
+Show adds `events`, newest first, for an administrator at every version and
+for the server's project from 2.51. Each event has `event`, `start_time`,
+`finish_time`, and `result`, which is `Success` or `Error`. The other fields
+depend on the version and on two policy rules that default to `admin`. See
+the [Nova action event policy] and [Nova event view].
+
+| Field | From | Returned to |
+| --- | --- | --- |
+| `traceback` | 2.1 | `os-instance-actions:events` |
+| `hostId` | 2.62 | everyone who gets `events` |
+| `host` | 2.62 | `os-instance-actions:events` |
+| `details` | 2.84 | `os-instance-actions:events:details` |
+
+SandStack names each event after the conductor or compute method that Nova
+runs, such as `compute_stop_instance`, or `conductor_migrate_server` and
+`cold_migrate` for a migration. A step starts and finishes at the action's
+`start_time`. `details` holds the error text of a failed step. `traceback` is
+always `null`, where Nova returns the Python traceback of a failed step.
+Actions that only the API service handles have no events: lock, unlock,
+`resetState`, a volume-backed `createImage`, and actions on a server without
+a host. A held build gets its event when it finishes.
+
+## Errors and identifiers
 
 An unknown server returns `404`. An unknown request ID, including the ID
 of a rejected request, returns `404` for show.
@@ -123,7 +145,7 @@ and finds each record with list and show. It also checks that a `409`
 pause and a repeated lock add no record, that an unknown request ID
 returns `404`, and that reset restores the `create` record. Raw HTTP
 checks the request ID headers, the seven record fields, the start time
-layout, the absent `events` field, and `404` responses against the pinned
+layout, and `404` responses against the pinned
 Nova source.
 Encoded-path regressions use the SDK and raw HTTP for both identifiers,
 compare canonical records, and check double encoding, project boundaries,
@@ -137,12 +159,13 @@ flow.
 [oslo.middleware request ID]: https://github.com/openstack/oslo.middleware/blob/8.3.0/oslo_middleware/request_id.py#L61-L77
 [oslo.context request ID]: https://github.com/openstack/oslo.context/blob/6.6.0/oslo_context/context.py#L67-L69
 [Nova instance action reference]: https://docs.openstack.org/api-ref/compute/#servers-actions-servers-os-instance-actions
+[Nova event view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/instance_actions.py#L57-L211
 [Nova instance action controller]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/openstack/compute/instance_actions.py#L75-L180
 [Nova action ordering]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/db/main/api.py#L3896-L3937
 [Gophercloud instance action operations]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/instanceactions/request.go#L59-L81
 [Nova action fields]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/objects/instance_action.py#L62-L70
 [Gophercloud action decoding]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/instanceactions/results.go#L12-L51
-[Nova action event policy]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/policies/instance_actions.py#L60-L77
+[Nova action event policy]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/instance_actions.py
 [Nova action query schema]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/openstack/compute/schemas/instance_actions.py#L21-L55
 [Nova action recording]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L476-L478
 [Nova power action recording]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L2870-L2899

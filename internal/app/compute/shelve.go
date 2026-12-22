@@ -126,10 +126,16 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, destination S
 				Message:   fmt.Sprintf("Unshelve attempted but the image %s cannot be found.", server.ShelvedImageID),
 				CreatedAt: now,
 			}
+			setEvents(record, fmt.Sprintf("Image %s could not be found.", server.ShelvedImageID), eventImageInfo)
 			return nil
 		}
 	}
 	if groupID, ok := s.compute.memberGroupID(serverID); ok && s.compute.groupHostTaken(projectID, groupID, serverID) {
+		var names []string
+		if server.ShelvedImageID != "" {
+			names = []string{eventImageInfo}
+		}
+		setEvents(record, buildFailureMessage, append(names, eventScheduling)...)
 		return nil
 	}
 	if server.ShelvedImageID != "" {

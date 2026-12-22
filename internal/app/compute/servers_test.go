@@ -125,6 +125,7 @@ func (s *ServersSuite) TestCreateOnDefaultNetworkCreatesBoundPort() {
 	s.Equal([]domain.Action{{
 		Name: domain.ActionCreate, ServerID: serverID, RequestID: "req-create",
 		ProjectID: serverProject, UserID: serverUser, StartTime: s.start,
+		Events: []domain.ActionEvent{{Name: "compute__do_build_and_run_instance"}},
 	}}, actions)
 	listed := s.servers.List(serverProject, app.ListFilter{})
 	s.Require().Len(listed, 2)

@@ -184,7 +184,7 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 					"Build of instance %s aborted: Failed to rebuild volume backed instance.", server.ID),
 				CreatedAt: server.UpdatedAt,
 			}
-			record.actions[len(record.actions)-1].Message = "Error"
+			setEvents(record, server.Fault.Message, eventRebuildServer, eventRebuild)
 			reimageFailed = true
 		}
 	}

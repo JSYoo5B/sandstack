@@ -84,7 +84,7 @@ func (s *Servers) rescue(request ActionRequest, serverID string, spec ServerResc
 			if _, err := s.images.Get(projectID, properties[baseImageRefProperty]); err != nil {
 				server.UpdatedAt = s.compute.now().UTC()
 				s.compute.recordAction(record, request, domain.ActionRescue)
-				record.actions[len(record.actions)-1].Message = "Error"
+				setEvents(record, rescueImageFailure(server.ID, properties[baseImageRefProperty]), eventRescue)
 				return nil
 			}
 		}

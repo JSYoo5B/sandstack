@@ -62,7 +62,11 @@ func (s *Service) DeliverExternalEvents(request ActionRequest, events []External
 	}
 	for _, i := range accepted {
 		if action := externalEventAction(events[i]); action != "" {
-			s.recordAction(s.servers[events[i].ServerID], request, action)
+			record := s.servers[events[i].ServerID]
+			s.recordAction(record, request, action)
+			if events[i].Name == EventPowerUpdate {
+				setEvents(record, "", eventPowerUpdate)
+			}
 		}
 	}
 	return outcomes

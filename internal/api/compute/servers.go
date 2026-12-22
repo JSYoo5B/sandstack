@@ -344,7 +344,11 @@ func hostID(server domaincompute.Server) string {
 	if !server.Placed {
 		return ""
 	}
-	sum := sha256.Sum224([]byte(server.ProjectID + appcompute.ComputeHost))
+	return hostIDOf(server.ProjectID)
+}
+
+func hostIDOf(projectID string) string {
+	sum := sha256.Sum224([]byte(projectID + appcompute.ComputeHost))
 	return hex.EncodeToString(sum[:])
 }
 

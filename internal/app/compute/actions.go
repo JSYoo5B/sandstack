@@ -137,5 +137,6 @@ func (s *Service) recordAction(record *serverRecord, request ActionRequest, name
 		ProjectID: request.actorProject(),
 		UserID:    request.UserID,
 		StartTime: s.now().UTC(),
+		Events:    successEvents(record.server, name),
 	})
 }

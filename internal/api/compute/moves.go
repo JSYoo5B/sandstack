@@ -138,7 +138,7 @@ func (h handler) liveMigrateServer(w http.ResponseWriter, r *http.Request, scope
 		return
 	}
 	fields := body.fields["os-migrateLive"].fields
-	spec := appcompute.LiveMigration{Host: fields["host"].text}
+	spec := appcompute.LiveMigration{Host: fields["host"].text, Async: scope.version.atLeast(34)}
 	rule := "os_compute_api:os-migrate-server:migrate_live"
 	if spec.Host != "" {
 		rule += ":host"

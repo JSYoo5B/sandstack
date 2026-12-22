@@ -261,6 +261,18 @@ var policyRules = []policy.RuleDefault{
 		Source:     novaPolicySource + "instance_actions.py",
 	},
 	{
+		Name:       "os_compute_api:os-instance-actions:events",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "instance_actions.py",
+	},
+	{
+		Name:       "os_compute_api:os-instance-actions:events:details",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "instance_actions.py",
+	},
+	{
 		Name:       "os_compute_api:os-server-tags:delete_all",
 		Check:      "rule:project_member_or_admin",
 		ScopeTypes: []string{policy.ScopeProject},

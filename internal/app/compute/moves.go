@@ -67,6 +67,7 @@ func (s *Servers) ColdMigrate(request ActionRequest, serverID, host string) erro
 		SourceCompute: ComputeHost, SourceNode: ComputeHost,
 		OldFlavorInternalID: server.Flavor.InternalID, NewFlavorInternalID: server.Flavor.InternalID,
 	})
+	setEvents(record, ErrNoValidHost.Error(), eventMigrateServer, eventColdMigrate)
 	return nil
 }
 
@@ -75,6 +76,7 @@ func (s *Servers) ColdMigrate(request ActionRequest, serverID, host string) erro
 type LiveMigration struct {
 	Host   string
 	Forced bool
+	Async  bool
 }
 
 // LiveMigrate records a live migration that fails, because no other host can
@@ -110,6 +112,11 @@ func (s *Servers) LiveMigrate(request ActionRequest, serverID string, spec LiveM
 		failure = ErrComputeServiceUnavailable
 	}
 	s.compute.recordFailedMove(record, request, domain.ActionLiveMigrate, migration)
+	event := eventMigrateServer
+	if spec.Async {
+		event = eventLiveMigrate
+	}
+	setEvents(record, failure.Error(), event)
 	return failure, nil
 }
 
@@ -141,6 +148,7 @@ func (s *Servers) Evacuate(request ActionRequest, serverID string) error {
 		UUID: s.newID(), Type: domain.MigrationTypeEvacuation,
 		SourceCompute: ComputeHost, SourceNode: ComputeHost,
 	})
+	setEvents(record, ErrNoValidHost.Error(), eventRebuildServer)
 	return nil
 }
 
