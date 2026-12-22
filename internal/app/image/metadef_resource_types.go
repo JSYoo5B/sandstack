@@ -151,5 +151,6 @@ func namespaceSnapshot(namespace domain.MetadefNamespace) domain.MetadefNamespac
 	namespace.Associations = slices.Clone(namespace.Associations)
 	namespace.Properties = slices.Clone(namespace.Properties)
 	namespace.Objects = slices.Clone(namespace.Objects)
+	namespace.Tags = slices.Clone(namespace.Tags)
 	return namespace
 }

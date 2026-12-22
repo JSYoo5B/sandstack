@@ -18,6 +18,10 @@ var (
 	metadefAssociationSchemaDocument []byte
 	//go:embed schemas/metadef_object.json
 	metadefObjectSchemaDocument []byte
+	//go:embed schemas/metadef_tag.json
+	metadefTagSchemaDocument []byte
+	//go:embed schemas/metadef_tag_bulk.json
+	metadefTagBatchSchemaDocument []byte
 
 	metadefNamespaceSchema     = decodeSchema(metadefNamespaceSchemaDocument)
 	metadefNamespaceListSchema = metadefListSchema("namespaces", metadefNamespaceSchema)
@@ -31,6 +35,10 @@ var (
 	metadefObjectSchema         = metadefContentSchema(metadefObjectSchemaDocument)
 	metadefObjectListSchema     = metadefListSchema("objects", metadefObjectSchema)
 	metadefObjectPropertySchema = metadefUnnamedPropertySchema()
+
+	metadefTagSchema      = decodeSchema(metadefTagSchemaDocument)
+	metadefTagListSchema  = metadefListSchema("tags", metadefTagSchema)
+	metadefTagBatchSchema = decodeSchema(metadefTagBatchSchemaDocument)
 )
 
 var metadefMemberOrders = [][]string{

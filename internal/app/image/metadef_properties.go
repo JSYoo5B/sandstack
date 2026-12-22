@@ -12,7 +12,7 @@ type MetadefContent struct {
 	Associations []MetadefAssociationFields
 	Properties   []MetadefPropertyFields
 	Objects      []MetadefObjectFields
-	Unsupported  bool
+	Tags         []string
 }
 
 type MetadefPropertyFields struct {

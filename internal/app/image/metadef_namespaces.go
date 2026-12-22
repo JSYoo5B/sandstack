@@ -201,7 +201,8 @@ func (s *Service) GetMetadefNamespace(caller Caller, name string) (domain.Metade
 	}
 	target := access.namespaceTarget(namespace)
 	for _, action := range []string{"get_metadef_namespace", "list_metadef_resource_types",
-		"get_metadef_objects", "get_metadef_properties"} {
+		"get_metadef_objects", "get_metadef_properties",
+		"get_metadef_tags"} {
 		if err := access.enforceNamespace(action, target); err != nil {
 			return domain.MetadefNamespace{}, err
 		}
@@ -233,10 +234,9 @@ func (s *Service) CreateMetadefNamespace(
 			return none, err
 		}
 	}
-	if content.Unsupported {
-		return none, &MetadefError{
-			Kind:    MetadefInvalid,
-			Message: "SandStack does not store metadata definition tags.",
+	if len(content.Tags) != 0 {
+		if err := access.enforceNamespace("add_metadef_tag", own); err != nil {
+			return none, err
 		}
 	}
 	owner := access.projectID
@@ -274,6 +274,15 @@ func (s *Service) CreateMetadefNamespace(
 	}
 	for _, object := range content.Objects {
 		if err := s.addObject(&namespace, object, "Couldn't create metadata namespace: "); err != nil {
+			refusal, refused := err.(*MetadefError)
+			if !refused || refusal.Kind != MetadefConflict || namespace.Protected {
+				s.namespaces[namespace.Namespace] = namespace
+			}
+			return none, err
+		}
+	}
+	for _, tag := range content.Tags {
+		if err := s.addTag(&namespace, tag, "Couldn't create metadata namespace: "); err != nil {
 			refusal, refused := err.(*MetadefError)
 			if !refused || refusal.Kind != MetadefConflict || namespace.Protected {
 				s.namespaces[namespace.Namespace] = namespace
@@ -329,6 +338,7 @@ func (s *Service) UpdateMetadefNamespace(
 	updated.Associations = current.Associations
 	updated.Properties = current.Properties
 	updated.Objects = current.Objects
+	updated.Tags = current.Tags
 	response := updated
 	if !sameNamespace(current, updated) {
 		updated.UpdatedAt = s.now().UTC().Truncate(time.Second)
