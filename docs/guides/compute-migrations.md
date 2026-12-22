@@ -55,6 +55,10 @@ returns `400` `Compute service of sandstack is still in use.`. Naming
 `sandstack` returns `400` and another host `404`. Its migration has no
 flavor IDs. See the [Nova evacuate action].
 
+From 2.95, Nova stops an evacuated server on the destination. No evacuation
+completes with a single compute host, so the server keeps its state at every
+microversion. See the [Nova evacuation target state].
+
 No live migration is ever in progress, so `force_complete` (from 2.22) and
 `DELETE /servers/{server_id}/migrations/{migration_id}` (from 2.24) return
 `409`. See the [Nova server migration controls].
@@ -63,6 +67,7 @@ No live migration is ever in progress, so `force_complete` (from 2.22) and
 [Nova cold migration failure]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/conductor/manager.py#L408-L431
 [Nova live migration task]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/conductor/tasks/live_migrate.py#L81-L115
 [Nova evacuate action]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/evacuate.py
+[Nova evacuation target state]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L4017-L4024
 [Nova server migration controls]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/server_migrations.py#L94-L216
 
 ## List migrations

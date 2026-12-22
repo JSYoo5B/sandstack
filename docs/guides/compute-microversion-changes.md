@@ -73,6 +73,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.92 | Key pair import only, `@` and `.` in names | [Key pair types](#key-pair-types) |
 | 2.93 | Rebuild of a volume-backed server with a new image | [Rebuild a volume-backed server](#rebuild-a-volume-backed-server) |
 | 2.94 | A fully qualified domain name as `hostname` | [Hostname](#hostname) |
+| 2.95 | An evacuated server is stopped on the destination | [Move a server](compute-migrations.md#move-a-server) |
 
 Microversions 2.4, 2.12, and 2.14 change fixed IPs,
 virtual interfaces, and evacuation, which

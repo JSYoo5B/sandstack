@@ -11,6 +11,7 @@ import (
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/migrate_server.py#L38-L175
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/evacuate.py#L87-L183
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L4017-L4024
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/server_migrations.py#L94-L216
 func TestComputeSingleHostMovesWire(t *testing.T) {
 	instance := startServer(t, "")
@@ -85,6 +86,10 @@ func TestComputeSingleHostMovesWire(t *testing.T) {
 	require.Equal(t, http.StatusOK, status, "%s", body)
 	assert.JSONEq(t, `{"adminPass":null}`, string(body))
 	status, _, body = act("2.68", `{"evacuate":{}}`)
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	assert.Empty(t, body)
+
+	status, _, body = act("2.95", `{"evacuate":{}}`)
 	require.Equal(t, http.StatusOK, status, "%s", body)
 	assert.Empty(t, body)
 
