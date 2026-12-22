@@ -12,6 +12,7 @@ const (
 	setImageMetadataAction   = "os-set_image_metadata"
 	unsetImageMetadataAction = "os-unset_image_metadata"
 
+	imageMetadataShowPolicy   = "volume_extension:volume_image_metadata:show"
 	imageMetadataSetPolicy    = "volume_extension:volume_image_metadata:set"
 	imageMetadataRemovePolicy = "volume_extension:volume_image_metadata:remove"
 

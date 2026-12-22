@@ -633,6 +633,11 @@ var policyRules = []policy.RuleDefault{
 		Source: cinderPolicySource + "manageable_snapshots.py",
 	},
 	{
+		Name:   "volume_extension:volume_image_metadata:show",
+		Check:  "rule:xena_system_admin_or_project_reader",
+		Source: cinderPolicySource + "volume_metadata.py",
+	},
+	{
 		Name:   "volume_extension:volume_image_metadata:set",
 		Check:  "rule:xena_system_admin_or_project_member",
 		Source: cinderPolicySource + "volume_metadata.py",

@@ -1,6 +1,7 @@
 package volume
 
 import (
+	"maps"
 	"strconv"
 	"time"
 )
@@ -62,6 +63,7 @@ type ImageSource struct {
 	Size            int64
 	MinDiskGiB      int
 	MinRAMMiB       int
+	Properties      map[string]string
 }
 
 // Metadata renders the image as the volume image metadata Cinder stores.
@@ -69,12 +71,14 @@ func (source ImageSource) Metadata() map[string]string {
 	if source.ID == "" {
 		return nil
 	}
-	metadata := map[string]string{
-		"image_id": source.ID,
-		"size":     strconv.FormatInt(source.Size, 10),
-		"min_disk": strconv.Itoa(source.MinDiskGiB),
-		"min_ram":  strconv.Itoa(source.MinRAMMiB),
+	metadata := maps.Clone(source.Properties)
+	if metadata == nil {
+		metadata = map[string]string{}
 	}
+	metadata["image_id"] = source.ID
+	metadata["size"] = strconv.FormatInt(source.Size, 10)
+	metadata["min_disk"] = strconv.Itoa(source.MinDiskGiB)
+	metadata["min_ram"] = strconv.Itoa(source.MinRAMMiB)
 	for key, value := range map[string]string{
 		"image_name":       source.Name,
 		"container_format": source.ContainerFormat,

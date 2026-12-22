@@ -2,6 +2,7 @@ package volume
 
 import (
 	"errors"
+	"maps"
 
 	imagedomain "github.com/JSYoo5B/sandstack/internal/domain/image"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
@@ -74,6 +75,7 @@ func (s *Service) createFromImage(
 		Size:            image.Size,
 		MinDiskGiB:      image.MinDiskGiB,
 		MinRAMMiB:       image.MinRAMMiB,
+		Properties:      maps.Clone(image.Properties),
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -129,3 +129,25 @@ func TestGophercloudVolumeImageMetadataReachesUploadedImage(t *testing.T) {
 	assert.NotContains(t, string(shown), "os_glance_hidden")
 	assert.NotContains(t, string(shown), `"image_id":"custom"`)
 }
+
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/volume_utils.py#L1149-L1179
+func TestVolumeFromImageCapturesImagePropertiesWire(t *testing.T) {
+	f := newVolumePolicyWireFixture(t)
+	status, _, body := request(t, f.instance, http.MethodPatch, "/image/v2/images/"+fixtureImageID,
+		`[{"op":"add","path":"/os_distro","value":"cirros"}]`, map[string]string{
+			"X-Auth-Token": f.admin["X-Auth-Token"],
+			"Content-Type": "application/openstack-images-v2.1-json-patch",
+		})
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	collection := volumePath + "/" + f.project + "/volumes"
+	created := f.send(t, http.MethodPost, collection,
+		fmt.Sprintf(`{"volume":{"size":1,"imageRef":%q}}`, fixtureImageID), f.owner, http.StatusAccepted)
+	id := createdID(t, created, "volume")
+	completeVolumeControl(t, f, "/_sandstack/volume/volumes/"+id+"/complete-create")
+
+	shown := f.send(t, http.MethodPost, collection+"/"+id+"/action", `{"os-show_image_metadata":{}}`,
+		f.owner, http.StatusOK)
+
+	assert.Contains(t, string(shown), `"os_distro":"cirros"`)
+	assert.Contains(t, string(shown), `"image_id":"`+fixtureImageID+`"`)
+}

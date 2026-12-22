@@ -83,7 +83,7 @@ each route guide.
 | --- | --- |
 | `GET /volumes`, `/volumes/detail`, `/volumes/summary` | `volume:get_all` |
 | `POST /volumes` | `volume:create` or `volume:create_from_image`; `backup:get` with `backup_id` |
-| `GET /volumes/{id}` | `volume:get` |
+| `GET /volumes/{id}` | `volume:get`; `volume_extension:volume_image_metadata:show` adds `volume_image_metadata`, also to `/volumes/detail` |
 | `PUT /volumes/{id}` | `volume:get`, `volume:update` |
 | `DELETE /volumes/{id}` | `volume:get`, `volume:delete`; with `force`, `volume:get`, `volume:force_delete`, `volume:delete` |
 | `os-reset_status` on a volume | `volume_extension:volume_admin_actions:reset_status` |

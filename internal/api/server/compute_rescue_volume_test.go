@@ -6,6 +6,7 @@ import (
 
 	"github.com/gophercloud/gophercloud/v2"
 	"github.com/gophercloud/gophercloud/v2/openstack"
+	"github.com/gophercloud/gophercloud/v2/openstack/blockstorage/v3/volumes"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/servers"
 	"github.com/gophercloud/gophercloud/v2/openstack/image/v2/images"
 	"github.com/stretchr/testify/assert"
@@ -60,4 +61,31 @@ func TestNovaRescueVolumeBackedServerFromMicroversion287(t *testing.T) {
 	waitForServer(t, clients.compute, created.ID, "RESCUE")
 	require.NoError(t, servers.Unrescue(ctx, clients.compute, created.ID).ExtractErr())
 	waitForServer(t, clients.compute, created.ID, "ACTIVE")
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/block_device.py#L670-L695
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5062-L5087
+func TestNovaRescueReadsVolumeImageProperties(t *testing.T) {
+	instance := startServer(t, "")
+	clients := newBootClients(t, instance)
+	ctx := t.Context()
+	prepareBootNetwork(t, clients.network)
+	volumeID := createBootableVolume(t, instance, clients.volume)
+	require.NoError(t, volumes.SetImageMetadata(ctx, clients.volume, volumeID, volumes.ImageMetadataOpts{
+		Metadata: map[string]string{"hw_rescue_bus": "virtio", "hw_rescue_device": "disk"},
+	}).ExtractErr())
+	created, err := servers.Create(ctx, clients.compute, servers.CreateOpts{
+		Name: "db", FlavorRef: "1",
+		BlockDevice: []servers.BlockDevice{{
+			SourceType: servers.SourceVolume, DestinationType: servers.DestinationVolume,
+			UUID: volumeID, BootIndex: 0,
+		}},
+	}, nil).Extract()
+	require.NoError(t, err)
+	waitForServer(t, clients.compute, created.ID, "ACTIVE")
+	clients.compute.Microversion = "2.87"
+
+	err = servers.Rescue(ctx, clients.compute, created.ID, servers.RescueOpts{}).Err
+
+	require.NoError(t, err)
 }

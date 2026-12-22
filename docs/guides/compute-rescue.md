@@ -72,9 +72,10 @@ kept for the server. SandStack's emulated host always supports this, so there
 is no `Host unable to rescue a volume-backed instance` refusal. See the [Nova
 2.87 rescue handler] and the [Nova volume-backed rescue check].
 
-Volumes in SandStack do not keep custom image properties. A server booted
-from an existing volume therefore needs `rescue_image_ref`, where Nova would
-also accept properties copied to the volume.
+A server booted from an existing volume keeps that volume's [image
+metadata](volume-sources.md#set-and-remove-volume-image-metadata) as its
+image properties, so the two properties may come from the source image or
+from `os-set_image_metadata` before the server is created.
 
 Without `rescue_image_ref`, Nova looks for the `base_image_ref` image of the
 server, which a volume-backed server normally lacks, and then the empty image

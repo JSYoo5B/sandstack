@@ -27,8 +27,11 @@ The `202` response shows the volume in `creating` state with
 acceptance. Use the [provisioning control](volume.md#create-and-provision-a-volume)
 to set `available` and publish `bootable: "true"` and
 `volume_image_metadata` together. The detail and detailed list expose
-the source ID, name, formats, checksum, size, and capacity minimums
-as strings. User volume metadata continues to use its own `metadata`
+the source image's custom properties and its ID, name, formats,
+checksum, size, and capacity minimums as strings. A re-image captures the
+new image's the same way. Including the metadata in volume details takes
+`volume_extension:volume_image_metadata:show`, which readers hold by
+default; without it the field is omitted. User volume metadata continues to use its own `metadata`
 object. Provisioning failure leaves the volume unbootable and omits the
 source metadata. See the [Cinder image metadata capture] and
 [Cinder volume image metadata projection].
@@ -76,8 +79,11 @@ The stored metadata is what volume details report. A snapshot or clone of
 a bootable volume copies it, a volume created from that snapshot receives
 the snapshot's copy, and a backup keeps it whether or not the volume is
 bootable. Restoring a backup that has image metadata replaces the
-target's, and a re-image replaces it with the new image's. Compute reads
-`min_disk`, `min_ram`, and `image_id` from it for volume-backed servers.
+target's, and a re-image replaces it with the new image's. For a server
+created from a volume, Compute takes `min_disk` and `min_ram` from it and
+keeps the other keys, apart from the image attributes and block device
+mappings, as the server's image properties, which `createImage` copies to
+the new image. A rebuild reads its `image_id`.
 See the [Cinder image metadata actions].
 
 ## Create a volume from a snapshot

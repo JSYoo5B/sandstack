@@ -30,6 +30,9 @@ var (
 )
 
 var (
+	volumeImageAttributes = []string{
+		"image_id", "image_name", "size", "checksum", "container_format", "disk_format", "min_ram", "min_disk",
+	}
 	skippedImageProperties = []string{
 		"mappings", "block_device_mapping", "img_mappings", "img_block_device_mapping",
 	}
@@ -309,6 +312,11 @@ func (s *Servers) bootImageMeta(projectID string, spec ServerCreate, source boot
 	}
 	meta := domain.ImageMeta{MinDiskGiB: flavorDisk, Properties: map[string]string{baseImageRefProperty: ""}}
 	if volume, err := s.volumes.Lookup(projectID, source.root.UUID); err == nil {
+		for key, value := range volume.ImageMetadata {
+			if !slices.Contains(volumeImageAttributes, key) && !slices.Contains(skippedImageProperties, key) {
+				meta.Properties[key] = value
+			}
+		}
 		meta.MinRAMMiB = imageMetadataNumber(volume, "min_ram")
 		meta.MinDiskGiB = max(imageMetadataNumber(volume, "min_disk"), flavorDisk)
 	}

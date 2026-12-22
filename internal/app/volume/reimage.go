@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 
 	imagedomain "github.com/JSYoo5B/sandstack/internal/domain/image"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
@@ -204,6 +205,7 @@ func imageSourceOf(image imagedomain.Image) domain.ImageSource {
 		Size:            image.Size,
 		MinDiskGiB:      image.MinDiskGiB,
 		MinRAMMiB:       image.MinRAMMiB,
+		Properties:      maps.Clone(image.Properties),
 	}
 }
 

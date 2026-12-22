@@ -11,7 +11,9 @@ import (
 func (h handler) describeDetailedVolume(r *http.Request, volume domain.Volume) volumeBody {
 	body := h.describeVolume(r, volume)
 	h.addVolumeAttributes(r, &body, volume)
-	body.ImageMetadata = volume.ImageMetadata
+	if h.allowed(r, credentialsOf(r).ProjectID, imageMetadataShowPolicy) {
+		body.ImageMetadata = volume.ImageMetadata
+	}
 	return body
 }
 
