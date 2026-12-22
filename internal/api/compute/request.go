@@ -21,6 +21,10 @@ func readRequestBody(w http.ResponseWriter, r *http.Request, operation string) (
 			return nil, false
 		}
 	}
+	return readLimitedBody(w, r, operation)
+}
+
+func readLimitedBody(w http.ResponseWriter, r *http.Request, operation string) ([]byte, bool) {
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxRequestBody))
 	if err != nil {
 		var sizeError *http.MaxBytesError

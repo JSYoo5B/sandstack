@@ -908,4 +908,16 @@ var policyRules = []policy.RuleDefault{
 		ScopeTypes: []string{policy.ScopeProject},
 		Source:     novaPolicySource + "simple_tenant_usage.py",
 	},
+	{
+		Name:       "os_compute_api:os-instance-usage-audit-log:list",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "instance_usage_audit_log.py",
+	},
+	{
+		Name:       "os_compute_api:os-instance-usage-audit-log:show",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "instance_usage_audit_log.py",
+	},
 }

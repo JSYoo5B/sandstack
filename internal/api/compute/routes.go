@@ -263,6 +263,8 @@ func Register(
 		router.Post(prefix+"/os-server-external-events", createExternalEvents)
 		router.Get(prefix+"/os-services", listServices)
 		router.Put(prefix+"/os-services/{serviceID}", updateService)
+		h.registerRemovedResources(router, prefix)
+		h.registerInstanceUsageAuditLog(router, prefix)
 	}
 }
 

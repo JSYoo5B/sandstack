@@ -660,6 +660,14 @@ See [Server action history in the Compute sandbox](compute-actions.md).
 
 See [Console output in the Compute sandbox](compute-console.md).
 
+## Call a removed resource
+
+See [Removed Compute resources](compute-removed.md).
+
+## Read the instance usage audit log
+
+See [Instance usage audit log in the Compute sandbox](compute-usage-audit.md).
+
 ## Inject and clear an instance fault
 
 See [Inject and clear an instance fault](compute-faults.md#inject-and-clear-an-instance-fault).

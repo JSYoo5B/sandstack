@@ -49,6 +49,10 @@ func readAction(w http.ResponseWriter, r *http.Request, operation string) (strin
 	if !ok {
 		return "", pyValue{}, false
 	}
+	return peekAction(w, data)
+}
+
+func peekAction(w http.ResponseWriter, data []byte) (string, pyValue, bool) {
 	peeked, err := decodePython(data)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", "Malformed request body")
