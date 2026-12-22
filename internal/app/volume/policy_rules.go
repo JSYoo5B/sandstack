@@ -672,4 +672,19 @@ var policyRules = []policy.RuleDefault{
 		Check:  "rule:admin_api",
 		Source: cinderPolicySource + "default_types.py",
 	},
+	{
+		Name:   "scheduler_extension:scheduler_stats:get_pools",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "scheduler_stats.py",
+	},
+	{
+		Name:   "volume_extension:capabilities",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "capabilities.py",
+	},
+	{
+		Name:   "volume_extension:hosts",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "hosts.py",
+	},
 }
