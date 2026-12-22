@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/netip"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
@@ -15,6 +14,8 @@ var (
 	ErrPortForwardingNotFound      = errors.New("port forwarding not found")
 	ErrFloatingIPInUseByForwarding = errors.New("floating IP is in use by port forwarding resources")
 	ErrPortForwardingNoBindingIP   = errors.New("port forwarding update has no internal IP address")
+	ErrPortForwardingPorts         = errors.New("port forwarding ports cannot be compared")
+	ErrPortForwardingRelation      = errors.New("port forwarding ranges are neither N-N nor 1-N")
 )
 
 type PortForwardingBindingError struct {
@@ -72,13 +73,14 @@ func (e *PortForwardingUnreachableError) Error() string {
 }
 
 type PortForwardingCollisionError struct {
-	Key  string
-	Port int
+	Key       string
+	Existing  string
+	Requested string
 }
 
 func (e *PortForwardingCollisionError) Error() string {
-	ports := strconv.Itoa(e.Port) + ":" + strconv.Itoa(e.Port)
-	return "There is a port collision with the " + e.Key + ". The following ranges collide: " + ports + " and " + ports
+	return "There is a port collision with the " + e.Key + ". The following ranges collide: " +
+		e.Existing + " and " + e.Requested
 }
 
 type PortForwardingInternalIPError struct{ FixedIPs []domain.FixedIP }
@@ -89,8 +91,10 @@ func (e *PortForwardingInternalIPError) Error() string {
 
 // PortForwardingConflictError reports another entry holding the same socket.
 // External conflicts carry the floating address and Internal ones the port.
+// A zero port stands for an entry that forwards a range.
 type PortForwardingConflictError struct {
 	FloatingAddress netip.Addr
+	FloatingIPID    string
 	ExternalPort    int
 	InternalPortID  string
 	InternalIP      netip.Addr
@@ -105,9 +109,31 @@ type PortForwardingScope struct {
 	AllProjects bool
 }
 
+// PortNumber is a single port attribute. A zero value that is Set stands for
+// an explicit null.
+type PortNumber struct {
+	Set   bool
+	Value int
+}
+
+// PortRangeRequest is a port range attribute. Text keeps the requested form and
+// is empty for null. Numeric marks a JSON number, which Neutron cannot compare.
+type PortRangeRequest struct {
+	Set     bool
+	Text    string
+	Numeric bool
+	Range   domain.PortRange
+}
+
+type PortForwardingPorts struct {
+	ExternalPort  PortNumber
+	InternalPort  PortNumber
+	ExternalRange PortRangeRequest
+	InternalRange PortRangeRequest
+}
+
 type PortForwardingCreate struct {
-	ExternalPort   int
-	InternalPort   int
+	PortForwardingPorts
 	InternalIP     netip.Addr
 	Protocol       string
 	InternalPortID string
@@ -115,12 +141,39 @@ type PortForwardingCreate struct {
 }
 
 type PortForwardingUpdate struct {
-	ExternalPort   *int
-	InternalPort   *int
+	PortForwardingPorts
 	InternalIP     netip.Addr
 	Protocol       *string
 	InternalPortID *string
 	Description    *string
+}
+
+// requestedPorts returns the range that Neutron compares for one side and its
+// text. The text is empty when the request names neither attribute.
+func requestedPorts(number PortNumber, portRange PortRangeRequest) (domain.PortRange, string, error) {
+	switch {
+	case portRange.Numeric:
+		return domain.PortRange{}, "", ErrPortForwardingPorts
+	case portRange.Text != "":
+		return portRange.Range, portRange.Text, nil
+	case !number.Set:
+		return domain.PortRange{}, "", nil
+	case number.Value == 0:
+		return domain.PortRange{}, "", ErrPortForwardingPorts
+	}
+	ports := domain.PortRange{Start: number.Value, End: number.Value}
+	return ports, ports.String(), nil
+}
+
+// storedPorts applies a request to stored ports. A single port wins over a range.
+func storedPorts(current domain.PortRange, number PortNumber, portRange PortRangeRequest) domain.PortRange {
+	if portRange.Text != "" {
+		current = portRange.Range
+	}
+	if number.Value != 0 {
+		current = domain.PortRange{Start: number.Value, End: number.Value}
+	}
+	return current
 }
 
 type PortForwardingListOrder struct {
@@ -151,19 +204,26 @@ func (o PortForwardingListOrder) compare(a, b domain.PortForwarding) int {
 	return strings.Compare(a.ID, b.ID)
 }
 
+// PortForwardingListFilter matches the stored start and end of each range. A nil
+// slice does not filter.
 type PortForwardingListFilter struct {
 	IDs             []string
 	Protocols       []string
 	InternalPortIDs []string
-	ExternalPorts   []int
+	ExternalStarts  []int
+	ExternalEnds    []int
+	InternalStarts  []int
+	InternalEnds    []int
 	Descriptions    []string
 }
 
 func (f PortForwardingListFilter) matches(forwarding domain.PortForwarding) bool {
+	among := func(values []int, port int) bool { return values == nil || slices.Contains(values, port) }
 	return (len(f.IDs) == 0 || slices.Contains(f.IDs, forwarding.ID)) &&
 		(len(f.Protocols) == 0 || slices.Contains(f.Protocols, forwarding.Protocol)) &&
 		(len(f.InternalPortIDs) == 0 || slices.Contains(f.InternalPortIDs, forwarding.InternalPortID)) &&
-		(len(f.ExternalPorts) == 0 || slices.Contains(f.ExternalPorts, forwarding.ExternalPort)) &&
+		among(f.ExternalStarts, forwarding.ExternalPorts.Start) && among(f.ExternalEnds, forwarding.ExternalPorts.End) &&
+		among(f.InternalStarts, forwarding.InternalPorts.Start) && among(f.InternalEnds, forwarding.InternalPorts.End) &&
 		(len(f.Descriptions) == 0 || slices.Contains(f.Descriptions, forwarding.Description))
 }
 
@@ -242,20 +302,39 @@ func (s *Service) checkForwardingBinding(portID string, fixedIP netip.Addr) erro
 	return nil
 }
 
+// checkForwardingCollisions compares the requested ranges with the other
+// entries. A side with an empty text is not compared.
 func (s *Service) checkForwardingCollisions(
-	forwarding domain.PortForwarding, internal, external bool,
+	forwarding domain.PortForwarding, request PortForwardingPorts,
 ) error {
-	for _, other := range s.portForwardings {
-		if internal && other.ID != forwarding.ID && other.InternalPortID == forwarding.InternalPortID &&
-			other.Protocol == forwarding.Protocol && other.InternalIP == forwarding.InternalIP &&
-			other.InternalPort == forwarding.InternalPort {
-			return &PortForwardingCollisionError{Key: "internal_port_range", Port: forwarding.InternalPort}
+	external, externalText, err := requestedPorts(request.ExternalPort, request.ExternalRange)
+	if err != nil {
+		return err
+	}
+	internal, internalText, err := requestedPorts(request.InternalPort, request.InternalRange)
+	if err != nil {
+		return err
+	}
+	if width := internal.End - internal.Start; width > 0 && width != external.End-external.Start {
+		return ErrPortForwardingRelation
+	}
+	others := s.sortedForwardingsLocked(func(other domain.PortForwarding) bool {
+		return other.ID != forwarding.ID && other.Protocol == forwarding.Protocol
+	})
+	for _, other := range others {
+		if internalText != "" && other.InternalPortID == forwarding.InternalPortID &&
+			other.InternalIP == forwarding.InternalIP && other.InternalPorts.Overlaps(internal) {
+			return &PortForwardingCollisionError{
+				Key: "internal_port_range", Existing: other.InternalPorts.String(), Requested: internalText,
+			}
 		}
 	}
-	for _, other := range s.portForwardings {
-		if external && other.ID != forwarding.ID && other.FloatingIPID == forwarding.FloatingIPID &&
-			other.Protocol == forwarding.Protocol && other.ExternalPort == forwarding.ExternalPort {
-			return &PortForwardingCollisionError{Key: "external_port_range", Port: forwarding.ExternalPort}
+	for _, other := range others {
+		if externalText != "" && other.FloatingIPID == forwarding.FloatingIPID &&
+			other.ExternalPorts.Overlaps(external) {
+			return &PortForwardingCollisionError{
+				Key: "external_port_range", Existing: other.ExternalPorts.String(), Requested: externalText,
+			}
 		}
 	}
 	return nil
@@ -350,10 +429,13 @@ func (s *Service) CreatePortForwarding(
 
 	forwarding := domain.PortForwarding{
 		FloatingIPID: floatingIPID, InternalPortID: request.InternalPortID, InternalIP: request.InternalIP,
-		Protocol: request.Protocol, ExternalPort: request.ExternalPort, InternalPort: request.InternalPort,
-		Description: request.Description,
+		Protocol: request.Protocol, Description: request.Description,
+		ExternalPorts: storedPorts(domain.PortRange{}, request.ExternalPort, request.ExternalRange),
+		InternalPorts: storedPorts(domain.PortRange{}, request.InternalPort, request.InternalRange),
 	}
-	if err := s.checkForwardingCollisions(forwarding, true, true); err != nil {
+	ports := request.PortForwardingPorts
+	ports.ExternalPort.Set, ports.InternalPort.Set = true, true
+	if err := s.checkForwardingCollisions(forwarding, ports); err != nil {
 		return domain.PortForwarding{}, err
 	}
 	if err := s.checkForwardingBinding(request.InternalPortID, request.InternalIP); err != nil {
@@ -382,6 +464,9 @@ func (s *Service) CreatePortForwarding(
 		return !exists
 	})
 	if err != nil {
+		return domain.PortForwarding{}, err
+	}
+	if err := s.checkForwardingDuplicate(forwarding); err != nil {
 		return domain.PortForwarding{}, err
 	}
 	floatingIP.RouterID = routerID
@@ -455,27 +540,38 @@ func (s *Service) UpdatePortForwarding(
 			address = internal.Address
 		}
 	}
+	ports := changes.PortForwardingPorts
 	if address.IsValid() {
 		updated.InternalIP = address
 	}
-	if changes.InternalPort != nil {
-		updated.InternalPort = *changes.InternalPort
+	if address.IsValid() || ports.InternalPort.Value != 0 {
+		if ports.InternalPort.Value == 0 {
+			ports.InternalPort.Value = original.InternalPorts.Single()
+		}
+		ports.InternalPort.Set = true
 	}
-	if changes.ExternalPort != nil {
-		updated.ExternalPort = *changes.ExternalPort
-	}
+	updated.ExternalPorts = storedPorts(original.ExternalPorts, ports.ExternalPort, ports.ExternalRange)
+	updated.InternalPorts = storedPorts(original.InternalPorts, ports.InternalPort, ports.InternalRange)
 	if changes.Protocol != nil {
 		updated.Protocol = *changes.Protocol
 	}
 	if changes.Description != nil {
 		updated.Description = *changes.Description
 	}
-	if err := s.checkForwardingUpdate(updated); err != nil {
+	compared := func(number PortNumber, current domain.PortRange) int {
+		if number.Set {
+			return number.Value
+		}
+		return current.Single()
+	}
+	if err := s.checkForwardingUpdate(updated, compared(ports.ExternalPort, original.ExternalPorts),
+		compared(ports.InternalPort, original.InternalPorts)); err != nil {
 		return domain.PortForwarding{}, err
 	}
-	internal := address.IsValid() || changes.InternalPort != nil
-	if err := s.checkForwardingCollisions(updated, internal, changes.ExternalPort != nil); err != nil {
-		return domain.PortForwarding{}, err
+	if ports.ExternalPort.Set || ports.InternalPort.Set || ports.ExternalRange.Set || ports.InternalRange.Set {
+		if err := s.checkForwardingCollisions(updated, ports); err != nil {
+			return domain.PortForwarding{}, err
+		}
 	}
 	if err := s.checkForwardingDuplicate(updated); err != nil {
 		return domain.PortForwarding{}, err
@@ -487,7 +583,7 @@ func (s *Service) UpdatePortForwarding(
 	return updated, nil
 }
 
-func (s *Service) checkForwardingUpdate(updated domain.PortForwarding) error {
+func (s *Service) checkForwardingUpdate(updated domain.PortForwarding, externalPort, internalPort int) error {
 	port, ok := s.ports[updated.InternalPortID]
 	if !ok {
 		return ErrPortNotFound
@@ -500,32 +596,39 @@ func (s *Service) checkForwardingUpdate(updated domain.PortForwarding) error {
 	for _, other := range s.sortedForwardingsLocked(func(other domain.PortForwarding) bool {
 		return other.ID != updated.ID && other.FloatingIPID == updated.FloatingIPID && other.Protocol == updated.Protocol
 	}) {
-		if other.ExternalPort == updated.ExternalPort {
+		if other.ExternalPorts.Single() == externalPort {
 			return &PortForwardingConflictError{
 				FloatingAddress: s.floatingIPs[updated.FloatingIPID].FloatingAddress,
-				ExternalPort:    other.ExternalPort,
+				ExternalPort:    externalPort,
 			}
 		}
 		if other.InternalPortID == updated.InternalPortID && other.InternalIP == updated.InternalIP &&
-			other.InternalPort == updated.InternalPort {
+			other.InternalPorts.Single() == internalPort {
 			return &PortForwardingConflictError{
-				InternalPortID: other.InternalPortID, InternalIP: other.InternalIP, InternalPort: other.InternalPort,
+				InternalPortID: other.InternalPortID, InternalIP: other.InternalIP, InternalPort: internalPort,
 			}
 		}
 	}
 	return nil
 }
 
-// checkForwardingDuplicate applies the internal socket uniqueness that spans
-// floating IPs.
+// checkForwardingDuplicate applies the two uniqueness constraints of the stored
+// ranges.
 func (s *Service) checkForwardingDuplicate(updated domain.PortForwarding) error {
 	for _, other := range s.portForwardings {
-		if other.ID != updated.ID && other.Protocol == updated.Protocol &&
-			other.InternalPortID == updated.InternalPortID && other.InternalIP == updated.InternalIP &&
-			other.InternalPort == updated.InternalPort {
+		if other.ID == updated.ID || other.Protocol != updated.Protocol {
+			continue
+		}
+		if other.FloatingIPID == updated.FloatingIPID && other.ExternalPorts == updated.ExternalPorts {
+			return &PortForwardingConflictError{
+				FloatingIPID: other.FloatingIPID, ExternalPort: other.ExternalPorts.Single(), Protocol: other.Protocol,
+			}
+		}
+		if other.InternalPortID == updated.InternalPortID && other.InternalIP == updated.InternalIP &&
+			other.InternalPorts == updated.InternalPorts {
 			return &PortForwardingConflictError{
 				InternalPortID: other.InternalPortID, InternalIP: other.InternalIP,
-				InternalPort: other.InternalPort, Protocol: other.Protocol,
+				InternalPort: other.InternalPorts.Single(), Protocol: other.Protocol,
 			}
 		}
 	}

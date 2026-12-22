@@ -53,7 +53,8 @@ func TestPortForwardingErrorsWire(t *testing.T) {
 		expected                 string
 	}{
 		{"missing attribute", http.MethodPost, collection, `{"port_forwarding":{}}`, http.StatusBadRequest,
-			neutronError("HTTPBadRequest", "Failed to parse request. Required attribute 'external_port' not specified")},
+			neutronError("HTTPBadRequest",
+				"Failed to parse request. Required attribute 'internal_ip_address' not specified")},
 		{"port range", http.MethodPost, collection,
 			portForwardingRequest(0, 22, "tcp", resources.portID, resources.fixedIP), http.StatusBadRequest,
 			neutronError("HTTPBadRequest",
@@ -61,6 +62,20 @@ func TestPortForwardingErrorsWire(t *testing.T) {
 		{"long description", http.MethodPut, collection + "/" + id,
 			`{"port_forwarding":{"description":null}}`, http.StatusBadRequest,
 			neutronError("HTTPBadRequest", "Invalid input for description. Reason: 'None' is not a valid string.")},
+		{"range relation", http.MethodPost, collection, `{"port_forwarding":{"external_port_range":"100:102",` +
+			`"internal_port_range":"200:201","protocol":"tcp","internal_port_id":"` + resources.portID +
+			`","internal_ip_address":"` + resources.fixedIP + `"}}`, http.StatusBadRequest,
+			neutronError("BadRequest", "Bad port_forwarding request: Invalid ranges of internal and/or external "+
+				"ports. The relation between internal and external ports must be N-N or 1-N.")},
+		{"range collision", http.MethodPost, collection, `{"port_forwarding":{"external_port_range":"79:80",` +
+			`"internal_port":500,"protocol":"tcp","internal_port_id":"` + resources.portID +
+			`","internal_ip_address":"` + resources.fixedIP + `"}}`, http.StatusBadRequest,
+			neutronError("BadRequest", "Bad port_forwarding request: There is a port collision with the "+
+				"external_port_range. The following ranges collide: 80:80 and 79:80.")},
+		{"reversed range", http.MethodPost, collection, `{"port_forwarding":{"external_port_range":"9:8",` +
+			`"protocol":"tcp","internal_port_id":"` + resources.portID + `","internal_ip_address":"` +
+			resources.fixedIP + `"}}`, http.StatusBadRequest, neutronError("HTTPBadRequest",
+			"Invalid input for external_port_range. Reason: First port in a port range must be lower than the second port.")},
 		{"protocol", http.MethodPost, collection,
 			portForwardingRequest(90, 22, "TCP", resources.portID, resources.fixedIP), http.StatusBadRequest,
 			neutronError("HTTPBadRequest", "Invalid input for protocol. Reason: TCP is not in valid_values.")},
@@ -179,4 +194,32 @@ func TestPortForwardingPolicyAndPortLifecycleWire(t *testing.T) {
 	require.NoError(t, json.Unmarshal(released, &body))
 	assert.Nil(t, body.FloatingIP.RouterID)
 	assert.Equal(t, "DOWN", body.FloatingIP.Status)
+}
+
+// https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/fip_pf_port_range.py
+func TestPortForwardingRangeRepresentationWire(t *testing.T) {
+	instance := startServer(t, "")
+	provider := authenticate(t, instance)
+	resources := createFloatingIPResources(t, provider)
+	token := provider.Token()
+	floating, err := floatingips.Create(t.Context(), resources.service, floatingips.CreateOpts{
+		FloatingNetworkID: resources.externalNetworkID,
+	}).Extract()
+	require.NoError(t, err)
+	collection := floatingIPsPath + "/" + floating.ID + "/port_forwardings"
+
+	status, created := networkPolicySend(t, instance, http.MethodPost, collection,
+		`{"port_forwarding":{"external_port_range":"100:102","internal_port_range":"22","protocol":"tcp",`+
+			`"internal_port_id":"`+resources.portID+`","internal_ip_address":"`+resources.fixedIP+`"}}`, token)
+	_, listed := networkPolicySend(t, instance, http.MethodGet,
+		collection+"?external_port_range=100:102&fields=external_port&fields=external_port_range"+
+			"&fields=internal_port&fields=internal_port_range", "", token)
+	_, unmatched := networkPolicySend(t, instance, http.MethodGet, collection+"?external_port=100", "", token)
+
+	require.Equal(t, http.StatusCreated, status, "%s", created)
+	assert.Contains(t, string(created), `"external_port":null,"internal_port":22,`+
+		`"external_port_range":"100:102","internal_port_range":"22:22"`)
+	assert.JSONEq(t, `{"port_forwardings":[{"external_port_range":"100:102","internal_port":22,`+
+		`"internal_port_range":"22:22"}]}`, string(listed))
+	assert.JSONEq(t, `{"port_forwardings":[]}`, string(unmatched))
 }

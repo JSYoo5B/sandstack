@@ -42,6 +42,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `floating-ip-port-forwarding` | Floating IP Port Forwarding | `2018-01-19T10:00:00-00:00` | [definition][floating-ip-port-forwarding] |
 | `floating-ip-port-forwarding-description` | Floating IP Port Forwarding new attribute description | `2019-11-01T10:00:00-00:00` | [definition][floating-ip-port-forwarding-description] |
 | `floating-ip-port-forwarding-detail` | Floating IP port forwarding detail | `2022-05-06T10:00:00-00:00` | [definition][floating-ip-port-forwarding-detail] |
+| `floating-ip-port-forwarding-port-ranges` | Floating IP Port Forwarding support port ranges | `2020-07-01T10:00:00-00:00` | [definition][floating-ip-port-forwarding-port-ranges] |
 | `floating-ip-router-writable` | Floating IP Router (writable) | `2026-08-05T00:00:00-00:00` | [definition][floating-ip-router-writable] |
 | `ip-substring-filtering` | IP address substring filtering | `2017-11-28T09:00:00-00:00` | [definition][ip-substring-filtering] |
 | `router` | Neutron L3 Router | `2012-07-20T10:00:00-00:00` | [definition][router] |
@@ -247,6 +248,7 @@ reference OpenStack deployment.
 [floating-ip-port-forwarding-description]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/fip_pf_description.py
 [expose-port-forwarding-in-fip]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/expose_port_forwarding_in_fip.py
 [floating-ip-port-forwarding-detail]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/fip_pf_detail.py
+[floating-ip-port-forwarding-port-ranges]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/fip_pf_port_range.py
 [floating-ip-port-forwarding]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/floating_ip_port_forwarding.py
 [floating-ip-router-writable]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/floatingip_router_writable.py#L21-L61
 [ext-gw-mode]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/l3_ext_gw_mode.py#L28-L35

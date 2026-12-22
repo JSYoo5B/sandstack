@@ -42,6 +42,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"extraroute-atomic",
 		"floating-ip-port-forwarding-description",
 		"floating-ip-port-forwarding-detail",
+		"floating-ip-port-forwarding-port-ranges",
 		"floating-ip-port-forwarding",
 		"floating-ip-router-writable",
 		"ip-substring-filtering",

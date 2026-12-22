@@ -89,6 +89,12 @@ var implementedExtensions = []extension{
 		updated:     "2022-05-06T10:00:00-00:00",
 	},
 	{
+		name:        "Floating IP Port Forwarding support port ranges",
+		alias:       "floating-ip-port-forwarding-port-ranges",
+		description: "Add support to port ranges",
+		updated:     "2020-07-01T10:00:00-00:00",
+	},
+	{
 		name:        "Floating IP Port Forwarding",
 		alias:       "floating-ip-port-forwarding",
 		description: "Allow port forwarding from floating IP port to an internal port",

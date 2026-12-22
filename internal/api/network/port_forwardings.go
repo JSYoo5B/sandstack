@@ -23,40 +23,65 @@ const portForwardingResource = "port_forwarding"
 
 var portForwardingFields = []string{
 	"id", "external_port", "internal_port", "internal_ip_address", "protocol", "internal_port_id",
-	"description", "project_id", "tenant_id",
+	"description", "external_port_range", "internal_port_range", "project_id", "tenant_id",
 }
 
 var portForwardingProtocols = []string{"dccp", "icmp", "ipv6-icmp", "sctp", "tcp", "udp"}
 
 type portForwardingBody struct {
-	ID             string `json:"id"`
-	ExternalPort   int    `json:"external_port"`
-	InternalPort   int    `json:"internal_port"`
-	InternalIP     string `json:"internal_ip_address"`
-	Protocol       string `json:"protocol"`
-	InternalPortID string `json:"internal_port_id"`
-	Description    string `json:"description"`
+	ID                string          `json:"id"`
+	ExternalPort      json.RawMessage `json:"external_port,omitempty"`
+	InternalPort      json.RawMessage `json:"internal_port,omitempty"`
+	ExternalPortRange string          `json:"external_port_range"`
+	InternalPortRange string          `json:"internal_port_range"`
+	InternalIP        string          `json:"internal_ip_address"`
+	Protocol          string          `json:"protocol"`
+	InternalPortID    string          `json:"internal_port_id"`
+	Description       string          `json:"description"`
 }
 
 type portForwardingResponse struct {
 	PortForwarding portForwardingBody `json:"port_forwarding"`
 }
 
+// Neutron leaves the single port of a longer range unloaded, so reads omit it.
+func portValue(ports domain.PortRange) json.RawMessage {
+	if port := ports.Single(); port != 0 {
+		return json.RawMessage(strconv.Itoa(port))
+	}
+	return nil
+}
+
 func describePortForwarding(forwarding domain.PortForwarding) portForwardingBody {
 	return portForwardingBody{
-		ID: forwarding.ID, ExternalPort: forwarding.ExternalPort, InternalPort: forwarding.InternalPort,
-		InternalIP: forwarding.InternalIP.String(), Protocol: forwarding.Protocol,
-		InternalPortID: forwarding.InternalPortID, Description: forwarding.Description,
+		ID: forwarding.ID, InternalIP: forwarding.InternalIP.String(), Protocol: forwarding.Protocol,
+		ExternalPort:      portValue(forwarding.ExternalPorts),
+		InternalPort:      portValue(forwarding.InternalPorts),
+		ExternalPortRange: forwarding.ExternalPorts.String(),
+		InternalPortRange: forwarding.InternalPorts.String(),
+		InternalPortID:    forwarding.InternalPortID, Description: forwarding.Description,
 	}
 }
 
+// The create response keeps the null defaults of the unset single ports.
+func describeCreatedPortForwarding(forwarding domain.PortForwarding) portForwardingBody {
+	body := describePortForwarding(forwarding)
+	if body.ExternalPort == nil {
+		body.ExternalPort = json.RawMessage("null")
+	}
+	if body.InternalPort == nil {
+		body.InternalPort = json.RawMessage("null")
+	}
+	return body
+}
+
 type exposedPortForwarding struct {
-	ID             string `json:"id"`
-	ExternalPort   int    `json:"external_port"`
-	InternalPort   int    `json:"internal_port"`
-	InternalIP     string `json:"internal_ip_address"`
-	Protocol       string `json:"protocol"`
-	InternalPortID string `json:"internal_port_id"`
+	ID             string          `json:"id"`
+	ExternalPort   json.RawMessage `json:"external_port,omitempty"`
+	InternalPort   json.RawMessage `json:"internal_port,omitempty"`
+	InternalIP     string          `json:"internal_ip_address"`
+	Protocol       string          `json:"protocol"`
+	InternalPortID string          `json:"internal_port_id"`
 }
 
 func (h handler) exposedPortForwardings(floatingIPID string) []exposedPortForwarding {
@@ -64,8 +89,10 @@ func (h handler) exposedPortForwardings(floatingIPID string) []exposedPortForwar
 	exposed := make([]exposedPortForwarding, len(forwardings))
 	for i, forwarding := range forwardings {
 		exposed[i] = exposedPortForwarding{
-			ID: forwarding.ID, ExternalPort: forwarding.ExternalPort, InternalPort: forwarding.InternalPort,
-			InternalIP: forwarding.InternalIP.String(), Protocol: forwarding.Protocol,
+			ID:           forwarding.ID,
+			ExternalPort: portValue(forwarding.ExternalPorts),
+			InternalPort: portValue(forwarding.InternalPorts),
+			InternalIP:   forwarding.InternalIP.String(), Protocol: forwarding.Protocol,
 			InternalPortID: forwarding.InternalPortID,
 		}
 	}
@@ -81,22 +108,18 @@ func (h handler) registerPortForwardings(router chi.Router) {
 	router.Delete(collection+"/{portForwardingID}", h.withProject(h.deletePortForwarding))
 }
 
-func convertPort(raw json.RawMessage) (int, *resourceRequestError) {
-	value, ok := pythonInteger(raw)
-	if !ok {
-		return 0, invalidResourceInput("'%s' is not an integer", pythonText(raw))
-	}
-	return value, nil
-}
-
-func (a resourceAttributes) portNumber(field string, target **int) *resourceRequestError {
+func (a resourceAttributes) portNumber(field string, target *app.PortNumber) *resourceRequestError {
 	raw, found := a.fields[field]
 	if !found {
 		return nil
 	}
-	value, err := convertPort(raw)
-	if err != nil {
-		return err
+	target.Set = true
+	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return nil
+	}
+	value, ok := pythonInteger(raw)
+	if !ok {
+		return invalidAttribute(field, fmt.Sprintf("'%s' is not an integer", pythonText(raw)))
 	}
 	if value < 1 {
 		return invalidAttribute(field, fmt.Sprintf("'%d' is too small - must be at least '1'", value))
@@ -104,7 +127,38 @@ func (a resourceAttributes) portNumber(field string, target **int) *resourceRequ
 	if value > 65535 {
 		return invalidAttribute(field, fmt.Sprintf("'%d' is too large - must be no larger than '65535'", value))
 	}
-	*target = &value
+	target.Value = value
+	return nil
+}
+
+func (a resourceAttributes) portRange(field string, target *app.PortRangeRequest) *resourceRequestError {
+	raw, found := a.fields[field]
+	if !found {
+		return nil
+	}
+	target.Set = true
+	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return nil
+	}
+	text := pythonText(raw)
+	parts := strings.Split(text, ":")
+	if len(parts) > 2 || slices.Contains(parts, "") {
+		return invalidAttribute(field, "Port range must be two integers separated by a colon")
+	}
+	ports := make([]int, len(parts))
+	for i, part := range parts {
+		port, err := strconv.Atoi(strings.TrimSpace(part))
+		if err != nil || port < 1 || port > 65535 {
+			return invalidAttribute(field, "Invalid port: "+part)
+		}
+		ports[i] = port
+	}
+	target.Range = domain.PortRange{Start: ports[0], End: ports[len(ports)-1]}
+	if target.Range.Start > target.Range.End {
+		return invalidAttribute(field, "First port in a port range must be lower than the second port")
+	}
+	var quoted string
+	target.Text, target.Numeric = text, json.Unmarshal(raw, &quoted) != nil
 	return nil
 }
 
@@ -166,6 +220,12 @@ func parsePortForwardingChanges(attributes resourceAttributes) (app.PortForwardi
 			return changes, err
 		}
 	}
+	if err := attributes.portRange("external_port_range", &changes.ExternalRange); err != nil {
+		return changes, err
+	}
+	if err := attributes.portRange("internal_port_range", &changes.InternalRange); err != nil {
+		return changes, err
+	}
 	return changes, nil
 }
 
@@ -203,8 +263,7 @@ func (h handler) createPortForwarding(w http.ResponseWriter, r *http.Request, pr
 		writeResourceRequestError(w, badResourceRequest("Attribute '%s' not allowed in POST", "id"))
 		return
 	}
-	requestErr := attributes.require(
-		"external_port", "internal_port", "internal_ip_address", "protocol", "internal_port_id")
+	requestErr := attributes.require("internal_ip_address", "protocol", "internal_port_id")
 	if requestErr != nil {
 		writeResourceRequestError(w, requestErr)
 		return
@@ -229,14 +288,14 @@ func (h handler) createPortForwarding(w http.ResponseWriter, r *http.Request, pr
 	}
 	forwarding, err := h.service.CreatePortForwarding(caller.forwardingScope(projectID), floatingIPID,
 		app.PortForwardingCreate{
-			ExternalPort: *values.ExternalPort, InternalPort: *values.InternalPort, InternalIP: values.InternalIP,
+			PortForwardingPorts: values.PortForwardingPorts, InternalIP: values.InternalIP,
 			Protocol: *values.Protocol, InternalPortID: *values.InternalPortID, Description: description,
 		})
 	if err != nil {
 		writePortForwardingError(w, floatingIPID, "", values.InternalPortID, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, portForwardingResponse{PortForwarding: describePortForwarding(forwarding)})
+	writeJSON(w, http.StatusCreated, portForwardingResponse{PortForwarding: describeCreatedPortForwarding(forwarding)})
 }
 
 func (h handler) showPortForwarding(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -331,15 +390,26 @@ func parsePortForwardingFilter(
 			filter.Descriptions = query[key]
 		case "internal_port_id":
 			filter.InternalPortIDs = query[key]
-		case "external_port":
-			for _, value := range query[key] {
-				encoded, _ := json.Marshal(value)
-				port, err := convertPort(encoded)
-				if err != nil {
-					return filter, nil, err
-				}
-				filter.ExternalPorts = append(filter.ExternalPorts, port)
+		case "external_port_range":
+			starts, ends, ok := portRangeFilter(query[key][0])
+			if !ok {
+				refused = append(refused, key)
+			} else if !query.Has("external_port") {
+				filter.ExternalStarts, filter.ExternalEnds = starts, ends
 			}
+		case "internal_port_range":
+			starts, ends, ok := portRangeFilter(query[key][0])
+			if !ok {
+				refused = append(refused, key)
+			} else {
+				filter.InternalStarts, filter.InternalEnds = starts, ends
+			}
+		case "external_port":
+			ports := make([]int, len(query[key]))
+			for i, value := range query[key] {
+				ports[i] = filterPort(value)
+			}
+			filter.ExternalStarts, filter.ExternalEnds = ports, ports
 		case "protocol":
 			for _, value := range query[key] {
 				encoded, _ := json.Marshal(value)
@@ -356,6 +426,29 @@ func parsePortForwardingFilter(
 	return filter, refused, nil
 }
 
+// filterPort returns a port that no entry holds for a value that is not one.
+func filterPort(value string) int {
+	port, err := strconv.Atoi(strings.TrimSpace(value))
+	if err != nil {
+		return -1
+	}
+	return port
+}
+
+func portRangeFilter(value string) ([]int, []int, bool) {
+	start, end, found := strings.Cut(value, ":")
+	if !found {
+		if _, err := strconv.ParseUint(value, 10, 32); err != nil {
+			return nil, nil, false
+		}
+		end = start
+	}
+	if strings.Contains(end, ":") {
+		return nil, nil, false
+	}
+	return []int{filterPort(start)}, []int{filterPort(end)}, true
+}
+
 func parsePortForwardingOrder(query url.Values) (app.PortForwardingListOrder, *resourceRequestError) {
 	empty := func(value string) bool { return value == "" }
 	keys := slices.DeleteFunc(slices.Clone(query["sort_key"]), empty)
@@ -366,7 +459,7 @@ func parsePortForwardingOrder(query url.Values) (app.PortForwardingListOrder, *r
 	}
 	var absent, invalid []string
 	for _, key := range keys {
-		if !slices.Contains([]string{"id", "external_port", "protocol", "internal_port_id"}, key) {
+		if !slices.Contains([]string{"id", "external_port", "external_port_range", "protocol", "internal_port_id"}, key) {
 			absent = append(absent, key)
 		}
 	}
@@ -450,7 +543,7 @@ func writePortForwardingQueryError(
 			writeError(w, http.StatusBadRequest, "PortForwardingNotSupportFilterField",
 				fmt.Sprintf("Port Forwarding filter %s is not supported.", key))
 			return true
-		case "floatingip_id":
+		case "floatingip_id", "external_port_range", "internal_port_range":
 			writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
 				"Request Failed: internal server error while processing your request.")
 			return true
@@ -462,7 +555,7 @@ func writePortForwardingQueryError(
 		return true
 	}
 	for _, key := range order.Keys {
-		if key.Key == "external_port" || key.Key == "internal_port_id" {
+		if key.Key != "id" && key.Key != "protocol" {
 			writeError(w, http.StatusBadRequest, "BadRequest",
 				"Bad portforwardings request: '"+key.Key+"' is an invalid attribute for sort key.")
 			return true
@@ -481,16 +574,26 @@ func forwardingFixedIPs(fixedIPs []domain.FixedIP) string {
 
 func forwardingConflictValues(conflict *app.PortForwardingConflictError) string {
 	address := func(value netip.Addr) string { return "'" + value.String() + "'" }
-	if conflict.InternalPortID == "" {
-		return "{'floating_ip_address': " + address(conflict.FloatingAddress) +
-			", 'external_port': " + strconv.Itoa(conflict.ExternalPort) + "}"
+	number := func(port int) string {
+		if port == 0 {
+			return "None"
+		}
+		return strconv.Itoa(port)
 	}
-	values := "{'internal_port_id': '" + conflict.InternalPortID + "', 'internal_ip_address': " +
-		address(conflict.InternalIP) + ", 'internal_port': " + strconv.Itoa(conflict.InternalPort)
+	protocol := ""
 	if conflict.Protocol != "" {
-		values += ", 'protocol': '" + conflict.Protocol + "'"
+		protocol = ", 'protocol': '" + conflict.Protocol + "'"
 	}
-	return values + "}"
+	switch {
+	case conflict.FloatingIPID != "":
+		return "{'floatingip_id': '" + conflict.FloatingIPID + "', 'external_port': " +
+			number(conflict.ExternalPort) + protocol + "}"
+	case conflict.InternalPortID == "":
+		return "{'floating_ip_address': " + address(conflict.FloatingAddress) +
+			", 'external_port': " + number(conflict.ExternalPort) + "}"
+	}
+	return "{'internal_port_id': '" + conflict.InternalPortID + "', 'internal_ip_address': " +
+		address(conflict.InternalIP) + ", 'internal_port': " + number(conflict.InternalPort) + protocol + "}"
 }
 
 func writePortForwardingError(
@@ -531,6 +634,9 @@ func writePortForwardingError(
 		bad("External network " + unreachable.NetworkID + " is not reachable from subnet " + unreachable.SubnetID +
 			". Cannot set Port forwarding for port " + unreachable.PortID +
 			" with Floating IP " + unreachable.FloatingIPID)
+	case errors.Is(err, app.ErrPortForwardingRelation):
+		bad("Invalid ranges of internal and/or external ports. " +
+			"The relation between internal and external ports must be N-N or 1-N")
 	case errors.As(err, &collision):
 		bad(collision.Error())
 	case errors.As(err, &internalIP):
