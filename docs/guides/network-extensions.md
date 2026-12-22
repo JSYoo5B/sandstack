@@ -29,6 +29,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 
 | Alias | Name | Updated | Source |
 | --- | --- | --- | --- |
+| `address-group` | Address group | `2020-07-15T10:00:00-00:00` | [definition][address-group] |
 | `address-scope` | Address scope | `2015-07-26T10:00:00-00:00` | [definition][address-scope] |
 | `allowed-address-pairs` | Allowed Address Pairs | `2013-07-23T10:00:00-00:00` | [definition][allowed-address-pairs] |
 | `availability_zone` | Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][availability_zone] |
@@ -218,6 +219,7 @@ reference OpenStack deployment.
 [Neutron extension loading]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/extensions.py#L454-L492
 [Neutron exception conversion]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/api/api_common.py#L486-L494
 [Neutron required extensions]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/api/extensions.py#L339-L421
+[address-group]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/address_group.py#L17-L25
 [address-scope]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/address_scope.py#L29-L35
 [external-net]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/external_net.py#L28-L50
 [default-subnetpools]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/default_subnetpools.py#L24-L30

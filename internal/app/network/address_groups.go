@@ -1,0 +1,239 @@
+package network
+
+import (
+	"errors"
+	"slices"
+	"strings"
+
+	"github.com/JSYoo5B/sandstack/internal/app/policy"
+	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
+)
+
+var ErrAddressGroupNotFound = errors.New("address group not found")
+
+type AddressesExistError struct {
+	Addresses []string
+}
+
+func (e *AddressesExistError) Error() string { return "addresses already exist in the address group" }
+
+type AddressesMissingError struct {
+	Addresses []string
+}
+
+func (e *AddressesMissingError) Error() string { return "addresses not found in the address group" }
+
+type AddressGroupCreate struct {
+	Name        string
+	Description string
+	Addresses   []string
+}
+
+type AddressGroupUpdate struct {
+	Name        *string
+	Description *string
+}
+
+type AddressGroupListOrder int
+
+const (
+	AddressGroupOrderID AddressGroupListOrder = iota
+	AddressGroupOrderNameAscending
+	AddressGroupOrderNameDescending
+)
+
+func (o AddressGroupListOrder) compare(a, b domain.AddressGroup) int {
+	switch o {
+	case AddressGroupOrderNameAscending:
+		if names := strings.Compare(a.Name, b.Name); names != 0 {
+			return names
+		}
+	case AddressGroupOrderNameDescending:
+		if names := strings.Compare(b.Name, a.Name); names != 0 {
+			return names
+		}
+	}
+	return strings.Compare(a.ID, b.ID)
+}
+
+type AddressGroupListFilter struct {
+	IDs          []string
+	Names        []string
+	Descriptions []string
+	ProjectIDs   []string
+	TenantIDs    []string
+	AllProjects  bool
+}
+
+func (f AddressGroupListFilter) matches(group domain.AddressGroup) bool {
+	return (len(f.IDs) == 0 || slices.Contains(f.IDs, group.ID)) &&
+		(len(f.Names) == 0 || slices.Contains(f.Names, group.Name)) &&
+		(len(f.Descriptions) == 0 || slices.Contains(f.Descriptions, group.Description)) &&
+		(len(f.ProjectIDs) == 0 || slices.Contains(f.ProjectIDs, group.ProjectID)) &&
+		(len(f.TenantIDs) == 0 || slices.Contains(f.TenantIDs, group.ProjectID))
+}
+
+func cloneAddressGroup(group domain.AddressGroup) domain.AddressGroup {
+	group.Addresses = slices.Clone(group.Addresses)
+	return group
+}
+
+// sortedAddresses returns the distinct addresses in the order of their primary key.
+func sortedAddresses(addresses []string) []string {
+	sorted := slices.Clone(addresses)
+	slices.Sort(sorted)
+	return slices.Compact(sorted)
+}
+
+func (s *Service) ownedAddressGroup(projectID, id string) (domain.AddressGroup, error) {
+	group, ok := s.addressGroups[id]
+	if !ok || group.ProjectID != projectID {
+		return domain.AddressGroup{}, ErrAddressGroupNotFound
+	}
+	return cloneAddressGroup(group), nil
+}
+
+func (s *Service) CreateAddressGroup(projectID string, request AddressGroupCreate) (domain.AddressGroup, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	id, err := s.allocateID(nil)
+	if err != nil {
+		return domain.AddressGroup{}, err
+	}
+	addresses := sortedAddresses(request.Addresses)
+	revision := 0
+	if len(addresses) > 0 {
+		revision = 1
+	}
+	group := domain.AddressGroup{
+		ID: id, ProjectID: projectID, Name: request.Name, Description: request.Description,
+		Addresses: addresses, StandardAttributes: s.newStandardAttributes(revision),
+	}
+	s.addressGroups[id] = group
+	return cloneAddressGroup(group), nil
+}
+
+func (s *Service) GetAddressGroup(projectID, id string) (domain.AddressGroup, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	return s.ownedAddressGroup(projectID, id)
+}
+
+func (s *Service) AddressGroupTarget(id string) (policy.Target, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	group, found := s.addressGroups[id]
+	if !found {
+		return nil, false
+	}
+	return ownerTarget(group.ID, group.ProjectID), true
+}
+
+func (s *Service) ListAddressGroupsPage(
+	projectID string, filter AddressGroupListFilter, order AddressGroupListOrder, options PageOptions,
+) Page[domain.AddressGroup] {
+	s.mu.RLock()
+	var marker *domain.AddressGroup
+	if group, ok := s.addressGroups[options.Marker]; ok && options.Limit > 0 &&
+		(filter.AllProjects || group.ProjectID == projectID) {
+		marker = &group
+	}
+	groups := []domain.AddressGroup{}
+	for _, group := range s.addressGroups {
+		if (filter.AllProjects || group.ProjectID == projectID) && filter.matches(group) {
+			groups = append(groups, cloneAddressGroup(group))
+		}
+	}
+	s.mu.RUnlock()
+
+	return paginate(groups, options, marker, order.compare,
+		func(group domain.AddressGroup) string { return group.ID })
+}
+
+func (s *Service) UpdateAddressGroup(
+	projectID, id string, changes AddressGroupUpdate,
+) (domain.AddressGroup, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	group, err := s.ownedAddressGroup(projectID, id)
+	if err != nil {
+		return domain.AddressGroup{}, err
+	}
+	before := cloneAddressGroup(group)
+	if changes.Name != nil {
+		group.Name = *changes.Name
+	}
+	if changes.Description != nil {
+		group.Description = *changes.Description
+	}
+	s.reviseIfChanged(before, group, &group.StandardAttributes)
+	s.addressGroups[id] = group
+	return cloneAddressGroup(group), nil
+}
+
+func (s *Service) AddGroupAddresses(projectID, id string, addresses []string) (domain.AddressGroup, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	group, err := s.ownedAddressGroup(projectID, id)
+	if err != nil {
+		return domain.AddressGroup{}, err
+	}
+	var present []string
+	for _, address := range addresses {
+		if slices.Contains(group.Addresses, address) && !slices.Contains(present, address) {
+			present = append(present, address)
+		}
+	}
+	if len(present) > 0 {
+		return domain.AddressGroup{}, &AddressesExistError{Addresses: present}
+	}
+	if len(addresses) > 0 {
+		group.Addresses = sortedAddresses(append(group.Addresses, addresses...))
+		s.revise(&group.StandardAttributes)
+		s.addressGroups[id] = group
+	}
+	return cloneAddressGroup(group), nil
+}
+
+func (s *Service) RemoveGroupAddresses(projectID, id string, addresses []string) (domain.AddressGroup, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	group, err := s.ownedAddressGroup(projectID, id)
+	if err != nil {
+		return domain.AddressGroup{}, err
+	}
+	var missing []string
+	for _, address := range addresses {
+		if !slices.Contains(group.Addresses, address) && !slices.Contains(missing, address) {
+			missing = append(missing, address)
+		}
+	}
+	if len(missing) > 0 {
+		return domain.AddressGroup{}, &AddressesMissingError{Addresses: missing}
+	}
+	if len(addresses) > 0 {
+		group.Addresses = slices.DeleteFunc(group.Addresses, func(address string) bool {
+			return slices.Contains(addresses, address)
+		})
+		s.revise(&group.StandardAttributes)
+		s.addressGroups[id] = group
+	}
+	return cloneAddressGroup(group), nil
+}
+
+func (s *Service) DeleteAddressGroup(projectID, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if _, err := s.ownedAddressGroup(projectID, id); err != nil {
+		return err
+	}
+	delete(s.addressGroups, id)
+	return nil
+}

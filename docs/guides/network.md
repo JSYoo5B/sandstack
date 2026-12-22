@@ -493,6 +493,9 @@ the current limits.
 
 ### Allocate subnets from subnet pools
 
+Use the [address group guide](network-address-groups.md) to manage named
+sets of addresses.
+
 Use the [subnet pool guide](network-subnet-pools.md) to create address
 scopes and subnet pools and to create subnets whose CIDRs are allocated
 from a pool.

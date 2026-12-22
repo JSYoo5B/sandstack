@@ -93,6 +93,7 @@ func Register(
 	h.registerRBACPolicies(router)
 	h.registerSubnetPools(router)
 	h.registerAddressScopes(router)
+	h.registerAddressGroups(router)
 	h.registerExtensions(router)
 }
 

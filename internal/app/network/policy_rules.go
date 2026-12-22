@@ -1249,6 +1249,47 @@ var policyRules = []policy.RuleDefault{
 		Source:     neutronPolicySource + "subnetpool.py",
 	},
 	{
+		Name:   "shared_address_groups",
+		Check:  "field:address_groups:shared=True",
+		Source: neutronPolicySource + "address_group.py",
+	},
+	{
+		Name:       "create_address_group",
+		Check:      "(rule:admin_only) or (role:member and project_id:%(project_id)s)",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "address_group.py",
+	},
+	{
+		Name:       "get_address_group",
+		Check:      "(rule:admin_only) or (role:reader and project_id:%(project_id)s) or rule:shared_address_groups",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "address_group.py",
+	},
+	{
+		Name:       "update_address_group",
+		Check:      "(rule:admin_only) or (role:member and project_id:%(project_id)s)",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "address_group.py",
+	},
+	{
+		Name:       "delete_address_group",
+		Check:      "(rule:admin_only) or (role:member and project_id:%(project_id)s)",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "address_group.py",
+	},
+	{
+		Name:       "add_addresses",
+		Check:      "(rule:admin_only) or (role:member and project_id:%(project_id)s)",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "address_group.py",
+	},
+	{
+		Name:       "remove_addresses",
+		Check:      "(rule:admin_only) or (role:member and project_id:%(project_id)s)",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "address_group.py",
+	},
+	{
 		Name:   "shared_address_scopes",
 		Check:  "field:address_scopes:shared=True",
 		Source: neutronPolicySource + "address_scope.py",

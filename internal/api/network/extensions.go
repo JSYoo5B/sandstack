@@ -15,6 +15,12 @@ type extension struct {
 
 var implementedExtensions = []extension{
 	{
+		name:        "Address group",
+		alias:       "address-group",
+		description: "Support address group",
+		updated:     "2020-07-15T10:00:00-00:00",
+	},
+	{
 		name:        "Address scope",
 		alias:       "address-scope",
 		description: "Address scopes extension.",
