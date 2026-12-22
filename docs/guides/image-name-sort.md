@@ -53,17 +53,15 @@ page links retain the raw expression.
 Use either `Sort` or the classic fields in one request. The presence of
 `sort` alongside `sort_key` or `sort_dir`, even with an empty classic
 value, returns `400` with the explanation
-`Old and new sorting syntax cannot be combined`. Empty expressions,
-unknown keys or directions, repeated `sort` parameters and multiple
-comma-separated keys return `400` in the supported subset. These
+`Old and new sorting syntax cannot be combined`. Empty expressions and
+unknown keys or directions return `400`. These
 rejections leave a pending [list failure](image-list-fault.md) intact.
 A subsequent valid request, including `limit=0`, consumes that failure.
 
 ## Supported boundary and verification
 
-The classic keys are `created_at` and `name`, with lowercase `asc` and
-`desc` directions. Repeated sort keys or directions and multiple keys
-remain unsupported and return `400` in either syntax.
+See [sort keys](image-list-queries.md#sort-by-several-keys) for the other
+keys and for multiple keys.
 SandStack compares its nonnull name strings deterministically by byte
 order. The source-backed scenarios exercise ordinary lowercase ASCII
 names. SQL backend-specific collation for case, Unicode, punctuation or

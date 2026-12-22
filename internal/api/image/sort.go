@@ -3,75 +3,111 @@ package image
 import (
 	"errors"
 	"net/url"
+	"slices"
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/image"
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
-var glanceSortKeys = map[string]bool{
-	"name": true, "status": true, "container_format": true, "disk_format": true,
-	"size": true, "id": true, "created_at": true, "updated_at": true,
+var glanceSortKeys = map[string]app.SortField{
+	"name": app.SortByName, "status": app.SortByStatus, "container_format": app.SortByContainerFormat,
+	"disk_format": app.SortByDiskFormat, "size": app.SortBySize, "id": app.SortByID,
+	"created_at": app.SortByCreatedAt, "updated_at": app.SortByUpdatedAt,
 }
 
 func trimImageSortValue(value string) string {
 	return pythontext.TrimSpace(value)
 }
 
-// https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1603-L1658
-func parseImageSort(query url.Values) (app.SortOrder, error) {
-	keys, hasKey := query["sort_key"]
-	directions, hasDirection := query["sort_dir"]
-	expressions, hasExpression := query["sort"]
-	key, direction := "created_at", "desc"
-	if hasExpression {
-		if hasKey || hasDirection {
-			return 0, errors.New("Old and new sorting syntax cannot be combined")
-		}
-		if len(expressions) != 1 {
-			return 0, errors.New("the image list sort accepts one expression")
-		}
-		expression := trimImageSortValue(expressions[0])
-		if strings.Contains(expression, ",") {
-			return 0, errors.New("the image list sort expression supports one key")
-		}
-		key, direction, _ = strings.Cut(expression, ":")
-		if direction == "" {
-			direction = "desc"
-		}
-		key, direction = trimImageSortValue(key), trimImageSortValue(direction)
-	} else {
-		if hasKey {
-			if len(keys) != 1 {
-				return 0, errors.New("image list parameters accept one value each")
-			}
-			key = trimImageSortValue(keys[0])
-		}
-		if hasDirection {
-			if len(directions) != 1 {
-				return 0, errors.New("image list parameters accept one value each")
-			}
-			direction = trimImageSortValue(directions[0])
-		}
-	}
-	if !glanceSortKeys[key] {
+func parseImageSortKey(value string) (app.SortField, error) {
+	key := trimImageSortValue(value)
+	field, ok := glanceSortKeys[key]
+	if !ok {
 		return 0, errors.New("Invalid sort key: " + key + ". It must be one of the following: " +
 			"name, status, container_format, disk_format, size, id, created_at, updated_at.")
 	}
-	if key != "created_at" && key != "name" {
-		return 0, errors.New("the image list supports only sort_key=created_at or name")
-	}
+	return field, nil
+}
+
+func parseImageSortDirection(value string) (bool, error) {
+	direction := trimImageSortValue(value)
 	if direction != "asc" && direction != "desc" {
-		return 0, errors.New("the image list sort_dir must be asc or desc")
+		return false, errors.New("Invalid sort direction: " + direction)
 	}
-	switch {
-	case key == "name" && direction == "asc":
-		return app.SortNameAscending, nil
-	case key == "name":
-		return app.SortNameDescending, nil
-	case direction == "asc":
-		return app.SortCreatedAtAscending, nil
-	default:
-		return app.SortCreatedAtDescending, nil
+	return direction == "desc", nil
+}
+
+// https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L1832-L1887
+func parseImageSort(query url.Values) (app.SortOrder, error) {
+	var fields []app.SortField
+	var descending []bool
+	if expressions, ok := query["sort"]; ok {
+		_, hasKey := query["sort_key"]
+		_, hasDirection := query["sort_dir"]
+		if hasKey || hasDirection {
+			return nil, errors.New("Old and new sorting syntax cannot be combined")
+		}
+		for _, expression := range strings.Split(trimImageSortValue(expressions[0]), ",") {
+			key, direction, _ := strings.Cut(expression, ":")
+			if direction == "" {
+				direction = "desc"
+			}
+			field, err := parseImageSortKey(key)
+			if err != nil {
+				return nil, err
+			}
+			desc, err := parseImageSortDirection(direction)
+			if err != nil {
+				return nil, err
+			}
+			fields, descending = append(fields, field), append(descending, desc)
+		}
+	} else {
+		for _, value := range query["sort_key"] {
+			field, err := parseImageSortKey(value)
+			if err != nil {
+				return nil, err
+			}
+			fields = append(fields, field)
+		}
+		for _, value := range query["sort_dir"] {
+			desc, err := parseImageSortDirection(value)
+			if err != nil {
+				return nil, err
+			}
+			descending = append(descending, desc)
+		}
+		if len(descending) > 1 && len(descending) != len(fields) {
+			return nil, errors.New("Number of sort dirs does not match the number of sort keys")
+		}
 	}
+	return composeImageSort(fields, descending), nil
+}
+
+// composeImageSort appends the unique tie keys. A sole direction also applies
+// to every key and tie key.
+// https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/db/sqlalchemy/api.py#L672-L733
+func composeImageSort(fields []app.SortField, descending []bool) app.SortOrder {
+	if len(fields) == 0 {
+		fields = []app.SortField{app.SortByCreatedAt}
+	}
+	fallback := true
+	if len(descending) == 1 {
+		fallback = descending[0]
+	}
+	order := make(app.SortOrder, 0, len(fields)+2)
+	for i, field := range fields {
+		desc := fallback
+		if len(descending) > 1 {
+			desc = descending[i]
+		}
+		order = append(order, app.SortKey{Field: field, Descending: desc})
+	}
+	for _, field := range []app.SortField{app.SortByCreatedAt, app.SortByID} {
+		if !slices.Contains(fields, field) {
+			order = append(order, app.SortKey{Field: field, Descending: fallback})
+		}
+	}
+	return order
 }

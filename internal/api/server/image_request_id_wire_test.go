@@ -43,7 +43,7 @@ func TestAuthenticatedImageV2ResponsesCarryDistinctRequestIDs(t *testing.T) {
 	ranged["Range"] = "bytes=" + strconv.Itoa(fixtureImageDataSize+1) + "-"
 	probe(http.MethodGet, detail+"/file", "", ranged, http.StatusRequestedRangeNotSatisfiable)
 	probe(http.MethodGet, imagesPath+"/"+missingNetworkMarker, "", nil, http.StatusNotFound)
-	probe(http.MethodGet, imagesPath+"?unknown_filter=x", "", nil, http.StatusBadRequest)
+	probe(http.MethodGet, imagesPath+"?limit=-1", "", nil, http.StatusBadRequest)
 	probe(http.MethodGet, detail, "", map[string]string{"X-Auth-Token": second.Token()}, http.StatusNotFound)
 	patch := maps.Clone(auth)
 	patch["Content-Type"] = "application/openstack-images-v2.1-json-patch"

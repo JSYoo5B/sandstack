@@ -105,9 +105,9 @@ func TestImageSortExpressionsWireLinksConflictsAndListFailure(t *testing.T) {
 		assert.Equal(t, "Old and new sorting syntax cannot be combined", glanceErrorMessage(t, body))
 	}
 	for _, query := range []url.Values{
-		{"sort": {""}}, {"sort": {"size:asc"}}, {"sort": {"name:ASC"}},
-		{"sort": {"name::asc"}}, {"sort": {"name:asc,created_at:desc"}},
-		{"sort": {"name:asc", "name:asc"}}, {"sort": {"name:asc"}, "marker": {missingNetworkMarker}},
+		{"sort": {""}}, {"sort": {"owner:asc"}}, {"sort": {"name:ASC"}},
+		{"sort": {"name::asc"}}, {"sort": {"name:asc,"}},
+		{"sort": {"name:asc"}, "marker": {missingNetworkMarker}},
 	} {
 		status, _, body := request(t, instance, http.MethodGet, imagesPath+"?"+query.Encode(), "", auth)
 		assert.Equal(t, http.StatusBadRequest, status, "%s", body)

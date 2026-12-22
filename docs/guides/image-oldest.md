@@ -42,8 +42,8 @@ the key defaults to `created_at`; supplying only `sort_key=created_at`
 keeps the descending default. The lowercase `asc`/`desc` directions are
 supported. Use [name ordering](image-name-sort.md) for the other supported
 classic key. The [single-expression syntax](image-name-sort.md#use-a-single-sort-expression)
-also accepts `Sort: "created_at:asc"`. Other keys, repeated sort parameters,
-and multiple-key expressions remain outside this subset and return `400`.
+also accepts `Sort: "created_at:asc"`. See [sort keys](image-list-queries.md#sort-by-several-keys)
+for other keys and multiple keys.
 
 Classic sort values trim Python-style surrounding whitespace, including
 Unicode whitespace and U+001C through U+001F. First/next links retain the

@@ -16,6 +16,8 @@ const (
 	maxImagePageLimit     = 1000
 )
 
+var errImageListParameter = errors.New("the image list query contains an unsupported parameter")
+
 var imageMemberStatuses = map[string]bool{
 	domain.MemberPending:  true,
 	domain.MemberAccepted: true,
@@ -46,6 +48,9 @@ func parseImageListQuery(query url.Values) (imageListOptions, error) {
 		return imageListOptions{}, err
 	}
 	options.sort = order
+	if values := query["changes-since"]; len(values) > 0 && values[len(values)-1] != "" {
+		return imageListOptions{}, errors.New(`The "changes-since" filter is no longer available on v2.`)
+	}
 	for field, values := range query {
 		if field == "updated_at" || field == "created_at" {
 			if len(values) == 0 {
@@ -75,16 +80,6 @@ func parseImageListQuery(query url.Values) (imageListOptions, error) {
 			} else {
 				options.filter.Statuses = operands
 			}
-			continue
-		}
-		if field == "os_distro" || field == "os_version" {
-			if len(values) == 0 {
-				return imageListOptions{}, errors.New("image OS annotation filters require a value")
-			}
-			if options.filter.Properties == nil {
-				options.filter.Properties = make(map[string]string)
-			}
-			options.filter.Properties[field] = values[len(values)-1]
 			continue
 		}
 		if field == "owner" {
@@ -124,24 +119,26 @@ func parseImageListQuery(query url.Values) (imageListOptions, error) {
 			options.filter.Protected = &protected
 			continue
 		}
-		if field == "size_min" || field == "size_max" {
-			if len(values) == 0 {
-				return imageListOptions{}, errImageSizeFilter
-			}
-			bound, err := parseImageSizeFilter(values[len(values)-1])
-			if err != nil {
-				return imageListOptions{}, err
-			}
-			if field == "size_min" {
-				options.filter.SizeMin = bound
-			} else {
-				options.filter.SizeMax = bound
-			}
-			continue
-		}
 		if field == "tag" {
 			for _, value := range values {
 				options.filter.Tags = append(options.filter.Tags, strings.TrimSpace(value))
+			}
+			continue
+		}
+		switch field {
+		case "sort", "sort_key", "sort_dir":
+			if field == "sort" && len(values) > 1 {
+				addImagePropertyFilter(&options.filter, field, values[len(values)-1])
+			}
+			continue
+		case "deleted":
+			continue
+		case "changes-since", "tags", "members", "locations", "properties", "deleted_at":
+			return imageListOptions{}, errImageListParameter
+		case "id", "limit", "marker", "visibility", "os_hidden", "member_status":
+		default:
+			if err := addImageAttributeFilter(&options.filter, field, values[len(values)-1]); err != nil {
+				return imageListOptions{}, err
 			}
 			continue
 		}
@@ -150,8 +147,6 @@ func parseImageListQuery(query url.Values) (imageListOptions, error) {
 		}
 		value := values[0]
 		switch field {
-		case "sort", "sort_key", "sort_dir":
-			continue
 		case "id":
 			ids, err := parseImageIDFilter(value)
 			if err != nil {
@@ -161,8 +156,11 @@ func parseImageListQuery(query url.Values) (imageListOptions, error) {
 			continue
 		case "limit":
 			limit, err := strconv.Atoi(strings.TrimSpace(value))
-			if err != nil || limit < 0 {
-				return imageListOptions{}, errors.New("the image list limit must be a nonnegative integer")
+			if err != nil {
+				return imageListOptions{}, errors.New("limit param must be an integer")
+			}
+			if limit < 0 {
+				return imageListOptions{}, errors.New("limit param must be positive")
 			}
 			options.limit = min(limit, maxImagePageLimit)
 			continue
@@ -189,9 +187,7 @@ func parseImageListQuery(query url.Values) (imageListOptions, error) {
 				return imageListOptions{}, errors.New("invalid status: " + value)
 			}
 			options.filter.MemberStatus = value
-			continue
 		}
-		return imageListOptions{}, errors.New("the image list query contains an unsupported parameter")
 	}
 	return options, nil
 }

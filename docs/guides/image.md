@@ -219,10 +219,10 @@ The response includes `images`, a `first` link that preserves the filters,
 and a `schema` link. As in Glance, the links keep one value per query key,
 the last one, in the order the keys first appear in the request, so a
 repeated `tag` keeps only its final value. A query with no matches returns `images: []`. SandStack
-accepts one value each for `visibility` and
-`member_status`. Repeating any of these keys, using an unsupported query
-key, or using a name or status operator other than `eq:` or `in:`
-returns `400`. See the [Glance image list serializer].
+accepts one value each for `visibility` and `member_status`; repeating either
+returns `400`, as does a name or status operator other than `eq:` or `in:`.
+See [image list queries](image-list-queries.md) for property and attribute
+filters and sort keys, and the [Glance image list serializer].
 
 ### Select images by creation time
 

@@ -17,11 +17,13 @@ type ListFilter struct {
 	UpdatedAt        *DateFilter
 	CreatedAt        *DateFilter
 	Protected        *bool
-	SizeMin          *big.Int
-	SizeMax          *big.Int
 	Statuses         map[string]struct{}
 	Tags             []string
 	Properties       map[string]string
+	Checksum         *string
+	HashAlgo         *string
+	HashValue        *string
+	Numeric          []NumericFilter
 	Visibility       *string
 	MemberStatus     string
 	Hidden           bool
@@ -74,13 +76,12 @@ func (f ListFilter) matches(image domain.Image) bool {
 	if f.Protected != nil && *f.Protected != image.Protected {
 		return false
 	}
-	if f.SizeMin != nil || f.SizeMax != nil {
-		if !image.HasKnownSize() {
-			return false
-		}
-		size := big.NewInt(image.Size)
-		if (f.SizeMin != nil && size.Cmp(f.SizeMin) < 0) ||
-			(f.SizeMax != nil && size.Cmp(f.SizeMax) > 0) {
+	if !matchesStored(f.Checksum, image.Checksum) || !matchesStored(f.HashAlgo, image.HashAlgo) ||
+		!matchesStored(f.HashValue, image.HashValue) {
+		return false
+	}
+	for _, filter := range f.Numeric {
+		if !filter.matches(image) {
 			return false
 		}
 	}
@@ -103,13 +104,76 @@ type ImagePage struct {
 	NextMarker string
 }
 
-type SortOrder uint8
+// NumericAttribute names an integer image column that list filters compare.
+type NumericAttribute uint8
 
 const (
-	SortCreatedAtDescending SortOrder = iota
-	SortCreatedAtAscending
-	SortNameAscending
-	SortNameDescending
+	AttributeSize NumericAttribute = iota
+	AttributeVirtualSize
+	AttributeMinDisk
+	AttributeMinRAM
+)
+
+// NumericFilter bounds an attribute inclusively; a nil bound is open.
+type NumericFilter struct {
+	Attribute NumericAttribute
+	Min       *big.Int
+	Max       *big.Int
+}
+
+func (f NumericFilter) matches(image domain.Image) bool {
+	var stored int64
+	switch f.Attribute {
+	case AttributeSize:
+		if !image.HasKnownSize() {
+			return false
+		}
+		stored = image.Size
+	case AttributeVirtualSize:
+		if image.VirtualSize == 0 {
+			return false
+		}
+		stored = image.VirtualSize
+	case AttributeMinDisk:
+		stored = int64(image.MinDiskGiB)
+	case AttributeMinRAM:
+		stored = int64(image.MinRAMMiB)
+	}
+	value := big.NewInt(stored)
+	return (f.Min == nil || value.Cmp(f.Min) >= 0) && (f.Max == nil || value.Cmp(f.Max) <= 0)
+}
+
+func matchesStored(filter *string, stored string) bool {
+	return filter == nil || (stored != "" && stored == *filter)
+}
+
+type SortField uint8
+
+const (
+	SortByCreatedAt SortField = iota
+	SortByUpdatedAt
+	SortByName
+	SortByStatus
+	SortByContainerFormat
+	SortByDiskFormat
+	SortBySize
+	SortByID
+)
+
+type SortKey struct {
+	Field      SortField
+	Descending bool
+}
+
+// SortOrder lists keys by precedence. It must end in a unique key; nil selects
+// SortCreatedAtDescending.
+type SortOrder []SortKey
+
+var (
+	SortCreatedAtDescending = SortOrder{{SortByCreatedAt, true}, {SortByID, true}}
+	SortCreatedAtAscending  = SortOrder{{Field: SortByCreatedAt}, {Field: SortByID}}
+	SortNameAscending       = SortOrder{{Field: SortByName}, {Field: SortByCreatedAt}, {Field: SortByID}}
+	SortNameDescending      = SortOrder{{SortByName, true}, {SortByCreatedAt, true}, {SortByID, true}}
 )
 
 type PageOptions struct {
@@ -176,22 +240,45 @@ func (s *Service) listMarker(v viewer, marker *string) (domain.Image, error) {
 }
 
 func compareImages(a, b domain.Image, order SortOrder) int {
-	if order == SortNameAscending || order == SortNameDescending {
-		if nameOrder := cmp.Compare(a.Name, b.Name); nameOrder != 0 {
-			if order == SortNameDescending {
-				return -nameOrder
+	if len(order) == 0 {
+		order = SortCreatedAtDescending
+	}
+	for _, key := range order {
+		if result := compareImageField(a, b, key.Field); result != 0 {
+			if key.Descending {
+				return -result
 			}
-			return nameOrder
+			return result
 		}
 	}
-	if order == SortCreatedAtAscending || order == SortNameAscending {
-		if dateOrder := a.CreatedAt.Compare(b.CreatedAt); dateOrder != 0 {
-			return dateOrder
-		}
+	return 0
+}
+
+// compareImageField orders absent formats and sizes before any stored value.
+func compareImageField(a, b domain.Image, field SortField) int {
+	switch field {
+	case SortByUpdatedAt:
+		return a.UpdatedAt.Compare(b.UpdatedAt)
+	case SortByName:
+		return cmp.Compare(a.Name, b.Name)
+	case SortByStatus:
+		return cmp.Compare(a.Status(), b.Status())
+	case SortByContainerFormat:
+		return cmp.Compare(a.ContainerFormat, b.ContainerFormat)
+	case SortByDiskFormat:
+		return cmp.Compare(a.DiskFormat, b.DiskFormat)
+	case SortBySize:
+		return cmp.Compare(sortSize(a), sortSize(b))
+	case SortByID:
 		return cmp.Compare(a.ID, b.ID)
+	default:
+		return a.CreatedAt.Compare(b.CreatedAt)
 	}
-	if dateOrder := b.CreatedAt.Compare(a.CreatedAt); dateOrder != 0 {
-		return dateOrder
+}
+
+func sortSize(image domain.Image) int64 {
+	if !image.HasKnownSize() {
+		return -1
 	}
-	return cmp.Compare(b.ID, a.ID)
+	return image.Size
 }

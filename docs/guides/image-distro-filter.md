@@ -76,10 +76,8 @@ The annotation does not grant access to an image. Other projects' private
 matches stay hidden, and shared images retain the usual membership and
 accepted-status requirements. An owner filter still cannot grant access.
 
-Only `os_distro` and `os_version` are supported annotation query keys. Other
-annotations can be stored and read, but their query keys remain unsupported
-and return `400`. This does not add arbitrary property filters, property operators,
-or numeric property ranges.
+Other annotations filter the same way, as described in [image list
+queries](image-list-queries.md#filter-by-property-or-attribute).
 
 Filtered lists leave a pending
 [metadata failure](image.md#fail-the-next-image-metadata-read) untouched.
@@ -106,5 +104,5 @@ paired selection and independent omission, live annotation changes, empty
 versus missing values, project isolation, and independent metadata failures.
 Raw HTTP checks cover literal prefixes, case and whitespace, opaque version
 values, duplicate normalization of both keys in links, accepted sharing,
-unsupported queries, and validation before a list failure. These are
+rejected queries, and validation before a list failure. These are
 source-backed checks against SandStack; no reference Glance deployment was run.

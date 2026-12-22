@@ -134,7 +134,7 @@ func TestImageListFiltersWire(t *testing.T) {
 	for _, rejected := range []string{
 		"status=banana%3Aactive",
 		"name=%zz",
-		"unknown_filter=another-project",
+		"changes-since=2020-01-01T00:00:00Z",
 	} {
 		status, _, body := request(t, instance, http.MethodGet, imagesPath+"?"+rejected, "", auth)
 		assert.Equal(t, http.StatusBadRequest, status, "%s: %s", rejected, body)
