@@ -371,7 +371,7 @@ func (s *Service) DeleteQoSPolicy(projectID, id string, ifMatch ...*RevisionMatc
 // CreateQoSRule adds a rule of the given type. The request carries the values
 // that the create body and its attribute defaults set.
 func (s *Service) CreateQoSRule(
-	projectID, policyID, ruleType string, request QoSRuleUpdate,
+	projectID, policyID, ruleType string, request QoSRuleUpdate, ifMatch ...*RevisionMatch,
 ) (domain.QoSRule, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -392,6 +392,9 @@ func (s *Service) CreateQoSRule(
 		return domain.QoSRule{}, err
 	}
 	if err := s.checkPlacementUsage(policyID, ruleType); err != nil {
+		return domain.QoSRule{}, err
+	}
+	if err := refuseRevision(ifMatch); err != nil {
 		return domain.QoSRule{}, err
 	}
 	if rule.ID, err = s.allocateID(nil); err != nil {
@@ -441,7 +444,7 @@ func (s *Service) ListQoSRulesPage(
 }
 
 func (s *Service) UpdateQoSRule(
-	projectID, policyID, ruleType, ruleID string, changes QoSRuleUpdate,
+	projectID, policyID, ruleType, ruleID string, changes QoSRuleUpdate, ifMatch ...*RevisionMatch,
 ) (domain.QoSRule, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -466,13 +469,18 @@ func (s *Service) UpdateQoSRule(
 	if err := s.checkPlacementUsage(policyID, ruleType); err != nil {
 		return domain.QoSRule{}, err
 	}
+	if changes != (QoSRuleUpdate{}) {
+		if err := refuseRevision(ifMatch); err != nil {
+			return domain.QoSRule{}, err
+		}
+	}
 	item.Rules[index] = rule
 	s.reviseIfChanged(before, rule, &item.StandardAttributes)
 	s.qosPolicies[policyID] = item
 	return rule, nil
 }
 
-func (s *Service) DeleteQoSRule(projectID, policyID, ruleType, ruleID string) error {
+func (s *Service) DeleteQoSRule(projectID, policyID, ruleType, ruleID string, ifMatch ...*RevisionMatch) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -485,6 +493,9 @@ func (s *Service) DeleteQoSRule(projectID, policyID, ruleType, ruleID string) er
 		return err
 	}
 	if err := s.checkPlacementUsage(policyID, ruleType); err != nil {
+		return err
+	}
+	if err := refuseRevision(ifMatch); err != nil {
 		return err
 	}
 	item.Rules = slices.Delete(item.Rules, index, index+1)

@@ -129,6 +129,9 @@ func (h handler) withIdentity(next projectHandler) http.HandlerFunc {
 			return
 		}
 		w.Header().Set("X-Openstack-Request-Id", h.newRequestID())
+		if !checkRevisionHeader(w, r) {
+			return
+		}
 		next(w, r, projectID)
 	}
 }

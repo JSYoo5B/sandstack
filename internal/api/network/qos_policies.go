@@ -412,7 +412,11 @@ func (h handler) createQoSRule(kind qosRuleKind) projectHandler {
 		if !caller.authorizeCreate(w, kind.action("create"), nil, target) {
 			return
 		}
-		rule, err := h.service.CreateQoSRule(caller.acting(projectID, parent, found), policyID, kind.name, request)
+		w, ifMatch, ok := refuseRevisionMatch(w, r, kind.name+"_rules")
+		if !ok {
+			return
+		}
+		rule, err := h.service.CreateQoSRule(caller.acting(projectID, parent, found), policyID, kind.name, request, ifMatch)
 		if err != nil {
 			writeQoSError(w, policyID, "", err)
 			return
@@ -470,7 +474,11 @@ func (h handler) updateQoSRule(kind qosRuleKind) projectHandler {
 			return
 		}
 		policyID, ruleID := pathParam(r, "policyID"), pathParam(r, "ruleID")
-		rule, err := h.service.UpdateQoSRule(acting, policyID, kind.name, ruleID, changes)
+		w, ifMatch, ok := refuseRevisionMatch(w, r, kind.name+"_rules")
+		if !ok {
+			return
+		}
+		rule, err := h.service.UpdateQoSRule(acting, policyID, kind.name, ruleID, changes, ifMatch)
 		if err != nil {
 			writeQoSError(w, policyID, ruleID, err)
 			return
@@ -489,7 +497,11 @@ func (h handler) deleteQoSRule(kind qosRuleKind) projectHandler {
 			return
 		}
 		policyID, ruleID := pathParam(r, "policyID"), pathParam(r, "ruleID")
-		if err := h.service.DeleteQoSRule(acting, policyID, kind.name, ruleID); err != nil {
+		w, ifMatch, ok := refuseRevisionMatch(w, r, kind.name+"_rules")
+		if !ok {
+			return
+		}
+		if err := h.service.DeleteQoSRule(acting, policyID, kind.name, ruleID, ifMatch); err != nil {
 			writeQoSError(w, policyID, ruleID, err)
 			return
 		}

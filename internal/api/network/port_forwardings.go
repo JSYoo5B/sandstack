@@ -286,11 +286,15 @@ func (h handler) createPortForwarding(w http.ResponseWriter, r *http.Request, pr
 	if values.Description != nil {
 		description = *values.Description
 	}
+	w, ifMatch, ok := refuseRevisionMatch(w, r, "port_forwardings")
+	if !ok {
+		return
+	}
 	forwarding, err := h.service.CreatePortForwarding(caller.forwardingScope(projectID), floatingIPID,
 		app.PortForwardingCreate{
 			PortForwardingPorts: values.PortForwardingPorts, InternalIP: values.InternalIP,
 			Protocol: *values.Protocol, InternalPortID: *values.InternalPortID, Description: description,
-		})
+		}, ifMatch)
 	if err != nil {
 		writePortForwardingError(w, floatingIPID, "", values.InternalPortID, err)
 		return
@@ -350,7 +354,11 @@ func (h handler) updatePortForwarding(w http.ResponseWriter, r *http.Request, pr
 	if !ok {
 		return
 	}
-	forwarding, err := h.service.UpdatePortForwarding(scope, floatingIPID, id, changes)
+	w, ifMatch, ok := refuseRevisionMatch(w, r, "port_forwardings")
+	if !ok {
+		return
+	}
+	forwarding, err := h.service.UpdatePortForwarding(scope, floatingIPID, id, changes, ifMatch)
 	if err != nil {
 		writePortForwardingError(w, floatingIPID, id, changes.InternalPortID, err)
 		return
@@ -367,7 +375,11 @@ func (h handler) deletePortForwarding(w http.ResponseWriter, r *http.Request, pr
 	if !ok {
 		return
 	}
-	if err := h.service.DeletePortForwarding(scope, floatingIPID, id); err != nil {
+	w, ifMatch, ok := refuseRevisionMatch(w, r, "port_forwardings")
+	if !ok {
+		return
+	}
+	if err := h.service.DeletePortForwarding(scope, floatingIPID, id, ifMatch); err != nil {
 		writePortForwardingError(w, floatingIPID, id, nil, err)
 		return
 	}

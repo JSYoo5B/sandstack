@@ -422,7 +422,7 @@ func (s *Service) removePortForwardings(portID string, kept []domain.FixedIP) {
 }
 
 func (s *Service) CreatePortForwarding(
-	scope PortForwardingScope, floatingIPID string, request PortForwardingCreate,
+	scope PortForwardingScope, floatingIPID string, request PortForwardingCreate, ifMatch ...*RevisionMatch,
 ) (domain.PortForwarding, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -457,6 +457,9 @@ func (s *Service) CreatePortForwarding(
 	}
 	routerID, err := s.forwardingRouter(floatingIP, port, internal)
 	if err != nil {
+		return domain.PortForwarding{}, err
+	}
+	if err := refuseRevision(ifMatch); err != nil {
 		return domain.PortForwarding{}, err
 	}
 	forwarding.ID, err = s.allocateID(func(id string) bool {
@@ -514,7 +517,7 @@ func (s *Service) ListPortForwardingsPage(
 }
 
 func (s *Service) UpdatePortForwarding(
-	scope PortForwardingScope, floatingIPID, id string, changes PortForwardingUpdate,
+	scope PortForwardingScope, floatingIPID, id string, changes PortForwardingUpdate, ifMatch ...*RevisionMatch,
 ) (domain.PortForwarding, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -573,6 +576,11 @@ func (s *Service) UpdatePortForwarding(
 	}
 	if ports.ExternalPort.Set || ports.InternalPort.Set || ports.ExternalRange.Set || ports.InternalRange.Set {
 		if err := s.checkForwardingCollisions(updated, ports); err != nil {
+			return domain.PortForwarding{}, err
+		}
+	}
+	if changes != (PortForwardingUpdate{}) {
+		if err := refuseRevision(ifMatch); err != nil {
 			return domain.PortForwarding{}, err
 		}
 	}
@@ -638,7 +646,7 @@ func (s *Service) checkForwardingDuplicate(updated domain.PortForwarding) error 
 	return nil
 }
 
-func (s *Service) DeletePortForwarding(scope PortForwardingScope, floatingIPID, id string) error {
+func (s *Service) DeletePortForwarding(scope PortForwardingScope, floatingIPID, id string, ifMatch ...*RevisionMatch) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -647,6 +655,9 @@ func (s *Service) DeletePortForwarding(scope PortForwardingScope, floatingIPID, 
 	}
 	forwarding, err := s.portForwardingLocked(floatingIPID, id)
 	if err != nil {
+		return err
+	}
+	if err := refuseRevision(ifMatch); err != nil {
 		return err
 	}
 	s.removePortForwarding(forwarding)

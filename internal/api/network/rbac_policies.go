@@ -240,7 +240,11 @@ func (h handler) updateRBACPolicy(w http.ResponseWriter, r *http.Request, projec
 		return
 	}
 
-	updated, err := h.service.UpdateRBACPolicyTargetAs(projectID, policyID, targetProject, caller.admin())
+	w, ifMatch, ok := refuseRevisionMatch(w, r, "rbac_policies")
+	if !ok {
+		return
+	}
+	updated, err := h.service.UpdateRBACPolicyTargetAs(projectID, policyID, targetProject, caller.admin(), ifMatch)
 	if errors.Is(err, app.ErrRBACPolicyNotFound) {
 		writeRBACPolicyNotFound(w, policyID)
 		return
@@ -273,6 +277,10 @@ func (h handler) deleteRBACPolicy(w http.ResponseWriter, r *http.Request, projec
 		return
 	}
 
+	w, ifMatch, ok := refuseRevisionMatch(w, r, "rbac_policies")
+	if !ok {
+		return
+	}
 	policyID := pathParam(r, "policyID")
 	caller := h.policyCaller(r)
 	target, found := h.service.RBACPolicyTarget(policyID)
@@ -282,7 +290,7 @@ func (h handler) deleteRBACPolicy(w http.ResponseWriter, r *http.Request, projec
 		if !caller.authorizeChange(w, "delete_rbac_policy", "get_rbac_policy", nil, target) {
 			return
 		}
-		err = h.service.DeleteRBACPolicy(projectID, policyID)
+		err = h.service.DeleteRBACPolicy(projectID, policyID, ifMatch)
 	}
 	if errors.Is(err, app.ErrRBACPolicyNotFound) {
 		writeRBACPolicyNotFound(w, policyID)

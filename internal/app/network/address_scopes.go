@@ -120,7 +120,7 @@ func (s *Service) ListAddressScopesPage(
 }
 
 func (s *Service) UpdateAddressScope(
-	projectID string, caller Caller, id string, changes AddressScopeUpdate,
+	projectID string, caller Caller, id string, changes AddressScopeUpdate, ifMatch ...*RevisionMatch,
 ) (domain.AddressScope, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -132,6 +132,11 @@ func (s *Service) UpdateAddressScope(
 	shared := s.objectSharedWith(domain.RBACObjectAddressScope, id, caller.ProjectID)
 	if shared && changes.Shared != nil && !*changes.Shared {
 		return domain.AddressScope{}, ErrAddressScopeUnshare
+	}
+	if changes != (AddressScopeUpdate{}) {
+		if err := refuseRevision(ifMatch); err != nil {
+			return domain.AddressScope{}, err
+		}
 	}
 	if changes.Shared != nil && *changes.Shared && !s.rbacPolicyExists(
 		"", domain.RBACObjectAddressScope, id, domain.RBACActionAccessShared, domain.RBACTargetAllProjects,
@@ -147,7 +152,7 @@ func (s *Service) UpdateAddressScope(
 	return s.addressScopeView(scope, projectID), nil
 }
 
-func (s *Service) DeleteAddressScope(projectID string, caller Caller, id string) error {
+func (s *Service) DeleteAddressScope(projectID string, caller Caller, id string, ifMatch ...*RevisionMatch) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -159,6 +164,9 @@ func (s *Service) DeleteAddressScope(projectID string, caller Caller, id string)
 		if pool.AddressScopeID == id && (caller.Admin || s.visibleSubnetPool(pool, caller.ProjectID)) {
 			return ErrAddressScopeInUse
 		}
+	}
+	if err := refuseRevision(ifMatch); err != nil {
+		return err
 	}
 	delete(s.addressScopes, id)
 	s.deleteRBACPoliciesForObject(domain.RBACObjectAddressScope, id)

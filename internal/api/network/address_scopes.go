@@ -206,7 +206,11 @@ func (h handler) updateAddressScope(w http.ResponseWriter, r *http.Request, proj
 	if !ok {
 		return
 	}
-	scope, err := h.service.UpdateAddressScope(acting, caller.appCaller(), scopeID, changes)
+	w, ifMatch, ok := refuseRevisionMatch(w, r, "address_scopes")
+	if !ok {
+		return
+	}
+	scope, err := h.service.UpdateAddressScope(acting, caller.appCaller(), scopeID, changes, ifMatch)
 	if err != nil {
 		writeAddressScopeError(w, scopeID, err)
 		return
@@ -224,7 +228,11 @@ func (h handler) deleteAddressScope(w http.ResponseWriter, r *http.Request, proj
 	if !ok {
 		return
 	}
-	if err := h.service.DeleteAddressScope(acting, caller.appCaller(), scopeID); err != nil {
+	w, ifMatch, ok := refuseRevisionMatch(w, r, "address_scopes")
+	if !ok {
+		return
+	}
+	if err := h.service.DeleteAddressScope(acting, caller.appCaller(), scopeID, ifMatch); err != nil {
 		writeAddressScopeError(w, scopeID, err)
 		return
 	}

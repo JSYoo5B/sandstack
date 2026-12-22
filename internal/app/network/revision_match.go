@@ -7,7 +7,10 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
-var ErrRevisionConstraintFailed = errors.New("revision constraint failed")
+var (
+	ErrRevisionConstraintFailed = errors.New("revision constraint failed")
+	ErrRevisionUnsupported      = errors.New("revision matching unsupported")
+)
 
 type RevisionConstraintError struct {
 	Expected string
@@ -25,6 +28,7 @@ func (e *RevisionConstraintError) Unwrap() error { return ErrRevisionConstraintF
 type RevisionMatch struct {
 	expected string
 	failure  *RevisionConstraintError
+	refused  bool
 }
 
 // NewRevisionMatch takes a canonical, unbounded decimal integer. Comparing its
@@ -38,6 +42,22 @@ func (m *RevisionMatch) Failure() *RevisionConstraintError {
 		return nil
 	}
 	return m.failure
+}
+
+func (m *RevisionMatch) Refused() bool {
+	return m != nil && m.refused
+}
+
+// refuseRevision rejects a constrained write of a resource without revisions.
+// It runs where checkRevision would, and only when the write changes a record.
+func refuseRevision(matches []*RevisionMatch) error {
+	for _, match := range matches {
+		if match != nil {
+			match.refused = true
+			return ErrRevisionUnsupported
+		}
+	}
+	return nil
 }
 
 // checkRevision runs after every refusal of a write and before its first change.

@@ -151,7 +151,7 @@ func (s *Service) UpdateRBACPolicyTarget(projectID, policyID, targetProject stri
 }
 
 func (s *Service) UpdateRBACPolicyTargetAs(
-	projectID, policyID, targetProject string, admin bool,
+	projectID, policyID, targetProject string, admin bool, ifMatch ...*RevisionMatch,
 ) (domain.RBACPolicy, error) {
 	if targetProject == "" {
 		return domain.RBACPolicy{}, ErrRBACPolicyTargetRequired
@@ -168,6 +168,9 @@ func (s *Service) UpdateRBACPolicyTargetAs(
 		return domain.RBACPolicy{}, err
 	}
 	if policy.TargetProject == targetProject {
+		if err := refuseRevision(ifMatch); err != nil {
+			return domain.RBACPolicy{}, err
+		}
 		return policy, nil
 	}
 	if policy.Action == domain.RBACActionAccessExternal {
@@ -179,6 +182,9 @@ func (s *Service) UpdateRBACPolicyTargetAs(
 			return domain.RBACPolicy{}, err
 		}
 	}
+	if err := refuseRevision(ifMatch); err != nil {
+		return domain.RBACPolicy{}, err
+	}
 	if s.rbacPolicyExists(policy.ID, policy.ObjectType, policy.ObjectID, policy.Action, targetProject) {
 		return domain.RBACPolicy{}, ErrRBACPolicyDuplicate
 	}
@@ -188,7 +194,7 @@ func (s *Service) UpdateRBACPolicyTargetAs(
 	return policy, nil
 }
 
-func (s *Service) DeleteRBACPolicy(projectID, policyID string) error {
+func (s *Service) DeleteRBACPolicy(projectID, policyID string, ifMatch ...*RevisionMatch) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -197,6 +203,9 @@ func (s *Service) DeleteRBACPolicy(projectID, policyID string) error {
 		return err
 	}
 	if err := s.ensureRBACPolicyTargetReleasable(policy); err != nil {
+		return err
+	}
+	if err := refuseRevision(ifMatch); err != nil {
 		return err
 	}
 	delete(s.rbacPolicies, policyID)

@@ -6,6 +6,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/go-chi/chi/v5"
+
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/platform/integers"
 )
@@ -81,14 +83,62 @@ func constrainRevision(w http.ResponseWriter, r *http.Request) (http.ResponseWri
 	return &revisionWriter{ResponseWriter: w, match: match}, match, true
 }
 
+// refuseRevisionMatch reads the constraint of a write to a resource that
+// Neutron cannot match by revision.
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/revisions/revision_plugin.py#L222-L250
+func refuseRevisionMatch(
+	w http.ResponseWriter, r *http.Request, collection string,
+) (http.ResponseWriter, *app.RevisionMatch, bool) {
+	w, match, ok := constrainRevision(w, r)
+	if constrained, isConstrained := w.(*revisionWriter); isConstrained {
+		constrained.collection = collection
+	}
+	return w, match, ok
+}
+
+// checkRevisionHeader applies what Neutron does with If-Match on every resource
+// request. Updates and deletes parse it in their handlers, after the body,
+// except where no handler reads it. A revision on a request without a resource
+// ID, or on a quota, fails inside Neutron's hook.
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/query_parameters.py#L91-L123
+func checkRevisionHeader(w http.ResponseWriter, r *http.Request) bool {
+	pattern := chi.RouteContext(r.Context()).RoutePattern()
+	if pattern == Path+"/" || strings.HasPrefix(pattern, Path+"/extensions") {
+		return true
+	}
+	quota := strings.HasPrefix(pattern, Path+"/quotas/")
+	if !quota && !strings.HasPrefix(pattern, Path+"/auto-allocated-topology/") &&
+		(r.Method == http.MethodPut || r.Method == http.MethodDelete) {
+		return true
+	}
+	expected, err := parseRevisionConstraint(strings.Join(r.Header.Values("If-Match"), ", "))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+		return false
+	}
+	if expected != nil && (!strings.Contains(pattern, "{") || quota) {
+		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
+			"Request Failed: internal server error while processing your request.")
+		return false
+	}
+	return true
+}
+
 type revisionWriter struct {
 	http.ResponseWriter
-	match    *app.RevisionMatch
-	replaced bool
+	match      *app.RevisionMatch
+	collection string
+	replaced   bool
 }
 
 func (w *revisionWriter) WriteHeader(status int) {
 	failure := w.match.Failure()
+	if w.match.Refused() {
+		w.replaced = true
+		writeError(w.ResponseWriter, http.StatusBadRequest, "BadRequest",
+			"Bad "+w.collection+" request: Revision matching not supported for this resource.")
+		return
+	}
 	if failure == nil {
 		w.ResponseWriter.WriteHeader(status)
 		return

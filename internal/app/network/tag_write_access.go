@@ -24,7 +24,7 @@ func (s *Service) writableTagsWithAccess(
 }
 
 func (s *Service) ReplaceResourceTagsWithAccess(
-	projectID string, kind TagResource, id string, tags []string, access TagWriteAccess,
+	projectID string, kind TagResource, id string, tags []string, access TagWriteAccess, ifMatch ...*RevisionMatch,
 ) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -32,11 +32,11 @@ func (s *Service) ReplaceResourceTagsWithAccess(
 	if err != nil {
 		return err
 	}
-	return storeTags(resource, tags)
+	return storeTags(resource, tags, ifMatch)
 }
 
 func (s *Service) AddResourceTagWithAccess(
-	projectID string, kind TagResource, id, tag string, access TagWriteAccess,
+	projectID string, kind TagResource, id, tag string, access TagWriteAccess, ifMatch ...*RevisionMatch,
 ) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -44,11 +44,11 @@ func (s *Service) AddResourceTagWithAccess(
 	if err != nil {
 		return err
 	}
-	return storeTags(resource, append(slices.Clone(resource.tags), tag))
+	return storeTags(resource, append(slices.Clone(resource.tags), tag), ifMatch)
 }
 
 func (s *Service) RemoveResourceTagWithAccess(
-	projectID string, kind TagResource, id, tag string, access TagWriteAccess,
+	projectID string, kind TagResource, id, tag string, access TagWriteAccess, ifMatch ...*RevisionMatch,
 ) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -59,13 +59,16 @@ func (s *Service) RemoveResourceTagWithAccess(
 	if !slices.Contains(resource.tags, tag) {
 		return ErrTagNotFound
 	}
+	if err := refuseRevision(ifMatch); err != nil {
+		return err
+	}
 	remaining := slices.DeleteFunc(slices.Clone(resource.tags), func(existing string) bool { return existing == tag })
 	resource.store(normalizeTags(remaining))
 	return nil
 }
 
 func (s *Service) ClearResourceTagsWithAccess(
-	projectID string, kind TagResource, id string, access TagWriteAccess,
+	projectID string, kind TagResource, id string, access TagWriteAccess, ifMatch ...*RevisionMatch,
 ) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -73,5 +76,5 @@ func (s *Service) ClearResourceTagsWithAccess(
 	if err != nil {
 		return err
 	}
-	return storeTags(resource, nil)
+	return storeTags(resource, nil, ifMatch)
 }

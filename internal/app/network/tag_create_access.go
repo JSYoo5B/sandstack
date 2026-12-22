@@ -6,6 +6,7 @@ import "slices"
 // before applying the bounded project-role gate for client tag creation.
 func (s *Service) AddResourceTagsWithAccess(
 	projectID string, kind TagResource, id string, tags []string, access TagWriteAccess,
+	ifMatch ...*RevisionMatch,
 ) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -19,6 +20,12 @@ func (s *Service) AddResourceTagsWithAccess(
 		return ErrTagLimitExceeded
 	}
 	combined := append(slices.Clone(resource.tags), requested...)
-	resource.store(normalizeTags(combined))
+	combined = normalizeTags(combined)
+	if !slices.Equal(normalizeTags(resource.tags), combined) {
+		if err := refuseRevision(ifMatch); err != nil {
+			return err
+		}
+	}
+	resource.store(combined)
 	return nil
 }
