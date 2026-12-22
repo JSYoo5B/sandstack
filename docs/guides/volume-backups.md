@@ -120,8 +120,8 @@ Next links retain the list mode and query fields. An omitted sort stays
 omitted and uses the same newest-first default on the next request.
 List ordering uses `created_at`, while incremental-parent selection
 continues to use the separate data timestamp rules above. Name sorting
-from API 3.37 and offsets are described in [microversioned list filters](volume-list-filters.md). Other or
-multiple sort keys remain outside the list subset.
+from API 3.37 and offsets are described in [microversioned list filters](volume-list-filters.md). Other and
+multiple keys follow the [sort keys](volume-list-filters.md#sorting-and-offsets) rules.
 
 This default follows [Cinder backup tuple ordering] and [Cinder backup
 unique keys] at `e0d047d05006cf2b9e14dc6ce782a58f3bd553f1`, verified as

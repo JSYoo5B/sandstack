@@ -221,6 +221,12 @@ func (s *Service) ListSnapshotsPage(
 			return SnapshotPage{}, ErrSnapshotNotFound
 		}
 	}
+	if !options.Filter.MatchNothing {
+		if err := snapshotSortColumns.check(options.Sort); err != nil {
+			s.mu.RUnlock()
+			return SnapshotPage{}, err
+		}
+	}
 	if options.Limit == 0 {
 		s.mu.RUnlock()
 		return SnapshotPage{Snapshots: []domain.Snapshot{}}, nil
@@ -228,13 +234,13 @@ func (s *Service) ListSnapshotsPage(
 	snapshots := make([]domain.Snapshot, 0, len(s.snapshots))
 	for _, snapshot := range s.snapshots {
 		if (options.AllProjects || snapshot.ProjectID == projectID) &&
-			(options.Marker == nil || compareSnapshots(snapshot, anchor, options.Sort) > 0) &&
+			(options.Marker == nil || snapshotSortColumns.compare(snapshot, anchor, options.Sort) > 0) &&
 			options.Filter.matches(snapshot) {
 			snapshots = append(snapshots, snapshot)
 		}
 	}
 	s.mu.RUnlock()
-	slices.SortFunc(snapshots, func(a, b domain.Snapshot) int { return compareSnapshots(a, b, options.Sort) })
+	slices.SortFunc(snapshots, func(a, b domain.Snapshot) int { return snapshotSortColumns.compare(a, b, options.Sort) })
 	if options.Offset > 0 {
 		snapshots = snapshots[min(options.Offset, len(snapshots)):]
 	}
@@ -247,14 +253,6 @@ func (s *Service) ListSnapshotsPage(
 		snapshots[i] = cloneSnapshot(snapshot)
 	}
 	return SnapshotPage{Snapshots: snapshots, NextMarker: next}, nil
-}
-
-func compareSnapshots(a, b domain.Snapshot, order SortOrder) int {
-	return compareListed(
-		listedItem{name: a.Name, createdAt: a.CreatedAt, id: a.ID},
-		listedItem{name: b.Name, createdAt: b.CreatedAt, id: b.ID},
-		order,
-	)
 }
 
 func (s *Service) DeleteSnapshot(projectID, snapshotID string) error {

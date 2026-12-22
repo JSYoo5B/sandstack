@@ -64,7 +64,7 @@ func (s *Service) latestSnapshot(projectID, volumeID string) (domain.Snapshot, b
 		if snapshot.ProjectID != projectID || snapshot.VolumeID != volumeID {
 			continue
 		}
-		if !found || compareSnapshots(snapshot, latest, SortCreatedAtDescending) < 0 {
+		if !found || snapshotSortColumns.compare(snapshot, latest, SortCreatedAtDescending) < 0 {
 			latest = snapshot
 			found = true
 		}

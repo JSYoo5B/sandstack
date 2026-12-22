@@ -14,8 +14,7 @@ Gophercloud v2.15.0, set `ServiceClient.Microversion`.
 Below 3.31, each list keeps only the filters enabled for its resource and
 version and silently drops every other query key, including
 `all_tenants`, `project_id`, and misspelled keys. Pagination and sort
-parameters are read first and keep their own validation; SandStack still
-rejects `sort_key` and `sort_dir` with `400`.
+parameters are read first and keep their own validation.
 
 | Resource | Filters kept |
 |---|---|
@@ -103,10 +102,24 @@ too. See the [image metadata filter version], [version gating], and
 
 ## Sorting and offsets
 
-Snapshot lists accept `sort=name:asc` and `sort=name:desc` from 3.30, and
-backup lists from 3.37. Earlier versions return `400` with
-`Invalid input received: Invalid sort key`. Name order puts unnamed items
-first and breaks ties by creation time and ID in the same direction.
+The volume, snapshot, and backup lists take `sort=<key>[:<dir>],...` or the
+single pair `sort_key` and `sort_dir`; using both forms returns `400` with
+`The 'sort_key' and 'sort_dir' parameters are deprecated and cannot be used
+with the 'sort' parameter.`. The default is `created_at` descending.
+Cinder appends `created_at` and `id` in the first direction when they are
+absent. A direction other than `asc` or `desc` returns `400` with
+`Invalid input received: Unknown sort direction, must be 'desc' or 'asc'.`.
+
+Keys are database column names, so a volume sorts by `size` and a snapshot
+by `volume_size`. `name` means `display_name` on volume lists, on snapshot
+lists from 3.30, and on backup lists from 3.37. Any other key returns `400`
+with `Invalid input received: Invalid sort key`. Columns SandStack does not
+model, such as `host` or `launched_at`, are accepted and compare equal.
+Unset values sort first in ascending order, and text compares by code
+point, not by a database collation. Repeating `sort`, `sort_key`, or
+`sort_dir` returns `400`, which Cinder does not. See the [sort parser],
+[default sort keys], and [sort key validation].
+
 Snapshot and backup lists accept `offset` with the
 [volume offset rules](volume-offset.md).
 
@@ -143,6 +156,8 @@ SandStack. No reference Cinder deployment was run for this scenario.
 [image metadata filter version]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/microversions.py#L48
 [version gating]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/volumes.py#L44-L53
 [image metadata matching]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L3139-L3143
+[sort parser]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/common.py#L141-L195
+[default sort keys]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L2960-L3016
 [volume controller]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volumes.py#L44-L189
 [non-administrator stripping]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/api_utils.py#L69-L84
 [general filter framework]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/common.py#L455-L526

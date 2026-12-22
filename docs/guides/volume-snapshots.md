@@ -161,8 +161,8 @@ malformed values return `400`. Unknown filter keys follow
 
 This ordering is supported at API 3.0; see [Cinder snapshot sort parsing].
 Name sorting from API 3.30 and offsets are described in
-[microversioned list filters](volume-list-filters.md). Other or multiple keys and repeated sort parameters remain
-outside the snapshot list subset. The creation-time default and ID tie follow
+[microversioned list filters](volume-list-filters.md). Other and multiple keys follow the
+[sort keys](volume-list-filters.md#sorting-and-offsets) rules. The creation-time default and ID tie follow
 [Cinder snapshot default ordering] and [Cinder snapshot unique sort keys]
 at `e0d047d05006cf2b9e14dc6ce782a58f3bd553f1`, verified as the latest
 default-branch commit for this scenario. The summary and detailed views

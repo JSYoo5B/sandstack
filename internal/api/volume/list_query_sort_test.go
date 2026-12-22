@@ -60,10 +60,11 @@ func TestNameSortStartsAtResourceMicroversion(t *testing.T) {
 		for sort, want := range map[string]app.SortOrder{
 			"name:asc": app.SortNameAscending, "name:desc": app.SortNameDescending,
 		} {
-			_, beforeErr := parseDetailListQuery("sort="+sort, test.resource, before, false)
+			early, earlyErr := parseDetailListQuery("sort="+sort, test.resource, before, false)
 			options, err := parseDetailListQuery("sort="+sort, test.resource, test.first, false)
 
-			assert.EqualError(t, beforeErr, "Invalid input received: Invalid sort key", test.resource)
+			require.NoError(t, earlyErr, test.resource)
+			assert.Equal(t, "name", early.sort[0].Column, test.resource)
 			require.NoError(t, err, test.resource)
 			assert.Equal(t, want, options.sort, test.resource)
 		}

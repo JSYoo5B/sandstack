@@ -211,6 +211,12 @@ func (s *Service) ListBackupsPage(
 			return BackupPage{}, ErrBackupNotFound
 		}
 	}
+	if !options.Filter.MatchNothing {
+		if err := backupSortColumns.check(options.Sort); err != nil {
+			s.mu.RUnlock()
+			return BackupPage{}, err
+		}
+	}
 	if options.Limit == 0 {
 		s.mu.RUnlock()
 		return BackupPage{Backups: []domain.Backup{}}, nil
@@ -218,12 +224,12 @@ func (s *Service) ListBackupsPage(
 	backups := make([]domain.Backup, 0, len(s.backups))
 	for _, backup := range s.backups {
 		if (options.AllProjects || backup.ProjectID == projectID) &&
-			(options.Marker == nil || compareBackups(backup, anchor, options.Sort) > 0) && options.Filter.matches(backup) {
+			(options.Marker == nil || backupSortColumns.compare(backup, anchor, options.Sort) > 0) && options.Filter.matches(backup) {
 			backups = append(backups, backup)
 		}
 	}
 	s.mu.RUnlock()
-	slices.SortFunc(backups, func(a, b domain.Backup) int { return compareBackups(a, b, options.Sort) })
+	slices.SortFunc(backups, func(a, b domain.Backup) int { return backupSortColumns.compare(a, b, options.Sort) })
 	if options.Offset > 0 {
 		backups = backups[min(options.Offset, len(backups)):]
 	}
@@ -236,14 +242,6 @@ func (s *Service) ListBackupsPage(
 		backups[i] = cloneBackup(backup)
 	}
 	return BackupPage{Backups: backups, NextMarker: next}, nil
-}
-
-func compareBackups(a, b domain.Backup, order SortOrder) int {
-	return compareListed(
-		listedItem{name: a.Name, createdAt: a.CreatedAt, id: a.ID},
-		listedItem{name: b.Name, createdAt: b.CreatedAt, id: b.ID},
-		order,
-	)
 }
 
 func (s *Service) DeleteBackup(projectID, backupID string) error {

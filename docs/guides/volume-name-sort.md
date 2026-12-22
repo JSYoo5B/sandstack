@@ -40,13 +40,11 @@ volume intact: one GET fails, then an explicit retry returns its baseline.
 
 ## Supported boundary and verification
 
-The new explicit expressions are exactly `name:asc` and `name:desc` on the
-volume detailed list at API 3.0. The omitted sort remains
-[creation-time/ID descending](volume-newest.md), and explicit `id:asc`
-keeps its existing behavior. Snapshot and backup lists accept name sorting from API 3.30 and
-3.37; see [microversioned list filters](volume-list-filters.md). Multiple or repeated sort parameters, omitted name-sort
-directions, and surrounding whitespace remain outside this expression
-subset and return `400`.
+This page describes `name:asc` and `name:desc` on the volume detailed list.
+The omitted sort remains
+[creation-time/ID descending](volume-newest.md). Snapshot and backup lists
+accept name sorting from API 3.30 and 3.37. Other keys and combinations
+follow the [sort keys](volume-list-filters.md#sorting-and-offsets) rules.
 
 The source-backed scenarios use nonnull lowercase ASCII names. SandStack
 orders its names deterministically; native SQL backend collation for case,

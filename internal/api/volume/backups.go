@@ -148,6 +148,10 @@ func (h handler) listBackups(detail bool) projectHandler {
 			Filter: options.backupFilter, AllProjects: allProjects, Marker: options.marker, Limit: options.limit,
 			Offset: options.offset, Sort: options.sort,
 		})
+		if errors.Is(err, app.ErrInvalidSortKey) {
+			writeFault(w, http.StatusBadRequest, "badRequest", "Invalid input received: Invalid sort key")
+			return
+		}
 		if errors.Is(err, app.ErrBackupNotFound) {
 			writeBackupNotFound(w, *options.marker)
 			return

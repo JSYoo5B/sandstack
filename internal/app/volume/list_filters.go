@@ -1,7 +1,6 @@
 package volume
 
 import (
-	"strings"
 	"time"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
@@ -112,48 +111,4 @@ func matchesUserMetadata(filter, metadata map[string]string) bool {
 		}
 	}
 	return true
-}
-
-type listedItem struct {
-	name      domain.NullableText
-	createdAt time.Time
-	id        string
-}
-
-func compareListed(a, b listedItem, order SortOrder) int {
-	switch order {
-	case SortCreatedAtAscending:
-		return compareCreated(a, b)
-	case SortCreatedAtDescending:
-		return -compareCreated(a, b)
-	case SortNameAscending:
-		if nameOrder := compareNames(a.name, b.name); nameOrder != 0 {
-			return nameOrder
-		}
-		return compareCreated(a, b)
-	case SortNameDescending:
-		if nameOrder := compareNames(a.name, b.name); nameOrder != 0 {
-			return -nameOrder
-		}
-		return -compareCreated(a, b)
-	default:
-		return strings.Compare(a.id, b.id)
-	}
-}
-
-func compareCreated(a, b listedItem) int {
-	if createdOrder := a.createdAt.Compare(b.createdAt); createdOrder != 0 {
-		return createdOrder
-	}
-	return strings.Compare(a.id, b.id)
-}
-
-func compareNames(a, b domain.NullableText) int {
-	if a.Valid != b.Valid {
-		if a.Valid {
-			return 1
-		}
-		return -1
-	}
-	return strings.Compare(a.Value, b.Value)
 }

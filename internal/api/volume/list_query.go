@@ -31,7 +31,7 @@ type detailListOptions struct {
 func parseDetailListQuery(rawQuery, resource string, version Version, admin bool) (detailListOptions, error) {
 	options := detailListOptions{limit: maxDetailPageLimit, sort: app.SortCreatedAtDescending}
 	params := orderedQuery(rawQuery)
-	if err := options.applyListControls(params, resource, version); err != nil {
+	if err := options.applyListControls(params, resource); err != nil {
 		return detailListOptions{}, err
 	}
 	if err := options.applyWithCount(params, version); err != nil {
@@ -70,10 +70,13 @@ func parseDetailListQuery(rawQuery, resource string, version Version, admin bool
 	if err != nil {
 		return detailListOptions{}, err
 	}
+	if err := options.applySort(params, resource, version); err != nil {
+		return detailListOptions{}, err
+	}
 	return options, nil
 }
 
-func (options *detailListOptions) applyListControls(params []queryParam, resource string, version Version) error {
+func (options *detailListOptions) applyListControls(params []queryParam, resource string) error {
 	seen := map[string]bool{}
 	for _, param := range params {
 		if !slices.Contains(listControlKeys, param.key) {
@@ -99,15 +102,10 @@ func (options *detailListOptions) applyListControls(params []queryParam, resourc
 				return err
 			}
 			options.offset = offset
-		case "sort":
-			sort, err := parseListSort(value, resource, version)
-			if err != nil {
-				return err
-			}
-			options.sort = sort
-		default:
-			return errors.New("the " + resource + " list query contains an unsupported parameter")
 		}
+	}
+	if seen["sort"] && (seen["sort_key"] || seen["sort_dir"]) {
+		return errors.New(sortParameterConflict)
 	}
 	return nil
 }
@@ -130,31 +128,41 @@ func (options *detailListOptions) applyWithCount(params []queryParam, version Ve
 	return nil
 }
 
-func parseListSort(value, resource string, version Version) (app.SortOrder, error) {
-	switch value {
-	case "created_at:desc":
-		return app.SortCreatedAtDescending, nil
-	case "created_at:asc":
-		return app.SortCreatedAtAscending, nil
-	case "id:asc":
-		return app.SortIDAscending, nil
-	case "name:asc", "name:desc":
-		if !nameSortAllowed(resource, version) {
-			return 0, errors.New("Invalid input received: Invalid sort key")
+const sortParameterConflict = "The 'sort_key' and 'sort_dir' parameters are deprecated and " +
+	"cannot be used with the 'sort' parameter."
+
+func (options *detailListOptions) applySort(params []queryParam, resource string, version Version) error {
+	keys, directions := requestedSort(params)
+	if index := slices.Index(keys, "name"); index >= 0 && nameSortAllowed(resource, version) {
+		keys[index] = "display_name"
+	}
+	order, err := app.NewSortOrder(keys, directions)
+	if err != nil {
+		return errors.New("Invalid input received: Unknown sort direction, must be 'desc' or 'asc'.")
+	}
+	options.sort = order
+	return nil
+}
+
+func requestedSort(params []queryParam) ([]string, []string) {
+	values := map[string]string{"sort_key": "created_at", "sort_dir": "desc"}
+	for _, param := range params {
+		values[param.key] = param.value
+	}
+	list, listed := values["sort"]
+	if !listed {
+		return []string{strings.TrimSpace(values["sort_key"])}, []string{strings.TrimSpace(values["sort_dir"])}
+	}
+	var keys, directions []string
+	for _, item := range strings.Split(strings.TrimSpace(list), ",") {
+		key, direction, _ := strings.Cut(item, ":")
+		if direction == "" {
+			direction = "desc"
 		}
-		if value == "name:asc" {
-			return app.SortNameAscending, nil
-		}
-		return app.SortNameDescending, nil
+		keys = append(keys, strings.TrimSpace(key))
+		directions = append(directions, strings.TrimSpace(direction))
 	}
-	key, _, _ := strings.Cut(value, ":")
-	if !slices.Contains(cinderSortColumns, strings.TrimSpace(key)) {
-		return 0, errors.New("Invalid input received: Invalid sort key")
-	}
-	if nameSortAllowed(resource, version) {
-		return 0, errors.New("the " + resource + " list supports id:asc, created_at:asc, created_at:desc, name:asc, or name:desc sorting")
-	}
-	return 0, errors.New("the " + resource + " list supports id:asc, created_at:asc, or created_at:desc sorting")
+	return keys, directions
 }
 
 func nameSortAllowed(resource string, version Version) bool {
@@ -174,12 +182,6 @@ func (h handler) detailListLinks(r *http.Request, query url.Values, path, nextMa
 	}
 	query.Set("marker", nextMarker)
 	return []volumeLink{{Rel: "next", Href: h.endpointURL(r, path) + "?" + query.Encode()}}
-}
-
-var cinderSortColumns = []string{
-	"id", "created_at", "updated_at", "deleted_at", "name", "display_name", "description",
-	"display_description", "size", "volume_size", "status", "availability_zone", "bootable",
-	"volume_type_id", "volume_id", "user_id", "project_id", "progress",
 }
 
 func parseLimitParam(value string) (int, error) {

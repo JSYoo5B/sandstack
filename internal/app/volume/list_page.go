@@ -34,16 +34,6 @@ type VolumePage struct {
 	NextMarker string
 }
 
-type SortOrder uint8
-
-const (
-	SortIDAscending SortOrder = iota
-	SortCreatedAtDescending
-	SortNameAscending
-	SortNameDescending
-	SortCreatedAtAscending
-)
-
 // PageOptions lists the requesting project, or every project when
 // AllProjects is set for an administrator.
 type PageOptions struct {
@@ -71,6 +61,12 @@ func (s *Service) ListPage(projectID string, options PageOptions) (VolumePage, e
 		s.mu.RUnlock()
 		return VolumePage{}, err
 	}
+	if !options.Filter.MatchNothing {
+		if err := volumeSortColumns.check(options.Sort); err != nil {
+			s.mu.RUnlock()
+			return VolumePage{}, err
+		}
+	}
 	if options.Limit == 0 {
 		s.mu.RUnlock()
 		return VolumePage{Volumes: []domain.Volume{}}, nil
@@ -79,14 +75,14 @@ func (s *Service) ListPage(projectID string, options PageOptions) (VolumePage, e
 	filter := options.Filter
 	for _, volume := range s.volumes {
 		if (options.AllProjects || volume.ProjectID == projectID) &&
-			(options.Marker == nil || compareVolumes(volume, after, options.Sort) > 0) &&
-			filter.matchesVolume(volume) {
+			filter.matchesVolume(volume) &&
+			(options.Marker == nil || volumeSortColumns.compare(volume, after, options.Sort) > 0) {
 			volumes = append(volumes, volume)
 		}
 	}
 	s.mu.RUnlock()
 
-	slices.SortFunc(volumes, func(a, b domain.Volume) int { return compareVolumes(a, b, options.Sort) })
+	slices.SortFunc(volumes, func(a, b domain.Volume) int { return volumeSortColumns.compare(a, b, options.Sort) })
 	if options.Offset > 0 {
 		volumes = volumes[min(options.Offset, len(volumes)):]
 	}
@@ -131,14 +127,6 @@ func (s *Service) listMarker(projectID string, allProjects bool, marker *string)
 		return domain.Volume{}, ErrVolumeNotFound
 	}
 	return anchor, nil
-}
-
-func compareVolumes(a, b domain.Volume, order SortOrder) int {
-	return compareListed(
-		listedItem{name: a.Name, createdAt: a.CreatedAt, id: a.ID},
-		listedItem{name: b.Name, createdAt: b.CreatedAt, id: b.ID},
-		order,
-	)
 }
 
 func orderAndLimit[T any](items []T, limit int, id func(T) string) ([]T, string) {

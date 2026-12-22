@@ -22,8 +22,7 @@ A marker anchors the full creation-time/ID tuple independently of current
 filters, but must identify an owned snapshot. Unknown or foreign markers
 return `404`, including with `limit=0`. A full positive page retains the
 existing successor-link behavior even when its successor is empty. Next
-URLs preserve `sort=created_at:asc`, filters and limit. Offset remains
-unsupported on snapshot lists.
+URLs preserve `sort=created_at:asc`, filters and limit.
 
 Sorted lists and internal snapshot-to-volume creation leave a scheduled
 [snapshot detail failure](volume-snapshots.md#fail-the-next-snapshot-detail-read)

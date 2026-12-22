@@ -10,8 +10,8 @@ sized available target, then finish restore using the existing control.
 Summary responses retain only ID, name and links; detailed responses
 retain their existing full fields. Omitted sorting keeps the newest-first
 default, and explicit descending creation or ascending ID sorting remain
-available. Multiple sort keys remain unsupported in this backup-list
-subset. Name sorting needs 3.37; see [sorting and
+available. Other and multiple keys follow the
+[sort keys](volume-list-filters.md#sorting-and-offsets) rules. Name sorting needs 3.37; see [sorting and
 offsets](volume-list-filters.md#sorting-and-offsets) for name order and
 offsets.
 

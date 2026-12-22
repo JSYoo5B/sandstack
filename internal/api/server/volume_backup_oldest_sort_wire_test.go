@@ -125,7 +125,7 @@ func TestBackupAscendingTupleWirePreservesSummaryDetailAndPageQueries(t *testing
 		require.Equal(t, http.StatusNotFound, status, "%s", body)
 		query.Set("marker", a)
 		assert.Empty(t, read(query).Backups)
-		for _, unsupported := range []string{"name:asc", "created_at:asc,id:asc", "created_at:sideways"} {
+		for _, unsupported := range []string{"name:asc", "created_at:asc,bogus", "created_at:sideways"} {
 			status, _, body := request(t, instance, http.MethodGet,
 				path+"?"+url.Values{"sort": {unsupported}}.Encode(), "", auth)
 			assert.Equal(t, http.StatusBadRequest, status, "%s", body)

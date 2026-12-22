@@ -166,6 +166,10 @@ func (h handler) listVolumes(detail bool) projectHandler {
 			writeFault(w, http.StatusServiceUnavailable, "serviceUnavailable", "Volume list is temporarily unavailable.")
 			return
 		}
+		if errors.Is(err, app.ErrInvalidSortKey) {
+			writeFault(w, http.StatusBadRequest, "badRequest", "Invalid input received: Invalid sort key")
+			return
+		}
 		if errors.Is(err, app.ErrVolumeNotFound) {
 			writeVolumeNotFound(w, *options.marker)
 			return

@@ -138,7 +138,7 @@ func TestDetailedVolumePaginationWire(t *testing.T) {
 	for _, bad := range []string{
 		"limit=-1", "limit=not-a-number", "limit=1&limit=2",
 		"marker=" + a + "&marker=" + b,
-		"sort=id%3Aasc&sort=id%3Aasc", "sort=id%3Adesc",
+		"sort=id%3Aasc&sort=id%3Aasc", "sort=id%3Aup",
 	} {
 		checkFault(bad, "badRequest", http.StatusBadRequest)
 	}

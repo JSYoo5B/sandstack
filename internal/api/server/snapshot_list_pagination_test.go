@@ -156,7 +156,7 @@ func TestDetailedSnapshotListPaginationWire(t *testing.T) {
 		{"name=one&name=two", http.StatusBadRequest, "badRequest"},
 		{"limit=-1", http.StatusBadRequest, "badRequest"},
 		{"limit=1&limit=1", http.StatusBadRequest, "badRequest"},
-		{"sort=id%3Adesc", http.StatusBadRequest, "badRequest"},
+		{"sort=id%3Aup", http.StatusBadRequest, "badRequest"},
 		{"offset=-1", http.StatusBadRequest, "badRequest"},
 	} {
 		status, headers, body := request(t, instance, http.MethodGet, path+"?"+rejected.query, "", auth)

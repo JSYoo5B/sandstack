@@ -8,6 +8,12 @@ func (s *Service) GetListPage(projectID string, options PageOptions) (VolumePage
 		s.mu.Unlock()
 		return VolumePage{}, err
 	}
+	if !options.Filter.MatchNothing {
+		if err := volumeSortColumns.check(options.Sort); err != nil {
+			s.mu.Unlock()
+			return VolumePage{}, err
+		}
+	}
 	if _, pending := s.unavailableLists[projectID]; pending {
 		delete(s.unavailableLists, projectID)
 		s.mu.Unlock()
