@@ -74,6 +74,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.93 | Rebuild of a volume-backed server with a new image | [Rebuild a volume-backed server](#rebuild-a-volume-backed-server) |
 | 2.94 | A fully qualified domain name as `hostname` | [Hostname](#hostname) |
 | 2.95 | An evacuated server is stopped on the destination | [Move a server](compute-migrations.md#move-a-server) |
+| 2.96 | `pinned_availability_zone` in show, list, update, and rebuild views | [Pinned availability zone](#pinned-availability-zone) |
 
 Microversions 2.4, 2.12, and 2.14 change fixed IPs,
 virtual interfaces, and evacuation, which
@@ -841,6 +842,19 @@ From 2.90, show, detailed list, update, and rebuild views carry
 Gophercloud v2.15.0, `servers.CreateOpts` has no hostname field, so send it
 in the request body directly. See the [Nova hostname schema], [Nova hostname
 view], and [Nova server create].
+
+## Pinned availability zone
+
+From 2.96, show, detailed list, update, and rebuild views carry
+`pinned_availability_zone` for every token that can read the server. It holds
+the zone requested when the server was created or
+[unshelved](#unshelve-to-an-availability-zone), and is `null` for a server
+that is not pinned to a zone. Unlike `OS-EXT-AZ:availability_zone`, it stays
+while the server is shelved offloaded. The create response does not carry it.
+In Gophercloud v2.15.0, `servers.Server` has no field for it, so read the
+response body. See the [Nova pinned zone view].
+
+[Nova pinned zone view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L230-L245
 
 ## Rebuild a volume-backed server
 

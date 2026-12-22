@@ -8,6 +8,8 @@ import (
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 )
 
+const pinnedZoneVersion = 96
+
 type viewField struct {
 	key   string
 	value any
@@ -82,6 +84,9 @@ func mutationFields(server appcompute.ServerDetail, view serverView) []viewField
 	if version.atLeast(lockedReasonVersion) {
 		fields = append(fields, viewField{key: "locked_reason", value: lockedReason(server.LockedReason)})
 	}
+	if version.atLeast(pinnedZoneVersion) {
+		fields = append(fields, viewField{key: "pinned_availability_zone", value: pinnedZone(server.RequestedZone)})
+	}
 	return fields
 }
 
@@ -120,4 +125,12 @@ func reservationID(serverID string) string {
 		id[i] = reservationAlphabet[int(sum[i])%len(reservationAlphabet)]
 	}
 	return "r-" + string(id)
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L230-L245
+func pinnedZone(zone string) *string {
+	if zone == "" {
+		return nil
+	}
+	return &zone
 }
