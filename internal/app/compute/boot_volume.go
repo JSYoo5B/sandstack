@@ -24,7 +24,6 @@ var (
 	ErrBlockDeviceVolume         = errors.New("block device volume could not be read")
 	ErrBlockDeviceVolumeNotFound = errors.New("block device volume not found")
 	ErrBlockDeviceSnapshot       = errors.New("block device snapshot could not be read")
-	ErrBootSnapshotNotFound      = errors.New("boot snapshot not found")
 	ErrVolumeNotBootable         = errors.New("block device volume is not bootable")
 	ErrBootSequence              = errors.New("block device boot sequence is invalid")
 	ErrBlockDeviceSizeRequired   = errors.New("image block device requires a volume size")
@@ -73,11 +72,14 @@ func (s *Servers) volumeBootSource(projectID string, devices []BlockDevice) (boo
 			}
 			return bootSource{label: "None", status: image.Status(), minDiskGiB: image.MinDiskGiB, root: device}, nil
 		}
+		if device.SourceType == BlockDeviceSourceBlank {
+			return bootSource{label: "None", status: "active", root: device}, nil
+		}
 		volumeID := device.UUID
 		if device.SourceType == BlockDeviceSourceSnapshot {
 			snapshot, err := s.volumes.GetSnapshot(projectID, device.UUID)
 			if err != nil {
-				return bootSource{}, createError(ErrBootSnapshotNotFound, "Snapshot %s could not be found.", device.UUID)
+				return bootSource{}, createError(ErrBlockDeviceSnapshot, "Snapshot %s could not be found.", device.UUID)
 			}
 			volumeID = snapshot.VolumeID
 		}

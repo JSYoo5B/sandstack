@@ -212,24 +212,15 @@ func requestedBlockDevices(items []blockDeviceItem, imageRef string) ([]appcompu
 
 	unsupported := badCreateRequest("SandStack supports block devices with destination_type 'volume' " +
 		"and the image entry for imageRef.")
-	local, volumeRoot := false, false
 	for i, item := range items {
 		for key := range item.fields {
 			if !slices.Contains(supportedBlockDeviceFields, key) {
 				return nil, badCreateRequest("The block device field '" + key + "' is not supported.")
 			}
 		}
-		if devices[i].Local {
-			local = true
-			continue
-		}
-		if item.destinationType == nil || *item.destinationType != "volume" {
+		if !devices[i].Local && (item.destinationType == nil || *item.destinationType != "volume") {
 			return nil, unsupported
 		}
-		volumeRoot = volumeRoot || (devices[i].BootIndex != nil && *devices[i].BootIndex == 0)
-	}
-	if imageRef != "" && !local && volumeRoot {
-		return nil, unsupported
 	}
 	return devices, nil
 }

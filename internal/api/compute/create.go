@@ -24,10 +24,6 @@ const (
 	requestedDestinationVersion = 74
 )
 
-// Nova does not map the missing boot snapshot to a client fault.
-const missingBootSnapshotFault = "Unexpected API Error. Please report this at http://bugs.launchpad.net/nova/ " +
-	"and attach the Nova API log if possible.\n<class 'nova.exception.SnapshotNotFound'>"
-
 var fqdnPattern = regexp.MustCompile(`^[a-zA-Z0-9-._]*$`)
 
 var unsupportedCreateFields = []string{
@@ -131,8 +127,6 @@ func writeCreateError(w http.ResponseWriter, err error) {
 	case errors.Is(err, appcompute.ErrServerMetadataQuota), errors.Is(err, appcompute.ErrServerGroupMemberQuota),
 		errors.Is(err, appcompute.ErrQuotaExceeded):
 		writeFault(w, http.StatusForbidden, "forbidden", err.Error())
-	case errors.Is(err, appcompute.ErrBootSnapshotNotFound):
-		writeFault(w, http.StatusInternalServerError, "computeFault", missingBootSnapshotFault)
 	case errors.As(err, new(*appcompute.CreateError)):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	default:

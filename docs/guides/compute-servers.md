@@ -133,7 +133,9 @@ always sends `boot_index` and `delete_on_termination`. Each item with
 | `image` | Glance image | Required |
 | `blank` | Omitted | Required |
 
-The device with `boot_index` `0` is the root disk. Boot indexes of `0`
+The device with `boot_index` `0` is the root disk, also beside `imageRef`:
+the server then boots from the volume and still shows that image, without
+a bootable check on the volume. Boot indexes of `0`
 and above must be consecutive and unique. A negative, `null`, or omitted
 value marks a data volume. A `volume` root must be bootable, and a
 `snapshot` root needs a bootable source volume.
@@ -150,9 +152,8 @@ type](compute-microversion-changes.md#block-device-volume-type).
 also accepts `tag` where the microversion allows it, `boot_index` and
 `volume_size` as strings, and `delete_on_termination` as one of the v2.1
 boolean strings, as the [Nova block device schema] does. Other v2.1 item
-fields, `destination_type` `local` for anything but the `imageRef` entry,
-and a `volume` destination at `boot_index` `0` beside `imageRef` without
-that entry return `400`. An empty array is ignored, so `imageRef` is then
+fields and `destination_type` `local` for anything but the `imageRef` entry
+return `400`. An empty array is ignored, so `imageRef` is then
 required. See the [Nova block device processing] and [Gophercloud block
 device options].
 
@@ -168,6 +169,7 @@ order and records no server and no volume change:
 | `source_type` `image` with `destination_type` `local` | `Block Device Mapping is Invalid: Mapping image to local is not supported.` |
 | Blank source without `volume_size` | `Blank volumes (source: 'blank', dest: 'volume') need to have non-zero size` |
 | Unknown data snapshot | `Block Device Mapping is Invalid: failed to get snapshot {id}.` |
+| Unknown `snapshot` at `boot_index` `0` | `Snapshot {id} could not be found.` |
 | Unknown boot volume | `Block Device Mapping is Invalid: failed to get volume {id}.` |
 | Boot volume that is not bootable | `Block Device {id} is not bootable.` |
 | Unknown boot image | `Block Device Mapping is Invalid: failed to get image {id}.` |
@@ -178,10 +180,8 @@ order and records no server and no volume change:
 | Image source without `volume_size` | `Images with destination_type 'volume' need to have a non-zero size specified` |
 | Volume that is not `available` | `Invalid volume: Invalid input received: Invalid volume: Volume {id} status must be available or downloading to reserve, but the current status is {status}. (HTTP 400)` |
 
-A volume named twice reports the status `reserved`. An unknown snapshot
-at `boot_index` `0` is not a client error in Nova: it answers `500`
-`computeFault` with `Unexpected API Error. ...
-<class 'nova.exception.SnapshotNotFound'>`.
+A volume named twice reports the status `reserved`. See the [Nova create
+block device faults].
 
 The boot volume, snapshot, and image lookups run after the flavor check and before
 the security group, network, key pair, and metadata checks. The image
@@ -821,6 +821,7 @@ OpenStack deployment.
 [Nova root detach check]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/volume_attachments.py#L411-L428
 [Nova BDM cleanup]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L2695-L2724
 [Nova block device attach order]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/block_device.py#L963-L971
+[Nova create block device faults]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L858-L900
 [Nova cell0 block devices]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/conductor/manager.py#L1650-L1655
 [Nova build cleanup]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/manager.py#L3340-L3368
 [Nova block device preparation failure]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/manager.py#L2963-L2969

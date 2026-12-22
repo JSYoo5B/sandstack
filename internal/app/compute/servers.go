@@ -356,7 +356,13 @@ func (s *Servers) bootSource(projectID string, spec ServerCreate) (bootSource, e
 		return bootSource{}, createError(ErrImageBlockDevices,
 			"Booting from an image with a block device mapping is not supported.")
 	}
-	return bootSource{imageID: image.ID, label: image.ID, status: image.Status()}, nil
+	source := bootSource{imageID: image.ID, label: image.ID, status: image.Status()}
+	for i := range spec.BlockDevices {
+		if device := &spec.BlockDevices[i]; device.boots() && !device.Local {
+			source.root, source.minDiskGiB = device, image.MinDiskGiB
+		}
+	}
+	return source, nil
 }
 
 func (s *Servers) allocateServerID() (string, error) {

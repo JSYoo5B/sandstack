@@ -146,6 +146,7 @@ func TestGophercloudBootsServerFromSnapshotWithImageDataVolume(t *testing.T) {
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1984-L2074
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L858-L900
 func TestNovaDataBlockDeviceRefusalsWire(t *testing.T) {
 	instance := startServer(t, "")
 	provider := authenticate(t, instance)
@@ -184,8 +185,8 @@ func TestNovaDataBlockDeviceRefusalsWire(t *testing.T) {
 	status, headers, body := create("",
 		`{"source_type":"snapshot","destination_type":"volume","uuid":"`+missing+`","boot_index":0}`)
 
-	requireNovaFault(t, http.StatusInternalServerError, "computeFault", status, headers, body)
-	assert.Contains(t, string(body), "nova.exception.SnapshotNotFound")
+	requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)
+	assert.Contains(t, string(body), "Snapshot "+missing+" could not be found.")
 	volume, err := volumes.Get(t.Context(), clients.volume, volumeID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, "available", volume.Status)
@@ -250,6 +251,45 @@ func TestNovaHeldBuildWithDataVolumesWire(t *testing.T) {
 			}
 			assert.Equal(t, "available", volume.Status)
 			assert.Empty(t, server.AttachedVolumes)
+		})
+	}
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1739-L1830
+func TestGophercloudBootsFromVolumeRootWithImageRefOrBlankSource(t *testing.T) {
+	instance := startServer(t, "")
+	clients := newBootClients(t, instance)
+	ctx := t.Context()
+	prepareBootNetwork(t, clients.network)
+	rootID := createBootableVolume(t, instance, clients.volume)
+	for _, test := range []struct {
+		name   string
+		image  string
+		device servers.BlockDevice
+	}{
+		{"volume root beside imageRef", fixtureImageID, servers.BlockDevice{
+			SourceType: servers.SourceVolume, DestinationType: servers.DestinationVolume, UUID: rootID,
+		}},
+		{"blank root", "", servers.BlockDevice{
+			SourceType: servers.SourceBlank, DestinationType: servers.DestinationVolume, VolumeSize: 1,
+			DeleteOnTermination: true,
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			created, err := servers.Create(ctx, clients.compute, servers.CreateOpts{
+				Name: "web", FlavorRef: "1", ImageRef: test.image, BlockDevice: []servers.BlockDevice{test.device},
+			}, nil).Extract()
+
+			require.NoError(t, err)
+			waitForServer(t, clients.compute, created.ID, "ACTIVE")
+			server, err := servers.Get(ctx, clients.compute, created.ID).Extract()
+			require.NoError(t, err)
+			if test.image == "" {
+				assert.Nil(t, server.Image)
+			} else {
+				assert.Equal(t, test.image, server.Image["id"])
+			}
+			assert.Contains(t, serverDevices(t, clients.compute, created.ID), "/dev/vda")
 		})
 	}
 }

@@ -155,11 +155,6 @@ func TestNovaBootFromVolumeWire(t *testing.T) {
 		status, headers, body := create(devices)
 		requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)
 	}
-	status, headers, body := request(t, instance, http.MethodPost, computePath+"/servers",
-		`{"server":{"name":"web","imageRef":"`+fixtureImageID+`","flavorRef":"1","block_device_mapping_v2":[`+
-			volumeDevice(rootID, `,"boot_index":0`)+`]}}`, auth)
-	requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)
-
 	// https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/block_device.py#L174-L225
 	// https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/block_device.py#L615-L668
 	// https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L1985-L2074
@@ -188,7 +183,7 @@ func TestNovaBootFromVolumeWire(t *testing.T) {
 		assert.Contains(t, string(body), test.message)
 	}
 
-	status, _, body = create(volumeDevice(rootID, `,"boot_index":"0","delete_on_termination":"yes"`))
+	status, _, body := create(volumeDevice(rootID, `,"boot_index":"0","delete_on_termination":"yes"`))
 
 	require.Equal(t, http.StatusAccepted, status, "%s", body)
 	var created struct {
@@ -205,7 +200,7 @@ func TestNovaBootFromVolumeWire(t *testing.T) {
 	assert.JSONEq(t, `[{"id":"`+rootID+`"}]`, string(detail.Server["os-extended-volumes:volumes_attached"]))
 
 	// https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L2056-L2073
-	status, headers, body = create(volumeDevice(rootID, `,"boot_index":0`))
+	status, headers, body := create(volumeDevice(rootID, `,"boot_index":0`))
 
 	requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)
 	assert.Contains(t, string(body), "Invalid volume: Invalid input received: Invalid volume: Volume "+rootID+
