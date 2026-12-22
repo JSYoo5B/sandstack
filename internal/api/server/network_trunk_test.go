@@ -86,6 +86,35 @@ func TestGophercloudManagesTrunks(t *testing.T) {
 	assert.True(t, gophercloud.ResponseCodeIs(missingErr, http.StatusNotFound), "%v", missingErr)
 }
 
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/trunk/plugin.py#L87-L109
+func TestNeutronPortReportsTrunkDetails(t *testing.T) {
+	instance := startServer(t, "")
+	provider := authenticate(t, instance)
+	auth := map[string]string{"X-Auth-Token": provider.Token()}
+	client, err := openstack.NewNetworkV2(provider, gophercloud.EndpointOpts{Region: "RegionOne"})
+	require.NoError(t, err)
+	ids := createTrunkPorts(t, client, 2)
+	subport, err := ports.Get(t.Context(), client, ids[1]).Extract()
+	require.NoError(t, err)
+	trunk, err := trunks.Create(t.Context(), client, trunks.CreateOpts{
+		PortID:   ids[0],
+		Subports: []trunks.Subport{{PortID: ids[1], SegmentationType: "vlan", SegmentationID: 100}},
+	}).Extract()
+	require.NoError(t, err)
+	portPath := "/network/v2.0/ports/"
+
+	_, _, parentBody := request(t, instance, http.MethodGet, portPath+ids[0]+"?fields=trunk_details", "", auth)
+	_, _, listBody := request(t, instance, http.MethodGet,
+		"/network/v2.0/ports?id="+ids[0]+"&fields=trunk_details", "", auth)
+	_, _, childBody := request(t, instance, http.MethodGet, portPath+ids[1]+"?fields=trunk_details", "", auth)
+
+	details := `{"trunk_details":{"trunk_id":"` + trunk.ID + `","sub_ports":[{"port_id":"` + ids[1] +
+		`","segmentation_type":"vlan","segmentation_id":100,"mac_address":"` + subport.MACAddress + `"}]}}`
+	assert.JSONEq(t, `{"port":`+details+`}`, string(parentBody))
+	assert.JSONEq(t, `{"ports":[`+details+`]}`, string(listBody))
+	assert.JSONEq(t, `{"port":{}}`, string(childBody))
+}
+
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/trunk/rules.py
 // https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/validators/__init__.py#L1413-L1468
 func TestNeutronTrunkWireRefusals(t *testing.T) {

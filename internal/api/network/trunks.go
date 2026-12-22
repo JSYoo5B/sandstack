@@ -69,6 +69,32 @@ func describeTrunk(trunk domain.Trunk) trunkBody {
 	}
 }
 
+type trunkDetailsSubPortBody struct {
+	subPortBody
+	MACAddress string `json:"mac_address"`
+}
+
+type trunkDetailsBody struct {
+	TrunkID  string                    `json:"trunk_id"`
+	SubPorts []trunkDetailsSubPortBody `json:"sub_ports"`
+}
+
+// describePortWithTrunk adds trunk_details, which only a trunk's parent reports.
+func (h handler) describePortWithTrunk(port domain.Port) portBody {
+	body := describePort(port)
+	details, found := h.service.PortTrunkDetails(port.ID)
+	if !found {
+		return body
+	}
+	body.TrunkDetails = &trunkDetailsBody{TrunkID: details.TrunkID, SubPorts: []trunkDetailsSubPortBody{}}
+	for _, subPort := range details.SubPorts {
+		body.TrunkDetails.SubPorts = append(body.TrunkDetails.SubPorts, trunkDetailsSubPortBody{
+			subPortBody: describeSubPorts([]domain.SubPort{subPort.SubPort})[0], MACAddress: subPort.MACAddress,
+		})
+	}
+	return body
+}
+
 func (h handler) registerTrunks(router chi.Router) {
 	router.Get(Path+"/trunks", h.withProject(h.listTrunks))
 	router.Post(Path+"/trunks", h.withProject(h.createTrunk))

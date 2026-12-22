@@ -20,6 +20,17 @@ type Trunk struct {
 	StandardAttributes
 }
 
+// TrunkDetails describes the trunk that a parent port carries.
+type TrunkDetails struct {
+	TrunkID  string
+	SubPorts []TrunkDetailsSubPort
+}
+
+type TrunkDetailsSubPort struct {
+	SubPort
+	MACAddress string
+}
+
 type SubPort struct {
 	PortID           string
 	SegmentationType string

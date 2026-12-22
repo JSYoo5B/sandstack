@@ -347,6 +347,24 @@ func (s *Service) TrunkTarget(id string) (policy.Target, bool) {
 	return ownerTarget(trunk.ID, trunk.ProjectID), true
 }
 
+// PortTrunkDetails reports the trunk of a parent port.
+func (s *Service) PortTrunkDetails(portID string) (domain.TrunkDetails, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	id, found := s.parentPortTrunk(portID)
+	if !found {
+		return domain.TrunkDetails{}, false
+	}
+	details := domain.TrunkDetails{TrunkID: id}
+	for _, subPort := range s.trunks[id].SubPorts {
+		details.SubPorts = append(details.SubPorts, domain.TrunkDetailsSubPort{
+			SubPort: subPort, MACAddress: s.ports[subPort.PortID].MACAddress,
+		})
+	}
+	return details, true
+}
+
 func (s *Service) ListTrunksPage(
 	projectID string, filter TrunkListFilter, order TrunkListOrder, options PageOptions,
 ) Page[domain.Trunk] {

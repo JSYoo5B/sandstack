@@ -42,7 +42,7 @@ func TestGophercloudDiscoversNeutronExtensions(t *testing.T) {
 	require.NoError(t, listErr)
 	listed, err := extensions.ExtractExtensions(pages)
 	require.NoError(t, err)
-	require.Len(t, listed, 34)
+	require.Len(t, listed, 35)
 	assert.Equal(t, "address-group", listed[0].Alias)
 	assert.Equal(t, "allowed-address-pairs", listed[2].Alias)
 	assert.Equal(t, "extra_dhcp_opt", listed[6].Alias)
@@ -50,6 +50,7 @@ func TestGophercloudDiscoversNeutronExtensions(t *testing.T) {
 	assert.Equal(t, *tagCreation, listed[31].Extension)
 	assert.Equal(t, "standard-attr-tag", listed[32].Alias)
 	assert.Equal(t, "trunk", listed[33].Alias)
+	assert.Equal(t, "trunk-details", listed[34].Alias)
 
 	// https://github.com/openstack/neutron-lib/blob/5da6489a724035ee44107a2ef114e157c08bff62/neutron_lib/api/definitions/extra_dhcp_opt.py#L58-L86
 	// https://github.com/openstack/neutron/blob/e11d7c9e3d72d53f8eb92b2a9d4c96f1e6e965c5/neutron/api/extensions.py#L454-L492
@@ -98,7 +99,7 @@ func TestNeutronExtensionWire(t *testing.T) {
 		Extensions []json.RawMessage `json:"extensions"`
 	}
 	require.NoError(t, json.Unmarshal(listBody, &listed))
-	require.Len(t, listed.Extensions, 34)
+	require.Len(t, listed.Extensions, 35)
 	assert.JSONEq(t, `{"name":"Allowed Address Pairs","alias":"allowed-address-pairs",`+
 		`"description":"Provides allowed address pairs","updated":"2013-07-23T10:00:00-00:00","links":[]}`,
 		string(listed.Extensions[2]))

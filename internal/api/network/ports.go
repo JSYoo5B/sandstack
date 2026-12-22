@@ -31,6 +31,7 @@ type portBody struct {
 	Tags           []string              `json:"tags"`
 	VNICType       string                `json:"binding:vnic_type"`
 	ExtraDHCPOpts  []extraDHCPOptionBody `json:"extra_dhcp_opts"`
+	TrunkDetails   *trunkDetailsBody     `json:"trunk_details,omitempty"`
 	standardAttributesBody
 }
 
@@ -144,7 +145,7 @@ func (h handler) createPort(w http.ResponseWriter, r *http.Request, projectID st
 			writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to create the port.")
 		}
 	default:
-		writeJSON(w, http.StatusCreated, portResponse{Port: describePort(port)})
+		writeJSON(w, http.StatusCreated, portResponse{Port: h.describePortWithTrunk(port)})
 	}
 }
 
@@ -300,7 +301,7 @@ func (h handler) listPorts(w http.ResponseWriter, r *http.Request, projectID str
 	for _, port := range page.Items {
 		target, _ := h.service.PortTarget(port.ID)
 		if caller.allowed("get_port", target) {
-			response.Ports = append(response.Ports, selectFields(describePort(port), fields))
+			response.Ports = append(response.Ports, selectFields(h.describePortWithTrunk(port), fields))
 		}
 	}
 	writeJSON(w, http.StatusOK, response)
@@ -320,7 +321,7 @@ func (h handler) showPort(w http.ResponseWriter, r *http.Request, projectID stri
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Port any `json:"port"`
-	}{Port: selectFields(describePort(port), requestedFields(r.URL.Query()))})
+	}{Port: selectFields(h.describePortWithTrunk(port), requestedFields(r.URL.Query()))})
 }
 
 func (h handler) updatePort(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -403,7 +404,7 @@ func (h handler) updatePort(w http.ResponseWriter, r *http.Request, projectID st
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Port any `json:"port"`
-	}{Port: selectFields(describePort(port), requestedFields(r.URL.Query()))})
+	}{Port: selectFields(h.describePortWithTrunk(port), requestedFields(r.URL.Query()))})
 }
 
 func (h handler) deletePort(w http.ResponseWriter, r *http.Request, projectID string) {

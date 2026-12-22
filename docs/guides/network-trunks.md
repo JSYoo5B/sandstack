@@ -60,6 +60,13 @@ a router interface on such a port returns the same refusal.
 SandStack ports have no host binding, so any visible port can become a parent,
 and deleting a trunk never returns `TrunkInUse`.
 
+## Port details
+
+The `trunk-details` extension adds `trunk_details` to a parent port. It holds
+`trunk_id` and `sub_ports`, and each entry has `port_id`, `segmentation_type`,
+`segmentation_id`, and `mac_address`. Other ports omit the attribute, and it
+cannot be set. See the [port details definition].
+
 ## Lists
 
 Lists accept `id`, `name`, `description`, `port_id`, `status`,
@@ -77,11 +84,12 @@ actions, needs the `member` role in the owning project or `admin`, as the
 
 ## Not supported
 
-- The `trunk-details` extension, so ports do not report `trunk_details`.
 - Trunk quotas.
-- The `binding` extension that Neutron requires for trunks.
+- The `binding` extension. Neutron requires it for trunks; SandStack
+  advertises `trunk` without it.
 
 [definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/trunk.py#L17-L115
+[port details definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/trunk_details.py#L17-L57
 [trunk plugin]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/trunk/plugin.py
 [validation rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/trunk/rules.py
 [policy rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/trunk.py

@@ -64,6 +64,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"tag-creation",
 		"standard-attr-tag",
 		"trunk",
+		"trunk-details",
 	}, aliases)
 }
 

@@ -221,6 +221,12 @@ var implementedExtensions = []extension{
 		description: "Provides support for trunk ports",
 		updated:     "2016-01-01T10:00:00-00:00",
 	},
+	{
+		name:        "Trunk port details",
+		alias:       "trunk-details",
+		description: "Expose trunk port details",
+		updated:     "2016-01-01T10:00:00-00:00",
+	},
 }
 
 type extensionBody struct {
