@@ -69,7 +69,7 @@ func parseRouterGateway(data json.RawMessage) (*app.RouterGatewayUpdate, error) 
 		}
 	}
 	if value, ok := fields["enable_snat"]; ok {
-		if update.EnableSNAT, err = parseEnableSNAT(value); err != nil {
+		if update.EnableSNAT, err = parseBooleanAttribute(value); err != nil {
 			return nil, err
 		}
 	}
@@ -80,7 +80,10 @@ func parseExternalFixedIPs(value json.RawMessage) ([]app.FixedIPRequest, error) 
 	return parseFixedIPRequests(value, func(reason string) error { return routerGatewayFieldError{reason: reason} })
 }
 
-func parseEnableSNAT(value json.RawMessage) (*bool, error) {
+func parseBooleanAttribute(value json.RawMessage) (*bool, error) {
+	if bytes.Equal(value, []byte("null")) {
+		return nil, booleanFilterError{value: pythonText(value)}
+	}
 	var enabled bool
 	if json.Unmarshal(value, &enabled) == nil {
 		return &enabled, nil
@@ -125,7 +128,15 @@ func parseRouterFields(data []byte, changes *app.RouterUpdate, create *createRou
 			}
 			continue
 		case "admin_state_up":
-			target = &changes.AdminStateUp
+			enabled, err := parseBooleanAttribute(value)
+			if err != nil {
+				return err
+			}
+			if create != nil {
+				create.adminStateUp = *enabled
+			}
+			changes.AdminStateUp = enabled
+			continue
 		case "external_gateway_info":
 			changes.Gateway, err = parseRouterGateway(value)
 			if err != nil {

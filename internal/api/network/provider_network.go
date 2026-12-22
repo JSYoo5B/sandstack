@@ -273,6 +273,11 @@ func writeProviderSegmentError(w http.ResponseWriter, err error) bool {
 }
 
 func writeRequestError(w http.ResponseWriter, err error) bool {
+	var booleanErr booleanFilterError
+	if errors.As(err, &booleanErr) {
+		writeError(w, http.StatusBadRequest, "InvalidInput", booleanErr.Error())
+		return true
+	}
 	var requestErr *resourceRequestError
 	if !errors.As(err, &requestErr) {
 		return false

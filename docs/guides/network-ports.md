@@ -153,7 +153,9 @@ The following requests return `400`:
 
 Other validation failures use the `HTTPBadRequest` type. See the [Neutron
 address pair validator] and [Neutron address pair limit].
-SandStack accepts only JSON booleans for `port_security_enabled`. For explicit allowed-address-pair MACs, it
+`port_security_enabled` accepts the values described in
+[Create a network](network.md#create-a-network). For explicit
+allowed-address-pair MACs, SandStack
 uses Go's `net.ParseMAC`, which accepts colon, hyphen, and dotted 48-bit
 forms.
 

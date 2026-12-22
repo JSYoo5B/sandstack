@@ -82,7 +82,12 @@ func parseCreatePort(data []byte) (createPortParams, error) {
 			}
 			continue
 		case "admin_state_up":
-			target = &params.adminStateUp
+			enabled, err := parseBooleanAttribute(value)
+			if err != nil {
+				return createPortParams{}, err
+			}
+			params.adminStateUp = *enabled
+			continue
 		case "fixed_ips", "security_groups", "port_security_enabled", "allowed_address_pairs", "tags", "extra_dhcp_opts",
 			"mac_address", bindingHostField, bindingVNICField, bindingProfileField:
 			continue
@@ -217,7 +222,12 @@ func parseUpdatePort(data []byte) (updatePortParams, error) {
 			changes.Description = description
 			continue
 		case "admin_state_up":
-			target = &changes.AdminStateUp
+			enabled, err := parseBooleanAttribute(value)
+			if err != nil {
+				return updatePortParams{}, err
+			}
+			changes.AdminStateUp = enabled
+			continue
 		case "device_id", "device_owner":
 			device, err := parsePortDevice(field, value)
 			if err != nil {

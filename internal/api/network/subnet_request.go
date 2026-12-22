@@ -66,7 +66,12 @@ func parseCreateSubnet(data []byte) (createSubnetParams, error) {
 		case "ip_version":
 			target = &params.ipVersion
 		case "enable_dhcp":
-			target = &params.enableDHCP
+			enabled, err := parseBooleanAttribute(value)
+			if err != nil {
+				return createSubnetParams{}, err
+			}
+			params.enableDHCP = *enabled
+			continue
 		case "gateway_ip":
 			params.gateway, err = parseSubnetGateway(value)
 			if err != nil {
@@ -147,7 +152,11 @@ func parseUpdateSubnet(data []byte) (app.SubnetUpdate, error) {
 			changes.Description = description
 			continue
 		case "enable_dhcp":
-			target = &changes.EnableDHCP
+			changes.EnableDHCP, err = parseBooleanAttribute(value)
+			if err != nil {
+				return app.SubnetUpdate{}, err
+			}
+			continue
 		case "gateway_ip":
 			changes.Gateway, err = parseSubnetGateway(value)
 			if err != nil {

@@ -65,12 +65,20 @@ func parseCreateNetwork(data []byte) (createNetworkParams, error) {
 			}
 			params.description = *description
 			continue
-		case "admin_state_up":
-			target = &params.adminStateUp
-		case "shared":
-			target = &params.shared
-		case "port_security_enabled":
-			target = &params.portSecurity
+		case "admin_state_up", "shared", "port_security_enabled":
+			enabled, err := parseBooleanAttribute(value)
+			if err != nil {
+				return createNetworkParams{}, err
+			}
+			switch field {
+			case "admin_state_up":
+				params.adminStateUp = *enabled
+			case "shared":
+				params.shared = *enabled
+			default:
+				params.portSecurity = *enabled
+			}
+			continue
 		case "project_id":
 			target = &params.projectID
 		case "tenant_id":

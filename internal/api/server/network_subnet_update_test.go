@@ -129,8 +129,6 @@ func TestSubnetMetadataUpdateWire(t *testing.T) {
 		fmt.Sprintf(`{"subnet":{"network_id":%q}}`, resources.networkID),
 		`{"subnet":{"ip_version":4}}`,
 		`{"subnet":{"name":null}}`,
-		`{"subnet":{"enable_dhcp":null}}`,
-		`{"subnet":{"enable_dhcp":"false"}}`,
 		fmt.Sprintf(`{"subnet":{"project_id":%q}}`, baseline.ProjectID),
 	} {
 		status, headers, body := request(t, instance, http.MethodPut, path, invalid, auth)

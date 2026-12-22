@@ -237,6 +237,9 @@ func writePortFieldError(w http.ResponseWriter, err error) bool {
 }
 
 func writePortRequestError(w http.ResponseWriter, err error) {
+	if writeRequestError(w, err) {
+		return
+	}
 	var macInvalid portMACRequestError
 	var macConversion portMACConversionError
 	var tagsErr portTagsError

@@ -98,6 +98,15 @@ The `port_security_enabled` boolean defaults to `true` and sets the
 default for new ports on the network. See
 [Disable port security and allow address pairs](network-ports.md#disable-port-security-and-allow-address-pairs).
 
+The `admin_state_up`, `shared`, and `port_security_enabled` attributes of
+networks and ports, `enable_dhcp` of subnets, and `admin_state_up` of routers
+convert values as [Neutron does][Neutron attribute boolean conversion] on
+create and update, so `"False"`, `"off"`, and `0` mean `false`. Any other
+value, including `null`, returns `400 InvalidInput` with `Invalid input for
+operation: 'maybe' cannot be converted to boolean.`
+
+[Neutron attribute boolean conversion]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/converters.py
+
 ## Sort a list
 
 Network, subnet, port, router, floating IP, security group and rule,

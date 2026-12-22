@@ -69,7 +69,7 @@ func TestNetworkCreateAndDeleteWire(t *testing.T) {
 		},
 		{
 			name:       "incorrect value type",
-			body:       `{"network":{"admin_state_up":"false"}}`,
+			body:       `{"network":{"admin_state_up":"maybe"}}`,
 			wantStatus: http.StatusBadRequest,
 		},
 		{

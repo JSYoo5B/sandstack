@@ -295,12 +295,7 @@ func (h handler) updateSubnet(w http.ResponseWriter, r *http.Request, projectID 
 }
 
 func writeSubnetRequestError(w http.ResponseWriter, err error) {
-	if writeDescriptionError(w, err) {
-		return
-	}
-	var requestErr *resourceRequestError
-	if errors.As(err, &requestErr) {
-		writeResourceRequestError(w, requestErr)
+	if writeDescriptionError(w, err) || writeRequestError(w, err) {
 		return
 	}
 	switch {

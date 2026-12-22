@@ -138,8 +138,6 @@ func TestNetworkUpdateWire(t *testing.T) {
 		`{}`,
 		`{"network":[]}`,
 		`{"network":{"name":null}}`,
-		`{"network":{"admin_state_up":null}}`,
-		`{"network":{"admin_state_up":"false"}}`,
 		`{"network":{"name":"one","name":"two"}}`,
 		`{"network":{"status":"ACTIVE","name":"must not change"}}`,
 		`{"network":{"unsupported_field":"value"}}`,

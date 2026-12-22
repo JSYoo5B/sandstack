@@ -22,7 +22,6 @@ var (
 	)
 	errAddressPairMissingIP = errors.New("AllowedAddressPair must contain ip_address")
 	errDuplicateAddressPair = errors.New("duplicate address pair in request")
-	errInvalidPortSecurity  = errors.New("port_security_enabled must be a boolean")
 )
 
 type duplicateAddressPairRequestError struct{ pair domain.AddressPair }
@@ -53,11 +52,7 @@ func parsePortSecurityEnabled(value json.RawMessage) (*bool, error) {
 	if value == nil {
 		return nil, nil
 	}
-	var enabled bool
-	if !decodeCreateField(value, &enabled) {
-		return nil, errInvalidPortSecurity
-	}
-	return &enabled, nil
+	return parseBooleanAttribute(value)
 }
 
 func parseAllowedAddressPairs(value json.RawMessage) (*[]domain.AddressPair, error) {

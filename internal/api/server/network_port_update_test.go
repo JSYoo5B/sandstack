@@ -136,7 +136,7 @@ func TestPortUpdateWire(t *testing.T) {
 		{`{"port":{"name":"must not change","status":"ACTIVE"}}`, "BadRequest"},
 		{fmt.Sprintf(`{"port":{"network_id":%q}}`, resources.networkID), "BadRequest"},
 		{`{"port":{"name":null}}`, "BadRequest"},
-		{`{"port":{"admin_state_up":null}}`, "BadRequest"},
+		{`{"port":{"admin_state_up":null}}`, "InvalidInput"},
 	} {
 		status, headers, body := request(t, instance, http.MethodPut, path, invalid.body, auth)
 		require.Equal(t, http.StatusBadRequest, status, "%s: %s", invalid.body, body)

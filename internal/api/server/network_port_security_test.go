@@ -234,7 +234,7 @@ func TestNeutronPortSecurityWire(t *testing.T) {
 			400, "DuplicateAddressPairInRequest"},
 		{"too many pairs", `"allowed_address_pairs":[` + strings.Join(tooMany, ",") + `]`,
 			400, "AllowedAddressPairExhausted"},
-		{"non-boolean port security", `"port_security_enabled":"false"`, 400, "BadRequest"},
+		{"non-boolean port security", `"port_security_enabled":"maybe"`, 400, "InvalidInput"},
 		{"pairs without port security",
 			`"port_security_enabled":false,"allowed_address_pairs":[{"ip_address":"192.0.2.1"}]`,
 			409, "AddressPairAndPortSecurityRequired"},

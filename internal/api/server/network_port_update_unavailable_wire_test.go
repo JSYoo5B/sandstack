@@ -42,7 +42,7 @@ func TestPortUpdateUnavailableValidationDoesNotConsumeWire(t *testing.T) {
 	}{
 		{name: "malformed JSON", body: `{"port":`, status: http.StatusBadRequest},
 		{name: "missing wrapper", body: `{}`, status: http.StatusBadRequest},
-		{name: "wrong field type", body: `{"port":{"admin_state_up":"false"}}`, status: http.StatusBadRequest},
+		{name: "wrong field type", body: `{"port":{"admin_state_up":"maybe"}}`, status: http.StatusBadRequest},
 		{name: "invalid subnet address", body: fmt.Sprintf(
 			`{"port":{"name":"must-not-persist","fixed_ips":[{"subnet_id":%q,"ip_address":"10.66.0.255"}]}}`, f.subnetID),
 			status: http.StatusBadRequest},
