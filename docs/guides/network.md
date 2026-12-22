@@ -152,8 +152,8 @@ and subnet pool lists by `default_quota`, `default_prefixlen`,
 `min_prefixlen`, and `max_prefixlen`. Security group rule lists accept
 `belongs_to_default_sg` without narrowing the result, as Neutron does.
 Filters that
-neutron-lib defines on attributes outside a list's served set, including
-`revision_number`, are refused the same way. See
+neutron-lib defines on attributes outside a list's served set are refused
+the same way. See
 [Neutron filter validation].
 
 ## Create several resources in one request
@@ -240,6 +240,16 @@ Neutron's revision plugin records, and stays the same for a no-op update:
 | Security group | `1` | Each attribute change and rule creation or deletion |
 | Security group rule | `0` | None |
 | Floating IP | `0` | Each attribute change and status change |
+| Subnet pool | `0` | Each attribute change and tag set change |
+| Address group | `0`, or `1` with addresses | Each attribute change and address addition or removal |
+| Trunk | `0`, or `1` with subports | Each attribute change and subport addition or removal |
+| QoS policy | `0` | Each attribute change and rule creation, change, or deletion |
+
+Creating, changing, or deleting a port does not revise its network. Adding
+or removing a router interface and changing a gateway revise the router.
+The lists of these resources filter by `revision_number`; repeated values
+match any of them, and a value that is not an integer matches nothing. See
+the [revision plugin] and the [revision definition].
 
 Networks also report `mtu`, `ipv4_address_scope`, `ipv6_address_scope`,
 `qinq`, and `vlan_transparent`. The MTU follows the
@@ -918,5 +928,7 @@ OpenStack deployment.
 [Neutron emulated bulk creation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/utils.py#L229-L259
 [Neutron sort parser]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/api_common.py#L222-L254
 [timestamp plugin]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/timestamp/timestamp_db.py#L28-L52
+[revision plugin]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/revisions/revision_plugin.py
+[revision definition]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/revisions.py
 [Neutron filter validation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/api_common.py#L69-L119
 [ML2 bulk transaction]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/plugin.py#L1135-L1180

@@ -77,6 +77,7 @@ type SubnetPoolListFilter struct {
 	IDs             []string
 	Names           []string
 	Descriptions    []string
+	Revisions       RevisionFilter
 	ProjectIDs      []string
 	TenantIDs       []string
 	IPVersions      []int
@@ -95,6 +96,7 @@ func (f SubnetPoolListFilter) matches(pool domain.SubnetPool) bool {
 	return (len(f.IDs) == 0 || slices.Contains(f.IDs, pool.ID)) &&
 		(len(f.Names) == 0 || slices.Contains(f.Names, pool.Name)) &&
 		(len(f.Descriptions) == 0 || slices.Contains(f.Descriptions, pool.Description)) &&
+		f.Revisions.matches(pool.StandardAttributes) &&
 		(len(f.ProjectIDs) == 0 || slices.Contains(f.ProjectIDs, pool.ProjectID)) &&
 		(len(f.TenantIDs) == 0 || slices.Contains(f.TenantIDs, pool.ProjectID)) &&
 		(len(f.IPVersions) == 0 || slices.Contains(f.IPVersions, pool.IPVersion)) &&

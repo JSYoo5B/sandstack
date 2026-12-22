@@ -32,6 +32,7 @@ type SecurityGroupRuleDetail struct {
 type SecurityGroupRuleFilter struct {
 	IDs            []string
 	Descriptions   []string
+	Revisions      RevisionFilter
 	GroupIDs       []string
 	RemoteGroupIDs []string
 
@@ -51,6 +52,7 @@ type SecurityGroupRuleFilter struct {
 func (f SecurityGroupRuleFilter) matches(detail SecurityGroupRuleDetail) bool {
 	return (len(f.IDs) == 0 || slices.Contains(f.IDs, detail.Rule.ID)) &&
 		(len(f.Descriptions) == 0 || slices.Contains(f.Descriptions, detail.Rule.Description)) &&
+		f.Revisions.matches(detail.Rule.StandardAttributes) &&
 		(len(f.GroupIDs) == 0 || slices.Contains(f.GroupIDs, detail.GroupID)) &&
 		(len(f.RemoteGroupIDs) == 0 || (detail.Rule.RemoteGroupID != "" &&
 			slices.Contains(f.RemoteGroupIDs, detail.Rule.RemoteGroupID))) &&

@@ -20,7 +20,7 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 		writeError(w, http.StatusBadRequest, "BadRequest", "The security group rule list query is malformed.")
 		return
 	}
-	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "security_group_id", "remote_group_id",
+	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "revision_number", "security_group_id", "remote_group_id",
 		"remote_address_group_id", "remote_ip_prefix", "port_range_min", "port_range_max", "protocol", "description",
 		"direction", "ethertype", "project_id", "tenant_id", "belongs_to_default_sg") {
 		return
@@ -91,6 +91,7 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 		PortRangeMaximums: portRanges["port_range_max"],
 		Protocols:         protocols,
 		Descriptions:      query["description"],
+		Revisions:         parseRevisionFilter(query),
 		Directions:        query["direction"],
 		EtherTypes:        etherTypes,
 		ProjectIDs:        query["project_id"],

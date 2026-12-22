@@ -291,6 +291,7 @@ type PortListFilter struct {
 	IDs                    []string
 	Names                  []string
 	Descriptions           []string
+	Revisions              RevisionFilter
 	Statuses               []string
 	MACAddresses           []string
 	SecurityGroupIDs       []string
@@ -311,6 +312,7 @@ func (f PortListFilter) matches(port domain.Port) bool {
 	return (len(f.IDs) == 0 || slices.Contains(f.IDs, port.ID)) &&
 		(len(f.Names) == 0 || slices.Contains(f.Names, port.Name)) &&
 		(len(f.Descriptions) == 0 || slices.Contains(f.Descriptions, port.Description)) &&
+		f.Revisions.matches(port.StandardAttributes) &&
 		(len(f.Statuses) == 0 || slices.Contains(f.Statuses, port.Status())) &&
 		(len(f.MACAddresses) == 0 || slices.Contains(f.MACAddresses, port.MACAddress)) &&
 		(len(f.SecurityGroupIDs) == 0 || slices.ContainsFunc(port.SecurityGroups, func(groupID string) bool {

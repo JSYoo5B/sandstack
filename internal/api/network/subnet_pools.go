@@ -428,9 +428,10 @@ func (h handler) listSubnetPools(w http.ResponseWriter, r *http.Request, project
 	}
 	filter := app.SubnetPoolListFilter{
 		IDs: query["id"], Names: query["name"], Descriptions: query["description"],
+		Revisions:  parseRevisionFilter(query),
 		ProjectIDs: query["project_id"], TenantIDs: query["tenant_id"], AddressScopeIDs: query["address_scope_id"],
 	}
-	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "name", "description", "project_id", "tenant_id",
+	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "revision_number", "name", "description", "project_id", "tenant_id",
 		"address_scope_id", "ip_version", "shared", "is_default",
 		"default_quota", "default_prefixlen", "min_prefixlen", "max_prefixlen", "tags", "tags-any", "not-tags", "not-tags-any") {
 		return

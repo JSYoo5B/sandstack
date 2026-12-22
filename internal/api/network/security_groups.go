@@ -56,7 +56,7 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 		writeError(w, http.StatusBadRequest, "BadRequest", "The security group list query is malformed.")
 		return
 	}
-	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "name", "description", "stateful", "shared", "tenant_id",
+	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "revision_number", "name", "description", "stateful", "shared", "tenant_id",
 		"project_id", "tags", "tags-any", "not-tags", "not-tags-any") {
 		return
 	}
@@ -90,6 +90,7 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 		IDs:            query["id"],
 		Names:          query["name"],
 		Descriptions:   query["description"],
+		Revisions:      parseRevisionFilter(query),
 		StatefulStates: states,
 		SharedStates:   sharedStates,
 		ProjectIDs:     query["project_id"],

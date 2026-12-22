@@ -63,6 +63,7 @@ type TrunkListFilter struct {
 	IDs          []string
 	Names        []string
 	Descriptions []string
+	Revisions    RevisionFilter
 	PortIDs      []string
 	Statuses     []string
 	AdminStates  []bool
@@ -76,6 +77,7 @@ func (f TrunkListFilter) matches(trunk domain.Trunk) bool {
 	return (len(f.IDs) == 0 || slices.Contains(f.IDs, trunk.ID)) &&
 		(len(f.Names) == 0 || slices.Contains(f.Names, trunk.Name)) &&
 		(len(f.Descriptions) == 0 || slices.Contains(f.Descriptions, trunk.Description)) &&
+		f.Revisions.matches(trunk.StandardAttributes) &&
 		(len(f.PortIDs) == 0 || slices.Contains(f.PortIDs, trunk.PortID)) &&
 		(len(f.Statuses) == 0 || slices.Contains(f.Statuses, trunk.Status)) &&
 		(len(f.AdminStates) == 0 || slices.Contains(f.AdminStates, !trunk.AdminDown)) &&

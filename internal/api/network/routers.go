@@ -172,7 +172,7 @@ func (h handler) listRouters(w http.ResponseWriter, r *http.Request, projectID s
 		writeError(w, http.StatusBadRequest, "BadRequest", "the router list query is malformed")
 		return
 	}
-	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "name", "description", "project_id", "tenant_id", "admin_state_up",
+	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "revision_number", "name", "description", "project_id", "tenant_id", "admin_state_up",
 		"tags", "tags-any", "not-tags", "not-tags-any") {
 		return
 	}

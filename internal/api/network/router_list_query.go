@@ -15,6 +15,7 @@ func parseRouterListQuery(query url.Values) (app.RouterListFilter, error) {
 		IDs:          query["id"],
 		Names:        query["name"],
 		Descriptions: query["description"],
+		Revisions:    parseRevisionFilter(query),
 		ProjectIDs:   query["project_id"],
 		TenantIDs:    query["tenant_id"],
 		AdminStates:  states,

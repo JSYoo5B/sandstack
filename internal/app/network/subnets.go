@@ -274,6 +274,7 @@ type SubnetListFilter struct {
 	IDs          []string
 	Names        []string
 	Descriptions []string
+	Revisions    RevisionFilter
 	IPVersions   []string
 	ProjectIDs   []string
 	TenantIDs    []string
@@ -300,6 +301,7 @@ func (f SubnetListFilter) matches(subnet domain.Subnet) bool {
 	return (len(f.IDs) == 0 || slices.Contains(f.IDs, subnet.ID)) &&
 		(len(f.Names) == 0 || slices.Contains(f.Names, subnet.Name)) &&
 		(len(f.Descriptions) == 0 || slices.Contains(f.Descriptions, subnet.Description)) &&
+		f.Revisions.matches(subnet.StandardAttributes) &&
 		(len(f.PoolIDs) == 0 || slices.Contains(f.PoolIDs, subnet.SubnetPoolID)) &&
 		(len(f.IPv6AddressModes) == 0 || slices.Contains(f.IPv6AddressModes, subnet.IPv6AddressMode)) &&
 		(len(f.IPv6RAModes) == 0 || slices.Contains(f.IPv6RAModes, subnet.IPv6RAMode)) &&

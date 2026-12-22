@@ -495,7 +495,7 @@ func (h handler) listTrunks(w http.ResponseWriter, r *http.Request, projectID st
 		writeError(w, http.StatusBadRequest, "BadRequest", "The trunk list query is malformed.")
 		return
 	}
-	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "name", "description", "port_id", "status", "admin_state_up",
+	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "revision_number", "name", "description", "port_id", "status", "admin_state_up",
 		"project_id", "tenant_id", "tags", "tags-any", "not-tags", "not-tags-any") {
 		return
 	}
@@ -518,7 +518,8 @@ func (h handler) listTrunks(w http.ResponseWriter, r *http.Request, projectID st
 	caller := h.policyCaller(r)
 	page := h.service.ListTrunksPage(projectID, app.TrunkListFilter{
 		IDs: query["id"], Names: query["name"], Descriptions: query["description"],
-		PortIDs: query["port_id"], Statuses: query["status"], AdminStates: adminStates,
+		Revisions: parseRevisionFilter(query),
+		PortIDs:   query["port_id"], Statuses: query["status"], AdminStates: adminStates,
 		ProjectIDs: query["project_id"], TenantIDs: query["tenant_id"],
 		Tags: parseTagFilter(query), AllProjects: caller.global,
 	}, options)

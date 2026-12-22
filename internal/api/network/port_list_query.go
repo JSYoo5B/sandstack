@@ -19,6 +19,7 @@ func parsePortListQuery(query url.Values) (app.PortListFilter, error) {
 		SecurityGroupIDs: query["security_groups"],
 		Names:            query["name"],
 		Descriptions:     query["description"],
+		Revisions:        parseRevisionFilter(query),
 		ProjectIDs:       query["project_id"],
 		TenantIDs:        query["tenant_id"],
 		Statuses:         query["status"],

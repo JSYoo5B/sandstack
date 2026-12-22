@@ -281,6 +281,7 @@ func (h handler) listFloatingIPs(w http.ResponseWriter, r *http.Request, project
 	filter := app.FloatingIPListFilter{
 		IDs:               query["id"],
 		Descriptions:      query["description"],
+		Revisions:         parseRevisionFilter(query),
 		ProjectIDs:        query["project_id"],
 		TenantIDs:         query["tenant_id"],
 		NetworkIDs:        query["floating_network_id"],
@@ -291,7 +292,7 @@ func (h handler) listFloatingIPs(w http.ResponseWriter, r *http.Request, project
 		FloatingAddresses: query["floating_ip_address"],
 		Tags:              parseTagFilter(query),
 	}
-	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "description", "project_id", "tenant_id", "floating_network_id",
+	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "revision_number", "description", "project_id", "tenant_id", "floating_network_id",
 		"port_id", "router_id", "status", "fixed_ip_address", "floating_ip_address", "tags", "tags-any", "not-tags", "not-tags-any") {
 		return
 	}

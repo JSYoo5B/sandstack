@@ -69,6 +69,7 @@ type ListFilter struct {
 	IDs          []string
 	Names        []string
 	Descriptions []string
+	Revisions    RevisionFilter
 	ProjectIDs   []string
 	TenantIDs    []string
 	Shared       *bool
@@ -199,6 +200,7 @@ func (s *Service) ListNetworksPage(
 			(len(filter.External) > 0 && !slices.Contains(filter.External, network.External)) ||
 			(len(filter.Names) > 0 && !slices.Contains(filter.Names, network.Name)) ||
 			(len(filter.Descriptions) > 0 && !slices.Contains(filter.Descriptions, network.Description)) ||
+			!filter.Revisions.matches(network.StandardAttributes) ||
 			(len(filter.ProjectIDs) > 0 && !slices.Contains(filter.ProjectIDs, network.ProjectID)) ||
 			(len(filter.TenantIDs) > 0 && !slices.Contains(filter.TenantIDs, network.ProjectID)) ||
 			(len(filter.MTUs) > 0 && !slices.Contains(filter.MTUs, strconv.Itoa(network.MTU()))) ||

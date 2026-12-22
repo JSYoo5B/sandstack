@@ -263,6 +263,12 @@ var implementedExtensions = []extension{
 		updated:     "2020-02-05T00:00:00-00:00",
 	},
 	{
+		name:        "Resource revision numbers",
+		alias:       "standard-attr-revisions",
+		description: "This extension will display the revision number of neutron resources.",
+		updated:     "2016-04-11T10:00:00-00:00",
+	},
+	{
 		name:        "Router Availability Zone",
 		alias:       "router_availability_zone",
 		description: "Availability zone support for router.",

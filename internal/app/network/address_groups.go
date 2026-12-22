@@ -45,6 +45,7 @@ type AddressGroupListFilter struct {
 	IDs          []string
 	Names        []string
 	Descriptions []string
+	Revisions    RevisionFilter
 	ProjectIDs   []string
 	TenantIDs    []string
 	AllProjects  bool
@@ -54,6 +55,7 @@ func (f AddressGroupListFilter) matches(group domain.AddressGroup) bool {
 	return (len(f.IDs) == 0 || slices.Contains(f.IDs, group.ID)) &&
 		(len(f.Names) == 0 || slices.Contains(f.Names, group.Name)) &&
 		(len(f.Descriptions) == 0 || slices.Contains(f.Descriptions, group.Description)) &&
+		f.Revisions.matches(group.StandardAttributes) &&
 		(len(f.ProjectIDs) == 0 || slices.Contains(f.ProjectIDs, group.ProjectID)) &&
 		(len(f.TenantIDs) == 0 || slices.Contains(f.TenantIDs, group.ProjectID))
 }

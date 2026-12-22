@@ -69,6 +69,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `rbac-address-scope` | Add address_scope type to RBAC | `2020-02-12T00:00:00-00:00` | [definition][rbac-address-scope] |
 | `rbac-security-groups` | Add security_group type to network RBAC | `2019-02-14T00:00:00-00:00` | [definition][rbac-security-groups] |
 | `rbac-subnetpool` | Add subnetpool type to RBAC | `2020-02-05T00:00:00-00:00` | [definition][rbac-subnetpool] |
+| `standard-attr-revisions` | Resource revision numbers | `2016-04-11T10:00:00-00:00` | [extension][standard-attr-revisions] |
 | `router_availability_zone` | Router Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][router_availability_zone] |
 | `port-security-groups-filtering` | Port filtering on security groups | `2018-01-09T09:00:00-00:00` | [definition][port-security-groups-filtering] |
 | `security-groups-normalized-cidr` | Normalized CIDR field for security group rules | `2020-07-28T10:00:00-00:00` | [definition][security-groups-normalized-cidr] |
@@ -199,7 +200,7 @@ under the extensions that define the resources.
 | `sorting` | [List sorting](network.md#sort-a-list) covers the served attributes; keys on attributes that are not modeled are refused. |
 | `filter-validation`, `empty-string-filtering` | Filter coverage differs by resource. |
 | `port-mac-address-regenerate` | Null-MAC creation and project-scoped updates are supported under an unplugged-VIF profile. Bound-VIF restrictions are not modeled. See [chosen MAC addresses](network-port-mac-address.md). |
-| `revision-if-match`, `standard-attr-revisions` | [Revision-conditional updates](network-ports.md#update-a-port-at-a-known-revision) cover selected fields on port `PUT`. Conditional deletion and constraints on other resources are outside that profile. |
+| `revision-if-match` | [Revision-conditional updates](network-ports.md#update-a-port-at-a-known-revision) cover selected fields on port `PUT`. Conditional deletion and constraints on other resources are outside that profile. |
 | `dns-integration`, `agent` | SandStack does not model these attributes or resources. |
 
 Neutron refuses to start, or drops a default extension, when an
@@ -294,6 +295,7 @@ reference OpenStack deployment.
 [Neutron tag parent mapping]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/db/standard_attr.py#L235-L248
 
 [standard-attr-timestamp]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/timestamp.py
+[standard-attr-revisions]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/revisions.py
 [standard-attr-description]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/standardattrdescription.py#L30-L54
 [description attribute mapping]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/stdattrs_common.py#L21-L31
 [Neutron extension enumeration]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/extensions.py#L126-L130

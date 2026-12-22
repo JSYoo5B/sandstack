@@ -25,6 +25,7 @@ func parseSubnetListQuery(query url.Values) (app.SubnetListFilter, error) {
 		IDs:          query["id"],
 		Names:        query["name"],
 		Descriptions: query["description"],
+		Revisions:    parseRevisionFilter(query),
 		ProjectIDs:   query["project_id"],
 		TenantIDs:    query["tenant_id"],
 		NetworkIDs:   query["network_id"],

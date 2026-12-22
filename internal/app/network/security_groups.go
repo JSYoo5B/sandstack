@@ -61,6 +61,7 @@ type SecurityGroupFilter struct {
 	IDs            []string
 	Names          []string
 	Descriptions   []string
+	Revisions      RevisionFilter
 	StatefulStates []bool
 	SharedStates   []bool
 	ProjectIDs     []string
@@ -73,6 +74,7 @@ func (f SecurityGroupFilter) matches(group domain.SecurityGroup) bool {
 	return (len(f.IDs) == 0 || slices.Contains(f.IDs, group.ID)) &&
 		(len(f.Names) == 0 || slices.Contains(f.Names, group.Name)) &&
 		(len(f.Descriptions) == 0 || slices.Contains(f.Descriptions, group.Description)) &&
+		f.Revisions.matches(group.StandardAttributes) &&
 		(len(f.StatefulStates) == 0 || slices.Contains(f.StatefulStates, group.Stateful)) &&
 		(len(f.ProjectIDs) == 0 || slices.Contains(f.ProjectIDs, group.ProjectID)) &&
 		(len(f.TenantIDs) == 0 || slices.Contains(f.TenantIDs, group.ProjectID)) &&

@@ -502,12 +502,13 @@ func parseQoSListQuery(w http.ResponseWriter, r *http.Request, known ...string) 
 }
 
 func (h handler) listQoSPolicies(w http.ResponseWriter, r *http.Request, projectID string) {
-	query, ok := parseQoSListQuery(w, r, "id", "name", "description", "shared", "project_id", "tenant_id")
+	query, ok := parseQoSListQuery(w, r, "id", "name", "description", "revision_number", "shared", "project_id", "tenant_id")
 	if !ok {
 		return
 	}
 	filter := app.QoSPolicyListFilter{
 		IDs: query["id"], Names: query["name"], Descriptions: query["description"],
+		Revisions:  parseRevisionFilter(query),
 		ProjectIDs: query["project_id"], TenantIDs: query["tenant_id"],
 	}
 	if values := query["shared"]; len(values) > 0 {

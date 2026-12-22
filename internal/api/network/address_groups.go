@@ -327,7 +327,7 @@ func (h handler) listAddressGroups(w http.ResponseWriter, r *http.Request, proje
 		writeError(w, http.StatusBadRequest, "BadRequest", "The address group list query is malformed.")
 		return
 	}
-	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "name", "description", "project_id", "tenant_id") {
+	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "revision_number", "name", "description", "project_id", "tenant_id") {
 		return
 	}
 	options, err := parsePageOptions(query)
@@ -344,6 +344,7 @@ func (h handler) listAddressGroups(w http.ResponseWriter, r *http.Request, proje
 	caller := h.policyCaller(r)
 	page := h.service.ListAddressGroupsPage(projectID, app.AddressGroupListFilter{
 		IDs: query["id"], Names: query["name"], Descriptions: query["description"],
+		Revisions:  parseRevisionFilter(query),
 		ProjectIDs: query["project_id"], TenantIDs: query["tenant_id"], AllProjects: caller.global,
 	}, options)
 	response := struct {
