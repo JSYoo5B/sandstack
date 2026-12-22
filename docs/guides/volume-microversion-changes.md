@@ -297,9 +297,9 @@ use `attachments.CreateOpts.Mode`.
 
 ## Transfers without snapshots
 
-At microversion 3.55 or later, `POST /os-volume-transfer` accepts
-`no_snapshots`, a Cinder boolean. Below 3.55 the field is an unexpected
-property. A transfer always moves the volume's snapshots unless
+At microversion 3.55 or later, `POST /volume-transfers` accepts
+`no_snapshots`, a Cinder boolean. Below 3.55, and on `/os-volume-transfer`
+at every version, the field is an unexpected property. A transfer always moves the volume's snapshots unless
 `no_snapshots` is true. With `no_snapshots` true, creation and acceptance
 skip the snapshot status checks and the snapshot quota, and the
 snapshots stay in the donor project. The create response, show, and

@@ -254,6 +254,7 @@ func TestAttachmentModeByMicroversionWire(t *testing.T) {
 // https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/schemas/volume_transfer.py#L61-L79
 // https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/views/transfers.py#L52-L100
 // https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/transfer/api.py#L131-L197
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/volume_transfer.py#L81-L113
 func TestTransferSnapshotsAndHistoryByMicroversionWire(t *testing.T) {
 	wire, _, project := newCreateSourcesWire(t)
 	projectID := project[len(volumePath)+1:]
@@ -283,7 +284,7 @@ func TestTransferSnapshotsAndHistoryByMicroversionWire(t *testing.T) {
 			snapshotID := snapshot["snapshot"].(map[string]any)["id"].(string)
 			body := `{"transfer":{"volume_id":"` + volumeID + `"` + test.field + `}}`
 
-			status, created, data := wire.sendAt(http.MethodPost, project+"/os-volume-transfer", body, test.version)
+			status, created, data := wire.sendAt(http.MethodPost, project+"/volume-transfers", body, test.version)
 
 			require.Equal(t, test.status, status, "%s", data)
 			if test.fault != "" {
@@ -296,10 +297,10 @@ func TestTransferSnapshotsAndHistoryByMicroversionWire(t *testing.T) {
 			}
 			transfer := created["transfer"].(map[string]any)
 			_, shown, data := wire.sendAt(http.MethodGet,
-				project+"/os-volume-transfer/"+transfer["id"].(string), "", test.version)
+				project+"/volume-transfers/"+transfer["id"].(string), "", test.version)
 			require.NotNil(t, shown, "%s", data)
 			_, legacy, data := wire.sendAt(http.MethodGet,
-				project+"/os-volume-transfer/"+transfer["id"].(string), "", "3.54")
+				project+"/volume-transfers/"+transfer["id"].(string), "", "3.54")
 			require.NotNil(t, legacy, "%s", data)
 			for key, value := range test.fields {
 				assert.Equal(t, value, transfer[key], key)

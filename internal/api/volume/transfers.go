@@ -13,7 +13,10 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
 
-const transferCollection = "os-volume-transfer"
+const (
+	transferCollection       = "os-volume-transfer"
+	volumeTransferCollection = "volume-transfers"
+)
 
 var (
 	errInvalidTransferObject = errors.New("expected one transfer object with a volume_id and an optional name")
@@ -102,13 +105,21 @@ func (h handler) describeTransferDetail(r *http.Request, projectID string, trans
 	}
 }
 
-func (h handler) createTransfer(w http.ResponseWriter, r *http.Request, projectID string) {
+// createTransfer serves the volume-transfers resource when current is true, and
+// otherwise the legacy controller, which takes neither no_snapshots nor encrypted volumes.
+func (h handler) createTransfer(current bool) projectHandler {
+	return func(w http.ResponseWriter, r *http.Request, projectID string) {
+		h.createVolumeTransfer(w, r, projectID, current)
+	}
+}
+
+func (h handler) createVolumeTransfer(w http.ResponseWriter, r *http.Request, projectID string, current bool) {
 	data, ok := readJSONBody(w, r, "transfer")
 	if !ok {
 		return
 	}
 	schema := transferCreateSchema
-	if volumeVersion(r).AtLeast(3, 55) {
+	if current && volumeVersion(r).AtLeast(3, 55) {
 		schema = transferCreateV355Schema
 	}
 	if !checkRequestSchema(w, data, schema) {
@@ -123,12 +134,14 @@ func (h handler) createTransfer(w http.ResponseWriter, r *http.Request, projectI
 	if !h.guardVolume(w, r, projectID, volumeID, transferCreatePolicy) {
 		return
 	}
-	created, err := h.service.CreateTransfer(projectID, volumeID, name, noSnapshots)
+	created, err := h.service.CreateTransfer(
+		projectID, volumeID, name, noSnapshots, current && volumeVersion(r).AtLeast(3, 70))
 	var snapshotErr app.TransferSnapshotStateError
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):
 		writeFault(w, http.StatusNotFound, "itemNotFound", "Volume "+volumeID+" could not be found.")
-	case errors.Is(err, app.ErrTransferVolumeState), errors.Is(err, app.ErrTransferEncrypted):
+	case errors.Is(err, app.ErrTransferVolumeState), errors.Is(err, app.ErrTransferEncrypted),
+		errors.Is(err, app.ErrTransferEncryptedSnapshots):
 		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid volume: "+err.Error())
 	case errors.As(err, &snapshotErr):
 		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid snapshot: "+snapshotErr.Error())

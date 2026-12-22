@@ -5,8 +5,10 @@
 Use the project token and endpoint from the [Block Storage
 sandbox](volume.md). Transfers live under `/os-volume-transfer` on the
 same `block-storage` endpoint, which is the path Gophercloud v2.15.0's
-`transfers` package calls. SandStack serves the Cinder v3.0 behavior.
-See the [Cinder transfer controller] and [Gophercloud transfer URLs].
+`transfers` package calls. `/volume-transfers` is Cinder's newer resource
+over the same transfers, with the same show, list, accept, and cancel
+behavior; it differs only in creation, and its responses still link to
+`/os-volume-transfer`. See the [Cinder transfer controller] and [Gophercloud transfer URLs].
 
 Transfer detail, cancellation, and acceptance decode the transfer ID in
 the URL once. Equivalent encoded UUIDs address the same transfer;
@@ -30,8 +32,9 @@ It sends `POST /os-volume-transfer` with a `transfer` object. The object
 needs `volume_id` and accepts an optional `name`. The name may be `null`
 or a string that has 1 to 255 characters once surrounding whitespace is
 trimmed. SandStack stores the trimmed name. Any other field returns `400`,
-including `no_snapshots` below microversion 3.55. See the [Cinder
-transfer schema] and [Cinder name format]. From 3.55, `no_snapshots`
+including `no_snapshots` on `/os-volume-transfer` at every version and on
+`/volume-transfers` below 3.55. See the [Cinder transfer schema] and
+[Cinder name format]. From 3.55, `no_snapshots` on `/volume-transfers`
 leaves the volume's snapshots behind, and the create response and
 details add fields at 3.55 and 3.57. See [transfers without
 snapshots](volume-microversion-changes.md#transfers-without-snapshots)
@@ -137,16 +140,22 @@ reads] and [Cinder transfer record deletion].
 [Reset the sandbox](reset.md) to discard all transfers and restore the
 fixture volume.
 
+## Encrypted volumes
+
+`/os-volume-transfer` at every version, and `/volume-transfers` below 3.70,
+return `400` `Invalid volume: transferring encrypted volume is not
+supported` for an [encrypted
+volume](volume-administration.md#encrypted-volumes). From 3.70,
+`/volume-transfers` transfers it with its snapshots, and returns `400`
+`Invalid volume: transferring an encrypted volume without its snapshots is
+not supported` with `no_snapshots`. See the [Cinder transfer resource] and
+[Cinder encrypted transfer].
+
 ## Omissions
 
 - SandStack does not track quota usage, so accept moves no quota between
   projects and has no quota errors.
-- SandStack does not serve the `volume-transfers` resource, which Cinder
-  documents for microversion 3.55 and later. Gophercloud v2.15.0 does
-  not call it.
-- `no_snapshots`, transfer history fields, encrypted volume transfers,
-  `all_tenants`, list filters, sorting, and pagination are not
-  implemented. Quota and consistency group checks do not apply.
+- Quota and consistency group checks do not apply.
 
 ## Verification
 
@@ -186,3 +195,5 @@ OpenStack deployment.
 [Cinder transfer record deletion]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/db/api.py#L6929-L6957
 [Cinder volume delete conditions]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/volume/api.py#L476-L518
 [Gophercloud transfer URLs]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/transfers/urls.go#L1-L23
+[Cinder transfer resource]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/volume_transfer.py#L81-L113
+[Cinder encrypted transfer]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/transfer/api.py#L128-L150

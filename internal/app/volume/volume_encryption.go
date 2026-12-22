@@ -15,6 +15,9 @@ var (
 	ErrEncryptedMultiattach  = errors.New("Invalid volume: Multiattach cannot be used with encrypted volumes.")
 	ErrInvalidEncryptionSpec = errors.New("Invalid encryption spec")
 	ErrTransferEncrypted     = errors.New("transferring encrypted volume is not supported")
+
+	ErrTransferEncryptedSnapshots = errors.New(
+		"transferring an encrypted volume without its snapshots is not supported")
 	ErrUploadEncryptedFormat = errors.New("An encrypted volume uploaded as an image must use " +
 		"'raw' disk_format and 'bare' container_format, which are the defaults for these options.")
 )

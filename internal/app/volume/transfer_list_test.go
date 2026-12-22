@@ -29,7 +29,7 @@ func TestListTransferPageSortsMarksAndPages(t *testing.T) {
 		volume, err := service.Create(seed.ProjectID, seed.UserID, "", "", 1)
 		require.NoError(t, err)
 		require.NoError(t, service.CompleteCreation(volume.ID))
-		created, err := service.CreateTransfer(seed.ProjectID, volume.ID, text(name), name == "alpha")
+		created, err := service.CreateTransfer(seed.ProjectID, volume.ID, text(name), name == "alpha", false)
 		require.NoError(t, err)
 		ids = append(ids, created.Transfer.ID)
 		fixture.tick()

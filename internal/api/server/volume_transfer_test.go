@@ -160,7 +160,7 @@ func TestCinderVolumeTransferWire(t *testing.T) {
 		{"null volume", `{"transfer":{"volume_id":null}}`},
 		{"blank name", `{"transfer":{"volume_id":"` + fixtureVolumeID + `","name":"  "}}`},
 		{"numeric name", `{"transfer":{"volume_id":"` + fixtureVolumeID + `","name":1}}`},
-		{"no_snapshots before 3.55", `{"transfer":{"volume_id":"` + fixtureVolumeID + `","no_snapshots":true}}`},
+		{"no_snapshots on the legacy resource", `{"transfer":{"volume_id":"` + fixtureVolumeID + `","no_snapshots":true}}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			status, headers, body := request(t, instance, http.MethodPost, collection, tc.body, auth)

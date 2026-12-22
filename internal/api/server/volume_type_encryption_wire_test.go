@@ -231,3 +231,45 @@ func TestEncryptedVolumeRefusalWire(t *testing.T) {
 	assert.Contains(t, string(image), `"cinder_encryption_key_id":"00000000-0000-0000-0000-000000000000"`)
 	assert.Contains(t, string(image), `"cinder_encryption_key_deletion_policy":"on_image_deletion"`)
 }
+
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/volume_transfer.py#L81-L113
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_transfer.py#L83-L109
+func TestEncryptedVolumeTransferWire(t *testing.T) {
+	f := newVolumePolicyWireFixture(t)
+	base := volumePath + "/" + f.adminProject
+	var volumeType struct {
+		VolumeType struct {
+			ID string `json:"id"`
+		} `json:"volume_type"`
+	}
+	require.NoError(t, json.Unmarshal(f.send(t, http.MethodPost, base+"/types", `{"volume_type":{"name":"secret"}}`,
+		f.admin, http.StatusOK), &volumeType))
+	f.send(t, http.MethodPost, base+"/types/"+volumeType.VolumeType.ID+"/encryption",
+		`{"encryption":{"provider":"luks","control_location":"front-end","cipher":"aes"}}`, f.admin, http.StatusOK)
+	var volume struct {
+		Volume struct {
+			ID string `json:"id"`
+		} `json:"volume"`
+	}
+	require.NoError(t, json.Unmarshal(f.send(t, http.MethodPost, base+"/volumes",
+		`{"volume":{"size":1,"volume_type":"secret"}}`, f.admin, http.StatusAccepted), &volume))
+	id := volume.Volume.ID
+	f.send(t, http.MethodPost, base+"/volumes/"+id+"/action", `{"os-reset_status":{"status":"available"}}`,
+		f.admin, http.StatusAccepted)
+	create := func(resource, field, version string, want int) []byte {
+		headers := withVersion(f.admin, version)
+		return f.send(t, http.MethodPost, base+"/"+resource,
+			`{"transfer":{"volume_id":"`+id+`"`+field+`}}`, headers, want)
+	}
+
+	legacy := create("os-volume-transfer", "", "3.70", http.StatusBadRequest)
+	older := create("volume-transfers", "", "3.69", http.StatusBadRequest)
+	alone := create("volume-transfers", `,"no_snapshots":true`, "3.70", http.StatusBadRequest)
+	accepted := create("volume-transfers", "", "3.70", http.StatusAccepted)
+
+	assert.Contains(t, string(legacy), "Invalid volume: transferring encrypted volume is not supported")
+	assert.Contains(t, string(older), "Invalid volume: transferring encrypted volume is not supported")
+	assert.Contains(t, string(alone),
+		"Invalid volume: transferring an encrypted volume without its snapshots is not supported")
+	assert.Contains(t, string(accepted), `"auth_key"`)
+}

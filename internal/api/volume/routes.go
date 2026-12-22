@@ -25,8 +25,6 @@ const (
 	snapshotPath  = snapshotsPath + "/{snapshotID}"
 	backupsPath   = projectPath + "/backups"
 	backupPath    = backupsPath + "/{backupID}"
-	transfersPath = projectPath + "/" + transferCollection
-	transferPath  = transfersPath + "/{transferID}"
 )
 
 type handler struct {
@@ -144,12 +142,17 @@ func (h handler) registerBackupRoutes(router chi.Router) {
 }
 
 func (h handler) registerTransferRoutes(router chi.Router) {
-	router.Get(transfersPath, h.withProject(h.listTransfers(false)))
-	router.Get(transfersPath+"/detail", h.withProject(h.listTransfers(true)))
-	router.Post(transfersPath, h.withProject(h.createTransfer))
-	router.Get(transferPath, h.withProject(h.showTransfer))
-	router.Delete(transferPath, h.withProject(h.deleteTransfer))
-	router.Post(transferPath+"/accept", h.withProject(h.acceptTransfer))
+	for _, collection := range []string{transferCollection, volumeTransferCollection} {
+		current := collection == volumeTransferCollection
+		transfersPath := projectPath + "/" + collection
+		transferPath := transfersPath + "/{transferID}"
+		router.Get(transfersPath, h.withProject(h.listTransfers(false)))
+		router.Get(transfersPath+"/detail", h.withProject(h.listTransfers(true)))
+		router.Post(transfersPath, h.withProject(h.createTransfer(current)))
+		router.Get(transferPath, h.withProject(h.showTransfer))
+		router.Delete(transferPath, h.withProject(h.deleteTransfer))
+		router.Post(transferPath+"/accept", h.withProject(h.acceptTransfer))
+	}
 }
 
 func (h handler) registerMetadataItems(

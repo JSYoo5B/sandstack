@@ -45,7 +45,9 @@ func (s *Service) WithTransferKeys(newAuthKey func() string) *Service {
 	return s
 }
 
-func (s *Service) CreateTransfer(projectID, volumeID string, name *string, noSnapshots bool) (CreatedTransfer, error) {
+func (s *Service) CreateTransfer(
+	projectID, volumeID string, name *string, noSnapshots, allowEncrypted bool,
+) (CreatedTransfer, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -56,8 +58,11 @@ func (s *Service) CreateTransfer(projectID, volumeID string, name *string, noSna
 	if volume.State != domain.StateAvailable {
 		return CreatedTransfer{}, ErrTransferVolumeState
 	}
-	if volume.EncryptionKeyID != "" {
+	switch encrypted := volume.EncryptionKeyID != ""; {
+	case encrypted && !allowEncrypted:
 		return CreatedTransfer{}, ErrTransferEncrypted
+	case encrypted && noSnapshots:
+		return CreatedTransfer{}, ErrTransferEncryptedSnapshots
 	}
 	if snapshotID := s.unavailableSnapshot(volumeID); snapshotID != "" && !noSnapshots {
 		return CreatedTransfer{}, TransferSnapshotStateError{SnapshotID: snapshotID}

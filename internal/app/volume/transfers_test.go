@@ -31,10 +31,10 @@ func TestTransferCreationHoldsVolumeUntilDeleted(t *testing.T) {
 	service, seed := fixture.service, fixture.seed
 	start := fixture.now
 
-	_, foreignErr := service.CreateTransfer("foreign", seed.ID, nil, false)
-	_, missingErr := service.CreateTransfer(seed.ProjectID, "missing", nil, false)
+	_, foreignErr := service.CreateTransfer("foreign", seed.ID, nil, false, false)
+	_, missingErr := service.CreateTransfer(seed.ProjectID, "missing", nil, false, false)
 	unkeyed := app.New(seed, func() time.Time { return start }, func() string { return transferIDFor(1) })
-	_, keyErr := unkeyed.CreateTransfer(seed.ProjectID, seed.ID, nil, false)
+	_, keyErr := unkeyed.CreateTransfer(seed.ProjectID, seed.ID, nil, false, false)
 
 	assert.ErrorIs(t, foreignErr, app.ErrVolumeNotFound)
 	assert.ErrorIs(t, missingErr, app.ErrVolumeNotFound)
@@ -43,16 +43,16 @@ func TestTransferCreationHoldsVolumeUntilDeleted(t *testing.T) {
 
 	snapshot, err := service.CreateSnapshot(seed.ProjectID, seed.ID, app.SnapshotCreateOptions{})
 	require.NoError(t, err)
-	_, snapshotErr := service.CreateTransfer(seed.ProjectID, seed.ID, nil, false)
+	_, snapshotErr := service.CreateTransfer(seed.ProjectID, seed.ID, nil, false, false)
 	require.NoError(t, service.FinishSnapshotCreation(snapshot.ID, false))
 	fixture.tick()
 
 	assert.Equal(t, app.TransferSnapshotStateError{SnapshotID: snapshot.ID}, snapshotErr)
 
-	created, err := service.CreateTransfer(seed.ProjectID, seed.ID, text("handoff"), false)
+	created, err := service.CreateTransfer(seed.ProjectID, seed.ID, text("handoff"), false, false)
 	require.NoError(t, err)
 	held := fixture.volume(t, seed.ID)
-	_, repeatErr := service.CreateTransfer(seed.ProjectID, seed.ID, nil, false)
+	_, repeatErr := service.CreateTransfer(seed.ProjectID, seed.ID, nil, false, false)
 	read, err := service.GetTransfer(seed.ProjectID, created.Transfer.ID)
 	require.NoError(t, err)
 	_, foreignReadErr := service.GetTransfer("foreign", created.Transfer.ID)
@@ -115,7 +115,7 @@ func TestTransferCreationHoldsVolumeUntilDeleted(t *testing.T) {
 func TestTransferAcceptanceRequiresTheAuthKey(t *testing.T) {
 	fixture := newTransferFixture(domain.Volume{ID: fixtureID, ProjectID: "project", Size: 1, State: domain.StateAvailable})
 	service, seed := fixture.service, fixture.seed
-	created, err := service.CreateTransfer(seed.ProjectID, seed.ID, nil, false)
+	created, err := service.CreateTransfer(seed.ProjectID, seed.ID, nil, false, false)
 	require.NoError(t, err)
 	held := fixture.volume(t, seed.ID)
 	fixture.tick()
@@ -146,7 +146,7 @@ func TestTransferAcceptanceRequiresTheAuthKey(t *testing.T) {
 func TestTransferResetRestoresTheVolume(t *testing.T) {
 	fixture := newTransferFixture(domain.Volume{ID: fixtureID, ProjectID: "project", Size: 1, State: domain.StateAvailable})
 	service, seed := fixture.service, fixture.seed
-	created, err := service.CreateTransfer(seed.ProjectID, seed.ID, nil, false)
+	created, err := service.CreateTransfer(seed.ProjectID, seed.ID, nil, false, false)
 	require.NoError(t, err)
 
 	service.Reset()

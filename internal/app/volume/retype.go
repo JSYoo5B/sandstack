@@ -2,6 +2,7 @@ package volume
 
 import (
 	"errors"
+	"maps"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
@@ -41,14 +42,17 @@ func (s *Service) Retype(projectID, volumeID, selector string, onDemand bool) er
 
 // retypeEncryptionLocked reports whether the retype takes effect. A change of
 // encryption needs a migration, which otherwise fails after the request was accepted.
+// Nova refuses to swap an attached volume when either side uses LUKS.
 func (s *Service) retypeEncryptionLocked(volume *domain.Volume, typeID string, onDemand bool) bool {
 	s.typesMu.RLock()
 	differs := s.encryptionDiffersLocked(volume.TypeID, typeID)
+	currentLUKS := isLUKS(s.typeEncryptions[EffectiveVolumeTypeID(volume.TypeID)].Provider)
+	targetLUKS := isLUKS(s.typeEncryptions[typeID].Provider)
 	s.typesMu.RUnlock()
 	if !differs {
 		return true
 	}
-	if !onDemand || volume.State != domain.StateAvailable {
+	if !onDemand {
 		return false
 	}
 	for _, snapshot := range s.snapshots {
@@ -57,6 +61,26 @@ func (s *Service) retypeEncryptionLocked(volume *domain.Volume, typeID string, o
 		}
 	}
 	keyID, err := s.newVolumeEncryptionKeyID(typeID)
+	if err != nil {
+		return false
+	}
+	if volume.State == domain.StateInUse {
+		if volume.EncryptionKeyID != "" && currentLUKS || keyID != "" && targetLUKS {
+			return false
+		}
+		if volume.Attachment.ConnectionInfo != nil {
+			volume.Attachment.ConnectionInfo = maps.Clone(volume.Attachment.ConnectionInfo)
+			volume.Attachment.ConnectionInfo["encrypted"] = keyID != ""
+		}
+	}
 	volume.EncryptionKeyID = keyID
-	return err == nil
+	return true
+}
+
+func isLUKS(provider string) bool {
+	switch provider {
+	case "luks", "nova.volume.encryptors.luks.LuksEncryptor", "os_brick.encryptors.luks.LuksEncryptor":
+		return true
+	}
+	return false
 }

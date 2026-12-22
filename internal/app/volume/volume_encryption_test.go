@@ -65,3 +65,37 @@ func TestRetypeAndRestoreFollowVolumeEncryption(t *testing.T) {
 	assert.Equal(t, domain.StateAvailable, overwritten.State)
 	assert.Empty(t, overwritten.EncryptionKeyID)
 }
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/libvirt/driver.py#L2481-L2490
+func TestRetypeOfAttachedVolumeRefusesLUKSSwap(t *testing.T) {
+	for _, test := range []struct {
+		provider string
+		swapped  bool
+	}{
+		{"luks", false},
+		{"plain", true},
+	} {
+		t.Run(test.provider, func(t *testing.T) {
+			seed := domain.Volume{ID: fixtureID, ProjectID: "project", Size: 1, State: domain.StateInUse}
+			id := 64
+			service := app.New(seed, time.Now, func() string {
+				id++
+				return fmt.Sprintf("%08x-0000-4000-8000-000000000000", id)
+			})
+			secret, err := service.CreateVolumeType(app.VolumeTypeCreate{Name: "secret", Public: true})
+			require.NoError(t, err)
+			location, cipher := "front-end", "aes"
+			_, err = service.CreateTypeEncryption(secret.ID, app.TypeEncryptionChange{
+				Provider: &test.provider, ControlLocation: &location, SetCipher: true, Cipher: &cipher,
+			})
+			require.NoError(t, err)
+
+			require.NoError(t, service.Retype(seed.ProjectID, seed.ID, secret.ID, true))
+			volume, err := service.Get(seed.ProjectID, seed.ID)
+			require.NoError(t, err)
+
+			assert.Equal(t, test.swapped, volume.TypeID == secret.ID)
+			assert.Equal(t, test.swapped, volume.EncryptionKeyID != "")
+		})
+	}
+}
