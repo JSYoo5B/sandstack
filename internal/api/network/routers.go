@@ -329,7 +329,7 @@ func (h handler) authorizeRouterAction(
 }
 
 func writeRouterRequestError(w http.ResponseWriter, err error) {
-	if writeAvailabilityZoneError(w, err) || writeDescriptionError(w, err) {
+	if writeAvailabilityZoneError(w, err) || writeDescriptionError(w, err) || writeRequestError(w, err) {
 		return
 	}
 	var gatewayErr routerGatewayFieldError

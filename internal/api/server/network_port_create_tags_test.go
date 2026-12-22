@@ -149,7 +149,7 @@ func TestNeutronInlinePortTagsWire(t *testing.T) {
 
 	requireJSON(t, headers)
 	assert.Equal(t, http.StatusBadRequest, status, "%s", body)
-	assertPortNeutronError(t, body, "BadRequest")
+	assertPortNeutronError(t, body, "HTTPBadRequest")
 	after, err := ports.Get(t.Context(), resources.service, created.Port.ID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, before, after)

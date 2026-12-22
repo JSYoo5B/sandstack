@@ -101,7 +101,7 @@ func parseCreateSubnet(data []byte) (createSubnetParams, error) {
 		case "tenant_id":
 			target = &params.tenantID
 		default:
-			return createSubnetParams{}, errInvalidSubnetRequest
+			return createSubnetParams{}, refuseAttribute("subnet", field, true, errInvalidSubnetRequest)
 		}
 		if !decodeCreateField(value, target) {
 			return createSubnetParams{}, errInvalidSubnetRequest
@@ -182,7 +182,7 @@ func parseUpdateSubnet(data []byte) (app.SubnetUpdate, error) {
 			}
 			continue
 		default:
-			return app.SubnetUpdate{}, errInvalidSubnetRequest
+			return app.SubnetUpdate{}, refuseAttribute("subnet", field, false, errInvalidSubnetRequest)
 		}
 		if !decodeCreateField(value, target) {
 			return app.SubnetUpdate{}, errInvalidSubnetRequest

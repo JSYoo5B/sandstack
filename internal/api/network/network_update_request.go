@@ -68,7 +68,7 @@ func parseUpdateNetworkFields(data []byte) (app.NetworkUpdate, error) {
 			externalField:
 			continue
 		default:
-			return app.NetworkUpdate{}, errInvalidCreateRequest
+			return app.NetworkUpdate{}, refuseAttribute("network", field, false, errInvalidCreateRequest)
 		}
 		if !decodeCreateField(value, target) {
 			return app.NetworkUpdate{}, errInvalidCreateRequest

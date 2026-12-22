@@ -99,7 +99,7 @@ func parseCreateNetwork(data []byte) (createNetworkParams, error) {
 			externalField:
 			continue
 		default:
-			return createNetworkParams{}, errInvalidCreateRequest
+			return createNetworkParams{}, refuseAttribute("network", field, true, errInvalidCreateRequest)
 		}
 		if !decodeCreateField(value, target) {
 			return createNetworkParams{}, errInvalidCreateRequest

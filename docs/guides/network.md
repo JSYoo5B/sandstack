@@ -107,6 +107,22 @@ operation: 'maybe' cannot be converted to boolean.`
 
 [Neutron attribute boolean conversion]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/converters.py
 
+Network, subnet, port, and router create and update requests refuse other
+attributes with `400 HTTPBadRequest`, as the [Neutron request body
+check][Neutron attribute refusal] does:
+
+- `Attribute 'status' not allowed in POST` for a server-assigned attribute on
+  create.
+- `Cannot update read-only attribute status` for an attribute that update
+  does not accept.
+- `Unrecognized attribute(s) 'colour'` for a name no resource attribute has.
+
+SandStack names one attribute per response; Neutron lists every unrecognized
+one. A few attributes that Neutron accepts and SandStack does not implement,
+such as `is_default` and `flavor_id`, return `400 BadRequest`.
+
+[Neutron attribute refusal]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py
+
 ## Sort a list
 
 Network, subnet, port, router, floating IP, security group and rule,

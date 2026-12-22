@@ -134,7 +134,7 @@ func TestSubnetMetadataUpdateWire(t *testing.T) {
 		status, headers, body := request(t, instance, http.MethodPut, path, invalid, auth)
 		require.Equal(t, http.StatusBadRequest, status, "%s: %s", invalid, body)
 		requireJSON(t, headers)
-		assertPortNeutronError(t, body, "BadRequest")
+		assert.Contains(t, string(body), `BadRequest"`)
 	}
 	status, headers, body = request(t, instance, http.MethodGet, path, "", auth)
 	require.Equal(t, http.StatusOK, status, "%s", body)

@@ -145,7 +145,7 @@ func parseRouterFields(data []byte, changes *app.RouterUpdate, create *createRou
 			continue
 		case "routes":
 			if ownership != nil {
-				return errInvalidRouterRequest
+				return refuseAttribute("router", field, true, errInvalidRouterRequest)
 			}
 			changes.Routes, err = parseRouterRoutes(value)
 			if err != nil {
@@ -163,16 +163,16 @@ func parseRouterFields(data []byte, changes *app.RouterUpdate, create *createRou
 			continue
 		case "project_id":
 			if ownership == nil {
-				return errInvalidRouterRequest
+				return refuseAttribute("router", field, false, errInvalidRouterRequest)
 			}
 			target = &ownership.projectID
 		case "tenant_id":
 			if ownership == nil {
-				return errInvalidRouterRequest
+				return refuseAttribute("router", field, false, errInvalidRouterRequest)
 			}
 			target = &ownership.tenantID
 		default:
-			return errInvalidRouterRequest
+			return refuseAttribute("router", field, create != nil, errInvalidRouterRequest)
 		}
 		if !decodeCreateField(value, target) {
 			return errInvalidRouterRequest

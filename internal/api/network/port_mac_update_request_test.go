@@ -48,7 +48,7 @@ func TestParseUpdatePortMACRetainsTypedFailures(t *testing.T) {
 	assert.Empty(t, params.macPolicyRule)
 
 	_, err = parseUpdatePort([]byte(`{"port":{"mac_address":1,"unsupported":true}}`))
-	assert.ErrorIs(t, err, errInvalidPortRequest)
+	assert.EqualError(t, err, "Unrecognized attribute(s) 'unsupported'")
 }
 
 func macUpdateString(value string) *string { return &value }
