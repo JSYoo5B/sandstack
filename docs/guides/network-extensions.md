@@ -55,7 +55,10 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `port-security` | Port Security | `2012-07-23T10:00:00-00:00` | [definition][port-security] |
 | `project-id` | project_id field enabled | `2016-09-09T09:09:09-09:09` | [definition][project-id] |
 | `provider` | Provider Network | `2012-09-07T10:00:00-00:00` | [definition][provider] |
+| `quota-check-limit` | Quota engine limit check | `2021-09-08T16:00:00-00:00` | [definition][quota-check-limit] |
+| `quota-check-limit-default` | Quota engine limit check by default | `2024-08-21T16:00:00-00:00` | [definition][quota-check-limit-default] |
 | `quotas` | Quota management support | `2012-07-29T10:00:00-00:00` | [extension][quotas] |
+| `quota_details` | Quota details management support | `2017-02-10T10:00:00-00:00` | [extension][quota_details] |
 | `rbac-policies` | RBAC Policies | `2015-06-17T12:15:12-00:00` | [extension][rbac-policies] |
 | `rbac-address-group` | Add address_group type to RBAC | `2021-01-20T00:00:00-00:00` | [definition][rbac-address-group] |
 | `rbac-address-scope` | Add address_scope type to RBAC | `2020-02-12T00:00:00-00:00` | [definition][rbac-address-scope] |
@@ -177,7 +180,6 @@ under the extensions that define the resources.
 
 | Alias | Reason |
 | --- | --- |
-| `quota_details` | Not advertised. |
 | `pagination` | Rule pagination is bounded to explicit owned-group selection; native cross-project policy filtering is not modeled. |
 | `sorting` | [List sorting](network.md#sort-a-list) covers the served attributes; keys on attributes that are not modeled are refused. |
 | `filter-validation`, `empty-string-filtering` | Filter coverage differs by resource. |
@@ -271,6 +273,9 @@ reference OpenStack deployment.
 [description attribute mapping]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/stdattrs_common.py#L21-L31
 [Neutron extension enumeration]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/extensions.py#L126-L130
 [security-groups-remote-address-group]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/security_groups_remote_address_group.py#L19-L37
+[quota-check-limit]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/quota_check_limit.py
+[quota-check-limit-default]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/quota_check_limit_default.py
+[quota_details]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/quotasv2_detail.py
 [quotas]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/quotasv2.py
 [rbac-policies]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/rbac.py#L122-L142
 [rbac-address-group]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/rbac_address_groups.py

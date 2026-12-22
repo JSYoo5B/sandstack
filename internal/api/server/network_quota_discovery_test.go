@@ -50,14 +50,23 @@ func TestNeutronQuotaProjectLookupWire(t *testing.T) {
 		`"message":"Tenant-id was missing from quota request.","detail":""}}`, string(body))
 }
 
-func TestGophercloudDiscoversNeutronQuotaExtension(t *testing.T) {
+func TestGophercloudDiscoversNeutronQuotaExtensions(t *testing.T) {
 	instance := startServer(t, "")
 	client, err := openstack.NewNetworkV2(authenticate(t, instance), gophercloud.EndpointOpts{Region: "RegionOne"})
 	require.NoError(t, err)
 
-	extension, err := extensions.Get(t.Context(), client, "quotas").Extract()
+	tests := []struct{ alias, name string }{
+		{"quotas", "Quota management support"},
+		{"quota_details", "Quota details management support"},
+		{"quota-check-limit", "Quota engine limit check"},
+		{"quota-check-limit-default", "Quota engine limit check by default"},
+	}
+	for _, test := range tests {
+		t.Run(test.alias, func(t *testing.T) {
+			extension, err := extensions.Get(t.Context(), client, test.alias).Extract()
 
-	require.NoError(t, err)
-	assert.Equal(t, "Quota management support", extension.Name)
-	assert.Equal(t, "Expose functions for quotas management per project", extension.Description)
+			require.NoError(t, err)
+			assert.Equal(t, test.name, extension.Name)
+		})
+	}
 }

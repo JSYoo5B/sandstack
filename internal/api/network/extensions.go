@@ -173,10 +173,28 @@ var implementedExtensions = []extension{
 		updated:     "2012-09-07T10:00:00-00:00",
 	},
 	{
+		name:        "Quota engine limit check",
+		alias:       "quota-check-limit",
+		description: "Support for checking the resource usage before applying a new quota limit",
+		updated:     "2021-09-08T16:00:00-00:00",
+	},
+	{
+		name:        "Quota engine limit check by default",
+		alias:       "quota-check-limit-default",
+		description: "By default, the Neutron quota engine checks the resource usage before applying a new quota limit",
+		updated:     "2024-08-21T16:00:00-00:00",
+	},
+	{
 		name:        "Quota management support",
 		alias:       "quotas",
 		description: "Expose functions for quotas management per project",
 		updated:     "2012-07-29T10:00:00-00:00",
+	},
+	{
+		name:        "Quota details management support",
+		alias:       "quota_details",
+		description: "Expose functions for quotas usage statistics per project",
+		updated:     "2017-02-10T10:00:00-00:00",
 	},
 	{
 		name:        "RBAC Policies",
