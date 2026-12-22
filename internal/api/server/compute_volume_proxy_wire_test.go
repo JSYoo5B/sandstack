@@ -61,8 +61,8 @@ func TestNovaVolumeProxy(t *testing.T) {
 	assert.JSONEq(t, `{"itemNotFound":{"code":404,"message":"Volume absent could not be found."}}`,
 		string(call(http.MethodGet, "/os-volumes/absent", "", http.StatusNotFound)))
 	call(http.MethodDelete, "/os-volumes/absent", "", http.StatusNotFound)
-	assert.Contains(t, string(call(http.MethodDelete, "/os-volumes/"+id, "", http.StatusBadRequest)),
-		"Invalid input received: ")
+	assert.Regexp(t, `Invalid input received: .+ \(HTTP 400\) \(Request-ID: req-[0-9a-f-]+\)`,
+		string(call(http.MethodDelete, "/os-volumes/"+id, "", http.StatusBadRequest)))
 	assert.Contains(t, string(call(http.MethodPost, "/os-volumes", `{"volume":{}}`, http.StatusBadRequest)),
 		"'size' is a required property")
 	call(http.MethodPost, "/os-volumes", `{"volume":{"size":0}}`, http.StatusBadRequest)

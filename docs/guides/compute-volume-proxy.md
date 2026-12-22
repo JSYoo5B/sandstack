@@ -58,12 +58,13 @@ compute host, so neither call changes a snapshot.
 See the [Nova assisted snapshot controller] and [Nova compute API].
 
 See the [Nova volume proxy], [Nova snapshot proxy], [Nova volume boot
-controller], [Nova volume client], and [Nova volume policies].
+controller], [Nova volume client], [Nova volume policies], and [python-cinderclient errors].
 
 [Nova volume proxy]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volumes.py
 [Nova snapshot proxy]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/snapshots.py
 [Nova volume boot controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volumes_boot.py
 [Nova volume client]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/volume/cinder.py
 [Nova volume policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/volumes.py
+[python-cinderclient errors]: https://github.com/openstack/python-cinderclient/blob/4ffbbc8de8471c1c87e94fae33bd6c56b89f0ae3/cinderclient/exceptions.py#L125-L321
 [Nova assisted snapshot controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/assisted_volume_snapshots.py
 [Nova compute API]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L6121-L6169

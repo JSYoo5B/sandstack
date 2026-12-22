@@ -201,9 +201,11 @@ func (reply *cinderReply) Write(data []byte) (int, error) {
 func (reply *cinderReply) succeeded() bool { return reply.status < http.StatusMultipleChoices }
 
 // clientText renders the failure as python-cinderclient stringifies it.
+//
+// https://github.com/openstack/python-cinderclient/blob/4ffbbc8de8471c1c87e94fae33bd6c56b89f0ae3/cinderclient/exceptions.py#L125-L321
 func (reply *cinderReply) clientText() string {
 	text := reply.message() + " (HTTP " + strconv.Itoa(reply.status) + ")"
-	if id := reply.header.Get("X-Openstack-Request-Id"); id != "" {
+	if id := reply.header.Get("X-Compute-Request-Id"); id != "" {
 		text += " (Request-ID: " + id + ")"
 	}
 	return text
@@ -216,7 +218,26 @@ func (reply *cinderReply) message() string {
 			return fault.Message
 		}
 	}
+	if reply.body.Len() > 0 {
+		return "n/a"
+	}
 	return http.StatusText(reply.status)
+}
+
+var cinderClientExceptions = map[int]string{
+	http.StatusUnauthorized:          "Unauthorized",
+	http.StatusNotFound:              "NotFound",
+	http.StatusNotAcceptable:         "NotAcceptable",
+	http.StatusRequestEntityTooLarge: "OverLimit",
+	http.StatusNotImplemented:        "HTTPNotImplemented",
+}
+
+func cinderClientClass(status int) string {
+	name, ok := cinderClientExceptions[status]
+	if !ok {
+		name = "ClientException"
+	}
+	return "cinderclient.exceptions." + name
 }
 
 // callCinder sends one Block Storage request with the caller's token.
@@ -249,7 +270,7 @@ func writeCinderFault(w http.ResponseWriter, reply *cinderReply, handled cinderF
 		write(w, reply)
 		return
 	}
-	class := "cinderclient.exceptions.ClientException"
+	class := cinderClientClass(reply.status)
 	switch reply.status {
 	case http.StatusForbidden:
 		writeFault(w, http.StatusForbidden, "forbidden", reply.clientText())
