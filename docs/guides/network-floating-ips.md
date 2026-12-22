@@ -338,8 +338,9 @@ with the associated port's `name`, `network_id`, `mac_address`,
 without a port. They omit QoS policies. A missing floating IP returns `404`
 `FloatingIPNotFound` with `Floating IP {floatingip_id} could not be found`,
 without a final period.
-Port forwarding and
-packet forwarding are outside this scope.
+See
+[port forwarding](network-port-forwarding.md) for forwarding single ports.
+Packet forwarding is outside this scope.
 
 ## Fail the next floating IP detail read
 

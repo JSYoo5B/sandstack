@@ -96,6 +96,7 @@ func Register(
 	h.registerAddressGroups(router)
 	h.registerQoS(router)
 	h.registerTrunks(router)
+	h.registerPortForwardings(router)
 	h.registerExtensions(router)
 }
 

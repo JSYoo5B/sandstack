@@ -184,6 +184,12 @@ func (s *Service) UpdateFloatingIP(
 	if err := s.associateFloatingIP(&floatingIP, changes.PortID, changes.FixedIP, requestedRouterID); err != nil {
 		return domain.FloatingIP{}, err
 	}
+	if s.floatingIPForwarded(floatingIPID) {
+		if floatingIP.PortID != "" {
+			return domain.FloatingIP{}, ErrFloatingIPInUseByForwarding
+		}
+		floatingIP.RouterID = original.RouterID
+	}
 	if changes.Description != nil {
 		floatingIP.Description = *changes.Description
 	}
@@ -199,6 +205,9 @@ func (s *Service) DeleteFloatingIP(projectID, floatingIPID string) error {
 	floatingIP, ok := s.floatingIPs[floatingIPID]
 	if !ok || floatingIP.ProjectID != projectID {
 		return ErrFloatingIPNotFound
+	}
+	if s.floatingIPForwarded(floatingIPID) {
+		return ErrFloatingIPInUseByForwarding
 	}
 	s.deletePort(floatingIP.FloatingPortID)
 	delete(s.floatingIPs, floatingIPID)
@@ -391,7 +400,7 @@ func (s *Service) floatingIPRouter(networkID string, internal domain.FixedIP, ex
 func (s *Service) storeFloatingIP(floatingIP domain.FloatingIP) {
 	previous := floatingIP.Status
 	floatingIP.Status = domain.FloatingIPStatusDown
-	if floatingIP.PortID != "" {
+	if floatingIP.PortID != "" || s.floatingIPForwarded(floatingIP.ID) {
 		floatingIP.Status = domain.FloatingIPStatusActive
 	}
 	if floatingIP.Status != previous {
@@ -421,6 +430,16 @@ func (s *Service) routerGatewayServesFloatingIPs(routerID string) bool {
 }
 
 func (s *Service) routerInterfaceServesFloatingIPs(routerID, subnetID string) bool {
+	for _, forwarding := range s.portForwardings {
+		if s.floatingIPs[forwarding.FloatingIPID].RouterID != routerID {
+			continue
+		}
+		for _, fixedIP := range s.ports[forwarding.InternalPortID].FixedIPs() {
+			if fixedIP.Address == forwarding.InternalIP && fixedIP.SubnetID == subnetID {
+				return true
+			}
+		}
+	}
 	for _, floatingIP := range s.floatingIPs {
 		if floatingIP.RouterID != routerID {
 			continue

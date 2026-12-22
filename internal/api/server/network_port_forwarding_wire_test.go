@@ -1,0 +1,166 @@
+package server_test
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"testing"
+
+	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/layer3/floatingips"
+	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/ports"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func portForwardingRequest(external, internal int, protocol, portID, address string) string {
+	return fmt.Sprintf(`{"port_forwarding":{"external_port":%d,"internal_port":%d,"protocol":%q,`+
+		`"internal_port_id":%q,"internal_ip_address":%q}}`, external, internal, protocol, portID, address)
+}
+
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/portforwarding/pf_plugin.py
+// https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/floating_ip_port_forwarding.py
+func TestPortForwardingErrorsWire(t *testing.T) {
+	instance := startServer(t, "")
+	provider := authenticate(t, instance)
+	resources := createFloatingIPResources(t, provider)
+	token := provider.Token()
+	ctx := t.Context()
+	floating, err := floatingips.Create(ctx, resources.service, floatingips.CreateOpts{
+		FloatingNetworkID: resources.externalNetworkID,
+	}).Extract()
+	require.NoError(t, err)
+	busy, err := ports.Create(ctx, resources.service, ports.CreateOpts{NetworkID: resources.networkID}).Extract()
+	require.NoError(t, err)
+	associated, err := floatingips.Create(ctx, resources.service, floatingips.CreateOpts{
+		FloatingNetworkID: resources.externalNetworkID, PortID: busy.ID,
+	}).Extract()
+	require.NoError(t, err)
+	collection := floatingIPsPath + "/" + floating.ID + "/port_forwardings"
+	valid := portForwardingRequest(80, 80, "tcp", resources.portID, resources.fixedIP)
+	id := createPolicyNetworkResource(t, instance, collection, valid, token)
+	createPolicyNetworkResource(t, instance, collection,
+		portForwardingRequest(81, 81, "tcp", resources.portID, resources.fixedIP), token)
+	busyAddress := busy.FixedIPs[0].IPAddress
+	missing := "00000000-0000-0000-0000-000000000000"
+	collision := func(key string, port int) string {
+		return neutronError("BadRequest", fmt.Sprintf("Bad port_forwarding request: There is a port collision "+
+			"with the %s. The following ranges collide: %d:%d and %d:%d.", key, port, port, port, port))
+	}
+
+	for _, test := range []struct {
+		name, method, path, body string
+		status                   int
+		expected                 string
+	}{
+		{"missing attribute", http.MethodPost, collection, `{"port_forwarding":{}}`, http.StatusBadRequest,
+			neutronError("HTTPBadRequest", "Failed to parse request. Required attribute 'external_port' not specified")},
+		{"port range", http.MethodPost, collection,
+			portForwardingRequest(0, 22, "tcp", resources.portID, resources.fixedIP), http.StatusBadRequest,
+			neutronError("HTTPBadRequest",
+				"Invalid input for external_port. Reason: '0' is too small - must be at least '1'.")},
+		{"protocol", http.MethodPost, collection,
+			portForwardingRequest(90, 22, "TCP", resources.portID, resources.fixedIP), http.StatusBadRequest,
+			neutronError("HTTPBadRequest", "Invalid input for protocol. Reason: TCP is not in valid_values.")},
+		{"internal socket", http.MethodPost, collection,
+			portForwardingRequest(90, 80, "tcp", resources.portID, resources.fixedIP), http.StatusBadRequest,
+			collision("internal_port_range", 80)},
+		{"external port", http.MethodPost, collection,
+			portForwardingRequest(80, 90, "tcp", resources.portID, resources.fixedIP), http.StatusBadRequest,
+			collision("external_port_range", 80)},
+		{"bound port", http.MethodPost, collection,
+			portForwardingRequest(90, 90, "tcp", busy.ID, busyAddress), http.StatusConflict,
+			neutronError("PortHasBindingFloatingIP", "Cannot create port forwarding to floating IP "+
+				associated.FloatingIP+" ("+associated.ID+") with port "+busy.ID+" using fixed IP "+busyAddress+
+				", as that port already has a binding floating IP.")},
+		{"associated floating IP", http.MethodPost, floatingIPsPath + "/" + associated.ID + "/port_forwardings",
+			portForwardingRequest(90, 90, "tcp", resources.portID, resources.fixedIP), http.StatusConflict,
+			neutronError("FloatingIPPortAlreadyAssociated", "Cannot associate floating IP "+associated.FloatingIP+
+				" ("+associated.ID+") with port "+resources.portID+" using fixed IP "+resources.fixedIP+
+				", as that fixed IP already has a floating IP on external network "+resources.externalNetworkID+".")},
+		{"associate forwarded floating IP", http.MethodPut, floatingIPsPath + "/" + floating.ID,
+			`{"floatingip":{"port_id":"` + resources.portID + `"}}`, http.StatusConflict,
+			neutronError("FipInUseByPortForwarding",
+				"Floating IP "+floating.ID+" in use by Port Forwarding resources.")},
+		{"update external conflict", http.MethodPut, collection + "/" + id,
+			`{"port_forwarding":{"external_port":81}}`, http.StatusBadRequest,
+			neutronError("BadRequest", "Bad port_forwarding request: Another port forwarding entry with the same "+
+				"attributes already exists, conflicting values are {'floating_ip_address': '"+floating.FloatingIP+
+				"', 'external_port': 81}.")},
+		{"read-only", http.MethodPut, collection + "/" + id, `{"port_forwarding":{"id":"` + missing + `"}}`,
+			http.StatusBadRequest, neutronError("HTTPBadRequest", "Cannot update read-only attribute id")},
+		{"unknown entry", http.MethodDelete, collection + "/" + missing, "", http.StatusNotFound,
+			neutronError("PortForwardingNotFound", "Port Forwarding "+missing+" could not be found.")},
+		{"unknown floating IP", http.MethodGet, floatingIPsPath + "/" + missing + "/port_forwardings", "",
+			http.StatusNotFound, neutronError("FloatingIPNotFound", "Floating IP "+missing+" could not be found.")},
+		{"unsupported filter", http.MethodGet, collection + "?internal_port=80", "", http.StatusBadRequest,
+			neutronError("PortForwardingNotSupportFilterField",
+				"Port Forwarding filter internal_port is not supported.")},
+		{"unknown filter", http.MethodGet, collection + "?color=red", "", http.StatusBadRequest,
+			neutronError("InvalidInput", "Invalid input for operation: 'color' is not supported for filtering.")},
+		{"sort without column", http.MethodGet, collection + "?sort_key=external_port&sort_dir=asc", "",
+			http.StatusBadRequest, neutronError("BadRequest",
+				"Bad portforwardings request: 'external_port' is an invalid attribute for sort key.")},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			status, body := networkPolicySend(t, instance, test.method, test.path, test.body, token)
+
+			assert.Equal(t, test.status, status)
+			assert.JSONEq(t, test.expected, string(body))
+		})
+	}
+}
+
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/floatingip_port_forwarding.py
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/portforwarding/pf_plugin.py#L212-L291
+func TestPortForwardingPolicyAndPortLifecycleWire(t *testing.T) {
+	instance := startServer(t, "")
+	provider := authenticate(t, instance)
+	resources := createFloatingIPResources(t, provider)
+	token := provider.Token()
+	reader := imagePolicyToken(t, instance, tokenProjectID(t, provider), "reader")
+	admin := issueAdminToken(t, instance, "").ID
+	floating, err := floatingips.Create(t.Context(), resources.service, floatingips.CreateOpts{
+		FloatingNetworkID: resources.externalNetworkID,
+	}).Extract()
+	require.NoError(t, err)
+	collection := floatingIPsPath + "/" + floating.ID + "/port_forwardings"
+	valid := portForwardingRequest(80, 80, "tcp", resources.portID, resources.fixedIP)
+	id := createPolicyNetworkResource(t, instance, collection, valid, admin)
+
+	createPolicyNetworkResource(t, instance, collection,
+		portForwardingRequest(81, 81, "tcp", resources.portID, resources.fixedIP), token)
+	_, page := networkPolicySend(t, instance, http.MethodGet, collection+"?limit=1", "", token)
+
+	createStatus, create := networkPolicySend(t, instance, http.MethodPost, collection, valid, reader)
+	deleteStatus, deleted := networkPolicySend(t, instance, http.MethodDelete, collection+"/"+id, "", reader)
+	fieldsStatus, fields := networkPolicySend(t, instance, http.MethodGet,
+		collection+"/"+id+"?fields=external_port", "", reader)
+	interfaceStatus, interfaceBody := networkPolicySend(t, instance, http.MethodPut,
+		routersPath+"/"+resources.routerID+"/remove_router_interface",
+		`{"subnet_id":"`+resources.subnetID+`"}`, token)
+	portStatus, portBody := networkPolicySend(t, instance, http.MethodDelete,
+		portsPath+"/"+resources.portID, "", token)
+	_, listed := networkPolicySend(t, instance, http.MethodGet, collection, "", token)
+	_, released := networkPolicySend(t, instance, http.MethodGet, floatingIPsPath+"/"+floating.ID, "", token)
+
+	assert.Contains(t, string(page), `"port_forwardings_links":[{"rel":"next","href":"`)
+	assert.Equal(t, http.StatusForbidden, createStatus)
+	assert.JSONEq(t, neutronPolicyRefusal("rule:create_floatingip_port_forwarding"), string(create))
+	assert.Equal(t, http.StatusForbidden, deleteStatus)
+	assert.JSONEq(t, neutronPolicyRefusal("rule:delete_floatingip_port_forwarding"), string(deleted))
+	assert.Equal(t, http.StatusOK, fieldsStatus)
+	assert.JSONEq(t, `{"port_forwarding":{"external_port":80}}`, string(fields))
+	assert.Equal(t, http.StatusConflict, interfaceStatus, "%s", interfaceBody)
+	assert.Contains(t, string(interfaceBody), "RouterInterfaceInUseByFloatingIP")
+	assert.Equal(t, http.StatusNoContent, portStatus, "%s", portBody)
+	assert.JSONEq(t, `{"port_forwardings":[]}`, string(listed))
+	var body struct {
+		FloatingIP struct {
+			RouterID *string `json:"router_id"`
+			Status   string  `json:"status"`
+		} `json:"floatingip"`
+	}
+	require.NoError(t, json.Unmarshal(released, &body))
+	assert.Nil(t, body.FloatingIP.RouterID)
+	assert.Equal(t, "DOWN", body.FloatingIP.Status)
+}

@@ -914,6 +914,30 @@ var policyRules = []policy.RuleDefault{
 		Source:     neutronPolicySource + "router.py",
 	},
 	{
+		Name:       "create_floatingip_port_forwarding",
+		Check:      "(rule:admin_only) or (role:member and rule:ext_parent_owner)",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "floatingip_port_forwarding.py",
+	},
+	{
+		Name:       "get_floatingip_port_forwarding",
+		Check:      "(rule:admin_only) or (role:reader and rule:ext_parent_owner)",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "floatingip_port_forwarding.py",
+	},
+	{
+		Name:       "update_floatingip_port_forwarding",
+		Check:      "(rule:admin_only) or (role:member and rule:ext_parent_owner)",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "floatingip_port_forwarding.py",
+	},
+	{
+		Name:       "delete_floatingip_port_forwarding",
+		Check:      "(rule:admin_only) or (role:member and rule:ext_parent_owner)",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "floatingip_port_forwarding.py",
+	},
+	{
 		Name:       "create_floatingip",
 		Check:      "(rule:admin_only) or (role:member and project_id:%(project_id)s)",
 		ScopeTypes: projectScope,

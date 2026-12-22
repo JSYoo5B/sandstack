@@ -35,6 +35,7 @@ type Service struct {
 	securityGroupRuleGroups      map[string]string
 	defaultSecurityGroups        map[string]string
 	floatingIPs                  map[string]domain.FloatingIP
+	portForwardings              map[string]domain.PortForwarding
 	rbacPolicies                 map[string]domain.RBACPolicy
 	addressScopes                map[string]domain.AddressScope
 	addressGroups                map[string]domain.AddressGroup
@@ -145,6 +146,7 @@ func (s *Service) restoreFixtures() {
 	s.ports = make(map[string]domain.Port)
 	s.routers = make(map[string]domain.Router)
 	s.floatingIPs = make(map[string]domain.FloatingIP)
+	s.portForwardings = make(map[string]domain.PortForwarding)
 	s.rbacPolicies = make(map[string]domain.RBACPolicy)
 	s.restoreExternalPolicy()
 	s.addressScopes = make(map[string]domain.AddressScope)

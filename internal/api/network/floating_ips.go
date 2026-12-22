@@ -461,6 +461,9 @@ func writeFloatingIPError(w http.ResponseWriter, floatingIPID, portID string, er
 	var missingNetwork *app.NetworkNotFoundError
 	var multipleIPv4 *app.FloatingIPPortMultipleIPv4Error
 	switch {
+	case errors.Is(err, app.ErrFloatingIPInUseByForwarding):
+		writeError(w, http.StatusConflict, "FipInUseByPortForwarding",
+			fmt.Sprintf("Floating IP %s in use by Port Forwarding resources.", floatingIPID))
 	case errors.Is(err, app.ErrFloatingIPNotFound):
 		writeError(w, http.StatusNotFound, "FloatingIPNotFound",
 			fmt.Sprintf("Floating IP %s could not be found", floatingIPID))

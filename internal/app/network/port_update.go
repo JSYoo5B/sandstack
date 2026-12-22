@@ -3,6 +3,7 @@ package network
 import (
 	"errors"
 	"slices"
+	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
@@ -132,5 +133,10 @@ func (s *Service) updatePort(
 		s.reviseIfChanged(original, port, &port.StandardAttributes)
 	}
 	s.ports[portID] = port
+	if changes.FixedIPs != nil && !strings.HasPrefix(port.DeviceOwner, domain.DeviceOwnerFloatingIP) &&
+		slices.ContainsFunc(port.FixedIPs(), func(fixedIP domain.FixedIP) bool { return fixedIP.Address.Is4() }) {
+		s.removePortForwardings(portID, port.FixedIPs())
+		port = s.ports[portID]
+	}
 	return clonePort(port), nil
 }

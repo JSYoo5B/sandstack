@@ -520,6 +520,9 @@ bandwidth limit rules.
 Use the [trunk guide](network-trunks.md) to group a parent port with VLAN
 subports.
 
+Use the [port forwarding guide](network-port-forwarding.md) to forward ports of
+a floating IP to internal addresses.
+
 Use the [subnet pool guide](network-subnet-pools.md) to create address
 scopes and subnet pools and to create subnets whose CIDRs are allocated
 from a pool.

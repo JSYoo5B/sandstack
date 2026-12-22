@@ -24,6 +24,7 @@ func (s *Service) SetPortUpdateUnavailable(portID string, enabled bool) error {
 // deletePort runs with the write lock held and prevents a deleted port's fault
 // from leaking to another resource if an injected generator later reuses its ID.
 func (s *Service) deletePort(portID string) {
+	s.removePortForwardings(portID, nil)
 	delete(s.ports, portID)
 	delete(s.portUpdateUnavailable, portID)
 }

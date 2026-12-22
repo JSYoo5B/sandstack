@@ -71,6 +71,12 @@ var implementedExtensions = []extension{
 		updated:     "2019-07-10T00:00:00+00:00",
 	},
 	{
+		name:        "Floating IP Port Forwarding",
+		alias:       "floating-ip-port-forwarding",
+		description: "Allow port forwarding from floating IP port to an internal port",
+		updated:     "2018-01-19T10:00:00-00:00",
+	},
+	{
 		name:        "Floating IP Router (writable)",
 		alias:       "floating-ip-router-writable",
 		description: "Provides a writable router_id attribute for a floating IP resource.",

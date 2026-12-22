@@ -39,6 +39,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"extra_dhcp_opt",
 		"extraroute",
 		"extraroute-atomic",
+		"floating-ip-port-forwarding",
 		"floating-ip-router-writable",
 		"ip-substring-filtering",
 		"router",
