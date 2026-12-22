@@ -88,6 +88,8 @@ func registerAuth(router chi.Router, h handler) {
 	getAndHead(router, authPath+"/catalog", h.getCatalog)
 	getAndHead(router, authPath+"/projects", h.listTokenProjects)
 	getAndHead(router, authPath+"/domains", h.listTokenDomains)
+	getAndHead(router, identityPath+"/OS-FEDERATION/projects", h.listTokenProjects)
+	getAndHead(router, identityPath+"/OS-FEDERATION/domains", h.listTokenDomains)
 	getAndHead(router, authPath+"/system", h.listTokenSystem)
 }
 

@@ -294,7 +294,10 @@ is described in [Project and domain reads](#project-and-domain-reads).
 
 Upstream, `/v3/auth/projects` has an empty policy and lists the projects of
 the token's user, from user and group role assignments, whatever the token's
-scope. See the [Keystone auth projects handler] and the [Keystone auth
+scope. `GET /identity/v3/OS-FEDERATION/projects` and
+`/identity/v3/OS-FEDERATION/domains` are aliases of the two `auth` lists with
+the same policy and a self link naming the alias. See the [Keystone auth
+projects handler], its [alias registration] and the [Keystone auth
 policy]. Each SandStack fixture user has one project and no groups, so
 the list is the token user's fixture project with either a scoped or
 unscoped token.
@@ -342,6 +345,7 @@ User-project path handling, policy, and links were verified at Keystone
 verification. Unchanged authentication-project discovery retains its
 recorded source pin.
 
+[alias registration]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/auth.py#L473-L508
 [Keystone auth projects handler]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/auth.py#L119-L150
 [Keystone auth policy]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/common/policies/auth.py#L27-L37
 [Keystone user projects handler]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/users.py#L385-L401
