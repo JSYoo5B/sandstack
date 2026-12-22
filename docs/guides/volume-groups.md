@@ -85,7 +85,7 @@ See the [Cinder group type list] and [Cinder group type marker lookup].
 | `POST /groups/{id}/action` `delete` | `202` |
 | `POST /groups/{id}/action` `reset_status` (3.20) | `202` for administrators |
 | `POST /groups/{id}/action` replication actions (3.38) | `400` `Invalid group type: Group <id> is not a replication group type.` |
-| `POST /groups/action` `create-from-src` (3.14) | see below |
+| `POST /groups/action` `create-from-src` (3.14) | `202` `{"group": {"id", "name"}}` |
 
 The generic routes hide consistency groups from lists, and show, update,
 and `delete` return `400` `Group_type <id> is reserved for migrating CGs
@@ -111,9 +111,27 @@ then deletes them. It returns `400` while a volume is attached or has a
 snapshot. See the [Cinder groups controller], [Cinder group service], and
 [Cinder group action policies].
 
-`create-from-src` answers the source lookup errors. For an existing
-generic source it returns `400` `SandStack does not support group
-snapshots or group copies.`
+### Group copies
+
+`create-from-src` takes `group_snapshot_id` or `source_group_id`. It looks
+the source up, refuses the reserved group type, applies `group:create`, and
+then follows the table below. The new group takes the source group's type,
+volume types, and availability zone, and gets one volume of the same size
+and type for each member of the source. The group and its volumes are
+`available` at once, and a bootable source gives a bootable volume.
+
+| Condition | Status | Message |
+| --- | --- | --- |
+| The `groups` quota is used up | `400` | `Maximum number of groups allowed (<n>) exceeded` |
+| The source group was never placed, or no backend can hold the copy | `400` | `Invalid Group: No valid host to create group <new id>.` The new group stays in `creating`. |
+| The source has no member | `400` | `Invalid Group: Group snapshot is empty. No group will be created.` or `... Source Group is empty. ...` |
+| A source snapshot is not `available` | `400` | `Invalid snapshot: Originating snapshot status must be one of 'available' values` |
+| A source volume is not `available` or `in-use` | `400` | `Invalid volume: Originating source volume status must be one of 'available, in-use' values` |
+| The new volumes exceed a quota | `400` | the quota message |
+
+A source volume that is `in-use` passes these checks, but the copy and its
+volumes end in `error`. While a copy is `creating`, its source group cannot
+be deleted. See the [Cinder group service] and [Cinder volume manager].
 
 ## Group snapshots (3.14)
 
@@ -199,11 +217,10 @@ the group as `consistencygroup_id`. Create follows the group snapshot
 checks above, so a consistency group, which holds no volume, returns
 `400`. The list reads only `limit` and `offset`.
 
-`create_from_src` returns `404` for any `cgsnapshot_id`. For a
-`source_cgid` it returns `400` `Invalid Group: Source Group is empty. No
-group will be created.` A source that was never placed returns `No valid
-host to create group <new id>.` and leaves the new group behind in
-`creating`.
+`create_from_src` takes a `cgsnapshot_id` or a `source_cgid` of any group
+type, looks it up, and follows the [group copy](#group-copies) table. It
+answers `202` `{"consistencygroup": {"id", "name"}}`. A consistency group
+holds no volume, so copying one returns `400`.
 
 ## List queries
 
@@ -244,9 +261,10 @@ migrated on its own. From 3.13 volume details report `group_id`, and the
 
 ## Differences
 
-- Group copies are not served. A request that would copy a group with
-  volumes returns `400` `SandStack does not support group snapshots or
-  group copies.`
+- A group copy reaches its final status at once, and its volumes skip
+  `creating`.
+- A failed group copy leaves no volume and no group, except the `creating`
+  group that no backend takes.
 - A group snapshot reaches its final status at once, and its snapshots
   skip `creating`.
 - The volume type refusal of `POST /volumes` names the type ID, where
@@ -257,8 +275,8 @@ migrated on its own. From 3.13 volume details report `group_id`, and the
   volumes in a consistency group.`
 - A consistency group reaches its final status at once, without passing
   through `creating` or `deleting`.
-- Cinder keeps the quota it reserved for a `create_from_src` that fails on
-  an empty source; SandStack counts only the groups that exist.
+- Cinder keeps the group quota it reserved for a copy that fails on an
+  empty source or a member; SandStack counts only the groups that exist.
 - Group and consistency group list filters compare modeled columns; a
   filter on another column returns nothing.
 - `PUT` and `DELETE` on `/consistencygroups/{id}` other than the routes
@@ -299,7 +317,8 @@ was run.
 
 Consistency groups follow Cinder commit
 `a04d1ae208d2fb1273064cce13d83e2756fc598f`. Raw HTTP tests cover their
-create, list, update, delete, copy, and cgsnapshot refusals, group
+create, list, update, delete, copy, and cgsnapshot refusals, group copies
+from a group, a group snapshot, and a cgsnapshot, group
 snapshot and cgsnapshot creation and deletion, a group that
 is never placed, adding a volume, the generic group routes, the
 administrator reset, and the `groups` quota.

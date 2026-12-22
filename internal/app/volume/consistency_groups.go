@@ -19,7 +19,6 @@ const (
 
 var (
 	ErrGroupVolumeUnsupported = errors.New("SandStack does not support volumes in a consistency group.")
-	ErrGroupCopyUnsupported   = errors.New("SandStack does not support group snapshots or group copies.")
 	ErrGroupNotProceedable    = errors.New(
 		"Invalid Group: Originating group status must be one of 'available, creating' values")
 )
@@ -74,36 +73,6 @@ func (s *Service) CreateConsistencyGroup(request NewConsistencyGroup) (domain.Gr
 	}
 	s.groups = append(s.groups, group)
 	return cloneGroup(group), nil
-}
-
-// CreateConsistencyGroupFromSource reports why Cinder cannot copy a group: a
-// source holds no volumes. When no backend can host the copy, Cinder leaves it
-// behind in creating.
-func (s *Service) CreateConsistencyGroupFromSource(
-	projectID, sourceID string, name, description domain.NullableText,
-) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	index := s.groupIndexLocked(sourceID)
-	if index < 0 {
-		return ErrGroupNotFound
-	}
-	if err := s.checkGroupQuotaLocked(projectID); err != nil {
-		return err
-	}
-	source := s.groups[index]
-	if source.GroupTypeID != s.cgsnapshotTypeIDLocked() {
-		return GroupRefusalError{Message: ErrGroupCopyUnsupported.Error()}
-	}
-	if source.Scheduled && s.volumeBackendActive() {
-		return GroupRefusalError{Message: "Invalid Group: Source Group is empty. No group will be created."}
-	}
-	group := domain.Group{
-		ID: s.newID(), ProjectID: projectID, Name: name, Description: description, State: stateCreating,
-		AvailabilityZone: source.AvailabilityZone, CreatedAt: s.now(), Scheduled: source.Scheduled,
-	}
-	s.groups = append(s.groups, group)
-	return GroupRefusalError{Message: "Invalid Group: No valid host to create group " + group.ID + "."}
 }
 
 func groupQuotaError(limit int) error {

@@ -350,17 +350,55 @@ func (h handler) groupCollectionAction(w http.ResponseWriter, r *http.Request, p
 	if !ok {
 		return
 	}
-	if snapshotID, present := source.fields["group_snapshot_id"]; present && snapshotID.text != "" {
-		writeGroupSnapshotNotFound(w, snapshotID.text)
+	request := app.NewGroupCopy{
+		ProjectID: projectID, Name: strippedText(source.fields["name"]),
+		Description: strippedText(source.fields["description"]),
+	}
+	var sourceTypeID string
+	if request.GroupSnapshotID = textOf(source.fields["group_snapshot_id"]); request.GroupSnapshotID != "" {
+		snapshot, found := h.lookupGroupSnapshot(w, r, projectID, request.GroupSnapshotID)
+		if !found {
+			return
+		}
+		sourceTypeID = snapshot.GroupTypeID
+	} else {
+		request.SourceGroupID = textOf(source.fields["source_group_id"])
+		group, found := h.lookupGroup(w, r, projectID, request.SourceGroupID)
+		if !found {
+			return
+		}
+		sourceTypeID = group.GroupTypeID
+	}
+	if reserved := h.service.DefaultCGSnapshotGroupTypeID(); sourceTypeID == reserved {
+		writeReservedGroupType(w, reserved)
 		return
 	}
-	if _, found := h.genericGroup(w, r, projectID, source.fields["source_group_id"].text); found {
-		writeUnsupportedGroupCopy(w)
+	if !h.authorize(w, r, projectID, groupCreatePolicy) {
+		return
+	}
+	if group, ok := h.copyGroup(w, r, request); ok {
+		writeJSON(w, http.StatusAccepted, map[string]groupSummary{
+			"group": {ID: group.ID, Name: nullableString(group.Name)},
+		})
 	}
 }
 
-func writeUnsupportedGroupCopy(w http.ResponseWriter) {
-	writeFault(w, http.StatusBadRequest, "badRequest", app.ErrGroupCopyUnsupported.Error())
+func (h handler) copyGroup(w http.ResponseWriter, r *http.Request, request app.NewGroupCopy) (domain.Group, bool) {
+	userID, ok := h.requestUser(w, r)
+	if !ok {
+		return domain.Group{}, false
+	}
+	request.UserID = userID
+	group, err := h.service.CopyGroup(request)
+	switch {
+	case errors.Is(err, app.ErrGroupSnapshotNotFound):
+		writeGroupSnapshotNotFound(w, request.GroupSnapshotID)
+	case err != nil:
+		writeGroupError(w, err, request.SourceGroupID)
+	default:
+		return group, true
+	}
+	return group, false
 }
 
 func writeGroupNotFound(w http.ResponseWriter, id string) {

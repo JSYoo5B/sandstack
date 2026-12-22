@@ -120,8 +120,6 @@ func TestVolumeGenericGroupLifecycleWire(t *testing.T) {
 	full := wire.member(t, http.MethodGet, path+"?list_volume=true", "", http.StatusOK)
 	wire.member(t, http.MethodPut, path,
 		fmt.Sprintf(`{"group":{"remove_volumes":%q}}`, outside), http.StatusAccepted)
-	copied := wire.member(t, http.MethodPost, "/groups/action",
-		fmt.Sprintf(`{"create-from-src":{"source_group_id":%q}}`, group), http.StatusBadRequest)
 	absent := wire.member(t, http.MethodPut, path,
 		fmt.Sprintf(`{"group":{"remove_volumes":%q}}`, outside), http.StatusBadRequest)
 	listed := wire.member(t, http.MethodGet, "/groups?limit=1", "", http.StatusOK)
@@ -132,7 +130,6 @@ func TestVolumeGenericGroupLifecycleWire(t *testing.T) {
 
 	assert.Contains(t, string(untyped), "volume_type must be provided when creating a volume in a group.")
 	assert.Contains(t, string(held), "belong to a group")
-	assert.Contains(t, string(copied), "SandStack does not support group snapshots")
 	var shown struct {
 		Group struct {
 			Name    string   `json:"name"`

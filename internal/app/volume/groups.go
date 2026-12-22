@@ -166,6 +166,9 @@ func (s *Service) DeleteGroup(id string, deleteVolumes bool) error {
 		return GroupRefusalError{Message: "Invalid Group: Group has existing snapshots."}
 	}
 	volumes := s.groupVolumesLocked(id)
+	copying := slices.ContainsFunc(s.groups, func(other domain.Group) bool {
+		return other.SourceGroupID == id && other.State == stateCreating
+	})
 	if len(volumes) > 0 && !deleteVolumes {
 		return GroupRefusalError{Message: "Invalid Group: Group " + id +
 			" still contains volumes. The delete-volumes flag is required to delete it."}
@@ -180,6 +183,14 @@ func (s *Service) DeleteGroup(id string, deleteVolumes bool) error {
 				return GroupRefusalError{Message: "Invalid Group: Volume in group still has dependent snapshots."}
 			}
 		}
+	}
+	if copying {
+		reason := "Group must not have attached volumes, volumes with snapshots, or dependent group snapshots"
+		if deleteVolumes {
+			reason = "Group status must be available or error and must not have dependent group snapshots"
+		}
+		return GroupRefusalError{Message: "Invalid Group: Cannot delete group " + id + ". " + reason +
+			", and it cannot be the source for an ongoing group or group snapshot creation."}
 	}
 	if group.GroupTypeID == s.cgsnapshotTypeIDLocked() {
 		group.State = domain.StateError

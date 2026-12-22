@@ -137,15 +137,23 @@ func (h handler) createConsistencyGroupFromSource(w http.ResponseWriter, r *http
 	case cgsnapshotID != "" && sourceID != "":
 		writeFault(w, http.StatusBadRequest, "badRequest", "Cannot provide both 'cgsnapshot_id' and "+
 			"'source_cgid' to create consistency group "+label+" from source.")
-	case cgsnapshotID != "":
-		writeGroupSnapshotNotFound(w, cgsnapshotID)
 	default:
-		if _, ok := h.lookupGroup(w, r, projectID, sourceID); !ok {
+		request := app.NewGroupCopy{
+			ProjectID: projectID, Name: name, Description: strippedText(fields["description"]),
+			GroupSnapshotID: cgsnapshotID, SourceGroupID: sourceID,
+		}
+		var found bool
+		if sourceID != "" {
+			_, found = h.lookupGroup(w, r, projectID, sourceID)
+		} else {
+			_, found = h.lookupGroupSnapshot(w, r, projectID, cgsnapshotID)
+		}
+		if !found {
 			return
 		}
-		err := h.service.CreateConsistencyGroupFromSource(
-			projectID, sourceID, name, strippedText(fields["description"]))
-		writeConsistencyGroupError(w, err, sourceID)
+		if group, ok := h.copyGroup(w, r, request); ok {
+			writeConsistencyGroupSummary(w, group.ID, group.Name)
+		}
 	}
 }
 
