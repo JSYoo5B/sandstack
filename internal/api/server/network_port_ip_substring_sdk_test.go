@@ -30,10 +30,11 @@ func TestGophercloudSelectsPortByIPSubstringThenBindsItToServer(t *testing.T) {
 		return *created
 	}
 	a, b, c := create("10.66.0.10"), create("10.66.0.11"), create("10.66.0.20")
+	portStatus := "DOWN"
 	list := func(fixedIPs []ports.FixedIPOpts) []ports.Port {
 		t.Helper()
 		pages, err := ports.List(client, ports.ListOpts{
-			NetworkID: resources.networkID, Name: "substring choice", Status: "DOWN",
+			NetworkID: resources.networkID, Name: "substring choice", Status: portStatus,
 			FixedIPs: fixedIPs, Limit: 1,
 		}).AllPages(t.Context())
 		require.NoError(t, err)
@@ -70,6 +71,8 @@ func TestGophercloudSelectsPortByIPSubstringThenBindsItToServer(t *testing.T) {
 	require.NoError(t, err)
 	want := a
 	want.DeviceID, want.DeviceOwner, want.UpdatedAt = server.ID, "compute:nova", bound.UpdatedAt
+	want.Status = "ACTIVE"
+	portStatus = "ACTIVE"
 	assert.Equal(t, withoutRevisionState(&want), withoutRevisionState(bound))
 	assert.Equal(t, []ports.Port{*bound}, list([]ports.FixedIPOpts{{IPAddressSubstr: "0.10"}}))
 	_, err = networks.Get(t.Context(), client, resources.networkID).Extract()

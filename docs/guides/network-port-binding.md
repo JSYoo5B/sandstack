@@ -24,6 +24,29 @@ that survives.
 
 Port lists filter by `binding:host_id`.
 
+## Status
+
+A server's port is `ACTIVE` while its `binding:vif_type` is `ovs` and its
+`admin_state_up` is true. Other server ports and unbound ports are `DOWN`,
+including a port that only has `binding:host_id` set and no device. Router
+interface ports are always `ACTIVE`. The status changes at once: SandStack does
+not show the `BUILD` state of an [L2 agent].
+
+## Failed binding
+
+A given port fails when it already reports `binding_failed` or does so after
+the server binds it, as [Nova checks].
+
+- Server create: the server goes to `ERROR` with `Build of instance <id>
+  aborted: Failed to allocate the network(s), not rescheduling.`, and the given
+  ports are released.
+- Interface attach: `500` naming `PortBindingFailed_Remote`. A port that
+  already failed stays unattached; one that fails on this binding stays attached
+  and is deleted with the server.
+
+Nova would instead find no valid host for an SR-IOV `binding:vnic_type`;
+SandStack treats it like any other failed binding.
+
 ## Access
 
 Only `admin` and `service` read `binding:host_id`, `binding:profile`,
@@ -35,10 +58,11 @@ Setting `binding:host_id` needs `admin` or `service`, `binding:profile` needs
 ## Not supported
 
 - Binding router, DHCP, or Floating IP ports, and binding subports of a trunk.
-- Port `status` changes on binding.
 - Unbinding the ports of a shelved server.
 - The `binding-extended` extension.
 
 [definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/portbindings.py#L171-L241
 [ML2 plugin]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/plugin.py#L592-L629
+[L2 agent]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/rpc.py#L70-L80
+[Nova checks]: https://github.com/openstack/nova/blob/441df85828cd14d4de5aa8ab8a1b0b4e8c3a3f0e/nova/network/neutron.py#L266-L270
 [policy rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/port.py

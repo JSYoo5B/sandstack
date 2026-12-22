@@ -46,7 +46,7 @@ func (s *ServersSuite) TestAttachInterfaceByNetworkCreatesAndDeletesPort() {
 	s.Equal(serverID, port.DeviceID)
 	s.Equal(networkdomain.DeviceOwnerCompute, port.DeviceOwner)
 	s.Equal(app.ServerInterface{
-		PortID: port.ID, NetworkID: serverNetwork, MACAddress: port.MACAddress, PortState: "DOWN",
+		PortID: port.ID, NetworkID: serverNetwork, MACAddress: port.MACAddress, PortState: "ACTIVE",
 		FixedIPs: []app.InterfaceFixedIP{{SubnetID: port.SubnetID, Address: address}},
 	}, attached)
 	detail, err := s.servers.Get(serverProject, serverID)

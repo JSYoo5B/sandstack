@@ -119,6 +119,10 @@ func (h handler) detachInterface(w http.ResponseWriter, r *http.Request, scope r
 	writeEmpty(w, http.StatusAccepted)
 }
 
+const portBindingFailedFault = "Unexpected API Error. Please report this at " +
+	"http://bugs.launchpad.net/nova/ and attach the Nova API log if possible.\n" +
+	"<class 'nova.exception.PortBindingFailed_Remote'>"
+
 func writeInterfaceError(w http.ResponseWriter, r *http.Request, err error) {
 	var stateErr *appcompute.InvalidStateError
 	var lockedErr *appcompute.LockedError
@@ -128,6 +132,8 @@ func writeInterfaceError(w http.ResponseWriter, r *http.Request, err error) {
 		writeServerNotFound(w, r)
 	case errors.As(err, &lockedErr), errors.As(err, &stateErr):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
+	case errors.Is(err, appcompute.ErrPortBindingFailed):
+		writeFault(w, http.StatusInternalServerError, "computeFault", portBindingFailedFault)
 	case !errors.As(err, &interfaceErr):
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to change the server's interfaces.")
 	case errors.Is(err, appcompute.ErrPortNotFound), errors.Is(err, appcompute.ErrNetworkNotFound),

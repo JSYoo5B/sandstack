@@ -104,3 +104,63 @@ func TestNeutronPortBindingUpdates(t *testing.T) {
 	assert.JSONEq(t, neutronErrorBody("HTTPBadRequest",
 		"Invalid input for binding:profile. Reason: 'text' is not a dictionary."), string(profileBody))
 }
+
+// https://github.com/openstack/nova/blob/441df85828cd14d4de5aa8ab8a1b0b4e8c3a3f0e/nova/network/neutron.py#L266-L270
+func TestNeutronPortStatusAndFailedServerBinding(t *testing.T) {
+	instance := startServer(t, "")
+	clients := newBootClients(t, instance)
+	client := clients.network
+	ctx := t.Context()
+	_, err := subnets.Create(ctx, client, subnets.CreateOpts{
+		NetworkID: fixtureNetworkID, CIDR: "10.20.0.0/24", IPVersion: gophercloud.IPv4,
+	}).Extract()
+	require.NoError(t, err)
+	ids := createTrunkPorts(t, client, 3)
+	auth := map[string]string{"X-Auth-Token": issueAdminToken(t, instance, "").ID}
+	setPort := func(id, body string) {
+		status, _, response := request(t, instance, http.MethodPut, "/network/v2.0/ports/"+id,
+			`{"port":{`+body+`}}`, auth)
+		require.Equal(t, http.StatusOK, status, string(response))
+	}
+	show := func(id string) boundPort {
+		var port boundPort
+		require.NoError(t, ports.Get(ctx, client, id).ExtractInto(&port))
+		return port
+	}
+	boot := func(name, portID string) *servers.Server {
+		created, err := servers.Create(ctx, clients.compute, servers.CreateOpts{
+			Name: name, ImageRef: fixtureImageID, FlavorRef: "1",
+			Networks: []servers.Network{{Port: portID}},
+		}, nil).Extract()
+		require.NoError(t, err)
+		server, err := servers.Get(ctx, clients.compute, created.ID).Extract()
+		require.NoError(t, err)
+		return server
+	}
+	setPort(ids[1], `"binding:vnic_type":"baremetal"`)
+	setPort(ids[2], `"binding:vnic_type":"baremetal"`)
+
+	unbound := show(ids[0])
+	server := boot("wired", ids[0])
+	wired := show(ids[0])
+	setPort(ids[0], `"admin_state_up":false`)
+	disabled := show(ids[0])
+	failed := boot("unwired", ids[1])
+	released := show(ids[1])
+	attachStatus, _, attachBody := request(t, instance, http.MethodPost,
+		"/compute/v2.1/servers/"+server.ID+"/os-interface",
+		`{"interfaceAttachment":{"port_id":"`+ids[2]+`"}}`, map[string]string{"X-Auth-Token": client.Token()})
+	leftover := show(ids[2])
+
+	assert.Equal(t, "DOWN", unbound.Status)
+	assert.Equal(t, "ACTIVE", wired.Status)
+	assert.Equal(t, "DOWN", disabled.Status)
+	assert.Equal(t, "ERROR", failed.Status)
+	assert.Equal(t, "Build of instance "+failed.ID+" aborted: Failed to allocate the network(s), not rescheduling.",
+		failed.Fault.Message)
+	assert.Empty(t, released.DeviceID)
+	assert.Equal(t, "DOWN", released.Status)
+	assert.Equal(t, http.StatusInternalServerError, attachStatus, string(attachBody))
+	assert.Equal(t, server.ID, leftover.DeviceID)
+	assert.Equal(t, "DOWN", leftover.Status)
+}

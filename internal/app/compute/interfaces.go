@@ -14,6 +14,7 @@ var (
 	ErrInvalidInterfaceRequest = errors.New("the interface attachment request is invalid")
 	ErrInterfaceNotAttached    = errors.New("the port is not attached to the server")
 	ErrExternalNetworkAttach   = errors.New("attaching to an external network is forbidden")
+	ErrPortBindingFailed       = errors.New("port binding failed")
 )
 
 type InterfaceError struct {
@@ -145,6 +146,9 @@ func (s *Servers) AttachInterface(
 
 	port, err := s.bindInterfacePort(projectID, serverID, network.ID, spec)
 	if err != nil {
+		if errors.Is(err, ErrPortBindingFailed) && port.ID != "" {
+			server.Ports = append(server.Ports, domain.ServerPort{ID: port.ID, Tag: spec.Tag})
+		}
 		return ServerInterface{}, err
 	}
 	server.Ports = append(server.Ports, domain.ServerPort{ID: port.ID, Preserve: spec.PortID != "", Tag: spec.Tag})
@@ -184,9 +188,12 @@ func (s *Servers) bindInterfacePort(
 	projectID, serverID, networkID string, spec InterfaceAttach,
 ) (networkdomain.Port, error) {
 	if spec.PortID != "" {
-		port, err := s.networks.BindPort(projectID, spec.PortID, serverID, networkdomain.DeviceOwnerCompute)
+		port, failed, err := s.bindServerPort(projectID, spec.PortID, serverID)
 		if err != nil {
 			return networkdomain.Port{}, interfaceError(ErrPortInUse, "Port %s is still in use.", spec.PortID)
+		}
+		if failed {
+			return port, ErrPortBindingFailed
 		}
 		return port, nil
 	}

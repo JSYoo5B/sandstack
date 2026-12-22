@@ -499,12 +499,16 @@ func (s *Servers) allocatePorts(
 				planned.networkID), nil
 		}
 		if planned.portID != "" {
-			if _, err := s.networks.BindPort(projectID, planned.portID, serverID,
-				networkdomain.DeviceOwnerCompute); err != nil {
+			_, failed, err := s.bindServerPort(projectID, planned.portID, serverID)
+			if err != nil {
 				rollback()
 				return nil, "", createError(ErrPortInUse, "Port %s is still in use.", planned.portID)
 			}
 			ports = append(ports, domain.ServerPort{ID: planned.portID, Preserve: true, Tag: planned.tag})
+			if failed {
+				rollback()
+				return nil, networkAllocationFailure, nil
+			}
 			continue
 		}
 		if !planned.hasSubnet {

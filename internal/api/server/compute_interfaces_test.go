@@ -64,7 +64,7 @@ func TestGophercloudAttachesAndDetachesServerInterfaces(t *testing.T) {
 	assert.Equal(t, existing.ID, attached.PortID)
 	assert.Equal(t, fixtureNetworkID, attached.NetID)
 	assert.Equal(t, existing.MACAddress, attached.MACAddr)
-	assert.Equal(t, "DOWN", attached.PortState)
+	assert.Equal(t, "ACTIVE", attached.PortState)
 	require.Len(t, existing.FixedIPs, 1)
 	assert.Equal(t, []attachinterfaces.FixedIP{{
 		SubnetID: existing.FixedIPs[0].SubnetID, IPAddress: existing.FixedIPs[0].IPAddress,
@@ -144,7 +144,7 @@ func TestNovaServerInterfaceWire(t *testing.T) {
 	require.NoError(t, json.Unmarshal(body, &listed))
 	require.Len(t, listed["interfaceAttachments"], 1)
 	assert.Equal(t, map[string]any{
-		"port_state": "DOWN",
+		"port_state": "ACTIVE",
 		"fixed_ips": []any{map[string]any{
 			"subnet_id": bootPort.FixedIPs[0].SubnetID, "ip_address": bootPort.FixedIPs[0].IPAddress,
 		}},

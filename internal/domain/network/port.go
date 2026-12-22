@@ -39,7 +39,9 @@ type Port struct {
 }
 
 func (p Port) Status() string {
-	if p.DeviceOwner == DeviceOwnerRouterInterface {
+	wired := p.DeviceOwner == DeviceOwnerCompute && p.DeviceID != "" && !p.AdminDown &&
+		p.Binding.VIFType() == VIFTypeOVS
+	if wired || p.DeviceOwner == DeviceOwnerRouterInterface {
 		return "ACTIVE"
 	}
 	return "DOWN"
