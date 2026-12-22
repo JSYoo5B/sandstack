@@ -25,6 +25,7 @@ type groupListSpec struct {
 	extraFilters  []string
 	filtersFirst  bool
 	missingMarker func(string) string
+	knownMarker   func(string) bool
 }
 
 func readGroupBody(w http.ResponseWriter, r *http.Request) (*jsonValue, bool) {
@@ -54,35 +55,35 @@ func checkGroupBody(w http.ResponseWriter, r *http.Request, major, minor int, sc
 
 func checkGroupAction(
 	w http.ResponseWriter, r *http.Request, actions []groupAction, collection bool,
-) (*jsonValue, bool) {
+) (string, *jsonValue, bool) {
 	body, ok := readGroupBody(w, r)
 	if !ok {
-		return nil, false
+		return "", nil, false
 	}
 	if body.kind != kindObject || len(body.keys) != 1 {
 		writeFault(w, http.StatusBadRequest, "badRequest", malformedBodyMessage)
-		return nil, false
+		return "", nil, false
 	}
 	name := body.keys[0]
 	index := slices.IndexFunc(actions, func(action groupAction) bool { return action.name == name })
 	if index < 0 {
 		writeFault(w, http.StatusBadRequest, "badRequest", "There is no such action: "+name+
 			". Verify the request body and Content-Type header and try again.")
-		return nil, false
+		return "", nil, false
 	}
 	action := actions[index]
 	if !versionAllows(w, r, action.major, action.minor) {
-		return nil, false
+		return "", nil, false
 	}
 	if fault := action.schema.validate(body); fault != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", fault.String())
-		return nil, false
+		return "", nil, false
 	}
 	if action.collection != collection {
 		writeFault(w, http.StatusBadRequest, "badRequest", malformedRequestMessage)
-		return nil, false
+		return "", nil, false
 	}
-	return body.fields[name], true
+	return name, body.fields[name], true
 }
 
 func checkGroupListQuery(params []queryParam, version Version, spec groupListSpec) *messageFault {
@@ -115,10 +116,7 @@ func checkGroupListQuery(params []queryParam, version Version, spec groupListSpe
 			return badMessageQuery(err.Error())
 		}
 	}
-	filtersMatch := !slices.ContainsFunc(filters, func(filter queryParam) bool {
-		key := strings.TrimRight(filter.key, "~")
-		return key == "metadata" || !slices.Contains(spec.attributes, key) && !slices.Contains(spec.extraFilters, key)
-	})
+	filtersMatch := groupFiltersMatch(filters, spec)
 	if spec.filtersFirst && !filtersMatch {
 		return nil
 	}
@@ -128,10 +126,17 @@ func checkGroupListQuery(params []queryParam, version Version, spec groupListSpe
 	if !filtersMatch {
 		return nil
 	}
-	if hasMarker {
+	if hasMarker && (spec.knownMarker == nil || !spec.knownMarker(marker)) {
 		return &messageFault{status: http.StatusNotFound, kind: "itemNotFound", message: spec.missingMarker(marker)}
 	}
 	return checkSortKeys(sortKeys, spec.attributes)
+}
+
+func groupFiltersMatch(filters []queryParam, spec groupListSpec) bool {
+	return !slices.ContainsFunc(filters, func(filter queryParam) bool {
+		key := strings.TrimRight(filter.key, "~")
+		return key == "metadata" || !slices.Contains(spec.attributes, key) && !slices.Contains(spec.extraFilters, key)
+	})
 }
 
 func checkSortDirections(sortDirs []string) *messageFault {

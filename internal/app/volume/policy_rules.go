@@ -168,6 +168,16 @@ var policyRules = []policy.RuleDefault{
 		Source: cinderPolicySource + "groups.py",
 	},
 	{
+		Name:   "group:delete",
+		Check:  "rule:xena_system_admin_or_project_member",
+		Source: cinderPolicySource + "group_actions.py",
+	},
+	{
+		Name:   "group:reset_status",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "group_actions.py",
+	},
+	{
 		Name:   "snapshot_extension:list_manageable",
 		Check:  "rule:admin_api",
 		Source: cinderPolicySource + "manageable_snapshots.py",

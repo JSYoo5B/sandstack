@@ -141,3 +141,36 @@ func checkStatusFormat(node schemaNode, prefix, invalid string) (bool, *schemaFa
 func pythonTuple(values []string) string {
 	return "(" + quotedList(values) + ")"
 }
+
+var (
+	consistencyGroupCreateSchema = openEnvelopeSchema("consistencygroup", openObject([]schemaProperty{
+		property("name", optionalTextSchema),
+		property("description", optionalTextSchema),
+	}, required("volume_types")))
+	consistencyGroupFromSourceSchema = openEnvelopeSchema("consistencygroup-from-src", openObject([]schemaProperty{
+		property("name", optionalTextSchema),
+		property("description", optionalTextSchema),
+		property("cgsnapshot_id", schemaOf(typeIs("string"))),
+		property("source_cgid", schemaOf(typeIs("string"))),
+	}))
+	consistencyGroupUpdateSchema = openEnvelopeSchema("consistencygroup", openObject([]schemaProperty{
+		property("name", optionalTextSchema),
+		property("description", optionalTextSchema),
+		property("add_volumes", schemaOf(typeIs("string", "null"))),
+		property("remove_volumes", schemaOf(typeIs("string", "null"))),
+	}))
+	consistencyGroupDeleteSchema = schemaOf(oneOf(
+		openEnvelopeSchema("consistencygroup", openObject([]schemaProperty{property("force", booleanSchema)})),
+		schemaOf(typeIs("object"), noAdditionalProperties(nil)),
+		schemaOf(typeIs("null")),
+	))
+	cgsnapshotCreateSchema = openEnvelopeSchema("cgsnapshot", openObject([]schemaProperty{
+		property("consistencygroup_id", schemaOf(typeIs("string"))),
+		property("name", schemaOf(typeIs("string"))),
+		property("description", schemaOf(typeIs("string"))),
+	}, required("consistencygroup_id")))
+)
+
+func openObject(props []schemaProperty, rules ...schemaKeyword) jsonSchema {
+	return append(schemaOf(typeIs("object"), properties(props...)), rules...)
+}

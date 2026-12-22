@@ -57,6 +57,9 @@ type ReservedGroupTypeError struct {
 
 func (e ReservedGroupTypeError) Error() string { return "group type is reserved" }
 
+// DefaultCGSnapshotGroupTypeID is the type of every consistency group.
+func (s *Service) DefaultCGSnapshotGroupTypeID() string { return defaultCGSnapshotGroupTypeID }
+
 // ListGroupTypes returns the public group types visible to project members.
 func (s *Service) ListGroupTypes() []domain.GroupType {
 	types := make([]domain.GroupType, len(fixtureGroupTypes))

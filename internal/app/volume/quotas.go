@@ -204,6 +204,11 @@ func (s *Service) quotaUsageLocked(projectID string) map[string]int {
 			usage["backup_gigabytes"] += backup.Size
 		}
 	}
+	for _, group := range s.consistencyGroups {
+		if group.ProjectID == projectID {
+			usage["groups"]++
+		}
+	}
 	return usage
 }
 

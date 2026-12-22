@@ -176,7 +176,7 @@ func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) 
 	}
 	creator := owner{projectID: projectID, userID: userID, requestID: request.RequestID}
 	if request.GroupID != nil {
-		return domain.Volume{}, s.checkGroupedVolumeSources(projectID, request)
+		return domain.Volume{}, s.checkGroupedVolume(projectID, request)
 	}
 	if request.ImageSnapshots && request.ImageID != "" {
 		resolved, err := s.resolveImageSnapshot(projectID, request)
@@ -283,7 +283,7 @@ func (s *Service) checkExclusiveSources(projectID string, request CreateRequest)
 	return ErrMultipleVolumeSources
 }
 
-func (s *Service) checkGroupedVolumeSources(projectID string, request CreateRequest) error {
+func (s *Service) checkGroupedVolume(projectID string, request CreateRequest) error {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if _, ok := s.ownedSnapshot(projectID, request.SnapshotID); request.SnapshotID != "" && !ok {
@@ -292,5 +292,12 @@ func (s *Service) checkGroupedVolumeSources(projectID string, request CreateRequ
 	if _, ok := s.ownedVolume(projectID, request.SourceVolumeID); request.SourceVolumeID != "" && !ok {
 		return ErrVolumeSourceNotFound
 	}
-	return ErrGroupNotFound
+	index := s.consistencyGroupIndexLocked(*request.GroupID)
+	if index < 0 || s.consistencyGroups[index].ProjectID != projectID {
+		return ErrGroupNotFound
+	}
+	if state := s.consistencyGroups[index].State; state != domain.StateAvailable && state != stateCreating {
+		return ErrGroupNotProceedable
+	}
+	return ErrGroupVolumeUnsupported
 }

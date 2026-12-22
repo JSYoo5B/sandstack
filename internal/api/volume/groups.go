@@ -9,6 +9,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
+	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
 
 const (
@@ -50,15 +51,21 @@ func (h handler) registerGroupRoutes(router chi.Router) {
 	router.Get(groupsPath, h.withProject(fromVersion(3, 13, h.listGroups)))
 	router.Get(groupsPath+"/detail", h.withProject(fromVersion(3, 13, h.listGroups)))
 	router.Post(groupsPath, h.withProject(h.createGroup))
-	router.Post(groupsPath+"/action", h.withProject(groupCollectionAction))
-	router.Get(groupPath, h.withProject(fromVersion(3, 13, findGroup)))
-	router.Put(groupPath, h.withProject(updateGroup))
-	router.Post(groupPath+"/action", h.withProject(groupMemberAction))
+	router.Post(groupsPath+"/action", h.withProject(h.groupCollectionAction))
+	router.Get(groupPath, h.withProject(fromVersion(3, 13, h.findGroup)))
+	router.Put(groupPath, h.withProject(h.updateGroup))
+	router.Post(groupPath+"/action", h.withProject(h.groupMemberAction))
 	h.registerGroupSnapshotRoutes(router)
+	h.registerConsistencyGroupRoutes(router)
 }
 
 func (h handler) listGroups(w http.ResponseWriter, r *http.Request, projectID string) {
-	if fault := checkGroupListQuery(orderedQuery(r.URL.RawQuery), volumeVersion(r), groupList); fault != nil {
+	spec := groupList
+	spec.knownMarker = func(marker string) bool {
+		_, ok := h.visibleConsistencyGroup(r, projectID, marker)
+		return ok
+	}
+	if fault := checkGroupListQuery(orderedQuery(r.URL.RawQuery), volumeVersion(r), spec); fault != nil {
 		writeFault(w, fault.status, fault.kind, fault.message)
 		return
 	}
@@ -68,8 +75,21 @@ func (h handler) listGroups(w http.ResponseWriter, r *http.Request, projectID st
 	writeJSON(w, http.StatusOK, map[string][]struct{}{"groups": {}})
 }
 
-func findGroup(w http.ResponseWriter, r *http.Request, _ string) {
-	writeGroupNotFound(w, pathParam(r, "groupID"))
+func (h handler) findGroup(w http.ResponseWriter, r *http.Request, projectID string) {
+	h.refuseReservedGroup(w, r, projectID, pathParam(r, "groupID"))
+}
+
+// refuseReservedGroup answers a generic group request for one group: the only
+// groups that exist are consistency groups, which these routes do not operate.
+func (h handler) refuseReservedGroup(w http.ResponseWriter, r *http.Request, projectID, id string) {
+	if _, ok := h.consistencyGroup(w, r, projectID, id); ok {
+		writeReservedGroupType(w, h.service.DefaultCGSnapshotGroupTypeID())
+	}
+}
+
+func writeReservedGroupType(w http.ResponseWriter, typeID string) {
+	writeFault(w, http.StatusBadRequest, "badRequest", "Group_type "+typeID+
+		" is reserved for migrating CGs to groups. Migrated group can only be operated by CG APIs.")
 }
 
 func (h handler) createGroup(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -106,20 +126,46 @@ func (h handler) createGroup(w http.ResponseWriter, r *http.Request, projectID s
 	}
 }
 
-func updateGroup(w http.ResponseWriter, r *http.Request, _ string) {
+func (h handler) updateGroup(w http.ResponseWriter, r *http.Request, projectID string) {
 	if _, ok := checkGroupBody(w, r, 3, 13, groupUpdateSchema); ok {
-		writeGroupNotFound(w, pathParam(r, "groupID"))
+		h.refuseReservedGroup(w, r, projectID, pathParam(r, "groupID"))
 	}
 }
 
-func groupMemberAction(w http.ResponseWriter, r *http.Request, _ string) {
-	if _, ok := checkGroupAction(w, r, groupActions, false); ok {
-		writeGroupNotFound(w, pathParam(r, "groupID"))
+func (h handler) groupMemberAction(w http.ResponseWriter, r *http.Request, projectID string) {
+	name, body, ok := checkGroupAction(w, r, groupActions, false)
+	if !ok {
+		return
 	}
+	id := pathParam(r, "groupID")
+	if status, present := body.fields["status"]; present {
+		h.resetGroupStatus(w, r, projectID, id, status.text)
+		return
+	}
+	if strings.Contains(name, "replication") {
+		if _, ok := h.consistencyGroup(w, r, projectID, id); ok {
+			writeFault(w, http.StatusBadRequest, "badRequest",
+				"Invalid group type: Group "+id+" is not a replication group type.")
+		}
+		return
+	}
+	h.refuseReservedGroup(w, r, projectID, id)
 }
 
-func groupCollectionAction(w http.ResponseWriter, r *http.Request, _ string) {
-	source, ok := checkGroupAction(w, r, groupActions, true)
+func (h handler) resetGroupStatus(w http.ResponseWriter, r *http.Request, projectID, id, status string) {
+	group, ok := h.consistencyGroup(w, r, projectID, id)
+	if !ok || !h.authorize(w, r, group.ProjectID, groupResetStatusPolicy) {
+		return
+	}
+	if err := h.service.ResetConsistencyGroup(id, domain.State(strings.ToLower(status))); err != nil {
+		writeGroupNotFound(w, id)
+		return
+	}
+	writeEmptyBody(w, http.StatusAccepted)
+}
+
+func (h handler) groupCollectionAction(w http.ResponseWriter, r *http.Request, projectID string) {
+	_, source, ok := checkGroupAction(w, r, groupActions, true)
 	if !ok {
 		return
 	}
@@ -127,7 +173,7 @@ func groupCollectionAction(w http.ResponseWriter, r *http.Request, _ string) {
 		writeGroupSnapshotNotFound(w, snapshotID.text)
 		return
 	}
-	writeGroupNotFound(w, source.fields["source_group_id"].text)
+	h.refuseReservedGroup(w, r, projectID, source.fields["source_group_id"].text)
 }
 
 func writeGroupNotFound(w http.ResponseWriter, id string) {

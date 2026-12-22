@@ -32,7 +32,7 @@ var groupSnapshotList = groupListSpec{
 func (h handler) registerGroupSnapshotRoutes(router chi.Router) {
 	router.Get(groupSnapshotsPath, h.withProject(fromVersion(3, 14, h.listGroupSnapshots)))
 	router.Get(groupSnapshotsPath+"/detail", h.withProject(fromVersion(3, 14, h.listGroupSnapshots)))
-	router.Post(groupSnapshotsPath, h.withProject(createGroupSnapshot))
+	router.Post(groupSnapshotsPath, h.withProject(h.createGroupSnapshot))
 	router.Get(groupSnapshotPath, h.withProject(fromVersion(3, 14, findGroupSnapshot)))
 	router.Delete(groupSnapshotPath, h.withProject(fromVersion(3, 14, findGroupSnapshot)))
 	router.Post(groupSnapshotPath+"/action", h.withProject(groupSnapshotAction))
@@ -57,15 +57,15 @@ func findGroupSnapshot(w http.ResponseWriter, r *http.Request, _ string) {
 	writeGroupSnapshotNotFound(w, pathParam(r, "groupSnapshotID"))
 }
 
-func createGroupSnapshot(w http.ResponseWriter, r *http.Request, _ string) {
+func (h handler) createGroupSnapshot(w http.ResponseWriter, r *http.Request, projectID string) {
 	body, ok := checkGroupBody(w, r, 3, 14, groupSnapshotCreateSchema)
 	if ok {
-		writeGroupNotFound(w, body.fields["group_snapshot"].fields["group_id"].text)
+		h.refuseReservedGroup(w, r, projectID, body.fields["group_snapshot"].fields["group_id"].text)
 	}
 }
 
 func groupSnapshotAction(w http.ResponseWriter, r *http.Request, _ string) {
-	if _, ok := checkGroupAction(w, r, groupSnapshotActions, false); ok {
+	if _, _, ok := checkGroupAction(w, r, groupSnapshotActions, false); ok {
 		writeGroupSnapshotNotFound(w, pathParam(r, "groupSnapshotID"))
 	}
 }

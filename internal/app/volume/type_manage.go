@@ -106,7 +106,7 @@ func (s *Service) DeleteVolumeType(typeID string) error {
 		return ErrVolumeTypeNotFound
 	case typeID == standardVolumeTypeID || slices.Contains(slices.Collect(maps.Values(s.projectDefaultTypes)), typeID):
 		return ErrDefaultVolumeTypeDeletion
-	case s.typeInUseLocked(typeID):
+	case s.typeInUseLocked(typeID) || s.typeInGroupLocked(typeID):
 		return ErrVolumeTypeInUse
 	}
 	s.volumeTypes = slices.Delete(s.volumeTypes, index, index+1)

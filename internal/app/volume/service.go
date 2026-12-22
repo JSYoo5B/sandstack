@@ -53,6 +53,7 @@ type Service struct {
 	projectDefaultTypes        map[string]string
 	serviceStates              map[string]blockServiceState
 	quotaClasses               map[string]map[string]int
+	consistencyGroups          []domain.ConsistencyGroup
 }
 
 // New takes a seeded volume and a non-nil clock. The generator supplies
@@ -288,6 +289,7 @@ func (s *Service) Reset() {
 	s.quotaLimits = make(map[string]map[string]int)
 	s.serviceStates = make(map[string]blockServiceState)
 	s.quotaClasses = make(map[string]map[string]int)
+	s.consistencyGroups = nil
 	s.resetVolumeTypes()
 	if s.seed.Attachment.ID != "" {
 		s.attachmentVolumes[s.seed.Attachment.ID] = s.seed.ID
