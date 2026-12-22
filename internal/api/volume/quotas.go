@@ -63,7 +63,14 @@ func (h handler) showQuotaDefaults(w http.ResponseWriter, r *http.Request, _ str
 func (h handler) updateQuotaSet(w http.ResponseWriter, r *http.Request, _ string) {
 	target := pathParam(r, "quotaProjectID")
 	body, ok := readSchemaBody(w, r)
-	if !ok || !h.validateQuotaBody(w, body) || !h.authorize(w, r, target, quotaUpdatePolicy) {
+	if !ok {
+		return
+	}
+	if hasNonObjectQuotaSet(body) {
+		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
+		return
+	}
+	if !h.validateQuotaBody(w, body) || !h.authorize(w, r, target, quotaUpdatePolicy) {
 		return
 	}
 	if length := utf8.RuneCountInString(target); length > maxVolumeTextLength {
@@ -110,6 +117,17 @@ func (h handler) deleteQuotaSet(w http.ResponseWriter, r *http.Request, _ string
 	writeEmptyJSON(w, http.StatusOK)
 }
 
+// hasNonObjectQuotaSet reports a body whose quota_set crashes Cinder's
+// format checker, which reads it as an object whatever its type is.
+func hasNonObjectQuotaSet(body json.RawMessage) bool {
+	value, ok := decodeValidJSON(bytes.TrimSpace(body))
+	if !ok || value.kind != kindObject {
+		return false
+	}
+	set, present := value.fields["quota_set"]
+	return present && set.kind != kindObject
+}
+
 func (h handler) validateQuotaBody(w http.ResponseWriter, body json.RawMessage) bool {
 	resources := h.service.QuotaResourceNames()
 	return validateBody(w, body, schemaOf(
@@ -131,7 +149,7 @@ func writeQuotaSet(w http.ResponseWriter, projectID *string, items []app.QuotaIt
 		body.WriteByte(':')
 		if usage {
 			body.WriteString(`{"limit":` + strconv.Itoa(item.Limit) + `,"in_use":` + strconv.Itoa(item.InUse) +
-				`,"reserved":0}`)
+				`,"reserved":` + strconv.Itoa(item.Reserved) + `}`)
 		} else {
 			body.WriteString(strconv.Itoa(item.Limit))
 		}

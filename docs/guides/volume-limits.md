@@ -71,8 +71,11 @@ three keys. Renaming a type moves its stored limits to the new key names.
 
 With `usage` set to a true boolean word, each value becomes an object
 with `limit`, `in_use`, and `reserved`. `in_use` uses the same counts as
-the limits above, split by volume type for the per-type keys, and
-`reserved` is 0. A `usage` value that is not a boolean word returns `400`
+the limits above, split by volume type for the per-type keys.
+`reserved` is the size increase of pending extensions in `gigabytes` and
+the volume type's `gigabytes_<type>`, and 0 elsewhere. Creates, limit
+changes, and quota errors count `in_use` plus `reserved`. See the [Cinder
+extend reservation] and [Cinder consumed usage]. A `usage` value that is not a boolean word returns `400`
 `Value '<value>' for 'usage' is not a boolean.`
 `GET /os-quota-sets/{project_id}/defaults` returns the default values.
 
@@ -88,7 +91,9 @@ controller], [Cinder quota resources], [Cinder quota set validator], and
 `PUT /os-quota-sets/{project_id}` takes a `quota_set` object with one or
 more quota keys. Cinder validates the body before the policy check:
 
-- A missing or empty `quota_set` returns the schema `400`.
+- A missing or empty `quota_set` returns the schema `400`. A `quota_set`
+  that is not an object returns `500` `computeFault`, because Cinder's
+  format check fails on it.
 - An unknown key returns `400` `Invalid input received: Bad key(s) in
   quota set: <keys>`. `tenant_id` and `id` are accepted and ignored.
 - A value that is not an integer from -1 to 2147483647 returns `400`
@@ -231,3 +236,5 @@ acceptance, member refusals for update and delete, and reset.
 [Cinder quota class controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/quota_classes.py#L37-L76
 [Cinder quota class validator]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/validation/validators.py#L264-L275
 [Cinder default quota lookup]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/quota.py#L107-L232
+[Cinder extend reservation]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py
+[Cinder consumed usage]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/quota_utils.py

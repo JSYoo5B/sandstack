@@ -39,6 +39,7 @@ type QuotaItem struct {
 	Resource string
 	Limit    int
 	InUse    int
+	Reserved int
 }
 
 // QuotaChange is one requested limit. Text marks a limit sent as a JSON string.
@@ -102,10 +103,11 @@ func (s *Service) Quotas(projectID string) []QuotaItem {
 	names := s.QuotaResourceNames()
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	usage := s.quotaUsageLocked(projectID)
+	usage, reserved := s.quotaUsageLocked(projectID), s.quotaReservedLocked(projectID)
 	items := make([]QuotaItem, len(names))
 	for i, name := range names {
-		items[i] = QuotaItem{Resource: name, Limit: s.quotaLimitLocked(projectID, name), InUse: usage[name]}
+		items[i] = QuotaItem{Resource: name, Limit: s.quotaLimitLocked(projectID, name),
+			InUse: usage[name], Reserved: reserved[name]}
 	}
 	return items
 }
@@ -116,7 +118,7 @@ func (s *Service) Quotas(projectID string) []QuotaItem {
 func (s *Service) UpdateQuotas(projectID string, changes []QuotaChange) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	usage := s.quotaUsageLocked(projectID)
+	usage := s.quotaConsumedLocked(projectID)
 	stored := s.quotaLimits[projectID]
 	for _, change := range changes {
 		if change.Resource == perVolumeGigabytesQuota {
@@ -212,6 +214,30 @@ func (s *Service) quotaUsageLocked(projectID string) map[string]int {
 	return usage
 }
 
+// quotaReservedLocked counts what pending extensions hold, which Cinder
+// reserves until they finish.
+func (s *Service) quotaReservedLocked(projectID string) map[string]int {
+	reserved := map[string]int{}
+	for volumeID, newSize := range s.extensions {
+		volume, ok := s.volumes[volumeID]
+		if !ok || volume.ProjectID != projectID {
+			continue
+		}
+		reserved["gigabytes"] += newSize - volume.Size
+		reserved["gigabytes_"+s.VolumeTypeName(volume.TypeID)] += newSize - volume.Size
+	}
+	return reserved
+}
+
+// quotaConsumedLocked is what Cinder compares with a limit.
+func (s *Service) quotaConsumedLocked(projectID string) map[string]int {
+	consumed := s.quotaUsageLocked(projectID)
+	for name, delta := range s.quotaReservedLocked(projectID) {
+		consumed[name] += delta
+	}
+	return consumed
+}
+
 const (
 	VolumeSizeQuotaKind  = "VolumeSizeExceedsAvailableQuota"
 	VolumeLimitQuotaKind = "VolumeLimitExceeded"
@@ -236,7 +262,7 @@ func (s *Service) checkCreateQuotaLocked(projectID, resource string, size int, d
 func (s *Service) checkReservationLocked(
 	projectID, resource string, size int, deltas, pending map[string]int,
 ) error {
-	usage := s.quotaUsageLocked(projectID)
+	usage := s.quotaConsumedLocked(projectID)
 	for name, delta := range pending {
 		usage[name] += delta
 	}
@@ -333,7 +359,7 @@ func (s *Service) checkExtendQuotaLocked(requesterProjectID string, volume domai
 	if err == nil {
 		return nil
 	}
-	usage := s.quotaUsageLocked(volume.ProjectID)
+	usage := s.quotaConsumedLocked(volume.ProjectID)
 	return sizeQuotaError("volumes", "gigabytes", increase,
 		s.quotaLimitLocked(volume.ProjectID, "gigabytes"), usage["gigabytes"])
 }
