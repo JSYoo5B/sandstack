@@ -78,3 +78,33 @@ func TestComputeUnshelveAvailabilityZoneWire(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "nova", unshelved.AvailabilityZone)
 }
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/shelve.py#L93-L111
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L4697-L4776
+func TestComputeUnshelveToHostWire(t *testing.T) {
+	instance := startServer(t, "")
+	clients := newBootClients(t, instance)
+	prepareBootNetwork(t, clients.network)
+	token := clients.compute.ProviderClient.Token()
+	serverID := bootImageServer(t, clients.compute, "hosted", fixtureImageID)
+	action := "/servers/" + serverID + "/action"
+	status, _, body := computeVersionCall(t, instance, token, "2.91", http.MethodPost, action, `{"shelve":null}`)
+	require.Equal(t, http.StatusAccepted, status, "%s", body)
+	waitForServer(t, clients.compute, serverID, "SHELVED_OFFLOADED")
+
+	memberStatus, memberHeaders, member := computeVersionCall(t, instance, token, "2.91", http.MethodPost, action,
+		`{"unshelve":{"host":"sandstack"}}`)
+	olderStatus, olderHeaders, older := computeVersionCall(t, instance, token, "2.90", http.MethodPost, action,
+		`{"unshelve":{"availability_zone":null}}`)
+
+	requireNovaMessage(t, http.StatusForbidden, "forbidden",
+		"Policy doesn't allow os_compute_api:os-shelve:unshelve_to_host to be performed.",
+		memberStatus, memberHeaders, member)
+	requireNovaFault(t, http.StatusBadRequest, "badRequest", olderStatus, olderHeaders, older)
+
+	status, _, body = computeVersionCall(t, instance, token, "2.91", http.MethodPost, action,
+		`{"unshelve":{"availability_zone":null}}`)
+
+	require.Equal(t, http.StatusAccepted, status, "%s", body)
+	waitForServer(t, clients.compute, serverID, "ACTIVE")
+}

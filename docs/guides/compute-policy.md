@@ -55,6 +55,7 @@ Reads use `project_reader_or_admin` and changes use
 | `rebuild` with `trusted_image_certificates` from 2.63 | `os_compute_api:servers:rebuild:trusted_certs` | [Nova server policies] |
 | Actions `pause`, `unpause`, `suspend`, `resume`, `lock`, `unlock` | `os_compute_api:os-pause-server:*`, `os_compute_api:os-suspend-server:*`, `os_compute_api:os-lock-server:lock` and `:unlock` | [Nova pause policies], [Nova suspend policies], [Nova lock policies] |
 | Actions `shelve`, `unshelve` | `os_compute_api:os-shelve:shelve`, `:unshelve` | [Nova shelve policies] |
+| Action `unshelve` with `host` | `os_compute_api:os-shelve:unshelve_to_host`: `context_is_admin` | [Nova shelve policies] |
 | Action `shelveOffload` | `os_compute_api:os-shelve:shelve_offload`: `context_is_admin` | [Nova shelve policies] |
 | Actions `rescue`, `unrescue` | `os_compute_api:os-rescue`, `os_compute_api:os-unrescue` | [Nova rescue policies] |
 | Action `os-getConsoleOutput` | `os_compute_api:os-console-output`: `project_member_or_admin` | [Nova console output policy] |

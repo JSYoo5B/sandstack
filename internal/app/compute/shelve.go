@@ -1,6 +1,7 @@
 package compute
 
 import (
+	"errors"
 	"fmt"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
@@ -61,17 +62,37 @@ func (s *Service) ShelveOffload(request ActionRequest, serverID string) error {
 	return checkInstanceState("shelveOffload", record.server, domain.StatusShelved)
 }
 
+var ErrUnshelveHostForbidden = errors.New("unshelving to a host is not allowed")
+
+type UnshelveHostZoneError struct {
+	Zone string
+}
+
+func (e *UnshelveHostZoneError) Error() string {
+	return fmt.Sprintf("Host %q is not in the availability zone %q.", ComputeHost, e.Zone)
+}
+
+// ServerUnshelve carries the optional destination of an unshelve. SetZone
+// with an empty Zone removes the server's availability zone pin.
+type ServerUnshelve struct {
+	SetZone       bool
+	Zone          string
+	Host          string
+	AuthorizeHost func() bool
+}
+
 func (s *Servers) Unshelve(request ActionRequest, serverID string) error {
-	return s.unshelve(request, serverID, nil)
+	return s.unshelve(request, serverID, ServerUnshelve{})
 }
 
-// UnshelveToZone unshelves a server into the requested availability zone.
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L4778-L4799
-func (s *Servers) UnshelveToZone(request ActionRequest, serverID, zone string) error {
-	return s.unshelve(request, serverID, &zone)
+// UnshelveTo unshelves a server into the requested zone or onto the
+// requested host.
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L4697-L4776
+func (s *Servers) UnshelveTo(request ActionRequest, serverID string, destination ServerUnshelve) error {
+	return s.unshelve(request, serverID, destination)
 }
 
-func (s *Servers) unshelve(request ActionRequest, serverID string, zone *string) error {
+func (s *Servers) unshelve(request ActionRequest, serverID string, destination ServerUnshelve) error {
 	projectID := request.ProjectID
 	s.compute.mu.Lock()
 	defer s.compute.mu.Unlock()
@@ -87,11 +108,11 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, zone *string)
 	if err := checkInstanceState("unshelve", *server, shelvedStates...); err != nil {
 		return err
 	}
-	if zone != nil {
-		if err := s.compute.checkAvailabilityZone(*zone); err != nil {
-			return err
-		}
+	zone, err := s.checkUnshelveDestination(*server, destination)
+	if err != nil {
+		return err
 	}
+	server.RequestedZone = zone
 	now := s.compute.now().UTC()
 	server.UpdatedAt = now
 	s.compute.recordAction(record, request, domain.ActionUnshelve)
@@ -118,4 +139,28 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, zone *string)
 	server.AvailabilityZone = s.compute.hostZone()
 	server.LaunchedAt = now
 	return nil
+}
+
+// checkUnshelveDestination returns the zone the server stays pinned to.
+func (s *Servers) checkUnshelveDestination(server domain.Server, destination ServerUnshelve) (string, error) {
+	zone := server.RequestedZone
+	if destination.SetZone {
+		if err := s.compute.checkAvailabilityZone(destination.Zone); err != nil {
+			return "", err
+		}
+		zone = destination.Zone
+	}
+	if destination.Host == "" {
+		return zone, nil
+	}
+	if !destination.AuthorizeHost() {
+		return "", ErrUnshelveHostForbidden
+	}
+	if err := checkRequestedDestination(destination.Host, ""); err != nil {
+		return "", err
+	}
+	if zone != "" && zone != s.compute.hostZone() {
+		return "", &UnshelveHostZoneError{Zone: zone}
+	}
+	return zone, nil
 }

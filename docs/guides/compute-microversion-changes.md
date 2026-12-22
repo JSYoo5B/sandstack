@@ -69,6 +69,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.88 | Hypervisor usage fields, statistics, and uptime route removed; `uptime` in detail | [Hypervisors](compute-hypervisors.md#list-and-show-hypervisors) |
 | 2.89 | `attachment_id` and `bdm_uuid` in attachment views, `id` removed | [Attachment identifiers](#attachment-identifiers) |
 | 2.90 | `hostname` on create, update, and rebuild; hostname visible to all | [Hostname](#hostname) |
+| 2.91 | `host` on unshelve and availability zone unpinning | [Unshelve to an availability zone](#unshelve-to-an-availability-zone) |
 
 Microversions 2.4, 2.12, and 2.14 change fixed IPs,
 virtual interfaces, and evacuation, which
@@ -698,6 +699,18 @@ Shelving always offloads in SandStack, so the `409` for a zone on a
 `servers.UnshelveOpts.AvailabilityZone`. See the [Nova unshelve schema
 v2.77], [Nova unshelve controller], and [Nova unshelve zone validation].
 
+From 2.91, the object may carry `availability_zone`, `host`, both, or
+neither. `availability_zone` is any string or `null`; `null` or an empty
+string removes the zone the server was created in or last unshelved to,
+without a zone check. `host` requires
+`os_compute_api:os-shelve:unshelve_to_host`, `context_is_admin` by default,
+checked after the zone. A host other than `sandstack` returns `400` `Compute
+host {host} could not be found.`, and `409` `Host "sandstack" is not in the
+availability zone "{zone}".` when the pinned zone is no longer the host's.
+In Gophercloud v2.15.0, `servers.UnshelveOpts` has neither `host` nor a
+`null` zone, so send those bodies directly. See the [Nova unshelve schema
+v2.91] and [Nova unshelve destination checks].
+
 ## Server topology
 
 From 2.78, `GET /servers/{id}/topology` returns `200` with the server's
@@ -876,7 +889,7 @@ and how lock reasons are kept and replaced.
 These checks follow Nova `441df858f0e2ac98f571143797c17c40e5bf21a4`. They
 run against SandStack without a reference OpenStack deployment.
 
-[Nova microversion history]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/rest_api_version_history.rst#L25-L1204
+[Nova microversion history]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/rest_api_version_history.rst#L25-L1214
 [Nova key pair controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/keypairs.py#L35-L224
 [Nova key pair schemas]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/keypairs.py#L44-L86
 [Nova key pair views]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/keypairs.py#L19-L74
@@ -958,6 +971,8 @@ run against SandStack without a reference OpenStack deployment.
 [Nova attachment identifier views]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L112-L201
 [Nova hostname schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L261-L266
 [Nova hostname view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L454-L460
+[Nova unshelve schema v2.91]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/shelve.py#L93-L111
+[Nova unshelve destination checks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L4697-L4776
 [Nova attachment view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L36-L76
 [Nova attachment create response]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L264-L274
 [Nova interface attachment view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/attach_interfaces.py#L34-L110

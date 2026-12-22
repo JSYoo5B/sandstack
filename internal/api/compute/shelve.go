@@ -6,9 +6,24 @@ import (
 	"net/http"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
+	"github.com/JSYoo5B/sandstack/internal/app/policy"
 )
 
-const unshelveZoneVersion = 77
+const (
+	unshelveZoneVersion = 77
+	unshelveHostVersion = 91
+	unshelveToHostRule  = "os_compute_api:os-shelve:unshelve_to_host"
+)
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/shelve.py#L93-L111
+var unshelveV291Schema = schema{
+	typeRule("object", "null"),
+	propertiesRule(
+		property{"availability_zone", schema{typeRule("string", "null")}},
+		property{"host", schema{typeRule("string")}},
+	),
+	closedRule("availability_zone", "host"),
+}
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/shelve.py#L49-L66
 var unshelveV277Schema = schema{
@@ -20,32 +35,42 @@ var unshelveV277Schema = schema{
 	closedRule("availability_zone"),
 }
 
-func parseUnshelveZone(raw json.RawMessage, version microversion) (*string, error) {
+func parseUnshelve(raw json.RawMessage, version microversion) (appcompute.ServerUnshelve, error) {
+	var destination appcompute.ServerUnshelve
 	if !version.atLeast(unshelveZoneVersion) {
-		return nil, nil
+		return destination, nil
 	}
 	value, err := decodePython(raw)
 	if err != nil {
-		return nil, err
+		return destination, err
 	}
-	if err := unshelveV277Schema.check(value, []string{"unshelve"}); err != nil {
-		return nil, err
+	rules := unshelveV277Schema
+	if version.atLeast(unshelveHostVersion) {
+		rules = unshelveV291Schema
+	}
+	if err := rules.check(value, []string{"unshelve"}); err != nil {
+		return destination, err
 	}
 	if value.kind != pyDict {
-		return nil, nil
+		return destination, nil
 	}
-	zone := value.fields["availability_zone"].text
-	return &zone, nil
+	if zone, ok := value.field("availability_zone"); ok {
+		destination.SetZone, destination.Zone = true, zone.text
+	}
+	if host, ok := value.field("host"); ok {
+		destination.Host = host.text
+	}
+	return destination, nil
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/shelve.py#L92-L153
 func (h handler) shelveServer(
 	w http.ResponseWriter, r *http.Request, scope requestScope, action string, body json.RawMessage,
 ) {
-	var zone *string
+	var destination appcompute.ServerUnshelve
 	if action == "unshelve" {
 		var err error
-		if zone, err = parseUnshelveZone(body, scope.version); err != nil {
+		if destination, err = parseUnshelve(body, scope.version); err != nil {
 			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 			return
 		}
@@ -67,20 +92,25 @@ func (h handler) shelveServer(
 	case "shelveOffload":
 		err = h.service.ShelveOffload(scope.actionRequest(), serverID)
 	case "unshelve":
-		if zone != nil {
-			err = h.servers.UnshelveToZone(scope.actionRequest(), serverID, *zone)
-		} else {
-			err = h.servers.Unshelve(scope.actionRequest(), serverID)
+		owner, _ := h.service.Owner(serverID)
+		target := policy.Target{"project_id": owner.ProjectID, "user_id": owner.UserID}
+		destination.AuthorizeHost = func() bool {
+			return h.policy.Authorize(unshelveToHostRule, scope.credentials, target) == nil
 		}
+		err = h.servers.UnshelveTo(scope.actionRequest(), serverID, destination)
 	}
 
 	var stateErr *appcompute.InvalidStateError
 	var lockedErr *appcompute.LockedError
 	var zoneErr *appcompute.CreateError
+	var hostZoneErr *appcompute.UnshelveHostZoneError
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
 		writeServerNotFound(w, r)
-	case errors.As(err, &lockedErr), errors.As(err, &stateErr):
+	case errors.Is(err, appcompute.ErrUnshelveHostForbidden):
+		writeFault(w, http.StatusForbidden, "forbidden",
+			"Policy doesn't allow "+unshelveToHostRule+" to be performed.")
+	case errors.As(err, &lockedErr), errors.As(err, &stateErr), errors.As(err, &hostZoneErr):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case errors.As(err, &zoneErr):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())

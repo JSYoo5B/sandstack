@@ -729,6 +729,12 @@ var policyRules = []policy.RuleDefault{
 		Source:     novaPolicySource + "shelve.py",
 	},
 	{
+		Name:       "os_compute_api:os-shelve:unshelve_to_host",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "shelve.py",
+	},
+	{
 		Name:       "os_compute_api:os-shelve:shelve_offload",
 		Check:      "rule:context_is_admin",
 		ScopeTypes: []string{policy.ScopeProject},

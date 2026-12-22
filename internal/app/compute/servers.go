@@ -307,6 +307,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		BootVolume:       bootVolume,
 		ImageMeta:        imageMeta,
 		AvailabilityZone: spec.Zone,
+		RequestedZone:    spec.Zone,
 	}
 	if !unscheduled && !held {
 		server.AvailabilityZone = s.compute.hostZone()

@@ -56,6 +56,7 @@ type Server struct {
 	Resize           *ResizeOrigin
 	Placed           bool
 	AvailabilityZone string
+	RequestedZone    string
 	ShelvedImageID   string
 	TrustedCerts     []string
 }
