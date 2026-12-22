@@ -67,7 +67,7 @@ func (s *Service) createFloatingIPLocked(projectID string, request FloatingIPCre
 	if !network.External {
 		return domain.FloatingIP{}, ErrNetworkNotExternal
 	}
-	if len(network.SubnetIDs) == 0 {
+	if len(s.ipv4SubnetIDs(network)) == 0 {
 		return domain.FloatingIP{}, ErrFloatingIPNoIPv4Subnet
 	}
 	network, err := s.narrowToServiceSubnets(network, domain.DeviceOwnerFloatingIP)
@@ -132,6 +132,19 @@ func (s *Service) createFloatingIPLocked(projectID string, request FloatingIPCre
 	return cloneFloatingIP(floatingIP), nil
 }
 
+// ExternalAddressExhaustedError reports a floating IP port without an IPv4 address.
+type ExternalAddressExhaustedError struct{ NetworkID string }
+
+func (e *ExternalAddressExhaustedError) Error() string {
+	return "Unable to find any IP address on external network " + e.NetworkID + "."
+}
+
+func (s *Service) ipv4SubnetIDs(network domain.Network) []string {
+	return slices.DeleteFunc(slices.Clone(network.SubnetIDs), func(id string) bool {
+		return !s.subnets[id].CIDR.Addr().Is4()
+	})
+}
+
 func cloneFloatingIP(floatingIP domain.FloatingIP) domain.FloatingIP {
 	floatingIP.Tags = slices.Clone(floatingIP.Tags)
 	return floatingIP
@@ -140,12 +153,16 @@ func cloneFloatingIP(floatingIP domain.FloatingIP) domain.FloatingIP {
 func (s *Service) floatingIPSubnet(network domain.Network, request FloatingIPCreate) (domain.Subnet, error) {
 	if request.SubnetID == "" {
 		if !request.FloatingAddress.IsValid() {
-			for _, id := range network.SubnetIDs {
+			ipv4Subnets := s.ipv4SubnetIDs(network)
+			if len(ipv4Subnets) == 0 {
+				return domain.Subnet{}, &ExternalAddressExhaustedError{NetworkID: network.ID}
+			}
+			for _, id := range ipv4Subnets {
 				if _, err := selectPortAddress(s.subnets[id], nil, s.usedSubnetAddresses(id, "")); err == nil {
 					return s.subnets[id], nil
 				}
 			}
-			return s.subnets[network.SubnetIDs[0]], nil
+			return s.subnets[ipv4Subnets[0]], nil
 		}
 		for _, id := range network.SubnetIDs {
 			if isUsableIPv4(s.subnets[id], request.FloatingAddress) {
@@ -163,6 +180,9 @@ func (s *Service) floatingIPSubnet(network domain.Network, request FloatingIPCre
 	}
 	if !slices.Contains(network.SubnetIDs, subnet.ID) {
 		return domain.Subnet{}, &FixedIPSubnetError{NetworkID: network.ID, SubnetID: subnet.ID}
+	}
+	if !subnet.CIDR.Addr().Is4() {
+		return domain.Subnet{}, &ExternalAddressExhaustedError{NetworkID: network.ID}
 	}
 	if request.FloatingAddress.IsValid() && !isUsableIPv4(subnet, request.FloatingAddress) {
 		return domain.Subnet{}, &FloatingIPInvalidIPForSubnetError{Address: request.FloatingAddress}

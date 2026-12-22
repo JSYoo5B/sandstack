@@ -491,6 +491,8 @@ func writeFloatingIPError(w http.ResponseWriter, floatingIPID, portID string, er
 		writePortError(w, portID, err)
 	case errors.Is(err, app.ErrExternalGatewayForFloatingIPNotFound):
 		writeError(w, http.StatusNotFound, "ExternalGatewayForFloatingIPNotFound", err.Error())
+	case errors.As(err, new(*app.ExternalAddressExhaustedError)):
+		writeError(w, http.StatusBadRequest, "ExternalIpAddressExhausted", err.Error())
 	case errors.As(err, &multipleIPv4):
 		writeError(w, http.StatusBadRequest, "BadRequest", "Bad floatingip request: "+multipleIPv4.Error()+".")
 	case errors.Is(err, app.ErrFloatingIPPortAlreadyAssociated):

@@ -351,11 +351,16 @@ the subnet removes the addresses instead of returning `SubnetInUse`. See
 [automatic address allocation], [automatic addresses on existing ports] and
 [subnet deletion].
 
+Floating IPs come from IPv4 subnets of the external network. A network
+without one returns `400 BadRequest`, and naming an IPv6 `subnet_id` returns
+`400 ExternalIpAddressExhausted` ([floating IP address family]).
+
 Router interfaces do not accept IPv6 subnets.
 
 [automatic address allocation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_pluggable_backend.py#L295-L350
 [automatic addresses on existing ports]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_pluggable_backend.py#L556-L620
 [subnet deletion]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/db_base_plugin_v2.py#L1156-L1215
+[floating IP address family]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L1529-L1582
 [IPv6 subnet validation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/db_base_plugin_v2.py#L392-L455
 [default gateway]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_backend_mixin.py#L55-L63
 [pool generation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/ipam/utils.py#L50-L90

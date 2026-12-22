@@ -7,6 +7,8 @@ import (
 
 	"github.com/gophercloud/gophercloud/v2"
 	"github.com/gophercloud/gophercloud/v2/openstack"
+	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/external"
+	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/layer3/floatingips"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/networks"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/ports"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/subnets"
@@ -181,4 +183,72 @@ func (opts portCreateWithMAC) ToPortCreateMap() (map[string]any, error) {
 	}
 	body["port"].(map[string]any)["mac_address"] = opts.MACAddress
 	return body, nil
+}
+
+func TestGophercloudAllocatesFloatingIPsFromIPv4Subnets(t *testing.T) {
+	instance := startServer(t, "")
+	provider := authenticate(t, instance)
+	client, err := openstack.NewNetworkV2(provider, gophercloud.EndpointOpts{
+		Region: "RegionOne", Availability: gophercloud.AvailabilityPublic,
+	})
+	require.NoError(t, err)
+	admin := adminNetworkClient(t, instance.URL, issueAdminToken(t, instance, "").ID)
+	ctx := t.Context()
+	isExternal := true
+	network, err := networks.Create(ctx, admin, external.CreateOptsExt{
+		CreateOptsBuilder: networks.CreateOpts{Name: "public6"}, External: &isExternal,
+	}).Extract()
+	require.NoError(t, err)
+	six, err := subnets.Create(ctx, admin, subnets.CreateOpts{
+		NetworkID: network.ID, CIDR: "2001:db8:63::/64", IPVersion: gophercloud.IPv6,
+	}).Extract()
+	require.NoError(t, err)
+
+	_, err = floatingips.Create(ctx, client, floatingips.CreateOpts{FloatingNetworkID: network.ID}).Extract()
+	assert.ErrorContains(t, err, "does not contain any IPv4 subnet")
+
+	_, err = subnets.Create(ctx, admin, subnets.CreateOpts{
+		NetworkID: network.ID, CIDR: "198.51.100.0/24", IPVersion: gophercloud.IPv4,
+	}).Extract()
+	require.NoError(t, err)
+	address, err := floatingips.Create(ctx, client, floatingips.CreateOpts{FloatingNetworkID: network.ID}).Extract()
+	require.NoError(t, err)
+	assert.Equal(t, "198.51.100.2", address.FloatingIP)
+
+	_, err = floatingips.Create(ctx, client, floatingips.CreateOpts{
+		FloatingNetworkID: network.ID, SubnetID: six.ID,
+	}).Extract()
+	assert.ErrorContains(t, err, "Unable to find any IP address on external network "+network.ID+".")
+}
+
+func TestServiceSubnetsNarrowIPv6Allocation(t *testing.T) {
+	instance := startServer(t, "")
+	client := adminNetworkClient(t, instance.URL, issueAdminToken(t, instance, "").ID)
+	ctx := t.Context()
+	network, err := networks.Create(ctx, client, networks.CreateOpts{Name: "typed6"}).Extract()
+	require.NoError(t, err)
+	port, err := ports.Create(ctx, client, ports.CreateOpts{NetworkID: network.ID}).Extract()
+	require.NoError(t, err)
+	typed := func(cidr, mode string) {
+		t.Helper()
+		_, err := subnets.Create(ctx, client, subnets.CreateOpts{
+			NetworkID: network.ID, CIDR: cidr, IPVersion: gophercloud.IPv6, IPv6AddressMode: mode,
+			ServiceTypes: []string{"compute:nova"},
+		}).Extract()
+		require.NoError(t, err)
+	}
+
+	typed("2001:db8:64::/64", "slaac")
+	typed("2001:db8:65::/64", "dhcpv6-stateful")
+
+	found, err := ports.Get(ctx, client, port.ID).Extract()
+	require.NoError(t, err)
+	assert.Empty(t, found.FixedIPs)
+	_, err = ports.Create(ctx, client, ports.CreateOpts{NetworkID: network.ID}).Extract()
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusConflict), "%v", err)
+	server, err := ports.Create(ctx, client, ports.CreateOpts{
+		NetworkID: network.ID, DeviceOwner: "compute:nova",
+	}).Extract()
+	require.NoError(t, err)
+	assert.Len(t, server.FixedIPs, 2)
 }
