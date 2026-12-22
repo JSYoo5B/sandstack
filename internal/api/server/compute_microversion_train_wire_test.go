@@ -64,16 +64,14 @@ func TestComputeUnknownQueryParametersWire(t *testing.T) {
 		"/os-server-groups?limit=1&offset=0&all_projects=0", "")
 	quotaStatus, _, quota := computeVersionCall(t, instance, member, "2.75", http.MethodGet,
 		"/os-quota-sets/"+projectID+"?user_id=someone", "")
-	flavorStatus, flavorHeaders, flavor := computeVersionCall(t, instance, member, "2.74", http.MethodGet,
+	flavorStatus, _, flavor := computeVersionCall(t, instance, member, "2.74", http.MethodGet,
 		"/flavors?foo=1", "")
 
 	require.Equal(t, http.StatusOK, keyPairsStatus, "%s", keyPairs)
 	require.Equal(t, http.StatusOK, limitsStatus, "%s", limits)
 	require.Equal(t, http.StatusOK, groupsStatus, "%s", groups)
 	require.Equal(t, http.StatusOK, quotaStatus, "%s", quota)
-	requireNovaMessage(t, http.StatusBadRequest, "badRequest",
-		"Only one minRam, one minDisk, and one is_public query parameter are supported.",
-		flavorStatus, flavorHeaders, flavor)
+	require.Equal(t, http.StatusOK, flavorStatus, "%s", flavor)
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/flavors.py#L68-L69

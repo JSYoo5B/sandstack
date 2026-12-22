@@ -3,9 +3,6 @@ package compute
 import (
 	"errors"
 	"net/http"
-	"net/url"
-	"strconv"
-	"strings"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
@@ -16,9 +13,6 @@ const (
 	flavorExtraSpecsMicroversion = 61
 	flavorExtraSpecsIndexRule    = "os_compute_api:os-flavor-extra-specs:index"
 )
-
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/flavors.py#L117-L139
-var flavorListParameters = []string{"limit", "marker", "is_public", "minRam", "minDisk", "sort_key", "sort_dir"}
 
 type flavorBody struct {
 	ID         string         `json:"id"`
@@ -96,101 +90,6 @@ func writeFlavorError(w http.ResponseWriter, err error) {
 	default:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to process the flavor request.")
 	}
-}
-
-func (h handler) listFlavorsDetailed(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	results, ok := h.filteredFlavors(w, r, scope)
-	if !ok {
-		return
-	}
-	extraSpecs := h.flavorExtraSpecsVisible(scope)
-	flavors := make([]any, len(results))
-	for index, flavor := range results {
-		flavors[index] = h.describeFlavor(r, flavor, scope, extraSpecs)
-	}
-	writeJSON(w, http.StatusOK, struct {
-		Flavors []any `json:"flavors"`
-	}{Flavors: flavors})
-}
-
-func (h handler) listFlavorsBasic(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	results, ok := h.filteredFlavors(w, r, scope)
-	if !ok {
-		return
-	}
-	flavors := make([]any, len(results))
-	for index, flavor := range results {
-		summary := flavorSummary{
-			ID: flavor.ID, Name: flavor.Name,
-			Links: h.flavorLinks(r, flavor.ID, scope.pathProject),
-		}
-		flavors[index] = summary
-		if scope.version.atLeast(55) {
-			flavors[index] = flavorSummaryV255{flavorSummary: summary, Description: flavor.Description}
-		}
-	}
-	writeJSON(w, http.StatusOK, struct {
-		Flavors []any `json:"flavors"`
-	}{Flavors: flavors})
-}
-
-func (h handler) filteredFlavors(
-	w http.ResponseWriter, r *http.Request, scope requestScope,
-) ([]domaincompute.Flavor, bool) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
-	if err != nil {
-		writeFault(w, http.StatusBadRequest, "badRequest", "The flavor list query is malformed.")
-		return nil, false
-	}
-
-	public := true
-	filter := appcompute.FlavorFilter{Public: &public, EnabledOnly: !scope.admin}
-	for parameter, values := range query {
-		if len(values) != 1 || (parameter != "minRam" && parameter != "minDisk" && parameter != "is_public") {
-			writeFault(w, http.StatusBadRequest, "badRequest",
-				"Only one minRam, one minDisk, and one is_public query parameter are supported.")
-			return nil, false
-		}
-	}
-	if values, ok := query["is_public"]; ok && scope.admin && !parseFlavorPublicFilter(w, values[0], &filter) {
-		return nil, false
-	}
-	for _, minimum := range []struct {
-		parameter string
-		target    *int
-	}{{"minRam", &filter.MinRAM}, {"minDisk", &filter.MinDisk}} {
-		values, ok := query[minimum.parameter]
-		if !ok {
-			continue
-		}
-		value, err := strconv.Atoi(values[0])
-		if err != nil {
-			writeFault(w, http.StatusBadRequest, "badRequest", "Flavor minimums must be integers.")
-			return nil, false
-		}
-		*minimum.target = value
-	}
-
-	return h.service.ListFlavors(scope.flavorAccess(), filter), true
-}
-
-func parseFlavorPublicFilter(w http.ResponseWriter, value string, filter *appcompute.FlavorFilter) bool {
-	if strings.ToLower(value) == "none" {
-		filter.Public = nil
-		return true
-	}
-	switch strings.ToLower(strings.TrimSpace(value)) {
-	case "1", "t", "true", "on", "y", "yes":
-		public := true
-		filter.Public = &public
-	case "0", "f", "false", "off", "n", "no":
-		public := false
-		filter.Public = &public
-	default:
-		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid is_public filter ["+value+"]")
-		return false
-	}
-	return true
 }
 
 func (h handler) describeFlavor(

@@ -98,7 +98,7 @@ func TestNovaBasicFlavorListWire(t *testing.T) {
 				})
 			}
 			for _, query := range []string{"?minRam=512.5", "?minDisk=GiB", "?minRam=", "?minDisk",
-				"?minRam=512&minRam=512", "?minDisk=1&minDisk=2", "?limit=1", "?minDisk=%zz"} {
+				"?minDisk=%zz"} {
 				status, headers, body := request(t, instance, http.MethodGet, path+query, "", auth)
 
 				requireJSON(t, headers)

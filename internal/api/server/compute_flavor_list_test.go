@@ -117,9 +117,6 @@ func TestNovaFlavorListDetailWire(t *testing.T) {
 		{name: "noninteger disk", query: "?minDisk=GiB"},
 		{name: "empty RAM", query: "?minRam="},
 		{name: "empty disk", query: "?minDisk"},
-		{name: "repeated RAM", query: "?minRam=512&minRam=512"},
-		{name: "repeated disk", query: "?minDisk=1&minDisk=2"},
-		{name: "unsupported", query: "?limit=1"},
 		{name: "malformed URL escaping", query: "?minDisk=%zz"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

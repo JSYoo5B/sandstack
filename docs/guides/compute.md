@@ -148,21 +148,18 @@ does. `minRam=513` returns only `m1.small`. When every flavor falls below
 a minimum, the response is `200` with an empty `flavors` array. See the
 [Nova flavor list sort].
 
-SandStack accepts one `minRam` and one `minDisk` integer query value and
-one `is_public` value, which only an administrator's list applies. See
-[Private flavor visibility](compute-flavors.md#private-flavor-visibility).
-Other query keys, repeated keys, and malformed values return `400`.
-The list returns both fixture flavors in one page. See the
-[Nova detailed flavor list] and [Gophercloud flavor list options].
+Both flavor lists accept `minRam`, `minDisk`, `is_public`, which only an
+administrator's list applies, `limit`, `marker`, `sort_key`, and `sort_dir`.
+See [Page flavor lists](compute-flavors.md#page-flavor-lists), the
+[Nova detailed flavor list], and [Gophercloud flavor list options].
 
 ### List flavor summaries before selecting a project
 
 `GET /flavors` returns the same filtered flavors with only `id`, `name`,
 and `links` on each row. Read the returned ID with `flavors.Get` to inspect
 its capacity, then use it in `servers.CreateOpts.FlavorRef`. The basic list
-accepts the same `minRam` and `minDisk` subset described above and returns
-`{"flavors":[]}` when no flavor matches. Pagination and the other upstream
-query options are outside this subset.
+accepts the same query parameters and returns `{"flavors":[]}` when no flavor
+matches.
 
 Gophercloud v2.15.0 has no basic flavor list helper. Use its authenticated
 service client directly:

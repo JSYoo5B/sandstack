@@ -125,28 +125,6 @@ func (s *Service) FindFlavor(access FlavorAccess, flavorID string) (domain.Flavo
 	return cloneFlavor(record.flavor), nil
 }
 
-func (s *Service) ListFlavors(access FlavorAccess, filter FlavorFilter) []domain.Flavor {
-	s.flavors.mu.RLock()
-	defer s.flavors.mu.RUnlock()
-
-	flavors := []domain.Flavor{}
-	for _, record := range s.flavors.sorted() {
-		flavor := record.flavor
-		if !access.sees(record) || flavor.RAMMiB < filter.MinRAM || flavor.DiskGiB < filter.MinDisk ||
-			(filter.EnabledOnly && flavor.Disabled) {
-			continue
-		}
-		if filter.Public != nil {
-			granted := access.ProjectID != "" && slices.Contains(record.projects, access.ProjectID)
-			if (*filter.Public && !flavor.Public && !granted) || (!*filter.Public && flavor.Public) {
-				continue
-			}
-		}
-		flavors = append(flavors, cloneFlavor(flavor))
-	}
-	return flavors
-}
-
 func (s *Service) CreateFlavor(spec FlavorCreate) (domain.Flavor, error) {
 	s.flavors.mu.Lock()
 	defer s.flavors.mu.Unlock()

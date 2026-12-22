@@ -182,6 +182,21 @@ os-resource-classes 1.1.0 and os-traits 3.9.0, the releases in the
 error. See the [Nova extra spec validators], [Nova extra spec validator
 base], and the [Nova extra spec registry].
 
+## Page flavor lists
+
+`GET /flavors` and `GET /flavors/detail` order by `sort_key`, `flavorid` by
+default, then by internal ID, both in `sort_dir`, `asc` by default. `limit`
+caps the page at no more than 1,000, and `limit=0` returns no flavors.
+`marker` starts after that flavor ID under the current order, even when the
+other filters exclude it. An unknown or invisible marker returns `400`
+`marker [ID] not found`. A full page has a `flavors_links` `next` link.
+
+An unknown `sort_key` or `sort_dir`, a malformed `limit`, and a non-integer
+`minRam` or `minDisk` return `400`. The last value of a repeated parameter
+applies. Other parameters are ignored before 2.75 and refused from 2.75. See
+the [Nova flavor list filter], [Nova flavor list query], and
+[Nova flavor list schema].
+
 ## Reset
 
 [Reset](reset.md) removes created flavors, restores deleted seed flavors,
@@ -193,9 +208,8 @@ and clears access lists and extra specs.
   database collation. SandStack compares IDs and names exactly.
 - If a deleted flavor ID is created again, servers built from the old
   flavor read the new one.
-- Flavor list pagination, sorting, and query parameters other than
-  `minRam`, `minDisk`, and `is_public` are not supported. See [Read the
-  server flavor](compute.md#read-the-server-flavor).
+- Flavors keep no update time or `vcpu_weight`, so sorting by `updated_at`
+  or `vcpu_weight` leaves the order of internal IDs.
 
 ## Verification
 
@@ -219,6 +233,7 @@ server from it, and deletes it.
 [Nova flavor access filter]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/flavor.py#L277-L326
 [Nova flavor list filter]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/flavors.py#L197-L254
 [Nova flavor list query]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/flavor.py#L600-L656
+[Nova flavor list schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/flavors.py#L117-L139
 [Nova extra spec controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/flavors_extraspecs.py#L38-L149
 [Nova extra spec schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/flavors_extraspecs.py#L19-L40
 [Nova extra spec validators]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/extra_specs/validators.py#L31-L61
