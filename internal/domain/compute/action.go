@@ -46,4 +46,5 @@ type Action struct {
 	ProjectID string
 	UserID    string
 	StartTime time.Time
+	Message   string
 }

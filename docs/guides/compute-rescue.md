@@ -77,10 +77,12 @@ from an existing volume therefore needs `rescue_image_ref`, where Nova would
 also accept properties copied to the volume.
 
 Without `rescue_image_ref`, Nova looks for the `base_image_ref` image of the
-server, which a volume-backed server normally lacks. The request then returns
-`200` and records a `rescue` action, but the server does not change. Pass
-`rescue_image_ref` to rescue a volume-backed server. See the [Nova rescue
-image lookup].
+server, which a volume-backed server normally lacks, and then the empty image
+reference of the server, which Glance does not find. The request still returns
+`200`, but the server does not change and its `rescue` action has the message
+`Error`. Pass `rescue_image_ref` to rescue a volume-backed server. See the
+[Nova rescue image lookup], the [Glance image routes], and the [Nova action
+result].
 
 ## Unrescue a server
 
@@ -192,3 +194,5 @@ SandStack without a reference OpenStack deployment.
 [Nova volume-backed rescue check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5065-L5087
 [Nova volume status check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L4039-L4048
 [Nova rescue image lookup]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L4864-L4901
+[Glance image routes]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/router.py#L402-L437
+[Nova action result]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L4025-L4033

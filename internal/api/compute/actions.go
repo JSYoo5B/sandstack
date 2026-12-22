@@ -141,6 +141,9 @@ func describeAction(action domaincompute.Action, version microversion) actionBod
 		StartTime:    action.StartTime.UTC().Format(actionTimeLayout),
 		UserID:       action.UserID,
 	}
+	if action.Message != "" {
+		body.Message = &action.Message
+	}
 	if version.atLeast(actionPagingMicroversion) {
 		updatedAt := body.StartTime
 		body.UpdatedAt = &updatedAt

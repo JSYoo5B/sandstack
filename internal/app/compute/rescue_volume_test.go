@@ -17,11 +17,12 @@ func (s *ServersSuite) TestRescueVolumeBackedServerWithoutRescueImage() {
 	})
 
 	for _, test := range []struct {
-		image  string
-		status domain.Status
+		image   string
+		status  domain.Status
+		message string
 	}{
-		{rootImage, domain.StatusActive},
-		{basedImage, domain.StatusRescued},
+		{rootImage, domain.StatusActive, "Error"},
+		{basedImage, domain.StatusRescued, ""},
 	} {
 		created, err := s.servers.Create(s.request("req-create"), volumeBoot("web", app.BlockDevice{
 			SourceType: app.BlockDeviceSourceImage, UUID: test.image, BootIndex: bootIndex(0), VolumeSize: 2,
@@ -35,7 +36,10 @@ func (s *ServersSuite) TestRescueVolumeBackedServerWithoutRescueImage() {
 		server, err := s.servers.Get(serverProject, created.Server.ID)
 		s.Require().NoError(err)
 		s.Equal(test.status, server.Status())
-		s.Contains(s.actionNames(created.Server.ID), domain.ActionRescue)
+		action, err := s.compute.GetAction(serverProject, created.Server.ID, "req-rescue")
+		s.Require().NoError(err)
+		s.Equal(domain.ActionRescue, action.Name)
+		s.Equal(test.message, action.Message)
 	}
 }
 

@@ -31,7 +31,8 @@ Each record has `action`, `instance_uuid`, `request_id`, `project_id`,
 `user_id`, `start_time`, and `message`. The start time is UTC with six
 fractional digits and no zone designator, such as
 `2026-11-25T01:02:03.000000`. Gophercloud decodes this layout. SandStack
-completes actions synchronously, so `message` is always `null`. See the
+completes actions synchronously, so `message` is `null`, except `Error` for
+a [rescue that fails after it is accepted](compute-rescue.md#rescue-a-volume-backed-server). See the
 [Nova action fields] and [Gophercloud action decoding].
 
 At v2.1, Nova returns events only to administrators. The fixture project
