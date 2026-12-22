@@ -57,16 +57,16 @@ func TestImageTasksGoneWire(t *testing.T) {
 	}
 
 	// https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/router.py#L564-L591
-	allowed := map[string][]string{
-		imagePath + "/v2/schemas/task": {"GET"},
-		tasksPath:                      {"GET", "POST"},
-		taskPath:                       {"GET", "DELETE"},
+	allowed := map[string]string{
+		imagePath + "/v2/schemas/task": "GET",
+		tasksPath:                      "GET, POST",
+		taskPath:                       "GET, DELETE",
 	}
 	for path, methods := range allowed {
 		status, headers, _ := request(t, instance, http.MethodPut, path, "", auth)
 
 		assert.Equal(t, http.StatusMethodNotAllowed, status, path)
-		assert.ElementsMatch(t, methods, headers.Values("Allow"), path)
+		assert.Equal(t, methods, headers.Get("Allow"), path)
 	}
 }
 

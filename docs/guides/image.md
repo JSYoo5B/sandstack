@@ -31,6 +31,16 @@ With the `admin` or `service` role, `GET /image/v2/info/import/detail`
 returns `200` with the import methods and an empty `plugins` list. See the
 [Glance discovery controller].
 
+A method no operation serves returns `405` with Glance's `Allow` value after
+authentication. As in Glance, `Allow` for the location listing names only
+`POST`, and other methods on an image's tasks or on `info/usage` return `404`.
+`DELETE /image/v2/stores/{store_id}/{image_id}` returns `404`, because the
+single default store has no store identifiers. See the [Glance routes] and
+[Glance store deletion].
+
+[Glance routes]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/router.py
+[Glance store deletion]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L966-L969
+
 Metadata GET, PATCH, and DELETE decode the image ID path segment once.
 Escaping an unreserved character in the ID addresses the same image; a
 double-escaped ID does not. Responses retain canonical `self`, `file`, and
