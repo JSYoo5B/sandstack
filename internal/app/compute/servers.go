@@ -84,6 +84,7 @@ type serverVolumes interface {
 	VisibleVolumeTypeName(projectID string, admin bool, idOrName string) (string, bool)
 	CompleteCreation(volumeID string) error
 	ReimageRoot(projectID, volumeID, imageID string) error
+	ReplaceAttachments(projectID, serverID string, reserved bool) error
 	Detach(projectID, serverID, volumeID string) error
 	Delete(projectID, volumeID string) error
 	CreateServerSnapshot(projectID, userID, volumeID, name string) (volumedomain.Snapshot, error)

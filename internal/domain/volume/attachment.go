@@ -14,6 +14,7 @@ const (
 
 type Attachment struct {
 	ID             string
+	MappingID      string
 	VolumeID       string
 	ServerID       string
 	HostName       string

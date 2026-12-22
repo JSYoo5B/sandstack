@@ -841,14 +841,16 @@ already in its root volume. From 2.93 it accepts another image and writes it
 to the root volume, also when the image is unchanged. The volume keeps its
 ID, and the `image` of the server stays empty. SandStack does this before the
 response, without the separate
-[re-image completion](volume-attach-actions.md), and keeps the attachment,
-whereas Nova replaces it.
+[re-image completion](volume-attach-actions.md).
 
 When Cinder would refuse the image, for one larger than the volume, the
 request still returns `202`. The server goes to `ERROR` with the fault `Build
 of instance {id} aborted: Failed to rebuild volume backed instance.`, its
-`rebuild` action has the message `Error`, and the root volume stays
-`reserved`.
+`rebuild` action has the message `Error`, and its volumes stay `reserved`.
+
+At every microversion, an accepted rebuild gives each of the server's volumes
+a new attachment ID, as the [Nova rebuild attachments] do. The device and the
+`bdm_uuid` do not change.
 
 At every microversion, a rebuild of a server with a volume that is not
 `in-use` returns `400` `Invalid volume: volume '{volume_id}' status must be
@@ -1005,6 +1007,7 @@ run against SandStack without a reference OpenStack deployment.
 [Nova key pair 2.92 schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/keypairs.py#L87-L90
 [Nova key pair 2.92 name]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L310-L320
 [Nova rebuild checks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L3823-L4037
+[Nova rebuild attachments]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L4266-L4303
 [Nova volume rebuild]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L3733-L3803
 [Nova attachment view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L36-L76
 [Nova attachment create response]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L264-L274

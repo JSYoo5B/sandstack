@@ -160,6 +160,7 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	server.UpdatedAt = s.compute.now().UTC()
 	server.LaunchedAt = server.UpdatedAt
 	s.compute.recordAction(record, request, domain.ActionRebuild)
+	reimageFailed := false
 	if server.BootVolume != nil && spec.ReimageBootVolume {
 		if err := s.volumes.ReimageRoot(projectID, server.BootVolume.VolumeID, image.ID); err != nil {
 			server.State = domain.StatusError
@@ -170,7 +171,11 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 				CreatedAt: server.UpdatedAt,
 			}
 			record.actions[len(record.actions)-1].Message = "Error"
+			reimageFailed = true
 		}
+	}
+	if err := s.volumes.ReplaceAttachments(projectID, server.ID, reimageFailed); err != nil {
+		return ServerDetail{}, err
 	}
 	return s.compute.liveDetail(record), nil
 }

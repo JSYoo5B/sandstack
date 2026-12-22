@@ -130,6 +130,38 @@ func (s *Service) GetAttachment(projectID, serverID, volumeID string) (domain.At
 	return volume.Attachment, nil
 }
 
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L4266-L4303
+func (s *Service) ReplaceAttachments(projectID, serverID string, reserved bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	var attached []domain.Volume
+	for _, volumeID := range s.attachmentVolumes {
+		if volume := s.volumes[volumeID]; volume.ProjectID == projectID && computeAttachment(volume, serverID) {
+			attached = append(attached, volume)
+		}
+	}
+	for _, volume := range attached {
+		id, err := s.allocateID()
+		if err != nil {
+			return err
+		}
+		delete(s.attachmentVolumes, volume.Attachment.ID)
+		if volume.Attachment.MappingID == "" {
+			volume.Attachment.MappingID = volume.Attachment.ID
+		}
+		volume.Attachment.ID = id
+		volume.Attachment.AttachedAt = s.now().UTC()
+		s.attachmentVolumes[id] = volume.ID
+		state := volume.State
+		if reserved {
+			state = domain.StateReserved
+		}
+		s.updateState(volume, state)
+	}
+	return nil
+}
+
 // ListAttachments returns the server's attachments ordered by volume ID.
 func (s *Service) ListAttachments(projectID, serverID string) []domain.Attachment {
 	attachments := []domain.Attachment{}
