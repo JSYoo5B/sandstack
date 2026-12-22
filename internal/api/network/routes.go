@@ -94,6 +94,7 @@ func Register(
 	h.registerSubnetPools(router)
 	h.registerAddressScopes(router)
 	h.registerAddressGroups(router)
+	h.registerQoS(router)
 	h.registerExtensions(router)
 }
 

@@ -1,0 +1,70 @@
+package server_test
+
+import (
+	"net/http"
+	"testing"
+
+	"github.com/gophercloud/gophercloud/v2"
+	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/qos/policies"
+	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/qos/rules"
+	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/qos/ruletypes"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/extensions/qos/policies/requests.go
+// https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/extensions/qos/rules/requests.go
+func TestGophercloudManagesQoSPolicies(t *testing.T) {
+	instance := startServer(t, "")
+	client := adminNetworkClient(t, instance.URL, issueAdminToken(t, instance, "").ID)
+	ctx := t.Context()
+
+	first, err := policies.Create(ctx, client, policies.CreateOpts{Name: "a", Shared: true}).Extract()
+	require.NoError(t, err)
+	_, err = policies.Create(ctx, client, policies.CreateOpts{Name: "b"}).Extract()
+	require.NoError(t, err)
+	description := "limited"
+	updated, err := policies.Update(ctx, client, first.ID, policies.UpdateOpts{Description: &description}).Extract()
+	require.NoError(t, err)
+	rule, err := rules.CreateBandwidthLimitRule(ctx, client, first.ID, rules.CreateBandwidthLimitRuleOpts{
+		MaxKBps: 3000, MaxBurstKBps: 300,
+	}).ExtractBandwidthLimitRule()
+	require.NoError(t, err)
+	burst := 0
+	changed, err := rules.UpdateBandwidthLimitRule(ctx, client, first.ID, rule.ID,
+		rules.UpdateBandwidthLimitRuleOpts{MaxBurstKBps: &burst}).ExtractBandwidthLimitRule()
+	require.NoError(t, err)
+	got, err := rules.GetBandwidthLimitRule(ctx, client, first.ID, rule.ID).ExtractBandwidthLimitRule()
+	require.NoError(t, err)
+	rulePages, err := rules.ListBandwidthLimitRules(client, first.ID, rules.BandwidthLimitRulesListOpts{}).AllPages(ctx)
+	require.NoError(t, err)
+	listedRules, err := rules.ExtractBandwidthLimitRules(rulePages)
+	require.NoError(t, err)
+	shown, err := policies.Get(ctx, client, first.ID).Extract()
+	require.NoError(t, err)
+	pages, err := policies.List(client, policies.ListOpts{Limit: 1, SortKey: "name", SortDir: "desc"}).AllPages(ctx)
+	require.NoError(t, err)
+	listed, err := policies.ExtractPolicies(pages)
+	require.NoError(t, err)
+	typePages, err := ruletypes.ListRuleTypes(client).AllPages(ctx)
+	require.NoError(t, err)
+	types, err := ruletypes.ExtractRuleTypes(typePages)
+	require.NoError(t, err)
+	require.NoError(t, rules.DeleteBandwidthLimitRule(ctx, client, first.ID, rule.ID).ExtractErr())
+	require.NoError(t, policies.Delete(ctx, client, first.ID).ExtractErr())
+	_, missing := policies.Get(ctx, client, first.ID).Extract()
+
+	assert.Equal(t, "limited", updated.Description)
+	assert.Equal(t, 3000, changed.MaxKBps)
+	assert.Equal(t, 0, changed.MaxBurstKBps)
+	assert.Equal(t, changed, got)
+	assert.Equal(t, []rules.BandwidthLimitRule{*changed}, listedRules)
+	require.Len(t, shown.Rules, 1)
+	assert.Equal(t, "bandwidth_limit", shown.Rules[0]["type"])
+	assert.Equal(t, 3, shown.RevisionNumber)
+	require.Len(t, listed, 2)
+	assert.Equal(t, "b", listed[0].Name)
+	assert.Equal(t, "a", listed[1].Name)
+	assert.Equal(t, []ruletypes.RuleType{{Type: "bandwidth_limit"}}, types)
+	assert.True(t, gophercloud.ResponseCodeIs(missing, http.StatusNotFound), "%v", missing)
+}
