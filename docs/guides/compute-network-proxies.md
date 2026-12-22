@@ -1,0 +1,45 @@
+# Networking proxies in the Compute sandbox
+
+[Compute sandbox](compute.md)
+
+Nova keeps a few URLs that forward to Networking, for clients that predate
+direct Neutron calls. SandStack serves them from the same state as its
+[Networking service](network.md). They stop at microversion `2.35`: a later
+version returns `404`.
+
+| Request | Response |
+| --- | --- |
+| `GET /os-networks`, `GET /os-networks/{id}` | `200` with each network's `id` and `label`; the other fields are `null`, and administrators see the extra `null` fields. |
+| `GET /os-tenant-networks`, `GET /os-tenant-networks/{id}` | `200` with `id`, `label`, and the string `"None"` as `cidr`. |
+| `GET /os-floating-ip-pools` | `200` with the external networks by name. |
+| `GET /os-floating-ips`, `GET /os-floating-ips/{id}` | `200` with `id`, `ip`, `pool`, `fixed_ip`, and `instance_id`. |
+| `POST /os-floating-ips` | `200` with a floating IP from `pool`, `public` by default. |
+| `DELETE /os-floating-ips/{id}` | `202`, whether or not the address is associated. |
+
+The floating IP list holds the token project's addresses, also for an
+administrator. See the Nova [networks], [tenant networks],
+[floating IP pools], and [floating IPs] controllers.
+
+## Associate an address with a server
+
+The `addFloatingIp` and `removeFloatingIp` server actions are served up to
+`2.43` and return `202`. `addFloatingIp` takes `address` and an optional
+`fixed_address`; without one it uses the server's first IPv4 address. The
+server needs a port, such as one from the
+[interface attachment](compute-servers.md#attach-and-detach-interfaces) calls, and its subnet needs a
+router to the external network, as described in
+[Networking floating IPs](network-floating-ips.md). The seeded server has no
+port, so `addFloatingIp` returns `400`
+`Instance network is not ready yet` until one is attached.
+
+An unreachable subnet or an already associated fixed address returns `400`,
+an unknown address `404`. `removeFloatingIp` returns `409` when the address
+is not associated with the server. The Neutron error text in these
+messages carries no client request IDs.
+
+Gophercloud v2.15.0 has no calls for these URLs; raw HTTP tests cover them.
+
+[networks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/networks.py#L34-L97
+[tenant networks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/tenant_networks.py#L40-L108
+[floating IP pools]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/floating_ip_pools.py#L27-L58
+[floating IPs]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/floating_ips.py#L44-L345

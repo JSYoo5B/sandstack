@@ -68,9 +68,10 @@ microversion history] and applies to the routes SandStack implements.
 | 2.87 | Rescue of volume-backed servers | [Rescue a volume-backed server](compute-rescue.md#rescue-a-volume-backed-server) |
 | 2.88 | Hypervisor usage fields, statistics, and uptime route removed; `uptime` in detail | [Hypervisors](compute-hypervisors.md#list-and-show-hypervisors) |
 
-Microversions 2.4, 2.6, 2.8, 2.12, and 2.14 change fixed IPs,
-remote consoles, virtual interfaces, and evacuation, which
-SandStack does not serve. 2.18 makes the project ID in the URL optional;
+Microversions 2.4, 2.12, and 2.14 change fixed IPs,
+virtual interfaces, and evacuation, which
+SandStack does not serve. 2.6 and 2.8 add and extend
+[remote consoles](compute-console.md#open-a-remote-console). 2.18 makes the project ID in the URL optional;
 SandStack serves both URL forms at every microversion. 2.27 adds the
 `OpenStack-API-Version` header, which SandStack accepts at every
 microversion.
@@ -78,7 +79,7 @@ microversion.
 The remaining microversions up to 2.84 change routes or resources
 SandStack does not serve or model, so they change nothing here: the server
 migration `force_complete` and abort actions (2.22, 2.24), live migration (2.25, 2.30, 2.34), evacuation
-(2.29), console authentication tokens (2.31), simple tenant usage
+(2.29), simple tenant usage
 (2.40), aggregates (2.41), `os-hosts` (2.43), server diagnostics
 (2.48), the `host` of the `migrate`
 action (2.56), aborting queued live
@@ -100,11 +101,13 @@ in SandStack is `multiattach`. 2.82 adds the `accelerator-request-bound`
 external event, which Cyborg sends; SandStack answers it as Nova's API
 does but models no accelerator requests. 2.55 adds no flavor `description` to the
 server views, so the [embedded flavor](#embedded-flavor) is unchanged. The proxy routes that return `404` from 2.36, such as `/images`,
-`/os-networks`, `/os-security-groups`, `/os-volumes`, and
+`/os-security-groups`, `/os-volumes`, and
 `/os-snapshots`, the image metadata proxy that returns `404` from 2.39,
-and the `addFixedIp`, `removeFixedIp`, `addFloatingIp`, and
-`removeFloatingIp` actions and `os-virtual-interfaces` route that return
-`404` from 2.44 are not served at any microversion. 2.46 only signals
+and the `addFixedIp` and `removeFixedIp` actions and
+`os-virtual-interfaces` route that return
+`404` from 2.44 are not served at any microversion. The
+[Networking proxies](compute-network-proxies.md) for networks and floating IPs
+are served below their limits. 2.46 only signals
 that responses carry `X-OpenStack-Request-ID` next to
 `X-Compute-Request-ID`, which SandStack sends at every microversion.
 

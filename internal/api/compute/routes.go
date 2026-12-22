@@ -265,6 +265,7 @@ func Register(
 		router.Post(prefix+"/os-server-external-events", createExternalEvents)
 		router.Post(server+"/remote-consoles", createRemoteConsole)
 		router.Get(prefix+"/os-console-auth-tokens/{consoleToken}", showConsoleAuthToken)
+		h.registerNetworkProxies(router, prefix)
 		router.Get(prefix+"/os-services", listServices)
 		router.Put(prefix+"/os-services/{serviceID}", updateService)
 		h.registerRemovedResources(router, prefix)

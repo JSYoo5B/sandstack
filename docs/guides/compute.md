@@ -661,6 +661,10 @@ See [Server action history in the Compute sandbox](compute-actions.md).
 
 See [Console output in the Compute sandbox](compute-console.md).
 
+## Use the Networking proxies
+
+See [Networking proxies in the Compute sandbox](compute-network-proxies.md).
+
 ## Call a removed resource
 
 See [Removed Compute resources](compute-removed.md).
