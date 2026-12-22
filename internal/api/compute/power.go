@@ -29,6 +29,18 @@ func (h handler) changeServerPower(w http.ResponseWriter, r *http.Request, scope
 		h.triggerCrashDump(w, r, scope, body)
 		return
 	}
+	if _, ok := actions["os-resetState"]; ok {
+		h.resetServerState(w, r, scope, data)
+		return
+	}
+	if _, ok := actions["injectNetworkInfo"]; ok {
+		h.injectNetworkInfo(w, r, scope)
+		return
+	}
+	if _, ok := actions["resetNetwork"]; ok {
+		writeFault(w, http.StatusGone, "computeFault", removedActionFault)
+		return
+	}
 	if console, ok := actions["os-getConsoleOutput"]; ok {
 		h.showConsoleOutput(w, r, scope, console)
 		return

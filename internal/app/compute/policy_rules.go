@@ -327,6 +327,18 @@ var policyRules = []policy.RuleDefault{
 		Source:     novaPolicySource + "security_groups.py",
 	},
 	{
+		Name:       "os_compute_api:os-admin-actions:reset_state",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "admin_actions.py",
+	},
+	{
+		Name:       "os_compute_api:os-admin-actions:inject_network_info",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "admin_actions.py",
+	},
+	{
 		Name:       "os_compute_api:os-attach-interfaces:list",
 		Check:      "rule:project_reader_or_admin",
 		ScopeTypes: []string{policy.ScopeProject},

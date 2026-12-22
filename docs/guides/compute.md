@@ -438,6 +438,40 @@ through a guarded action that returns `409`. From 2.73 the views also
 carry `locked_reason`. See the [Nova lock representation].
 Reset unlocks the server.
 
+## Administrator server actions
+
+`POST /servers/{server_id}/action` accepts two admin-only actions at every
+microversion. Gophercloud sends them with `servers.ResetState` and
+`servers.InjectNetworkInfo`. Both return `202` with an empty body. See the
+[Nova admin actions], [Nova admin action schemas], and [Nova admin action
+policies].
+
+`{"os-resetState":{"state":"active"}}`, or `"error"`, needs
+`os_compute_api:os-admin-actions:reset_state`. It sets the state from any
+state, ignores a lock, records a `resetState` instance action, and clears
+the task state and a pending resize, so `confirmResize` no longer applies.
+A held snapshot is abandoned and its queued image is deleted at once; Nova
+deletes it when the compute service notices the reset. `active` removes the
+server fault. A server reset to `error` shows a `fault` only if it already
+had one, whereas Nova also shows a fault recorded before an earlier reset.
+The reported power state follows the new status; Nova keeps the previous
+power state until the compute service synchronizes it. A held build that was
+reset can no longer be finished with the other outcome.
+
+`{"injectNetworkInfo":null}` needs
+`os_compute_api:os-admin-actions:inject_network_info`. It changes nothing
+that the API shows and records no instance action. A locked server returns
+`409` to a caller without the `admin` role, and a server without a host
+returns `500` `computeFault`, as in Nova. See the [Nova host lookup].
+
+`{"resetNetwork":...}` was removed from Nova and returns `410`
+`computeFault` for any value, without reading the server.
+
+[Nova admin actions]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/admin_actions.py
+[Nova admin action schemas]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/admin_actions.py
+[Nova admin action policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/admin_actions.py
+[Nova host lookup]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/rpcapi.py#L61-L77
+
 ## Attach and detach a Cinder volume
 
 Use Gophercloud's `volumeattach.Create` with the fixture server ID and an

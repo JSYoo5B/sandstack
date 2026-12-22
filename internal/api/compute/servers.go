@@ -293,7 +293,7 @@ func (h handler) serverCore(
 			}},
 		}
 	}
-	if status == domaincompute.StatusError {
+	if status == domaincompute.StatusError && server.Fault != nil {
 		body.Fault = &instanceFault{
 			Code:    server.Fault.Code,
 			Message: server.Fault.Message,
