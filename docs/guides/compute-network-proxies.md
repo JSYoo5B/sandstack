@@ -39,7 +39,23 @@ messages carries no client request IDs.
 
 Gophercloud v2.15.0 has no calls for these URLs; raw HTTP tests cover them.
 
+## Fixed IP actions
+
+The `addFixedIp` and `removeFixedIp` server actions are served up to `2.43`,
+require `os_compute_api:os-multinic:add` or `:remove`,
+`project_member_or_admin` by default, and return `202`. `addFixedIp` takes a
+`networkId` and adds an address from one of that network's subnets to the
+server's port there. `removeFixedIp` takes an `address` and removes it from
+the port that holds it.
+
+Nova does this work on the compute host, so an unknown network, an address
+the server does not have, or a full subnet still returns `202` and changes
+nothing. A locked server returns `500` to a non-administrator. See the
+[multinic controller] and [Nova Networking client].
+
 [networks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/networks.py#L34-L97
 [tenant networks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/tenant_networks.py#L40-L108
 [floating IP pools]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/floating_ip_pools.py#L27-L58
 [floating IPs]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/floating_ips.py#L44-L345
+[multinic controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/multinic.py
+[Nova Networking client]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/network/neutron.py#L2114-L2175

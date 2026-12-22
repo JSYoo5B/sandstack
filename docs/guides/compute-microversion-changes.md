@@ -113,10 +113,10 @@ server views, so the [embedded flavor](#embedded-flavor) is unchanged. The
 routes from 2.39,
 as do the [security group proxy](compute-security-group-proxy.md) and the
 [volume and snapshot proxies](compute-volume-proxy.md) from 2.36. The
-`addFixedIp` and `removeFixedIp` actions and `os-virtual-interfaces` route
-that return `404` from 2.44 are not served at any microversion. The
-[Networking proxies](compute-network-proxies.md) for networks and floating IPs
-are served below their limits. 2.46 only signals
+[fixed IP actions](compute-network-proxies.md#fixed-ip-actions) return `404`
+from 2.44, and `os-virtual-interfaces` returns `410` at every microversion.
+The [Networking proxies](compute-network-proxies.md) for networks and floating
+IPs are served below their limits. 2.46 only signals
 that responses carry `X-OpenStack-Request-ID` next to
 `X-Compute-Request-ID`, which SandStack sends at every microversion.
 

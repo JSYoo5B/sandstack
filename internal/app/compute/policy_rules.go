@@ -309,6 +309,18 @@ var policyRules = []policy.RuleDefault{
 		Source:     novaPolicySource + "server_tags.py",
 	},
 	{
+		Name:       "os_compute_api:os-multinic:add",
+		Check:      "rule:project_member_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "multinic.py",
+	},
+	{
+		Name:       "os_compute_api:os-multinic:remove",
+		Check:      "rule:project_member_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "multinic.py",
+	},
+	{
 		Name:       "os_compute_api:os-assisted-volume-snapshots:create",
 		Check:      "rule:service_or_admin",
 		ScopeTypes: []string{policy.ScopeProject},

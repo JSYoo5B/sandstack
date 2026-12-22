@@ -79,6 +79,12 @@ func (h handler) changeServerPower(w http.ResponseWriter, r *http.Request, scope
 			return
 		}
 	}
+	for _, action := range fixedIPActions {
+		if _, ok := actions[action]; ok {
+			h.changeServerFixedIP(w, r, scope, action, data)
+			return
+		}
+	}
 	for _, console := range consoleActions {
 		if _, ok := actions[console.name]; ok {
 			h.getServerConsole(w, r, scope, console.name, console.protocol, console.types, data)

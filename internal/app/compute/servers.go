@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	appnetwork "github.com/JSYoo5B/sandstack/internal/app/network"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 	imagedomain "github.com/JSYoo5B/sandstack/internal/domain/image"
 	networkdomain "github.com/JSYoo5B/sandstack/internal/domain/network"
@@ -68,6 +69,8 @@ type serverNetworks interface {
 	DescribePort(projectID, portID string) (networkdomain.DeviceInterface, error)
 	SetPortSecurityGroups(projectID, portID string, groupIDs []string) (networkdomain.Port, error)
 	DevicePorts(projectID, deviceID string) []networkdomain.Port
+	ListSubnets(projectID string, filter appnetwork.SubnetListFilter) []networkdomain.Subnet
+	UpdatePort(projectID, portID string, changes appnetwork.PortUpdate) (networkdomain.Port, error)
 	DeviceIDsByFixedIPSubstring(projectID, operand string) []string
 	AddressDevice(projectID, networkID string, address netip.Addr) (string, bool)
 	PortQuotaUsage(projectID string) (used, limit int)
@@ -774,8 +777,8 @@ func (s *Servers) describeNetworks(detail ServerDetail, hideAddresses bool) Serv
 			labels = append(labels, label)
 		}
 		mac := described.Port.MACAddress
-		if described.Port.FixedIP.IsValid() {
-			fixed[label] = append(fixed[label], ServerAddress{Address: described.Port.FixedIP, MAC: mac})
+		for _, held := range described.Port.FixedIPs() {
+			fixed[label] = append(fixed[label], ServerAddress{Address: held.Address, MAC: mac})
 		}
 		for _, address := range described.FloatingAddresses {
 			floating[label] = append(floating[label], ServerAddress{Address: address, Floating: true, MAC: mac})

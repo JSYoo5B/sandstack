@@ -246,8 +246,8 @@ func describeInterface(port networkdomain.Port) ServerInterface {
 		PortState:  port.Status(),
 		FixedIPs:   []InterfaceFixedIP{},
 	}
-	if port.FixedIP.IsValid() {
-		described.FixedIPs = append(described.FixedIPs, InterfaceFixedIP{SubnetID: port.SubnetID, Address: port.FixedIP})
+	for _, fixed := range port.FixedIPs() {
+		described.FixedIPs = append(described.FixedIPs, InterfaceFixedIP{SubnetID: fixed.SubnetID, Address: fixed.Address})
 	}
 	return described
 }
