@@ -163,11 +163,12 @@ func TestGophercloudSnapshotsVolumeBackedServer(t *testing.T) {
 	assert.Equal(t, rootID, snapshot.VolumeID)
 	assert.Equal(t, "snapshot for db-snap", snapshot.Name)
 
-	_, bootErr := servers.Create(ctx, clients.compute, servers.CreateOpts{
+	restored, err := servers.Create(ctx, clients.compute, servers.CreateOpts{
 		Name: "restored", ImageRef: imageID, FlavorRef: "1",
 	}, nil).Extract()
 
-	assert.True(t, gophercloud.ResponseCodeIs(bootErr, http.StatusBadRequest), "%v", bootErr)
+	require.NoError(t, err)
+	waitForServer(t, clients.compute, restored.ID, "ERROR")
 }
 
 func TestNovaCreateImageWire(t *testing.T) {

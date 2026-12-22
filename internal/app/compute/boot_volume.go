@@ -61,6 +61,8 @@ type bootSource struct {
 	minDiskGiB int
 	root       *BlockDevice
 	volumeID   string
+	// metaImageID is the image of a root device built from one.
+	metaImageID string
 }
 
 func (d BlockDevice) boots() bool {
@@ -79,7 +81,10 @@ func (s *Servers) volumeBootSource(projectID string, devices []BlockDevice) (boo
 				return bootSource{}, createError(ErrBlockDeviceImage,
 					"Block Device Mapping is Invalid: failed to get image %s.", device.UUID)
 			}
-			return bootSource{label: "None", status: image.Status(), minDiskGiB: image.MinDiskGiB, root: device}, nil
+			return bootSource{
+				label: "None", status: image.Status(), minDiskGiB: image.MinDiskGiB, root: device,
+				metaImageID: device.UUID,
+			}, nil
 		}
 		if device.SourceType == BlockDeviceSourceBlank {
 			return bootSource{label: "None", status: "active", root: device}, nil
@@ -316,7 +321,7 @@ func (s *Servers) checkRootDeviceName(projectID string, spec ServerCreate) error
 		return nil
 	}
 	image, err := s.images.Get(projectID, spec.ImageID)
-	if err != nil || image.Properties["root_device_name"] != "" {
+	if err != nil || image.Properties["root_device_name"] != "" || mapsRootDevice(image) {
 		return nil
 	}
 	for _, device := range spec.BlockDevices {

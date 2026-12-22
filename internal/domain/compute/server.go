@@ -56,6 +56,7 @@ type Server struct {
 	BootVolume       *VolumeMapping
 	AttachedVolumes  []AttachedVolume
 	PendingVolumes   []VolumeMapping
+	LocalDisks       []LocalDisk
 	ImageMeta        *ImageMeta
 	TaskState        string
 	PendingImageID   string
@@ -108,6 +109,16 @@ type VolumeMapping struct {
 	VolumeType          string
 	Tag                 *string
 	BootIndex           *int
+	Hints               DeviceHints
+}
+
+// LocalDisk is a swap or ephemeral disk on the host. Size is in MiB for swap
+// and in GiB otherwise.
+type LocalDisk struct {
+	Size                int
+	DeleteOnTermination bool
+	BootIndex           *int
+	Tag                 *string
 	Hints               DeviceHints
 }
 

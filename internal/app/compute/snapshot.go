@@ -192,6 +192,9 @@ func (s *Servers) snapshotVolumeBacked(
 
 	s.compute.recordAction(record, request, domain.ActionCreateImage)
 	var mappings []string
+	for i, disk := range server.LocalDisks {
+		mappings = append(mappings, localDiskMapping(i, disk))
+	}
 	for _, attachment := range s.rootFirstAttachments(projectID, server) {
 		volume, err := s.volumes.Lookup(projectID, attachment.VolumeID)
 		if err != nil {
@@ -267,6 +270,27 @@ func snapshotMapping(
 			values["tag"], hints = mapping.Tag, mapping.Hints
 		}
 	}
+	applyDeviceHints(values, hints)
+	return encodeMapping(values)
+}
+
+func localDiskMapping(index int, disk domain.LocalDisk) string {
+	values := map[string]any{
+		"source_type":           "blank",
+		"destination_type":      "local",
+		"disk_bus":              snapshotDiskBus,
+		"device_type":           snapshotDeviceType,
+		"device_name":           "/dev/vd" + string(rune('b'+index)),
+		"volume_size":           disk.Size,
+		"delete_on_termination": disk.DeleteOnTermination,
+		"boot_index":            disk.BootIndex,
+		"tag":                   disk.Tag,
+	}
+	applyDeviceHints(values, disk.Hints)
+	return encodeMapping(values)
+}
+
+func applyDeviceHints(values map[string]any, hints domain.DeviceHints) {
 	if hints.DiskBus != "" {
 		values["disk_bus"] = hints.DiskBus
 	}
@@ -276,6 +300,9 @@ func snapshotMapping(
 	if hints.GuestFormat != "" {
 		values["guest_format"] = hints.GuestFormat
 	}
+}
+
+func encodeMapping(values map[string]any) string {
 	fields := make([]string, len(snapshotMappingFields))
 	for i, field := range snapshotMappingFields {
 		encoded, _ := json.Marshal(values[field])
@@ -312,16 +339,16 @@ func (s *Servers) bootImageMeta(projectID string, spec ServerCreate, source boot
 		meta := imageMetaFromImage(image, flavorDisk, spec.ImageID)
 		return &meta
 	}
-	if source.root == nil {
-		return nil
-	}
-	if source.root.SourceType == BlockDeviceSourceImage {
-		image, err := s.images.Get(projectID, source.root.UUID)
+	if source.metaImageID != "" {
+		image, err := s.images.Get(projectID, source.metaImageID)
 		if err != nil {
 			return nil
 		}
 		meta := imageMetaFromImage(image, flavorDisk, "")
 		return &meta
+	}
+	if source.root == nil {
+		return nil
 	}
 	meta := domain.ImageMeta{MinDiskGiB: flavorDisk, Properties: map[string]string{baseImageRefProperty: ""}}
 	if volume, err := s.volumes.Lookup(projectID, source.volumeID); err == nil {

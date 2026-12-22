@@ -115,7 +115,8 @@ pending server task unchanged.
 
 For a server that [boots from a volume](compute-servers.md#boot-from-a-volume),
 Nova forces a Cinder snapshot of each attached volume, starting with the
-root volume. Each snapshot is named `snapshot for {image name}`, takes the
+root volume. The server's swap and ephemeral disks come first in the
+mapping, without a snapshot. Each snapshot is named `snapshot for {image name}`, takes the
 volume's description, and stays `creating` until its
 [Cinder control](volume-snapshots.md) completes it. Nova does not wait
 for the snapshots. See the [Nova volume-backed snapshot].
@@ -125,11 +126,14 @@ The Glance image is `active` at once with size `0`, `disk_format` `raw`,
 activates it with an empty upload. Its properties are the inherited boot
 properties with an empty `base_image_ref`, the request `metadata`,
 `root_device_name` `/dev/vda`, `bdm_v2` `True`, and
-`block_device_mapping`, a JSON array with one item per snapshot. Nova does
+`block_device_mapping`, a JSON array with one item per local disk and
+snapshot. Nova does
 not add `instance_uuid`, `user_id`, or `image_type` to this image. See the
 [Nova empty image activation].
 
-Each `block_device_mapping` item has `source_type` `snapshot`,
+A local disk item has `source_type` `blank`, `destination_type` `local`,
+`device_name`, `volume_size` in MiB for swap and GiB otherwise, and
+`guest_format` `swap` for swap. Each snapshot item has `source_type` `snapshot`,
 `destination_type` `volume`, `snapshot_id`, `device_name`, `volume_size`
 from the volume, `boot_index` `0` and the server's
 `delete_on_termination` for the root volume. Other volumes keep the
@@ -147,9 +151,9 @@ fields].
 Wait with `images.Get` until the image is `active`, then pass its ID as
 `ImageRef` to `servers.Create`. A server booted from an image-backed
 snapshot reports the snapshot as its image, and its own snapshots inherit
-the snapshot's properties. Booting from a volume-backed snapshot image,
-which needs block device mappings from snapshots, returns `400` with
-`Booting from an image with a block device mapping is not supported.`
+the snapshot's properties. A volume-backed snapshot image boots a
+volume-backed server from its [block device
+mappings](compute-servers.md#images-with-block-device-mappings).
 Glance shows additional properties as top-level image fields, which
 Gophercloud reads into `Image.Properties`. See the [Glance image view].
 

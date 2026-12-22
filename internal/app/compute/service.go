@@ -277,6 +277,7 @@ func cloneServer(server domain.Server) domain.Server {
 	server.TrustedCerts = slices.Clone(server.TrustedCerts)
 	server.Ports = slices.Clone(server.Ports)
 	server.AttachedVolumes = slices.Clone(server.AttachedVolumes)
+	server.LocalDisks = slices.Clone(server.LocalDisks)
 	server.PendingVolumes = slices.Clone(server.PendingVolumes)
 	if server.BootVolume != nil {
 		bootVolume := *server.BootVolume

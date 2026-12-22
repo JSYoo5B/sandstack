@@ -265,11 +265,13 @@ func (s *ServersSuite) TestCreateImageSnapshotsVolumeBackedServer() {
 	s.Require().NoError(err)
 	s.Equal(domain.ActionCreateImage, action.Name)
 
-	_, bootErr := s.servers.Create(s.request("req-boot"), app.ServerCreate{
+	restored, err := s.servers.Create(s.request("req-boot"), app.ServerCreate{
 		Name: "restored", ImageID: imageID, FlavorID: app.FixtureFlavorID,
 	})
 
-	s.ErrorIs(bootErr, app.ErrImageBlockDevices)
+	s.Require().NoError(err)
+	s.Require().NotNil(restored.Server.Fault)
+	s.Contains(restored.Server.Fault.Message, "Failure prepping block device.")
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/block_device.py#L302-L313

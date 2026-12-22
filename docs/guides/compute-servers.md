@@ -250,8 +250,36 @@ when the request names none. Such an item is refused at `boot_index` `0`.
 
 Local disks take the devices after `/dev/vda`, so volumes attached at boot
 or later start after them. They have no volume and appear in no API
-response. SandStack uses Nova's default `max_local_block_devices` of 3.
+response other than the image that [`createImage`](compute-snapshots.md)
+makes of a volume-backed server. SandStack uses Nova's default `max_local_block_devices` of 3.
 See the [Nova flavor block devices] and [Nova local disk limits].
+
+### Images with block device mappings
+
+The image of `imageRef`, or of a root entry with `source_type` `image`,
+can carry `block_device_mapping` with `bdm_v2` set, as
+[`createImage`](compute-snapshots.md) of a volume-backed server writes it.
+SandStack merges those entries with the request as Nova does:
+
+- A request entry with the `device_name` of an image entry replaces it.
+- When an image entry has `boot_index` `0`, request entries with
+  `source_type` `image` and `boot_index` `0` are dropped. The server boots
+  from the image's root entry.
+- A request without `block_device_mapping_v2` keeps the local root disk
+  when the image has no root entry. A request with it must still name the
+  root disk itself.
+
+`swap` and `ephemeralN` entries of the image's `mappings` property add
+disks of the flavor's size, unless the flavor has none or an image block
+device uses the same device. Image entries pass the same size, limit, and
+reference checks as request entries, and unknown fields or a missing
+`source_type` return `Block Device Mapping is Invalid: ...`. SandStack
+refuses image entries for `destination_type` `local` other than blank
+disks, and a non-empty `block_device_mapping` without `bdm_v2`. See the
+[Nova image block devices] and [Nova image mappings].
+
+The image that `createImage` makes records the flavor disk as `min_disk`,
+so a mapped root snapshot smaller than it is rejected, as in Nova.
 
 ### Rejected block device requests
 
@@ -917,6 +945,8 @@ OpenStack deployment.
 [Nova create block device faults]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L858-L900
 [Nova root device name check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1008-L1025
 [Nova libvirt device names]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/libvirt/driver.py#L13548-L13567
+[Nova image block devices]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L954-L1067
+[Nova image mappings]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1893-L1930
 [Nova flavor block devices]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L977-L992
 [Nova local disk limits]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2089-L2117
 [Nova cell0 block devices]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/conductor/manager.py#L1650-L1655

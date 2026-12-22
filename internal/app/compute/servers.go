@@ -250,6 +250,10 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	if err := s.checkRootDeviceName(projectID, spec); err != nil {
 		return CreatedServer{}, err
 	}
+	spec.BlockDevices, err = s.mergeImageBlockDevices(projectID, spec.ImageID, flavor, spec.BlockDevices, &source)
+	if err != nil {
+		return CreatedServer{}, err
+	}
 	if err := checkMultipleVolumes(spec.BlockDevices, minCount, maxCount); err != nil {
 		return CreatedServer{}, err
 	}
@@ -368,6 +372,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 			BootVolume:       build.mappings.root,
 			AttachedVolumes:  build.mappings.attached,
 			PendingVolumes:   build.mappings.pending,
+			LocalDisks:       localDisks(flavor, spec.BlockDevices),
 			ImageMeta:        copyImageMeta(imageMeta),
 			AvailabilityZone: spec.Zone,
 			RequestedZone:    spec.Zone,
@@ -424,10 +429,6 @@ func (s *Servers) bootSource(projectID string, spec ServerCreate) (bootSource, e
 	image, err := s.images.Get(projectID, spec.ImageID)
 	if err != nil {
 		return bootSource{}, createError(ErrImageNotFound, "Can not find requested image")
-	}
-	if _, ok := image.Properties["block_device_mapping"]; ok {
-		return bootSource{}, createError(ErrImageBlockDevices,
-			"Booting from an image with a block device mapping is not supported.")
 	}
 	source := bootSource{imageID: image.ID, label: image.ID, status: image.Status()}
 	for i := range spec.BlockDevices {
