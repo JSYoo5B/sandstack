@@ -48,10 +48,15 @@ func rejectedRoutes() []rejectedRoute {
 		{namespace, "GET, PUT, DELETE"},
 		{namespace + "/properties", "GET, POST, DELETE"},
 		{namespace + "/properties/{property}", "GET, PUT, DELETE"},
+		{namespace + "/objects", "GET, POST, DELETE"},
+		{namespace + "/objects/{object}", "GET, PUT, DELETE"},
+		{namespace + "/tags", "GET, POST, DELETE"},
+		{namespace + "/tags/{tag}", "GET, POST, PUT, DELETE"},
 	}
 	for _, schema := range []string{
 		"image", "images", "member", "members", "task", "tasks", "metadefs/namespace", "metadefs/namespaces",
 		"metadefs/resource_type", "metadefs/resource_types", "metadefs/property", "metadefs/properties",
+		"metadefs/object", "metadefs/objects", "metadefs/tag", "metadefs/tags",
 	} {
 		routes = append(routes, rejectedRoute{Path + "/schemas/" + schema, "GET"})
 	}

@@ -27,6 +27,14 @@ func TestImageRejectedMethodsAndStoreDeletion(t *testing.T) {
 		{http.MethodPost, base + "/info/stores", "GET"},
 		{http.MethodPost, base + "/schemas/image", "GET"},
 		{http.MethodPatch, base + "/metadefs/namespaces", "GET, POST"},
+		{http.MethodPatch, base + "/metadefs/namespaces/n/objects", "GET, POST, DELETE"},
+		{http.MethodPost, base + "/metadefs/namespaces/n/objects/o", "GET, PUT, DELETE"},
+		{http.MethodPut, base + "/metadefs/namespaces/n/tags", "GET, POST, DELETE"},
+		{http.MethodPatch, base + "/metadefs/namespaces/n/tags/t", "GET, POST, PUT, DELETE"},
+		{http.MethodPost, base + "/schemas/metadefs/object", "GET"},
+		{http.MethodPost, base + "/schemas/metadefs/objects", "GET"},
+		{http.MethodPost, base + "/schemas/metadefs/tag", "GET"},
+		{http.MethodPost, base + "/schemas/metadefs/tags", "GET"},
 		{http.MethodGet, base + "/stores/fast/" + fixtureImageID, "DELETE"},
 	} {
 		status, headers, body := request(t, instance, test.method, test.path, "", auth)
