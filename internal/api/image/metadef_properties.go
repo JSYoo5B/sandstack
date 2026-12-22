@@ -101,8 +101,7 @@ func convertAttribute(kind metadefKind, value any) (any, bool) {
 		}
 		return nil, true
 	case metadefBoolean:
-		flag, ok := value.(bool)
-		return flag, ok
+		return convertBoolean(value)
 	case metadefInteger:
 		number, ok := value.(json.Number)
 		if !ok {
@@ -136,6 +135,22 @@ func convertAttribute(kind metadefKind, value any) (any, bool) {
 	}
 	_, typed := object["type"]
 	return items, typed
+}
+
+func convertBoolean(value any) (any, bool) {
+	switch value := value.(type) {
+	case bool:
+		return value, true
+	case json.Number:
+		integer := !strings.ContainsAny(value.String(), ".eE")
+		return strings.Trim(value.String(), "-0") != "", integer
+	case string:
+		if slices.Contains([]string{"true", "t", "yes", "y", "on", "1"}, value) {
+			return true, true
+		}
+		return false, slices.Contains([]string{"false", "f", "no", "n", "off", "0"}, value)
+	}
+	return nil, false
 }
 
 func orderedMembers(raw json.RawMessage) []string {

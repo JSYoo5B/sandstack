@@ -126,6 +126,27 @@ func TestGlanceMetadefNestedPropertyFailuresWire(t *testing.T) {
 	assert.JSONEq(t, `{"properties":{"a":{"title":"t","type":"string"}}}`, listed)
 }
 
+// https://opendev.org/openstack/wsme/src/commit/bc10cb9be689794a6c3a73cf6885f014b4497de8/wsme/rest/json.py
+func TestGlanceMetadefNestedBooleanCoercionWire(t *testing.T) {
+	instance := startServer(t, "")
+	admin := issueAdminToken(t, instance, "").ID
+
+	status, data := imagePolicySend(t, instance, http.MethodPost, metadefNamespacesPath, `{"namespace":"n",`+
+		`"properties":{"a":{"title":"t","type":"string","confidential":"yes"},`+
+		`"b":{"title":"t","type":"string","confidential":0}}}`, admin, nil)
+
+	require.Equal(t, http.StatusCreated, status, "%s", data)
+	var body map[string]any
+	require.NoError(t, json.Unmarshal(data, &body))
+	assert.JSONEq(t, `{"a":{"title":"t","type":"string","confidential":true},`+
+		`"b":{"title":"t","type":"string","confidential":false}}`, marshalMember(t, body, "properties"))
+
+	status, data = imagePolicySend(t, instance, http.MethodPost, metadefNamespacesPath,
+		`{"namespace":"m","properties":{"a":{"title":"t","type":"string","confidential":1.0}}}`, admin, nil)
+
+	assert.Equal(t, http.StatusInternalServerError, status, "%s", data)
+}
+
 func marshalMember(t *testing.T, body map[string]any, member string) string {
 	t.Helper()
 	data, err := json.Marshal(body[member])

@@ -62,7 +62,9 @@ responses include non-empty `resource_type_associations`. See the [Glance resour
 A property has `title`, `type`, and optionally the other members of the
 property schema. Glance models it before storing it: `default` becomes a
 string (`null` for an array or object), and `minimum`, `maximum`, and the
-length and item limits become integers. `POST` and `PUT` require `name`;
+length and item limits become integers. A nested create also accepts
+`confidential`, converting an integer or a word such as `yes` or `off` to a
+boolean. `POST` and `PUT` require `name`;
 `PUT` replaces the property and may rename it. `protected` blocks deleting a
 property or all properties, not adding or updating one. Deleting all
 properties checks the `delete_metadef_namespace` rule.
@@ -161,7 +163,7 @@ The request body is limited to 64 KiB, a SandStack limit.
 [Glance association database]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/db/sqlalchemy/metadef_api/resource_type_association.py
 [Glance property controller]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/metadef_properties.py
 [Glance property model]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/model/metadef_property_type.py
-[WSME's JSON converter]: https://opendev.org/openstack/wsme/src/commit/112aa3033dc41bd53e4dac14187ecb12c318a964/wsme/rest/json.py
+[WSME's JSON converter]: https://opendev.org/openstack/wsme/src/commit/bc10cb9be689794a6c3a73cf6885f014b4497de8/wsme/rest/json.py
 [Glance namespace database]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/db/sqlalchemy/metadef_api/namespace.py
 [Glance metadata definition rules]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/policies/metadef.py
 [Glance metadata definition policy]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/policy.py
