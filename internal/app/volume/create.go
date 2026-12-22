@@ -136,7 +136,7 @@ func (s *Service) createVolume(
 		Bootable:             source.bootable,
 		BootableOnProvision:  source.bootable || len(source.imageMetadata) > 0,
 	}
-	detail := s.scheduleFailureLocked(source.typeID)
+	detail := s.scheduleFailureLocked(source.typeID, size)
 	s.volumes[id] = volume
 	accepted := cloneVolume(volume)
 	if detail != "" {

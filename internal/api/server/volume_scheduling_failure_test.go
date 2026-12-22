@@ -8,6 +8,8 @@ import (
 
 	"github.com/gophercloud/gophercloud/v2"
 	"github.com/gophercloud/gophercloud/v2/openstack/blockstorage/v3/backups"
+	"github.com/gophercloud/gophercloud/v2/openstack/blockstorage/v3/quotasets"
+	"github.com/gophercloud/gophercloud/v2/openstack/blockstorage/v3/schedulerstats"
 	"github.com/gophercloud/gophercloud/v2/openstack/blockstorage/v3/snapshots"
 	"github.com/gophercloud/gophercloud/v2/openstack/blockstorage/v3/volumes"
 	"github.com/gophercloud/gophercloud/v2/openstack/blockstorage/v3/volumetypes"
@@ -241,4 +243,42 @@ func TestServerBootVolumeOfUnmetTypeFailsWire(t *testing.T) {
 
 	assert.Contains(t, string(shown), `"status":"ERROR"`)
 	assert.Len(t, f.messageResources(t, ""), 1)
+}
+
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/scheduler/filters/capacity_filter.py
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/scheduler/sched_utils.py
+func TestVolumeBeyondPoolCapacityEndsInErrorWire(t *testing.T) {
+	f := newVolumePolicyWireFixture(t)
+	client := adminVolumeClient(t, f)
+	ctx := t.Context()
+	_, err := quotasets.Update(ctx, client, f.adminProject, quotasets.UpdateOpts{
+		Gigabytes: gophercloud.IntToPointer(-1),
+	}).Extract()
+	require.NoError(t, err)
+	create := func(size int) *volumes.Volume {
+		created, err := volumes.Create(ctx, client, volumes.CreateOpts{Size: size}, nil).Extract()
+		require.NoError(t, err)
+		shown, err := volumes.Get(ctx, client, created.ID).Extract()
+		require.NoError(t, err)
+		return shown
+	}
+	free := func() float64 {
+		pages, err := schedulerstats.List(client, schedulerstats.ListOpts{Detail: true}).AllPages(ctx)
+		require.NoError(t, err)
+		pools, err := schedulerstats.ExtractStoragePools(pages)
+		require.NoError(t, err)
+		return pools[0].Capabilities.FreeCapacityGB
+	}
+	available := int(free())
+
+	oversized := create(available + 1)
+	exact := create(available)
+	full := create(1)
+
+	assert.Equal(t, "error", oversized.Status)
+	assert.Equal(t, "creating", exact.Status)
+	assert.Equal(t, "error", full.Status)
+	assert.Zero(t, free())
+	assert.ElementsMatch(t, []string{oversized.ID, full.ID},
+		f.messageResources(t, "?event_id=VOLUME_VOLUME_001_003"))
 }

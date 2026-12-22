@@ -32,7 +32,7 @@ func (s *Service) Retype(projectID, volumeID, selector string, onDemand bool) er
 	if EffectiveVolumeTypeID(volume.TypeID) == volumeType.ID {
 		return ErrVolumeTypeUnchanged
 	}
-	if s.scheduleFailureLocked(volumeType.ID) != "" {
+	if s.scheduleFailureLocked(volumeType.ID, 0) != "" {
 		return nil
 	}
 	if !s.retypeEncryptionLocked(&volume, volumeType.ID, onDemand) {

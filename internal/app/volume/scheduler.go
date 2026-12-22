@@ -133,6 +133,13 @@ func (s *Service) poolCapabilitiesLocked() map[string]any {
 	}
 }
 
+// hasCapacity applies Cinder's CapacityFilter to the thick-provisioned pool.
+func hasCapacity(pool map[string]any, size int) bool {
+	total := pool["total_capacity_gb"].(int)
+	available := total - total*pool["reserved_percentage"].(int)/100 - pool["provisioned_capacity_gb"].(int)
+	return size <= min(available, pool["free_capacity_gb"].(int))
+}
+
 // BackendCapabilities describes the driver of the volume service.
 func (s *Service) BackendCapabilities() map[string]any {
 	pool := s.poolCapabilities()

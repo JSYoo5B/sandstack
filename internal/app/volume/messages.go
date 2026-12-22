@@ -173,14 +173,19 @@ func (s *Service) messageIndexLocked(messageID string) int {
 	return slices.IndexFunc(s.messages, func(message domain.Message) bool { return message.ID == messageID })
 }
 
-// scheduleFailureLocked returns the message detail for a type that the single
-// backend cannot host, or an empty string when it can.
-func (s *Service) scheduleFailureLocked(typeID string) string {
+// scheduleFailureLocked returns the message detail for a volume that the single
+// backend cannot host, or an empty string when it can. A zero size skips the
+// capacity check, as for a volume that is already on the backend.
+func (s *Service) scheduleFailureLocked(typeID string, size int) string {
+	pool := s.poolCapabilitiesLocked()
+	if size > 0 && !hasCapacity(pool, size) {
+		return messageNoBackend
+	}
 	volumeType, ok := s.findVolumeType(EffectiveVolumeTypeID(typeID))
 	if !ok {
 		return ""
 	}
-	matched, err := satisfiesExtraSpecs(s.poolCapabilitiesLocked(), volumeType.ExtraSpecs)
+	matched, err := satisfiesExtraSpecs(pool, volumeType.ExtraSpecs)
 	switch {
 	case err != nil:
 		return messageUnknownError
