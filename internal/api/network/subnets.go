@@ -94,20 +94,51 @@ func (h handler) createSubnet(w http.ResponseWriter, r *http.Request, projectID 
 	if !ok {
 		return
 	}
+	if bodies, bulk, fault := splitBulkCreate(data, "subnets", "subnet"); bulk {
+		if fault != nil {
+			writeError(w, http.StatusBadRequest, fault.Type, fault.Message)
+			return
+		}
+		h.createSubnets(w, r, projectID, bodies)
+		return
+	}
+	plan, ok := h.planSubnetCreate(w, r, projectID, data)
+	if !ok || !h.authorizeSubnetCreate(w, r, plan) {
+		return
+	}
+	subnet, err := h.service.CreateSubnet(plan.owner, plan.params.networkID, plan.options)
+	if err != nil {
+		writeSubnetCreateError(w, plan.params.networkID, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, subnetResponse{Subnet: describeSubnet(subnet)})
+}
+
+type subnetCreatePlan struct {
+	params        createSubnetParams
+	owner         string
+	options       app.SubnetCreate
+	target        policy.Target
+	parentIsOwned bool
+}
+
+func (h handler) planSubnetCreate(
+	w http.ResponseWriter, r *http.Request, projectID string, data []byte,
+) (subnetCreatePlan, bool) {
 	params, err := parseCreateSubnet(data)
 	if err != nil {
 		writeSubnetRequestError(w, err)
-		return
+		return subnetCreatePlan{}, false
 	}
 	caller := h.policyCaller(r)
 	owner, ok := caller.owner(projectID, params.requestOwnership)
 	if !ok {
 		writeError(w, http.StatusBadRequest, "BadRequest", "Subnet ownership must match the authenticated project.")
-		return
+		return subnetCreatePlan{}, false
 	}
 	if params.ipVersion != 4 {
 		writeError(w, http.StatusBadRequest, "InvalidInput", "This endpoint supports IPv4 subnets.")
-		return
+		return subnetCreatePlan{}, false
 	}
 	var prefix netip.Prefix
 	if params.cidr != "" {
@@ -115,7 +146,7 @@ func (h handler) createSubnet(w http.ResponseWriter, r *http.Request, projectID 
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "InvalidInput",
 				fmt.Sprintf("Invalid input for operation: %s is not in a CIDR format.", params.cidr))
-			return
+			return subnetCreatePlan{}, false
 		}
 	}
 
@@ -124,37 +155,42 @@ func (h handler) createSubnet(w http.ResponseWriter, r *http.Request, projectID 
 		owner = target["network:project_id"].(string)
 		target = withTarget(target, policy.Target{"project_id": owner, "tenant_id": owner})
 	}
-	if found && target["network:project_id"] == owner && h.service.WithinQuota("subnet", owner, 1) &&
-		!caller.authorizeCreate(w, "create_subnet", nil, target) {
-		return
-	}
-	subnet, err := h.service.CreateSubnet(owner, params.networkID, app.SubnetCreate{
-		Name:            params.name,
-		Description:     params.description,
-		CIDR:            prefix,
-		EnableDHCP:      params.enableDHCP,
-		Gateway:         params.gateway,
-		DNSNameservers:  params.dnsNameservers,
-		HostRoutes:      params.hostRoutes,
-		AllocationPools: params.allocationPools,
+	return subnetCreatePlan{
+		params: params, owner: owner, target: target,
+		parentIsOwned: found && target["network:project_id"] == owner,
+		options: app.SubnetCreate{
+			Name:            params.name,
+			Description:     params.description,
+			CIDR:            prefix,
+			EnableDHCP:      params.enableDHCP,
+			Gateway:         params.gateway,
+			DNSNameservers:  params.dnsNameservers,
+			HostRoutes:      params.hostRoutes,
+			AllocationPools: params.allocationPools,
 
-		IPVersion:            params.ipVersion,
-		SubnetPoolID:         params.subnetPoolID,
-		UseDefaultSubnetPool: params.useDefaultPool,
-		PrefixLen:            params.prefixLen,
-		Caller:               caller.appCaller(),
-	})
-	if err != nil {
-		if errors.Is(err, app.ErrSubnetOverQuota) {
-			writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['subnet'].")
-		} else if errors.Is(err, app.ErrNetworkNotFound) {
-			writeNetworkNotFound(w, params.networkID)
-		} else {
-			writeSubnetError(w, "", err)
-		}
-		return
+			IPVersion:            params.ipVersion,
+			SubnetPoolID:         params.subnetPoolID,
+			UseDefaultSubnetPool: params.useDefaultPool,
+			PrefixLen:            params.prefixLen,
+			Caller:               caller.appCaller(),
+		},
+	}, true
+}
+
+func (h handler) authorizeSubnetCreate(w http.ResponseWriter, r *http.Request, plan subnetCreatePlan) bool {
+	caller := h.policyCaller(r)
+	return !plan.parentIsOwned || !h.service.WithinQuota("subnet", plan.owner, 1) ||
+		caller.authorizeCreate(w, "create_subnet", nil, plan.target)
+}
+
+func writeSubnetCreateError(w http.ResponseWriter, networkID string, err error) {
+	if errors.Is(err, app.ErrSubnetOverQuota) {
+		writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['subnet'].")
+	} else if errors.Is(err, app.ErrNetworkNotFound) {
+		writeNetworkNotFound(w, networkID)
+	} else {
+		writeSubnetError(w, "", err)
 	}
-	writeJSON(w, http.StatusCreated, subnetResponse{Subnet: describeSubnet(subnet)})
 }
 
 func (h handler) listSubnets(w http.ResponseWriter, r *http.Request, projectID string) {

@@ -151,9 +151,9 @@ Neither action changes defaults or other projects' limits. Reading
 `GET /v2.0/quotas/{project_id}/default` still reports 100.
 
 The control and the [native quota update](#administer-quotas) store the
-same per-project limits, and enforcement reads them. Bulk network creation,
-enforcement beyond the resources listed above, and reservations are
-outside this scenario. The atomic check and insertion
+same per-project limits, and enforcement reads them. Enforcement beyond
+the resources listed above and reservations are outside this scenario.
+The atomic check and insertion
 are a SandStack consistency guarantee; they do not reproduce every race
 of Neutron's no-lock database driver. Error ordering is covered for
 supported own-project, nonshared requests, including quota rejection
@@ -188,8 +188,8 @@ does not remove existing subnets; `-1` disables the limit.
 
 This scenario covers the sandbox's supported IPv4 payloads on owned
 private networks, with DHCP disabled and no ports for the deletion flow.
-Bulk creation, IPv6, subnet pools, and shared-network subnet creation
-remain outside its scope. The source profile uses Neutron's default Pecan API, whose
+IPv6, subnet pools, and shared-network subnet creation remain outside
+its scope. The source profile uses Neutron's default Pecan API, whose
 [hook order] places quota enforcement before plugin work. For a valid UUID
 and supported payload, quota rejection precedes parent-network lookup,
 overlap checks, and IPAM work. Ordinary request syntax validation still
@@ -224,7 +224,7 @@ failed address allocation below quota consumes no port capacity. Request
 syntax validation still runs before the quota hook. This follows the
 default Pecan [hook order], [quota enforcement hook], and [port attribute
 validation]. The scenario covers single client-created ports with the
-sandbox's supported IPv4 modes; bulk creation remains outside its scope.
+sandbox's supported IPv4 modes.
 
 Usage counts project-owned ports, including ports created on another
 project's shared network. A visible foreign network does not itself add

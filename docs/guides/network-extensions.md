@@ -170,7 +170,7 @@ under the extensions that define the resources.
 | Alias | Reason |
 | --- | --- |
 | `quotas`, `quota_details` | `GET /v2.0/quotas/project` and `/v2.0/quotas/tenant` are not routed. See the [Neutron quota project lookup]. |
-| `tag-ports-during-bulk-creation` | [Single port creation](network-tags.md#create-a-port-with-tags) accepts inline tags. Bulk port creation is outside the supported profile. |
+| `tag-ports-during-bulk-creation` | [Single port creation](network-tags.md#create-a-port-with-tags) and [bulk port creation](network.md#create-several-networks-subnets-or-ports) accept inline tags; the alias is not advertised. |
 | `pagination` | Rule pagination is bounded to explicit owned-group selection; native cross-project policy filtering is not modeled. |
 | `sorting` | Ports, networks, subnets, routers, security groups, and floating IPs support the documented sort subsets; security-group rules cannot be sorted. |
 | `filter-validation`, `empty-string-filtering` | Filter coverage differs by resource. |

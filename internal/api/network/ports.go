@@ -102,33 +102,71 @@ func (h handler) createPort(w http.ResponseWriter, r *http.Request, projectID st
 	if !ok {
 		return
 	}
-	params, err := parseCreatePort(data)
-	if err != nil {
-		writePortRequestError(w, err)
-		return
-	}
-	caller := h.policyCaller(r)
-	owner, ok := caller.owner(projectID, params.requestOwnership)
-	if !ok {
-		writeError(w, http.StatusBadRequest, "BadRequest", "Port ownership must match the authenticated project.")
-		return
-	}
-	target, found := h.service.NetworkParentTarget(owner, params.networkID)
-	if found && h.service.WithinQuota("port", owner, 1) &&
-		(caller.global || target["network:project_id"] == owner || target[app.NetworkSharedField] == true) {
-		target["network_id"] = params.networkID
-		if !caller.authorizeCreate(w, "create_port", params.policyAttributes, target) {
+	if bodies, bulk, fault := splitBulkCreate(data, "ports", "port"); bulk {
+		if fault != nil {
+			writeError(w, http.StatusBadRequest, fault.Type, fault.Message)
 			return
 		}
+		h.createPorts(w, r, projectID, bodies)
+		return
 	}
+	plan, ok := h.planPortCreate(w, r, projectID, data)
+	if !ok || !h.authorizePortCreate(w, r, plan) {
+		return
+	}
+	port, err := h.service.CreatePortWithRequest(plan.owner, plan.params.networkID, plan.request())
+	if err != nil {
+		writePortCreateError(w, plan.params, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, portResponse{Port: h.describePortWithTrunk(port)})
+}
 
-	port, err := h.service.CreatePortWithRequest(owner, params.networkID, app.PortCreate{
+type portCreatePlan struct {
+	params createPortParams
+	owner  string
+}
+
+func (p portCreatePlan) request() app.PortCreate {
+	params := p.params
+	return app.PortCreate{
 		Name: params.name, Description: params.description, AdminDown: !params.adminStateUp,
 		MACAddress:     params.macAddress,
 		FixedIPs:       params.fixedIPs,
 		SecurityGroups: params.securityGroups, Security: params.security, Tags: params.tags,
 		ExtraDHCPOptions: params.extraDHCPOptions,
-	})
+	}
+}
+
+func (h handler) planPortCreate(
+	w http.ResponseWriter, r *http.Request, projectID string, data []byte,
+) (portCreatePlan, bool) {
+	params, err := parseCreatePort(data)
+	if err != nil {
+		writePortRequestError(w, err)
+		return portCreatePlan{}, false
+	}
+	owner, ok := h.policyCaller(r).owner(projectID, params.requestOwnership)
+	if !ok {
+		writeError(w, http.StatusBadRequest, "BadRequest", "Port ownership must match the authenticated project.")
+		return portCreatePlan{}, false
+	}
+	return portCreatePlan{params: params, owner: owner}, true
+}
+
+func (h handler) authorizePortCreate(w http.ResponseWriter, r *http.Request, plan portCreatePlan) bool {
+	caller := h.policyCaller(r)
+	params := plan.params
+	target, found := h.service.NetworkParentTarget(plan.owner, params.networkID)
+	if found && h.service.WithinQuota("port", plan.owner, 1) &&
+		(caller.global || target["network:project_id"] == plan.owner || target[app.NetworkSharedField] == true) {
+		target["network_id"] = params.networkID
+		return caller.authorizeCreate(w, "create_port", params.policyAttributes, target)
+	}
+	return true
+}
+
+func writePortCreateError(w http.ResponseWriter, params createPortParams, err error) {
 	if writeSecurityGroupRuleQuotaError(w, err) {
 		return
 	}
@@ -140,12 +178,10 @@ func (h handler) createPort(w http.ResponseWriter, r *http.Request, projectID st
 			params.macPolicyRule)
 	case errors.Is(err, app.ErrNetworkNotFound):
 		writeNetworkNotFound(w, params.networkID)
-	case err != nil:
+	default:
 		if !writePortFieldError(w, err) {
 			writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to create the port.")
 		}
-	default:
-		writeJSON(w, http.StatusCreated, portResponse{Port: h.describePortWithTrunk(port)})
 	}
 }
 

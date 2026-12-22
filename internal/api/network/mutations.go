@@ -10,6 +10,7 @@ import (
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
+	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
 const maxCreateBody = 64 * 1024
@@ -40,20 +41,68 @@ func (h handler) createNetwork(w http.ResponseWriter, r *http.Request, projectID
 	if !ok {
 		return
 	}
+	if bodies, bulk, fault := splitBulkCreate(data, "networks", "network"); bulk {
+		if fault != nil {
+			writeError(w, http.StatusBadRequest, fault.Type, fault.Message)
+			return
+		}
+		h.createNetworks(w, r, projectID, bodies)
+		return
+	}
+	plan, ok := h.planNetworkCreate(w, r, projectID, data)
+	if !ok || !h.authorizeNetworkCreate(w, r, plan) {
+		return
+	}
+	network, err := h.service.CreateNetworkWithRequest(plan.owner, plan.request())
+	if err != nil {
+		writeNetworkCreateError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, networkResponse{Network: h.createdNetworkBody(r, projectID, plan, network)})
+}
+
+type networkCreatePlan struct {
+	params createNetworkParams
+	owner  string
+}
+
+func (p networkCreatePlan) request() app.NetworkCreate {
+	params := p.params
+	return app.NetworkCreate{
+		Name: params.name, Description: params.description, AdminDown: !params.adminStateUp,
+		PortSecurityDisabled: !params.portSecurity, AvailabilityZoneHints: params.availabilityZoneHints,
+		Shared: params.shared, External: params.external, Provider: params.provider, MTU: params.mtu,
+	}
+}
+
+func (p networkCreatePlan) target() policy.Target {
+	return policy.Target{
+		"project_id": p.owner, "tenant_id": p.owner, "shared": p.params.shared,
+		"router:external": p.params.external, "port_security_enabled": p.params.portSecurity,
+	}
+}
+
+func (h handler) planNetworkCreate(
+	w http.ResponseWriter, r *http.Request, projectID string, data []byte,
+) (networkCreatePlan, bool) {
 	params, err := parseCreateNetwork(data)
 	if writeAvailabilityZoneError(w, err) || writeDescriptionError(w, err) || writeRequestError(w, err) {
-		return
+		return networkCreatePlan{}, false
 	}
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
-		return
+		return networkCreatePlan{}, false
 	}
-	caller := h.policyCaller(r)
-	owner, ok := caller.owner(projectID, params.requestOwnership)
+	owner, ok := h.policyCaller(r).owner(projectID, params.requestOwnership)
 	if !ok {
 		writeError(w, http.StatusBadRequest, "BadRequest", "Network ownership must match the authenticated project.")
-		return
+		return networkCreatePlan{}, false
 	}
+	return networkCreatePlan{params: params, owner: owner}, true
+}
+
+func (h handler) authorizeNetworkCreate(w http.ResponseWriter, r *http.Request, plan networkCreatePlan) bool {
+	params := plan.params
 	attributes := params.providerAttributes
 	if params.external {
 		attributes = append(attributes, app.PolicyAttribute{Name: externalField})
@@ -67,20 +116,12 @@ func (h handler) createNetwork(w http.ResponseWriter, r *http.Request, projectID
 	if !params.portSecurity {
 		attributes = append(attributes, app.PolicyAttribute{Name: "port_security_enabled"})
 	}
-	target := policy.Target{
-		"project_id": owner, "tenant_id": owner, "shared": params.shared, "router:external": params.external,
-		"port_security_enabled": params.portSecurity,
-	}
-	if h.service.WithinQuota("network", owner, 1) &&
-		!caller.authorizeCreate(w, "create_network", attributes, target) {
-		return
-	}
+	caller := h.policyCaller(r)
+	return !h.service.WithinQuota("network", plan.owner, 1) ||
+		caller.authorizeCreate(w, "create_network", attributes, plan.target())
+}
 
-	network, err := h.service.CreateNetworkWithRequest(owner, app.NetworkCreate{
-		Name: params.name, Description: params.description, AdminDown: !params.adminStateUp,
-		PortSecurityDisabled: !params.portSecurity, AvailabilityZoneHints: params.availabilityZoneHints,
-		Shared: params.shared, External: params.external, Provider: params.provider, MTU: params.mtu,
-	})
+func writeNetworkCreateError(w http.ResponseWriter, err error) {
 	if writeSecurityGroupRuleQuotaError(w, err) {
 		return
 	}
@@ -91,13 +132,15 @@ func (h handler) createNetwork(w http.ResponseWriter, r *http.Request, projectID
 	if writeProviderSegmentError(w, err) || writeAvailabilityZoneError(w, err) || writeMTUError(w, err) {
 		return
 	}
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to create the network.")
-		return
-	}
-	body := h.describeNetwork(network, projectID, caller, target)
+	writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to create the network.")
+}
+
+func (h handler) createdNetworkBody(
+	r *http.Request, projectID string, plan networkCreatePlan, network domain.Network,
+) networkBody {
+	body := h.describeNetwork(network, projectID, h.policyCaller(r), plan.target())
 	body.IsDefault = new(bool)
-	writeJSON(w, http.StatusCreated, networkResponse{Network: body})
+	return body
 }
 
 func (h handler) updateNetwork(w http.ResponseWriter, r *http.Request, projectID string) {

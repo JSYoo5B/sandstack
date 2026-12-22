@@ -251,6 +251,10 @@ func (s *Service) CreateNetworkWithRequest(projectID string, request NetworkCrea
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	return s.createNetworkLocked(projectID, request)
+}
+
+func (s *Service) createNetworkLocked(projectID string, request NetworkCreate) (domain.Network, error) {
 	if err := s.checkNetworkQuotaLocked(projectID); err != nil {
 		return domain.Network{}, err
 	}

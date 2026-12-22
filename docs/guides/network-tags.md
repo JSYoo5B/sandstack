@@ -230,8 +230,8 @@ parsing].
 
 ## Omissions
 
-- Inline tags are supported on single port creation. The separate
-  `tag-ports-during-bulk-creation` extension is outside that profile.
+- Inline tags are supported on single and bulk port creation. The
+  `tag-ports-during-bulk-creation` alias is not advertised.
 - Neutron also tags subnet pools, QoS policies, trunks, and network
   segment ranges. SandStack does not model those resources.
 - Neutron's handling of a malformed JSON body on the replacement request

@@ -1,66 +1,22 @@
 package network
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
-	"unicode/utf8"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
 func parseBulkSecurityGroupRules(data []byte) ([]createSecurityGroupRuleParams, bool, *neutronError) {
-	envelope, err := readUniqueObject(data)
-	if err != nil {
-		return nil, false, nil
+	bodies, bulk, fault := splitBulkCreate(data, "security_group_rules", "security_group_rule")
+	if !bulk || fault != nil {
+		return nil, bulk, fault
 	}
-	value, bulk := envelope["security_group_rules"]
-	if !bulk {
-		return nil, false, nil
-	}
-	invalid := &neutronError{Type: "HTTPBadRequest", Message: "Body contains invalid data"}
-	if len(envelope) != 1 || !utf8.Valid(data) {
-		return nil, true, invalid
-	}
-	var items []json.RawMessage
-	if err := json.Unmarshal(value, &items); err != nil {
-		var decoded any
-		if json.Unmarshal(value, &decoded) == nil {
-			empty := false
-			switch v := decoded.(type) {
-			case bool:
-				empty = !v
-			case float64:
-				empty = v == 0
-			case string:
-				empty = v == ""
-			case map[string]any:
-				empty = len(v) == 0
-			}
-			if empty {
-				return nil, true, &neutronError{Type: "HTTPBadRequest", Message: "Resources required"}
-			}
-		}
-		return nil, true, invalid
-	}
-	if len(items) == 0 {
-		return nil, true, &neutronError{Type: "HTTPBadRequest", Message: "Resources required"}
-	}
-	params := make([]createSecurityGroupRuleParams, len(items))
-	for i, item := range items {
-		fields, err := readUniqueObject(item)
-		if err != nil {
-			return nil, true, invalid
-		}
-		if _, wrapped := fields["security_group_rule"]; !wrapped {
-			item, err = json.Marshal(map[string]json.RawMessage{"security_group_rule": item})
-			if err != nil {
-				return nil, true, invalid
-			}
-		}
-		parsed, fault := parseCreateSecurityGroupRule(item)
+	params := make([]createSecurityGroupRuleParams, len(bodies))
+	for i, body := range bodies {
+		parsed, fault := parseCreateSecurityGroupRule(body)
 		if fault != nil {
 			return nil, true, fault
 		}

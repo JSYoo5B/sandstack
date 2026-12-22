@@ -83,6 +83,13 @@ func (s *Service) CreatePortWithRequest(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	return s.createPortLocked(projectID, networkID, request)
+}
+
+func (s *Service) createPortLocked(
+	projectID, networkID string,
+	request PortCreate,
+) (domain.Port, error) {
 	if err := s.checkPortQuotaLocked(projectID); err != nil {
 		return domain.Port{}, err
 	}
