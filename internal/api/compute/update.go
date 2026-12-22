@@ -11,7 +11,10 @@ import (
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 )
 
-const hostnameMicroversion = 90
+const (
+	hostnameMicroversion     = 90
+	fqdnHostnameMicroversion = 94
+)
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L261-L266
 var hostnameSchema = schema{
@@ -21,8 +24,16 @@ var hostnameSchema = schema{
 	maxLengthRule(63),
 }
 
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L268-L279
+var fqdnHostnameSchema = schema{
+	typeRule("string"),
+	patternRule(anchoredPattern("^[a-zA-Z0-9-._]*$", `^[a-zA-Z0-9._-]*$`)),
+	minLengthRule(1),
+	maxLengthRule(255),
+}
+
 // parseHostname returns "" for an absent hostname.
-func parseHostname(raw json.RawMessage) (string, error) {
+func parseHostname(raw json.RawMessage, version microversion) (string, error) {
 	if raw == nil {
 		return "", nil
 	}
@@ -30,7 +41,11 @@ func parseHostname(raw json.RawMessage) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := hostnameSchema.check(value, []string{"hostname"}); err != nil {
+	accepted := hostnameSchema
+	if version.atLeast(fqdnHostnameMicroversion) {
+		accepted = fqdnHostnameSchema
+	}
+	if err := accepted.check(value, []string{"hostname"}); err != nil {
 		return "", err
 	}
 	return value.text, nil
@@ -107,7 +122,7 @@ func parseServerUpdate(data []byte, version microversion) (appcompute.ServerUpda
 			if !version.atLeast(hostnameMicroversion) {
 				return appcompute.ServerUpdate{}, errInvalidServerDescriptionUpdate
 			}
-			hostname, err := parseHostname(value)
+			hostname, err := parseHostname(value, version)
 			if err != nil {
 				return appcompute.ServerUpdate{}, err
 			}

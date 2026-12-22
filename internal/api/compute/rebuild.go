@@ -157,7 +157,7 @@ func parseRebuild(raw json.RawMessage, version microversion) (appcompute.ServerR
 		spec.Name = &name
 	}
 	if value, ok := fields["hostname"]; ok {
-		hostname, err := parseHostname(value)
+		hostname, err := parseHostname(value, version)
 		if err != nil {
 			return appcompute.ServerRebuild{}, err
 		}

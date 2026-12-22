@@ -3,6 +3,7 @@ package server_test
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -68,4 +69,51 @@ func TestComputeServerHostnameWire(t *testing.T) {
 
 	require.Equal(t, http.StatusAccepted, status, "%s", rebuilt)
 	assert.Equal(t, `"db-3"`, hostname(rebuilt))
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L268-L279
+func TestComputeServerFQDNHostnameWire(t *testing.T) {
+	instance := startServer(t, "")
+	clients := newBootClients(t, instance)
+	prepareBootNetwork(t, clients.network)
+	token := clients.compute.ProviderClient.Token()
+	create := func(version, hostname string) (int, []byte) {
+		status, _, body := computeVersionCall(t, instance, token, version, http.MethodPost, "/servers",
+			`{"server":{"name":"web","flavorRef":"1","imageRef":"`+fixtureImageID+
+				`","networks":"auto","hostname":"`+hostname+`"}}`)
+		return status, body
+	}
+
+	olderStatus, older := create("2.93", "db.example.com")
+	longStatus, long := create("2.94", strings.Repeat("a", 256))
+	invalidStatus, invalid := create("2.94", "db/1")
+	status, created := create("2.94", "db_1.example.com")
+
+	assert.Equal(t, http.StatusBadRequest, olderStatus, "%s", older)
+	assert.Equal(t, http.StatusBadRequest, longStatus, "%s", long)
+	assert.Equal(t, http.StatusBadRequest, invalidStatus, "%s", invalid)
+	assert.Contains(t, string(invalid), "'db/1' does not match '^[a-zA-Z0-9-._]*$'")
+	require.Equal(t, http.StatusAccepted, status, "%s", created)
+	var response struct {
+		Server struct {
+			ID string `json:"id"`
+		} `json:"server"`
+	}
+	require.NoError(t, json.Unmarshal(created, &response))
+	path := "/servers/" + response.Server.ID
+
+	_, _, shown := computeVersionCall(t, instance, token, "2.94", http.MethodGet, path, "")
+	updateStatus, _, updated := computeVersionCall(t, instance, token, "2.94", http.MethodPut, path,
+		`{"server":{"hostname":"db-2.example.com"}}`)
+	rebuildStatus, _, rebuilt := computeVersionCall(t, instance, token, "2.94", http.MethodPost, path+"/action",
+		`{"rebuild":{"imageRef":"`+fixtureImageID+`","hostname":"db-3.example.com"}}`)
+
+	assert.Equal(t, `"db_1.example.com"`,
+		string(decodeComputeObject(t, shown, "server")["OS-EXT-SRV-ATTR:hostname"]))
+	require.Equal(t, http.StatusOK, updateStatus, "%s", updated)
+	assert.Equal(t, `"db-2.example.com"`,
+		string(decodeComputeObject(t, updated, "server")["OS-EXT-SRV-ATTR:hostname"]))
+	require.Equal(t, http.StatusAccepted, rebuildStatus, "%s", rebuilt)
+	assert.Equal(t, `"db-3.example.com"`,
+		string(decodeComputeObject(t, rebuilt, "server")["OS-EXT-SRV-ATTR:hostname"]))
 }

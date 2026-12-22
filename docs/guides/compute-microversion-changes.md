@@ -72,6 +72,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.91 | `host` on unshelve and availability zone unpinning | [Unshelve to an availability zone](#unshelve-to-an-availability-zone) |
 | 2.92 | Key pair import only, `@` and `.` in names | [Key pair types](#key-pair-types) |
 | 2.93 | Rebuild of a volume-backed server with a new image | [Rebuild a volume-backed server](#rebuild-a-volume-backed-server) |
+| 2.94 | A fully qualified domain name as `hostname` | [Hostname](#hostname) |
 
 Microversions 2.4, 2.12, and 2.14 change fixed IPs,
 virtual interfaces, and evacuation, which
@@ -825,7 +826,13 @@ From 2.90, server create, `PUT /servers/{id}`, and `rebuild` accept
 `hostname`: 2 to 63 letters, digits, and `-`, neither starting nor ending with
 `-`. Below 2.90 the field returns `400`. The value is stored as sent and
 replaces the hostname derived from the name; renaming the server does not
-change it. A create with `hostname` and `max_count` above `1` returns `400`
+change it.
+
+From 2.94, `hostname` accepts a fully qualified domain name instead: 1 to 255
+letters, digits, `-`, `.`, and `_`. Nova's schema does not check the labels,
+so a value such as `-` is accepted. See the [Nova FQDN schema].
+
+A create with `hostname` and `max_count` above `1` returns `400`
 `Unable to allocate a single hostname to multiple instances`.
 
 From 2.90, show, detailed list, update, and rebuild views carry
@@ -1000,6 +1007,7 @@ run against SandStack without a reference OpenStack deployment.
 [Nova block device volume type checks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/block_device.py#L210-L220
 [Nova requested volume type]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1964-L2030
 [Nova attachment identifier views]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L112-L201
+[Nova FQDN schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L268-L279
 [Nova hostname schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L261-L266
 [Nova hostname view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L454-L460
 [Nova unshelve schema v2.91]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/shelve.py#L93-L111

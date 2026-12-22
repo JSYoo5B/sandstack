@@ -260,7 +260,7 @@ func parseServerCreate(data []byte, version microversion) (serverCreateRequest, 
 	if spec.UserData, err = checkUserData(fields["user_data"]); err != nil {
 		return serverCreateRequest{}, err
 	}
-	hostname, err := parseHostname(fields["hostname"])
+	hostname, err := parseHostname(fields["hostname"], version)
 	if err != nil {
 		return serverCreateRequest{}, badCreateRequest(err.Error())
 	}

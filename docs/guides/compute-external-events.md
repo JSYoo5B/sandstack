@@ -28,9 +28,9 @@ Other fields return `400`. The event names grow with the microversion:
 | 2.51 | adds `volume-extended` |
 | 2.76 | adds `power-update` |
 | 2.82 | adds `accelerator-request-bound` |
+| 2.93 | adds `volume-reimaged` |
 
-Nova adds `volume-reimaged` at 2.93, above SandStack's maximum of 2.82,
-so it returns `400`. See the
+See the
 [Nova event schema] and [Nova event statuses].
 
 Nova validates the body before it checks
