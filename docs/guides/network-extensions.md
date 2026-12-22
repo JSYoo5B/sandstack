@@ -83,6 +83,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `tag-ports-during-bulk-creation` | Tag Ports During Bulk Creation | `2019-12-29T19:00:00-00:00` | [definition][tag-ports-during-bulk-creation] |
 | `tag-creation` | Tag creation extension | `2024-23-07T10:00:00-00:00` | [definition][tag-creation] |
 | `standard-attr-tag` | Tag support for resources with standard attribute: network, subnet, subnetpool, port, router, security_group, floatingip, trunk | `2017-01-01T00:00:00-00:00` | [extension][standard-attr-tag] |
+| `standard-attr-timestamp` | Resource timestamps | `2016-09-12T10:00:00-00:00` | [extension][standard-attr-timestamp] |
 | `trunk` | Trunk Extension | `2016-01-01T10:00:00-00:00` | [definition][trunk] |
 | `trunk-details` | Trunk port details | `2016-01-01T10:00:00-00:00` | [definition][trunk-details] |
 
@@ -292,6 +293,7 @@ reference OpenStack deployment.
 [tag-creation]: https://github.com/openstack/neutron-lib/blob/cca43bd8ff1609f6310487d1f8f9c9bc4640fa6e/neutron_lib/api/definitions/tag_creation.py#L23-L34
 [Neutron tag parent mapping]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/db/standard_attr.py#L235-L248
 
+[standard-attr-timestamp]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/timestamp.py
 [standard-attr-description]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/standardattrdescription.py#L30-L54
 [description attribute mapping]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/stdattrs_common.py#L21-L31
 [Neutron extension enumeration]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/extensions.py#L126-L130

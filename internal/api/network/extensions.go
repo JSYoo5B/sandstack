@@ -360,6 +360,13 @@ var implementedExtensions = []extension{
 		updated:     "2017-01-01T00:00:00-00:00",
 	},
 	{
+		name:  "Resource timestamps",
+		alias: "standard-attr-timestamp",
+		description: "Adds created_at and updated_at fields to all Neutron " +
+			"resources that have Neutron standard attributes.",
+		updated: "2016-09-12T10:00:00-00:00",
+	},
+	{
 		name:        "Trunk Extension",
 		alias:       "trunk",
 		description: "Provides support for trunk ports",

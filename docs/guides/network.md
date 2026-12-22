@@ -218,9 +218,17 @@ are supported on the implemented networking resources. See
 ## Read standard and reference attributes
 
 Networks, subnets, ports, routers, security groups, security group rules,
-and floating IPs carry Neutron's standard attributes: `created_at` and
-`updated_at` as second-precision UTC times such as `2026-12-04T05:06:07Z`,
-and `revision_number`. A revision increases by one for each change that
+floating IPs, subnet pools, address groups, trunks, and QoS policies carry
+Neutron's standard attributes: `created_at` and `updated_at` as
+second-precision UTC times such as `2026-12-04T05:06:07Z`, and
+`revision_number`. Port forwardings and address scopes carry none. A new
+resource reports equal times, `updated_at` moves with each revision, and a
+reset restores the fixtures with the current time. `created_at` and
+`updated_at` are read-only and are not list filters. Neutron's
+`changed_since` filter is registered by the
+[timestamp plugin], but filter validation, which Neutron enables by default,
+refuses it before the plugin sees it, so every list answers it with the
+[refusal](#refused-list-filters) above. A revision increases by one for each change that
 Neutron's revision plugin records, and stays the same for a no-op update:
 
 | Resource | Starting revision | Later increments |
@@ -909,5 +917,6 @@ OpenStack deployment.
 [Neutron bulk creation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/resource.py#L165-L180
 [Neutron emulated bulk creation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/utils.py#L229-L259
 [Neutron sort parser]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/api_common.py#L222-L254
+[timestamp plugin]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/timestamp/timestamp_db.py#L28-L52
 [Neutron filter validation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/api_common.py#L69-L119
 [ML2 bulk transaction]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/plugin.py#L1135-L1180

@@ -87,6 +87,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"tag-ports-during-bulk-creation",
 		"tag-creation",
 		"standard-attr-tag",
+		"standard-attr-timestamp",
 		"trunk",
 		"trunk-details",
 	}, aliases)
