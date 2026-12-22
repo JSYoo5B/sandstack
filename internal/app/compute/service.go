@@ -35,6 +35,8 @@ type Service struct {
 	flavors     flavorCatalog
 	computeHost computeHostState
 
+	consoleTokens map[string]domain.ConsoleConnection
+
 	migrations      []domain.Migration
 	nextMigrationID int
 }
@@ -92,6 +94,7 @@ func (s *Service) restoreSeed() {
 	s.holdBuilds = false
 	s.holdImages = false
 	s.migrations = nil
+	s.consoleTokens = nil
 	s.nextMigrationID = 0
 }
 

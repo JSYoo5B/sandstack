@@ -3,7 +3,8 @@
 [Compute sandbox](compute.md)
 
 Use the Nova v2.1 console output action to read the fixture server's
-console log, such as a client that waits for a boot or login line.
+console log, such as a client that waits for a boot or login line, or ask
+for a remote console URL.
 
 ## Read the console log
 
@@ -94,7 +95,50 @@ empty log. Send `DELETE` to the same URL to restore the fixture log. An
 unknown server ID returns `404`, and a larger body returns `413`.
 [Reset the sandbox](reset.md) to restore the fixture log as well.
 
+## Open a remote console
+
+Use `remoteconsoles.Create` in Gophercloud v2.15.0 with microversion `2.6`
+or later. It sends `POST /servers/{server_id}/remote-consoles` and returns
+`200` with `protocol`, `type`, and `url`. Before `2.6` the URL returns
+`404`. The `mks` protocol and `webmks` type are accepted from `2.8`. From
+`2.1` to `2.5`, the `os-getVNCConsole`, `os-getSPICEConsole`, and
+`os-getSerialConsole` actions return `{"console":{"type":…,"url":…}}`; from
+`2.6` they return `404`. See the [Nova remote console controller] and its
+[Nova remote console schema].
+
+SandStack follows Nova's default configuration, which enables only the VNC
+proxy. A `novnc` URL has the form
+`http://127.0.0.1:6080/vnc_auto.html?path=%3Ftoken%3D<token>`. No proxy
+listens there. SPICE, serial, and MKS requests return `400`
+`Unavailable console type <type>.`, as does the `rdp` protocol.
+`os-getRDPConsole` returns `400` for any body. Another type on the `vnc`
+protocol returns `400` `Invalid console type <type>`; through the
+`os-getVNCConsole` action the same case returns `500`, because Nova does
+not catch it there. See the [Nova console manager].
+
+The project member or admin may open a console, as in the
+[Nova remote console policy]. The actions check the policy before looking up
+the server, and `remote-consoles` checks it after. A server with no compute
+host, such as a shelved offloaded one, returns `409`. A stopped or locked
+server still returns a URL.
+
+## Show a console token
+
+`GET /os-console-auth-tokens/{token}` is an admin call that returns the
+`instance_uuid`, `host`, `port`, and `internal_access_path` behind a token.
+The values are the fake driver's `fakevncconsole.com` and `6969` with a
+fixed access path. Before `2.31` it returns `400`. A token is valid for 600
+seconds; an unknown or expired token, or one whose server was deleted,
+returns `404` `Token not found`. [Reset the sandbox](reset.md) to discard
+all tokens. See the [Nova console token controller], [Nova console token
+policy], [Nova console token lifetime], and [Nova fake console driver].
+Gophercloud v2.15.0 has no call for this URL.
+
 ## Verification
+
+Remote console tests create a VNC console through Gophercloud and check the
+version gates, refusals, policy, and token reads with raw HTTP. Token expiry
+and reset are checked against the Compute service with a fixed clock.
 
 The SDK test reads the whole fixture log and its last two lines, replaces
 the log, and reads it again while the server is stopped and locked. It
@@ -128,3 +172,11 @@ metadata unchanged. These checks exercise SandStack's own control API.
 [Nova console host check]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/compute/api.py#L5040-L5044
 [URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
 [URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
+[Nova remote console controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/remote_consoles.py#L45-L209
+[Nova remote console schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/remote_consoles.py#L17-L127
+[Nova console manager]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L7604-L7648
+[Nova remote console policy]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/remote_consoles.py#L23-L55
+[Nova console token controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/console_auth_tokens.py#L33-L109
+[Nova console token policy]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/console_auth_tokens.py#L23-L35
+[Nova console token lifetime]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/conf/consoleauth.py#L18-L32
+[Nova fake console driver]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/fake.py#L482-L486

@@ -753,6 +753,18 @@ var policyRules = []policy.RuleDefault{
 		Source:     novaPolicySource + "console_output.py",
 	},
 	{
+		Name:       "os_compute_api:os-remote-consoles",
+		Check:      "rule:project_member_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "remote_consoles.py",
+	},
+	{
+		Name:       "os_compute_api:os-console-auth-tokens",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "console_auth_tokens.py",
+	},
+	{
 		Name:       "os_compute_api:os-server-external-events:create",
 		Check:      "rule:service_or_admin",
 		ScopeTypes: []string{policy.ScopeProject},

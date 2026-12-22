@@ -20,7 +20,7 @@ the bootstrap resources and the primary fixture with their fixed IDs. Reset also
 empty access lists and extra specs, stops holding
 server builds and [server snapshots](compute-snapshots.md), and clears volume attachments, server locks,
 [server action history](compute-actions.md) except the fixture `create`
-record, replaced [console output](compute-console.md), service faults,
+record, replaced [console output](compute-console.md), remote console tokens, service faults,
 stale detail snapshots, [Nova quota limits](compute-quotas.md#reset),
 [Networking quota overrides](network-quotas.md#exercise-network-quota-exhaustion),
 pending [network](network-list-fault.md), [subnet](subnet-list-fault.md), and

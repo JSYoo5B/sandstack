@@ -73,6 +73,12 @@ func (h handler) changeServerPower(w http.ResponseWriter, r *http.Request, scope
 		h.showConsoleOutput(w, r, scope, console)
 		return
 	}
+	for _, console := range consoleActions {
+		if _, ok := actions[console.name]; ok {
+			h.getServerConsole(w, r, scope, console.name, console.protocol, console.types, data)
+			return
+		}
+	}
 	if snapshot, ok := actions["createImage"]; ok {
 		h.createServerImage(w, r, scope, snapshot)
 		return
