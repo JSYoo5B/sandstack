@@ -22,12 +22,11 @@ var (
 		domain.VisibilityPrivate:   true,
 		domain.VisibilityShared:    true,
 	}
-	errImageVisibility = errors.New("the image visibility must be community, public, private, or shared")
 )
 
 type imageBody struct {
 	ID              string            `json:"id"`
-	Name            string            `json:"name"`
+	Name            *string           `json:"name"`
 	Owner           *string           `json:"owner"`
 	Status          string            `json:"status"`
 	Visibility      string            `json:"visibility"`
@@ -49,6 +48,7 @@ type imageBody struct {
 	File            string            `json:"file"`
 	Schema          string            `json:"schema"`
 	Properties      map[string]string `json:"-"`
+	NullProperties  map[string]bool   `json:"-"`
 }
 
 type imageCoreBody imageBody
@@ -70,6 +70,9 @@ func (b imageBody) MarshalJSON() ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
+		if b.NullProperties[key] {
+			encoded = json.RawMessage("null")
+		}
 		fields[key] = encoded
 	}
 	return json.Marshal(fields)
@@ -79,7 +82,6 @@ func describeImage(image domain.Image) imageBody {
 	self := apiLink(Path + "/images/" + url.PathEscape(image.ID))
 	body := imageBody{
 		ID:              image.ID,
-		Name:            image.Name,
 		Status:          image.Status(),
 		Visibility:      image.Visibility,
 		CreatedAt:       formatImageTime(image.CreatedAt),
@@ -95,6 +97,10 @@ func describeImage(image domain.Image) imageBody {
 		File:            self + "/file",
 		Schema:          apiLink(imageSchemaPath),
 		Properties:      image.Properties,
+		NullProperties:  image.NullProperties,
+	}
+	if !image.NameNull {
+		body.Name = &image.Name
 	}
 	if image.ProjectID != "" {
 		body.Owner = &image.ProjectID

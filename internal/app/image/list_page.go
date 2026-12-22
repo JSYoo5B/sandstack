@@ -61,7 +61,7 @@ func (f ListFilter) matches(image domain.Image) bool {
 		return false
 	}
 	if f.Names != nil {
-		if _, match := f.Names[image.Name]; !match {
+		if _, match := f.Names[image.Name]; !match || image.NameNull {
 			return false
 		}
 	}
@@ -260,6 +260,12 @@ func compareImageField(a, b domain.Image, field SortField) int {
 	case SortByUpdatedAt:
 		return a.UpdatedAt.Compare(b.UpdatedAt)
 	case SortByName:
+		if a.NameNull != b.NameNull {
+			if a.NameNull {
+				return -1
+			}
+			return 1
+		}
 		return cmp.Compare(a.Name, b.Name)
 	case SortByStatus:
 		return cmp.Compare(a.Status(), b.Status())

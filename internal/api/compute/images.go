@@ -28,7 +28,7 @@ const imageUnavailableFault = unexpectedFaultPrefix + "<class 'glanceclient.exc.
 
 type imageBasicBody struct {
 	ID    string      `json:"id"`
-	Name  string      `json:"name"`
+	Name  *string     `json:"name"`
 	Links []imageLink `json:"links"`
 }
 
@@ -177,11 +177,18 @@ func (h handler) proxyImageLinks(r *http.Request, scope requestScope, imageID st
 	}
 }
 
+func proxyImageName(image domainimage.Image) *string {
+	if image.NameNull {
+		return nil
+	}
+	return &image.Name
+}
+
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/images.py
 func (h handler) describeProxyImage(r *http.Request, scope requestScope, image domainimage.Image) imageDetailBody {
 	body := imageDetailBody{
 		imageBasicBody: imageBasicBody{
-			ID: image.ID, Name: image.Name, Links: h.proxyImageLinks(r, scope, image.ID),
+			ID: image.ID, Name: proxyImageName(image), Links: h.proxyImageLinks(r, scope, image.ID),
 		},
 		MinRAM:   image.MinRAMMiB,
 		MinDisk:  image.MinDiskGiB,
@@ -272,7 +279,7 @@ func (h handler) listImages(
 			continue
 		}
 		images[i] = imageBasicBody{
-			ID: image.ID, Name: image.Name, Links: h.proxyImageLinks(r, scope, image.ID),
+			ID: image.ID, Name: proxyImageName(image), Links: h.proxyImageLinks(r, scope, image.ID),
 		}
 	}
 	if detailed {

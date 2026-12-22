@@ -83,11 +83,17 @@ volume](volume-upload-image.md).
 A file request for a queued image returns `204` with an empty body.
 Creating an image leaves the startup fixture and its download controls
 intact. A [sandbox reset](reset.md) removes queued images.
-The create operation accepts the name, the visibility, the optional
-formats, capacity minimums, the protection flag, [`os_hidden`](#hide-an-image-from-the-default-list),
-and an `owner` that only an `admin` token may set to another project, as
-described in [Create an image for another
-project](image-policy.md#create-an-image-for-another-project).
+The create operation accepts the optional name, ID, tags, visibility,
+formats, capacity minimums, the protection flag,
+[`os_hidden`](#hide-an-image-from-the-default-list), custom properties, and an
+`owner` that only an `admin` token may set to another project, as described in
+[Create an image for another
+project](image-policy.md#create-an-image-for-another-project). An image
+created without a name has a `null` name. An ID must be a hyphenated UUID; an
+ID that a present or deleted image holds returns `409`. `null` is accepted for
+the name, owner, formats, `kernel_id`, and `ramdisk_id`, both on create and in
+a `PATCH`; a `null` custom property keeps its key. Other attributes refuse it
+with the schema's `400`. See the [image schema] and [create controller].
 A `public` request
 returns `403` unless the token has the `admin` role, because Glance
 reserves public images for administrators.
@@ -782,3 +788,6 @@ against SandStack without a reference OpenStack deployment.
 [Glance optional image properties]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/etc/schema-image.json
 [Glance location list]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L1484-L1503
 [glance_store filesystem store]: https://github.com/openstack/glance_store/blob/b2a68a286e2e52431b7ff89849aadb62e8e57a61/glance_store/_drivers/filesystem.py#L46-L48
+
+[image schema]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L2115-L2390
+[create controller]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L225-L332

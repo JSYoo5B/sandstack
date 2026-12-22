@@ -247,16 +247,12 @@ func describeImagePatch(operation imagePatchOperation, legacy bool) (app.ImageUp
 	}
 	property := &app.PropertyChange{Operation: app.PropertyReplace, Name: name}
 	text, isText := value.(string)
-	property.Value = text
+	property.Value, property.Null = text, !isText
 	switch {
 	case added && legacy:
 		property.Operation = app.PropertyCreate
-	case added && !isText:
-		property.Operation = app.PropertyDiscard
 	case added:
 		property.Operation = app.PropertyAdd
-	case !isText:
-		property.Operation = app.PropertyRemove
 	}
 	return app.ImageUpdate{Added: added, Property: property}, nil
 }
@@ -317,6 +313,9 @@ func describeCorePatch(name string, value any, raw json.RawMessage) (app.ImageUp
 		}
 		return app.ImageUpdate{DiskFormat: format}, err
 	case "min_disk", "min_ram":
+		if value == nil {
+			return app.ImageUpdate{}, validateImageProperty(name, value)
+		}
 		minimum, err := parseImageMinimumUpdate(raw, name)
 		if name == "min_disk" {
 			return app.ImageUpdate{MinDiskGiB: minimum}, err
@@ -334,7 +333,7 @@ func describeCorePatch(name string, value any, raw json.RawMessage) (app.ImageUp
 	flag, _ := value.(bool)
 	switch name {
 	case "name":
-		return app.ImageUpdate{Name: &text}, nil
+		return app.ImageUpdate{Name: &text, NameNull: value == nil}, nil
 	case "visibility":
 		return app.ImageUpdate{Visibility: &text}, nil
 	case "protected":

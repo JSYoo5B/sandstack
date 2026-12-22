@@ -72,6 +72,7 @@ func (s *Service) Get(projectID, imageID string) (domain.Image, error) {
 
 type ImageUpdate struct {
 	Name            *string
+	NameNull        bool
 	Tags            []string
 	Protected       *bool
 	Hidden          *bool
@@ -117,7 +118,8 @@ func (s *Service) Update(caller Caller, imageID string, changes ...ImageUpdate) 
 	if err := checkAddedProperties(current.Properties, image.Properties); err != nil {
 		return domain.Image{}, err
 	}
-	if image.Name != current.Name || !slices.Equal(image.Tags, current.Tags) ||
+	if image.Name != current.Name || image.NameNull != current.NameNull ||
+		!maps.Equal(image.NullProperties, current.NullProperties) || !slices.Equal(image.Tags, current.Tags) ||
 		image.Protected != current.Protected || image.Hidden != current.Hidden ||
 		image.Visibility != current.Visibility || image.MinDiskGiB != current.MinDiskGiB ||
 		image.MinRAMMiB != current.MinRAMMiB || image.ContainerFormat != current.ContainerFormat ||
@@ -170,6 +172,7 @@ func applyImageUpdate(access access, image domain.Image, changes ImageUpdate) (d
 			return domain.Image{}, err
 		}
 		image.Properties = properties
+		image.NullProperties = markNull(image.NullProperties, *changes.Property)
 	}
 	if changes.ContainerFormat != nil {
 		image.ContainerFormat = *changes.ContainerFormat
@@ -178,7 +181,7 @@ func applyImageUpdate(access access, image domain.Image, changes ImageUpdate) (d
 		image.DiskFormat = *changes.DiskFormat
 	}
 	if changes.Name != nil {
-		image.Name = *changes.Name
+		image.Name, image.NameNull = *changes.Name, changes.NameNull
 	}
 	if changes.Tags != nil {
 		image.Tags = normalizeTags(changes.Tags)
@@ -385,5 +388,6 @@ func normalizeTags(tags []string) []string {
 func snapshot(image domain.Image) domain.Image {
 	image.Tags = slices.Clone(image.Tags)
 	image.Properties = maps.Clone(image.Properties)
+	image.NullProperties = maps.Clone(image.NullProperties)
 	return image
 }

@@ -38,6 +38,7 @@ const (
 type Image struct {
 	ID              string
 	Name            string
+	NameNull        bool
 	Tags            []string
 	ProjectID       string
 	Visibility      string
@@ -59,6 +60,8 @@ type Image struct {
 	MinDiskGiB      int
 	MinRAMMiB       int
 	Properties      map[string]string
+	// NullProperties names the entries of Properties whose value is null.
+	NullProperties map[string]bool
 }
 
 func (i Image) HasKnownSize() bool {

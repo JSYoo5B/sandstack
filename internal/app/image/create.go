@@ -16,7 +16,10 @@ var (
 )
 
 type CreateOptions struct {
+	ID              string
 	Name            string
+	NameNull        bool
+	Tags            []string
 	ContainerFormat string
 	DiskFormat      string
 	MinDiskGiB      int
@@ -26,6 +29,7 @@ type CreateOptions struct {
 	Visibility      string
 	Owner           *Owner
 	Properties      map[string]string
+	NullProperties  map[string]bool
 }
 
 // Create stores a queued image record before image bytes are available.
@@ -63,15 +67,23 @@ func (s *Service) create(projectID string, options CreateOptions) (domain.Image,
 	if err := checkVisibility(visibility); err != nil {
 		return domain.Image{}, err
 	}
+	if len(options.Tags) > MaxImageTags {
+		return domain.Image{}, &TagLimitError{Attempted: len(options.Tags), Maximum: MaxImageTags}
+	}
 	if attempted := countedProperties(options.Properties); attempted > MaxImageProperties {
 		return domain.Image{}, &PropertyQuotaError{Attempted: attempted, Maximum: MaxImageProperties}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	id, err := s.allocateID()
-	if err != nil {
-		return domain.Image{}, err
+	id := options.ID
+	if id == "" {
+		var err error
+		if id, err = s.allocateID(); err != nil {
+			return domain.Image{}, err
+		}
+	} else if s.idTaken(id) {
+		return domain.Image{}, &ImageExistsError{ID: id}
 	}
 	now := s.now().UTC()
 	image := domain.Image{
@@ -79,6 +91,7 @@ func (s *Service) create(projectID string, options CreateOptions) (domain.Image,
 		ProjectID:       projectID,
 		Visibility:      visibility,
 		Name:            options.Name,
+		NameNull:        options.NameNull,
 		ContainerFormat: options.ContainerFormat,
 		DiskFormat:      options.DiskFormat,
 		MinDiskGiB:      options.MinDiskGiB,
@@ -91,9 +104,25 @@ func (s *Service) create(projectID string, options CreateOptions) (domain.Image,
 	}
 	if len(options.Properties) != 0 {
 		image.Properties = maps.Clone(options.Properties)
+		image.NullProperties = maps.Clone(options.NullProperties)
+	}
+	if len(options.Tags) != 0 {
+		image.Tags = normalizeTags(options.Tags)
 	}
 	s.images[id] = image
 	return snapshot(image), nil
+}
+
+// ImageExistsError refuses a requested ID that a present or deleted image holds.
+type ImageExistsError struct{ ID string }
+
+func (e *ImageExistsError) Error() string { return "Image ID " + e.ID + " already exists!" }
+
+// idTaken runs with the lock held.
+func (s *Service) idTaken(id string) bool {
+	_, exists := s.images[id]
+	_, deleted := s.deletedIDs[id]
+	return id == s.seed.ID || exists || deleted
 }
 
 // allocateID runs with the write lock held.
@@ -106,9 +135,7 @@ func (s *Service) allocateID() (string, error) {
 		if !imageIDPattern.MatchString(id) {
 			return "", ErrImageIDGeneration
 		}
-		_, exists := s.images[id]
-		_, deleted := s.deletedIDs[id]
-		if id != s.seed.ID && !exists && !deleted {
+		if !s.idTaken(id) {
 			return id, nil
 		}
 	}

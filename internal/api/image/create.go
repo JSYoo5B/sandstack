@@ -1,6 +1,7 @@
 package image
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -16,7 +17,7 @@ import (
 const maxImageCreateBody = 64 * 1024
 
 var (
-	errImageCreate  = errors.New("expected a named image with optional supported container and disk formats")
+	errImageCreate  = errors.New("expected an image object with supported attributes")
 	errImageMinimum = errors.New("image capacity minimums must be nonnegative integers")
 )
 
@@ -56,9 +57,13 @@ func (h handler) createImage(w http.ResponseWriter, r *http.Request, caller app.
 	image, err := h.service.CreateImage(caller, options)
 	var ownerForbidden *app.OwnerCreateForbiddenError
 	var quota *app.PropertyQuotaError
+	var tagLimit *app.TagLimitError
+	var exists *app.ImageExistsError
 	switch {
-	case errors.As(err, &quota):
+	case errors.As(err, &quota), errors.As(err, &tagLimit):
 		writeError(w, r, err.Error(), http.StatusRequestEntityTooLarge)
+	case errors.As(err, &exists):
+		writeError(w, r, err.Error(), http.StatusConflict)
 	case errors.As(err, &ownerForbidden):
 		writeErrorDetail(w, r, accessDenied, err.Error(), http.StatusForbidden)
 	case writePolicyError(w, r, err):
@@ -80,10 +85,15 @@ func parseImageCreate(data []byte) (app.CreateOptions, error) {
 	if err := checkDisallowedAttributes(fields); err != nil {
 		return app.CreateOptions{}, err
 	}
-	var options app.CreateOptions
+	options := app.CreateOptions{NameNull: true}
 	var custom []string
 	for _, field := range objectKeys(data) {
 		raw := fields[field]
+		if slices.Contains(schemaCheckedAttributes, field) {
+			if err := checkCreateAttribute(field, raw, &options); err != nil {
+				return app.CreateOptions{}, err
+			}
+		}
 		switch field {
 		case "protected", "os_hidden":
 			value, err := parseImageBoolean(raw, field)
@@ -125,10 +135,7 @@ func parseImageCreate(data []byte) (app.CreateOptions, error) {
 				options.DiskFormat = *format
 			}
 			continue
-		case "name", "visibility":
-		case "id", "tags":
-			return app.CreateOptions{}, errImageCreate
-		case "os_hash_algo", "os_hash_value":
+		case "name", "visibility", "id", "tags", "os_hash_algo", "os_hash_value":
 			continue
 		default:
 			if !slices.Contains(readOnlyCreateAttributes, field) && field != "locations" {
@@ -136,28 +143,20 @@ func parseImageCreate(data []byte) (app.CreateOptions, error) {
 			}
 			continue
 		}
-		var value *string
-		if err := json.Unmarshal(raw, &value); err != nil {
-			return app.CreateOptions{}, errImageCreate
-		}
-		switch field {
-		case "name":
-			if value == nil || *value == "" || utf8.RuneCountInString(*value) > maxImageTextLength {
-				return app.CreateOptions{}, errImageCreate
-			}
-			options.Name = *value
-		case "visibility":
-			if value == nil || !imageVisibilities[*value] {
-				return app.CreateOptions{}, errImageVisibility
-			}
-			options.Visibility = *value
-		}
 	}
 	properties, err := parseCreateProperties(custom, fields)
 	if err != nil {
 		return app.CreateOptions{}, err
 	}
 	options.Properties = properties
+	for name := range properties {
+		if string(bytes.TrimSpace(fields[name])) == "null" {
+			if options.NullProperties == nil {
+				options.NullProperties = map[string]bool{}
+			}
+			options.NullProperties[name] = true
+		}
+	}
 	for _, name := range readOnlyCreateAttributes {
 		if _, found := fields[name]; found {
 			return app.CreateOptions{}, &imagePatchPermissionError{name: name, reason: "read-only"}
@@ -166,11 +165,44 @@ func parseImageCreate(data []byte) (app.CreateOptions, error) {
 	if _, found := fields["locations"]; found {
 		return app.CreateOptions{}, &imagePatchPermissionError{name: "locations", reason: "reserved"}
 	}
-	if options.Name == "" {
-		return app.CreateOptions{}, errImageCreate
-	}
 	if err := validateEncryption(options); err != nil {
 		return app.CreateOptions{}, err
 	}
 	return options, nil
+}
+
+// schemaCheckedAttributes are the base attributes whose type and limits the
+// image schema decides on create.
+var schemaCheckedAttributes = []string{
+	"id", "name", "tags", "visibility", "protected", "os_hidden", "min_disk", "min_ram", "owner",
+	"os_hash_algo", "os_hash_value", "created_at", "updated_at", "status", "checksum", "size", "virtual_size",
+}
+
+func checkCreateAttribute(name string, raw json.RawMessage, options *app.CreateOptions) error {
+	value, err := decodeImageValue(raw)
+	if err != nil {
+		return errImageCreate
+	}
+	switch name {
+	case "tags":
+		options.Tags, err = imageTagList(value)
+		return err
+	case "min_disk", "min_ram":
+		if _, number := value.(json.Number); number {
+			return nil
+		}
+	}
+	if err := validateImageProperty(name, value); err != nil {
+		return err
+	}
+	text, isText := value.(string)
+	switch name {
+	case "id":
+		options.ID = text
+	case "name":
+		options.Name, options.NameNull = text, !isText
+	case "visibility":
+		options.Visibility = text
+	}
+	return nil
 }

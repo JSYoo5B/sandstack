@@ -14,15 +14,15 @@ const (
 	PropertyAdd PropertyOperation = iota
 	PropertyReplace
 	PropertyRemove
-	// PropertyCreate refuses a present key; PropertyDiscard ignores an absent one.
+	// PropertyCreate refuses a present key.
 	PropertyCreate
-	PropertyDiscard
 )
 
 type PropertyChange struct {
 	Operation PropertyOperation
 	Name      string
 	Value     string
+	Null      bool
 }
 
 type PropertyNotFoundError struct {
@@ -56,7 +56,7 @@ func (e *PropertyPresentError) Error() string {
 func applyPropertyChange(properties map[string]string, change PropertyChange) (map[string]string, error) {
 	_, exists := properties[change.Name]
 	switch change.Operation {
-	case PropertyAdd, PropertyDiscard:
+	case PropertyAdd:
 	case PropertyCreate:
 		if exists {
 			return nil, &PropertyPresentError{Name: change.Name}
@@ -69,7 +69,7 @@ func applyPropertyChange(properties map[string]string, change PropertyChange) (m
 		return nil, fmt.Errorf("invalid image property operation: %d", change.Operation)
 	}
 	updated := maps.Clone(properties)
-	if change.Operation == PropertyRemove || change.Operation == PropertyDiscard {
+	if change.Operation == PropertyRemove {
 		delete(updated, change.Name)
 	} else {
 		if updated == nil {
@@ -78,6 +78,18 @@ func applyPropertyChange(properties map[string]string, change PropertyChange) (m
 		updated[change.Name] = change.Value
 	}
 	return updated, nil
+}
+
+func markNull(nulls map[string]bool, change PropertyChange) map[string]bool {
+	updated := maps.Clone(nulls)
+	delete(updated, change.Name)
+	if change.Null && change.Operation != PropertyRemove {
+		if updated == nil {
+			updated = make(map[string]bool)
+		}
+		updated[change.Name] = true
+	}
+	return updated
 }
 
 // checkAddedProperties counts the properties only when an update adds a key.

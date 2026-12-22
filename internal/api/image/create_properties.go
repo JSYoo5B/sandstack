@@ -67,9 +67,8 @@ func parseCreateProperties(names []string, fields map[string]json.RawMessage) (m
 		if err := validateImageProperty(name, value); err != nil {
 			return nil, err
 		}
-		if text, ok := value.(string); ok {
-			properties[name] = text
-		}
+		text, _ := value.(string)
+		properties[name] = text
 	}
 	for _, name := range names {
 		if utf8.RuneCountInString(name) > maxImageTextLength {
