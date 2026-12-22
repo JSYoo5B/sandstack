@@ -42,16 +42,15 @@ func (s *Service) CreateDevicePort(
 	securityGroups *[]string,
 	deviceID, deviceOwner string,
 ) (domain.Port, error) {
-	port, err := s.CreatePortWithOptions(projectID, networkID, "", false, nil, address, securityGroups)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	port, err := s.createPortLocked(projectID, networkID, PortCreate{
+		Address: address, SecurityGroups: securityGroups,
+	})
 	if err != nil {
 		return domain.Port{}, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	stored, ok := s.ports[port.ID]
-	if !ok {
-		return domain.Port{}, ErrPortNotFound
-	}
+	stored := s.ports[port.ID]
 	stored.DeviceID = deviceID
 	stored.DeviceOwner = deviceOwner
 	bindDeviceHost(&stored, deviceOwner)
