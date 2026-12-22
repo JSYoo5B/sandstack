@@ -53,16 +53,32 @@ parameters return `400`.
 
 ## Access
 
-A project sees its own groups. `admin` and `service` see every project's
-groups. Creating, changing, and deleting a group, including both address
+A project sees its own groups and groups shared with it. `admin` and
+`service` see every project's groups. Creating, changing, and deleting a group, including both address
 actions, needs the `member` role in the owning project or `admin`, as the
 [policy rules] declare. See [Networking policy](network-policy.md).
 
+## Sharing
+
+Create an [RBAC policy](network-rbac.md) with `object_type: "address_group"`,
+`action: "access_as_shared"`, and the target project; `*` needs `admin`.
+Only the owner or `admin` can share a group. Projects it is shared with can
+read it and name it in their security group rules, but a change or delete
+returns `403`. A group reports no `shared` field. Deleting a group removes
+its policies. The `rbac-address-group` extension is not advertised, like the
+other RBAC extensions.
+
+A policy cannot be deleted or moved while its target project has a rule that
+names the group, unless a `*` policy still covers it. Removing a `*` policy
+needs a policy for every project with such a rule, the owner included. The
+response is `409 RbacPolicyInUse` with `project_id=<target>`. See the
+[sharing checks].
+
 ## Not supported
 
-- Sharing a group through RBAC policies.
 - Bulk create.
 
+[sharing checks]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/objects/rbac_db.py#L152-L263
 [definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/address_group.py#L27-L69
 [database mixin]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/address_group_db.py#L31-L172
 [policy rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/address_group.py

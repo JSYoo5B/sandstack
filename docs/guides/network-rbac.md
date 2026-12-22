@@ -77,7 +77,8 @@ receives `404 RbacPolicyNotFound` for the ID. The list is ordered by ID.
 `project_id`, and `tenant_id` filters are exact and accept repeated
 values as alternatives. `object_type` values are normalized like the
 create field, and an unknown type returns `400 InvalidInput`. Known types
-other than `network` or `security_group` return an empty list. Empty values match nothing.
+other than `network`, `security_group`, or `address_group` return an empty
+list. Empty values match nothing.
 `limit`, `marker`, and `page_reverse` are ignored, because Neutron
 registers this collection without pagination. Other keys return
 `400 HTTPBadRequest` naming them, for example
@@ -143,7 +144,7 @@ check for both actions. See [external network RBAC handling].
 | Unknown, hidden, or foreign policy ID | `404 RbacPolicyNotFound`, `RBAC policy of type unknown with ID <id> not found`. |
 | Unknown or invisible network | `400 InvalidInput`, `Invalid input for operation: Network <id> could not be found.` |
 | Network visible through sharing but not owned | `400 InvalidInput`, `... Only admins can manipulate policies on networks they do not own.` |
-| Unsupported `object_type` other than `network` or `security_group` | `400 InvalidInput`, `... '<value>' is not a valid RBAC object type.` |
+| Unsupported `object_type` | `400 InvalidInput`, `... '<value>' is not a valid RBAC object type.` |
 | Invalid `object_id` | `400 HTTPBadRequest`, `Invalid input for object_id. Reason: '<value>' is not a valid UUID.` |
 | Invalid `target_tenant` | `400 InvalidInput`, `... '<value>' is not a valid target project ID; expected a UUID or '*'.` |
 | Unknown `action` | `400 InvalidActionForType`, listing `('access_as_shared', 'access_as_external')`. |
@@ -157,7 +158,8 @@ composition], and [policy refusal message].
 
 ## Omissions
 
-- Object types other than `network` and `security_group`, and wildcard
+- Object types other than `network`, `security_group`, and
+  [`address_group`](network-address-groups.md#sharing), and wildcard
   `access_as_shared` targets, need administrator roles or resources SandStack
   does not model. The application layer evaluates `*` policies, but the
   API refuses to create them.

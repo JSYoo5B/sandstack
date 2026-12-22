@@ -166,7 +166,7 @@ func (h handler) createAddressGroup(w http.ResponseWriter, r *http.Request, proj
 func (h handler) showAddressGroup(w http.ResponseWriter, r *http.Request, projectID string) {
 	groupID := pathParam(r, "addressGroupID")
 	caller := h.policyCaller(r)
-	target, found := h.service.AddressGroupTarget(groupID)
+	target, found := h.service.AddressGroupTarget(projectID, groupID)
 	group, err := h.service.GetAddressGroup(caller.acting(projectID, target, found), groupID)
 	if err != nil {
 		writeAddressGroupError(w, groupID, err)
@@ -184,7 +184,7 @@ func (h handler) authorizeAddressGroupChange(
 	w http.ResponseWriter, r *http.Request, projectID, groupID, action string,
 ) (string, bool) {
 	caller := h.policyCaller(r)
-	target, found := h.service.AddressGroupTarget(groupID)
+	target, found := h.service.AddressGroupTarget(projectID, groupID)
 	acting := caller.acting(projectID, target, found)
 	if _, err := h.service.GetAddressGroup(acting, groupID); err != nil {
 		writeAddressGroupError(w, groupID, err)
@@ -253,7 +253,7 @@ func (h handler) changeGroupAddresses(
 		}
 		groupID := pathParam(r, "addressGroupID")
 		caller := h.policyCaller(r)
-		target, found := h.service.AddressGroupTarget(groupID)
+		target, found := h.service.AddressGroupTarget(projectID, groupID)
 		acting := caller.acting(projectID, target, found)
 		if _, err := h.service.GetAddressGroup(acting, groupID); err != nil {
 			writeAddressGroupError(w, groupID, err)
@@ -344,7 +344,7 @@ func (h handler) listAddressGroups(w http.ResponseWriter, r *http.Request, proje
 		Links         []pageLink `json:"address_groups_links,omitempty"`
 	}{AddressGroups: []any{}, Links: h.pageLinks(r, Path+"/address-groups", page.PageLinks)}
 	for _, group := range page.Items {
-		target, _ := h.service.AddressGroupTarget(group.ID)
+		target, _ := h.service.AddressGroupTarget(projectID, group.ID)
 		if caller.allowed("get_address_group", target) {
 			response.AddressGroups = append(response.AddressGroups, selectFields(describeAddressGroup(group), fields))
 		}

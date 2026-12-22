@@ -18,6 +18,14 @@ var (
 	ErrRBACPolicyTargetRequired = errors.New("RBAC policy target project is required")
 )
 
+var rbacSupportedObjects = []string{
+	domain.RBACObjectNetwork, domain.RBACObjectSecurityGroup, domain.RBACObjectAddressGroup,
+}
+
+func SupportsRBACObject(objectType string) bool {
+	return slices.Contains(rbacSupportedObjects, objectType)
+}
+
 var networkRBACActions = []string{domain.RBACActionAccessShared, domain.RBACActionAccessExternal}
 
 func RBACActions(objectType string) []string {
@@ -62,7 +70,7 @@ func matchesAny(values []string, value string) bool {
 }
 
 func (s *Service) CreateRBACPolicy(projectID string, request RBACPolicyCreate) (domain.RBACPolicy, error) {
-	if request.ObjectType != domain.RBACObjectNetwork && request.ObjectType != domain.RBACObjectSecurityGroup {
+	if !slices.Contains(rbacSupportedObjects, request.ObjectType) {
 		return domain.RBACPolicy{}, ErrRBACObjectTypeUnknown
 	}
 	if request.TargetProject == "" {
@@ -158,7 +166,7 @@ func (s *Service) UpdateRBACPolicyTargetAs(
 		if err := s.ensureExternalTargetReleasable(policy, targetProject); err != nil {
 			return domain.RBACPolicy{}, err
 		}
-	} else if policy.ObjectType != domain.RBACObjectSecurityGroup || targetProject != domain.RBACTargetAllProjects {
+	} else if policy.ObjectType == domain.RBACObjectNetwork || targetProject != domain.RBACTargetAllProjects {
 		if err := s.ensureRBACPolicyTargetReleasable(policy); err != nil {
 			return domain.RBACPolicy{}, err
 		}
@@ -278,7 +286,7 @@ func (s *Service) deleteRBACPoliciesForObject(objectType, objectID string) {
 }
 
 func rbacObjectActions(objectType string) []string {
-	if objectType == domain.RBACObjectSecurityGroup {
+	if objectType == domain.RBACObjectSecurityGroup || objectType == domain.RBACObjectAddressGroup {
 		return []string{domain.RBACActionAccessShared}
 	}
 	return networkRBACActions
@@ -288,6 +296,13 @@ func (s *Service) validateRBACObjectOwner(projectID, objectType, objectID string
 	if objectType == domain.RBACObjectSecurityGroup {
 		group, exists := s.securityGroups[objectID]
 		if !exists || group.ProjectID != projectID {
+			return &RBACSecurityGroupInvalidError{ID: objectID, ProjectID: projectID, Missing: !exists}
+		}
+		return nil
+	}
+	if objectType == domain.RBACObjectAddressGroup {
+		group, exists := s.addressGroups[objectID]
+		if !exists || !admin && group.ProjectID != projectID {
 			return &RBACSecurityGroupInvalidError{ID: objectID, ProjectID: projectID, Missing: !exists}
 		}
 		return nil
@@ -311,6 +326,9 @@ func (s *Service) reviseRBACObject(policy domain.RBACPolicy) {
 func (s *Service) ensureRBACPolicyTargetReleasable(policy domain.RBACPolicy) error {
 	if policy.ObjectType == domain.RBACObjectSecurityGroup {
 		return s.ensureSecurityGroupTargetReleasable(policy)
+	}
+	if policy.ObjectType == domain.RBACObjectAddressGroup {
+		return s.ensureAddressGroupTargetReleasable(policy)
 	}
 	if policy.Action == domain.RBACActionAccessExternal {
 		return s.ensureExternalTargetReleasable(policy, "")

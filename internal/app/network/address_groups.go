@@ -126,10 +126,14 @@ func (s *Service) GetAddressGroup(projectID, id string) (domain.AddressGroup, er
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	return s.ownedAddressGroup(projectID, id)
+	group, ok := s.addressGroups[id]
+	if !ok || !s.visibleAddressGroup(group, projectID) {
+		return domain.AddressGroup{}, ErrAddressGroupNotFound
+	}
+	return cloneAddressGroup(group), nil
 }
 
-func (s *Service) AddressGroupTarget(id string) (policy.Target, bool) {
+func (s *Service) AddressGroupTarget(projectID, id string) (policy.Target, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -137,7 +141,9 @@ func (s *Service) AddressGroupTarget(id string) (policy.Target, bool) {
 	if !found {
 		return nil, false
 	}
-	return ownerTarget(group.ID, group.ProjectID), true
+	target := ownerTarget(group.ID, group.ProjectID)
+	target["shared"] = s.addressGroupSharedWith(group.ID, projectID)
+	return target, true
 }
 
 func (s *Service) ListAddressGroupsPage(
@@ -146,12 +152,12 @@ func (s *Service) ListAddressGroupsPage(
 	s.mu.RLock()
 	var marker *domain.AddressGroup
 	if group, ok := s.addressGroups[options.Marker]; ok && options.Limit > 0 &&
-		(filter.AllProjects || group.ProjectID == projectID) {
+		(filter.AllProjects || s.visibleAddressGroup(group, projectID)) {
 		marker = &group
 	}
 	groups := []domain.AddressGroup{}
 	for _, group := range s.addressGroups {
-		if (filter.AllProjects || group.ProjectID == projectID) && filter.matches(group) {
+		if (filter.AllProjects || s.visibleAddressGroup(group, projectID)) && filter.matches(group) {
 			groups = append(groups, cloneAddressGroup(group))
 		}
 	}
@@ -250,5 +256,6 @@ func (s *Service) DeleteAddressGroup(projectID, id string) error {
 		}
 	}
 	delete(s.addressGroups, id)
+	s.deleteRBACPoliciesForObject(domain.RBACObjectAddressGroup, id)
 	return nil
 }

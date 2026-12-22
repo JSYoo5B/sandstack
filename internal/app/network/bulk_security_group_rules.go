@@ -49,7 +49,7 @@ func (s *Service) CreateSecurityGroupRulesAs(
 		}
 		if rule.RemoteAddressGroupID != "" {
 			addresses, found := s.addressGroups[rule.RemoteAddressGroupID]
-			if !found || !(caller.Admin || addresses.ProjectID == projectID) {
+			if !found || !(caller.Admin || s.visibleAddressGroup(addresses, projectID)) {
 				return nil, &AddressGroupLookupError{ID: rule.RemoteAddressGroupID}
 			}
 		}
