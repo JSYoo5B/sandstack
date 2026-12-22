@@ -48,6 +48,13 @@ collection name and `self` link.
 
 [resource index]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/root.py#L39-L118
 
+## Paths ending in `.json`
+
+Every Networking path under `/v2.0/` also accepts a `.json` suffix, as in
+`/v2.0/networks.json`. Upstream enables this through
+[Pecan's extension handling](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/app.py#L32-L51).
+Pagination links keep the suffix.
+
 ## Delete request bodies
 
 Standard resource `DELETE` requests require an empty body. A nonempty

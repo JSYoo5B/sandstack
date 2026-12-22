@@ -225,12 +225,13 @@ func New(config Config) (http.Handler, error) {
 		unrouted(apivolume.Path, apivolume.Unrouted(identityService.TokenContext, openstackRequestID), true),
 	)
 	identityPath := strings.TrimSuffix(apiidentity.KeystoneCatalogEntry().Path, "/v3")
+	serviceRouter := apinetwork.AcceptJSONSuffix(router)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == identityPath || strings.HasPrefix(r.URL.Path, identityPath+"/") {
 			identityRouter.ServeHTTP(w, r)
 			return
 		}
-		router.ServeHTTP(w, r)
+		serviceRouter.ServeHTTP(w, r)
 	}), nil
 }
 

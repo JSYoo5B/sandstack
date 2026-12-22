@@ -42,7 +42,7 @@ type pageLink struct {
 
 func (h handler) pageLinks(r *http.Request, path string, page app.PageLinks) []pageLink {
 	var links []pageLink
-	endpoint := h.endpointURL(r, path)
+	endpoint := h.endpointURL(r, path) + requestedSuffix(r)
 	if page.Next {
 		query := pageQuery(r.URL.RawQuery, "marker", "page_reverse")
 		if page.NextMarker != "" {
