@@ -89,19 +89,35 @@ func (s *Service) updatePort(
 			!slices.Equal(ipv4Addresses(port.FixedIPs()), ipv4Addresses(fixedIPs)) {
 			return domain.Port{}, PortIPChangeNotAllowedError{PortID: port.ID}
 		}
+		port.SetFixedIPs(fixedIPs)
+		automatic, err := s.automaticAddresses(port)
+		if err != nil {
+			return domain.Port{}, err
+		}
+		if err := checkAutomaticAddresses(fixedIPs, automatic); err != nil {
+			return domain.Port{}, err
+		}
+		s.setAutomaticAddresses(&port, automatic)
+		fixedIPs = port.FixedIPs()
 		for _, floatingFixedIP := range s.portFloatingIPAddresses(portID) {
 			if !slices.ContainsFunc(fixedIPs, func(fixedIP domain.FixedIP) bool { return fixedIP.Address == floatingFixedIP }) {
 				return domain.Port{}, ErrPortFixedIPHasFloatingIP
 			}
 		}
-		port.SetFixedIPs(fixedIPs)
 	}
 	if changes.MACAddress != nil {
 		mac, err := s.updatedPortMACAddress(port, *changes.MACAddress)
 		if err != nil {
 			return domain.Port{}, err
 		}
-		port.MACAddress = mac
+		if mac != port.MACAddress {
+			port.MACAddress = mac
+			automatic, err := s.automaticAddresses(port)
+			if err != nil {
+				return domain.Port{}, err
+			}
+			s.setAutomaticAddresses(&port, automatic)
+		}
 	}
 	if err := checkPortRevisionConstraint(original.RevisionNumber, changes.ExpectedRevision); err != nil {
 		return domain.Port{}, err

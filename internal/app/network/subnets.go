@@ -151,6 +151,9 @@ func (s *Service) createSubnetLocked(projectID, networkID string, options Subnet
 	slices.Sort(network.SubnetIDs)
 	s.revise(&network.StandardAttributes)
 	s.networks[networkID] = network
+	if isAutoAddressSubnet(subnet) {
+		s.addSubnetAutoAddressesLocked(subnet)
+	}
 	return copySubnet(subnet), nil
 }
 
@@ -355,10 +358,12 @@ func (s *Service) DeleteSubnet(projectID, subnetID string) error {
 		return err
 	}
 	for _, port := range s.ports {
-		if port.UsesSubnet(subnetID) {
+		if port.UsesSubnet(subnetID) &&
+			(!isAutoAddressSubnet(subnet) || port.DeviceOwner == domain.DeviceOwnerRouterInterface) {
 			return ErrSubnetInUse
 		}
 	}
+	s.removeSubnetAutoAddressesLocked(subnetID)
 	network := s.networks[subnet.NetworkID]
 	network.SubnetIDs = slices.DeleteFunc(network.SubnetIDs, func(id string) bool { return id == subnetID })
 	s.revise(&network.StandardAttributes)

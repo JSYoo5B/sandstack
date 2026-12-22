@@ -111,3 +111,74 @@ func TestIPv6SubnetValidationWire(t *testing.T) {
 	require.Equal(t, http.StatusCreated, status, "%s", body)
 	assert.Contains(t, string(body), `"ipv6_address_mode":"dhcpv6-stateful","ipv6_ra_mode":null`)
 }
+
+func TestGophercloudMaintainsAutomaticIPv6Addresses(t *testing.T) {
+	instance := startServer(t, "")
+	provider := authenticate(t, instance)
+	client, err := openstack.NewNetworkV2(provider, gophercloud.EndpointOpts{
+		Region: "RegionOne", Availability: gophercloud.AvailabilityPublic,
+	})
+	require.NoError(t, err)
+	ctx := t.Context()
+	network, err := networks.Create(ctx, client, networks.CreateOpts{Name: "slaac"}).Extract()
+	require.NoError(t, err)
+	mac := "fa:16:3e:00:00:01"
+	port, err := ports.Create(ctx, client, portCreateWithMAC{
+		CreateOpts: ports.CreateOpts{NetworkID: network.ID}, MACAddress: mac,
+	}).Extract()
+	require.NoError(t, err)
+	require.Empty(t, port.FixedIPs)
+
+	slaac, err := subnets.Create(ctx, client, subnets.CreateOpts{
+		NetworkID: network.ID, CIDR: "2001:db8:61::/64", IPVersion: gophercloud.IPv6,
+		IPv6AddressMode: "slaac", IPv6RAMode: "slaac",
+	}).Extract()
+
+	require.NoError(t, err)
+	address := []ports.IP{{SubnetID: slaac.ID, IPAddress: "2001:db8:61:0:f816:3eff:fe00:1"}}
+	found, err := ports.Get(ctx, client, port.ID).Extract()
+	require.NoError(t, err)
+	assert.Equal(t, address, found.FixedIPs)
+	assert.Greater(t, found.RevisionNumber, port.RevisionNumber)
+
+	cleared, err := ports.Update(ctx, client, port.ID, ports.UpdateOpts{FixedIPs: []ports.IP{}}).Extract()
+	require.NoError(t, err)
+	assert.Equal(t, address, cleared.FixedIPs)
+
+	created, err := ports.Create(ctx, client, ports.CreateOpts{NetworkID: network.ID, FixedIPs: []ports.IP{}}).Extract()
+	require.NoError(t, err)
+	require.Len(t, created.FixedIPs, 1)
+	assert.Equal(t, slaac.ID, created.FixedIPs[0].SubnetID)
+
+	_, err = ports.Create(ctx, client, ports.CreateOpts{
+		NetworkID: network.ID, FixedIPs: []ports.IP{{IPAddress: "2001:db8:61::10"}},
+	}).Extract()
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusBadRequest), "%v", err)
+	assert.ErrorContains(t, err, "IPv6 address 2001:db8:61::10 cannot be directly assigned to a port on subnet "+
+		slaac.ID+" as the subnet is configured for automatic addresses")
+
+	require.NoError(t, subnets.Delete(ctx, client, slaac.ID).ExtractErr())
+	found, err = ports.Get(ctx, client, port.ID).Extract()
+	require.NoError(t, err)
+	assert.Empty(t, found.FixedIPs)
+
+	_, err = subnets.Create(ctx, client, subnets.CreateOpts{
+		NetworkID: network.ID, CIDR: "2001:db8:62::/80", IPVersion: gophercloud.IPv6,
+		IPv6AddressMode: "dhcpv6-stateless",
+	}).Extract()
+	assert.ErrorContains(t, err, "Invalid CIDR 2001:db8:62::/80 for IPv6 address mode.")
+}
+
+type portCreateWithMAC struct {
+	ports.CreateOpts
+	MACAddress string
+}
+
+func (opts portCreateWithMAC) ToPortCreateMap() (map[string]any, error) {
+	body, err := opts.CreateOpts.ToPortCreateMap()
+	if err != nil {
+		return nil, err
+	}
+	body["port"].(map[string]any)["mac_address"] = opts.MACAddress
+	return body, nil
+}

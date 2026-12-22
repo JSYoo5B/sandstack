@@ -173,10 +173,12 @@ func (s *Service) createPortLocked(
 		Binding:              request.Binding,
 	}
 	prepared.SetFixedIPs(fixedIPs)
+	prepared.DeviceOwner = cmp.Or(request.AllocationOwner, request.DeviceOwner)
 	port, err := s.preparePort(prepared, usedMACs)
 	if err != nil {
 		return domain.Port{}, err
 	}
+	port.DeviceOwner = request.DeviceOwner
 	port.ExtraDHCPOptions, err = createExtraDHCPOptions(request.ExtraDHCPOptions)
 	if err != nil {
 		return domain.Port{}, err
@@ -198,6 +200,9 @@ func (s *Service) createPortFixedIPs(network domain.Network, request PortCreate)
 	subnet, err := s.selectPortSubnet(network, request.SubnetID, request.Address)
 	if err != nil || subnet.ID == "" {
 		return nil, err
+	}
+	if request.Address == nil && isAutoAddressSubnet(subnet) {
+		return nil, nil
 	}
 	address, err := selectPortAddress(subnet, request.Address, s.usedSubnetAddresses(subnet.ID, ""))
 	if err != nil {
@@ -226,6 +231,19 @@ func (s *Service) preparePort(port domain.Port, usedMACs map[string]bool) (domai
 	if port.MACAddress == "" {
 		port.MACAddress = portMAC(id)
 	}
+	automatic, err := s.automaticAddresses(port)
+	if err != nil {
+		return domain.Port{}, err
+	}
+	if err := checkAutomaticAddresses(port.FixedIPs(), automatic); err != nil {
+		return domain.Port{}, err
+	}
+	for _, fixedIP := range port.FixedIPs() {
+		if _, ok := automatic[fixedIP.SubnetID]; ok {
+			return domain.Port{}, &PortIPAllocatedError{Address: fixedIP.Address, SubnetID: fixedIP.SubnetID}
+		}
+	}
+	s.setAutomaticAddresses(&port, automatic)
 	port.AllowedAddressPairs, err = resolveAddressPairs(port.AllowedAddressPairs, port.MACAddress)
 	if err != nil {
 		return domain.Port{}, err

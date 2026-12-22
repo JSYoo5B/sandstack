@@ -49,10 +49,10 @@ func validateSubnetCreate(version int, prefix netip.Prefix, options SubnetCreate
 		}
 		return nil
 	}
-	return validateIPv6Modes(options)
+	return validateIPv6Modes(prefix, options)
 }
 
-func validateIPv6Modes(options SubnetCreate) error {
+func validateIPv6Modes(prefix netip.Prefix, options SubnetCreate) error {
 	raMode, addressMode := options.IPv6RAMode, options.IPv6AddressMode
 	if (raMode != "" || addressMode != "") && !options.EnableDHCP {
 		return invalidSubnetInput("ipv6_ra_mode or ipv6_address_mode cannot be set when enable_dhcp is set to False")
@@ -61,10 +61,10 @@ func validateIPv6Modes(options SubnetCreate) error {
 		return invalidSubnetInput("ipv6_ra_mode set to '%s' with ipv6_address_mode set to '%s' is not valid. "+
 			"If both attributes are set, they must be the same value", raMode, addressMode)
 	}
-	for _, mode := range []string{raMode, addressMode} {
-		if mode == domain.IPv6ModeSLAAC || mode == domain.IPv6ModeDHCPv6Stateless {
-			return invalidSubnetInput("IPv6 address mode %s is not supported", mode)
-		}
+	auto := isAutoAddressSubnet(domain.Subnet{IPv6RAMode: raMode, IPv6AddressMode: addressMode})
+	if auto && prefix.IsValid() && prefix.Bits() != 64 {
+		return invalidSubnetInput("Invalid CIDR %s for IPv6 address mode. "+
+			"OpenStack uses the EUI-64 address format, which requires the prefix to be /64", prefix)
 	}
 	return nil
 }

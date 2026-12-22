@@ -23,6 +23,10 @@ func (s *Service) allocatePortFixedIPs(
 		if err != nil {
 			return nil, err
 		}
+		if requested == nil && isAutoAddressSubnet(subnet) &&
+			s.ports[portID].DeviceOwner != domain.DeviceOwnerRouterInterface {
+			continue
+		}
 		pending = append(pending, pendingFixedIP{subnet: subnet, requested: requested})
 	}
 	slices.SortStableFunc(pending, func(a, b pendingFixedIP) int {
@@ -73,7 +77,7 @@ func (s *Service) automaticPortFixedIP(network domain.Network, version int) (dom
 	candidates := false
 	for _, subnetID := range network.SubnetIDs {
 		subnet := s.subnets[subnetID]
-		if prefixIPVersion(subnet.CIDR) != version {
+		if prefixIPVersion(subnet.CIDR) != version || isAutoAddressSubnet(subnet) {
 			continue
 		}
 		candidates = true

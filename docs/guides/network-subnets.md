@@ -324,10 +324,10 @@ allocate ports on the external network, and a port request for it returns
 
 Send `ip_version: 6` with an IPv6 `cidr`. Without `gateway_ip` the gateway is
 the network address, and the allocation pool runs from the next address to the
-end of the prefix. `ipv6_address_mode` and `ipv6_ra_mode` accept
-`dhcpv6-stateful` or `null`; when both are set they must match, and either
-requires `enable_dhcp`. `slaac` and `dhcpv6-stateless` are not supported and
-return `400 InvalidInput`. The modes cannot be updated, and DHCP cannot be
+end of the prefix. `ipv6_address_mode` and `ipv6_ra_mode` accept `slaac`,
+`dhcpv6-stateless`, `dhcpv6-stateful` or `null`; when both are set they must
+match, and either requires `enable_dhcp`. `slaac` and `dhcpv6-stateless`
+require a `/64` CIDR. The modes cannot be updated, and DHCP cannot be
 disabled while one is set. Subnet lists filter on both modes. CIDR, gateway,
 nameserver and host route addresses must match `ip_version`. DHCP requires a
 prefix of at most `/126`. See the [IPv6 subnet validation],
@@ -340,8 +340,22 @@ subnets but no free address ([port allocation]).
 automatic addresses included. Gophercloud sets
 `subnets.CreateOpts.IPv6AddressMode` and `IPv6RAMode`.
 
+### Automatic addresses
+
+Every port on a network with a `slaac` or `dhcpv6-stateless` subnet holds the
+EUI-64 address that its MAC address forms on that subnet, router interfaces
+excepted. Creating the subnet adds the address to existing ports, changing the
+MAC address replaces it, and a `fixed_ips` update keeps it. Choosing another
+address on such a subnet returns `400 AllocationOnAutoAddressSubnet`. Deleting
+the subnet removes the addresses instead of returning `SubnetInUse`. See
+[automatic address allocation], [automatic addresses on existing ports] and
+[subnet deletion].
+
 Router interfaces do not accept IPv6 subnets.
 
+[automatic address allocation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_pluggable_backend.py#L295-L350
+[automatic addresses on existing ports]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_pluggable_backend.py#L556-L620
+[subnet deletion]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/db_base_plugin_v2.py#L1156-L1215
 [IPv6 subnet validation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/db_base_plugin_v2.py#L392-L455
 [default gateway]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_backend_mixin.py#L55-L63
 [pool generation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/ipam/utils.py#L50-L90
