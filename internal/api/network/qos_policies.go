@@ -17,6 +17,7 @@ import (
 )
 
 const (
+	qosPolicyIDField       = "qos_policy_id"
 	qosPoliciesPath        = Path + "/qos/policies"
 	qosBandwidthLimitType  = "bandwidth_limit"
 	qosRuleDirectionEgress = "egress"
@@ -62,6 +63,36 @@ type qosBandwidthLimitRuleBody struct {
 
 type qosBandwidthLimitRuleResponse struct {
 	Rule qosBandwidthLimitRuleBody `json:"bandwidth_limit_rule"`
+}
+
+// parseQoSPolicyID returns nil for an absent attribute and an empty ID for null.
+func parseQoSPolicyID(fields map[string]json.RawMessage) (*string, error) {
+	var id *string
+	if err := (resourceAttributes{fields: fields}).uuidOrNone(qosPolicyIDField, &id); err != nil {
+		return nil, err
+	}
+	return id, nil
+}
+
+func (c policyCaller) qosAttachment(projectID string, id *string) *app.QoSAttachment {
+	if id == nil {
+		return nil
+	}
+	return &app.QoSAttachment{PolicyID: *id, ProjectID: projectID, AllProjects: c.global || c.unscoped}
+}
+
+func writeQoSAttachmentError(w http.ResponseWriter, err error) bool {
+	var attachment *app.QoSAttachmentError
+	if !errors.As(err, &attachment) {
+		return false
+	}
+	if attachment.Removal {
+		writeError(w, http.StatusForbidden, "PolicyRemoveAuthorizationError", fmt.Sprintf(
+			"Failed to remove provided policy %s because you are not authorized.", attachment.PolicyID))
+		return true
+	}
+	writeQoSError(w, attachment.PolicyID, "", app.ErrQoSPolicyNotFound)
+	return true
 }
 
 func describeQoSPolicy(item domain.QoSPolicy) qosPolicyBody {
@@ -547,7 +578,15 @@ func (h handler) listQoSRuleTypes(w http.ResponseWriter, r *http.Request, _ stri
 
 func writeQoSError(w http.ResponseWriter, policyID, ruleID string, err error) {
 	var conflict *app.QoSRuleConflictError
+	var inUse *app.QoSPolicyInUseError
 	switch {
+	case errors.As(err, &inUse):
+		writeError(w, http.StatusConflict, "QosPolicyInUse", fmt.Sprintf(
+			"QoS Policy %s is used by %s %s.", policyID, inUse.ObjectType, inUse.ObjectID))
+	case errors.Is(err, app.ErrQoSPolicyUnshare):
+		writeError(w, http.StatusConflict, "RbacPolicyInUse", fmt.Sprintf(
+			"RBAC policy on object %s cannot be removed because other objects depend on it.\nDetails: project_id=*",
+			policyID))
 	case errors.Is(err, app.ErrQoSPolicyNotFound):
 		writeError(w, http.StatusNotFound, "QosPolicyNotFound",
 			fmt.Sprintf("QoS policy %s could not be found.", policyID))

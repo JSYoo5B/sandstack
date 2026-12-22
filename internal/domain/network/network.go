@@ -15,6 +15,7 @@ type Network struct {
 	AvailabilityZoneHints []string
 	Segments              []Segment
 	ConfiguredMTU         int
+	QoSPolicyID           string
 }
 
 const (

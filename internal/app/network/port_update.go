@@ -22,6 +22,7 @@ type PortUpdate struct {
 	FixedIPs            *[]FixedIPRequest
 	SecurityGroups      *[]string
 	PortSecurityEnabled *bool
+	QoS                 *QoSAttachment
 	AllowedAddressPairs *[]domain.AddressPair
 	ExtraDHCPOptions    []ExtraDHCPOptionChange
 	ExpectedRevision    *string
@@ -163,6 +164,10 @@ func (s *Service) updatePort(
 		return domain.Port{}, err
 	}
 	port.ExtraDHCPOptions = options
+	if err := s.checkQoSAttachment(port.QoSPolicyID, changes.QoS); err != nil {
+		return domain.Port{}, err
+	}
+	port.QoSPolicyID = changes.QoS.apply(port.QoSPolicyID)
 	if faultEligible {
 		if _, pending := s.portUpdateUnavailable[portID]; pending {
 			delete(s.portUpdateUnavailable, portID)

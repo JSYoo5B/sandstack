@@ -64,6 +64,7 @@ func (h handler) createNetwork(w http.ResponseWriter, r *http.Request, projectID
 type networkCreatePlan struct {
 	params createNetworkParams
 	owner  string
+	qos    *app.QoSAttachment
 }
 
 func (p networkCreatePlan) request() app.NetworkCreate {
@@ -72,6 +73,7 @@ func (p networkCreatePlan) request() app.NetworkCreate {
 		Name: params.name, Description: params.description, AdminDown: !params.adminStateUp,
 		PortSecurityDisabled: !params.portSecurity, AvailabilityZoneHints: params.availabilityZoneHints,
 		Shared: params.shared, External: params.external, Provider: params.provider, MTU: params.mtu,
+		QoS: p.qos,
 	}
 }
 
@@ -98,7 +100,8 @@ func (h handler) planNetworkCreate(
 		writeError(w, http.StatusBadRequest, "BadRequest", "Network ownership must match the authenticated project.")
 		return networkCreatePlan{}, false
 	}
-	return networkCreatePlan{params: params, owner: owner}, true
+	qos := h.policyCaller(r).qosAttachment(projectID, params.qosPolicyID)
+	return networkCreatePlan{params: params, owner: owner, qos: qos}, true
 }
 
 func (h handler) authorizeNetworkCreate(w http.ResponseWriter, r *http.Request, plan networkCreatePlan) bool {
@@ -129,7 +132,8 @@ func writeNetworkCreateError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['network'].")
 		return
 	}
-	if writeProviderSegmentError(w, err) || writeAvailabilityZoneError(w, err) || writeMTUError(w, err) {
+	if writeProviderSegmentError(w, err) || writeAvailabilityZoneError(w, err) || writeMTUError(w, err) ||
+		writeQoSAttachmentError(w, err) {
 		return
 	}
 	writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to create the network.")
@@ -171,6 +175,9 @@ func (h handler) updateNetwork(w http.ResponseWriter, r *http.Request, projectID
 	if !caller.authorizeChange(w, "update_network", "get_network", attributes, target) {
 		return
 	}
+	if changes.QoS != nil {
+		changes.QoS = caller.qosAttachment(projectID, &changes.QoS.PolicyID)
+	}
 	network, err := h.service.Update(acting, networkID, changes)
 	if errors.Is(err, app.ErrNetworkNotFound) {
 		writeNetworkNotFound(w, networkID)
@@ -180,7 +187,8 @@ func (h handler) updateNetwork(w http.ResponseWriter, r *http.Request, projectID
 		writePolicyRefusal(w, &app.PolicyError{Rule: "rule:update_network"})
 		return
 	}
-	if writeProviderSegmentError(w, err) || writeExternalNetworkError(w, err) || writeMTUError(w, err) {
+	if writeProviderSegmentError(w, err) || writeExternalNetworkError(w, err) || writeMTUError(w, err) ||
+		writeQoSAttachmentError(w, err) {
 		return
 	}
 	if err != nil {

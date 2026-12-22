@@ -32,6 +32,7 @@ type portBody struct {
 	portBindingBody
 	ExtraDHCPOpts []extraDHCPOptionBody `json:"extra_dhcp_opts"`
 	TrunkDetails  *trunkDetailsBody     `json:"trunk_details,omitempty"`
+	QoSPolicyID   *string               `json:"qos_policy_id"`
 	standardAttributesBody
 }
 
@@ -92,6 +93,7 @@ func describePort(port domain.Port) portBody {
 		AddressPairs:           addressPairs,
 		Tags:                   describeTags(port.Tags),
 		ExtraDHCPOpts:          dhcpOptions,
+		QoSPolicyID:            optionalString(port.QoSPolicyID),
 		standardAttributesBody: describeStandardAttributes(port.StandardAttributes),
 	}
 }
@@ -124,6 +126,7 @@ func (h handler) createPort(w http.ResponseWriter, r *http.Request, projectID st
 type portCreatePlan struct {
 	params createPortParams
 	owner  string
+	qos    *app.QoSAttachment
 }
 
 func (p portCreatePlan) request() app.PortCreate {
@@ -138,6 +141,7 @@ func (p portCreatePlan) request() app.PortCreate {
 		DeviceID:         params.deviceID,
 		DeviceOwner:      params.deviceOwner,
 		Admin:            params.admin,
+		QoS:              p.qos,
 	}
 }
 
@@ -155,7 +159,8 @@ func (h handler) planPortCreate(
 		return portCreatePlan{}, false
 	}
 	params.admin = app.IsAdmin(h.policyCaller(r).credentials)
-	return portCreatePlan{params: params, owner: owner}, true
+	qos := h.policyCaller(r).qosAttachment(projectID, params.qosPolicyID)
+	return portCreatePlan{params: params, owner: owner, qos: qos}, true
 }
 
 func (h handler) authorizePortCreate(w http.ResponseWriter, r *http.Request, plan portCreatePlan) bool {
@@ -190,6 +195,9 @@ func writePortCreateError(w http.ResponseWriter, params createPortParams, err er
 }
 
 func writePortFieldError(w http.ResponseWriter, err error) bool {
+	if writeQoSAttachmentError(w, err) {
+		return true
+	}
 	var device *app.DeviceIDNotOwnedByProjectError
 	if errors.As(err, &device) {
 		writeError(w, http.StatusConflict, "DeviceIDNotOwnedByProject", fmt.Sprintf(
@@ -249,6 +257,9 @@ func writePortRequestError(w http.ResponseWriter, err error) {
 	var deviceErr portDeviceError
 	var dhcpErr extraDHCPOptionsError
 	var dhcpOverflow extraDHCPOptionsOverflowError
+	if writeRequestError(w, err) {
+		return
+	}
 	switch {
 	case errors.As(err, &macConversion):
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
@@ -424,6 +435,9 @@ func (h handler) updatePort(w http.ResponseWriter, r *http.Request, projectID st
 				access.Service = true
 			}
 		}
+	}
+	if params.changes.QoS != nil {
+		params.changes.QoS = h.policyCaller(r).qosAttachment(projectID, &params.changes.QoS.PolicyID)
 	}
 	port, err := h.service.UpdatePortWithMACAccess(acting, portID, params.changes, access)
 	if err != nil {

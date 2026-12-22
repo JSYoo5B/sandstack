@@ -47,6 +47,7 @@ type createPortParams struct {
 	deviceID         string
 	deviceOwner      string
 	admin            bool
+	qosPolicyID      *string
 	requestOwnership
 }
 
@@ -89,7 +90,7 @@ func parseCreatePort(data []byte) (createPortParams, error) {
 			params.adminStateUp = *enabled
 			continue
 		case "fixed_ips", "security_groups", "port_security_enabled", "allowed_address_pairs", "tags", "extra_dhcp_opts",
-			"mac_address", bindingHostField, bindingVNICField, bindingProfileField:
+			"mac_address", bindingHostField, bindingVNICField, bindingProfileField, qosPolicyIDField:
 			continue
 		case "project_id":
 			target = &params.projectID
@@ -109,6 +110,10 @@ func parseCreatePort(data []byte) (createPortParams, error) {
 		return createPortParams{}, errors.New("port name must be printable and contain at most 255 characters")
 	}
 	params.networkID = strings.ToLower(params.networkID)
+	params.qosPolicyID, err = parseQoSPolicyID(fields)
+	if err != nil {
+		return createPortParams{}, err
+	}
 	params.macAddress, err = parseCreatePortMAC(fields["mac_address"])
 	if err != nil {
 		return createPortParams{}, err
@@ -196,6 +201,13 @@ func parseUpdatePort(data []byte) (updatePortParams, error) {
 	for field, value := range fields {
 		var target any
 		switch field {
+		case qosPolicyIDField:
+			id, err := parseQoSPolicyID(fields)
+			if err != nil {
+				return updatePortParams{}, err
+			}
+			changes.QoS = &app.QoSAttachment{PolicyID: *id}
+			continue
 		case "mac_address":
 			mac, err := parseCreatePortMAC(value)
 			if err != nil {

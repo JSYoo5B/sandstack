@@ -41,6 +41,7 @@ type Port struct {
 	TrunkWired     bool
 	RouterID       string
 	RouterPortType string
+	QoSPolicyID    string
 }
 
 func (p Port) Status() string {

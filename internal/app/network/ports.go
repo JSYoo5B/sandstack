@@ -36,6 +36,7 @@ type PortCreate struct {
 	DeviceOwner      string
 	Admin            bool
 	AllocationOwner  string
+	QoS              *QoSAttachment
 }
 
 func (s *Service) CreatePort(
@@ -183,6 +184,10 @@ func (s *Service) createPortLocked(
 	if err != nil {
 		return domain.Port{}, err
 	}
+	if err := s.checkQoSAttachment("", request.QoS); err != nil {
+		return domain.Port{}, err
+	}
+	port.QoSPolicyID = request.QoS.apply("")
 	return s.publishPort(port), nil
 }
 

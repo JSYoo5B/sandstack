@@ -247,6 +247,7 @@ type NetworkCreate struct {
 	External              bool
 	Provider              ProviderRequest
 	MTU                   int
+	QoS                   *QoSAttachment
 }
 
 func (s *Service) CreateNetworkWithRequest(projectID string, request NetworkCreate) (domain.Network, error) {
@@ -277,11 +278,15 @@ func (s *Service) createNetworkLocked(projectID string, request NetworkCreate) (
 	if err := checkMaximumMTU(domain.Network{Segments: segments, External: request.External}, request.MTU); err != nil {
 		return domain.Network{}, err
 	}
+	if err := s.checkQoSAttachment("", request.QoS); err != nil {
+		return domain.Network{}, err
+	}
 	id, err := s.allocateID(nil)
 	if err != nil {
 		return domain.Network{}, err
 	}
 	network := domain.Network{
+		QoSPolicyID:           request.QoS.apply(""),
 		Segments:              segments,
 		External:              request.External,
 		ID:                    id,
@@ -321,6 +326,7 @@ type NetworkUpdate struct {
 	External            *bool
 	Provider            ProviderRequest
 	MTU                 *int
+	QoS                 *QoSAttachment
 }
 
 func (s *Service) Update(projectID, networkID string, changes NetworkUpdate) (domain.Network, error) {
@@ -365,6 +371,10 @@ func (s *Service) Update(projectID, networkID string, changes NetworkUpdate) (do
 	if changes.PortSecurityEnabled != nil {
 		network.PortSecurityDisabled = !*changes.PortSecurityEnabled
 	}
+	if err := s.checkQoSAttachment(network.QoSPolicyID, changes.QoS); err != nil {
+		return domain.Network{}, err
+	}
+	network.QoSPolicyID = changes.QoS.apply(network.QoSPolicyID)
 	s.reviseIfChanged(original, network, &network.StandardAttributes)
 	s.networks[networkID] = network
 	return snapshot(network), nil

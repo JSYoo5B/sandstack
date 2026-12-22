@@ -8,7 +8,7 @@ under `openstack/networking/v2/extensions/qos`. The behavior follows the
 [definition], the [service plugin], and the [policy rules].
 
 The `qos` extension is not listed by `GET /network/v2.0/extensions`, because
-networks and ports do not accept `qos_policy_id`.
+the DSCP marking and minimum bandwidth rule routes it defines are missing.
 
 | Request | Result |
 | --- | --- |
@@ -39,6 +39,22 @@ returns `409 QoSRulesConflict`.
 | The policy does not exist or is not visible | `404 QosPolicyNotFound` |
 | The policy has no such rule | `404 QosRuleNotFound` |
 
+## Networks and ports
+
+Network and port bodies report `qos_policy_id`, which is `null` when no policy
+is bound. Create and update requests take a policy ID or `null`, and Gophercloud
+sends it with the `policies` request extensions. A project binds its own and
+shared policies. Binding changes raise the network's or port's revision number
+on update. Lists do not filter by `qos_policy_id`, as upstream does not declare
+it as a filter. See the [core extension] and the [RBAC checks].
+
+| Case | Response |
+| --- | --- |
+| The policy does not exist or is not visible | `404 QosPolicyNotFound` |
+| An update replaces a policy the caller cannot see | `403 PolicyRemoveAuthorizationError` |
+| Deleting a bound policy | `409 QosPolicyInUse` |
+| Unsharing a bound policy, even one bound only by its owner | `409 RbacPolicyInUse` |
+
 ## Lists
 
 Policy lists accept `id`, `name`, `description`, `shared`, `project_id`,
@@ -58,8 +74,9 @@ needs the `reader` role. See [Networking policy](network-policy.md).
 
 ## Not supported
 
-- `qos_policy_id` on networks, ports, routers, and floating IPs, so no policy
-  is ever in use.
+- `qos_policy_id` on routers and floating IPs, and `qos_network_policy_id` on
+  ports.
+- Applying rules to traffic.
 - DSCP marking, minimum bandwidth, and packet rate rules, and the rule
   direction attribute.
 - Default policies (`is_default`), rule type details, policy tag routes, and
@@ -69,3 +86,5 @@ needs the `reader` role. See [Networking policy](network-policy.md).
 [definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos.py
 [service plugin]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/qos/qos_plugin.py
 [policy rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/qos.py
+[core extension]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/core_extensions/qos.py
+[RBAC checks]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/objects/rbac_db.py

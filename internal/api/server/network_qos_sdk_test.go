@@ -8,6 +8,8 @@ import (
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/qos/policies"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/qos/rules"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/qos/ruletypes"
+	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/networks"
+	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/ports"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -67,4 +69,48 @@ func TestGophercloudManagesQoSPolicies(t *testing.T) {
 	assert.Equal(t, "a", listed[1].Name)
 	assert.Equal(t, []ruletypes.RuleType{{Type: "bandwidth_limit"}}, types)
 	assert.True(t, gophercloud.ResponseCodeIs(missing, http.StatusNotFound), "%v", missing)
+}
+
+// https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/extensions/qos/policies/requests.go
+func TestGophercloudBindsQoSPolicies(t *testing.T) {
+	instance := startServer(t, "")
+	client := adminNetworkClient(t, instance.URL, issueAdminToken(t, instance, "").ID)
+	ctx := t.Context()
+	policy, err := policies.Create(ctx, client, policies.CreateOpts{Name: "bound"}).Extract()
+	require.NoError(t, err)
+
+	var network struct {
+		networks.Network
+		policies.QoSPolicyExt
+	}
+	require.NoError(t, networks.Create(ctx, client, policies.NetworkCreateOptsExt{
+		CreateOptsBuilder: networks.CreateOpts{Name: "n"}, QoSPolicyID: policy.ID,
+	}).ExtractInto(&network))
+	var port struct {
+		ports.Port
+		policies.QoSPolicyExt
+	}
+	require.NoError(t, ports.Create(ctx, client, policies.PortCreateOptsExt{
+		CreateOptsBuilder: ports.CreateOpts{NetworkID: network.ID}, QoSPolicyID: policy.ID,
+	}).ExtractInto(&port))
+	bound := port.QoSPolicyID
+	usedByPort := policies.Delete(ctx, client, policy.ID).ExtractErr()
+	none := ""
+	port.QoSPolicyID = ""
+	require.NoError(t, ports.Update(ctx, client, port.ID, policies.PortUpdateOptsExt{
+		UpdateOptsBuilder: ports.UpdateOpts{}, QoSPolicyID: &none,
+	}).ExtractInto(&port))
+	clearedPort := port.QoSPolicyID
+	usedByNetwork := policies.Delete(ctx, client, policy.ID).ExtractErr()
+	network.QoSPolicyID = ""
+	require.NoError(t, networks.Update(ctx, client, network.ID, policies.NetworkUpdateOptsExt{
+		UpdateOptsBuilder: networks.UpdateOpts{}, QoSPolicyID: &none,
+	}).ExtractInto(&network))
+	require.NoError(t, policies.Delete(ctx, client, policy.ID).ExtractErr())
+
+	assert.Equal(t, policy.ID, bound)
+	assert.True(t, gophercloud.ResponseCodeIs(usedByPort, http.StatusConflict), "%v", usedByPort)
+	assert.True(t, gophercloud.ResponseCodeIs(usedByNetwork, http.StatusConflict), "%v", usedByNetwork)
+	assert.Empty(t, clearedPort)
+	assert.Empty(t, network.QoSPolicyID)
 }

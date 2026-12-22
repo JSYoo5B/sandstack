@@ -114,3 +114,48 @@ func TestQoSPolicyAccessWire(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, ruleStatus)
 	assert.JSONEq(t, neutronPolicyRefusal("rule:create_policy_bandwidth_limit_rule"), string(rule))
 }
+
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/core_extensions/qos.py
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/objects/rbac_db.py
+func TestQoSPolicyBindingWire(t *testing.T) {
+	instance := startServer(t, "")
+	owner := authenticate(t, instance)
+	member := owner.Token()
+	admin := issueAdminToken(t, instance, "").ID
+	privateID := createPolicyNetworkResource(t, instance, qosPoliciesPath, `{"policy":{"name":"private"}}`, admin)
+	sharedID := createPolicyNetworkResource(t, instance, qosPoliciesPath,
+		`{"policy":{"name":"shared","shared":true}}`, admin)
+	networksPath := networkPath + "/v2.0/networks"
+	networkID := createPolicyNetworkResource(t, instance, networksPath,
+		`{"network":{"qos_policy_id":"`+sharedID+`"}}`, member)
+	path := networksPath + "/" + networkID
+
+	hiddenStatus, hidden := networkPolicySend(t, instance, http.MethodPost, networksPath,
+		`{"network":{"qos_policy_id":"`+privateID+`"}}`, member)
+	invalidStatus, invalid := networkPolicySend(t, instance, http.MethodPut, path,
+		`{"network":{"qos_policy_id":"x"}}`, member)
+	unshareStatus, unshare := networkPolicySend(t, instance, http.MethodPut, qosPoliciesPath+"/"+sharedID,
+		`{"policy":{"shared":false}}`, admin)
+	useStatus, use := networkPolicySend(t, instance, http.MethodDelete, qosPoliciesPath+"/"+sharedID, "", admin)
+	replaceStatus, replaced := networkPolicySend(t, instance, http.MethodPut, path,
+		`{"network":{"qos_policy_id":"`+privateID+`"}}`, admin)
+	removeStatus, remove := networkPolicySend(t, instance, http.MethodPut, path,
+		`{"network":{"qos_policy_id":null}}`, member)
+
+	assert.Equal(t, http.StatusNotFound, hiddenStatus)
+	assert.JSONEq(t, neutronError("QosPolicyNotFound", "QoS policy "+privateID+" could not be found."),
+		string(hidden))
+	assert.Equal(t, http.StatusBadRequest, invalidStatus)
+	assert.JSONEq(t, neutronError("HTTPBadRequest",
+		"Invalid input for qos_policy_id. Reason: 'x' is not a valid UUID."), string(invalid))
+	assert.Equal(t, http.StatusConflict, unshareStatus)
+	assert.JSONEq(t, neutronError("RbacPolicyInUse", "RBAC policy on object "+sharedID+
+		" cannot be removed because other objects depend on it.\nDetails: project_id=*"), string(unshare))
+	assert.Equal(t, http.StatusConflict, useStatus)
+	assert.JSONEq(t, neutronError("QosPolicyInUse",
+		"QoS Policy "+sharedID+" is used by network "+networkID+"."), string(use))
+	require.Equal(t, http.StatusOK, replaceStatus, "%s", replaced)
+	assert.Equal(t, http.StatusForbidden, removeStatus)
+	assert.JSONEq(t, neutronError("PolicyRemoveAuthorizationError",
+		"Failed to remove provided policy "+privateID+" because you are not authorized."), string(remove))
+}

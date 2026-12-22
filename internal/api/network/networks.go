@@ -32,6 +32,7 @@ type networkBody struct {
 	MTU                   int      `json:"mtu"`
 	QinQ                  bool     `json:"qinq"`
 	VLANTransparent       bool     `json:"vlan_transparent"`
+	QoSPolicyID           *string  `json:"qos_policy_id"`
 	providerNetworkBody
 	standardAttributesBody
 }
@@ -71,6 +72,7 @@ func (h handler) describeNetwork(
 		AvailabilityZones:      h.service.NetworkAvailabilityZones(network),
 		IsDefault:              isDefault,
 		MTU:                    network.MTU(),
+		QoSPolicyID:            optionalString(network.QoSPolicyID),
 		providerNetworkBody:    describeProviderNetwork(network.Segments, caller, target),
 		standardAttributesBody: describeStandardAttributes(network.StandardAttributes),
 	}

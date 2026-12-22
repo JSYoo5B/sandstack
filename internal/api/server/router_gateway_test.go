@@ -152,7 +152,7 @@ func TestRouterExternalGatewayWire(t *testing.T) {
 		"port_security_enabled":true,"tags":[],
 		"availability_zone_hints":[],"availability_zones":[],
 		"ipv4_address_scope":null,"ipv6_address_scope":null,"is_default":false,"mtu":1500,
-		"qinq":false,"vlan_transparent":false,"revision_number":2
+		"qinq":false,"vlan_transparent":false,"qos_policy_id":null,"revision_number":2
 	}]}`, externalNetworkID, externalProjectID, externalProjectID, externalSubnetID), withoutTimestamps(t, string(body)))
 	status, body = send(http.MethodGet, networksPath+"?router:external=maybe", "")
 	assert.Equal(t, http.StatusBadRequest, status, "%s", body)

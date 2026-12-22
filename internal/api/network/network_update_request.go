@@ -23,6 +23,13 @@ func parseUpdateNetwork(data []byte) (app.NetworkUpdate, []app.PolicyAttribute, 
 	if changes.MTU != nil {
 		attributes = append(attributes, app.PolicyAttribute{Name: mtuField})
 	}
+	id, err := parseQoSPolicyID(fields)
+	if err != nil {
+		return app.NetworkUpdate{}, nil, err
+	}
+	if id != nil {
+		changes.QoS = &app.QoSAttachment{PolicyID: *id}
+	}
 	return changes, attributes, nil
 }
 
@@ -65,7 +72,7 @@ func parseUpdateNetworkFields(data []byte) (app.NetworkUpdate, error) {
 			changes.MTU = &mtu
 			continue
 		case providerNetworkTypeField, providerPhysicalNetworkField, providerSegmentationIDField, segmentsField,
-			externalField:
+			externalField, qosPolicyIDField:
 			continue
 		default:
 			return app.NetworkUpdate{}, refuseAttribute("network", field, false, errInvalidCreateRequest)

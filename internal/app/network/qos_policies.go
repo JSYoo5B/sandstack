@@ -23,6 +23,40 @@ func (e *QoSRuleConflictError) Error() string {
 	return "the QoS policy already has a rule of this type"
 }
 
+// QoSAttachment asks to bind a network or port to a QoS policy, or to unbind it
+// when PolicyID is empty. ProjectID and AllProjects describe who asks.
+type QoSAttachment struct {
+	PolicyID    string
+	ProjectID   string
+	AllProjects bool
+}
+
+func (a *QoSAttachment) apply(current string) string {
+	if a == nil {
+		return current
+	}
+	return a.PolicyID
+}
+
+// QoSAttachmentError reports a policy that the caller cannot bind, or with
+// Removal set, a bound policy that the caller cannot replace.
+type QoSAttachmentError struct {
+	PolicyID string
+	Removal  bool
+}
+
+func (e *QoSAttachmentError) Error() string { return "the QoS policy is not accessible" }
+
+// QoSPolicyInUseError names one resource bound to a policy.
+type QoSPolicyInUseError struct {
+	ObjectType string
+	ObjectID   string
+}
+
+func (e *QoSPolicyInUseError) Error() string { return "the QoS policy is in use" }
+
+var ErrQoSPolicyUnshare = errors.New("the shared QoS policy is in use")
+
 type QoSPolicyCreate struct {
 	Name        string
 	Description string
@@ -90,6 +124,45 @@ func (s *Service) ownedQoSPolicy(projectID, id string) (domain.QoSPolicy, error)
 		return domain.QoSPolicy{}, ErrQoSPolicyNotFound
 	}
 	return item, err
+}
+
+func (s *Service) checkQoSAttachment(current string, attachment *QoSAttachment) error {
+	if attachment == nil {
+		return nil
+	}
+	accessible := func(id string) bool {
+		item, ok := s.qosPolicies[id]
+		return ok && (attachment.AllProjects || item.ProjectID == attachment.ProjectID || item.Shared)
+	}
+	if current != "" && !accessible(current) {
+		return &QoSAttachmentError{PolicyID: current, Removal: true}
+	}
+	if attachment.PolicyID != "" && !accessible(attachment.PolicyID) {
+		return &QoSAttachmentError{PolicyID: attachment.PolicyID}
+	}
+	return nil
+}
+
+func (s *Service) qosPolicyUse(policyID string) *QoSPolicyInUseError {
+	use := &QoSPolicyInUseError{ObjectType: "port"}
+	for id, port := range s.ports {
+		if port.QoSPolicyID == policyID && (use.ObjectID == "" || id < use.ObjectID) {
+			use.ObjectID = id
+		}
+	}
+	if use.ObjectID != "" {
+		return use
+	}
+	use.ObjectType = "network"
+	for id, network := range s.networks {
+		if network.QoSPolicyID == policyID && (use.ObjectID == "" || id < use.ObjectID) {
+			use.ObjectID = id
+		}
+	}
+	if use.ObjectID != "" {
+		return use
+	}
+	return nil
 }
 
 func ruleIndex(item domain.QoSPolicy, ruleID string) (int, error) {
@@ -177,6 +250,9 @@ func (s *Service) UpdateQoSPolicy(projectID, id string, changes QoSPolicyUpdate)
 		item.Description = *changes.Description
 	}
 	if changes.Shared != nil {
+		if item.Shared && !*changes.Shared && s.qosPolicyUse(id) != nil {
+			return domain.QoSPolicy{}, ErrQoSPolicyUnshare
+		}
 		item.Shared = *changes.Shared
 	}
 	s.reviseIfChanged(before, item, &item.StandardAttributes)
@@ -190,6 +266,9 @@ func (s *Service) DeleteQoSPolicy(projectID, id string) error {
 
 	if _, err := s.ownedQoSPolicy(projectID, id); err != nil {
 		return err
+	}
+	if use := s.qosPolicyUse(id); use != nil {
+		return use
 	}
 	delete(s.qosPolicies, id)
 	return nil
