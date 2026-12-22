@@ -254,9 +254,9 @@ func parseServerCreate(data []byte, version microversion) (serverCreateRequest, 
 	if spec.UserData, err = checkUserData(fields["user_data"]); err != nil {
 		return serverCreateRequest{}, err
 	}
-	hostname, valid := parseHostname(fields["hostname"])
-	if !valid {
-		return serverCreateRequest{}, badCreateRequest("Invalid input for field 'hostname'.")
+	hostname, err := parseHostname(fields["hostname"])
+	if err != nil {
+		return serverCreateRequest{}, badCreateRequest(err.Error())
 	}
 	spec.Hostname = hostname
 	if err := checkCounts(fields["min_count"], fields["max_count"], hostname != ""); err != nil {

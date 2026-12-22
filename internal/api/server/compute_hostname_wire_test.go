@@ -32,6 +32,8 @@ func TestComputeServerHostnameWire(t *testing.T) {
 
 	assert.Equal(t, http.StatusBadRequest, olderStatus, "%s", older)
 	assert.Equal(t, http.StatusBadRequest, invalidStatus, "%s", invalid)
+	assert.Contains(t, string(invalid), "Invalid input for field/attribute hostname. Value: -db. "+
+		"'-db' does not match '^[a-zA-Z0-9]+[a-zA-Z0-9-]*[a-zA-Z0-9]+$'")
 	assert.Equal(t, http.StatusBadRequest, manyStatus, "%s", many)
 	assert.Contains(t, string(many), "Unable to allocate a single hostname to multiple instances")
 	require.Equal(t, http.StatusAccepted, status, "%s", created)

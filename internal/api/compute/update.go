@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -15,18 +14,26 @@ import (
 const hostnameMicroversion = 90
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L261-L266
-var hostnamePattern = regexp.MustCompile(`^[a-zA-Z0-9]+[a-zA-Z0-9-]*[a-zA-Z0-9]+$`)
+var hostnameSchema = schema{
+	typeRule("string"),
+	patternRule(anchoredPattern("^[a-zA-Z0-9]+[a-zA-Z0-9-]*[a-zA-Z0-9]+$", `^[a-zA-Z0-9]+[a-zA-Z0-9-]*[a-zA-Z0-9]+$`)),
+	minLengthRule(2),
+	maxLengthRule(63),
+}
 
 // parseHostname returns "" for an absent hostname.
-func parseHostname(raw json.RawMessage) (string, bool) {
+func parseHostname(raw json.RawMessage) (string, error) {
 	if raw == nil {
-		return "", true
+		return "", nil
 	}
-	hostname, ok := jsonString(raw)
-	if !ok || len(hostname) < 2 || len(hostname) > 63 || !hostnamePattern.MatchString(hostname) {
-		return "", false
+	value, err := decodePython(raw)
+	if err != nil {
+		return "", err
 	}
-	return hostname, true
+	if err := hostnameSchema.check(value, []string{"hostname"}); err != nil {
+		return "", err
+	}
+	return value.text, nil
 }
 
 var (
@@ -97,9 +104,12 @@ func parseServerUpdate(data []byte, version microversion) (appcompute.ServerUpda
 			}
 			update.SetDescription, update.Description = true, description
 		case "hostname":
-			hostname, valid := parseHostname(value)
-			if !valid || !version.atLeast(hostnameMicroversion) {
+			if !version.atLeast(hostnameMicroversion) {
 				return appcompute.ServerUpdate{}, errInvalidServerDescriptionUpdate
+			}
+			hostname, err := parseHostname(value)
+			if err != nil {
+				return appcompute.ServerUpdate{}, err
 			}
 			update.Hostname = &hostname
 		default:

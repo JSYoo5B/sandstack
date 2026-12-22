@@ -153,9 +153,9 @@ func parseRebuild(raw json.RawMessage, version microversion) (appcompute.ServerR
 		spec.Name = &name
 	}
 	if value, ok := fields["hostname"]; ok {
-		hostname, valid := parseHostname(value)
-		if !valid {
-			return appcompute.ServerRebuild{}, errors.New("Invalid input for field 'hostname'.")
+		hostname, err := parseHostname(value)
+		if err != nil {
+			return appcompute.ServerRebuild{}, err
 		}
 		spec.Hostname = &hostname
 	}
