@@ -46,6 +46,7 @@ type Service struct {
 	volumeTypes                []domain.VolumeType
 	qosSpecs                   []domain.QoSSpecs
 	typeAccess                 map[string][]string
+	typeEncryptions            map[string]domain.TypeEncryption
 	projectDefaultTypes        map[string]string
 }
 

@@ -523,6 +523,26 @@ var policyRules = []policy.RuleDefault{
 		Source: cinderPolicySource + "volume_type.py",
 	},
 	{
+		Name:   "volume_extension:volume_type_encryption:create",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "volume_type.py",
+	},
+	{
+		Name:   "volume_extension:volume_type_encryption:get",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "volume_type.py",
+	},
+	{
+		Name:   "volume_extension:volume_type_encryption:update",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "volume_type.py",
+	},
+	{
+		Name:   "volume_extension:volume_type_encryption:delete",
+		Check:  "rule:admin_api",
+		Source: cinderPolicySource + "volume_type.py",
+	},
+	{
 		Name:   "volume_extension:access_types_qos_specs_id",
 		Check:  "rule:admin_api",
 		Source: cinderPolicySource + "volume_type.py",

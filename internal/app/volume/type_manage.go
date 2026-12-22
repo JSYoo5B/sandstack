@@ -111,6 +111,7 @@ func (s *Service) DeleteVolumeType(typeID string) error {
 	}
 	s.volumeTypes = slices.Delete(s.volumeTypes, index, index+1)
 	delete(s.typeAccess, typeID)
+	delete(s.typeEncryptions, typeID)
 	return nil
 }
 

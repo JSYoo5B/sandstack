@@ -50,6 +50,7 @@ var (
 )
 
 func (h handler) registerTypeManageRoutes(router chi.Router) {
+	h.registerTypeEncryptionRoutes(router)
 	router.Post(typesPath, h.withProject(h.createVolumeType))
 	router.Put(typePath, h.withProject(h.updateVolumeType))
 	router.Delete(typePath, h.withProject(h.deleteVolumeType))

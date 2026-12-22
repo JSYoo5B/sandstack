@@ -50,6 +50,7 @@ func (s *Service) resetVolumeTypes() {
 	}
 	s.typeAccess = make(map[string][]string)
 	s.qosSpecs = nil
+	s.typeEncryptions = make(map[string]domain.TypeEncryption)
 	s.projectDefaultTypes = make(map[string]string)
 }
 

@@ -175,6 +175,37 @@ but the order is not changed. Gophercloud v2.15.0 covers these routes in
 the `qos` package, including `Associate`, `Disassociate`, `DisassociateAll`,
 and `ListAssociations`.
 
+## Volume type encryption
+
+`/types/{type_id}/encryption` reads and creates the single encryption entry
+of a volume type, and `/types/{type_id}/encryption/{key}` reads one column,
+updates or deletes it. Every route requires an admin by default, under
+`volume_extension:volume_type_encryption:create`, `:get`, `:update` and
+`:delete`. See the [Cinder encryption controller], [Cinder encryption
+schema], and [Cinder encryption storage].
+
+`POST` takes an `encryption` object with `provider` and `control_location`
+(`front-end` or `back-end`) and optional `cipher` and `key_size`, and echoes it
+with `volume_type_id` and `encryption_id` added. Other fields are echoed and
+not stored. A second create returns `400`. `GET` on the collection returns the
+entry without an envelope, or `{}` when the type has none; `GET` on a key
+returns that column or `404`. `PUT` changes the named fields, echoes the
+request, and returns `500` for a name that is not a column. `DELETE` returns
+`202`. The last path segment of `PUT` and `DELETE` is not checked.
+
+Create, update and delete return `400` while any volume uses the type.
+Deleting a type removes its encryption.
+
+SandStack stores the entry only. Volumes of an encrypted type still report
+`encrypted: false` and have no encryption key, and
+`/volumes/{volume_id}/encryption` is not served. `encryption_id` and
+`volume_type_id` sent in a request are replaced on create and ignored on
+update, as are the timestamp and deletion columns on update.
+
+[Cinder encryption controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_type_encryption.py#L37-L162
+[Cinder encryption schema]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/schemas/volume_type_encryption.py
+[Cinder encryption storage]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L6003-L6072
+
 ## Admin actions
 
 `POST /volumes/{id}/action`, `POST /snapshots/{id}/action`, and `POST
@@ -370,6 +401,9 @@ list controller], [Cinder backup list controller], [Cinder backup view],
 and [Cinder filter check].
 
 ## Verification
+
+HTTP and Gophercloud tests cover the volume type encryption routes, their
+refusals, and the in-use checks.
 
 Application tests cover type creation, renames that move quota keys,
 private visibility, access grants, deletion refusals, extra spec changes,
