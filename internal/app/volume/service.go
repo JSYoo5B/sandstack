@@ -42,6 +42,7 @@ type Service struct {
 	staleDetails               map[string]domain.Volume
 	unavailableSnapshotDetails map[string]struct{}
 	quotaLimits                map[string]map[string]int
+	messages                   []domain.Message
 	typesMu                    sync.RWMutex
 	volumeTypes                []domain.VolumeType
 	qosSpecs                   []domain.QoSSpecs

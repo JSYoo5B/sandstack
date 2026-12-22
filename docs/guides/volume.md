@@ -327,6 +327,16 @@ returns `404` `Volume type with name <name> could not be found.`, or
 found.` or `Volume <id> could not be found.`. See the [Cinder volume size
 type] and [Cinder volume type resolution].
 
+### Volume types the backend cannot host
+
+A type whose extra specs the [backend's pool](volume-backend.md#pools)
+does not satisfy, such as another `volume_backend_name`, is still
+accepted with `202` and status `creating`. Later reads show status
+`error` with a `null` `os-vol-host-attr:host` and `service_uuid`, and the
+project receives a [user message](volume-messages.md). The volume counts
+against quotas but uses no pool capacity. Creation from a backup leaves
+the backup unchanged. See the [Cinder schedule failure].
+
 Request bodies are checked against Cinder's JSON schemas before any
 lookup, and a violation returns `400` with the schema validator's message,
 such as `'volume' is a required property` or `Invalid input for
@@ -908,6 +918,7 @@ above; they have not yet been run against the reference deployment.
 
 [Cinder request schemas]: https://github.com/openstack/cinder/tree/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/schemas
 [Cinder validators]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/validation/validators.py#L98-L238
+[Cinder schedule failure]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/scheduler/flows/create_volume.py#L141-L162
 [Cinder volume size type]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/validation/parameter_types.py#L220-L227
 [Cinder tenant attribute extension]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/contrib/volume_tenant_attribute.py#L20-L37
 [Cinder volume entry creation]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/flows/api/create_volume.py#L548-L555

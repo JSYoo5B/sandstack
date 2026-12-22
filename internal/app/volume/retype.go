@@ -9,7 +9,8 @@ import (
 
 var ErrVolumeTypeUnchanged = errors.New("the requested volume type must differ from the current type")
 
-// Retype completes immediately because the fixture types have equal extra specs.
+// Retype completes immediately and keeps the current type when the backend
+// cannot host the new one.
 func (s *Service) Retype(projectID, volumeID, selector string, onDemand bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -30,6 +31,9 @@ func (s *Service) Retype(projectID, volumeID, selector string, onDemand bool) er
 	}
 	if EffectiveVolumeTypeID(volume.TypeID) == volumeType.ID {
 		return ErrVolumeTypeUnchanged
+	}
+	if s.scheduleFailureLocked(volumeType.ID) != "" {
+		return nil
 	}
 	if !s.retypeEncryptionLocked(&volume, volumeType.ID, onDemand) {
 		return nil

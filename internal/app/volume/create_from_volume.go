@@ -20,7 +20,7 @@ func (s *Service) CreateFromVolume(
 	size int,
 	metadata map[string]string,
 ) (domain.Volume, error) {
-	return s.createFromVolume(owner{projectID, userID}, "", sourceVolumeID, name, description, size, metadata)
+	return s.createFromVolume(owner{projectID: projectID, userID: userID}, "", sourceVolumeID, name, description, size, metadata)
 }
 
 func (s *Service) createFromVolume(

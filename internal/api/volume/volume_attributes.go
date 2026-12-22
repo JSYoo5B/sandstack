@@ -14,7 +14,7 @@ const (
 )
 
 type volumeHostFields struct {
-	Host string `json:"os-vol-host-attr:host"`
+	Host *string `json:"os-vol-host-attr:host"`
 }
 
 type volumeMigrationFields struct {
@@ -28,7 +28,12 @@ func (h handler) addVolumeAttributes(r *http.Request, body *volumeBody, volume d
 		body.ProjectID = &volume.ProjectID
 	}
 	if h.allowed(r, project, volumeHostAttributePolicy) {
-		body.volumeHostFields = &volumeHostFields{Host: app.VolumeHost}
+		fields := &volumeHostFields{}
+		if !volume.Unscheduled {
+			host := app.VolumeHost
+			fields.Host = &host
+		}
+		body.volumeHostFields = fields
 	}
 	if h.allowed(r, project, volumeMigrationAttributePolicy) {
 		body.volumeMigrationFields = &volumeMigrationFields{MigrationStatus: optionalText(volume.MigrationStatus)}

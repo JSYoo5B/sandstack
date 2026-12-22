@@ -69,6 +69,7 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 		SnapshotID:     params.snapshotID,
 		SourceVolumeID: params.sourceVolumeID,
 		BackupID:       params.backupID,
+		RequestID:      w.Header().Get("X-Openstack-Request-Id"),
 		Name:           params.name,
 		Description:    params.description,
 		Size:           params.size,

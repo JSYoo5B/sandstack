@@ -45,6 +45,9 @@ func (s *Service) createFromBackup(
 	if err != nil {
 		return domain.Volume{}, err
 	}
+	if s.volumes[volume.ID].Unscheduled {
+		return volume, nil
+	}
 	backup.State = domain.StateRestoring
 	backup.RestoreVolumeID = volume.ID
 	backup.UpdatedAt = s.now().UTC()

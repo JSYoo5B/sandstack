@@ -25,7 +25,7 @@ func (s *Service) CreateFromImage(
 	size int,
 	metadata map[string]string,
 ) (domain.Volume, error) {
-	return s.createFromImage(owner{projectID, userID}, "", imageID, name, description, size, metadata)
+	return s.createFromImage(owner{projectID: projectID, userID: userID}, "", imageID, name, description, size, metadata)
 }
 
 func (s *Service) CreateServerVolume(

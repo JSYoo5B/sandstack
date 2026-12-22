@@ -51,6 +51,8 @@ type Volume struct {
 	PendingImageMetadata map[string]string
 	Bootable             bool
 	BootableOnProvision  bool
+	// Unscheduled marks a volume that no backend accepted, so it has no host.
+	Unscheduled bool
 }
 
 // ImageSource is the Glance image metadata captured for volume provisioning.

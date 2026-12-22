@@ -61,6 +61,8 @@ const (
 	attachmentUpdatePolicy          = "volume:attachment_update"
 	attachmentDeletePolicy          = "volume:attachment_delete"
 	attachmentCompletePolicy        = "volume:attachment_complete"
+	messageGetPolicy                = "message:get"
+	messageDeletePolicy             = "message:delete"
 	messageGetAllPolicy             = "message:get_all"
 	groupCreatePolicy               = "group:create"
 	groupGetAllPolicy               = "group:get_all"

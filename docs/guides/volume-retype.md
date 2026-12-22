@@ -40,6 +40,10 @@ retype completion] and [Cinder type inheritance].
 | Unknown type name or ID, including the `default` lookup alias | `404` |
 | Unknown volume | `404` |
 
+A type whose extra specs the [backend's pool](volume-backend.md#pools)
+does not satisfy is accepted with `202`, and the volume keeps its type
+and status without a user message. See the [Cinder retype scheduling].
+
 A rejected request leaves the volume unchanged. See the [Cinder retype
 tests]. A [sandbox reset](reset.md) restores the fixture volume's
 `standard` type.
@@ -59,3 +63,4 @@ validation, error statuses, the empty `202` response, and reset.
 [Cinder type inheritance]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/volume/flows/api/create_volume.py#L397-L430
 [Cinder retype tests]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/tests/unit/api/contrib/test_volume_actions.py#L513-L607
 [Gophercloud retype options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/volumes/requests.go#L658-L704
+[Cinder retype scheduling]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/scheduler/manager.py#L322-L374

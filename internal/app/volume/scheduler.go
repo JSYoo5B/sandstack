@@ -55,6 +55,9 @@ func (s *Service) VolumeHostUsage() (HostUsage, []HostUsage) {
 	var total HostUsage
 	byProject := map[string]*HostUsage{}
 	for _, volume := range s.volumes {
+		if volume.Unscheduled {
+			continue
+		}
 		usage, ok := byProject[volume.ProjectID]
 		if !ok {
 			usage = &HostUsage{ProjectID: volume.ProjectID}
@@ -66,7 +69,7 @@ func (s *Service) VolumeHostUsage() (HostUsage, []HostUsage) {
 		total.VolumeGigabytes += volume.Size
 	}
 	for _, snapshot := range s.snapshots {
-		if usage, ok := byProject[snapshot.ProjectID]; ok {
+		if usage, ok := byProject[snapshot.ProjectID]; ok && !s.volumes[snapshot.VolumeID].Unscheduled {
 			usage.Snapshots++
 			usage.SnapshotGigabytes += snapshot.Size
 			total.Snapshots++
@@ -84,14 +87,25 @@ func (s *Service) VolumeHostUsage() (HostUsage, []HostUsage) {
 func (s *Service) poolCapabilities() map[string]any {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	return s.poolCapabilitiesLocked()
+}
 
+func (s *Service) poolCapabilitiesLocked() map[string]any {
 	allocated, provisioned := 0, 0
+	count := 0
 	for _, volume := range s.volumes {
+		if volume.Unscheduled {
+			continue
+		}
+		count++
 		allocated += volume.Size
 		provisioned += volume.Size
 	}
 	for _, snapshot := range s.snapshots {
-		provisioned += snapshot.Size
+		if !s.volumes[snapshot.VolumeID].Unscheduled {
+			count++
+			provisioned += snapshot.Size
+		}
 	}
 	return map[string]any{
 		"QoS_support":                 false,
@@ -113,7 +127,7 @@ func (s *Service) poolCapabilities() map[string]any {
 		"thin_provisioning_support":   false,
 		"timestamp":                   s.timestamp(),
 		"total_capacity_gb":           backendCapacityGB,
-		"total_volumes":               len(s.volumes) + len(s.snapshots),
+		"total_volumes":               count,
 		"vendor_name":                 "SandStack",
 		"volume_backend_name":         volumeBackendName,
 	}

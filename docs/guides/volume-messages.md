@@ -2,10 +2,10 @@
 
 [Block Storage sandbox](volume.md)
 
-Cinder records user messages when an asynchronous operation fails, such
-as a scheduling or backup error. SandStack's operations do not fail that
-way, so it records no messages. The messages API is served so that a
-client can poll it and handle the empty result and the lookup errors.
+Cinder records user messages when an asynchronous operation fails.
+SandStack records one when [a new volume's type cannot be
+scheduled](volume.md#volume-types-the-backend-cannot-host). No other
+operation records a message.
 
 Use the project token and endpoint from the [Block Storage
 sandbox](volume.md) with `OpenStack-API-Version: volume 3.3` or later.
@@ -17,14 +17,21 @@ requests through the `block-storage` service client and set
 
 | Request | Response |
 | --- | --- |
-| `GET /messages` | `200` with `{"messages": []}` |
-| `GET /messages/{message_id}` | `404` `itemNotFound` `Message <id> could not be found.` |
-| `DELETE /messages/{message_id}` | `404` `itemNotFound` `Message <id> could not be found.` |
+| `GET /messages` | `200` with `messages` |
+| `GET /messages/{message_id}` | `200` with `message`, or `404` |
+| `DELETE /messages/{message_id}` | `204`, or `404` |
+
+A project reads and deletes its own messages; an admin token reaches
+every project's. A missing message returns `404` `itemNotFound`
+`Message <id> could not be found.` Each message has `id`, `event_id`,
+`user_message`, `message_level` `ERROR`, `created_at`,
+`guaranteed_until` 30 days later, `request_id` of the failed request,
+`resource_type` `VOLUME`, `resource_uuid`, and `links`. Messages stay
+until deleted or a [sandbox reset](reset.md). See the [Cinder message
+creation].
 
 Below 3.3 all three return Cinder's generic `404` `itemNotFound`
-`The resource could not be found.` The list never has a
-`messages_links` entry, because Cinder only adds a next link after a
-non-empty page. The message ID in the URL is decoded once. Show and
+`The resource could not be found.` The message ID in the URL is decoded once. Show and
 delete ignore query parameters, as Cinder does. See the [Cinder messages controller], [Cinder
 messages routes], [Cinder message views], and [Cinder message lookup].
 
@@ -39,7 +46,8 @@ the `message` resource in the default `resource_filters.json`:
 `message_level`. `all_tenants` is dropped, and `key~` filters stay
 rejected at 3.34 because none are configured. Only the first `limit`,
 `marker`, `offset`, `sort`, `sort_key`, and `sort_dir` are list controls;
-a repeated one is a filter. See the [Cinder pagination parameters],
+a repeated one is a filter. A list that fills `limit` carries a `messages_links` next link.
+See the [Cinder pagination parameters],
 [Cinder sort parameters], [Cinder filter rejection], and [Cinder default
 resource filters].
 
@@ -59,10 +67,9 @@ SandStack checks the query in Cinder's order and returns the first error:
 
 The `limit` rows apply from 3.3 and the other rows from 3.5.
 The default sort is `created_at:desc`, and a key without a direction uses
-`desc`. Between 3.5 and 3.30, a filter whose key is not a message column,
+`desc`. Ties sort by creation time and ID. Between 3.5 and 3.30, a filter whose key is not a message column,
 or a `metadata` filter, makes Cinder return the empty list before the
-marker and sort key checks, so those requests return `200`. A marker can
-never be found because no message exists. See the [Cinder message list
+marker and sort key checks, so those requests return `200`. See the [Cinder message list
 query], [Cinder model filter check], [Cinder sort direction check], and
 [Cinder sort key check].
 
@@ -80,7 +87,8 @@ members, so every fixture token passes them. See the [Cinder message
 policies].
 
 Raw HTTP tests against the assembled server cover the generic `404` below
-3.3, the empty list and the message `404` for show and delete from 3.3,
+3.3, the empty list and the message `404` for show and delete from 3.3, a
+recorded scheduling failure with its show, next link, and delete,
 the once-decoded message ID, version headers, and every row of the error
 table at the versions where it changes. A Gophercloud v2.15.0 test sends
 the list, show, and delete requests through the `block-storage` service
@@ -88,6 +96,7 @@ client at microversion 3.5 and at the default 3.0. These are
 source-backed checks against SandStack; no reference OpenStack deployment
 was run.
 
+[Cinder message creation]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/message/api.py
 [Cinder messages controller]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/messages.py#L52-L110
 [Cinder messages routes]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/router.py#L180-L182
 [Cinder message views]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/views/messages.py#L22-L69

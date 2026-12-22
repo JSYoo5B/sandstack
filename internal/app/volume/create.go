@@ -18,7 +18,7 @@ func (s *Service) CreateWithMetadata(
 	size int,
 	metadata map[string]string,
 ) (domain.Volume, error) {
-	return s.createBlank(owner{projectID, userID}, "", name, description, size, metadata)
+	return s.createBlank(owner{projectID: projectID, userID: userID}, "", name, description, size, metadata)
 }
 
 func (s *Service) createBlank(
@@ -48,7 +48,7 @@ func (s *Service) CreateFromSnapshotWithMetadata(
 	size int,
 	metadata map[string]string,
 ) (domain.Volume, error) {
-	return s.createFromSnapshot(owner{projectID, userID}, "", snapshotID, name, description, size, metadata)
+	return s.createFromSnapshot(owner{projectID: projectID, userID: userID}, "", snapshotID, name, description, size, metadata)
 }
 
 func (s *Service) createFromSnapshot(
@@ -87,6 +87,7 @@ func (s *Service) createFromSnapshot(
 type owner struct {
 	projectID string
 	userID    string
+	requestID string
 }
 
 type volumeSource struct {
@@ -135,7 +136,22 @@ func (s *Service) createVolume(
 		BootableOnProvision:  source.bootable || len(source.imageMetadata) > 0,
 	}
 	s.volumes[id] = volume
-	return cloneVolume(volume), nil
+	accepted := cloneVolume(volume)
+	if detail := s.scheduleFailureLocked(source.typeID); detail != "" {
+		volume.State, volume.Unscheduled = domain.StateError, true
+		volume.UpdatedAt = volume.CreatedAt
+		s.volumes[id] = volume
+		s.messages = append(s.messages, domain.Message{
+			ID:           s.newID(),
+			ProjectID:    creator.projectID,
+			RequestID:    creator.requestID,
+			ResourceUUID: id,
+			DetailID:     detail,
+			CreatedAt:    volume.CreatedAt,
+			ExpiresAt:    volume.CreatedAt.Add(messageTTL),
+		})
+	}
+	return accepted, nil
 }
 
 type CreateRequest struct {
@@ -148,6 +164,7 @@ type CreateRequest struct {
 	Size           int
 	Metadata       map[string]string
 	BackupID       string
+	RequestID      string
 	GroupID        *string
 	Admin          bool
 	ImageSnapshots bool
@@ -164,7 +181,7 @@ func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) 
 	if err != nil {
 		return domain.Volume{}, err
 	}
-	creator := owner{projectID: projectID, userID: userID}
+	creator := owner{projectID: projectID, userID: userID, requestID: request.RequestID}
 	if request.GroupID != nil {
 		return domain.Volume{}, s.checkGroupedVolumeSources(projectID, request)
 	}
