@@ -71,6 +71,12 @@ var implementedExtensions = []extension{
 		updated:     "2019-07-10T00:00:00+00:00",
 	},
 	{
+		name:        "Floating IP Port Forwarding new attribute description",
+		alias:       "floating-ip-port-forwarding-description",
+		description: "Add a description field to Port Forwarding rules",
+		updated:     "2019-11-01T10:00:00-00:00",
+	},
+	{
 		name:        "Floating IP Port Forwarding",
 		alias:       "floating-ip-port-forwarding",
 		description: "Allow port forwarding from floating IP port to an internal port",

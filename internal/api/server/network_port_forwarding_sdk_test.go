@@ -24,7 +24,7 @@ func TestGophercloudManagesPortForwardings(t *testing.T) {
 
 	first, err := portforwarding.Create(ctx, client, floating.ID, portforwarding.CreateOpts{
 		ExternalPort: 2222, InternalPort: 22, Protocol: "tcp",
-		InternalPortID: resources.portID, InternalIPAddress: resources.fixedIP,
+		InternalPortID: resources.portID, InternalIPAddress: resources.fixedIP, Description: "ssh",
 	}).Extract()
 	require.NoError(t, err)
 	_, err = portforwarding.Create(ctx, client, floating.ID, portforwarding.CreateOpts{
@@ -58,6 +58,7 @@ func TestGophercloudManagesPortForwardings(t *testing.T) {
 	assert.Equal(t, "ACTIVE", forwarded.Status)
 	assert.Equal(t, 2200, updated.ExternalPort)
 	assert.Equal(t, updated, shown)
+	assert.Equal(t, "ssh", shown.Description)
 	require.Len(t, listed, 2)
 	assert.Equal(t, "udp", listed[0].Protocol)
 	assert.Equal(t, first.ID, listed[1].ID)

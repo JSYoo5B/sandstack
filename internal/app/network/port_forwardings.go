@@ -111,6 +111,7 @@ type PortForwardingCreate struct {
 	InternalIP     netip.Addr
 	Protocol       string
 	InternalPortID string
+	Description    string
 }
 
 type PortForwardingUpdate struct {
@@ -119,6 +120,7 @@ type PortForwardingUpdate struct {
 	InternalIP     netip.Addr
 	Protocol       *string
 	InternalPortID *string
+	Description    *string
 }
 
 type PortForwardingListOrder struct {
@@ -154,13 +156,15 @@ type PortForwardingListFilter struct {
 	Protocols       []string
 	InternalPortIDs []string
 	ExternalPorts   []int
+	Descriptions    []string
 }
 
 func (f PortForwardingListFilter) matches(forwarding domain.PortForwarding) bool {
 	return (len(f.IDs) == 0 || slices.Contains(f.IDs, forwarding.ID)) &&
 		(len(f.Protocols) == 0 || slices.Contains(f.Protocols, forwarding.Protocol)) &&
 		(len(f.InternalPortIDs) == 0 || slices.Contains(f.InternalPortIDs, forwarding.InternalPortID)) &&
-		(len(f.ExternalPorts) == 0 || slices.Contains(f.ExternalPorts, forwarding.ExternalPort))
+		(len(f.ExternalPorts) == 0 || slices.Contains(f.ExternalPorts, forwarding.ExternalPort)) &&
+		(len(f.Descriptions) == 0 || slices.Contains(f.Descriptions, forwarding.Description))
 }
 
 // PortForwardingParentTarget describes the floating IP that owns the forwardings.
@@ -337,6 +341,7 @@ func (s *Service) CreatePortForwarding(
 	forwarding := domain.PortForwarding{
 		FloatingIPID: floatingIPID, InternalPortID: request.InternalPortID, InternalIP: request.InternalIP,
 		Protocol: request.Protocol, ExternalPort: request.ExternalPort, InternalPort: request.InternalPort,
+		Description: request.Description,
 	}
 	if err := s.checkForwardingCollisions(forwarding, true, true); err != nil {
 		return domain.PortForwarding{}, err
@@ -451,6 +456,9 @@ func (s *Service) UpdatePortForwarding(
 	}
 	if changes.Protocol != nil {
 		updated.Protocol = *changes.Protocol
+	}
+	if changes.Description != nil {
+		updated.Description = *changes.Description
 	}
 	if err := s.checkForwardingUpdate(updated); err != nil {
 		return domain.PortForwarding{}, err

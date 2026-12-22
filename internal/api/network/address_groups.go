@@ -59,7 +59,7 @@ func (h handler) registerAddressGroups(router chi.Router) {
 		h.withProject(h.changeGroupAddresses("remove_addresses", h.service.RemoveGroupAddresses)))
 }
 
-func (a resourceAttributes) addressGroupDescription(target *string) *resourceRequestError {
+func (a resourceAttributes) longDescription(target *string) *resourceRequestError {
 	raw, found := a.fields["description"]
 	if !found {
 		return nil
@@ -93,7 +93,7 @@ func parseCreateAddressGroup(data []byte) (app.AddressGroupCreate, requestOwners
 	if err := attributes.string("name", &request.Name, false, maxResourceNameLength); err != nil {
 		return app.AddressGroupCreate{}, requestOwnership{}, err
 	}
-	if err := attributes.addressGroupDescription(&request.Description); err != nil {
+	if err := attributes.longDescription(&request.Description); err != nil {
 		return app.AddressGroupCreate{}, requestOwnership{}, err
 	}
 	if raw, found := attributes.fields["addresses"]; found && strings.TrimSpace(string(raw)) != "null" {
@@ -128,7 +128,7 @@ func parseUpdateAddressGroup(data []byte) (app.AddressGroupUpdate, *resourceRequ
 	}
 	if attributes.has("description") {
 		changes.Description = new(string)
-		if err := attributes.addressGroupDescription(changes.Description); err != nil {
+		if err := attributes.longDescription(changes.Description); err != nil {
 			return app.AddressGroupUpdate{}, err
 		}
 	}

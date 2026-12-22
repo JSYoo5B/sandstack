@@ -23,7 +23,7 @@ const portForwardingResource = "port_forwarding"
 
 var portForwardingFields = []string{
 	"id", "external_port", "internal_port", "internal_ip_address", "protocol", "internal_port_id",
-	"project_id", "tenant_id",
+	"description", "project_id", "tenant_id",
 }
 
 var portForwardingProtocols = []string{"dccp", "icmp", "ipv6-icmp", "sctp", "tcp", "udp"}
@@ -35,6 +35,7 @@ type portForwardingBody struct {
 	InternalIP     string `json:"internal_ip_address"`
 	Protocol       string `json:"protocol"`
 	InternalPortID string `json:"internal_port_id"`
+	Description    string `json:"description"`
 }
 
 type portForwardingResponse struct {
@@ -45,7 +46,7 @@ func describePortForwarding(forwarding domain.PortForwarding) portForwardingBody
 	return portForwardingBody{
 		ID: forwarding.ID, ExternalPort: forwarding.ExternalPort, InternalPort: forwarding.InternalPort,
 		InternalIP: forwarding.InternalIP.String(), Protocol: forwarding.Protocol,
-		InternalPortID: forwarding.InternalPortID,
+		InternalPortID: forwarding.InternalPortID, Description: forwarding.Description,
 	}
 }
 
@@ -137,6 +138,12 @@ func parsePortForwardingChanges(attributes resourceAttributes) (app.PortForwardi
 		text = strings.ToLower(text)
 		changes.InternalPortID = &text
 	}
+	if attributes.has("description") {
+		changes.Description = new(string)
+		if err := attributes.longDescription(changes.Description); err != nil {
+			return changes, err
+		}
+	}
 	return changes, nil
 }
 
@@ -194,10 +201,14 @@ func (h handler) createPortForwarding(w http.ResponseWriter, r *http.Request, pr
 	if !caller.authorizeCreate(w, "create_floatingip_port_forwarding", nil, target) {
 		return
 	}
+	description := ""
+	if values.Description != nil {
+		description = *values.Description
+	}
 	forwarding, err := h.service.CreatePortForwarding(caller.forwardingScope(projectID), floatingIPID,
 		app.PortForwardingCreate{
 			ExternalPort: *values.ExternalPort, InternalPort: *values.InternalPort, InternalIP: values.InternalIP,
-			Protocol: *values.Protocol, InternalPortID: *values.InternalPortID,
+			Protocol: *values.Protocol, InternalPortID: *values.InternalPortID, Description: description,
 		})
 	if err != nil {
 		writePortForwardingError(w, floatingIPID, "", values.InternalPortID, err)
@@ -294,6 +305,8 @@ func parsePortForwardingFilter(
 		case "fields", "sort_key", "sort_dir", "limit", "marker", "page_reverse":
 		case "id":
 			filter.IDs = query[key]
+		case "description":
+			filter.Descriptions = query[key]
 		case "internal_port_id":
 			filter.InternalPortIDs = query[key]
 		case "external_port":

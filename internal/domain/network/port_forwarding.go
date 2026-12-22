@@ -10,4 +10,5 @@ type PortForwarding struct {
 	Protocol       string
 	ExternalPort   int
 	InternalPort   int
+	Description    string
 }

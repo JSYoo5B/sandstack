@@ -16,8 +16,9 @@ behavior follows the [definition], the [plugin], and the [policy rules].
 | `DELETE /network/v2.0/floatingips/{id}/port_forwardings/{entry}` | Deletes the entry and returns `204`. |
 
 An entry reports `id`, `external_port`, `internal_port`,
-`internal_ip_address`, `protocol`, and `internal_port_id`. Create requires all
-but `id`. Ports range from 1 to 65535 and `protocol` is one of `dccp`, `icmp`,
+`internal_ip_address`, `protocol`, `internal_port_id`, and `description`.
+Create requires all but `id` and `description`, which holds up to 1024
+characters and defaults to empty. Ports range from 1 to 65535 and `protocol` is one of `dccp`, `icmp`,
 `ipv6-icmp`, `sctp`, `tcp`, or `udp`, in lower case.
 
 ## Conflicts
@@ -43,8 +44,8 @@ address remains.
 
 ## Lists
 
-Lists accept the filters `id`, `external_port`, `protocol`, and
-`internal_port_id`, plus `fields`, `limit`, `marker`, `page_reverse`, and
+Lists accept the filters `id`, `external_port`, `protocol`,
+`internal_port_id`, and `description`, plus `fields`, `limit`, `marker`, `page_reverse`, and
 `sort_key` with `sort_dir`. `sort_key` takes `id` or `protocol`;
 `external_port` and `internal_port_id` return `400` as in Neutron. Next and
 previous links are in `port_forwardings_links`. Gophercloud v2.15.0 reads
@@ -59,9 +60,9 @@ a create returns `403`.
 
 ## Not supported
 
-- Port ranges, descriptions, the detail extension, and `port_forwardings` in
+- Port ranges, the detail extension, and `port_forwardings` in
   floating IP responses.
-- Filtering by `description` or a port range.
+- Filtering by a port range.
 - Bulk create.
 
 [definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/floating_ip_port_forwarding.py
