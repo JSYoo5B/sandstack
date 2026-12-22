@@ -32,7 +32,7 @@ type Service struct {
 	members             map[string]map[string]domain.Member
 	tasks               map[string]domain.ImportTask
 	namespaces          map[string]domain.MetadefNamespace
-	namespaceSequence   int
+	metadefSequence     int
 	resourceTypes       []domain.MetadefResourceType
 	now                 func() time.Time
 	seedData            string
@@ -312,7 +312,7 @@ func (s *Service) Reset() {
 	s.members = make(map[string]map[string]domain.Member)
 	s.tasks = make(map[string]domain.ImportTask)
 	s.namespaces = make(map[string]domain.MetadefNamespace)
-	s.namespaceSequence = 0
+	s.metadefSequence = 0
 	s.resourceTypes = nil
 	s.downloadUnavailable = false
 	s.unavailableDetails = make(map[string]struct{})

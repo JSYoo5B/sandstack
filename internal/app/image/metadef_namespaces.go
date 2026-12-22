@@ -200,7 +200,8 @@ func (s *Service) GetMetadefNamespace(caller Caller, name string) (domain.Metade
 		return namespace, err
 	}
 	target := access.namespaceTarget(namespace)
-	for _, action := range []string{"get_metadef_namespace", "list_metadef_resource_types"} {
+	for _, action := range []string{"get_metadef_namespace", "list_metadef_resource_types",
+		"get_metadef_objects", "get_metadef_properties"} {
 		if err := access.enforceNamespace(action, target); err != nil {
 			return domain.MetadefNamespace{}, err
 		}
@@ -222,6 +223,11 @@ func (s *Service) CreateMetadefNamespace(
 			return none, err
 		}
 	}
+	if len(content.Objects) != 0 {
+		if err := access.enforceNamespace("add_metadef_object", own); err != nil {
+			return none, err
+		}
+	}
 	if len(content.Properties) != 0 {
 		if err := access.enforceNamespace("add_metadef_property", own); err != nil {
 			return none, err
@@ -230,7 +236,7 @@ func (s *Service) CreateMetadefNamespace(
 	if content.Unsupported {
 		return none, &MetadefError{
 			Kind:    MetadefInvalid,
-			Message: "SandStack does not store metadata definition objects or tags.",
+			Message: "SandStack does not store metadata definition tags.",
 		}
 	}
 	owner := access.projectID
@@ -253,14 +259,23 @@ func (s *Service) CreateMetadefNamespace(
 		}
 	}
 	created := s.now().UTC().Truncate(time.Second)
-	s.namespaceSequence++
+	s.metadefSequence++
 	namespace := namespaceFrom(fields, owner)
-	namespace.ID = s.namespaceSequence
+	namespace.ID = s.metadefSequence
 	namespace.CreatedAt = created
 	namespace.UpdatedAt = created
 	for _, association := range content.Associations {
 		if err := s.associate(&namespace, association); err != nil {
 			if namespace.Protected {
+				s.namespaces[namespace.Namespace] = namespace
+			}
+			return none, err
+		}
+	}
+	for _, object := range content.Objects {
+		if err := s.addObject(&namespace, object, "Couldn't create metadata namespace: "); err != nil {
+			refusal, refused := err.(*MetadefError)
+			if !refused || refusal.Kind != MetadefConflict || namespace.Protected {
 				s.namespaces[namespace.Namespace] = namespace
 			}
 			return none, err
@@ -313,6 +328,7 @@ func (s *Service) UpdateMetadefNamespace(
 	updated.UpdatedAt = current.UpdatedAt
 	updated.Associations = current.Associations
 	updated.Properties = current.Properties
+	updated.Objects = current.Objects
 	response := updated
 	if !sameNamespace(current, updated) {
 		updated.UpdatedAt = s.now().UTC().Truncate(time.Second)

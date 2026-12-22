@@ -143,7 +143,7 @@ func TestGlanceMetadefNamespaceRefusalsWire(t *testing.T) {
 		{"no body", http.MethodPost, metadefNamespacesPath, "", admin,
 			http.StatusBadRequest, "Body expected in request."},
 		{"nested content", http.MethodPost, metadefNamespacesPath, `{"namespace":"x","tags":[{"name":"t"}]}`, admin,
-			http.StatusBadRequest, "SandStack does not store metadata definition objects or tags."},
+			http.StatusBadRequest, "SandStack does not store metadata definition tags."},
 		{"four byte text", http.MethodPost, metadefNamespacesPath, `{"namespace":"x","display_name":"😀"}`, admin,
 			http.StatusBadRequest,
 			"Couldn't create metadata namespace: Display_Name can't contain 4 byte unicode characters."},

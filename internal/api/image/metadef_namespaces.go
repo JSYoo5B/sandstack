@@ -36,6 +36,7 @@ func registerMetadefNamespaces(router chi.Router, h handler) {
 		h.withProject(rejectBody(showSchema(metadefNamespaceListSchema))))
 	registerMetadefResourceTypes(router, h)
 	registerMetadefProperties(router, h)
+	registerMetadefObjects(router, h)
 }
 
 type metadefNamespaceBody struct {
@@ -51,7 +52,7 @@ type metadefNamespaceBody struct {
 	Schema       string          `json:"schema"`
 	Associations any             `json:"resource_type_associations,omitempty"`
 	Properties   any             `json:"properties,omitempty"`
-	Objects      json.RawMessage `json:"objects,omitempty"`
+	Objects      any             `json:"objects,omitempty"`
 	Tags         json.RawMessage `json:"tags,omitempty"`
 }
 
@@ -206,7 +207,27 @@ func (h handler) showMetadefNamespace(w http.ResponseWriter, r *http.Request, ca
 	if len(namespace.Properties) != 0 {
 		body.Properties = describeProperties(namespace.Properties, resourceTypePrefix(namespace, values))
 	}
+	if len(namespace.Objects) != 0 {
+		body.Objects = describeNamespaceObjects(namespace, resourceTypePrefix(namespace, values))
+	}
 	writeJSON(w, http.StatusOK, body)
+}
+
+func describeNamespaceObjects(namespace domain.MetadefNamespace, prefix string) []map[string]any {
+	bodies := make([]map[string]any, len(namespace.Objects))
+	for i, object := range namespace.Objects {
+		bodies[i] = describeObject(namespace.Namespace, object)
+		if prefix == "" {
+			continue
+		}
+		bodies[i]["properties"] = describeProperties(object.Properties, prefix)
+		required := []string{}
+		for _, name := range object.Required {
+			required = append(required, prefix+name)
+		}
+		bodies[i]["required"] = required
+	}
+	return bodies
 }
 
 func resourceTypePrefix(namespace domain.MetadefNamespace, values url.Values) string {
@@ -249,7 +270,9 @@ func (h handler) createMetadefNamespace(w http.ResponseWriter, r *http.Request, 
 	if input.properties != nil {
 		body.Properties = input.properties
 	}
-	body.Objects = input.contents["objects"]
+	if input.objects != nil {
+		body.Objects = input.objects
+	}
 	body.Tags = input.contents["tags"]
 	w.Header().Set("Location", h.endpointURL(r, body.Self))
 	writeJSON(w, http.StatusCreated, body)
@@ -290,6 +313,7 @@ type metadefNamespaceInput struct {
 	echo       []map[string]any
 	properties map[string]map[string]any
 	contents   map[string]json.RawMessage
+	objects    []map[string]any
 }
 
 func (i metadefNamespaceInput) unsupported() bool {
@@ -377,9 +401,24 @@ func readMetadefNamespace(w http.ResponseWriter, r *http.Request) (metadefNamesp
 	if json.Unmarshal(data, &raw) != nil {
 		return refuse("Malformed JSON in request body.", http.StatusBadRequest)
 	}
-	for _, key := range []string{"objects", "tags"} {
+	for _, key := range []string{"tags"} {
 		if content, present := raw[key]; present {
 			input.contents[key] = content
+		}
+	}
+	if objects, present := object["objects"].([]any); present {
+		var members []json.RawMessage
+		if json.Unmarshal(raw["objects"], &members) != nil {
+			return refuse("Malformed JSON in request body.", http.StatusBadRequest)
+		}
+		input.objects = []map[string]any{}
+		for i, item := range objects {
+			fields, echo, ok := convertObject(item.(map[string]any), members[i])
+			if !ok {
+				return refuse(metadefUnavailable, http.StatusInternalServerError)
+			}
+			input.objects = append(input.objects, echo)
+			input.content.Objects = append(input.content.Objects, fields)
 		}
 	}
 	associations, present := object["resource_type_associations"].([]any)

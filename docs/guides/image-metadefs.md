@@ -3,7 +3,7 @@
 [Image sandbox](image.md)
 
 SandStack serves Glance metadata definition namespaces, their resource type
-associations, and their properties. The catalogue starts
+associations, their properties, and their objects. The catalogue starts
 empty, because Glance loads the shipped definitions only through
 `glance-manage db_load_metadefs`, and a reset empties it again. Gophercloud
 v2.15.0 has no metadata definition calls. See the [Glance namespace
@@ -32,6 +32,12 @@ controller].
 | `GET`, `PUT`, `DELETE /image/v2/metadefs/namespaces/{namespace}/properties/{property}` | `200`, `200`, `204` |
 | `GET /image/v2/schemas/metadefs/property` | `200` with the property schema |
 | `GET /image/v2/schemas/metadefs/properties` | `200` with the property list schema |
+| `GET /image/v2/metadefs/namespaces/{namespace}/objects` | `200` with `objects` and `schema` |
+| `POST /image/v2/metadefs/namespaces/{namespace}/objects` | `201` with the object |
+| `DELETE /image/v2/metadefs/namespaces/{namespace}/objects` | `204` |
+| `GET`, `PUT`, `DELETE /image/v2/metadefs/namespaces/{namespace}/objects/{object}` | `200`, `200`, `204` |
+| `GET /image/v2/schemas/metadefs/object` | `200` with the object schema |
+| `GET /image/v2/schemas/metadefs/objects` | `200` with the object list schema |
 
 A namespace holds `namespace`, the optional `display_name` and `description`,
 `visibility` (`private` by default, or `public`), `protected` (`false` by
@@ -75,19 +81,37 @@ property detail, the same query requires the requested name to start with the
 prefix and looks up the rest. See the [Glance property controller] and the
 [Glance property model].
 
+## Objects
+
+An object has `name`, unique in its namespace, and optionally `description`,
+`required`, and `properties`. A detail or list response always carries
+`required` and `properties`, empty when unset; create and update responses
+echo only the members of the request. `required` is stored as comma-separated
+text, so a name containing a comma comes back split. `PUT` replaces the object
+and may rename it, and its response carries the earlier `updated_at`. The list
+returns every object in creation order: `limit`, `sort_dir`, and `visibility`
+are validated, and they, `marker`, and `sort_key` have no effect. `protected`
+blocks deleting one object or all of them, and deleting all checks the
+`delete_metadef_namespace` rule. Namespace detail includes non-empty
+`objects`, with `required` and property names prefixed for
+`?resource_type=<type>`. See the [Glance object controller].
+
 ## Nested content
 
-A namespace create body can carry `resource_type_associations` and
-`properties`. They are stored, and the `201` response echoes the request's
+A namespace create body can carry `resource_type_associations`, `objects`,
+and `properties`, stored in that order. They are stored, and the `201` response echoes the request's
 association members rather than the stored times. A repeated association name
 returns `409` and removes the new namespace; a `protected` namespace is kept
 with the associations added before the repeat, because Glance cannot remove
 it. A property that fails the four-byte or non-ASCII `default` check returns
-`400`, and the namespace stays with everything added before it.
+`400`, and the namespace stays with everything added before it. A repeated
+object name returns `409` and removes the new namespace unless it is
+`protected`. A nested object with `self` returns `500` and leaves the
+namespace with the content added before it.
 
-SandStack stores no objects or tags. An empty `objects` or `tags` member is
-accepted and echoed. A non-empty one returns `400` with `SandStack does not
-store metadata definition objects or tags.`, and nothing is created. Glance
+SandStack stores no tags. An empty `tags` member is accepted and echoed. A
+non-empty one returns `400` with `SandStack does not store metadata definition
+tags.`, and nothing is created. Glance
 would store it instead. Update ignores all nested members, as Glance does,
 after validating them.
 
@@ -114,6 +138,8 @@ collate differently.
 | `add_metadef_resource_type_association`, `remove_metadef_resource_type_association` | association create and delete | none |
 | `get_metadef_properties`, `get_metadef_property` | property list and detail | `reader` on an owned or `public` namespace |
 | `add_metadef_property`, `modify_metadef_property`, `remove_metadef_property` | property create, update, delete | none |
+| `get_metadef_objects`, `get_metadef_object` | object list and detail | `reader` on an owned or `public` namespace |
+| `add_metadef_object`, `modify_metadef_object`, `delete_metadef_object` | object create, update, delete | none |
 
 A project sees its own and `public` namespaces; `admin` sees every one. A
 refused rule returns `403`, or `404` when the caller also fails
@@ -138,13 +164,19 @@ refused rule returns `403`, or `404` when the caller also fails
 | Rename to a used property name | `409` | `Invalid update. It would result in a duplicate metadata definition property with the same name=<name> in namespace=<namespace>.` |
 | Delete of a protected property | `403` | `Metadata definition property <name> is protected and cannot be deleted.` |
 | Non-ASCII property `default` | `400` | `Error decoding your request. Either the URL or the request body contained characters that could not be decoded by Glance` |
+| Missing namespace on an object route | `404` | `Metadata definition namespace=<name> was not found.` |
+| Invisible namespace on an object route | `404` | `Namespace <name> not found` |
+| Missing object | `404` | `Could not find metadata object <name>` |
+| Repeated object name | `409` | `A metadata definition object with name=<name> already exists in namespace=<namespace>.` |
+| Rename to a used object name | `409` | `Invalid update. It would result in a duplicate metadata definition object with the same name=<name> in namespace=<namespace>.` |
+| Delete of a protected object | `403` | `Metadata definition object <name> is protected and cannot be deleted.` |
 | Delete of a protected namespace | `403` | `Metadata definition namespace <name> is protected and cannot be deleted.` |
 | Create with a used name | `409` | `The metadata definition namespace=<name> already exists.` |
 | Rename to a used name | `409` | `Invalid update. It would result in a duplicate metadata definition namespace with the same name of <name>` |
 | Four-byte character in a text member | `400` | `Couldn't create metadata namespace: ...` or `Couldn't update metadata namespace: ...` |
 | `created_at` or `updated_at` in an association or property body | `403` | `Attribute '<name>' is read-only.` |
 | `self`, `schema`, `created_at`, or `updated_at` in a namespace body | `403` | `Attribute '<name>' is read-only.` |
-| Body that does not match the schema | `400` | `Provided object does not match schema 'namespace': ...` `'resource_type_association': ...`, or `'property': ...` |
+| Body that does not match the schema | `400` | `Provided object does not match schema 'namespace': ...` `'resource_type_association': ...`, `'property': ...`, or `'object': ...` |
 | Negative `limit` | `400` | `limit param must be positive` |
 | Unknown `sort_dir` or `visibility` | `400` | `Invalid sort direction: <value>` or `Invalid visibility value: <value>` |
 
@@ -162,6 +194,7 @@ The request body is limited to 64 KiB, a SandStack limit.
 [Glance resource type controller]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/metadef_resource_types.py
 [Glance association database]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/db/sqlalchemy/metadef_api/resource_type_association.py
 [Glance property controller]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/metadef_properties.py
+[Glance object controller]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/metadef_objects.py
 [Glance property model]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/model/metadef_property_type.py
 [WSME's JSON converter]: https://opendev.org/openstack/wsme/src/commit/bc10cb9be689794a6c3a73cf6885f014b4497de8/wsme/rest/json.py
 [Glance namespace database]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/db/sqlalchemy/metadef_api/namespace.py

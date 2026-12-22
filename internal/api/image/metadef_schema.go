@@ -16,6 +16,8 @@ var (
 	metadefNamespaceSchemaDocument []byte
 	//go:embed schemas/metadef_resource_type.json
 	metadefAssociationSchemaDocument []byte
+	//go:embed schemas/metadef_object.json
+	metadefObjectSchemaDocument []byte
 
 	metadefNamespaceSchema     = decodeSchema(metadefNamespaceSchemaDocument)
 	metadefNamespaceListSchema = metadefListSchema("namespaces", metadefNamespaceSchema)
@@ -25,6 +27,10 @@ var (
 
 	metadefPropertySchema     = metadefSinglePropertySchema()
 	metadefPropertyListSchema = metadefPropertyCollectionSchema(metadefPropertySchema)
+
+	metadefObjectSchema         = metadefContentSchema(metadefObjectSchemaDocument)
+	metadefObjectListSchema     = metadefListSchema("objects", metadefObjectSchema)
+	metadefObjectPropertySchema = metadefUnnamedPropertySchema()
 )
 
 var metadefMemberOrders = [][]string{
@@ -38,7 +44,7 @@ var metadefMemberOrders = [][]string{
 		"additionalItems",
 	},
 	{"name", "prefix", "properties_target", "created_at", "updated_at"},
-	{"name", "description", "required", "properties"},
+	{"name", "description", "required", "properties", "schema", "self", "created_at", "updated_at"},
 }
 
 func metadefListSchema(name string, item map[string]any) map[string]any {
@@ -66,6 +72,18 @@ func metadefCollection(name string, members map[string]any, definitions any) map
 		list["definitions"] = definitions
 	}
 	return list
+}
+
+func metadefContentSchema(document []byte) map[string]any {
+	schema := decodeSchema(document)
+	schema["definitions"] = decodeSchema(metadefNamespaceSchemaDocument)["definitions"]
+	return schema
+}
+
+func metadefUnnamedPropertySchema() map[string]any {
+	schema := metadefSinglePropertySchema()
+	schema["required"] = []any{"type", "title"}
+	return schema
 }
 
 func metadefSinglePropertySchema() map[string]any {

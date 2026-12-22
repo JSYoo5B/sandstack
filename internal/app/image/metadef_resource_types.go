@@ -150,5 +150,6 @@ func (s *Service) anyAssociated(resourceTypes []string) bool {
 func namespaceSnapshot(namespace domain.MetadefNamespace) domain.MetadefNamespace {
 	namespace.Associations = slices.Clone(namespace.Associations)
 	namespace.Properties = slices.Clone(namespace.Properties)
+	namespace.Objects = slices.Clone(namespace.Objects)
 	return namespace
 }

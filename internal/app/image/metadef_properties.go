@@ -11,6 +11,7 @@ import (
 type MetadefContent struct {
 	Associations []MetadefAssociationFields
 	Properties   []MetadefPropertyFields
+	Objects      []MetadefObjectFields
 	Unsupported  bool
 }
 
@@ -186,6 +187,13 @@ func (s *Service) DeleteMetadefProperty(caller Caller, namespaceName, name strin
 }
 
 func (s *Service) DeleteMetadefProperties(caller Caller, namespaceName string) error {
+	return s.deleteMetadefContent(caller, namespaceName,
+		func(namespace *domain.MetadefNamespace) { namespace.Properties = nil })
+}
+
+func (s *Service) deleteMetadefContent(
+	caller Caller, namespaceName string, remove func(*domain.MetadefNamespace), extraRules ...string,
+) error {
 	access := authorize(caller)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -194,13 +202,18 @@ func (s *Service) DeleteMetadefProperties(caller Caller, namespaceName string) e
 	if err != nil {
 		return err
 	}
+	for _, action := range extraRules {
+		if err := access.enforceNamespace(action, access.namespaceTarget(namespace)); err != nil {
+			return err
+		}
+	}
 	if namespace.Protected {
 		return &MetadefError{
 			Kind:    MetadefForbidden,
 			Message: "Metadata definition namespace " + namespaceName + " is protected and cannot be deleted.",
 		}
 	}
-	namespace.Properties = nil
+	remove(&namespace)
 	s.namespaces[namespaceName] = namespace
 	return nil
 }

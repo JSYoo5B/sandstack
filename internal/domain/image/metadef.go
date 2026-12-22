@@ -15,6 +15,17 @@ type MetadefNamespace struct {
 
 	Associations []MetadefResourceTypeAssociation
 	Properties   []MetadefProperty
+	Objects      []MetadefObject
+}
+
+type MetadefObject struct {
+	ID          int
+	Name        string
+	Description *string
+	Required    []string
+	Properties  []MetadefProperty
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 type MetadefProperty struct {
