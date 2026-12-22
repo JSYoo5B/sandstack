@@ -107,7 +107,7 @@ address. Inline port updates reject `tags` with `400`. Use the tag endpoints
 to change an existing port's tags.
 
 The `tag-ports-during-bulk-creation` extension reports that each item of a
-[bulk port creation](network.md#create-several-networks-subnets-or-ports)
+[bulk port creation](network.md#create-several-resources-in-one-request)
 accepts the same field. A rejected item creates none of the ports. See
 [Neutron port tag attribute],
 [Neutron port tag creation], and [Neutron attribute validation].

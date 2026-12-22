@@ -52,6 +52,10 @@ func (s *Service) CreateFloatingIP(projectID string, request FloatingIPCreate) (
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	return s.createFloatingIPLocked(projectID, request)
+}
+
+func (s *Service) createFloatingIPLocked(projectID string, request FloatingIPCreate) (domain.FloatingIP, error) {
 	if err := s.checkFloatingIPQuotaLocked(projectID); err != nil {
 		return domain.FloatingIP{}, err
 	}

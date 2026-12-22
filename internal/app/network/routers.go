@@ -33,6 +33,15 @@ func (s *Service) CreateRouterWithHints(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	return s.createRouterLocked(projectID, name, description, adminStateUp, gateway, availabilityZoneHints)
+}
+
+func (s *Service) createRouterLocked(
+	projectID, name, description string,
+	adminStateUp bool,
+	gateway RouterGatewayUpdate,
+	availabilityZoneHints []string,
+) (domain.Router, error) {
 	if err := s.checkRouterQuotaLocked(projectID); err != nil {
 		return domain.Router{}, err
 	}

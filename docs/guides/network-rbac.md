@@ -172,9 +172,11 @@ composition], and [policy refusal message].
 - `sort_key` and `sort_dir` are not supported.
 - Neutron wraps callback failures with the callback name and a
   process-specific hash. SandStack returns the inner message only.
-- A `null` or missing `object_type`, non-string `object_type`, bulk
-  `rbac_policies` creation, and an update without `target_tenant` return
-  `400`. Upstream behavior in those cases is not a stable contract.
+- A `null` or missing `object_type`, non-string `object_type`, and an
+  update without `target_tenant` return `400`. Upstream behavior in those
+  cases is not a stable contract.
+- [Bulk creation](network.md#create-several-resources-in-one-request) of
+  `rbac_policies` is refused.
 - Moving a policy onto an existing target reports `DuplicateRbacPolicy`.
   Neutron reports the database duplicate from its object layer instead.
 

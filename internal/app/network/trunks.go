@@ -309,6 +309,10 @@ func (s *Service) CreateTrunk(owner string, caller TrunkCaller, request TrunkCre
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	return s.createTrunkLocked(owner, caller, request)
+}
+
+func (s *Service) createTrunkLocked(owner string, caller TrunkCaller, request TrunkCreate) (domain.Trunk, error) {
 	if err := checkSubPortLimit("new", len(request.SubPorts)); err != nil {
 		return domain.Trunk{}, err
 	}

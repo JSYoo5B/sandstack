@@ -100,46 +100,70 @@ func (h handler) describeRouter(router domain.Router) routerBody {
 	}
 }
 
+type routerCreatePlan struct {
+	params createRouterParams
+	owner  string
+}
+
 func (h handler) createRouter(w http.ResponseWriter, r *http.Request, projectID string) {
-	data, ok := readCreateBody(w, r, "router")
-	if !ok {
-		return
-	}
-	params, err := parseCreateRouter(data)
-	if err != nil {
-		writeRouterRequestError(w, err)
-		return
-	}
 	caller := h.policyCaller(r)
-	owner, ok := caller.owner(projectID, params.requestOwnership)
-	if !ok {
-		writeError(w, http.StatusBadRequest, "BadRequest", "Router ownership must match the authenticated project.")
-		return
-	}
-	var attributes []app.PolicyAttribute
-	if params.gateway.NetworkID != "" {
-		attributes = routerGatewayPolicyAttributes(&params.gateway)
-	}
-	if h.service.WithinQuota("router", owner, 1) &&
-		!caller.authorizeCreate(w, "create_router", attributes, policy.Target{"project_id": owner, "tenant_id": owner}) {
-		return
-	}
-	router, err := h.service.CreateRouterWithHints(
-		owner, params.name, params.description, params.adminStateUp, params.gateway,
-		params.availabilityZoneHints,
-	)
-	if errors.Is(err, app.ErrRouterOverQuota) {
-		writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['router'].")
-		return
-	}
-	if writeAvailabilityZoneError(w, err) {
-		return
-	}
-	if err != nil {
-		writeRouterError(w, router.ID, err)
-		return
-	}
-	writeJSON(w, http.StatusCreated, routerResponse{Router: h.describeRouter(router)})
+	serveCreate(h, w, r, createSteps[routerCreatePlan, domain.Router, routerBody]{
+		label:      "router",
+		resource:   "router",
+		collection: "routers",
+		quota:      "router",
+		owner:      func(plan routerCreatePlan) string { return plan.owner },
+		plan: func(data []byte) (routerCreatePlan, bool) {
+			params, err := parseCreateRouter(data)
+			if err != nil {
+				writeRouterRequestError(w, err)
+				return routerCreatePlan{}, false
+			}
+			owner, ok := caller.owner(projectID, params.requestOwnership)
+			if !ok {
+				writeError(w, http.StatusBadRequest, "BadRequest", "Router ownership must match the authenticated project.")
+				return routerCreatePlan{}, false
+			}
+			return routerCreatePlan{params: params, owner: owner}, true
+		},
+		authorize: func(plan routerCreatePlan) bool {
+			var attributes []app.PolicyAttribute
+			if plan.params.gateway.NetworkID != "" {
+				attributes = routerGatewayPolicyAttributes(&plan.params.gateway)
+			}
+			target := policy.Target{"project_id": plan.owner, "tenant_id": plan.owner}
+			return caller.authorizeCreate(w, "create_router", attributes, target)
+		},
+		create: func(plan routerCreatePlan) (domain.Router, error) {
+			return h.service.CreateRouterWithHints(
+				plan.owner, plan.params.name, plan.params.description, plan.params.adminStateUp, plan.params.gateway,
+				plan.params.availabilityZoneHints,
+			)
+		},
+		createAll: func(plans []routerCreatePlan) ([]domain.Router, error) {
+			items := make([]app.RouterBulkItem, len(plans))
+			for i, plan := range plans {
+				items[i] = app.RouterBulkItem{
+					ProjectID: plan.owner, Name: plan.params.name, Description: plan.params.description,
+					AdminStateUp: plan.params.adminStateUp, Gateway: plan.params.gateway,
+					AvailabilityZoneHints: plan.params.availabilityZoneHints,
+				}
+			}
+			return h.service.CreateRouters(items)
+		},
+		fail: func(_ routerCreatePlan, router domain.Router, err error) {
+			if errors.Is(err, app.ErrRouterOverQuota) {
+				writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['router'].")
+				return
+			}
+			if !writeAvailabilityZoneError(w, err) {
+				writeRouterError(w, router.ID, err)
+			}
+		},
+		describe: func(_ routerCreatePlan, router domain.Router) routerBody {
+			return h.describeRouter(router)
+		},
+	})
 }
 
 func (h handler) listRouters(w http.ResponseWriter, r *http.Request, projectID string) {

@@ -105,6 +105,10 @@ func (s *Service) CreateAddressGroup(projectID string, request AddressGroupCreat
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	return s.createAddressGroupLocked(projectID, request)
+}
+
+func (s *Service) createAddressGroupLocked(projectID string, request AddressGroupCreate) (domain.AddressGroup, error) {
 	id, err := s.allocateID(nil)
 	if err != nil {
 		return domain.AddressGroup{}, err

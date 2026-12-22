@@ -68,6 +68,10 @@ func (s *Service) CreateAddressScope(projectID string, request AddressScopeCreat
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	return s.createAddressScopeLocked(projectID, request)
+}
+
+func (s *Service) createAddressScopeLocked(projectID string, request AddressScopeCreate) (domain.AddressScope, error) {
 	id, err := s.allocateID(nil)
 	if err != nil {
 		return domain.AddressScope{}, err

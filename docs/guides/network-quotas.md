@@ -266,8 +266,7 @@ no capacity. See the [hook order], [quota enforcement hook],
 [router creation], and [router availability-zone validation].
 
 The baseline scenario uses single, project-owned routers without an
-external gateway or attached interfaces. Bulk creation remains outside
-its scope. Existing gateway and interface
+external gateway or attached interfaces. Existing gateway and interface
 operations retain their separately documented behavior.
 
 ## Exercise floating IP quota exhaustion
@@ -309,7 +308,7 @@ This scenario covers single, project-owned, unassociated Floating IPs
 on the fixture external network. It needs no NAT or dataplane runtime.
 The default Pecan [hook order] places quota enforcement before plugin
 network lookup and IPAM for supported valid payloads; syntax validation
-still runs first. Bulk creation remains outside the scenario. Association retains its separate
+still runs first. Association retains its separate
 [Floating IP behavior](network-floating-ips.md).
 
 ## Exercise security group quota exhaustion
@@ -357,8 +356,7 @@ public group creation, never to the implicit initializer.
 
 The scenario uses ordinary project-owned groups and stock default rules.
 Generated rules follow the separate [rule quota scenario](#exercise-security-group-rule-quota-exhaustion)
-and the [generated-rule quota check]. Bulk group creation remains outside
-the supported modes.
+and the [generated-rule quota check].
 
 ## Exercise RBAC policy quota exhaustion
 

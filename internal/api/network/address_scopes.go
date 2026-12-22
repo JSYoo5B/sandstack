@@ -101,37 +101,56 @@ func parseUpdateAddressScope(data []byte) (app.AddressScopeUpdate, *resourceRequ
 	return changes, nil
 }
 
+type addressScopeCreatePlan struct {
+	request app.AddressScopeCreate
+	owner   string
+}
+
 func (h handler) createAddressScope(w http.ResponseWriter, r *http.Request, projectID string) {
-	data, ok := readCreateBody(w, r, "address scope")
-	if !ok {
-		return
-	}
-	request, ownership, requestErr := parseCreateAddressScope(data)
-	if requestErr != nil {
-		writeResourceRequestError(w, requestErr)
-		return
-	}
 	caller := h.policyCaller(r)
-	owner, requestErr := caller.resourceOwner(projectID, ownership)
-	if requestErr != nil {
-		writeResourceRequestError(w, requestErr)
-		return
-	}
-	var attributes []app.PolicyAttribute
-	if request.Shared {
-		attributes = append(attributes, app.PolicyAttribute{Name: "shared"})
-	}
-	target := policy.Target{"project_id": owner, "tenant_id": owner, "shared": request.Shared}
-	if !caller.authorizeCreate(w, "create_address_scope", attributes, target) {
-		return
-	}
-	scope, err := h.service.CreateAddressScope(owner, request)
-	if err != nil {
-		writeAddressScopeError(w, "", err)
-		return
-	}
-	scope.Shared = h.service.AddressScopeShared(projectID, scope.ID)
-	writeJSON(w, http.StatusCreated, addressScopeResponse{AddressScope: describeAddressScope(scope)})
+	serveCreate(h, w, r, createSteps[addressScopeCreatePlan, domain.AddressScope, addressScopeBody]{
+		label:      "address scope",
+		resource:   "address_scope",
+		collection: "address_scopes",
+		plan: func(data []byte) (addressScopeCreatePlan, bool) {
+			request, ownership, requestErr := parseCreateAddressScope(data)
+			if requestErr != nil {
+				writeResourceRequestError(w, requestErr)
+				return addressScopeCreatePlan{}, false
+			}
+			owner, requestErr := caller.resourceOwner(projectID, ownership)
+			if requestErr != nil {
+				writeResourceRequestError(w, requestErr)
+				return addressScopeCreatePlan{}, false
+			}
+			return addressScopeCreatePlan{request: request, owner: owner}, true
+		},
+		authorize: func(plan addressScopeCreatePlan) bool {
+			var attributes []app.PolicyAttribute
+			if plan.request.Shared {
+				attributes = append(attributes, app.PolicyAttribute{Name: "shared"})
+			}
+			target := policy.Target{"project_id": plan.owner, "tenant_id": plan.owner, "shared": plan.request.Shared}
+			return caller.authorizeCreate(w, "create_address_scope", attributes, target)
+		},
+		create: func(plan addressScopeCreatePlan) (domain.AddressScope, error) {
+			return h.service.CreateAddressScope(plan.owner, plan.request)
+		},
+		createAll: func(plans []addressScopeCreatePlan) ([]domain.AddressScope, error) {
+			items := make([]app.AddressScopeBulkItem, len(plans))
+			for i, plan := range plans {
+				items[i] = app.AddressScopeBulkItem{ProjectID: plan.owner, Request: plan.request}
+			}
+			return h.service.CreateAddressScopes(items)
+		},
+		fail: func(_ addressScopeCreatePlan, _ domain.AddressScope, err error) {
+			writeAddressScopeError(w, "", err)
+		},
+		describe: func(_ addressScopeCreatePlan, scope domain.AddressScope) addressScopeBody {
+			scope.Shared = h.service.AddressScopeShared(projectID, scope.ID)
+			return describeAddressScope(scope)
+		},
+	})
 }
 
 func (h handler) showAddressScope(w http.ResponseWriter, r *http.Request, projectID string) {

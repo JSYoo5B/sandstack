@@ -206,50 +206,70 @@ func parseFloatingIPAddress(value json.RawMessage) (netip.Addr, error) {
 	return address, nil
 }
 
+type floatingIPCreatePlan struct {
+	request app.FloatingIPCreate
+	owner   string
+}
+
 func (h handler) createFloatingIP(w http.ResponseWriter, r *http.Request, projectID string) {
-	data, ok := readCreateBody(w, r, "floatingip")
-	if !ok {
-		return
-	}
-	fields, err := parseFloatingIPFields(data, true)
-	if err != nil {
-		writeFloatingIPRequestError(w, err)
-		return
-	}
 	caller := h.policyCaller(r)
-	owner, ok := caller.owner(projectID, fields.requestOwnership)
-	if !ok {
-		writeError(w, http.StatusBadRequest, "BadRequest", "Floating IP ownership must match the authenticated project.")
-		return
-	}
-	request := app.FloatingIPCreate{
-		NetworkID: *fields.networkID, SubnetID: fields.subnetID, FixedIP: fields.fixedIP,
-		FloatingAddress: fields.floatingAddress,
-	}
-	if fields.routerID != nil {
-		request.RouterID = *fields.routerID
-	}
-	if fields.description != nil {
-		request.Description = *fields.description
-	}
-	if fields.portID != nil {
-		request.PortID = *fields.portID
-	}
-	var attributes []app.PolicyAttribute
-	if fields.floatingAddress.IsValid() {
-		attributes = append(attributes, app.PolicyAttribute{Name: "floating_ip_address"})
-	}
-	target := policy.Target{"project_id": owner, "tenant_id": owner}
-	if h.service.WithinQuota("floatingip", owner, 1) &&
-		!caller.authorizeCreate(w, "create_floatingip", attributes, target) {
-		return
-	}
-	floatingIP, err := h.service.CreateFloatingIP(owner, request)
-	if err != nil {
-		writeFloatingIPCreateError(w, request, err)
-		return
-	}
-	writeJSON(w, http.StatusCreated, floatingIPResponse{FloatingIP: h.describeFloatingIP(floatingIP)})
+	serveCreate(h, w, r, createSteps[floatingIPCreatePlan, domain.FloatingIP, floatingIPBody]{
+		label:      "floating IP",
+		resource:   "floatingip",
+		collection: "floatingips",
+		quota:      "floatingip",
+		owner:      func(plan floatingIPCreatePlan) string { return plan.owner },
+		plan: func(data []byte) (floatingIPCreatePlan, bool) {
+			fields, err := parseFloatingIPFields(data, true)
+			if err != nil {
+				writeFloatingIPRequestError(w, err)
+				return floatingIPCreatePlan{}, false
+			}
+			owner, ok := caller.owner(projectID, fields.requestOwnership)
+			if !ok {
+				writeError(w, http.StatusBadRequest, "BadRequest", "Floating IP ownership must match the authenticated project.")
+				return floatingIPCreatePlan{}, false
+			}
+			request := app.FloatingIPCreate{
+				NetworkID: *fields.networkID, SubnetID: fields.subnetID, FixedIP: fields.fixedIP,
+				FloatingAddress: fields.floatingAddress,
+			}
+			if fields.routerID != nil {
+				request.RouterID = *fields.routerID
+			}
+			if fields.description != nil {
+				request.Description = *fields.description
+			}
+			if fields.portID != nil {
+				request.PortID = *fields.portID
+			}
+			return floatingIPCreatePlan{request: request, owner: owner}, true
+		},
+		authorize: func(plan floatingIPCreatePlan) bool {
+			var attributes []app.PolicyAttribute
+			if plan.request.FloatingAddress.IsValid() {
+				attributes = append(attributes, app.PolicyAttribute{Name: "floating_ip_address"})
+			}
+			target := policy.Target{"project_id": plan.owner, "tenant_id": plan.owner}
+			return caller.authorizeCreate(w, "create_floatingip", attributes, target)
+		},
+		create: func(plan floatingIPCreatePlan) (domain.FloatingIP, error) {
+			return h.service.CreateFloatingIP(plan.owner, plan.request)
+		},
+		createAll: func(plans []floatingIPCreatePlan) ([]domain.FloatingIP, error) {
+			items := make([]app.FloatingIPBulkItem, len(plans))
+			for i, plan := range plans {
+				items[i] = app.FloatingIPBulkItem{ProjectID: plan.owner, Request: plan.request}
+			}
+			return h.service.CreateFloatingIPs(items)
+		},
+		fail: func(plan floatingIPCreatePlan, _ domain.FloatingIP, err error) {
+			writeFloatingIPCreateError(w, plan.request, err)
+		},
+		describe: func(_ floatingIPCreatePlan, floatingIP domain.FloatingIP) floatingIPBody {
+			return h.describeFloatingIP(floatingIP)
+		},
+	})
 }
 
 func (h handler) listFloatingIPs(w http.ResponseWriter, r *http.Request, projectID string) {

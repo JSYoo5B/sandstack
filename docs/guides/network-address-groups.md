@@ -73,10 +73,6 @@ needs a policy for every project with such a rule, the owner included. The
 response is `409 RbacPolicyInUse` with `project_id=<target>`. See the
 [sharing checks].
 
-## Not supported
-
-- Bulk create.
-
 [sharing checks]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/objects/rbac_db.py#L152-L263
 [definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/address_group.py#L27-L69
 [database mixin]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/address_group_db.py#L31-L172

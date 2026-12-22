@@ -6,42 +6,59 @@ import (
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
+	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
+type securityGroupCreatePlan struct {
+	params createSecurityGroupParams
+	owner  string
+}
+
 func (h handler) createSecurityGroup(w http.ResponseWriter, r *http.Request, projectID string) {
-	data, ok := readCreateBody(w, r, "security group")
-	if !ok {
-		return
-	}
-	params, err := parseCreateSecurityGroup(data)
-	if err != nil {
-		writeSecurityGroupRequestError(w, err)
-		return
-	}
 	caller := h.policyCaller(r)
-	owner, ok := caller.owner(projectID, params.requestOwnership)
-	if !ok {
-		writeError(w, http.StatusBadRequest, "BadRequest", "Security group ownership must match the authenticated project.")
-		return
-	}
-	if h.service.WithinQuota("security_group", owner, 1) &&
-		!caller.authorizeCreate(w, "create_security_group", nil, policy.Target{"project_id": owner, "tenant_id": owner}) {
-		return
-	}
-	group, err := h.service.CreateSecurityGroup(owner, params.name, params.description, params.stateful)
-	if writeSecurityGroupRuleQuotaError(w, err) {
-		return
-	}
-	switch {
-	case errors.Is(err, app.ErrSecurityGroupDefaultName):
-		writeError(w, http.StatusConflict, "SecurityGroupDefaultAlreadyExists", "The default security group already exists.")
-	case errors.Is(err, app.ErrSecurityGroupOverQuota):
-		writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['security_group'].")
-	case err != nil:
-		writeError(w, http.StatusInternalServerError, "NeutronError", "Unable to create the security group.")
-	default:
-		writeJSON(w, http.StatusCreated, securityGroupResponse{Group: h.describeSecurityGroup(projectID, group)})
-	}
+	serveCreate(h, w, r, createSteps[securityGroupCreatePlan, domain.SecurityGroup, securityGroupBody]{
+		label:      "security group",
+		resource:   "security_group",
+		collection: "security_groups",
+		quota:      "security_group",
+		owner:      func(plan securityGroupCreatePlan) string { return plan.owner },
+		plan: func(data []byte) (securityGroupCreatePlan, bool) {
+			params, err := parseCreateSecurityGroup(data)
+			if err != nil {
+				writeSecurityGroupRequestError(w, err)
+				return securityGroupCreatePlan{}, false
+			}
+			owner, ok := caller.owner(projectID, params.requestOwnership)
+			if !ok {
+				writeError(w, http.StatusBadRequest, "BadRequest", "Security group ownership must match the authenticated project.")
+				return securityGroupCreatePlan{}, false
+			}
+			return securityGroupCreatePlan{params: params, owner: owner}, true
+		},
+		authorize: func(plan securityGroupCreatePlan) bool {
+			target := policy.Target{"project_id": plan.owner, "tenant_id": plan.owner}
+			return caller.authorizeCreate(w, "create_security_group", nil, target)
+		},
+		create: func(plan securityGroupCreatePlan) (domain.SecurityGroup, error) {
+			return h.service.CreateSecurityGroup(plan.owner, plan.params.name, plan.params.description, plan.params.stateful)
+		},
+		createAll: func(plans []securityGroupCreatePlan) ([]domain.SecurityGroup, error) {
+			items := make([]app.SecurityGroupBulkItem, len(plans))
+			for i, plan := range plans {
+				items[i] = app.SecurityGroupBulkItem{
+					ProjectID: plan.owner, Name: plan.params.name, Description: plan.params.description,
+					Stateful: plan.params.stateful,
+				}
+			}
+			return h.service.CreateSecurityGroups(items)
+		},
+		fail: func(_ securityGroupCreatePlan, _ domain.SecurityGroup, err error) {
+			writeSecurityGroupCreateError(w, err)
+		},
+		describe: func(_ securityGroupCreatePlan, group domain.SecurityGroup) securityGroupBody {
+			return h.describeSecurityGroup(projectID, group)
+		},
+	})
 }
 
 func (h handler) updateSecurityGroup(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -130,4 +147,18 @@ func writeSecurityGroupRequestError(w http.ResponseWriter, err error) {
 		return
 	}
 	writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+}
+
+func writeSecurityGroupCreateError(w http.ResponseWriter, err error) {
+	if writeSecurityGroupRuleQuotaError(w, err) {
+		return
+	}
+	switch {
+	case errors.Is(err, app.ErrSecurityGroupDefaultName):
+		writeError(w, http.StatusConflict, "SecurityGroupDefaultAlreadyExists", "The default security group already exists.")
+	case errors.Is(err, app.ErrSecurityGroupOverQuota):
+		writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['security_group'].")
+	default:
+		writeError(w, http.StatusInternalServerError, "NeutronError", "Unable to create the security group.")
+	}
 }

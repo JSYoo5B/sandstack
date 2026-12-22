@@ -213,6 +213,9 @@ func (h handler) createQoSPolicy(w http.ResponseWriter, r *http.Request, project
 	if !ok {
 		return
 	}
+	if rejectUnsupportedBulk(w, data, "policies", "policy") {
+		return
+	}
 	request, ownership, requestErr := parseCreateQoSPolicy(data)
 	if requestErr != nil {
 		writeResourceRequestError(w, requestErr)

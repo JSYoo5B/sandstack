@@ -31,6 +31,93 @@ type PortBulkItem struct {
 	Request   PortCreate
 }
 
+type RouterBulkItem struct {
+	ProjectID             string
+	Name                  string
+	Description           string
+	AdminStateUp          bool
+	Gateway               RouterGatewayUpdate
+	AvailabilityZoneHints []string
+}
+
+type FloatingIPBulkItem struct {
+	ProjectID string
+	Request   FloatingIPCreate
+}
+
+type SecurityGroupBulkItem struct {
+	ProjectID   string
+	Name        string
+	Description string
+	Stateful    bool
+}
+
+type AddressGroupBulkItem struct {
+	ProjectID string
+	Request   AddressGroupCreate
+}
+
+type AddressScopeBulkItem struct {
+	ProjectID string
+	Request   AddressScopeCreate
+}
+
+type SubnetPoolBulkItem struct {
+	ProjectID string
+	Caller    Caller
+	Request   SubnetPoolCreate
+}
+
+type TrunkBulkItem struct {
+	ProjectID string
+	Caller    TrunkCaller
+	Request   TrunkCreate
+}
+
+func (s *Service) CreateRouters(items []RouterBulkItem) ([]domain.Router, error) {
+	return createAllOrNone(s, items, func(item RouterBulkItem) (domain.Router, error) {
+		return s.createRouterLocked(
+			item.ProjectID, item.Name, item.Description, item.AdminStateUp, item.Gateway, item.AvailabilityZoneHints,
+		)
+	})
+}
+
+func (s *Service) CreateFloatingIPs(items []FloatingIPBulkItem) ([]domain.FloatingIP, error) {
+	return createAllOrNone(s, items, func(item FloatingIPBulkItem) (domain.FloatingIP, error) {
+		return s.createFloatingIPLocked(item.ProjectID, item.Request)
+	})
+}
+
+func (s *Service) CreateSecurityGroups(items []SecurityGroupBulkItem) ([]domain.SecurityGroup, error) {
+	return createAllOrNone(s, items, func(item SecurityGroupBulkItem) (domain.SecurityGroup, error) {
+		return s.createSecurityGroupLocked(item.ProjectID, item.Name, item.Description, item.Stateful)
+	})
+}
+
+func (s *Service) CreateAddressGroups(items []AddressGroupBulkItem) ([]domain.AddressGroup, error) {
+	return createAllOrNone(s, items, func(item AddressGroupBulkItem) (domain.AddressGroup, error) {
+		return s.createAddressGroupLocked(item.ProjectID, item.Request)
+	})
+}
+
+func (s *Service) CreateAddressScopes(items []AddressScopeBulkItem) ([]domain.AddressScope, error) {
+	return createAllOrNone(s, items, func(item AddressScopeBulkItem) (domain.AddressScope, error) {
+		return s.createAddressScopeLocked(item.ProjectID, item.Request)
+	})
+}
+
+func (s *Service) CreateSubnetPools(items []SubnetPoolBulkItem) ([]domain.SubnetPool, error) {
+	return createAllOrNone(s, items, func(item SubnetPoolBulkItem) (domain.SubnetPool, error) {
+		return s.createSubnetPoolLocked(item.ProjectID, item.Caller, item.Request)
+	})
+}
+
+func (s *Service) CreateTrunks(items []TrunkBulkItem) ([]domain.Trunk, error) {
+	return createAllOrNone(s, items, func(item TrunkBulkItem) (domain.Trunk, error) {
+		return s.createTrunkLocked(item.ProjectID, item.Caller, item.Request)
+	})
+}
+
 func (s *Service) CreateNetworks(items []NetworkBulkItem) ([]domain.Network, error) {
 	return createAllOrNone(s, items, func(item NetworkBulkItem) (domain.Network, error) {
 		return s.createNetworkLocked(item.ProjectID, item.Request)
@@ -63,6 +150,14 @@ func (s *Service) FitsQuota(resource, projectID string, requested int) bool {
 		limit, used = quota.Subnet, s.subnetUsageLocked(projectID)
 	case "port":
 		limit, used = quota.Port, s.portUsageLocked(projectID)
+	case "router":
+		limit, used = quota.Router, s.routerUsageLocked(projectID)
+	case "floatingip":
+		limit, used = quota.FloatingIP, s.floatingIPUsageLocked(projectID)
+	case "security_group":
+		limit, used = quota.SecurityGroup, s.securityGroupUsageLocked(projectID)
+	case "subnetpool":
+		limit, used = quota.SubnetPool, s.subnetPoolUsageLocked(projectID)
 	}
 	return limit == unlimitedQuota || used+requested <= limit
 }
@@ -74,6 +169,9 @@ func createAllOrNone[T, R any](s *Service, items []T, create func(T) (R, error))
 	networks, subnets, ports := maps.Clone(s.networks), maps.Clone(s.subnets), maps.Clone(s.ports)
 	groups, ruleGroups := maps.Clone(s.securityGroups), maps.Clone(s.securityGroupRuleGroups)
 	defaultGroups, policies := maps.Clone(s.defaultSecurityGroups), maps.Clone(s.rbacPolicies)
+	routers, floatingIPs := maps.Clone(s.routers), maps.Clone(s.floatingIPs)
+	addressScopes, addressGroups := maps.Clone(s.addressScopes), maps.Clone(s.addressGroups)
+	subnetPools, trunks := maps.Clone(s.subnetPools), maps.Clone(s.trunks)
 	attributeIDs := s.standardAttrIDs
 
 	created := make([]R, len(items))
@@ -83,6 +181,9 @@ func createAllOrNone[T, R any](s *Service, items []T, create func(T) (R, error))
 			s.networks, s.subnets, s.ports = networks, subnets, ports
 			s.securityGroups, s.securityGroupRuleGroups = groups, ruleGroups
 			s.defaultSecurityGroups, s.rbacPolicies = defaultGroups, policies
+			s.routers, s.floatingIPs = routers, floatingIPs
+			s.addressScopes, s.addressGroups = addressScopes, addressGroups
+			s.subnetPools, s.trunks = subnetPools, trunks
 			s.standardAttrIDs = attributeIDs
 			return nil, &BulkItemError{Index: i, Err: err}
 		}

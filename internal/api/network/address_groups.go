@@ -135,32 +135,51 @@ func parseUpdateAddressGroup(data []byte) (app.AddressGroupUpdate, *resourceRequ
 	return changes, nil
 }
 
+type addressGroupCreatePlan struct {
+	request app.AddressGroupCreate
+	owner   string
+}
+
 func (h handler) createAddressGroup(w http.ResponseWriter, r *http.Request, projectID string) {
-	data, ok := readCreateBody(w, r, "address group")
-	if !ok {
-		return
-	}
-	request, ownership, requestErr := parseCreateAddressGroup(data)
-	if requestErr != nil {
-		writeResourceRequestError(w, requestErr)
-		return
-	}
 	caller := h.policyCaller(r)
-	owner, requestErr := caller.resourceOwner(projectID, ownership)
-	if requestErr != nil {
-		writeResourceRequestError(w, requestErr)
-		return
-	}
-	target := policy.Target{"project_id": owner, "tenant_id": owner}
-	if !caller.authorizeCreate(w, "create_address_group", nil, target) {
-		return
-	}
-	group, err := h.service.CreateAddressGroup(owner, request)
-	if err != nil {
-		writeAddressGroupError(w, "", err)
-		return
-	}
-	writeJSON(w, http.StatusCreated, addressGroupResponse{AddressGroup: describeAddressGroup(group)})
+	serveCreate(h, w, r, createSteps[addressGroupCreatePlan, domain.AddressGroup, addressGroupBody]{
+		label:      "address group",
+		resource:   "address_group",
+		collection: "address_groups",
+		plan: func(data []byte) (addressGroupCreatePlan, bool) {
+			request, ownership, requestErr := parseCreateAddressGroup(data)
+			if requestErr != nil {
+				writeResourceRequestError(w, requestErr)
+				return addressGroupCreatePlan{}, false
+			}
+			owner, requestErr := caller.resourceOwner(projectID, ownership)
+			if requestErr != nil {
+				writeResourceRequestError(w, requestErr)
+				return addressGroupCreatePlan{}, false
+			}
+			return addressGroupCreatePlan{request: request, owner: owner}, true
+		},
+		authorize: func(plan addressGroupCreatePlan) bool {
+			target := policy.Target{"project_id": plan.owner, "tenant_id": plan.owner}
+			return caller.authorizeCreate(w, "create_address_group", nil, target)
+		},
+		create: func(plan addressGroupCreatePlan) (domain.AddressGroup, error) {
+			return h.service.CreateAddressGroup(plan.owner, plan.request)
+		},
+		createAll: func(plans []addressGroupCreatePlan) ([]domain.AddressGroup, error) {
+			items := make([]app.AddressGroupBulkItem, len(plans))
+			for i, plan := range plans {
+				items[i] = app.AddressGroupBulkItem{ProjectID: plan.owner, Request: plan.request}
+			}
+			return h.service.CreateAddressGroups(items)
+		},
+		fail: func(_ addressGroupCreatePlan, _ domain.AddressGroup, err error) {
+			writeAddressGroupError(w, "", err)
+		},
+		describe: func(_ addressGroupCreatePlan, group domain.AddressGroup) addressGroupBody {
+			return describeAddressGroup(group)
+		},
+	})
 }
 
 func (h handler) showAddressGroup(w http.ResponseWriter, r *http.Request, projectID string) {

@@ -90,9 +90,11 @@ The `port_security_enabled` boolean defaults to `true` and sets the
 default for new ports on the network. See
 [Disable port security and allow address pairs](network-ports.md#disable-port-security-and-allow-address-pairs).
 
-## Create several networks, subnets, or ports
+## Create several resources in one request
 
-`POST /network/v2.0/networks`, `/subnets`, and `/ports` also accept a
+`POST /network/v2.0/networks`, `/subnets`, `/ports`, `/routers`,
+`/floatingips`, `/security-groups`, `/address-groups`, `/address-scopes`,
+`/subnetpools`, and `/trunks` also accept a
 collection body such as `{"networks":[{"name":"a"},{"name":"b"}]}`. Items
 may be wrapped in the singular name. The response is `201` with the
 collection in request order. Gophercloud v2.15.0 has no helper for these
@@ -105,8 +107,14 @@ and nothing remains. An empty collection returns `400 HTTPBadRequest`,
 `Resources required`. See [Neutron bulk body preparation],
 [Neutron bulk creation], and [ML2 bulk transaction].
 
-Bulk creation of other Networking resources is not served, except
-[security group rules](network-security.md#create-and-delete-a-security-group-rule).
+[Security group rules](network-security.md#create-and-delete-a-security-group-rule)
+have their own bulk checks. Neutron forms the collection member it looks
+for by appending `s` to the resource name, so it refuses
+`{"rbac_policies":[...]}` and `{"policies":[...]}` for QoS with
+`400 HTTPBadRequest`, `Unable to find 'rbac_policy' in request body` or
+`Unable to find 'policy' in request body`. Collections without native
+plugin bulk support are created one by one and deleted again on failure;
+see [Neutron emulated bulk creation].
 
 ## Describe a network
 
@@ -826,4 +834,5 @@ OpenStack deployment.
 [Neutron MTU conflict]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/exceptions/__init__.py#L839-L846
 [Neutron bulk body preparation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L712-L747
 [Neutron bulk creation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/resource.py#L165-L180
+[Neutron emulated bulk creation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/utils.py#L229-L259
 [ML2 bulk transaction]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/plugin.py#L1135-L1180

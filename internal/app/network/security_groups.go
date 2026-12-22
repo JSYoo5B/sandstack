@@ -123,11 +123,16 @@ func (s *Service) GetSecurityGroup(projectID, id string) (domain.SecurityGroup, 
 }
 
 func (s *Service) CreateSecurityGroup(projectID, name, description string, stateful bool) (domain.SecurityGroup, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.createSecurityGroupLocked(projectID, name, description, stateful)
+}
+
+func (s *Service) createSecurityGroupLocked(projectID, name, description string, stateful bool) (domain.SecurityGroup, error) {
 	if strings.EqualFold(name, defaultSecurityGroupName) {
 		return domain.SecurityGroup{}, ErrSecurityGroupDefaultName
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	if err := s.checkSecurityGroupQuotaLocked(projectID); err != nil {
 		return domain.SecurityGroup{}, err
 	}

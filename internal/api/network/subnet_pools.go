@@ -211,47 +211,67 @@ func parseUpdateSubnetPool(data []byte) (app.SubnetPoolUpdate, *resourceRequestE
 	return changes, nil
 }
 
+type subnetPoolCreatePlan struct {
+	params subnetPoolCreateParams
+	owner  string
+}
+
 func (h handler) createSubnetPool(w http.ResponseWriter, r *http.Request, projectID string) {
-	data, ok := readCreateBody(w, r, "subnetpool")
-	if !ok {
-		return
-	}
-	params, requestErr := parseCreateSubnetPool(data)
-	if requestErr != nil {
-		writeResourceRequestError(w, requestErr)
-		return
-	}
 	caller := h.policyCaller(r)
-	owner, requestErr := caller.resourceOwner(projectID, params.ownership)
-	if requestErr != nil {
-		writeResourceRequestError(w, requestErr)
-		return
-	}
-	var attributes []app.PolicyAttribute
-	if params.request.Shared {
-		attributes = append(attributes, app.PolicyAttribute{Name: "shared"})
-	}
-	if params.request.IsDefault {
-		attributes = append(attributes, app.PolicyAttribute{Name: "is_default"})
-	}
-	if params.hasTags {
-		attributes = append(attributes, app.PolicyAttribute{Name: "tags"})
-	}
-	target := policy.Target{
-		"project_id": owner, "tenant_id": owner,
-		"shared": params.request.Shared, "is_default": params.request.IsDefault,
-	}
-	if h.service.WithinQuota("subnetpool", owner, 1) &&
-		!caller.authorizeCreate(w, "create_subnetpool", attributes, target) {
-		return
-	}
-	pool, err := h.service.CreateSubnetPool(owner, caller.appCaller(), params.request)
-	if err != nil {
-		writeSubnetPoolError(w, "", err)
-		return
-	}
-	pool.Shared = h.service.SubnetPoolShared(projectID, pool.ID)
-	writeJSON(w, http.StatusCreated, subnetPoolResponse{SubnetPool: describeSubnetPool(pool, false)})
+	serveCreate(h, w, r, createSteps[subnetPoolCreatePlan, domain.SubnetPool, subnetPoolBody]{
+		label:      "subnetpool",
+		resource:   "subnetpool",
+		collection: "subnetpools",
+		quota:      "subnetpool",
+		owner:      func(plan subnetPoolCreatePlan) string { return plan.owner },
+		plan: func(data []byte) (subnetPoolCreatePlan, bool) {
+			params, requestErr := parseCreateSubnetPool(data)
+			if requestErr != nil {
+				writeResourceRequestError(w, requestErr)
+				return subnetPoolCreatePlan{}, false
+			}
+			owner, requestErr := caller.resourceOwner(projectID, params.ownership)
+			if requestErr != nil {
+				writeResourceRequestError(w, requestErr)
+				return subnetPoolCreatePlan{}, false
+			}
+			return subnetPoolCreatePlan{params: params, owner: owner}, true
+		},
+		authorize: func(plan subnetPoolCreatePlan) bool {
+			var attributes []app.PolicyAttribute
+			if plan.params.request.Shared {
+				attributes = append(attributes, app.PolicyAttribute{Name: "shared"})
+			}
+			if plan.params.request.IsDefault {
+				attributes = append(attributes, app.PolicyAttribute{Name: "is_default"})
+			}
+			if plan.params.hasTags {
+				attributes = append(attributes, app.PolicyAttribute{Name: "tags"})
+			}
+			target := policy.Target{
+				"project_id": plan.owner, "tenant_id": plan.owner,
+				"shared": plan.params.request.Shared, "is_default": plan.params.request.IsDefault,
+			}
+			return caller.authorizeCreate(w, "create_subnetpool", attributes, target)
+		},
+		create: func(plan subnetPoolCreatePlan) (domain.SubnetPool, error) {
+			return h.service.CreateSubnetPool(plan.owner, caller.appCaller(), plan.params.request)
+		},
+		createAll: func(plans []subnetPoolCreatePlan) ([]domain.SubnetPool, error) {
+			items := make([]app.SubnetPoolBulkItem, len(plans))
+			for i, plan := range plans {
+				items[i] = app.SubnetPoolBulkItem{ProjectID: plan.owner, Caller: caller.appCaller(), Request: plan.params.request}
+			}
+			return h.service.CreateSubnetPools(items)
+		},
+		fail: func(_ subnetPoolCreatePlan, _ domain.SubnetPool, err error) {
+			writeSubnetPoolError(w, "", err)
+		},
+		describe: func(_ subnetPoolCreatePlan, pool domain.SubnetPool) subnetPoolBody {
+			pool.Shared = h.service.SubnetPoolShared(projectID, pool.ID)
+			return describeSubnetPool(pool, false)
+		},
+	})
 }
 
 func (h handler) showSubnetPool(w http.ResponseWriter, r *http.Request, projectID string) {

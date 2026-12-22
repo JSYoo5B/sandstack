@@ -229,6 +229,12 @@ func (s *Service) CreateSubnetPool(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	return s.createSubnetPoolLocked(projectID, caller, request)
+}
+
+func (s *Service) createSubnetPoolLocked(
+	projectID string, caller Caller, request SubnetPoolCreate,
+) (domain.SubnetPool, error) {
 	if err := s.checkSubnetPoolQuotaLocked(projectID); err != nil {
 		return domain.SubnetPool{}, err
 	}

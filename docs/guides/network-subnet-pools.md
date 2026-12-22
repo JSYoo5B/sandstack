@@ -206,7 +206,6 @@ allowed while the target only uses the owner's pool.
 - Lists do not accept `sort_key` or `sort_dir`.
 - Subnet allocation and IPv6 prefix delegation from IPv6 pools are not
   served.
-- Bulk creation of scopes and pools is not served.
 
 [address scope API]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/address_scope.py
 [subnet pool API]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/subnetpool.py

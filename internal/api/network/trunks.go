@@ -282,32 +282,51 @@ func (c policyCaller) trunkCaller(projectID string) app.TrunkCaller {
 	return app.TrunkCaller{ProjectID: projectID, AllProjects: c.global}
 }
 
+type trunkCreatePlan struct {
+	request app.TrunkCreate
+	owner   string
+}
+
 func (h handler) createTrunk(w http.ResponseWriter, r *http.Request, projectID string) {
-	data, ok := readCreateBody(w, r, "trunk")
-	if !ok {
-		return
-	}
-	request, ownership, requestErr := parseCreateTrunk(data)
-	if requestErr != nil {
-		writeResourceRequestError(w, requestErr)
-		return
-	}
 	caller := h.policyCaller(r)
-	owner, requestErr := caller.resourceOwner(projectID, ownership)
-	if requestErr != nil {
-		writeResourceRequestError(w, requestErr)
-		return
-	}
-	target := policy.Target{"project_id": owner, "tenant_id": owner}
-	if !caller.authorizeCreate(w, "create_trunk", nil, target) {
-		return
-	}
-	trunk, err := h.service.CreateTrunk(owner, caller.trunkCaller(projectID), request)
-	if err != nil {
-		writeTrunkError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusCreated, trunkResponse{Trunk: describeTrunk(trunk)})
+	serveCreate(h, w, r, createSteps[trunkCreatePlan, domain.Trunk, trunkBody]{
+		label:      "trunk",
+		resource:   "trunk",
+		collection: "trunks",
+		plan: func(data []byte) (trunkCreatePlan, bool) {
+			request, ownership, requestErr := parseCreateTrunk(data)
+			if requestErr != nil {
+				writeResourceRequestError(w, requestErr)
+				return trunkCreatePlan{}, false
+			}
+			owner, requestErr := caller.resourceOwner(projectID, ownership)
+			if requestErr != nil {
+				writeResourceRequestError(w, requestErr)
+				return trunkCreatePlan{}, false
+			}
+			return trunkCreatePlan{request: request, owner: owner}, true
+		},
+		authorize: func(plan trunkCreatePlan) bool {
+			target := policy.Target{"project_id": plan.owner, "tenant_id": plan.owner}
+			return caller.authorizeCreate(w, "create_trunk", nil, target)
+		},
+		create: func(plan trunkCreatePlan) (domain.Trunk, error) {
+			return h.service.CreateTrunk(plan.owner, caller.trunkCaller(projectID), plan.request)
+		},
+		createAll: func(plans []trunkCreatePlan) ([]domain.Trunk, error) {
+			items := make([]app.TrunkBulkItem, len(plans))
+			for i, plan := range plans {
+				items[i] = app.TrunkBulkItem{ProjectID: plan.owner, Caller: caller.trunkCaller(projectID), Request: plan.request}
+			}
+			return h.service.CreateTrunks(items)
+		},
+		fail: func(_ trunkCreatePlan, _ domain.Trunk, err error) {
+			writeTrunkError(w, err)
+		},
+		describe: func(_ trunkCreatePlan, trunk domain.Trunk) trunkBody {
+			return describeTrunk(trunk)
+		},
+	})
 }
 
 // readTrunk resolves a trunk the caller can see and returns its acting project.
