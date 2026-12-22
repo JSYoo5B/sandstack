@@ -1,6 +1,7 @@
 package compute
 
 import (
+	"crypto/sha1"
 	"errors"
 	"fmt"
 	"slices"
@@ -58,6 +59,15 @@ type ServerVolume struct {
 	volumedomain.Attachment
 	Tag                 *string
 	DeleteOnTermination bool
+}
+
+// BDMUUID names the server's block device mapping. It lasts as long as the
+// volume attachment.
+func (v ServerVolume) BDMUUID() string {
+	sum := sha1.Sum([]byte("block_device_mapping:" + v.Attachment.ID))
+	sum[6] = sum[6]&0x0f | 0x50
+	sum[8] = sum[8]&0x3f | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", sum[0:4], sum[4:6], sum[6:8], sum[8:10], sum[10:16])
 }
 
 func (a *Attachments) Attach(

@@ -12,10 +12,11 @@ import (
 const (
 	deviceTagViewVersion                 = 70
 	attachmentDeleteOnTerminationVersion = 79
+	attachmentIdentifiersVersion         = 89
 )
 
 type attachmentBody struct {
-	ID       string `json:"id"`
+	ID       string `json:"id,omitempty"`
 	VolumeID string `json:"volumeId"`
 	ServerID string `json:"serverId"`
 	Device   string `json:"device"`
@@ -41,6 +42,23 @@ func describeAttachment(attachment appcompute.ServerVolume, version microversion
 		fields = append(fields, viewField{key: "delete_on_termination", value: attachment.DeleteOnTermination})
 	}
 	return versionedView(body, fields)
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L112-L201
+func describeAttachmentDetail(attachment appcompute.ServerVolume, version microversion) any {
+	if !version.atLeast(attachmentIdentifiersVersion) {
+		return describeAttachment(attachment, version)
+	}
+	return versionedView(attachmentBody{
+		VolumeID: attachment.VolumeID,
+		ServerID: attachment.ServerID,
+		Device:   attachment.Device,
+	}, []viewField{
+		{key: "tag", value: attachment.Tag},
+		{key: "delete_on_termination", value: attachment.DeleteOnTermination},
+		{key: "attachment_id", value: attachment.ID},
+		{key: "bdm_uuid", value: attachment.BDMUUID()},
+	})
 }
 
 func (h handler) withAttachmentProject(next func(http.ResponseWriter, *http.Request, requestScope)) http.HandlerFunc {
@@ -102,7 +120,7 @@ func (h handler) showAttachment(w http.ResponseWriter, r *http.Request, scope re
 		writeAttachmentError(w, r, err, pathParam(r, "volumeID"))
 		return
 	}
-	writeJSON(w, http.StatusOK, attachmentResponse{Attachment: describeAttachment(attachment, scope.version)})
+	writeJSON(w, http.StatusOK, attachmentResponse{Attachment: describeAttachmentDetail(attachment, scope.version)})
 }
 
 func (h handler) listAttachments(w http.ResponseWriter, r *http.Request, scope requestScope) {
@@ -119,7 +137,7 @@ func (h handler) listAttachments(w http.ResponseWriter, r *http.Request, scope r
 		Attachments []any `json:"volumeAttachments"`
 	}{Attachments: make([]any, len(attachments))}
 	for i, attachment := range attachments {
-		response.Attachments[i] = describeAttachment(attachment, scope.version)
+		response.Attachments[i] = describeAttachmentDetail(attachment, scope.version)
 	}
 	writeJSON(w, http.StatusOK, response)
 }

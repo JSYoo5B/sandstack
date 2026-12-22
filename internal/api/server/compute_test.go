@@ -122,7 +122,7 @@ func TestComputeServerDetailsWire(t *testing.T) {
 			token: tokenID, status: http.StatusBadRequest, faultType: "badRequest",
 		},
 		{
-			name: "unsupported API microversion", path: serverPath, token: tokenID, version: "compute 2.89",
+			name: "unsupported API microversion", path: serverPath, token: tokenID, version: "compute 2.90",
 			status: http.StatusNotAcceptable, faultType: "computeFault",
 		},
 	} {

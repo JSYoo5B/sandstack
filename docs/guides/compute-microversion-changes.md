@@ -67,6 +67,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.86 | Flavor extra spec validation on create and update | [Extra spec validation](compute-flavors.md#extra-spec-validation) |
 | 2.87 | Rescue of volume-backed servers | [Rescue a volume-backed server](compute-rescue.md#rescue-a-volume-backed-server) |
 | 2.88 | Hypervisor usage fields, statistics, and uptime route removed; `uptime` in detail | [Hypervisors](compute-hypervisors.md#list-and-show-hypervisors) |
+| 2.89 | `attachment_id` and `bdm_uuid` in attachment views, `id` removed | [Attachment identifiers](#attachment-identifiers) |
 
 Microversions 2.4, 2.12, and 2.14 change fixed IPs,
 virtual interfaces, and evacuation, which
@@ -784,6 +785,17 @@ found.`, and SandStack refuses the swap itself with `409` `Swapping a
 migrating volume is not supported.` See the [Nova attachment update
 schema], [Nova attachment update], and [Nova volume attachment policies].
 
+## Attachment identifiers
+
+From 2.89, the items of `GET /servers/{id}/os-volume_attachments` and the
+show response drop `id`, which repeated `volumeId`, and add `attachment_id`,
+the [Block Storage attachment](volume-attachments.md) ID, and `bdm_uuid`,
+the ID of the server's block device mapping. `bdm_uuid` stays the same until
+the volume is detached. The attach response keeps `id` and has neither new
+field. In Gophercloud v2.15.0, `volumeattach.VolumeAttachment.ID` is
+therefore empty at these versions; use `VolumeID`. See the [Nova attachment
+identifier views].
+
 ## Verification
 
 Raw HTTP checks cover each change below and at its microversion: key pair
@@ -847,7 +859,7 @@ and how lock reasons are kept and replaced.
 These checks follow Nova `441df858f0e2ac98f571143797c17c40e5bf21a4`. They
 run against SandStack without a reference OpenStack deployment.
 
-[Nova microversion history]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/rest_api_version_history.rst#L25-L1180
+[Nova microversion history]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/rest_api_version_history.rst#L25-L1190
 [Nova key pair controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/keypairs.py#L35-L224
 [Nova key pair schemas]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/keypairs.py#L44-L86
 [Nova key pair views]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/keypairs.py#L19-L74
@@ -926,6 +938,7 @@ run against SandStack without a reference OpenStack deployment.
 [Nova volume type parameter]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L402-L406
 [Nova block device volume type checks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/block_device.py#L210-L220
 [Nova requested volume type]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1964-L2030
+[Nova attachment identifier views]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L112-L201
 [Nova attachment view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L36-L76
 [Nova attachment create response]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L264-L274
 [Nova interface attachment view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/attach_interfaces.py#L34-L110
