@@ -313,17 +313,28 @@ To give a port a public address through the gateway, see
 
 ## Attach and remove a router interface
 
-Use the project token for both interface actions. The router and port must
-belong to that project, and so must the subnet, unless an `access_as_shared`
-RBAC policy names the project as its target. The request fields are top-level
-`subnet_id` and `port_id`; other fields are ignored. A missing or forbidden
-router is refused before the fields are checked. Request errors return
-`BadRequest` with `Bad router request: {reason}.`
+Use the router's project token or an administrator token for both actions.
+The request fields are top-level `subnet_id` and `port_id`; other fields are
+ignored. A missing or forbidden router is refused before the fields are
+checked. Request errors return `BadRequest` with `Bad router request:
+{reason}.`
+
+Ownership follows the [Neutron interface ownership checks]:
+
+- By port, a project can attach a port it owns, or one on a network it owns.
+  The port's subnets can belong to another project, such as on a shared
+  network. A fixed IP outside the allocation pools of another project's subnet
+  returns `400`. A port the caller cannot see returns `404 PortNotFound`.
+- By subnet, a project can attach its own subnet, or one on a network that an
+  `access_as_shared` RBAC policy shares with that project by name. A globally
+  shared network does not qualify. The new interface port belongs to the
+  router's project.
+- An administrator can attach any project's subnet or port.
 
 - `PUT /network/v2.0/routers/{router_id}/add_router_interface` uses
   Gophercloud's `routers.AddInterface` with exactly one of `SubnetID` and
   `PortID` in `AddInterfaceOpts`. An HTTP request with both or neither
-  returns `400`. Attaching a subnet of a visible network that the project may
+  returns `400`. Attaching a subnet of a visible network that the caller may
   not use, such as the external subnet, returns `400` saying that the subnet is
   not owned by project making the request.
 - `PUT /network/v2.0/routers/{router_id}/remove_router_interface` uses
@@ -513,6 +524,7 @@ listed above and run against SandStack without a reference deployment.
 [Neutron route attribute definition]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/api/definitions/extraroute.py#L33-L40
 [Neutron extra route validation]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/extraroute_db.py#L83-L155
 [Neutron extra route member actions]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/extraroute_db.py#L173-L252
+[Neutron interface ownership checks]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L814-L980
 [Neutron interface creation]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/l3_db.py#L982-L1042
 [Neutron router port subnet checks]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L814-L838
 [Neutron port validation]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/l3_db.py#L763-L812

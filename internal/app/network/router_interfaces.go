@@ -18,9 +18,15 @@ var (
 )
 
 func (s *Service) AddRouterInterface(projectID, routerID, subnetID string) (domain.Port, error) {
+	return s.AddRouterInterfaceAs(Caller{ProjectID: projectID}, projectID, routerID, subnetID)
+}
+
+// AddRouterInterfaceAs applies Neutron's subnet ownership rule to the caller:
+// an administrator may attach any subnet, another project only an RBAC-shared one.
+func (s *Service) AddRouterInterfaceAs(caller Caller, projectID, routerID, subnetID string) (domain.Port, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	subnet, err := s.routerSubnet(projectID, routerID, subnetID)
+	subnet, err := s.routerSubnet(caller, projectID, routerID, subnetID)
 	if err != nil {
 		return domain.Port{}, err
 	}
@@ -28,7 +34,7 @@ func (s *Service) AddRouterInterface(projectID, routerID, subnetID string) (doma
 		return domain.Port{}, refuseRouter(ErrRouterSubnetNoGateway,
 			"Bad router request: Subnet for router interface must have a gateway IP.")
 	}
-	if subnet.ProjectID != projectID && !s.networkTargets(subnet.NetworkID, projectID) {
+	if !caller.Admin && subnet.ProjectID != caller.ProjectID && !s.networkTargets(subnet.NetworkID, caller.ProjectID) {
 		return domain.Port{}, refuseRouter(ErrRouterSubnetNotOwned, "Bad router request: Cannot add interface to router "+
 			"because subnet %s is not owned by project making the request.", subnetID)
 	}
@@ -125,9 +131,13 @@ func (s *Service) reviseRouter(routerID string) {
 }
 
 func (s *Service) RemoveRouterInterface(projectID, routerID, subnetID string) (domain.Port, error) {
+	return s.RemoveRouterInterfaceAs(Caller{ProjectID: projectID}, projectID, routerID, subnetID)
+}
+
+func (s *Service) RemoveRouterInterfaceAs(caller Caller, projectID, routerID, subnetID string) (domain.Port, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, err := s.routerSubnet(projectID, routerID, subnetID); err != nil {
+	if _, err := s.routerSubnet(caller, projectID, routerID, subnetID); err != nil {
 		return domain.Port{}, err
 	}
 	for id, port := range s.ports {
@@ -204,12 +214,12 @@ func (s *Service) checkRouterSubnetConflicts(routerID string, subnets []domain.S
 }
 
 // routerSubnet checks that the project sees both resources while the write lock is held.
-func (s *Service) routerSubnet(projectID, routerID, subnetID string) (domain.Subnet, error) {
+func (s *Service) routerSubnet(caller Caller, projectID, routerID, subnetID string) (domain.Subnet, error) {
 	if !s.ownsRouter(projectID, routerID) {
 		return domain.Subnet{}, ErrRouterNotFound
 	}
 	subnet, ok := s.subnets[subnetID]
-	if !ok || subnet.ProjectID != projectID && !s.visibleNetwork(s.networks[subnet.NetworkID], projectID) {
+	if !ok || !caller.Admin && subnet.ProjectID != projectID && !s.visibleNetwork(s.networks[subnet.NetworkID], projectID) {
 		return domain.Subnet{}, ErrSubnetNotFound
 	}
 	return subnet, nil

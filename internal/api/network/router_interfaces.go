@@ -55,13 +55,13 @@ func (h handler) changeRouterInterface(action routerInterfaceAction) projectHand
 		var port domain.Port
 		switch {
 		case action == addRouterInterface && portID != "":
-			port, err = h.service.AddRouterInterfaceByPort(projectID, routerID, portID)
+			port, err = h.service.AddRouterInterfaceByPortAs(h.policyCaller(r).appCaller(), projectID, routerID, portID)
 		case action == addRouterInterface:
-			port, err = h.service.AddRouterInterface(projectID, routerID, subnetID)
+			port, err = h.service.AddRouterInterfaceAs(h.policyCaller(r).appCaller(), projectID, routerID, subnetID)
 		case portID != "":
 			port, err = h.service.RemoveRouterInterfaceByPort(projectID, routerID, portID, subnetID)
 		default:
-			port, err = h.service.RemoveRouterInterface(projectID, routerID, subnetID)
+			port, err = h.service.RemoveRouterInterfaceAs(h.policyCaller(r).appCaller(), projectID, routerID, subnetID)
 		}
 		if err != nil {
 			writeRouterInterfaceError(w, routerID, portID, subnetID, err)
@@ -136,7 +136,8 @@ func writeRouterInterfaceError(w http.ResponseWriter, routerID, portID, subnetID
 			fmt.Sprintf("Router %s has no interface on subnet %s", routerID, subnetID))
 	case errors.Is(err, app.ErrRouterSubnetAttached), errors.Is(err, app.ErrRouterSubnetOverlap),
 		errors.Is(err, app.ErrRouterPortNoFixedIP), errors.Is(err, app.ErrRouterSubnetNoGateway),
-		errors.Is(err, app.ErrRouterSubnetNotOwned), errors.Is(err, app.ErrRouterSubnetExternalRA):
+		errors.Is(err, app.ErrRouterSubnetNotOwned), errors.Is(err, app.ErrRouterSubnetExternalRA),
+		errors.Is(err, app.ErrRouterPortOutsidePool):
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 	case errors.Is(err, app.ErrRouterPortMultipleIPv4):
 		writeError(w, http.StatusBadRequest, "BadRequest", "Bad router request: "+err.Error()+".")

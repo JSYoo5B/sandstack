@@ -3,6 +3,7 @@ package network
 import (
 	"cmp"
 	"errors"
+	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
@@ -13,16 +14,24 @@ var (
 	ErrRouterInterfacePortNotFound   = errors.New("router interface for port not found")
 	ErrRouterInterfaceSubnetMismatch = errors.New("port is not on the specified subnet")
 	ErrRouterPortMultipleIPv4        = errors.New("Cannot have multiple IPv4 subnets on router port")
+	ErrRouterPortOutsidePool         = errors.New("router interface port address is outside the allocation pool")
 )
 
 func (s *Service) AddRouterInterfaceByPort(projectID, routerID, portID string) (domain.Port, error) {
+	return s.AddRouterInterfaceByPortAs(Caller{ProjectID: projectID}, projectID, routerID, portID)
+}
+
+// AddRouterInterfaceByPortAs accepts any port the caller can see: its own, one
+// on its own network or, for an administrator, any port.
+func (s *Service) AddRouterInterfaceByPortAs(caller Caller, projectID, routerID, portID string) (domain.Port, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.ownsRouter(projectID, routerID) {
 		return domain.Port{}, ErrRouterNotFound
 	}
 	port, ok := s.ports[portID]
-	if !ok || port.ProjectID != projectID {
+	if !ok || !caller.Admin && port.ProjectID != caller.ProjectID &&
+		s.networks[port.NetworkID].ProjectID != caller.ProjectID {
 		return domain.Port{}, ErrPortNotFound
 	}
 	if port.DeviceID != "" || port.RouterID != "" && port.RouterID != routerID {
@@ -36,7 +45,7 @@ func (s *Service) AddRouterInterfaceByPort(projectID, routerID, portID string) (
 	ipv4 := 0
 	for _, fixedIP := range port.FixedIPs() {
 		subnet, ok := s.subnets[fixedIP.SubnetID]
-		if !ok || subnet.ProjectID != projectID || subnet.NetworkID != port.NetworkID ||
+		if !ok || subnet.NetworkID != port.NetworkID ||
 			!subnet.CIDR.Contains(fixedIP.Address) {
 			return domain.Port{}, noFixedIP
 		}
@@ -56,6 +65,9 @@ func (s *Service) AddRouterInterfaceByPort(projectID, routerID, portID string) (
 	}
 	if ipv4 > 1 {
 		return domain.Port{}, ErrRouterPortMultipleIPv4
+	}
+	if err := checkRouterPortPools(caller, port, subnets); err != nil {
+		return domain.Port{}, err
 	}
 	port.DeviceID = routerID
 	port.DeviceOwner = domain.DeviceOwnerRouterInterface
@@ -77,7 +89,7 @@ func (s *Service) RemoveRouterInterfaceByPort(projectID, routerID, portID, subne
 		return domain.Port{}, ErrRouterNotFound
 	}
 	port, ok := s.ports[portID]
-	if !ok || port.ProjectID != projectID || !removableRouterInterface(port, routerID) {
+	if !ok || !removableRouterInterface(port, routerID) {
 		return domain.Port{}, ErrRouterInterfacePortNotFound
 	}
 	if subnetID != "" && !port.UsesSubnet(subnetID) {
@@ -95,4 +107,24 @@ func (s *Service) RemoveRouterInterfaceByPort(projectID, routerID, portID, subne
 	s.deletePort(portID)
 	s.reviseRouter(routerID)
 	return clonePort(port), nil
+}
+
+func checkRouterPortPools(caller Caller, port domain.Port, subnets []domain.Subnet) error {
+	if caller.Admin {
+		return nil
+	}
+	for _, fixedIP := range port.FixedIPs() {
+		for _, subnet := range subnets {
+			if subnet.ID != fixedIP.SubnetID || subnet.ProjectID == caller.ProjectID ||
+				slices.ContainsFunc(subnet.AllocationPools, func(pool domain.AllocationPool) bool {
+					return pool.Start.Compare(fixedIP.Address) <= 0 && fixedIP.Address.Compare(pool.End) <= 0
+				}) {
+				continue
+			}
+			return refuseRouter(ErrRouterPortOutsidePool, "Bad router request: Cannot add interface to router "+
+				"because specified port %s has an IP address out of the allocation pool of subnet %s, "+
+				"which is not owned by the project making the request.", port.ID, subnet.ID)
+		}
+	}
+	return nil
 }
