@@ -21,11 +21,7 @@ var (
 		"auto_disk_config", "progress", "ip", "ip6", "created_at", "tags", "tags-any", "not-tags", "not-tags-any",
 	}
 
-	unsupportedListFilters = []string{
-		"launch_index", "image_ref", "kernel_id", "ramdisk_id", "host", "node", "reservation_id",
-		"display_name", "description", "display_description", "locked_by", "uuid", "root_device_name",
-		"access_ip_v4", "access_ip_v6", "auto_disk_config",
-	}
+	unsupportedListFilters = []string{"reservation_id"}
 
 	ignoredSortKeys = []string{
 		"architecture", "cell_name", "cleaned", "default_ephemeral_device", "default_swap_device", "deleted",

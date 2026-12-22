@@ -47,6 +47,7 @@ type ListFilter struct {
 	OrStatuses    []domain.Status
 	Locked        *bool
 	Name          *regexp.Regexp
+	ID            *string
 	Image         *string
 	Flavor        *string
 	ChangesSince  *time.Time
@@ -163,6 +164,7 @@ func (f ListFilter) matches(projectID string, server domain.Server) bool {
 	return (f.AllProjects || server.ProjectID == projectID) &&
 		(f.ChangesSince == nil || (!server.UpdatedAt.IsZero() && !server.UpdatedAt.Before(*f.ChangesSince))) &&
 		(f.ChangesBefore == nil || (!server.UpdatedAt.IsZero() && !server.UpdatedAt.After(*f.ChangesBefore))) &&
+		(f.ID == nil || server.ID == *f.ID) &&
 		(f.Image == nil || server.ImageID == *f.Image) &&
 		(f.Flavor == nil || server.FlavorID == *f.Flavor) &&
 		(f.Status == nil || server.Status() == *f.Status || slices.Contains(f.OrStatuses, server.Status())) &&

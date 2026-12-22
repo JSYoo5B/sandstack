@@ -1,6 +1,7 @@
 package compute
 
 import (
+	"cmp"
 	"fmt"
 	"net/url"
 	"regexp"
@@ -23,6 +24,8 @@ type serverListOptions struct {
 	query         url.Values
 	ip            *string
 	ip6           *string
+	aliasName     *regexp.Regexp
+	imageRef      *string
 	allTenants    *string
 	project       *string
 	deleted       *bool
@@ -36,6 +39,13 @@ type serverListOptions struct {
 }
 
 const nonAdminAttributeFiltersVersion = 83
+
+var matchNothing = regexp.MustCompile(`a^`)
+
+var adminOnlyPatterns = []string{
+	"node", "display_description", "locked_by", "root_device_name", "kernel_id", "ramdisk_id", "access_ip_v4",
+	"access_ip_v6", "auto_disk_config", "launch_index",
+}
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L43-L114
 var taskOnlyStatuses = []string{"reboot", "hard_reboot", "password", "rebuild", "migrating", "resize", "revert_resize"}
@@ -89,11 +99,19 @@ func parseVersionedServerListQuery(raw string, version microversion) (serverList
 		value := values[len(values)-1]
 		switch field {
 		case "name":
-			options.page.Filter.Name = regexp.MustCompile(value)
+			options.page.Filter.Name, options.aliasName = regexp.MustCompile(value), nil
+		case "display_name":
+			options.aliasName = regexp.MustCompile(value)
 		case "status":
 			options.setStatuses(values)
 		case "image":
-			options.page.Filter.Image = &value
+			options.page.Filter.Image, options.imageRef = &value, nil
+		case "image_ref":
+			options.imageRef = &value
+		case "uuid":
+			options.page.Filter.ID = &value
+		case "host":
+			options.attributes.Host = &value
 		case "flavor":
 			options.page.Filter.Flavor = &value
 		case "ip":
@@ -129,11 +147,17 @@ func parseVersionedServerListQuery(raw string, version microversion) (serverList
 				return serverListOptions{}, fault
 			}
 		case "availability_zone", "config_drive", "key_name", "created_at", "launched_at", "terminated_at",
-			"power_state", "progress", "hostname":
+			"power_state", "progress", "hostname",
+			"node", "display_description", "locked_by", "root_device_name", "kernel_id", "ramdisk_id",
+			"access_ip_v4", "access_ip_v6", "auto_disk_config", "launch_index":
+			pattern, err := regexp.Compile(value)
+			if err != nil {
+				pattern = matchNothing
+			}
 			if options.attributes.Patterns == nil {
 				options.attributes.Patterns = map[string]*regexp.Regexp{}
 			}
-			options.attributes.Patterns[field] = regexp.MustCompile(value)
+			options.attributes.Patterns[field] = pattern
 		case "user_id":
 			options.attributes.UserID = &value
 		case "vm_state":
@@ -170,15 +194,9 @@ func parseVersionedServerListQuery(raw string, version microversion) (serverList
 	return options, ""
 }
 
-// The name filter must also be nonempty, and IP filters take no backslash.
+// IP filters also take no backslash.
 func checkListPattern(field, value string) string {
-	switch field {
-	case "name":
-		if _, err := regexp.Compile(value); value == "" || !utf8.ValidString(value) || err != nil {
-			return "The name filter must be a nonempty regular expression."
-		}
-		return ""
-	case "ip", "ip6":
+	if field == "ip" || field == "ip6" {
 		return checkIPFilter(field, value)
 	}
 	return checkRegexFilter(field, value)
@@ -327,6 +345,15 @@ func (o *serverListOptions) applyAttributeFilters(allFilters bool, version micro
 	}
 	if !allFilters && !version.atLeast(nonAdminAttributeFiltersVersion) {
 		o.attributes = app.AttributeFilter{}
+	}
+	if allFilters {
+		o.page.Filter.Name = cmp.Or(o.aliasName, o.page.Filter.Name)
+		o.page.Filter.Image = cmp.Or(o.imageRef, o.page.Filter.Image)
+	} else {
+		o.page.Filter.ID, o.attributes.Host = nil, nil
+		for _, column := range adminOnlyPatterns {
+			delete(o.attributes.Patterns, column)
+		}
 	}
 	if !allFilters && !version.atLeast(hostnameMicroversion) {
 		delete(o.attributes.Patterns, "hostname")

@@ -645,6 +645,12 @@ func (s *Servers) resolveListOptions(projectID string, options ServerListOptions
 			}
 			candidates[id] = struct{}{}
 		}
+		if id := page.Filter.ID; id != nil {
+			if len(devices) > 0 && *id != "" {
+				candidates[*id] = struct{}{}
+			}
+			page.Filter.ID = nil
+		}
 		page.Filter.CandidateIDs = candidates
 	}
 	return page

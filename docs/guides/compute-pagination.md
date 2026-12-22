@@ -80,13 +80,25 @@ byte by byte. See the [Nova server list], [Nova server list query schema], and
 [Nova sort defaults].
 
 A token passing `os_compute_api:servers:allow_all_filters` has every schema
-filter applied; other filters are ignored for other tokens. SandStack returns
-`400` `The server list filter {name} is not supported.` for `uuid`, `host`, `node`,
-`reservation_id`,
-`launch_index`, `image_ref`, `kernel_id`, `ramdisk_id`, `description`,
-`display_name`, `display_description`, `locked_by`, `root_device_name`,
-`access_ip_v4`, `access_ip_v6`, and `auto_disk_config` when Nova would apply
-them.
+filter applied; other filters are ignored for other tokens. See the
+[Nova filter names] and [Nova column matching].
+
+| Filter | Match |
+| --- | --- |
+| `uuid`, `host`, `image_ref` | Exact value; every placed server's host is `sandstack` |
+| `display_name` | Same as `name`; the one appearing later in the query wins |
+| `node`, `display_description`, `locked_by`, `root_device_name` | Regular expression; a server without the value never matches |
+| `kernel_id`, `ramdisk_id` | Regular expression against an empty value |
+| `access_ip_v4`, `access_ip_v6` | No server has the value, so nothing matches |
+| `auto_disk_config`, `launch_index` | Regular expression against `0` or `1`, and `0` |
+| `description` | Accepted and ignored, as Nova has no such column |
+
+With `ip` or `ip6`, a nonempty `uuid` adds that server to a nonempty set of
+address matches instead of narrowing it. An invalid `launch_index` expression
+matches nothing. An empty regular expression, including `name=`, returns
+`400` `Invalid input for query parameters name. Value: . '' is not a 'regex'`
+with the parameter's name. SandStack returns `400`
+`The server list filter reservation_id is not supported.`
 
 ## Deleted servers
 
@@ -151,3 +163,5 @@ against SandStack. No reference Nova deployment was run for this scenario.
 [Nova server list query schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L596-L733
 [Nova sort defaults]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/utils.py#L52-L128
 [Nova deleted filter]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L1739-L1762
+[Nova filter names]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L3265-L3332
+[Nova column matching]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L1826-L1838

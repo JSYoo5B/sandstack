@@ -66,13 +66,15 @@ type AttributeFilter struct {
 	UserID    *string
 	VMState   *string
 	TaskState *string
+	Host      *string
 	Patterns  map[string]*regexp.Regexp
 }
 
 func (f AttributeFilter) matches(server domain.Server) bool {
 	vmState, powerState, taskState := ServerStates(server)
 	if (f.UserID != nil && server.UserID != *f.UserID) || (f.VMState != nil && vmState != *f.VMState) ||
-		(f.TaskState != nil && (taskState == nil || *taskState != *f.TaskState)) {
+		(f.TaskState != nil && (taskState == nil || *taskState != *f.TaskState)) ||
+		(f.Host != nil && (!server.Placed || *f.Host != ComputeHost)) {
 		return false
 	}
 	for column, pattern := range f.Patterns {
@@ -91,8 +93,26 @@ func instanceColumn(server domain.Server, column string, powerState int) (string
 		return Hostname(server), true
 	case "availability_zone":
 		return server.AvailabilityZone, server.AvailabilityZone != ""
-	case "config_drive":
+	case "config_drive", "kernel_id", "ramdisk_id":
 		return "", true
+	case "node":
+		return ComputeHost, server.Placed
+	case "display_description":
+		if server.Description == nil {
+			return "", false
+		}
+		return *server.Description, true
+	case "locked_by":
+		return server.LockedBy, server.LockedBy != ""
+	case "root_device_name":
+		return rootDeviceName, !server.LaunchedAt.IsZero()
+	case "auto_disk_config":
+		if server.AutoDiskConfig {
+			return "1", true
+		}
+		return "0", true
+	case "launch_index":
+		return "0", true
 	case "key_name":
 		return server.KeyName, server.KeyName != ""
 	case "created_at":
