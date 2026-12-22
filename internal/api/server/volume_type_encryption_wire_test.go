@@ -135,7 +135,7 @@ func TestEncryptedVolumeWire(t *testing.T) {
 	volumeType, err := volumetypes.Create(ctx, client, volumetypes.CreateOpts{Name: "secret"}).Extract()
 	require.NoError(t, err)
 	_, err = volumetypes.CreateEncryption(ctx, client, volumeType.ID, volumetypes.CreateEncryptionOpts{
-		KeySize: 256, Provider: "luks", ControlLocation: "front-end",
+		KeySize: 256, Provider: "luks", ControlLocation: "front-end", Cipher: "aes",
 	}).Extract()
 	require.NoError(t, err)
 
@@ -152,7 +152,7 @@ func TestEncryptedVolumeWire(t *testing.T) {
 	require.NoError(t, err)
 	all := f.send(t, http.MethodGet, item+"/encryption", "", f.admin, http.StatusOK)
 	status, headers, provider := request(t, f.instance, http.MethodGet, item+"/encryption/provider", "", f.admin)
-	emptyStatus, _, empty := request(t, f.instance, http.MethodGet, item+"/encryption/cipher", "", f.admin)
+	cipherStatus, _, cipher := request(t, f.instance, http.MethodGet, item+"/encryption/cipher", "", f.admin)
 	f.send(t, http.MethodGet, item+"/encryption/key_size", "", f.admin, http.StatusInternalServerError)
 	f.send(t, http.MethodGet, item+"/encryption/absent", "", f.admin, http.StatusInternalServerError)
 	missing := f.send(t, http.MethodGet, base+"/volumes/"+missingSourceID+"/encryption", "",
@@ -164,12 +164,70 @@ func TestEncryptedVolumeWire(t *testing.T) {
 	assert.True(t, shown.Encrypted)
 	assert.Contains(t, string(mismatch), "Invalid volume_type provided: ")
 	assert.JSONEq(t, `{"encryption_key_id":"00000000-0000-0000-0000-000000000000",`+
-		`"control_location":"front-end","provider":"luks","cipher":"","key_size":256}`, string(all))
+		`"control_location":"front-end","provider":"luks","cipher":"aes","key_size":256}`, string(all))
 	assert.Equal(t, http.StatusOK, status)
 	assert.Equal(t, "text/html; charset=UTF-8", headers.Get("Content-Type"))
 	assert.Equal(t, "luks", string(provider))
-	assert.Equal(t, http.StatusOK, emptyStatus)
-	assert.Empty(t, empty)
+	assert.Equal(t, http.StatusOK, cipherStatus)
+	assert.Equal(t, "aes", string(cipher))
 	assert.Contains(t, string(missing), "Volume "+missingSourceID+" could not be found.")
 	assert.Contains(t, string(connection), `"encrypted":true`)
+}
+
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/transfer/api.py#L128-L150
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_actions.py#L225-L242
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/volume_utils.py#L953-L975
+func TestEncryptedVolumeRefusalWire(t *testing.T) {
+	f := newVolumePolicyWireFixture(t)
+	base := volumePath + "/" + f.adminProject
+	createType := func(body, encryption string) {
+		var created struct {
+			VolumeType struct {
+				ID string `json:"id"`
+			} `json:"volume_type"`
+		}
+		require.NoError(t, json.Unmarshal(f.send(t, http.MethodPost, base+"/types", body,
+			f.admin, http.StatusOK), &created))
+		f.send(t, http.MethodPost, base+"/types/"+created.VolumeType.ID+"/encryption", encryption,
+			f.admin, http.StatusOK)
+	}
+	create := func(typeName string, want int) []byte {
+		return f.send(t, http.MethodPost, base+"/volumes",
+			`{"volume":{"size":1,"volume_type":"`+typeName+`"}}`, f.admin, want)
+	}
+	const luks = `{"encryption":{"provider":"luks","control_location":"front-end","cipher":"aes"}}`
+	createType(`{"volume_type":{"name":"secret"}}`, luks)
+	createType(`{"volume_type":{"name":"shared","extra_specs":{"multiattach":"<is> True"}}}`, luks)
+	createType(`{"volume_type":{"name":"uncipher"}}`,
+		`{"encryption":{"provider":"luks","control_location":"front-end"}}`)
+
+	multiattach := create("shared", http.StatusBadRequest)
+	noCipher := create("uncipher", http.StatusBadRequest)
+	var volume struct {
+		Volume struct {
+			ID string `json:"id"`
+		} `json:"volume"`
+	}
+	require.NoError(t, json.Unmarshal(create("secret", http.StatusAccepted), &volume))
+	action := base + "/volumes/" + volume.Volume.ID + "/action"
+	f.send(t, http.MethodPost, action, `{"os-reset_status":{"status":"available"}}`, f.admin, http.StatusAccepted)
+	transfer := f.send(t, http.MethodPost, base+"/os-volume-transfer",
+		`{"transfer":{"volume_id":"`+volume.Volume.ID+`"}}`, f.admin, http.StatusBadRequest)
+	converted := f.send(t, http.MethodPost, action,
+		`{"os-volume_upload_image":{"image_name":"copy","disk_format":"qcow2"}}`, f.admin, http.StatusBadRequest)
+	var uploaded struct {
+		Upload struct {
+			ImageID string `json:"image_id"`
+		} `json:"os-volume_upload_image"`
+	}
+	require.NoError(t, json.Unmarshal(f.send(t, http.MethodPost, action,
+		`{"os-volume_upload_image":{"image_name":"copy"}}`, f.admin, http.StatusAccepted), &uploaded))
+	image := f.send(t, http.MethodGet, "/image/v2/images/"+uploaded.Upload.ImageID, "", f.admin, http.StatusOK)
+
+	assert.Contains(t, string(multiattach), "Invalid volume: Multiattach cannot be used with encrypted volumes.")
+	assert.Contains(t, string(noCipher), "Invalid encryption spec")
+	assert.Contains(t, string(transfer), "Invalid volume: transferring encrypted volume is not supported")
+	assert.Contains(t, string(converted), "An encrypted volume uploaded as an image must use")
+	assert.Contains(t, string(image), `"cinder_encryption_key_id":"00000000-0000-0000-0000-000000000000"`)
+	assert.Contains(t, string(image), `"cinder_encryption_key_deletion_policy":"on_image_deletion"`)
 }

@@ -3,6 +3,7 @@ package volume
 import (
 	"errors"
 	"reflect"
+	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
@@ -10,7 +11,13 @@ import (
 // FixedEncryptionKeyID is the only key ID Cinder's ConfKeyManager yields.
 const FixedEncryptionKeyID = "00000000-0000-0000-0000-000000000000"
 
-var ErrEncryptedMultiattach = errors.New("Invalid volume: Multiattach cannot be used with encrypted volumes.")
+var (
+	ErrEncryptedMultiattach  = errors.New("Invalid volume: Multiattach cannot be used with encrypted volumes.")
+	ErrInvalidEncryptionSpec = errors.New("Invalid encryption spec")
+	ErrTransferEncrypted     = errors.New("transferring encrypted volume is not supported")
+	ErrUploadEncryptedFormat = errors.New("An encrypted volume uploaded as an image must use " +
+		"'raw' disk_format and 'bare' container_format, which are the defaults for these options.")
+)
 
 // EncryptionTypeMismatchError names a requested type whose encryption differs from the source's.
 type EncryptionTypeMismatchError struct {
@@ -55,8 +62,12 @@ func (s *Service) newVolumeEncryptionKeyID(typeID string) (string, error) {
 	s.typesMu.RLock()
 	defer s.typesMu.RUnlock()
 	effective := EffectiveVolumeTypeID(typeID)
-	if _, encrypted := s.typeEncryptions[effective]; !encrypted {
+	encryption, encrypted := s.typeEncryptions[effective]
+	switch {
+	case !encrypted:
 		return "", nil
+	case encryption.Cipher == nil || *encryption.Cipher == "" || strings.HasPrefix(*encryption.Cipher, "-"):
+		return "", ErrInvalidEncryptionSpec
 	}
 	volumeType, _ := s.volumeTypeByIDLocked(effective)
 	if value := volumeType.ExtraSpecs["multiattach"]; value.Valid && value.Value == "<is> True" {
@@ -71,6 +82,13 @@ func (s *Service) checkSourceEncryption(requestedTypeID, sourceTypeID string, fr
 	}
 	s.typesMu.RLock()
 	defer s.typesMu.RUnlock()
+	if s.encryptionDiffersLocked(requestedTypeID, sourceTypeID) {
+		return EncryptionTypeMismatchError{TypeID: requestedTypeID, FromVolume: fromVolume}
+	}
+	return nil
+}
+
+func (s *Service) encryptionDiffersLocked(typeID, otherTypeID string) bool {
 	specs := func(typeID string) *domain.TypeEncryption {
 		encryption, ok := s.typeEncryptions[EffectiveVolumeTypeID(typeID)]
 		if !ok {
@@ -83,8 +101,5 @@ func (s *Service) checkSourceEncryption(requestedTypeID, sourceTypeID string, fr
 			KeySize:         encryption.KeySize,
 		}
 	}
-	if !reflect.DeepEqual(specs(requestedTypeID), specs(sourceTypeID)) {
-		return EncryptionTypeMismatchError{TypeID: requestedTypeID, FromVolume: fromVolume}
-	}
-	return nil
+	return !reflect.DeepEqual(specs(typeID), specs(otherTypeID))
 }

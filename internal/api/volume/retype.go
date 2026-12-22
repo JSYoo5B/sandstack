@@ -12,15 +12,16 @@ var errInvalidRetypeAction = errors.New(
 	"expected os-retype with a string new_type and an optional migration_policy of never or on-demand",
 )
 
-func parseRetype(data json.RawMessage) (string, error) {
+func parseRetype(data json.RawMessage) (string, bool, error) {
 	fields, err := readUniqueObject(data)
 	if err != nil {
-		return "", errInvalidRetypeAction
+		return "", false, errInvalidRetypeAction
 	}
 	var newType *string
 	if json.Unmarshal(fields["new_type"], &newType) != nil || newType == nil {
-		return "", errInvalidRetypeAction
+		return "", false, errInvalidRetypeAction
 	}
+	onDemand := false
 	for field, raw := range fields {
 		switch field {
 		case "new_type":
@@ -28,19 +29,20 @@ func parseRetype(data json.RawMessage) (string, error) {
 			var policy *string
 			if json.Unmarshal(raw, &policy) != nil || policy == nil ||
 				(*policy != "never" && *policy != "on-demand") {
-				return "", errInvalidRetypeAction
+				return "", false, errInvalidRetypeAction
 			}
+			onDemand = *policy == "on-demand"
 		default:
-			return "", errInvalidRetypeAction
+			return "", false, errInvalidRetypeAction
 		}
 	}
-	return *newType, nil
+	return *newType, onDemand, nil
 }
 
 func (h handler) retypeVolume(
 	w http.ResponseWriter, r *http.Request, projectID, volumeID string, data json.RawMessage,
 ) {
-	newType, err := parseRetype(data)
+	newType, onDemand, err := parseRetype(data)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
@@ -48,7 +50,7 @@ func (h handler) retypeVolume(
 	if !h.guardVolume(w, r, projectID, volumeID, volumeGetPolicy, volumeRetypePolicy) {
 		return
 	}
-	err = h.service.Retype(projectID, volumeID, newType)
+	err = h.service.Retype(projectID, volumeID, newType, onDemand)
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):
 		writeVolumeNotFound(w, volumeID)

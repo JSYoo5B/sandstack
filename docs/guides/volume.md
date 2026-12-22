@@ -212,9 +212,9 @@ filters](volume-list-filters.md#filter-values) already accept from 3.31.
 3.64 adds `encryption_key_id` to volume and backup details only when the key
 is not the fixed one, which SandStack's
 [encrypted volumes](volume-administration.md#encrypted-volumes) always use.
-3.70 allows the transfer of encrypted volumes and their snapshots without
-changing the request or response schema, and SandStack does not yet refuse it
-on earlier versions. 3.71 is Cinder's
+3.70 allows the transfer of encrypted volumes and their snapshots on
+`/volume-transfers`, which SandStack does not serve;
+`/os-volume-transfer` refuses encrypted volumes at every version. 3.71 is Cinder's
 maximum at the pinned commit.
 See the [Cinder microversion history].
 

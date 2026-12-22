@@ -51,6 +51,16 @@ func (s *Service) UploadImage(projectID, volumeID string, request UploadImageReq
 	if !ok {
 		return UploadedImage{}, ErrVolumeNotFound
 	}
+	var properties map[string]string
+	if volume.EncryptionKeyID != "" {
+		if request.DiskFormat != "raw" || request.ContainerFormat != "bare" {
+			return UploadedImage{}, ErrUploadEncryptedFormat
+		}
+		properties = map[string]string{
+			"cinder_encryption_key_id":              volume.EncryptionKeyID,
+			"cinder_encryption_key_deletion_policy": "on_image_deletion",
+		}
+	}
 	if volume.State != domain.StateAvailable {
 		return UploadedImage{}, ErrVolumeStateConflict
 	}
@@ -63,6 +73,7 @@ func (s *Service) UploadImage(projectID, volumeID string, request UploadImageReq
 		DiskFormat:      request.DiskFormat,
 		Visibility:      request.Visibility,
 		Protected:       request.Protected,
+		Properties:      properties,
 	})
 	if err != nil {
 		return UploadedImage{}, errors.Join(ErrUploadImageRejected, err)

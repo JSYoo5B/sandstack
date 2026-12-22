@@ -308,6 +308,8 @@ func (s *Service) FinishBackupCreation(backupID string, failed bool) error {
 			Metadata:           maps.Clone(volume.Metadata),
 			ImageSource:        volume.ImageSource,
 			ImageMetadataReady: volume.ImageMetadataReady,
+			TypeID:             volume.TypeID,
+			EncryptionKeyID:    volume.EncryptionKeyID,
 		}
 		if parent, found := s.backups[backup.ParentID]; found {
 			parent.DependentBackups++
@@ -394,7 +396,9 @@ func (s *Service) FinishBackupRestore(backupID string, failed bool) error {
 	}
 	volume, found := s.volumes[backup.RestoreVolumeID]
 	if found && (volume.State == domain.StateRestoringBackup || volume.State == domain.StateCreating) {
-		if failed {
+		mismatched := backup.Source.EncryptionKeyID != "" &&
+			EffectiveVolumeTypeID(volume.TypeID) != EffectiveVolumeTypeID(backup.Source.TypeID)
+		if failed || mismatched {
 			s.updateState(volume, domain.StateErrorRestoring)
 		} else {
 			s.updateState(restoreSource(volume, backup), domain.StateAvailable)
@@ -409,6 +413,7 @@ func (s *Service) FinishBackupRestore(backupID string, failed bool) error {
 
 func restoreSource(volume domain.Volume, backup domain.Backup) domain.Volume {
 	source := backup.Source
+	volume.EncryptionKeyID = source.EncryptionKeyID
 	if source.Name.Valid && source.Name.Value != "" &&
 		(volume.Name.Value == "" || strings.HasPrefix(volume.Name.Value, restoreVolumeNamePrefix)) {
 		volume.Name = source.Name

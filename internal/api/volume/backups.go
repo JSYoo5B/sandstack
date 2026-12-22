@@ -252,6 +252,8 @@ func (h handler) restoreBackup(w http.ResponseWriter, r *http.Request, projectID
 		writeFault(w, http.StatusBadRequest, "badRequest", "Backup status must be available.")
 	case errors.Is(err, app.ErrRestoreVolumeState), errors.Is(err, app.ErrRestoreVolumeTooSmall):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+	case errors.Is(err, app.ErrEncryptedMultiattach), errors.Is(err, app.ErrInvalidEncryptionSpec):
+		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case writeQuotaFault(w, err, app.VolumeSizeQuotaKind, app.VolumeLimitQuotaKind):
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to restore the backup.")

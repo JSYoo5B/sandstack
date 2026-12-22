@@ -216,8 +216,19 @@ bare value as `text/html`, an empty body for `null`, and `500` for `key_size`
 or an unknown name, as Cinder's controller would. See the [Cinder encryption
 metadata controller] and [Cinder encryption key assignment].
 
-Retype, transfer, backup, restore and image upload do not yet apply Cinder's
-encryption rules.
+A volume is only created for an encrypted type that has a `cipher`; otherwise
+the request returns `400` `Invalid encryption spec`.
+
+Retype between types with different encryption needs a migration. The request
+returns `202`, and the volume changes only with `migration_policy`
+`on-demand`, the `available` state and no snapshots. Transfer creation refuses
+an encrypted volume, as Cinder's `/os-volume-transfer` controller does.
+Uploading one to an image requires `raw` and `bare`, and records
+`cinder_encryption_key_id` and its deletion policy on the image. A restored
+volume takes the backed-up key, or none for an unencrypted backup. Restoring an
+encrypted backup into a volume of another type leaves it in `error_restoring`.
+See the [Cinder retype flow], [Cinder encrypted transfer], [Cinder encrypted
+upload], and [Cinder encrypted restore].
 
 `encryption_id` and `volume_type_id` sent in a type encryption request are
 replaced on create and ignored on update, as are the timestamp and deletion
@@ -229,6 +240,10 @@ columns on update.
 [ConfKeyManager]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/keymgr/conf_key_mgr.py
 [Cinder encryption metadata controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_encryption_metadata.py
 [Cinder encryption key assignment]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/flows/api/create_volume.py#L355-L500
+[Cinder retype flow]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/manager.py#L3071-L3200
+[Cinder encrypted transfer]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/transfer/api.py#L128-L150
+[Cinder encrypted upload]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_actions.py#L225-L242
+[Cinder encrypted restore]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/backup/driver.py#L175-L247
 
 ## Admin actions
 

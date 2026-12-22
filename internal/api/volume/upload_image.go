@@ -152,7 +152,7 @@ func (h handler) uploadVolumeImage(
 	case errors.Is(err, app.ErrVolumeStateConflict):
 		writeFault(w, http.StatusBadRequest, "badRequest",
 			"Invalid volume: Volume "+volumeID+" status must be available")
-	case errors.Is(err, app.ErrUploadImageCompression):
+	case errors.Is(err, app.ErrUploadImageCompression), errors.Is(err, app.ErrUploadEncryptedFormat):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case errors.Is(err, app.ErrUploadImageRejected):
 		writeFault(w, http.StatusBadRequest, "badRequest",

@@ -32,6 +32,8 @@ type BackupSource struct {
 	Metadata           map[string]string
 	ImageSource        ImageSource
 	ImageMetadataReady bool
+	TypeID             string
+	EncryptionKeyID    string
 }
 
 type Restore struct {

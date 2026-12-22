@@ -56,6 +56,9 @@ func (s *Service) CreateTransfer(projectID, volumeID string, name *string, noSna
 	if volume.State != domain.StateAvailable {
 		return CreatedTransfer{}, ErrTransferVolumeState
 	}
+	if volume.EncryptionKeyID != "" {
+		return CreatedTransfer{}, ErrTransferEncrypted
+	}
 	if snapshotID := s.unavailableSnapshot(volumeID); snapshotID != "" && !noSnapshots {
 		return CreatedTransfer{}, TransferSnapshotStateError{SnapshotID: snapshotID}
 	}

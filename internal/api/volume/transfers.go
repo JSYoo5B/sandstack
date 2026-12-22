@@ -128,7 +128,7 @@ func (h handler) createTransfer(w http.ResponseWriter, r *http.Request, projectI
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):
 		writeFault(w, http.StatusNotFound, "itemNotFound", "Volume "+volumeID+" could not be found.")
-	case errors.Is(err, app.ErrTransferVolumeState):
+	case errors.Is(err, app.ErrTransferVolumeState), errors.Is(err, app.ErrTransferEncrypted):
 		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid volume: "+err.Error())
 	case errors.As(err, &snapshotErr):
 		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid snapshot: "+snapshotErr.Error())

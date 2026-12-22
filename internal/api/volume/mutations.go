@@ -114,7 +114,8 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case errors.Is(err, app.ErrInvalidVolumeSize), errors.Is(err, app.ErrVolumeSmallerThanSnapshot):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
-	case errors.As(err, &mismatch), errors.Is(err, app.ErrEncryptedMultiattach):
+	case errors.As(err, &mismatch), errors.Is(err, app.ErrEncryptedMultiattach),
+		errors.Is(err, app.ErrInvalidEncryptionSpec):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case writeQuotaFault(w, err):
 	case err != nil:
