@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
@@ -406,12 +405,11 @@ func (h handler) updatePort(w http.ResponseWriter, r *http.Request, projectID st
 		writePortRequestError(w, err)
 		return
 	}
-	params.changes.ExpectedRevision, err = parsePortRevisionConstraint(
-		strings.Join(r.Header.Values("If-Match"), ", "))
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+	w, ifMatch, ok := constrainRevision(w, r)
+	if !ok {
 		return
 	}
+	params.changes.IfMatch = ifMatch
 	portID := pathParam(r, "portID")
 	acting, ok := h.authorizePortChange(w, r, projectID, portID, "update_port", params.policyAttributes)
 	if !ok {
@@ -441,17 +439,6 @@ func (h handler) updatePort(w http.ResponseWriter, r *http.Request, projectID st
 	}
 	port, err := h.service.UpdatePortWithMACAccess(acting, portID, params.changes, access)
 	if err != nil {
-		if errors.Is(err, app.ErrUnsupportedPortRevisionConstraint) {
-			writeError(w, http.StatusBadRequest, "BadRequest",
-				"Conditional port updates require name, description, admin_state_up, or mac_address and do not support fixed_ips.")
-			return
-		}
-		var revision *app.PortRevisionConstraintError
-		if errors.As(err, &revision) {
-			writeError(w, http.StatusPreconditionFailed, "RevisionNumberConstraintFailed", fmt.Sprintf(
-				"Constrained to %s, but current revision is %d", revision.Expected, revision.Current))
-			return
-		}
 		if errors.Is(err, app.ErrPortUpdateUnavailable) {
 			writeError(w, http.StatusServiceUnavailable, "ServiceUnavailable", "The service is unavailable.")
 			return
@@ -487,12 +474,16 @@ func (h handler) deletePort(w http.ResponseWriter, r *http.Request, projectID st
 	if !requireEmptyDeleteBody(w, r) {
 		return
 	}
+	w, ifMatch, ok := constrainRevision(w, r)
+	if !ok {
+		return
+	}
 	portID := pathParam(r, "portID")
 	acting, ok := h.authorizePortChange(w, r, projectID, portID, "delete_port", nil)
 	if !ok {
 		return
 	}
-	if err := h.service.DeletePort(acting, portID); err != nil {
+	if err := h.service.DeletePort(acting, portID, ifMatch); err != nil {
 		writePortError(w, portID, err)
 		return
 	}

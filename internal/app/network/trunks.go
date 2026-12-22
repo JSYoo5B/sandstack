@@ -378,7 +378,7 @@ func (s *Service) ListTrunksPage(
 		func(trunk domain.Trunk) string { return trunk.ID })
 }
 
-func (s *Service) UpdateTrunk(projectID, id string, changes TrunkUpdate) (domain.Trunk, error) {
+func (s *Service) UpdateTrunk(projectID, id string, changes TrunkUpdate, ifMatch ...*RevisionMatch) (domain.Trunk, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -396,12 +396,15 @@ func (s *Service) UpdateTrunk(projectID, id string, changes TrunkUpdate) (domain
 	if changes.AdminStateUp != nil {
 		trunk.AdminDown = !*changes.AdminStateUp
 	}
+	if err := checkRevision(ifMatch, before.StandardAttributes); err != nil {
+		return domain.Trunk{}, err
+	}
 	s.reviseIfChanged(before, trunk, &trunk.StandardAttributes)
 	s.trunks[id] = trunk
 	return cloneTrunk(trunk), nil
 }
 
-func (s *Service) DeleteTrunk(projectID, id string) error {
+func (s *Service) DeleteTrunk(projectID, id string, ifMatch ...*RevisionMatch) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -412,6 +415,9 @@ func (s *Service) DeleteTrunk(projectID, id string) error {
 	if s.boundParent(trunk.PortID) {
 		return trunkError("TrunkInUse", "Trunk %s is currently in use.", id)
 	}
+	if err := checkRevision(ifMatch, trunk.StandardAttributes); err != nil {
+		return err
+	}
 	delete(s.trunks, id)
 	return nil
 }
@@ -420,6 +426,7 @@ func (s *Service) DeleteTrunk(projectID, id string) error {
 // trunk plugin does.
 func (s *Service) AddSubPorts(
 	projectID, id string, caller TrunkCaller, requests []SubPortRequest,
+	ifMatch ...*RevisionMatch,
 ) (domain.Trunk, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -442,6 +449,9 @@ func (s *Service) AddSubPorts(
 	before := cloneTrunk(trunk)
 	trunk.SubPorts, err = appendSubPorts(trunk, validated)
 	if err != nil {
+		return domain.Trunk{}, err
+	}
+	if err := checkRevision(ifMatch, before.StandardAttributes); err != nil {
 		return domain.Trunk{}, err
 	}
 	s.reviseIfChanged(before, trunk, &trunk.StandardAttributes)
@@ -476,7 +486,7 @@ func (s *Service) CheckTrunkManageable(projectID, id string) error {
 	return err
 }
 
-func (s *Service) RemoveSubPorts(projectID, id string, portIDs []string) (domain.Trunk, error) {
+func (s *Service) RemoveSubPorts(projectID, id string, portIDs []string, ifMatch ...*RevisionMatch) (domain.Trunk, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -492,6 +502,11 @@ func (s *Service) RemoveSubPorts(projectID, id string, portIDs []string) (domain
 				"SubPort %s on trunk %s could not be found.", portID, id)
 		}
 		trunk.SubPorts = slices.Delete(trunk.SubPorts, index, index+1)
+	}
+	if err := checkRevision(ifMatch, before.StandardAttributes); err != nil {
+		return domain.Trunk{}, err
+	}
+	for _, portID := range portIDs {
 		s.unwireSubPort(portID)
 	}
 	if len(portIDs) > 0 {

@@ -16,7 +16,7 @@ type SecurityGroupUpdate struct {
 	Stateful    *bool
 }
 
-func (s *Service) UpdateSecurityGroup(projectID, groupID string, changes SecurityGroupUpdate) (domain.SecurityGroup, error) {
+func (s *Service) UpdateSecurityGroup(projectID, groupID string, changes SecurityGroupUpdate, ifMatch ...*RevisionMatch) (domain.SecurityGroup, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	group, found := s.securityGroups[groupID]
@@ -48,6 +48,9 @@ func (s *Service) UpdateSecurityGroup(projectID, groupID string, changes Securit
 	}
 	if changes.Stateful != nil {
 		group.Stateful = *changes.Stateful
+	}
+	if err := checkRevision(ifMatch, original.StandardAttributes); err != nil {
+		return domain.SecurityGroup{}, err
 	}
 	s.reviseIfChanged(original, group, &group.StandardAttributes)
 	s.securityGroups[groupID] = group

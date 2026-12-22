@@ -73,6 +73,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"rbac-security-groups",
 		"rbac-subnetpool",
 		"standard-attr-revisions",
+		"revision-if-match",
 		"router_availability_zone",
 		"port-security-groups-filtering",
 		"security-groups-normalized-cidr",

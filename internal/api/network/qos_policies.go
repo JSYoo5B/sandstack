@@ -344,12 +344,16 @@ func (h handler) updateQoSPolicy(w http.ResponseWriter, r *http.Request, project
 		writeResourceRequestError(w, requestErr)
 		return
 	}
+	w, ifMatch, ok := constrainRevision(w, r)
+	if !ok {
+		return
+	}
 	policyID := pathParam(r, "policyID")
 	acting, ok := h.authorizeQoSPolicyChange(w, r, projectID, policyID, "update_policy")
 	if !ok {
 		return
 	}
-	item, err := h.service.UpdateQoSPolicy(acting, policyID, changes)
+	item, err := h.service.UpdateQoSPolicy(acting, policyID, changes, ifMatch)
 	if err != nil {
 		writeQoSError(w, policyID, "", err)
 		return
@@ -363,12 +367,16 @@ func (h handler) deleteQoSPolicy(w http.ResponseWriter, r *http.Request, project
 	if !requireEmptyDeleteBody(w, r) {
 		return
 	}
+	w, ifMatch, ok := constrainRevision(w, r)
+	if !ok {
+		return
+	}
 	policyID := pathParam(r, "policyID")
 	acting, ok := h.authorizeQoSPolicyChange(w, r, projectID, policyID, "delete_policy")
 	if !ok {
 		return
 	}
-	if err := h.service.DeleteQoSPolicy(acting, policyID); err != nil {
+	if err := h.service.DeleteQoSPolicy(acting, policyID, ifMatch); err != nil {
 		writeQoSError(w, policyID, "", err)
 		return
 	}

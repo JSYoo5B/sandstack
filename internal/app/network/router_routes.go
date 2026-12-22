@@ -13,18 +13,19 @@ var (
 	ErrRouterInterfaceInUseByRoute = errors.New("static route uses the router interface subnet")
 )
 
-func (s *Service) AddRouterRoutes(projectID, routerID string, routes []domain.RouterRoute) (domain.Router, error) {
-	return s.changeRouterRoutes(projectID, routerID, routes, true)
+func (s *Service) AddRouterRoutes(projectID, routerID string, routes []domain.RouterRoute, ifMatch ...*RevisionMatch) (domain.Router, error) {
+	return s.changeRouterRoutes(projectID, routerID, routes, true, ifMatch...)
 }
 
-func (s *Service) RemoveRouterRoutes(projectID, routerID string, routes []domain.RouterRoute) (domain.Router, error) {
-	return s.changeRouterRoutes(projectID, routerID, routes, false)
+func (s *Service) RemoveRouterRoutes(projectID, routerID string, routes []domain.RouterRoute, ifMatch ...*RevisionMatch) (domain.Router, error) {
+	return s.changeRouterRoutes(projectID, routerID, routes, false, ifMatch...)
 }
 
 func (s *Service) changeRouterRoutes(
 	projectID, routerID string,
 	routes []domain.RouterRoute,
 	add bool,
+	ifMatch ...*RevisionMatch,
 ) (domain.Router, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -62,6 +63,9 @@ func (s *Service) changeRouterRoutes(
 		return domain.Router{}, err
 	}
 	if err := s.checkRouterRouteQuotaLocked(router.ProjectID, len(updated)); err != nil {
+		return domain.Router{}, err
+	}
+	if err := checkRevision(ifMatch, router.StandardAttributes); err != nil {
 		return domain.Router{}, err
 	}
 	if !slices.Equal(router.Routes, updated) {

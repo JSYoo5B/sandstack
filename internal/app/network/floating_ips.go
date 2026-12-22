@@ -204,6 +204,7 @@ func (s *Service) GetFloatingIP(projectID, floatingIPID string) (domain.Floating
 func (s *Service) UpdateFloatingIP(
 	projectID, floatingIPID string,
 	changes FloatingIPUpdate,
+	ifMatch ...*RevisionMatch,
 ) (domain.FloatingIP, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -229,12 +230,15 @@ func (s *Service) UpdateFloatingIP(
 	if changes.Description != nil {
 		floatingIP.Description = *changes.Description
 	}
+	if err := checkRevision(ifMatch, original.StandardAttributes); err != nil {
+		return domain.FloatingIP{}, err
+	}
 	s.reviseIfChanged(original, floatingIP, &floatingIP.StandardAttributes)
 	s.storeFloatingIP(floatingIP)
 	return cloneFloatingIP(floatingIP), nil
 }
 
-func (s *Service) DeleteFloatingIP(projectID, floatingIPID string) error {
+func (s *Service) DeleteFloatingIP(projectID, floatingIPID string, ifMatch ...*RevisionMatch) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -244,6 +248,9 @@ func (s *Service) DeleteFloatingIP(projectID, floatingIPID string) error {
 	}
 	if s.floatingIPForwarded(floatingIPID) {
 		return ErrFloatingIPInUseByForwarding
+	}
+	if err := checkRevision(ifMatch, floatingIP.StandardAttributes); err != nil {
+		return err
 	}
 	s.deletePort(floatingIP.FloatingPortID)
 	delete(s.floatingIPs, floatingIPID)

@@ -171,7 +171,7 @@ func (s *Service) createSecurityGroupLocked(projectID, name, description string,
 	return cloneSecurityGroup(group), nil
 }
 
-func (s *Service) DeleteSecurityGroup(projectID, groupID string) error {
+func (s *Service) DeleteSecurityGroup(projectID, groupID string, ifMatch ...*RevisionMatch) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	group, found := s.securityGroups[groupID]
@@ -188,6 +188,9 @@ func (s *Service) DeleteSecurityGroup(projectID, groupID string) error {
 		if slices.Contains(port.SecurityGroups, groupID) {
 			return ErrSecurityGroupInUse
 		}
+	}
+	if err := checkRevision(ifMatch, group.StandardAttributes); err != nil {
+		return err
 	}
 	delete(s.securityGroups, groupID)
 	s.deleteRBACPoliciesForObject(domain.RBACObjectSecurityGroup, groupID)

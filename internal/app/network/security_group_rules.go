@@ -133,12 +133,15 @@ func (s *Service) CreateSecurityGroupRule(projectID, groupID string, rule domain
 	return details[0], nil
 }
 
-func (s *Service) DeleteSecurityGroupRule(projectID, ruleID string) error {
+func (s *Service) DeleteSecurityGroupRule(projectID, ruleID string, ifMatch ...*RevisionMatch) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	group, index := s.findOwnedSecurityGroupRule(projectID, ruleID)
 	if index < 0 {
 		return s.securityGroupRuleAccessError(projectID, ruleID)
+	}
+	if err := checkRevision(ifMatch, group.Rules[index].StandardAttributes); err != nil {
+		return err
 	}
 	group.Rules = slices.Delete(group.Rules, index, index+1)
 	s.revise(&group.StandardAttributes)

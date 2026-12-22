@@ -70,6 +70,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `rbac-address-scope` | Add address_scope type to RBAC | `2020-02-12T00:00:00-00:00` | [definition][rbac-address-scope] |
 | `rbac-security-groups` | Add security_group type to network RBAC | `2019-02-14T00:00:00-00:00` | [definition][rbac-security-groups] |
 | `rbac-subnetpool` | Add subnetpool type to RBAC | `2020-02-05T00:00:00-00:00` | [definition][rbac-subnetpool] |
+| `revision-if-match` | If-Match constraints based on revision_number | `2016-12-11T00:00:00-00:00` | [conditional writes](network.md#make-a-write-conditional-on-a-revision) |
 | `standard-attr-revisions` | Resource revision numbers | `2016-04-11T10:00:00-00:00` | [extension][standard-attr-revisions] |
 | `router_availability_zone` | Router Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][router_availability_zone] |
 | `port-security-groups-filtering` | Port filtering on security groups | `2018-01-09T09:00:00-00:00` | [definition][port-security-groups-filtering] |
@@ -201,7 +202,6 @@ under the extensions that define the resources.
 | `sorting` | [List sorting](network.md#sort-a-list) covers the served attributes; keys on attributes that are not modeled are refused. |
 | `filter-validation`, `empty-string-filtering` | Filter coverage differs by resource. |
 | `port-mac-address-regenerate` | Null-MAC creation and project-scoped updates are supported under an unplugged-VIF profile. Bound-VIF restrictions are not modeled. See [chosen MAC addresses](network-port-mac-address.md). |
-| `revision-if-match` | [Revision-conditional updates](network-ports.md#update-a-port-at-a-known-revision) cover selected fields on port `PUT`. Conditional deletion and constraints on other resources are outside that profile. |
 | `dns-integration`, `agent` | SandStack does not model these attributes or resources. |
 
 Neutron refuses to start, or drops a default extension, when an

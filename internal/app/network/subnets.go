@@ -206,7 +206,7 @@ type SubnetUpdate struct {
 	DNSPublishFixedIP *bool
 }
 
-func (s *Service) UpdateSubnet(projectID, subnetID string, changes SubnetUpdate) (domain.Subnet, error) {
+func (s *Service) UpdateSubnet(projectID, subnetID string, changes SubnetUpdate, ifMatch ...*RevisionMatch) (domain.Subnet, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -258,6 +258,9 @@ func (s *Service) UpdateSubnet(projectID, subnetID string, changes SubnetUpdate)
 	}
 	if changes.DNSPublishFixedIP != nil {
 		subnet.DNSPublishFixedIP = *changes.DNSPublishFixedIP
+	}
+	if err := checkRevision(ifMatch, original.StandardAttributes); err != nil {
+		return domain.Subnet{}, err
 	}
 	if subnetCoreAttributes(original) != subnetCoreAttributes(subnet) ||
 		!slices.Equal(original.ServiceTypes, subnet.ServiceTypes) {
@@ -353,7 +356,7 @@ func copySubnet(subnet domain.Subnet) domain.Subnet {
 	return subnet
 }
 
-func (s *Service) DeleteSubnet(projectID, subnetID string) error {
+func (s *Service) DeleteSubnet(projectID, subnetID string, ifMatch ...*RevisionMatch) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -366,6 +369,9 @@ func (s *Service) DeleteSubnet(projectID, subnetID string) error {
 			(!isAutoAddressSubnet(subnet) || port.DeviceOwner == domain.DeviceOwnerRouterInterface) {
 			return ErrSubnetInUse
 		}
+	}
+	if err := checkRevision(ifMatch, subnet.StandardAttributes); err != nil {
+		return err
 	}
 	s.removeSubnetAutoAddressesLocked(subnetID)
 	network := s.networks[subnet.NetworkID]

@@ -3,10 +3,11 @@ package network
 import (
 	"net/http"
 
+	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
-func (h handler) changeRouterRoutes(action string, change func(projectID, routerID string, routes []domain.RouterRoute) (domain.Router, error)) projectHandler {
+func (h handler) changeRouterRoutes(action string, change func(string, string, []domain.RouterRoute, ...*app.RevisionMatch) (domain.Router, error)) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
 		data, ok := readCreateBody(w, r, "router routes")
 		if !ok {
@@ -17,12 +18,16 @@ func (h handler) changeRouterRoutes(action string, change func(projectID, router
 			writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 			return
 		}
+		w, ifMatch, ok := constrainRevision(w, r)
+		if !ok {
+			return
+		}
 		routerID := pathParam(r, "routerID")
 		acting, ok := h.authorizeRouterAction(w, r, projectID, routerID, action)
 		if !ok {
 			return
 		}
-		router, err := change(acting, routerID, routes)
+		router, err := change(acting, routerID, routes, ifMatch)
 		if err != nil {
 			writeRouterError(w, routerID, err)
 			return

@@ -335,6 +335,7 @@ func (s *Service) ListSubnetPoolsPage(
 
 func (s *Service) UpdateSubnetPool(
 	projectID string, caller Caller, id string, changes SubnetPoolUpdate,
+	ifMatch ...*RevisionMatch,
 ) (domain.SubnetPool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -343,11 +344,12 @@ func (s *Service) UpdateSubnetPool(
 	if !ok || !s.visibleSubnetPool(original, projectID) {
 		return domain.SubnetPool{}, ErrSubnetPoolNotFound
 	}
-	return s.updateSubnetPoolLocked(caller, original, changes)
+	return s.updateSubnetPoolLocked(caller, original, changes, ifMatch...)
 }
 
 func (s *Service) updateSubnetPoolLocked(
 	caller Caller, original domain.SubnetPool, changes SubnetPoolUpdate,
+	ifMatch ...*RevisionMatch,
 ) (domain.SubnetPool, error) {
 	pool := copySubnetPool(original)
 	if changes.Prefixes != nil {
@@ -402,6 +404,9 @@ func (s *Service) updateSubnetPoolLocked(
 		quota := *changes.DefaultQuota
 		pool.DefaultQuota = &quota
 	}
+	if err := checkRevision(ifMatch, original.StandardAttributes); err != nil {
+		return domain.SubnetPool{}, err
+	}
 	s.reviseIfChanged(original, pool, &pool.StandardAttributes)
 	s.subnetPools[pool.ID] = pool
 	return s.subnetPoolView(pool, caller.ProjectID), nil
@@ -409,6 +414,7 @@ func (s *Service) updateSubnetPoolLocked(
 
 func (s *Service) AddSubnetPoolPrefixes(
 	projectID string, caller Caller, id string, prefixes []netip.Prefix,
+	ifMatch ...*RevisionMatch,
 ) ([]netip.Prefix, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -418,14 +424,14 @@ func (s *Service) AddSubnetPoolPrefixes(
 		return nil, ErrSubnetPoolNotFound
 	}
 	combined := append(slices.Clone(original.Prefixes), prefixes...)
-	pool, err := s.updateSubnetPoolLocked(caller, original, SubnetPoolUpdate{Prefixes: combined})
+	pool, err := s.updateSubnetPoolLocked(caller, original, SubnetPoolUpdate{Prefixes: combined}, ifMatch...)
 	if err != nil {
 		return nil, err
 	}
 	return pool.Prefixes, nil
 }
 
-func (s *Service) RemoveSubnetPoolPrefixes(projectID, id string, prefixes []netip.Prefix) ([]netip.Prefix, error) {
+func (s *Service) RemoveSubnetPoolPrefixes(projectID, id string, prefixes []netip.Prefix, ifMatch ...*RevisionMatch) ([]netip.Prefix, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -441,6 +447,9 @@ func (s *Service) RemoveSubnetPoolPrefixes(projectID, id string, prefixes []neti
 			return nil, ErrSubnetPoolPrefixesInUse
 		}
 	}
+	if err := checkRevision(ifMatch, pool.StandardAttributes); err != nil {
+		return nil, err
+	}
 	original := copySubnetPool(pool)
 	pool.Prefixes = subtractPrefixes(pool.Prefixes, prefixes)
 	s.reviseIfChanged(original, pool, &pool.StandardAttributes)
@@ -448,7 +457,7 @@ func (s *Service) RemoveSubnetPoolPrefixes(projectID, id string, prefixes []neti
 	return slices.Clone(pool.Prefixes), nil
 }
 
-func (s *Service) DeleteSubnetPool(projectID string, caller Caller, id string) error {
+func (s *Service) DeleteSubnetPool(projectID string, caller Caller, id string, ifMatch ...*RevisionMatch) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -460,6 +469,9 @@ func (s *Service) DeleteSubnetPool(projectID string, caller Caller, id string) e
 		if subnet.SubnetPoolID == id && (caller.Admin || s.visibleSubnet(subnet, caller.ProjectID)) {
 			return ErrSubnetPoolInUse
 		}
+	}
+	if err := checkRevision(ifMatch, pool.StandardAttributes); err != nil {
+		return err
 	}
 	delete(s.subnetPools, id)
 	s.deleteRBACPoliciesForObject(domain.RBACObjectSubnetPool, id)

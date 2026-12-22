@@ -363,11 +363,15 @@ func (h handler) updateTrunk(w http.ResponseWriter, r *http.Request, projectID s
 		writeResourceRequestError(w, requestErr)
 		return
 	}
+	w, ifMatch, ok := constrainRevision(w, r)
+	if !ok {
+		return
+	}
 	trunk, caller, target, ok := h.readTrunk(w, r, projectID)
 	if !ok || !caller.authorizeChange(w, "update_trunk", "get_trunk", nil, target) {
 		return
 	}
-	updated, err := h.service.UpdateTrunk(trunk.ProjectID, trunk.ID, changes)
+	updated, err := h.service.UpdateTrunk(trunk.ProjectID, trunk.ID, changes, ifMatch)
 	if err != nil {
 		writeTrunkError(w, err)
 		return
@@ -379,11 +383,15 @@ func (h handler) deleteTrunk(w http.ResponseWriter, r *http.Request, projectID s
 	if !requireEmptyDeleteBody(w, r) {
 		return
 	}
+	w, ifMatch, ok := constrainRevision(w, r)
+	if !ok {
+		return
+	}
 	trunk, caller, target, ok := h.readTrunk(w, r, projectID)
 	if !ok || !caller.authorizeChange(w, "delete_trunk", "get_trunk", nil, target) {
 		return
 	}
-	if err := h.service.DeleteTrunk(trunk.ProjectID, trunk.ID); err != nil {
+	if err := h.service.DeleteTrunk(trunk.ProjectID, trunk.ID, ifMatch); err != nil {
 		writeTrunkError(w, err)
 		return
 	}
@@ -435,6 +443,10 @@ func (h handler) readSubPortAction(
 var errMalformedSubPorts = errors.New("malformed trunk action body")
 
 func (h handler) addSubPorts(w http.ResponseWriter, r *http.Request, projectID string) {
+	w, ifMatch, ok := constrainRevision(w, r)
+	if !ok {
+		return
+	}
 	trunk, caller, raw, ok := h.readSubPortAction(w, r, projectID, "add_subports")
 	if !ok {
 		return
@@ -455,7 +467,7 @@ func (h handler) addSubPorts(w http.ResponseWriter, r *http.Request, projectID s
 		writeResourceRequestError(w, invalidResourceInput("%s", reason))
 		return
 	}
-	updated, err := h.service.AddSubPorts(trunk.ProjectID, trunk.ID, caller.trunkCaller(projectID), requests)
+	updated, err := h.service.AddSubPorts(trunk.ProjectID, trunk.ID, caller.trunkCaller(projectID), requests, ifMatch)
 	if err != nil {
 		writeTrunkError(w, err)
 		return
@@ -464,6 +476,10 @@ func (h handler) addSubPorts(w http.ResponseWriter, r *http.Request, projectID s
 }
 
 func (h handler) removeSubPorts(w http.ResponseWriter, r *http.Request, projectID string) {
+	w, ifMatch, ok := constrainRevision(w, r)
+	if !ok {
+		return
+	}
 	trunk, _, raw, ok := h.readSubPortAction(w, r, projectID, "remove_subports")
 	if !ok {
 		return
@@ -481,7 +497,7 @@ func (h handler) removeSubPorts(w http.ResponseWriter, r *http.Request, projectI
 	for i, request := range requests {
 		portIDs[i] = request.PortID
 	}
-	updated, err := h.service.RemoveSubPorts(trunk.ProjectID, trunk.ID, portIDs)
+	updated, err := h.service.RemoveSubPorts(trunk.ProjectID, trunk.ID, portIDs, ifMatch)
 	if err != nil {
 		writeTrunkError(w, err)
 		return

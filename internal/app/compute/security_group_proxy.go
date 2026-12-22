@@ -17,14 +17,14 @@ type securityGroupNetworks interface {
 	ListSecurityGroups(projectID string, filter appnetwork.SecurityGroupFilter) ([]networkdomain.SecurityGroup, error)
 	CreateSecurityGroup(projectID, name, description string, stateful bool) (networkdomain.SecurityGroup, error)
 	UpdateSecurityGroup(
-		projectID, groupID string, changes appnetwork.SecurityGroupUpdate,
+		projectID, groupID string, changes appnetwork.SecurityGroupUpdate, ifMatch ...*appnetwork.RevisionMatch,
 	) (networkdomain.SecurityGroup, error)
-	DeleteSecurityGroup(projectID, groupID string) error
+	DeleteSecurityGroup(projectID, groupID string, ifMatch ...*appnetwork.RevisionMatch) error
 	CreateSecurityGroupRule(
 		projectID, groupID string, rule networkdomain.SecurityGroupRule,
 	) (appnetwork.SecurityGroupRuleDetail, error)
 	GetSecurityGroupRule(projectID, ruleID string) (appnetwork.SecurityGroupRuleDetail, error)
-	DeleteSecurityGroupRule(projectID, ruleID string) error
+	DeleteSecurityGroupRule(projectID, ruleID string, ifMatch ...*appnetwork.RevisionMatch) error
 }
 
 type SecurityGroupCaller struct {

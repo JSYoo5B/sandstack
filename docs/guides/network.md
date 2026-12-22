@@ -71,6 +71,31 @@ See the [Neutron DELETE body validation],
 Tag endpoints retain the sandbox's separately documented
 [request-body restriction](network-tags.md#manage-tags-on-a-resource).
 
+## Make a write conditional on a revision
+
+Send `If-Match: revision_number=N` to apply an update or delete only while the
+resource is at revision `N`. Gophercloud sets the header from the
+`RevisionNumber` field of its update options. The constraint covers networks,
+subnets, ports, routers, floating IPs, security groups and their rules, subnet
+pools, address groups, QoS policies, and trunks. It also covers the router
+interface and route actions, subnet pool prefix actions, address group member
+actions, and subport actions, which compare the revision of the router, pool,
+group, or trunk.
+
+The revision is compared together with the write. A missing resource, a policy
+refusal, an invalid request, or a resource in use is reported first. A
+mismatch changes nothing and returns `412` with type
+`RevisionNumberConstraintFailed`, message `Constrained to E, but current
+revision is C`, and an empty `detail`. See the [Neutron revision comparison].
+
+The strong tag may be bare (`revision_number=12`) or quoted. Weak tags, the
+wildcard, and unrelated tags impose no constraint. A malformed value or more
+than one revision tag returns `400 BadRequest`. See the [Neutron revision
+parsing].
+
+The header is ignored on reads, creation, tags, port forwardings, address
+scopes, QoS rules, RBAC policies, and quotas.
+
 ## Discover the default security group
 
 See [Discover the default security group](network-security.md#discover-the-default-security-group).
@@ -939,3 +964,5 @@ OpenStack deployment.
 [revision definition]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/revisions.py
 [Neutron filter validation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/api_common.py#L69-L119
 [ML2 bulk transaction]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/plugin.py#L1135-L1180
+[Neutron revision comparison]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/revisions/revision_plugin.py#L180-L250
+[Neutron revision parsing]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/api_common.py#L46-L61

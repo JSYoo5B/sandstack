@@ -66,6 +66,10 @@ func (h handler) deleteSecurityGroupRule(w http.ResponseWriter, r *http.Request,
 		return
 	}
 
+	w, ifMatch, ok := constrainRevision(w, r)
+	if !ok {
+		return
+	}
 	ruleID := pathParam(r, "ruleID")
 	caller := h.policyCaller(r)
 	target, found := h.service.SecurityGroupRuleTarget(ruleID)
@@ -74,7 +78,7 @@ func (h handler) deleteSecurityGroupRule(w http.ResponseWriter, r *http.Request,
 		!caller.authorizeChange(w, "delete_security_group_rule", "get_security_group_rule", nil, target) {
 		return
 	}
-	err := h.service.DeleteSecurityGroupRule(projectID, ruleID)
+	err := h.service.DeleteSecurityGroupRule(projectID, ruleID, ifMatch)
 	switch {
 	case errors.Is(err, app.ErrSecurityGroupRuleForbidden):
 		writeError(w, http.StatusNotFound, "HTTPNotFound", "The resource could not be found.")

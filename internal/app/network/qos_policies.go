@@ -321,7 +321,7 @@ func (s *Service) ListQoSPoliciesPage(
 		func(item domain.QoSPolicy) string { return item.ID })
 }
 
-func (s *Service) UpdateQoSPolicy(projectID, id string, changes QoSPolicyUpdate) (domain.QoSPolicy, error) {
+func (s *Service) UpdateQoSPolicy(projectID, id string, changes QoSPolicyUpdate, ifMatch ...*RevisionMatch) (domain.QoSPolicy, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -336,6 +336,9 @@ func (s *Service) UpdateQoSPolicy(projectID, id string, changes QoSPolicyUpdate)
 	if changes.Description != nil {
 		item.Description = *changes.Description
 	}
+	if err := checkRevision(ifMatch, item.StandardAttributes); err != nil {
+		return domain.QoSPolicy{}, err
+	}
 	if changes.Shared != nil {
 		if err := s.setQoSPolicyShared(item.ProjectID, id, *changes.Shared); err != nil {
 			return domain.QoSPolicy{}, err
@@ -346,15 +349,19 @@ func (s *Service) UpdateQoSPolicy(projectID, id string, changes QoSPolicyUpdate)
 	return cloneQoSPolicy(item), nil
 }
 
-func (s *Service) DeleteQoSPolicy(projectID, id string) error {
+func (s *Service) DeleteQoSPolicy(projectID, id string, ifMatch ...*RevisionMatch) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if _, err := s.ownedQoSPolicy(projectID, id); err != nil {
+	item, err := s.ownedQoSPolicy(projectID, id)
+	if err != nil {
 		return err
 	}
 	if use := s.qosPolicyUse(id); use != nil {
 		return use
+	}
+	if err := checkRevision(ifMatch, item.StandardAttributes); err != nil {
+		return err
 	}
 	delete(s.qosPolicies, id)
 	s.deleteRBACPoliciesForObject(domain.RBACObjectQoSPolicy, id)

@@ -25,7 +25,7 @@ type PortUpdate struct {
 	QoS                 *QoSAttachment
 	AllowedAddressPairs *[]domain.AddressPair
 	ExtraDHCPOptions    []ExtraDHCPOptionChange
-	ExpectedRevision    *string
+	IfMatch             *RevisionMatch
 	PortBindingUpdate
 	DeviceID    *string
 	DeviceOwner *string
@@ -67,9 +67,6 @@ func (s *Service) updatePort(
 	}
 	if accessErr != nil {
 		return domain.Port{}, accessErr
-	}
-	if err := validatePortRevisionConstraintProfile(changes); err != nil {
-		return domain.Port{}, err
 	}
 	original := clonePort(port)
 	if changes.FixedIPs != nil {
@@ -120,7 +117,7 @@ func (s *Service) updatePort(
 			s.setAutomaticAddresses(&port, automatic)
 		}
 	}
-	if err := checkPortRevisionConstraint(original.RevisionNumber, changes.ExpectedRevision); err != nil {
+	if err := checkRevision([]*RevisionMatch{changes.IfMatch}, original.StandardAttributes); err != nil {
 		return domain.Port{}, err
 	}
 	if err := checkUpdatePortSecurity(port, changes); err != nil {

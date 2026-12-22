@@ -249,6 +249,10 @@ func (h handler) updateRouter(w http.ResponseWriter, r *http.Request, projectID 
 		writeRouterRequestError(w, err)
 		return
 	}
+	w, ifMatch, ok := constrainRevision(w, r)
+	if !ok {
+		return
+	}
 	routerID := pathParam(r, "routerID")
 	var attributes []app.PolicyAttribute
 	if changes.Gateway != nil {
@@ -258,7 +262,7 @@ func (h handler) updateRouter(w http.ResponseWriter, r *http.Request, projectID 
 	if !ok {
 		return
 	}
-	router, err := h.service.UpdateRouter(acting, routerID, changes)
+	router, err := h.service.UpdateRouter(acting, routerID, changes, ifMatch)
 	if err != nil {
 		writeRouterError(w, routerID, err)
 		return
@@ -270,12 +274,16 @@ func (h handler) deleteRouter(w http.ResponseWriter, r *http.Request, projectID 
 	if !requireEmptyDeleteBody(w, r) {
 		return
 	}
+	w, ifMatch, ok := constrainRevision(w, r)
+	if !ok {
+		return
+	}
 	routerID := pathParam(r, "routerID")
 	acting, ok := h.authorizeRouterChange(w, r, projectID, routerID, "delete_router", nil)
 	if !ok {
 		return
 	}
-	if err := h.service.DeleteRouter(acting, routerID); err != nil {
+	if err := h.service.DeleteRouter(acting, routerID, ifMatch); err != nil {
 		writeRouterError(w, routerID, err)
 		return
 	}

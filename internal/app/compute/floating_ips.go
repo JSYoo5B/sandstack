@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"slices"
 
+	appnetwork "github.com/JSYoo5B/sandstack/internal/app/network"
 	networkdomain "github.com/JSYoo5B/sandstack/internal/domain/network"
 	"github.com/JSYoo5B/sandstack/internal/platform/uuids"
 )
@@ -44,7 +45,7 @@ type floatingIPNetworks interface {
 	VisibleFloatingIPs(projectID string, allProjects bool) []networkdomain.FloatingIP
 	AllocateFloatingIP(projectID, networkID string) (networkdomain.FloatingIP, error)
 	AssignFloatingIP(projectID, floatingIPID, portID string, fixedIP netip.Addr) error
-	DeleteFloatingIP(projectID, floatingIPID string) error
+	DeleteFloatingIP(projectID, floatingIPID string, ifMatch ...*appnetwork.RevisionMatch) error
 }
 
 type ProxyFloatingIP struct {

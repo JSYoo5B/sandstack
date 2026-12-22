@@ -71,11 +71,15 @@ func (h handler) updateSecurityGroup(w http.ResponseWriter, r *http.Request, pro
 		writeSecurityGroupRequestError(w, err)
 		return
 	}
+	w, ifMatch, ok := constrainRevision(w, r)
+	if !ok {
+		return
+	}
 	acting, ok := h.authorizeSecurityGroupChange(w, r, projectID, "update_security_group")
 	if !ok {
 		return
 	}
-	group, err := h.service.UpdateSecurityGroup(acting, pathParam(r, "groupID"), changes)
+	group, err := h.service.UpdateSecurityGroup(acting, pathParam(r, "groupID"), changes, ifMatch)
 	switch {
 	case errors.Is(err, app.ErrSecurityGroupForbidden):
 		writeError(w, http.StatusForbidden, "PolicyNotAuthorized", "rule:update_security_group is disallowed by policy")
@@ -99,11 +103,15 @@ func (h handler) deleteSecurityGroup(w http.ResponseWriter, r *http.Request, pro
 		return
 	}
 
+	w, ifMatch, ok := constrainRevision(w, r)
+	if !ok {
+		return
+	}
 	acting, ok := h.authorizeSecurityGroupChange(w, r, projectID, "delete_security_group")
 	if !ok {
 		return
 	}
-	err := h.service.DeleteSecurityGroup(acting, pathParam(r, "groupID"))
+	err := h.service.DeleteSecurityGroup(acting, pathParam(r, "groupID"), ifMatch)
 	switch {
 	case errors.Is(err, app.ErrSecurityGroupForbidden):
 		writeError(w, http.StatusForbidden, "PolicyNotAuthorized", "rule:delete_security_group is disallowed by policy")

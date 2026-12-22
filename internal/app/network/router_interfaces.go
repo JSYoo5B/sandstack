@@ -23,7 +23,7 @@ func (s *Service) AddRouterInterface(projectID, routerID, subnetID string) (doma
 
 // AddRouterInterfaceAs applies Neutron's subnet ownership rule to the caller:
 // an administrator may attach any subnet, another project only an RBAC-shared one.
-func (s *Service) AddRouterInterfaceAs(caller Caller, projectID, routerID, subnetID string) (domain.Port, error) {
+func (s *Service) AddRouterInterfaceAs(caller Caller, projectID, routerID, subnetID string, ifMatch ...*RevisionMatch) (domain.Port, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	subnet, err := s.routerSubnet(caller, projectID, routerID, subnetID)
@@ -68,6 +68,10 @@ func (s *Service) AddRouterInterfaceAs(caller Caller, projectID, routerID, subne
 	}
 	if !slices.Contains(eligible.SubnetIDs, subnetID) {
 		return domain.Port{}, &FixedIPSubnetError{NetworkID: subnet.NetworkID, SubnetID: subnetID}
+	}
+
+	if err := checkRevision(ifMatch, s.routers[routerID].StandardAttributes); err != nil {
+		return domain.Port{}, err
 	}
 
 	added := domain.FixedIP{SubnetID: subnetID, Address: subnet.Gateway}
@@ -134,7 +138,7 @@ func (s *Service) RemoveRouterInterface(projectID, routerID, subnetID string) (d
 	return s.RemoveRouterInterfaceAs(Caller{ProjectID: projectID}, projectID, routerID, subnetID)
 }
 
-func (s *Service) RemoveRouterInterfaceAs(caller Caller, projectID, routerID, subnetID string) (domain.Port, error) {
+func (s *Service) RemoveRouterInterfaceAs(caller Caller, projectID, routerID, subnetID string, ifMatch ...*RevisionMatch) (domain.Port, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, err := s.routerSubnet(caller, projectID, routerID, subnetID); err != nil {
@@ -145,6 +149,9 @@ func (s *Service) RemoveRouterInterfaceAs(caller Caller, projectID, routerID, su
 			continue
 		}
 		if err := s.checkRouterInterfaceUnused(routerID, subnetID); err != nil {
+			return domain.Port{}, err
+		}
+		if err := checkRevision(ifMatch, s.routers[routerID].StandardAttributes); err != nil {
 			return domain.Port{}, err
 		}
 		removed := clonePort(port)

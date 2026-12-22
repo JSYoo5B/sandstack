@@ -11,8 +11,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const portRevisionScopeMessage = "Conditional port updates require name, description, admin_state_up, or mac_address and do not support fixed_ips."
-
 func portRevisionWireNumber(t *testing.T, body []byte) int {
 	t.Helper()
 	var response struct {
@@ -85,23 +83,22 @@ func TestPortRevisionHeaderAndNoopWire(t *testing.T) {
 	assert.JSONEq(t, string(baseline), string(f.send(t, http.MethodGet, path, "", f.owner, http.StatusOK)))
 }
 
-// These profile rejections are SandStack scope boundaries, not native errors.
-func TestPortRevisionSupportedUpdateScopeWire(t *testing.T) {
+func TestPortRevisionCoversEveryUpdateShapeWire(t *testing.T) {
 	f := newPortMACWireFixture(t)
 	baseline := f.allocatedPort(t)
 	port := decodePortMACWire(t, baseline)
 	path := portsPath + "/" + port.ID
-	header := fmt.Sprintf("revision_number=%d", portRevisionWireNumber(t, baseline))
+	stale := fmt.Sprintf("revision_number=%d", portRevisionWireNumber(t, baseline)+1)
 	for _, payload := range []string{
 		`{"port":{}}`,
 		`{"port":{"allowed_address_pairs":[]}}`,
 		`{"port":{"security_groups":[]}}`,
 		`{"port":{"extra_dhcp_opts":[]}}`,
-		`{"port":{"name":"","fixed_ips":[]}}`,
-		fmt.Sprintf(`{"port":{"name":"","fixed_ips":[{"subnet_id":%q,"ip_address":"10.66.0.20"}]}}`, f.subnetID),
+		fmt.Sprintf(`{"port":{"fixed_ips":[{"subnet_id":%q,"ip_address":"10.66.0.21"}]}}`, f.subnetID),
 	} {
-		body := portRevisionWireRequest(t, f, path, payload, header, f.owner, http.StatusBadRequest)
-		assertPortRevisionWireError(t, body, "BadRequest", portRevisionScopeMessage)
+		body := portRevisionWireRequest(t, f, path, payload, stale, f.owner, http.StatusPreconditionFailed)
+
+		assert.Equal(t, "RevisionNumberConstraintFailed", decodeNeutronError(t, body).Type)
 		assert.JSONEq(t, string(baseline), string(f.send(t, http.MethodGet, path, "", f.owner, http.StatusOK)))
 	}
 }

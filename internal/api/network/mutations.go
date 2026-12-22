@@ -165,6 +165,10 @@ func (h handler) updateNetwork(w http.ResponseWriter, r *http.Request, projectID
 		return
 	}
 
+	w, ifMatch, ok := constrainRevision(w, r)
+	if !ok {
+		return
+	}
 	networkID := pathParam(r, "networkID")
 	caller := h.policyCaller(r)
 	target, found := h.service.NetworkTarget(projectID, networkID)
@@ -182,7 +186,7 @@ func (h handler) updateNetwork(w http.ResponseWriter, r *http.Request, projectID
 	if changes.QoS != nil {
 		changes.QoS = caller.qosAttachment(projectID, &changes.QoS.PolicyID)
 	}
-	network, err := h.service.Update(acting, networkID, changes)
+	network, err := h.service.Update(acting, networkID, changes, ifMatch)
 	if errors.Is(err, app.ErrNetworkNotFound) {
 		writeNetworkNotFound(w, networkID)
 		return
@@ -207,6 +211,10 @@ func (h handler) deleteNetwork(w http.ResponseWriter, r *http.Request, projectID
 		return
 	}
 
+	w, ifMatch, ok := constrainRevision(w, r)
+	if !ok {
+		return
+	}
 	networkID := pathParam(r, "networkID")
 	caller := h.policyCaller(r)
 	target, found := h.service.NetworkTarget(projectID, networkID)
@@ -218,7 +226,7 @@ func (h handler) deleteNetwork(w http.ResponseWriter, r *http.Request, projectID
 	if !caller.authorizeChange(w, "delete_network", "get_network", nil, target) {
 		return
 	}
-	err := h.service.Delete(acting, networkID)
+	err := h.service.Delete(acting, networkID, ifMatch)
 	if errors.Is(err, app.ErrNetworkNotFound) {
 		writeNetworkNotFound(w, networkID)
 		return

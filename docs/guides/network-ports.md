@@ -488,40 +488,18 @@ _, err = ports.Update(ctx, client, portID, ports.UpdateOpts{
 }).Extract()
 ```
 
-The update requires the supplied revision to equal the current revision.
-A stale or future value returns `412` with `NeutronError.type` set to
-`RevisionNumberConstraintFailed`, `message` set to `Constrained to E, but
-current revision is C`, and an empty `detail` string. Read the port again,
-reconcile any changes, and retry with the refreshed revision. A stale
-revision fails even when the submitted value equals the current value.
-Repeating only the current name with a matching revision keeps the revision
-and timestamp.
-
-This SandStack profile requires at least one of `name`, `description`,
-`admin_state_up`, or `mac_address`. Any `fixed_ips` field, an empty `port`
-object, or an update limited to child attributes receives `400` under this
-profile. These are SandStack scope limits. An update can combine a
-supported field with security groups, allowed
-address pairs, port security, or extra DHCP options. For authorized requests
-that encounter both failures, a duplicate MAC returns `409` before the
-revision comparison, and a revision mismatch precedes a later security
-group error. Authorization runs before the revision comparison.
-
-For a raw request, use one ASCII `If-Match` header. The strong tag may be
-bare (`revision_number=12`) or quoted (`"revision_number=12"`). Weak tags,
-the wildcard, and unrelated tags do not impose a revision constraint.
-Malformed recognized revision values and multiple recognized revision tags
-return `400 BadRequest`. Parsing follows the pinned WebOb tag matcher and
-Python integer grammar, including signs and digit separators, up to 4,300
-digits. Unit parser cases also exercise logical Unicode strings
-independently of HTTP transport.
-The handler processes query and body validation before the header and parses
-the header before applying port policy.
+A stale value returns `412 RevisionNumberConstraintFailed`. Read the port
+again, reconcile any changes, and retry with the refreshed revision. A stale
+revision fails even when the submitted value equals the current value, and
+repeating the current name with a matching revision keeps the revision and
+timestamp. A duplicate MAC is reported before the revision, and a missing
+security group after it. See [conditional
+writes](network.md#make-a-write-conditional-on-a-revision) for the header
+forms and covered resources.
 
 A revision mismatch leaves the [one-shot update failure](#fail-the-next-port-update)
 pending. A matching valid update can receive its `503` without advancing
-the revision. Retry with the same constraint in that case. Conditional
-requests here cover port `PUT` only.
+the revision. Retry with the same constraint in that case.
 
 ## Fail the next port update
 

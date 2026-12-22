@@ -299,13 +299,17 @@ func (h handler) updateSubnet(w http.ResponseWriter, r *http.Request, projectID 
 		writeSubnetRequestError(w, err)
 		return
 	}
+	w, ifMatch, ok := constrainRevision(w, r)
+	if !ok {
+		return
+	}
 	subnetID := pathParam(r, "subnetID")
 	acting, ok := h.authorizeSubnetChange(w, r, projectID, subnetID, "update_subnet",
 		serviceTypeAttributes(changes.ServiceTypes))
 	if !ok {
 		return
 	}
-	subnet, err := h.service.UpdateSubnet(acting, subnetID, changes)
+	subnet, err := h.service.UpdateSubnet(acting, subnetID, changes, ifMatch)
 	if err != nil {
 		writeSubnetError(w, subnetID, err)
 		return
@@ -336,12 +340,16 @@ func (h handler) deleteSubnet(w http.ResponseWriter, r *http.Request, projectID 
 	if !requireEmptyDeleteBody(w, r) {
 		return
 	}
+	w, ifMatch, ok := constrainRevision(w, r)
+	if !ok {
+		return
+	}
 	subnetID := pathParam(r, "subnetID")
 	acting, ok := h.authorizeSubnetChange(w, r, projectID, subnetID, "delete_subnet", nil)
 	if !ok {
 		return
 	}
-	if err := h.service.DeleteSubnet(acting, subnetID); err != nil {
+	if err := h.service.DeleteSubnet(acting, subnetID, ifMatch); err != nil {
 		writeSubnetError(w, subnetID, err)
 		return
 	}

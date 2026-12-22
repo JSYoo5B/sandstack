@@ -2,14 +2,12 @@ package network_test
 
 import (
 	"errors"
-	"net/netip"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
-	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -22,9 +20,9 @@ func TestPortRevisionConstraintRejectsStaleFutureNegativeAndUnboundedValues(t *t
 		strconv.Itoa(original.RevisionNumber - 1), strconv.Itoa(original.RevisionNumber + 1), "-1", strings.Repeat("9", 1000),
 	} {
 		_, err := service.UpdatePortWithMACAccess("owner", original.ID,
-			app.PortUpdate{Name: &name, ExpectedRevision: &expected}, app.PortMACUpdateAccess{})
-		require.ErrorIs(t, err, app.ErrPortRevisionConstraintFailed)
-		var constraint *app.PortRevisionConstraintError
+			app.PortUpdate{Name: &name, IfMatch: app.NewRevisionMatch(expected)}, app.PortMACUpdateAccess{})
+		require.ErrorIs(t, err, app.ErrRevisionConstraintFailed)
+		var constraint *app.RevisionConstraintError
 		require.ErrorAs(t, err, &constraint)
 		assert.Equal(t, expected, constraint.Expected)
 		assert.Equal(t, original.RevisionNumber, constraint.Current)
@@ -36,7 +34,7 @@ func TestPortRevisionConstraintRejectsStaleFutureNegativeAndUnboundedValues(t *t
 	assert.Equal(t, beforeQuota, service.QuotaDetails("owner"))
 	expected := strconv.Itoa(original.RevisionNumber)
 	updated, err := service.UpdatePortWithMACAccess("owner", original.ID,
-		app.PortUpdate{Name: &name, ExpectedRevision: &expected}, app.PortMACUpdateAccess{})
+		app.PortUpdate{Name: &name, IfMatch: app.NewRevisionMatch(expected)}, app.PortMACUpdateAccess{})
 	require.NoError(t, err)
 	assert.Equal(t, name, updated.Name)
 	assert.Equal(t, original.RevisionNumber+1, updated.RevisionNumber)
@@ -68,11 +66,11 @@ func TestPortRevisionConstraintExplicitSameValueScalarsStillCheck(t *testing.T) 
 				changes.MACAddress = &original.MACAddress
 			}
 			stale := strconv.Itoa(original.RevisionNumber - 1)
-			changes.ExpectedRevision = &stale
+			changes.IfMatch = app.NewRevisionMatch(stale)
 			_, err := service.UpdatePortWithMACAccess("owner", original.ID, changes, app.PortMACUpdateAccess{Manager: true})
-			assert.ErrorIs(t, err, app.ErrPortRevisionConstraintFailed)
+			assert.ErrorIs(t, err, app.ErrRevisionConstraintFailed)
 			matching := strconv.Itoa(original.RevisionNumber)
-			changes.ExpectedRevision = &matching
+			changes.IfMatch = app.NewRevisionMatch(matching)
 			unchanged, err := service.UpdatePortWithMACAccess("owner", original.ID, changes, app.PortMACUpdateAccess{Manager: true})
 			require.NoError(t, err)
 			assert.Equal(t, original, unchanged)
@@ -85,11 +83,11 @@ func TestPortRevisionConstraintPrecedesLateGroupValidationAndUpdateFault(t *test
 	require.NoError(t, service.SetPortUpdateUnavailable(original.ID, true))
 	name, stale := "retry", strconv.Itoa(original.RevisionNumber-1)
 	missing := []string{"missing"}
-	changes := app.PortUpdate{Name: &name, SecurityGroups: &missing, ExpectedRevision: &stale}
+	changes := app.PortUpdate{Name: &name, SecurityGroups: &missing, IfMatch: app.NewRevisionMatch(stale)}
 	_, err := service.UpdatePortWithMACAccess("owner", original.ID, changes, app.PortMACUpdateAccess{})
-	assert.ErrorIs(t, err, app.ErrPortRevisionConstraintFailed)
+	assert.ErrorIs(t, err, app.ErrRevisionConstraintFailed)
 	matching := strconv.Itoa(original.RevisionNumber)
-	changes.ExpectedRevision = &matching
+	changes.IfMatch = app.NewRevisionMatch(matching)
 	_, err = service.UpdatePortWithMACAccess("owner", original.ID, changes, app.PortMACUpdateAccess{})
 	assert.ErrorIs(t, err, app.ErrSecurityGroupNotFound)
 	changes.SecurityGroups = nil
@@ -105,51 +103,18 @@ func TestPortRevisionConstraintMACDuplicateAndAuthorizationComeFirst(t *testing.
 	service, original, other, _, _ := newMACUpdateFixture(t)
 	stale := strconv.Itoa(original.RevisionNumber - 1)
 	_, err := service.UpdatePortWithMACAccess("owner", original.ID,
-		app.PortUpdate{MACAddress: &other.MACAddress, ExpectedRevision: &stale}, app.PortMACUpdateAccess{Manager: true})
+		app.PortUpdate{MACAddress: &other.MACAddress, IfMatch: app.NewRevisionMatch(stale)}, app.PortMACUpdateAccess{Manager: true})
 	assert.ErrorIs(t, err, app.ErrPortMACAddressInUse)
 	_, err = service.UpdatePort("owner", original.ID,
-		app.PortUpdate{MACAddress: &original.MACAddress, ExpectedRevision: &stale})
+		app.PortUpdate{MACAddress: &original.MACAddress, IfMatch: app.NewRevisionMatch(stale)})
 	assert.ErrorIs(t, err, app.ErrPortMACUpdateForbidden)
 	name := "foreign"
 	_, err = service.UpdatePortWithMACAccess("other", original.ID,
-		app.PortUpdate{Name: &name, ExpectedRevision: &stale}, app.PortMACUpdateAccess{Admin: true})
+		app.PortUpdate{Name: &name, IfMatch: app.NewRevisionMatch(stale)}, app.PortMACUpdateAccess{Admin: true})
 	assert.ErrorIs(t, err, app.ErrPortNotFound)
 	current, err := service.GetPort("owner", original.ID)
 	require.NoError(t, err)
 	assert.Equal(t, original, current)
-}
-
-func TestPortRevisionConstraintUnsupportedProfilesAreAtomicAndKeepPendingFault(t *testing.T) {
-	for _, profile := range []string{"empty", "groups-only", "pairs-only", "dhcp-only", "fixed-ip-with-name"} {
-		t.Run(profile, func(t *testing.T) {
-			service, original, _, _, generated := newMACUpdateFixture(t)
-			matching, name := strconv.Itoa(original.RevisionNumber), "must-not-apply"
-			changes := app.PortUpdate{ExpectedRevision: &matching}
-			switch profile {
-			case "groups-only":
-				changes.SecurityGroups = &[]string{}
-			case "pairs-only":
-				changes.AllowedAddressPairs = &[]domain.AddressPair{}
-			case "dhcp-only":
-				changes.ExtraDHCPOptions = []app.ExtraDHCPOptionChange{dhcpOption("bootfile-name", "pxe", 4)}
-			case "fixed-ip-with-name":
-				changes.Name = &name
-				changes.FixedIPs = &[]app.FixedIPRequest{{Address: netip.MustParseAddr("10.42.0.4")}}
-			}
-			beforeIDs, beforeQuota := *generated, service.QuotaDetails("owner")
-			require.NoError(t, service.SetPortUpdateUnavailable(original.ID, true))
-			_, err := service.UpdatePortWithMACAccess("owner", original.ID, changes, app.PortMACUpdateAccess{})
-			assert.ErrorIs(t, err, app.ErrUnsupportedPortRevisionConstraint)
-			current, err := service.GetPort("owner", original.ID)
-			require.NoError(t, err)
-			assert.Equal(t, original, current)
-			assert.Equal(t, beforeIDs, *generated)
-			assert.Equal(t, beforeQuota, service.QuotaDetails("owner"))
-			_, err = service.UpdatePortWithMACAccess("owner", original.ID,
-				app.PortUpdate{Name: &original.Name, ExpectedRevision: &matching}, app.PortMACUpdateAccess{})
-			assert.ErrorIs(t, err, app.ErrPortUpdateUnavailable)
-		})
-	}
 }
 
 func TestPortRevisionConstraintConcurrentUpdatesHaveOneWinner(t *testing.T) {
@@ -160,7 +125,7 @@ func TestPortRevisionConstraintConcurrentUpdatesHaveOneWinner(t *testing.T) {
 	for _, name := range []string{"first", "second"} {
 		workers.Go(func() {
 			_, err := service.UpdatePortWithMACAccess("owner", original.ID,
-				app.PortUpdate{Name: &name, ExpectedRevision: &expected}, app.PortMACUpdateAccess{})
+				app.PortUpdate{Name: &name, IfMatch: app.NewRevisionMatch(expected)}, app.PortMACUpdateAccess{})
 			results <- err
 		})
 	}
@@ -168,7 +133,7 @@ func TestPortRevisionConstraintConcurrentUpdatesHaveOneWinner(t *testing.T) {
 	close(results)
 	won, rejected := 0, 0
 	for err := range results {
-		if errors.Is(err, app.ErrPortRevisionConstraintFailed) {
+		if errors.Is(err, app.ErrRevisionConstraintFailed) {
 			rejected++
 			continue
 		}

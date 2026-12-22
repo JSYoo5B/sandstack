@@ -95,7 +95,7 @@ type RouterUpdate struct {
 	Gateway *RouterGatewayUpdate
 }
 
-func (s *Service) UpdateRouter(projectID, routerID string, changes RouterUpdate) (domain.Router, error) {
+func (s *Service) UpdateRouter(projectID, routerID string, changes RouterUpdate, ifMatch ...*RevisionMatch) (domain.Router, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	router, ok := s.routers[routerID]
@@ -126,6 +126,10 @@ func (s *Service) UpdateRouter(projectID, routerID string, changes RouterUpdate)
 			undo()
 			return domain.Router{}, err
 		}
+	}
+	if err := checkRevision(ifMatch, original.StandardAttributes); err != nil {
+		undo()
+		return domain.Router{}, err
 	}
 	router.Routes = routes
 	if changes.Name != nil {
@@ -209,7 +213,7 @@ func cloneRouter(router domain.Router) domain.Router {
 	return router
 }
 
-func (s *Service) DeleteRouter(projectID, routerID string) error {
+func (s *Service) DeleteRouter(projectID, routerID string, ifMatch ...*RevisionMatch) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -230,6 +234,11 @@ func (s *Service) DeleteRouter(projectID, routerID string) error {
 		if s.routerGatewayServesFloatingIPs(routerID) {
 			return gatewayInUseByFloatingIP(routerID, router.Gateway.NetworkID)
 		}
+	}
+	if err := checkRevision(ifMatch, router.StandardAttributes); err != nil {
+		return err
+	}
+	if router.Gateway != nil {
 		s.deletePort(router.Gateway.PortID)
 	}
 	delete(s.routers, routerID)

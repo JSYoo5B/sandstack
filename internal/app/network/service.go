@@ -344,7 +344,7 @@ type NetworkUpdate struct {
 	QoS                 *QoSAttachment
 }
 
-func (s *Service) Update(projectID, networkID string, changes NetworkUpdate) (domain.Network, error) {
+func (s *Service) Update(projectID, networkID string, changes NetworkUpdate, ifMatch ...*RevisionMatch) (domain.Network, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -368,6 +368,12 @@ func (s *Service) Update(projectID, networkID string, changes NetworkUpdate) (do
 		if mtu := *changes.MTU; mtu != network.MTU() {
 			network.ConfiguredMTU = mtu
 		}
+	}
+	if err := s.checkQoSAttachment(network.QoSPolicyID, changes.QoS); err != nil {
+		return domain.Network{}, err
+	}
+	if err := checkRevision(ifMatch, network.StandardAttributes); err != nil {
+		return domain.Network{}, err
 	}
 	if changes.External != nil {
 		if err := s.setExternalLocked(&network, *changes.External, true); err != nil {
@@ -393,9 +399,6 @@ func (s *Service) Update(projectID, networkID string, changes NetworkUpdate) (do
 	}
 	if changes.PortSecurityEnabled != nil {
 		network.PortSecurityDisabled = !*changes.PortSecurityEnabled
-	}
-	if err := s.checkQoSAttachment(network.QoSPolicyID, changes.QoS); err != nil {
-		return domain.Network{}, err
 	}
 	network.QoSPolicyID = changes.QoS.apply(network.QoSPolicyID)
 	s.reviseIfChanged(original, network, &network.StandardAttributes)
@@ -447,7 +450,7 @@ func (s *Service) allocateID(available func(string) bool) (string, error) {
 	return "", ErrNetworkIDGeneration
 }
 
-func (s *Service) Delete(projectID, networkID string) error {
+func (s *Service) Delete(projectID, networkID string, ifMatch ...*RevisionMatch) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -464,6 +467,9 @@ func (s *Service) Delete(projectID, networkID string) error {
 	if len(inUse) > 0 {
 		slices.Sort(inUse)
 		return &NetworkInUseError{NetworkID: networkID, PortIDs: inUse}
+	}
+	if err := checkRevision(ifMatch, network.StandardAttributes); err != nil {
+		return err
 	}
 	for _, subnetID := range network.SubnetIDs {
 		delete(s.subnets, subnetID)

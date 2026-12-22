@@ -152,6 +152,7 @@ func (s *Service) ListAddressGroupsPage(
 
 func (s *Service) UpdateAddressGroup(
 	projectID, id string, changes AddressGroupUpdate,
+	ifMatch ...*RevisionMatch,
 ) (domain.AddressGroup, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -167,12 +168,15 @@ func (s *Service) UpdateAddressGroup(
 	if changes.Description != nil {
 		group.Description = *changes.Description
 	}
+	if err := checkRevision(ifMatch, before.StandardAttributes); err != nil {
+		return domain.AddressGroup{}, err
+	}
 	s.reviseIfChanged(before, group, &group.StandardAttributes)
 	s.addressGroups[id] = group
 	return cloneAddressGroup(group), nil
 }
 
-func (s *Service) AddGroupAddresses(projectID, id string, addresses []string) (domain.AddressGroup, error) {
+func (s *Service) AddGroupAddresses(projectID, id string, addresses []string, ifMatch ...*RevisionMatch) (domain.AddressGroup, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -189,6 +193,9 @@ func (s *Service) AddGroupAddresses(projectID, id string, addresses []string) (d
 	if len(present) > 0 {
 		return domain.AddressGroup{}, &AddressesExistError{Addresses: present}
 	}
+	if err := checkRevision(ifMatch, group.StandardAttributes); err != nil {
+		return domain.AddressGroup{}, err
+	}
 	if len(addresses) > 0 {
 		group.Addresses = sortedAddresses(append(group.Addresses, addresses...))
 		s.revise(&group.StandardAttributes)
@@ -197,7 +204,7 @@ func (s *Service) AddGroupAddresses(projectID, id string, addresses []string) (d
 	return cloneAddressGroup(group), nil
 }
 
-func (s *Service) RemoveGroupAddresses(projectID, id string, addresses []string) (domain.AddressGroup, error) {
+func (s *Service) RemoveGroupAddresses(projectID, id string, addresses []string, ifMatch ...*RevisionMatch) (domain.AddressGroup, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -214,6 +221,9 @@ func (s *Service) RemoveGroupAddresses(projectID, id string, addresses []string)
 	if len(missing) > 0 {
 		return domain.AddressGroup{}, &AddressesMissingError{Addresses: missing}
 	}
+	if err := checkRevision(ifMatch, group.StandardAttributes); err != nil {
+		return domain.AddressGroup{}, err
+	}
 	if len(addresses) > 0 {
 		group.Addresses = slices.DeleteFunc(group.Addresses, func(address string) bool {
 			return slices.Contains(addresses, address)
@@ -224,11 +234,12 @@ func (s *Service) RemoveGroupAddresses(projectID, id string, addresses []string)
 	return cloneAddressGroup(group), nil
 }
 
-func (s *Service) DeleteAddressGroup(projectID, id string) error {
+func (s *Service) DeleteAddressGroup(projectID, id string, ifMatch ...*RevisionMatch) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if _, err := s.ownedAddressGroup(projectID, id); err != nil {
+	group, err := s.ownedAddressGroup(projectID, id)
+	if err != nil {
 		return err
 	}
 	for _, securityGroup := range s.securityGroups {
@@ -237,6 +248,9 @@ func (s *Service) DeleteAddressGroup(projectID, id string) error {
 				return ErrAddressGroupInUse
 			}
 		}
+	}
+	if err := checkRevision(ifMatch, group.StandardAttributes); err != nil {
+		return err
 	}
 	delete(s.addressGroups, id)
 	s.deleteRBACPoliciesForObject(domain.RBACObjectAddressGroup, id)

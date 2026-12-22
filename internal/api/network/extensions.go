@@ -275,6 +275,12 @@ var implementedExtensions = []extension{
 		updated:     "2016-04-11T10:00:00-00:00",
 	},
 	{
+		name:        "If-Match constraints based on revision_number",
+		alias:       "revision-if-match",
+		description: "Extension indicating that If-Match based on revision_number is supported.",
+		updated:     "2016-12-11T00:00:00-00:00",
+	},
+	{
 		name:        "Router Availability Zone",
 		alias:       "router_availability_zone",
 		description: "Availability zone support for router.",

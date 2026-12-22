@@ -222,12 +222,16 @@ func (h handler) updateAddressGroup(w http.ResponseWriter, r *http.Request, proj
 		writeResourceRequestError(w, requestErr)
 		return
 	}
+	w, ifMatch, ok := constrainRevision(w, r)
+	if !ok {
+		return
+	}
 	groupID := pathParam(r, "addressGroupID")
 	acting, ok := h.authorizeAddressGroupChange(w, r, projectID, groupID, "update_address_group")
 	if !ok {
 		return
 	}
-	group, err := h.service.UpdateAddressGroup(acting, groupID, changes)
+	group, err := h.service.UpdateAddressGroup(acting, groupID, changes, ifMatch)
 	if err != nil {
 		writeAddressGroupError(w, groupID, err)
 		return
@@ -239,12 +243,16 @@ func (h handler) deleteAddressGroup(w http.ResponseWriter, r *http.Request, proj
 	if !requireEmptyDeleteBody(w, r) {
 		return
 	}
+	w, ifMatch, ok := constrainRevision(w, r)
+	if !ok {
+		return
+	}
 	groupID := pathParam(r, "addressGroupID")
 	acting, ok := h.authorizeAddressGroupChange(w, r, projectID, groupID, "delete_address_group")
 	if !ok {
 		return
 	}
-	if err := h.service.DeleteAddressGroup(acting, groupID); err != nil {
+	if err := h.service.DeleteAddressGroup(acting, groupID, ifMatch); err != nil {
 		writeAddressGroupError(w, groupID, err)
 		return
 	}
@@ -254,7 +262,7 @@ func (h handler) deleteAddressGroup(w http.ResponseWriter, r *http.Request, proj
 // Neutron hands a member action body to the plugin without attribute validation,
 // so a missing body or addresses list fails there with a generic 500.
 func (h handler) changeGroupAddresses(
-	action string, change func(string, string, []string) (domain.AddressGroup, error),
+	action string, change func(string, string, []string, ...*app.RevisionMatch) (domain.AddressGroup, error),
 ) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
 		data, ok := readCreateBody(w, r, "address group")
@@ -268,6 +276,10 @@ func (h handler) changeGroupAddresses(
 		body, err := readUniqueObject(data)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "HTTPBadRequest", "Body contains invalid data")
+			return
+		}
+		w, ifMatch, ok := constrainRevision(w, r)
+		if !ok {
 			return
 		}
 		groupID := pathParam(r, "addressGroupID")
@@ -291,7 +303,7 @@ func (h handler) changeGroupAddresses(
 			writeResourceRequestError(w, requestErr)
 			return
 		}
-		group, err := change(acting, groupID, addresses)
+		group, err := change(acting, groupID, addresses, ifMatch)
 		if err != nil {
 			writeAddressGroupError(w, groupID, err)
 			return

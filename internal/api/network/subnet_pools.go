@@ -322,12 +322,16 @@ func (h handler) updateSubnetPool(w http.ResponseWriter, r *http.Request, projec
 	if changes.IsDefault != nil {
 		attributes = append(attributes, app.PolicyAttribute{Name: "is_default"})
 	}
+	w, ifMatch, ok := constrainRevision(w, r)
+	if !ok {
+		return
+	}
 	poolID := pathParam(r, "subnetPoolID")
 	acting, caller, ok := h.authorizeSubnetPoolChange(w, r, projectID, poolID, "update_subnetpool", attributes)
 	if !ok {
 		return
 	}
-	pool, err := h.service.UpdateSubnetPool(acting, caller.appCaller(), poolID, changes)
+	pool, err := h.service.UpdateSubnetPool(acting, caller.appCaller(), poolID, changes, ifMatch)
 	if err != nil {
 		writeSubnetPoolError(w, poolID, err)
 		return
@@ -340,12 +344,16 @@ func (h handler) deleteSubnetPool(w http.ResponseWriter, r *http.Request, projec
 	if !requireEmptyDeleteBody(w, r) {
 		return
 	}
+	w, ifMatch, ok := constrainRevision(w, r)
+	if !ok {
+		return
+	}
 	poolID := pathParam(r, "subnetPoolID")
 	acting, caller, ok := h.authorizeSubnetPoolChange(w, r, projectID, poolID, "delete_subnetpool", nil)
 	if !ok {
 		return
 	}
-	if err := h.service.DeleteSubnetPool(acting, caller.appCaller(), poolID); err != nil {
+	if err := h.service.DeleteSubnetPool(acting, caller.appCaller(), poolID, ifMatch); err != nil {
 		writeSubnetPoolError(w, poolID, err)
 		return
 	}
@@ -355,6 +363,10 @@ func (h handler) deleteSubnetPool(w http.ResponseWriter, r *http.Request, projec
 func (h handler) changeSubnetPoolPrefixes(action string) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
 		data, ok := readCreateBody(w, r, "subnetpool")
+		if !ok {
+			return
+		}
+		w, ifMatch, ok := constrainRevision(w, r)
 		if !ok {
 			return
 		}
@@ -377,9 +389,9 @@ func (h handler) changeSubnetPoolPrefixes(action string) projectHandler {
 		var changed []netip.Prefix
 		var err error
 		if action == "add_prefixes" {
-			changed, err = h.service.AddSubnetPoolPrefixes(acting, caller.appCaller(), poolID, prefixes)
+			changed, err = h.service.AddSubnetPoolPrefixes(acting, caller.appCaller(), poolID, prefixes, ifMatch)
 		} else {
-			changed, err = h.service.RemoveSubnetPoolPrefixes(acting, poolID, prefixes)
+			changed, err = h.service.RemoveSubnetPoolPrefixes(acting, poolID, prefixes, ifMatch)
 		}
 		if err != nil {
 			writeSubnetPoolError(w, poolID, err)

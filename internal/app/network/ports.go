@@ -335,7 +335,7 @@ func (f PortListFilter) matches(port domain.Port) bool {
 		f.Tags.matches(port.Tags)
 }
 
-func (s *Service) DeletePort(projectID, portID string) error {
+func (s *Service) DeletePort(projectID, portID string, ifMatch ...*RevisionMatch) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -347,6 +347,9 @@ func (s *Service) DeletePort(projectID, portID string) error {
 		return err
 	}
 	if err := s.trunkPortDeletion(portID); err != nil {
+		return err
+	}
+	if err := checkRevision(ifMatch, port.StandardAttributes); err != nil {
 		return err
 	}
 	s.disassociatePortFloatingIPs(portID)

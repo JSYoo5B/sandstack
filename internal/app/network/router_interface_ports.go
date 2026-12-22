@@ -23,7 +23,7 @@ func (s *Service) AddRouterInterfaceByPort(projectID, routerID, portID string) (
 
 // AddRouterInterfaceByPortAs accepts any port the caller can see: its own, one
 // on its own network or, for an administrator, any port.
-func (s *Service) AddRouterInterfaceByPortAs(caller Caller, projectID, routerID, portID string) (domain.Port, error) {
+func (s *Service) AddRouterInterfaceByPortAs(caller Caller, projectID, routerID, portID string, ifMatch ...*RevisionMatch) (domain.Port, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.ownsRouter(projectID, routerID) {
@@ -69,6 +69,9 @@ func (s *Service) AddRouterInterfaceByPortAs(caller Caller, projectID, routerID,
 	if err := checkRouterPortPools(caller, port, subnets); err != nil {
 		return domain.Port{}, err
 	}
+	if err := checkRevision(ifMatch, s.routers[routerID].StandardAttributes); err != nil {
+		return domain.Port{}, err
+	}
 	port.DeviceID = routerID
 	port.DeviceOwner = domain.DeviceOwnerRouterInterface
 	port.Binding.Host = domain.BindingHost
@@ -82,7 +85,7 @@ func (s *Service) AddRouterInterfaceByPortAs(caller Caller, projectID, routerID,
 	return clonePort(port), nil
 }
 
-func (s *Service) RemoveRouterInterfaceByPort(projectID, routerID, portID, subnetID string) (domain.Port, error) {
+func (s *Service) RemoveRouterInterfaceByPort(projectID, routerID, portID, subnetID string, ifMatch ...*RevisionMatch) (domain.Port, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.ownsRouter(projectID, routerID) {
@@ -102,6 +105,9 @@ func (s *Service) RemoveRouterInterfaceByPort(projectID, routerID, portID, subne
 		}
 	}
 	if err := s.trunkPortDeletion(portID); err != nil {
+		return domain.Port{}, err
+	}
+	if err := checkRevision(ifMatch, s.routers[routerID].StandardAttributes); err != nil {
 		return domain.Port{}, err
 	}
 	s.deletePort(portID)

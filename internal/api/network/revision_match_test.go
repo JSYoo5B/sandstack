@@ -21,9 +21,9 @@ func TestPortRevisionConstraintSourceOracle(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(portRevisionOracle), &vectors))
 	for _, vector := range vectors {
 		t.Run(vector.Header, func(t *testing.T) {
-			actual, err := parsePortRevisionConstraint(vector.Header)
+			actual, err := parseRevisionConstraint(vector.Header)
 			if vector.Error != "" {
-				var invalid portRevisionConstraintError
+				var invalid revisionMatchError
 				require.ErrorAs(t, err, &invalid)
 				assert.EqualError(t, err, vector.Error)
 				assert.Nil(t, actual)
@@ -41,13 +41,13 @@ func TestPortRevisionConstraintSourceOracle(t *testing.T) {
 
 func TestPortRevisionConstraintArbitraryPrecisionAndDigitGuard(t *testing.T) {
 	value := strings.Repeat("9", 4300)
-	actual, err := parsePortRevisionConstraint("revision_number=" + value)
+	actual, err := parseRevisionConstraint("revision_number=" + value)
 	require.NoError(t, err)
 	require.NotNil(t, actual)
 	assert.Equal(t, value, *actual)
 
-	_, err = parsePortRevisionConstraint("revision_number=" + value + "9")
-	var invalid portRevisionConstraintError
+	_, err = parseRevisionConstraint("revision_number=" + value + "9")
+	var invalid revisionMatchError
 	assert.ErrorAs(t, err, &invalid)
 }
 

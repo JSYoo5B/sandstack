@@ -364,6 +364,10 @@ func (h handler) updateFloatingIP(w http.ResponseWriter, r *http.Request, projec
 		writeFloatingIPRequestError(w, err)
 		return
 	}
+	w, ifMatch, ok := constrainRevision(w, r)
+	if !ok {
+		return
+	}
 	floatingIPID := pathParam(r, "floatingIPID")
 	var attributes []app.PolicyAttribute
 	if fields.routerID != nil {
@@ -376,7 +380,7 @@ func (h handler) updateFloatingIP(w http.ResponseWriter, r *http.Request, projec
 	floatingIP, err := h.service.UpdateFloatingIP(projectID, floatingIPID, app.FloatingIPUpdate{
 		Description: fields.description, PortID: fields.portID, FixedIP: fields.fixedIP,
 		RouterID: fields.routerID,
-	})
+	}, ifMatch)
 	if err != nil {
 		if fields.routerID != nil && writeFloatingIPRouterError(w, *fields.routerID, err) {
 			return
@@ -395,12 +399,16 @@ func (h handler) deleteFloatingIP(w http.ResponseWriter, r *http.Request, projec
 	if !requireEmptyDeleteBody(w, r) {
 		return
 	}
-	floatingIPID := pathParam(r, "floatingIPID")
-	projectID, ok := h.authorizeFloatingIPChange(w, r, projectID, floatingIPID, "delete_floatingip", nil)
+	w, ifMatch, ok := constrainRevision(w, r)
 	if !ok {
 		return
 	}
-	if err := h.service.DeleteFloatingIP(projectID, floatingIPID); err != nil {
+	floatingIPID := pathParam(r, "floatingIPID")
+	projectID, ok = h.authorizeFloatingIPChange(w, r, projectID, floatingIPID, "delete_floatingip", nil)
+	if !ok {
+		return
+	}
+	if err := h.service.DeleteFloatingIP(projectID, floatingIPID, ifMatch); err != nil {
 		writeFloatingIPError(w, floatingIPID, "", err)
 		return
 	}

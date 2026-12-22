@@ -38,6 +38,10 @@ func (h handler) changeRouterInterface(action routerInterfaceAction) projectHand
 			writeError(w, http.StatusBadRequest, "BadRequest", "the router interface request must be one JSON object")
 			return
 		}
+		w, ifMatch, ok := constrainRevision(w, r)
+		if !ok {
+			return
+		}
 		routerID := pathParam(r, "routerID")
 		policyAction := "add_router_interface"
 		if action == removeRouterInterface {
@@ -55,13 +59,13 @@ func (h handler) changeRouterInterface(action routerInterfaceAction) projectHand
 		var port domain.Port
 		switch {
 		case action == addRouterInterface && portID != "":
-			port, err = h.service.AddRouterInterfaceByPortAs(h.policyCaller(r).appCaller(), projectID, routerID, portID)
+			port, err = h.service.AddRouterInterfaceByPortAs(h.policyCaller(r).appCaller(), projectID, routerID, portID, ifMatch)
 		case action == addRouterInterface:
-			port, err = h.service.AddRouterInterfaceAs(h.policyCaller(r).appCaller(), projectID, routerID, subnetID)
+			port, err = h.service.AddRouterInterfaceAs(h.policyCaller(r).appCaller(), projectID, routerID, subnetID, ifMatch)
 		case portID != "":
-			port, err = h.service.RemoveRouterInterfaceByPort(projectID, routerID, portID, subnetID)
+			port, err = h.service.RemoveRouterInterfaceByPort(projectID, routerID, portID, subnetID, ifMatch)
 		default:
-			port, err = h.service.RemoveRouterInterfaceAs(h.policyCaller(r).appCaller(), projectID, routerID, subnetID)
+			port, err = h.service.RemoveRouterInterfaceAs(h.policyCaller(r).appCaller(), projectID, routerID, subnetID, ifMatch)
 		}
 		if err != nil {
 			writeRouterInterfaceError(w, routerID, portID, subnetID, err)
