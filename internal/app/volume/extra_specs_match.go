@@ -3,6 +3,7 @@ package volume
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -31,7 +32,8 @@ func capabilityEquals(capability any, value string) bool {
 
 // satisfiesExtraSpecs applies Cinder's CapabilitiesFilter to one pool.
 func satisfiesExtraSpecs(capabilities map[string]any, specs map[string]domain.NullableText) (bool, error) {
-	for key, requirement := range specs {
+	for _, key := range slices.Sorted(maps.Keys(specs)) {
+		requirement := specs[key]
 		scope := strings.Split(key, ":")
 		if len(scope) > 1 && scope[0] != "capabilities" {
 			continue
@@ -50,7 +52,10 @@ func satisfiesExtraSpecs(capabilities map[string]any, specs map[string]domain.Nu
 			}
 		}
 		if !requirement.Valid {
-			return false, errExtraSpecNotComparable
+			if capability != nil {
+				return false, nil
+			}
+			continue
 		}
 		matched, err := matchExtraSpec(capability, requirement.Value)
 		if err != nil || !matched {
@@ -68,17 +73,15 @@ var numericOperators = map[string]func(float64, float64) bool{
 	"<=": func(x, y float64) bool { return x <= y },
 }
 
-var textOperators = map[string]func(string, string) bool{
-	"s==":  func(x, y string) bool { return x == y },
-	"s!=":  func(x, y string) bool { return x != y },
-	"s>=":  func(x, y string) bool { return x >= y },
-	"s>":   func(x, y string) bool { return x > y },
-	"s<=":  func(x, y string) bool { return x <= y },
-	"s<":   func(x, y string) bool { return x < y },
-	"<in>": strings.Contains,
+var orderingOperators = map[string]func(string, string) bool{
+	"s>=": func(x, y string) bool { return x >= y },
+	"s>":  func(x, y string) bool { return x > y },
+	"s<=": func(x, y string) bool { return x <= y },
+	"s<":  func(x, y string) bool { return x < y },
 }
 
-// matchExtraSpec follows oslo.utils specs_matcher for scalar capabilities.
+// matchExtraSpec follows Cinder's extra_specs_ops. An error stands for the
+// exceptions that escape it.
 func matchExtraSpec(capability any, requirement string) (bool, error) {
 	text, isText := capability.(string)
 	words := strings.Fields(requirement)
@@ -87,39 +90,59 @@ func matchExtraSpec(capability any, requirement string) (bool, error) {
 	}
 	operator, operands := words[0], words[1:]
 	numeric, isNumeric := numericOperators[operator]
-	textual, isTextual := textOperators[operator]
+	ordering, isOrdering := orderingOperators[operator]
+	switch operator {
+	case "<or>", "<is>", "<in>", "s==", "s!=":
+	default:
+		if !isNumeric && !isOrdering {
+			return isText && text == requirement, nil
+		}
+	}
 	switch {
-	case operator != "<or>" && operator != "<is>" && operator != "<all-in>" && !isNumeric && !isTextual:
-		return isText && text == requirement, nil
 	case capability == nil:
 		return false, nil
-	case operator == "<all-in>":
-		return false, errExtraSpecNotComparable
-	case len(operands) == 0 && operator == "<or>":
-		return false, errExtraSpecNotComparable
-	case len(operands) == 0:
-		return false, nil
 	case operator == "<or>":
+		if len(operands) == 0 {
+			return false, errExtraSpecNotComparable
+		}
 		for i := 0; i < len(operands); i += 2 {
 			if isText && operands[i] == text {
 				return true, nil
 			}
 		}
 		return false, nil
+	case len(operands) == 0:
+		return false, nil
+	}
+	operand := operands[0]
+	switch {
 	case operator == "<is>":
-		return pythonBool(capability) == pythonBool(operands[0]), nil
-	case isTextual:
+		return pythonBool(capability) == pythonBool(operand), nil
+	case operator == "s==":
+		return isText && text == operand, nil
+	case operator == "s!=":
+		return !isText || text != operand, nil
+	case operator == "<in>":
+		if isText {
+			return strings.Contains(text, operand), nil
+		}
+		if nested, ok := capability.(map[string]any); ok {
+			_, found := nested[operand]
+			return found, nil
+		}
+		return false, errExtraSpecNotComparable
+	case isOrdering:
 		if !isText {
 			return false, errExtraSpecNotComparable
 		}
-		return textual(text, operands[0]), nil
+		return ordering(text, operand), nil
 	}
-	actual, actualErr := pythonFloat(capability)
-	wanted, wantedErr := pythonFloat(operands[0])
-	if actualErr != nil || wantedErr != nil {
+	if _, ok := capability.(map[string]any); ok {
 		return false, errExtraSpecNotComparable
 	}
-	return numeric(actual, wanted), nil
+	actual, actualErr := pythonFloat(capability)
+	wanted, wantedErr := pythonFloat(operand)
+	return actualErr == nil && wantedErr == nil && numeric(actual, wanted), nil
 }
 
 func pythonFloat(value any) (float64, error) {

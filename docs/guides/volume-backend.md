@@ -26,7 +26,8 @@ Filters follow the microversion, as in [Cinder pool filtering]:
 | 3.35 and later | Also `volume_type`, by name or ID |
 
 `volume_type` keeps the pool when its capabilities satisfy the type's extra
-specs, using the [Cinder capabilities filter]. An unknown type returns `404`.
+specs, using the [Cinder capabilities filter] and its [extra spec operators].
+An unknown type returns `404`.
 
 ## Capabilities
 
@@ -51,5 +52,6 @@ not implement enabling or disabling a host through this API. See the
 [Cinder pool controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/scheduler_stats.py#L41-L63
 [Cinder pool filtering]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/common.py#L455-L527
 [Cinder capabilities filter]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/scheduler/filters/capabilities_filter.py
+[extra spec operators]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/scheduler/filters/extra_specs_ops.py
 [Cinder capabilities controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/capabilities.py#L39-L55
 [Cinder hosts controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/hosts.py
