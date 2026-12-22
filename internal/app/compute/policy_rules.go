@@ -363,6 +363,24 @@ var policyRules = []policy.RuleDefault{
 		Source:     novaPolicySource + "server_diagnostics.py",
 	},
 	{
+		Name:       "os_compute_api:os-create-backup",
+		Check:      "rule:project_member_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "create_backup.py",
+	},
+	{
+		Name:       "os_compute_api:os-deferred-delete:restore",
+		Check:      "rule:project_member_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "deferred_delete.py",
+	},
+	{
+		Name:       "os_compute_api:os-deferred-delete:force",
+		Check:      "rule:project_member_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "deferred_delete.py",
+	},
+	{
 		Name:       "os_compute_api:os-attach-interfaces:list",
 		Check:      "rule:project_reader_or_admin",
 		ScopeTypes: []string{policy.ScopeProject},

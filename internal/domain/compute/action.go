@@ -32,6 +32,7 @@ const (
 	ActionExtendVolume     = "extend_volume"
 	ActionResetState       = "resetState"
 	ActionChangePassword   = "changePassword"
+	ActionCreateBackup     = "createBackup"
 )
 
 // Action is a server action record keyed by the request that started it.

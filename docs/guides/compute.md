@@ -501,6 +501,36 @@ running returns `409`. See the [Nova diagnostics] and [Nova fake driver].
 [Nova diagnostics]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/server_diagnostics.py
 [Nova fake driver]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/fake.py#L409-L450
 
+## Back up a server
+
+`createBackup` on the action route takes `name`, `backup_type`, `rotation`,
+and optional `metadata` under `os_compute_api:os-create-backup`. It accepts
+an `ACTIVE`, `SHUTOFF`, `PAUSED`, or `SUSPENDED` server without a task,
+ignores a lock, records a `createBackup` action, and creates a
+[snapshot image](compute-snapshots.md) whose `image_type` is `backup`. The
+task state is `image_backup` while an upload is held. A volume-backed server
+returns `400`. Below 2.45 the `202` has no body and carries `Location` unless
+`rotation` is `0`; from 2.45 the body is `{"image_id":"..."}`.
+
+Rotation keeps the newest `rotation` backups of the same server and
+`backup_type`, including the new one, so `0` removes it at once. It stops at
+a protected image. See the [Nova backup action], [Nova backup checks], and
+[Nova backup rotation].
+
+## Force delete and restore
+
+`forceDelete` deletes a server as `DELETE` does, under
+`os_compute_api:os-deferred-delete:force`, and returns `202`. A locked server
+returns `409`. SandStack deletes servers at once, as Nova does with the
+default `reclaim_instance_interval` of `0`, so no server is `SOFT_DELETED`:
+`restore` returns `409` for every existing server and `404` for a deleted
+one. See the [Nova deferred delete actions].
+
+[Nova backup action]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/create_backup.py
+[Nova backup checks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L3538-L3581
+[Nova backup rotation]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L4745-L4785
+[Nova deferred delete actions]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/deferred_delete.py
+
 ## Attach and detach a Cinder volume
 
 Use Gophercloud's `volumeattach.Create` with the fixture server ID and an

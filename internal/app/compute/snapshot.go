@@ -57,6 +57,7 @@ type snapshotImages interface {
 		projectID, imageID, sourceImageID, containerFormat, diskFormat string, properties map[string]string,
 	) error
 	Upload(projectID, imageID, data string) error
+	RotateBackups(projectID, serverID, backupType string, keep int) error
 	Delete(projectID, imageID string) error
 }
 

@@ -17,7 +17,10 @@ const (
 	StatusRescued          Status = "rescue"
 )
 
-const TaskImageSnapshotPending = "image_snapshot_pending"
+const (
+	TaskImageSnapshotPending = "image_snapshot_pending"
+	TaskImageBackup          = "image_backup"
+)
 
 type Server struct {
 	ID               string

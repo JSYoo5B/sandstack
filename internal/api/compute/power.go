@@ -33,6 +33,18 @@ func (h handler) changeServerPower(w http.ResponseWriter, r *http.Request, scope
 		h.resetServerState(w, r, scope, data)
 		return
 	}
+	if _, ok := actions["createBackup"]; ok {
+		h.createServerBackup(w, r, scope, data)
+		return
+	}
+	if _, ok := actions["restore"]; ok {
+		h.restoreServer(w, r, scope)
+		return
+	}
+	if _, ok := actions["forceDelete"]; ok {
+		h.forceDeleteServer(w, r, scope)
+		return
+	}
 	if _, ok := actions["changePassword"]; ok {
 		h.changeAdminPassword(w, r, scope, data)
 		return
