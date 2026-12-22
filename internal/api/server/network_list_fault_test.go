@@ -179,7 +179,7 @@ func TestNetworkListFaultControlsPreserveValidationCancellationAndReset(t *testi
 		{"", "invalid-token", http.StatusUnauthorized},
 		{"?name=%zz", secondary.Token(), http.StatusBadRequest},
 		{"?unknown_filter=x", secondary.Token(), http.StatusBadRequest},
-		{"?sort_key=status&sort_dir=asc", secondary.Token(), http.StatusBadRequest},
+		{"?sort_key=subnets&sort_dir=asc", secondary.Token(), http.StatusBadRequest},
 		{"?shared=maybe", secondary.Token(), http.StatusBadRequest},
 		{"?limit=-1", secondary.Token(), http.StatusBadRequest},
 		{"?limit=1&marker=" + missingNetworkMarker, secondary.Token(), http.StatusNotFound},

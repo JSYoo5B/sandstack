@@ -47,9 +47,8 @@ Deleting a group that any rule names returns `409 AddressGroupInUse`.
 ## Lists
 
 Lists accept `id`, `name`, `description`, `project_id`, `tenant_id`,
-`fields`, `limit`, `marker`, `page_reverse`, and `sort_key=name` with
-`sort_dir=asc` or `desc`. Other sort keys are not supported. Other
-parameters return `400`.
+`fields`, `limit`, `marker`, `page_reverse`, and
+[sort pairs](network.md#sort-a-list). Other parameters return `400`.
 
 ## Access
 

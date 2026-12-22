@@ -312,15 +312,15 @@ func (h handler) listPorts(w http.ResponseWriter, r *http.Request, projectID str
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
-	order, err := parsePortListOrder(query)
+	options.Sort, err = parseSort(query, portSortKeys...)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
 		return
 	}
 	fields := requestedFields(query)
 	caller := h.policyCaller(r)
 	filter.AllProjects = caller.global
-	page, err := h.service.GetPortListPage(projectID, filter, app.PortPageOptions{PageOptions: options, Order: order})
+	page, err := h.service.GetPortListPage(projectID, filter, app.PortPageOptions{PageOptions: options})
 	if errors.Is(err, app.ErrPortListUnavailable) {
 		writeError(w, http.StatusServiceUnavailable, "ServiceUnavailable", "The service is unavailable.")
 		return

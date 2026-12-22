@@ -319,7 +319,7 @@ func (s *Service) ListSubnetPoolsPage(
 	s.mu.RUnlock()
 
 	return paginate(pools, options, marker,
-		func(a, b domain.SubnetPool) int { return strings.Compare(a.ID, b.ID) },
+		subnetPoolSortFields,
 		func(pool domain.SubnetPool) string { return pool.ID })
 }
 

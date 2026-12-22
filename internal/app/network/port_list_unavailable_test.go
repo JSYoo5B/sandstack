@@ -32,7 +32,7 @@ func newPortListFaultFixture(t *testing.T) (*app.Service, domain.Port, domain.Po
 
 func TestPortListUnavailableBaselineRetryLeavesPortsLeasesAndQuotasUnchanged(t *testing.T) {
 	service, alpha, _, generated := newPortListFaultFixture(t)
-	options := app.PortPageOptions{PageOptions: app.PageOptions{Limit: 1}, Order: app.PortOrderNameAscending}
+	options := app.PortPageOptions{PageOptions: app.PageOptions{Limit: 1, Sort: []app.SortKey{{Field: "name"}}}}
 	baseline, err := service.GetPortListPage("owner", app.PortListFilter{}, options)
 	require.NoError(t, err)
 	require.Equal(t, []domain.Port{alpha}, baseline.Items)

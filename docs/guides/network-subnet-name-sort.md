@@ -8,11 +8,8 @@ allocate an address from that subnet. Renaming a subnet changes its
 position in subsequent lists without changing its addresses or ports.
 
 Sorting uses name ascending or descending, followed by ID ascending in
-both directions. The default remains ID ascending. Empty sort values are
-ignored. Otherwise supply exactly one `sort_key=name` and one lowercase
-`sort_dir=asc` or `sort_dir=desc`. Incomplete pairs, other keys or
-directions, and multiple nonempty pairs return `400 BadRequest` in the
-`NeutronError` wrapper. Native multi-key sorting is outside this subset.
+both directions. The default remains ID ascending. Additional sort keys follow the
+[sorting rules](network.md#sort-a-list).
 
 A positive-limit marker uses the current name and ID tuple, independently
 of other list filters. An unknown or invisible subnet marker is ignored:
@@ -50,8 +47,7 @@ unpaginated lists, and unsupported sorting syntax. Application tests
 cover invisible markers and tuple comparisons. These source-backed local
 checks do not include a reference OpenStack deployment. Deterministic
 string ordering does not claim universal database collation or SQL
-NULL-name parity. The `sorting` extension remains unadvertised because
-other networking resources still lack sorting.
+NULL-name parity.
 
 [subnet definition]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/subnet.py#L34-L47
 [sort parser]: https://github.com/openstack/neutron/blob/67bc7d90880916d27afca40ac976fd6435888fdf/neutron/api/api_common.py#L222-L254

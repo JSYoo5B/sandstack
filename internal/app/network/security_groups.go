@@ -107,7 +107,7 @@ func (s *Service) ListSecurityGroupsPage(
 		}
 	}
 	s.mu.Unlock()
-	return paginate(groups, options.PageOptions, marker, options.Order.compare,
+	return paginate(groups, options.PageOptions, marker, securityGroupSortFields,
 		func(group domain.SecurityGroup) string { return group.ID },
 	), nil
 }

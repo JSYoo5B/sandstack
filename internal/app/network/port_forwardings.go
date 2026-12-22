@@ -506,7 +506,10 @@ func (s *Service) ListPortForwardingsPage(
 	})
 	s.mu.RUnlock()
 
-	return paginate(forwardings, options, marker, order.compare,
+	for _, key := range order.Keys {
+		options.Sort = append(options.Sort, SortKey{Field: key.Key, Descending: key.Descending})
+	}
+	return paginate(forwardings, options, marker, portForwardingSortFields,
 		func(forwarding domain.PortForwarding) string { return forwarding.ID }), nil
 }
 

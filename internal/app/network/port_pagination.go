@@ -4,7 +4,6 @@ import domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 
 type PortPageOptions struct {
 	PageOptions
-	Order PortListOrder
 }
 
 // ListPorts returns the project's matching ports ordered by ID.
@@ -32,7 +31,7 @@ func (s *Service) ListPortsPage(
 		}
 	}
 	s.mu.RUnlock()
-	return paginate(ports, options.PageOptions, marker, options.Order.compare, func(port domain.Port) string {
+	return paginate(ports, options.PageOptions, marker, portSortFields, func(port domain.Port) string {
 		return port.ID
 	}), nil
 }

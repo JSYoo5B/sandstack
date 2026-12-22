@@ -18,7 +18,7 @@ func TestNetworkListUnavailableBaselineFailureRetryPreservesPageAndState(t *test
 	_, err = service.Create("owner", "alpha", false)
 	require.NoError(t, err)
 	filter := app.ListFilter{ProjectIDs: []string{"owner"}}
-	options := app.NetworkPageOptions{PageOptions: app.PageOptions{Limit: 1}, Order: app.NetworkOrderNameAscending}
+	options := app.NetworkPageOptions{PageOptions: app.PageOptions{Limit: 1, Sort: []app.SortKey{{Field: "name"}}}}
 	baseline, err := service.GetListPage("owner", filter, options)
 	require.NoError(t, err)
 	require.Len(t, baseline.Items, 1)

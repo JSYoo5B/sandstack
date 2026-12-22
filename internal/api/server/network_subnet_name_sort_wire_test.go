@@ -112,10 +112,10 @@ func TestSubnetNameSortingWire(t *testing.T) {
 			read(query, ordered...)
 		})
 	}
-	for _, invalid := range []string{"sort_key=name", "sort_dir=asc", "sort_key=id&sort_dir=asc", "sort_key=name&sort_dir=ASC", "sort_key=name&sort_dir=asc&sort_dir=desc", "sort_key=name&sort_key=name&sort_dir=asc&sort_dir=asc"} {
+	for _, invalid := range []string{"sort_key=name", "sort_dir=asc", "sort_key=name&sort_dir=ASC", "sort_key=name&sort_dir=asc&sort_dir=desc"} {
 		status, headers, body := request(t, instance, http.MethodGet, subnetsPath+"?"+invalid, "", auth)
 		require.Equal(t, http.StatusBadRequest, status, "%s: %s", invalid, body)
 		requireJSON(t, headers)
-		assertPortNeutronError(t, body, "BadRequest")
+		assertPortNeutronError(t, body, "HTTPBadRequest")
 	}
 }

@@ -1,10 +1,8 @@
 package network
 
 import (
-	"cmp"
 	"errors"
 	"slices"
-	"strings"
 
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
@@ -40,27 +38,6 @@ type QoSPolicyUpdate struct {
 type QoSBandwidthLimitRuleUpdate struct {
 	MaxKBps      *int
 	MaxBurstKBps *int
-}
-
-type QoSPolicyListOrder struct {
-	Key        string
-	Descending bool
-}
-
-func (o QoSPolicyListOrder) compare(a, b domain.QoSPolicy) int {
-	var result int
-	switch o.Key {
-	case "name":
-		result = strings.Compare(a.Name, b.Name)
-	case "project_id", "tenant_id":
-		result = strings.Compare(a.ProjectID, b.ProjectID)
-	case "id":
-		result = strings.Compare(a.ID, b.ID)
-	}
-	if o.Descending {
-		result = -result
-	}
-	return cmp.Or(result, strings.Compare(a.ID, b.ID))
 }
 
 type QoSPolicyListFilter struct {
@@ -162,7 +139,7 @@ func (s *Service) QoSPolicyTarget(id string) (policy.Target, bool) {
 }
 
 func (s *Service) ListQoSPoliciesPage(
-	projectID string, filter QoSPolicyListFilter, order QoSPolicyListOrder, options PageOptions,
+	projectID string, filter QoSPolicyListFilter, options PageOptions,
 ) Page[domain.QoSPolicy] {
 	s.mu.RLock()
 	visible := func(item domain.QoSPolicy) bool {
@@ -180,7 +157,7 @@ func (s *Service) ListQoSPoliciesPage(
 	}
 	s.mu.RUnlock()
 
-	return paginate(items, options, marker, order.compare,
+	return paginate(items, options, marker, qosPolicySortFields,
 		func(item domain.QoSPolicy) string { return item.ID })
 }
 
@@ -274,8 +251,7 @@ func (s *Service) ListQoSBandwidthLimitRulesPage(
 	rules := slices.DeleteFunc(item.Rules, func(rule domain.QoSBandwidthLimitRule) bool {
 		return !filter.matches(rule)
 	})
-	return paginate(rules, options, marker,
-		func(a, b domain.QoSBandwidthLimitRule) int { return strings.Compare(a.ID, b.ID) },
+	return paginate(rules, options, marker, qosRuleSortFields,
 		func(rule domain.QoSBandwidthLimitRule) string { return rule.ID }), nil
 }
 

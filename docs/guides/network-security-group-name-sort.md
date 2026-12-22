@@ -9,11 +9,8 @@ retains the same group ID and the group's rules remain unchanged.
 
 Name ordering is ascending or descending, followed by ID ascending in
 both directions. Omitted sorting retains ID ascending, including internal
-unpaged lists. Empty sort values are ignored. Otherwise supply exactly
-one `sort_key=name` and one lowercase `sort_dir=asc` or `sort_dir=desc`.
-Incomplete pairs, unsupported keys or directions, and multiple nonempty
-pairs return `400 BadRequest` in the `NeutronError` wrapper. Native
-multi-key sorting is outside this subset.
+unpaged lists. Additional sort keys follow the
+[sorting rules](network.md#sort-a-list).
 
 Positive-limit markers use current name and ID tuples independently of
 other list filters. Missing or invisible markers are ignored, preserving
@@ -52,8 +49,7 @@ unsupported syntax. Application tests cover default ID ordering, scoped
 marker handling and current-name comparisons. These source-backed local
 checks do not include a reference OpenStack deployment. Deterministic
 string ordering does not claim universal database collation or SQL
-NULL-name parity. The `sorting` extension remains unadvertised because
-sorting is incomplete across networking resources.
+NULL-name parity.
 
 [group schema]: https://github.com/openstack/neutron/blob/67bc7d90880916d27afca40ac976fd6435888fdf/neutron/extensions/securitygroup.py#L215-L227
 [sort parser]: https://github.com/openstack/neutron/blob/67bc7d90880916d27afca40ac976fd6435888fdf/neutron/api/api_common.py#L222-L254

@@ -8,10 +8,8 @@ network changes its position in subsequent lists.
 
 The supported order is name ascending or descending, followed by ID
 ascending in both directions. Omitted sorting retains ID ascending.
-Empty sort values are ignored; otherwise supply exactly one `sort_key=name`
-and one lowercase `sort_dir=asc` or `sort_dir=desc`. Other keys, incomplete
-pairs, and multiple nonempty sorting pairs return `400 BadRequest` in the
-`NeutronError` wrapper. This is a subset of native multi-key sorting.
+Additional sort keys follow the
+[sorting rules](network.md#sort-a-list).
 
 Positive-limit pages use the marker's complete name and ID tuple, even
 when a visible marker does not match the list filters. Private foreign
@@ -46,8 +44,7 @@ query values, unpaginated marker handling, and rejected sort options.
 Application tests cover visibility and complete tuple comparisons. These
 are source-backed local checks without a reference OpenStack deployment.
 Names use deterministic string ordering; no universal database collation
-or SQL NULL-name parity is claimed. The `sorting` extension remains
-unadvertised because sorting is incomplete across networking resources.
+or SQL NULL-name parity is claimed.
 
 [query hook]: https://github.com/openstack/neutron/blob/67bc7d90880916d27afca40ac976fd6435888fdf/neutron/pecan_wsgi/hooks/query_parameters.py#L100-L110
 [pagination helper]: https://github.com/openstack/neutron/blob/67bc7d90880916d27afca40ac976fd6435888fdf/neutron/api/api_common.py#L375-L381

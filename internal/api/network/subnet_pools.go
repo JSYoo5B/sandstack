@@ -433,7 +433,7 @@ func (h handler) listSubnetPools(w http.ResponseWriter, r *http.Request, project
 	for field, values := range query {
 		switch field {
 		case "id", "name", "description", "project_id", "tenant_id", "address_scope_id",
-			"limit", "marker", "page_reverse", "tags", "tags-any", "not-tags", "not-tags-any", "fields":
+			"limit", "marker", "page_reverse", "sort_key", "sort_dir", "tags", "tags-any", "not-tags", "not-tags-any", "fields":
 		case "ip_version":
 			for _, value := range values {
 				version, err := strconv.Atoi(value)
@@ -468,6 +468,11 @@ func (h handler) listSubnetPools(w http.ResponseWriter, r *http.Request, project
 	options, err := parsePageOptions(query)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+		return
+	}
+	options.Sort, err = parseSort(query, subnetPoolSortKeys...)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
 		return
 	}
 	fields := requestedFields(query)

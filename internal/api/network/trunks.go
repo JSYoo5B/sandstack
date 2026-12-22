@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -517,14 +516,14 @@ func (h handler) listTrunks(w http.ResponseWriter, r *http.Request, projectID st
 		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
 		return
 	}
-	order, err := parseTrunkListOrder(query)
+	options, err := parsePageOptions(query)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
-	options, err := parsePageOptions(query)
+	options.Sort, err = parseSort(query, trunkSortKeys...)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
 		return
 	}
 	fields := requestedFields(query)
@@ -534,7 +533,7 @@ func (h handler) listTrunks(w http.ResponseWriter, r *http.Request, projectID st
 		PortIDs: query["port_id"], Statuses: query["status"], AdminStates: adminStates,
 		ProjectIDs: query["project_id"], TenantIDs: query["tenant_id"],
 		Tags: parseTagFilter(query), AllProjects: caller.global,
-	}, order, options)
+	}, options)
 	response := struct {
 		Trunks []any      `json:"trunks"`
 		Links  []pageLink `json:"trunks_links,omitempty"`
@@ -546,24 +545,6 @@ func (h handler) listTrunks(w http.ResponseWriter, r *http.Request, projectID st
 		}
 	}
 	writeJSON(w, http.StatusOK, response)
-}
-
-func parseTrunkListOrder(query url.Values) (app.TrunkListOrder, error) {
-	empty := func(value string) bool { return value == "" }
-	keys := slices.DeleteFunc(slices.Clone(query["sort_key"]), empty)
-	directions := slices.DeleteFunc(slices.Clone(query["sort_dir"]), empty)
-	if len(keys) == 0 && len(directions) == 0 {
-		return app.TrunkOrderID, nil
-	}
-	if len(keys) == 1 && keys[0] == "name" && len(directions) == 1 {
-		switch directions[0] {
-		case "asc":
-			return app.TrunkOrderNameAscending, nil
-		case "desc":
-			return app.TrunkOrderNameDescending, nil
-		}
-	}
-	return app.TrunkOrderID, errors.New("Trunk name sorting requires sort_key=name and sort_dir=asc or desc.")
 }
 
 var trunkErrorStatuses = map[string]int{

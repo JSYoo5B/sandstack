@@ -12,11 +12,8 @@ it follows it descending. Address sorting uses the canonical IPv4 string,
 not numeric address order. Omitted sorting retains ID ascending.
 Association changes no floating address or sort position.
 
-Empty sort values are ignored. Otherwise supply exactly one
-`sort_key=floating_ip_address` and one lowercase `sort_dir=asc` or
-`sort_dir=desc`. Other keys, incomplete pairs, invalid directions and
-multiple nonempty pairs return `400 BadRequest` in the `NeutronError`
-wrapper. Native multi-key sorting is outside this subset. The existing
+Additional sort keys follow the
+[sorting rules](network.md#sort-a-list). The existing
 policy restricting explicitly requested addresses at creation is unchanged;
 this scenario sorts automatically allocated addresses.
 
@@ -52,8 +49,7 @@ Application tests cover tuple comparisons, default ordering and the
 existing ignored-marker behavior. These source-backed local checks do
 not include a reference OpenStack deployment. The ordering claim covers
 canonical IPv4 strings and does not extend to IPv6 or universal database
-collation parity. The `sorting` extension remains unadvertised because
-sorting is incomplete across networking resources.
+collation parity.
 
 [attribute schema]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/l3.py#L106-L117
 [storage model]: https://github.com/openstack/neutron/blob/67bc7d90880916d27afca40ac976fd6435888fdf/neutron/db/models/l3.py#L73-L85

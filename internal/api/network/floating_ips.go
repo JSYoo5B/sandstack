@@ -307,16 +307,16 @@ func (h handler) listFloatingIPs(w http.ResponseWriter, r *http.Request, project
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
-	order, err := parseFloatingIPListOrder(query)
+	options.Sort, err = parseSort(query, floatingIPSortKeys...)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
 		return
 	}
 	fields := requestedFields(query)
 	caller := h.policyCaller(r)
 	filter.AllProjects = caller.global
 	page, err := h.service.ListFloatingIPsPage(projectID, filter, app.FloatingIPPageOptions{
-		PageOptions: options, Order: order,
+		PageOptions: options,
 	})
 	if err != nil {
 		writeFloatingIPError(w, options.Marker, "", err)

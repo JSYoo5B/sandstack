@@ -71,11 +71,7 @@ func (h handler) listRBACPolicies(w http.ResponseWriter, r *http.Request, projec
 	for _, key := range orderedQueryKeys(r.URL.RawQuery) {
 		switch {
 		case slices.Contains(rbacPolicyFilterKeys, key), key == "limit", key == "marker", key == "page_reverse":
-		case key == "fields":
-		case key == "sort_key", key == "sort_dir":
-			writeError(w, http.StatusBadRequest, "BadRequest",
-				"SandStack does not support sort_key or sort_dir on RBAC policy lists.")
-			return
+		case key == "fields", key == "sort_key", key == "sort_dir":
 		default:
 			invalid = append(invalid, key)
 		}
@@ -84,6 +80,10 @@ func (h handler) listRBACPolicies(w http.ResponseWriter, r *http.Request, projec
 		encoded, _ := json.Marshal(invalid)
 		writeError(w, http.StatusBadRequest, "HTTPBadRequest",
 			pythonRepr(encoded)+" is invalid attribute for filtering")
+		return
+	}
+	if _, err := parseSort(query); err != nil {
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
 		return
 	}
 	objectTypes := make([]string, 0, len(query["object_type"]))

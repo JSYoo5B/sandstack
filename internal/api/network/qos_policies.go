@@ -444,20 +444,6 @@ func parseQoSListQuery(w http.ResponseWriter, r *http.Request, known ...string) 
 	return query, true
 }
 
-func parseQoSListOrder(query url.Values, keys ...string) (app.QoSPolicyListOrder, error) {
-	empty := func(value string) bool { return value == "" }
-	sortKeys := slices.DeleteFunc(slices.Clone(query["sort_key"]), empty)
-	directions := slices.DeleteFunc(slices.Clone(query["sort_dir"]), empty)
-	if len(sortKeys) == 0 && len(directions) == 0 {
-		return app.QoSPolicyListOrder{}, nil
-	}
-	if len(sortKeys) == 1 && slices.Contains(keys, sortKeys[0]) && len(directions) == 1 &&
-		(directions[0] == "asc" || directions[0] == "desc") {
-		return app.QoSPolicyListOrder{Key: sortKeys[0], Descending: directions[0] == "desc"}, nil
-	}
-	return app.QoSPolicyListOrder{}, errors.New("QoS sorting requires one supported sort_key and sort_dir=asc or desc.")
-}
-
 func (h handler) listQoSPolicies(w http.ResponseWriter, r *http.Request, projectID string) {
 	query, ok := parseQoSListQuery(w, r, "id", "name", "description", "shared", "project_id", "tenant_id")
 	if !ok {
@@ -475,20 +461,20 @@ func (h handler) listQoSPolicies(w http.ResponseWriter, r *http.Request, project
 		}
 		filter.Shared = states
 	}
-	order, err := parseQoSListOrder(query, "id", "name", "project_id", "tenant_id")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
-		return
-	}
 	options, err := parsePageOptions(query)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
+	options.Sort, err = parseSort(query, qosPolicySortKeys...)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
+		return
+	}
 	fields := requestedFields(query)
 	caller := h.policyCaller(r)
 	filter.AllProjects = caller.global
-	page := h.service.ListQoSPoliciesPage(projectID, filter, order, options)
+	page := h.service.ListQoSPoliciesPage(projectID, filter, options)
 	response := struct {
 		Policies []any      `json:"policies"`
 		Links    []pageLink `json:"policies_links,omitempty"`
@@ -523,13 +509,14 @@ func (h handler) listQoSBandwidthLimitRules(w http.ResponseWriter, r *http.Reque
 		}
 	}
 	// A policy holds at most one rule, so a valid order never changes the list.
-	if _, err := parseQoSListOrder(query, qosBandwidthLimitRuleFields...); err != nil {
-		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
-		return
-	}
 	options, err := parsePageOptions(query)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+		return
+	}
+	options.Sort, err = parseSort(query, qosRuleSortKeys...)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
 		return
 	}
 	policyID := pathParam(r, "policyID")

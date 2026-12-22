@@ -29,18 +29,18 @@ func TestRouterNameSortingPreservesIDTiesAndScopedMarkerValidation(t *testing.T)
 
 	for _, tc := range []struct {
 		name  string
-		order app.RouterListOrder
+		order []app.SortKey
 		want  []domain.Router
 	}{
-		{"ascending", app.RouterOrderNameAscending, []domain.Router{routers[3], routers[1], routers[2], routers[0]}},
-		{"descending", app.RouterOrderNameDescending, []domain.Router{routers[2], routers[0], routers[1], routers[3]}},
-		{"default IDs", app.RouterOrderID, []domain.Router{routers[1], routers[3], routers[2], routers[0]}},
+		{"ascending", []app.SortKey{{Field: "name"}}, []domain.Router{routers[3], routers[1], routers[2], routers[0]}},
+		{"descending", []app.SortKey{{Field: "name", Descending: true}}, []domain.Router{routers[2], routers[0], routers[1], routers[3]}},
+		{"default IDs", []app.SortKey(nil), []domain.Router{routers[1], routers[3], routers[2], routers[0]}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var marker string
 			for i, want := range tc.want {
 				options := app.RouterPageOptions{
-					PageOptions: app.PageOptions{Marker: marker, Limit: 1}, Order: tc.order,
+					PageOptions: app.PageOptions{Marker: marker, Limit: 1, Sort: tc.order},
 				}
 				page, err := service.ListRoutersPage("owner", app.RouterListFilter{}, options)
 				require.NoError(t, err)
@@ -63,7 +63,7 @@ func TestRouterNameSortingPreservesIDTiesAndScopedMarkerValidation(t *testing.T)
 	}
 
 	options := app.RouterPageOptions{
-		PageOptions: app.PageOptions{Marker: routers[1].ID, Limit: 1}, Order: app.RouterOrderNameAscending,
+		PageOptions: app.PageOptions{Marker: routers[1].ID, Limit: 1, Sort: []app.SortKey{{Field: "name"}}},
 	}
 	page, err := service.ListRoutersPage("owner", app.RouterListFilter{Names: []string{"beta"}}, options)
 	require.NoError(t, err)

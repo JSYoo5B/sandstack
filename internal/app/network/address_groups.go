@@ -3,7 +3,6 @@ package network
 import (
 	"errors"
 	"slices"
-	"strings"
 
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
@@ -40,28 +39,6 @@ type AddressGroupCreate struct {
 type AddressGroupUpdate struct {
 	Name        *string
 	Description *string
-}
-
-type AddressGroupListOrder int
-
-const (
-	AddressGroupOrderID AddressGroupListOrder = iota
-	AddressGroupOrderNameAscending
-	AddressGroupOrderNameDescending
-)
-
-func (o AddressGroupListOrder) compare(a, b domain.AddressGroup) int {
-	switch o {
-	case AddressGroupOrderNameAscending:
-		if names := strings.Compare(a.Name, b.Name); names != 0 {
-			return names
-		}
-	case AddressGroupOrderNameDescending:
-		if names := strings.Compare(b.Name, a.Name); names != 0 {
-			return names
-		}
-	}
-	return strings.Compare(a.ID, b.ID)
 }
 
 type AddressGroupListFilter struct {
@@ -151,7 +128,7 @@ func (s *Service) AddressGroupTarget(projectID, id string) (policy.Target, bool)
 }
 
 func (s *Service) ListAddressGroupsPage(
-	projectID string, filter AddressGroupListFilter, order AddressGroupListOrder, options PageOptions,
+	projectID string, filter AddressGroupListFilter, options PageOptions,
 ) Page[domain.AddressGroup] {
 	s.mu.RLock()
 	var marker *domain.AddressGroup
@@ -167,7 +144,7 @@ func (s *Service) ListAddressGroupsPage(
 	}
 	s.mu.RUnlock()
 
-	return paginate(groups, options, marker, order.compare,
+	return paginate(groups, options, marker, addressGroupSortFields,
 		func(group domain.AddressGroup) string { return group.ID })
 }
 

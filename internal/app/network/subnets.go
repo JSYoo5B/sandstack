@@ -301,7 +301,7 @@ func (s *Service) ListSubnetsPage(
 	}
 	s.mu.RUnlock()
 
-	return paginate(subnets, options.PageOptions, marker, options.Order.compare,
+	return paginate(subnets, options.PageOptions, marker, subnetSortFields,
 		func(subnet domain.Subnet) string { return subnet.ID },
 	)
 }

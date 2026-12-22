@@ -29,7 +29,7 @@ func TestAllProjectNetworkListsKeepFiltersOrderAndMarkers(t *testing.T) {
 		PageOptions: app.PageOptions{Marker: other.ID, Limit: 1},
 	})
 	named, namedErr := service.ListNetworksPage("owner", app.ListFilter{AllProjects: true}, app.NetworkPageOptions{
-		Order: app.NetworkOrderNameAscending,
+		PageOptions: app.PageOptions{Sort: []app.SortKey{{Field: "name"}}},
 	})
 
 	assert.Equal(t, []string{fixtureID(1000), fixtureID(2000), own.ID}, networkIDs(scoped))

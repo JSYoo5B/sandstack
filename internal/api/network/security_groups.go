@@ -85,9 +85,9 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
-	order, err := parseSecurityGroupListOrder(query)
+	options.Sort, err = parseSort(query, securityGroupSortKeys...)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
 		return
 	}
 	fields := requestedFields(query)
@@ -102,7 +102,7 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 		TenantIDs:      tenantIDs,
 		Tags:           parseTagFilter(query),
 		AllProjects:    caller.global,
-	}, app.SecurityGroupPageOptions{PageOptions: options, Order: order})
+	}, app.SecurityGroupPageOptions{PageOptions: options})
 	if writeSecurityGroupRuleQuotaError(w, err) {
 		return
 	}

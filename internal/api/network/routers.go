@@ -186,16 +186,16 @@ func (h handler) listRouters(w http.ResponseWriter, r *http.Request, projectID s
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
-	order, err := parseRouterListOrder(query)
+	options.Sort, err = parseSort(query, routerSortKeys...)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
 		return
 	}
 	fields := requestedFields(query)
 	caller := h.policyCaller(r)
 	filter.AllProjects = caller.global
 	page, err := h.service.ListRoutersPage(projectID, filter, app.RouterPageOptions{
-		PageOptions: options, Order: order,
+		PageOptions: options,
 	})
 	if err != nil {
 		writeRouterError(w, options.Marker, err)

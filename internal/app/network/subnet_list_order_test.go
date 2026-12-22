@@ -36,18 +36,18 @@ func TestSubnetNameSortingUsesCurrentTupleForPagesAndRenames(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name  string
-		order app.SubnetListOrder
+		order []app.SortKey
 		want  []domain.Subnet
 	}{
-		{"ascending", app.SubnetOrderNameAscending, []domain.Subnet{subnets[3], subnets[1], subnets[2], subnets[0]}},
-		{"descending", app.SubnetOrderNameDescending, []domain.Subnet{subnets[2], subnets[0], subnets[1], subnets[3]}},
-		{"default IDs", app.SubnetOrderID, []domain.Subnet{subnets[1], subnets[3], subnets[2], subnets[0]}},
+		{"ascending", []app.SortKey{{Field: "name"}}, []domain.Subnet{subnets[3], subnets[1], subnets[2], subnets[0]}},
+		{"descending", []app.SortKey{{Field: "name", Descending: true}}, []domain.Subnet{subnets[2], subnets[0], subnets[1], subnets[3]}},
+		{"default IDs", []app.SortKey(nil), []domain.Subnet{subnets[1], subnets[3], subnets[2], subnets[0]}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var marker string
 			for i, want := range tc.want {
 				options := app.SubnetPageOptions{
-					PageOptions: app.PageOptions{Marker: marker, Limit: 1}, Order: tc.order,
+					PageOptions: app.PageOptions{Marker: marker, Limit: 1, Sort: tc.order},
 				}
 				page := service.ListSubnetsPage("owner", app.SubnetListFilter{}, options)
 				require.Len(t, page.Items, 1)
@@ -68,7 +68,7 @@ func TestSubnetNameSortingUsesCurrentTupleForPagesAndRenames(t *testing.T) {
 	}
 
 	options := app.SubnetPageOptions{
-		PageOptions: app.PageOptions{Marker: subnets[1].ID, Limit: 1}, Order: app.SubnetOrderNameAscending,
+		PageOptions: app.PageOptions{Marker: subnets[1].ID, Limit: 1, Sort: []app.SortKey{{Field: "name"}}},
 	}
 	page := service.ListSubnetsPage("owner", app.SubnetListFilter{Names: []string{"beta"}}, options)
 	require.Len(t, page.Items, 1)

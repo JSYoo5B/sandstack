@@ -3,7 +3,6 @@ package network
 import (
 	"errors"
 	"slices"
-	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
@@ -116,12 +115,8 @@ func (s *Service) ListAddressScopesPage(
 	}
 	s.mu.RUnlock()
 
-	return paginate(scopes, options, marker, compareAddressScopes,
+	return paginate(scopes, options, marker, addressScopeSortFields,
 		func(scope domain.AddressScope) string { return scope.ID })
-}
-
-func compareAddressScopes(a, b domain.AddressScope) int {
-	return strings.Compare(a.ID, b.ID)
 }
 
 func (s *Service) UpdateAddressScope(

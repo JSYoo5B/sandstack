@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/netip"
 	"slices"
-	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
@@ -108,8 +107,7 @@ func (s *Service) ListSecurityGroupRulesPage(
 		}
 	}
 	s.mu.Unlock()
-	return paginate(rules, options, marker,
-		func(a, b SecurityGroupRuleDetail) int { return strings.Compare(a.Rule.ID, b.Rule.ID) },
+	return paginate(rules, options, marker, securityGroupRuleSortFields,
 		func(detail SecurityGroupRuleDetail) string { return detail.Rule.ID },
 	), nil
 }

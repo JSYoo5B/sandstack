@@ -292,10 +292,8 @@ direction. In Gophercloud v2.15.0, set `SortKey: "name"` and `SortDir: "asc"`
 or `SortDir: "desc"` in `ports.ListOpts`. See the [Neutron sorting
 reference] and [Gophercloud port list options].
 
-An empty `sort_key` or `sort_dir` value is treated as omitted. SandStack
-accepts at most one nonempty value for each key. An incomplete pair, an
-unsupported key or direction, or repeated nonempty values return `400`.
-See the [Neutron sort parser].
+Other sort keys and multiple pairs follow the
+[sorting rules](network.md#sort-a-list). See the [Neutron sort parser].
 
 ### Page through the port list
 

@@ -30,7 +30,7 @@ func newSubnetListFaultFixture(t *testing.T) (*app.Service, domain.Subnet, domai
 func TestSubnetListUnavailableBaselineRetryLeavesMetadataQuotasAndIPsUnchanged(t *testing.T) {
 	service, alpha, _, generated := newSubnetListFaultFixture(t)
 	filter := app.SubnetListFilter{ProjectIDs: []string{"owner"}}
-	options := app.SubnetPageOptions{PageOptions: app.PageOptions{Limit: 1}, Order: app.SubnetOrderNameAscending}
+	options := app.SubnetPageOptions{PageOptions: app.PageOptions{Limit: 1, Sort: []app.SortKey{{Field: "name"}}}}
 	baseline, err := service.GetSubnetListPage("owner", filter, options)
 	require.NoError(t, err)
 	require.Equal(t, []domain.Subnet{alpha}, baseline.Items)

@@ -6,6 +6,7 @@ type PageOptions struct {
 	Marker  string
 	Limit   int
 	Reverse bool
+	Sort    []SortKey
 }
 
 type Page[T any] struct {
@@ -25,9 +26,10 @@ func paginate[T any](
 	items []T,
 	options PageOptions,
 	marker *T,
-	compare func(T, T) int,
+	fields sortFields[T],
 	id func(T) string,
 ) Page[T] {
+	compare := fields.compare(options.Sort, id)
 	slices.SortFunc(items, compare)
 	if options.Limit <= 0 {
 		return Page[T]{Items: items}

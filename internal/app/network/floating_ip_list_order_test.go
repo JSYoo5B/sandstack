@@ -27,18 +27,18 @@ func TestFloatingIPAddressPagesUseTextOrderAndKeepAssociationFaultIndependent(t 
 	}
 	for _, tc := range []struct {
 		name  string
-		order app.FloatingIPListOrder
+		order []app.SortKey
 		want  []domain.FloatingIP
 	}{
-		{"ascending", app.FloatingIPOrderAddressAscending, []domain.FloatingIP{floatingIPs[2], floatingIPs[0], floatingIPs[1]}},
-		{"descending", app.FloatingIPOrderAddressDescending, []domain.FloatingIP{floatingIPs[1], floatingIPs[0], floatingIPs[2]}},
-		{"default IDs", app.FloatingIPOrderID, floatingIPs},
+		{"ascending", []app.SortKey{{Field: "floating_ip_address"}}, []domain.FloatingIP{floatingIPs[2], floatingIPs[0], floatingIPs[1]}},
+		{"descending", []app.SortKey{{Field: "floating_ip_address", Descending: true}}, []domain.FloatingIP{floatingIPs[1], floatingIPs[0], floatingIPs[2]}},
+		{"default IDs", []app.SortKey(nil), floatingIPs},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var marker string
 			for i, want := range tc.want {
 				options := app.FloatingIPPageOptions{
-					PageOptions: app.PageOptions{Marker: marker, Limit: 1}, Order: tc.order,
+					PageOptions: app.PageOptions{Marker: marker, Limit: 1, Sort: tc.order},
 				}
 				page, err := f.service.ListFloatingIPsPage(projectID, app.FloatingIPListFilter{}, options)
 				require.NoError(t, err)
@@ -59,7 +59,7 @@ func TestFloatingIPAddressPagesUseTextOrderAndKeepAssociationFaultIndependent(t 
 	}
 	filter := app.FloatingIPListFilter{FloatingAddresses: []string{addresses[1]}}
 	page, err := f.service.ListFloatingIPsPage(projectID, filter, app.FloatingIPPageOptions{
-		PageOptions: app.PageOptions{Marker: floatingIPs[0].ID, Limit: 1}, Order: app.FloatingIPOrderAddressAscending,
+		PageOptions: app.PageOptions{Marker: floatingIPs[0].ID, Limit: 1, Sort: []app.SortKey{{Field: "floating_ip_address"}}},
 	})
 	require.NoError(t, err)
 	assert.Equal(t, []domain.FloatingIP{floatingIPs[1]}, page.Items)
@@ -69,7 +69,7 @@ func TestFloatingIPAddressPagesUseTextOrderAndKeepAssociationFaultIndependent(t 
 	require.NoError(t, err)
 	assert.Equal(t, f.port.ID, associated.PortID)
 	page, err = f.service.ListFloatingIPsPage(projectID, app.FloatingIPListFilter{}, app.FloatingIPPageOptions{
-		PageOptions: app.PageOptions{Limit: 1}, Order: app.FloatingIPOrderAddressAscending,
+		PageOptions: app.PageOptions{Limit: 1, Sort: []app.SortKey{{Field: "floating_ip_address"}}},
 	})
 	require.NoError(t, err)
 	require.Len(t, page.Items, 1)

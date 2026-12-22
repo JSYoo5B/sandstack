@@ -9,11 +9,8 @@ selected router and subnet. Renaming a router changes its subsequent
 list position without changing its interface.
 
 Sorting uses name ascending or descending, followed by ID ascending in
-both directions. Omitted sorting retains ID ascending. Empty sort values
-are ignored. Otherwise supply exactly one `sort_key=name` and one
-lowercase `sort_dir=asc` or `sort_dir=desc`. Incomplete pairs, other keys
-or directions, and multiple nonempty pairs return `400 BadRequest` in
-the `NeutronError` wrapper. Native multi-key sorting is outside this subset.
+both directions. Omitted sorting retains ID ascending. Additional sort keys follow the
+[sorting rules](network.md#sort-a-list).
 
 Positive-limit pages use the marker's current name and ID tuple even when
 other filters exclude that router. Unknown and private foreign markers
@@ -50,9 +47,7 @@ filtered-out markers, retained query parameters, unpaginated lists and
 unsupported sorting syntax. Application tests cover scoped marker errors
 and tuple comparisons. These source-backed local checks do not include
 a reference OpenStack deployment. Deterministic string ordering does not
-claim universal database collation or SQL NULL-name parity. The `sorting`
-extension remains unadvertised because sorting is incomplete across
-networking resources.
+claim universal database collation or SQL NULL-name parity.
 
 [router definition]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/l3.py#L63-L75
 [sort parser]: https://github.com/openstack/neutron/blob/67bc7d90880916d27afca40ac976fd6435888fdf/neutron/api/api_common.py#L222-L254

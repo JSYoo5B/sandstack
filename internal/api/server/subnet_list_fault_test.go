@@ -235,7 +235,7 @@ func TestSubnetListFaultControlsPreserveIgnoredAndSharedMarkerSemantics(t *testi
 		{"?unknown_filter=x", secondary.Token(), http.StatusBadRequest},
 		{"?ip_version=not-an-integer", secondary.Token(), http.StatusBadRequest},
 		{"?enable_dhcp=maybe", secondary.Token(), http.StatusBadRequest},
-		{"?sort_key=cidr&sort_dir=asc", secondary.Token(), http.StatusBadRequest},
+		{"?sort_key=subnets&sort_dir=asc", secondary.Token(), http.StatusBadRequest},
 		{"?limit=-1", secondary.Token(), http.StatusBadRequest},
 	} {
 		status, _, body := request(t, instance, http.MethodGet, subnetsPath+test.query, "",

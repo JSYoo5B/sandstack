@@ -242,7 +242,7 @@ func (h handler) listAddressScopes(w http.ResponseWriter, r *http.Request, proje
 	}
 	for field, values := range query {
 		switch field {
-		case "id", "name", "project_id", "tenant_id", "limit", "marker", "page_reverse", "fields":
+		case "id", "name", "project_id", "tenant_id", "limit", "marker", "page_reverse", "sort_key", "sort_dir", "fields":
 		case "ip_version":
 			for _, value := range values {
 				version, err := strconv.Atoi(value)
@@ -271,6 +271,11 @@ func (h handler) listAddressScopes(w http.ResponseWriter, r *http.Request, proje
 	options, err := parsePageOptions(query)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+		return
+	}
+	options.Sort, err = parseSort(query, addressScopeSortKeys...)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
 		return
 	}
 	fields := requestedFields(query)

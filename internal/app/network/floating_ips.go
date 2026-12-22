@@ -274,7 +274,7 @@ func (s *Service) ListFloatingIPsPage(
 		}
 	}
 	s.mu.RUnlock()
-	return paginate(floatingIPs, options.PageOptions, marker, options.Order.compare,
+	return paginate(floatingIPs, options.PageOptions, marker, floatingIPSortFields,
 		func(floatingIP domain.FloatingIP) string { return floatingIP.ID },
 	), nil
 }

@@ -342,14 +342,14 @@ func (h handler) listAddressGroups(w http.ResponseWriter, r *http.Request, proje
 			pythonRepr(encoded)+" is invalid attribute for filtering")
 		return
 	}
-	order, err := parseAddressGroupListOrder(query)
+	options, err := parsePageOptions(query)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
-	options, err := parsePageOptions(query)
+	options.Sort, err = parseSort(query, addressGroupSortKeys...)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
 		return
 	}
 	fields := requestedFields(query)
@@ -357,7 +357,7 @@ func (h handler) listAddressGroups(w http.ResponseWriter, r *http.Request, proje
 	page := h.service.ListAddressGroupsPage(projectID, app.AddressGroupListFilter{
 		IDs: query["id"], Names: query["name"], Descriptions: query["description"],
 		ProjectIDs: query["project_id"], TenantIDs: query["tenant_id"], AllProjects: caller.global,
-	}, order, options)
+	}, options)
 	response := struct {
 		AddressGroups []any      `json:"address_groups"`
 		Links         []pageLink `json:"address_groups_links,omitempty"`
@@ -369,25 +369,6 @@ func (h handler) listAddressGroups(w http.ResponseWriter, r *http.Request, proje
 		}
 	}
 	writeJSON(w, http.StatusOK, response)
-}
-
-func parseAddressGroupListOrder(query url.Values) (app.AddressGroupListOrder, error) {
-	empty := func(value string) bool { return value == "" }
-	keys := slices.DeleteFunc(slices.Clone(query["sort_key"]), empty)
-	directions := slices.DeleteFunc(slices.Clone(query["sort_dir"]), empty)
-	if len(keys) == 0 && len(directions) == 0 {
-		return app.AddressGroupOrderID, nil
-	}
-	if len(keys) == 1 && keys[0] == "name" && len(directions) == 1 {
-		switch directions[0] {
-		case "asc":
-			return app.AddressGroupOrderNameAscending, nil
-		case "desc":
-			return app.AddressGroupOrderNameDescending, nil
-		}
-	}
-	return app.AddressGroupOrderID,
-		errors.New("Address group name sorting requires sort_key=name and sort_dir=asc or desc.")
 }
 
 func writeAddressGroupError(w http.ResponseWriter, groupID string, err error) {

@@ -92,8 +92,7 @@ cannot be set. See the [port details definition].
 Lists accept `id`, `name`, `description`, `port_id`, `status`,
 `admin_state_up`, `project_id`, `tenant_id`, `tags`, `tags-any`, `not-tags`,
 `not-tags-any`, `fields`, `limit`, `marker`, `page_reverse`, and
-`sort_key=name` with `sort_dir=asc` or `desc`. Other sort keys are not
-supported. Other parameters return `400`.
+[sort pairs](network.md#sort-a-list). Other parameters return `400`.
 
 ## Access
 

@@ -19,7 +19,7 @@ SDK has no rule `PageReverse` field.
 Zero or omitted limits return all matches and ignore markers and reverse
 navigation. Negative, noninteger or repeated limits, repeated markers,
 and repeated reverse flags return `400 BadRequest` in the `NeutronError`
-wrapper. Sorting remains unsupported in this scenario. Empty lists return
+wrapper. Empty lists return
 `{"security_group_rules":[]}`.
 
 Next and previous links are absolute and retain the original filters and

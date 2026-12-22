@@ -98,6 +98,18 @@ The `port_security_enabled` boolean defaults to `true` and sets the
 default for new ports on the network. See
 [Disable port security and allow address pairs](network-ports.md#disable-port-security-and-allow-address-pairs).
 
+## Sort a list
+
+Network, subnet, port, router, floating IP, security group and rule,
+address scope and group, subnet pool, trunk, and QoS lists accept repeated
+`sort_key` and `sort_dir` pairs, applied in order with ascending ID as the
+last key. The keys are the served attributes that neutron-lib or the
+Neutron extension marks sortable. RBAC policies have none. Empty values are
+ignored. Unequal counts, an unknown key, and a direction other than `asc`
+or `desc` return `400 HTTPBadRequest` with Neutron's message. Strings
+compare byte by byte, so no database collation is reproduced. See the
+[Neutron sort parser].
+
 ## Create several resources in one request
 
 `POST /network/v2.0/networks`, `/subnets`, `/ports`, `/routers`,
@@ -843,4 +855,5 @@ OpenStack deployment.
 [Neutron bulk body preparation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L712-L747
 [Neutron bulk creation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/resource.py#L165-L180
 [Neutron emulated bulk creation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/utils.py#L229-L259
+[Neutron sort parser]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/api_common.py#L222-L254
 [ML2 bulk transaction]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/plugin.py#L1135-L1180

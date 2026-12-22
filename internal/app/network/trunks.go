@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
@@ -83,28 +82,6 @@ func (f TrunkListFilter) matches(trunk domain.Trunk) bool {
 		(len(f.ProjectIDs) == 0 || slices.Contains(f.ProjectIDs, trunk.ProjectID)) &&
 		(len(f.TenantIDs) == 0 || slices.Contains(f.TenantIDs, trunk.ProjectID)) &&
 		f.Tags.matches(trunk.Tags)
-}
-
-type TrunkListOrder int
-
-const (
-	TrunkOrderID TrunkListOrder = iota
-	TrunkOrderNameAscending
-	TrunkOrderNameDescending
-)
-
-func (o TrunkListOrder) compare(a, b domain.Trunk) int {
-	switch o {
-	case TrunkOrderNameAscending:
-		if names := strings.Compare(a.Name, b.Name); names != 0 {
-			return names
-		}
-	case TrunkOrderNameDescending:
-		if names := strings.Compare(b.Name, a.Name); names != 0 {
-			return names
-		}
-	}
-	return strings.Compare(a.ID, b.ID)
 }
 
 func cloneTrunk(trunk domain.Trunk) domain.Trunk {
@@ -378,7 +355,7 @@ func (s *Service) PortTrunkDetails(portID string) (domain.TrunkDetails, bool) {
 }
 
 func (s *Service) ListTrunksPage(
-	projectID string, filter TrunkListFilter, order TrunkListOrder, options PageOptions,
+	projectID string, filter TrunkListFilter, options PageOptions,
 ) Page[domain.Trunk] {
 	s.mu.RLock()
 	var marker *domain.Trunk
@@ -395,7 +372,7 @@ func (s *Service) ListTrunksPage(
 	}
 	s.mu.RUnlock()
 
-	return paginate(trunks, options, marker, order.compare,
+	return paginate(trunks, options, marker, trunkSortFields,
 		func(trunk domain.Trunk) string { return trunk.ID })
 }
 

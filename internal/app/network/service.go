@@ -211,7 +211,7 @@ func (s *Service) ListNetworksPage(
 	}
 	s.mu.RUnlock()
 
-	return paginate(networks, options.PageOptions, marker, options.Order.compare,
+	return paginate(networks, options.PageOptions, marker, networkSortFields,
 		func(network domain.Network) string { return network.ID }), nil
 }
 

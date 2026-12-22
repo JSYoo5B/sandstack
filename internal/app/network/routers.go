@@ -197,7 +197,7 @@ func (s *Service) ListRoutersPage(
 		}
 	}
 	s.mu.RUnlock()
-	return paginate(routers, options.PageOptions, marker, options.Order.compare,
+	return paginate(routers, options.PageOptions, marker, routerSortFields,
 		func(router domain.Router) string { return router.ID },
 	), nil
 }

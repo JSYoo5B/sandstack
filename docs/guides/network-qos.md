@@ -42,10 +42,10 @@ returns `409 QoSRulesConflict`.
 ## Lists
 
 Policy lists accept `id`, `name`, `description`, `shared`, `project_id`,
-`tenant_id`, `fields`, `limit`, `marker`, `page_reverse`, and one `sort_key`
-of `id`, `name`, `project_id`, or `tenant_id` with `sort_dir=asc` or
-`desc`. Rule lists accept the rule attributes and the same paging parameters.
-Rule type lists accept `type` and `fields`. Other parameters return `400`.
+`tenant_id`, `fields`, `limit`, `marker`, `page_reverse`, and
+[sort pairs](network.md#sort-a-list). Rule lists accept the rule attributes
+and the same paging parameters. Rule type lists accept `type` and `fields`.
+Other parameters return `400`.
 
 ## Access
 

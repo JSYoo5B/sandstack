@@ -3,7 +3,6 @@ package network
 import (
 	"errors"
 	"net/url"
-	"slices"
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
@@ -69,22 +68,4 @@ func parsePortListQuery(query url.Values) (app.PortListFilter, error) {
 		return app.PortListFilter{}, errors.New("A fixed_ips filter requires ip_address=value, subnet_id=value, or ip_address_substr=value.")
 	}
 	return filter, nil
-}
-
-func parsePortListOrder(query url.Values) (app.PortListOrder, error) {
-	empty := func(value string) bool { return value == "" }
-	keys := slices.DeleteFunc(slices.Clone(query["sort_key"]), empty)
-	directions := slices.DeleteFunc(slices.Clone(query["sort_dir"]), empty)
-	if len(keys) == 0 && len(directions) == 0 {
-		return app.PortOrderID, nil
-	}
-	if len(keys) == 1 && keys[0] == "name" && len(directions) == 1 {
-		switch directions[0] {
-		case "asc":
-			return app.PortOrderNameAscending, nil
-		case "desc":
-			return app.PortOrderNameDescending, nil
-		}
-	}
-	return app.PortOrderID, errors.New("Port name sorting requires sort_key=name and sort_dir=asc or desc.")
 }

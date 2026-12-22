@@ -28,18 +28,18 @@ func TestSecurityGroupNamePagesUseAscendingIDTiesAndCurrentMarkerNames(t *testin
 	filter := app.SecurityGroupFilter{Descriptions: []string{"candidate"}}
 	for _, tc := range []struct {
 		name  string
-		order app.SecurityGroupListOrder
+		order []app.SortKey
 		want  []domain.SecurityGroup
 	}{
-		{"ascending", app.SecurityGroupOrderNameAscending, []domain.SecurityGroup{groups[3], groups[1], groups[0], groups[2]}},
-		{"descending", app.SecurityGroupOrderNameDescending, []domain.SecurityGroup{groups[0], groups[2], groups[1], groups[3]}},
-		{"default IDs", app.SecurityGroupOrderID, groups},
+		{"ascending", []app.SortKey{{Field: "name"}}, []domain.SecurityGroup{groups[3], groups[1], groups[0], groups[2]}},
+		{"descending", []app.SortKey{{Field: "name", Descending: true}}, []domain.SecurityGroup{groups[0], groups[2], groups[1], groups[3]}},
+		{"default IDs", []app.SortKey(nil), groups},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var marker string
 			for i, group := range tc.want {
 				options := app.SecurityGroupPageOptions{
-					PageOptions: app.PageOptions{Marker: marker, Limit: 1}, Order: tc.order,
+					PageOptions: app.PageOptions{Marker: marker, Limit: 1, Sort: tc.order},
 				}
 				page := listSecurityGroupsPage(t, service, "owner", filter, options)
 				require.Len(t, page.Items, 1)
@@ -58,7 +58,7 @@ func TestSecurityGroupNamePagesUseAscendingIDTiesAndCurrentMarkerNames(t *testin
 		})
 	}
 	options := app.SecurityGroupPageOptions{
-		PageOptions: app.PageOptions{Marker: groups[1].ID, Limit: 1}, Order: app.SecurityGroupOrderNameAscending,
+		PageOptions: app.PageOptions{Marker: groups[1].ID, Limit: 1, Sort: []app.SortKey{{Field: "name"}}},
 	}
 	page := listSecurityGroupsPage(t, service, "owner", app.SecurityGroupFilter{Names: []string{"beta"}}, options)
 	assert.Equal(t, []domain.SecurityGroup{groups[0]}, page.Items)

@@ -114,7 +114,7 @@ func TestSecurityGroupRulePaginationWire(t *testing.T) {
 	query.Del("id")
 	query.Set("security_group_id", missingSecurityGroupMarker)
 	read(query)
-	for _, invalid := range []string{"limit=-1", "limit=bad", "limit=1&limit=2", "marker=a&marker=b", "page_reverse=true&page_reverse=false", "sort_key=id&sort_dir=asc"} {
+	for _, invalid := range []string{"limit=-1", "limit=bad", "limit=1&limit=2", "marker=a&marker=b", "page_reverse=true&page_reverse=false"} {
 		status, headers, body := request(t, instance, http.MethodGet, securityGroupRulesPath+"?"+invalid, "", auth)
 		require.Equal(t, http.StatusBadRequest, status, "%s: %s", invalid, body)
 		requireJSON(t, headers)

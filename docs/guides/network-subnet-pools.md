@@ -203,7 +203,6 @@ allowed while the target only uses the owner's pool.
 
 - `onboard_network_subnets` is not served, and the `subnet-onboard`
   extension is not advertised.
-- Lists do not accept `sort_key` or `sort_dir`.
 - Subnet allocation and IPv6 prefix delegation from IPv6 pools are not
   served.
 

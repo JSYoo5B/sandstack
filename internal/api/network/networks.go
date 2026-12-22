@@ -125,9 +125,9 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
-	order, err := parseNetworkListOrder(query)
+	options.Sort, err = parseSort(query, networkSortKeys...)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
 		return
 	}
 	filter := app.ListFilter{
@@ -148,7 +148,7 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 	caller := h.policyCaller(r)
 	filter.AllProjects = caller.global
 	page, err := h.service.GetListPage(projectID, filter, app.NetworkPageOptions{
-		PageOptions: options, Order: order,
+		PageOptions: options,
 	})
 	if errors.Is(err, app.ErrListUnavailable) {
 		writeError(w, http.StatusServiceUnavailable, "ServiceUnavailable", "The service is unavailable.")

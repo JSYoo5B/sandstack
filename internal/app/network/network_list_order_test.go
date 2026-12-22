@@ -41,18 +41,18 @@ func TestNetworkNamePagesKeepAscendingIDTiesInBothDirections(t *testing.T) {
 
 	for _, tc := range []struct {
 		name  string
-		order app.NetworkListOrder
+		order []app.SortKey
 		want  []string
 	}{
-		{"ascending", app.NetworkOrderNameAscending, []string{empty.ID, alpha.ID, seed.ID, beta.ID}},
-		{"descending", app.NetworkOrderNameDescending, []string{seed.ID, beta.ID, alpha.ID, empty.ID}},
-		{"default IDs", app.NetworkOrderID, []string{alpha.ID, empty.ID, seed.ID, beta.ID}},
+		{"ascending", []app.SortKey{{Field: "name"}}, []string{empty.ID, alpha.ID, seed.ID, beta.ID}},
+		{"descending", []app.SortKey{{Field: "name", Descending: true}}, []string{seed.ID, beta.ID, alpha.ID, empty.ID}},
+		{"default IDs", []app.SortKey(nil), []string{alpha.ID, empty.ID, seed.ID, beta.ID}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var marker string
 			for i, id := range tc.want {
 				page, err := service.ListNetworksPage("owner", app.ListFilter{}, app.NetworkPageOptions{
-					PageOptions: app.PageOptions{Marker: marker, Limit: 1}, Order: tc.order,
+					PageOptions: app.PageOptions{Marker: marker, Limit: 1, Sort: tc.order},
 				})
 				require.NoError(t, err)
 				require.Len(t, page.Items, 1)
@@ -62,7 +62,7 @@ func TestNetworkNamePagesKeepAscendingIDTiesInBothDirections(t *testing.T) {
 				}, page.PageLinks)
 				if i > 0 {
 					previous, err := service.ListNetworksPage("owner", app.ListFilter{}, app.NetworkPageOptions{
-						PageOptions: app.PageOptions{Marker: id, Limit: 1, Reverse: true}, Order: tc.order,
+						PageOptions: app.PageOptions{Marker: id, Limit: 1, Reverse: true, Sort: tc.order},
 					})
 					require.NoError(t, err)
 					require.Len(t, previous.Items, 1)
@@ -74,17 +74,17 @@ func TestNetworkNamePagesKeepAscendingIDTiesInBothDirections(t *testing.T) {
 	}
 
 	page, err := service.ListNetworksPage("owner", app.ListFilter{Names: []string{"beta"}}, app.NetworkPageOptions{
-		PageOptions: app.PageOptions{Marker: alpha.ID, Limit: 1}, Order: app.NetworkOrderNameAscending,
+		PageOptions: app.PageOptions{Marker: alpha.ID, Limit: 1, Sort: []app.SortKey{{Field: "name"}}},
 	})
 	require.NoError(t, err)
 	require.Len(t, page.Items, 1)
 	assert.Equal(t, seed.ID, page.Items[0].ID)
 	_, err = service.ListNetworksPage("owner", app.ListFilter{}, app.NetworkPageOptions{
-		PageOptions: app.PageOptions{Marker: foreign.ID, Limit: 1}, Order: app.NetworkOrderNameAscending,
+		PageOptions: app.PageOptions{Marker: foreign.ID, Limit: 1, Sort: []app.SortKey{{Field: "name"}}},
 	})
 	assert.ErrorIs(t, err, app.ErrNetworkNotFound)
 	unpaged, err := service.ListNetworksPage("owner", app.ListFilter{}, app.NetworkPageOptions{
-		PageOptions: app.PageOptions{Marker: "missing", Reverse: true}, Order: app.NetworkOrderNameAscending,
+		PageOptions: app.PageOptions{Marker: "missing", Reverse: true, Sort: []app.SortKey{{Field: "name"}}},
 	})
 	require.NoError(t, err)
 	assert.Len(t, unpaged.Items, 4)
@@ -93,7 +93,7 @@ func TestNetworkNamePagesKeepAscendingIDTiesInBothDirections(t *testing.T) {
 	_, err = service.Update("owner", beta.ID, app.NetworkUpdate{Name: &name})
 	require.NoError(t, err)
 	page, err = service.ListNetworksPage("owner", app.ListFilter{}, app.NetworkPageOptions{
-		PageOptions: app.PageOptions{Limit: 2}, Order: app.NetworkOrderNameAscending,
+		PageOptions: app.PageOptions{Limit: 2, Sort: []app.SortKey{{Field: "name"}}},
 	})
 	require.NoError(t, err)
 	require.Len(t, page.Items, 2)

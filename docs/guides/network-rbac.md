@@ -88,8 +88,8 @@ list. Empty values match nothing.
 registers this collection without pagination. Other keys return
 `400 HTTPBadRequest` naming them, for example
 `['tags'] is invalid attribute for filtering`, which includes the tag
-filters in `rbacpolicies.ListOpts`. `sort_key` and `sort_dir` return
-`400 BadRequest`. `fields` on the list and detail keeps only the named
+filters in `rbacpolicies.ListOpts`. Every `sort_key` returns
+`400 HTTPBadRequest`, as in [list sorting](network.md#sort-a-list). `fields` on the list and detail keeps only the named
 attributes, as in [Neutron field selection]; empty values and unknown
 names are ignored. Detail accepts no other query parameter and returns
 `400` for one. See [RBAC list], [filter parsing], and the
@@ -169,7 +169,6 @@ composition], and [policy refusal message].
 ## Omissions
 
 - `qos_policy` objects are not accepted.
-- `sort_key` and `sort_dir` are not supported.
 - Neutron wraps callback failures with the callback name and a
   process-specific hash. SandStack returns the inner message only.
 - A `null` or missing `object_type`, non-string `object_type`, and an

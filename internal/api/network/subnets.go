@@ -214,16 +214,16 @@ func (h handler) listSubnets(w http.ResponseWriter, r *http.Request, projectID s
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return
 	}
-	order, err := parseSubnetListOrder(query)
+	options.Sort, err = parseSort(query, subnetSortKeys...)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
 		return
 	}
 	fields := requestedFields(query)
 	caller := h.policyCaller(r)
 	filter.AllProjects = caller.global
 	page, err := h.service.GetSubnetListPage(projectID, filter, app.SubnetPageOptions{
-		PageOptions: options, Order: order,
+		PageOptions: options,
 	})
 	if err != nil {
 		if errors.Is(err, app.ErrSubnetListUnavailable) {
