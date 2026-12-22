@@ -4,6 +4,7 @@ import (
 	"errors"
 	"slices"
 	"strconv"
+	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 	volumedomain "github.com/JSYoo5B/sandstack/internal/domain/volume"
@@ -25,6 +26,8 @@ var (
 	ErrBlockDeviceVolumeNotFound = errors.New("block device volume not found")
 	ErrBlockDeviceSnapshot       = errors.New("block device snapshot could not be read")
 	ErrVolumeNotBootable         = errors.New("block device volume is not bootable")
+	ErrBlockDeviceDiskBus        = errors.New("block device disk bus is invalid")
+	ErrBlockDeviceName           = errors.New("block device name is taken by the root device")
 	ErrBootSequence              = errors.New("block device boot sequence is invalid")
 	ErrBlockDeviceSizeRequired   = errors.New("image block device requires a volume size")
 	ErrVolumeSmallerThanMinDisk  = errors.New("volume is smaller than the image minimum disk")
@@ -43,6 +46,10 @@ type BlockDevice struct {
 	Tag                 *string
 	// Local marks the imageRef entry for a root disk on the host.
 	Local bool
+	// NoDevice marks an entry that suppresses a mapping and attaches nothing.
+	NoDevice   bool
+	DeviceName string
+	Hints      domain.DeviceHints
 }
 
 type bootSource struct {
@@ -61,7 +68,7 @@ func (d BlockDevice) boots() bool {
 func (s *Servers) volumeBootSource(projectID string, devices []BlockDevice) (bootSource, error) {
 	for i := range devices {
 		device := &devices[i]
-		if !device.boots() {
+		if !device.boots() || device.NoDevice {
 			continue
 		}
 		if device.SourceType == BlockDeviceSourceImage {
@@ -127,7 +134,7 @@ func (s *Servers) validateBlockDevices(request ActionRequest, imageID string, de
 	projectID := request.ProjectID
 	volumes := map[string]volumedomain.Volume{}
 	for _, device := range devices {
-		if device.SourceType != BlockDeviceSourceVolume {
+		if device.SourceType != BlockDeviceSourceVolume || device.NoDevice {
 			continue
 		}
 		volume, err := s.volumes.Lookup(projectID, device.UUID)
@@ -155,8 +162,15 @@ func (s *Servers) validateBlockDevices(request ActionRequest, imageID string, de
 			"and image/block device mapping combination is not valid.")
 	}
 	for i := range devices {
+		if devices[i].NoDevice {
+			continue
+		}
 		if err := s.validateBlockDevice(request, imageID, &devices[i], volumes); err != nil {
 			return err
+		}
+		if bus := devices[i].Hints.DiskBus; bus != "" && !slices.Contains(diskBuses, bus) {
+			// Nova's InvalidBDMDiskBus falls back to the generic message.
+			return createError(ErrBlockDeviceDiskBus, "Block Device Mapping is Invalid.")
 		}
 	}
 	return nil
@@ -224,6 +238,28 @@ type volumeMappings struct {
 	pending  []domain.VolumeMapping
 }
 
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/fields.py#L346-L362
+var diskBuses = []string{"fdc", "ide", "sata", "scsi", "usb", "virtio", "xen", "lxc", "uml"}
+
+// checkRootDeviceName refuses a volume on the image root's device. Nova
+// compares the bare name, so an image's own root_device_name never matches.
+func (s *Servers) checkRootDeviceName(projectID string, spec ServerCreate) error {
+	if spec.ImageID == "" {
+		return nil
+	}
+	image, err := s.images.Get(projectID, spec.ImageID)
+	if err != nil || image.Properties["root_device_name"] != "" {
+		return nil
+	}
+	for _, device := range spec.BlockDevices {
+		if !device.Local && strings.TrimPrefix(device.DeviceName, "/dev/") == "vda" {
+			return createError(ErrBlockDeviceName,
+				"The volume cannot be assigned the same device name as the root device vda")
+		}
+	}
+	return nil
+}
+
 // Nova attaches data volumes by source type, then in request order.
 //
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/block_device.py#L963-L971
@@ -238,12 +274,12 @@ func newVolumeMappings(devices []BlockDevice) volumeMappings {
 		return slices.Index(dataVolumeOrder, a.SourceType) - slices.Index(dataVolumeOrder, b.SourceType)
 	})
 	for _, device := range ordered {
-		if device.Local {
+		if device.Local || device.NoDevice {
 			continue
 		}
 		mapping := domain.VolumeMapping{
 			Size: device.VolumeSize, DeleteOnTermination: device.DeleteOnTermination, VolumeType: device.VolumeType,
-			Tag: device.Tag, BootIndex: device.BootIndex,
+			Tag: device.Tag, BootIndex: device.BootIndex, Hints: device.Hints,
 		}
 		switch device.SourceType {
 		case BlockDeviceSourceVolume:
@@ -272,7 +308,7 @@ func serverVolumeMappings(server domain.Server) volumeMappings {
 func attachedVolume(mapping domain.VolumeMapping) domain.AttachedVolume {
 	return domain.AttachedVolume{
 		VolumeID: mapping.VolumeID, Tag: mapping.Tag, DeleteOnTermination: mapping.DeleteOnTermination,
-		BootIndex: mapping.BootIndex,
+		BootIndex: mapping.BootIndex, Hints: mapping.Hints,
 	}
 }
 

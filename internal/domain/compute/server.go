@@ -85,6 +85,13 @@ type ImageMeta struct {
 	Properties      map[string]string
 }
 
+// DeviceHints are the requested guest device attributes of a block device.
+type DeviceHints struct {
+	DiskBus     string
+	DeviceType  string
+	GuestFormat string
+}
+
 // VolumeMapping is a block device requested at boot. Without a volume, image,
 // or snapshot ID it names a blank volume.
 type VolumeMapping struct {
@@ -96,6 +103,7 @@ type VolumeMapping struct {
 	VolumeType          string
 	Tag                 *string
 	BootIndex           *int
+	Hints               DeviceHints
 }
 
 type AttachedVolume struct {
@@ -103,6 +111,7 @@ type AttachedVolume struct {
 	Tag                 *string
 	DeleteOnTermination bool
 	BootIndex           *int
+	Hints               DeviceHints
 }
 
 // ServerPort is a Neutron port bound to the server. Nova unbinds preserved

@@ -219,6 +219,9 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 			return CreatedServer{}, createError(ErrKeyPairNotFound, "Invalid key_name provided.")
 		}
 	}
+	if err := s.checkRootDeviceName(projectID, spec); err != nil {
+		return CreatedServer{}, err
+	}
 	if limit, ok := s.compute.metadataQuotaUnlocked(projectID, request.UserID, len(spec.Metadata)); !ok {
 		return CreatedServer{}, createError(ErrServerMetadataQuota,
 			"Maximum number of metadata items exceeds %d", limit)

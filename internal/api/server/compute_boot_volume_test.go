@@ -150,7 +150,7 @@ func TestNovaBootFromVolumeWire(t *testing.T) {
 		volumeDevice(rootID, `,"boot_index":0,"volume_size":0`),
 		volumeDevice(rootID, `,"boot_index":0,"tag":"added in 2.32"`),
 		`{"source_type":"disk","uuid":"` + rootID + `","boot_index":0}`,
-		volumeDevice(rootID, `,"boot_index":0,"device_name":"vda"`),
+		volumeDevice(rootID, `,"boot_index":0,"device_name":"v da"`),
 	} {
 		status, headers, body := create(devices)
 		requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)

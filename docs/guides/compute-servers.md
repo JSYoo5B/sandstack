@@ -151,10 +151,25 @@ type](compute-microversion-changes.md#block-device-volume-type).
 `delete_on_termination` is optional and defaults to `false`. An item
 also accepts `tag` where the microversion allows it, `boot_index` and
 `volume_size` as strings, and `delete_on_termination` as one of the v2.1
-boolean strings, as the [Nova block device schema] does. Other v2.1 item
-fields and `destination_type` `local` for anything but the `imageRef` entry
-return `400`. An empty array is ignored, so `imageRef` is then
-required. See the [Nova block device processing] and [Gophercloud block
+boolean strings, as the [Nova block device schema] does.
+
+The guest device attributes are accepted as follows:
+
+| Field | Effect |
+| --- | --- |
+| `device_name` | Ignored for naming, as Nova's libvirt driver does. Beside `imageRef`, `vda` or `/dev/vda` on another device is refused unless the image sets `root_device_name` |
+| `disk_bus` | Empty or a Nova disk bus. Kept for [`createImage`](compute-snapshots.md); device names stay `/dev/vdX` |
+| `device_type`, `guest_format` | Kept for `createImage` without validation of their values |
+| `no_device` | A true value attaches nothing. The item is refused at `boot_index` `0` |
+
+An invalid `disk_bus` returns `Block Device Mapping is Invalid.`, and a
+root device name collision returns `The volume cannot be assigned the same
+device name as the root device vda`. See the [Nova root device name check]
+and [Nova libvirt device names].
+
+Other v2.1 item fields, and `destination_type` `local` for anything but the
+`imageRef` entry, return `400`. An empty array is ignored, so `imageRef` is
+then required. See the [Nova block device processing] and [Gophercloud block
 device options].
 
 ### Rejected block device requests
@@ -822,6 +837,8 @@ OpenStack deployment.
 [Nova BDM cleanup]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L2695-L2724
 [Nova block device attach order]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/block_device.py#L963-L971
 [Nova create block device faults]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L858-L900
+[Nova root device name check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1008-L1025
+[Nova libvirt device names]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/libvirt/driver.py#L13548-L13567
 [Nova cell0 block devices]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/conductor/manager.py#L1650-L1655
 [Nova build cleanup]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/manager.py#L3340-L3368
 [Nova block device preparation failure]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/manager.py#L2963-L2969

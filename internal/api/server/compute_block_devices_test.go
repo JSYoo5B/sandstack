@@ -293,3 +293,53 @@ func TestGophercloudBootsFromVolumeRootWithImageRefOrBlankSource(t *testing.T) {
 		})
 	}
 }
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/block_device.py#L80-L131
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2043-L2058
+func TestNovaBlockDeviceAttributesWire(t *testing.T) {
+	instance := startServer(t, "")
+	provider := authenticate(t, instance)
+	clients := newBootClients(t, instance)
+	auth := map[string]string{"X-Auth-Token": provider.Token()}
+	prepareBootNetwork(t, clients.network)
+	rootID := createBootableVolume(t, instance, clients.volume)
+	local := `{"source_type":"image","destination_type":"local","uuid":"` + fixtureImageID + `","boot_index":0}`
+	blank := func(fields string) string {
+		return `{"source_type":"blank","destination_type":"volume","volume_size":1` + fields + `}`
+	}
+	create := func(imageRef, devices string) (int, http.Header, []byte) {
+		t.Helper()
+		return request(t, instance, http.MethodPost, computePath+"/servers",
+			`{"server":{"name":"web","flavorRef":"1","imageRef":"`+imageRef+`","block_device_mapping_v2":[`+
+				devices+`]}}`, auth)
+	}
+
+	for _, test := range []struct {
+		fields  string
+		message string
+	}{
+		{`,"disk_bus":"nvme"`, "Block Device Mapping is Invalid."},
+		{`,"device_name":"vda"`, "The volume cannot be assigned the same device name as the root device vda"},
+		{`,"device_name":""`, "Invalid input for field"},
+		{`,"device_type":null`, "Invalid input for field"},
+	} {
+		status, headers, body := create(fixtureImageID, local+","+blank(test.fields))
+
+		requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)
+		assert.Contains(t, string(body), test.message)
+	}
+
+	status, _, body := create("", `{"source_type":"volume","destination_type":"volume","uuid":"`+rootID+
+		`","boot_index":0,"device_name":"/dev/vdz","disk_bus":"scsi","device_type":"cdrom"},`+
+		`{"no_device":true,"device_name":"vdb"}`)
+
+	require.Equal(t, http.StatusAccepted, status, "%s", body)
+	var created struct {
+		Server struct {
+			ID string `json:"id"`
+		} `json:"server"`
+	}
+	require.NoError(t, json.Unmarshal(body, &created))
+	devices := serverDevices(t, clients.compute, created.Server.ID)
+	assert.Equal(t, map[string]string{"/dev/vda": rootID}, devices)
+}

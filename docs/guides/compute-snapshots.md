@@ -135,7 +135,8 @@ from the volume, `boot_index` `0` and the server's
 `delete_on_termination` for the root volume. Other volumes keep the
 `boot_index` and flag from their boot item, or `null` and the flag given
 on attach. Nova writes the remaining block device fields as `null`.
-SandStack sets `disk_bus` `virtio` and `device_type` `disk`, the values
+Each item keeps its boot item's `tag`, `disk_bus`, `device_type`, and
+`guest_format`. Without them, SandStack sets `disk_bus` `virtio` and `device_type` `disk`, the values
 the libvirt driver records, and orders the keys alphabetically. Nova's key
 order varies. These values have not been checked against a reference
 deployment. See the [Nova snapshot mapping] and [Nova block device

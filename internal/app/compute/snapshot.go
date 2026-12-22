@@ -254,15 +254,27 @@ func snapshotMapping(
 		"volume_size":      volume.Size,
 	}
 	values["delete_on_termination"] = false
+	var hints domain.DeviceHints
 	if root := server.BootVolume; root != nil && root.VolumeID == volume.ID {
 		values["boot_index"] = 0
 		values["delete_on_termination"] = root.DeleteOnTermination
+		values["tag"], hints = root.Tag, root.Hints
 	}
 	for _, mapping := range server.AttachedVolumes {
 		if mapping.VolumeID == volume.ID {
 			values["delete_on_termination"] = mapping.DeleteOnTermination
 			values["boot_index"] = mapping.BootIndex
+			values["tag"], hints = mapping.Tag, mapping.Hints
 		}
+	}
+	if hints.DiskBus != "" {
+		values["disk_bus"] = hints.DiskBus
+	}
+	if hints.DeviceType != "" {
+		values["device_type"] = hints.DeviceType
+	}
+	if hints.GuestFormat != "" {
+		values["guest_format"] = hints.GuestFormat
 	}
 	fields := make([]string, len(snapshotMappingFields))
 	for i, field := range snapshotMappingFields {

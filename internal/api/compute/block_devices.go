@@ -26,8 +26,9 @@ var (
 	}
 	supportedBlockDeviceFields = []string{
 		"source_type", "uuid", "destination_type", "boot_index", "delete_on_termination", "volume_size", "tag",
-		"volume_type",
+		"volume_type", "device_name", "disk_bus", "device_type", "guest_format", "no_device",
 	}
+	blockDeviceNamePattern = regexp.MustCompile(`^[a-zA-Z0-9._/-]*$`)
 	blockDeviceUUIDPattern = regexp.MustCompile(`^[a-zA-Z0-9._-]*$`)
 	signedIntegerPattern   = regexp.MustCompile(`^-?[0-9]+$`)
 	unsignedIntegerPattern = regexp.MustCompile(`^[0-9]+$`)
@@ -95,6 +96,23 @@ func validBlockDeviceField(key string, raw json.RawMessage, item *blockDeviceIte
 			blockDeviceUUIDPattern.MatchString(value)
 		item.uuid = &value
 		return ok
+	case "device_name":
+		var value *string
+		if json.Unmarshal(raw, &value) != nil || value == nil || *value == "" ||
+			utf8.RuneCountInString(*value) > maxBlockDeviceVolumeTypeChars || !blockDeviceNamePattern.MatchString(*value) {
+			return false
+		}
+		item.device.DeviceName = *value
+		return true
+	case "disk_bus":
+		return parseDeviceHint(raw, &item.device.Hints.DiskBus)
+	case "device_type":
+		return parseDeviceHint(raw, &item.device.Hints.DeviceType)
+	case "guest_format":
+		return parseDeviceHint(raw, &item.device.Hints.GuestFormat)
+	case "no_device":
+		item.device.NoDevice = pythonTruthy(raw)
+		return true
 	case "boot_index":
 		return parseBootIndex(raw, item)
 	case "delete_on_termination":
@@ -133,6 +151,37 @@ func validBlockDeviceField(key string, raw json.RawMessage, item *blockDeviceIte
 	default:
 		return true
 	}
+}
+
+func parseDeviceHint(raw json.RawMessage, hint *string) bool {
+	var value *string
+	if json.Unmarshal(raw, &value) != nil || value == nil || utf8.RuneCountInString(*value) > 255 {
+		return false
+	}
+	*hint = *value
+	return true
+}
+
+func pythonTruthy(raw json.RawMessage) bool {
+	var value any
+	if json.Unmarshal(raw, &value) != nil {
+		return false
+	}
+	switch typed := value.(type) {
+	case nil:
+		return false
+	case bool:
+		return typed
+	case string:
+		return typed != ""
+	case float64:
+		return typed != 0
+	case []any:
+		return len(typed) > 0
+	case map[string]any:
+		return len(typed) > 0
+	}
+	return true
 }
 
 func parseBootIndex(raw json.RawMessage, item *blockDeviceItem) bool {
@@ -178,6 +227,10 @@ func requestedBlockDevices(items []blockDeviceItem, imageRef string) ([]appcompu
 		if item.uuid != nil {
 			uuid = *item.uuid
 		}
+		if item.device.NoDevice {
+			devices = append(devices, item.device)
+			continue
+		}
 		switch {
 		case sourceType == "blank" && uuid != "":
 			return nil, badCreateRequest("Block Device Mapping is Invalid: Invalid device UUID.")
@@ -217,6 +270,12 @@ func requestedBlockDevices(items []blockDeviceItem, imageRef string) ([]appcompu
 			if !slices.Contains(supportedBlockDeviceFields, key) {
 				return nil, badCreateRequest("The block device field '" + key + "' is not supported.")
 			}
+		}
+		if devices[i].NoDevice {
+			if devices[i].BootIndex != nil && *devices[i].BootIndex == 0 {
+				return nil, badCreateRequest("SandStack does not support no_device at boot_index 0.")
+			}
+			continue
 		}
 		if !devices[i].Local && (item.destinationType == nil || *item.destinationType != "volume") {
 			return nil, unsupported
