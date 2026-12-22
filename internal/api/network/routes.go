@@ -45,6 +45,7 @@ func Register(
 	}
 	router.Get(CatalogPath, h.listVersions)
 	router.Get(CatalogPath+"/", h.listVersions)
+	router.Get(Path+"/", h.withIdentity(h.listResources))
 	router.Get(Path+"/security-groups", h.withProject(h.listSecurityGroups))
 	router.Post(Path+"/security-groups", h.withProject(h.createSecurityGroup))
 	router.Get(Path+"/security-groups/{groupID}", h.withProject(withFieldsQuery(h.showSecurityGroup)))

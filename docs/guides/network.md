@@ -40,6 +40,14 @@ ownership checks apply to the same resource. See [URI equivalence],
 [Neutron network mutation controller]. The [Neutron network attributes]
 define the JSON name and administrative state fields.
 
+## List the core resources
+
+`GET /network/v2.0/`, with the trailing slash and a token, returns Neutron's
+[resource index]: `network`, `subnet`, `subnetpool`, and `port`, each with its
+collection name and `self` link.
+
+[resource index]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/root.py#L39-L118
+
 ## Delete request bodies
 
 Standard resource `DELETE` requests require an empty body. A nonempty
