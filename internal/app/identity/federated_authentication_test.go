@@ -192,13 +192,13 @@ func (s *federatedSuite) TestExpiringMembershipFollowsAuthorizationTTL() {
 	expired, err := s.signIn("jane", "jane@example.test")
 	s.Require().NoError(err)
 	userID := expired.User.ID
-	groups, err := s.service.ListUserGroups(s.admin, userID, app.GroupFilter{})
+	groups, _, err := s.service.ListUserGroups(s.admin, userID, app.GroupFilter{}, "")
 	s.Require().NoError(err)
 	s.Empty(groups)
 
 	s.provider.AuthorizationTTL = big.NewInt(60)
 	require.True(s.T(), s.resources.UpdateIdentityProvider(s.provider))
-	groups, err = s.service.ListUserGroups(s.admin, userID, app.GroupFilter{Names: []string{"other"}})
+	groups, _, err = s.service.ListUserGroups(s.admin, userID, app.GroupFilter{Names: []string{"other"}}, "")
 
 	s.Require().NoError(err)
 	s.Require().Len(groups, 1)
@@ -206,7 +206,7 @@ func (s *federatedSuite) TestExpiringMembershipFollowsAuthorizationTTL() {
 	s.Require().NotNil(groups[0].MembershipExpiresAt)
 	s.Equal(time.Date(2026, 12, 8, 1, 0, 0, 0, time.UTC), *groups[0].MembershipExpiresAt)
 	s.NoError(s.service.CheckGroupMember(s.admin, "operators-id", userID))
-	members, err := s.service.ListGroupUsers(s.admin, "operators-id", app.GroupUserFilter{})
+	members, _, err := s.service.ListGroupUsers(s.admin, "operators-id", app.GroupUserFilter{}, "")
 	s.Require().NoError(err)
 	s.Empty(members)
 	projects, _, err := s.service.ListUserProjects(s.admin, userID, app.ListFilters{}, "")

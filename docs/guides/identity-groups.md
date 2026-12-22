@@ -125,6 +125,20 @@ of the user's domain, and the user itself. An unknown user returns `404`
 with `Could not find user: {user_id}.` to a caller the policy allows, and
 `403` to others. A domain-scoped token sees only groups in its domain.
 
+## Paging
+
+`GET /identity/v3/groups` sorts by ID and pages by `limit` and `marker` as
+[`GET /projects`](identity-projects.md) does: an unknown marker returns `404`,
+and a page holding `limit` groups is marked truncated even if nothing follows.
+
+The two membership lists apply `limit` and ignore `marker`, like the lists in
+[List limits](identity-catalog.md#list-limits). The user's group list limits
+direct and expiring memberships separately and then cuts the combined list. It
+is marked truncated only when one of the two exceeds `limit` on its own.
+
+A domain token's restriction applies after each of these cuts, so a page can be
+short or empty while marked truncated. See the [Keystone group SQL driver].
+
 ## Roles and tokens
 
 A role granted to a group applies to every member when it authenticates,
@@ -137,8 +151,8 @@ Adding a member does not affect existing tokens.
 
 ## Not implemented
 
-- `limit`, `marker`, `sort_key`, and `sort_dir`, and inexact filters such as
-  `name__contains`, are ignored.
+- `sort_key` and `sort_dir`, which Keystone also ignores, and inexact filters
+  such as `name__contains` are ignored.
 - Query parameters are not validated against Keystone's query schema.
 - Role grants to groups are not routed; see the
   [supported operations](identity.md#supported-operations).

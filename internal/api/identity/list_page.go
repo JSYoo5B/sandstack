@@ -30,3 +30,10 @@ func lastID[T any](records []T, id func(T) string) string {
 	}
 	return id(records[len(records)-1])
 }
+
+func truncatedFlag(page appidentity.ListPage) *bool {
+	if !page.Truncated {
+		return nil
+	}
+	return &page.Truncated
+}

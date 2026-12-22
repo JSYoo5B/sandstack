@@ -3,6 +3,7 @@ package server_test
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"testing"
 
 	"github.com/gophercloud/gophercloud/v2/openstack/identity/v3/roles"
@@ -99,3 +100,57 @@ func TestGophercloudSeesTruncatedRoleList(t *testing.T) {
 type limitedRoles string
 
 func (q limitedRoles) ToRoleListQuery() (string, error) { return "?" + string(q), nil }
+
+func TestKeystoneGroupListPaginationOverHTTP(t *testing.T) {
+	instance := startServer(t, "")
+	provider := authenticate(t, instance)
+	admin := issueAdminToken(t, instance, "").ID
+	userID := tokenUserID(t, provider)
+	ids := []string{}
+	for _, name := range []string{"alpha", "beta", "gamma"} {
+		status, data := keystoneRequest(t, instance, admin, http.MethodPost, "/groups",
+			`{"group":{"name":"`+name+`"}}`)
+		require.Equal(t, http.StatusCreated, status, "%s", data)
+		var created struct{ Group struct{ ID string } }
+		require.NoError(t, json.Unmarshal(data, &created))
+		ids = append(ids, created.Group.ID)
+		status, data = keystoneRequest(t, instance, admin, http.MethodPut,
+			"/groups/"+created.Group.ID+"/users/"+userID, "")
+		require.Equal(t, http.StatusNoContent, status, "%s", data)
+	}
+	slices.Sort(ids)
+	get := func(t *testing.T, path, key string) limitedCollection {
+		t.Helper()
+		status, data := keystoneRequest(t, instance, admin, http.MethodGet, path, "")
+		require.Equal(t, http.StatusOK, status, "%s", data)
+		return readLimitedCollection(t, data, key)
+	}
+
+	first := get(t, "/groups?limit=2", "groups")
+	rest := get(t, "/groups?limit=2&marker="+ids[1], "groups")
+	missing, _ := keystoneRequest(t, instance, admin, http.MethodGet, "/groups?marker=missing", "")
+
+	require.Len(t, first.records, 2)
+	assert.Equal(t, ids[:2], []string{first.records[0].ID, first.records[1].ID})
+	assert.True(t, first.truncated)
+	require.NotNil(t, first.next)
+	assert.Equal(t, instance.URL+identityPath+"/groups?limit=2&marker="+ids[1], *first.next)
+	require.Len(t, rest.records, 1)
+	assert.Equal(t, ids[2], rest.records[0].ID)
+	assert.False(t, rest.truncated)
+	assert.Equal(t, http.StatusNotFound, missing)
+
+	memberships := get(t, "/users/"+userID+"/groups?limit=1", "groups")
+	assert.Len(t, memberships.records, 1)
+	assert.True(t, memberships.truncated)
+	assert.NotNil(t, memberships.next)
+
+	members := get(t, "/groups/"+ids[0]+"/users?limit=1", "users")
+	assert.Len(t, members.records, 1)
+	assert.False(t, members.truncated)
+
+	none := get(t, "/groups/"+ids[0]+"/users?limit=0", "users")
+	assert.Empty(t, none.records)
+	assert.True(t, none.truncated)
+	assert.Nil(t, none.next)
+}

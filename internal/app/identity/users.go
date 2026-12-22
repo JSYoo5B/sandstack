@@ -31,13 +31,19 @@ func (s *Service) GetUser(token, userID string) (domain.UserRecord, error) {
 	return s.withUserFederated(user), nil
 }
 
-func (s *Service) ListUserGroups(token, userID string, filter GroupFilter) ([]domain.GroupRecord, error) {
+func (s *Service) ListUserGroups(
+	token, userID string, filter GroupFilter, limitText string,
+) ([]domain.GroupRecord, ListPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	current, err := s.session(token)
 	if err != nil {
-		return nil, err
+		return nil, ListPage{}, err
+	}
+	limit, err := parseListLimit(limitText)
+	if err != nil {
+		return nil, ListPage{}, err
 	}
 	if err := s.enforce(current, PolicyRequest{
 		Action:     "identity:list_groups_for_user",
@@ -45,31 +51,37 @@ func (s *Service) ListUserGroups(token, userID string, filter GroupFilter) ([]do
 		Target:     s.userTarget(userID),
 		Filters:    GroupFilter{Names: filter.Names}.values(),
 	}); err != nil {
-		return nil, err
+		return nil, ListPage{}, err
 	}
 	if _, found := s.resources.GetUser(userID); !found {
-		return nil, NotFoundError{Kind: "user", ID: userID}
+		return nil, ListPage{}, NotFoundError{Kind: "user", ID: userID}
 	}
 	groups := slices.DeleteFunc(s.resources.ListUserGroups(userID), func(group domain.GroupRecord) bool {
 		return !GroupFilter{Names: filter.Names}.matches(group)
 	})
 	active, err := s.activeMemberships(userID)
 	if err != nil {
-		return nil, err
+		return nil, ListPage{}, err
 	}
+	// The driver limits the direct and the expiring rows separately, then
+	// cuts their concatenation without marking it truncated.
+	groups, direct := cutPage(groups, limit)
+	_, rows := cutPage(s.resources.ListExpiringMemberships(userID), limit)
+	active, _ = cutPage(active, limit)
 	for _, membership := range active {
 		if group, found := s.resources.GetGroup(membership.groupID); found {
 			group.MembershipExpiresAt = &membership.expiresAt
 			groups = append(groups, group)
 		}
 	}
+	groups, _ = cutPage(groups, limit)
 	groups = slices.DeleteFunc(groups, func(group domain.GroupRecord) bool {
 		return current.domain != nil && group.DomainID != current.domain.ID
 	})
 	if groups == nil {
 		groups = []domain.GroupRecord{}
 	}
-	return groups, nil
+	return groups, ListPage{Limit: limit, Truncated: direct.Truncated || rows.Truncated}, nil
 }
 
 func (s *Service) userTarget(userID string) map[string]any {

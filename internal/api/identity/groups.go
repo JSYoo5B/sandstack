@@ -68,15 +68,15 @@ func (h handler) listGroups(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	query := r.URL.Query()
-	groups, err := h.service.ListGroups(token, appidentity.GroupFilter{
+	groups, page, err := h.service.ListGroups(token, appidentity.GroupFilter{
 		DomainIDs: query["domain_id"],
 		Names:     query["name"],
-	})
+	}, pageRequest(query))
 	if err != nil {
 		h.writeGroupError(w, r, err, "identity:list_groups", "Unable to list groups.")
 		return
 	}
-	h.writeGroupList(w, r, groups, nil)
+	h.writeGroupList(w, r, groups, page, nil)
 }
 
 func (h handler) createGroup(w http.ResponseWriter, r *http.Request) {
@@ -140,12 +140,12 @@ func (h handler) listGroupUsers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	query := r.URL.Query()
-	users, err := h.service.ListGroupUsers(token, pathParam(r, "groupID"), appidentity.GroupUserFilter{
+	users, page, err := h.service.ListGroupUsers(token, pathParam(r, "groupID"), appidentity.GroupUserFilter{
 		DomainIDs:         query["domain_id"],
 		Enabled:           query["enabled"],
 		Names:             query["name"],
 		PasswordExpiresAt: query["password_expires_at"],
-	})
+	}, query.Get("limit"))
 	if err != nil {
 		h.writeGroupError(w, r, err, "identity:list_users_in_group", "Unable to list users.")
 		return
@@ -154,10 +154,10 @@ func (h handler) listGroupUsers(w http.ResponseWriter, r *http.Request) {
 	for _, user := range users {
 		bodies = append(bodies, h.userBody(r, user))
 	}
-	writeJSON(w, r, http.StatusOK, struct {
-		Users []map[string]any `json:"users"`
-		Links projectListLinks `json:"links"`
-	}{Users: bodies, Links: projectListLinks{Self: h.requestURL(r)}})
+	writeJSON(w, r, http.StatusOK, userList{
+		Users: bodies, Truncated: truncatedFlag(page),
+		Links: h.pageLinks(r, lastID(users, func(user domainidentity.UserRecord) string { return user.ID }), page),
+	})
 }
 
 func (h handler) checkGroupMember(w http.ResponseWriter, r *http.Request) {
@@ -204,7 +204,8 @@ func (h handler) groupBody(r *http.Request, group domainidentity.GroupRecord) ma
 const membershipTimeLayout = "2006-01-02T15:04:05.000000"
 
 func (h handler) writeGroupList(
-	w http.ResponseWriter, r *http.Request, groups []domainidentity.GroupRecord, extra map[string]any,
+	w http.ResponseWriter, r *http.Request, groups []domainidentity.GroupRecord,
+	page appidentity.ListPage, extra map[string]any,
 ) {
 	bodies := make([]map[string]any, 0, len(groups))
 	for _, group := range groups {
@@ -218,7 +219,11 @@ func (h handler) writeGroupList(
 		bodies = append(bodies, body)
 	}
 	writeJSON(w, r, http.StatusOK, struct {
-		Groups []map[string]any `json:"groups"`
-		Links  projectListLinks `json:"links"`
-	}{Groups: bodies, Links: projectListLinks{Self: h.requestURL(r)}})
+		Groups    []map[string]any `json:"groups"`
+		Links     projectListLinks `json:"links"`
+		Truncated bool             `json:"truncated,omitempty"`
+	}{
+		Groups: bodies, Truncated: page.Truncated,
+		Links: h.pageLinks(r, lastID(groups, func(group domainidentity.GroupRecord) string { return group.ID }), page),
+	})
 }

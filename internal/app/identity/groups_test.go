@@ -124,9 +124,9 @@ func (s *groupSuite) TestListFiltersAndSortsByID() {
 	second := s.createGroup(map[string]any{"name": "b"})
 	first := s.createGroup(map[string]any{"name": "a"})
 
-	all, err := s.service.ListGroups(s.admin, app.GroupFilter{})
-	named, namedErr := s.service.ListGroups(s.admin, app.GroupFilter{Names: []string{"a"}})
-	other, otherErr := s.service.ListGroups(s.admin, app.GroupFilter{DomainIDs: []string{"other"}})
+	all, _, err := s.service.ListGroups(s.admin, app.GroupFilter{}, app.PageRequest{})
+	named, _, namedErr := s.service.ListGroups(s.admin, app.GroupFilter{Names: []string{"a"}}, app.PageRequest{})
+	other, _, otherErr := s.service.ListGroups(s.admin, app.GroupFilter{DomainIDs: []string{"other"}}, app.PageRequest{})
 
 	s.Require().NoError(err)
 	s.Equal([]string{second.ID, first.ID}, groupIDs(all))
@@ -145,10 +145,10 @@ func (s *groupSuite) TestMembershipAddCheckRemove() {
 	s.Require().NoError(s.service.AddGroupMember(s.admin, group.ID, user.ID))
 	s.Require().NoError(s.service.AddGroupMember(s.admin, group.ID, user.ID))
 	s.NoError(s.service.CheckGroupMember(s.admin, group.ID, user.ID))
-	members, err := s.service.ListGroupUsers(s.admin, group.ID, app.GroupUserFilter{})
+	members, _, err := s.service.ListGroupUsers(s.admin, group.ID, app.GroupUserFilter{}, "")
 	s.Require().NoError(err)
 	s.Equal([]string{user.ID}, userIDs(members))
-	groups, err := s.service.ListUserGroups(s.admin, user.ID, app.GroupFilter{})
+	groups, _, err := s.service.ListUserGroups(s.admin, user.ID, app.GroupFilter{}, "")
 	s.Require().NoError(err)
 	s.Equal([]string{group.ID}, groupIDs(groups))
 	s.Require().NoError(s.service.RemoveGroupMember(s.admin, group.ID, user.ID))
@@ -227,10 +227,10 @@ func (s *groupSuite) TestListGroupUsersFilters() {
 		s.Require().NoError(s.service.AddGroupMember(s.admin, group.ID, user.ID))
 	}
 
-	enabled, err := s.service.ListGroupUsers(s.admin, group.ID, app.GroupUserFilter{Enabled: []string{"true"}})
+	enabled, _, err := s.service.ListGroupUsers(s.admin, group.ID, app.GroupUserFilter{Enabled: []string{"true"}}, "")
 	s.Require().NoError(err)
 	s.Equal([]string{bob.ID}, userIDs(enabled))
-	named, err := s.service.ListGroupUsers(s.admin, group.ID, app.GroupUserFilter{Names: []string{"alice"}})
+	named, _, err := s.service.ListGroupUsers(s.admin, group.ID, app.GroupUserFilter{Names: []string{"alice"}}, "")
 	s.Require().NoError(err)
 	s.Equal([]string{alice.ID}, userIDs(named))
 }
@@ -240,15 +240,15 @@ func (s *groupSuite) TestListGroupUsersPasswordExpiryFilter() {
 	user, _ := s.createUser("alice")
 	s.Require().NoError(s.service.AddGroupMember(s.admin, group.ID, user.ID))
 
-	expiring, err := s.service.ListGroupUsers(s.admin, group.ID, app.GroupUserFilter{
+	expiring, _, err := s.service.ListGroupUsers(s.admin, group.ID, app.GroupUserFilter{
 		PasswordExpiresAt: []string{"lt:2030-01-01T00:00:00Z"},
-	})
-	_, badTime := s.service.ListGroupUsers(s.admin, "missing", app.GroupUserFilter{
+	}, "")
+	_, _, badTime := s.service.ListGroupUsers(s.admin, "missing", app.GroupUserFilter{
 		PasswordExpiresAt: []string{"lt:soon"},
-	})
-	_, badOperator := s.service.ListGroupUsers(s.admin, group.ID, app.GroupUserFilter{
+	}, "")
+	_, _, badOperator := s.service.ListGroupUsers(s.admin, group.ID, app.GroupUserFilter{
 		PasswordExpiresAt: []string{"xx:2030-01-01T00:00:00Z"},
-	})
+	}, "")
 
 	s.Require().NoError(err)
 	s.Empty(expiring)
@@ -265,7 +265,7 @@ func (s *groupSuite) TestListUserGroupsFiltersByName() {
 		s.Require().NoError(s.service.AddGroupMember(s.admin, group.ID, s.member.User.ID))
 	}
 
-	groups, err := s.service.ListUserGroups(s.admin, s.member.User.ID, app.GroupFilter{Names: []string{"b"}})
+	groups, _, err := s.service.ListUserGroups(s.admin, s.member.User.ID, app.GroupFilter{Names: []string{"b"}}, "")
 
 	s.Require().NoError(err)
 	s.Equal([]string{second.ID}, groupIDs(groups))

@@ -1,7 +1,6 @@
 package identity
 
 import (
-	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -42,29 +41,43 @@ const (
 		"'eq', 'neq', 'lt', 'lte', 'gt', or 'gte'."
 )
 
-func (s *Service) ListGroups(token string, filter GroupFilter) ([]domain.GroupRecord, error) {
+func (s *Service) ListGroups(
+	token string, filter GroupFilter, paging PageRequest,
+) ([]domain.GroupRecord, ListPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	current, err := s.session(token)
 	if err != nil {
-		return nil, err
+		return nil, ListPage{}, err
 	}
 	request := PolicyRequest{Action: "identity:list_groups", Filters: filter.values()}
 	if current.domain != nil {
 		request.Target = map[string]any{"group": map[string]any{"domain_id": current.domain.ID}}
 	}
 	if err := s.enforce(current, request); err != nil {
-		return nil, err
+		return nil, ListPage{}, err
+	}
+	limit, err := parseListLimit(paging.Limit)
+	if err != nil {
+		return nil, ListPage{}, err
+	}
+	if paging.Marker != "" {
+		if _, found := s.resources.GetGroup(paging.Marker); !found {
+			return nil, ListPage{}, MarkerNotFoundError{Marker: paging.Marker}
+		}
 	}
 	groups := slices.DeleteFunc(s.resources.ListGroups(), func(group domain.GroupRecord) bool {
-		return !filter.matches(group) || (current.domain != nil && group.DomainID != current.domain.ID)
+		return !filter.matches(group)
 	})
-	slices.SortFunc(groups, func(a, b domain.GroupRecord) int { return cmp.Compare(a.ID, b.ID) })
+	groups, page := driverPage(groups, groupID, paging.Marker, limit)
+	groups = slices.DeleteFunc(groups, func(group domain.GroupRecord) bool {
+		return current.domain != nil && group.DomainID != current.domain.ID
+	})
 	if groups == nil {
 		groups = []domain.GroupRecord{}
 	}
-	return groups, nil
+	return groups, page, nil
 }
 
 func (s *Service) CreateGroup(token string, request map[string]any) (domain.GroupRecord, error) {
@@ -230,13 +243,15 @@ func (s *Service) DeleteGroup(token, groupID string) error {
 	return nil
 }
 
-func (s *Service) ListGroupUsers(token, groupID string, filter GroupUserFilter) ([]domain.UserRecord, error) {
+func (s *Service) ListGroupUsers(
+	token, groupID string, filter GroupUserFilter, limitText string,
+) ([]domain.UserRecord, ListPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	current, err := s.session(token)
 	if err != nil {
-		return nil, err
+		return nil, ListPage{}, err
 	}
 	if err := s.enforce(current, PolicyRequest{
 		Action:     "identity:list_users_in_group",
@@ -244,22 +259,30 @@ func (s *Service) ListGroupUsers(token, groupID string, filter GroupUserFilter) 
 		Target:     s.groupTarget(groupID),
 		Filters:    filter.values(),
 	}); err != nil {
-		return nil, err
+		return nil, ListPage{}, err
+	}
+	limit, err := parseListLimit(limitText)
+	if err != nil {
+		return nil, ListPage{}, err
 	}
 	expiries, err := passwordExpiryFilters(filter.PasswordExpiresAt)
 	if err != nil {
-		return nil, err
+		return nil, ListPage{}, err
 	}
 	if _, found := s.resources.GetGroup(groupID); !found {
-		return nil, NotFoundError{Kind: "group", ID: groupID}
+		return nil, ListPage{}, NotFoundError{Kind: "group", ID: groupID}
 	}
 	users := slices.DeleteFunc(s.resources.ListGroupMembers(groupID), func(user domain.UserRecord) bool {
-		return !filter.matches(user, expiries) || (current.domain != nil && user.DomainID != current.domain.ID)
+		return !filter.matches(user, expiries)
+	})
+	users, page := cutPage(users, limit)
+	users = slices.DeleteFunc(users, func(user domain.UserRecord) bool {
+		return current.domain != nil && user.DomainID != current.domain.ID
 	})
 	if users == nil {
 		users = []domain.UserRecord{}
 	}
-	return users, nil
+	return users, page, nil
 }
 
 func (s *Service) CheckGroupMember(token, groupID, userID string) error {
@@ -467,3 +490,5 @@ func parseISOTime(value string) (time.Time, bool) {
 	}
 	return time.Time{}, false
 }
+
+func groupID(group domain.GroupRecord) string { return group.ID }

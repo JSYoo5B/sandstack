@@ -275,12 +275,12 @@ func (h handler) listUserGroups(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	groups, err := h.service.ListUserGroups(token, pathParam(r, "userID"), appidentity.GroupFilter{
+	groups, page, err := h.service.ListUserGroups(token, pathParam(r, "userID"), appidentity.GroupFilter{
 		Names: r.URL.Query()["name"],
-	})
+	}, r.URL.Query().Get("limit"))
 	if err != nil {
 		h.writeServiceError(w, r, err, "identity:list_groups_for_user", "Unable to list groups.")
 		return
 	}
-	h.writeGroupList(w, r, groups, map[string]any{"membership_expires_at": nil})
+	h.writeGroupList(w, r, groups, page, map[string]any{"membership_expires_at": nil})
 }
