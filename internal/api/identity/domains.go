@@ -12,8 +12,9 @@ import (
 )
 
 type domainList struct {
-	Domains []map[string]any `json:"domains"`
-	Links   projectListLinks `json:"links"`
+	Domains   []map[string]any `json:"domains"`
+	Links     projectListLinks `json:"links"`
+	Truncated bool             `json:"truncated,omitempty"`
 }
 
 type domainResponse struct {
@@ -40,12 +41,12 @@ func (h handler) listDomains(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, r, http.StatusBadRequest, detail)
 		return
 	}
-	domains, err := h.service.ListDomains(token, domainFilter(query))
+	domains, page, err := h.service.ListDomains(token, domainFilter(query), pageRequest(query))
 	if err != nil {
 		h.writeServiceError(w, r, err, "identity:list_domains", "Unable to list domains.")
 		return
 	}
-	h.writeDomainList(w, r, domains)
+	h.writeDomainList(w, r, domains, page)
 }
 
 func (h handler) createDomain(w http.ResponseWriter, r *http.Request) {
@@ -120,12 +121,20 @@ func domainFilter(query map[string][]string) appidentity.DomainFilter {
 	return filter
 }
 
-func (h handler) writeDomainList(w http.ResponseWriter, r *http.Request, domains []domainidentity.DomainRecord) {
+func (h handler) writeDomainList(
+	w http.ResponseWriter, r *http.Request, domains []domainidentity.DomainRecord, page appidentity.ListPage,
+) {
 	bodies := make([]map[string]any, 0, len(domains))
 	for _, domain := range domains {
 		bodies = append(bodies, h.domainBody(r, domain))
 	}
-	writeJSON(w, r, http.StatusOK, domainList{Domains: bodies, Links: projectListLinks{Self: h.requestURL(r)}})
+	lastID := ""
+	if len(domains) > 0 {
+		lastID = domains[len(domains)-1].ID
+	}
+	writeJSON(w, r, http.StatusOK, domainList{
+		Domains: bodies, Links: h.pageLinks(r, lastID, page), Truncated: page.Truncated,
+	})
 }
 
 func (h handler) listTokenDomains(w http.ResponseWriter, r *http.Request) {
@@ -138,7 +147,7 @@ func (h handler) listTokenDomains(w http.ResponseWriter, r *http.Request) {
 		h.writeServiceError(w, r, err, "identity:get_auth_domains", "Unable to list domains.")
 		return
 	}
-	h.writeDomainList(w, r, domains)
+	h.writeDomainList(w, r, domains, appidentity.ListPage{})
 }
 
 func (h handler) listTokenSystem(w http.ResponseWriter, r *http.Request) {

@@ -21,29 +21,38 @@ var (
 type ProjectListQuery struct {
 	Filters ListFilters
 	Tags    map[string]string
+	Page    PageRequest
 }
 
-func (s *Service) ListProjects(token string, query ProjectListQuery) ([]domain.ProjectRecord, error) {
+func (s *Service) ListProjects(token string, query ProjectListQuery) ([]domain.ProjectRecord, ListPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	current, err := s.session(token)
 	if err != nil {
-		return nil, err
+		return nil, ListPage{}, err
 	}
 	if err := s.enforce(current, PolicyRequest{
 		Action:       "identity:list_projects",
 		Filters:      query.Filters.Policy,
 		DomainTarget: true,
 	}); err != nil {
-		return nil, err
+		return nil, ListPage{}, err
 	}
 	filters := query.Filters
 	if !filters.has("is_domain") {
 		filters = filters.with(ListFilter{Name: "is_domain", Value: "0", Comparator: comparatorEquals})
 	}
+	limit, err := parseListLimit(query.Page.Limit)
+	if err != nil {
+		return nil, ListPage{}, err
+	}
+	if err := s.checkProjectMarker(query.Page.Marker); err != nil {
+		return nil, ListPage{}, err
+	}
 	all := s.resources.ListProjects()
 	projects, remaining := storageFilter(all, filters)
+	projects, page := driverPage(projects, projectID, query.Page.Marker, limit)
 	if len(query.Tags) > 0 {
 		tagged := tagFilteredIDs(all, query.Tags)
 		projects = slices.DeleteFunc(projects, func(project domain.ProjectRecord) bool {
@@ -57,8 +66,10 @@ func (s *Service) ListProjects(token string, query ProjectListQuery) ([]domain.P
 	}
 	return slices.DeleteFunc(projects, func(project domain.ProjectRecord) bool {
 		return !remaining.matchAttributes(ProjectTarget(project))
-	}), nil
+	}), page, nil
 }
+
+func projectID(project domain.ProjectRecord) string { return project.ID }
 
 func storageFilter(projects []domain.ProjectRecord, filters ListFilters) ([]domain.ProjectRecord, ListFilters) {
 	remaining := ListFilters{Policy: filters.Policy}

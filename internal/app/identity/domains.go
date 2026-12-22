@@ -24,29 +24,42 @@ type DomainFilter struct {
 	NameMatches []DomainNameMatch
 }
 
-func (s *Service) ListDomains(token string, filter DomainFilter) ([]domain.DomainRecord, error) {
+func (s *Service) ListDomains(
+	token string, filter DomainFilter, paging PageRequest,
+) ([]domain.DomainRecord, ListPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	current, err := s.session(token)
 	if err != nil {
-		return nil, err
+		return nil, ListPage{}, err
 	}
 	request := PolicyRequest{Action: "identity:list_domains", Filters: filter.values()}
 	if current.domain != nil {
 		request.Target = map[string]any{"domain": map[string]any{"id": current.domain.ID}}
 	}
 	if err := s.enforce(current, request); err != nil {
-		return nil, err
+		return nil, ListPage{}, err
 	}
+	limit, err := parseListLimit(paging.Limit)
+	if err != nil {
+		return nil, ListPage{}, err
+	}
+	if err := s.checkProjectMarker(paging.Marker); err != nil {
+		return nil, ListPage{}, err
+	}
+	stored, deferred := filter.split()
 	domains := slices.DeleteFunc(s.resources.ListDomains(), func(record domain.DomainRecord) bool {
-		return !filter.matches(record) || (current.domain != nil && record.ID != current.domain.ID)
+		return !stored.matches(record)
+	})
+	domains, page := driverPage(domains, domainID, paging.Marker, limit)
+	domains = slices.DeleteFunc(domains, func(record domain.DomainRecord) bool {
+		return !deferred.matches(record) || (current.domain != nil && record.ID != current.domain.ID)
 	})
 	if domains == nil {
 		domains = []domain.DomainRecord{}
 	}
-	sortDomains(domains)
-	return domains, nil
+	return domains, page, nil
 }
 
 func (s *Service) CreateDomain(token string, request map[string]any) (domain.DomainRecord, error) {
@@ -315,6 +328,21 @@ func domainNameConflict(name string) error {
 func sortDomains(domains []domain.DomainRecord) {
 	slices.SortFunc(domains, func(a, b domain.DomainRecord) int { return strings.Compare(a.ID, b.ID) })
 }
+
+// SQL cannot satisfy case sensitive inexact filters, so they apply after the page.
+func (f DomainFilter) split() (stored, deferred DomainFilter) {
+	stored = DomainFilter{Names: f.Names, Enabled: f.Enabled}
+	for _, match := range f.NameMatches {
+		if match.CaseSensitive {
+			deferred.NameMatches = append(deferred.NameMatches, match)
+		} else {
+			stored.NameMatches = append(stored.NameMatches, match)
+		}
+	}
+	return stored, deferred
+}
+
+func domainID(record domain.DomainRecord) string { return record.ID }
 
 func (f DomainFilter) values() map[string]string {
 	values := map[string]string{}

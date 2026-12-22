@@ -40,15 +40,16 @@ func (h handler) listProjects(w http.ResponseWriter, r *http.Request) {
 			tags[name] = values[0]
 		}
 	}
-	projects, err := h.service.ListProjects(token, appidentity.ProjectListQuery{
+	projects, page, err := h.service.ListProjects(token, appidentity.ProjectListQuery{
 		Filters: appidentity.NewListFilters(query, appidentity.ProjectListFilters...),
 		Tags:    tags,
+		Page:    pageRequest(query),
 	})
 	if err != nil {
 		h.writeServiceError(w, r, err, "identity:list_projects", "Unable to list projects.")
 		return
 	}
-	writeJSON(w, r, http.StatusOK, h.projectList(r, projects))
+	writeJSON(w, r, http.StatusOK, h.projectList(r, projects, page))
 }
 
 func (h handler) getProject(w http.ResponseWriter, r *http.Request) {

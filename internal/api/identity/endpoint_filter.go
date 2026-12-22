@@ -65,7 +65,7 @@ func (h handler) listEndpointProjects(w http.ResponseWriter, r *http.Request) {
 		h.writeServiceError(w, r, err, "identity:list_projects_for_endpoint", "Unable to list projects.")
 		return
 	}
-	writeJSON(w, r, http.StatusOK, h.projectList(r, projects))
+	writeJSON(w, r, http.StatusOK, h.projectList(r, projects, appidentity.ListPage{}))
 }
 
 func (h handler) listEndpointGroups(w http.ResponseWriter, r *http.Request) {
@@ -140,7 +140,7 @@ func (h handler) listEndpointGroupProjects(w http.ResponseWriter, r *http.Reques
 			"Unable to list projects.")
 		return
 	}
-	writeJSON(w, r, http.StatusOK, h.projectList(r, projects))
+	writeJSON(w, r, http.StatusOK, h.projectList(r, projects, appidentity.ListPage{}))
 }
 
 func (h handler) listProjectEndpointGroups(w http.ResponseWriter, r *http.Request) {

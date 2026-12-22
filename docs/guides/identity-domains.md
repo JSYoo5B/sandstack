@@ -116,8 +116,10 @@ returns `400`, for example:
 {"error":{"code":400,"title":"Bad Request","message":"Invalid input for field/attribute name. Value: . '' should be non-empty"}}
 ```
 
-`limit` and `marker` are accepted and ignored: every match is returned,
-and the `next` and `previous` links are `null`.
+Domains are sorted by ID and paged by `limit` and `marker` exactly like
+[`GET /projects`](identity-projects.md), because Keystone lists domains as
+projects. The case-sensitive inexact name filters and the restriction of a
+domain token run after the page is cut. The `previous` link is `null`.
 
 ## Delete
 

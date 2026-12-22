@@ -80,8 +80,26 @@ strings. A failure returns `400` with `Invalid input for field/attribute
   `not-tags-any` would drop, and SandStack does the same.
 
 The collection `links.self` is the request URL with its query string, and
-`previous` and `next` are `null`. Projects are listed in creation order.
-`limit` and `marker` are accepted and ignored.
+`previous` is `null`. `GET /projects` sorts by ID and follows the
+[SQL driver's paging][Keystone resource SQL driver]:
+
+- `marker` lists the projects whose ID sorts after it. An ID that names no
+  project or domain returns `404` with `Marker <id> could not be found.`
+- `limit` is capped at 1000. A request without one returns at most 1000.
+- A page that holds `limit` projects adds `"truncated": true` and a
+  `links.next` with `marker` set to its last ID, even if nothing follows.
+  `limit=0` returns up to 1000 projects and is always marked truncated.
+- Tag filters, the domain restriction of a domain token, and filters that SQL
+  cannot apply, such as the case-sensitive `__contains`, run after the page is
+  cut. A page can therefore be short or empty while marked truncated. An empty
+  page has no `links.next`.
+
+An empty `limit` or `marker` is ignored. A `limit` that is not an integer, or
+is negative, returns `500`.
+
+`GET /users/{user_id}/projects` applies only `limit`, after its filters: a cut
+list is marked `truncated` and links the [next page][Keystone collection links],
+but `marker` is ignored, so following the link repeats the first page.
 
 ## Read a project and its hierarchy
 
@@ -200,12 +218,12 @@ links.
 
 ## Not implemented
 
-`limit` and `marker` pagination, Keystone's `cascade` deletion, and limits
-returned by `include_limits` are not implemented. Keystone sorts a limited
-project list by ID; SandStack keeps creation order. A database rejecting
+Keystone's `cascade` deletion and limits returned by `include_limits` are not
+implemented. A database rejecting
 duplicate tags after whitespace stripping is replaced by keeping the first.
 
 [Keystone project handlers]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/projects.py
+[Keystone collection links]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/common.py#L713-L765
 [Keystone resource manager]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/resource/core.py
 [Keystone resource SQL driver]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/resource/backends/sql.py
 [Keystone project schemas]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/resource/schema.py

@@ -47,9 +47,9 @@ func TestListUserProjectsAllowsOnlyTheTokenUser(t *testing.T) {
 	token, err := service.Authenticate(credentials)
 	require.NoError(t, err)
 
-	own, ownErr := service.ListUserProjects(token.ID, primary.User.ID, app.ListFilters{})
-	other, otherErr := service.ListUserProjects(token.ID, second.User.ID, app.ListFilters{})
-	unknown, unknownErr := service.ListUserProjects(token.ID, "unknown-user", app.ListFilters{})
+	own, _, ownErr := service.ListUserProjects(token.ID, primary.User.ID, app.ListFilters{}, "")
+	other, _, otherErr := service.ListUserProjects(token.ID, second.User.ID, app.ListFilters{}, "")
+	unknown, _, unknownErr := service.ListUserProjects(token.ID, "unknown-user", app.ListFilters{}, "")
 
 	require.NoError(t, ownErr)
 	assert.Equal(t, []string{primary.Project.ID}, projectIDs(own))
@@ -81,8 +81,8 @@ func TestListUserProjectsFilters(t *testing.T) {
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
-			projects, err := service.ListUserProjects(token.ID, primary.User.ID,
-				app.NewListFilters(test.query, app.UserProjectListFilters...))
+			projects, _, err := service.ListUserProjects(token.ID, primary.User.ID,
+				app.NewListFilters(test.query, app.UserProjectListFilters...), "")
 
 			require.NoError(t, err)
 			if test.listed {

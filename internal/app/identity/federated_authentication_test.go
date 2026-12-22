@@ -209,7 +209,7 @@ func (s *federatedSuite) TestExpiringMembershipFollowsAuthorizationTTL() {
 	members, err := s.service.ListGroupUsers(s.admin, "operators-id", app.GroupUserFilter{})
 	s.Require().NoError(err)
 	s.Empty(members)
-	projects, err := s.service.ListUserProjects(s.admin, userID, app.ListFilters{})
+	projects, _, err := s.service.ListUserProjects(s.admin, userID, app.ListFilters{}, "")
 	s.Require().NoError(err)
 	s.Len(projects, 2)
 	s.Error(s.service.RemoveGroupMember(s.admin, "operators-id", userID))

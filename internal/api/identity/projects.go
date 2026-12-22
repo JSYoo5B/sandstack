@@ -18,8 +18,9 @@ type projectListLinks struct {
 }
 
 type projectList struct {
-	Projects []map[string]any `json:"projects"`
-	Links    projectListLinks `json:"links"`
+	Projects  []map[string]any `json:"projects"`
+	Links     projectListLinks `json:"links"`
+	Truncated bool             `json:"truncated,omitempty"`
 }
 
 type projectResponse struct {
@@ -36,7 +37,7 @@ func (h handler) listTokenProjects(w http.ResponseWriter, r *http.Request) {
 		h.writeServiceError(w, r, err, "identity:get_auth_projects", "Unable to list projects.")
 		return
 	}
-	writeJSON(w, r, http.StatusOK, h.projectList(r, projects))
+	writeJSON(w, r, http.StatusOK, h.projectList(r, projects, appidentity.ListPage{}))
 }
 
 func (h handler) listUserProjects(w http.ResponseWriter, r *http.Request) {
@@ -45,13 +46,13 @@ func (h handler) listUserProjects(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	query := r.URL.Query()
-	projects, err := h.service.ListUserProjects(token, pathParam(r, "userID"),
-		appidentity.NewListFilters(query, appidentity.UserProjectListFilters...))
+	projects, page, err := h.service.ListUserProjects(token, pathParam(r, "userID"),
+		appidentity.NewListFilters(query, appidentity.UserProjectListFilters...), query.Get("limit"))
 	if err != nil {
 		h.writeServiceError(w, r, err, "identity:list_user_projects", "Unable to list projects.")
 		return
 	}
-	writeJSON(w, r, http.StatusOK, h.projectList(r, projects))
+	writeJSON(w, r, http.StatusOK, h.projectList(r, projects, page))
 }
 
 func (h handler) createProject(w http.ResponseWriter, r *http.Request) {
@@ -85,12 +86,18 @@ func (h handler) projectBody(r *http.Request, project domainidentity.ProjectReco
 	return body
 }
 
-func (h handler) projectList(r *http.Request, projects []domainidentity.ProjectRecord) projectList {
+func (h handler) projectList(
+	r *http.Request, projects []domainidentity.ProjectRecord, page appidentity.ListPage,
+) projectList {
 	bodies := make([]map[string]any, 0, len(projects))
 	for _, project := range projects {
 		bodies = append(bodies, h.projectBody(r, project))
 	}
-	return projectList{Projects: bodies, Links: projectListLinks{Self: h.requestURL(r)}}
+	lastID := ""
+	if len(projects) > 0 {
+		lastID = projects[len(projects)-1].ID
+	}
+	return projectList{Projects: bodies, Links: h.pageLinks(r, lastID, page), Truncated: page.Truncated}
 }
 
 func (h handler) requestURL(r *http.Request) string {

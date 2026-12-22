@@ -150,7 +150,7 @@ func (s *DomainSuite) TestMembersCannotManageDomains() {
 	_, createErr := s.service.CreateDomain(member, map[string]any{"domain": map[string]any{"name": "x"}})
 	_, updateErr := s.service.UpdateDomain(member, "missing", map[string]any{"domain": map[string]any{"name": "x"}})
 	deleteErr := s.service.DeleteDomain(member, "missing")
-	_, listErr := s.service.ListDomains(member, app.DomainFilter{})
+	_, _, listErr := s.service.ListDomains(member, app.DomainFilter{}, app.PageRequest{})
 
 	s.EqualError(createErr, "You are not authorized to perform the requested action: identity:create_domain.")
 	s.EqualError(updateErr, "You are not authorized to perform the requested action: identity:update_domain.")
@@ -254,16 +254,16 @@ func (s *DomainSuite) TestListFiltersAndSortsDomains() {
 	s.tenant()
 	s.disable(tenantDomainID)
 
-	all, allErr := s.service.ListDomains(s.admin, app.DomainFilter{})
-	named, _ := s.service.ListDomains(s.admin, app.DomainFilter{Names: []string{"beta"}})
-	disabled, _ := s.service.ListDomains(s.admin, app.DomainFilter{Enabled: []string{"false"}})
-	enabled, _ := s.service.ListDomains(s.admin, app.DomainFilter{Enabled: []string{"yes"}})
-	matched, _ := s.service.ListDomains(s.admin, app.DomainFilter{NameMatches: []app.DomainNameMatch{
+	all, _, allErr := s.service.ListDomains(s.admin, app.DomainFilter{}, app.PageRequest{})
+	named, _, _ := s.service.ListDomains(s.admin, app.DomainFilter{Names: []string{"beta"}}, app.PageRequest{})
+	disabled, _, _ := s.service.ListDomains(s.admin, app.DomainFilter{Enabled: []string{"false"}}, app.PageRequest{})
+	enabled, _, _ := s.service.ListDomains(s.admin, app.DomainFilter{Enabled: []string{"yes"}}, app.PageRequest{})
+	matched, _, _ := s.service.ListDomains(s.admin, app.DomainFilter{NameMatches: []app.DomainNameMatch{
 		{Comparator: "contains", Value: "A", CaseSensitive: false},
-	}})
-	exact, _ := s.service.ListDomains(s.admin, app.DomainFilter{NameMatches: []app.DomainNameMatch{
+	}}, app.PageRequest{})
+	exact, _, _ := s.service.ListDomains(s.admin, app.DomainFilter{NameMatches: []app.DomainNameMatch{
 		{Comparator: "startswith", Value: "A", CaseSensitive: true},
-	}})
+	}}, app.PageRequest{})
 
 	s.Require().NoError(allErr)
 	s.Equal([]string{"tenant", "Default", "Alpha", "beta"}, domainNames(all))
@@ -295,7 +295,7 @@ func (s *DomainSuite) TestDomainReadersListOnlyTheirDomain() {
 	})
 	s.Require().NoError(err)
 
-	listed, listErr := s.service.ListDomains(token.ID, app.DomainFilter{})
+	listed, _, listErr := s.service.ListDomains(token.ID, app.DomainFilter{}, app.PageRequest{})
 	discovered, discoverErr := s.service.ListTokenDomains(token.ID)
 
 	s.Require().NoError(listErr)
@@ -437,9 +437,9 @@ func (s *DomainSuite) TestDeleteThroughDomainsRouteRemovesOnlyDisabledLeafProjec
 }
 
 func (s *DomainSuite) TestDomainFilterIgnoresUnknownComparators() {
-	listed, err := s.service.ListDomains(s.admin, app.DomainFilter{NameMatches: []app.DomainNameMatch{
+	listed, _, err := s.service.ListDomains(s.admin, app.DomainFilter{NameMatches: []app.DomainNameMatch{
 		{Comparator: "equals", Value: "nothing", CaseSensitive: true},
-	}})
+	}}, app.PageRequest{})
 
 	s.Require().NoError(err)
 	s.Equal([]string{app.DefaultDomainID}, domainIDs(listed))

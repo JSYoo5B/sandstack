@@ -51,7 +51,7 @@ func (p projectAdmin) create(t *testing.T, body map[string]any) domain.ProjectRe
 
 func (p projectAdmin) list(t *testing.T, query map[string][]string, tags map[string]string) []string {
 	t.Helper()
-	projects, err := p.service.ListProjects(p.admin, app.ProjectListQuery{
+	projects, _, err := p.service.ListProjects(p.admin, app.ProjectListQuery{
 		Filters: app.NewListFilters(query, app.ProjectListFilters...), Tags: tags,
 	})
 	require.NoError(t, err)
@@ -111,7 +111,7 @@ func TestListProjectsExcludesDomainsByDefault(t *testing.T) {
 
 	assert.NotContains(t, listed, app.DefaultDomainID)
 	assert.Contains(t, listed, app.AdminProjectID)
-	_, err := admin.service.ListProjects(admin.member, app.ProjectListQuery{})
+	_, _, err := admin.service.ListProjects(admin.member, app.ProjectListQuery{})
 	assert.ErrorIs(t, err, app.ErrForbidden)
 }
 
@@ -277,8 +277,8 @@ func TestDiscoveredProjectsIncludeGroupAndInheritedAssignments(t *testing.T) {
 	}))
 
 	discovered, discoverErr := admin.service.ListTokenProjects(admin.member)
-	listed, listErr := admin.service.ListUserProjects(admin.admin, admin.fixture.User.ID,
-		app.NewListFilters(map[string][]string{"name__startswith": {"in"}}, app.UserProjectListFilters...))
+	listed, _, listErr := admin.service.ListUserProjects(admin.admin, admin.fixture.User.ID,
+		app.NewListFilters(map[string][]string{"name__startswith": {"in"}}, app.UserProjectListFilters...), "")
 
 	require.NoError(t, discoverErr)
 	assert.ElementsMatch(t, []string{admin.fixture.Project.ID, viaGroup.ID, inherited.ID}, projectIDs(discovered))

@@ -203,6 +203,7 @@ func (h handler) writeServiceError(w http.ResponseWriter, r *http.Request, err e
 	var missing appidentity.MissingError
 	var invalid appidentity.ValidationError
 	var conflict appidentity.ConflictError
+	var marker appidentity.MarkerNotFoundError
 	switch {
 	case errors.As(err, &authentication):
 		h.writeError(w, r, http.StatusUnauthorized, authentication.Error())
@@ -215,6 +216,8 @@ func (h handler) writeServiceError(w http.ResponseWriter, r *http.Request, err e
 	case errors.Is(err, appidentity.ErrForbidden):
 		h.writeError(w, r, http.StatusForbidden,
 			"You are not authorized to perform the requested action: "+action+".")
+	case errors.As(err, &marker):
+		h.writeError(w, r, http.StatusNotFound, marker.Error())
 	case errors.As(err, &notFound):
 		h.writeError(w, r, http.StatusNotFound, notFound.Error())
 	case errors.As(err, &missing):

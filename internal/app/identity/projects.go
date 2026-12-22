@@ -27,13 +27,15 @@ func (s *Service) ListTokenProjects(token string) ([]domain.ProjectRecord, error
 	return s.projectsForUser(current.user.ID), nil
 }
 
-func (s *Service) ListUserProjects(token, userID string, filters ListFilters) ([]domain.ProjectRecord, error) {
+func (s *Service) ListUserProjects(
+	token, userID string, filters ListFilters, limitText string,
+) ([]domain.ProjectRecord, ListPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	current, err := s.session(token)
 	if err != nil {
-		return nil, err
+		return nil, ListPage{}, err
 	}
 	if err := s.enforce(current, PolicyRequest{
 		Action:     "identity:list_user_projects",
@@ -41,11 +43,20 @@ func (s *Service) ListUserProjects(token, userID string, filters ListFilters) ([
 		Target:     s.userTarget(userID),
 		Filters:    filters.Policy,
 	}); err != nil {
-		return nil, err
+		return nil, ListPage{}, err
 	}
-	return slices.DeleteFunc(s.projectsForUser(userID), func(project domain.ProjectRecord) bool {
+	limit, err := parseListLimit(limitText)
+	if err != nil {
+		return nil, ListPage{}, err
+	}
+	projects := slices.DeleteFunc(s.projectsForUser(userID), func(project domain.ProjectRecord) bool {
 		return !filters.matchAttributes(ProjectTarget(project))
-	}), nil
+	})
+	page := ListPage{Limit: limit}
+	if limit != nil && len(projects) > *limit {
+		projects, page.Truncated = projects[:*limit], true
+	}
+	return projects, page, nil
 }
 
 func (s *Service) projectsForUser(userID string) []domain.ProjectRecord {
