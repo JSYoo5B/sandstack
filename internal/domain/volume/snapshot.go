@@ -16,4 +16,6 @@ type Snapshot struct {
 	Progress      string
 	Metadata      map[string]string
 	ImageMetadata map[string]string
+	// Unscheduled marks a snapshot that the scheduler never placed on the backend.
+	Unscheduled bool
 }

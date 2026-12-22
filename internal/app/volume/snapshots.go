@@ -50,6 +50,9 @@ func (s *Service) CreateSnapshot(
 	if !ok {
 		return domain.Snapshot{}, ErrVolumeNotFound
 	}
+	if s.frozenLocked(volume.Unscheduled) {
+		return domain.Snapshot{}, ErrBackendFrozen
+	}
 	if volume.State != domain.StateAvailable && !(options.Force && volume.State == domain.StateInUse) {
 		return domain.Snapshot{}, SnapshotSourceStateError{VolumeID: volumeID, State: volume.State, Force: options.Force}
 	}
@@ -72,8 +75,16 @@ func (s *Service) CreateSnapshot(
 		State:       domain.StateCreating,
 		Metadata:    copyMetadata(options.Metadata),
 	}
+	schedulable := volume.Unscheduled ||
+		s.volumeBackendActive() && hasCapacity(s.poolCapabilitiesLocked(), volume.Size)
 	s.snapshots[id] = snapshot
-	return cloneSnapshot(snapshot), nil
+	accepted := cloneSnapshot(snapshot)
+	if !schedulable {
+		snapshot.State, snapshot.Unscheduled = domain.StateError, true
+		snapshot.UpdatedAt = snapshot.CreatedAt
+		s.snapshots[id] = snapshot
+	}
+	return accepted, nil
 }
 
 func (s *Service) GetSnapshot(projectID, snapshotID string) (domain.Snapshot, error) {
@@ -247,11 +258,23 @@ func compareSnapshots(a, b domain.Snapshot, order SortOrder) int {
 }
 
 func (s *Service) DeleteSnapshot(projectID, snapshotID string) error {
+	return s.deleteSnapshot(projectID, snapshotID, false)
+}
+
+// UnmanageSnapshot removes a snapshot without touching its backend.
+func (s *Service) UnmanageSnapshot(projectID, snapshotID string) error {
+	return s.deleteSnapshot(projectID, snapshotID, true)
+}
+
+func (s *Service) deleteSnapshot(projectID, snapshotID string, unmanage bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	snapshot, ok := s.ownedSnapshot(projectID, snapshotID)
 	if !ok {
 		return ErrSnapshotNotFound
+	}
+	if !unmanage && s.frozenLocked(s.volumes[snapshot.VolumeID].Unscheduled) {
+		return ErrBackendFrozen
 	}
 	if snapshot.State != domain.StateAvailable && snapshot.State != domain.StateError {
 		return ErrSnapshotStateConflict

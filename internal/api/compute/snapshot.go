@@ -7,6 +7,7 @@ import (
 	"net/url"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
+	appvolume "github.com/JSYoo5B/sandstack/internal/app/volume"
 )
 
 const imageCatalogPath = "/image"
@@ -37,6 +38,9 @@ func (h handler) createServerImage(w http.ResponseWriter, r *http.Request, scope
 		writeFault(w, http.StatusForbidden, "forbidden", err.Error())
 	case errors.As(err, &stateErr):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
+	case errors.Is(err, appvolume.ErrBackendFrozen):
+		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid input received: "+err.Error()+
+			" (HTTP 400) (Request-ID: "+w.Header().Get("X-Openstack-Request-Id")+")")
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to create the server image.")
 	case scope.version.atLeast(45):

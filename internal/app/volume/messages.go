@@ -197,6 +197,9 @@ func (s *Service) recordMessageLocked(projectID, requestID, volumeID, actionID, 
 // backend cannot host, or an empty string when it can. A zero size skips the
 // capacity check, as for a volume that is already on the backend.
 func (s *Service) scheduleFailureLocked(typeID string, size int) string {
+	if !s.volumeBackendActive() {
+		return messageNoBackend
+	}
 	pool := s.poolCapabilitiesLocked()
 	if size > 0 && !hasCapacity(pool, size) {
 		return messageNoBackend

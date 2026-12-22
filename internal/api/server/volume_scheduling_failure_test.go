@@ -13,6 +13,7 @@ import (
 	"github.com/gophercloud/gophercloud/v2/openstack/blockstorage/v3/snapshots"
 	"github.com/gophercloud/gophercloud/v2/openstack/blockstorage/v3/volumes"
 	"github.com/gophercloud/gophercloud/v2/openstack/blockstorage/v3/volumetypes"
+	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/servers"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -365,4 +366,132 @@ func TestGophercloudRestoreToNewVolumeBeyondPoolCapacityFails(t *testing.T) {
 	assert.Equal(t, "error", targets[0].Status)
 	assert.Equal(t, "available", shown.Status)
 	assert.Equal(t, []string{targets[0].ID}, f.messageResources(t, "?event_id=VOLUME_VOLUME_001_003"))
+}
+
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/scheduler/host_manager.py#L684-L690
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L417-L465
+func TestGophercloudFrozenOrDisabledBackendWire(t *testing.T) {
+	const frozenFault = `{"badRequest":{"code":400,"message":"Invalid input received: ` +
+		`Modification operations are not allowed on frozen storage backends."}}`
+	f := newVolumePolicyWireFixture(t)
+	client := adminVolumeClient(t, f)
+	ctx := t.Context()
+	services := volumePath + "/" + f.adminProject + "/os-services/"
+	backend := `{"host":"sandstack","binary":"cinder-volume"`
+	_, err := volumetypes.Create(ctx, client, volumetypes.CreateOpts{Name: "other"}).Extract()
+	require.NoError(t, err)
+	created, err := volumes.Create(ctx, client, volumes.CreateOpts{Size: 1}, nil).Extract()
+	require.NoError(t, err)
+	completeVolumeControl(t, f, "/_sandstack/volume/volumes/"+created.ID+"/complete-create")
+	snapshot, err := snapshots.Create(ctx, client, snapshots.CreateOpts{VolumeID: created.ID}).Extract()
+	require.NoError(t, err)
+	completeVolumeControl(t, f, "/_sandstack/volume/snapshots/"+snapshot.ID+"/complete-create")
+	refused := func(err error) {
+		var fault gophercloud.ErrUnexpectedResponseCode
+		require.ErrorAs(t, err, &fault)
+		assert.JSONEq(t, frozenFault, string(fault.Body))
+	}
+	operate := func() {
+		placed, err := volumes.Create(ctx, client, volumes.CreateOpts{Size: 1}, nil).Extract()
+		require.NoError(t, err)
+		shown, err := volumes.Get(ctx, client, placed.ID).Extract()
+		require.NoError(t, err)
+		assert.Equal(t, "error", shown.Status)
+
+		require.NoError(t, volumes.ExtendSize(ctx, client, created.ID,
+			volumes.ExtendSizeOpts{NewSize: 2}).ExtractErr())
+		require.NoError(t, volumes.ChangeType(ctx, client, created.ID,
+			volumes.ChangeTypeOpts{NewType: "other"}).ExtractErr())
+		kept, err := volumes.Get(ctx, client, created.ID).Extract()
+		require.NoError(t, err)
+		assert.Equal(t, "available", kept.Status)
+		assert.Equal(t, 1, kept.Size)
+		assert.Equal(t, "standard", kept.VolumeType)
+
+		require.NoError(t, volumes.Delete(ctx, client, placed.ID, nil).ExtractErr())
+	}
+
+	f.send(t, http.MethodPut, services+"freeze", `{"host":"sandstack"}`, f.admin, http.StatusOK)
+	operate()
+	_, err = snapshots.Create(ctx, client, snapshots.CreateOpts{VolumeID: created.ID}).Extract()
+	refused(err)
+	refused(snapshots.Delete(ctx, client, snapshot.ID).ExtractErr())
+	refused(snapshots.ForceDelete(ctx, client, snapshot.ID).ExtractErr())
+	refused(volumes.Delete(ctx, client, created.ID, volumes.DeleteOpts{Cascade: true}).ExtractErr())
+	refused(volumes.ForceDelete(ctx, client, created.ID).ExtractErr())
+	f.send(t, http.MethodPut, services+"thaw", `{"host":"sandstack"}`, f.admin, http.StatusOK)
+
+	f.send(t, http.MethodPut, services+"disable-log-reason",
+		backend+`,"disabled_reason":"maintenance"}`, f.admin, http.StatusOK)
+	operate()
+	unplaced, err := snapshots.Create(ctx, client, snapshots.CreateOpts{VolumeID: created.ID}).Extract()
+	require.NoError(t, err)
+	shown, err := snapshots.Get(ctx, client, unplaced.ID).Extract()
+	require.NoError(t, err)
+
+	assert.Equal(t, "error", shown.Status)
+	require.NoError(t, snapshots.Delete(ctx, client, snapshot.ID).ExtractErr())
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/volume/cinder.py#L254-L273
+func TestGophercloudSnapshotsVolumeBackedServerOnFrozenBackend(t *testing.T) {
+	instance := startServer(t, "")
+	clients := newBootClients(t, instance)
+	ctx := t.Context()
+	prepareBootNetwork(t, clients.network)
+	rootID := createBootableVolume(t, instance, clients.volume)
+	created, err := servers.Create(ctx, clients.compute, servers.CreateOpts{
+		Name: "db", FlavorRef: "1",
+		BlockDevice: []servers.BlockDevice{{
+			SourceType: servers.SourceVolume, DestinationType: servers.DestinationVolume, UUID: rootID,
+		}},
+	}, nil).Extract()
+	require.NoError(t, err)
+	waitForServer(t, clients.compute, created.ID, "ACTIVE")
+	admin := issueAdminToken(t, instance, "")
+	require.NotNil(t, admin.Project)
+	status, _, body := request(t, instance, http.MethodPut,
+		volumePath+"/"+admin.Project.ID+"/os-services/freeze", `{"host":"sandstack"}`,
+		map[string]string{"X-Auth-Token": admin.ID})
+	require.Equal(t, http.StatusOK, status, "%s", body)
+
+	_, err = servers.CreateImage(ctx, clients.compute, created.ID,
+		servers.CreateImageOpts{Name: "db-snap"}).ExtractImageID()
+
+	var fault gophercloud.ErrUnexpectedResponseCode
+	require.ErrorAs(t, err, &fault)
+	assert.Equal(t, http.StatusBadRequest, fault.Actual)
+	assert.Contains(t, string(fault.Body), "Invalid input received: Invalid input received: "+
+		"Modification operations are not allowed on frozen storage backends. (HTTP 400) (Request-ID: req-")
+}
+
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/scheduler/manager.py#L232-L254
+func TestGophercloudSnapshotBeyondPoolCapacityEndsInError(t *testing.T) {
+	f := newVolumePolicyWireFixture(t)
+	client := adminVolumeClient(t, f)
+	ctx := t.Context()
+	_, err := quotasets.Update(ctx, client, f.adminProject, quotasets.UpdateOpts{
+		Gigabytes: gophercloud.IntToPointer(-1),
+	}).Extract()
+	require.NoError(t, err)
+	free := func() int {
+		pages, err := schedulerstats.List(client, schedulerstats.ListOpts{Detail: true}).AllPages(ctx)
+		require.NoError(t, err)
+		pools, err := schedulerstats.ExtractStoragePools(pages)
+		require.NoError(t, err)
+		return int(pools[0].Capabilities.FreeCapacityGB)
+	}
+	created, err := volumes.Create(ctx, client, volumes.CreateOpts{Size: free()/2 + 1}, nil).Extract()
+	require.NoError(t, err)
+	completeVolumeControl(t, f, "/_sandstack/volume/volumes/"+created.ID+"/complete-create")
+	before := free()
+
+	accepted, err := snapshots.Create(ctx, client, snapshots.CreateOpts{VolumeID: created.ID}).Extract()
+	require.NoError(t, err)
+	shown, err := snapshots.Get(ctx, client, accepted.ID).Extract()
+	require.NoError(t, err)
+
+	assert.Equal(t, "creating", accepted.Status)
+	assert.Equal(t, "error", shown.Status)
+	assert.Equal(t, before, free())
 }

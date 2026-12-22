@@ -15,6 +15,10 @@ const (
 
 var ErrBlockServiceNotFound = errors.New("block storage service not found")
 
+// ErrBackendFrozen refuses modifications of a resource on a frozen backend.
+var ErrBackendFrozen = errors.New(
+	"Invalid input received: Modification operations are not allowed on frozen storage backends.")
+
 // BackendChangeError reports why the volume service rejected a replication operation.
 type BackendChangeError struct {
 	Reason string
@@ -82,6 +86,12 @@ func (s *Service) VolumeBackendActive() bool {
 func (s *Service) volumeBackendActive() bool {
 	state := s.serviceStates[VolumeServiceTopic]
 	return !state.disabled && !state.frozen
+}
+
+// frozenLocked reports whether modifications of a resource are refused. A
+// resource that was never scheduled has no backend to freeze it.
+func (s *Service) frozenLocked(unscheduled bool) bool {
+	return !unscheduled && s.serviceStates[VolumeServiceTopic].frozen
 }
 
 // DisableBlockService disables a service, keeping its earlier reason when none is given.

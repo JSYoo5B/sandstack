@@ -130,6 +130,9 @@ func (s *Service) ForceDeleteVolume(projectID, volumeID string, cascade bool) er
 	if !ok {
 		return ErrVolumeNotFound
 	}
+	if s.frozenLocked(volume.Unscheduled) {
+		return ErrBackendFrozen
+	}
 	var snapshotIDs []string
 	for id, snapshot := range s.snapshots {
 		if snapshot.VolumeID == volumeID {
@@ -180,8 +183,12 @@ func (s *Service) ForceDeleteSnapshot(projectID, snapshotID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if _, ok := s.ownedSnapshot(projectID, snapshotID); !ok {
+	snapshot, ok := s.ownedSnapshot(projectID, snapshotID)
+	if !ok {
 		return ErrSnapshotNotFound
+	}
+	if s.frozenLocked(s.volumes[snapshot.VolumeID].Unscheduled) {
+		return ErrBackendFrozen
 	}
 	delete(s.snapshots, snapshotID)
 	delete(s.unavailableSnapshotDetails, snapshotID)

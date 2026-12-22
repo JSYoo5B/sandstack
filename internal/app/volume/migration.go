@@ -44,7 +44,7 @@ func (s *Service) StartMigration(projectID, volumeID string, request MigrationRe
 		return ErrVolumeNotFound
 	case request.Cluster != "":
 		return MigrationHostError{Name: request.Cluster}
-	case strings.SplitN(request.Host, "#", 2)[0] != VolumeServiceHost:
+	case !s.volumeBackendActive(), strings.SplitN(request.Host, "#", 2)[0] != VolumeServiceHost:
 		return MigrationHostError{Name: request.Host}
 	}
 	if !s.migratableLocked(volume) || request.Host == VolumeHost {

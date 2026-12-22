@@ -98,7 +98,7 @@ func (h handler) unmanageSnapshot(
 		snapshotGetPolicy, snapshotUnmanagePolicy, snapshotDeletePolicy) {
 		return
 	}
-	err := h.service.DeleteSnapshot(projectID, snapshotID)
+	err := h.service.UnmanageSnapshot(projectID, snapshotID)
 	switch {
 	case err == nil:
 		writeEmptyBody(w, http.StatusAccepted)

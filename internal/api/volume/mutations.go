@@ -144,6 +144,8 @@ func (h handler) deleteVolume(w http.ResponseWriter, r *http.Request, projectID 
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):
 		writeVolumeNotFound(w, pathParam(r, "volumeID"))
+	case errors.Is(err, app.ErrBackendFrozen):
+		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case errors.Is(err, app.ErrVolumeHasSnapshots), errors.Is(err, app.ErrVolumeStateConflict):
 		writeFault(w, http.StatusBadRequest, "badRequest", volumeDeleteConflictMessage)
 	case err != nil:

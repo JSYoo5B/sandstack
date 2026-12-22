@@ -134,6 +134,8 @@ func (h handler) createSnapshot(w http.ResponseWriter, r *http.Request, projectI
 		Metadata:    params.metadata,
 	})
 	switch {
+	case errors.Is(err, app.ErrBackendFrozen):
+		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case errors.Is(err, app.ErrVolumeNotFound):
 		writeVolumeNotFound(w, params.volumeID)
 	case errors.Is(err, app.ErrVolumeStateConflict):
@@ -248,6 +250,8 @@ func (h handler) deleteSnapshot(w http.ResponseWriter, r *http.Request, projectI
 	switch {
 	case errors.Is(err, app.ErrSnapshotNotFound):
 		writeSnapshotNotFound(w, pathParam(r, "snapshotID"))
+	case errors.Is(err, app.ErrBackendFrozen):
+		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case errors.Is(err, app.ErrSnapshotStateConflict):
 		writeFault(w, http.StatusBadRequest, "badRequest", "Snapshot deletion requires an available or error state.")
 	case err != nil:

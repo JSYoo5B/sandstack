@@ -142,22 +142,31 @@ func (s *Service) allocateID() (string, error) {
 }
 
 func (s *Service) Delete(projectID, volumeID string) error {
-	return s.deleteVolume(projectID, volumeID, false)
+	return s.deleteVolume(projectID, volumeID, false, false)
+}
+
+// Unmanage removes a volume without touching its backend, so a frozen backend
+// does not refuse it.
+func (s *Service) Unmanage(projectID, volumeID string) error {
+	return s.deleteVolume(projectID, volumeID, false, true)
 }
 
 // DeleteCascade also deletes the volume's snapshots when each is
 // available or in error and belongs to the volume's project.
 func (s *Service) DeleteCascade(projectID, volumeID string) error {
-	return s.deleteVolume(projectID, volumeID, true)
+	return s.deleteVolume(projectID, volumeID, true, false)
 }
 
-func (s *Service) deleteVolume(projectID, volumeID string, cascade bool) error {
+func (s *Service) deleteVolume(projectID, volumeID string, cascade, unmanage bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	volume, ok := s.ownedVolume(projectID, volumeID)
 	if !ok {
 		return ErrVolumeNotFound
+	}
+	if !unmanage && s.frozenLocked(volume.Unscheduled) {
+		return ErrBackendFrozen
 	}
 	var snapshotIDs []string
 	for id, snapshot := range s.snapshots {

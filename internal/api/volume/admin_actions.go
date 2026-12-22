@@ -198,7 +198,7 @@ func (h handler) unmanageVolume(w http.ResponseWriter, r *http.Request, projectI
 	if !h.guardVolume(w, r, projectID, volumeID, volumeGetPolicy, volumeUnmanagePolicy, volumeDeletePolicy) {
 		return
 	}
-	err := h.service.Delete(projectID, volumeID)
+	err := h.service.Unmanage(projectID, volumeID)
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):
 		writeVolumeNotFound(w, volumeID)
@@ -264,6 +264,8 @@ func writeForceDeleteVolume(w http.ResponseWriter, volumeID string, err error, a
 		accepted(w, http.StatusAccepted)
 	case errors.Is(err, app.ErrVolumeNotFound):
 		writeVolumeNotFound(w, volumeID)
+	case errors.Is(err, app.ErrBackendFrozen):
+		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case errors.Is(err, app.ErrForceDeleteVolumeConflict):
 		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid volume: "+err.Error())
 	default:
@@ -323,6 +325,8 @@ func (h handler) writeSnapshotAdminResult(w http.ResponseWriter, snapshotID stri
 		writeEmptyJSON(w, http.StatusAccepted)
 	case errors.Is(err, app.ErrSnapshotNotFound):
 		writeSnapshotNotFound(w, snapshotID)
+	case errors.Is(err, app.ErrBackendFrozen):
+		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	default:
 		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
 	}

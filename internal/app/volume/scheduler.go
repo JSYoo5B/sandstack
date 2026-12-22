@@ -103,7 +103,7 @@ func (s *Service) poolCapabilitiesLocked() map[string]any {
 		provisioned += volume.Size
 	}
 	for _, snapshot := range s.snapshots {
-		if !s.volumes[snapshot.VolumeID].Unscheduled {
+		if !snapshot.Unscheduled && !s.volumes[snapshot.VolumeID].Unscheduled {
 			count++
 			provisioned += snapshot.Size
 		}

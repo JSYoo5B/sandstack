@@ -30,8 +30,21 @@ and `cluster`; no cluster exists. Repeating `freeze` or `thaw` returns `400`.
 See the [Cinder replication checks] and [Cinder backend freeze].
 
 A disabled or frozen volume service leaves the pool list empty and reports a
-`null` `backend_state`. Volume creation and other volume operations still
-succeed. [Reset](reset.md) enables every service.
+`null` `backend_state`. Cinder's scheduler then finds no backend, as in
+[Cinder backend selection]:
+
+- A new volume, including one that a restore creates, ends in `error`.
+- An extension keeps the size and status, and a retype keeps the type.
+- A snapshot is accepted and ends in `error`.
+- Migration returns `400` `Invalid host: No available service named '<host>'`.
+
+A frozen volume service also refuses snapshot creation and volume and snapshot
+deletion, including cascade and force deletion, with `400` `Invalid input
+received: Modification operations are not allowed on frozen storage
+backends.` Unmanaging and deleting a volume that was never scheduled still
+succeed. Compute's `createImage` for a volume-backed server returns `400`, and
+server deletion keeps volumes marked to be deleted with it. See the [Cinder
+frozen check]. [Reset](reset.md) enables every service.
 
 ## Pools
 
@@ -47,8 +60,9 @@ A new volume larger than the free capacity is accepted and then ends in
 `error` like [an unschedulable type](volume.md#volume-types-the-backend-cannot-host),
 as in the [Cinder capacity filter]. The pool is thick-provisioned with no
 reserved share. An [extension](volume.md#extend-an-available-volume) checks only the added
-size. Snapshots are not checked against capacity,
-and a retype needs no new space.
+size, and a retype needs no new space. A snapshot larger than the free
+capacity is accepted, ends in `error`, and uses no pool capacity, as in
+[Cinder snapshot scheduling].
 
 Filters follow the microversion, as in [Cinder pool filtering]:
 
@@ -92,6 +106,9 @@ not implement enabling or disabling a host through this API. See the
 [Cinder pool filtering]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/common.py#L455-L527
 [Cinder capacity filter]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/scheduler/filters/capacity_filter.py
 [Cinder pool type filter]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/scheduler/host_manager.py#L778-L797
+[Cinder backend selection]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/scheduler/host_manager.py#L684-L690
+[Cinder frozen check]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/objects/base.py#L530-L535
+[Cinder snapshot scheduling]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/scheduler/manager.py#L232-L254
 [Cinder capabilities filter]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/scheduler/filters/capabilities_filter.py
 [extra spec operators]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/scheduler/filters/extra_specs_ops.py
 [Cinder capabilities controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/capabilities.py#L39-L55
