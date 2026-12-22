@@ -65,7 +65,11 @@ func TestVolumePoolFiltersByMicroversionWire(t *testing.T) {
 		{name: "capability rejected", version: "3.33", query: "multiattach=true", status: http.StatusBadRequest,
 			body: `{"badRequest":{"code":400,"message":"Invalid filters multiattach are found in query options."}}`},
 		{name: "volume type ignored", version: "3.34", query: "volume_type=none", body: matched, status: http.StatusOK},
-		{name: "volume type", version: "3.35", query: "volume_type=standard", body: matched, status: http.StatusOK},
+		{name: "volume type", version: "3.35", query: "volume_type=standard", status: http.StatusInternalServerError,
+			body: `{"computeFault":{"code":500,"message":"The server has either erred or is incapable of performing` +
+				`\r\nthe requested operation.\r\n"}}`},
+		{name: "volume type without a pool", version: "3.35", query: "name=other&volume_type=standard", body: empty,
+			status: http.StatusOK},
 		{name: "unknown volume type", version: "3.35", query: "volume_type=none", status: http.StatusNotFound,
 			body: `{"itemNotFound":{"code":404,"message":"Volume type with name none could not be found."}}`},
 		{name: "detail", version: "3.0", query: "detail=maybe", status: http.StatusBadRequest,
@@ -84,30 +88,33 @@ func TestVolumePoolFiltersByMicroversionWire(t *testing.T) {
 }
 
 // https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/scheduler/filters/capabilities_filter.py
-func TestVolumePoolsMatchTypeExtraSpecsWire(t *testing.T) {
+func TestVolumeSchedulingMatchesTypeExtraSpecsWire(t *testing.T) {
 	f := newVolumePolicyWireFixture(t)
 	base := volumePath + "/" + f.adminProject
-	headers := map[string]string{
-		"X-Auth-Token": f.admin["X-Auth-Token"], "OpenStack-API-Version": "volume 3.35",
-	}
 
 	for name, test := range map[string]struct {
-		specs, body string
+		specs, status string
 	}{
 		"matching": {
-			specs: `{"volume_backend_name":"sandstack","capabilities:multiattach":"<is> True","other:key":"x"}`,
-			body:  `{"pools":[{"name":"sandstack@sandstack#sandstack"}]}`,
+			specs:  `{"volume_backend_name":"sandstack","capabilities:multiattach":"<is> True","other:key":"x"}`,
+			status: "creating",
 		},
-		"other-backend": {specs: `{"volume_backend_name":"lvm"}`, body: `{"pools":[]}`},
+		"other-backend": {specs: `{"volume_backend_name":"lvm"}`, status: "error"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f.send(t, http.MethodPost, base+"/types",
-				`{"volume_type":{"name":"`+name+`","extra_specs":`+test.specs+`}}`, headers, http.StatusOK)
+				`{"volume_type":{"name":"`+name+`","extra_specs":`+test.specs+`}}`, f.admin, http.StatusOK)
+			var created struct {
+				Volume struct {
+					ID string `json:"id"`
+				} `json:"volume"`
+			}
+			require.NoError(t, json.Unmarshal(f.send(t, http.MethodPost, base+"/volumes",
+				`{"volume":{"size":1,"volume_type":"`+name+`"}}`, f.admin, http.StatusAccepted), &created))
 
-			body := f.send(t, http.MethodGet, base+"/scheduler-stats/get_pools?volume_type="+name, "",
-				headers, http.StatusOK)
+			body := f.send(t, http.MethodGet, base+"/volumes/"+created.Volume.ID, "", f.admin, http.StatusOK)
 
-			assert.JSONEq(t, test.body, string(body))
+			assert.Contains(t, string(body), `"status":"`+test.status+`"`)
 		})
 	}
 }

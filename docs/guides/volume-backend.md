@@ -59,9 +59,15 @@ Filters follow the microversion, as in [Cinder pool filtering]:
 | 3.33 and later | `name`; other keys return `400` |
 | 3.35 and later | Also `volume_type`, by name or ID |
 
-`volume_type` keeps the pool when its capabilities satisfy the type's extra
-specs, using the [Cinder capabilities filter] and its [extra spec operators].
-An unknown type returns `404`.
+An unknown `volume_type` returns `404`. For a known type, Cinder runs its
+scheduler filters on the listed pools without a requested size, and the
+[Cinder capacity filter] fails on it: the request returns `500`
+`computeFault`. It returns `200` with no pools when the other filters or a
+disabled volume service leave none. See the [Cinder pool type filter].
+
+Scheduling keeps a volume type's pool when its capabilities satisfy the
+type's extra specs, using the [Cinder capabilities filter] and its [extra
+spec operators].
 
 ## Capabilities
 
@@ -85,6 +91,7 @@ not implement enabling or disabling a host through this API. See the
 [Cinder pool controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/scheduler_stats.py#L41-L63
 [Cinder pool filtering]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/common.py#L455-L527
 [Cinder capacity filter]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/scheduler/filters/capacity_filter.py
+[Cinder pool type filter]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/scheduler/host_manager.py#L778-L797
 [Cinder capabilities filter]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/scheduler/filters/capabilities_filter.py
 [extra spec operators]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/scheduler/filters/extra_specs_ops.py
 [Cinder capabilities controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/capabilities.py#L39-L55

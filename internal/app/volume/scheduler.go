@@ -1,6 +1,7 @@
 package volume
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -171,6 +172,10 @@ type PoolFilter struct {
 	Capabilities map[string]string
 }
 
+// ErrPoolTypeFilterFailed reports that Cinder's capacity filter has no requested
+// size to compare while it filters pools by volume type.
+var ErrPoolTypeFilterFailed = errors.New("volume type pool filter has no requested size")
+
 type PoolTypeNotFoundError struct {
 	Selector string
 }
@@ -190,15 +195,12 @@ func (s *Service) Pools(filter PoolFilter) ([]Pool, error) {
 		matches = matches && capabilityEquals(pool.Capabilities[key], value)
 	}
 	if filter.VolumeType != "" {
-		volumeType, ok := s.findVolumeType(filter.VolumeType)
+		_, ok := s.findVolumeType(filter.VolumeType)
 		if !ok {
 			return nil, PoolTypeNotFoundError{Selector: filter.VolumeType}
 		}
 		if matches {
-			var err error
-			if matches, err = satisfiesExtraSpecs(pool.Capabilities, volumeType.ExtraSpecs); err != nil {
-				return nil, err
-			}
+			return nil, ErrPoolTypeFilterFailed
 		}
 	}
 	if !matches {
