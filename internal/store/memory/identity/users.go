@@ -11,7 +11,8 @@ func (r *Resources) CreateUser(record domain.UserRecord) bool {
 	defer r.mu.Unlock()
 
 	if _, exists := find(r.users, func(u domain.UserRecord) bool {
-		return u.ID == record.ID || (u.DomainID == record.DomainID && u.Name == record.Name)
+		return u.ID == record.ID ||
+			(!u.Shadow && !record.Shadow && u.DomainID == record.DomainID && u.Name == record.Name)
 	}); exists {
 		return false
 	}
@@ -35,7 +36,7 @@ func (r *Resources) FindUser(domainID, name string) (domain.UserRecord, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	i, found := find(r.users, func(u domain.UserRecord) bool { return u.DomainID == domainID && u.Name == name })
+	i, found := find(r.users, func(u domain.UserRecord) bool { return !u.Shadow && u.DomainID == domainID && u.Name == name })
 	if !found {
 		return domain.UserRecord{}, false
 	}
@@ -63,7 +64,8 @@ func (r *Resources) updateUser(record domain.UserRecord) bool {
 		return false
 	}
 	if slices.ContainsFunc(r.users, func(u domain.UserRecord) bool {
-		return u.ID != record.ID && u.DomainID == record.DomainID && u.Name == record.Name
+		return u.ID != record.ID && !u.Shadow && !record.Shadow &&
+			u.DomainID == record.DomainID && u.Name == record.Name
 	}) {
 		return false
 	}

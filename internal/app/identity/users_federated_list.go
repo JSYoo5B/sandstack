@@ -141,6 +141,9 @@ func (s *Service) localFederatedUserList(
 	for i := range users {
 		users[i].Federated = nil
 	}
+	if slices.ContainsFunc(filters, func(filter ListFilter) bool { return filter.Name == "name" }) {
+		users = slices.DeleteFunc(users, func(user domain.UserRecord) bool { return user.Shadow })
+	}
 	truncated := false
 	if request.Limit != nil {
 		// The native +1 decorator runs only when hints initially contain no

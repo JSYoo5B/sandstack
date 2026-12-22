@@ -19,6 +19,7 @@ type UserRecord struct {
 	FailedAuthCount  int
 	FailedAuthAt     *time.Time
 	Federated        []FederatedIdentity
+	Shadow           bool
 }
 
 type Password struct {

@@ -67,10 +67,29 @@ func (r *Resources) UpdateUserWithFederatedName(record domain.UserRecord) bool {
 		return false
 	}
 	displayName := record.Name
-	record.Name = r.users[current].Name
+	if !r.users[current].Shadow {
+		record.Name = r.users[current].Name
+	}
 	if !r.updateUser(record) {
 		return false
 	}
 	r.userFederated[index].DisplayName = displayName
 	return true
+}
+
+func (r *Resources) UpdateFederatedDisplayName(idpID, protocolID, uniqueID, displayName string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for i, row := range r.userFederated {
+		if row.IdentityProviderID != idpID || row.ProtocolID != protocolID || row.UniqueID != uniqueID {
+			continue
+		}
+		r.userFederated[i].DisplayName = displayName
+		first := slices.IndexFunc(r.userFederated, func(other domain.UserFederatedAssociation) bool {
+			return other.UserID == row.UserID
+		})
+		if user, found := r.userIndex(row.UserID); found && first == i && r.users[user].Shadow {
+			r.users[user].Name = displayName
+		}
+	}
 }

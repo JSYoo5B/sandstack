@@ -1,8 +1,8 @@
 # Federation mapping documents
 
 Mapping APIs store and validate Federation attribute rules. They do not
-execute rules, authenticate an external identity, create federated users,
-or provision the projects and grants named in a document. Use an
+execute rules. [Federated sign-in](identity-federation-authentication.md)
+describes what applies them; no route reaches it. Use an
 [administrator token](identity.md#administrator-tokens) to write mappings.
 Gophercloud v2.15.0 provides Federation mapping CRUD; option extensions can
 include the `schema_version` field and newer rule properties.

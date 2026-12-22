@@ -177,6 +177,7 @@ type UserFederatedRepository interface {
 	ListFederatedAssociations() []domain.UserFederatedAssociation
 	DeleteUserFederatedAssociations(userID string)
 	UpdateUserWithFederatedName(record domain.UserRecord) bool
+	UpdateFederatedDisplayName(idpID, protocolID, uniqueID, displayName string)
 }
 
 type AuthReceiptRepository interface {
