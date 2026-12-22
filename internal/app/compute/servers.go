@@ -59,6 +59,8 @@ type serverNetworks interface {
 	Get(projectID, networkID string) (networkdomain.Network, error)
 	NetworkShared(projectID, networkID string) bool
 	AvailableNetworks(projectID string) []networkdomain.Network
+	CheckAutoAllocationRequirements(caller appnetwork.Caller) error
+	AutoAllocatedTopology(caller appnetwork.Caller, projectID string) (string, error)
 	ProjectSecurityGroups(projectID string) ([]networkdomain.SecurityGroup, error)
 	GetPort(projectID, portID string) (networkdomain.Port, error)
 	CreateDevicePort(
@@ -100,6 +102,8 @@ type serverVolumes interface {
 
 // NetworkAllocation selects how a server without requested networks is
 // connected.
+const autoAllocationFailure = "Unable to automatically allocate a network for project %s"
+
 type NetworkAllocation int
 
 const (
@@ -194,12 +198,13 @@ func NewServers(
 }
 
 type plannedPort struct {
-	networkID string
-	portID    string
-	address   *netip.Addr
-	external  bool
-	hasSubnet bool
-	tag       *string
+	networkID    string
+	portID       string
+	address      *netip.Addr
+	external     bool
+	hasSubnet    bool
+	tag          *string
+	autoAllocate bool
 }
 
 // Create validates the request in Nova's order and records the servers with
@@ -517,11 +522,19 @@ func (s *Servers) planNetworks(
 	}
 	if len(requests) == 0 {
 		available := s.networks.AvailableNetworks(projectID)
+		if allocation == NetworkAllocationAuto {
+			available = slices.DeleteFunc(available, func(network networkdomain.Network) bool {
+				return network.AdminDown && !s.networks.NetworkShared(projectID, network.ID)
+			})
+		}
 		switch len(available) {
 		case 0:
 			if allocation == NetworkAllocationAuto {
-				return nil, createError(ErrNetworkAutoAllocation,
-					"Unable to automatically allocate a network for project %s", projectID)
+				caller := appnetwork.Caller{ProjectID: projectID}
+				if err := s.networks.CheckAutoAllocationRequirements(caller); err != nil {
+					return nil, createError(ErrNetworkAutoAllocation, autoAllocationFailure, projectID)
+				}
+				return []plannedPort{{autoAllocate: true, hasSubnet: true}}, nil
 			}
 			return nil, nil
 		case 1:
@@ -601,6 +614,15 @@ func (s *Servers) allocatePorts(
 		ports = nil
 	}
 	for _, planned := range plan {
+		if planned.autoAllocate {
+			caller := appnetwork.Caller{ProjectID: projectID}
+			networkID, err := s.networks.AutoAllocatedTopology(caller, projectID)
+			if err != nil {
+				rollback()
+				return nil, fmt.Sprintf(autoAllocationFailure, projectID), nil
+			}
+			planned.networkID = networkID
+		}
 		if planned.external {
 			rollback()
 			return nil, fmt.Sprintf("It is not allowed to create an interface on external network %s",

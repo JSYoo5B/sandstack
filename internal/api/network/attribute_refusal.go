@@ -21,7 +21,7 @@ var readOnlyOnUpdate = map[string][]string{
 }
 
 var unimplementedAttributes = map[string][]string{
-	"network": {"is_default", "qinq", "vlan_transparent"},
+	"network": {"qinq", "vlan_transparent"},
 	"port":    {},
 	"subnet":  {"use_default_subnetpool"},
 	"router": {"enable_default_route_bfd", "enable_default_route_ecmp", "enable_snat",

@@ -126,7 +126,7 @@ check][Neutron attribute refusal] does:
 
 SandStack names one attribute per response; Neutron lists every unrecognized
 one. A few attributes that Neutron accepts and SandStack does not implement,
-such as `is_default` and `flavor_id`, return `400 BadRequest`.
+such as `vlan_transparent` and `flavor_id`, return `400 BadRequest`.
 
 [Neutron attribute refusal]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py
 
@@ -257,8 +257,9 @@ Networks also report `mtu`, `ipv4_address_scope`, `ipv6_address_scope`,
 the ML2/OVN value on a 1500-byte underlay, and `1500` for flat, VLAN, and
 local networks, unless a [requested MTU](#set-a-network-mtu) replaces it.
 Address scopes are `null`, and `qinq` and `vlan_transparent` are `false`.
-Only a network create response includes `is_default`, set to `false`; the
-external network carries it in every response. Network and router
+A network create response includes `is_default`; an external network
+carries it in every response. See
+[auto-allocated topology](network-auto-allocated-topology.md). Network and router
 `availability_zones` repeat the stored hints, as the OVN mechanism driver
 does. See [network availability zones](network-availability-zones.md).
 
@@ -367,7 +368,8 @@ explicit attribute check]. In Gophercloud v2.15.0, wrap the options in
 `external.CreateOptsExt` or `external.UpdateOptsExt`.
 
 An external network is readable by every project, can hold router gateways
-and floating IPs, and reports `is_default: false`. Its subnets report
+and floating IPs, and reports `is_default: false` until an administrator
+makes it the default. Its subnets report
 `router:external: true`. A network created as external still receives a
 Geneve segment, because DevStack sets no `external_network_type`, so its
 MTU is `1442`. Making a network internal again returns `409
@@ -630,6 +632,11 @@ total addresses per network and subnet.
 
 Use the [availability zone guide](network-availability-zones.md) to list
 the Neutron zones and to create networks and routers with zone hints.
+
+### Let Neutron build a project network
+
+The [auto-allocated topology guide](network-auto-allocated-topology.md)
+covers the default external network and `"networks": "auto"`.
 
 ### Discover extensions
 

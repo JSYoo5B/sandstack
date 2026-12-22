@@ -38,6 +38,7 @@ type createNetworkParams struct {
 	portSecurity          bool
 	availabilityZoneHints []string
 	external              bool
+	isDefault             bool
 	mtu                   int
 	qosPolicyID           *string
 	provider              app.ProviderRequest
@@ -97,7 +98,7 @@ func parseCreateNetwork(data []byte) (createNetworkParams, error) {
 			}
 			continue
 		case providerNetworkTypeField, providerPhysicalNetworkField, providerSegmentationIDField, segmentsField,
-			externalField, qosPolicyIDField:
+			externalField, isDefaultField, qosPolicyIDField:
 			continue
 		default:
 			return createNetworkParams{}, refuseAttribute("network", field, true, errInvalidCreateRequest)
@@ -122,6 +123,11 @@ func parseCreateNetwork(data []byte) (createNetworkParams, error) {
 		return createNetworkParams{}, err
 	}
 	params.external = external != nil && *external
+	isDefault, err := parseIsDefault(fields)
+	if err != nil {
+		return createNetworkParams{}, err
+	}
+	params.isDefault = isDefault != nil && *isDefault
 	return params, nil
 }
 

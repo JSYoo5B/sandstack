@@ -31,6 +31,7 @@ func (s *Service) setExternalLocked(network *domain.Network, external, allowAll 
 		s.subnets[subnetID] = subnet
 	}
 	if !external {
+		network.IsDefault = false
 		for id, policy := range s.rbacPolicies {
 			if policy.ObjectType == domain.RBACObjectNetwork && policy.ObjectID == network.ID &&
 				policy.Action == domain.RBACActionAccessExternal {

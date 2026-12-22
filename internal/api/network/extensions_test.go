@@ -33,6 +33,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"address-group",
 		"address-scope",
 		"allowed-address-pairs",
+		"auto-allocated-topology",
 		"availability_zone",
 		"availability_zone_filter",
 		"default-subnetpools",

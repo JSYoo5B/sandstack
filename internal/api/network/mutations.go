@@ -72,7 +72,7 @@ func (p networkCreatePlan) request() app.NetworkCreate {
 	return app.NetworkCreate{
 		Name: params.name, Description: params.description, AdminDown: !params.adminStateUp,
 		PortSecurityDisabled: !params.portSecurity, AvailabilityZoneHints: params.availabilityZoneHints,
-		Shared: params.shared, External: params.external, Provider: params.provider, MTU: params.mtu,
+		Shared: params.shared, External: params.external, IsDefault: params.isDefault, Provider: params.provider, MTU: params.mtu,
 		QoS: p.qos,
 	}
 }
@@ -80,7 +80,8 @@ func (p networkCreatePlan) request() app.NetworkCreate {
 func (p networkCreatePlan) target() policy.Target {
 	return policy.Target{
 		"project_id": p.owner, "tenant_id": p.owner, "shared": p.params.shared,
-		"router:external": p.params.external, "port_security_enabled": p.params.portSecurity,
+		"router:external": p.params.external, "is_default": p.params.isDefault,
+		"port_security_enabled": p.params.portSecurity,
 	}
 }
 
@@ -110,6 +111,9 @@ func (h handler) authorizeNetworkCreate(w http.ResponseWriter, r *http.Request, 
 	if params.external {
 		attributes = append(attributes, app.PolicyAttribute{Name: externalField})
 	}
+	if params.isDefault {
+		attributes = append(attributes, app.PolicyAttribute{Name: isDefaultField})
+	}
 	if params.shared {
 		attributes = append(attributes, app.PolicyAttribute{Name: "shared"})
 	}
@@ -133,7 +137,7 @@ func writeNetworkCreateError(w http.ResponseWriter, err error) {
 		return
 	}
 	if writeProviderSegmentError(w, err) || writeAvailabilityZoneError(w, err) || writeMTUError(w, err) ||
-		writeQoSAttachmentError(w, err) {
+		writeQoSAttachmentError(w, err) || writeDefaultExternalNetworkError(w, err) {
 		return
 	}
 	writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to create the network.")
@@ -143,7 +147,7 @@ func (h handler) createdNetworkBody(
 	r *http.Request, projectID string, plan networkCreatePlan, network domain.Network,
 ) networkBody {
 	body := h.describeNetwork(network, projectID, h.policyCaller(r), plan.target())
-	body.IsDefault = new(bool)
+	body.IsDefault = &plan.params.isDefault
 	return body
 }
 
@@ -188,7 +192,7 @@ func (h handler) updateNetwork(w http.ResponseWriter, r *http.Request, projectID
 		return
 	}
 	if writeProviderSegmentError(w, err) || writeExternalNetworkError(w, err) || writeMTUError(w, err) ||
-		writeQoSAttachmentError(w, err) {
+		writeQoSAttachmentError(w, err) || writeDefaultExternalNetworkError(w, err) {
 		return
 	}
 	if err != nil {

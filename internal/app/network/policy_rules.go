@@ -434,6 +434,18 @@ var policyRules = []policy.RuleDefault{
 		Source:     neutronPolicySource + "port.py",
 	},
 	{
+		Name:       "get_auto_allocated_topology",
+		Check:      "(rule:admin_only) or (role:reader and project_id:%(project_id)s)",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "auto_allocated_topology.py",
+	},
+	{
+		Name:       "delete_auto_allocated_topology",
+		Check:      "(rule:admin_only) or (role:member and project_id:%(project_id)s)",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "auto_allocated_topology.py",
+	},
+	{
 		Name:       "get_floatingip_pool",
 		Check:      "(rule:admin_only) or (role:reader and project_id:%(project_id)s)",
 		ScopeTypes: projectScope,

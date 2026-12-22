@@ -2,7 +2,10 @@ package network
 
 import "strings"
 
-type NetworkInUseError struct{ PortIDs []string }
+type NetworkInUseError struct {
+	NetworkID string
+	PortIDs   []string
+}
 
 func (e *NetworkInUseError) Error() string {
 	return ErrNetworkInUse.Error() + ": " + strings.Join(e.PortIDs, ",")

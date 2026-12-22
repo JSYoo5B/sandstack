@@ -334,9 +334,10 @@ must be UUID-like; another string, `null`, or a malformed `uuid` returns
 without ports and skips `os_compute_api:servers:create:attach_network`.
 `auto` checks that rule and uses the project's only available network,
 as an omitted `networks` does below 2.37, and more than one returns
-`409`. SandStack's Network sandbox has no auto-allocated topology, so
-`auto` without an available network returns `400` `Unable to
-automatically allocate a network for project {project_id}`. See [Nova
+`409`. Without one, `auto` builds the project's
+[auto-allocated topology](network-auto-allocated-topology.md#boot-with-automatic-networking),
+and returns `400` `Unable to automatically allocate a network for project
+{project_id}` when its defaults are missing. See [Nova
 network requests], [Nova network policy], and [Nova network
 auto-allocation].
 

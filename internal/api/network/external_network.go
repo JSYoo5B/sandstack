@@ -9,7 +9,10 @@ import (
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 )
 
-const externalField = "router:external"
+const (
+	externalField  = "router:external"
+	isDefaultField = "is_default"
+)
 
 func parseExternal(fields map[string]json.RawMessage) (*bool, error) {
 	var external *bool
@@ -17,6 +20,23 @@ func parseExternal(fields map[string]json.RawMessage) (*bool, error) {
 		return nil, err
 	}
 	return external, nil
+}
+
+func parseIsDefault(fields map[string]json.RawMessage) (*bool, error) {
+	var isDefault *bool
+	if err := (resourceAttributes{resource: "network", fields: fields}).boolean(isDefaultField, &isDefault); err != nil {
+		return nil, err
+	}
+	return isDefault, nil
+}
+
+func writeDefaultExternalNetworkError(w http.ResponseWriter, err error) bool {
+	var exists *app.DefaultExternalNetworkExistsError
+	if !errors.As(err, &exists) {
+		return false
+	}
+	writeError(w, http.StatusConflict, "DefaultExternalNetworkExists", exists.Error())
+	return true
 }
 
 func writeExternalNetworkError(w http.ResponseWriter, err error) bool {

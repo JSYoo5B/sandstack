@@ -16,7 +16,7 @@ func (s *Service) AvailableNetworks(projectID string) []domain.Network {
 
 	networks := []domain.Network{}
 	for _, network := range s.networks {
-		if network.ProjectID == projectID && !network.External {
+		if !network.External && (network.ProjectID == projectID || s.networkSharedWith(network.ID, projectID)) {
 			networks = append(networks, snapshot(network))
 		}
 	}

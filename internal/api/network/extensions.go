@@ -33,6 +33,12 @@ var implementedExtensions = []extension{
 		updated:     "2013-07-23T10:00:00-00:00",
 	},
 	{
+		name:        "Auto Allocated Topology Services",
+		alias:       "auto-allocated-topology",
+		description: "Auto Allocated Topology Services.",
+		updated:     "2016-01-01T00:00:00-00:00",
+	},
+	{
 		name:        "Availability Zone",
 		alias:       "availability_zone",
 		description: "The availability zone extension.",

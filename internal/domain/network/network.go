@@ -9,6 +9,7 @@ type Network struct {
 	AdminDown             bool
 	Down                  bool
 	External              bool
+	IsDefault             bool
 	SubnetIDs             []string
 	PortSecurityDisabled  bool
 	Tags                  []string

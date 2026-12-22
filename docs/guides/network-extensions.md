@@ -32,6 +32,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `address-group` | Address group | `2020-07-15T10:00:00-00:00` | [definition][address-group] |
 | `address-scope` | Address scope | `2015-07-26T10:00:00-00:00` | [definition][address-scope] |
 | `allowed-address-pairs` | Allowed Address Pairs | `2013-07-23T10:00:00-00:00` | [definition][allowed-address-pairs] |
+| `auto-allocated-topology` | Auto Allocated Topology Services | `2016-01-01T00:00:00-00:00` | [definition][auto-allocated-topology] |
 | `availability_zone` | Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][availability_zone] |
 | `availability_zone_filter` | Availability Zone Filter Extension | `2018-06-22T10:00:00-00:00` | [definition][availability_zone_filter] |
 | `default-subnetpools` | Default Subnetpools | `2016-02-18T18:00:00-00:00` | [definition][default-subnetpools] |
@@ -266,6 +267,7 @@ reference OpenStack deployment.
 [subnet_allocation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/subnetallocation.py#L22-L45
 [subnetpool-prefix-ops]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/subnetpool_prefix_ops.py#L25-L30
 [allowed-address-pairs]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/allowedaddresspairs.py#L31-L37
+[auto-allocated-topology]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/auto_allocated_topology.py
 [availability_zone]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/availability_zone.py#L28-L34
 [extra_dhcp_opt]: https://github.com/openstack/neutron-lib/blob/5da6489a724035ee44107a2ef114e157c08bff62/neutron_lib/api/definitions/extra_dhcp_opt.py#L58-L86
 [extra DHCP option descriptor]: https://github.com/openstack/neutron/blob/e11d7c9e3d72d53f8eb92b2a9d4c96f1e6e965c5/neutron/extensions/extra_dhcp_opt.py#L15-L20

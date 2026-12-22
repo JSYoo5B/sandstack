@@ -50,7 +50,7 @@ func (h handler) describeNetwork(
 	}
 	var isDefault *bool
 	if network.External {
-		isDefault = new(bool)
+		isDefault = &network.IsDefault
 	}
 	ipv4Scope, ipv6Scope := h.service.NetworkAddressScopes(network.ID)
 	return networkBody{
@@ -85,7 +85,7 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 		return
 	}
 	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "revision_number", "name", "description", "project_id", "tenant_id", "status",
-		"admin_state_up", "mtu", "shared", "router:external", "tags", "tags-any", "not-tags", "not-tags-any",
+		"admin_state_up", "mtu", "shared", "router:external", "is_default", "tags", "tags-any", "not-tags", "not-tags-any",
 		providerNetworkTypeField, providerPhysicalNetworkField, providerSegmentationIDField) {
 		return
 	}
@@ -101,6 +101,10 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 	}
 	external, err := parseNativeBooleanFilters(query["router:external"])
 	if err != nil {
+		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
+		return
+	}
+	if _, err := parseNativeBooleanFilters(query["is_default"]); err != nil {
 		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
 		return
 	}

@@ -199,7 +199,7 @@ func (s *Service) networkUsageLocked(projectID string) int {
 
 func (s *Service) checkNetworkQuotaLocked(projectID string) error {
 	limit := s.quotaLocked(projectID).Network
-	if limit != unlimitedQuota && s.networkUsageLocked(projectID) >= limit {
+	if !s.unmetered && limit != unlimitedQuota && s.networkUsageLocked(projectID) >= limit {
 		return ErrNetworkOverQuota
 	}
 	return nil
@@ -217,7 +217,7 @@ func (s *Service) subnetUsageLocked(projectID string) int {
 
 func (s *Service) checkSubnetQuotaLocked(projectID string) error {
 	limit := s.quotaLocked(projectID).Subnet
-	if limit != unlimitedQuota && s.subnetUsageLocked(projectID) >= limit {
+	if !s.unmetered && limit != unlimitedQuota && s.subnetUsageLocked(projectID) >= limit {
 		return ErrSubnetOverQuota
 	}
 	return nil
@@ -279,7 +279,7 @@ func (s *Service) routerUsageLocked(projectID string) int {
 
 func (s *Service) checkRouterQuotaLocked(projectID string) error {
 	limit := s.quotaLocked(projectID).Router
-	if limit != unlimitedQuota && s.routerUsageLocked(projectID) >= limit {
+	if !s.unmetered && limit != unlimitedQuota && s.routerUsageLocked(projectID) >= limit {
 		return ErrRouterOverQuota
 	}
 	return nil

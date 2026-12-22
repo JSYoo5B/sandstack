@@ -23,35 +23,39 @@ const networkIDAttempts = 8
 var networkIDPattern = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 
 type Service struct {
-	mu                           sync.RWMutex
-	seed                         domain.Network
-	external                     domain.Network
-	externalSubnet               domain.Subnet
-	networks                     map[string]domain.Network
-	subnets                      map[string]domain.Subnet
-	ports                        map[string]domain.Port
-	routers                      map[string]domain.Router
-	securityGroups               map[string]domain.SecurityGroup
-	securityGroupRuleGroups      map[string]string
-	defaultSecurityGroups        map[string]string
-	floatingIPs                  map[string]domain.FloatingIP
-	portForwardings              map[string]domain.PortForwarding
-	rbacPolicies                 map[string]domain.RBACPolicy
-	addressScopes                map[string]domain.AddressScope
-	addressGroups                map[string]domain.AddressGroup
-	trunks                       map[string]domain.Trunk
-	subnetPools                  map[string]domain.SubnetPool
-	qosPolicies                  map[string]domain.QoSPolicy
-	fipDetailUnavailable         map[string]struct{}
-	detailUnavailable            map[string]bool
-	unavailableLists             map[string]struct{}
-	unavailablePortLists         map[string]struct{}
-	unavailableSubnetLists       map[string]struct{}
-	portUpdateUnavailable        map[string]struct{}
-	staleDetails                 map[string]domain.Network
-	newID                        func() string
-	now                          func() time.Time
-	standardAttrIDs              int64
+	mu                      sync.RWMutex
+	seed                    domain.Network
+	external                domain.Network
+	externalSubnet          domain.Subnet
+	networks                map[string]domain.Network
+	subnets                 map[string]domain.Subnet
+	ports                   map[string]domain.Port
+	routers                 map[string]domain.Router
+	securityGroups          map[string]domain.SecurityGroup
+	securityGroupRuleGroups map[string]string
+	defaultSecurityGroups   map[string]string
+	floatingIPs             map[string]domain.FloatingIP
+	portForwardings         map[string]domain.PortForwarding
+	rbacPolicies            map[string]domain.RBACPolicy
+	addressScopes           map[string]domain.AddressScope
+	addressGroups           map[string]domain.AddressGroup
+	trunks                  map[string]domain.Trunk
+	subnetPools             map[string]domain.SubnetPool
+	qosPolicies             map[string]domain.QoSPolicy
+	fipDetailUnavailable    map[string]struct{}
+	detailUnavailable       map[string]bool
+	unavailableLists        map[string]struct{}
+	unavailablePortLists    map[string]struct{}
+	unavailableSubnetLists  map[string]struct{}
+	portUpdateUnavailable   map[string]struct{}
+	staleDetails            map[string]domain.Network
+	newID                   func() string
+	now                     func() time.Time
+	standardAttrIDs         int64
+	autoTopologies          map[string]autoTopology
+	autoTopologyMu          sync.Mutex
+	// unmetered marks resources a service plugin creates past the API quota check.
+	unmetered                    bool
 	fixtureAttributes            fixtureStandardAttributes
 	networkQuotaLimits           map[string]int
 	subnetPoolQuotaLimits        map[string]int
@@ -126,6 +130,7 @@ func (s *Service) restoreFixtures() {
 	seed := snapshot(s.seed)
 	seed.StandardAttributes = s.newStandardAttributes(1)
 	s.networks = map[string]domain.Network{}
+	s.autoTopologies = make(map[string]autoTopology)
 	segment, _ := s.allocateTenantSegmentLocked(nil)
 	seed.Segments = []domain.Segment{segment}
 	s.networks[seed.ID] = seed
@@ -247,6 +252,7 @@ type NetworkCreate struct {
 	AvailabilityZoneHints []string
 	Shared                bool
 	External              bool
+	IsDefault             bool
 	Provider              ProviderRequest
 	MTU                   int
 	QoS                   *QoSAttachment
@@ -273,6 +279,11 @@ func (s *Service) createNetworkLocked(projectID string, request NetworkCreate) (
 	if _, err := s.ensureDefaultSecurityGroup(projectID); err != nil {
 		return domain.Network{}, err
 	}
+	if request.IsDefault {
+		if err := s.checkDefaultExternalNetworkLocked(""); err != nil {
+			return domain.Network{}, err
+		}
+	}
 	segments, err := s.networkSegmentsLocked(request.Provider)
 	if err != nil {
 		return domain.Network{}, err
@@ -291,6 +302,7 @@ func (s *Service) createNetworkLocked(projectID string, request NetworkCreate) (
 		QoSPolicyID:           request.QoS.apply(""),
 		Segments:              segments,
 		External:              request.External,
+		IsDefault:             request.IsDefault && request.External,
 		ID:                    id,
 		Name:                  request.Name,
 		Description:           request.Description,
@@ -326,6 +338,7 @@ type NetworkUpdate struct {
 	AdminStateUp        *bool
 	PortSecurityEnabled *bool
 	External            *bool
+	IsDefault           *bool
 	Provider            ProviderRequest
 	MTU                 *int
 	QoS                 *QoSAttachment
@@ -360,6 +373,14 @@ func (s *Service) Update(projectID, networkID string, changes NetworkUpdate) (do
 		if err := s.setExternalLocked(&network, *changes.External, true); err != nil {
 			return domain.Network{}, err
 		}
+	}
+	if changes.IsDefault != nil && (changes.External != nil || original.External) {
+		if *changes.IsDefault {
+			if err := s.checkDefaultExternalNetworkLocked(networkID); err != nil {
+				return domain.Network{}, err
+			}
+		}
+		network.IsDefault = *changes.IsDefault && network.External
 	}
 	if changes.Name != nil {
 		network.Name = *changes.Name
@@ -442,7 +463,7 @@ func (s *Service) Delete(projectID, networkID string) error {
 	}
 	if len(inUse) > 0 {
 		slices.Sort(inUse)
-		return &NetworkInUseError{PortIDs: inUse}
+		return &NetworkInUseError{NetworkID: networkID, PortIDs: inUse}
 	}
 	for _, subnetID := range network.SubnetIDs {
 		delete(s.subnets, subnetID)
