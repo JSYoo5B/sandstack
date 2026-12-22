@@ -141,8 +141,8 @@ func TestAddressScopeCannotBeUnshared(t *testing.T) {
 	require.NoError(t, err)
 	unshared, shared := false, true
 
-	_, refused := service.UpdateAddressScope("owner", scope.ID, app.AddressScopeUpdate{Shared: &unshared})
-	kept, err := service.UpdateAddressScope("owner", scope.ID, app.AddressScopeUpdate{Shared: &shared})
+	_, refused := service.UpdateAddressScope("owner", app.Caller{ProjectID: "owner"}, scope.ID, app.AddressScopeUpdate{Shared: &unshared})
+	kept, err := service.UpdateAddressScope("owner", app.Caller{ProjectID: "owner"}, scope.ID, app.AddressScopeUpdate{Shared: &shared})
 
 	assert.ErrorIs(t, refused, app.ErrAddressScopeUnshare)
 	require.NoError(t, err)

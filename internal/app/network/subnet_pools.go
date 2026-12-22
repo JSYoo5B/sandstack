@@ -100,10 +100,6 @@ func (f SubnetPoolListFilter) matches(pool domain.SubnetPool) bool {
 		f.Tags.matches(pool.Tags)
 }
 
-func visibleSubnetPool(pool domain.SubnetPool, projectID string) bool {
-	return pool.ProjectID == projectID || pool.Shared
-}
-
 func copySubnetPool(pool domain.SubnetPool) domain.SubnetPool {
 	pool.Prefixes = slices.Clone(pool.Prefixes)
 	pool.Tags = slices.Clone(pool.Tags)
@@ -174,7 +170,7 @@ func valueOr(value *int, fallback int) int {
 func (s *Service) defaultSubnetPoolLocked(caller Caller, version int) (domain.SubnetPool, bool) {
 	var found []domain.SubnetPool
 	for _, pool := range s.subnetPools {
-		if pool.IsDefault && pool.IPVersion == version && (caller.Admin || visibleSubnetPool(pool, caller.ProjectID)) {
+		if pool.IsDefault && pool.IPVersion == version && (caller.Admin || s.visibleSubnetPool(pool, caller.ProjectID)) {
 			found = append(found, pool)
 		}
 	}
@@ -203,7 +199,7 @@ func (s *Service) validateAddressScopeAssociationLocked(caller Caller, pool doma
 	}
 	for _, other := range s.subnetPools {
 		if other.ID != pool.ID && other.AddressScopeID == scope.ID &&
-			(caller.Admin || visibleSubnetPool(other, caller.ProjectID)) &&
+			(caller.Admin || s.visibleSubnetPool(other, caller.ProjectID)) &&
 			prefixesOverlap(other.Prefixes, pool.Prefixes) {
 			return ErrAddressScopePrefixConflict
 		}
@@ -266,17 +262,25 @@ func (s *Service) CreateSubnetPool(
 		MinPrefixLen:     minimum,
 		MaxPrefixLen:     maximum,
 		DefaultQuota:     request.DefaultQuota,
-		Shared:           request.Shared,
 		IsDefault:        request.IsDefault,
 		AddressScopeID:   request.AddressScopeID,
 	}
 	if err := s.validateAddressScopeAssociationLocked(caller, pool); err != nil {
 		return domain.SubnetPool{}, err
 	}
+	if request.Shared {
+		err := s.checkPoolScopeAccessLocked(id, pool.AddressScopeID, domain.RBACTargetAllProjects)
+		if err != nil {
+			return domain.SubnetPool{}, err
+		}
+		if err := s.shareWithAllLocked(projectID, domain.RBACObjectSubnetPool, id); err != nil {
+			return domain.SubnetPool{}, err
+		}
+	}
 	pool.StandardAttributes = s.newStandardAttributes(0)
 	pool.Tags = normalizeTags(request.Tags)
 	s.subnetPools[id] = pool
-	return copySubnetPool(pool), nil
+	return s.subnetPoolView(pool, projectID), nil
 }
 
 func (s *Service) GetSubnetPool(projectID, id string) (domain.SubnetPool, error) {
@@ -284,10 +288,10 @@ func (s *Service) GetSubnetPool(projectID, id string) (domain.SubnetPool, error)
 	defer s.mu.RUnlock()
 
 	pool, ok := s.subnetPools[id]
-	if !ok || !visibleSubnetPool(pool, projectID) {
+	if !ok || !s.visibleSubnetPool(pool, projectID) {
 		return domain.SubnetPool{}, ErrSubnetPoolNotFound
 	}
-	return copySubnetPool(pool), nil
+	return s.subnetPoolView(pool, projectID), nil
 }
 
 func (s *Service) ListSubnetPoolsPage(
@@ -296,13 +300,14 @@ func (s *Service) ListSubnetPoolsPage(
 	s.mu.RLock()
 	var marker *domain.SubnetPool
 	if pool, ok := s.subnetPools[options.Marker]; ok && options.Limit > 0 &&
-		(filter.AllProjects || visibleSubnetPool(pool, projectID)) {
-		marker = &pool
+		(filter.AllProjects || s.visibleSubnetPool(pool, projectID)) {
+		view := s.subnetPoolView(pool, projectID)
+		marker = &view
 	}
 	pools := []domain.SubnetPool{}
 	for _, pool := range s.subnetPools {
-		if (filter.AllProjects || visibleSubnetPool(pool, projectID)) && filter.matches(pool) {
-			pools = append(pools, copySubnetPool(pool))
+		if (filter.AllProjects || s.visibleSubnetPool(pool, projectID)) && filter.matches(s.subnetPoolView(pool, projectID)) {
+			pools = append(pools, s.subnetPoolView(pool, projectID))
 		}
 	}
 	s.mu.RUnlock()
@@ -319,7 +324,7 @@ func (s *Service) UpdateSubnetPool(
 	defer s.mu.Unlock()
 
 	original, ok := s.subnetPools[id]
-	if !ok || !visibleSubnetPool(original, projectID) {
+	if !ok || !s.visibleSubnetPool(original, projectID) {
 		return domain.SubnetPool{}, ErrSubnetPoolNotFound
 	}
 	return s.updateSubnetPoolLocked(caller, original, changes)
@@ -383,7 +388,7 @@ func (s *Service) updateSubnetPoolLocked(
 	}
 	s.reviseIfChanged(original, pool, &pool.StandardAttributes)
 	s.subnetPools[pool.ID] = pool
-	return copySubnetPool(pool), nil
+	return s.subnetPoolView(pool, caller.ProjectID), nil
 }
 
 func (s *Service) AddSubnetPoolPrefixes(
@@ -393,7 +398,7 @@ func (s *Service) AddSubnetPoolPrefixes(
 	defer s.mu.Unlock()
 
 	original, ok := s.subnetPools[id]
-	if !ok || !visibleSubnetPool(original, projectID) {
+	if !ok || !s.visibleSubnetPool(original, projectID) {
 		return nil, ErrSubnetPoolNotFound
 	}
 	combined := append(slices.Clone(original.Prefixes), prefixes...)
@@ -409,7 +414,7 @@ func (s *Service) RemoveSubnetPoolPrefixes(projectID, id string, prefixes []neti
 	defer s.mu.Unlock()
 
 	pool, ok := s.subnetPools[id]
-	if !ok || !visibleSubnetPool(pool, projectID) {
+	if !ok || !s.visibleSubnetPool(pool, projectID) {
 		return nil, ErrSubnetPoolNotFound
 	}
 	if !prefixesOverlap(pool.Prefixes, prefixes) {
@@ -432,7 +437,7 @@ func (s *Service) DeleteSubnetPool(projectID string, caller Caller, id string) e
 	defer s.mu.Unlock()
 
 	pool, ok := s.subnetPools[id]
-	if !ok || !visibleSubnetPool(pool, projectID) {
+	if !ok || !s.visibleSubnetPool(pool, projectID) {
 		return ErrSubnetPoolNotFound
 	}
 	for _, subnet := range s.subnets {
@@ -441,6 +446,7 @@ func (s *Service) DeleteSubnetPool(projectID string, caller Caller, id string) e
 		}
 	}
 	delete(s.subnetPools, id)
+	s.deleteRBACPoliciesForObject(domain.RBACObjectSubnetPool, id)
 	return nil
 }
 

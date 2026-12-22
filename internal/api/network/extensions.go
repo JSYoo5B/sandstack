@@ -149,10 +149,22 @@ var implementedExtensions = []extension{
 		updated:     "2021-01-20T00:00:00-00:00",
 	},
 	{
+		name:        "Add address_scope type to RBAC",
+		alias:       "rbac-address-scope",
+		description: "Add address_scope type to RBAC",
+		updated:     "2020-02-12T00:00:00-00:00",
+	},
+	{
 		name:        "Add security_group type to network RBAC",
 		alias:       "rbac-security-groups",
 		description: "Add security_group type to network RBAC",
 		updated:     "2019-02-14T00:00:00-00:00",
+	},
+	{
+		name:        "Add subnetpool type to RBAC",
+		alias:       "rbac-subnetpool",
+		description: "Add subnetpool type to RBAC",
+		updated:     "2020-02-05T00:00:00-00:00",
 	},
 	{
 		name:        "Router Availability Zone",

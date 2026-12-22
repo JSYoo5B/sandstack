@@ -26,7 +26,7 @@ Gophercloud v2.15.0 `openstack.NewNetworkV2`. Rules are listed in
 | `PUT /network/v2.0/subnetpools/{id}/remove_prefixes` | `subnetpools.RemovePrefixes` | Removes unallocated prefixes and returns `{"prefixes":[...]}`. |
 | `DELETE /network/v2.0/subnetpools/{id}` | `subnetpools.Delete` | Returns `204`. |
 
-A project sees its own scopes and pools and every shared one; `admin` and
+A project sees its own scopes and pools and those shared with it; `admin` and
 `service` tokens see all projects. A resource the token cannot see
 returns `404 AddressScopeNotFound` or `404 SubnetPoolNotFound`.
 [Reset the sandbox](reset.md) to remove every scope and pool. See the
@@ -44,7 +44,8 @@ scope. The response contains `id`, `name`, `project_id`, `tenant_id`,
 {"address_scope":{"id":"<uuid>","name":"scope","project_id":"<project>","tenant_id":"<project>","shared":false,"ip_version":4}}
 ```
 
-`ip_version` cannot be updated. A shared scope cannot be unshared:
+`ip_version` cannot be updated. A scope shared with the caller cannot be
+set to `shared: false`:
 
 ```json
 {"NeutronError":{"type":"AddressScopeUpdateError","message":"Unable to update address scope <id> : Shared address scope can't be unshared.","detail":""}}
@@ -167,10 +168,39 @@ filters, with `limit`, `marker`, and `page_reverse`. `fields` on the list
 and detail selects attributes as for address scopes. Pools carry tags;
 see [tags](network-tags.md).
 
+## Share scopes and pools
+
+`POST /network/v2.0/rbac-policies` accepts `address_scope` and
+`subnetpool` objects with the `access_as_shared` action; see
+[network RBAC](network-rbac.md) for the collection. The target project can
+list, read, and use the object, but not change or delete it. Deleting the
+object removes its policies.
+
+`shared` is `true` when a policy targets the caller's project or `*`.
+Creating a resource with `shared: true`, or updating a scope to `true`,
+adds a `*` policy. Such a policy counts toward `rbac_policy` usage. See
+[Neutron shared objects].
+
+A policy for a pool that belongs to a scope requires the scope to be
+shared with the same target or with `*`. Otherwise the request returns
+`400`, including a `shared: true` pool created in an unshared scope:
+
+```json
+{"NeutronError":{"type":"InvalidInput","message":"Invalid input for operation: Failed to create RBAC policy on object <pool> because target project doesn't have access to associated address scope...","detail":""}}
+```
+
+See the [Neutron subnet pool sharing check].
+
+Deleting or moving a policy returns `409 RbacPolicyInUse` with
+`Details: project_id=<target>` while the target still depends on it: a
+scope holds one of the project's pools, or a pool holds one of its
+subnets. Removing a `*` policy also counts the object owner's pools or
+subnets unless a policy names the owner. Another `*` policy, or a target
+that is the owner, lets a targeted policy go. Deleting the scope share is
+allowed while the target only uses the owner's pool.
+
 ## Omissions
 
-- RBAC policies for `address_scope` and `subnetpool` objects are not
-  served; `shared` is a flag set by `admin`.
 - `onboard_network_subnets` is not served, and the `subnet-onboard`
   extension is not advertised.
 - Lists do not accept `sort_key` or `sort_dir`.
@@ -185,3 +215,5 @@ see [tags](network-tags.md).
 [Neutron subnet allocator]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/ipam/subnet_alloc.py#L34-L198
 [Neutron network address scope extension]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/address_scope_db.py#L131-L160
 [Neutron field selection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L290-L345
+[Neutron shared objects]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/objects/rbac_db.py#L150-L400
+[Neutron subnet pool sharing check]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/objects/subnetpool.py#L106-L148

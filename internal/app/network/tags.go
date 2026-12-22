@@ -137,7 +137,7 @@ func (s *Service) taggedResource(projectID string, kind TagResource, id string) 
 		pool, ok := s.subnetPools[id]
 		return taggedResource{
 			tags:    pool.Tags,
-			visible: visibleSubnetPool(pool, projectID),
+			visible: s.visibleSubnetPool(pool, projectID),
 			owned:   pool.ProjectID == projectID,
 			store: func(tags []string) {
 				s.reviseTags(&pool.StandardAttributes, pool.Tags, tags)

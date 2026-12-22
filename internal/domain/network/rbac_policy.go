@@ -4,6 +4,8 @@ const (
 	RBACObjectNetwork       = "network"
 	RBACObjectSecurityGroup = "security_group"
 	RBACObjectAddressGroup  = "address_group"
+	RBACObjectAddressScope  = "address_scope"
+	RBACObjectSubnetPool    = "subnetpool"
 
 	RBACActionAccessShared   = "access_as_shared"
 	RBACActionAccessExternal = "access_as_external"

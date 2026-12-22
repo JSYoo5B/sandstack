@@ -56,13 +56,9 @@ func (f AddressScopeListFilter) matches(scope domain.AddressScope) bool {
 		(len(f.IPVersions) == 0 || slices.Contains(f.IPVersions, scope.IPVersion))
 }
 
-func visibleAddressScope(scope domain.AddressScope, projectID string) bool {
-	return scope.ProjectID == projectID || scope.Shared
-}
-
 func (s *Service) callerAddressScope(caller Caller, id string) (domain.AddressScope, error) {
 	scope, ok := s.addressScopes[id]
-	if !ok || !(caller.Admin || visibleAddressScope(scope, caller.ProjectID)) {
+	if !ok || !(caller.Admin || s.visibleAddressScope(scope, caller.ProjectID)) {
 		return domain.AddressScope{}, &AddressScopeLookupError{AddressScopeID: id}
 	}
 	return scope, nil
@@ -76,11 +72,14 @@ func (s *Service) CreateAddressScope(projectID string, request AddressScopeCreat
 	if err != nil {
 		return domain.AddressScope{}, err
 	}
-	scope := domain.AddressScope{
-		ID: id, ProjectID: projectID, Name: request.Name, Shared: request.Shared, IPVersion: request.IPVersion,
+	if request.Shared {
+		if err := s.shareWithAllLocked(projectID, domain.RBACObjectAddressScope, id); err != nil {
+			return domain.AddressScope{}, err
+		}
 	}
+	scope := domain.AddressScope{ID: id, ProjectID: projectID, Name: request.Name, IPVersion: request.IPVersion}
 	s.addressScopes[id] = scope
-	return scope, nil
+	return s.addressScopeView(scope, projectID), nil
 }
 
 func (s *Service) GetAddressScope(projectID, id string) (domain.AddressScope, error) {
@@ -88,10 +87,10 @@ func (s *Service) GetAddressScope(projectID, id string) (domain.AddressScope, er
 	defer s.mu.RUnlock()
 
 	scope, ok := s.addressScopes[id]
-	if !ok || !visibleAddressScope(scope, projectID) {
+	if !ok || !s.visibleAddressScope(scope, projectID) {
 		return domain.AddressScope{}, ErrAddressScopeNotFound
 	}
-	return scope, nil
+	return s.addressScopeView(scope, projectID), nil
 }
 
 func (s *Service) ListAddressScopesPage(
@@ -100,12 +99,14 @@ func (s *Service) ListAddressScopesPage(
 	s.mu.RLock()
 	var marker *domain.AddressScope
 	if scope, ok := s.addressScopes[options.Marker]; ok && options.Limit > 0 &&
-		(filter.AllProjects || visibleAddressScope(scope, projectID)) {
-		marker = &scope
+		(filter.AllProjects || s.visibleAddressScope(scope, projectID)) {
+		view := s.addressScopeView(scope, projectID)
+		marker = &view
 	}
 	scopes := []domain.AddressScope{}
 	for _, scope := range s.addressScopes {
-		if (filter.AllProjects || visibleAddressScope(scope, projectID)) && filter.matches(scope) {
+		scope = s.addressScopeView(scope, projectID)
+		if (filter.AllProjects || s.visibleAddressScope(scope, projectID)) && filter.matches(scope) {
 			scopes = append(scopes, scope)
 		}
 	}
@@ -120,26 +121,31 @@ func compareAddressScopes(a, b domain.AddressScope) int {
 }
 
 func (s *Service) UpdateAddressScope(
-	projectID, id string, changes AddressScopeUpdate,
+	projectID string, caller Caller, id string, changes AddressScopeUpdate,
 ) (domain.AddressScope, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	scope, ok := s.addressScopes[id]
-	if !ok || !visibleAddressScope(scope, projectID) {
+	if !ok || !s.visibleAddressScope(scope, projectID) {
 		return domain.AddressScope{}, ErrAddressScopeNotFound
 	}
-	if scope.Shared && changes.Shared != nil && !*changes.Shared {
+	shared := s.objectSharedWith(domain.RBACObjectAddressScope, id, caller.ProjectID)
+	if shared && changes.Shared != nil && !*changes.Shared {
 		return domain.AddressScope{}, ErrAddressScopeUnshare
+	}
+	if changes.Shared != nil && *changes.Shared && !s.rbacPolicyExists(
+		"", domain.RBACObjectAddressScope, id, domain.RBACActionAccessShared, domain.RBACTargetAllProjects,
+	) {
+		if err := s.shareWithAllLocked(caller.ProjectID, domain.RBACObjectAddressScope, id); err != nil {
+			return domain.AddressScope{}, err
+		}
 	}
 	if changes.Name != nil {
 		scope.Name = *changes.Name
 	}
-	if changes.Shared != nil {
-		scope.Shared = *changes.Shared
-	}
 	s.addressScopes[id] = scope
-	return scope, nil
+	return s.addressScopeView(scope, projectID), nil
 }
 
 func (s *Service) DeleteAddressScope(projectID string, caller Caller, id string) error {
@@ -147,14 +153,15 @@ func (s *Service) DeleteAddressScope(projectID string, caller Caller, id string)
 	defer s.mu.Unlock()
 
 	scope, ok := s.addressScopes[id]
-	if !ok || !visibleAddressScope(scope, projectID) {
+	if !ok || !s.visibleAddressScope(scope, projectID) {
 		return ErrAddressScopeNotFound
 	}
 	for _, pool := range s.subnetPools {
-		if pool.AddressScopeID == id && (caller.Admin || visibleSubnetPool(pool, caller.ProjectID)) {
+		if pool.AddressScopeID == id && (caller.Admin || s.visibleSubnetPool(pool, caller.ProjectID)) {
 			return ErrAddressScopeInUse
 		}
 	}
 	delete(s.addressScopes, id)
+	s.deleteRBACPoliciesForObject(domain.RBACObjectAddressScope, id)
 	return nil
 }

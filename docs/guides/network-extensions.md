@@ -51,7 +51,9 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `provider` | Provider Network | `2012-09-07T10:00:00-00:00` | [definition][provider] |
 | `rbac-policies` | RBAC Policies | `2015-06-17T12:15:12-00:00` | [extension][rbac-policies] |
 | `rbac-address-group` | Add address_group type to RBAC | `2021-01-20T00:00:00-00:00` | [definition][rbac-address-group] |
+| `rbac-address-scope` | Add address_scope type to RBAC | `2020-02-12T00:00:00-00:00` | [definition][rbac-address-scope] |
 | `rbac-security-groups` | Add security_group type to network RBAC | `2019-02-14T00:00:00-00:00` | [definition][rbac-security-groups] |
+| `rbac-subnetpool` | Add subnetpool type to RBAC | `2020-02-05T00:00:00-00:00` | [definition][rbac-subnetpool] |
 | `router_availability_zone` | Router Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][router_availability_zone] |
 | `port-security-groups-filtering` | Port filtering on security groups | `2018-01-09T09:00:00-00:00` | [definition][port-security-groups-filtering] |
 | `security-groups-remote-address-group` | Remote address group id field for security group rules | `2020-08-25T10:00:00-00:00` | [definition][security-groups-remote-address-group] |
@@ -171,7 +173,6 @@ under the extensions that define the resources.
 | `pagination` | Rule pagination is bounded to explicit owned-group selection; native cross-project policy filtering is not modeled. |
 | `sorting` | Ports, networks, subnets, routers, security groups, and floating IPs support the documented sort subsets; security-group rules cannot be sorted. |
 | `filter-validation`, `empty-string-filtering` | Filter coverage differs by resource. |
-| `rbac-address-scope`, `rbac-subnetpool` | RBAC policies do not accept `address_scope` or `subnetpool` objects. |
 | `security-groups-shared-filtering` | Read-only [shared filtering](network-security-group-rbac.md) is supported; the extension is not yet advertised. |
 | `port-mac-address-regenerate` | Null-MAC creation and project-scoped updates are supported under an unplugged-VIF profile. Bound-VIF restrictions are not modeled. See [chosen MAC addresses](network-port-mac-address.md). |
 | `revision-if-match`, `standard-attr-revisions` | [Revision-conditional updates](network-ports.md#update-a-port-at-a-known-revision) cover selected fields on port `PUT`. Conditional deletion and constraints on other resources are outside that profile. |
@@ -260,6 +261,8 @@ reference OpenStack deployment.
 [security-groups-remote-address-group]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/security_groups_remote_address_group.py#L19-L37
 [rbac-policies]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/rbac.py#L122-L142
 [rbac-address-group]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/rbac_address_groups.py
+[rbac-address-scope]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/rbac_address_scope.py
+[rbac-subnetpool]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/rbac_subnetpool.py
 [rbac-security-groups]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/rbac_security_groups.py
 [port-security-groups-filtering]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/security_groups_port_filtering.py#L19-L41
 [port group filter implementation]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/plugins/ml2/plugin.py#L2603-L2621

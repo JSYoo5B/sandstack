@@ -176,7 +176,7 @@ func (s *Service) SubnetPoolTarget(poolID string) (policy.Target, bool) {
 		return nil, false
 	}
 	target := ownerTarget(pool.ID, pool.ProjectID)
-	target["shared"] = pool.Shared
+	target["shared"] = s.objectSharedWithAny(domain.RBACObjectSubnetPool, pool.ID)
 	target["is_default"] = pool.IsDefault
 	return target, true
 }
@@ -190,6 +190,6 @@ func (s *Service) AddressScopeTarget(scopeID string) (policy.Target, bool) {
 		return nil, false
 	}
 	target := ownerTarget(scope.ID, scope.ProjectID)
-	target["shared"] = scope.Shared
+	target["shared"] = s.objectSharedWithAny(domain.RBACObjectAddressScope, scope.ID)
 	return target, true
 }

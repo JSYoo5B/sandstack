@@ -1,6 +1,10 @@
 package network
 
-import "slices"
+import (
+	"slices"
+
+	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
+)
 
 type TagReadAccess struct {
 	Reader bool
@@ -32,7 +36,7 @@ func (s *Service) readableTagsWithAccess(
 	case TagSecurityGroup:
 		allowed = s.securityGroupSharedWith(id, projectID)
 	case TagSubnetPool:
-		allowed = s.subnetPools[id].Shared
+		allowed = s.objectSharedWith(domain.RBACObjectSubnetPool, id, projectID)
 	}
 	if !allowed {
 		return taggedResource{}, ErrTagResourceForbidden

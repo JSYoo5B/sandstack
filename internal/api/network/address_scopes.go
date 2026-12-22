@@ -130,6 +130,7 @@ func (h handler) createAddressScope(w http.ResponseWriter, r *http.Request, proj
 		writeAddressScopeError(w, "", err)
 		return
 	}
+	scope.Shared = h.service.AddressScopeShared(projectID, scope.ID)
 	writeJSON(w, http.StatusCreated, addressScopeResponse{AddressScope: describeAddressScope(scope)})
 }
 
@@ -145,6 +146,7 @@ func (h handler) showAddressScope(w http.ResponseWriter, r *http.Request, projec
 	if !caller.authorizeShow(w, "get_address_scope", target) {
 		return
 	}
+	scope.Shared = h.service.AddressScopeShared(projectID, scopeID)
 	writeJSON(w, http.StatusOK, struct {
 		AddressScope any `json:"address_scope"`
 	}{AddressScope: selectFields(describeAddressScope(scope), requestedFields(r.URL.Query()))})
@@ -181,15 +183,16 @@ func (h handler) updateAddressScope(w http.ResponseWriter, r *http.Request, proj
 		attributes = append(attributes, app.PolicyAttribute{Name: "shared"})
 	}
 	scopeID := pathParam(r, "addressScopeID")
-	acting, _, ok := h.authorizeAddressScopeChange(w, r, projectID, scopeID, "update_address_scope", attributes)
+	acting, caller, ok := h.authorizeAddressScopeChange(w, r, projectID, scopeID, "update_address_scope", attributes)
 	if !ok {
 		return
 	}
-	scope, err := h.service.UpdateAddressScope(acting, scopeID, changes)
+	scope, err := h.service.UpdateAddressScope(acting, caller.appCaller(), scopeID, changes)
 	if err != nil {
 		writeAddressScopeError(w, scopeID, err)
 		return
 	}
+	scope.Shared = h.service.AddressScopeShared(projectID, scopeID)
 	writeJSON(w, http.StatusOK, addressScopeResponse{AddressScope: describeAddressScope(scope)})
 }
 

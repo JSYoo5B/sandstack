@@ -250,6 +250,7 @@ func (h handler) createSubnetPool(w http.ResponseWriter, r *http.Request, projec
 		writeSubnetPoolError(w, "", err)
 		return
 	}
+	pool.Shared = h.service.SubnetPoolShared(projectID, pool.ID)
 	writeJSON(w, http.StatusCreated, subnetPoolResponse{SubnetPool: describeSubnetPool(pool, false)})
 }
 
@@ -265,6 +266,7 @@ func (h handler) showSubnetPool(w http.ResponseWriter, r *http.Request, projectI
 	if !caller.authorizeShow(w, "get_subnetpool", target) {
 		return
 	}
+	pool.Shared = h.service.SubnetPoolShared(projectID, poolID)
 	writeJSON(w, http.StatusOK, struct {
 		SubnetPool any `json:"subnetpool"`
 	}{SubnetPool: selectFields(describeSubnetPool(pool, false), requestedFields(r.URL.Query()))})
@@ -310,6 +312,7 @@ func (h handler) updateSubnetPool(w http.ResponseWriter, r *http.Request, projec
 		writeSubnetPoolError(w, poolID, err)
 		return
 	}
+	pool.Shared = h.service.SubnetPoolShared(projectID, poolID)
 	writeJSON(w, http.StatusOK, subnetPoolResponse{SubnetPool: describeSubnetPool(pool, true)})
 }
 
@@ -468,6 +471,7 @@ func writeSubnetPoolError(w http.ResponseWriter, poolID string, err error) {
 	var bounds *app.SubnetPoolBoundsError
 	var association *app.SubnetPoolAssociationError
 	var sharedScope *app.SubnetPoolSharedScopeUpdateError
+	var unavailableScope *app.RBACScopeUnavailableError
 	switch {
 	case errors.Is(err, app.ErrSubnetPoolNotFound):
 		writeError(w, http.StatusNotFound, "SubnetPoolNotFound", fmt.Sprintf("Subnet pool %s could not be found.", poolID))
@@ -491,6 +495,8 @@ func writeSubnetPoolError(w http.ResponseWriter, poolID string, err error) {
 			"Illegal subnetpool association: subnetpool %s cannot associate with address scope %s "+
 				"because subnetpool ip_version is not %d.",
 			association.SubnetPoolID, association.AddressScopeID, association.IPVersion))
+	case errors.As(err, &unavailableScope):
+		writeRBACScopeUnavailable(w, unavailableScope.SubnetPoolID)
 	case errors.As(err, &sharedScope):
 		writeError(w, http.StatusBadRequest, "IllegalSubnetPoolUpdate", fmt.Sprintf(
 			"Illegal subnetpool update : subnetpool %s cannot be updated when associated with shared "+

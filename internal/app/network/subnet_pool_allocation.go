@@ -72,7 +72,7 @@ func (s *Service) allocateFromSubnetPoolLocked(
 	poolID string, options SubnetCreate,
 ) (netip.Prefix, error) {
 	pool, ok := s.subnetPools[poolID]
-	if !ok || !(options.Caller.Admin || visibleSubnetPool(pool, options.Caller.ProjectID)) {
+	if !ok || !(options.Caller.Admin || s.visibleSubnetPool(pool, options.Caller.ProjectID)) {
 		return netip.Prefix{}, &SubnetPoolLookupError{SubnetPoolID: poolID}
 	}
 	if options.IPVersion != pool.IPVersion {

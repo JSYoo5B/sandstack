@@ -169,6 +169,11 @@ func (h handler) createRBACPolicy(w http.ResponseWriter, r *http.Request, projec
 		writeError(w, http.StatusBadRequest, "InvalidInput", "Invalid input for operation: "+reason+".")
 		return
 	}
+	var unavailableScope *app.RBACScopeUnavailableError
+	if errors.As(err, &unavailableScope) {
+		writeRBACScopeUnavailable(w, unavailableScope.SubnetPoolID)
+		return
+	}
 	if errors.Is(err, app.ErrRBACPolicyOverQuota) {
 		writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['rbac_policy'].")
 		return
@@ -298,6 +303,12 @@ func (h handler) deleteRBACPolicy(w http.ResponseWriter, r *http.Request, projec
 		return
 	}
 	writeNoContent(w)
+}
+
+func writeRBACScopeUnavailable(w http.ResponseWriter, poolID string) {
+	writeError(w, http.StatusBadRequest, "InvalidInput", fmt.Sprintf(
+		"Invalid input for operation: Failed to create RBAC policy on object %s because target project "+
+			"doesn't have access to associated address scope...", poolID))
 }
 
 func writeRBACPolicyInUse(w http.ResponseWriter, objectID, details string) {
