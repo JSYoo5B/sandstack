@@ -29,6 +29,13 @@ func (s *Service) GetToken(request SubjectTokenRequest) (domain.Token, error) {
 	if err != nil {
 		return domain.Token{}, err
 	}
+	if federation := subject.record.Federation; federation != nil {
+		if _, found := s.resources.GetIdentityProvider(federation.IdentityProviderID); !found {
+			return domain.Token{}, SubjectTokenError{
+				Message: "Could not find Identity Provider: " + federation.IdentityProviderID + ".",
+			}
+		}
+	}
 	return subject.token(), nil
 }
 

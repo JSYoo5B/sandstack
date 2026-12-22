@@ -34,8 +34,8 @@ before a later failure remain.
 
 ## Federated tokens
 
-The token's auth method is the protocol ID, which must be `mapped`, `saml2` or
-`openid`; another ID is `401`. It is unscoped unless the user has a usable
+The token's auth method is the protocol ID. Only `mapped` is accepted, the
+federation method in the default `[auth] methods`; another ID is `401`. It is unscoped unless the user has a usable
 default project. An ephemeral user's token carries the mapped group IDs, the
 identity provider and the protocol, rendered as `user.OS-FEDERATION` without
 `password_expires_at`. A `local` user's token carries none of these.
@@ -44,9 +44,9 @@ identity provider and the protocol, rendered as `user.OS-FEDERATION` without
 | --- | --- |
 | Project or domain scope | Roles are those of the user and of the token's groups on the target, plus their system roles. |
 | `token` method rescoping | Keeps the expiry, the federation fields and the `token` and protocol methods, and starts a new audit chain. It requires an enabled provider (`403`), its protocol and mapping (`404`) and the token's groups (`500`). |
-| System scope | The new token carries no federation fields. Keystone includes them in the issue response only. |
+| System or trust scope | The issue response carries the federation fields; the stored token does not. |
 | `/v3/auth/projects`, `/domains`, `/system` | Include what the token's groups reach. |
-| Deleted identity provider | Validating the token answers `404`. |
+| Deleted identity provider | Validating or rescoping the token answers `404`. It still authenticates requests. |
 
 ## Expiring memberships
 

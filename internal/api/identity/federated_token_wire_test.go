@@ -36,7 +36,7 @@ func TestFederatedTokenValidationRescopeAndScopeLists(t *testing.T) {
 		ID: "corp", DomainID: "default", Enabled: true,
 	}))
 	require.True(t, resources.CreateProtocol(domain.FederationProtocol{
-		ID: "saml2", IdentityProviderID: "corp", MappingID: "rules",
+		ID: "mapped", IdentityProviderID: "corp", MappingID: "rules",
 	}))
 	require.True(t, resources.CreateGroup(domain.GroupRecord{ID: "group-id", Name: "operators", DomainID: "default"}))
 	require.True(t, resources.AddAssignment(domain.Assignment{
@@ -63,7 +63,7 @@ func TestFederatedTokenValidationRescopeAndScopeLists(t *testing.T) {
 		router.ServeHTTP(response, request)
 		return response
 	}
-	const federation = `{"groups":[{"id":"group-id"}],"identity_provider":{"id":"corp"},"protocol":{"id":"saml2"}}`
+	const federation = `{"groups":[{"id":"group-id"}],"identity_provider":{"id":"corp"},"protocol":{"id":"mapped"}}`
 	describe := func(response *httptest.ResponseRecorder) (user map[string]json.RawMessage, token map[string]any) {
 		var body struct {
 			Token map[string]any `json:"token"`
@@ -78,7 +78,7 @@ func TestFederatedTokenValidationRescopeAndScopeLists(t *testing.T) {
 		return users.Token.User, body.Token
 	}
 
-	unscoped, err := service.IssueFederatedToken("corp", "saml2", map[string]any{"UserName": "jane"})
+	unscoped, err := service.IssueFederatedToken("corp", "mapped", map[string]any{"UserName": "jane"})
 	require.NoError(t, err)
 	validated := call(http.MethodGet, "/auth/tokens", unscoped.ID, unscoped.ID, "")
 
@@ -87,7 +87,7 @@ func TestFederatedTokenValidationRescopeAndScopeLists(t *testing.T) {
 	assert.JSONEq(t, federation, string(user["OS-FEDERATION"]))
 	assert.NotContains(t, user, "password_expires_at")
 	assert.NotContains(t, token, "roles")
-	assert.Equal(t, []any{"saml2"}, token["methods"])
+	assert.Equal(t, []any{"mapped"}, token["methods"])
 	for path, expected := range map[string]string{
 		"/auth/projects": `"id":"project-id"`, "/OS-FEDERATION/projects": `"id":"project-id"`,
 		"/auth/domains": `"domains":[]`,
@@ -104,7 +104,7 @@ func TestFederatedTokenValidationRescopeAndScopeLists(t *testing.T) {
 	require.Equal(t, http.StatusCreated, rescoped.Code, rescoped.Body.String())
 	user, token = describe(rescoped)
 	assert.JSONEq(t, federation, string(user["OS-FEDERATION"]))
-	assert.ElementsMatch(t, []any{"token", "saml2"}, token["methods"])
+	assert.ElementsMatch(t, []any{"token", "mapped"}, token["methods"])
 	assert.Len(t, token["roles"], 2, "member and its implied reader")
 	assert.Len(t, token["audit_ids"], 1)
 	assert.Equal(t, validatedExpiry(t, validated), token["expires_at"])

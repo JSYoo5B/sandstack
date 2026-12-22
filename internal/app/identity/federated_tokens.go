@@ -6,7 +6,7 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
 
-var federatedAuthMethods = []string{"mapped", "saml2", "openid"}
+const mappedAuthMethod = "mapped"
 
 // https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/os_federation.py#L517-L557
 func (s *Service) IssueFederatedToken(
@@ -15,7 +15,7 @@ func (s *Service) IssueFederatedToken(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if !slices.Contains(federatedAuthMethods, protocolID) {
+	if protocolID != mappedAuthMethod {
 		return domain.Token{}, AuthenticationError{Message: "Attempted to authenticate with an unsupported method."}
 	}
 	result, err := s.authenticateFederatedUserLocked(idpID, protocolID, assertion)

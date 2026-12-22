@@ -244,7 +244,7 @@ func (s *federatedSuite) TestLocalUserMapping() {
 }
 
 func (s *federatedSuite) TestFederatedTokenRefusals() {
-	_, unsupported := s.service.IssueFederatedToken("corp", "custom", map[string]any{})
+	_, unsupported := s.service.IssueFederatedToken("corp", "saml2", map[string]any{})
 
 	s.EqualError(unsupported, "Attempted to authenticate with an unsupported method.")
 }

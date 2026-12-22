@@ -176,6 +176,9 @@ func (s *Service) authenticateMethodsLocked(request AuthenticationRequest) (doma
 		issued.proof, issued.federatedProof = nil, context.token
 	}
 	token, err := s.issueScoped(issued)
+	if err == nil {
+		token.Federation = context.federation
+	}
 	if context.accessTokenID != "" && errors.Is(err, ErrNoProjectAccess) {
 		return domain.Token{}, ErrInvalidCredentials
 	}

@@ -102,13 +102,6 @@ func (s *Service) subject(subjectID string, allowExpired bool) (session, error) 
 
 func (s *Service) resolve(record domain.TokenRecord) (session, error) {
 	current := session{record: record}
-	if federation := record.Federation; federation != nil {
-		if _, found := s.resources.GetIdentityProvider(federation.IdentityProviderID); !found {
-			return session{}, SubjectTokenError{
-				Message: "Could not find Identity Provider: " + federation.IdentityProviderID + ".",
-			}
-		}
-	}
 	if record.ProjectID != "" {
 		project, found := s.resources.GetProject(record.ProjectID)
 		if !found {
