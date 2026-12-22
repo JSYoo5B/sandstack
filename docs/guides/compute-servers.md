@@ -167,11 +167,21 @@ the project's `default` group when none are requested. A bound port gets
 the same `device_id` and `device_owner`. See the [Nova port creation] and
 [Nova requested network checks].
 
+Network and port lookups follow the caller's Neutron view. A member sees
+its own and shared networks and its own ports, and a network owner also
+sees every port on its networks. An administrator sees every network and
+port, so it may boot a server, or attach an interface, on another
+project's network. The new port belongs to the server's project and takes
+that project's `default` security group. A port of another project is
+never bound: the server reaches `ERROR` with `Failed to allocate the
+network(s), not rescheduling.`, as Nova's compute service refuses the port
+after the API accepts it. See the [Nova port ownership check] and [Neutron
+port policies].
+
 Two cases pass Nova's API checks and fail later on the compute host:
 selecting a network without a subnet by omitting `networks`, and
-requesting an external network that is not shared. An administrator may
-use such a network when the server's project owns it; Nova also lets an
-administrator use another project's, which SandStack refuses. SandStack
+requesting an external network that is not shared, which an administrator
+may use. SandStack
 accepts the request and reports the server in `ERROR` with a code `500`
 fault whose message starts with `Build of instance {server_id} aborted:`
 followed by Nova's exception message. No port remains. SandStack also
@@ -712,12 +722,13 @@ Nova checks the request in this order:
 | `fixed_ips` without `net_id` | `400` `Must input network_id when request IP address` |
 | Locked server | `409` `Instance {server_id} is locked` |
 | Server not `ACTIVE`, `PAUSED`, or `SHUTOFF`, or a task in progress | `409` `Cannot '{action}' instance {server_id} while it is in vm_state {state}`, where `{action}` is `attach_interface` or `detach_interface` |
-| Unknown port | `404` `Port id {port_id} could not be found.` |
+| Unknown or invisible port | `404` `Port id {port_id} could not be found.` |
+| Visible port of another project than the server's | `400` `Port {port_id} not usable for instance {server_id}.` |
 | Port bound to a device | `409` `Port {port_id} is still in use.` |
 | Unknown network | `404` `Network {network_id} could not be found.` |
 | No `net_id` or `port_id` and no project network | `400` `No specific network was requested and none are available for project '{project_id}'.` |
 | No `net_id` or `port_id` and more than one project network | `400` `Multiple possible networks found, use a Network ID to be more specific.` |
-| External network that is not shared, unless an administrator's project owns it | `403` `It is not allowed to create an interface on external network {network_id}` |
+| External network that is not shared, unless the caller is an administrator | `403` `It is not allowed to create an interface on external network {network_id}` |
 | Network with port security and no subnet | `400` `Network requires port_security_enabled and subnet associated in order to apply security groups.` |
 | Requested address already allocated | `409` `Fixed IP {address} is already in use.` |
 | No free address on the network | `400` `No fixed IP addresses available for network: {network_id}` |
@@ -787,10 +798,7 @@ request takes place. Schema errors return `400` without Nova's JSON Schema messa
 text. Neutron groups shared from other projects are not modeled, so the
 lookup and the list see only the project's groups.
 
-Interface attachments have no `tag` at v2.1. A port of another project
-returns `404` `Port id {port_id} could not be found.` rather than Nova's
-`400` `Port {port_id} not usable for instance {server_id}.`, because the
-project's Neutron view cannot see the port. An address outside the
+Interface attachments have no `tag` at v2.1. An address outside the
 network's subnets returns `500` with SandStack's Compute message, as Nova
 reports an unexpected error for it, without Nova's exception class in the
 message. Nova records the result of each interface action in admin-only
@@ -1058,3 +1066,5 @@ OpenStack deployment.
 [Nova access IP handling]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/helpers.py#L91-L94
 [Nova personality schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L499-L512
 [Nova injected file quota]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L479-L528
+[Nova port ownership check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/network/neutron.py#L706-L770
+[Neutron port policies]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/port.py#L380-L396

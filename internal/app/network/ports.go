@@ -37,6 +37,7 @@ type PortCreate struct {
 	Admin            bool
 	AllocationOwner  string
 	QoS              *QoSAttachment
+	AnyNetwork       bool
 }
 
 func (s *Service) CreatePort(
@@ -102,7 +103,7 @@ func (s *Service) createPortLocked(
 	}
 
 	network, ok := s.networks[networkID]
-	if !ok || (network.ProjectID != projectID && !s.networkSharedWith(networkID, projectID)) {
+	if !ok || (!request.AnyNetwork && network.ProjectID != projectID && !s.networkSharedWith(networkID, projectID)) {
 		return domain.Port{}, ErrNetworkNotFound
 	}
 	if request.MACAddress != nil && network.ProjectID != projectID {

@@ -56,7 +56,8 @@ type serverImages interface {
 type serverNetworks interface {
 	floatingIPNetworks
 	securityGroupNetworks
-	Get(projectID, networkID string) (networkdomain.Network, error)
+	VisibleNetwork(caller appnetwork.Caller, networkID string) (networkdomain.Network, error)
+	VisiblePort(caller appnetwork.Caller, portID string) (networkdomain.Port, error)
 	NetworkShared(projectID, networkID string) bool
 	AvailableNetworks(projectID string) []networkdomain.Network
 	CheckAutoAllocationRequirements(caller appnetwork.Caller) error
@@ -64,7 +65,8 @@ type serverNetworks interface {
 	ProjectSecurityGroups(projectID string) ([]networkdomain.SecurityGroup, error)
 	GetPort(projectID, portID string) (networkdomain.Port, error)
 	CreateDevicePort(
-		projectID, networkID string, address *netip.Addr, securityGroups *[]string, deviceID, deviceOwner string,
+		caller appnetwork.Caller, networkID string, address *netip.Addr, securityGroups *[]string,
+		deviceID, deviceOwner string,
 	) (networkdomain.Port, error)
 	BindPort(projectID, portID, deviceID, deviceOwner string) (networkdomain.Port, error)
 	UnbindPort(projectID, portID, deviceID string) error
@@ -76,7 +78,7 @@ type serverNetworks interface {
 	ListSubnets(projectID string, filter appnetwork.SubnetListFilter) []networkdomain.Subnet
 	UpdatePort(projectID, portID string, changes appnetwork.PortUpdate) (networkdomain.Port, error)
 	DeviceIDsByFixedIPSubstring(projectID, operand string) []string
-	AddressDevice(projectID, networkID string, address netip.Addr) (string, bool)
+	AddressDevice(caller appnetwork.Caller, networkID string, address netip.Addr) (string, bool)
 	PortQuotaUsage(projectID string) (used, limit int)
 }
 
@@ -212,6 +214,8 @@ type plannedPort struct {
 	hasSubnet    bool
 	tag          *string
 	autoAllocate bool
+	foreign      bool
+	admin        bool
 }
 
 // Create validates the request in Nova's order and records the servers with
@@ -530,7 +534,7 @@ func (s *Servers) resolveSecurityGroups(projectID string, requested []string) ([
 func (s *Servers) planNetworks(
 	request ActionRequest, requests []NetworkRequest, allocation NetworkAllocation,
 ) ([]plannedPort, error) {
-	projectID := request.ProjectID
+	projectID, admin := request.ProjectID, request.Admin
 	if allocation == NetworkAllocationNone {
 		return nil, nil
 	}
@@ -568,7 +572,7 @@ func (s *Servers) planNetworks(
 			plan = append(plan, plannedPort{networkID: request.NetworkID, address: request.FixedIP, tag: request.Tag})
 			continue
 		}
-		port, err := s.networks.GetPort(projectID, request.PortID)
+		port, err := s.networks.VisiblePort(networkCaller(projectID, admin), request.PortID)
 		if err != nil {
 			return nil, createError(ErrPortNotFound, "Port id %s could not be found.", request.PortID)
 		}
@@ -579,14 +583,18 @@ func (s *Servers) planNetworks(
 			return nil, createError(ErrPortRequiresFixedIP,
 				"Port %s requires a FixedIP in order to be used.", request.PortID)
 		}
-		plan = append(plan, plannedPort{networkID: port.NetworkID, portID: port.ID, hasSubnet: true, tag: request.Tag})
+		plan = append(plan, plannedPort{
+			networkID: port.NetworkID, portID: port.ID, hasSubnet: true, tag: request.Tag,
+			foreign: port.ProjectID != projectID,
+		})
 	}
 
 	for _, planned := range plan {
 		if planned.address == nil {
 			continue
 		}
-		if deviceID, used := s.networks.AddressDevice(projectID, planned.networkID, *planned.address); used {
+		if deviceID, used := s.networks.AddressDevice(
+			networkCaller(projectID, admin), planned.networkID, *planned.address); used {
 			return nil, createError(ErrFixedIPInUse,
 				"Fixed IP address %s is already in use on instance %s.", planned.address, deviceID)
 		}
@@ -597,7 +605,7 @@ func (s *Servers) planNetworks(
 		if plan[i].portID != "" {
 			continue
 		}
-		network, err := s.networks.Get(projectID, plan[i].networkID)
+		network, err := s.networks.VisibleNetwork(networkCaller(projectID, admin), plan[i].networkID)
 		if err != nil {
 			if !slices.Contains(missing, plan[i].networkID) {
 				missing = append(missing, plan[i].networkID)
@@ -609,12 +617,17 @@ func (s *Servers) planNetworks(
 				"Network %s requires a subnet in order to boot instances on.", network.ID)
 		}
 		plan[i].hasSubnet = true
+		plan[i].admin = admin
 		plan[i].external = s.externalAttachForbidden(request, network)
 	}
 	if len(missing) > 0 {
 		return nil, createError(ErrNetworkNotFound, "Network %s could not be found.", strings.Join(missing, ", "))
 	}
 	return plan, nil
+}
+
+func networkCaller(projectID string, admin bool) appnetwork.Caller {
+	return appnetwork.Caller{ProjectID: projectID, Admin: admin}
 }
 
 // allocatePorts binds requested ports and creates the others. It returns a
@@ -642,6 +655,10 @@ func (s *Servers) allocatePorts(
 			return nil, fmt.Sprintf("It is not allowed to create an interface on external network %s",
 				planned.networkID), nil
 		}
+		if planned.foreign {
+			rollback()
+			return nil, networkAllocationFailure, nil
+		}
 		if planned.portID != "" {
 			_, failed, err := s.bindServerPort(projectID, planned.portID, serverID)
 			if err != nil {
@@ -665,7 +682,8 @@ func (s *Servers) allocatePorts(
 			groups = &groupIDs
 		}
 		port, err := s.networks.CreateDevicePort(
-			projectID, planned.networkID, planned.address, groups, serverID, networkdomain.DeviceOwnerCompute)
+			networkCaller(projectID, planned.admin), planned.networkID, planned.address, groups,
+			serverID, networkdomain.DeviceOwnerCompute)
 		if err != nil {
 			rollback()
 			return nil, err.Error(), nil

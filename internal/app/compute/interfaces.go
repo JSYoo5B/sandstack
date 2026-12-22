@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"slices"
 
+	appnetwork "github.com/JSYoo5B/sandstack/internal/app/network"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 	networkdomain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
@@ -136,11 +137,12 @@ func (s *Servers) AttachInterface(
 	}
 	s.compute.recordAction(record, request, domain.ActionAttachInterface)
 
-	networkID, err := s.interfaceNetwork(projectID, spec)
+	networkID, err := s.interfaceNetwork(request, serverID, spec)
 	if err != nil {
 		return ServerInterface{}, err
 	}
-	network, err := s.networks.Get(projectID, networkID)
+	caller := networkCaller(projectID, request.Admin)
+	network, err := s.networks.VisibleNetwork(caller, networkID)
 	if err != nil {
 		return ServerInterface{}, interfaceError(ErrNetworkNotFound, "Network %s could not be found.", networkID)
 	}
@@ -152,7 +154,7 @@ func (s *Servers) AttachInterface(
 		return ServerInterface{}, interfaceError(ErrInvalidInterfaceRequest, securityGroupCannotBeApplied)
 	}
 
-	port, err := s.bindInterfacePort(projectID, serverID, network.ID, spec)
+	port, err := s.bindInterfacePort(caller, serverID, network.ID, spec)
 	if err != nil {
 		if errors.Is(err, ErrPortBindingFailed) && port.ID != "" {
 			server.Ports = append(server.Ports, domain.ServerPort{ID: port.ID, Tag: spec.Tag})
@@ -165,12 +167,17 @@ func (s *Servers) AttachInterface(
 	return described, nil
 }
 
-func (s *Servers) interfaceNetwork(projectID string, spec InterfaceAttach) (string, error) {
+func (s *Servers) interfaceNetwork(request ActionRequest, serverID string, spec InterfaceAttach) (string, error) {
+	projectID := request.ProjectID
 	switch {
 	case spec.PortID != "":
-		port, err := s.networks.GetPort(projectID, spec.PortID)
+		port, err := s.networks.VisiblePort(networkCaller(projectID, request.Admin), spec.PortID)
 		if err != nil {
 			return "", interfaceError(ErrPortNotFound, "Port id %s could not be found.", spec.PortID)
+		}
+		if port.ProjectID != projectID {
+			return "", interfaceError(ErrInvalidInterfaceRequest,
+				"Port %s not usable for instance %s.", spec.PortID, serverID)
 		}
 		if port.DeviceID != "" {
 			return "", interfaceError(ErrPortInUse, "Port %s is still in use.", spec.PortID)
@@ -193,8 +200,9 @@ func (s *Servers) interfaceNetwork(projectID string, spec InterfaceAttach) (stri
 }
 
 func (s *Servers) bindInterfacePort(
-	projectID, serverID, networkID string, spec InterfaceAttach,
+	caller appnetwork.Caller, serverID, networkID string, spec InterfaceAttach,
 ) (networkdomain.Port, error) {
+	projectID := caller.ProjectID
 	if spec.PortID != "" {
 		port, failed, err := s.bindServerPort(projectID, spec.PortID, serverID)
 		if err != nil {
@@ -206,7 +214,7 @@ func (s *Servers) bindInterfacePort(
 		return port, nil
 	}
 	port, err := s.networks.CreateDevicePort(
-		projectID, networkID, spec.FixedIP, nil, serverID, networkdomain.DeviceOwnerCompute)
+		caller, networkID, spec.FixedIP, nil, serverID, networkdomain.DeviceOwnerCompute)
 	switch {
 	case errors.Is(err, networkdomain.ErrPortIPAlreadyAllocated):
 		return networkdomain.Port{}, interfaceError(ErrFixedIPInUse, "Fixed IP %s is already in use.", spec.FixedIP)

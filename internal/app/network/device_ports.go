@@ -36,16 +36,17 @@ func (s *Service) ProjectSecurityGroups(projectID string) ([]domain.SecurityGrou
 
 // CreateDevicePort creates a port bound to a device. A nil address selects
 // the next free address and nil groups select the project's default group.
+// An administrator may use a network not shared with the port's project.
 func (s *Service) CreateDevicePort(
-	projectID, networkID string,
+	caller Caller, networkID string,
 	address *netip.Addr,
 	securityGroups *[]string,
 	deviceID, deviceOwner string,
 ) (domain.Port, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	port, err := s.createPortLocked(projectID, networkID, PortCreate{
-		Address: address, SecurityGroups: securityGroups, AllocationOwner: deviceOwner,
+	port, err := s.createPortLocked(caller.ProjectID, networkID, PortCreate{
+		Address: address, SecurityGroups: securityGroups, AllocationOwner: deviceOwner, AnyNetwork: caller.Admin,
 	})
 	if err != nil {
 		return domain.Port{}, err
@@ -132,20 +133,6 @@ func (s *Service) DescribePort(projectID, portID string) (domain.DeviceInterface
 		described.SecurityGroupNames = append(described.SecurityGroupNames, name)
 	}
 	return described, nil
-}
-
-// AddressDevice reports whether a project port on the network holds the
-// address and returns the device it is bound to.
-func (s *Service) AddressDevice(projectID, networkID string, address netip.Addr) (string, bool) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	for _, port := range s.ports {
-		if port.ProjectID == projectID && port.NetworkID == networkID && port.HasFixedIP(address) {
-			return port.DeviceID, true
-		}
-	}
-	return "", false
 }
 
 func (s *Service) SetPortSecurityGroups(projectID, portID string, groupIDs []string) (domain.Port, error) {

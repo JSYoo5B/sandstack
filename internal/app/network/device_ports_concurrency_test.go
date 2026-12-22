@@ -43,7 +43,7 @@ func TestCreatedDevicePortIsNeverBindableByAnotherDevice(t *testing.T) {
 		}()
 	}
 	for range 50 {
-		_, err := service.CreateDevicePort("owner", network.ID, nil, nil, "server", domain.DeviceOwnerCompute)
+		_, err := service.CreateDevicePort(app.Caller{ProjectID: "owner"}, network.ID, nil, nil, "server", domain.DeviceOwnerCompute)
 		require.NoError(t, err)
 	}
 	close(done)
