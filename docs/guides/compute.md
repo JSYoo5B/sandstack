@@ -636,6 +636,10 @@ See [Host aggregates in the Compute sandbox](compute-aggregates.md).
 
 See [Limits in the Compute sandbox](compute-limits.md).
 
+## Read server usage
+
+See [Server usage in the Compute sandbox](compute-usage.md).
+
 ## List availability zones
 
 See [Availability zones in the Compute sandbox](compute-availability-zones.md).

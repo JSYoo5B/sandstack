@@ -114,10 +114,10 @@ func (h handler) listKeyPairs(w http.ResponseWriter, r *http.Request, scope requ
 		KeyPair any `json:"keypair"`
 	}
 	paged := scope.version.atLeast(keyPairPagingMicroversion)
-	var page keyPairPage
+	var page limitMarkerPage
 	if paged {
 		var fault string
-		if page, fault = parseKeyPairPage(r.URL.Query()); fault != "" {
+		if page, fault = parseLimitMarkerPage(r.URL.Query()); fault != "" {
 			writeFault(w, http.StatusBadRequest, "badRequest", fault)
 			return
 		}
@@ -147,21 +147,21 @@ func (h handler) listKeyPairs(w http.ResponseWriter, r *http.Request, scope requ
 	writeJSON(w, http.StatusOK, response)
 }
 
-type keyPairPage struct {
+type limitMarkerPage struct {
 	marker *string
 	limit  int
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L229-L234
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L234-L241
-func parseKeyPairPage(query url.Values) (keyPairPage, string) {
-	page := keyPairPage{limit: maxServerListLimit}
+func parseLimitMarkerPage(query url.Values) (limitMarkerPage, string) {
+	page := limitMarkerPage{limit: maxServerListLimit}
 	for _, value := range query["limit"] {
 		if value == "" {
-			return keyPairPage{}, "Invalid input for query parameters limit. Value: . '' should be non-empty"
+			return limitMarkerPage{}, "Invalid input for query parameters limit. Value: . '' should be non-empty"
 		}
 		if strings.Trim(value, "0123456789") != "" {
-			return keyPairPage{}, fmt.Sprintf(
+			return limitMarkerPage{}, fmt.Sprintf(
 				"Invalid input for query parameters limit. Value: %s. %s does not match '^[0-9]*$'",
 				value, pythonRepr(value))
 		}

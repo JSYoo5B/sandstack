@@ -896,4 +896,16 @@ var policyRules = []policy.RuleDefault{
 		ScopeTypes: []string{policy.ScopeProject},
 		Source:     novaPolicySource + "services.py",
 	},
+	{
+		Name:       "os_compute_api:os-simple-tenant-usage:show",
+		Check:      "rule:project_reader_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "simple_tenant_usage.py",
+	},
+	{
+		Name:       "os_compute_api:os-simple-tenant-usage:list",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "simple_tenant_usage.py",
+	},
 }

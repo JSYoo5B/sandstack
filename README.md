@@ -55,6 +55,7 @@ links to the [server boot guide](docs/guides/compute-servers.md),
 [server group guide](docs/guides/compute-server-groups.md),
 [host aggregate guide](docs/guides/compute-aggregates.md),
 [limits guide](docs/guides/compute-limits.md),
+[usage guide](docs/guides/compute-usage.md),
 [availability zone guide](docs/guides/compute-availability-zones.md),
 [action history guide](docs/guides/compute-actions.md),
 [console output guide](docs/guides/compute-console.md), and

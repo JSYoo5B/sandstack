@@ -551,7 +551,9 @@ func (s *Servers) Delete(request ActionRequest, serverID string) error {
 	if record.server.Placed || slices.Contains(deleteRecordedStates, record.server.Status()) {
 		s.compute.recordAction(record, request, domain.ActionDelete)
 	}
-	s.compute.deleted[serverID] = &serverRecord{server: cloneServer(record.server), actions: record.actions}
+	s.compute.deleted[serverID] = &serverRecord{
+		server: cloneServer(record.server), actions: record.actions, terminatedAt: s.compute.now().UTC(),
+	}
 	s.compute.leaveGroups(serverID)
 	if record.server.PendingImageID != "" {
 		_ = s.images.Delete(projectID, record.server.PendingImageID)

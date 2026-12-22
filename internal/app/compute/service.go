@@ -45,6 +45,7 @@ type serverRecord struct {
 	detailUnavailable atomic.Bool
 	actions           []domain.Action
 	console           []byte
+	terminatedAt      time.Time
 }
 
 type attachmentLookup interface {
