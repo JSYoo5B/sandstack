@@ -3,6 +3,7 @@ package compute
 import (
 	"cmp"
 	"encoding/json"
+	"errors"
 	"math"
 	"regexp"
 	"slices"
@@ -33,11 +34,12 @@ var (
 		"virtual_name", "volume_id", "snapshot_id", "volume_size", "device_name", "delete_on_termination",
 		"no_device", "connection_info",
 	}
-	blockDeviceNamePattern = regexp.MustCompile(`^[a-zA-Z0-9._/-]*$`)
-	blockDeviceUUIDPattern = regexp.MustCompile(`^[a-zA-Z0-9._-]*$`)
-	signedIntegerPattern   = regexp.MustCompile(`^-?[0-9]+$`)
-	unsignedIntegerPattern = regexp.MustCompile(`^[0-9]+$`)
-	booleanValues          = map[string]bool{
+	errBlockDeviceWithoutSource = errors.New("block device names a uuid without a source_type")
+	blockDeviceNamePattern      = regexp.MustCompile(`^[a-zA-Z0-9._/-]*$`)
+	blockDeviceUUIDPattern      = regexp.MustCompile(`^[a-zA-Z0-9._-]*$`)
+	signedIntegerPattern        = regexp.MustCompile(`^-?[0-9]+$`)
+	unsignedIntegerPattern      = regexp.MustCompile(`^[0-9]+$`)
+	booleanValues               = map[string]bool{
 		"True": true, "TRUE": true, "true": true, "1": true, "ON": true, "On": true, "on": true,
 		"YES": true, "Yes": true, "yes": true,
 		"False": false, "FALSE": false, "false": false, "0": false, "OFF": false, "Off": false, "off": false,
@@ -345,6 +347,9 @@ func requestedBlockDevices(items []blockDeviceItem, imageRef string) ([]appcompu
 		case sourceType != "blank" && uuid == "":
 			return nil, badCreateRequest("Block Device Mapping is Invalid: Missing device UUID.")
 		}
+		if item.sourceType == nil {
+			return nil, errBlockDeviceWithoutSource
+		}
 		destinationType := ""
 		if item.destinationType != nil {
 			destinationType = *item.destinationType
@@ -363,9 +368,6 @@ func requestedBlockDevices(items []blockDeviceItem, imageRef string) ([]appcompu
 		}
 		if _, ok := item.fields["virtual_name"]; ok {
 			return nil, badCreateRequest("Block Device Mapping is Invalid: Following fields are invalid: virtual_name")
-		}
-		if item.sourceType == nil {
-			return nil, badCreateRequest("Block Device Mapping is Invalid: Following fields are invalid: None_id")
 		}
 		device := item.device
 		device.SourceType = sourceType

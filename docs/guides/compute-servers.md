@@ -372,6 +372,10 @@ order and records no server and no volume change:
 A volume named twice reports the status `reserved`. See the [Nova create
 block device faults].
 
+An item with a `uuid` and no `source_type` returns `500` naming
+`TypeError`, because Nova builds a field name from the missing value. See
+the [Nova API block device format].
+
 The boot volume, snapshot, and image lookups run after the flavor check and before
 the security group, network, key pair, and metadata checks. The image
 status and minimum disk checks follow the metadata quota. The boot
@@ -1161,3 +1165,4 @@ OpenStack deployment.
 [Nova injected file quota]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L479-L528
 [Nova port ownership check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/network/neutron.py#L706-L770
 [Neutron port policies]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/port.py#L380-L396
+[Nova API block device format]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/block_device.py#L174-L223

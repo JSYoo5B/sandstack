@@ -183,7 +183,11 @@ func TestNovaBootFromVolumeWire(t *testing.T) {
 		assert.Contains(t, string(body), test.message)
 	}
 
-	status, _, body := create(volumeDevice(rootID, `,"boot_index":"0","delete_on_termination":"yes"`))
+	status, headers, body := create(`{"uuid":"` + rootID + `","destination_type":"volume","boot_index":0}`)
+	requireNovaFault(t, http.StatusInternalServerError, "computeFault", status, headers, body)
+	assert.Contains(t, string(body), "class 'TypeError'")
+
+	status, _, body = create(volumeDevice(rootID, `,"boot_index":"0","delete_on_termination":"yes"`))
 
 	require.Equal(t, http.StatusAccepted, status, "%s", body)
 	var created struct {
@@ -200,7 +204,7 @@ func TestNovaBootFromVolumeWire(t *testing.T) {
 	assert.JSONEq(t, `[{"id":"`+rootID+`"}]`, string(detail.Server["os-extended-volumes:volumes_attached"]))
 
 	// https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L2056-L2073
-	status, headers, body := create(volumeDevice(rootID, `,"boot_index":0`))
+	status, headers, body = create(volumeDevice(rootID, `,"boot_index":0`))
 
 	requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)
 	assert.Contains(t, string(body), "Invalid volume: Invalid input received: Invalid volume: Volume "+rootID+

@@ -92,7 +92,12 @@ func (h handler) createServer(w http.ResponseWriter, r *http.Request, scope requ
 			"Using different block_device_mapping syntaxes is not allowed in the same request.")
 		return
 	}
-	if spec.BlockDevices, err = requestedBlockDevices(request.blockDevices, request.imageRef); err != nil {
+	spec.BlockDevices, err = requestedBlockDevices(request.blockDevices, request.imageRef)
+	switch {
+	case errors.Is(err, errBlockDeviceWithoutSource):
+		writeUnexpectedFault(w, "TypeError")
+		return
+	case err != nil:
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
 	}
