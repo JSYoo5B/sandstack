@@ -93,6 +93,21 @@ func rebuildSchema(version microversion) schema {
 	return closedEnvelope("rebuild", []string{"imageRef"}, properties...)
 }
 
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/security_groups.py
+func securityGroupActionSchema(action string) schema {
+	return closedEnvelope(action, []string{"name"},
+		property{"name", schema{typeRule("string"), minLengthRule(1)}})
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/console_output.py
+func consoleOutputSchema() schema {
+	return closedEnvelope("os-getConsoleOutput", nil, property{"length", schema{
+		typeRule("integer", "string", "null"),
+		patternRule(anchoredPattern("^-?[0-9]+$", `^-?[0-9]+$`)),
+		minimumRule(-1, "-1"),
+	}})
+}
+
 func closedEnvelope(name string, required []string, properties ...property) schema {
 	names := make([]string, len(properties))
 	for i, property := range properties {

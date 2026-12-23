@@ -1,7 +1,6 @@
 package compute
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -9,9 +8,9 @@ import (
 )
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L1564-L1584
-func (h handler) triggerCrashDump(w http.ResponseWriter, r *http.Request, scope requestScope, body json.RawMessage) {
-	if string(body) != "null" {
-		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid input for field/attribute trigger_crash_dump.")
+func (h handler) triggerCrashDump(w http.ResponseWriter, r *http.Request, scope requestScope, data []byte) {
+	rules := envelopeSchema("trigger_crash_dump", schema{typeRule("null")})
+	if _, ok := readActionBody(w, data, rules); !ok {
 		return
 	}
 	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:servers:trigger_crash_dump")

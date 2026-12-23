@@ -99,7 +99,6 @@ func TestNovaLockActionsWire(t *testing.T) {
 	for _, body := range []string{
 		`{"lock":null,"unlock":null}`,
 		`{"lock":null,"other":true}`,
-		`{"unlock":null,"unlock":null}`,
 	} {
 		status, headers, response := request(t, instance, http.MethodPost, action, body, auth)
 		requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, response)

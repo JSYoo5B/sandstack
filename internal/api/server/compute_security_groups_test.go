@@ -132,7 +132,8 @@ func TestNovaServerSecurityGroupWire(t *testing.T) {
 		}
 		status, headers, body := action(serverID, `{"`+actionName+`":{}}`)
 		requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)
-		assert.Equal(t, "'name' is a required property.", faultMessage("badRequest", body))
+		assert.Equal(t, "Invalid input for field/attribute "+actionName+". Value: {}. 'name' is a required property",
+			faultMessage("badRequest", body))
 
 		// https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/security_groups.py#L407-L422
 		status, headers, body = action(missingServer, `{"`+actionName+`":{"name":" "}}`)

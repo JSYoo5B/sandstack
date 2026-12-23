@@ -1,10 +1,10 @@
 package compute
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
-	"unicode/utf8"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
@@ -15,18 +15,19 @@ func (h handler) changeServerPower(w http.ResponseWriter, r *http.Request, scope
 	if !ok {
 		return
 	}
-	actions, err := readUniqueObject(data)
-	if err != nil || !utf8.Valid(data) || len(actions) != 1 {
+	decoded, err := decodePython(data)
+	var actions map[string]json.RawMessage
+	if err != nil || len(decoded.keys) != 1 || json.Unmarshal(data, &actions) != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", errMalformedBody.Error())
 		return
 	}
 
-	if body, ok := actions["trigger_crash_dump"]; ok {
+	if _, ok := actions["trigger_crash_dump"]; ok {
 		if !scope.version.atLeast(17) {
 			writeFault(w, http.StatusNotFound, "itemNotFound", resourceNotFoundFault)
 			return
 		}
-		h.triggerCrashDump(w, r, scope, body)
+		h.triggerCrashDump(w, r, scope, data)
 		return
 	}
 	if _, ok := actions["os-resetState"]; ok {
@@ -69,8 +70,8 @@ func (h handler) changeServerPower(w http.ResponseWriter, r *http.Request, scope
 		writeFault(w, http.StatusGone, "computeFault", removedActionFault)
 		return
 	}
-	if console, ok := actions["os-getConsoleOutput"]; ok {
-		h.showConsoleOutput(w, r, scope, console)
+	if _, ok := actions["os-getConsoleOutput"]; ok {
+		h.showConsoleOutput(w, r, scope, data)
 		return
 	}
 	for _, action := range floatingIPActions {
@@ -129,8 +130,8 @@ func (h handler) changeServerPower(w http.ResponseWriter, r *http.Request, scope
 	}
 
 	for _, action := range []string{"addSecurityGroup", "removeSecurityGroup"} {
-		if body, ok := actions[action]; ok {
-			h.changeServerSecurityGroup(w, r, scope, action, body)
+		if _, ok := actions[action]; ok {
+			h.changeServerSecurityGroup(w, r, scope, action, data)
 			return
 		}
 	}

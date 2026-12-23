@@ -1,7 +1,6 @@
 package compute
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -27,13 +26,13 @@ type serverSecurityGroupRuleBody struct {
 }
 
 func (h handler) changeServerSecurityGroup(
-	w http.ResponseWriter, r *http.Request, scope requestScope, action string, raw json.RawMessage,
+	w http.ResponseWriter, r *http.Request, scope requestScope, action string, data []byte,
 ) {
-	name, err := parseSecurityGroupAction(action, raw)
-	if err != nil {
-		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+	body, ok := readActionBody(w, data, securityGroupActionSchema(action))
+	if !ok {
 		return
 	}
+	name := body.fields[action].fields["name"].text
 
 	rule := "os_compute_api:os-security-groups:remove"
 	if action == "addSecurityGroup" {
@@ -44,6 +43,7 @@ func (h handler) changeServerSecurityGroup(
 		return
 	}
 	serverID := pathParam(r, "serverID")
+	var err error
 	if action == "addSecurityGroup" {
 		err = h.servers.AddSecurityGroup(scope.actionRequest(), serverID, name)
 	} else {
@@ -66,27 +66,6 @@ func (h handler) changeServerSecurityGroup(
 		w.Header().Set("Cache-Control", "no-store")
 		writeEmpty(w, http.StatusAccepted)
 	}
-}
-
-func parseSecurityGroupAction(action string, raw json.RawMessage) (string, error) {
-	fields, err := readUniqueObject(raw)
-	if err != nil {
-		return "", errors.New("Invalid input for field/attribute " + action + ": expected an object.")
-	}
-	for key := range fields {
-		if key != "name" {
-			return "", errors.New("Additional properties are not allowed ('" + key + "' was unexpected).")
-		}
-	}
-	value, ok := fields["name"]
-	if !ok {
-		return "", errors.New("'name' is a required property.")
-	}
-	var name string
-	if json.Unmarshal(value, &name) != nil || value[0] != '"' || name == "" {
-		return "", errors.New("Invalid input for field 'name'.")
-	}
-	return name, nil
 }
 
 func (h handler) listServerSecurityGroups(w http.ResponseWriter, r *http.Request, scope requestScope) {

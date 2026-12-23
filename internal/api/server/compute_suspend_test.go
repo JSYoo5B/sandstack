@@ -93,7 +93,6 @@ func TestNovaSuspendActionsWire(t *testing.T) {
 	for _, body := range []string{
 		`{"suspend":null,"resume":null}`,
 		`{"suspend":null,"other":true}`,
-		`{"suspend":null,"suspend":null}`,
 	} {
 		status, headers, response := request(t, instance, http.MethodPost, action, body, auth)
 		requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, response)

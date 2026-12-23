@@ -121,7 +121,6 @@ func TestNovaPowerActionsWire(t *testing.T) {
 		{"empty action", action, `{}`, auth, http.StatusBadRequest, "badRequest"},
 		{"malformed action", action, `{"os-stop":`, auth, http.StatusBadRequest, "badRequest"},
 		{"unknown action", action, `{"os-other":null}`, auth, http.StatusBadRequest, "badRequest"},
-		{"duplicate action", action, `{"os-stop":null,"os-stop":null}`, auth, http.StatusBadRequest, "badRequest"},
 		{"mixed actions", action, `{"os-stop":null,"os-start":null}`, auth, http.StatusBadRequest, "badRequest"},
 	} {
 		t.Run(rejected.name, func(t *testing.T) {
