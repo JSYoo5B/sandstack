@@ -89,6 +89,13 @@ func Register(
 		h.withProject(h.changeRouterRoutes("add_extraroutes", h.service.AddRouterRoutes)))
 	router.Put(Path+"/routers/{routerID}/remove_extraroutes",
 		h.withProject(h.changeRouterRoutes("remove_extraroutes", h.service.RemoveRouterRoutes)))
+	for name, action := range map[string]app.ExternalGatewayAction{
+		"add_external_gateways":    app.AddExternalGateways,
+		"update_external_gateways": app.UpdateExternalGateways,
+		"remove_external_gateways": app.RemoveExternalGateways,
+	} {
+		router.Put(Path+"/routers/{routerID}/"+name, h.withProject(h.changeExternalGateways(name, action)))
+	}
 	h.registerTags(router)
 	router.Get(Path+"/availability_zones", h.withProject(h.listAvailabilityZones))
 	h.registerQuotas(router)

@@ -72,6 +72,10 @@ func (s *Service) gatewayRouterProjectsLocked(networkID string) []string {
 	for _, router := range s.routers {
 		if router.Gateway != nil && router.Gateway.NetworkID == networkID {
 			projects = append(projects, router.ProjectID)
+		} else if slices.ContainsFunc(router.ExtraGateways, func(gateway domain.RouterGateway) bool {
+			return gateway.NetworkID == networkID
+		}) {
+			projects = append(projects, router.ProjectID)
 		}
 	}
 	return projects

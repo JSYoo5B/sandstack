@@ -21,7 +21,7 @@ type createRouterParams struct {
 	adminStateUp          bool
 	gateway               app.RouterGatewayUpdate
 	availabilityZoneHints []string
-	flavorID              *string
+	options               app.RouterOptions
 	requestOwnership
 }
 
@@ -201,12 +201,31 @@ func parseRouterFields(data []byte, changes *app.RouterUpdate, create *createRou
 			}
 			changes.AvailabilityZoneHints = &hints
 			continue
+		case "enable_default_route_bfd", "enable_default_route_ecmp":
+			var enabled *bool
+			if !isNull(value) {
+				var err error
+				if enabled, err = parseBooleanAttribute(value); err != nil {
+					return err
+				}
+			}
+			switch {
+			case create == nil && field == "enable_default_route_bfd":
+				changes.DefaultRouteBFD = enabled
+			case create == nil:
+				changes.DefaultRouteECMP = enabled
+			case field == "enable_default_route_bfd":
+				create.options.DefaultRouteBFD = enabled
+			default:
+				create.options.DefaultRouteECMP = enabled
+			}
+			continue
 		case "flavor_id":
 			if create == nil {
 				return errInvalidRouterRequest
 			}
 			flavorID := pythonText(value)
-			create.flavorID = &flavorID
+			create.options.FlavorID = &flavorID
 			continue
 		case "project_id":
 			if ownership == nil {

@@ -58,7 +58,10 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `ip-substring-filtering` | IP address substring filtering | `2017-11-28T09:00:00-00:00` | [definition][ip-substring-filtering] |
 | `l3_agent_scheduler` | L3 Agent Scheduler | `2013-02-07T10:00:00-00:00` | [definition][l3_agent_scheduler] |
 | `router` | Neutron L3 Router | `2012-07-20T10:00:00-00:00` | [definition][router] |
+| `enable-default-route-bfd` | Enable Default Route BFD | `2023-02-27T00:00:00-00:00` | [multiple gateways](network-routers.md#multiple-external-gateways) |
+| `enable-default-route-ecmp` | Enable Default Route ECMP | `2023-02-27T00:00:00-00:00` | [multiple gateways](network-routers.md#multiple-external-gateways) |
 | `ext-gw-mode` | Neutron L3 Configurable external gateway mode | `2013-03-28T10:00:00-00:00` | [definition][ext-gw-mode] |
+| `external-gateway-multihoming` | Neutron L3 External Gateway Multihoming | `2023-01-18T00:00:00-00:00` | [multiple gateways](network-routers.md#multiple-external-gateways) |
 | `l3-flavors` | Router Flavor Extension | `2016-05-17T00:00:00-00:00` | [router flavors](network-flavors.md#create-a-flavored-router) |
 | `l3-port-ip-change-not-allowed` | Prevent L3 router ports IP address change extension | `2018-10-09T10:00:00-00:00` | [definition][l3-port-ip-change-not-allowed] |
 | `multi-provider` | Multi Provider Network | `2013-06-27T10:00:00-00:00` | [definition][multi-provider] |

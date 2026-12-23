@@ -84,6 +84,15 @@ func (h handler) describeRouter(router domain.Router) routerBody {
 			NetworkID: gateway.NetworkID, ExternalFixedIPs: gateway.ExternalFixedIPs,
 		})
 	}
+	for _, extra := range router.ExtraGateways {
+		item := routerGatewaysBody{NetworkID: extra.NetworkID, ExternalFixedIPs: []externalFixedIPBody{}}
+		for _, fixedIP := range extra.FixedIPs() {
+			item.ExternalFixedIPs = append(item.ExternalFixedIPs, externalFixedIPBody{
+				SubnetID: fixedIP.SubnetID, IPAddress: fixedIP.Address.String(),
+			})
+		}
+		externalGateways = append(externalGateways, item)
+	}
 	return routerBody{
 		ID:                     router.ID,
 		Name:                   router.Name,
@@ -100,6 +109,8 @@ func (h handler) describeRouter(router domain.Router) routerBody {
 		FlavorID:               router.FlavorID,
 		EnableSNAT:             router.Gateway == nil || router.Gateway.EnableSNAT,
 		ExternalGateways:       externalGateways,
+		EnableDefaultRouteBFD:  router.DefaultRouteBFD,
+		EnableDefaultRouteECMP: router.DefaultRouteECMP,
 		standardAttributesBody: describeStandardAttributes(router.StandardAttributes),
 	}
 }
@@ -152,13 +163,15 @@ func (h handler) createRouter(w http.ResponseWriter, r *http.Request, projectID 
 			if plan.params.gateway.NetworkID != "" {
 				attributes = routerGatewayPolicyAttributes(&plan.params.gateway)
 			}
+			attributes = append(attributes, defaultRoutePolicyAttributes(
+				plan.params.options.DefaultRouteBFD, plan.params.options.DefaultRouteECMP)...)
 			target := policy.Target{"project_id": plan.owner, "tenant_id": plan.owner}
 			return caller.authorizeCreate(w, "create_router", attributes, target)
 		},
 		create: func(plan routerCreatePlan) (domain.Router, error) {
-			return h.service.CreateFlavoredRouter(
+			return h.service.CreateRouterWithOptions(
 				plan.owner, plan.params.name, plan.params.description, plan.params.adminStateUp, plan.params.gateway,
-				plan.params.availabilityZoneHints, plan.params.flavorID,
+				plan.params.availabilityZoneHints, plan.params.options,
 			)
 		},
 		createAll: func(plans []routerCreatePlan) ([]domain.Router, error) {
@@ -168,7 +181,7 @@ func (h handler) createRouter(w http.ResponseWriter, r *http.Request, projectID 
 					ProjectID: plan.owner, Name: plan.params.name, Description: plan.params.description,
 					AdminStateUp: plan.params.adminStateUp, Gateway: plan.params.gateway,
 					AvailabilityZoneHints: plan.params.availabilityZoneHints,
-					FlavorID:              plan.params.flavorID,
+					Options:               plan.params.options,
 				}
 			}
 			return h.service.CreateRouters(items)
@@ -276,6 +289,7 @@ func (h handler) updateRouter(w http.ResponseWriter, r *http.Request, projectID 
 	if changes.Gateway != nil {
 		attributes = routerGatewayPolicyAttributes(changes.Gateway)
 	}
+	attributes = append(attributes, defaultRoutePolicyAttributes(changes.DefaultRouteBFD, changes.DefaultRouteECMP)...)
 	if changes.Gateway != nil {
 		h.policyCaller(r).bindGatewayQoS(projectID, changes.Gateway)
 	}
@@ -326,6 +340,17 @@ func routerGatewayPolicyAttributes(gateway *app.RouterGatewayUpdate) []app.Polic
 		attribute.Keys = append(attribute.Keys, "enable_snat")
 	}
 	return []app.PolicyAttribute{attribute}
+}
+
+func defaultRoutePolicyAttributes(bfd, ecmp *bool) []app.PolicyAttribute {
+	var attributes []app.PolicyAttribute
+	if bfd != nil {
+		attributes = append(attributes, app.PolicyAttribute{Name: "enable_default_route_bfd"})
+	}
+	if ecmp != nil {
+		attributes = append(attributes, app.PolicyAttribute{Name: "enable_default_route_ecmp"})
+	}
+	return attributes
 }
 
 func (h handler) authorizeRouterChange(
@@ -393,6 +418,11 @@ func writeRouterError(w http.ResponseWriter, routerID string, err error) {
 	}
 	if errors.Is(err, app.ErrRouterRouteOverQuota) {
 		writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['router_route'].")
+		return
+	}
+	var gatewayRefusal *app.GatewayError
+	if errors.As(err, &gatewayRefusal) {
+		writeError(w, http.StatusInternalServerError, gatewayRefusal.Kind, gatewayRefusal.Message)
 		return
 	}
 	if errors.As(err, new(*app.FlavorError)) {

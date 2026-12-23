@@ -38,7 +38,7 @@ type RouterBulkItem struct {
 	AdminStateUp          bool
 	Gateway               RouterGatewayUpdate
 	AvailabilityZoneHints []string
-	FlavorID              *string
+	Options               RouterOptions
 }
 
 type FloatingIPBulkItem struct {
@@ -79,7 +79,7 @@ func (s *Service) CreateRouters(items []RouterBulkItem) ([]domain.Router, error)
 	return createAllOrNone(s, items, func(item RouterBulkItem) (domain.Router, error) {
 		return s.createRouterLocked(
 			item.ProjectID, item.Name, item.Description, item.AdminStateUp, item.Gateway, item.AvailabilityZoneHints,
-			item.FlavorID,
+			item.Options,
 		)
 	})
 }

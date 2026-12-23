@@ -1,0 +1,112 @@
+package network
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"slices"
+
+	app "github.com/JSYoo5B/sandstack/internal/app/network"
+)
+
+var errMalformedGateways = errors.New("malformed external gateway action body")
+
+// Neutron hands the action body to the plugin without attribute validation, so
+// a malformed one fails there with a generic 500.
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_extra_gws_db.py#L493-L628
+func parseExternalGateways(items []map[string]json.RawMessage) ([]app.RouterGatewayUpdate, error) {
+	gateways := make([]app.RouterGatewayUpdate, len(items))
+	for i, item := range items {
+		value, found := item["network_id"]
+		if !found {
+			return nil, errMalformedGateways
+		}
+		if !falsyJSON(value) {
+			gateways[i].NetworkID = pythonText(value)
+		}
+		if value, found := item["external_fixed_ips"]; found {
+			fixedIPs, err := parseExternalFixedIPs(value)
+			if err != nil {
+				return nil, errMalformedGateways
+			}
+			gateways[i].ExternalFixedIPs = fixedIPs
+		}
+		if value, found := item["enable_snat"]; found {
+			var enabled *bool
+			if json.Unmarshal(value, &enabled) != nil || enabled == nil {
+				return nil, errMalformedGateways
+			}
+			gateways[i].EnableSNAT = enabled
+		}
+	}
+	return gateways, nil
+}
+
+func externalGatewayAttributes(items []map[string]json.RawMessage) []app.PolicyAttribute {
+	attribute := app.PolicyAttribute{Name: "external_gateways"}
+	for _, key := range []string{"network_id", "external_fixed_ips", "enable_snat"} {
+		if slices.ContainsFunc(items, func(item map[string]json.RawMessage) bool {
+			_, found := item[key]
+			return found
+		}) {
+			attribute.Keys = append(attribute.Keys, key)
+		}
+	}
+	return []app.PolicyAttribute{attribute}
+}
+
+func (h handler) changeExternalGateways(name string, action app.ExternalGatewayAction) projectHandler {
+	return func(w http.ResponseWriter, r *http.Request, projectID string) {
+		data, ok := readCreateBody(w, r, "router")
+		if !ok {
+			return
+		}
+		w, ifMatch, ok := constrainRevision(w, r)
+		if !ok {
+			return
+		}
+		var items []map[string]json.RawMessage
+		var requested json.RawMessage
+		envelope, envelopeErr := readObject(data)
+		var fields map[string]json.RawMessage
+		if envelopeErr == nil {
+			fields, envelopeErr = readObject(envelope["router"])
+		}
+		malformed := envelopeErr != nil
+		if !malformed {
+			var found bool
+			if requested, found = fields["external_gateways"]; found {
+				malformed = json.Unmarshal(requested, &items) != nil || items == nil
+			}
+		}
+
+		routerID := pathParam(r, "routerID")
+		caller := h.policyCaller(r)
+		target, found := h.service.RouterTarget(routerID)
+		acting := caller.acting(projectID, target, found)
+		if _, err := h.service.GetRouter(acting, routerID); err != nil {
+			writeRouterError(w, routerID, err)
+			return
+		}
+		var attributes []app.PolicyAttribute
+		if requested != nil {
+			attributes = externalGatewayAttributes(items)
+		}
+		if !caller.authorizeShow(w, "get_router", target) ||
+			!caller.authorizeCreate(w, name, attributes, target) {
+			return
+		}
+		gateways, err := parseExternalGateways(items)
+		if malformed || err != nil {
+			writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
+				"Request Failed: internal server error while processing your request.")
+			return
+		}
+		router, err := h.service.ChangeExternalGateways(acting, routerID, action, gateways, ifMatch)
+		if err != nil {
+			writeRouterError(w, routerID, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, routerResponse{Router: h.describeRouter(router)})
+	}
+}

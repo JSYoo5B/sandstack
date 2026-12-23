@@ -99,6 +99,11 @@ func (s *Service) applyRouterGateway(router *domain.Router, change RouterGateway
 	}
 	router.GatewayQoSPolicyID = qosPolicyID
 	if change.NetworkID == "" {
+		if len(router.ExtraGateways) > 0 {
+			promoted := router.ExtraGateways[0]
+			promoted.EnableSNAT = true
+			router.Gateway, router.ExtraGateways = &promoted, slices.Clone(router.ExtraGateways[1:])
+		}
 		return restore, nil
 	}
 
@@ -123,7 +128,7 @@ func (s *Service) createRouterGatewayPort(
 	for i, subnetID := range network.SubnetIDs {
 		subnets[i] = s.subnets[subnetID]
 	}
-	if err := s.checkRouterSubnetConflicts(routerID, subnets); err != nil {
+	if err := s.checkGatewaySubnetConflicts(routerID, subnets); err != nil {
 		return domain.RouterGateway{}, err
 	}
 

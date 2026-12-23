@@ -197,10 +197,28 @@ var implementedExtensions = []extension{
 		updated:     "2012-07-20T10:00:00-00:00",
 	},
 	{
+		name:        "Enable Default Route BFD",
+		alias:       "enable-default-route-bfd",
+		description: "Enables configurable BFD behavior for default routes",
+		updated:     "2023-02-27T00:00:00-00:00",
+	},
+	{
+		name:        "Enable Default Route ECMP",
+		alias:       "enable-default-route-ecmp",
+		description: "Enables configurable ECMP behavior for default routes",
+		updated:     "2023-02-27T00:00:00-00:00",
+	},
+	{
 		name:        "Neutron L3 Configurable external gateway mode",
 		alias:       "ext-gw-mode",
 		description: "Extension of the router abstraction for specifying whether SNAT should occur on the external gateway",
 		updated:     "2013-03-28T10:00:00-00:00",
+	},
+	{
+		name:        "Neutron L3 External Gateway Multihoming",
+		alias:       "external-gateway-multihoming",
+		description: "Allow multiple external gateway ports per router",
+		updated:     "2023-01-18T00:00:00-00:00",
 	},
 	{
 		name:        "Router Flavor Extension",

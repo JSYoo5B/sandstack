@@ -15,6 +15,9 @@ type Router struct {
 	AvailabilityZoneHints []string
 	GatewayQoSPolicyID    string
 	FlavorID              *string
+	ExtraGateways         []RouterGateway
+	DefaultRouteBFD       bool
+	DefaultRouteECMP      bool
 }
 
 type RouterGateway struct {

@@ -319,6 +319,39 @@ Multiple external gateways and packet forwarding are outside this section.
 To give a port a public address through the gateway, see
 [Floating IPs](network-floating-ips.md).
 
+## Multiple external gateways
+
+SandStack serves `external-gateway-multihoming`,
+`enable-default-route-bfd` and `enable-default-route-ecmp`, following
+Neutron's [gateway actions]. `external_gateways` lists the gateway of
+`external_gateway_info` first, then the others. It is read-only on router
+create and update; change it with `PUT /routers/{id}/{action}` and a body
+such as `{"router":{"external_gateways":[{"network_id":"..."}]}}`.
+
+| Action | Effect |
+| --- | --- |
+| `add_external_gateways` | Add one port per entry; the first becomes `external_gateway_info` on a router without a gateway |
+| `update_external_gateways` | Make the gateways match the list, the first entry being `external_gateway_info`; `[]` removes all |
+| `remove_external_gateways` | Remove the port matched by each entry |
+
+An entry matches a port by network, and by `external_fixed_ips` when the
+network has several ports. An unmatched or ambiguous entry answers `500
+UnableToMatchGateways`, and removing from a router without gateways `500
+UnableToRemoveGateways`. The last port on a network that floating IPs use
+cannot be removed (`409 RouterExternalGatewayInUseByFloatingIp`). Removing
+the `external_gateway_info` port, with any floating IP on the router
+refused, promotes the next gateway. Each port changes on its own, so a
+later refusal keeps the earlier changes. Malformed bodies answer `500`, and
+a body without `external_gateways` changes nothing. Members may use all
+three actions; `enable_snat` and `external_fixed_ips` require an
+administrator for add and update.
+
+`enable_default_route_bfd` and `enable_default_route_ecmp` default to
+`false` and only administrators may set them. SandStack stores and reports
+them; no data plane applies them.
+
+[gateway actions]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_extra_gws_db.py
+
 ## Attach and remove a router interface
 
 Use the router's project token or an administrator token for both actions.
@@ -360,11 +393,11 @@ Both actions return `200` with an unwrapped interface object that has
 only `id`, `network_id`, `port_id`, `subnet_id`, `subnet_ids`, and
 `project_id`. Its `id` is the router's ID, `port_id` identifies the
 interface port, and `subnet_ids` contains the affected subnet's ID.
-Router bodies also report `enable_default_route_bfd` and
-`enable_default_route_ecmp` as `false`, `enable_snat` from the gateway
-or `true` without one, `external_gateways` as the gateway list, and
-`flavor_id` as `null` unless a
-[flavored router](network-flavors.md#create-a-flavored-router) set it. A missing router returns `404` `RouterNotFound`
+Router bodies also report `enable_snat` from the gateway or `true`
+without one, the [default route flags and gateway
+list](#multiple-external-gateways), and `flavor_id` as `null` unless a
+[flavored router](network-flavors.md#create-a-flavored-router) set it.
+A missing router returns `404` `RouterNotFound`
 with `Router {router_id} could not be found`, without a final period.
 
 ### Attach by subnet ID

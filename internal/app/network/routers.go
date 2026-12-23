@@ -33,21 +33,27 @@ func (s *Service) CreateRouterWithHints(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	return s.createRouterLocked(projectID, name, description, adminStateUp, gateway, availabilityZoneHints, nil)
+	return s.createRouterLocked(projectID, name, description, adminStateUp, gateway, availabilityZoneHints, RouterOptions{})
 }
 
-// CreateFlavoredRouter creates a router whose provider its flavor selects.
-func (s *Service) CreateFlavoredRouter(
+// RouterOptions are the create attributes of optional router extensions.
+type RouterOptions struct {
+	FlavorID         *string
+	DefaultRouteBFD  *bool
+	DefaultRouteECMP *bool
+}
+
+func (s *Service) CreateRouterWithOptions(
 	projectID, name, description string,
 	adminStateUp bool,
 	gateway RouterGatewayUpdate,
 	availabilityZoneHints []string,
-	flavorID *string,
+	options RouterOptions,
 ) (domain.Router, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	return s.createRouterLocked(projectID, name, description, adminStateUp, gateway, availabilityZoneHints, flavorID)
+	return s.createRouterLocked(projectID, name, description, adminStateUp, gateway, availabilityZoneHints, options)
 }
 
 func (s *Service) createRouterLocked(
@@ -55,7 +61,7 @@ func (s *Service) createRouterLocked(
 	adminStateUp bool,
 	gateway RouterGatewayUpdate,
 	availabilityZoneHints []string,
-	flavorID *string,
+	options RouterOptions,
 ) (domain.Router, error) {
 	if err := s.checkRouterQuotaLocked(projectID); err != nil {
 		return domain.Router{}, err
@@ -64,8 +70,8 @@ func (s *Service) createRouterLocked(
 	if err != nil {
 		return domain.Router{}, err
 	}
-	if flavorID != nil {
-		if err := s.checkRouterFlavorLocked(*flavorID); err != nil {
+	if options.FlavorID != nil {
+		if err := s.checkRouterFlavorLocked(*options.FlavorID); err != nil {
 			return domain.Router{}, err
 		}
 	}
@@ -82,7 +88,9 @@ func (s *Service) createRouterLocked(
 		AdminStateUp:          adminStateUp,
 		AvailabilityZoneHints: hints,
 		StandardAttributes:    s.newStandardAttributes(1),
-		FlavorID:              flavorID,
+		FlavorID:              options.FlavorID,
+		DefaultRouteBFD:       options.DefaultRouteBFD != nil && *options.DefaultRouteBFD,
+		DefaultRouteECMP:      options.DefaultRouteECMP != nil && *options.DefaultRouteECMP,
 	}
 	s.routers[id] = router
 	if gateway.NetworkID != "" {
@@ -115,8 +123,10 @@ type RouterUpdate struct {
 	Description  *string
 	AdminStateUp *bool
 	// Routes replaces the entire route list when non-nil.
-	Routes  []domain.RouterRoute
-	Gateway *RouterGatewayUpdate
+	Routes           []domain.RouterRoute
+	Gateway          *RouterGatewayUpdate
+	DefaultRouteBFD  *bool
+	DefaultRouteECMP *bool
 	// AvailabilityZoneHints replaces the hints when non-nil.
 	AvailabilityZoneHints *[]string
 }
@@ -174,6 +184,12 @@ func (s *Service) UpdateRouter(projectID, routerID string, changes RouterUpdate,
 	}
 	if changes.AdminStateUp != nil {
 		router.AdminStateUp = *changes.AdminStateUp
+	}
+	if changes.DefaultRouteBFD != nil {
+		router.DefaultRouteBFD = *changes.DefaultRouteBFD
+	}
+	if changes.DefaultRouteECMP != nil {
+		router.DefaultRouteECMP = *changes.DefaultRouteECMP
 	}
 	s.reviseIfChanged(original, router, &router.StandardAttributes)
 	if original.Gateway != nil && router.Gateway == nil {
@@ -249,6 +265,10 @@ func (s *Service) ListRoutersPage(
 func cloneRouter(router domain.Router) domain.Router {
 	router.Routes = slices.Clone(router.Routes)
 	router.Gateway = cloneGateway(router.Gateway)
+	router.ExtraGateways = slices.Clone(router.ExtraGateways)
+	for i := range router.ExtraGateways {
+		router.ExtraGateways[i].ExtraFixedIPs = slices.Clone(router.ExtraGateways[i].ExtraFixedIPs)
+	}
 	if router.FlavorID != nil {
 		flavorID := *router.FlavorID
 		router.FlavorID = &flavorID
@@ -285,6 +305,9 @@ func (s *Service) DeleteRouter(projectID, routerID string, ifMatch ...*RevisionM
 	}
 	if router.Gateway != nil {
 		s.deletePort(router.Gateway.PortID)
+	}
+	for _, gateway := range router.ExtraGateways {
+		s.deletePort(gateway.PortID)
 	}
 	delete(s.routers, routerID)
 	delete(s.l3Bindings, routerID)
