@@ -184,11 +184,12 @@ func (s *Service) LegacyAttach(projectID, volumeID string, request AttachRequest
 			return existing, nil
 		}
 	}
-	if volume.Attached() && !volume.Multiattach {
+	migrating := volume.MigrationStatus != ""
+	if volume.Attached() && !volume.Multiattach && !migrating {
 		return domain.Attachment{}, ErrVolumeAlreadyAttached
 	}
 	if volume.State != domain.StateAvailable && volume.State != domain.StateAttaching &&
-		!(volume.Multiattach && volume.State == domain.StateInUse) {
+		!((volume.Multiattach || migrating) && volume.State == domain.StateInUse) {
 		return domain.Attachment{}, ActionStateError{Action: "attach", Expected: "available or attaching", State: volume.State}
 	}
 	id, err := s.allocateID()
@@ -251,17 +252,26 @@ func (s *Service) LegacyDetach(projectID, volumeID, attachmentID string) error {
 		return ErrDetachInMaintenance
 	}
 	if attachment.ID != "" {
-		if volume.State != domain.StateInUse && volume.State != domain.StateDetaching {
+		if pendingCompletion(volume.State) {
 			return ActionStateError{Action: "detach", Expected: "in-use or detaching", State: volume.State}
 		}
 		s.removeAttachment(volume, attachment.ID)
 		return nil
 	}
-	if volume.State != domain.StateAvailable && volume.State != domain.StateAttaching {
+	if pendingCompletion(volume.State) {
 		return ActionStateError{Action: "detach", Expected: "available or attaching", State: volume.State}
 	}
 	s.updateState(volume, domain.StateAvailable)
 	return nil
+}
+
+func pendingCompletion(state domain.State) bool {
+	switch state {
+	case domain.StateCreating, domain.StateDownloading, domain.StateExtending, domain.StateBackingUp,
+		domain.StateRestoring, domain.StateRestoringBackup, domain.StateReverting:
+		return true
+	}
+	return false
 }
 
 func SanitizeHostName(hostName string) string {

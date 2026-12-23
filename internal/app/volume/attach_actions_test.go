@@ -170,3 +170,52 @@ func TestVolumeActionsDetachWithoutAttachmentAndMismatchedVolume(t *testing.T) {
 	assert.ErrorIs(t, stateErr, app.ErrVolumeStateConflict)
 	assert.ErrorIs(t, detachingErr, app.ErrVolumeStateConflict)
 }
+
+func TestVolumeActionsDetachFollowsAttachmentsUnlessAnOperationIsPending(t *testing.T) {
+	now := time.Date(2026, time.December, 3, 9, 0, 0, 0, time.UTC)
+	for state, expected := range map[domain.State]domain.State{
+		domain.StateError:     domain.StateAvailable,
+		domain.StateExtending: domain.StateExtending,
+	} {
+		seed := domain.Volume{ID: fixtureID, ProjectID: "project", State: state}
+		service := newAttachActionService(t, seed, &now)
+
+		detachErr := service.LegacyDetach(seed.ProjectID, seed.ID, "")
+		volume, err := service.Get(seed.ProjectID, seed.ID)
+		require.NoError(t, err)
+
+		assert.Equal(t, expected, volume.State, state)
+		assert.Equal(t, state != expected, detachErr == nil, state)
+	}
+
+	seed := domain.Volume{ID: fixtureID, ProjectID: "project", State: domain.StateError,
+		Attachments: []domain.Attachment{{ID: createdID, VolumeID: fixtureID, Legacy: true,
+			Status: domain.AttachStatusAttached}}}
+	service := newAttachActionService(t, seed, &now)
+	service.Reset()
+
+	require.NoError(t, service.LegacyDetach(seed.ProjectID, seed.ID, createdID))
+	volume, err := service.Get(seed.ProjectID, seed.ID)
+	require.NoError(t, err)
+
+	assert.Equal(t, domain.StateAvailable, volume.State)
+	assert.Empty(t, volume.Attachments)
+}
+
+func TestVolumeActionsMigratingVolumeAcceptsAnotherAttachment(t *testing.T) {
+	now := time.Date(2026, time.December, 3, 9, 0, 0, 0, time.UTC)
+	seed := domain.Volume{ID: fixtureID, ProjectID: "project", State: domain.StateAvailable,
+		MigrationStatus: "target:source"}
+	service := newAttachActionService(t, seed, &now, createdID, "00000004-0000-4000-8000-000000000000")
+
+	for _, host := range []string{"first", "second"} {
+		_, err := service.LegacyAttach(seed.ProjectID, seed.ID, app.AttachRequest{
+			HostName: host, MountPoint: "/dev/vdb", Mode: app.AttachModeReadWrite,
+		})
+		require.NoError(t, err)
+	}
+	volume, err := service.Get(seed.ProjectID, seed.ID)
+	require.NoError(t, err)
+
+	assert.Len(t, volume.Attachments, 2)
+}

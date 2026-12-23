@@ -206,7 +206,7 @@ Detach volume from instance {server_id} using the Compute API`. See the
 | `os-detach` that is neither an object nor `null`, a non-UUID `attachment_id`, or an extra field | `400` |
 | `rw` attach of a read-only volume | `400` |
 | State errors described above | `400` |
-| `os-attach` on a volume in a state other than `available`, `attaching`, or an attached state, or `os-detach` of an `os-attach` attachment while the volume is `backing-up` | `400` |
+| `os-attach` on a volume in a state other than `available`, `attaching`, or an attached state, or `os-detach` while an operation is pending on the volume | `400` |
 | `os-initialize_connection` or `os-terminate_connection` without `connector`, with a `connector` of another type, or with an extra field | `400` |
 | `os-detach` or `os-terminate_connection` of a Nova attachment, or `os-detach` of an unknown `attachment_id` | `409` |
 | Unknown volume or another project's volume | `404` |
@@ -218,17 +218,21 @@ They use the jsonschema 4.26.0 wording from the [OpenStack dependency
 constraints], such as `'' should be non-empty`, and report the first
 failing check in schema order. See the [Cinder schema error format].
 
-Upstream Cinder would attach a volume in other states, such as `error`,
-and detach an attachment while the volume is `backing-up`. SandStack
-rejects these with `Invalid volume: Volume status must be available or
-attaching to attach, but the status is {status}.` or `Invalid volume:
-Volume status must be in-use or detaching to detach, but the status is
-{status}.`, because its pending provisioning, extension, and backup
-completions would otherwise overwrite the attachment state. For the same
-reason `os-detach` on a volume without an attachment in a status other
-than `available` or `attaching` returns `400` with `Invalid volume: Volume
-status must be available or attaching to detach, but the status is
-{status}.`, where Cinder would set the volume to `available`.
+`os-detach` works in any other status, as Cinder has no status rule for it:
+with an attachment the status follows the remaining attachments, and without
+one the volume becomes `available`. See [Cinder detach completion].
+
+Upstream Cinder would also attach a volume in other states, such as
+`error`, and detach while an operation is pending. SandStack rejects these,
+because its pending provisioning, extension, backup, restore, and revert
+completions would otherwise overwrite the status. Attach returns `Invalid
+volume: Volume status must be available or attaching to attach, but the
+status is {status}.` Detach in `creating`, `downloading`, `extending`,
+`backing-up`, `restoring`, `restoring-backup`, or `reverting` returns `400`
+`Invalid volume: Volume status must be in-use or detaching to detach, but
+the status is {status}.` with an attachment, or `available or attaching`
+without one. A migrating volume accepts `os-attach` while `in-use`, even
+with multiattach off, so that a migration can move several attachments.
 
 The [volume fault control](volume.md#inject-and-clear-a-volume-fault)
 returns `409` for `attaching` and `detaching` volumes. A
