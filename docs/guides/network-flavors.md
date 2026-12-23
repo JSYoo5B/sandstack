@@ -45,8 +45,16 @@ As in Neutron, a new association answers
 `{"service_profile":{"id":"<flavor id>"}}` and showing one answers
 `{"service_profile":{}}`. Listing `/flavors/{id}/service_profiles` or
 `/flavors/{id}/next_providers` returns `500`, because the plugin implements
-neither list. So does a `null` `enabled` or an object `metainfo`, which the
-database cannot store. Bulk association creation is not served.
+neither list. So does a `null` `enabled`, or an object or array
+`metainfo`, which the database cannot store. For a profile, driver, emptiness,
+binding and lookup refusals come first. Other `metainfo` scalars are stored as
+text; `0` and `false` still count as empty without a driver.
+
+`POST /flavors/{id}/service_profiles` also takes
+`{"service_profiles":[{"id":"..."}]}` and answers
+`{"service_profiles":[{"id":"<flavor id>"}]}`. Every item is validated first.
+If a later association fails, the earlier ones stay: [Neutron's bulk undo]
+removes by the returned ID, which is the flavor's.
 
 ## Create a flavored router
 
@@ -60,6 +68,7 @@ be updated. The flavor's first profile selects the provider:
 | Disabled profile | `503 ServiceProfileDisabled` |
 | Profile without the OVN driver | `404 ServiceProfileDriverNotFound` |
 
+[Neutron's bulk undo]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L402-L436
 [flavor storage]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/flavors_db.py
 [flavor policies]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/flavor.py
 [flavor definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/flavors.py

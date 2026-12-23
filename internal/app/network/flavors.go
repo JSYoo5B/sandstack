@@ -31,6 +31,7 @@ var (
 	ErrServiceProfileNotFound = errors.New("service profile not found")
 	ErrServiceProfileInUse    = errors.New("service profile is in use")
 	ErrServiceProfileEmpty    = errors.New("service profile needs a driver or metainfo")
+	ErrFlavorValueUnstorable  = errors.New("flavor value cannot be stored")
 	ErrServiceProfileDisabled = errors.New("service profile is disabled")
 	ErrDriverNotFound         = errors.New("service profile driver not found")
 	ErrFlavorBindingExists    = errors.New("service profile is already associated")
@@ -65,6 +66,14 @@ type ServiceProfileUpdate struct {
 	Driver      *string
 	Metainfo    **string
 	Enabled     *bool
+	Unstorable  bool
+}
+
+// ProfileColumns describes values that pass request checks but that the profile
+// columns take differently. Unstorable values fail after every other check.
+type ProfileColumns struct {
+	Unstorable    bool
+	BlankMetainfo bool
 }
 
 type FlavorListFilter struct {
@@ -237,13 +246,19 @@ func (s *Service) ListFlavors(filter FlavorListFilter, options PageOptions) Page
 	return paginate(flavors, options, marker, flavorSortFields, func(f domain.Flavor) string { return f.ID })
 }
 
-func (s *Service) CreateServiceProfile(profile domain.ServiceProfile) (domain.ServiceProfile, error) {
+// https://github.com/openstack/neutron/blob/93b49a8f/neutron/db/flavors_db.py#L171-L204
+func (s *Service) CreateServiceProfile(
+	profile domain.ServiceProfile, columns ProfileColumns,
+) (domain.ServiceProfile, error) {
 	if profile.Driver != "" {
 		if err := validateDriver(profile.Driver); err != nil {
 			return domain.ServiceProfile{}, err
 		}
-	} else if profile.Metainfo == nil || *profile.Metainfo == "" {
+	} else if columns.BlankMetainfo || profile.Metainfo == nil || *profile.Metainfo == "" {
 		return domain.ServiceProfile{}, ErrServiceProfileEmpty
+	}
+	if columns.Unstorable {
+		return domain.ServiceProfile{}, ErrFlavorValueUnstorable
 	}
 
 	s.mu.Lock()
@@ -301,6 +316,9 @@ func (s *Service) UpdateServiceProfile(id string, changes ServiceProfileUpdate) 
 	profile, err := s.profileLocked(id)
 	if err != nil {
 		return domain.ServiceProfile{}, err
+	}
+	if changes.Unstorable {
+		return domain.ServiceProfile{}, ErrFlavorValueUnstorable
 	}
 	if changes.Description != nil {
 		profile.Description = *changes.Description

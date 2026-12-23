@@ -19,8 +19,6 @@ import (
 
 const maxFlavorTextLength = 1024
 
-var errUnstorableAttribute = errors.New("attribute value cannot be stored")
-
 type flavorBody struct {
 	ID              string   `json:"id"`
 	Name            string   `json:"name"`
@@ -84,7 +82,7 @@ func (h handler) registerFlavors(router chi.Router) {
 // The flavor plugin has no method behind these two lists.
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/flavors_db.py#L34-L225
 func unservedFlavorList(w http.ResponseWriter, _ *http.Request, _ string) {
-	writeFlavorError(w, errUnstorableAttribute)
+	writeFlavorError(w, app.ErrFlavorValueUnstorable)
 }
 
 func checkFlavorDescription(field string, value json.RawMessage) error {
@@ -177,6 +175,12 @@ func readFlavorRequest(
 	if !ok {
 		return nil, false
 	}
+	return parseFlavorRequest(w, data, resource, specs, create)
+}
+
+func parseFlavorRequest(
+	w http.ResponseWriter, data []byte, resource string, specs []attributeSpec, create bool,
+) (map[string]json.RawMessage, bool) {
 	if err := checkRequestAttributes(data, resource, specs, create); err != nil {
 		if !writeRequestError(w, err) {
 			writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
@@ -203,7 +207,7 @@ func flavorEnabled(fields map[string]json.RawMessage) (*bool, error) {
 		return nil, nil
 	}
 	if isNull(value) {
-		return nil, errUnstorableAttribute
+		return nil, app.ErrFlavorValueUnstorable
 	}
 	return parseBooleanAttribute(value)
 }
@@ -214,27 +218,27 @@ func flavorText(value json.RawMessage) *string {
 	return text
 }
 
-// The metainfo column is a string field, which also converts scalars.
-func flavorMetainfo(value json.RawMessage) (*string, bool) {
+// The metainfo column is a string field: it converts scalars and refuses
+// objects and arrays. blank is the plugin's emptiness test on the request value.
+func flavorMetainfo(value json.RawMessage) (metainfo *string, blank, storable bool) {
 	var decoded any
 	if json.Unmarshal(value, &decoded) != nil {
-		return nil, false
+		return nil, false, false
 	}
 	switch typed := decoded.(type) {
 	case nil:
-		return nil, true
+		return nil, true, true
 	case string:
-		return &typed, true
+		return &typed, typed == "", true
 	case map[string]any:
-		return new(string), len(typed) == 0
+		text := pythonText(value)
+		return &text, len(typed) == 0, false
 	case []any:
-		return new(string), len(typed) == 0
-	}
-	if falsyJSON(value) {
-		return new(string), true
+		text := pythonText(value)
+		return &text, len(typed) == 0, false
 	}
 	text := pythonText(value)
-	return &text, true
+	return &text, falsyJSON(value), true
 }
 
 func (h handler) createFlavor(w http.ResponseWriter, r *http.Request, _ string) {
@@ -396,19 +400,19 @@ func (h handler) createServiceProfile(w http.ResponseWriter, r *http.Request, _ 
 	if value, found := fields["driver"]; found {
 		_ = json.Unmarshal(value, &profile.Driver)
 	}
-	storable := true
+	var columns app.ProfileColumns
 	if value, found := fields["metainfo"]; found {
-		profile.Metainfo, storable = flavorMetainfo(value)
+		metainfo, blank, storable := flavorMetainfo(value)
+		profile.Metainfo, columns.BlankMetainfo, columns.Unstorable = metainfo, blank, !storable
 	}
 	enabled, err := flavorEnabled(fields)
-	if err != nil || !storable {
-		writeFlavorError(w, errUnstorableAttribute)
-		return
-	}
-	if enabled != nil {
+	switch {
+	case err != nil:
+		columns.Unstorable = true
+	case enabled != nil:
 		profile.Enabled = *enabled
 	}
-	created, err := h.service.CreateServiceProfile(profile)
+	created, err := h.service.CreateServiceProfile(profile, columns)
 	if err != nil {
 		writeFlavorError(w, err)
 		return
@@ -454,17 +458,12 @@ func (h handler) updateServiceProfile(w http.ResponseWriter, r *http.Request, _ 
 		changes.Driver = flavorText(value)
 	}
 	if value, found := fields["metainfo"]; found {
-		metainfo, storable := flavorMetainfo(value)
-		if !storable {
-			writeFlavorError(w, errUnstorableAttribute)
-			return
-		}
-		changes.Metainfo = &metainfo
+		metainfo, _, storable := flavorMetainfo(value)
+		changes.Metainfo, changes.Unstorable = &metainfo, !storable
 	}
 	var err error
 	if changes.Enabled, err = flavorEnabled(fields); err != nil {
-		writeFlavorError(w, err)
-		return
+		changes.Unstorable = true
 	}
 	profile, err := h.service.UpdateServiceProfile(id, changes)
 	if err != nil {
@@ -521,20 +520,48 @@ func (h handler) listServiceProfiles(w http.ResponseWriter, r *http.Request, _ s
 // The binding views keep only the declared id, which a stored binding does not
 // carry and a new one answers with the flavor's.
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/flavors_db.py#L133-L167
+//
+// A collection body is created item by item. Neutron's undo of a failed batch
+// deletes by the returned ids, so the earlier associations stay.
+// https://github.com/openstack/neutron/blob/93b49a8f/neutron/api/v2/base.py#L402-L436
 func (h handler) bindServiceProfile(w http.ResponseWriter, r *http.Request, _ string) {
-	fields, ok := readFlavorRequest(w, r, "service_profile", flavorBindingAttributeSpecs, true)
+	data, ok := readCreateBody(w, r, "service_profile")
 	if !ok {
 		return
+	}
+	bodies, bulk, fault := splitBulkCreate(data, "service_profiles", "service_profile")
+	if fault != nil {
+		writeError(w, http.StatusBadRequest, fault.Type, fault.Message)
+		return
+	}
+	if !bulk {
+		bodies = [][]byte{data}
+	}
+	profileIDs := make([]string, len(bodies))
+	for i, body := range bodies {
+		fields, ok := parseFlavorRequest(w, body, "service_profile", flavorBindingAttributeSpecs, true)
+		if !ok {
+			return
+		}
+		profileIDs[i] = pythonText(fields["id"])
 	}
 	if !h.policyCaller(r).authorizeCreate(w, "create_flavor_service_profile", nil, app.FlavorTarget()) {
 		return
 	}
 	flavorID := pathParam(r, "flavorID")
-	if err := h.service.BindServiceProfile(flavorID, pythonText(fields["id"])); err != nil {
-		writeFlavorError(w, err)
+	var created []map[string]string
+	for _, profileID := range profileIDs {
+		if err := h.service.BindServiceProfile(flavorID, profileID); err != nil {
+			writeFlavorError(w, err)
+			return
+		}
+		created = append(created, map[string]string{"id": flavorID})
+	}
+	if bulk {
+		writeJSON(w, http.StatusCreated, map[string]any{"service_profiles": created})
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]map[string]string{"service_profile": {"id": flavorID}})
+	writeJSON(w, http.StatusCreated, map[string]any{"service_profile": created[0]})
 }
 
 func (h handler) showFlavorBinding(w http.ResponseWriter, r *http.Request, _ string) {
