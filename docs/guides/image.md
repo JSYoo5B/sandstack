@@ -40,6 +40,7 @@ single default store has no store identifiers. See the [Glance routes] and
 
 [Glance routes]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/router.py
 [Glance store deletion]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L966-L969
+[Glance list filter messages]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L1811-L1830
 
 Metadata GET, PATCH, and DELETE decode the image ID path segment once.
 Escaping an unreserved character in the ID addresses the same image; a
@@ -251,7 +252,10 @@ repeated `tag` keeps only its final value. A query with no matches returns `imag
 accepts one value each for `visibility` and `member_status`; repeating either
 returns `400`, as does a name or status operator other than `eq:` or `in:`.
 See [image list queries](image-list-queries.md) for property and attribute
-filters and sort keys, and the [Glance image list serializer].
+filters and sort keys, and the [Glance image list serializer]. An unknown
+`visibility` returns `400` `Invalid visibility value: {value}`, and an unknown
+`member_status` returns `400` `Invalid status: {value}`. See [Glance list
+filter messages].
 
 ### Select images by creation time
 

@@ -335,6 +335,16 @@ func TestGlanceCrossProjectImageWire(t *testing.T) {
 		})
 	}
 
+	for query, message := range map[string]string{
+		"?member_status=maybe": "Invalid status: maybe",
+		"?visibility=hidden":   "Invalid visibility value: hidden",
+	} {
+		status, _, body := request(t, instance, http.MethodGet, imagesPath+query, "", consumer)
+
+		require.Equal(t, http.StatusBadRequest, status, "%s", body)
+		assert.Equal(t, "400 Bad Request\n\n"+message+"\n\n   ", string(body))
+	}
+
 	listIDs := func(query string) []string {
 		t.Helper()
 		status, _, body := request(t, instance, http.MethodGet, imagesPath+query, "", consumer)

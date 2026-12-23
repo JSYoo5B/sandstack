@@ -169,7 +169,7 @@ func parseImageListQuery(query url.Values) (imageListOptions, error) {
 			continue
 		case "visibility":
 			if value != app.VisibilityAll && !imageVisibilities[value] {
-				return imageListOptions{}, errors.New("invalid visibility value: " + value)
+				return imageListOptions{}, errors.New("Invalid visibility value: " + value)
 			}
 			options.filter.Visibility = &value
 			continue
@@ -184,7 +184,7 @@ func parseImageListQuery(query url.Values) (imageListOptions, error) {
 			continue
 		case "member_status":
 			if !imageMemberStatuses[value] {
-				return imageListOptions{}, errors.New("invalid status: " + value)
+				return imageListOptions{}, errors.New("Invalid status: " + value)
 			}
 			options.filter.MemberStatus = value
 		}
