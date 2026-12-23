@@ -31,7 +31,11 @@ type qosRuleKind struct {
 }
 
 var qosRuleKinds = []qosRuleKind{
-	{name: domain.QoSRuleBandwidthLimit, fields: []string{"id", "max_kbps", "max_burst_kbps"}, required: "max_kbps"},
+	{
+		name:     domain.QoSRuleBandwidthLimit,
+		fields:   []string{"id", "max_kbps", "max_burst_kbps", "direction"},
+		required: "max_kbps",
+	},
 	{name: domain.QoSRuleDSCPMarking, fields: []string{"id", "dscp_mark"}, required: "dscp_mark"},
 	{
 		name:     domain.QoSRuleMinimumBandwidth,
@@ -110,9 +114,6 @@ func describeQoSPolicy(item domain.QoSPolicy, shared bool) qosPolicyBody {
 	for _, rule := range item.Rules {
 		body := describeQoSRule(rule)
 		body["qos_policy_id"], body["type"] = item.ID, rule.Type
-		if rule.Direction != "" {
-			body["direction"] = rule.Direction
-		}
 		rules = append(rules, body)
 	}
 	return qosPolicyBody{
@@ -130,7 +131,10 @@ func describeQoSRule(rule domain.QoSRule) map[string]any {
 	case domain.QoSRuleMinimumBandwidth:
 		return map[string]any{"id": rule.ID, "min_kbps": rule.MinKBps, "direction": rule.Direction}
 	default:
-		return map[string]any{"id": rule.ID, "max_kbps": rule.MaxKBps, "max_burst_kbps": rule.MaxBurstKBps}
+		return map[string]any{
+			"id": rule.ID, "max_kbps": rule.MaxKBps, "max_burst_kbps": rule.MaxBurstKBps,
+			"direction": rule.Direction,
+		}
 	}
 }
 
@@ -149,6 +153,7 @@ func (h handler) registerQoS(router chi.Router) {
 		router.Get(rules+"/{ruleID}", h.withProject(h.showQoSRule(kind)))
 		router.Put(rules+"/{ruleID}", h.withProject(h.updateQoSRule(kind)))
 		router.Delete(rules+"/{ruleID}", h.withProject(h.deleteQoSRule(kind)))
+		h.registerQoSRuleAlias(router, kind)
 	}
 }
 
@@ -276,11 +281,11 @@ func parseQoSRule(data []byte, kind qosRuleKind, create bool) (app.QoSRuleUpdate
 	}
 	if raw, found := attributes.fields["direction"]; found {
 		direction := pythonText(raw)
-		if direction != domain.QoSDirectionEgress {
+		if direction != domain.QoSDirectionIngress && direction != domain.QoSDirectionEgress {
 			return rule, invalidAttribute("direction", direction+" is not in valid_values")
 		}
 		rule.Direction = &direction
-	} else if create && kind.name == domain.QoSRuleMinimumBandwidth {
+	} else if create && kind.name != domain.QoSRuleDSCPMarking {
 		direction := domain.QoSDirectionEgress
 		rule.Direction = &direction
 	}
@@ -630,48 +635,6 @@ func (h handler) listQoSRules(kind qosRuleKind) projectHandler {
 		}
 		writeJSON(w, http.StatusOK, response)
 	}
-}
-
-func (h handler) listQoSRuleTypes(w http.ResponseWriter, r *http.Request, _ string) {
-	query, ok := parseQoSListQuery(w, r, "type")
-	if !ok {
-		return
-	}
-	response := struct {
-		RuleTypes []any `json:"rule_types"`
-	}{RuleTypes: []any{}}
-	wanted := query["type"]
-	if h.policyCaller(r).allowed("get_rule_type", policy.Target{}) {
-		for _, kind := range qosRuleKinds {
-			if len(wanted) == 0 || slices.Contains(wanted, kind.name) {
-				response.RuleTypes = append(response.RuleTypes,
-					selectFields(map[string]string{"type": kind.name}, requestedFields(query)))
-			}
-		}
-	}
-	writeJSON(w, http.StatusOK, response)
-}
-
-// The plugin admits only administrators to one rule type and accepts any type
-// its field enumerates, including the packet rate types it does not list.
-func (h handler) showQoSRuleType(w http.ResponseWriter, r *http.Request, _ string) {
-	name := pathParam(r, "ruleType")
-	caller := h.policyCaller(r)
-	if !caller.unscoped && !caller.admin() {
-		writeError(w, http.StatusForbidden, "NotAuthorized", "Not authorized.")
-		return
-	}
-	switch name {
-	case domain.QoSRuleBandwidthLimit, domain.QoSRuleDSCPMarking, domain.QoSRuleMinimumBandwidth,
-		"minimum_packet_rate", "packet_rate_limit":
-	default:
-		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
-			"Request Failed: internal server error while processing your request.")
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"rule_type": selectFields(map[string]string{"type": name}, requestedFields(r.URL.Query())),
-	})
 }
 
 func writeQoSError(w http.ResponseWriter, policyID, ruleID string, err error) {

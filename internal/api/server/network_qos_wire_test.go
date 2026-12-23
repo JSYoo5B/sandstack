@@ -52,8 +52,8 @@ func TestQoSPolicyRequestErrorsWire(t *testing.T) {
 			neutronError("HTTPBadRequest", "Invalid input for max_burst_kbps. Reason: '2147483648' is too large"+
 				" - must be no larger than '2147483647'.")},
 		{"direction", http.MethodPost, rulesPath,
-			`{"bandwidth_limit_rule":{"max_kbps":1,"direction":"ingress"}}`, http.StatusBadRequest,
-			neutronError("HTTPBadRequest", "Unrecognized attribute(s) 'direction'")},
+			`{"bandwidth_limit_rule":{"max_kbps":1,"direction":"any"}}`, http.StatusBadRequest,
+			neutronError("HTTPBadRequest", "Invalid input for direction. Reason: any is not in valid_values.")},
 		{"rules on create", http.MethodPost, qosPoliciesPath, `{"policy":{"rules":[]}}`, http.StatusBadRequest,
 			neutronError("HTTPBadRequest", "Attribute 'rules' not allowed in POST")},
 		{"read only", http.MethodPut, path, `{"policy":{"tenant_id":"x"}}`, http.StatusBadRequest,
@@ -177,7 +177,7 @@ func TestQoSRuleConflictsWire(t *testing.T) {
 	markStatus, mark := networkPolicySend(t, instance, http.MethodPost, path+"/dscp_marking_rules",
 		`{"dscp_marking_rule":{"dscp_mark":3}}`, admin)
 	directionStatus, direction := networkPolicySend(t, instance, http.MethodPost, path+"/minimum_bandwidth_rules",
-		`{"minimum_bandwidth_rule":{"min_kbps":1,"direction":"ingress"}}`, admin)
+		`{"minimum_bandwidth_rule":{"min_kbps":1,"direction":"any"}}`, admin)
 	typeStatus, ruleType := networkPolicySend(t, instance, http.MethodGet,
 		qosRuleTypesPath+"/dscp_marking", "", member)
 
@@ -189,7 +189,7 @@ func TestQoSRuleConflictsWire(t *testing.T) {
 		"Invalid input for dscp_mark. Reason: 3 is not in valid_values."), string(mark))
 	assert.Equal(t, http.StatusBadRequest, directionStatus)
 	assert.JSONEq(t, neutronError("HTTPBadRequest",
-		"Invalid input for direction. Reason: ingress is not in valid_values."), string(direction))
+		"Invalid input for direction. Reason: any is not in valid_values."), string(direction))
 	assert.Equal(t, http.StatusForbidden, typeStatus)
 	assert.JSONEq(t, neutronError("NotAuthorized", "Not authorized."), string(ruleType))
 }

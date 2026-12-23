@@ -8,7 +8,9 @@ v2.15.0 serves them through the `policies`, `rules`, and `ruletypes` packages
 under `openstack/networking/v2/extensions/qos`. The behavior follows the
 [definition], the [service plugin], and the [policy rules].
 
-`GET /network/v2.0/extensions` lists the `qos` and `qos-default` extensions.
+`GET /network/v2.0/extensions` lists the `qos`, `qos-default`,
+`qos-bw-limit-direction`, `qos-bw-minimum-ingress`, `qos-rules-alias`,
+`qos-rule-type-details`, and `qos-rule-type-filter` extensions.
 
 | Request | Result |
 | --- | --- |
@@ -19,6 +21,7 @@ under `openstack/networking/v2/extensions/qos`. The behavior follows the
 | `DELETE /network/v2.0/qos/policies/{id}` | Deletes the policy and its rules and returns `204`. |
 | `GET`, `POST /network/v2.0/qos/policies/{id}/{type}_rules` | Lists or creates rules of a type. |
 | `GET`, `PUT`, `DELETE .../{type}_rules/{rule_id}` | Shows, changes, or deletes a rule. |
+| `GET`, `PUT`, `DELETE /network/v2.0/qos/alias-{type}-rules/{rule_id}` | The same rule without its policy ID, with `_` written as `-`. |
 | `GET /network/v2.0/qos/rule-types` | Lists the three rule types. |
 | `GET /network/v2.0/qos/rule-types/{type}` | Shows one rule type to administrators. |
 
@@ -26,26 +29,38 @@ A policy reports `id`, `name`, `description`, `shared`, `is_default`,
 `project_id`, `tenant_id`, `rules`, `tags`, `created_at`, `updated_at`, and
 `revision_number`. Each entry of `rules` carries `id`, `qos_policy_id`,
 `type`, and the attributes of its type. Bandwidth limit and minimum bandwidth
-entries include `direction`, which is always `egress`.
+entries include `direction`.
 Creating, changing, or deleting a rule raises the policy's revision number.
 
 ## Rules
 
 | Type | Attributes besides `id` | Required on create |
 | --- | --- | --- |
-| `bandwidth_limit` | `max_kbps`, `max_burst_kbps` (default 0) | `max_kbps` |
+| `bandwidth_limit` | `max_kbps`, `max_burst_kbps` (default 0), `direction` (`egress`, the default, or `ingress`) | `max_kbps` |
 | `dscp_marking` | `dscp_mark`: 0, 8, 10 to 40 in steps of 2, 44, 46, 48, or 56 | `dscp_mark` |
-| `minimum_bandwidth` | `min_kbps`, `direction` (only `egress`, the default) | `min_kbps` |
+| `minimum_bandwidth` | `min_kbps`, `direction` (`egress`, the default, or `ingress`) | `min_kbps` |
 
-Rates are integers from 0 to 2147483647. A policy holds one rule of each type.
+Rates are integers from 0 to 2147483647. A policy holds one rule of
+each type and direction.
 
 | Case | Response |
 | --- | --- |
 | The policy does not exist or is not visible | `404 QosPolicyNotFound` |
 | The policy has no such rule | `404 QosRuleNotFound` |
-| A second rule of the type | `409 QoSRulesConflict` |
+| A second rule of the type and direction | `409 QoSRulesConflict` |
 | A minimum bandwidth above the bandwidth limit, or the reverse | `409 QoSRuleParameterConflict` |
 | A minimum bandwidth change while a server port uses the policy | `501 NotImplementedError` |
+
+Showing a rule type reports `drivers`, the parameters of the [OVN driver],
+which is empty for the two packet rate types. `all_rules` adds those two types
+to the list, and `all_supported` returns the same three as no filter. Either
+flag counts as set even when false, and `type` does not narrow the list.
+
+An alias route reads and changes rules for administrators only. Another caller
+who can see the policy gets `500 PolicyCheckError`, because the rules check
+the owner of a parent that the route does not name. A missing rule is
+`404 QosRuleNotFound` with an empty policy ID. The alias collections are not
+served.
 
 Showing a rule type returns `403 NotAuthorized` to other callers. It also
 answers for `packet_rate_limit` and `minimum_packet_rate`, as the upstream
@@ -122,11 +137,11 @@ needs the `reader` role. See [Networking policy](network-policy.md).
 - `qos_policy_id` on routers and floating IPs, and `qos_network_policy_id` on
   ports.
 - Applying rules to traffic.
-- Packet rate rules, the bandwidth limit direction attribute, ingress minimum
-  bandwidth, and rule alias routes.
-- Rule type details, policy tag routes, and tags on create.
+- Packet rate rules.
+- Policy tag routes, and tags on create.
 - Checking rules against the ports that use a policy.
 
+[OVN driver]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/qos/drivers/ovn/driver.py
 [policy object]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/objects/qos/policy.py
 [default definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos_default.py
 [definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos.py

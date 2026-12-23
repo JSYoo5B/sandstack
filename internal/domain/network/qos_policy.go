@@ -15,7 +15,8 @@ const (
 	QoSRuleDSCPMarking      = "dscp_marking"
 	QoSRuleMinimumBandwidth = "minimum_bandwidth"
 
-	QoSDirectionEgress = "egress"
+	QoSDirectionIngress = "ingress"
+	QoSDirectionEgress  = "egress"
 )
 
 // QoSRule holds one rule of any type. Only the fields of its Type are set, and

@@ -66,7 +66,12 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `project-id` | project_id field enabled | `2016-09-09T09:09:09-09:09` | [definition][project-id] |
 | `provider` | Provider Network | `2012-09-07T10:00:00-00:00` | [definition][provider] |
 | `qos` | Quality of Service | `2015-06-08T10:00:00-00:00` | [definition][qos] |
+| `qos-bw-limit-direction` | Direction for QoS bandwidth limit rule | `2017-04-10T10:00:00-00:00` | [definition][qos-bw-limit-direction] |
+| `qos-bw-minimum-ingress` | Ingress direction for QoS minimum bandwidth rule | `2018-07-09T10:00:00-00:00` | [definition][qos-bw-minimum-ingress] |
 | `qos-default` | QoS default policy | `2017-041-06T10:00:00-00:00` | [definition][qos-default] |
+| `qos-rule-type-details` | Details of QoS rule types | `2017-06-22T10:00:00-00:00` | [definition][qos-rule-type-details] |
+| `qos-rule-type-filter` | Allow to filter the list of QoS rule types | `2022-02-02T10:00:00-00:00` | [definition][qos-rule-type-filter] |
+| `qos-rules-alias` | Quality of Service rules alias API | `2018-10-07T10:00:00-00:00` | [definition][qos-rules-alias] |
 | `quota-check-limit` | Quota engine limit check | `2021-09-08T16:00:00-00:00` | [definition][quota-check-limit] |
 | `quota-check-limit-default` | Quota engine limit check by default | `2024-08-21T16:00:00-00:00` | [definition][quota-check-limit-default] |
 | `quotas` | Quota management support | `2012-07-29T10:00:00-00:00` | [extension][quotas] |
@@ -334,3 +339,8 @@ reference OpenStack deployment.
 [trunk]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/trunk.py#L17-L35
 [trunk-details]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/trunk_details.py#L17-L42
 [binding]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/portbindings.py#L171-L241
+[qos-bw-limit-direction]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos_bw_limit_direction.py
+[qos-bw-minimum-ingress]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos_bw_minimum_ingress.py
+[qos-rule-type-details]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos_rule_type_details.py
+[qos-rule-type-filter]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos_rule_type_filter.py
+[qos-rules-alias]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos_rules_alias.py

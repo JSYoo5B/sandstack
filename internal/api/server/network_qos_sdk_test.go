@@ -32,7 +32,7 @@ func TestGophercloudManagesQoSPolicies(t *testing.T) {
 	updated, err := policies.Update(ctx, client, first.ID, policies.UpdateOpts{Description: &description}).Extract()
 	require.NoError(t, err)
 	rule, err := rules.CreateBandwidthLimitRule(ctx, client, first.ID, rules.CreateBandwidthLimitRuleOpts{
-		MaxKBps: 3000, MaxBurstKBps: 300,
+		MaxKBps: 3000, MaxBurstKBps: 300, Direction: "ingress",
 	}).ExtractBandwidthLimitRule()
 	require.NoError(t, err)
 	burst := 0
@@ -55,6 +55,8 @@ func TestGophercloudManagesQoSPolicies(t *testing.T) {
 	require.NoError(t, err)
 	types, err := ruletypes.ExtractRuleTypes(typePages)
 	require.NoError(t, err)
+	detail, err := ruletypes.GetRuleType(ctx, client, "dscp_marking").Extract()
+	require.NoError(t, err)
 	require.NoError(t, rules.DeleteBandwidthLimitRule(ctx, client, first.ID, rule.ID).ExtractErr())
 	require.NoError(t, policies.Delete(ctx, client, first.ID).ExtractErr())
 	_, missing := policies.Get(ctx, client, first.ID).Extract()
@@ -64,6 +66,9 @@ func TestGophercloudManagesQoSPolicies(t *testing.T) {
 	assert.Equal(t, "limited", updated.Description)
 	assert.Equal(t, 3000, changed.MaxKBps)
 	assert.Equal(t, 0, changed.MaxBurstKBps)
+	assert.Equal(t, "ingress", changed.Direction)
+	require.Len(t, detail.Drivers, 1)
+	assert.Equal(t, "OVNQosDriver", detail.Drivers[0].Name)
 	assert.Equal(t, changed, got)
 	assert.Equal(t, []rules.BandwidthLimitRule{*changed}, listedRules)
 	require.Len(t, shown.Rules, 1)
