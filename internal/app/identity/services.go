@@ -87,11 +87,6 @@ func (s *Service) DeleteService(token, serviceID string) error {
 	if err := s.enforceToken(token, PolicyRequest{Action: "identity:delete_service"}); err != nil {
 		return err
 	}
-	for _, limit := range s.resources.ListRegisteredLimits() {
-		if limit.ServiceID == serviceID {
-			return ErrUnexpected
-		}
-	}
 	if !s.resources.DeleteService(serviceID) {
 		return NotFoundError{Kind: "service", ID: serviceID}
 	}

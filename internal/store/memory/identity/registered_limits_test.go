@@ -41,12 +41,9 @@ func TestRegisteredLimitStoragePublishesBatchesAtomicallyAndDetachesPointers(t *
 	duplicate := first
 	duplicate.ID = regional.ID
 	assert.False(t, resources.UpdateRegisteredLimit(duplicate))
-	assert.False(t, resources.DeleteService("service"))
-	assert.False(t, resources.DeleteRegion("region"))
-	_, found = resources.GetService("service")
-	assert.True(t, found)
-	_, found = resources.GetRegion("region")
-	assert.True(t, found)
+	assert.True(t, resources.DeleteService("service"))
+	assert.True(t, resources.DeleteRegion("region"))
+	assert.Len(t, resources.ListRegisteredLimits(), 2)
 	resources.Clear()
 	assert.Empty(t, resources.ListRegisteredLimits())
 }

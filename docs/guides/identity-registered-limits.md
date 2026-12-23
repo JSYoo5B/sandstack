@@ -50,10 +50,11 @@ limits](identity-limits.md) block all updates and deletion with `403`.
 A changed tuple can move a
 definition to another existing service or region when it is unique.
 
-Deleting a referenced service or region is blocked and preserves the
-referenced resources. The local API returns its generic `500` error for
-that foreign-key failure. The upstream failure status and rollback are
-source-backed; deployment-specific error-body rendering is not claimed.
+Deleting a referenced service or region succeeds with `204`, and the
+registered limit keeps the deleted ID: Keystone's [database
+migration](https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/sql/migrations/versions/27e647c0fad4_initial_version.py#L328-L342)
+creates no foreign key for either column. Later updates check only the
+service and region named in the request.
 Reset discards runtime registrations alongside the other Identity data.
 
 ## Filtering and list limits

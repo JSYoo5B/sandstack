@@ -66,9 +66,6 @@ func (r *Resources) UpdateRegisteredLimit(record domain.RegisteredLimit) bool {
 	if slices.ContainsFunc(r.limits, func(limit domain.Limit) bool { return limit.RegisteredLimitID == record.ID }) {
 		return false
 	}
-	if !r.registeredLimitReferencesExist(record) {
-		return false
-	}
 	index := -1
 	for i, existing := range r.registeredLimits {
 		if existing.ID == record.ID {

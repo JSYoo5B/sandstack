@@ -148,7 +148,7 @@ func (s *CatalogSuite) TestRegisteredLimitUpdatesKeepNullsAndNativeTupleConflict
 	s.EqualError(err, "Could not find registered limit for "+baseline.ID+".")
 }
 
-func (s *CatalogSuite) TestRegisteredLimitForeignKeysPreserveServiceAndRegionSubtreeUntilRemoved() {
+func (s *CatalogSuite) TestRegisteredLimitOutlivesItsServiceAndRegion() {
 	service := s.createService(map[string]any{"type": "custom"})
 	parent, err := s.service.CreateRegion(s.admin, map[string]any{"id": "parent"})
 	s.Require().NoError(err)
@@ -158,15 +158,16 @@ func (s *CatalogSuite) TestRegisteredLimitForeignKeysPreserveServiceAndRegionSub
 		"service_id": service.ID, "region_id": child.ID, "resource_name": "resource", "default_limit": 1,
 	}})
 	s.Require().NoError(err)
-	s.ErrorIs(s.service.DeleteService(s.admin, service.ID), app.ErrUnexpected)
-	s.ErrorIs(s.service.DeleteRegion(s.admin, parent.ID), app.ErrUnexpected)
-	_, err = s.service.GetRegion(s.admin, child.ID)
-	s.Require().NoError(err)
-	_, err = s.service.GetService(s.admin, service.ID)
-	s.Require().NoError(err)
-	s.Require().NoError(s.service.DeleteRegisteredLimit(s.admin, created[0].ID))
-	s.Require().NoError(s.service.DeleteRegion(s.admin, parent.ID))
 	s.Require().NoError(s.service.DeleteService(s.admin, service.ID))
+	s.Require().NoError(s.service.DeleteRegion(s.admin, parent.ID))
+
+	kept, err := s.service.GetRegisteredLimit(s.admin, created[0].ID)
+	s.Require().NoError(err)
+	s.Equal(created[0], kept)
+	updated, err := s.service.UpdateRegisteredLimit(s.admin, created[0].ID, map[string]any{"default_limit": 2})
+	s.Require().NoError(err)
+	s.EqualValues(2, updated.DefaultLimit)
+	s.Require().NoError(s.service.DeleteRegisteredLimit(s.admin, created[0].ID))
 	_, err = s.service.CreateRegisteredLimits(s.admin, []map[string]any{{
 		"service_id": catalogComputeServiceID, "resource_name": "reset", "default_limit": 1,
 	}})
