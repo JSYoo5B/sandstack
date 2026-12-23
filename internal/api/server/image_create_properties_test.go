@@ -61,6 +61,10 @@ func TestImageCreateCustomProperties(t *testing.T) {
 		{`{"name":"x","location":"v"}`, http.StatusForbidden, "Attribute 'location' is reserved."},
 		{`{"name":"x","os_glance_a":"v"}`, http.StatusForbidden, "Attribute 'os_glance_a' is reserved."},
 		{`{"name":"x","locations":[]}`, http.StatusForbidden, "Attribute 'locations' is reserved."},
+		{`{"name":"x","locations":["a"]}`, http.StatusBadRequest,
+			"'a' is not of type 'object'\n\nFailed validating 'type' in schema['properties']['locations']['items']:"},
+		{`{"name":"x","locations":[{"url":"v"}]}`, http.StatusBadRequest, "'metadata' is a required property"},
+		{`{"name":"x","locations":[1],"team":1}`, http.StatusBadRequest, "1 is not of type 'string'"},
 		{`{"name":"x","os_encrypt_format":"LUKSv1"}`, http.StatusBadRequest,
 			"the mandatory encryption parameter 'os_encrypt_key_id' is missing."},
 	} {

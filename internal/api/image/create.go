@@ -227,7 +227,7 @@ func checkCreateSchema(keys []string, fields map[string]json.RawMessage) error {
 	names := slices.Clone(keys)
 	slices.Sort(names)
 	slices.Reverse(names)
-	var tags any
+	var tags, locations any
 	for _, name := range names {
 		raw := fields[name]
 		value, err := decodeImageValue(raw)
@@ -242,6 +242,11 @@ func checkCreateSchema(keys []string, fields map[string]json.RawMessage) error {
 			}
 			_, err = imageTagList(value)
 			return err
+		case "locations":
+			if _, ok := value.([]any); ok {
+				locations = value
+				continue
+			}
 		case "min_disk", "min_ram":
 			if number, ok := value.(json.Number); ok && integralNumber(number) {
 				continue
@@ -251,11 +256,15 @@ func checkCreateSchema(keys []string, fields map[string]json.RawMessage) error {
 			return err
 		}
 	}
-	if tags == nil {
-		return nil
+	if tags != nil {
+		if _, err := imageTagList(tags); err != nil {
+			return err
+		}
 	}
-	_, err := imageTagList(tags)
-	return err
+	if locations != nil {
+		return validateImageLocations(locations)
+	}
+	return nil
 }
 
 func readCreateAttribute(name string, raw json.RawMessage, options *app.CreateOptions) error {

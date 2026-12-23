@@ -118,7 +118,9 @@ visibility policies].
 Create checks the image schema first. When several attributes fail it, the
 response names the attribute whose name sorts last, base or custom, and a
 tag item only when no attribute fails, the last failing item first. This is
-the [jsonschema error choice]. The reserved names and the encryption properties
+the [jsonschema error choice]. A `locations` list whose entries are not
+objects with `url` and `metadata` also returns `400`, after the attributes
+and tags. The reserved names and the encryption properties
 come next, and the policy after them. Only then does a read-only attribute
 such as `status`, or `locations`, return `403`. See the [Glance schema
 validation] and [Glance image factory].
