@@ -123,7 +123,7 @@ func (s *Service) CreateTrust(token string, request map[string]any) (Trust, erro
 	if err := s.applyRedelegation(&trust, parent, allow, requested, hasCount); err != nil {
 		return Trust{}, err
 	}
-	if !s.resources.CreateTrust(trust) {
+	if repeatsValue(trust.RoleIDs) || !s.resources.CreateTrust(trust) {
 		return Trust{}, ConflictError{Kind: "trust", Details: "Duplicate entry found with ID " + trust.ID}
 	}
 	return s.trustView(trust), nil
@@ -171,6 +171,12 @@ func (s *Service) applyRedelegation(
 	return nil
 }
 
+func repeatsValue(values []string) bool {
+	sorted := slices.Clone(values)
+	slices.Sort(sorted)
+	return len(slices.Compact(sorted)) != len(values)
+}
+
 func validateRedelegation(parent domain.TrustRecord, child *domain.TrustRecord) error {
 	if parent.RedelegationCount <= 0 || parent.RedelegationCount > domain.MaxRedelegationCount {
 		return RefusedError{Message: forbiddenMessage}
@@ -207,13 +213,30 @@ func (s *Service) trustRoleIDs(requested []any) ([]string, error) {
 			continue
 		}
 		name, _ := selector["name"].(string)
-		role, found := s.resources.FindRole("", name)
-		if !found {
-			return nil, UnknownRoleError{Name: name}
+		id, err := s.uniqueRoleID(name)
+		if err != nil {
+			return nil, err
 		}
-		ids = append(ids, role.ID)
+		ids = append(ids, id)
 	}
 	return ids, nil
+}
+
+func (s *Service) uniqueRoleID(name string) (string, error) {
+	var ids []string
+	for _, role := range s.resources.ListRoles() {
+		if role.Name == name {
+			ids = append(ids, role.ID)
+		}
+	}
+	switch len(ids) {
+	case 0:
+		return "", UnknownRoleError{Name: name}
+	case 1:
+		return ids[0], nil
+	}
+	return "", ValidationError{Message: "There are multiple role entities named '" + name +
+		"'. Please use ID instead of names to resolve the ambiguity."}
 }
 
 func (s *Service) requireTrustorRoles(body map[string]any, roleIDs []string) error {
@@ -425,6 +448,10 @@ func (s *Service) validatePedigree(trust domain.TrustRecord) error {
 		}
 		trustee, found := s.resources.GetUser(chain[i].TrusteeUserID)
 		if !found || !trustee.Enabled {
+			return RefusedError{Message: forbiddenMessage}
+		}
+		trusteeDomain, found := s.resources.GetDomain(trustee.DomainID)
+		if !found || !trusteeDomain.Enabled {
 			return RefusedError{Message: forbiddenMessage}
 		}
 	}

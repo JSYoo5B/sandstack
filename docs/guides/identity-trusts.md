@@ -82,6 +82,8 @@ read as UTC.
 | An unknown trustee | `404` with `Could not find user: {user_id}.` |
 | An unknown project | `404` with `Could not find project: {project_id}.` |
 | A role name that does not exist | `404` with `Role {name} is not defined` |
+| A role name carried by both a global and a domain role, or by several domain roles | `400` with `There are multiple role entities named '{name}'. Please use ID instead of names to resolve the ambiguity.` |
+| One role listed twice | `409` with `Duplicate entry found with ID {trust_id}`. |
 | A role the trustor does not hold | `404` with `Could not find role: {role_id}.` |
 | An `expires_at` in the past | `400` with `The 'expires_at' must not be before now.` and Keystone's validation suffix. |
 | The same trustor, trustee, project, impersonation, and `expires_at` as a live trust | `409` with `Duplicate entry found with ID {trust_id}`, only when the project and `expires_at` are both set. |
@@ -109,15 +111,16 @@ trust deletes the trusts redelegated from it.
 
 Reads look up the trust before the policy check, so an unknown, expired, or
 used-up trust returns `404` with `Could not find trust: {trust_id}.` to every
-caller. The trustor and trustee read the trust and its roles; only the
-trustor deletes it. System administrators and readers may read every trust,
-and system administrators may delete it. Other callers receive `403` with
+caller. The trustor and trustee read the trust and its roles, and the
+trustor deletes it. A token with the `admin` role, on any scope, reads and
+deletes every trust, and system readers read every trust, as Keystone's
+`admin_required` rule allows. Other callers receive `403` with
 the policy action, such as `identity:get_trust`. A role the trust does not
 carry returns `404` with `Could not find role: {role_id}.`.
 
 `GET /identity/v3/OS-TRUST/trusts?trustor_user_id={id}` and
-`?trustee_user_id={id}` list a user's trusts for that user or a system
-reader. Without a query only administrators may list every trust. As in
+`?trustee_user_id={id}` list a user's trusts for that user, an
+administrator, or a system reader. Without a query only administrators may list every trust. As in
 Keystone, a query that names neither filter lists no trusts.
 
 ## Trust-scoped tokens
