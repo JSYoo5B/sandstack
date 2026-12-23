@@ -184,7 +184,7 @@ var getLogSchema = closedObject([]schemaProperty{
 })
 
 var manageVolumeProperties = []schemaProperty{
-	property("description", optionalTextSchema),
+	property("description", descriptionSchema),
 	property("availability_zone", optionalTextSchema),
 	property("bootable", booleanSchema),
 	property("volume_type", optionalTextSchema),
@@ -202,7 +202,7 @@ var (
 )
 
 var manageSnapshotSchema = envelopeSchema("snapshot", closedObject([]schemaProperty{
-	property("description", optionalTextSchema),
+	property("description", descriptionSchema),
 	property("metadata", metadataAllowsNullSchema),
 	property("name", optionalTextSchema),
 	property("volume_id", uuidSchema),

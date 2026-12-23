@@ -227,8 +227,12 @@ message alone. These exceptions follow Cinder's format checkers:
 - A `disabled_reason` that is empty after trimming whitespace, or longer
   than 255 characters, fails as `is not a 'disabled_reason'`.
 
-SandStack does not check the printable-character pattern of the manage
-`description` fields.
+A manage `description` with a control character, such as a tab, or a
+character outside the Basic Multilingual Plane fails Cinder's
+[description pattern]. SandStack ends the message with `does not match the
+printable character pattern` instead of the full pattern.
+
+[description pattern]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/validation/parameter_types.py
 
 ## Gophercloud
 

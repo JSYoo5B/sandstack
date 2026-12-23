@@ -338,9 +338,10 @@ migrated on its own; each request returns `400`. From 3.13 volume details report
 - `PUT` and `DELETE` on `/consistencygroups/{id}` other than the routes
   above, and `POST /consistencygroups/{id}/action`, are not served.
 - SandStack reports a group type ID that stays the same across runs.
-- SandStack does not check Cinder's description character pattern, so a
-  description with non-printable characters is accepted by the schema
-  step.
+- A description with a control character or a character outside the Basic
+  Multilingual Plane returns `400`. SandStack ends the message with `does
+  not match the printable character pattern` instead of Cinder's full
+  pattern.
 - A `group_id` longer than 255 characters at 3.13 or later, or a
   non-string `group_id` below 3.13, returns SandStack's volume request
   error instead of Cinder's.

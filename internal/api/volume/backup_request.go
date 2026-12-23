@@ -11,8 +11,6 @@ import (
 )
 
 var (
-	backupDescriptionSchema = append(append(jsonSchema{}, optionalTextSchema...), printableText)
-
 	backupCreateSchema     = backupCreateBodySchema(false, false)
 	backupCreateV343Schema = backupCreateBodySchema(true, false)
 	backupCreateV351Schema = backupCreateBodySchema(true, true)
@@ -31,7 +29,7 @@ func backupCreateBodySchema(withMetadata, withZone bool) jsonSchema {
 	fields := []schemaProperty{
 		property("volume_id", uuidSchema),
 		property("container", optionalTextSchema),
-		property("description", backupDescriptionSchema),
+		property("description", descriptionSchema),
 		property("incremental", booleanSchema),
 		property("force", booleanSchema),
 		property("name", zeroMinNameSchema),

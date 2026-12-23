@@ -32,13 +32,13 @@ var (
 
 	volumeTypeCreateSchema = envelopeSchema("volume_type", closedObject([]schemaProperty{
 		property("name", nameSchema),
-		property("description", optionalTextSchema),
+		property("description", descriptionSchema),
 		property("extra_specs", typeCreateExtraSpecsSchema),
 		property("os-volume-type-access:is_public", booleanSchema),
 	}, required("name")))
 	volumeTypeUpdateSchema = envelopeSchema("volume_type", closedObject([]schemaProperty{
 		property("name", schemaOf(typeIs("string", "null"), minLength(1), maxLength(maxVolumeTextLength))),
-		property("description", optionalTextSchema),
+		property("description", descriptionSchema),
 		property("is_public", booleanSchema),
 	}))
 	extraSpecsCreateSchema = actionSchema("extra_specs", groupSpecsSchema)

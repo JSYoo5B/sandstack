@@ -54,7 +54,7 @@ var (
 	snapshotCreateSchema = envelopeSchema("snapshot", closedObject([]schemaProperty{
 		property("name", zeroMinNameSchema),
 		property("display_name", zeroMinNameSchema),
-		property("description", optionalTextSchema),
+		property("description", descriptionSchema),
 		property("volume_id", schemaOf(oneOf(uuidSchema, nullSchema))),
 		property("force", booleanSchema),
 		property("metadata", metadataAllowsNullSchema),
@@ -64,9 +64,9 @@ var (
 		typeIs("object"),
 		properties(
 			property("name", zeroMinNameSchema),
-			property("description", optionalTextSchema),
+			property("description", descriptionSchema),
 			property("display_name", zeroMinNameSchema),
-			property("display_description", optionalTextSchema),
+			property("display_description", descriptionSchema),
 		),
 		noAdditionalProperties([]string{"name", "description", "display_name", "display_description"}),
 		anyOfRequired("name", "description", "display_name", "display_description"),

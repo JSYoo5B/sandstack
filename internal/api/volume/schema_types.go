@@ -10,6 +10,7 @@ var (
 	nameSchema = schemaOf(typeIs("string"), minLength(1), maxLength(maxVolumeTextLength),
 		formatIs("name", checkNameFormat))
 	optionalTextSchema = schemaOf(typeIs("string", "null"), minLength(0), maxLength(maxVolumeTextLength))
+	descriptionSchema  = append(schemaOf(typeIs("string", "null"), minLength(0), maxLength(maxVolumeTextLength)), printableText)
 	booleanSchema      = schemaOf(typeIs("boolean", "string"), enumOf(cinderBooleanEnum, isCinderBoolean))
 	uuidSchema         = schemaOf(typeIs("string"), formatIs("uuid", checkUUIDFormat))
 

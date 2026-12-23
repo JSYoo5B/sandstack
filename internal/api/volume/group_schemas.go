@@ -34,20 +34,20 @@ var (
 var (
 	groupTypeCreateSchema = envelopeSchema("group_type", closedObject([]schemaProperty{
 		property("name", nameSchema),
-		property("description", optionalTextSchema),
+		property("description", descriptionSchema),
 		property("is_public", booleanSchema),
 		property("group_specs", metadataAllowsNullSchema),
 	}, required("name")))
 	groupTypeUpdateSchema = envelopeSchema("group_type", closedObject([]schemaProperty{
 		property("name", optionalTextSchema),
-		property("description", optionalTextSchema),
+		property("description", descriptionSchema),
 		property("is_public", booleanSchema),
 	}))
 	groupSpecsCreateSchema = envelopeSchema("group_specs", groupSpecsSchema)
 	groupSpecUpdateSchema  = append(slices.Clone(groupSpecsSchema), minProperties(1), maxProperties(1))
 
 	groupCreateSchema = actionSchema("group", closedObject([]schemaProperty{
-		property("description", optionalTextSchema),
+		property("description", descriptionSchema),
 		property("group_type", schemaOf(typeIs("string"), formatIs("group_type", checkGroupTypeFormat))),
 		property("name", optionalTextSchema),
 		property("volume_types", schemaOf(typeIs("array"), minItems(1),
@@ -56,16 +56,16 @@ var (
 			formatIs("availability_zone", checkAvailabilityZoneFormat))),
 	}, required("group_type", "volume_types")))
 	groupCreateFromSourceSchema = actionSchema("create-from-src", closedObject([]schemaProperty{
-		property("description", optionalTextSchema),
+		property("description", descriptionSchema),
 		property("name", optionalTextSchema),
 		property("source_group_id", uuidSchema),
 		property("group_snapshot_id", uuidSchema),
 	}, oneOfRequired("group_snapshot_id", "source_group_id")))
 	groupUpdateSchema = actionSchema("group", closedObject([]schemaProperty{
-		property("description", optionalTextSchema),
+		property("description", descriptionSchema),
 		property("name", optionalTextSchema),
-		property("add_volumes", optionalTextSchema),
-		property("remove_volumes", optionalTextSchema),
+		property("add_volumes", descriptionSchema),
+		property("remove_volumes", descriptionSchema),
 	}, anyOfRequired("name", "description", "add_volumes", "remove_volumes")))
 	groupDeleteSchema = actionSchema("delete", closedObject([]schemaProperty{
 		property("delete-volumes", booleanSchema),
@@ -81,7 +81,7 @@ var (
 	groupSnapshotCreateSchema = envelopeSchema("group_snapshot", closedObject([]schemaProperty{
 		property("group_id", uuidSchema),
 		property("name", optionalTextSchema),
-		property("description", optionalTextSchema),
+		property("description", descriptionSchema),
 	}, required("group_id")))
 	groupSnapshotResetStatusSchema = envelopeSchema("reset_status", closedObject([]schemaProperty{
 		property("status", schemaOf(typeIs("string"),
@@ -145,17 +145,17 @@ func pythonTuple(values []string) string {
 var (
 	consistencyGroupCreateSchema = openEnvelopeSchema("consistencygroup", openObject([]schemaProperty{
 		property("name", optionalTextSchema),
-		property("description", optionalTextSchema),
+		property("description", descriptionSchema),
 	}, required("volume_types")))
 	consistencyGroupFromSourceSchema = openEnvelopeSchema("consistencygroup-from-src", openObject([]schemaProperty{
 		property("name", optionalTextSchema),
-		property("description", optionalTextSchema),
+		property("description", descriptionSchema),
 		property("cgsnapshot_id", schemaOf(typeIs("string"))),
 		property("source_cgid", schemaOf(typeIs("string"))),
 	}))
 	consistencyGroupUpdateSchema = openEnvelopeSchema("consistencygroup", openObject([]schemaProperty{
 		property("name", optionalTextSchema),
-		property("description", optionalTextSchema),
+		property("description", descriptionSchema),
 		property("add_volumes", schemaOf(typeIs("string", "null"))),
 		property("remove_volumes", schemaOf(typeIs("string", "null"))),
 	}))
