@@ -107,7 +107,8 @@ func TestEncodedRebuildPathsPreserveBodyLocationAndGuards(t *testing.T) {
 			status, _, body := request(t, instance, http.MethodPost, path,
 				fmt.Sprintf(`{"rebuild":{"imageRef":%q}}`, badImage), auth)
 			assert.Equal(t, http.StatusBadRequest, status, "%s", body)
-			assert.JSONEq(t, `{"badRequest":{"code":400,"message":"Invalid input for field 'imageRef'."}}`, string(body))
+			assert.JSONEq(t, fmt.Sprintf(`{"badRequest":{"code":400,"message":"Invalid input for field/attribute imageRef. `+
+				`Value: %[1]s. '%[1]s' is not a 'uuid'"}}`, badImage), string(body))
 
 			require.NoError(t, servers.Lock(t.Context(), clients.compute, serverID).ExtractErr())
 			status, _, body = request(t, instance, http.MethodPost, path, payload, auth)

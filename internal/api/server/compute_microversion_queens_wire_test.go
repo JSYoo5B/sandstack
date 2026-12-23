@@ -90,15 +90,18 @@ func TestComputeRebuildKeyPairAndUserDataWire(t *testing.T) {
 		message string
 	}{
 		{"key name before 2.54", "2.53", `,"key_name":"deploy"`,
-			"Additional properties are not allowed ('key_name' was unexpected)."},
-		{"empty key name", "2.54", `,"key_name":""`, "Invalid input for field 'key_name'."},
-		{"numeric key name", "2.54", `,"key_name":1`, "Invalid input for field 'key_name'."},
+			"Invalid input for field/attribute rebuild. Value: {'imageRef': '" + fixtureImageID +
+				"', 'key_name': 'deploy'}. Additional properties are not allowed ('key_name' was unexpected)"},
+		{"empty key name", "2.54", `,"key_name":""`, "Invalid input for field/attribute key_name. Value: . '' is not valid under any of the given schemas"},
+		{"numeric key name", "2.54", `,"key_name":1`, "Invalid input for field/attribute key_name. Value: 1. 1 is not valid under any of the given schemas"},
 		{"unknown key name", "2.54", `,"key_name":"missing"`, "Invalid key_name provided."},
 		{"user data before 2.57", "2.56", `,"user_data":"aGVsbG8="`,
-			"Additional properties are not allowed ('user_data' was unexpected)."},
-		{"user data not base64", "2.57", `,"user_data":"not base64!"`, "Invalid input for field 'user_data'."},
+			"Invalid input for field/attribute rebuild. Value: {'imageRef': '" + fixtureImageID +
+				"', 'user_data': 'aGVsbG8='}. Additional properties are not allowed ('user_data' was unexpected)"},
+		{"user data not base64", "2.57", `,"user_data":"not base64!"`, "Invalid input for field/attribute user_data. Value: not base64!. 'not base64!' is not a 'base64'"},
 		{"personality at 2.57", "2.57", `,"personality":[]`,
-			"Additional properties are not allowed ('personality' was unexpected)."},
+			"Invalid input for field/attribute rebuild. Value: {'imageRef': '" + fixtureImageID +
+				"', 'personality': []}. Additional properties are not allowed ('personality' was unexpected)"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			status, headers, body := rebuild(test.version, test.fields)

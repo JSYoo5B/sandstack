@@ -1,30 +1,28 @@
 package compute
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
-	"strconv"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 )
 
 const diskConfigField = "OS-DCF:diskConfig"
 
-var errInvalidResize = errors.New("Invalid input for resize: expected a flavorRef and optional OS-DCF:diskConfig.")
-
-func (h handler) resizeServer(w http.ResponseWriter, r *http.Request, scope requestScope, raw json.RawMessage) {
-	flavorID, autoDiskConfig, err := parseResize(raw)
-	if err != nil {
-		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+func (h handler) resizeServer(w http.ResponseWriter, r *http.Request, scope requestScope, data []byte) {
+	body, ok := readActionBody(w, data, resizeSchema())
+	if !ok {
 		return
 	}
+	request := body.fields["resize"]
+	flavorID := request.fields["flavorRef"].str()
+	autoDiskConfig := autoDiskConfigOf(request)
 
 	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:servers:resize")
 	if !allowed {
 		return
 	}
-	err = h.servers.Resize(scope.actionRequest(), pathParam(r, "serverID"), flavorID, autoDiskConfig)
+	err := h.servers.Resize(scope.actionRequest(), pathParam(r, "serverID"), flavorID, autoDiskConfig)
 	writeResizeResult(w, r, err, http.StatusAccepted)
 }
 
@@ -65,47 +63,11 @@ func writeResizeResult(w http.ResponseWriter, r *http.Request, err error, succes
 	}
 }
 
-func parseResize(raw json.RawMessage) (string, *bool, error) {
-	fields, err := readUniqueObject(raw)
-	if err != nil {
-		return "", nil, errInvalidResize
-	}
-	for key := range fields {
-		if key != "flavorRef" && key != diskConfigField {
-			return "", nil, errors.New("Additional properties are not allowed ('" + key + "' was unexpected).")
-		}
-	}
-	value, ok := fields["flavorRef"]
+func autoDiskConfigOf(request pyValue) *bool {
+	value, ok := request.field(diskConfigField)
 	if !ok {
-		return "", nil, errors.New("'flavorRef' is a required property.")
+		return nil
 	}
-	flavorID, ok := parseResizeFlavorRef(value)
-	if !ok {
-		return "", nil, errors.New("Invalid input for field 'flavorRef'.")
-	}
-	value, ok = fields[diskConfigField]
-	if !ok {
-		return flavorID, nil, nil
-	}
-	var diskConfig string
-	if json.Unmarshal(value, &diskConfig) != nil || (diskConfig != "AUTO" && diskConfig != "MANUAL") {
-		return "", nil, errors.New("Invalid input for field '" + diskConfigField + "'.")
-	}
-	auto := diskConfig == "AUTO"
-	return flavorID, &auto, nil
-}
-
-func parseResizeFlavorRef(raw json.RawMessage) (string, bool) {
-	var ref string
-	if json.Unmarshal(raw, &ref) == nil {
-		return ref, ref != ""
-	}
-	var number json.Number
-	if json.Unmarshal(raw, &number) != nil {
-		return "", false
-	}
-	if _, err := strconv.ParseInt(number.String(), 10, 64); err != nil {
-		return "", false
-	}
-	return number.String(), true
+	auto := value.text == "AUTO"
+	return &auto
 }

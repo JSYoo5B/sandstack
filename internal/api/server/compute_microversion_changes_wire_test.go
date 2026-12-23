@@ -360,7 +360,8 @@ func TestComputeServerDescriptionWire(t *testing.T) {
 	status, headers, body := computeVersionCall(t, instance, member, "2.18", http.MethodPost, server+"/action",
 		`{"rebuild":{"imageRef":"`+fixtureImageID+`","description":"rebuilt"}}`)
 	requireNovaMessage(t, http.StatusBadRequest, "badRequest",
-		"Additional properties are not allowed ('description' was unexpected).", status, headers, body)
+		"Invalid input for field/attribute rebuild. Value: {'imageRef': '"+fixtureImageID+
+			"', 'description': 'rebuilt'}. Additional properties are not allowed ('description' was unexpected)", status, headers, body)
 	status, _, body = computeVersionCall(t, instance, member, "2.19", http.MethodPost, server+"/action",
 		`{"rebuild":{"imageRef":"`+fixtureImageID+`","description":"rebuilt"}}`)
 	require.Equal(t, http.StatusAccepted, status, "%s", body)

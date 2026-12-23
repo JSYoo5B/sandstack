@@ -95,7 +95,8 @@ func TestNovaRebuildWire(t *testing.T) {
 	}
 	status, headers, body := action(serverID, `{"rebuild":{"name":"web"}}`)
 	requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)
-	assert.Equal(t, "'imageRef' is a required property.", faultMessage("badRequest", body))
+	assert.Equal(t, "Invalid input for field/attribute rebuild. Value: {'name': 'web'}. "+
+		"'imageRef' is a required property", faultMessage("badRequest", body))
 
 	// https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/servers.py#L1338-L1371
 	status, headers, body = action(serverID, `{"rebuild":{"imageRef":"`+missingImage+`"}}`)

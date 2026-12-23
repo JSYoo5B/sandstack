@@ -405,8 +405,10 @@ action key. From microversion 2.73 the value must be `null` or an object
 with a `locked_reason`; see [Lock reason](compute-microversion-changes.md#lock-reason).
 An action body without exactly one key returns `400` `Malformed request
 body`, and an unknown key returns `400` `There is no such action: {key}`.
-Refused `reboot` and `lock` bodies carry Nova's schema validation messages.
-See [Nova action dispatch] and [Nova reboot body schema]. An accepted action returns `202` with an empty body. See the [Nova
+Refused `reboot`, `lock`, `createImage`, `resize`, `rebuild`, and `rescue`
+bodies carry Nova's schema validation messages at the request's microversion,
+before the server lookup. See [Nova action dispatch],
+[Nova server action schemas], and [Nova rescue schema]. An accepted action returns `202` with an empty body. See the [Nova
 lock reference], [Nova unlock reference], [Nova lock schema], and
 [Gophercloud lock operations].
 
@@ -853,7 +855,8 @@ The raw HTTP checks follow the [Compute list reference] and
 [Nova lock reference]: https://docs.openstack.org/api-ref/compute/#lock-server-lock-action
 [Nova unlock reference]: https://docs.openstack.org/api-ref/compute/#unlock-server-unlock-action
 [Nova action dispatch]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/wsgi.py#L347-L368
-[Nova reboot body schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L526-L543
+[Nova server action schemas]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L507-L633
+[Nova rescue schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/rescue.py#L17-L30
 [Nova lock schema]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/schemas/lock_server.py#L13-L49
 [Nova lock operations]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/compute/api.py#L5046-L5098
 [Nova lock check]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/compute/api.py#L247-L253

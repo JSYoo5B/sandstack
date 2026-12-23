@@ -91,16 +91,16 @@ func (h handler) changeServerPower(w http.ResponseWriter, r *http.Request, scope
 			return
 		}
 	}
-	if snapshot, ok := actions["createImage"]; ok {
-		h.createServerImage(w, r, scope, snapshot)
+	if _, ok := actions["createImage"]; ok {
+		h.createServerImage(w, r, scope, data)
 		return
 	}
-	if rebuild, ok := actions["rebuild"]; ok {
-		h.rebuildServer(w, r, scope, rebuild)
+	if _, ok := actions["rebuild"]; ok {
+		h.rebuildServer(w, r, scope, data)
 		return
 	}
-	if resize, ok := actions["resize"]; ok {
-		h.resizeServer(w, r, scope, resize)
+	if _, ok := actions["resize"]; ok {
+		h.resizeServer(w, r, scope, data)
 		return
 	}
 	if _, ok := actions["confirmResize"]; ok {
@@ -112,8 +112,8 @@ func (h handler) changeServerPower(w http.ResponseWriter, r *http.Request, scope
 		return
 	}
 
-	if rescue, ok := actions["rescue"]; ok {
-		h.rescueServer(w, r, scope, rescue)
+	if _, ok := actions["rescue"]; ok {
+		h.rescueServer(w, r, scope, data)
 		return
 	}
 	if _, ok := actions["unrescue"]; ok {

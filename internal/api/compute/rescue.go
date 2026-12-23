@@ -1,22 +1,23 @@
 package compute
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
-	"maps"
 	"net/http"
-	"slices"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 )
 
-func (h handler) rescueServer(w http.ResponseWriter, r *http.Request, scope requestScope, raw json.RawMessage) {
-	spec, err := parseRescue(raw)
-	if err != nil {
-		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+func (h handler) rescueServer(w http.ResponseWriter, r *http.Request, scope requestScope, data []byte) {
+	body, ok := readActionBody(w, data, rescueSchema())
+	if !ok {
 		return
 	}
+	var spec appcompute.ServerRescue
+	request := body.fields["rescue"]
+	if value, ok := request.field("adminPass"); ok {
+		spec.AdminPass = &value.text
+	}
+	spec.ImageID = request.fields["rescue_image_ref"].text
 
 	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:os-rescue")
 	if !allowed {
@@ -63,31 +64,4 @@ func (h handler) unrescueServer(w http.ResponseWriter, r *http.Request, scope re
 		w.Header().Set("Cache-Control", "no-store")
 		writeEmpty(w, http.StatusAccepted)
 	}
-}
-
-func parseRescue(raw json.RawMessage) (appcompute.ServerRescue, error) {
-	var spec appcompute.ServerRescue
-	if string(bytes.TrimSpace(raw)) == "null" {
-		return spec, nil
-	}
-	fields, err := readUniqueObject(raw)
-	if err != nil {
-		return spec, errors.New("Invalid input for field 'rescue'.")
-	}
-	for _, key := range slices.Sorted(maps.Keys(fields)) {
-		value := fields[key]
-		switch key {
-		case "adminPass":
-			if json.Unmarshal(value, &spec.AdminPass) != nil || spec.AdminPass == nil {
-				return spec, errors.New("Invalid input for field 'adminPass'.")
-			}
-		case "rescue_image_ref":
-			if json.Unmarshal(value, &spec.ImageID) != nil || string(value) == "null" || !isUUIDLike(spec.ImageID) {
-				return spec, errors.New("Invalid input for field 'rescue_image_ref'.")
-			}
-		default:
-			return spec, errors.New("Additional properties are not allowed ('" + key + "' was unexpected).")
-		}
-	}
-	return spec, nil
 }

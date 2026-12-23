@@ -1,47 +1,19 @@
 package compute
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
-	"slices"
+	"net/netip"
 	"unicode/utf8"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 )
 
-var errInvalidRebuild = errors.New(
-	"Invalid input for rebuild: expected an imageRef and optional name, adminPass, metadata, and OS-DCF:diskConfig.")
-
-var unsupportedRebuildFields = []string{"preserve_ephemeral"}
-
-var supportedRebuildFields = []string{"imageRef", "name", "adminPass", "metadata", diskConfigField,
-	accessIPv4Field, accessIPv6Field,
-}
-
 const (
 	rebuildKeyPairMicroversion    = 54
 	reimageBootVolumeMicroversion = 93
 )
-
-func versionedRebuildField(key string, version microversion) bool {
-	switch key {
-	case "description":
-		return version.atLeast(19)
-	case "hostname":
-		return version.atLeast(hostnameMicroversion)
-	case "key_name":
-		return version.atLeast(rebuildKeyPairMicroversion)
-	case personalityField:
-		return !version.atLeast(personalityMicroversion)
-	case "user_data":
-		return version.atLeast(personalityMicroversion)
-	case trustedCertsField:
-		return version.atLeast(trustedCertsMicroversion)
-	}
-	return false
-}
 
 func validKeyNameOrNone(name string) bool {
 	length := utf8.RuneCountInString(name)
@@ -69,8 +41,12 @@ type rebuiltServerBody struct {
 	AdminPass string `json:"adminPass"`
 }
 
-func (h handler) rebuildServer(w http.ResponseWriter, r *http.Request, scope requestScope, raw json.RawMessage) {
-	spec, err := parseRebuild(raw, scope.version)
+func (h handler) rebuildServer(w http.ResponseWriter, r *http.Request, scope requestScope, data []byte) {
+	body, ok := readActionBody(w, data, rebuildSchema(scope.version))
+	if !ok {
+		return
+	}
+	spec, err := rebuildSpec(body.fields["rebuild"])
 	if errors.Is(err, errIncompletePersonality) {
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to rebuild the server.")
 		return
@@ -135,95 +111,58 @@ func (h handler) rebuildServer(w http.ResponseWriter, r *http.Request, scope req
 	}
 }
 
-func parseRebuild(raw json.RawMessage, version microversion) (appcompute.ServerRebuild, error) {
-	fields, err := readUniqueObject(raw)
-	if err != nil {
-		return appcompute.ServerRebuild{}, errInvalidRebuild
-	}
-	for key := range fields {
-		if slices.Contains(unsupportedRebuildFields, key) {
-			return appcompute.ServerRebuild{}, errors.New("The rebuild field '" + key + "' is not supported.")
-		}
-		if !slices.Contains(supportedRebuildFields, key) && !versionedRebuildField(key, version) {
-			return appcompute.ServerRebuild{}, errors.New(
-				"Additional properties are not allowed ('" + key + "' was unexpected).")
-		}
-	}
-
+func rebuildSpec(request pyValue) (appcompute.ServerRebuild, error) {
 	var spec appcompute.ServerRebuild
-	value, ok := fields["imageRef"]
-	if !ok {
-		return appcompute.ServerRebuild{}, errors.New("'imageRef' is a required property.")
+	if _, ok := request.field("preserve_ephemeral"); ok {
+		return spec, errors.New("The rebuild field 'preserve_ephemeral' is not supported.")
 	}
-	if json.Unmarshal(value, &spec.ImageID) != nil || !isUUIDLike(spec.ImageID) {
-		return appcompute.ServerRebuild{}, errors.New("Invalid input for field 'imageRef'.")
-	}
-	if value, ok := fields["name"]; ok {
-		var name string
-		if json.Unmarshal(value, &name) != nil || !validServerName(name) {
-			return appcompute.ServerRebuild{}, errors.New("Invalid input for field 'name'.")
+	text := func(name string) *string {
+		value, ok := request.field(name)
+		if !ok || value.kind != pyString {
+			return nil
 		}
-		spec.Name = &name
+		return &value.text
 	}
-	if spec.AccessIPv4, spec.AccessIPv6, err = parseAccessIPs(fields); err != nil {
-		return appcompute.ServerRebuild{}, err
-	}
-	if spec.InjectedFiles, err = parsePersonality(fields); err != nil {
-		return appcompute.ServerRebuild{}, err
-	}
-	if value, ok := fields["hostname"]; ok {
-		hostname, err := parseHostname(value, version)
-		if err != nil {
-			return appcompute.ServerRebuild{}, err
+	address := func(name string) *string {
+		value := text(name)
+		if value == nil {
+			return nil
 		}
-		spec.Hostname = &hostname
+		stored := netip.MustParseAddr(*value).String()
+		return &stored
 	}
-	if value, ok := fields["description"]; ok {
-		description, valid := parseDescription(value)
-		if !valid {
-			return appcompute.ServerRebuild{}, errors.New("Invalid input for field 'description'.")
-		}
-		spec.SetDescription, spec.Description = true, description
-	}
-	if value, ok := fields["key_name"]; ok {
-		var keyName *string
-		if json.Unmarshal(value, &keyName) != nil || (keyName != nil && !validKeyNameOrNone(*keyName)) {
-			return appcompute.ServerRebuild{}, errors.New("Invalid input for field 'key_name'.")
-		}
-		spec.SetKeyName = true
-		if keyName != nil {
-			spec.KeyName = *keyName
-		}
-	}
-	if value, ok := fields["user_data"]; ok {
-		if spec.UserData, err = checkUserData(value); err != nil {
-			return appcompute.ServerRebuild{}, err
-		}
-		spec.SetUserData = true
-	}
-	if value, ok := fields[trustedCertsField]; ok {
-		if spec.TrustedCerts, err = parseTrustedCerts(value); err != nil {
-			return appcompute.ServerRebuild{}, err
-		}
+	spec.ImageID = request.fields["imageRef"].text
+	spec.Name = text("name")
+	spec.AdminPass = text("adminPass")
+	spec.Hostname = text("hostname")
+	spec.AccessIPv4, spec.AccessIPv6 = address(accessIPv4Field), address(accessIPv6Field)
+	_, spec.SetDescription = request.field("description")
+	spec.Description = text("description")
+	_, spec.SetKeyName = request.field("key_name")
+	spec.KeyName = request.fields["key_name"].text
+	_, spec.SetUserData = request.field("user_data")
+	spec.UserData = text("user_data")
+	if value, ok := request.field(trustedCertsField); ok {
 		spec.SetTrustedCerts = true
-	}
-	if value, ok := fields["adminPass"]; ok {
-		if json.Unmarshal(value, &spec.AdminPass) != nil || spec.AdminPass == nil {
-			return appcompute.ServerRebuild{}, errors.New("Invalid input for field 'adminPass'.")
+		for _, cert := range value.items {
+			spec.TrustedCerts = append(spec.TrustedCerts, cert.text)
 		}
 	}
-	if value, ok := fields["metadata"]; ok {
-		if spec.Metadata, err = parseMetadataObject(value); err != nil {
-			return appcompute.ServerRebuild{}, errors.New("Invalid input for field 'metadata'.")
-		}
+	if value, ok := request.field("metadata"); ok {
+		spec.Metadata = stringFields(value)
 	}
-	if value, ok := fields[diskConfigField]; ok {
-		var diskConfig string
-		if json.Unmarshal(value, &diskConfig) != nil || (diskConfig != "AUTO" && diskConfig != "MANUAL") {
-			return appcompute.ServerRebuild{}, errors.New("Invalid input for field '" + diskConfigField + "'.")
+	spec.AutoDiskConfig = autoDiskConfigOf(request)
+	if value, ok := request.field(personalityField); ok {
+		spec.InjectedFiles = []appcompute.InjectedFile{}
+		for _, item := range value.items {
+			path, hasPath := item.field("path")
+			contents, hasContents := item.field("contents")
+			if !hasPath || !hasContents {
+				return spec, errIncompletePersonality
+			}
+			spec.InjectedFiles = append(spec.InjectedFiles,
+				appcompute.InjectedFile{Path: path.text, Contents: contents.text})
 		}
-		auto := diskConfig == "AUTO"
-		spec.AutoDiskConfig = &auto
 	}
 	return spec, nil
 }

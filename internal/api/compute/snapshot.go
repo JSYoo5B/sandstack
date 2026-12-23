@@ -1,7 +1,6 @@
 package compute
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -12,13 +11,16 @@ import (
 
 const imageCatalogPath = "/image"
 
-var errInvalidCreateImage = errors.New("Invalid input for createImage: expected a name and optional metadata.")
-
-func (h handler) createServerImage(w http.ResponseWriter, r *http.Request, scope requestScope, raw json.RawMessage) {
-	name, metadata, err := parseCreateImage(raw)
-	if err != nil {
-		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+func (h handler) createServerImage(w http.ResponseWriter, r *http.Request, scope requestScope, data []byte) {
+	body, ok := readActionBody(w, data, createImageSchema())
+	if !ok {
 		return
+	}
+	request := body.fields["createImage"]
+	name := request.fields["name"].text
+	var metadata map[string]string
+	if value, ok := request.field("metadata"); ok {
+		metadata = stringFields(value)
 	}
 
 	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:servers:create_image")
@@ -56,25 +58,10 @@ func (h handler) createServerImage(w http.ResponseWriter, r *http.Request, scope
 	}
 }
 
-func parseCreateImage(raw json.RawMessage) (string, map[string]string, error) {
-	fields, err := readUniqueObject(raw)
-	if err != nil {
-		return "", nil, errInvalidCreateImage
+func stringFields(value pyValue) map[string]string {
+	values := make(map[string]string, len(value.keys))
+	for _, key := range value.keys {
+		values[key] = value.fields[key].text
 	}
-	for key := range fields {
-		if key != "name" && key != "metadata" {
-			return "", nil, errors.New("Additional properties are not allowed ('" + key + "' was unexpected).")
-		}
-	}
-	var name string
-	if json.Unmarshal(fields["name"], &name) != nil || !validServerName(name) {
-		return "", nil, errInvalidCreateImage
-	}
-	var metadata map[string]string
-	if value, ok := fields["metadata"]; ok {
-		if metadata, err = parseMetadataObject(value); err != nil {
-			return "", nil, errInvalidCreateImage
-		}
-	}
-	return name, metadata, nil
+	return values
 }

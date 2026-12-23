@@ -156,7 +156,8 @@ func TestComputeTrustedImageCertificatesWire(t *testing.T) {
 	status, headers, body := computeVersionCall(t, instance, member, "2.62", http.MethodPost, server+"/action",
 		`{"rebuild":{"imageRef":"`+fixtureImageID+`","trusted_image_certificates":["a"]}}`)
 	requireNovaMessage(t, http.StatusBadRequest, "badRequest",
-		"Additional properties are not allowed ('trusted_image_certificates' was unexpected).", status, headers, body)
+		"Invalid input for field/attribute rebuild. Value: {'imageRef': '"+fixtureImageID+
+			"', 'trusted_image_certificates': ['a']}. Additional properties are not allowed ('trusted_image_certificates' was unexpected)", status, headers, body)
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1743-L1752
