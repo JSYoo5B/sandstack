@@ -12,10 +12,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/go-chi/chi/v5"
-
-	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
+	"github.com/go-chi/chi/v5"
 )
 
 const (
@@ -41,24 +39,43 @@ func (h handler) registerAdminRefusalRoutes(router chi.Router) {
 	router.Get(clustersPath, h.withProject(fromVersion(3, 7, h.listClusters)))
 	router.Get(clustersPath+"/detail", h.withProject(fromVersion(3, 7, h.listClusters)))
 	router.Get(clustersPath+"/{clusterName}", h.withProject(fromVersion(3, 7, h.showCluster)))
-	router.Put(clustersPath+"/enable", h.withProject(refuseValidBody(7, enableClusterSchema, "clusters:update")))
-	router.Put(clustersPath+"/disable", h.withProject(refuseValidBody(7, disableClusterSchema, "clusters:update")))
+	router.Put(clustersPath+"/enable", h.withProject(h.updateCluster(enableClusterSchema)))
+	router.Put(clustersPath+"/disable", h.withProject(h.updateCluster(disableClusterSchema)))
 
 	listVolumes := fromVersion(3, 8, h.listManageable("volume_extension:list_manageable", "manageable-volumes"))
 	router.Get(manageableVolumesPath, h.withProject(listVolumes))
 	router.Get(manageableVolumesPath+"/detail", h.withProject(listVolumes))
-	router.Post(manageableVolumesPath, h.withProject(manageVolume))
+	router.Post(manageableVolumesPath, h.withProject(h.manageVolumeAt(8)))
 	listSnapshots := fromVersion(3, 8,
 		h.listManageable("snapshot_extension:list_manageable", "manageable-snapshots"))
 	router.Get(manageableSnapshotsPath, h.withProject(listSnapshots))
 	router.Get(manageableSnapshotsPath+"/detail", h.withProject(listSnapshots))
-	router.Post(manageableSnapshotsPath, h.withProject(h.manageSnapshot))
+	router.Post(manageableSnapshotsPath, h.withProject(h.manageSnapshotAt(8)))
+
+	for _, alias := range []struct {
+		path         string
+		list, create projectHandler
+	}{
+		{
+			volumeManagePath,
+			h.listManageable("volume_extension:list_manageable", "manageable-volumes"),
+			h.manageVolumeAt(0),
+		},
+		{
+			snapshotManagePath,
+			h.listManageable("snapshot_extension:list_manageable", "manageable-snapshots"),
+			h.manageSnapshotAt(0),
+		},
+	} {
+		router.Get(alias.path, h.withProject(alias.list))
+		router.Get(alias.path+"/detail", h.withProject(alias.list))
+		router.Post(alias.path, h.withProject(alias.create))
+	}
 
 	router.Post(projectPath+"/workers/cleanup", h.withProject(h.cleanupWorkers))
 	h.registerMissingWorkerActions(router)
 	router.Put(servicesPath+"/set-log", h.withProject(h.setLogLevels))
-	router.Put(servicesPath+"/get-log",
-		h.withProject(refuseValidBody(32, getLogSchema, "volume_extension:services:update")))
+	router.Put(servicesPath+"/get-log", h.withProject(h.getLogLevels))
 }
 
 // Cinder maps the standard resource routes of workers to a controller that has
@@ -75,57 +92,6 @@ func (h handler) registerMissingWorkerActions(router chi.Router) {
 		router.Get(path, missing)
 		router.Put(path, missing)
 		router.Delete(path, missing)
-	}
-}
-
-func refuseValidBody(minor int, schema jsonSchema, rule string) projectHandler {
-	return func(w http.ResponseWriter, r *http.Request, _ string) {
-		body, ok := readSchemaBody(w, r)
-		if !ok || !versionAllows(w, r, 3, minor) || !validateBody(w, body, schema) {
-			return
-		}
-		writePolicyRefusal(w, rule)
-	}
-}
-
-func manageVolume(w http.ResponseWriter, r *http.Request, _ string) {
-	body, ok := readSchemaBody(w, r)
-	if !ok {
-		return
-	}
-	schema := manageVolumeSchema
-	if volumeVersion(r).AtLeast(3, 16) {
-		schema = manageClusterVolumeSchema
-	}
-	if !validateBody(w, body, schema) || !versionAllows(w, r, 3, 8) {
-		return
-	}
-	writePolicyRefusal(w, "volume_extension:volume_manage")
-}
-
-func (h handler) manageSnapshot(w http.ResponseWriter, r *http.Request, projectID string) {
-	body, ok := readSchemaBody(w, r)
-	if !ok || !validateBody(w, body, manageSnapshotSchema) || !versionAllows(w, r, 3, 8) {
-		return
-	}
-	var request struct {
-		Snapshot struct {
-			VolumeID string `json:"volume_id"`
-		} `json:"snapshot"`
-	}
-	if err := json.Unmarshal(body, &request); err != nil {
-		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
-		return
-	}
-	volumeID := request.Snapshot.VolumeID
-	_, err := h.service.Lookup(projectID, volumeID)
-	switch {
-	case errors.Is(err, app.ErrVolumeNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "Volume "+volumeID+" could not be found.")
-	case err != nil:
-		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
-	default:
-		writePolicyRefusal(w, "snapshot_extension:snapshot_manage")
 	}
 }
 

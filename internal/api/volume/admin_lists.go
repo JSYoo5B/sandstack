@@ -1,6 +1,7 @@
 package volume
 
 import (
+	"encoding/json"
 	"net/http"
 	"slices"
 	"strconv"
@@ -61,8 +62,42 @@ func (h handler) showCluster(w http.ResponseWriter, r *http.Request, projectID s
 	if !h.authorize(w, r, projectID, "clusters:get") {
 		return
 	}
-	writeFault(w, http.StatusNotFound, "itemNotFound", "Cluster {'binary': '"+app.VolumeServiceTopic+
-		"', 'name': "+pythontext.Repr(chi.URLParam(r, "clusterName"))+"} could not be found.")
+	writeClusterNotFound(w, pythontext.Repr(app.VolumeServiceTopic), chi.URLParam(r, "clusterName"))
+}
+
+func writeClusterNotFound(w http.ResponseWriter, binary, name string) {
+	writeFault(w, http.StatusNotFound, "itemNotFound",
+		"Cluster {'binary': "+binary+", 'name': "+pythontext.Repr(name)+"} could not be found.")
+}
+
+// SandStack has no clusters, so enabling or disabling one finds none.
+//
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/clusters.py#L93-L150
+func (h handler) updateCluster(schema jsonSchema) projectHandler {
+	return func(w http.ResponseWriter, r *http.Request, projectID string) {
+		body, ok := readSchemaBody(w, r)
+		if !ok || !versionAllows(w, r, 3, 7) || !validateBody(w, body, schema) ||
+			!h.authorize(w, r, projectID, "clusters:update") {
+			return
+		}
+		var fields map[string]*string
+		if err := json.Unmarshal(body, &fields); err != nil {
+			writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
+			return
+		}
+		binary := pythontext.Repr(app.VolumeServiceTopic)
+		if value, present := fields["binary"]; present {
+			binary = "None"
+			if value != nil {
+				binary = pythontext.Repr(*value)
+			}
+		}
+		name := ""
+		if value := fields["name"]; value != nil {
+			name = *value
+		}
+		writeClusterNotFound(w, binary, name)
+	}
 }
 
 // The backend holds nothing that Block Storage does not manage, so a listing

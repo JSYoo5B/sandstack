@@ -7,10 +7,12 @@ default policy is `rule:admin_api`, so a project member token can only reach
 the refusal. SandStack serves these routes for clients that need to see the
 same status codes and fault messages a member receives from Cinder. It
 stores no clusters, workers, or log levels, and it never manages backend
-storage objects. An admin token receives the same refusal on these routes,
-except the [lists](#administrator-lists), [worker
-cleanup](#worker-cleanup-by-an-admin), and [log level
-changes](#log-level-changes-by-an-admin).
+storage objects. An admin token receives answers from that state: see the
+[lists](#administrator-lists), [manage
+requests](#manage-requests-by-an-admin), [cluster
+changes](#cluster-changes-by-an-admin), [worker
+cleanup](#worker-cleanup-by-an-admin), and [log
+levels](#log-level-changes-by-an-admin).
 Volume type management, quota set changes, admin actions, and
 `all_tenants` lists are served for admin tokens instead; see [Administer the Block Storage
 sandbox](volume-administration.md). See [Block Storage policy](volume-policy.md).
@@ -32,18 +34,59 @@ order shown. A refused request returns `403` `forbidden` with the message
 | `GET /manageable_snapshots`, `GET /manageable_snapshots/detail` | 3.8 | version, policy | `snapshot_extension:list_manageable` |
 | `POST /manageable_volumes` | 3.8 | schema, version, policy | `volume_extension:volume_manage` |
 | `POST /manageable_snapshots` | 3.8 | schema, version, volume lookup, policy | `snapshot_extension:snapshot_manage` |
+| `GET /os-volume-manage`, `GET /os-volume-manage/detail` | 3.0 | policy | `volume_extension:list_manageable` |
+| `GET /os-snapshot-manage`, `GET /os-snapshot-manage/detail` | 3.0 | policy | `snapshot_extension:list_manageable` |
+| `POST /os-volume-manage` | 3.0 | schema, policy | `volume_extension:volume_manage` |
+| `POST /os-snapshot-manage` | 3.0 | schema, volume lookup, policy | `snapshot_extension:snapshot_manage` |
 | `POST /workers/cleanup` | 3.24 | version, schema, policy | `workers:cleanup` |
 | `PUT /os-services/set-log`, `PUT /os-services/get-log` | 3.32 | version, schema, policy | `volume_extension:services:update` |
 
 The list and show routes check the policy before query parameters or the
 cluster name, so a member's filters and unknown names still return `403`.
 
-The two manage routes validate the body before the version check. An
+The manage routes validate the body before the version check. An
 invalid body returns `400` at any microversion, and a valid body below 3.8
 returns `404`. The volume manage schema accepts `cluster` only from 3.16.
-Snapshot manage then looks up `volume_id` in the token's project. An
-unknown or foreign volume returns `404` with `Volume <id> could not be
+Snapshot manage then looks up `volume_id` in the token's project. For a
+member, an unknown or foreign volume returns `404` with `Volume <id> could not be
 found.` before the policy refusal.
+
+## Manage requests by an admin
+
+`POST /os-volume-manage` and `POST /manageable_volumes` check, after the
+policy and in this order:
+
+1. Exactly one of `host` and `cluster` from 3.16, or `host` below it
+   (`400`).
+2. The `volume_type` name or ID (`400` `Invalid volume type: Cannot find
+   requested '<type>' volume type`).
+3. A `ref` `source-name` of `volume-<id>` that names a volume SandStack
+   holds (`400` `Invalid volume: Unable to manage existing volume. The volume
+   is already managed`). A string `ref` containing `source-name`, or a
+   `source-name` that is not a string, returns `500` as in Cinder.
+4. The requested or default type's encryption (`400` `Invalid volume type:
+   Managing to an encrypted volume type is not supported.`).
+5. The volume service: an unknown host or any cluster returns `400` `Host
+   '<host>' not found` or `Cluster '<cluster>' not found`, and a disabled
+   service `400` `Service is unavailable at this time.`
+
+`POST /os-snapshot-manage` and `POST /manageable_snapshots` find the volume
+in any project. A volume that was never scheduled returns `404`, a disabled
+service `400`, and a volume in `maintenance` or `error`, or one that is
+migrating, `400` `Invalid volume: <reason>`.
+
+A request that passes every check returns `501` `notImplemented` with `The
+requested functionality is not supported.` Cinder would accept it with `202`
+and leave the result to the backend; SandStack has no unmanaged storage to
+take over and creates nothing. See the [Cinder volume manage checks].
+
+[Cinder volume manage checks]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L2006-L2132
+
+## Cluster changes by an admin
+
+`PUT /clusters/enable` and `/clusters/disable` return `404` `Cluster
+{'binary': 'cinder-volume', 'name': '<name>'} could not be found.` with the
+request's `binary`, shown as `None` when it is `null`.
 
 ## Administrator lists
 
@@ -106,9 +149,16 @@ An admin token receives `202` with an empty body from `PUT
 loggers. As in Cinder, a request without `level` returns `400` `Invalid
 input received:  is not a valid log level.` when `binary` selects the API
 service: it is absent, empty, `*`, or `cinder-api`. It returns `202` for
-the other binaries. `get-log` returns the policy refusal to an admin too,
-because SandStack has no log levels to report. See the [Cinder log level
-check].
+the other binaries. See the [Cinder log level check].
+
+`get-log` returns `200` with a `log_levels` entry per matching service, each
+with empty `levels` because the sandbox has no loggers. No `binary`, or `*`,
+reports `cinder-api` and then the scheduler, volume, and backup services.
+`cinder-api` reports only that entry. `server` selects services by host and
+keeps the `cinder-api` entry only when it equals `sandstack`. See the [Cinder
+log level actions].
+
+[Cinder log level actions]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/services.py#L170-L240
 
 ## Request bodies
 
