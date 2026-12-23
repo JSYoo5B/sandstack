@@ -229,12 +229,12 @@ func TestKeystoneScopedTokenProofErrors(t *testing.T) {
 			}
 		})
 	}
-	for _, invalid := range []struct{ name, body string }{
-		{"missing token", fmt.Sprintf(`{"auth":{"identity":{"methods":["token"]},"scope":{"project":{"id":%q}}}}`, projectID)},
-		{"missing proof ID", fmt.Sprintf(`{"auth":{"identity":{"methods":["token"],"token":{}},"scope":{"project":{"id":%q}}}}`, projectID)},
-		{"null proof", bodyFor(`null`, projectID)},
-		{"number proof", bodyFor(`42`, projectID)},
-		{"mixed methods", fmt.Sprintf(`{"auth":{"identity":{"methods":["token","password"],"token":{"id":%q}},"scope":{"project":{"id":%q}}}}`, parent.Token(), projectID)},
+	for _, invalid := range []struct{ name, body, message string }{
+		{"missing token", fmt.Sprintf(`{"auth":{"identity":{"methods":["token"]},"scope":{"project":{"id":%q}}}}`, projectID), "Expecting to find token in identity. "},
+		{"missing proof ID", fmt.Sprintf(`{"auth":{"identity":{"methods":["token"],"token":{}},"scope":{"project":{"id":%q}}}}`, projectID), "'id' is a required property"},
+		{"null proof", bodyFor(`null`, projectID), "None is not of type 'string'"},
+		{"number proof", bodyFor(`42`, projectID), "42 is not of type 'string'"},
+		{"mixed methods", fmt.Sprintf(`{"auth":{"identity":{"methods":["token","password"],"token":{"id":%q}},"scope":{"project":{"id":%q}}}}`, parent.Token(), projectID), "Expecting to find password in identity. "},
 	} {
 		t.Run(invalid.name, func(t *testing.T) {
 			status, headers, body := request(t, instance, http.MethodPost, tokensPath, invalid.body, nil)
@@ -242,8 +242,7 @@ func TestKeystoneScopedTokenProofErrors(t *testing.T) {
 			requireJSON(t, headers)
 			assert.Equal(t, http.StatusBadRequest, status, "%s", body)
 			assertWireError(t, body, http.StatusBadRequest)
-			assert.JSONEq(t, `{"error":{"code":400,"title":"Bad Request",`+
-				`"message":"Expected a password, token, or application credential authentication request."}}`, string(body))
+			assert.Contains(t, string(body), invalid.message)
 			assert.Empty(t, headers.Get("X-Subject-Token"))
 			assert.NotContains(t, string(body), parent.Token())
 		})

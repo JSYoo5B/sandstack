@@ -92,7 +92,6 @@ func (h handler) issueToken(w http.ResponseWriter, r *http.Request) {
 	grant, err := readTokenRequest(w, r)
 	if err != nil {
 		var tooLarge *http.MaxBytesError
-		var incompleteScope incompleteScopeError
 		var unsupported unsupportedAuthMethodError
 		switch {
 		case errors.As(err, &tooLarge):
@@ -102,21 +101,8 @@ func (h handler) issueToken(w http.ResponseWriter, r *http.Request) {
 				"Error authenticating with application credential: Application credentials cannot request a scope.")
 		case errors.As(err, &unsupported):
 			h.writeUnsupportedAuthMethod(w, r, unsupported.Error())
-		case errors.Is(err, errAmbiguousTokenScope):
-			h.writeError(w, r, http.StatusBadRequest,
-				"Expecting to find system, project, domain, OS-TRUST:trust or unscoped in scope. "+
-					"The server could not comply with the request since it is either malformed or otherwise incorrect. "+
-					"The client is assumed to be in error.")
-		case errors.As(err, &incompleteScope):
-			h.writeError(w, r, http.StatusBadRequest,
-				"Invalid input for field scope/"+incompleteScope.field+": id or name must be present.")
-		case errors.Is(err, errMissingTrustID):
-			h.writeError(w, r, http.StatusBadRequest, "Expecting to find trust_id in trust. "+
-				"The server could not comply with the request since it is either malformed or otherwise incorrect. "+
-				"The client is assumed to be in error.")
 		default:
-			h.writeError(w, r, http.StatusBadRequest,
-				"Expected a password, token, or application credential authentication request.")
+			h.writeServiceError(w, r, err, "", "Unable to issue an authentication token.")
 		}
 		return
 	}
@@ -126,6 +112,7 @@ func (h handler) issueToken(w http.ResponseWriter, r *http.Request) {
 		Password: grant.password, Token: grant.token, ApplicationCredential: grant.applicationCredential,
 		ApplicationCredentialContext: grant.credentialContext,
 		ReceiptID:                    r.Header.Get("Openstack-Auth-Receipt"),
+		ProofErrors:                  grant.proofErrors,
 	}
 	if grant.oauth1 {
 		proof := h.oauth1Proof(r, platformoauth1.ProtectedResource)

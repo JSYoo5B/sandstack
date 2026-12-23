@@ -8,6 +8,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 )
 
 func TestTokenRequestBodyBoundaries(t *testing.T) {
@@ -48,7 +50,8 @@ func TestTokenRequestBodyBoundaries(t *testing.T) {
 
 		_, err := readTokenRequest(httptest.NewRecorder(), r)
 
-		assert.ErrorIs(t, err, errInvalidTokenRequest)
+		var invalid appidentity.ValidationError
+		assert.ErrorAs(t, err, &invalid)
 	})
 }
 

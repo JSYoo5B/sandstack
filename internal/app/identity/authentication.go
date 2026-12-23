@@ -21,6 +21,7 @@ type AuthenticationRequest struct {
 	OAuth1Scope                  *domain.Scope
 	Scope                        *domain.Scope
 	ReceiptID                    string
+	ProofErrors                  map[string]error
 }
 
 // ApplicationCredentialContext preserves an unlisted identity payload's raw ID.
@@ -95,6 +96,9 @@ func (s *Service) authenticateMethodsLocked(request AuthenticationRequest) (doma
 	context := authenticationProof{}
 	for _, method := range methods {
 		var proof authenticationProof
+		if err := request.ProofErrors[method]; err != nil {
+			return domain.Token{}, err
+		}
 		switch method {
 		case "password":
 			proof, err = s.preparePasswordAuthentication(*request.Password)

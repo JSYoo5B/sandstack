@@ -80,11 +80,27 @@ For `cascade`, values `0`, `f`, `false`, `off`, `n`, and `no` disable the
 cascade regardless of case and surrounding whitespace. Missing, empty, or
 unrecognized values use the upstream default of `true`.
 
+## Request body errors
+
+`POST /v3/auth/tokens` checks the body in Keystone's order: the
+[request schema], the `id or name` checks, the presence and support of each
+listed method, the scope, and then each method's own payload. Schema errors
+carry the validator's message with the failing schema and instance, including
+the submitted values. Unknown members are ignored. A missing or `null`
+`auth` reports `Expecting to find auth in request body`; repeated keys keep
+their last value. A selector with a name is looked up by name even when it
+also has an ID. See Keystone's [authentication flow] and
+[auth plugin selectors].
+
+[request schema]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/auth/schema.py
+[authentication flow]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/auth/core.py
+[auth plugin selectors]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/auth/plugins/core.py
+
 ## Errors and scope
 
 | Condition | Response |
 | --- | --- |
-| Missing, null, or non-string `token.id`, conflicting identity methods, or invalid project selector shape | `400` with the authentication request diagnostic. |
+| Missing, null, or non-string `token.id` | `400` with the request schema error. |
 | Empty proof ID | `404` with `No token in the request`. |
 | Unknown, revoked, or expired proof | `404` with `Failed to validate token`. |
 | Application credential proof | `403` with the delegated-token message above. |
