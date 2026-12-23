@@ -168,11 +168,25 @@ func (f ListFilter) matches(projectID string, server domain.Server) bool {
 		(f.ID == nil || server.ID == *f.ID) &&
 		(f.Image == nil || server.ImageID == *f.Image) &&
 		(f.Flavor == nil || server.FlavorID == *f.Flavor) &&
-		(f.Status == nil || server.Status() == *f.Status || slices.Contains(f.OrStatuses, server.Status())) &&
+		f.matchesStatus(server) &&
 		(f.Locked == nil || server.Locked == *f.Locked) &&
 		(f.Name == nil || f.Name.MatchString(server.Name)) &&
 		(f.ReservationID == nil || f.ReservationID.MatchString(ReservationID(server))) &&
 		f.matchesTags(server.Tags) && f.Attributes.matches(server)
+}
+
+// matchesStatus also selects a server by the status its task state gives it.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L43-L140
+func (f ListFilter) matchesStatus(server domain.Server) bool {
+	if f.Status == nil {
+		return true
+	}
+	wanted := func(status domain.Status) bool {
+		return status == *f.Status || slices.Contains(f.OrStatuses, status)
+	}
+	return wanted(server.Status()) || (server.Status() == domain.StatusActive &&
+		server.TaskState == taskUpdatingPassword && wanted("password"))
 }
 
 func (f ListFilter) matchesTags(tags []string) bool {

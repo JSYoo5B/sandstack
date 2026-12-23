@@ -841,7 +841,8 @@ func TestComputeInvalidStatusFilterWire(t *testing.T) {
 			assert.JSONEq(t, `{"servers":[]}`, string(body))
 		})
 	}
-	for _, path := range []string{"/servers?status=bogus", "/servers/detail?status=bogus"} {
+	for _, path := range []string{"/servers?status=bogus", "/servers/detail?status=bogus",
+		"/servers?status=confirming_resize", "/servers?status=unknown"} {
 		t.Run("2.38 "+path, func(t *testing.T) {
 			status, headers, body := computeVersionCall(t, instance, member, "2.38", http.MethodGet, path, "")
 
@@ -1100,5 +1101,28 @@ func TestComputeQuotaClassMicroversionChangesWire(t *testing.T) {
 			requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)
 			assert.Contains(t, string(body), "Additional properties are not allowed ('"+resource+"' was unexpected)")
 		})
+	}
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L43-L140
+func TestComputePasswordStatusFilterWire(t *testing.T) {
+	instance := startServer(t, "")
+	admin := issueAdminToken(t, instance, "").ID
+	member, _ := primaryComputeToken(t, instance)
+	action := "/servers/" + fixtureServerID + "/action"
+	for _, body := range []string{`{"shelve":null}`, `{"os-resetState":{"state":"active"}}`} {
+		status, _, response := computeVersionCall(t, instance, admin, "2.1", http.MethodPost, action, body)
+		require.Equal(t, http.StatusAccepted, status, "%s", response)
+	}
+	status, _, response := computeVersionCall(t, instance, member, "2.1", http.MethodPost, action,
+		`{"changePassword":{"adminPass":"fixture"}}`)
+	require.Equal(t, http.StatusInternalServerError, status, "%s", response)
+
+	for _, query := range []string{"status=password", "status=active", "status=password&status=paused",
+		"status=reboot&status=active"} {
+		status, _, listed := computeVersionCall(t, instance, member, "2.1", http.MethodGet, "/servers?"+query, "")
+
+		require.Equal(t, http.StatusOK, status, "%s", listed)
+		assert.Contains(t, listedServerIDs(t, listed), fixtureServerID, query)
 	}
 }

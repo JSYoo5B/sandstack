@@ -51,11 +51,11 @@ var taskOnlyStatuses = []string{"reboot", "hard_reboot", "password", "rebuild", 
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L43-L140
 var novaServerStatuses = map[string]bool{
-	"active": true, "build": true, "confirming_resize": true, "deleted": true, "error": true,
+	"active": true, "build": true, "deleted": true, "error": true,
 	"hard_reboot": true, "migrating": true, "password": true, "paused": true, "reboot": true,
 	"rebuild": true, "rescue": true, "resize": true, "revert_resize": true, "shelved": true,
 	"shelved_offloaded": true, "shutoff": true, "soft_deleted": true, "suspended": true,
-	"unknown": true, "verify_resize": true,
+	"verify_resize": true,
 }
 
 func parseServerListQuery(raw string) (serverListOptions, string) {
@@ -230,6 +230,13 @@ func (o *serverListOptions) setStatuses(values []string) {
 	}
 }
 
+func (o serverListOptions) listsTaskStatusesOnly() bool {
+	taskOnly := func(status domain.Status) bool { return slices.Contains(taskOnlyStatuses, string(status)) }
+	status := o.page.Filter.Status
+	return status != nil && taskOnly(*status) &&
+		!slices.ContainsFunc(o.page.Filter.OrStatuses, func(other domain.Status) bool { return !taskOnly(other) })
+}
+
 // listsDeletedOnly reports whether the statuses select only deleted servers.
 func (o serverListOptions) listsDeletedOnly() bool {
 	status := o.page.Filter.Status
@@ -359,7 +366,7 @@ func (o *serverListOptions) applyAttributeFilters(allFilters bool, version micro
 	}
 	if o.status != "" {
 		o.attributes.VMState = nil
-		if slices.Contains(taskOnlyStatuses, o.status) {
+		if o.listsTaskStatusesOnly() {
 			o.attributes.TaskState = nil
 		}
 	}

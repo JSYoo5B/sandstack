@@ -70,7 +70,10 @@ ignored below 2.75. From 2.75 it returns `400` `'{name}' does not match any of
 the regexes: '^_'`, or `'{name}', '{name}' do not match ...` with the names
 sorted. A name starting with `_` returns `400` `Invalid filter field: {name}.`
 at every microversion. A repeated parameter applies its last value, repeated `status`
-values select any of them, and every value must be valid. A next link keeps
+values select any of them, and every value must be valid. A status value is
+one Nova derives from `vm_state` and `task_state`, so `confirming_resize` and
+`unknown` are invalid, and `password` selects an `ACTIVE` server whose
+password is being updated. A next link keeps
 one value of each repeated parameter, the greatest, as Nova does.
 
 `sort_key` and `sort_dir` may repeat. The keys default to `created_at`, the
