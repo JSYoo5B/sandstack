@@ -291,6 +291,11 @@ func (s *Servers) bindInterfacePort(
 	return port, nil
 }
 
+// DetachInterface removes the port from the server. A port that Networking
+// refuses to delete stays attached, and the refusal is recorded without
+// changing the server's status.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L8405-L8418
 func (s *Servers) DetachInterface(request ActionRequest, serverID, portID string) error {
 	projectID := request.ProjectID
 	s.compute.mu.Lock()
@@ -313,7 +318,11 @@ func (s *Servers) DetachInterface(request ActionRequest, serverID, portID string
 	if index < 0 {
 		return nil
 	}
-	s.releasePorts(projectID, serverID, server.Ports[index:index+1])
+	if _, err := s.deallocatePorts(request, serverID, server.Ports[index:index+1]); err != nil {
+		setEvents(record, err.Error(), eventDetachInterface)
+		s.compute.recordFault(record, domain.Fault{Code: http.StatusInternalServerError, Message: "Conflict"})
+		return nil
+	}
 	server.Ports = slices.Delete(slices.Clone(server.Ports), index, index+1)
 	return nil
 }

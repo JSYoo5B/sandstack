@@ -26,6 +26,7 @@ const (
 	eventAllowShare      = "compute_allow_share"
 	eventDenyShare       = "compute_deny_share"
 	eventAttachInterface = "compute_attach_interface"
+	eventDetachInterface = "compute_detach_interface"
 	eventTerminate       = "compute_terminate_instance"
 )
 
@@ -41,7 +42,7 @@ var actionEventNames = map[string][]string{
 	domain.ActionAttachVolume:     {"compute_attach_volume"},
 	domain.ActionDetachVolume:     {"compute_detach_volume"},
 	domain.ActionAttachInterface:  {eventAttachInterface},
-	domain.ActionDetachInterface:  {"compute_detach_interface"},
+	domain.ActionDetachInterface:  {eventDetachInterface},
 	domain.ActionRescue:           {eventRescue},
 	domain.ActionUnrescue:         {"compute_unrescue_instance"},
 	domain.ActionTriggerCrashDump: {"compute_trigger_crash_dump"},

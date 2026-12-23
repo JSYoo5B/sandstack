@@ -722,6 +722,13 @@ without changing it. The API has already returned `202`, so SandStack also
 returns `202` and changes nothing. See [Nova detach interface], [Nova
 detach cast], and [Nova compute detach].
 
+Networking can refuse to delete a port that Nova created, for example one
+holding another project's floating IP that the caller cannot disassociate.
+The detach still returns `202`, but the port stays bound and listed, the
+`compute_detach_interface` event reports `Error`, and the server records a
+`500` `Conflict` [fault](compute-faults.md#fault-fields-and-history) without
+changing its status. See [Nova port deallocation].
+
 Attach and detach require an unlocked server that is `ACTIVE`, `PAUSED`,
 or `SHUTOFF` with no task in progress. Each records an `attach_interface`
 or `detach_interface` [server action](compute-actions.md) once the lock and
@@ -1100,6 +1107,7 @@ OpenStack deployment.
 [Nova detach interface]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/attach_interfaces.py#L216-L243
 [Nova detach cast]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/rpcapi.py#L706-L711
 [Nova compute detach]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/manager.py#L8728-L8744
+[Nova port deallocation]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L8405-L8418
 [Nova interface exceptions]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/exception.py#L895-L1019
 [Nova interface state checks]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L5492-L5552
 [Nova invalid state conflict]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/common.py#L330-L346
