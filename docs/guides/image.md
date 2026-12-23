@@ -111,8 +111,9 @@ reserves public images for administrators.
 Unsupported fields and invalid values return `400`. See the [Glance
 visibility policies].
 Create checks the image schema first. When several attributes fail it, the
-response names the first base attribute in schema order, then a custom
-property, then a tag item. The reserved names and the encryption properties
+response names the attribute whose name sorts last, base or custom, and a
+tag item only when no attribute fails, the last failing item first. This is
+the [jsonschema error choice]. The reserved names and the encryption properties
 come next, and the policy after them. Only then does a read-only attribute
 such as `status`, or `locations`, return `403`. See the [Glance schema
 validation] and [Glance image factory].
@@ -852,3 +853,4 @@ against SandStack without a reference OpenStack deployment.
 [Glance JSON deserializer]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/common/wsgi.py#L411-L426
 [Glance create deserializer]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py
 [Glance image minimums]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/domain/__init__.py#L227-L247
+[jsonschema error choice]: https://github.com/python-jsonschema/jsonschema/blob/a7277432b0f7bcd0551f6e589d30457017125df4/jsonschema/exceptions.py#L401-L425

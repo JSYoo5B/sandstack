@@ -337,7 +337,7 @@ func readMetadefBody(
 	if r.ContentLength == 0 {
 		return refuse("Body expected in request.", http.StatusBadRequest)
 	}
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxImageCreateBody))
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxImageDocumentBody))
 	var sizeError *http.MaxBytesError
 	if errors.As(err, &sizeError) {
 		return refuse("The metadata definition request is too large.", http.StatusRequestEntityTooLarge)

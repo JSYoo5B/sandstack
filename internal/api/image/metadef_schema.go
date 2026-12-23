@@ -1,6 +1,7 @@
 package image
 
 import (
+	"cmp"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -128,7 +129,7 @@ type metadefFailure struct {
 	instancePath string
 	schema       map[string]any
 	instance     any
-	depth        int
+	path         []any
 	typed        bool
 }
 
@@ -156,9 +157,30 @@ func validateMetadef(document map[string]any, instance any) error {
 
 func (v *metadefValidation) report(at metadefFailure, validator, message string) {
 	at.validator, at.message = validator, message
-	if v.best == nil || at.depth < v.best.depth || at.depth == v.best.depth && !at.typed && v.best.typed {
+	if v.best == nil || metadefPrefers(at, *v.best) {
 		v.best = &at
 	}
+}
+
+// metadefPrefers orders refusals the way jsonschema's best_match does: the
+// shallowest instance, then the path that sorts last, then a type mismatch.
+func metadefPrefers(next, best metadefFailure) bool {
+	if len(next.path) != len(best.path) {
+		return len(next.path) < len(best.path)
+	}
+	order := slices.CompareFunc(next.path, best.path, func(a, b any) int {
+		if name, ok := a.(string); ok {
+			other, _ := b.(string)
+			return strings.Compare(name, other)
+		}
+		index, _ := a.(int)
+		other, _ := b.(int)
+		return cmp.Compare(index, other)
+	})
+	if order != 0 {
+		return order > 0
+	}
+	return !next.typed && best.typed
 }
 
 func (v *metadefValidation) visit(schema map[string]any, instance any, at metadefFailure) {
@@ -174,19 +196,24 @@ func (v *metadefValidation) visit(schema map[string]any, instance any, at metade
 		v.report(at, "type", pythonValueRepr(instance)+" is not of type '"+kind+"'")
 	}
 	v.constraints(schema, instance, at)
-	below := func(child map[string]any, value any, schemaSuffix, instanceSuffix string) {
+	below := func(child map[string]any, value any, schemaSuffix string, step any) {
 		next := at
 		next.schemaPath += schemaSuffix
-		next.instancePath += instanceSuffix
-		if instanceSuffix != "" {
-			next.depth++
+		switch step := step.(type) {
+		case string:
+			next.instancePath += "['" + step + "']"
+		case int:
+			next.instancePath += "[" + strconv.Itoa(step) + "]"
+		}
+		if step != nil {
+			next.path = append(slices.Clip(at.path), step)
 		}
 		v.visit(child, value, next)
 	}
 	if items, ok := schema["items"].(map[string]any); ok {
 		list, _ := instance.([]any)
 		for i, item := range list {
-			below(items, item, "['items']", "["+strconv.Itoa(i)+"]")
+			below(items, item, "['items']", i)
 		}
 	}
 	object, isObject := instance.(map[string]any)
@@ -195,7 +222,7 @@ func (v *metadefValidation) visit(schema map[string]any, instance any, at metade
 		for _, name := range metadefOrder(properties) {
 			child, declared := properties[name].(map[string]any)
 			if value, present := object[name]; present && declared {
-				below(child, value, "['properties']['"+name+"']", "['"+name+"']")
+				below(child, value, "['properties']['"+name+"']", name)
 			}
 		}
 		var unknown []string
@@ -204,7 +231,7 @@ func (v *metadefValidation) visit(schema map[string]any, instance any, at metade
 				continue
 			}
 			if child, ok := schema["additionalProperties"].(map[string]any); ok {
-				below(child, object[name], "['additionalProperties']", "['"+name+"']")
+				below(child, object[name], "['additionalProperties']", name)
 				continue
 			}
 			unknown = append(unknown, pythonStringRepr(name))
@@ -226,7 +253,7 @@ func (v *metadefValidation) visit(schema map[string]any, instance any, at metade
 	}
 	if all, ok := schema["allOf"].([]any); ok {
 		for i, child := range all {
-			below(child.(map[string]any), instance, "['allOf']["+strconv.Itoa(i)+"]", "")
+			below(child.(map[string]any), instance, "['allOf']["+strconv.Itoa(i)+"]", nil)
 		}
 	}
 }

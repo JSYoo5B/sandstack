@@ -14,6 +14,7 @@ key returns an empty list. All filters must match, and a repeated key uses
 its last value. A repeated `limit`, `marker` or `member_status` uses the first
 value and also matches the last one as a property. A repeated `visibility` must
 match both its first and its last value, and an empty one matches nothing.
+A repeated `checksum` or `os_hash_value` must also match both.
 `deleted` is ignored.
 
 Without a `tag` parameter, each character of `tags` selects a tag.

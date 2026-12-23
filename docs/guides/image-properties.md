@@ -18,8 +18,8 @@ removing a missing key returns `409` with explanation
 Annotations appear as top-level string fields in raw image responses and
 as entries in the SDK's `Image.Properties`, including list results. Empty
 strings and Unicode values are supported. Values containing `%2F` or `+`
-remain literal, and there is no 255-character value limit. The existing
-64 KiB PATCH body limit still applies. Null and non-string values return
+remain literal, and there is no 255-character value limit. SandStack limits
+a PATCH body to 16 MiB, though Glance sets no limit. Null and non-string values return
 `400`.
 
 ## Patch operations

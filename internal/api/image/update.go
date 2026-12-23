@@ -11,7 +11,6 @@ import (
 	app "github.com/JSYoo5B/sandstack/internal/app/image"
 )
 
-const maxImagePatchBody = 64 * 1024
 const maxImageTextLength = 255
 
 var errImageOwner = errors.New("the image owner must be null or a string of up to 255 characters")
@@ -28,7 +27,7 @@ func (h handler) updateImage(w http.ResponseWriter, r *http.Request, caller app.
 		writeUnsupportedMedia(w, r, mediaType, "Image PATCH expects Content-Type one of: "+imagePatchTypes)
 		return
 	}
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxImagePatchBody))
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxImageDocumentBody))
 	var sizeError *http.MaxBytesError
 	if errors.As(err, &sizeError) {
 		writeError(w, r, "The image patch is too large.", http.StatusRequestEntityTooLarge)

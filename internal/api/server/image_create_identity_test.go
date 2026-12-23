@@ -98,10 +98,10 @@ func TestImageCreateCheckOrder(t *testing.T) {
 		status int
 		text   string
 	}{
-		"schema order between base attributes": {
-			`{"visibility":"wide","name":5}`, http.StatusBadRequest, "5 is not of type",
+		"name that sorts last": {
+			`{"visibility":"wide","name":5}`, http.StatusBadRequest, "'wide' is not one of",
 		},
-		"base attribute before custom property": {
+		"custom and base names share the order": {
 			`{"color":5,"os_distro":6}`, http.StatusBadRequest, "6 is not of type 'string'",
 		},
 		"attribute before a tag item": {

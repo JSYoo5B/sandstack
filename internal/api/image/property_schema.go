@@ -71,7 +71,7 @@ func imageTagList(value any) ([]string, error) {
 			"['properties']['tags']", "['tags']", declared, value)
 	}
 	tags := make([]string, len(entries))
-	for i, entry := range entries {
+	for i, entry := range slices.Backward(entries) {
 		items, _ := declared.lookup("items")
 		refuse := func(message, validator string) error {
 			return imageSchemaError(message, validator, "['properties']['tags']['items']",
@@ -90,15 +90,6 @@ func imageTagList(value any) ([]string, error) {
 }
 
 var orderedImageSchema, _ = decodeImageValue(imageSchemaDocument)
-
-func imageSchemaPropertyNames() []string {
-	properties, _ := orderedImageSchema.(orderedObject).lookup("properties")
-	var names []string
-	for _, member := range properties.(orderedObject) {
-		names = append(names, member.name)
-	}
-	return names
-}
 
 func imageSchemaProperty(name string) (orderedObject, bool) {
 	properties, _ := orderedImageSchema.(orderedObject).lookup("properties")

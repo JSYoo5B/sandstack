@@ -14,7 +14,6 @@ import (
 const (
 	importInfoPath      = Path + "/info/import"
 	importMethodsHeader = "OpenStack-image-import-methods"
-	maxImportBody       = 64 * 1024
 )
 
 type importMethodsBody struct {
@@ -72,7 +71,7 @@ func writeStageTooLarge(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handler) importImage(w http.ResponseWriter, r *http.Request, caller app.Caller) {
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxImportBody))
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxImageDocumentBody))
 	var sizeError *http.MaxBytesError
 	if errors.As(err, &sizeError) {
 		writeError(w, r, "The image import request is too large.", http.StatusRequestEntityTooLarge)

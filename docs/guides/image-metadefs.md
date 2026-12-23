@@ -217,7 +217,9 @@ operation.` A query is never refused as malformed: an invalid escape is read
 literally. The
 model behavior follows [WSME's JSON converter], which Glance does not pin.
 Errors use the [image error format](image.md#error-responses).
-The request body is limited to 64 KiB, a SandStack limit.
+When a body fails a schema in several places, the refusal names the
+shallowest value, then the path that sorts last, as jsonschema 4.26.0 does.
+The request body is limited to 16 MiB, a SandStack limit; Glance sets none.
 
 [Glance namespace controller]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/metadef_namespaces.py
 [Glance resource type controller]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/metadef_resource_types.py

@@ -14,7 +14,6 @@ import (
 const (
 	memberSchemaPath     = Path + "/schemas/member"
 	memberListSchemaPath = Path + "/schemas/members"
-	maxMemberBody        = 64 * 1024
 )
 
 var (
@@ -184,7 +183,7 @@ func pythonFalsy(value any) bool {
 func readMemberRequest(
 	w http.ResponseWriter, r *http.Request, notObject error,
 ) (map[string]json.RawMessage, bool) {
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxMemberBody))
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxImageDocumentBody))
 	var sizeError *http.MaxBytesError
 	if errors.As(err, &sizeError) {
 		writeError(w, r, "The image member request is too large.", http.StatusRequestEntityTooLarge)

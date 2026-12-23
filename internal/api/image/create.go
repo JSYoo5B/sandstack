@@ -13,7 +13,9 @@ import (
 	app "github.com/JSYoo5B/sandstack/internal/app/image"
 )
 
-const maxImageCreateBody = 64 * 1024
+// maxImageDocumentBody bounds the memory a JSON request body takes. Glance
+// itself sets no limit.
+const maxImageDocumentBody = 16 << 20
 
 var (
 	errImageCreate  = errors.New("expected an image object with supported attributes")
@@ -22,7 +24,7 @@ var (
 )
 
 func (h handler) createImage(w http.ResponseWriter, r *http.Request, caller app.Caller) {
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxImageCreateBody))
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxImageDocumentBody))
 	var sizeError *http.MaxBytesError
 	if errors.As(err, &sizeError) {
 		writeError(w, r, "The image create request is too large.", http.StatusRequestEntityTooLarge)
@@ -225,22 +227,15 @@ func integralNumber(number json.Number) bool {
 }
 
 // checkCreateSchema reports the refusal Glance's schema validator prefers: the
-// shallowest one, taking base attributes in schema order, then custom ones.
+// shallowest one, and among attributes the one whose name sorts last.
 // https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/schema.py#L39-L45
 func checkCreateSchema(keys []string, fields map[string]json.RawMessage) error {
-	declared := imageSchemaPropertyNames()
-	names := slices.Clone(declared)
-	for _, key := range keys {
-		if !slices.Contains(declared, key) {
-			names = append(names, key)
-		}
-	}
+	names := slices.Clone(keys)
+	slices.Sort(names)
+	slices.Reverse(names)
 	var tags any
 	for _, name := range names {
-		raw, found := fields[name]
-		if !found {
-			continue
-		}
+		raw := fields[name]
 		value, err := decodeImageValue(raw)
 		if err != nil {
 			return errImageCreate

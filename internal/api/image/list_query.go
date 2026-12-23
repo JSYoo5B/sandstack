@@ -170,6 +170,10 @@ func addImageListConditions(filter *app.ListFilter, params imageListParams) erro
 	for _, key := range params.keys {
 		values := params.values[key]
 		value := values[len(values)-1]
+		// A repeated hash filter must match both its first and its last value.
+		if (key == "checksum" || key == "os_hash_value") && values[0] != value {
+			nothing = true
+		}
 		switch key {
 		case "visibility", "os_hidden", "protected", "sort_key", "sort_dir", "tag", "deleted":
 		case "limit", "marker", "member_status", "sort":
