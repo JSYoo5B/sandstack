@@ -105,7 +105,7 @@ func Register(
 	updateAttachment := h.withProject(h.updateAttachment)
 	listAttachments := h.withProject(strictQuery(emptyQuery(h.listAttachments), "limit", "offset"))
 	createAttachment := h.withAttachmentProject(h.createAttachment)
-	showAttachment := h.withAttachmentProject(h.showAttachment)
+	showAttachment := h.withProject(h.showAttachment)
 	deleteAttachment := h.withAttachmentProject(h.deleteAttachment)
 	listKeyPairs := h.withProject(strictQuery(h.listKeyPairs, "user_id", "limit", "marker"))
 	createKeyPair := h.withProject(h.createKeyPair)

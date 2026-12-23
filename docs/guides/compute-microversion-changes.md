@@ -971,9 +971,8 @@ query parameter, before the resource lookup and policy checks:
 
 The server tag reads, the single volume attachment, and the quota set
 defaults keep their earlier behavior: Nova 441df858 defines closed schemas
-for them but does not apply them. The single volume attachment refuses query
-parameters at every microversion in SandStack. Writes and deletes are
-unchanged. See the [Nova query schema decorator].
+for them but does not apply them. They accept any query parameter at every
+microversion. Writes and deletes are unchanged. See the [Nova query schema decorator].
 
 [Nova query schema decorator]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/__init__.py#L383-L452
 

@@ -140,3 +140,19 @@ func TestComputeFullServerViewOnUpdateAndRebuildWire(t *testing.T) {
 	assert.NotContains(t, rebuiltView, "OS-EXT-SRV-ATTR:user_data")
 	assert.NotContains(t, decodeComputeObject(t, olderRebuilt, "server"), "OS-EXT-STS:vm_state")
 }
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L146-L152
+func TestNovaVolumeAttachmentShowIgnoresQueryWire(t *testing.T) {
+	instance := startServer(t, "")
+	member, _ := primaryComputeToken(t, instance)
+	server := "/servers/" + fixtureServerID
+	status, body := attachFixtureVolume(t, instance, member, fixtureServerID, "2.1")
+	require.Equal(t, http.StatusOK, status, "%s", body)
+
+	for _, version := range []string{"2.1", "2.75", "2.102", "2.104"} {
+		status, _, body := computeVersionCall(t, instance, member, version, http.MethodGet,
+			server+"/os-volume_attachments/"+fixtureVolumeID+"?foo=1&limit=x", "")
+
+		require.Equal(t, http.StatusOK, status, "%s: %s", version, body)
+	}
+}
