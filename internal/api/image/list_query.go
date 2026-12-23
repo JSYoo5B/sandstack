@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math/big"
 	"net/url"
 	"slices"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 
 	app "github.com/JSYoo5B/sandstack/internal/app/image"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/image"
+	"github.com/JSYoo5B/sandstack/internal/platform/integers"
 )
 
 const (
@@ -120,14 +122,21 @@ func parseImageListRequest(params imageListParams) (imageListOptions, error) {
 		options.filter.MemberStatus = status
 	}
 	if params.values.Has("limit") {
-		limit, err := strconv.Atoi(strings.TrimSpace(params.values.Get("limit")))
-		if err != nil {
+		text, ok := integers.Parse(params.values.Get("limit"))
+		if !ok {
 			return options, errors.New("limit param must be an integer")
 		}
-		if limit < 0 {
+		limit, ok := new(big.Int).SetString(text, 10)
+		if !ok {
+			return options, errors.New("limit param must be an integer")
+		}
+		if limit.Sign() < 0 {
 			return options, errors.New("limit param must be positive")
 		}
-		options.limit = min(limit, maxImagePageLimit)
+		options.limit = maxImagePageLimit
+		if limit.Cmp(big.NewInt(maxImagePageLimit)) < 0 {
+			options.limit = int(limit.Int64())
+		}
 	}
 	if params.values.Has("marker") {
 		marker := params.values.Get("marker")

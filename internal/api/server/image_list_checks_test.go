@@ -27,6 +27,7 @@ func TestImageListFilterChecksWire(t *testing.T) {
 	require.Positive(t, all)
 
 	for query, want := range map[string]int{
+		"limit=100000000000000000000": all, "limit=%201_000": all,
 		"visibility=": 0, "visibility=all&visibility=all": 0, "visibility=bogus&visibility=public": 0,
 		"limit=5&limit=5": 0, "deleted_at=2020-01-01T00:00:00Z": 0, "tags=zz": 0,
 		"tags=ignored&tag=zz": 0, "name=%zz": 0, "protected=maybe&protected=false": all,
