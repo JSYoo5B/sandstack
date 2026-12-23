@@ -2,8 +2,9 @@ package network
 
 import (
 	"cmp"
-	"encoding/binary"
+	"math/big"
 	"slices"
+	"strconv"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
@@ -12,7 +13,7 @@ type IPAvailability struct {
 	NetworkID   string
 	NetworkName string
 	ProjectID   string
-	TotalIPs    int
+	TotalIPs    *big.Int
 	UsedIPs     int
 	Subnets     []SubnetIPAvailability
 }
@@ -22,7 +23,7 @@ type SubnetIPAvailability struct {
 	SubnetName string
 	CIDR       string
 	IPVersion  int
-	TotalIPs   int
+	TotalIPs   *big.Int
 	UsedIPs    int
 }
 
@@ -55,18 +56,19 @@ func (s *Service) ListIPAvailabilities(filter IPAvailabilityFilter) []IPAvailabi
 		}
 		availability := IPAvailability{
 			NetworkID: network.ID, NetworkName: network.Name, ProjectID: network.ProjectID,
-			Subnets: []SubnetIPAvailability{},
+			Subnets: []SubnetIPAvailability{}, TotalIPs: new(big.Int),
 		}
 		for _, subnetID := range network.SubnetIDs {
 			subnet := s.subnets[subnetID]
-			if !matchesAnyValue(filter.IPVersions, "4") {
+			version := prefixIPVersion(subnet.CIDR)
+			if !matchesAnyValue(filter.IPVersions, strconv.Itoa(version)) {
 				continue
 			}
 			entry := SubnetIPAvailability{
 				SubnetID: subnet.ID, SubnetName: subnet.Name, CIDR: subnet.CIDR.String(),
-				IPVersion: 4, TotalIPs: allocatableAddresses(subnet), UsedIPs: used[subnet.ID],
+				IPVersion: version, TotalIPs: allocatableAddresses(subnet), UsedIPs: used[subnet.ID],
 			}
-			availability.TotalIPs += entry.TotalIPs
+			availability.TotalIPs.Add(availability.TotalIPs, entry.TotalIPs)
 			availability.UsedIPs += entry.UsedIPs
 			availability.Subnets = append(availability.Subnets, entry)
 		}
@@ -81,13 +83,15 @@ func (s *Service) ListIPAvailabilities(filter IPAvailabilityFilter) []IPAvailabi
 	return availabilities
 }
 
-func allocatableAddresses(subnet domain.Subnet) int {
+func allocatableAddresses(subnet domain.Subnet) *big.Int {
 	if len(subnet.AllocationPools) == 0 {
-		return 1 << (32 - subnet.CIDR.Bits())
+		return new(big.Int).Lsh(big.NewInt(1), uint(subnet.CIDR.Addr().BitLen()-subnet.CIDR.Bits()))
 	}
-	total := 0
+	total := new(big.Int)
 	for _, pool := range subnet.AllocationPools {
-		total += int(binary.BigEndian.Uint32(pool.End.AsSlice())-binary.BigEndian.Uint32(pool.Start.AsSlice())) + 1
+		size := new(big.Int).SetBytes(pool.End.AsSlice())
+		size.Sub(size, new(big.Int).SetBytes(pool.Start.AsSlice()))
+		total.Add(total, size.Add(size, big.NewInt(1)))
 	}
 	return total
 }

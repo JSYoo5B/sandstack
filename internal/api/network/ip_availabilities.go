@@ -1,6 +1,7 @@
 package network
 
 import (
+	"math/big"
 	"net/http"
 	"net/url"
 	"slices"
@@ -22,18 +23,18 @@ type ipAvailabilityBody struct {
 	NetworkName string                     `json:"network_name"`
 	TenantID    string                     `json:"tenant_id"`
 	ProjectID   string                     `json:"project_id"`
-	TotalIPs    int                        `json:"total_ips"`
+	TotalIPs    *big.Int                   `json:"total_ips"`
 	UsedIPs     int                        `json:"used_ips"`
 	Subnets     []subnetIPAvailabilityBody `json:"subnet_ip_availability"`
 }
 
 type subnetIPAvailabilityBody struct {
-	SubnetID   string `json:"subnet_id"`
-	SubnetName string `json:"subnet_name"`
-	CIDR       string `json:"cidr"`
-	IPVersion  int    `json:"ip_version"`
-	TotalIPs   int    `json:"total_ips"`
-	UsedIPs    int    `json:"used_ips"`
+	SubnetID   string   `json:"subnet_id"`
+	SubnetName string   `json:"subnet_name"`
+	CIDR       string   `json:"cidr"`
+	IPVersion  int      `json:"ip_version"`
+	TotalIPs   *big.Int `json:"total_ips"`
+	UsedIPs    int      `json:"used_ips"`
 }
 
 func describeIPAvailability(availability app.IPAvailability) ipAvailabilityBody {

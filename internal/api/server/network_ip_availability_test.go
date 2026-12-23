@@ -73,3 +73,27 @@ func TestNetworkIPAvailability(t *testing.T) {
 	assert.JSONEq(t, `{"NeutronError":{"type":"NetworkNotFound",
 		"message":"Network unknown could not be found.","detail":""}}`, string(body))
 }
+
+// https://github.com/openstack/neutron/blob/93b49a8f/neutron/db/network_ip_availability_db.py#L120-L182
+func TestNetworkIPAvailabilityIPv6(t *testing.T) {
+	instance := startServer(t, "")
+	eo := gophercloud.EndpointOpts{Region: "RegionOne"}
+	member, err := openstack.NewNetworkV2(authenticate(t, instance), eo)
+	require.NoError(t, err)
+	ctx := t.Context()
+	network, err := networks.Create(ctx, member, networks.CreateOpts{Name: "six"}).Extract()
+	require.NoError(t, err)
+	v6, err := subnets.Create(ctx, member, subnets.CreateOpts{
+		NetworkID: network.ID, CIDR: "2001:db8::/48", IPVersion: gophercloud.IPv6,
+	}).Extract()
+	require.NoError(t, err)
+	adminAuth := map[string]string{"X-Auth-Token": issueAdminToken(t, instance, "").ID}
+
+	status, _, body := request(t, instance, http.MethodGet,
+		"/network/v2.0/network-ip-availabilities?ip_version=6", "", adminAuth)
+
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	assert.Contains(t, string(body), `"total_ips":1208925819614629174706175`)
+	assert.Contains(t, string(body), `"subnet_id":"`+v6.ID+`"`)
+	assert.Contains(t, string(body), `"ip_version":6`)
+}

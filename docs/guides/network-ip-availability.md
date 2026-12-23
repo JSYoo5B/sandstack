@@ -16,7 +16,8 @@ curl -sS -H "X-Auth-Token: $ADMIN_TOKEN" \
 The response carries `network_id`, `network_name`, `tenant_id`, `project_id`,
 `total_ips`, `used_ips`, and one `subnet_ip_availability` entry per subnet.
 `total_ips` counts the addresses in the subnet's allocation pools, or in the
-whole CIDR when it has none. `used_ips` counts port fixed addresses, including
+whole CIDR when it has none. IPv6 counts are exact JSON integers and can
+exceed 64 bits, so decode them as arbitrary-precision numbers or text. `used_ips` counts port fixed addresses, including
 router gateway, router interface, and floating IP ports. SandStack creates no
 DHCP ports, so a DHCP-enabled network reports fewer used addresses than a
 deployment with DHCP agents.
