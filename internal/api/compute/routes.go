@@ -68,11 +68,11 @@ func Register(
 		tokenContext: tokenContext, endpointURL: endpointURL, aggregates: aggregates, images: images,
 		volumeAPI: volumeAPI,
 	}
-	router.Get(computeRoot, h.listVersions)
-	router.Get(computeRoot+"/", h.listVersions)
+	router.Handle(computeRoot, http.HandlerFunc(h.listVersions))
+	router.Handle(computeRoot+"/", http.HandlerFunc(h.listVersions))
 	router = router.With(assignRequestIDs(newRequestID))
-	router.Get(Path, h.showVersionDocument)
-	router.Get(Path+"/", h.showVersionDocument)
+	router.Handle(Path, http.HandlerFunc(h.showVersionDocument))
+	router.Handle(Path+"/", http.HandlerFunc(h.showVersionDocument))
 	router.Get(Path+"/{projectID}/", h.withScope(h.showProjectVersionDocument, false, maxMicroversion))
 	show := h.withProject(closedQuery(h.showServer))
 	create := h.withProject(h.createServer)

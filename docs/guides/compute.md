@@ -74,6 +74,15 @@ the trailing slash. Links use the configured public URL, or
 the request host otherwise. See the [Nova version routes], [Nova versions
 controller], and [Nova version view].
 
+As in Nova, `/compute/` and `/compute/v2.1` answer every method with the
+same document and `200`, so `HEAD`, `OPTIONS`, `POST`, and `DELETE` do not
+return `405`. A `Content-Type` other than JSON, the Compute JSON media type,
+or `text/plain` gets `415`, and a `POST` or `PUT` body that is not JSON gets
+`400`. See [Nova request handling]. Other methods on the project-qualified
+document return `404`.
+
+[Nova request handling]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/wsgi.py#L505-L660
+
 In Gophercloud v2.15.0, `apiversions.List` and `apiversions.Get(ctx,
 client, "v2.1")` read these documents from the catalog client, and
 `utils.GetSupportedMicroversions` and `utils.RequireMicroversion` read

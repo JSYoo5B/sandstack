@@ -42,11 +42,11 @@ func (v microversion) String() string {
 func acceptVersion(w http.ResponseWriter, r *http.Request, maximum microversion) (microversion, bool) {
 	requested, present := requestedVersion(r.Header)
 	if !present {
-		setVersionHeaders(w, baselineMicroversion)
+		setVersionHeaders(w, baselineMicroversion.String())
 		return baselineMicroversion, true
 	}
 	if requested == latestVersion {
-		setVersionHeaders(w, maxMicroversion)
+		setVersionHeaders(w, maxMicroversion.String())
 		return maxMicroversion, true
 	}
 	parts := microversionPattern.FindStringSubmatch(requested)
@@ -58,19 +58,19 @@ func acceptVersion(w http.ResponseWriter, r *http.Request, maximum microversion)
 	major, majorErr := strconv.Atoi(parts[1])
 	minor, minorErr := strconv.Atoi(parts[2])
 	version := microversion{major, minor}
-	setVersionHeaders(w, version)
+	setVersionHeaders(w, requested)
 	if majorErr != nil || minorErr != nil || baselineMicroversion.after(version) || version.after(maximum) {
 		writeFault(w, http.StatusNotAcceptable, "computeFault", fmt.Sprintf(
 			"Version %s is not supported by the API. Minimum is %s and maximum is %s.",
-			version, baselineMicroversion, maxMicroversion))
+			requested, baselineMicroversion, maxMicroversion))
 		return microversion{}, false
 	}
 	return version, true
 }
 
-func setVersionHeaders(w http.ResponseWriter, version microversion) {
-	w.Header().Set(versionHeader, versionService+" "+version.String())
-	w.Header().Set(legacyVersionHeader, version.String())
+func setVersionHeaders(w http.ResponseWriter, version string) {
+	w.Header().Set(versionHeader, versionService+" "+version)
+	w.Header().Set(legacyVersionHeader, version)
 	w.Header().Add("Vary", versionHeader)
 	w.Header().Add("Vary", legacyVersionHeader)
 }

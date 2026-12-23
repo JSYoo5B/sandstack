@@ -62,17 +62,26 @@ func (h handler) registerRemovedResources(router chi.Router, prefix string) {
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/wsgi.py#L505-L560
 func (h handler) showRemovedResource(w http.ResponseWriter, r *http.Request, _ requestScope) {
+	if !acceptRequestBody(w, r) {
+		return
+	}
+	writeFault(w, http.StatusGone, "computeFault", removedActionFault)
+}
+
+// acceptRequestBody applies Nova's checks of the content type and of a POST or
+// PUT body, which precede the handler.
+func acceptRequestBody(w http.ResponseWriter, r *http.Request) bool {
 	data, ok := readRemovedRequest(w, r)
 	if !ok {
-		return
+		return false
 	}
 	if (r.Method == http.MethodPost || r.Method == http.MethodPut) && len(data) > 0 {
 		if _, err := decodePython(data); err != nil {
 			writeFault(w, http.StatusBadRequest, "badRequest", "Malformed request body")
-			return
+			return false
 		}
 	}
-	writeFault(w, http.StatusGone, "computeFault", removedActionFault)
+	return true
 }
 
 func (h handler) removedResourceAction(

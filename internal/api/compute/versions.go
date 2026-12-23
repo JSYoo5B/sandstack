@@ -38,7 +38,14 @@ type versionDocument struct {
 	MediaTypes []versionMediaType `json:"media-types"`
 }
 
+// Nova dispatches the version documents for every method.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/versions.py#L75-L128
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/wsgi.py#L505-L660
 func (h handler) listVersions(w http.ResponseWriter, r *http.Request) {
+	if !acceptRequestBody(w, r) {
+		return
+	}
 	writeJSON(w, http.StatusOK, struct {
 		Versions []versionSummary `json:"versions"`
 	}{Versions: []versionSummary{{
@@ -52,7 +59,7 @@ func (h handler) listVersions(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handler) showVersionDocument(w http.ResponseWriter, r *http.Request) {
-	if _, ok := acceptVersion(w, r, maxMicroversion); !ok {
+	if _, ok := acceptVersion(w, r, maxMicroversion); !ok || !acceptRequestBody(w, r) {
 		return
 	}
 	h.writeVersionDocument(w, r)
