@@ -26,12 +26,12 @@ func (h handler) listVolumeTypes(w http.ResponseWriter, r *http.Request, project
 	}
 
 	admin := h.isAdmin(r)
-	options, err := parseVolumeTypeList(query, admin)
+	options, unreadable, err := parseVolumeTypeList(query, admin)
 	hidden := false
 	if err == nil && !admin {
 		if volumeVersion(r).AtLeast(3, 52) {
 			sensitive := h.allowed(r, projectID, volumeTypeReadSensitivePolicy)
-			hidden, err = filterMemberVolumeTypes(r.URL.RawQuery, sensitive, &options)
+			hidden, unreadable, err = filterMemberVolumeTypes(r.URL.RawQuery, sensitive, &options)
 		} else {
 			_, err = removeUnknownFilters(generalFilters(orderedQuery(r.URL.RawQuery)), []string{"is_public"})
 		}
@@ -43,6 +43,10 @@ func (h handler) listVolumeTypes(w http.ResponseWriter, r *http.Request, project
 	fault := applyVolumeTypeSort(r.URL.RawQuery, &options)
 	if fault != nil && (!hidden || fault.message == sortParameterConflict) {
 		writeFault(w, fault.status, fault.kind, fault.message)
+		return
+	}
+	if unreadable {
+		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
 		return
 	}
 	options.Viewer = h.typeViewer(r, projectID)
@@ -83,10 +87,10 @@ var volumeTypeListControls = []string{"marker", "limit", "offset", "sort", "sort
 // parseVolumeTypeList applies Cinder's type list filters. A project member
 // always lists public types and its accessible private types; an admin may
 // choose with is_public and filter on type columns.
-func parseVolumeTypeList(query url.Values, admin bool) (app.VolumeTypeListOptions, error) {
+func parseVolumeTypeList(query url.Values, admin bool) (app.VolumeTypeListOptions, bool, error) {
 	public := true
 	options := app.VolumeTypeListOptions{Limit: maxDetailPageLimit, Public: &public}
-	repeatedColumn, unknownColumn := false, false
+	repeatedColumn, unknownColumn, unreadable := false, false, false
 	for field, values := range query {
 		control := slices.Contains(volumeTypeListControls, field)
 		value := values[len(values)-1]
@@ -99,13 +103,13 @@ func parseVolumeTypeList(query url.Values, admin bool) (app.VolumeTypeListOption
 		case "limit":
 			limit, err := parseLimitParam(value)
 			if err != nil {
-				return options, err
+				return options, false, err
 			}
 			options.Limit = min(limit, maxDetailPageLimit)
 		case "offset":
 			offset, err := parseVolumeListOffset(value)
 			if err != nil {
-				return options, err
+				return options, false, err
 			}
 			options.Offset = offset
 		}
@@ -128,7 +132,7 @@ func parseVolumeTypeList(query url.Values, admin bool) (app.VolumeTypeListOption
 			}
 			parsed, ok := parseStrictBool(value)
 			if !ok {
-				return options, errors.New("Invalid is_public filter [" + value + "]")
+				return options, false, errors.New("Invalid is_public filter [" + value + "]")
 			}
 			options.Public = &parsed
 		case "name":
@@ -139,6 +143,7 @@ func parseVolumeTypeList(query url.Values, admin bool) (app.VolumeTypeListOption
 			options.ExtraSpecs = parseVolumeMetadataFilter(value)
 			if len(options.ExtraSpecs) == 0 {
 				options.MatchNothing = true
+				unreadable = !isFilledDictionary(value)
 			}
 		default:
 			options.MatchNothing = true
@@ -146,11 +151,11 @@ func parseVolumeTypeList(query url.Values, admin bool) (app.VolumeTypeListOption
 	}
 	switch {
 	case unknownColumn:
-		options.MatchNothing = true
+		options.MatchNothing, unreadable = true, false
 	case repeatedColumn:
-		return options, errRepeatedTypeColumn
+		return options, false, errRepeatedTypeColumn
 	}
-	return options, nil
+	return options, unreadable, nil
 }
 
 // errRepeatedTypeColumn is Cinder's failure to pass a type column filter twice
@@ -159,11 +164,12 @@ var errRepeatedTypeColumn = errors.New("type column filter repeated")
 
 // filterMemberVolumeTypes applies a member's extra_specs filter. It reports
 // whether the filter names a hidden spec, which Cinder answers with no types
-// before it looks at the marker or the sort.
-func filterMemberVolumeTypes(rawQuery string, sensitive bool, options *app.VolumeTypeListOptions) (bool, error) {
+// before it looks at the marker or the sort, and whether Cinder fails to read
+// the filter.
+func filterMemberVolumeTypes(rawQuery string, sensitive bool, options *app.VolumeTypeListOptions) (hidden, unreadable bool, err error) {
 	filters, err := rejectInvalidFilters(generalFilters(orderedQuery(rawQuery)), "volume_type")
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	index := -1
 	for i, param := range filters {
@@ -172,13 +178,13 @@ func filterMemberVolumeTypes(rawQuery string, sensitive bool, options *app.Volum
 		}
 	}
 	if index < 0 {
-		return false, nil
+		return false, false, nil
 	}
 	options.ExtraSpecs = parseVolumeMetadataFilter(filters[index].value)
-	hidden := false
 	for key := range options.ExtraSpecs {
 		hidden = hidden || (!sensitive && !slices.Contains(userVisibleExtraSpecs, key))
 	}
 	options.MatchNothing = options.MatchNothing || hidden || len(options.ExtraSpecs) == 0
-	return hidden, nil
+	unreadable = !hidden && len(options.ExtraSpecs) == 0 && !isFilledDictionary(filters[index].value)
+	return hidden, unreadable, nil
 }

@@ -4,6 +4,8 @@ import (
 	"errors"
 	"slices"
 	"strings"
+
+	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 )
 
 // selectAdminFilters keeps every filter an admin sends, as Cinder skips its
@@ -33,6 +35,9 @@ func (options *detailListOptions) selectAdminFilters(
 			}
 		}
 	}
+	if resource == "volume" {
+		selected = options.selectPlacementFilters(selected)
+	}
 	known := slices.Concat(enabledResourceFilters(resource), legacyListFilters(resource))
 	if resource == "volume" {
 		known = append(known, glanceMetadataFilter)
@@ -51,6 +56,54 @@ func (options *detailListOptions) selectAdminFilters(
 		}
 	}
 	return kept, nil
+}
+
+// selectPlacementFilters applies the host and cluster_name filters. Cinder
+// matches the first value by prefix and then the last of the others exactly. A
+// value it reads as a Python literal replaces every value of its key.
+func (options *detailListOptions) selectPlacementFilters(filters []queryParam) []queryParam {
+	var kept []queryParam
+	values := map[string][]string{}
+	evaluated := map[string]filterLiteral{}
+	for _, param := range filters {
+		if param.key != "host" && param.key != "cluster_name" {
+			kept = append(kept, param)
+			continue
+		}
+		values[param.key] = append(values[param.key], param.value)
+		if literal := evalFilterLiteral(param.value); literal.kind != literalText || literal.text != param.value {
+			evaluated[param.key] = literal
+		}
+	}
+	for key, all := range values {
+		if literal, ok := evaluated[key]; ok {
+			switch {
+			case literal.kind == literalNone:
+				continue
+			case literal.kind != literalText:
+				options.matchNothing = true
+				continue
+			}
+			all = []string{literal.text}
+		}
+		options.selectPlacement(key, all)
+	}
+	return kept
+}
+
+// SandStack has no clusters, so no volume has a cluster name.
+func (options *detailListOptions) selectPlacement(key string, values []string) {
+	first, rest := values[0], values[1:]
+	if key == "cluster_name" {
+		options.matchNothing = options.matchNothing || first != "" || len(rest) > 0
+		return
+	}
+	if first != "" {
+		options.columns = append(options.columns, app.ColumnMatch{Column: key, Value: first, Host: true})
+	}
+	if len(rest) > 0 {
+		options.columns = append(options.columns, app.ColumnMatch{Column: key, Value: rest[len(rest)-1]})
+	}
 }
 
 // allProjects interprets all_tenants as each Cinder list API does.

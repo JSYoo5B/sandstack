@@ -57,6 +57,40 @@ func parseVolumeMetadataFilter(raw string) map[string]string {
 	return values
 }
 
+// isFilledDictionary reports a dictionary literal with string keys and at least
+// one scalar value. Cinder's type list fails on every other extra_specs value,
+// including an empty dictionary.
+func isFilledDictionary(raw string) bool {
+	p := metadataLiteral{text: strings.Trim(raw, " \t")}
+	if !p.take('{') {
+		return false
+	}
+	for entries := 0; ; entries++ {
+		if p.take('}') {
+			p.space()
+			return entries > 0 && p.pos == len(p.text)
+		}
+		if _, ok := p.quoted(); !ok || !p.take(':') || !p.scalar() {
+			return false
+		}
+		if !p.take(',') && (p.pos == len(p.text) || p.text[p.pos] != '}') {
+			return false
+		}
+	}
+}
+
+func (p *metadataLiteral) scalar() bool {
+	p.space()
+	if p.pos < len(p.text) && (p.text[p.pos] == '\'' || p.text[p.pos] == '"') {
+		_, ok := p.quoted()
+		return ok
+	}
+	end := p.pos + strings.IndexAny(p.text[p.pos:]+"}", ",}")
+	literal := evalFilterLiteral(p.text[p.pos:end])
+	p.pos = end
+	return literal.kind != literalText && literal.kind != literalOther
+}
+
 type metadataLiteral struct {
 	text string
 	pos  int

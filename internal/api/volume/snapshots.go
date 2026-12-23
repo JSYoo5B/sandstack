@@ -41,10 +41,14 @@ type snapshotView struct {
 	*snapshotQuotaFields
 }
 
-type snapshotDetailBody struct {
-	snapshotView
+type snapshotExtendedFields struct {
 	ProjectID string `json:"os-extended-snapshot-attributes:project_id"`
 	Progress  string `json:"os-extended-snapshot-attributes:progress"`
+}
+
+type snapshotDetailBody struct {
+	snapshotView
+	*snapshotExtendedFields
 }
 
 type snapshotResponse struct {
@@ -83,7 +87,11 @@ func describeSnapshotView(snapshot domain.Snapshot, version Version) snapshotVie
 	return view
 }
 
-func describeSnapshotDetail(snapshot domain.Snapshot, version Version) snapshotDetailBody {
+func describeSnapshotDetail(snapshot domain.Snapshot, version Version, extended bool) snapshotDetailBody {
+	body := snapshotDetailBody{snapshotView: describeSnapshotView(snapshot, version)}
+	if !extended {
+		return body
+	}
 	progress := "0%"
 	if snapshot.State == domain.StateAvailable {
 		progress = "100%"
@@ -91,11 +99,12 @@ func describeSnapshotDetail(snapshot domain.Snapshot, version Version) snapshotD
 	if snapshot.Progress != "" {
 		progress = snapshot.Progress
 	}
-	return snapshotDetailBody{
-		snapshotView: describeSnapshotView(snapshot, version),
-		ProjectID:    snapshot.ProjectID,
-		Progress:     progress,
-	}
+	body.snapshotExtendedFields = &snapshotExtendedFields{ProjectID: snapshot.ProjectID, Progress: progress}
+	return body
+}
+
+func (h handler) extendedSnapshots(r *http.Request) bool {
+	return h.allowed(r, credentialsOf(r).ProjectID, snapshotExtendedPolicy)
 }
 
 func (h handler) createSnapshot(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -222,8 +231,9 @@ func (h handler) listSnapshots(detailed bool) projectHandler {
 			Links:     h.detailListLinks(r, query, path+"/detail", next),
 			Count:     count,
 		}
+		extended := h.extendedSnapshots(r)
 		for i, snapshot := range page.Snapshots {
-			response.Snapshots[i] = describeSnapshotDetail(snapshot, volumeVersion(r))
+			response.Snapshots[i] = describeSnapshotDetail(snapshot, volumeVersion(r), extended)
 		}
 		writeJSON(w, http.StatusOK, response)
 	}
@@ -241,7 +251,7 @@ func (h handler) showSnapshot(w http.ResponseWriter, r *http.Request, projectID 
 	case h.authorize(w, r, snapshot.ProjectID, snapshotGetPolicy):
 		writeJSON(w, http.StatusOK, struct {
 			Snapshot snapshotDetailBody `json:"snapshot"`
-		}{Snapshot: describeSnapshotDetail(snapshot, volumeVersion(r))})
+		}{Snapshot: describeSnapshotDetail(snapshot, volumeVersion(r), h.extendedSnapshots(r))})
 	}
 }
 

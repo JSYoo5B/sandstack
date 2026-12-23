@@ -107,7 +107,10 @@ handling of the query as an ordered multiple-value dictionary:
 The volume type list takes the first paging and sorting values and the last
 `is_public` and `extra_specs`. For a project member, other repeated keys are
 `400` from 3.52 and `500` below it. An admin's repeated type column, such as
-`name`, returns `500`. See the [list parameters], [filter removal], and
+`name`, returns `500`. An `extra_specs` value that is empty, `{}`, or not a
+dictionary returns `500` for an admin and, from 3.52, for a member; so does
+this SandStack parser for a dictionary with non-string keys or nested values.
+See the [list parameters], [filter removal], and
 [type list controller].
 
 [list parameters]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/common.py#L92-L139
@@ -133,9 +136,19 @@ An admin token may also filter by these database columns:
 
 | Resource | Columns |
 |---|---|
-| Volume | `id`, `user_id`, `volume_type_id`, `display_name`, `display_description`, `snapshot_id`, `source_volid`, `encryption_key_id` |
+| Volume | `id`, `user_id`, `volume_type_id`, `display_name`, `display_description`, `snapshot_id`, `source_volid`, `encryption_key_id`, `host`, `cluster_name` |
 | Snapshot | `id`, `user_id`, `display_name`, `display_description`, `progress`, `volume_size` |
 | Backup | `id`, `user_id`, `display_name`, `display_description`, `container`, `snapshot_id`, `parent_id`, `size`, `availability_zone`, `fail_reason`, `restore_volume_id` |
+
+A volume `host` with a pool matches exactly. `host@backend` also matches its
+pools, and a bare host also matches its backends. `cluster_name` matches no
+volume. An empty value or `None` restricts nothing. When either key repeats,
+the first value matches as above and the last of the others must match
+exactly too; a value read as a literal replaces every value of its key. See
+the [host filter] and [volume filter processing].
+
+[host filter]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L699-L742
+[volume filter processing]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L3036-L3178
 
 `<column>~` matches a substring, also for `status`. From 3.31, `name~` and
 `description~` mean `display_name~` and `display_description~`; below it,

@@ -151,6 +151,9 @@ func TestEncryptedVolumeWire(t *testing.T) {
 	shown, err := volumes.Get(ctx, client, clone.ID).Extract()
 	require.NoError(t, err)
 	all := f.send(t, http.MethodGet, item+"/encryption", "", f.admin, http.StatusOK)
+	detail := f.send(t, http.MethodGet, item, "", map[string]string{
+		"X-Auth-Token": f.admin["X-Auth-Token"], "OpenStack-API-Version": "volume 3.64",
+	}, http.StatusOK)
 	status, headers, provider := request(t, f.instance, http.MethodGet, item+"/encryption/provider", "", f.admin)
 	cipherStatus, _, cipher := request(t, f.instance, http.MethodGet, item+"/encryption/cipher", "", f.admin)
 	f.send(t, http.MethodGet, item+"/encryption/key_size", "", f.admin, http.StatusInternalServerError)
@@ -163,6 +166,7 @@ func TestEncryptedVolumeWire(t *testing.T) {
 	assert.True(t, source.Encrypted)
 	assert.True(t, shown.Encrypted)
 	assert.Contains(t, string(mismatch), "Invalid volume_type provided: ")
+	assert.NotContains(t, string(detail), `"encryption_key_id"`)
 	assert.JSONEq(t, `{"encryption_key_id":"00000000-0000-0000-0000-000000000000",`+
 		`"control_location":"front-end","provider":"luks","cipher":"aes","key_size":256}`, string(all))
 	assert.Equal(t, http.StatusOK, status)

@@ -150,12 +150,18 @@ and `volume_extension:types_extra_specs:read_sensitive` decide which extra
 specs a type response shows, `volume_extension:volume_type_access` adds
 `os-volume-type-access:is_public`, `volume_extension:access_types_qos_specs_id`
 adds `qos_specs_id`, and `backup:backup_project_attribute` adds the backup
-project from 3.18. `all_tenants` is honored when `context_is_admin` passes.
+project from 3.18. `volume_extension:volume_tenant_attribute`,
+`:volume_host_attribute`, and `:volume_mig_status_attribute` add those volume
+attributes, and `volume_extension:extended_snapshot_attributes` adds
+`os-extended-snapshot-attributes:project_id` and `:progress` to a snapshot show
+or detailed list, as in the [snapshot attribute extension]. `all_tenants` is honored when `context_is_admin` passes.
 
 Availability zones, limits, resource filters, group types, version
 discovery, and attachment reads have no hard policy check in Cinder.
 Group, group snapshot, and message reads by ID return `404` before any rule
 for an ID that names none.
+
+[snapshot attribute extension]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/extended_snapshot_attributes.py
 
 ## Administrators
 

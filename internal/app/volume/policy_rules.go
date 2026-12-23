@@ -293,6 +293,11 @@ var policyRules = []policy.RuleDefault{
 		Source: cinderPolicySource + "snapshot_metadata.py",
 	},
 	{
+		Name:   "volume_extension:extended_snapshot_attributes",
+		Check:  "rule:xena_system_admin_or_project_reader",
+		Source: cinderPolicySource + "snapshots.py",
+	},
+	{
 		Name:   "volume:get_all_snapshots",
 		Check:  "rule:xena_system_admin_or_project_reader",
 		Source: cinderPolicySource + "snapshots.py",

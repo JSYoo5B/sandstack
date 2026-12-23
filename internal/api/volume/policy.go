@@ -40,6 +40,7 @@ const (
 const (
 	snapshotCreatePolicy            = "volume:create_snapshot"
 	snapshotGetPolicy               = "volume:get_snapshot"
+	snapshotExtendedPolicy          = "volume_extension:extended_snapshot_attributes"
 	snapshotGetAllPolicy            = "volume:get_all_snapshots"
 	snapshotUpdatePolicy            = "volume:update_snapshot"
 	snapshotDeletePolicy            = "volume:delete_snapshot"

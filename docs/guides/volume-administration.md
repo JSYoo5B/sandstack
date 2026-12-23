@@ -99,7 +99,7 @@ project can access, and ignores every filter. An admin's list applies:
   returns `400` `Invalid is_public filter [<value>]`.
 - `name` and `description`: exact matches.
 - `extra_specs`: a Python dictionary literal of string keys and values
-  that must all match.
+  that must all match. An empty or unreadable dictionary returns `500`.
 - Any other key matches no type.
 
 List responses add `os-volume-type-access:is_public` when
@@ -483,7 +483,7 @@ lists and details selects every project:
 
 The marker may then name a resource of any project. An admin's filters
 skip the per-resource allowlist: `project_id` selects one project, and a
-key that SandStack does not model, such as `host`, matches nothing. Below
+key that SandStack does not model, such as `launched_at`, matches nothing. Below
 API 3.31, filters introduced by later microversions are still dropped.
 From 3.31, a non-ASCII key returns `400` `Filter keys can only contain
 ASCII characters.` A member's `all_tenants` is ignored, as described in

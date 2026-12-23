@@ -14,6 +14,7 @@ type ColumnMatch struct {
 	Value  string
 	Like   bool
 	Null   bool
+	Host   bool
 }
 
 type columnText[T any] map[string]func(T) (string, bool)
@@ -28,6 +29,10 @@ func (columns columnText[T]) matches(item T, filters []ColumnMatch) bool {
 			}
 		case !set:
 			return false
+		case filter.Host:
+			if !matchesHost(value, filter.Value) {
+				return false
+			}
 		case filter.Like && !strings.Contains(value, filter.Value):
 			return false
 		case !filter.Like && value != filter.Value:
@@ -35,6 +40,20 @@ func (columns columnText[T]) matches(item T, filters []ColumnMatch) bool {
 		}
 	}
 	return true
+}
+
+// matchesHost follows Cinder's host filter: a value without a pool also selects
+// the pools of that backend, and a bare host also selects its backends.
+func matchesHost(host, value string) bool {
+	switch {
+	case host == value:
+		return true
+	case strings.Contains(value, "#"):
+		return false
+	case strings.HasPrefix(host, value+"#"):
+		return true
+	}
+	return !strings.Contains(value, "@") && strings.HasPrefix(host, value+"@")
 }
 
 func textColumn[T any](field func(T) string) func(T) (string, bool) {
@@ -57,6 +76,12 @@ var volumeTextColumns = columnText[domain.Volume]{
 	"encryption_key_id":   textColumn(func(v domain.Volume) string { return v.EncryptionKeyID }),
 	"status":              textColumn(func(v domain.Volume) string { return string(v.State) }),
 	"availability_zone":   textColumn(func(domain.Volume) string { return StandardAvailabilityZone }),
+	"host": textColumn(func(v domain.Volume) string {
+		if v.Unscheduled {
+			return ""
+		}
+		return VolumeHost
+	}),
 }
 
 var snapshotTextColumns = columnText[domain.Snapshot]{
