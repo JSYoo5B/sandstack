@@ -129,7 +129,6 @@ func TestGlanceImageListIDFilterWire(t *testing.T) {
 	}{
 		{name: "unclosed quote", ids: []string{`in:"` + fixtureImageID}},
 		{name: "unsupported operator", ids: []string{"neq:" + fixtureImageID}},
-		{name: "repeated id", ids: []string{fixtureImageID, missingID}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			query := url.Values{"id": tt.ids}

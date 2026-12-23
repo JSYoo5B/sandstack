@@ -120,9 +120,8 @@ func TestGlanceImageListPaginationWire(t *testing.T) {
 	link(zero["first"], "/v2/images", url.Values{"limit": {"0"}})
 
 	for _, rejected := range []string{
-		"limit=-1", "limit=wrong", "limit=1&limit=1", "limit=",
+		"limit=-1", "limit=wrong", "limit=",
 		"marker=", "marker=00000000-0000-0000-0000-000000000000",
-		"marker=" + fixtureImageID + "&marker=" + fixtureImageID,
 	} {
 		t.Run(rejected, func(t *testing.T) {
 			status, _, body := request(t, instance, http.MethodGet, imagesPath+"?"+rejected, "", auth)

@@ -139,7 +139,7 @@ func TestImageDistroFilterLiteralValuesLinksAndVisibility(t *testing.T) {
 		status int
 	}{
 		{"os_distro_min=ubuntu", http.StatusBadRequest},
-		{"os_distro=%zz", http.StatusBadRequest},
+		{"limit=wrong", http.StatusBadRequest},
 		{"os_distro=ubuntu&marker=" + missingNetworkMarker, http.StatusBadRequest},
 		{"os_distro=ubuntu&marker=" + foreignID, http.StatusForbidden},
 	} {

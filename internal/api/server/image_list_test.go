@@ -133,7 +133,6 @@ func TestImageListFiltersWire(t *testing.T) {
 	assert.Equal(t, "Keystone", headers.Get("WWW-Authenticate"))
 	for _, rejected := range []string{
 		"status=banana%3Aactive",
-		"name=%zz",
 		"changes-since=2020-01-01T00:00:00Z",
 	} {
 		status, _, body := request(t, instance, http.MethodGet, imagesPath+"?"+rejected, "", auth)

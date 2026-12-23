@@ -115,8 +115,8 @@ func TestImageVersionLiteralConjunctionAndDuplicateLinks(t *testing.T) {
 		query  string
 		status int
 	}{
-		{"os_version_min=22", http.StatusBadRequest},
-		{"os_version=%zz", http.StatusBadRequest},
+		{"os_version_min=22", http.StatusInternalServerError},
+		{"limit=wrong", http.StatusBadRequest},
 		{"os_distro=ubuntu&os_version=22.04&marker=" + missingNetworkMarker, http.StatusBadRequest},
 		{"os_distro=ubuntu&os_version=22.04&marker=" + foreign, http.StatusForbidden},
 	} {

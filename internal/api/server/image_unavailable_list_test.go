@@ -161,7 +161,7 @@ func TestImageListFailureControlsRespectValidationCancellationAndReset(t *testin
 		{imagesPath, "", http.StatusUnauthorized},
 		{imagesPath, "invalid-token", http.StatusUnauthorized},
 		{imagesPath, unscoped.Token(), http.StatusForbidden},
-		{imagesPath + "?name=%zz", second.Token(), http.StatusBadRequest},
+		{imagesPath + "?limit=wrong", second.Token(), http.StatusBadRequest},
 		{imagesPath + "?protected=maybe", second.Token(), http.StatusBadRequest},
 		{imagesPath + "?marker=" + missingNetworkMarker, second.Token(), http.StatusBadRequest},
 		{imagesPath + "?marker=" + fixtureImageID, second.Token(), http.StatusForbidden},

@@ -6,7 +6,7 @@ import "github.com/JSYoo5B/sandstack/internal/app/policy"
 // List and ListPage remain independent for internal image lookups.
 func (s *Service) GetListPage(caller Caller, options PageOptions) (ImagePage, error) {
 	access := authorize(caller)
-	if err := access.enforce("get_images", policy.Target{"project_id": access.projectID}); err != nil {
+	if err := access.enforceList(); err != nil {
 		return ImagePage{}, err
 	}
 	projectID := access.projectID
@@ -23,6 +23,15 @@ func (s *Service) GetListPage(caller Caller, options PageOptions) (ImagePage, er
 	s.mu.Unlock()
 
 	return s.listPage(access.viewer(), options)
+}
+
+// AuthorizeList applies the list policy to a request that ends before listing.
+func (s *Service) AuthorizeList(caller Caller) error {
+	return authorize(caller).enforceList()
+}
+
+func (a access) enforceList() error {
+	return a.enforce("get_images", policy.Target{"project_id": a.projectID})
 }
 
 // SetUnavailableList arms or cancels one list failure for a requesting project.

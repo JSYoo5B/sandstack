@@ -19,14 +19,21 @@ type imageListBody struct {
 }
 
 func (h handler) listImages(w http.ResponseWriter, r *http.Request, caller app.Caller) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
-	if err != nil {
-		writeError(w, r, "The image list query is malformed.", http.StatusBadRequest)
-		return
-	}
-	options, err := parseImageListQuery(query)
+	params := readImageListParams(r.URL.RawQuery)
+	options, err := parseImageListRequest(params)
 	if err != nil {
 		writeError(w, r, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if err := addImageListConditions(&options.filter, params); err != nil {
+		if writePolicyError(w, r, h.service.AuthorizeList(caller)) {
+			return
+		}
+		status := http.StatusBadRequest
+		if errors.Is(err, errImageServer) {
+			status = http.StatusInternalServerError
+		}
+		writeError(w, r, err.Error(), status)
 		return
 	}
 
@@ -44,7 +51,7 @@ func (h handler) listImages(w http.ResponseWriter, r *http.Request, caller app.C
 		writeError(w, r, "No image found with ID "+*options.marker, http.StatusBadRequest)
 		return
 	case errors.Is(err, app.ErrImageMarkerForbidden):
-		writeError(w, r, "The image list marker is not accessible.", http.StatusForbidden)
+		writeError(w, r, "Forbidding request, image "+*options.marker+" not visible", http.StatusForbidden)
 		return
 	case err != nil:
 		writeError(w, r, "Unable to list images.", http.StatusInternalServerError)

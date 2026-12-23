@@ -29,7 +29,7 @@ func addImageAttributeFilter(filter *app.ListFilter, field, value string) error 
 		}
 		attribute, ok := imageNumericAttributes[name]
 		if !ok {
-			return errImageListParameter
+			return errImageServer
 		}
 		numeric := app.NumericFilter{Attribute: attribute, Min: bound}
 		if upper {
