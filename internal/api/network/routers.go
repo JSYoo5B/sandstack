@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
@@ -137,8 +138,9 @@ func (h handler) describeGatewayQoS(router domain.Router) json.RawMessage {
 }
 
 type routerCreatePlan struct {
-	params createRouterParams
-	owner  string
+	params     createRouterParams
+	owner      string
+	attributes []app.PolicyAttribute
 }
 
 func (h handler) createRouter(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -164,18 +166,14 @@ func (h handler) createRouter(w http.ResponseWriter, r *http.Request, projectID 
 				return routerCreatePlan{}, false
 			}
 			caller.bindGatewayQoS(projectID, &params.gateway)
-			return routerCreatePlan{params: params, owner: owner}, true
+			return routerCreatePlan{params: params, owner: owner, attributes: routerFlagAttributes(data, true)}, true
 		},
 		authorize: func(plan routerCreatePlan) bool {
 			var attributes []app.PolicyAttribute
 			if plan.params.gateway.NetworkID != "" {
 				attributes = routerGatewayPolicyAttributes(&plan.params.gateway)
 			}
-			attributes = append(attributes, defaultRoutePolicyAttributes(
-				plan.params.options.DefaultRouteBFD, plan.params.options.DefaultRouteECMP)...)
-			if plan.params.options.HA != nil {
-				attributes = append(attributes, app.PolicyAttribute{Name: "ha"})
-			}
+			attributes = append(attributes, plan.attributes...)
 			target := policy.Target{"project_id": plan.owner, "tenant_id": plan.owner}
 			return caller.authorizeCreate(w, "create_router", attributes, target)
 		},
@@ -300,10 +298,7 @@ func (h handler) updateRouter(w http.ResponseWriter, r *http.Request, projectID 
 	if changes.Gateway != nil {
 		attributes = routerGatewayPolicyAttributes(changes.Gateway)
 	}
-	attributes = append(attributes, defaultRoutePolicyAttributes(changes.DefaultRouteBFD, changes.DefaultRouteECMP)...)
-	if changes.HA != nil {
-		attributes = append(attributes, app.PolicyAttribute{Name: "ha"})
-	}
+	attributes = append(attributes, routerFlagAttributes(data, false)...)
 	if changes.Gateway != nil {
 		h.policyCaller(r).bindGatewayQoS(projectID, changes.Gateway)
 	}
@@ -356,13 +351,20 @@ func routerGatewayPolicyAttributes(gateway *app.RouterGatewayUpdate) []app.Polic
 	return []app.PolicyAttribute{attribute}
 }
 
-func defaultRoutePolicyAttributes(bfd, ecmp *bool) []app.PolicyAttribute {
-	var attributes []app.PolicyAttribute
-	if bfd != nil {
-		attributes = append(attributes, app.PolicyAttribute{Name: "enable_default_route_bfd"})
+// routerFlagAttributes lists the flags whose rules Neutron enforces. A null
+// counts in an update, and in a create unless null is the attribute's default.
+func routerFlagAttributes(data []byte, create bool) []app.PolicyAttribute {
+	fields, err := readCreateFields(data, "router")
+	if err != nil {
+		return nil
 	}
-	if ecmp != nil {
-		attributes = append(attributes, app.PolicyAttribute{Name: "enable_default_route_ecmp"})
+	var attributes []app.PolicyAttribute
+	for _, name := range []string{"enable_default_route_bfd", "enable_default_route_ecmp", "ha", "flavor_id"} {
+		value, sent := fields[name]
+		defaultsToNull := strings.HasPrefix(name, "enable_default_route_")
+		if sent && !(create && defaultsToNull && isNull(value)) {
+			attributes = append(attributes, app.PolicyAttribute{Name: name})
+		}
 	}
 	return attributes
 }

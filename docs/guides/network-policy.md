@@ -52,6 +52,8 @@ policy engine does:
 | `*_port:allowed_address_pairs*`, `*_port:port_security_enabled` | `member` of the network owner |
 | `*_router:external_gateway_info`, `*_router:external_gateway_info:network_id` | `member` of the owner |
 | `*_router:external_gateway_info:enable_snat` | none |
+| `*_router:ha`, `*_router:enable_default_route_bfd`, `*_router:enable_default_route_ecmp` | none |
+| `create_router:flavor_id` | `member` of the owner |
 | `create_floatingip:floating_ip_address` | `manager` of the owner |
 | `create_floatingip:router_id` | `member` of the owner |
 | `update_floatingip:router_id` | `member` of the owner |
