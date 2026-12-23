@@ -548,6 +548,8 @@ attachment list] and [Nova list slicing].
 Create, list, show, and delete decode their server and volume ID URL
 segments once. Send a canonical volume UUID in the JSON `volumeId` field.
 See [Nova attachment identifier handling].
+Create and delete ignore query parameters at every microversion, as
+[Nova attachment writes] declare no query schema.
 
 The fixture server must be `ACTIVE`, `PAUSED`, `SHUTOFF`, or
 `VERIFY_RESIZE` to attach. See the [Nova attachment state checks]. Each
@@ -870,5 +872,6 @@ The raw HTTP checks follow the [Compute list reference] and
 [Nova version view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/versions.py#L50-L95
 [Gophercloud compute version URLs]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/apiversions/urls.go#L10-L20
 [Gophercloud version discovery]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/utils/discovery.go#L164-L283
+[Nova attachment writes]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L156-L201
 [Nova attachment list]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L106-L144
 [Nova list slicing]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L215-L231

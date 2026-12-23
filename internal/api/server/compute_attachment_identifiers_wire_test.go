@@ -47,3 +47,22 @@ func TestComputeAttachmentIdentifiersWire(t *testing.T) {
 	assert.Equal(t, volumeID, extracted.VolumeID)
 	assert.Empty(t, extracted.ID)
 }
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L156-L201
+func TestComputeAttachmentWritesIgnoreQueryWire(t *testing.T) {
+	instance := startServer(t, "")
+	clients := newBootClients(t, instance)
+	prepareBootNetwork(t, clients.network)
+	token := clients.compute.ProviderClient.Token()
+	serverID := bootImageServer(t, clients.compute, "data", fixtureImageID)
+	attachments := "/servers/" + serverID + "/os-volume_attachments"
+	volumeID := createDataVolume(t, instance, clients.volume, "data")
+
+	attached, _, body := computeVersionCall(t, instance, token, "2.102", http.MethodPost, attachments+"?unknown=1",
+		`{"volumeAttachment":{"volumeId":"`+volumeID+`"}}`)
+	detached, _, refusal := computeVersionCall(t, instance, token, "2.102", http.MethodDelete,
+		attachments+"/"+volumeID+"?unknown=1", "")
+
+	assert.Equal(t, http.StatusAccepted, attached, "%s", body)
+	assert.Equal(t, http.StatusAccepted, detached, "%s", refusal)
+}
