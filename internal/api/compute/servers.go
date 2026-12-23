@@ -295,11 +295,15 @@ func (h handler) serverCore(
 		body.Flavor = describeEmbeddedFlavor(server.Flavor, view.flavorExtraSpecs)
 	}
 	if server.ImageID != "" {
-		body.Image = resourceRef{
+		image := resourceRef{
 			ID: server.ImageID,
 			Links: []resourceLink{{
 				Rel: "bookmark", Href: h.endpointURL(r, bookmark+"/images/"+server.ImageID),
 			}},
+		}
+		body.Image = image
+		if view.version.atLeast(imagePropertiesVersion) {
+			body.Image = serverImage{resourceRef: image, Properties: embeddedImageProperties(server.ImageMeta)}
 		}
 	}
 	if status == domaincompute.StatusError && server.Fault != nil {

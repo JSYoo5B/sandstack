@@ -76,6 +76,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.95 | An evacuated server is stopped on the destination | [Move a server](compute-migrations.md#move-a-server) |
 | 2.96 | `pinned_availability_zone` in show, list, update, and rebuild views | [Pinned availability zone](#pinned-availability-zone) |
 | 2.97 | Share attachments under `/servers/{server_id}/shares` | [Server shares](compute-server-shares.md) |
+| 2.98 | Image `properties` in show, list, update, and rebuild views | [Image properties](#image-properties) |
 
 Microversions 2.4, 2.12, and 2.14 change fixed IPs,
 virtual interfaces, and evacuation, which
@@ -858,6 +859,31 @@ In Gophercloud v2.15.0, `servers.Server` has no field for it, so read the
 response body. See the [Nova pinned zone view].
 
 [Nova pinned zone view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L230-L245
+
+## Image properties
+
+From 2.98, `image` in show, detailed list, update, and rebuild views also
+carries `properties`, the image properties the server copied when it was
+booted or last rebuilt. Later changes to the image, and its deletion, leave
+them unchanged. Only the names Nova's image metadata object defines, such as
+`os_distro` or `hw_disk_bus` and their legacy spellings such as
+`architecture`, are shown; other custom properties, `min_ram`, `min_disk`,
+`disk_format`, and `container_format` are left out, and so are the block
+device mapping properties. Each value is cut to 255 bytes. A server without
+a listed property has `{}`, and a volume-backed server keeps `image` as `""`.
+The create response does not carry it.
+
+SandStack has no hypervisor driver, so it adds none of the device defaults
+that Nova's libvirt driver records among these properties at boot.
+
+In Gophercloud v2.15.0, read `properties` from `servers.Server.Image`. See
+the [Nova embedded image view], [Nova image metadata names],
+[Nova stored image properties], and [Nova property truncation].
+
+[Nova embedded image view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L621-L650
+[Nova image metadata names]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/image_meta.py#L163-L686
+[Nova stored image properties]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/utils.py#L522-L546
+[Nova property truncation]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/utils.py#L612-L629
 
 ## Rebuild a volume-backed server
 
