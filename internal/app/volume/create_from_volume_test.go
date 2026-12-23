@@ -37,7 +37,7 @@ func TestCloneVolumeCapturesPublishedImageSourceAndLeavesSourceIndependent(t *te
 	require.NoError(t, err)
 	assert.Equal(t, seed, current)
 
-	require.NoError(t, service.Detach(seed.ProjectID, seed.Attachments[0].ServerID, seed.ID))
+	require.NoError(t, service.Detach(seed.Attachments[0].ServerID, seed.ID))
 	require.NoError(t, service.Delete(seed.ProjectID, seed.ID))
 	require.NoError(t, service.CompleteCreation(created.ID))
 	available, err := service.Get(seed.ProjectID, created.ID)

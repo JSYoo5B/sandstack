@@ -49,7 +49,7 @@ func (a *Attachments) UpdateAttachment(
 	if !ok {
 		return ErrServerNotFound
 	}
-	attachment, err := a.volumes.GetAttachment(request.ProjectID, serverID, volumeID)
+	attachment, err := a.volumes.GetAttachment(serverID, volumeID)
 	if err != nil {
 		return ErrVolumeBDMNotFound
 	}
@@ -99,14 +99,16 @@ func (a *Attachments) SwapVolume(request ActionRequest, serverID, oldVolumeID, n
 	if !ok {
 		return ErrServerNotFound
 	}
-	old, err := a.volumes.Lookup(request.ProjectID, oldVolumeID)
+	oldOwner := volumeAccess(a.volumes, request.Admin, request.ProjectID, oldVolumeID)
+	newOwner := volumeAccess(a.volumes, request.Admin, request.ProjectID, newVolumeID)
+	old, err := a.volumes.Lookup(oldOwner, oldVolumeID)
 	if err != nil {
 		return err
 	}
 	if old.MigrationStatus == "" {
 		return ErrVolumeNotMigrating
 	}
-	replacement, err := a.volumes.Lookup(request.ProjectID, newVolumeID)
+	replacement, err := a.volumes.Lookup(newOwner, newVolumeID)
 	if err != nil {
 		return &AttachmentUpdateError{Message: fmt.Sprintf("Volume %s could not be found.", newVolumeID)}
 	}
@@ -126,11 +128,11 @@ func (a *Attachments) SwapVolume(request ActionRequest, serverID, oldVolumeID, n
 	case replacement.Size < old.Size:
 		return &InvalidVolumeError{Reason: "New volume must be the same size or larger."}
 	}
-	if err := a.volumes.BeginDetaching(request.ProjectID, oldVolumeID); err != nil {
+	if err := a.volumes.BeginDetaching(oldOwner, oldVolumeID); err != nil {
 		return &InvalidVolumeError{Reason: "Invalid input received: Invalid volume: " + err.Error() + " (HTTP 400)"}
 	}
 	if readWriteAttachments(old) > 1 {
-		if err := a.volumes.RollDetaching(request.ProjectID, oldVolumeID); err != nil {
+		if err := a.volumes.RollDetaching(oldOwner, oldVolumeID); err != nil {
 			return err
 		}
 		return &AttachmentUpdateError{Message: multiattachSwapMessage}
@@ -138,13 +140,13 @@ func (a *Attachments) SwapVolume(request ActionRequest, serverID, oldVolumeID, n
 	if old.MigrationStatus == "migrating" {
 		return ErrVolumeSwapUnsupported
 	}
-	if _, err := a.volumes.GetAttachment(request.ProjectID, serverID, oldVolumeID); err != nil {
+	if _, err := a.volumes.GetAttachment(serverID, oldVolumeID); err != nil {
 		return ErrVolumeBDMNotFound
 	}
 	if replacement.State != volumedomain.StateAvailable {
 		return ErrSwapVolumeUnavailable
 	}
-	if err := a.volumes.SwapAttachment(request.ProjectID, serverID, oldVolumeID, newVolumeID); err != nil {
+	if err := a.volumes.SwapAttachment(newOwner, serverID, oldVolumeID, newVolumeID); err != nil {
 		return err
 	}
 	if root := record.server.BootVolume; root != nil && root.VolumeID == oldVolumeID {

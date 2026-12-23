@@ -119,7 +119,7 @@ func (r *recordedAttachments) Lookup(_, volumeID string) (volumedomain.Volume, e
 	return volumedomain.Volume{ID: volumeID, State: volumedomain.StateInUse}, nil
 }
 
-func (r *recordedAttachments) GetAttachment(_, _, volumeID string) (volumedomain.Attachment, error) {
+func (r *recordedAttachments) GetAttachment(_, volumeID string) (volumedomain.Attachment, error) {
 	for _, attachment := range r.seededAttachments {
 		if attachment.VolumeID == volumeID {
 			return attachment, nil
@@ -128,7 +128,7 @@ func (r *recordedAttachments) GetAttachment(_, _, volumeID string) (volumedomain
 	return volumedomain.Attachment{}, errAttachmentMissing
 }
 
-func (r *recordedAttachments) Detach(_, _, volumeID string) error {
+func (r *recordedAttachments) Detach(_, volumeID string) error {
 	r.detached = append(r.detached, volumeID)
 	return nil
 }
@@ -143,3 +143,7 @@ func (r *recordedAttachments) BeginDetaching(_, _ string) error { return nil }
 func (r *recordedAttachments) SwapAttachment(_, _, _, _ string) error { return nil }
 
 func (r *recordedAttachments) RollDetaching(_, _ string) error { return nil }
+
+func (r *recordedAttachments) VolumeProject(string) (string, bool) { return "", false }
+
+func (r *recordedAttachments) SnapshotProject(string) (string, bool) { return "", false }

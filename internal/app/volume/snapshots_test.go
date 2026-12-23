@@ -172,7 +172,7 @@ func TestServerSnapshotRecordsRequestingUser(t *testing.T) {
 	}
 	service := app.New(seed, func() time.Time { return time.Time{} }, func() string { return createdID })
 
-	snapshot, err := service.CreateServerSnapshot(seed.ProjectID, "nova-caller", seed.ID, "snapshot for image")
+	snapshot, err := service.CreateServerSnapshot(seed.ProjectID, false, "nova-caller", seed.ID, "snapshot for image")
 
 	require.NoError(t, err)
 	assert.Equal(t, "nova-caller", snapshot.UserID)

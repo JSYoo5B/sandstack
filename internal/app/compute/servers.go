@@ -93,9 +93,10 @@ type serverNetworks interface {
 
 type serverVolumes interface {
 	attachmentLookup
+	volumeOwners
 	Lookup(projectID, volumeID string) (volumedomain.Volume, error)
 	ReserveRoot(projectID, serverID, volumeID, device string) (volumedomain.Attachment, error)
-	CompleteReservation(projectID, serverID, volumeID string) error
+	CompleteReservation(serverID, volumeID string) error
 	CreateServerVolume(
 		projectID, userID string, source volumedomain.ServerVolumeSource,
 	) (volumedomain.Volume, error)
@@ -103,18 +104,21 @@ type serverVolumes interface {
 	ReserveData(projectID, serverID, volumeID, device string) (volumedomain.Attachment, error)
 	CreateAttachment(projectID string, request appvolume.AttachmentCreateRequest) (volumedomain.Attachment, error)
 	DeleteAttachment(projectID, attachmentID string) ([]volumedomain.Attachment, error)
+	AttachmentOwner(projectID, attachmentID string) string
 	HoldDevices(serverID, prefix string, held []string)
 	ReleaseDevices(serverID string)
 	VisibleVolumeTypeName(projectID string, admin bool, idOrName string) (string, bool)
 	CompleteCreation(volumeID string) error
 	ReimageRoot(projectID, volumeID, imageID string, admin bool) error
-	ReplaceAttachments(projectID, serverID string, reserved bool) error
-	OffloadAttachments(projectID, serverID string) error
-	NameDevices(projectID, serverID string) error
-	Detach(projectID, serverID, volumeID string) error
-	ReleaseAttachment(projectID, serverID, volumeID string) error
+	ReplaceAttachments(serverID string, reserved bool) error
+	OffloadAttachments(serverID string) error
+	NameDevices(serverID string) error
+	Detach(serverID, volumeID string) error
+	ReleaseAttachment(serverID, volumeID string) error
 	Delete(projectID, volumeID string) error
-	CreateServerSnapshot(projectID, userID, volumeID, name string) (volumedomain.Snapshot, error)
+	CreateServerSnapshot(
+		projectID string, admin bool, userID, volumeID, name string,
+	) (volumedomain.Snapshot, error)
 }
 
 // NetworkAllocation selects how a server without requested networks is
@@ -279,7 +283,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		return CreatedServer{}, createError(ErrCertificateValidation,
 			"Image certificate validation is not supported when booting from volume")
 	}
-	source, err := s.bootSource(projectID, spec)
+	source, err := s.bootSource(request.Admin, projectID, spec)
 	if err != nil {
 		return CreatedServer{}, err
 	}
@@ -379,7 +383,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 			s.imageRootName(projectID, cmp.Or(spec.ImageID, source.metaImageID)), spec.BlockDevices,
 			&build.mappings, build.local)
 		s.volumes.HoldDevices(serverID, devicePrefix(names.defaultBus), names.held)
-		if err := s.reserveVolumes(projectID, serverID, &build.mappings); err != nil {
+		if err := s.reserveVolumes(request.Admin, projectID, serverID, &build.mappings); err != nil {
 			s.volumes.ReleaseDevices(serverID)
 			s.abandonBuilds(projectID, builds)
 			return CreatedServer{}, err
@@ -517,12 +521,12 @@ func (s *Servers) abandonBuilds(projectID string, builds []serverBuild) {
 	}
 }
 
-func (s *Servers) bootSource(projectID string, spec ServerCreate) (bootSource, error) {
+func (s *Servers) bootSource(admin bool, projectID string, spec ServerCreate) (bootSource, error) {
 	if spec.ImageID == "" && len(spec.LegacyBlockDevices) > 0 {
-		return s.legacyBootSource(projectID, spec.LegacyBlockDevices)
+		return s.legacyBootSource(admin, projectID, spec.LegacyBlockDevices)
 	}
 	if spec.ImageID == "" {
-		return s.volumeBootSource(projectID, spec.BlockDevices)
+		return s.volumeBootSource(admin, projectID, spec.BlockDevices)
 	}
 	image, err := s.images.Get(projectID, spec.ImageID)
 	if err != nil {
@@ -872,19 +876,20 @@ func (s *Servers) remove(record *serverRecord, request ActionRequest, serverID s
 	}
 	s.compute.leaveGroups(serverID)
 	bootVolume := record.server.BootVolume
-	for _, attachment := range record.attachments(s.volumes.ListAttachments(projectID, serverID)) {
+	for _, attachment := range record.attachments(s.volumes.ListAttachments(serverID)) {
 		if bootVolume != nil && bootVolume.VolumeID == attachment.VolumeID {
-			s.releaseBootVolume(projectID, serverID, bootVolume)
+			s.releaseBootVolume(request.Admin, projectID, serverID, bootVolume)
 			continue
 		}
-		err := s.volumes.ReleaseAttachment(projectID, serverID, attachment.VolumeID)
+		err := s.volumes.ReleaseAttachment(serverID, attachment.VolumeID)
 		if err != nil && !errors.Is(err, appvolume.ErrAttachmentNotFound) {
 			continue
 		}
 		if slices.ContainsFunc(record.server.AttachedVolumes, func(mapping domain.AttachedVolume) bool {
 			return mapping.VolumeID == attachment.VolumeID && mapping.DeleteOnTermination
 		}) {
-			_ = s.volumes.Delete(projectID, attachment.VolumeID)
+			_ = s.volumes.Delete(volumeAccess(s.volumes, request.Admin, projectID, attachment.VolumeID),
+				attachment.VolumeID)
 		}
 	}
 	return nil

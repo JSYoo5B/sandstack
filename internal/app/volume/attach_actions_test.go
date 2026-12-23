@@ -122,14 +122,14 @@ func TestVolumeActionsKeepComputeAttachmentsWithCompute(t *testing.T) {
 	byIDErr := service.LegacyDetach(seed.ProjectID, seed.ID, computeAttachment.ID)
 	require.NoError(t, service.BeginDetaching(seed.ProjectID, seed.ID))
 	require.NoError(t, service.RollDetaching(seed.ProjectID, seed.ID))
-	require.NoError(t, service.Detach(seed.ProjectID, "server", seed.ID))
+	require.NoError(t, service.Detach("server", seed.ID))
 	legacy, err := service.LegacyAttach(seed.ProjectID, seed.ID, app.AttachRequest{
 		InstanceUUID: "server", MountPoint: "/dev/vdb", Mode: app.AttachModeReadWrite,
 	})
 	require.NoError(t, err)
-	_, novaGetErr := service.GetAttachment(seed.ProjectID, "server", seed.ID)
-	novaList := service.ListAttachments(seed.ProjectID, "server")
-	novaDetachErr := service.Detach(seed.ProjectID, "server", seed.ID)
+	_, novaGetErr := service.GetAttachment("server", seed.ID)
+	novaList := service.ListAttachments("server")
+	novaDetachErr := service.Detach("server", seed.ID)
 	_, novaAttachErr := service.Attach(seed.ProjectID, "server", seed.ID, "")
 
 	assert.Equal(t, app.ComputeAttachmentError{ServerID: "server"}, detachErr)

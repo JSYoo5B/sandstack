@@ -55,10 +55,10 @@ func (s *Servers) Shelve(request ActionRequest, serverID string) error {
 			server.ShelvedImageID = imageID
 		}
 		s.networks.RebindDevicePorts(projectID, serverID, "")
-		if err := s.volumes.OffloadAttachments(projectID, serverID); err != nil {
+		if err := s.volumes.OffloadAttachments(serverID); err != nil {
 			return err
 		}
-		record.retained = record.attachments(s.volumes.ListAttachments(projectID, serverID))
+		record.retained = record.attachments(s.volumes.ListAttachments(serverID))
 		server.SetGuestState(domain.StatusShelvedOffloaded)
 		server.Placed = false
 		server.AvailabilityZone = ""
@@ -166,7 +166,7 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, destination S
 			setEvents(record, rejection, append(names, eventScheduling)...)
 			return nil
 		}
-		attachments := s.volumes.ListAttachments(projectID, serverID)
+		attachments := s.volumes.ListAttachments(serverID)
 		if missing := missingAttachment(record.retained, attachments); missing != "" &&
 			server.Status() == domain.StatusShelvedOffloaded {
 			message := fmt.Sprintf("Volume attachment %s could not be found.", missing)
@@ -183,11 +183,11 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, destination S
 			server.ShelvedImageID = ""
 		}
 		s.networks.RebindDevicePorts(projectID, serverID, networkdomain.BindingHost)
-		if err := s.volumes.NameDevices(projectID, serverID); err != nil {
+		if err := s.volumes.NameDevices(serverID); err != nil {
 			return err
 		}
 		for _, attachment := range attachments {
-			_ = s.volumes.CompleteReservation(projectID, serverID, attachment.VolumeID)
+			_ = s.volumes.CompleteReservation(serverID, attachment.VolumeID)
 		}
 		record.retained = nil
 		server.SetGuestState(domain.StatusActive)

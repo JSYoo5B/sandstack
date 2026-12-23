@@ -38,11 +38,12 @@ func (e *VolumeInputError) Error() string {
 
 type attachmentVolumes interface {
 	attachmentLookup
+	volumeOwners
 	Lookup(projectID, volumeID string) (volumedomain.Volume, error)
 	Attach(projectID, serverID, volumeID, device string) (volumedomain.Attachment, error)
 	AttachUnnamed(projectID, serverID, volumeID string) (volumedomain.Attachment, error)
-	GetAttachment(projectID, serverID, volumeID string) (volumedomain.Attachment, error)
-	Detach(projectID, serverID, volumeID string) error
+	GetAttachment(serverID, volumeID string) (volumedomain.Attachment, error)
+	Detach(serverID, volumeID string) error
 	BeginDetaching(projectID, volumeID string) error
 	RollDetaching(projectID, volumeID string) error
 	SwapAttachment(projectID, serverID, volumeID, newVolumeID string) error
@@ -116,7 +117,8 @@ func (a *Attachments) AttachVolume(request ActionRequest, serverID string, spec 
 		}) {
 		return ServerVolume{}, &InvalidVolumeError{Reason: fmt.Sprintf("volume %s already attached", spec.VolumeID)}
 	}
-	if volume, err := a.volumes.Lookup(request.ProjectID, spec.VolumeID); err == nil {
+	owner := volumeAccess(a.volumes, request.Admin, request.ProjectID, spec.VolumeID)
+	if volume, err := a.volumes.Lookup(owner, spec.VolumeID); err == nil {
 		if err := checkVolumeNotAttached(volume, serverID); err != nil {
 			return ServerVolume{}, err
 		}
@@ -133,16 +135,16 @@ func (a *Attachments) AttachVolume(request ActionRequest, serverID string, spec 
 	var attachment volumedomain.Attachment
 	var err error
 	if record.server.Status() == computedomain.StatusShelvedOffloaded {
-		attachment, err = a.volumes.AttachUnnamed(request.ProjectID, serverID, spec.VolumeID)
+		attachment, err = a.volumes.AttachUnnamed(owner, serverID, spec.VolumeID)
 	} else {
-		attachment, err = a.volumes.Attach(request.ProjectID, serverID, spec.VolumeID, spec.Device)
+		attachment, err = a.volumes.Attach(owner, serverID, spec.VolumeID, spec.Device)
 	}
 	if spec.DeferReservation && record.server.Status() != computedomain.StatusShelvedOffloaded &&
 		reservationFailure(err) {
 		return ServerVolume{}, nil
 	}
 	if errors.Is(err, appvolume.ErrVolumeStateConflict) {
-		if volume, lookupErr := a.volumes.Lookup(request.ProjectID, spec.VolumeID); lookupErr == nil &&
+		if volume, lookupErr := a.volumes.Lookup(owner, spec.VolumeID); lookupErr == nil &&
 			volume.State != volumedomain.StateAvailable && volume.State != volumedomain.StateDownloading {
 			allowed := "available or downloading"
 			if volume.Multiattach {
@@ -186,7 +188,7 @@ func (a *Attachments) Get(projectID, serverID, volumeID string) (ServerVolume, e
 			return describeServerVolume(server, attachment), nil
 		}
 	}
-	_, err := a.volumes.GetAttachment(projectID, serverID, volumeID)
+	_, err := a.volumes.GetAttachment(serverID, volumeID)
 	return ServerVolume{}, err
 }
 
@@ -234,12 +236,18 @@ func (a *Attachments) DetachVolume(
 		return ErrServerNotFound
 	}
 	server := record.server
+	owner := volumeAccess(a.volumes, request.Admin, projectID, volumeID)
+	if current, found := a.volumes.VolumeProject(volumeID); found && current != owner {
+		if _, err := a.volumes.GetAttachment(serverID, volumeID); err == nil {
+			return appvolume.ErrVolumeNotFound
+		}
+	}
 	if !shelvedOffloaded && server.Status() == computedomain.StatusShelvedOffloaded {
 		return &stateRefusal{sentinel: ErrServerAttachmentState, message: fmt.Sprintf(
 			"Cannot 'detach_volume' instance %s while it is in vm_state %s", server.ID, vmState(server.Status()))}
 	}
 	if server.BootVolume != nil && server.BootVolume.VolumeID == volumeID {
-		if _, err := a.volumes.GetAttachment(projectID, serverID, volumeID); err != nil {
+		if _, err := a.volumes.GetAttachment(serverID, volumeID); err != nil {
 			return err
 		}
 		return ErrRootVolumeDetach
@@ -249,7 +257,7 @@ func (a *Attachments) DetachVolume(
 	lockErr := request.checkLock(server)
 	stateErr := checkIdleServerState(ErrServerAttachmentState, "detach_volume", server, detachStates)
 	if lockErr != nil || stateErr != nil {
-		if _, err := a.volumes.GetAttachment(projectID, serverID, volumeID); err != nil && !retained {
+		if _, err := a.volumes.GetAttachment(serverID, volumeID); err != nil && !retained {
 			return err
 		}
 		if lockErr != nil {
@@ -258,17 +266,17 @@ func (a *Attachments) DetachVolume(
 		return stateErr
 	}
 	if a.compute.computeHost.down() && server.Status() != computedomain.StatusShelvedOffloaded {
-		if _, err := a.volumes.GetAttachment(projectID, serverID, volumeID); err != nil && !retained {
+		if _, err := a.volumes.GetAttachment(serverID, volumeID); err != nil && !retained {
 			return err
 		}
 		return ErrServiceUnavailable
 	}
 	if server.Status() != computedomain.StatusShelvedOffloaded && !retained {
-		if err := a.checkDetachable(projectID, serverID, volumeID); err != nil {
+		if err := a.checkDetachable(owner, serverID, volumeID); err != nil {
 			return err
 		}
 	}
-	if err := a.volumes.Detach(projectID, serverID, volumeID); err != nil && !retained {
+	if err := a.volumes.Detach(serverID, volumeID); err != nil && !retained {
 		return err
 	}
 	record.retained = slices.DeleteFunc(slices.Clone(record.retained), retains)
@@ -279,11 +287,11 @@ func (a *Attachments) DetachVolume(
 }
 
 // https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L799-L816
-func (a *Attachments) checkDetachable(projectID, serverID, volumeID string) error {
-	if _, err := a.volumes.GetAttachment(projectID, serverID, volumeID); err != nil {
+func (a *Attachments) checkDetachable(owner, serverID, volumeID string) error {
+	if _, err := a.volumes.GetAttachment(serverID, volumeID); err != nil {
 		return err
 	}
-	volume, err := a.volumes.Lookup(projectID, volumeID)
+	volume, err := a.volumes.Lookup(owner, volumeID)
 	if err != nil || volume.State == volumedomain.StateInUse || volume.MigrationStatus == "migrating" {
 		return err
 	}
@@ -300,6 +308,6 @@ func (a *Attachments) server(
 	if !ok {
 		return computedomain.Server{}, nil, false
 	}
-	attachments := record.attachments(a.volumes.ListAttachments(projectID, serverID))
+	attachments := record.attachments(a.volumes.ListAttachments(serverID))
 	return cloneServer(record.server), attachments, true
 }

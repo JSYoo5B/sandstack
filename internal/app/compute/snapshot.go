@@ -216,12 +216,14 @@ func (s *Servers) snapshotVolumeBacked(
 	for _, disk := range server.LocalDisks {
 		mappings = append(mappings, localDiskMapping(disk))
 	}
-	for _, attachment := range s.rootFirstAttachments(projectID, server) {
-		volume, err := s.volumes.Lookup(projectID, attachment.VolumeID)
+	for _, attachment := range s.rootFirstAttachments(server) {
+		volume, err := s.volumes.Lookup(
+			volumeAccess(s.volumes, request.Admin, projectID, attachment.VolumeID), attachment.VolumeID)
 		if err != nil {
 			return "", err
 		}
-		snapshot, err := s.volumes.CreateServerSnapshot(projectID, request.UserID, volume.ID, "snapshot for "+name)
+		snapshot, err := s.volumes.CreateServerSnapshot(
+			request.actorProject(), request.Admin, request.UserID, volume.ID, "snapshot for "+name)
 		if err != nil {
 			return "", err
 		}
@@ -248,8 +250,8 @@ func (s *Servers) snapshotVolumeBacked(
 	return image.ID, nil
 }
 
-func (s *Servers) rootFirstAttachments(projectID string, server domain.Server) []volumedomain.Attachment {
-	attachments := s.volumes.ListAttachments(projectID, server.ID)
+func (s *Servers) rootFirstAttachments(server domain.Server) []volumedomain.Attachment {
+	attachments := s.volumes.ListAttachments(server.ID)
 	slices.SortStableFunc(attachments, func(a, b volumedomain.Attachment) int {
 		aRoot := a.VolumeID == server.BootVolume.VolumeID
 		bRoot := b.VolumeID == server.BootVolume.VolumeID

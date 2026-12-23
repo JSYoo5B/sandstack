@@ -83,6 +83,6 @@ func TestStaleDetailCopiesCapturedData(t *testing.T) {
 
 type seededAttachments []volumedomain.Attachment
 
-func (attachments seededAttachments) ListAttachments(_, _ string) []volumedomain.Attachment {
+func (attachments seededAttachments) ListAttachments(_ string) []volumedomain.Attachment {
 	return attachments
 }

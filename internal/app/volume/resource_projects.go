@@ -34,3 +34,10 @@ func (s *Service) BackupProject(backupID string) (string, bool) {
 	backup, ok := s.backups[backupID]
 	return backup.ProjectID, ok
 }
+
+func (s *Service) AttachmentOwner(projectID, attachmentID string) string {
+	if owner, found := s.AttachmentProject(attachmentID); found {
+		return owner
+	}
+	return projectID
+}

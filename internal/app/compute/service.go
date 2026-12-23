@@ -70,7 +70,7 @@ func (r *serverRecord) attachments(live []volumedomain.Attachment) []volumedomai
 }
 
 type attachmentLookup interface {
-	ListAttachments(projectID, serverID string) []volumedomain.Attachment
+	ListAttachments(serverID string) []volumedomain.Attachment
 }
 
 // ServerDetail is the server and the resources visible at the time of the read.
@@ -277,7 +277,7 @@ func (s *Service) liveDetail(record *serverRecord) ServerDetail {
 	s.dropDeletedGroupHint(&detail.Server)
 	if s.attachments != nil && record.server.TerminatedAt.IsZero() {
 		for _, attachment := range record.attachments(
-			s.attachments.ListAttachments(record.server.ProjectID, record.server.ID),
+			s.attachments.ListAttachments(record.server.ID),
 		) {
 			detail.AttachedVolumeIDs = append(detail.AttachedVolumeIDs, attachment.VolumeID)
 		}

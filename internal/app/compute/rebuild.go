@@ -116,7 +116,7 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 			"Image certificate validation is not supported for volume-backed servers.")
 	}
 	if server.BootVolume != nil && !spec.ReimageBootVolume &&
-		s.rootVolumeImage(projectID, *server.BootVolume) != spec.ImageID {
+		s.rootVolumeImage(request.Admin, projectID, *server.BootVolume) != spec.ImageID {
 		return ServerDetail{}, rebuildError(ErrInvalidRebuild,
 			"Image %s is unacceptable: Unable to rebuild with a different image for a volume-backed server.",
 			spec.ImageID)
@@ -136,7 +136,7 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	if err := checkRebuildImage(request, image, flavor, server.BootVolume); err != nil {
 		return ServerDetail{}, err
 	}
-	if refusal := s.volumeNotInUse(projectID, *server); refusal != "" {
+	if refusal := s.volumeNotInUse(request.Admin, projectID, *server); refusal != "" {
 		return ServerDetail{}, rebuildError(ErrInvalidRebuild, "%s", refusal)
 	}
 
@@ -193,7 +193,9 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 		s.compute.recordAction(record, request, domain.ActionRebuild)
 		reimageFailed := false
 		if server.BootVolume != nil && spec.ReimageBootVolume {
-			if err := s.volumes.ReimageRoot(projectID, server.BootVolume.VolumeID, image.ID, request.Admin); err != nil {
+			if err := s.volumes.ReimageRoot(
+				volumeAccess(s.volumes, request.Admin, projectID, server.BootVolume.VolumeID),
+				server.BootVolume.VolumeID, image.ID, request.Admin); err != nil {
 				server.State, server.PowerState = domain.StatusError, previousPower
 				server.Fault = &domain.Fault{
 					Code: 500,
@@ -206,7 +208,7 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 				reimageFailed = true
 			}
 		}
-		if err := s.volumes.ReplaceAttachments(projectID, server.ID, reimageFailed); err != nil {
+		if err := s.volumes.ReplaceAttachments(server.ID, reimageFailed); err != nil {
 			return err
 		}
 		return nil
@@ -217,8 +219,9 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	return s.compute.liveDetail(record), nil
 }
 
-func (s *Servers) rootVolumeImage(projectID string, bootVolume domain.VolumeMapping) string {
-	volume, err := s.volumes.Lookup(projectID, bootVolume.VolumeID)
+func (s *Servers) rootVolumeImage(admin bool, projectID string, bootVolume domain.VolumeMapping) string {
+	volume, err := s.volumes.Lookup(
+		volumeAccess(s.volumes, admin, projectID, bootVolume.VolumeID), bootVolume.VolumeID)
 	if err != nil {
 		return ""
 	}

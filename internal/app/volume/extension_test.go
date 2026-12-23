@@ -58,7 +58,7 @@ func TestExtensionFailureKeepsSizeAndAllowsClearingOrDeletion(t *testing.T) {
 	attached, err := service.Attach(seed.ProjectID, "server", seed.ID, "")
 	require.NoError(t, err)
 	assert.ErrorIs(t, service.StartExtension(seed.ProjectID, seed.ID, 8), app.ErrVolumeStateConflict)
-	require.NoError(t, service.Detach(seed.ProjectID, attached.ServerID, seed.ID))
+	require.NoError(t, service.Detach(attached.ServerID, seed.ID))
 
 	require.NoError(t, service.StartExtension(seed.ProjectID, seed.ID, 8))
 	require.NoError(t, service.FinishExtension(seed.ID, true))

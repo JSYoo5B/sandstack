@@ -61,11 +61,11 @@ func (s *Service) AttachUnnamed(projectID, serverID, volumeID string) (domain.At
 	return attachment, nil
 }
 
-func (s *Service) NameDevices(projectID, serverID string) error {
+func (s *Service) NameDevices(serverID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	unnamed := slices.DeleteFunc(s.serverAttachmentsLocked(projectID, serverID),
+	unnamed := slices.DeleteFunc(s.serverAttachmentsLocked(serverID),
 		func(attachment domain.Attachment) bool { return attachment.Device != "" })
 	slices.SortFunc(unnamed, func(a, b domain.Attachment) int {
 		return cmp.Or(a.AttachedAt.Compare(b.AttachedAt), strings.Compare(a.VolumeID, b.VolumeID))
@@ -88,7 +88,7 @@ func (s *Service) SwapAttachment(projectID, serverID, volumeID, newVolumeID stri
 	defer s.mu.Unlock()
 
 	volume, ok := s.volumes[volumeID]
-	if !ok || volume.ProjectID != projectID {
+	if !ok {
 		return ErrVolumeNotFound
 	}
 	old, ok := volume.ServerAttachment(serverID)
@@ -156,12 +156,12 @@ func (s *Service) ReserveData(projectID, serverID, volumeID, device string) (dom
 	return s.attach(volume, serverID, device, domain.StateReserved)
 }
 
-func (s *Service) CompleteReservation(projectID, serverID, volumeID string) error {
+func (s *Service) CompleteReservation(serverID, volumeID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	volume, ok := s.volumes[volumeID]
-	if !ok || volume.ProjectID != projectID {
+	if !ok {
 		return ErrVolumeNotFound
 	}
 	attachment, reserved := volume.ServerAttachment(serverID)
@@ -219,12 +219,12 @@ func (s *Service) attach(volume domain.Volume, serverID, device string, state do
 	return attachment, nil
 }
 
-func (s *Service) GetAttachment(projectID, serverID, volumeID string) (domain.Attachment, error) {
+func (s *Service) GetAttachment(serverID, volumeID string) (domain.Attachment, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
 	volume, ok := s.volumes[volumeID]
-	if !ok || volume.ProjectID != projectID {
+	if !ok {
 		return domain.Attachment{}, ErrVolumeNotFound
 	}
 	attachment, ok := volume.ServerAttachment(serverID)
@@ -240,27 +240,27 @@ func guestView(attachment domain.Attachment) domain.Attachment {
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L4266-L4303
-func (s *Service) ReplaceAttachments(projectID, serverID string, reserved bool) error {
+func (s *Service) ReplaceAttachments(serverID string, reserved bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	return s.replaceAttachmentsLocked(projectID, serverID, reserved, func(domain.State) bool { return reserved })
+	return s.replaceAttachmentsLocked(serverID, reserved, func(domain.State) bool { return reserved })
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L6461-L6480
-func (s *Service) OffloadAttachments(projectID, serverID string) error {
+func (s *Service) OffloadAttachments(serverID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	return s.replaceAttachmentsLocked(projectID, serverID, true, func(state domain.State) bool {
+	return s.replaceAttachmentsLocked(serverID, true, func(state domain.State) bool {
 		return state == domain.StateInUse || state == domain.StateAttaching
 	})
 }
 
 func (s *Service) replaceAttachmentsLocked(
-	projectID, serverID string, reserved bool, settles func(domain.State) bool,
+	serverID string, reserved bool, settles func(domain.State) bool,
 ) error {
-	for _, attachment := range s.serverAttachmentsLocked(projectID, serverID) {
+	for _, attachment := range s.serverAttachmentsLocked(serverID) {
 		id, err := s.allocateID()
 		if err != nil {
 			return err
@@ -290,9 +290,9 @@ func (s *Service) replaceAttachmentsLocked(
 }
 
 // ListAttachments returns the server's attachments ordered by volume ID.
-func (s *Service) ListAttachments(projectID, serverID string) []domain.Attachment {
+func (s *Service) ListAttachments(serverID string) []domain.Attachment {
 	s.mu.RLock()
-	attachments := s.serverAttachmentsLocked(projectID, serverID)
+	attachments := s.serverAttachmentsLocked(serverID)
 	s.mu.RUnlock()
 	slices.SortFunc(attachments, func(a, b domain.Attachment) int {
 		return strings.Compare(a.VolumeID, b.VolumeID)
@@ -300,24 +300,24 @@ func (s *Service) ListAttachments(projectID, serverID string) []domain.Attachmen
 	return attachments
 }
 
-func (s *Service) serverAttachmentsLocked(projectID, serverID string) []domain.Attachment {
+func (s *Service) serverAttachmentsLocked(serverID string) []domain.Attachment {
 	attachments := []domain.Attachment{}
 	for id, volumeID := range s.attachmentVolumes {
 		volume := s.volumes[volumeID]
 		attachment, ok := volume.FindAttachment(id)
-		if ok && volume.ProjectID == projectID && attachment.Compute() && attachment.ServerID == serverID {
+		if ok && attachment.Compute() && attachment.ServerID == serverID {
 			attachments = append(attachments, guestView(attachment))
 		}
 	}
 	return attachments
 }
 
-func (s *Service) Detach(projectID, serverID, volumeID string) error {
+func (s *Service) Detach(serverID, volumeID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	volume, ok := s.volumes[volumeID]
-	if !ok || volume.ProjectID != projectID {
+	if !ok {
 		return ErrVolumeNotFound
 	}
 	attachment, ok := volume.ServerAttachment(serverID)
@@ -333,12 +333,12 @@ func (s *Service) Detach(projectID, serverID, volumeID string) error {
 }
 
 // https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L2233-L2300
-func (s *Service) ReleaseAttachment(projectID, serverID, volumeID string) error {
+func (s *Service) ReleaseAttachment(serverID, volumeID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	volume, ok := s.volumes[volumeID]
-	if !ok || volume.ProjectID != projectID {
+	if !ok {
 		return ErrVolumeNotFound
 	}
 	attachment, ok := volume.ServerAttachment(serverID)

@@ -69,7 +69,7 @@ func (s *Servers) rescue(request ActionRequest, serverID string, spec ServerResc
 		}
 		properties = image.Properties
 	}
-	if refusal := s.volumeNotInUse(projectID, *server); refusal != "" {
+	if refusal := s.volumeNotInUse(request.Admin, projectID, *server); refusal != "" {
 		return &RescueVolumeError{Message: refusal}
 	}
 	if server.BootVolume != nil {
@@ -131,7 +131,7 @@ func (s *Service) Unrescue(request ActionRequest, serverID string) error {
 // volumeNotInUse returns Nova's refusal for the first of the server's volumes
 // that is not in use, or "".
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/volume/cinder.py#L383-L388
-func (s *Servers) volumeNotInUse(projectID string, server domain.Server) string {
+func (s *Servers) volumeNotInUse(admin bool, projectID string, server domain.Server) string {
 	var volumeIDs []string
 	if server.BootVolume != nil {
 		volumeIDs = append(volumeIDs, server.BootVolume.VolumeID)
@@ -140,7 +140,7 @@ func (s *Servers) volumeNotInUse(projectID string, server domain.Server) string 
 		volumeIDs = append(volumeIDs, attached.VolumeID)
 	}
 	for _, volumeID := range volumeIDs {
-		volume, err := s.volumes.Lookup(projectID, volumeID)
+		volume, err := s.volumes.Lookup(volumeAccess(s.volumes, admin, projectID, volumeID), volumeID)
 		if err != nil || volume.State == volumedomain.StateInUse {
 			continue
 		}

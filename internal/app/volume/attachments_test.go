@@ -22,7 +22,7 @@ func TestAttachmentTransitionsProtectVolumeUntilDetach(t *testing.T) {
 		ids = ids[1:]
 		return id
 	})
-	_, err := service.GetAttachment(seed.ProjectID, "server", seed.ID)
+	_, err := service.GetAttachment("server", seed.ID)
 	assert.ErrorIs(t, err, app.ErrAttachmentNotFound)
 	_, err = service.Attach("other-project", "server", seed.ID, "")
 	assert.ErrorIs(t, err, app.ErrVolumeNotFound)
@@ -40,32 +40,31 @@ func TestAttachmentTransitionsProtectVolumeUntilDetach(t *testing.T) {
 	assert.Equal(t, []domain.Attachment{attachment}, volume.Attachments)
 	assert.Equal(t, domain.StateInUse, volume.State)
 	assert.Equal(t, start, volume.UpdatedAt)
-	assert.Equal(t, []domain.Attachment{attachment}, service.ListAttachments(seed.ProjectID, "server"))
-	assert.Empty(t, service.ListAttachments("other-project", "server"))
-	assert.Empty(t, service.ListAttachments(seed.ProjectID, "another-server"))
+	assert.Equal(t, []domain.Attachment{attachment}, service.ListAttachments("server"))
+	assert.Empty(t, service.ListAttachments("another-server"))
 
-	_, err = service.GetAttachment(seed.ProjectID, "another-server", seed.ID)
+	_, err = service.GetAttachment("another-server", seed.ID)
 	assert.ErrorIs(t, err, app.ErrAttachmentNotFound)
-	assert.ErrorIs(t, service.Detach(seed.ProjectID, "another-server", seed.ID), app.ErrAttachmentNotFound)
+	assert.ErrorIs(t, service.Detach("another-server", seed.ID), app.ErrAttachmentNotFound)
 	_, err = service.Attach(seed.ProjectID, "server", seed.ID, "")
 	assert.ErrorIs(t, err, app.ErrVolumeStateConflict)
 	assert.ErrorIs(t, service.Delete(seed.ProjectID, seed.ID), app.ErrVolumeStateConflict)
 	assert.ErrorIs(t, service.SetFailed(seed.ID, true), app.ErrVolumeStateConflict)
 	assert.ErrorIs(t, service.CompleteCreation(seed.ID), app.ErrVolumeStateConflict)
 	require.NoError(t, service.SetFailed(seed.ID, false))
-	loaded, err := service.GetAttachment(seed.ProjectID, "server", seed.ID)
+	loaded, err := service.GetAttachment("server", seed.ID)
 	require.NoError(t, err)
 	assert.Equal(t, attachment, loaded)
 
 	now = now.Add(time.Minute)
-	require.NoError(t, service.Detach(seed.ProjectID, "server", seed.ID))
-	assert.ErrorIs(t, service.Detach(seed.ProjectID, "server", seed.ID), app.ErrAttachmentNotFound)
+	require.NoError(t, service.Detach("server", seed.ID))
+	assert.ErrorIs(t, service.Detach("server", seed.ID), app.ErrAttachmentNotFound)
 	volume, err = service.Get(seed.ProjectID, seed.ID)
 	require.NoError(t, err)
 	assert.Empty(t, volume.Attachments)
 	assert.Equal(t, domain.StateAvailable, volume.State)
 	assert.Equal(t, start.Add(time.Minute), volume.UpdatedAt)
-	assert.Empty(t, service.ListAttachments(seed.ProjectID, "server"))
+	assert.Empty(t, service.ListAttachments("server"))
 	assert.NoError(t, service.Delete(seed.ProjectID, seed.ID))
 }
 
@@ -93,17 +92,17 @@ func TestAttachmentDeviceSelectionAndReset(t *testing.T) {
 	secondAttachment, err := service.Attach(seed.ProjectID, serverID, second.ID, "")
 	require.NoError(t, err)
 	assert.Equal(t, "/dev/vdb", secondAttachment.Device)
-	assert.Equal(t, []domain.Attachment{first, secondAttachment}, service.ListAttachments(seed.ProjectID, serverID))
+	assert.Equal(t, []domain.Attachment{first, secondAttachment}, service.ListAttachments(serverID))
 
-	require.NoError(t, service.Detach(seed.ProjectID, serverID, second.ID))
+	require.NoError(t, service.Detach(serverID, second.ID))
 	secondAttachment, err = service.Attach(seed.ProjectID, "another-server", second.ID, "/dev/vdc")
 	require.NoError(t, err)
 	assert.Equal(t, "/dev/vdc", secondAttachment.Device)
-	assert.Equal(t, []domain.Attachment{first}, service.ListAttachments(seed.ProjectID, serverID))
+	assert.Equal(t, []domain.Attachment{first}, service.ListAttachments(serverID))
 
 	service.Reset()
-	assert.Empty(t, service.ListAttachments(seed.ProjectID, serverID))
-	assert.Empty(t, service.ListAttachments(seed.ProjectID, "another-server"))
+	assert.Empty(t, service.ListAttachments(serverID))
+	assert.Empty(t, service.ListAttachments("another-server"))
 	assert.Equal(t, []domain.Volume{seed}, service.List(seed.ProjectID, app.ListFilter{}))
 }
 
@@ -126,5 +125,5 @@ func TestAttachmentsRejectExhaustedDeviceSlots(t *testing.T) {
 
 	_, err := service.Attach(seed.ProjectID, "server", seed.ID, "")
 	assert.ErrorIs(t, err, app.ErrAttachmentDeviceConflict)
-	assert.Len(t, service.ListAttachments(seed.ProjectID, "server"), 25)
+	assert.Len(t, service.ListAttachments("server"), 25)
 }

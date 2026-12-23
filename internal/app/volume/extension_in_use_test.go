@@ -37,7 +37,7 @@ func TestInUseExtensionReturnsAttachedVolumeToInUse(t *testing.T) {
 
 	assert.Equal(t, domain.StateExtending, pending.State)
 	assert.Equal(t, seed.Size, pending.Size)
-	assert.ErrorIs(t, service.Detach(seed.ProjectID, "server", seed.ID), app.ErrVolumeStateConflict)
+	assert.ErrorIs(t, service.Detach("server", seed.ID), app.ErrVolumeStateConflict)
 
 	require.NoError(t, service.FinishExtension(seed.ID, false))
 	extended, err := service.Get(seed.ProjectID, seed.ID)
@@ -46,7 +46,7 @@ func TestInUseExtensionReturnsAttachedVolumeToInUse(t *testing.T) {
 	assert.Equal(t, domain.StateInUse, extended.State)
 	assert.Equal(t, 8, extended.Size)
 	assert.Equal(t, pending.Attachments, extended.Attachments)
-	require.NoError(t, service.Detach(seed.ProjectID, "server", seed.ID))
+	require.NoError(t, service.Detach("server", seed.ID))
 	detached, err := service.Get(seed.ProjectID, seed.ID)
 	require.NoError(t, err)
 	assert.Equal(t, domain.StateAvailable, detached.State)

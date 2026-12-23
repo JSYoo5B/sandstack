@@ -354,13 +354,17 @@ func (s *Service) finishSnapshotCreationLocked(snapshotID string, failed bool) e
 	return nil
 }
 
-func (s *Service) CreateServerSnapshot(projectID, userID, volumeID, name string) (domain.Snapshot, error) {
-	volume, err := s.Lookup(projectID, volumeID)
-	if err != nil {
-		return domain.Snapshot{}, err
+func (s *Service) CreateServerSnapshot(
+	projectID string, admin bool, userID, volumeID, name string,
+) (domain.Snapshot, error) {
+	s.mu.RLock()
+	volume, ok := s.readableVolume(projectID, admin, volumeID)
+	s.mu.RUnlock()
+	if !ok {
+		return domain.Snapshot{}, ErrVolumeNotFound
 	}
 	return s.CreateSnapshot(projectID, volumeID, SnapshotCreateOptions{
-		UserID: userID, Name: name, Description: volume.Description.Value, Force: true,
+		UserID: userID, Name: name, Description: volume.Description.Value, Force: true, Admin: admin,
 	})
 }
 

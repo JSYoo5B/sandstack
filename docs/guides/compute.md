@@ -618,7 +618,19 @@ does. Deleting a server releases its volumes in any status, and they become
 volume: volume {volume_id} is already attached to instances: {server_id}`,
 because Nova finds its block device mapping before it asks Cinder. See the
 [Nova duplicate attachment check]. Server and volume IDs are scoped to the
-authenticated project.
+authenticated project, except for administrators.
+
+Nova calls Cinder with the caller's token, and Cinder shows an administrator
+every project's volumes and snapshots. An administrator can therefore attach
+another project's volume, or their own, to any server, and boot from another
+project's volume or snapshot, including one named in an image's block device
+mappings. An attached volume keeps its owner. A volume built from a snapshot
+belongs to the project that creates the server, and `createImage` snapshots of
+a volume-backed server belong to the caller's project. Deleting the server as
+an administrator also deletes another project's volume marked
+`delete_on_termination`. A member sees such a volume among their server's
+attachments but cannot detach it: the request returns `404`. See [Cinder
+volume access] and [Cinder snapshot create].
 
 ### Attach a multiattach volume
 
@@ -941,6 +953,8 @@ The raw HTTP checks follow the [Compute list reference] and
 [Nova volume attachment reference]: https://docs.openstack.org/api-ref/compute/#attach-a-volume-to-an-instance
 [Nova attachment identifier handling]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/openstack/compute/volume_attachments.py#L146-L216
 [Nova attachment state checks]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L5225-L5230
+[Cinder volume access]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L598-L619
+[Cinder snapshot create]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L983-L1070
 [Nova attachment representation]: https://github.com/openstack/nova/blob/master/nova/api/openstack/compute/views/servers.py#L709-L727
 [Nova power action handlers]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/servers.py#L1536-L1575
 [Nova duplicate attachment check]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/api.py#L5129-L5175

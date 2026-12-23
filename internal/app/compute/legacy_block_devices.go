@@ -88,7 +88,7 @@ func rootDeviceLetter(name string) bool {
 // first volume or snapshot on device letter a.
 //
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/block_device.py#L615-L667
-func (s *Servers) legacyBootSource(projectID string, entries []LegacyBlockDevice) (bootSource, error) {
+func (s *Servers) legacyBootSource(admin bool, projectID string, entries []LegacyBlockDevice) (bootSource, error) {
 	for _, entry := range entries {
 		if !rootDeviceLetter(entry.DeviceName) || (entry.SnapshotID == "" && entry.VolumeID == "") {
 			continue
@@ -98,7 +98,7 @@ func (s *Servers) legacyBootSource(projectID string, entries []LegacyBlockDevice
 		if entry.SnapshotID != "" {
 			device.SourceType, device.UUID = BlockDeviceSourceSnapshot, entry.SnapshotID
 		}
-		return s.volumeBootSource(projectID, []BlockDevice{device})
+		return s.volumeBootSource(admin, projectID, []BlockDevice{device})
 	}
 	return bootSource{}, nil
 }

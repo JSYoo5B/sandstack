@@ -65,7 +65,7 @@ func TestResetVolumeAttachStatusDetachedRemovesTheAttachment(t *testing.T) {
 	assert.Empty(t, volume.Attachments)
 	assert.NotContains(t, volume.AdminMetadata, app.AttachedModeAdminMetadataKey)
 	assert.Equal(t, fixture.now, volume.UpdatedAt)
-	assert.Empty(t, service.ListAttachments(seed.ProjectID, adminServerID))
+	assert.Empty(t, service.ListAttachments(adminServerID))
 }
 
 // https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/admin_actions.py#L122-L155

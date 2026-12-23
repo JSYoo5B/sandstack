@@ -114,7 +114,7 @@ func (d BlockDevice) onVolume() bool {
 	return !d.Local && !d.NoDevice && !d.Unmapped
 }
 
-func (s *Servers) volumeBootSource(projectID string, devices []BlockDevice) (bootSource, error) {
+func (s *Servers) volumeBootSource(admin bool, projectID string, devices []BlockDevice) (bootSource, error) {
 	for i := range devices {
 		device := &devices[i]
 		if !device.boots() || device.NoDevice {
@@ -122,7 +122,7 @@ func (s *Servers) volumeBootSource(projectID string, devices []BlockDevice) (boo
 		}
 		volumeID := device.volumeID()
 		if snapshotID := device.snapshotID(); snapshotID != "" {
-			snapshot, err := s.volumes.GetSnapshot(projectID, snapshotID)
+			snapshot, err := s.volumes.GetSnapshot(snapshotAccess(s.volumes, admin, projectID, snapshotID), snapshotID)
 			if err != nil {
 				return bootSource{}, createError(ErrBlockDeviceSnapshot, "Snapshot %s could not be found.", snapshotID)
 			}
@@ -142,7 +142,7 @@ func (s *Servers) volumeBootSource(projectID string, devices []BlockDevice) (boo
 		if volumeID == "" {
 			return bootSource{label: "None", status: "active", root: device}, nil
 		}
-		volume, err := s.volumes.Lookup(projectID, volumeID)
+		volume, err := s.volumes.Lookup(volumeAccess(s.volumes, admin, projectID, volumeID), volumeID)
 		if err != nil {
 			return bootSource{}, createError(ErrBlockDeviceVolume,
 				"Block Device Mapping is Invalid: failed to get volume %s.", volumeID)
@@ -239,7 +239,7 @@ func (s *Servers) validateBlockDevices(
 		if volumeID == "" {
 			continue
 		}
-		volume, err := s.volumes.Lookup(projectID, volumeID)
+		volume, err := s.volumes.Lookup(volumeAccess(s.volumes, request.Admin, projectID, volumeID), volumeID)
 		if err != nil {
 			return createError(ErrBlockDeviceVolumeNotFound, "Volume %s could not be found.", volumeID)
 		}
@@ -377,7 +377,8 @@ func (s *Servers) validateBlockDevice(
 		volume.State = volumedomain.StateReserved
 		volumes[volumeID] = volume
 	case snapshotID != "":
-		snapshot, err := s.volumes.GetSnapshot(projectID, snapshotID)
+		snapshot, err := s.volumes.GetSnapshot(
+			snapshotAccess(s.volumes, request.Admin, projectID, snapshotID), snapshotID)
 		if err != nil {
 			return createError(ErrBlockDeviceSnapshot,
 				"Block Device Mapping is Invalid: failed to get snapshot %s.", snapshotID)
@@ -509,10 +510,13 @@ func attachedVolume(mapping domain.VolumeMapping) domain.AttachedVolume {
 
 type deviceReservation func(projectID, serverID, volumeID, device string) (volumedomain.Attachment, error)
 
-func (s *Servers) reserveVolumes(projectID, serverID string, mappings *volumeMappings) error {
+func (s *Servers) reserveVolumes(
+	admin bool, projectID, serverID string, mappings *volumeMappings,
+) error {
+	access := func(volumeID string) string { return volumeAccess(s.volumes, admin, projectID, volumeID) }
 	reserve := func(volumeID, device string, reservation deviceReservation) error {
-		if _, err := reservation(projectID, serverID, volumeID, device); err != nil {
-			volume, lookupErr := s.volumes.Lookup(projectID, volumeID)
+		if _, err := reservation(access(volumeID), serverID, volumeID, device); err != nil {
+			volume, lookupErr := s.volumes.Lookup(access(volumeID), volumeID)
 			s.unreserveVolumes(projectID, serverID, *mappings)
 			if lookupErr != nil {
 				return createError(ErrBlockDeviceVolumeNotFound, "Volume %s could not be found.", volumeID)
@@ -532,10 +536,10 @@ func (s *Servers) reserveVolumes(projectID, serverID string, mappings *volumeMap
 		}
 	}
 	for _, volumeID := range mappings.reserved {
-		attachment, err := s.volumes.CreateAttachment(projectID,
+		attachment, err := s.volumes.CreateAttachment(access(volumeID),
 			appvolume.AttachmentCreateRequest{VolumeID: volumeID, InstanceUUID: serverID})
 		if err != nil {
-			volume, lookupErr := s.volumes.Lookup(projectID, volumeID)
+			volume, lookupErr := s.volumes.Lookup(access(volumeID), volumeID)
 			s.unreserveVolumes(projectID, serverID, *mappings)
 			if lookupErr != nil {
 				return createError(ErrBlockDeviceVolumeNotFound, "Volume %s could not be found.", volumeID)
@@ -549,13 +553,13 @@ func (s *Servers) reserveVolumes(projectID, serverID string, mappings *volumeMap
 
 func (s *Servers) unreserveVolumes(projectID, serverID string, mappings volumeMappings) {
 	if root := mappings.root; root != nil && root.VolumeID != "" {
-		_ = s.volumes.Detach(projectID, serverID, root.VolumeID)
+		_ = s.volumes.Detach(serverID, root.VolumeID)
 	}
 	for _, attached := range mappings.attached {
-		_ = s.volumes.Detach(projectID, serverID, attached.VolumeID)
+		_ = s.volumes.Detach(serverID, attached.VolumeID)
 	}
 	for _, attachmentID := range mappings.claims {
-		_, _ = s.volumes.DeleteAttachment(projectID, attachmentID)
+		_, _ = s.volumes.DeleteAttachment(s.volumes.AttachmentOwner(projectID, attachmentID), attachmentID)
 	}
 }
 
@@ -571,12 +575,12 @@ func (s *Servers) prepareVolumes(projectID, userID, serverID string, mappings *v
 			}
 			root.VolumeID = volumeID
 		}
-		if err := s.volumes.CompleteReservation(projectID, serverID, root.VolumeID); err != nil {
+		if err := s.volumes.CompleteReservation(serverID, root.VolumeID); err != nil {
 			return blockDevicePrepareFailure
 		}
 	}
 	for _, attached := range mappings.attached {
-		if err := s.volumes.CompleteReservation(projectID, serverID, attached.VolumeID); err != nil {
+		if err := s.volumes.CompleteReservation(serverID, attached.VolumeID); err != nil {
 			return blockDevicePrepareFailure
 		}
 	}
@@ -590,7 +594,7 @@ func (s *Servers) prepareVolumes(projectID, userID, serverID string, mappings *v
 		}
 		mapping.VolumeID = volumeID
 		mappings.attached = append(mappings.attached, attachedVolume(mapping))
-		if err := s.volumes.CompleteReservation(projectID, serverID, volumeID); err != nil {
+		if err := s.volumes.CompleteReservation(serverID, volumeID); err != nil {
 			return blockDevicePrepareFailure
 		}
 	}
@@ -630,14 +634,14 @@ func (s *Servers) createMappedVolume(
 // releaseVolumes detaches what a failed build holds and deletes the volumes
 // marked delete_on_termination. It returns the attachments whose mappings Nova keeps after an aborted build.
 func (s *Servers) releaseVolumes(projectID, serverID string, mappings *volumeMappings) []volumedomain.Attachment {
-	live := s.volumes.ListAttachments(projectID, serverID)
+	live := s.volumes.ListAttachments(serverID)
 	var retained []volumedomain.Attachment
 	release := func(volumeID string, deleteOnTermination bool) {
-		if err := s.volumes.Detach(projectID, serverID, volumeID); err != nil {
+		if err := s.volumes.Detach(serverID, volumeID); err != nil {
 			return
 		}
 		if deleteOnTermination {
-			_ = s.volumes.Delete(projectID, volumeID)
+			_ = s.volumes.Delete(volumeAccess(s.volumes, true, projectID, volumeID), volumeID)
 			return
 		}
 		for _, attachment := range live {
@@ -656,15 +660,15 @@ func (s *Servers) releaseVolumes(projectID, serverID string, mappings *volumeMap
 	return retained
 }
 
-func (s *Servers) releaseBootVolume(projectID, serverID string, bootVolume *domain.VolumeMapping) {
+func (s *Servers) releaseBootVolume(admin bool, projectID, serverID string, bootVolume *domain.VolumeMapping) {
 	if bootVolume == nil || bootVolume.VolumeID == "" {
 		return
 	}
-	err := s.volumes.ReleaseAttachment(projectID, serverID, bootVolume.VolumeID)
+	err := s.volumes.ReleaseAttachment(serverID, bootVolume.VolumeID)
 	if err != nil && !errors.Is(err, appvolume.ErrAttachmentNotFound) {
 		return
 	}
 	if bootVolume.DeleteOnTermination {
-		_ = s.volumes.Delete(projectID, bootVolume.VolumeID)
+		_ = s.volumes.Delete(volumeAccess(s.volumes, admin, projectID, bootVolume.VolumeID), bootVolume.VolumeID)
 	}
 }

@@ -142,7 +142,7 @@ func TestForcedBackupOfAttachedVolumeRestoresInUse(t *testing.T) {
 	_, unforcedErr := service.CreateBackup(seed.ProjectID, seed.ID, app.BackupCreateOptions{})
 	backup, err := service.CreateBackup(seed.ProjectID, seed.ID, app.BackupCreateOptions{Force: true})
 	require.NoError(t, err)
-	detachErr := service.Detach(seed.ProjectID, "server", seed.ID)
+	detachErr := service.Detach("server", seed.ID)
 	faultErr := service.SetFailed(seed.ID, true)
 	require.NoError(t, service.FinishBackupCreation(backup.ID, true))
 	failed := fixture.backup(t, backup.ID)
