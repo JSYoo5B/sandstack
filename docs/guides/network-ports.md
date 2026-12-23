@@ -128,6 +128,12 @@ request or beforehand. Remaining address pairs return
 A rejected update changes no field. See the [Neutron port security create
 check] and [Neutron port security disable check].
 
+A port whose `device_owner` starts with `network:` is created with port
+security disabled and no security group, even when the request or the
+network enables it, so the create refusals above apply to it. Changing
+`device_owner` later keeps the port's setting. See the [Neutron trusted port
+check].
+
 Each `allowed_address_pairs` entry requires `ip_address`, either an IP
 address or a CIDR, and accepts an optional `mac_address`. If `mac_address`
 is omitted, the port's MAC address is used. The response keeps both
@@ -656,6 +662,7 @@ reference OpenStack deployment.
 [Neutron port security extension driver]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/plugins/ml2/extensions/port_security.py#L38-L81
 [Neutron port security attributes]: https://github.com/openstack/neutron-lib/blob/5.0.0/neutron_lib/api/definitions/port_security.py#L59-L74
 [Neutron port security create check]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/plugins/ml2/plugin.py#L1584-L1600
+[Neutron trusted port check]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/extensions/port_security.py#L65-L81
 [Neutron port security disable check]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/plugins/ml2/plugin.py#L1900-L1936
 [Neutron allowed address pair storage]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/allowedaddresspairs_db.py#L90-L128
 [Neutron address pair validator]: https://github.com/openstack/neutron-lib/blob/5.0.0/neutron_lib/api/validators/allowedaddresspairs.py#L23-L93

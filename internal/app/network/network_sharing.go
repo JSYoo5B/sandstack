@@ -36,7 +36,7 @@ func (s *Service) checkUnshareNetworkLocked(network domain.Network) error {
 	}
 	users := []string{}
 	for _, port := range s.ports {
-		if port.NetworkID == network.ID && !strings.HasPrefix(port.DeviceOwner, "network:") {
+		if port.NetworkID == network.ID && !strings.HasPrefix(port.DeviceOwner, networkDeviceOwnerPrefix) {
 			users = append(users, port.ProjectID)
 		}
 	}

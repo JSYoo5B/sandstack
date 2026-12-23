@@ -25,11 +25,14 @@ func (e *DuplicateAddressPairError) Error() string {
 
 func (e *DuplicateAddressPairError) Unwrap() error { return ErrDuplicateAddressPair }
 
+const networkDeviceOwnerPrefix = "network:"
+
 type PortSecurity struct {
 	Enabled             *bool
 	AllowedAddressPairs *[]domain.AddressPair
 }
 
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/extensions/port_security.py#L65-L81
 func checkCreatePortSecurity(enabled bool, security PortSecurity, securityGroups *[]string) error {
 	if enabled {
 		return nil

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/netip"
 	"slices"
+	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
@@ -147,6 +148,9 @@ func (s *Service) createPortLocked(
 	enabled := !network.PortSecurityDisabled
 	if request.Security.Enabled != nil {
 		enabled = *request.Security.Enabled
+	}
+	if strings.HasPrefix(request.DeviceOwner, networkDeviceOwnerPrefix) {
+		enabled = false
 	}
 	if err := checkCreatePortSecurity(enabled, request.Security, request.SecurityGroups); err != nil {
 		return domain.Port{}, err
