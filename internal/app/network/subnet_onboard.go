@@ -42,8 +42,12 @@ func (s *Service) OnboardNetworkSubnets(
 	if !caller.Admin && network.ProjectID != caller.ProjectID {
 		return nil, ErrSubnetOnboardNotOwner
 	}
+	scope := caller.ProjectID
+	if caller.Admin {
+		scope = ""
+	}
 	var onboarded []domain.Subnet
-	for _, subnetID := range network.SubnetIDs {
+	for _, subnetID := range s.scopedSubnetsLocked(network, scope).SubnetIDs {
 		if subnet := s.subnets[subnetID]; prefixIPVersion(subnet.CIDR) == original.IPVersion {
 			onboarded = append(onboarded, subnet)
 		}
@@ -51,7 +55,7 @@ func (s *Service) OnboardNetworkSubnets(
 	slices.SortFunc(onboarded, func(a, b domain.Subnet) int { return strings.Compare(a.ID, b.ID) })
 	var allocated []netip.Prefix
 	for _, subnet := range s.subnets {
-		if subnet.SubnetPoolID == poolID {
+		if subnet.SubnetPoolID == poolID && (scope == "" || s.subnetInScope(subnet, scope)) {
 			allocated = append(allocated, subnet.CIDR)
 		}
 	}

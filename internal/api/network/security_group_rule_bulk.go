@@ -63,6 +63,7 @@ func (h handler) createSecurityGroupRules(
 			return
 		}
 		rules[i] = item.rule
+		rules[i].ProjectID = owners[0]
 	}
 	details, err := h.service.CreateSecurityGroupRulesAs(h.policyCaller(r).appCaller(), projectID, groupID, rules)
 	if writeSecurityGroupRuleQuotaError(w, err) {

@@ -230,6 +230,8 @@ their `subnetpool_id` and returns a bare list of `id` and `cidr`, following
 [onboarding]. A CIDR overlapping a prefix already allocated from the pool
 answers `400 IllegalSubnetPoolUpdate`. A missing `network_id` answers `400`,
 an unseen network `404`, and another project's network `403` unless the
-caller is an administrator.
+caller is an administrator. For other callers it moves and checks only the
+subnets their [subnet query] returns.
 
+[subnet query]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/db/model_query.py#L134-L170
 [onboarding]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/db_base_plugin_v2.py#L1474-L1552

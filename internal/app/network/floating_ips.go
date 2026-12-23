@@ -454,7 +454,7 @@ func (s *Service) validateFloatingIPRouter(
 	if !ok || !access.AllProjects && router.ProjectID != floatingIP.ProjectID {
 		return ErrRouterNotFound
 	}
-	if router.Gateway == nil || router.Gateway.NetworkID != floatingIP.FloatingNetworkID {
+	if _, found := gatewayOnNetwork(router, floatingIP.FloatingNetworkID); !found {
 		return ErrFloatingIPRouterGatewayMismatch
 	}
 	return nil
@@ -492,6 +492,19 @@ func floatingIPInternalAddress(port domain.Port, requested netip.Addr) (domain.F
 	}
 }
 
+func gatewayOnNetwork(router domain.Router, networkID string) (domain.RouterGateway, bool) {
+	if router.Gateway != nil && router.Gateway.NetworkID == networkID {
+		return *router.Gateway, true
+	}
+	index := slices.IndexFunc(router.ExtraGateways, func(gateway domain.RouterGateway) bool {
+		return gateway.NetworkID == networkID
+	})
+	if index < 0 {
+		return domain.RouterGateway{}, false
+	}
+	return router.ExtraGateways[index], true
+}
+
 func (s *Service) floatingIPRouter(networkID string, internal domain.FixedIP, externalNetworkID string) (string, error) {
 	subnet := s.subnets[internal.SubnetID]
 	var candidates []string
@@ -501,10 +514,11 @@ func (s *Service) floatingIPRouter(networkID string, internal domain.FixedIP, ex
 			continue
 		}
 		router, ok := s.routers[routerPort.RouterID]
-		if !ok || router.Gateway == nil || router.Gateway.NetworkID != externalNetworkID {
+		external, found := gatewayOnNetwork(router, externalNetworkID)
+		if !ok || !found {
 			continue
 		}
-		if gateway := s.ports[router.Gateway.PortID]; gateway.DeviceID != router.ID ||
+		if gateway := s.ports[external.PortID]; gateway.DeviceID != router.ID ||
 			gateway.DeviceOwner != domain.DeviceOwnerRouterGateway {
 			continue
 		}

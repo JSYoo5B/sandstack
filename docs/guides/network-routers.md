@@ -353,6 +353,11 @@ a body without `external_gateways` changes nothing. Members may use all
 three actions; `enable_snat` and `external_fixed_ips` require an
 administrator for add and update.
 
+A floating IP can use any gateway port's network to reach a router, as
+Neutron's [floating IP router lookup] does.
+
+[floating IP router lookup]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L1291-L1360
+
 `enable_default_route_bfd` and `enable_default_route_ecmp` default to
 `false` and only administrators may set them. SandStack stores and reports
 them; no data plane applies them. A `null` leaves the stored flag unchanged.
