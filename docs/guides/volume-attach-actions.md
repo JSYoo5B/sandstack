@@ -42,7 +42,16 @@ nothing and still returns `202`. See the [Cinder reserve and unreserve].
 
 `os-attach` records an attachment and makes the volume `in-use`. Send
 `mountpoint` with `instance_uuid`, `host_name`, or both. `mode` is `rw` or
-`ro` and defaults to `rw`. The volume can be `available` or `attaching`.
+`ro` and defaults to `rw`. The volume can be in any status, including
+`reserved` by another server, `detaching`, or `error`, except these:
+`maintenance`, `in-use` without
+[multiattach](volume-attachments.md#multiattach-volumes) or a migration, and
+a pending operation (`creating`, `downloading`, `extending`, `backing-up`,
+`restoring`, `restoring-backup`, `reverting`, or a volume that was never
+scheduled), which SandStack refuses with `400` so that the operation can
+complete. An `attaching` volume whose `attached_mode` differs from the
+requested `mode` returns `400` `Invalid volume: being attached by different
+mode`. See the [Cinder attach checks].
 Volume detail and the detailed list then show the attachment in
 `attachments`, in the same shape as a [Nova
 attachment](volume.md#read-the-attachment-state):
@@ -89,7 +98,8 @@ attach check] and [Cinder attach mode error].
 If the volume is already attached to the same `instance_uuid`, or, without
 an `instance_uuid`, to the same cleaned `host_name`, the attach returns
 `202`, keeps the existing attachment, and sets the volume to `in-use`.
-Otherwise an attached volume returns `400` with `Invalid volume: volume is
+Otherwise an `in-use` volume that is neither multiattach nor migrating returns
+`400` with `Invalid volume: volume is
 already attached and multiple attachments are not enabled`. Cinder raises
 this in the volume service. Its RPC client re-raises the exception with the
 remote traceback appended to the message, and SandStack returns only the
@@ -102,7 +112,8 @@ detached in maintenance mode.`. See the [Cinder attach and detach checks].
 
 ## Begin and roll back detaching
 
-`os-begin_detaching` moves an attached `in-use` volume to `detaching`.
+`os-begin_detaching` moves an `in-use` volume with a completed attachment to
+`detaching`.
 Any other status returns `400` with `Invalid volume: Unable to detach
 volume. Volume status must be 'in-use' and attach_status must be
 'attached' to detach.` The attachment stays visible while detaching.
@@ -208,7 +219,7 @@ Detach volume from instance {server_id} using the Compute API`. See the
 | `os-detach` that is neither an object nor `null`, a non-UUID `attachment_id`, or an extra field | `400` |
 | `rw` attach of a read-only volume | `400` |
 | State errors described above | `400` |
-| `os-attach` on a volume in a state other than `available`, `attaching`, or an attached state, or `os-detach` while an operation is pending on the volume | `400` |
+| `os-attach` on a volume in a refused state, or `os-detach` while an operation is pending on the volume | `400` |
 | `os-initialize_connection` or `os-terminate_connection` without `connector`, with a `connector` of another type, or with an extra field | `400` |
 | `os-detach` or `os-terminate_connection` of a Nova attachment, or `os-detach` of an unknown `attachment_id` | `409` |
 | Unknown volume or another project's volume | `404` |
@@ -254,6 +265,7 @@ for unknown and foreign volumes, state errors, the `ro` and `rw` modes,
 from the Cinder source above and run against SandStack without a
 reference OpenStack deployment.
 
+[Cinder attach checks]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/manager.py#L1402-L1488
 [Cinder attach action controllers]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/contrib/volume_actions.py#L52-L156
 [Cinder attach action schemas]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/schemas/volume_actions.py#L28-L105
 [Gophercloud attach actions]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/volumes/requests.go#L314-L421

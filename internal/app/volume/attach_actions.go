@@ -20,6 +20,7 @@ var (
 	ErrBeginDetachingState   = stateError(
 		"Unable to detach volume. Volume status must be 'in-use' and attach_status must be 'attached' to detach.")
 	ErrAttachInMaintenance  = stateError("The volume cannot be attached in maintenance mode.")
+	ErrAttachModeConflict   = stateError("being attached by different mode")
 	ErrMismatchedAttachment = errors.New("Mismatched volume and attachment")
 )
 
@@ -127,7 +128,7 @@ func (s *Service) BeginDetaching(projectID, volumeID string) error {
 		return ErrVolumeNotFound
 	}
 	settled := migrationSettled(volume)
-	if settled && volume.State == domain.StateInUse && volume.Attached() {
+	if settled && volume.State == domain.StateInUse && s.hasAttachedStatus(volume) {
 		s.updateState(volume, domain.StateDetaching)
 		return nil
 	}
@@ -151,6 +152,7 @@ func (s *Service) RollDetaching(projectID, volumeID string) error {
 	return nil
 }
 
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/manager.py#L1402-L1488
 func (s *Service) LegacyAttach(projectID, volumeID string, request AttachRequest) (domain.Attachment, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -173,6 +175,10 @@ func (s *Service) LegacyAttach(projectID, volumeID string, request AttachRequest
 	if volume.AdminMetadata[ReadOnlyAdminMetadataKey] == "True" && request.Mode != AttachModeReadOnly {
 		return domain.Attachment{}, AttachModeError{Mode: request.Mode, VolumeID: volume.ID}
 	}
+	attachedMode := volume.AdminMetadata[AttachedModeAdminMetadataKey]
+	if volume.State == domain.StateAttaching && attachedMode != "" && attachedMode != request.Mode {
+		return domain.Attachment{}, ErrAttachModeConflict
+	}
 	hostName := ""
 	if request.HostName != "" {
 		hostName = SanitizeHostName(request.HostName)
@@ -184,12 +190,10 @@ func (s *Service) LegacyAttach(projectID, volumeID string, request AttachRequest
 			return existing, nil
 		}
 	}
-	migrating := volume.MigrationStatus != ""
-	if volume.Attached() && !volume.Multiattach && !migrating {
+	if volume.State == domain.StateInUse && !volume.Multiattach && volume.MigrationStatus == "" {
 		return domain.Attachment{}, ErrVolumeAlreadyAttached
 	}
-	if volume.State != domain.StateAvailable && volume.State != domain.StateAttaching &&
-		!((volume.Multiattach || migrating) && volume.State == domain.StateInUse) {
+	if volume.Unscheduled || pendingCompletion(volume.State) {
 		return domain.Attachment{}, ActionStateError{Action: "attach", Expected: "available or attaching", State: volume.State}
 	}
 	id, err := s.allocateID()
