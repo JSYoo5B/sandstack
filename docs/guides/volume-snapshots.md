@@ -194,7 +194,10 @@ Volume detail failures and snapshot detail failures are independent.
 Send `DELETE` to the control URL to cancel the pending failure with `204`.
 Both control methods return `404` for a missing snapshot and `401` for
 missing or invalid administrator credentials. Successful snapshot deletion
-and [sandbox reset](reset.md) clear pending failures. A successful volume
+and [sandbox reset](reset.md) clear pending failures. Deleting a snapshot that
+is not `available` or `error`, or that belongs to a group snapshot, returns
+`400` `Invalid snapshot: Snapshot status must be available or error and must
+not be part of a group.` A successful volume
 transfer keeps failures on its transferred snapshots: the former owner gets
 `404`, and the new owner's first authorized detail read consumes the failure.
 

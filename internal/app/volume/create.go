@@ -148,7 +148,8 @@ func (s *Service) createVolume(
 		volume.State, volume.Unscheduled = domain.StateError, true
 		volume.UpdatedAt = volume.CreatedAt
 		s.volumes[id] = volume
-		s.recordMessageLocked(creator.projectID, creator.requestID, id, messageScheduleAction, detail)
+		s.recordMessageLocked(messageOrigin{creator.projectID, creator.requestID}, messageVolumeResource, id,
+			messageScheduleAction, detail)
 	}
 	return accepted, nil
 }

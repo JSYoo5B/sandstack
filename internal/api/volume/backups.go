@@ -102,6 +102,7 @@ func (h handler) createBackup(w http.ResponseWriter, r *http.Request, projectID 
 		return
 	}
 	params.options.UserID = credentialsOf(r).UserID
+	params.options.RequestID = w.Header().Get("X-Openstack-Request-Id")
 	backup, err := h.service.CreateBackup(projectID, params.volumeID, params.options)
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):

@@ -417,7 +417,10 @@ Otherwise the request returns `400` with Cinder's single message `Invalid
 volume: Volume status must be available or error or error_restoring or
 error_extending or error_managing and must not be migrating, attached,
 belong to a group, have snapshots, awaiting a transfer, or be
-disassociated from snapshots after volume transfer.` An unknown volume
+disassociated from snapshots after volume transfer.` With `cascade=true`, or
+`force=true` as well, a volume that keeps a group snapshot's member after
+leaving the group returns `400` `Invalid volume: Failed to update snapshot.`
+and moves to `error_deleting`; see the [Cinder cascade checks]. An unknown volume
 returns `404` `Volume <id> could not be found.`. The response is `202`
 with an empty body and `Content-Type: text/html; charset=UTF-8`, and the
 volume is absent from subsequent reads. Reset discards created volumes and restores the
@@ -1026,3 +1029,5 @@ above; they have not yet been run against the reference deployment.
 [Cinder volume metadata key schema]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/schemas/volume_metadata.py#L25-L49
 [Cinder metadata not-found errors]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/exception.py#L335-L350
 [Cinder volume metadata status checks]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L1293-L1320
+
+[Cinder cascade checks]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L488-L538

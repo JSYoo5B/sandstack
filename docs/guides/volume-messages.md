@@ -3,11 +3,22 @@
 [Block Storage sandbox](volume.md)
 
 Cinder records user messages when an asynchronous operation fails.
-SandStack records one when [a new volume's type cannot be
-scheduled](volume.md#volume-types-the-backend-cannot-host), including the
-[volume that a restore creates](volume-backups.md#restore-a-backup), and when [an
-extension cannot be scheduled](volume.md#extend-an-available-volume). No
-other operation records a message.
+SandStack records these:
+
+| Failure | `resource_type` | `event_id` | `user_message` |
+| --- | --- | --- | --- |
+| [A new volume's type cannot be scheduled](volume.md#volume-types-the-backend-cannot-host), including a [restore's volume](volume-backups.md#restore-a-backup) | `VOLUME` | `VOLUME_VOLUME_001_003` or `_001_001` | `schedule allocate volume:` and the scheduling reason |
+| [An extension cannot be scheduled](volume.md#extend-an-available-volume) | `VOLUME` | `VOLUME_VOLUME_007_003` | `extend volume:Could not find any available weighted backend.` |
+| `fail-extend` | `VOLUME` | `VOLUME_VOLUME_007_010` | `extend volume:Volume Driver failed to extend volume.` |
+| Snapshot `fail-create`, except a group snapshot's member | `VOLUME_SNAPSHOT` | `VOLUME_VOLUME_SNAPSHOT_009_013` | `create snapshot:Snapshot failed to create.` |
+| Backup `fail-create` | `VOLUME_BACKUP` | `VOLUME_VOLUME_BACKUP_013_020` | `create backup:Backup driver failed to create backup.` |
+| A backup zone without a backup service | `VOLUME_BACKUP` | `VOLUME_VOLUME_BACKUP_013_024` | `create backup:Backup failed to schedule. Service not found for creating backup.` |
+| `fail-restore` | `VOLUME_BACKUP` | `VOLUME_VOLUME_BACKUP_015_026` | `restore backup:Backup driver failed to restore backup.` |
+
+`resource_uuid` is the volume, snapshot, or backup. A message belongs to the
+project that sent the failed request. Other failures record no message. See
+the Cinder [snapshot], [extension], [backup], and [backup scheduling] failure
+paths and the [message fields].
 
 Use the project token and endpoint from the [Block Storage
 sandbox](volume.md) with `OpenStack-API-Version: volume 3.3` or later.
@@ -28,7 +39,7 @@ every project's. A missing message returns `404` `itemNotFound`
 `Message <id> could not be found.` Each message has `id`, `event_id`,
 `user_message`, `message_level` `ERROR`, `created_at`,
 `guaranteed_until` 30 days later, `request_id` of the failed request,
-`resource_type` `VOLUME`, `resource_uuid`, and `links`. Messages stay
+`resource_type`, `resource_uuid`, and `links`. Messages stay
 until deleted or a [sandbox reset](reset.md). See the [Cinder message
 creation].
 
@@ -92,7 +103,8 @@ policies].
 
 Raw HTTP tests against the assembled server cover the generic `404` below
 3.3, the empty list and the message `404` for show and delete from 3.3, a
-recorded scheduling failure with its show, next link, and delete,
+recorded scheduling failure with its show, next link, and delete, the
+failure messages of pending operations,
 the once-decoded message ID, version headers, and every row of the error
 table at the versions where it changes. A Gophercloud v2.15.0 test sends
 the list, show, and delete requests through the `block-storage` service
@@ -100,6 +112,11 @@ client at microversion 3.5 and at the default 3.0. These are
 source-backed checks against SandStack; no reference OpenStack deployment
 was run.
 
+[snapshot]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/manager.py#L1261-L1275
+[extension]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/manager.py#L3018-L3024
+[backup]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/backup/manager.py#L366-L376
+[backup scheduling]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/scheduler/manager.py#L648-L665
+[message fields]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/message/message_field.py
 [Cinder message creation]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/message/api.py
 [Cinder messages controller]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/messages.py#L52-L110
 [Cinder messages routes]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/router.py#L180-L182

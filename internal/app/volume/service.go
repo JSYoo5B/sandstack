@@ -38,6 +38,7 @@ type Service struct {
 	// guestDevices are the device names a server's boot disks take.
 	guestDevices               map[string]guestDevices
 	extensions                 map[string]int
+	origins                    map[string]messageOrigin
 	reimages                   map[string]domain.ImageSource
 	unavailableDetails         sync.Map
 	unavailableLists           map[string]struct{}
@@ -147,22 +148,23 @@ func (s *Service) allocateID() (string, error) {
 }
 
 func (s *Service) Delete(projectID, volumeID string) error {
-	return s.deleteVolume(projectID, volumeID, false, false)
+	return s.deleteVolume(projectID, volumeID, false, false, false)
 }
 
 // Unmanage removes a volume without touching its backend, so a frozen backend
 // does not refuse it.
 func (s *Service) Unmanage(projectID, volumeID string) error {
-	return s.deleteVolume(projectID, volumeID, false, true)
+	return s.deleteVolume(projectID, volumeID, false, true, false)
 }
 
 // DeleteCascade also deletes the volume's snapshots when each is
-// available or in error and belongs to the volume's project.
-func (s *Service) DeleteCascade(projectID, volumeID string) error {
-	return s.deleteVolume(projectID, volumeID, true, false)
+// available or in error. Only an administrator may take snapshots that
+// belong to another project with it.
+func (s *Service) DeleteCascade(projectID, volumeID string, admin bool) error {
+	return s.deleteVolume(projectID, volumeID, true, false, admin)
 }
 
-func (s *Service) deleteVolume(projectID, volumeID string, cascade, unmanage bool) error {
+func (s *Service) deleteVolume(projectID, volumeID string, cascade, unmanage, admin bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -174,21 +176,27 @@ func (s *Service) deleteVolume(projectID, volumeID string, cascade, unmanage boo
 		return ErrBackendFrozen
 	}
 	var snapshotIDs []string
+	grouped := false
 	for id, snapshot := range s.snapshots {
 		if snapshot.VolumeID != volumeID {
 			continue
 		}
-		cascadable := snapshot.ProjectID == projectID && snapshot.GroupSnapshotID == "" &&
-			(snapshot.State == domain.StateAvailable || snapshot.State == domain.StateError)
-		if !cascade || !cascadable {
+		inGroup := snapshot.GroupSnapshotID != ""
+		settled := snapshot.State == domain.StateAvailable || snapshot.State == domain.StateError
+		if !cascade || (!inGroup && !settled) || (!admin && snapshot.ProjectID != projectID) {
 			return ErrVolumeHasSnapshots
 		}
+		grouped = grouped || inGroup
 		snapshotIDs = append(snapshotIDs, id)
 	}
 	deletable := volume.State == domain.StateAvailable || volume.State == domain.StateError ||
 		volume.State == domain.StateErrorExtending || volume.State == domain.StateErrorRestoring
 	if !deletable || volume.Attachment.ID != "" || volume.GroupID != "" || !migrationSettled(volume) {
 		return ErrVolumeStateConflict
+	}
+	if grouped {
+		s.updateState(volume, domain.StateErrorDeleting)
+		return ErrCascadeSnapshotUpdate
 	}
 	for _, id := range snapshotIDs {
 		delete(s.snapshots, id)
@@ -283,6 +291,7 @@ func (s *Service) Reset() {
 	s.attachmentVolumes = make(map[string]string)
 	s.guestDevices = make(map[string]guestDevices)
 	s.extensions = make(map[string]int)
+	s.origins = make(map[string]messageOrigin)
 	s.reimages = make(map[string]domain.ImageSource)
 	s.unavailableDetails.Clear()
 	s.unavailableLists = make(map[string]struct{})

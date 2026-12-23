@@ -42,6 +42,7 @@ type BackupCreateOptions struct {
 
 	AvailabilityZone string
 	UserID           string
+	RequestID        string
 }
 
 type BackupFilter struct {
@@ -135,6 +136,7 @@ func (s *Service) CreateBackup(projectID, volumeID string, options BackupCreateO
 		AvailabilityZone: options.AvailabilityZone,
 		UserID:           options.UserID,
 	}
+	s.origins[id] = messageOrigin{projectID, options.RequestID}
 	if options.SnapshotID != "" {
 		backup.DataTimestamp = snapshot.CreatedAt
 		snapshot.State = domain.StateBackingUp
@@ -149,6 +151,8 @@ func (s *Service) CreateBackup(projectID, volumeID string, options BackupCreateO
 	if backup.AvailabilityZone != "" && backup.AvailabilityZone != StandardAvailabilityZone {
 		backup.State = domain.StateError
 		backup.FailReason = backupServiceNotFoundReason
+		s.recordFailureLocked(id, projectID, messageBackupResource, id, messageBackupAction, messageScheduleBackup)
+		delete(s.origins, id)
 		backup.UpdatedAt = now
 		if options.SnapshotID == "" {
 			volume = s.volumes[volumeID]
@@ -302,6 +306,8 @@ func (s *Service) FinishBackupCreation(backupID string, failed bool) error {
 		s.updateState(volume, previous)
 	}
 	if failed {
+		s.recordFailureLocked(backupID, backup.ProjectID, messageBackupResource, backupID,
+			messageBackupAction, messageBackupFailed)
 		backup.FailReason = backupFailReason
 	} else {
 		backup.Size = volume.Size
@@ -383,6 +389,7 @@ func (s *Service) RestoreBackup(
 		return domain.Restore{}, ErrRestoreVolumeTooSmall
 	}
 	backup.State = domain.StateRestoring
+	s.origins[backupID] = messageOrigin{projectID, strings.Join(requestID, "")}
 	backup.RestoreVolumeID = volume.ID
 	backup.UpdatedAt = s.now().UTC()
 	s.backups[backupID] = backup
@@ -405,12 +412,18 @@ func (s *Service) FinishBackupRestore(backupID string, failed bool) error {
 	if found && (volume.State == domain.StateRestoringBackup || volume.State == domain.StateCreating) {
 		mismatched := backup.Source.EncryptionKeyID != "" &&
 			EffectiveVolumeTypeID(volume.TypeID) != EffectiveVolumeTypeID(backup.Source.TypeID)
-		if failed || mismatched {
+		failed = failed || mismatched
+		if failed {
 			s.updateState(volume, domain.StateErrorRestoring)
 		} else {
 			s.updateState(restoreSource(volume, backup), domain.StateAvailable)
 		}
 	}
+	if failed {
+		s.recordFailureLocked(backupID, backup.ProjectID, messageBackupResource, backupID,
+			messageRestoreAction, messageRestoreFailed)
+	}
+	delete(s.origins, backupID)
 	backup.State = domain.StateAvailable
 	backup.RestoreVolumeID = ""
 	backup.UpdatedAt = s.now().UTC()

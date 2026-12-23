@@ -24,6 +24,7 @@ type SnapshotCreateOptions struct {
 
 	EmptyName        bool
 	EmptyDescription bool
+	RequestID        string
 }
 
 // SnapshotSourceStateError reports a source volume whose state does not
@@ -83,6 +84,7 @@ func (s *Service) CreateSnapshot(
 	schedulable := volume.Unscheduled ||
 		s.volumeBackendActive() && hasCapacity(s.poolCapabilitiesLocked(), volume.Size)
 	s.snapshots[id] = snapshot
+	s.origins[id] = messageOrigin{projectID, options.RequestID}
 	accepted := cloneSnapshot(snapshot)
 	if !schedulable {
 		snapshot.State, snapshot.Unscheduled = domain.StateError, true
@@ -322,6 +324,11 @@ func (s *Service) FinishSnapshotCreation(snapshotID string, failed bool) error {
 	snapshot.UpdatedAt = s.now().UTC()
 	snapshot.State = state
 	s.snapshots[snapshotID] = snapshot
+	if failed && snapshot.GroupSnapshotID == "" {
+		s.recordFailureLocked(snapshotID, snapshot.ProjectID, messageSnapshotResource, snapshotID,
+			messageSnapshotAction, messageSnapshotFailed)
+	}
+	delete(s.origins, snapshotID)
 	return nil
 }
 

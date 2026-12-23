@@ -144,7 +144,10 @@ func (h handler) deleteVolume(w http.ResponseWriter, r *http.Request, projectID 
 	}
 	deleteVolume := h.service.Delete
 	if cascade {
-		deleteVolume = h.service.DeleteCascade
+		admin := h.isAdmin(r)
+		deleteVolume = func(projectID, volumeID string) error {
+			return h.service.DeleteCascade(projectID, volumeID, admin)
+		}
 	}
 	err := deleteVolume(projectID, pathParam(r, "volumeID"))
 	switch {
@@ -154,6 +157,8 @@ func (h handler) deleteVolume(w http.ResponseWriter, r *http.Request, projectID 
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case errors.Is(err, app.ErrVolumeHasSnapshots), errors.Is(err, app.ErrVolumeStateConflict):
 		writeFault(w, http.StatusBadRequest, "badRequest", volumeDeleteConflictMessage)
+	case errors.Is(err, app.ErrCascadeSnapshotUpdate):
+		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid volume: "+err.Error())
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to delete the volume.")
 	default:

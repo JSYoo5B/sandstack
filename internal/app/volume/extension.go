@@ -67,12 +67,14 @@ func (s *Service) startExtension(
 	switch s.scheduleFailureLocked(volume.TypeID, newSize-volume.Size) {
 	case messageNoBackend:
 		s.updateState(volume, volume.State)
-		s.recordMessageLocked(projectID, strings.Join(requestID, ""), volumeID, messageExtendAction, messageNoBackend)
+		origin := messageOrigin{projectID, strings.Join(requestID, "")}
+		s.recordMessageLocked(origin, messageVolumeResource, volumeID, messageExtendAction, messageNoBackend)
 	case messageUnknownError:
 		s.updateState(volume, domain.StateExtending)
 	default:
 		s.updateState(volume, domain.StateExtending)
 		s.extensions[volumeID] = newSize
+		s.origins[volumeID] = messageOrigin{projectID, strings.Join(requestID, "")}
 	}
 	return nil
 }
@@ -95,6 +97,11 @@ func (s *Service) FinishExtension(volumeID string, failed bool) error {
 		volume.Size = newSize
 	}
 	s.updateState(volume, state)
+	if failed {
+		s.recordFailureLocked(volumeID, volume.ProjectID, messageVolumeResource, volumeID,
+			messageExtendAction, messageExtendFailed)
+	}
+	delete(s.origins, volumeID)
 	delete(s.extensions, volumeID)
 	return nil
 }

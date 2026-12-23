@@ -198,7 +198,7 @@ func TestRevertToSnapshotLeavesTheVolumeRevertingWhenTheSnapshotIsNotAvailable(t
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			fixture := newRevertFixture(t, olderSnapshotID, latestSnapshotID)
+			fixture := newRevertFixture(t, olderSnapshotID, latestSnapshotID, "message-id", "request-id")
 			fixture.snapshot(t, fixture.start.Add(time.Minute), true)
 			latest := fixture.snapshot(t, fixture.start.Add(2*time.Minute), false)
 			if test.finish != nil {

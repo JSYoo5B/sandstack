@@ -19,7 +19,8 @@ var (
 		"Cannot reset-state to in-use because volume does not have any attachments.")
 	ErrForceDeleteVolumeConflict = errors.New("Volume  must not be migrating, attached, belong to a group, " +
 		"have snapshots, awaiting a transfer, or be disassociated from snapshots after volume transfer.")
-	ErrDetachInMaintenance = stateError("The volume cannot be detached in maintenance mode.")
+	ErrCascadeSnapshotUpdate = errors.New("Failed to update snapshot.")
+	ErrDetachInMaintenance   = stateError("The volume cannot be detached in maintenance mode.")
 )
 
 // ResetStateError reports a status Cinder's reset refuses to set.
@@ -142,8 +143,12 @@ func (s *Service) ForceDeleteVolume(projectID, volumeID string, cascade bool) er
 		}
 	}
 	attached := volume.Attachment.ID != "" && s.attachmentRecord(volume).Status == domain.AttachStatusAttached
-	if attached || volume.GroupID != "" || !migrationSettled(volume) || grouped || (!cascade && len(snapshotIDs) > 0) {
+	if attached || volume.GroupID != "" || !migrationSettled(volume) || (!cascade && len(snapshotIDs) > 0) {
 		return ErrForceDeleteVolumeConflict
+	}
+	if grouped {
+		s.updateState(volume, domain.StateErrorDeleting)
+		return ErrCascadeSnapshotUpdate
 	}
 	for _, id := range snapshotIDs {
 		delete(s.snapshots, id)

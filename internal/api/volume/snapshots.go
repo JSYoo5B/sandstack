@@ -136,6 +136,7 @@ func (h handler) createSnapshot(w http.ResponseWriter, r *http.Request, projectI
 		EmptyDescription: params.described && params.description == "",
 		Force:            params.force || inUseAllowed,
 		Metadata:         params.metadata,
+		RequestID:        w.Header().Get("X-Openstack-Request-Id"),
 	})
 	switch {
 	case errors.Is(err, app.ErrBackendFrozen):
@@ -260,10 +261,8 @@ func (h handler) deleteSnapshot(w http.ResponseWriter, r *http.Request, projectI
 		writeSnapshotNotFound(w, pathParam(r, "snapshotID"))
 	case errors.Is(err, app.ErrBackendFrozen):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
-	case errors.Is(err, app.ErrSnapshotInGroup):
+	case errors.Is(err, app.ErrSnapshotInGroup), errors.Is(err, app.ErrSnapshotStateConflict):
 		writeFault(w, http.StatusBadRequest, "badRequest", snapshotInGroupMessage)
-	case errors.Is(err, app.ErrSnapshotStateConflict):
-		writeFault(w, http.StatusBadRequest, "badRequest", "Snapshot deletion requires an available or error state.")
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to delete the snapshot.")
 	default:

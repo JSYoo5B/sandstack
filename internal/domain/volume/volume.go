@@ -22,6 +22,7 @@ const (
 	StateRestoring        State = "restoring"
 	StateRestoringBackup  State = "restoring-backup"
 	StateErrorRestoring   State = "error_restoring"
+	StateErrorDeleting    State = "error_deleting"
 	StateAwaitingTransfer State = "awaiting-transfer"
 	StateReverting        State = "reverting"
 	StateDownloading      State = "downloading"

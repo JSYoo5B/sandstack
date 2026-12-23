@@ -266,7 +266,7 @@ func writeForceDeleteVolume(w http.ResponseWriter, volumeID string, err error, a
 		writeVolumeNotFound(w, volumeID)
 	case errors.Is(err, app.ErrBackendFrozen):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
-	case errors.Is(err, app.ErrForceDeleteVolumeConflict):
+	case errors.Is(err, app.ErrForceDeleteVolumeConflict), errors.Is(err, app.ErrCascadeSnapshotUpdate):
 		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid volume: "+err.Error())
 	default:
 		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)

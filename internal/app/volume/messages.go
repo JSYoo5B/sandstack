@@ -13,23 +13,49 @@ import (
 var ErrMessageNotFound = errors.New("message not found")
 
 const (
-	messageResourceType   = "VOLUME"
-	messageLevel          = "ERROR"
-	messageScheduleAction = "001"
-	messageExtendAction   = "007"
-	messageUnknownError   = "001"
-	messageNoBackend      = "003"
-	messageTTL            = 30 * 24 * time.Hour
+	messageVolumeResource   = "VOLUME"
+	messageSnapshotResource = "VOLUME_SNAPSHOT"
+	messageBackupResource   = "VOLUME_BACKUP"
+	messageEventPrefix      = "VOLUME"
+	messageLevel            = "ERROR"
+	messageScheduleAction   = "001"
+	messageExtendAction     = "007"
+	messageSnapshotAction   = "009"
+	messageBackupAction     = "013"
+	messageRestoreAction    = "015"
+	messageUnknownError     = "001"
+	messageNoBackend        = "003"
+	messageExtendFailed     = "010"
+	messageSnapshotFailed   = "013"
+	messageBackupFailed     = "020"
+	messageRestoreFailed    = "026"
+	messageScheduleBackup   = "024"
+	messageTTL              = 30 * 24 * time.Hour
 )
 
 var messageActions = map[string]string{
 	messageScheduleAction: "schedule allocate volume",
 	messageExtendAction:   "extend volume",
+	messageSnapshotAction: "create snapshot",
+	messageBackupAction:   "create backup",
+	messageRestoreAction:  "restore backup",
 }
 
 var messageDetails = map[string]string{
-	messageUnknownError: "An unknown error occurred.",
-	messageNoBackend:    "Could not find any available weighted backend.",
+	messageUnknownError:   "An unknown error occurred.",
+	messageNoBackend:      "Could not find any available weighted backend.",
+	messageExtendFailed:   "Volume Driver failed to extend volume.",
+	messageSnapshotFailed: "Snapshot failed to create.",
+	messageBackupFailed:   "Backup driver failed to create backup.",
+	messageRestoreFailed:  "Backup driver failed to restore backup.",
+	messageScheduleBackup: "Backup failed to schedule. Service not found for creating backup.",
+}
+
+// messageOrigin is the request a pending operation came from. A message
+// recorded when the operation fails belongs to its project.
+type messageOrigin struct {
+	projectID string
+	requestID string
 }
 
 type MessageView struct {
@@ -43,9 +69,9 @@ type MessageView struct {
 func describeMessage(message domain.Message) MessageView {
 	return MessageView{
 		Message:      message,
-		ResourceType: messageResourceType,
+		ResourceType: message.ResourceType,
 		Level:        messageLevel,
-		EventID:      messageResourceType + "_" + messageResourceType + "_" + message.ActionID + "_" + message.DetailID,
+		EventID:      messageEventPrefix + "_" + message.ResourceType + "_" + message.ActionID + "_" + message.DetailID,
 		UserMessage:  messageActions[message.ActionID] + ":" + messageDetails[message.DetailID],
 	}
 }
@@ -179,13 +205,14 @@ func (s *Service) messageIndexLocked(messageID string) int {
 	return slices.IndexFunc(s.messages, func(message domain.Message) bool { return message.ID == messageID })
 }
 
-func (s *Service) recordMessageLocked(projectID, requestID, volumeID, actionID, detailID string) {
+func (s *Service) recordMessageLocked(origin messageOrigin, resourceType, resourceID, actionID, detailID string) {
 	createdAt := s.now().UTC()
 	s.messages = append(s.messages, domain.Message{
 		ID:           s.newID(),
-		ProjectID:    projectID,
-		RequestID:    cmp.Or(requestID, "req-"+s.newID()),
-		ResourceUUID: volumeID,
+		ProjectID:    origin.projectID,
+		RequestID:    cmp.Or(origin.requestID, "req-"+s.newID()),
+		ResourceType: resourceType,
+		ResourceUUID: resourceID,
 		ActionID:     actionID,
 		DetailID:     detailID,
 		CreatedAt:    createdAt,
@@ -216,4 +243,16 @@ func (s *Service) scheduleFailureLocked(typeID string, size int) string {
 		return messageNoBackend
 	}
 	return ""
+}
+
+// recordFailureLocked records the failure of a pending operation and forgets
+// its origin. A resource without one belongs to the fallback project.
+func (s *Service) recordFailureLocked(
+	pending, fallbackProjectID, resourceType, resourceID, actionID, detailID string,
+) {
+	origin, found := s.origins[pending]
+	if !found {
+		origin.projectID = fallbackProjectID
+	}
+	s.recordMessageLocked(origin, resourceType, resourceID, actionID, detailID)
 }
