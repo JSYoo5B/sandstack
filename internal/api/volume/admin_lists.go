@@ -98,9 +98,6 @@ func (h handler) updateCluster(schema jsonSchema) projectHandler {
 	}
 }
 
-// The backend holds nothing that Block Storage does not manage, so a listing
-// that reaches a volume service is empty.
-//
 // https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/resource_common_manage.py#L44-L76
 // https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L2006-L2044
 func (h handler) listManageable(rule, member string) projectHandler {
@@ -143,7 +140,7 @@ func (h handler) listManageable(rule, member string) projectHandler {
 		case services[index].Disabled:
 			writeFault(w, http.StatusBadRequest, "badRequest", "Service is unavailable at this time.")
 		default:
-			writeJSON(w, http.StatusOK, map[string]any{member: []any{}})
+			h.writeManageable(w, r, member, query)
 		}
 	}
 }

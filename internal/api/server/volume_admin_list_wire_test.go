@@ -35,7 +35,9 @@ func TestVolumeAdminListWire(t *testing.T) {
 			http.StatusNotFound},
 		{http.MethodGet, "/manageable_volumes?host=zz&sort=name", "3.17",
 			`{"badRequest":{"code":400,"message":"Invalid sort keys passed: name"}}`, http.StatusBadRequest},
-		{http.MethodGet, "/manageable_volumes?host=sandstack", "3.17", `{"manageable-volumes":[]}`, http.StatusOK},
+		{http.MethodGet, "/manageable_volumes?host=sandstack", "3.17",
+			`{"manageable-volumes":[{"reference":{"source-name":"volume-` + fixtureVolumeID + `"},` +
+				`"size":1,"safe_to_manage":false}]}`, http.StatusOK},
 		{http.MethodGet, "/manageable_snapshots/detail?host=sandstack", "3.8",
 			`{"manageable-snapshots":[]}`, http.StatusOK},
 		{http.MethodGet, "/clusters", "3.7", `{"clusters":[]}`, http.StatusOK},

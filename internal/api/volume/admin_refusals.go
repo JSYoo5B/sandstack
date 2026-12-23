@@ -47,7 +47,7 @@ func (h handler) registerAdminRefusalRoutes(router chi.Router) {
 	router.Get(manageableVolumesPath+"/detail", h.withProject(listVolumes))
 	router.Post(manageableVolumesPath, h.withProject(h.manageVolumeAt(8)))
 	listSnapshots := fromVersion(3, 8,
-		h.listManageable("snapshot_extension:list_manageable", "manageable-snapshots"))
+		h.listManageable("snapshot_extension:list_manageable", manageableSnapshotsMember))
 	router.Get(manageableSnapshotsPath, h.withProject(listSnapshots))
 	router.Get(manageableSnapshotsPath+"/detail", h.withProject(listSnapshots))
 	router.Post(manageableSnapshotsPath, h.withProject(h.manageSnapshotAt(8)))
@@ -63,7 +63,7 @@ func (h handler) registerAdminRefusalRoutes(router chi.Router) {
 		},
 		{
 			snapshotManagePath,
-			h.listManageable("snapshot_extension:list_manageable", "manageable-snapshots"),
+			h.listManageable("snapshot_extension:list_manageable", manageableSnapshotsMember),
 			h.manageSnapshotAt(0),
 		},
 	} {

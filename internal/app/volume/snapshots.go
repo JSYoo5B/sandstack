@@ -296,6 +296,11 @@ func (s *Service) deleteSnapshot(projectID, snapshotID string, unmanage bool) er
 	if snapshot.State != domain.StateAvailable && snapshot.State != domain.StateError {
 		return ErrSnapshotStateConflict
 	}
+	if unmanage && snapshotOnBackend(snapshot) {
+		s.unmanaged[backendSnapshotName(snapshotID)] = unmanagedVolume{
+			size: snapshot.Size, snapshot: true, origin: backendVolumeName(snapshot.VolumeID),
+		}
+	}
 	delete(s.snapshots, snapshotID)
 	delete(s.unavailableSnapshotDetails, snapshotID)
 	return nil
@@ -322,6 +327,12 @@ func (s *Service) finishSnapshotCreationLocked(snapshotID string, failed bool) e
 	}
 	if snapshot.State != domain.StateCreating {
 		return ErrSnapshotStateConflict
+	}
+	if !failed && snapshot.ManageSource != "" {
+		failed = !s.adoptSnapshotLocked(&snapshot)
+		if failed {
+			state = domain.StateError
+		}
 	}
 	if !failed {
 		original := s.volumes[snapshot.VolumeID]

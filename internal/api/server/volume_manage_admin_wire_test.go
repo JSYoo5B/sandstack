@@ -71,7 +71,9 @@ func TestAdministratorVolumeManageWire(t *testing.T) {
 	}
 
 	list := f.send(t, http.MethodGet, base+"/os-volume-manage/detail?host=sandstack", "", f.admin, http.StatusOK)
-	assert.JSONEq(t, `{"manageable-volumes":[]}`, string(list))
+	assert.JSONEq(t, `{"manageable-volumes":[{"reference":{"source-name":"volume-`+fixtureVolumeID+`"},`+
+		`"size":1,"safe_to_manage":false,"reason_not_safe":"already managed","cinder_id":"`+fixtureVolumeID+`",`+
+		`"extra_info":null}]}`, string(list))
 	list = f.send(t, http.MethodGet, base+"/os-snapshot-manage?host=sandstack", "", f.admin, http.StatusOK)
 	assert.JSONEq(t, `{"manageable-snapshots":[]}`, string(list))
 	refused := f.send(t, http.MethodPost, volumePath+"/"+f.project+"/os-volume-manage",

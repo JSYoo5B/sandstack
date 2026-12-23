@@ -85,17 +85,29 @@ manage controller flow] and [Cinder snapshot manage controller flow].
 The request then waits for a control:
 
 - `/_sandstack/volume/volumes/{id}/complete-create` stands for a backend
-  that found the reference: the volume becomes `available` with size 1.
-  `PUT .../{id}/fault` leaves it in `error`.
+  that found the reference: the volume becomes `available`, with the size of
+  the unmanaged volume it names, or 1 otherwise. `PUT .../{id}/fault` leaves
+  it in `error`.
 - `/_sandstack/volume/snapshots/{id}/complete-create` makes the snapshot
   `available`, and `.../fail-create` leaves it in `error`.
 
-With `SANDSTACK_COMPLETE_VOLUME_OPERATIONS=true` both end in `error` at
-once, as the [Cinder LVM driver] does for a reference that names no logical
-volume. SandStack has no backend storage, so every reference is unknown
-there. A volume that no backend can take also ends in `error`. An `error`
-volume keeps size 0 and can be deleted.
+With `SANDSTACK_COMPLETE_VOLUME_OPERATIONS=true` both finish at once. A
+reference that names no [unmanaged volume](#unmanaged-volumes-and-snapshots)
+ends in `error`, as the [Cinder LVM driver] does. A volume that no backend can
+take also ends in `error`. An `error` volume keeps size 0 and can be deleted.
 
+## Unmanaged volumes and snapshots
+
+`os-unmanage` leaves the backend object, as the [Cinder LVM driver] does:
+`volume-<id>` for a volume and `_snapshot-<id>` for a snapshot. To manage it
+again, send `"ref": {"source-name": "<name>"}`; a snapshot also accepts the
+name as a string. The driver has no `source-id`, so that reference is unknown.
+When the request completes, the new resource takes the backend object's size,
+and the name leaves the manageable lists as an unmanaged entry. A size over
+the gigabytes quota ends in `error` and keeps the object. A volume and a
+snapshot name can each be managed as either kind. Reset forgets them.
+
+[Cinder list pagination]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/volume_utils.py#L869-L926
 [Cinder volume manage checks]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L2006-L2132
 [Cinder volume manage controller flow]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_manage.py#L46-L173
 [Cinder snapshot manage controller flow]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/snapshot_manage.py#L44-L107
@@ -122,8 +134,18 @@ request's `binary`, shown as `None` when it is `null`.
   and sort parameters return `400`; the sort keys are `reference` and `size`.
   An unknown host returns `404` `Service cinder-volume could not be found on
   host <host>.`, a cluster `404` `Service cinder-volume could not be found.`,
-  and a disabled service `400`. Otherwise the list is empty, because the
-  backend holds nothing that Block Storage does not manage.
+  and a disabled service `400`.
+
+The volume list has every volume the backend holds, and the snapshot list
+every snapshot, in all projects. An entry has `reference`, `size`, and
+`safe_to_manage`; a snapshot entry also has `source_reference`, naming its
+volume, or `null` once the backend no longer holds that volume. The `/detail`
+forms add `reason_not_safe`, `cinder_id`, and `extra_info`. A managed entry is
+unsafe with `already managed`. Volumes that are creating, managing, in
+`error`, or were never scheduled have no backend object. The default sort is
+`reference` descending, the limit is 1000, and `marker` is the JSON of an
+entry's `reference`; see [Cinder list pagination]. A marker that is not JSON
+or names no entry returns `400`.
 
 For `/workers`, only `POST /workers/cleanup` does anything. `GET` and `POST
 /workers` and `GET`, `PUT`, and `DELETE /workers/{id}`, including
@@ -221,7 +243,8 @@ status. The other routes have no Gophercloud client in that release.
 Raw HTTP tests check each route below and at its microversion, with valid
 and invalid bodies, the fault kind and message, and the version headers.
 They also check accepted manage requests with controls and with completed
-operations.
+operations, and managing unmanaged volumes and snapshots again with their
+list entries, paging, and reset.
 Gophercloud tests check the manage-volume refusal, its version handling and
 an accepted request. These checks are derived from Cinder
 `e44a02bac805e89eacaf0cf0c0837396c1d94f75`, verified as the latest upstream

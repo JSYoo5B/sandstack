@@ -62,7 +62,7 @@ func (h handler) manageVolume(w http.ResponseWriter, r *http.Request, projectID 
 		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid volume type: "+err.Error())
 	default:
 		if h.manageOnService(w, volume.Host, volume.Cluster) {
-			h.acceptManagedVolume(w, r, projectID, volume)
+			h.acceptManagedVolume(w, r, projectID, sourceName, volume)
 		}
 	}
 }
@@ -79,7 +79,7 @@ type manageVolumeFields struct {
 }
 
 func (h handler) acceptManagedVolume(
-	w http.ResponseWriter, r *http.Request, projectID string, fields manageVolumeFields,
+	w http.ResponseWriter, r *http.Request, projectID, sourceName string, fields manageVolumeFields,
 ) {
 	bootable := false
 	if fields.Bootable != nil {
@@ -98,7 +98,7 @@ func (h handler) acceptManagedVolume(
 	volume, err := h.service.ManageExistingVolume(app.ManageVolume{
 		ProjectID: projectID, UserID: credentialsOf(r).UserID, VolumeType: fields.VolumeType,
 		Name: trimmed(fields.Name), Description: trimmed(fields.Description),
-		Metadata: fields.Metadata, Bootable: bootable,
+		Metadata: fields.Metadata, Bootable: bootable, SourceName: sourceName,
 	})
 	switch {
 	case writeQuotaFault(w, err):
@@ -160,6 +160,16 @@ func manageSourceName(ref json.RawMessage) (string, bool) {
 	return name, ok
 }
 
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/drivers/lvm.py#L708-L724
+func snapshotSourceName(ref json.RawMessage) string {
+	var name string
+	if json.Unmarshal(ref, &name) == nil {
+		return name
+	}
+	name, _ = manageSourceName(ref)
+	return name
+}
+
 // https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/snapshot_manage.py#L44-L107
 func (h handler) manageSnapshot(w http.ResponseWriter, r *http.Request, projectID string, minimum int) {
 	body, ok := readSchemaBody(w, r)
@@ -197,6 +207,7 @@ type manageSnapshotFields struct {
 	Name        *string           `json:"name"`
 	Description *string           `json:"description"`
 	Metadata    map[string]string `json:"metadata"`
+	Ref         json.RawMessage   `json:"ref"`
 }
 
 func (h handler) manageSnapshotOfVolume(
@@ -238,6 +249,7 @@ func (h handler) acceptManagedSnapshot(
 	snapshot, err := h.service.ManageExistingSnapshot(volumeID, app.ManageSnapshot{
 		ProjectID: projectID, UserID: credentialsOf(r).UserID, Name: nullable(fields.Name),
 		Description: nullable(fields.Description), Metadata: fields.Metadata,
+		SourceName: snapshotSourceName(fields.Ref),
 	})
 	switch {
 	case writeQuotaFault(w, err):

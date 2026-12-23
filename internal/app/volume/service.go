@@ -47,6 +47,7 @@ type Service struct {
 	unavailableLists           map[string]struct{}
 	staleDetails               map[string]domain.Volume
 	unavailableSnapshotDetails map[string]struct{}
+	unmanaged                  map[string]unmanagedVolume
 	quotaLimits                map[string]map[string]int
 	messages                   []domain.Message
 	typesMu                    sync.RWMutex
@@ -226,6 +227,9 @@ func (s *Service) deleteVolume(projectID, volumeID string, cascade, unmanage, ad
 		delete(s.snapshots, id)
 		delete(s.unavailableSnapshotDetails, id)
 	}
+	if unmanage && onBackend(volume) {
+		s.unmanaged[backendVolumeName(volumeID)] = unmanagedVolume{size: volume.Size}
+	}
 	delete(s.volumes, volumeID)
 	s.unavailableDetails.Delete(volumeID)
 	delete(s.staleDetails, volumeID)
@@ -267,12 +271,7 @@ func (s *Service) completeCreationLocked(volumeID string) error {
 		}
 		s.updateState(volume, domain.StateAvailable)
 	case domain.StateManaging:
-		if err := s.checkExtendQuotaLocked(volume.ProjectID, volume, managedVolumeSize); err != nil {
-			s.updateState(volume, domain.StateErrorManaging)
-			return err
-		}
-		volume.Size = managedVolumeSize
-		s.updateState(volume, domain.StateAvailable)
+		return s.completeManageLocked(volume)
 	case domain.StateAvailable:
 		return nil
 	default:
@@ -348,6 +347,7 @@ func (s *Service) Reset() {
 	s.unavailableLists = make(map[string]struct{})
 	s.staleDetails = make(map[string]domain.Volume)
 	s.unavailableSnapshotDetails = make(map[string]struct{})
+	s.unmanaged = make(map[string]unmanagedVolume)
 	s.quotaLimits = make(map[string]map[string]int)
 	s.serviceStates = make(map[string]blockServiceState)
 	s.quotaClasses = make(map[string]map[string]int)

@@ -58,7 +58,8 @@ type Volume struct {
 	Bootable             bool
 	BootableOnProvision  bool
 	// Unscheduled marks a volume that no backend accepted, so it has no host.
-	Unscheduled bool
+	Unscheduled  bool
+	ManageSource string
 }
 
 // ImageSource is the Glance image metadata captured for volume provisioning.

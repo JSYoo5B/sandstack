@@ -16,6 +16,7 @@ type ManageVolume struct {
 	Description string
 	Metadata    map[string]string
 	Bootable    bool
+	SourceName  string
 }
 
 const managedVolumeSize = 1
@@ -81,14 +82,21 @@ func (s *Service) ManageExistingVolume(request ManageVolume) (domain.Volume, err
 		TypeID:      typeID, Multiattach: s.multiattachType(typeID), Metadata: maps.Clone(request.Metadata),
 		Bootable: request.Bootable, CreatedAt: s.now().UTC(), State: domain.StateManaging,
 	}
+	_, known := s.unmanaged[request.SourceName]
+	if known {
+		volume.ManageSource = request.SourceName
+	}
 	accepted := cloneVolume(volume)
 	switch {
 	case s.scheduleFailureLocked(typeID, 0) != "":
 		volume.State, volume.Unscheduled, volume.UpdatedAt = domain.StateErrorManaging, true, volume.CreatedAt
-	case s.completesOperations:
+	case s.completesOperations && !known:
 		volume.State, volume.UpdatedAt = domain.StateErrorManaging, volume.CreatedAt
 	}
 	s.volumes[id] = volume
+	if s.completesOperations && volume.State == domain.StateManaging {
+		_ = s.completeManageLocked(volume)
+	}
 	return accepted, nil
 }
 
@@ -98,6 +106,7 @@ type ManageSnapshot struct {
 	Name        domain.NullableText
 	Description domain.NullableText
 	Metadata    map[string]string
+	SourceName  string
 }
 
 // https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/flows/manager/manage_existing_snapshot.py
@@ -121,11 +130,19 @@ func (s *Service) ManageExistingSnapshot(volumeID string, request ManageSnapshot
 		CreatedAt: s.now().UTC(), State: domain.StateCreating, Metadata: copyMetadata(request.Metadata),
 		Managed: true,
 	}
+	_, known := s.unmanaged[request.SourceName]
+	if known {
+		snapshot.ManageSource = request.SourceName
+	}
 	accepted := cloneSnapshot(snapshot)
-	if !hasCapacity(s.poolCapabilitiesLocked(), volume.Size) || s.completesOperations {
+	placed := hasCapacity(s.poolCapabilitiesLocked(), volume.Size)
+	if !placed || s.completesOperations && !known {
 		snapshot.State, snapshot.Unscheduled, snapshot.UpdatedAt = domain.StateError, true, snapshot.CreatedAt
 	}
 	s.snapshots[id] = snapshot
+	if s.completesOperations && snapshot.State == domain.StateCreating {
+		return accepted, s.finishSnapshotCreationLocked(id, false)
+	}
 	return accepted, nil
 }
 
