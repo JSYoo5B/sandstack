@@ -7,7 +7,7 @@ authentication, application credential management, and catalog discovery.
 Nova covers server creation and deletion, server reads, power actions,
 locks, action history, console output, metadata, flavor lookup, volume
 attachment, key pairs, and server groups. Glance covers image creation, upload, download, deletion, and sharing.
-Lifecycle operations cover Neutron networks, IPv4 subnets, ports, logical
+Lifecycle operations cover Neutron networks, subnets, ports, logical
 routers with external gateways, and floating IPs, as well as Cinder volumes,
 snapshots, backups with restore, volume transfers, and uploads to Glance
 images.
@@ -38,6 +38,38 @@ for the user and project. For scenarios that cross a project boundary,
 create projects, users, and grants through the Keystone API with an
 administrator token from the SandStack control, as described in
 [Additional identities](docs/guides/identity.md#additional-identities).
+The four variables above are required. State is kept in memory, so a restart
+starts from the fixtures.
+
+| Variable | Use |
+| --- | --- |
+| `SANDSTACK_LISTEN_ADDR` | Listen address instead of `127.0.0.1:8080`. |
+| `SANDSTACK_PUBLIC_URL` | HTTP or HTTPS origin that clients use to reach SandStack. |
+
+The token's catalog lists the service endpoints: `/identity/v3`,
+`/compute/v2.1/{project_id}`, `/network`, `/image` and
+`/volume/v3/{project_id}`. SandStack controls are under `/_sandstack` and
+take `SANDSTACK_ADMIN_TOKEN` in the `X-SandStack-Admin-Token` header.
+
+## Held states
+
+Some operations stay in a transitional status until a test finishes or fails
+them: [volume creation](docs/guides/volume.md) and other volume operations,
+[snapshots](docs/guides/volume-snapshots.md), and
+[backups and restores](docs/guides/volume-backups.md). A new volume therefore
+stays `creating`. Server [builds](docs/guides/compute-servers.md#wait-for-the-server)
+and [images](docs/guides/compute-snapshots.md) finish at once unless a test
+holds them.
+
+## Not served
+
+SandStack is a control-plane emulator: it runs no instances, network traffic
+or storage. It also serves no LBaaS, VPNaaS, FWaaS, BGP or metering APIs, no
+Glance `web-download` import or image location registration, and no federated
+sign-in route; it trusts no identity from request headers.
+
+## Guides
+
 The [Identity guide](docs/guides/identity.md)
 covers token invalidation, reauthentication, and
 [application credentials](docs/guides/identity-application-credentials.md). The

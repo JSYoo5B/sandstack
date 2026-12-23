@@ -10,6 +10,9 @@ resource requests.
 Every implemented route checks the default Neutron policy rules for the
 token's roles. See [Networking policy](network-policy.md).
 
+LBaaS, VPNaaS, FWaaS, BGP and metering APIs are not served; their paths
+return `404`.
+
 See [Neutron response request IDs](network-request-ids.md) to distinguish a
 network read, an injected failure, and an explicit retry.
 
