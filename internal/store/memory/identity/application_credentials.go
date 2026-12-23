@@ -55,6 +55,17 @@ func (a *ApplicationCredentials) List(userID, name string) []domain.ApplicationC
 	return matches
 }
 
+func (a *ApplicationCredentials) ListAll() []domain.ApplicationCredential {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	all := make([]domain.ApplicationCredential, 0, len(a.credentials))
+	for _, credential := range a.credentials {
+		all = append(all, credential.Clone())
+	}
+	return all
+}
+
 func (a *ApplicationCredentials) Remove(id string) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()

@@ -56,7 +56,9 @@ token returns `400` with `Invalid application credential: Cannot create an
 application credential with unassigned role`. This includes the bootstrap
 roles `admin`, `manager`, and `service`, which exist but are not assigned to
 fixture users, and any role ID. A role name that no role has returns `404`
-with `Role {name} is not defined`. `expires_at` is an ISO 8601 time in UTC, with or without a trailing
+with `Role {name} is not defined`, and one that several roles share returns
+`400` with the role ambiguity message. Selecting one role twice returns the
+same `409` as a name the user already uses. `expires_at` is an ISO 8601 time in UTC, with or without a trailing
 `Z`, such as `2026-12-31T00:00:00.000000`. A time that cannot be parsed or
 that has already passed returns `400`, the latter with Keystone's
 `The 'expires_at' must not be before now.` message. Responses write it in UTC with
@@ -86,7 +88,10 @@ Use `applicationcredentials.List`, `applicationcredentials.Get`, and
 `200` with `application_credentials` in creation order and `links` with
 `self`, which repeats the request path and query, `previous`, and `next`. `ListOpts.Name` filters by
 exact name, and `name__contains`, `name__startswith`, `name__endswith`, and
-their `__i` forms also filter. `limit` cuts either list as Keystone's
+their `__i` forms also filter. Keystone's [application credential driver]
+limits the matching rows of all users before it filters by user, which
+SQLAlchemy refuses, so a `limit` below that count returns `500` and a larger
+one returns the whole list. `limit` cuts the access rule list as Keystone's
 [collection limit] does: a cut response has `truncated: true` and a `next`
 link with the last ID as `marker`, and a value that is not a non-negative
 integer returns `500`. The marker itself does not change the result. A user ID other than the token's user returns `403` unless the
@@ -299,3 +304,4 @@ was run for this scenario.
 [auth_token]: https://github.com/openstack/keystonemiddleware/blob/eb759f0972cd82615e28f65370a339b364096461/keystonemiddleware/auth_token/__init__.py
 [delays the decision]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/etc/glance-api-paste.ini
 [Keystone auth context]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/request_processing/middleware/auth_context.py
+[application credential driver]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/application_credential/backends/sql.py#L242-L250

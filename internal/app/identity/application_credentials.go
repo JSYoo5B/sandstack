@@ -50,6 +50,7 @@ type ApplicationCredentialStore interface {
 	Add(credential domain.ApplicationCredential) bool
 	Get(id string) (domain.ApplicationCredential, bool)
 	List(userID, name string) []domain.ApplicationCredential
+	ListAll() []domain.ApplicationCredential
 	Remove(id string) bool
 	Clear()
 	AddAccessRule(rule domain.AccessRule) bool
@@ -84,7 +85,7 @@ func (s *Service) CreateApplicationCredential(
 		return domain.ApplicationCredential{}, "", forbiddenAction(
 			"Cannot create an application credential for another user.")
 	}
-	roles, err := s.credentialRoles(session, request.Roles)
+	roles, repeatedRole, err := s.credentialRoles(session, request.Roles)
 	if err != nil {
 		return domain.ApplicationCredential{}, "", err
 	}
@@ -135,7 +136,7 @@ func (s *Service) CreateApplicationCredential(
 		SecretSalt:   salt,
 		SecretHash:   hash,
 	}
-	if !s.credentials.Add(credential) {
+	if repeatedRole || !s.credentials.Add(credential) {
 		return domain.ApplicationCredential{}, "", ErrApplicationCredentialExists
 	}
 	for _, rule := range created {
@@ -151,7 +152,7 @@ func (s *Service) ListApplicationCredentials(
 	return credentials, err
 }
 
-// ListApplicationCredentialsPage cuts the user's credentials to a limit.
+// ListApplicationCredentialsPage lists the user's credentials under a limit.
 func (s *Service) ListApplicationCredentialsPage(
 	token, userID, name, limit string, inexact ...ListFilter,
 ) ([]domain.ApplicationCredential, ListPage, error) {
@@ -171,12 +172,28 @@ func (s *Service) ListApplicationCredentialsPage(
 	if err := blockDelegatedApplicationCredentials(session); err != nil {
 		return nil, ListPage{}, err
 	}
-	credentials := slices.DeleteFunc(s.credentials.List(userID, name), func(credential domain.ApplicationCredential) bool {
+	size, err := parseListLimit(limit)
+	if err != nil {
+		return nil, ListPage{}, err
+	}
+	matches := func(credential domain.ApplicationCredential) bool {
 		attributes := map[string]any{"name": credential.Name}
-		return !matchStoredFilters(inexact, attributes, applicationCredentialColumnLength) ||
-			!matchDeferredFilters(inexact, attributes)
+		return (name == "" || credential.Name == name) &&
+			matchStoredFilters(inexact, attributes, applicationCredentialColumnLength) &&
+			matchDeferredFilters(inexact, attributes)
+	}
+	if size != nil {
+		rows := slices.DeleteFunc(s.credentials.ListAll(), func(credential domain.ApplicationCredential) bool {
+			return !matches(credential)
+		})
+		if len(rows) > *size {
+			return nil, ListPage{}, ErrUnexpected
+		}
+	}
+	credentials := slices.DeleteFunc(s.credentials.List(userID, name), func(credential domain.ApplicationCredential) bool {
+		return !matches(credential)
 	})
-	return limitPage(credentials, limit)
+	return credentials, ListPage{Limit: size}, nil
 }
 
 func (s *Service) GetApplicationCredential(token, userID, id string) (domain.ApplicationCredential, error) {

@@ -118,7 +118,7 @@ func TestCreateApplicationCredentialAcceptsAssignedRoleSelectors(t *testing.T) {
 		domain.ApplicationCredentialRequest{
 			Name:   "roles",
 			Secret: "provided",
-			Roles:  []domain.Selector{{ID: f.fixture.Role.ID}, {Name: f.fixture.Role.Name}},
+			Roles:  []domain.Selector{{ID: f.fixture.Role.ID}, {Name: readerRole.Name}},
 		})
 
 	require.NoError(t, err)

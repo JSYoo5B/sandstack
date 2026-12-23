@@ -171,12 +171,15 @@ func (h handler) writeApplicationCredentialError(w http.ResponseWriter, r *http.
 	var unknownRole appidentity.UnknownRoleError
 	var refused appidentity.RefusedError
 	var notFound appidentity.NotFoundError
+	var invalid appidentity.ValidationError
 	switch {
 	case errors.Is(err, appidentity.ErrInvalidToken):
 		h.writeError(w, r, http.StatusUnauthorized, unauthorizedMessage)
 	case errors.Is(err, appidentity.ErrRestrictedApplicationCredential):
 		h.writeError(w, r, http.StatusForbidden, "You are not authorized to perform the requested action: "+
 			"Using method 'application_credential' is not allowed for managing additional application credentials..")
+	case errors.As(err, &invalid):
+		h.writeError(w, r, http.StatusBadRequest, invalid.Error())
 	case errors.As(err, &refused):
 		h.writeError(w, r, http.StatusForbidden, refused.Error())
 	case errors.As(err, &notFound):

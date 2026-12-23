@@ -27,6 +27,17 @@ func TestApplicationCredentialAndAccessRuleListLimits(t *testing.T) {
 		"access_rules":            user + "/access_rules",
 	} {
 		t.Run(collection, func(t *testing.T) {
+			if collection == "application_credentials" {
+				status, _, body := request(t, instance, http.MethodGet, path+"?limit=1", "", auth)
+				assert.Equal(t, http.StatusInternalServerError, status, string(body))
+
+				status, _, body = request(t, instance, http.MethodGet, path+"?limit=2", "", auth)
+				assert.Equal(t, http.StatusOK, status, string(body))
+				assert.NotContains(t, string(body), "truncated")
+
+				return
+			}
+
 			status, _, body := request(t, instance, http.MethodGet, path+"?limit=1", "", auth)
 
 			require.Equal(t, http.StatusOK, status, string(body))
@@ -46,4 +57,18 @@ func TestApplicationCredentialAndAccessRuleListLimits(t *testing.T) {
 			assert.Equal(t, http.StatusInternalServerError, status, string(body))
 		})
 	}
+}
+
+func TestApplicationCredentialRepeatedRoleAndNameConflicts(t *testing.T) {
+	instance := startServer(t, "")
+	provider := authenticate(t, instance)
+	path := "/identity/v3/users/" + tokenUserID(t, provider) + "/application_credentials"
+	auth := map[string]string{"X-Auth-Token": provider.Token()}
+
+	status, _, body := request(t, instance, http.MethodPost, path,
+		`{"application_credential":{"name":"ci","roles":[{"name":"member"},{"name":"member"}]}}`, auth)
+
+	assert.Equal(t, http.StatusConflict, status, string(body))
+	assert.Contains(t, string(body),
+		"Conflict occurred attempting to store application_credential - Duplicate entry found with name ci.")
 }

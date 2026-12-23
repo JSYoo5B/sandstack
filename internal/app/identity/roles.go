@@ -25,10 +25,10 @@ func (s *Service) DeleteProjectUserGrant(token string, grant ProjectUserGrant) e
 }
 
 // credentialRoles runs with the service mutex held.
-func (s *Service) credentialRoles(current session, selectors []domain.Selector) ([]domain.Role, error) {
+func (s *Service) credentialRoles(current session, selectors []domain.Selector) ([]domain.Role, bool, error) {
 	granted := current.roles
 	if len(selectors) == 0 {
-		return slices.Clone(granted), nil
+		return slices.Clone(granted), false, nil
 	}
 	var requested []string
 	for _, selector := range selectors {
@@ -36,21 +36,21 @@ func (s *Service) credentialRoles(current session, selectors []domain.Selector) 
 			requested = append(requested, selector.ID)
 			continue
 		}
-		role, found := s.resources.FindRole("", selector.Name)
-		if !found {
-			return nil, UnknownRoleError{Name: selector.Name}
+		id, err := s.uniqueRoleID(selector.Name)
+		if err != nil {
+			return nil, false, err
 		}
-		requested = append(requested, role.ID)
+		requested = append(requested, id)
 	}
 	var roles []domain.Role
 	for _, id := range s.impliedRoleIDs(requested) {
 		i := slices.IndexFunc(granted, func(role domain.Role) bool { return role.ID == id })
 		if i < 0 {
-			return nil, ErrUnassignedRole
+			return nil, false, ErrUnassignedRole
 		}
 		roles = append(roles, granted[i])
 	}
-	return roles, nil
+	return roles, repeatsValue(requested), nil
 }
 
 func (s *Service) impliedRoleIDs(ids []string) []string {
