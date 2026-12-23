@@ -46,6 +46,14 @@ func TestAdministratorBootsAnotherProjectsImage(t *testing.T) {
 	_, _, bootedView = computeVersionCall(t, instance, admin, "2.1", http.MethodGet, "/servers/"+booted.ID, "")
 
 	assert.Contains(t, string(bootedView), `"status":"ACTIVE"`)
+	status, _, body = computeVersionCall(t, instance, admin, "2.93", http.MethodPost,
+		"/servers/"+booted.ID+"/action",
+		`{"rebuild":{"imageRef":"`+fixtureImageID+`"}}`)
+	require.Equal(t, http.StatusAccepted, status, "%s", body)
+	_, _, rebuilt := computeVersionCall(t, instance, admin, "2.93", http.MethodGet, "/servers/"+booted.ID, "")
+	_, _, rebuilt = computeVersionCall(t, instance, admin, "2.93", http.MethodGet, "/servers/"+booted.ID, "")
+
+	assert.NotContains(t, string(rebuilt), "Failed to rebuild volume backed instance")
 	assert.NotEmpty(t, volume.ID)
 	assert.NotEmpty(t, created.ID)
 	assert.NotEqual(t, http.StatusNotFound, status, "%s", body)

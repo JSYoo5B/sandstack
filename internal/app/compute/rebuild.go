@@ -192,7 +192,7 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	s.compute.recordAction(record, request, domain.ActionRebuild)
 	reimageFailed := false
 	if server.BootVolume != nil && spec.ReimageBootVolume {
-		if err := s.volumes.ReimageRoot(projectID, server.BootVolume.VolumeID, image.ID); err != nil {
+		if err := s.volumes.ReimageRoot(projectID, server.BootVolume.VolumeID, image.ID, request.Admin); err != nil {
 			server.State, server.PowerState = domain.StatusError, previousPower
 			server.Fault = &domain.Fault{
 				Code: 500,

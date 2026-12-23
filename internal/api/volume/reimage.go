@@ -36,6 +36,7 @@ func (h handler) reimageVolume(
 	err := h.service.StartReimage(projectID, volumeID, app.ReimageRequest{
 		ImageID:       params.ImageID,
 		AllowReserved: allowReserved,
+		Admin:         h.isAdmin(r),
 		Authorize: func(reserved bool) error {
 			if reserved {
 				return h.authorizeAll(r, projectID, volumeReimageReservedPolicy)

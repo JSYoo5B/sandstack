@@ -60,6 +60,7 @@ type ReimageRequest struct {
 	ImageID       string
 	AllowReserved bool
 	Authorize     func(reserved bool) error
+	Admin         bool
 }
 
 // StartReimage moves a volume to downloading until FinishReimage applies the
@@ -71,7 +72,7 @@ func (s *Service) StartReimage(projectID, volumeID string, request ReimageReques
 	if !ok {
 		return ErrVolumeNotFound
 	}
-	image, err := s.reimageImage(projectID, request.ImageID)
+	image, err := s.reimageImage(projectID, request.Admin, request.ImageID)
 	if err != nil {
 		return err
 	}
@@ -135,8 +136,8 @@ func (s *Service) FinishReimage(volumeID string, failed bool) error {
 // ReimageRoot applies an image to a server's root volume during a rebuild. A
 // refused image leaves the volume reserved for the server.
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L3733-L3803
-func (s *Service) ReimageRoot(projectID, volumeID, imageID string) error {
-	image, err := s.reimageImage(projectID, imageID)
+func (s *Service) ReimageRoot(projectID, volumeID, imageID string, admin bool) error {
+	image, err := s.reimageImage(projectID, admin, imageID)
 	if err != nil {
 		return err
 	}
@@ -156,11 +157,11 @@ func (s *Service) ReimageRoot(projectID, volumeID, imageID string) error {
 	return nil
 }
 
-func (s *Service) reimageImage(projectID, imageID string) (imagedomain.Image, error) {
+func (s *Service) reimageImage(projectID string, admin bool, imageID string) (imagedomain.Image, error) {
 	if s.images == nil {
 		return imagedomain.Image{}, ReimageImageNotFoundError{ImageID: imageID}
 	}
-	image, err := s.images.Get(projectID, imageID)
+	image, err := s.sourceImage(projectID, admin, imageID)
 	if err != nil || image.ID != imageID {
 		return imagedomain.Image{}, ReimageImageNotFoundError{ImageID: imageID}
 	}

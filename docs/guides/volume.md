@@ -349,7 +349,7 @@ project receives a [user message](volume-messages.md). The volume counts
 against quotas but uses no pool capacity. Creation from a backup leaves
 the backup unchanged. See the [Cinder schedule failure].
 
-An image source must be one the caller can see; an administrator sees every
+An image source, also for `os-reimage`, must be one the caller can see; an administrator sees every
 project's images.
 
 Request bodies are checked against Cinder's JSON schemas before any
