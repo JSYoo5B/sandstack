@@ -39,9 +39,11 @@ type FloatingIPCreate struct {
 	PortID          string
 	RouterID        string
 	FixedIP         netip.Addr
+	QoS             *QoSAttachment
 }
 
 type FloatingIPUpdate struct {
+	QoS         *QoSAttachment
 	Description *string
 	PortID      *string
 	RouterID    *string
@@ -69,6 +71,9 @@ func (s *Service) createFloatingIPLocked(projectID string, request FloatingIPCre
 	}
 	if len(s.ipv4SubnetIDs(network)) == 0 {
 		return domain.FloatingIP{}, ErrFloatingIPNoIPv4Subnet
+	}
+	if err := s.checkQoSTarget(request.QoS); err != nil {
+		return domain.FloatingIP{}, err
 	}
 	network, err := s.narrowToServiceSubnets(network, domain.DeviceOwnerFloatingIP)
 	if err != nil {
@@ -104,6 +109,7 @@ func (s *Service) createFloatingIPLocked(projectID string, request FloatingIPCre
 		FloatingAddress:    address,
 		Status:             domain.FloatingIPStatusDown,
 		StandardAttributes: s.newStandardAttributes(0),
+		QoSPolicyID:        request.QoS.apply(""),
 	}
 	portID := request.PortID
 	if err := s.associateFloatingIP(&floatingIP, &portID, request.FixedIP, request.RouterID); err != nil {
@@ -214,7 +220,11 @@ func (s *Service) UpdateFloatingIP(
 	if !ok || floatingIP.ProjectID != projectID {
 		return domain.FloatingIP{}, ErrFloatingIPNotFound
 	}
+	if err := s.checkQoSTarget(changes.QoS); err != nil {
+		return domain.FloatingIP{}, err
+	}
 	original := cloneFloatingIP(floatingIP)
+	floatingIP.QoSPolicyID = changes.QoS.apply(floatingIP.QoSPolicyID)
 	requestedRouterID := ""
 	if changes.RouterID != nil {
 		requestedRouterID = *changes.RouterID

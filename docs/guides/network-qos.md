@@ -10,7 +10,8 @@ under `openstack/networking/v2/extensions/qos`. The behavior follows the
 
 `GET /network/v2.0/extensions` lists the `qos`, `qos-default`,
 `qos-bw-limit-direction`, `qos-bw-minimum-ingress`, `qos-rules-alias`,
-`qos-rule-type-details`, and `qos-rule-type-filter` extensions.
+`qos-rule-type-details`, `qos-rule-type-filter`, `qos-fip`, and
+`qos-gateway-ip` extensions.
 
 | Request | Result |
 | --- | --- |
@@ -82,6 +83,21 @@ it as a filter. See the [core extension] and the [RBAC checks].
 | Deleting a bound policy | `409 QosPolicyInUse` |
 | Unsharing a bound policy, even one bound only by its owner | `409 RbacPolicyInUse` |
 
+## Floating IPs and router gateways
+
+A floating IP reports `qos_policy_id`, and create and update requests take a
+policy ID or `null`. A router takes `qos_policy_id` inside
+`external_gateway_info`. An update without that key keeps the policy, and
+removing the gateway removes it. The gateway reports the key when it has a
+policy, or as `null` when its external network has one. See the
+[floating IP binding] and the [gateway binding].
+
+A policy that the caller cannot see is `404 QosPolicyNotFound`, both when it is
+requested and when a gateway change would replace it. A refused gateway change
+leaves the router as it was. A bound policy cannot be deleted or unshared, and
+`409 QosPolicyInUse` names a `port`, `network`, `fip`, or `router`, in that
+order.
+
 ## Default policy
 
 `is_default` marks one policy of a project as its default, on create or update.
@@ -134,14 +150,15 @@ needs the `reader` role. See [Networking policy](network-policy.md).
 
 ## Not supported
 
-- `qos_policy_id` on routers and floating IPs, and `qos_network_policy_id` on
-  ports.
+- `qos_network_policy_id` on ports and floating IPs.
 - Applying rules to traffic.
 - Packet rate rules.
 - Policy tag routes, and tags on create.
 - Checking rules against the ports that use a policy.
 
 [OVN driver]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/qos/drivers/ovn/driver.py
+[floating IP binding]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_fip_qos.py
+[gateway binding]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_gateway_ip_qos.py
 [policy object]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/objects/qos/policy.py
 [default definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos_default.py
 [definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos.py

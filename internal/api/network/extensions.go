@@ -263,6 +263,18 @@ var implementedExtensions = []extension{
 		updated:     "2017-041-06T10:00:00-00:00",
 	},
 	{
+		name:        "Floating IP QoS",
+		alias:       "qos-fip",
+		description: "The floating IP Quality of Service extension",
+		updated:     "2017-07-20T00:00:00-00:00",
+	},
+	{
+		name:        "Router gateway IP QoS",
+		alias:       "qos-gateway-ip",
+		description: "The Router gateway IP Quality of Service extension",
+		updated:     "2018-02-24T00:00:00-00:00",
+	},
+	{
 		name:        "Details of QoS rule types",
 		alias:       "qos-rule-type-details",
 		description: "Expose details about QoS rule types supported by loaded backend drivers",

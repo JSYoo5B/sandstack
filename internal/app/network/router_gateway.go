@@ -31,6 +31,7 @@ type RouterGatewayUpdate struct {
 	NetworkID        string
 	EnableSNAT       *bool
 	ExternalFixedIPs []FixedIPRequest
+	QoS              *QoSAttachment
 }
 
 func (u RouterGatewayUpdate) snat() bool {
@@ -52,6 +53,11 @@ func (s *Service) applyRouterGateway(router *domain.Router, change RouterGateway
 			return nil, err
 		}
 	}
+	qosPolicyID, err := s.routerGatewayQoS(router.GatewayQoSPolicyID, change)
+	if err != nil {
+		return nil, err
+	}
+	previousQoS := router.GatewayQoSPolicyID
 	if current != nil && current.NetworkID == change.NetworkID {
 		updated := *cloneGateway(current)
 		undo := func() {}
@@ -63,7 +69,11 @@ func (s *Service) applyRouterGateway(router *domain.Router, change RouterGateway
 		}
 		updated.EnableSNAT = change.snat()
 		router.Gateway = &updated
-		return undo, nil
+		router.GatewayQoSPolicyID = qosPolicyID
+		return func() {
+			undo()
+			router.GatewayQoSPolicyID = previousQoS
+		}, nil
 	}
 
 	var removed *domain.Port
@@ -79,6 +89,7 @@ func (s *Service) applyRouterGateway(router *domain.Router, change RouterGateway
 		router.Gateway = nil
 	}
 	restore := func() {
+		router.GatewayQoSPolicyID = previousQoS
 		if removed != nil {
 			s.ports[removed.ID] = *removed
 			if removedPending {
@@ -86,6 +97,7 @@ func (s *Service) applyRouterGateway(router *domain.Router, change RouterGateway
 			}
 		}
 	}
+	router.GatewayQoSPolicyID = qosPolicyID
 	if change.NetworkID == "" {
 		return restore, nil
 	}

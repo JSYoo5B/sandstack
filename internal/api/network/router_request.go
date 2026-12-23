@@ -59,7 +59,7 @@ func parseRouterGateway(data json.RawMessage) (*app.RouterGatewayUpdate, error) 
 			"Expected keys: {'network_id'} Provided keys: {'" + strings.Join(provided, "', '") + "'}"}
 	}
 	unexpected := slices.DeleteFunc(provided, func(field string) bool {
-		return field == "network_id" || field == "enable_snat" || field == "external_fixed_ips"
+		return field == "network_id" || field == "enable_snat" || field == "external_fixed_ips" || field == qosPolicyIDField
 	})
 	if len(unexpected) > 0 {
 		return nil, routerGatewayFieldError{reason: "Unexpected keys supplied: " + strings.Join(unexpected, ", ")}
@@ -69,6 +69,13 @@ func parseRouterGateway(data json.RawMessage) (*app.RouterGatewayUpdate, error) 
 		return nil, routerGatewayFieldError{reason: "'" + pythonText(fields["network_id"]) + "' is not a valid UUID"}
 	}
 	update := &app.RouterGatewayUpdate{NetworkID: strings.ToLower(networkID)}
+	if value, ok := fields[qosPolicyIDField]; ok {
+		id := ""
+		if string(value) != "null" && (!decodeCreateField(value, &id) || !resourceUUIDPattern.MatchString(id)) {
+			return nil, routerGatewayFieldError{reason: "'" + pythonText(value) + "' is not a valid UUID"}
+		}
+		update.QoS = &app.QoSAttachment{PolicyID: strings.ToLower(id)}
+	}
 	if value, ok := fields["external_fixed_ips"]; ok {
 		if update.ExternalFixedIPs, err = parseExternalFixedIPs(value); err != nil {
 			return nil, err

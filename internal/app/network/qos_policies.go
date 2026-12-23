@@ -229,6 +229,24 @@ func (s *Service) qosPolicyUse(policyID string) *QoSPolicyInUseError {
 	if use.ObjectID != "" {
 		return use
 	}
+	use.ObjectType = "fip"
+	for id, floatingIP := range s.floatingIPs {
+		if floatingIP.QoSPolicyID == policyID && (use.ObjectID == "" || id < use.ObjectID) {
+			use.ObjectID = id
+		}
+	}
+	if use.ObjectID != "" {
+		return use
+	}
+	use.ObjectType = "router"
+	for id, router := range s.routers {
+		if router.GatewayQoSPolicyID == policyID && (use.ObjectID == "" || id < use.ObjectID) {
+			use.ObjectID = id
+		}
+	}
+	if use.ObjectID != "" {
+		return use
+	}
 	return nil
 }
 

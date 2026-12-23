@@ -41,6 +41,7 @@ type floatingIPBody struct {
 	DNSName           string                  `json:"dns_name"`
 	PortDetails       *floatingIPPortDetails  `json:"port_details"`
 	PortForwardings   []exposedPortForwarding `json:"port_forwardings"`
+	QoSPolicyID       *string                 `json:"qos_policy_id"`
 	standardAttributesBody
 }
 
@@ -80,6 +81,7 @@ func (h handler) describeFloatingIP(floatingIP domain.FloatingIP) floatingIPBody
 		PortID:                 optional(floatingIP.PortID),
 		FixedIPAddress:         fixedIP,
 		Status:                 floatingIP.Status,
+		QoSPolicyID:            optional(floatingIP.QoSPolicyID),
 		Tags:                   describeTags(floatingIP.Tags),
 		PortDetails:            h.floatingIPPortDetails(floatingIP),
 		PortForwardings:        h.exposedPortForwardings(floatingIP.ID),
@@ -114,6 +116,7 @@ type floatingIPFields struct {
 	description     *string
 	portID          *string
 	fixedIP         netip.Addr
+	qosPolicyID     *string
 	requestOwnership
 }
 
@@ -129,6 +132,10 @@ func parseFloatingIPFields(data []byte, create bool) (floatingIPFields, error) {
 	for field, value := range fields {
 		null := bytes.Equal(value, []byte("null"))
 		switch {
+		case field == qosPolicyIDField:
+			if parsed.qosPolicyID, err = parseQoSPolicyID(fields); err != nil {
+				return parsed, err
+			}
 		case field == "port_id":
 			portID := ""
 			if !null && (!decodeCreateField(value, &portID) || !resourceUUIDPattern.MatchString(portID)) {
@@ -237,6 +244,7 @@ func (h handler) createFloatingIP(w http.ResponseWriter, r *http.Request, projec
 				NetworkID: *fields.networkID, SubnetID: fields.subnetID, FixedIP: fields.fixedIP,
 				FloatingAddress: fields.floatingAddress,
 			}
+			request.QoS = caller.qosAttachment(projectID, fields.qosPolicyID)
 			if fields.routerID != nil {
 				request.RouterID = *fields.routerID
 			}
@@ -370,6 +378,7 @@ func (h handler) updateFloatingIP(w http.ResponseWriter, r *http.Request, projec
 	if fields.routerID != nil {
 		attributes = append(attributes, app.PolicyAttribute{Name: "router_id"})
 	}
+	callerProject := projectID
 	projectID, ok = h.authorizeFloatingIPChange(w, r, projectID, floatingIPID, "update_floatingip", attributes)
 	if !ok {
 		return
@@ -377,6 +386,7 @@ func (h handler) updateFloatingIP(w http.ResponseWriter, r *http.Request, projec
 	floatingIP, err := h.service.UpdateFloatingIP(projectID, floatingIPID, app.FloatingIPUpdate{
 		Description: fields.description, PortID: fields.portID, FixedIP: fields.fixedIP,
 		RouterID: fields.routerID,
+		QoS:      h.policyCaller(r).qosAttachment(callerProject, fields.qosPolicyID),
 	}, ifMatch)
 	if err != nil {
 		if fields.routerID != nil && writeFloatingIPRouterError(w, *fields.routerID, err) {
@@ -476,7 +486,7 @@ func writeFloatingIPRouterError(w http.ResponseWriter, routerID string, err erro
 }
 
 func writeFloatingIPError(w http.ResponseWriter, floatingIPID, portID string, err error) {
-	if writeIPAMError(w, err) {
+	if writeIPAMError(w, err) || writeQoSAttachmentError(w, err) {
 		return
 	}
 	var missingNetwork *app.NetworkNotFoundError

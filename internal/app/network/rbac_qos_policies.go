@@ -103,5 +103,15 @@ func (s *Service) qosBoundProjects(policyID string) []string {
 			projects = append(projects, port.ProjectID)
 		}
 	}
+	for _, floatingIP := range s.floatingIPs {
+		if floatingIP.QoSPolicyID == policyID {
+			projects = append(projects, floatingIP.ProjectID)
+		}
+	}
+	for _, router := range s.routers {
+		if router.GatewayQoSPolicyID == policyID {
+			projects = append(projects, router.ProjectID)
+		}
+	}
 	return projects
 }

@@ -1,6 +1,7 @@
 package network
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -41,6 +42,7 @@ type routerGatewayBody struct {
 	NetworkID        string                `json:"network_id"`
 	EnableSNAT       bool                  `json:"enable_snat"`
 	ExternalFixedIPs []externalFixedIPBody `json:"external_fixed_ips"`
+	QoSPolicyID      json.RawMessage       `json:"qos_policy_id,omitempty"`
 }
 
 type externalFixedIPBody struct {
@@ -68,6 +70,7 @@ func (h handler) describeRouter(router domain.Router) routerBody {
 			NetworkID:        router.Gateway.NetworkID,
 			EnableSNAT:       router.Gateway.EnableSNAT,
 			ExternalFixedIPs: []externalFixedIPBody{},
+			QoSPolicyID:      h.describeGatewayQoS(router),
 		}
 		for _, fixedIP := range router.Gateway.FixedIPs() {
 			gateway.ExternalFixedIPs = append(gateway.ExternalFixedIPs, externalFixedIPBody{
@@ -100,6 +103,19 @@ func (h handler) describeRouter(router domain.Router) routerBody {
 	}
 }
 
+// describeGatewayQoS reports the key when the gateway or its external network
+// has a policy, as upstream does.
+func (h handler) describeGatewayQoS(router domain.Router) json.RawMessage {
+	if router.GatewayQoSPolicyID != "" {
+		encoded, _ := json.Marshal(router.GatewayQoSPolicyID)
+		return encoded
+	}
+	if h.service.NetworkHasQoSPolicy(router.Gateway.NetworkID) {
+		return json.RawMessage("null")
+	}
+	return nil
+}
+
 type routerCreatePlan struct {
 	params createRouterParams
 	owner  string
@@ -124,6 +140,7 @@ func (h handler) createRouter(w http.ResponseWriter, r *http.Request, projectID 
 				writeError(w, http.StatusBadRequest, "BadRequest", "Router ownership must match the authenticated project.")
 				return routerCreatePlan{}, false
 			}
+			caller.bindGatewayQoS(projectID, &params.gateway)
 			return routerCreatePlan{params: params, owner: owner}, true
 		},
 		authorize: func(plan routerCreatePlan) bool {
@@ -252,6 +269,9 @@ func (h handler) updateRouter(w http.ResponseWriter, r *http.Request, projectID 
 	if changes.Gateway != nil {
 		attributes = routerGatewayPolicyAttributes(changes.Gateway)
 	}
+	if changes.Gateway != nil {
+		h.policyCaller(r).bindGatewayQoS(projectID, changes.Gateway)
+	}
 	acting, ok := h.authorizeRouterChange(w, r, projectID, routerID, "update_router", attributes)
 	if !ok {
 		return
@@ -372,7 +392,7 @@ func writeRouterError(w http.ResponseWriter, routerID string, err error) {
 }
 
 func writeRouterGatewayError(w http.ResponseWriter, err error) bool {
-	if writeIPAMError(w, err) {
+	if writeIPAMError(w, err) || writeQoSAttachmentError(w, err) {
 		return true
 	}
 	var missing *app.NetworkNotFoundError
