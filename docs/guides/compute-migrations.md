@@ -59,6 +59,10 @@ it in `ERROR` with a `500` `No valid host was found. ` fault and a failed
 `rebuild_server` event. See the [Nova evacuate action] and the
 [Nova rebuild task].
 
+Unlike most actions, `evacuate` accepts a server with a task in progress, such
+as a held snapshot. The accepted request drops the task, and a held snapshot
+image stays `queued`. See the [Nova evacuation API].
+
 From 2.95, Nova stops an evacuated server on the destination. No evacuation
 completes with a single compute host, so no microversion stops the server. See the [Nova evacuation target state].
 
@@ -71,6 +75,7 @@ No live migration is ever in progress, so `force_complete` (from 2.22) and
 [Nova cold migration failure]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/conductor/manager.py#L408-L431
 [Nova live migration task]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/conductor/tasks/live_migrate.py#L81-L115
 [Nova evacuate action]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/evacuate.py
+[Nova evacuation API]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5935-L5966
 [Nova rebuild task]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/conductor/manager.py#L1254-L1450
 [Nova evacuation target state]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L4017-L4024
 [Nova server migration controls]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/server_migrations.py#L94-L216

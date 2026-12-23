@@ -144,7 +144,9 @@ func (s *Servers) Evacuate(request ActionRequest, serverID string) error {
 		return err
 	}
 	server := record.server
-	if err := checkLaunchedState("evacuate", server,
+	idle := server
+	idle.TaskState = ""
+	if err := checkLaunchedState("evacuate", idle,
 		domain.StatusActive, domain.StatusShutoff, domain.StatusError); err != nil {
 		return err
 	}
@@ -159,6 +161,7 @@ func (s *Servers) Evacuate(request ActionRequest, serverID string) error {
 		SourceCompute: ComputeHost, SourceNode: ComputeHost,
 	})
 	setEvents(record, ErrNoValidHost.Error(), eventRebuildServer)
+	record.server.TaskState, record.server.PendingImageID = "", ""
 	s.compute.failServer(record, moveFault(ErrNoValidHost))
 	return nil
 }
