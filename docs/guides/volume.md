@@ -422,7 +422,9 @@ disassociated from snapshots after volume transfer.` With `cascade=true`, or
 `force=true` as well, a volume that keeps a group snapshot's member after
 leaving the group returns `400` `Invalid volume: Failed to update snapshot.`
 and moves to `error_deleting`. The volume's snapshots created before that
-member stay in `deleting`; see the [Cinder cascade checks]. An unknown volume
+member stay in `deleting`. A snapshot that is neither `available` nor
+`error` refuses a cascade without `force`, group member or not, before
+anything changes; see the [Cinder cascade checks]. An unknown volume
 returns `404` `Volume <id> could not be found.`. The response is `202`
 with an empty body and `Content-Type: text/html; charset=UTF-8`, and the
 volume is absent from subsequent reads. Reset discards created volumes and restores the

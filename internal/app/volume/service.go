@@ -186,7 +186,7 @@ func (s *Service) deleteVolume(projectID, volumeID string, cascade, unmanage, ad
 		}
 		inGroup := snapshot.GroupSnapshotID != ""
 		settled := snapshot.State == domain.StateAvailable || snapshot.State == domain.StateError
-		if !cascade || (!inGroup && !settled) || (!admin && snapshot.ProjectID != projectID) {
+		if !cascade || !settled || (!admin && snapshot.ProjectID != projectID) {
 			return ErrVolumeHasSnapshots
 		}
 		if inGroup {
