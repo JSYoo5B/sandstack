@@ -32,7 +32,7 @@ func (s *ServersSuite) portGroups(serverID string) [][]string {
 }
 
 func (s *ServersSuite) defaultGroupID() string {
-	groups, err := s.network.ProjectSecurityGroups(serverProject)
+	groups, err := s.network.ListSecurityGroups(serverProject, appnetwork.SecurityGroupFilter{})
 	s.Require().NoError(err)
 	for _, group := range groups {
 		if group.Name == "default" {
@@ -87,7 +87,7 @@ func (s *ServersSuite) TestListSecurityGroupsInNovaFormat() {
 	s.Require().NoError(err)
 	s.Require().NoError(s.servers.AddSecurityGroup(s.request("req-add"), serverID, "web"))
 
-	groups, err := s.servers.ListSecurityGroups(serverProject, serverID)
+	groups, err := s.servers.ListSecurityGroups(app.ActionRequest{ProjectID: serverProject}, serverID)
 
 	s.Require().NoError(err)
 	self := &app.SecurityGroupReference{Name: "default", ProjectID: serverProject}

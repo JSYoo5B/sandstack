@@ -87,7 +87,7 @@ func TestPortUpdateUnavailableInternalDeviceUpdatesAndReadsBypass(t *testing.T) 
 	require.NoError(t, err)
 	assert.NotEmpty(t, service.ListPorts("owner", app.PortListFilter{}))
 	assert.NotEmpty(t, service.DevicePorts("owner", original.DeviceID))
-	updated, err := service.SetPortSecurityGroups("owner", original.ID, []string{group.ID})
+	updated, err := service.SetPortSecurityGroups("owner", original.ID, []string{group.ID}, false)
 	require.NoError(t, err, "the Nova-facing device security-group update bypasses the client fault")
 	assert.Equal(t, []string{group.ID}, updated.SecurityGroups)
 	name := "internal"

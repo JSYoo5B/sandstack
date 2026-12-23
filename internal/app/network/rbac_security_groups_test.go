@@ -48,7 +48,7 @@ func TestSecurityGroupRBACSharedReadsAttachmentAndOwnerOnlyMutation(t *testing.T
 	names, err := service.ListSecurityGroups("target", app.SecurityGroupFilter{Names: []string{group.Name}})
 	require.NoError(t, err)
 	assert.Len(t, names, 2)
-	owned, err := service.ProjectSecurityGroups("target")
+	owned, err := service.ListSecurityGroups("target", app.SecurityGroupFilter{ProjectIDs: []string{"target"}})
 	require.NoError(t, err)
 	assert.Contains(t, owned, localGroup)
 	assert.NotContains(t, owned, group, "Nova's existing owner-only selection seam stays bounded")

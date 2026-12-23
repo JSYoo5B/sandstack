@@ -86,8 +86,9 @@ No target-project existence check is added beyond the UUID validation.
 An `admin` token may also create or move a policy on a group it does not
 own, and may target `*`. `shared` is read-only here, and SandStack
 advertises [`security-groups-shared-filtering`](network-extensions.md#list-extensions)
-for its filter. Nova's existing owner-only group selection stays separate;
-its native owner-first shared-group fallback is outside this scenario.
+for its filter. Nova's server create and security group actions take a shared
+group by ID. See [Change a server's security
+groups](compute-servers.md#change-a-servers-security-groups).
 
 ## Source and verification
 

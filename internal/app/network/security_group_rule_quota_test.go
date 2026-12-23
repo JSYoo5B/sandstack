@@ -133,7 +133,7 @@ func TestSecurityGroupRuleQuotaFreshDefaultFailurePropagatesWithoutIDs(t *testin
 			case "rule-page":
 				_, err = service.ListSecurityGroupRulesPage("fresh", app.SecurityGroupRuleFilter{}, app.PageOptions{})
 			case "project-groups":
-				_, err = service.ProjectSecurityGroups("fresh")
+				_, err = service.ListSecurityGroups("fresh", app.SecurityGroupFilter{})
 			case "network":
 				_, err = service.Create("fresh", "no-default", false)
 			case "port":

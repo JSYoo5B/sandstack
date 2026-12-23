@@ -73,7 +73,7 @@ func (h handler) listServerSecurityGroups(w http.ResponseWriter, r *http.Request
 	if !allowed {
 		return
 	}
-	groups, err := h.servers.ListSecurityGroups(scope.projectID, pathParam(r, "serverID"))
+	groups, err := h.servers.ListSecurityGroups(scope.actionRequest(), pathParam(r, "serverID"))
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
 		writeServerNotFound(w, r)

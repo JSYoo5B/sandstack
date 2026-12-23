@@ -1,7 +1,6 @@
 package network
 
 import (
-	"cmp"
 	"net/netip"
 	"slices"
 	"strings"
@@ -22,16 +21,6 @@ func (s *Service) AvailableNetworks(projectID string) []domain.Network {
 	}
 	slices.SortFunc(networks, func(a, b domain.Network) int { return strings.Compare(a.ID, b.ID) })
 	return networks
-}
-
-// ProjectSecurityGroups returns the project's security groups ordered by ID.
-func (s *Service) ProjectSecurityGroups(projectID string) ([]domain.SecurityGroup, error) {
-	groups, err := s.ListSecurityGroups(projectID, SecurityGroupFilter{ProjectIDs: []string{projectID}})
-	if err != nil {
-		return nil, err
-	}
-	slices.SortFunc(groups, func(a, b domain.SecurityGroup) int { return cmp.Compare(a.ID, b.ID) })
-	return groups, nil
 }
 
 // CreateDevicePort creates a port bound to a device. A nil address selects
@@ -143,9 +132,11 @@ func (s *Service) DescribePort(projectID, portID string) (domain.DeviceInterface
 	return described, nil
 }
 
-func (s *Service) SetPortSecurityGroups(projectID, portID string, groupIDs []string) (domain.Port, error) {
+func (s *Service) SetPortSecurityGroups(
+	projectID, portID string, groupIDs []string, anyProject bool,
+) (domain.Port, error) {
 	groups := slices.Clone(groupIDs)
-	return s.UpdatePort(projectID, portID, PortUpdate{SecurityGroups: &groups})
+	return s.UpdatePort(projectID, portID, PortUpdate{SecurityGroups: &groups, AnyProject: anyProject})
 }
 
 func (s *Service) DevicePorts(projectID, deviceID string) []domain.Port {

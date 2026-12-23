@@ -650,9 +650,11 @@ action object accepts no other field. See the [Nova security group
 action controller], [Nova security group action schema], and
 [Gophercloud server security group operations].
 
-Nova resolves the value through Neutron in the token's project. A group
-whose ID equals the value wins. Otherwise the value must match exactly one
-group name. Add appends the group to every port bound to the server, in
+Nova resolves the value through Neutron with the caller's token. A group
+whose ID equals the value wins, including a group
+[shared through RBAC](network-security-group-rbac.md) and, for `admin`, any
+project's group. Otherwise the value must match exactly one group name in the
+token's project, so shared groups are not found by name. Add appends the group to every port bound to the server, in
 the server's port order, and remove takes it off every port that has it.
 Neither action checks the lock, the server state, or a task in progress,
 and neither records a [server action](compute-actions.md). See [Nova add
@@ -671,7 +673,8 @@ rules set `ip_range.cidr` to the remote prefix, or `0.0.0.0/0` without
 one, and leave `group` empty. A TCP or UDP rule without a port range
 reports `1` to `65535`, another protocol without a range reports `-1`,
 and a rule without a protocol reports `null` ports. Version 2.1 ignores
-query parameters. See the [Nova server security group list], [Nova
+query parameters. The list holds the groups the caller can read, shared
+ones included. See the [Nova server security group list], [Nova
 security group format], [Nova Neutron group conversion], and [Nova
 instance group bindings].
 
@@ -889,8 +892,9 @@ The security group actions answer the duplicate and connection state
 cases with the Neutron message alone. Nova appends the Neutron request IDs
 to these messages, which SandStack omits because no separate Neutron
 request takes place. Schema errors return `400` with Nova's validation message.
-The action's lookup and the server's group list see only the project's own
-groups, not groups shared with it through RBAC.
+A server create takes a shared group by ID, not by name. SandStack refuses an
+`admin` create that names the ID of another project's unshared group, where
+Nova accepts the request and fails the build. See the [Nova create lookup].
 
 Interface attachments have no `tag` at v2.1. An address outside the
 network's subnets returns `500` with SandStack's Compute message, as Nova
@@ -1121,6 +1125,7 @@ OpenStack deployment.
 [Nova security group action controller]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/security_groups.py#L401-L468
 [Nova security group action schema]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/schemas/security_groups.py#L106-L144
 [Gophercloud server security group operations]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/secgroups/requests.go#L182-L193
+[Nova create lookup]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/network/neutron.py#L851-L903
 [Nova add to instance]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/network/security_group_api.py#L587-L647
 [Nova remove from instance]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/network/security_group_api.py#L650-L709
 [neutronclient name or ID lookup]: https://github.com/openstack/python-neutronclient/blob/11.6.0/neutronclient/v2_0/client.py#L418-L492

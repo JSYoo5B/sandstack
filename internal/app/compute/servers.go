@@ -66,7 +66,7 @@ type serverNetworks interface {
 	AvailableNetworks(projectID string) []networkdomain.Network
 	CheckAutoAllocationRequirements(caller appnetwork.Caller) error
 	AutoAllocatedTopology(caller appnetwork.Caller, projectID string) (string, error)
-	ProjectSecurityGroups(projectID string) ([]networkdomain.SecurityGroup, error)
+	ListSecurityGroups(projectID string, filter appnetwork.SecurityGroupFilter) ([]networkdomain.SecurityGroup, error)
 	GetPort(projectID, portID string) (networkdomain.Port, error)
 	CreateDevicePort(
 		caller appnetwork.Caller, networkID string, address *netip.Addr, securityGroups *[]string,
@@ -80,7 +80,9 @@ type serverNetworks interface {
 		floatingIPProjectID, projectID, portID string, ifMatch ...*appnetwork.RevisionMatch,
 	) error
 	DescribePort(projectID, portID string) (networkdomain.DeviceInterface, error)
-	SetPortSecurityGroups(projectID, portID string, groupIDs []string) (networkdomain.Port, error)
+	SetPortSecurityGroups(
+		projectID, portID string, groupIDs []string, anyProject bool,
+	) (networkdomain.Port, error)
 	DevicePorts(projectID, deviceID string) []networkdomain.Port
 	ListSubnets(projectID string, filter appnetwork.SubnetListFilter) []networkdomain.Subnet
 	UpdatePort(projectID, portID string, changes appnetwork.PortUpdate) (networkdomain.Port, error)
@@ -577,7 +579,7 @@ func (s *Servers) resolveSecurityGroups(projectID string, requested []string) ([
 	if len(requested) == 0 {
 		return nil, nil
 	}
-	groups, err := s.networks.ProjectSecurityGroups(projectID)
+	groups, err := s.networks.ListSecurityGroups(projectID, appnetwork.SecurityGroupFilter{})
 	if err != nil {
 		return nil, err
 	}
@@ -589,7 +591,7 @@ func (s *Servers) resolveSecurityGroups(projectID string, requested []string) ([
 				matches = []string{group.ID}
 				break
 			}
-			if group.Name == name {
+			if group.ProjectID == projectID && group.Name == name {
 				matches = append(matches, group.ID)
 			}
 		}

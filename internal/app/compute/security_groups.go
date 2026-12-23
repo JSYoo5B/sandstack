@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	appnetwork "github.com/JSYoo5B/sandstack/internal/app/network"
 	networkdomain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
@@ -60,7 +61,7 @@ type SecurityGroupReference struct {
 
 func (s *Servers) AddSecurityGroup(request ActionRequest, serverID, nameOrID string) error {
 	projectID := request.ProjectID
-	groupID, ports, err := s.securityGroupPorts(projectID, serverID, nameOrID)
+	groupID, ports, err := s.securityGroupPorts(request, serverID, nameOrID)
 	if err != nil {
 		return err
 	}
@@ -74,7 +75,7 @@ func (s *Servers) AddSecurityGroup(request ActionRequest, serverID, nameOrID str
 					"Reason: Duplicate items in the list: '%s'..", groupID)
 		}
 		groups := append(slices.Clone(port.SecurityGroups), groupID)
-		if _, err := s.networks.SetPortSecurityGroups(projectID, port.ID, groups); err != nil {
+		if _, err := s.networks.SetPortSecurityGroups(projectID, port.ID, groups, request.Admin); err != nil {
 			if errors.Is(err, networkdomain.ErrSecurityGroupConflict) {
 				return securityGroupError(ErrSecurityGroupStateConflict, "%s", err)
 			}
@@ -86,7 +87,7 @@ func (s *Servers) AddSecurityGroup(request ActionRequest, serverID, nameOrID str
 
 func (s *Servers) RemoveSecurityGroup(request ActionRequest, serverID, nameOrID string) error {
 	projectID := request.ProjectID
-	groupID, ports, err := s.securityGroupPorts(projectID, serverID, nameOrID)
+	groupID, ports, err := s.securityGroupPorts(request, serverID, nameOrID)
 	if err != nil {
 		return err
 	}
@@ -97,7 +98,7 @@ func (s *Servers) RemoveSecurityGroup(request ActionRequest, serverID, nameOrID 
 			continue
 		}
 		groups := slices.Delete(slices.Clone(port.SecurityGroups), index, index+1)
-		if _, err := s.networks.SetPortSecurityGroups(projectID, port.ID, groups); err != nil {
+		if _, err := s.networks.SetPortSecurityGroups(projectID, port.ID, groups, request.Admin); err != nil {
 			return err
 		}
 		removed = true
@@ -109,12 +110,13 @@ func (s *Servers) RemoveSecurityGroup(request ActionRequest, serverID, nameOrID 
 	return nil
 }
 
-func (s *Servers) ListSecurityGroups(projectID, serverID string) ([]ServerSecurityGroup, error) {
+func (s *Servers) ListSecurityGroups(request ActionRequest, serverID string) ([]ServerSecurityGroup, error) {
+	projectID := request.ProjectID
 	portIDs, err := s.serverPortIDs(projectID, serverID)
 	if err != nil {
 		return nil, err
 	}
-	visible, err := s.networks.ProjectSecurityGroups(projectID)
+	visible, err := s.visibleSecurityGroups(request)
 	if err != nil {
 		return nil, err
 	}
@@ -144,8 +146,9 @@ func (s *Servers) ListSecurityGroups(projectID, serverID string) ([]ServerSecuri
 }
 
 func (s *Servers) securityGroupPorts(
-	projectID, serverID, nameOrID string,
+	request ActionRequest, serverID, nameOrID string,
 ) (string, []networkdomain.Port, error) {
+	projectID := request.ProjectID
 	portIDs, err := s.serverPortIDs(projectID, serverID)
 	if err != nil {
 		return "", nil, err
@@ -153,7 +156,7 @@ func (s *Servers) securityGroupPorts(
 	if strings.TrimSpace(nameOrID) == "" {
 		return "", nil, securityGroupError(ErrSecurityGroupNameEmpty, "Security group name cannot be empty")
 	}
-	groupID, err := s.findSecurityGroup(projectID, nameOrID)
+	groupID, err := s.findSecurityGroup(request, nameOrID)
 	if err != nil {
 		return "", nil, err
 	}
@@ -176,8 +179,15 @@ func (s *Servers) serverPortIDs(projectID, serverID string) ([]string, error) {
 	return ids, nil
 }
 
-func (s *Servers) findSecurityGroup(projectID, nameOrID string) (string, error) {
-	groups, err := s.networks.ProjectSecurityGroups(projectID)
+// visibleSecurityGroups is what the caller's own Networking token lists.
+func (s *Servers) visibleSecurityGroups(request ActionRequest) ([]networkdomain.SecurityGroup, error) {
+	return s.networks.ListSecurityGroups(request.actorProject(),
+		appnetwork.SecurityGroupFilter{AllProjects: request.Admin})
+}
+
+func (s *Servers) findSecurityGroup(request ActionRequest, nameOrID string) (string, error) {
+	projectID := request.actorProject()
+	groups, err := s.visibleSecurityGroups(request)
 	if err != nil {
 		return "", err
 	}
@@ -188,7 +198,7 @@ func (s *Servers) findSecurityGroup(projectID, nameOrID string) (string, error) 
 	}
 	var matches []string
 	for _, group := range groups {
-		if group.Name == nameOrID {
+		if group.ProjectID == projectID && group.Name == nameOrID {
 			matches = append(matches, group.ID)
 		}
 	}
