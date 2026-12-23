@@ -38,6 +38,7 @@ type backupDetailBody struct {
 	Metadata            *map[string]string `json:"metadata,omitempty"`
 	ProjectID           *string            `json:"os-backup-project-attr:project_id,omitempty"`
 	UserID              *string            `json:"user_id,omitempty"`
+	*volumeKeyFields
 }
 
 func (h handler) backupLinks(r *http.Request, backup domain.Backup) []volumeLink {
@@ -85,6 +86,7 @@ func (h handler) describeBackupDetail(r *http.Request, backup domain.Backup) bac
 		SnapshotID:          optionalText(backup.SnapshotID),
 		DataTimestamp:       backup.DataTimestamp.UTC().Format(timestampLayout),
 		Metadata:            backupMetadataView(r, backup),
+		volumeKeyFields:     describeVolumeKey(volumeVersion(r), backup.Source.EncryptionKeyID),
 	}
 }
 

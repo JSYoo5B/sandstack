@@ -65,3 +65,41 @@ func describeVolumeQuota(version Version) *volumeQuotaFields {
 	}
 	return &volumeQuotaFields{ConsumesQuota: true}
 }
+
+const (
+	serviceRole          = "service"
+	fixedEncryptionKeyID = "00000000-0000-0000-0000-000000000000"
+)
+
+type volumeAdminFields struct {
+	MigrationStatus *string `json:"migration_status"`
+}
+
+func describeVolumeAdmin(admin bool, migrationStatus string) *volumeAdminFields {
+	if !admin {
+		return nil
+	}
+	return &volumeAdminFields{MigrationStatus: optionalText(migrationStatus)}
+}
+
+type volumeProviderFields struct {
+	ProviderID *string `json:"provider_id"`
+}
+
+func describeVolumeProvider(version Version, admin bool) *volumeProviderFields {
+	if !admin || !version.AtLeast(3, 21) {
+		return nil
+	}
+	return &volumeProviderFields{}
+}
+
+type volumeKeyFields struct {
+	EncryptionKeyID string `json:"encryption_key_id"`
+}
+
+func describeVolumeKey(version Version, keyID string) *volumeKeyFields {
+	if !version.AtLeast(3, 64) || keyID == "" || keyID == fixedEncryptionKeyID {
+		return nil
+	}
+	return &volumeKeyFields{EncryptionKeyID: keyID}
+}

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"time"
 
@@ -47,6 +48,9 @@ type volumeBody struct {
 	*volumeClusterFields
 	*volumeTypeIDFields
 	*volumeQuotaFields
+	*volumeAdminFields
+	*volumeProviderFields
+	*volumeKeyFields
 	*volumeHostFields
 	*volumeMigrationFields
 }
@@ -70,14 +74,18 @@ func (h handler) describeVolume(r *http.Request, volume domain.Volume) volumeBod
 	attachments := []attachmentBody{}
 	if attachment := volume.Attachment; attachment.ID != "" && volume.State != domain.StateReserved &&
 		(!attachment.Managed || attachment.Status == domain.AttachStatusAttached) {
-		attachments = append(attachments, attachmentBody{
+		body := attachmentBody{
 			ID:           attachment.VolumeID,
 			AttachmentID: attachment.ID,
 			VolumeID:     attachment.VolumeID,
 			ServerID:     optionalText(attachment.ServerID),
 			Device:       optionalText(attachment.Device),
 			AttachedAt:   optionalTimestamp(attachment.AttachedAt),
-		})
+		}
+		if h.isAdmin(r) || slices.Contains(credentialsOf(r).Roles, serviceRole) {
+			body.HostName = optionalText(attachment.HostName)
+		}
+		attachments = append(attachments, body)
 	}
 	metadata := visibleMetadata(volume.Metadata, volume.AdminMetadata)
 	resourcePath := projectLinkPath(r) + "/volumes/" + volume.ID
@@ -107,6 +115,10 @@ func (h handler) describeVolume(r *http.Request, volume domain.Volume) volumeBod
 		volumeClusterFields: describeVolumeCluster(volumeVersion(r), h.isAdmin(r)),
 		volumeTypeIDFields:  describeVolumeTypeID(volumeVersion(r), app.EffectiveVolumeTypeID(volume.TypeID)),
 		volumeQuotaFields:   describeVolumeQuota(volumeVersion(r)),
+
+		volumeAdminFields:    describeVolumeAdmin(h.isAdmin(r), volume.MigrationStatus),
+		volumeProviderFields: describeVolumeProvider(volumeVersion(r), h.isAdmin(r)),
+		volumeKeyFields:      describeVolumeKey(volumeVersion(r), volume.EncryptionKeyID),
 	}
 }
 

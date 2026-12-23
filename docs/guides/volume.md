@@ -632,6 +632,18 @@ See [Back up and restore a volume](volume-backups.md).
 
 See [Transfer a volume](volume-transfers.md).
 
+## Volume and backup view fields
+
+An administrator's volume view adds `migration_status` and, from
+microversion 3.21, `provider_id`, which is `null`. An attachment's
+`host_name` is `null` unless the token is an administrator's or has the
+`service` role. `consistencygroup_id` is always `null`, because no volume can
+join a consistency group here. From 3.64, volumes and backups add
+`encryption_key_id` when the key is not the fixed all-zero key; SandStack's
+encrypted volume types use the fixed key, so only an imported backup record
+can carry another one. See the [Cinder volume view] and the [Cinder backup
+view].
+
 ## Upload a volume to an image
 
 See [Upload a volume to an image](volume-upload-image.md).
@@ -1033,3 +1045,5 @@ above; they have not yet been run against the reference deployment.
 [Cinder volume metadata status checks]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L1293-L1320
 
 [Cinder cascade checks]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L488-L538
+[Cinder volume view]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/views/volumes.py
+[Cinder backup view]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/views/backups.py
