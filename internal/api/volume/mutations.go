@@ -17,13 +17,6 @@ const (
 )
 
 func readJSONBody(w http.ResponseWriter, r *http.Request, resource string) ([]byte, bool) {
-	if contentType := r.Header.Get("Content-Type"); contentType != "" {
-		mediaType, _, err := mime.ParseMediaType(contentType)
-		if err != nil || mediaType != "application/json" {
-			writeFault(w, http.StatusUnsupportedMediaType, "badMediaType", "Expected an application/json request.")
-			return nil, false
-		}
-	}
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxJSONBody))
 	if err != nil {
 		var sizeError *http.MaxBytesError
@@ -33,6 +26,13 @@ func readJSONBody(w http.ResponseWriter, r *http.Request, resource string) ([]by
 		}
 		writeFault(w, http.StatusBadRequest, "badRequest", "Unable to read the "+resource+" request.")
 		return nil, false
+	}
+	if contentType := r.Header.Get("Content-Type"); contentType != "" && len(data) > 0 {
+		mediaType, _, err := mime.ParseMediaType(contentType)
+		if err != nil || (mediaType != "application/json" && mediaType != "application/vnd.openstack.volume+json") {
+			writeFault(w, http.StatusUnsupportedMediaType, "badMediaType", "Unsupported Content-Type")
+			return nil, false
+		}
 	}
 	return data, true
 }

@@ -300,6 +300,15 @@ with ascending ID order for ties.
 See [Project-scoped volume list failures](volume-list-fault.md) to inject
 one `503` and verify a fresh client retry with unchanged list results.
 
+## Request media types
+
+A request body must be `application/json` or
+`application/vnd.openstack.volume+json`. Another media type returns `415`
+`badMediaType` with `Unsupported Content-Type`. A request without a body is
+not checked. See [Cinder's content type check].
+
+[Cinder's content type check]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/openstack/wsgi.py#L256-L270
+
 ## Create and provision a volume
 
 Use `volumes.Create` for `POST /volumes` on the project endpoint. The
