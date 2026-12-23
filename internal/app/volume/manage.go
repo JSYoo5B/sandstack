@@ -12,7 +12,6 @@ var (
 	ErrManagedTypeEncrypted = errors.New("Managing to an encrypted volume type is not supported.")
 )
 
-// ManageTypeNotFoundError names a type that a manage request asked for.
 type ManageTypeNotFoundError struct{ Selector string }
 
 func (e ManageTypeNotFoundError) Error() string {
@@ -21,8 +20,6 @@ func (e ManageTypeNotFoundError) Error() string {
 
 const backendVolumePrefix = "volume-"
 
-// CheckManageVolume runs Cinder's checks on a manage request that precede its
-// service lookup.
 func (s *Service) CheckManageVolume(projectID, typeSelector, sourceName string) error {
 	var typeID string
 	if typeSelector != "" {
@@ -48,9 +45,6 @@ func (s *Service) CheckManageVolume(projectID, typeSelector, sourceName string) 
 	return nil
 }
 
-// ManagedVolumeService finds the volume service on a host or cluster, as
-// Cinder does before it manages a volume or snapshot. SandStack has no
-// clusters.
 func (s *Service) ManagedVolumeService(host, cluster string) (BlockService, error) {
 	if cluster != "" {
 		return BlockService{}, ErrBlockServiceNotFound
@@ -59,7 +53,6 @@ func (s *Service) ManagedVolumeService(host, cluster string) (BlockService, erro
 	return s.FindBlockService(backend, VolumeServiceTopic)
 }
 
-// VolumeMigrating reports whether Cinder treats the volume as migrating.
 func VolumeMigrating(volume domain.Volume) bool {
 	switch volume.MigrationStatus {
 	case "", "deleting", "error", "success":

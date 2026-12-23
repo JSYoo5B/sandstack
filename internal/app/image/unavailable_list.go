@@ -25,7 +25,6 @@ func (s *Service) GetListPage(caller Caller, options PageOptions) (ImagePage, er
 	return s.listPage(access.viewer(), options)
 }
 
-// AuthorizeList applies the list policy to a request that ends before listing.
 func (s *Service) AuthorizeList(caller Caller) error {
 	return authorize(caller).enforceList()
 }

@@ -49,8 +49,6 @@ func selectListFilters(filters []queryParam, resource string, version Version) (
 	return removeUnknownFilters(filters, legacyListFilters(resource))
 }
 
-// errRepeatedUnknownFilter is Cinder's failure to delete an unknown filter
-// twice.
 var errRepeatedUnknownFilter = errors.New("unknown filter repeated")
 
 func removeUnknownFilters(filters []queryParam, allowed []string) ([]queryParam, error) {
@@ -73,8 +71,6 @@ var unevaluatedVolumeFilters = []string{
 	"name", "display_name", "bootable", "created_at", "updated_at", "use_quota", "consumes_quota",
 }
 
-// withoutShadowedLiterals drops values Cinder's volume filter evaluation
-// cannot read when the same key already had one it could.
 func withoutShadowedLiterals(filters []queryParam) []queryParam {
 	evaluated := map[string]bool{}
 	var kept []queryParam
@@ -92,9 +88,6 @@ func withoutShadowedLiterals(filters []queryParam) []queryParam {
 	return kept
 }
 
-// effectiveFilterValues resolves repeated filters. The last value wins, except
-// that a second name or consumes_quota stays behind as an unknown column and a
-// strict bootable filter checks every value.
 func effectiveFilterValues(filters []queryParam, resource string, version Version) (map[string]string, bool) {
 	values := make(map[string]string, len(filters))
 	matchNothing, invalidBootable := false, false

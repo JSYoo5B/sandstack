@@ -55,8 +55,6 @@ type serverRecord struct {
 	retained          []volumedomain.Attachment
 }
 
-// attachments adds to the live attachments the mappings Nova keeps for volumes
-// it detached when it aborted the build.
 func (r *serverRecord) attachments(live []volumedomain.Attachment) []volumedomain.Attachment {
 	for _, retained := range r.retained {
 		if !slices.ContainsFunc(live, func(attachment volumedomain.Attachment) bool {

@@ -51,8 +51,6 @@ func (h handler) downloadImage(w http.ResponseWriter, r *http.Request, caller ap
 	writeImageData(w, data, checksum, selection)
 }
 
-// prefersStores reports a store selection, which Glance reads from the last
-// prefer parameter.
 func prefersStores(r *http.Request) bool {
 	values := readImageListParams(r.URL.RawQuery).values["prefer"]
 	if len(values) == 0 {
@@ -68,8 +66,6 @@ type downloadRange struct {
 	end   int
 }
 
-// resolveDownloadRange applies Glance's Range and legacy Content-Range request
-// headers. An image without a size fails Glance's comparison with 500.
 // https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/common/wsgi.py#L325-L377
 func resolveDownloadRange(w http.ResponseWriter, r *http.Request, state app.DownloadState) (*downloadRange, bool) {
 	ranges := r.Header.Values("Range")

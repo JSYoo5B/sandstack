@@ -36,7 +36,6 @@ func (s *Service) CreateRouterWithHints(
 	return s.createRouterLocked(projectID, name, description, adminStateUp, gateway, availabilityZoneHints, RouterOptions{})
 }
 
-// RouterOptions are the create attributes of optional router extensions.
 type RouterOptions struct {
 	FlavorID         *string
 	DefaultRouteBFD  *bool

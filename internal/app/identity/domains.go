@@ -183,8 +183,6 @@ func (s *Service) DeleteDomain(token, domainID string) error {
 	return s.purgeDomain(domainID)
 }
 
-// Keystone deletes a domain's projects one by one, children first, and stops
-// at the first immutable one.
 // https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/resource/core.py#L941-L988
 func (s *Service) refuseImmutableDomainProject(domainID string) error {
 	var order []domain.ProjectRecord

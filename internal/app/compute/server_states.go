@@ -10,8 +10,6 @@ import (
 
 const instanceTimeLayout = "2006-01-02 15:04:05"
 
-// InstanceName is the name Nova's instance_name_template gives the server.
-//
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/instance.py#L307-L323
 func InstanceName(server domain.Server) string {
 	return fmt.Sprintf("instance-%08x", server.InstanceSequence+1)

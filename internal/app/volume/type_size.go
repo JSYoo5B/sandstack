@@ -11,7 +11,6 @@ const (
 	maxVolumeSizeSpec = "provisioning:max_vol_size"
 )
 
-// TypeSizeError reports a size outside the limits of the volume type.
 type TypeSizeError struct {
 	Size     int
 	Limit    string

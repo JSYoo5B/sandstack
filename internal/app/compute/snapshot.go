@@ -138,9 +138,6 @@ func (s *Servers) createSnapshotImage(
 	})
 }
 
-// queueSnapshot gives the image to the caller's project and, when the server
-// belongs to another, shares it with that project.
-//
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/utils.py#L1286-L1336
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/image/glance.py#L532-L543
 func (s *Servers) queueSnapshot(request ActionRequest, template imagedomain.Image) (imagedomain.Image, error) {
@@ -150,7 +147,6 @@ func (s *Servers) queueSnapshot(request ActionRequest, template imagedomain.Imag
 	return s.images.CreateSnapshot(request.ProjectID, template)
 }
 
-// imageOwner is the project that owns a snapshot the server's project can read.
 func (s *Servers) imageOwner(projectID, imageID string) string {
 	image, err := s.images.Get(projectID, imageID)
 	if err != nil {

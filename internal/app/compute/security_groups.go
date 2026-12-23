@@ -179,7 +179,6 @@ func (s *Servers) serverPortIDs(projectID, serverID string) ([]string, error) {
 	return ids, nil
 }
 
-// visibleSecurityGroups is what the caller's own Networking token lists.
 func (s *Servers) visibleSecurityGroups(request ActionRequest) ([]networkdomain.SecurityGroup, error) {
 	return s.networks.ListSecurityGroups(request.actorProject(),
 		appnetwork.SecurityGroupFilter{AllProjects: request.Admin})

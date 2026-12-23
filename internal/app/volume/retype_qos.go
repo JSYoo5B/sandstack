@@ -6,8 +6,6 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
 
-// retypeQoSAllowsLocked reports whether an attached volume may move between
-// the types: both use the same QoS specs, or neither has front-end ones.
 func (s *Service) retypeQoSAllowsLocked(typeID, targetID string) bool {
 	s.typesMu.RLock()
 	defer s.typesMu.RUnlock()

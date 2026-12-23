@@ -175,8 +175,6 @@ func (f ListFilter) matches(projectID string, server domain.Server) bool {
 		f.matchesTags(server.Tags) && f.Attributes.matches(server)
 }
 
-// matchesStatus also selects a server by the status its task state gives it.
-//
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L43-L140
 func (f ListFilter) matchesStatus(server domain.Server) bool {
 	if f.Status == nil {

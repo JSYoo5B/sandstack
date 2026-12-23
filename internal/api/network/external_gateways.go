@@ -11,8 +11,6 @@ import (
 
 var errMalformedGateways = errors.New("malformed external gateway action body")
 
-// Neutron hands the action body to the plugin without attribute validation, so
-// a malformed one fails there with a generic 500.
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_extra_gws_db.py#L493-L628
 func parseExternalGateways(items []map[string]json.RawMessage) ([]app.RouterGatewayUpdate, error) {
 	gateways := make([]app.RouterGatewayUpdate, len(items))

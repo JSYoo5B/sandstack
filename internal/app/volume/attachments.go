@@ -42,7 +42,6 @@ func (s *Service) Attach(projectID, serverID, volumeID, device string) (domain.A
 	return s.attach(volume, serverID, device, domain.StateInUse)
 }
 
-// AttachUnnamed associates a volume with a server that has no host to name its device.
 func (s *Service) AttachUnnamed(projectID, serverID, volumeID string) (domain.Attachment, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -54,7 +53,6 @@ func (s *Service) AttachUnnamed(projectID, serverID, volumeID string) (domain.At
 	return s.attach(volume, serverID, "", domain.StateInUse)
 }
 
-// NameDevices gives the next free device to each attachment that has none.
 func (s *Service) NameDevices(projectID, serverID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -77,8 +75,6 @@ func (s *Service) NameDevices(projectID, serverID string) error {
 	return nil
 }
 
-// SwapAttachment moves a server's attachment to an available volume, keeping
-// the device and the mapping identity.
 func (s *Service) SwapAttachment(projectID, serverID, volumeID, newVolumeID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -305,8 +301,6 @@ func (s *Service) Detach(projectID, serverID, volumeID string) error {
 	return nil
 }
 
-// ReleaseAttachment removes a deleted server's attachment in any volume state.
-//
 // https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L2233-L2300
 func (s *Service) ReleaseAttachment(projectID, serverID, volumeID string) error {
 	s.mu.Lock()

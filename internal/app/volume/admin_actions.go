@@ -218,7 +218,6 @@ func (s *Service) ResetBackupStatus(projectID, backupID, status string) error {
 	if !s.backupServiceEnabledLocked(backup.AvailabilityZone) {
 		return ErrNoBackupService
 	}
-	// The backup service leaves a backup made by another driver alone.
 	if !strings.HasPrefix(BackupDriverName, backup.Service) {
 		return nil
 	}

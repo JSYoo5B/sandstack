@@ -152,7 +152,6 @@ func (s *Service) ListApplicationCredentials(
 	return credentials, err
 }
 
-// ListApplicationCredentialsPage lists the user's credentials under a limit.
 func (s *Service) ListApplicationCredentialsPage(
 	token, userID, name, limit string, inexact ...ListFilter,
 ) ([]domain.ApplicationCredential, ListPage, error) {

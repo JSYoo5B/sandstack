@@ -36,8 +36,6 @@ var (
 	}
 )
 
-// Keystone without a federation proxy finds no assertion to sign in with, and
-// without an identity provider signing key it cannot issue one.
 func registerFederationAuth(router chi.Router, h handler) {
 	router.Post(federationAuthPath+"/saml2", h.createSAMLAssertion)
 	router.Post(federationAuthPath+"/saml2/ecp", h.createSAMLAssertion)

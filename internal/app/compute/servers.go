@@ -800,8 +800,6 @@ func (s *Servers) releasePorts(projectID, serverID string, ports []domain.Server
 
 const taskDeleting = "deleting"
 
-// ErrPortDeallocation reports a delete that the API could not finish because
-// Networking refused to delete a port.
 var ErrPortDeallocation = errors.New("port deallocation was refused")
 
 var deleteRecordedStates = []domain.Status{domain.StatusShelvedOffloaded, domain.StatusError}
@@ -876,9 +874,6 @@ func (s *Servers) Delete(request ActionRequest, serverID string) error {
 	return nil
 }
 
-// deallocatePorts releases every port it can and returns the ports whose
-// deletion Networking refused, with the first refusal.
-//
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/network/neutron.py#L1818-L1858
 func (s *Servers) deallocatePorts(
 	request ActionRequest, serverID string, ports []domain.ServerPort,
@@ -903,10 +898,6 @@ func (s *Servers) deallocatePorts(
 	return kept, refusal
 }
 
-// failDelete keeps a server whose ports cannot all be deleted. A compute host
-// leaves it in ERROR, while a delete that only the API runs fails the request
-// and leaves the server deleting.
-//
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L3138-L3167
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2738-L2764
 func (s *Servers) failDelete(

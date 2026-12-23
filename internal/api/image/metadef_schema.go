@@ -162,8 +162,6 @@ func (v *metadefValidation) report(at metadefFailure, validator, message string)
 	}
 }
 
-// metadefPrefers orders refusals the way jsonschema's best_match does: the
-// shallowest instance, then the path that sorts last, then a type mismatch.
 func metadefPrefers(next, best metadefFailure) bool {
 	if len(next.path) != len(best.path) {
 		return len(next.path) < len(best.path)

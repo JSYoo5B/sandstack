@@ -13,8 +13,6 @@ import (
 	app "github.com/JSYoo5B/sandstack/internal/app/image"
 )
 
-// maxImageDocumentBody bounds the memory a JSON request body takes. Glance
-// itself sets no limit.
 const maxImageDocumentBody = 16 << 20
 
 var (
@@ -176,8 +174,6 @@ func parseImageCreate(data []byte) (app.CreateOptions, error) {
 	return options, nil
 }
 
-// factoryRefusal is the attribute Glance's image factory rejects, which it
-// does only after the policy check.
 // https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/domain/__init__.py#L48-L80
 func factoryRefusal(fields map[string]json.RawMessage) error {
 	for _, name := range readOnlyCreateAttributes {
@@ -226,8 +222,6 @@ func integralNumber(number json.Number) bool {
 	return err == nil && math.Trunc(value) == value
 }
 
-// checkCreateSchema reports the refusal Glance's schema validator prefers: the
-// shallowest one, and among attributes the one whose name sorts last.
 // https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/schema.py#L39-L45
 func checkCreateSchema(keys []string, fields map[string]json.RawMessage) error {
 	names := slices.Clone(keys)

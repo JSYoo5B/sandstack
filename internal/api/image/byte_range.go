@@ -64,8 +64,6 @@ func boundedRangeNumber(text string) int {
 	return int(n)
 }
 
-// parseContentRange returns inclusive bounds from a legacy Content-Range
-// request header. A range of "*" or an image without a size fails in Glance.
 func parseContentRange(value string, state app.DownloadState) (start, end int, err error) {
 	match := contentRangePattern.FindStringSubmatch(value)
 	if match == nil {

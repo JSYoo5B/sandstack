@@ -30,8 +30,6 @@ type SubnetIPAvailability struct {
 	Details    IPAvailabilityDetails
 }
 
-// IPAvailabilityDetails counts a subnet or network twice: over its whole CIDRs
-// and over its allocation pools alone.
 type IPAvailabilityDetails struct {
 	TotalInSubnet *big.Int
 	TotalInPools  *big.Int

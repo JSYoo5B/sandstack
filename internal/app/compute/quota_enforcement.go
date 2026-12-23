@@ -24,8 +24,6 @@ func (e *QuotaExceededError) Error() string { return e.Message }
 
 func (e *QuotaExceededError) Unwrap() error { return ErrQuotaExceeded }
 
-// RevertQuotaError refuses reverting a downsize over quota. Nova's controller
-// does not expect the refusal and names the exception class.
 type RevertQuotaError struct {
 	Class string
 }

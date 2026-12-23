@@ -1,7 +1,5 @@
 package identity
 
-// CheckSAMLAssertion reports why a token cannot be exchanged for an assertion
-// to a service provider, up to the point of signing it.
 func (s *Service) CheckSAMLAssertion(providerID, tokenID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

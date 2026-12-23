@@ -165,9 +165,6 @@ func imageMetadataNumber(volume volumedomain.Volume, key string) int {
 	return number
 }
 
-// checkBootImage applies Nova's checks of the image, or of the boot volume's
-// image metadata, against the flavor.
-//
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L749-L776
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L786-L929
 func (s *Servers) checkBootImage(

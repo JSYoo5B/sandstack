@@ -53,21 +53,17 @@ func (f TagFilter) matches(tags []string) bool {
 		(len(f.NotAny) == 0 || !slices.ContainsFunc(f.NotAny, has))
 }
 
-// TagResourceHiddenError reports a resource the policy passes but the caller's
-// queries do not return.
 type TagResourceHiddenError struct{ ID string }
 
 func (e *TagResourceHiddenError) Error() string { return "tagged resource is hidden from the project" }
 
 type taggedResource struct {
-	tags    []string
-	visible bool
-	owned   bool
-	// removable lets a network owner delete the tags of a port they do not own.
+	tags      []string
+	visible   bool
+	owned     bool
 	removable bool
-	// hidden marks a subnet that the network owner's policy passes but queries omit.
-	hidden bool
-	store  func([]string)
+	hidden    bool
+	store     func([]string)
 }
 
 func (s *Service) taggedResource(projectID string, kind TagResource, id string) (taggedResource, bool) {
@@ -188,7 +184,6 @@ func (s *Service) taggedResource(projectID string, kind TagResource, id string) 
 	return taggedResource{}, false
 }
 
-// An administrator reaches the tags of every project's resources.
 func (s *Service) readableTags(projectID string, kind TagResource, id string, admin bool) (taggedResource, error) {
 	resource, ok := s.taggedResource(projectID, kind, id)
 	if ok && admin {

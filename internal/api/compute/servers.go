@@ -336,8 +336,6 @@ func (h handler) serverCore(
 	return body
 }
 
-// Nova records a traceback only for code 500 and shows it to administrators.
-//
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L701-L725
 func describeFault(fault *domaincompute.Fault, admin bool) *instanceFault {
 	if fault == nil {

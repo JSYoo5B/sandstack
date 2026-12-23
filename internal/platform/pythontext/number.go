@@ -7,7 +7,6 @@ import (
 	"strings"
 )
 
-// FloatRepr follows CPython's float.__repr__.
 func FloatRepr(value float64) string {
 	switch {
 	case math.IsInf(value, 1):
@@ -28,8 +27,6 @@ func FloatRepr(value float64) string {
 	return text
 }
 
-// NumberRepr renders a decoded JSON number, leaving integers and numbers
-// beyond the float range as written.
 func NumberRepr(number json.Number) string {
 	text := number.String()
 	if !strings.ContainsAny(text, ".eE") {

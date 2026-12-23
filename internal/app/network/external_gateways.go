@@ -9,8 +9,6 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
-// GatewayError is one of Neutron's external gateway multihoming refusals,
-// named by the type it reports.
 type GatewayError struct {
 	Kind    string
 	Message string
@@ -31,8 +29,6 @@ const (
 	RemoveExternalGateways
 )
 
-// ChangeExternalGateways applies one gateway list action. As upstream, each
-// gateway port changes on its own, so a later refusal keeps earlier changes.
 func (s *Service) ChangeExternalGateways(
 	projectID, routerID string, action ExternalGatewayAction, gateways []RouterGatewayUpdate,
 	ifMatch ...*RevisionMatch,
@@ -151,8 +147,6 @@ func (c *gatewayChange) add(gateways []RouterGatewayUpdate) error {
 	return nil
 }
 
-// match pairs requested gateways with attached ports. A port is matched in full
-// only when its address set equals the requested one.
 func (c *gatewayChange) match(
 	gateways []RouterGatewayUpdate, strict bool,
 ) (partial map[string]RouterGatewayUpdate, full map[string]bool, unmatched []RouterGatewayUpdate, err error) {
@@ -321,7 +315,6 @@ func (c *gatewayChange) update(gateways []RouterGatewayUpdate) error {
 	return c.add(unmatched)
 }
 
-// promote makes an extra gateway port the compatibility gateway.
 func (c *gatewayChange) promote(portID string) {
 	index := slices.IndexFunc(c.router.ExtraGateways, func(g domain.RouterGateway) bool { return g.PortID == portID })
 	if index < 0 || c.router.Gateway == nil {
@@ -352,7 +345,6 @@ func (c *gatewayChange) readdress(portID string, fixedIPs []FixedIPRequest) erro
 	return nil
 }
 
-// checkGatewaySubnetConflicts lets gateway ports share their external subnets.
 func (s *Service) checkGatewaySubnetConflicts(routerID string, subnets []domain.Subnet) error {
 	gateway, internal := map[string]domain.Subnet{}, []domain.Subnet{}
 	for _, port := range s.ports {

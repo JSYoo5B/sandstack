@@ -16,8 +16,6 @@ const (
 	cacheUnsupported = "Caching via API is not supported at this site."
 )
 
-// registerImageCache serves the cache API as Glance does without an image cache
-// directory. Its {image_id} route also takes /cache/clean and /cache/prune.
 // https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/cached_images.py#L77-L251
 func registerImageCache(router chi.Router, h handler) {
 	router.Get(cachePath, h.withProject(rejectBody(h.refuseCache("cache_list"))))
@@ -43,8 +41,6 @@ func (h handler) queueCachedImage(w http.ResponseWriter, r *http.Request, caller
 	writeCacheRefusal(w, r, err)
 }
 
-// deleteCachedImage answers a missing image with 500, as Glance does when it
-// looks for one in the cache it does not have.
 func (h handler) deleteCachedImage(w http.ResponseWriter, r *http.Request, caller app.Caller) {
 	err := h.service.AuthorizeCacheImage(caller, "cache_delete", pathParam(r, "imageID"))
 	if errors.Is(err, app.ErrImageNotFound) {

@@ -157,8 +157,6 @@ func (h handler) removeMember(w http.ResponseWriter, r *http.Request, caller app
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// memberVisibilityMessage is how each member operation reports an image that
-// is not shared.
 // https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/image_members.py#L228-L330
 func memberVisibilityMessage(method, imageID string) string {
 	switch method {

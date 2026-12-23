@@ -7,7 +7,6 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
-// NetworkSharingInUseError refuses to unshare a network that other projects use.
 type NetworkSharingInUseError struct{ Name string }
 
 func (e *NetworkSharingInUseError) Error() string {

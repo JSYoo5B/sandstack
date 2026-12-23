@@ -14,8 +14,6 @@ const (
 	ovnRouterDriver   = "neutron.services.ovn_l3.service_providers.ovn.OvnDriver"
 )
 
-// An ML2/OVN deployment without configured service_providers offers its router
-// driver alone.
 var serviceProviders = []domain.ServiceProvider{
 	{ServiceType: routerServiceType, Name: "ovn", Driver: ovnRouterDriver, Default: true},
 }
@@ -39,7 +37,6 @@ var (
 	ErrInvalidServiceType     = errors.New("invalid service type")
 )
 
-// FlavorError names the resources of a refused flavor operation.
 type FlavorError struct {
 	Kind      error
 	FlavorID  string
@@ -69,8 +66,6 @@ type ServiceProfileUpdate struct {
 	Unstorable  bool
 }
 
-// ProfileColumns describes values that pass request checks but that the profile
-// columns take differently. Unstorable values fail after every other check.
 type ProfileColumns struct {
 	Unstorable    bool
 	BlankMetainfo bool
@@ -122,16 +117,13 @@ func cloneFlavor(flavor domain.Flavor) domain.Flavor {
 	return flavor
 }
 
-// FlavorTarget is the policy target of flavor resources, which have no owner.
 func FlavorTarget() policy.Target { return policy.Target{} }
 
-// ServiceProviders returns the providers matching every given filter.
 func (s *Service) ServiceProviders(serviceTypes, names, defaults []string) []domain.ServiceProvider {
 	providers := []domain.ServiceProvider{}
 	for _, provider := range serviceProviders {
 		if len(serviceTypes) > 0 && !slices.Contains(serviceTypes, provider.ServiceType) ||
 			len(names) > 0 && !slices.Contains(names, provider.Name) ||
-			// The unconverted filter text never equals the boolean upstream.
 			len(defaults) > 0 {
 			continue
 		}
@@ -374,8 +366,6 @@ func (s *Service) ListServiceProfiles(
 		func(p domain.ServiceProfile) string { return p.ID })
 }
 
-// BindServiceProfile associates a profile with a flavor. A reference to a
-// resource that does not exist violates a foreign key upstream.
 func (s *Service) BindServiceProfile(flavorID, profileID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -417,8 +407,6 @@ func (s *Service) UnbindServiceProfile(flavorID, profileID string) error {
 	return nil
 }
 
-// checkRouterFlavorLocked resolves the provider of a flavored router from the
-// flavor's first profile.
 func (s *Service) checkRouterFlavorLocked(flavorID string) error {
 	flavor, err := s.flavorLocked(flavorID)
 	if err != nil {

@@ -42,8 +42,6 @@ func (columns columnText[T]) matches(item T, filters []ColumnMatch) bool {
 	return true
 }
 
-// matchesHost follows Cinder's host filter: a value without a pool also selects
-// the pools of that backend, and a bare host also selects its backends.
 func matchesHost(host, value string) bool {
 	switch {
 	case host == value:

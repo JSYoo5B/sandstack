@@ -275,7 +275,6 @@ func (s *Service) remove(image domain.Image) error {
 	return nil
 }
 
-// DownloadState describes an image whose data was requested.
 type DownloadState struct {
 	Size  int
 	Sized bool
@@ -294,7 +293,6 @@ func (s *Service) CheckDownload(caller Caller, imageID string) (DownloadState, e
 	return DownloadState{Size: int(image.Size), Sized: !image.Queued}, nil
 }
 
-// CheckStoreSelection authorizes a download that names preferred stores.
 func (s *Service) CheckStoreSelection(caller Caller, imageID string) error {
 	access := authorize(caller)
 	s.mu.RLock()
@@ -321,8 +319,6 @@ func (s *Service) Download(projectID, imageID string) (data string, checksum str
 	return s.download(image)
 }
 
-// DownloadImage returns the image data, reporting stored as false for an image
-// that has none.
 func (s *Service) DownloadImage(caller Caller, imageID string) (data, checksum string, stored bool, err error) {
 	access := authorize(caller)
 	s.mu.Lock()

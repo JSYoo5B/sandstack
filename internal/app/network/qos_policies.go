@@ -187,8 +187,6 @@ func (s *Service) defaultQoSPolicyID(projectID string) string {
 	return ""
 }
 
-// NetworkQoSPolicyID reports the policy bound to a network, which every port
-// on it shows whatever the caller can see of the policy.
 func (s *Service) NetworkQoSPolicyID(networkID string) string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

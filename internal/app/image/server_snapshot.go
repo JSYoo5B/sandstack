@@ -11,8 +11,6 @@ func (s *Service) CreateSnapshot(projectID string, template domain.Image) (domai
 	return s.createQueued(projectID, template)
 }
 
-// CreateSharedSnapshot queues an image owned by one project and shared with
-// another, which is added as a pending member.
 func (s *Service) CreateSharedSnapshot(projectID, memberID string, template domain.Image) (domain.Image, error) {
 	template.Visibility = domain.VisibilityShared
 	image, err := s.createQueued(projectID, template)

@@ -487,9 +487,6 @@ func (s *Service) Delete(projectID, networkID string, ifMatch ...*RevisionMatch)
 	return s.DeleteAs(Caller{ProjectID: projectID}, projectID, networkID, ifMatch...)
 }
 
-// DeleteAs removes only the subnets the caller's query returns. Neutron then
-// fails to delete a network that still holds another project's subnet.
-//
 // https://github.com/openstack/neutron/blob/93b49a8f/neutron/db/db_base_plugin_v2.py#L598-L645
 func (s *Service) DeleteAs(caller Caller, projectID, networkID string, ifMatch ...*RevisionMatch) error {
 	s.mu.Lock()

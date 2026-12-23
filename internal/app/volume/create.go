@@ -161,14 +161,12 @@ func (s *Service) createVolume(
 }
 
 type CreateRequest struct {
-	VolumeType     string
-	ImageID        string
-	SnapshotID     string
-	SourceVolumeID string
-	Name           string
-	Description    string
-	// EmptyName and EmptyDescription keep an empty string the request gave
-	// apart from an omitted field.
+	VolumeType           string
+	ImageID              string
+	SnapshotID           string
+	SourceVolumeID       string
+	Name                 string
+	Description          string
 	EmptyName            bool
 	EmptyDescription     bool
 	Size                 int

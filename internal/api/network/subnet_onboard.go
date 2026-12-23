@@ -9,7 +9,6 @@ import (
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 )
 
-// The response is a bare list, and the body reaches the plugin unvalidated.
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/db_base_plugin_v2.py#L1474-L1518
 func (h handler) onboardNetworkSubnets(w http.ResponseWriter, r *http.Request, projectID string) {
 	data, ok := readCreateBody(w, r, "subnetpool")

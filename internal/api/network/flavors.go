@@ -79,7 +79,6 @@ func (h handler) registerFlavors(router chi.Router) {
 	router.Get(Path+"/service-providers", h.withProject(h.listServiceProviders))
 }
 
-// The flavor plugin has no method behind these two lists.
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/flavors_db.py#L34-L225
 func unservedFlavorList(w http.ResponseWriter, _ *http.Request, _ string) {
 	writeFlavorError(w, app.ErrFlavorValueUnstorable)
@@ -200,7 +199,6 @@ func parseFlavorRequest(
 	return fields, true
 }
 
-// Null is accepted by the converter and refused by the database column.
 func flavorEnabled(fields map[string]json.RawMessage) (*bool, error) {
 	value, found := fields["enabled"]
 	if !found {
@@ -218,8 +216,6 @@ func flavorText(value json.RawMessage) *string {
 	return text
 }
 
-// The metainfo column is a string field: it converts scalars and refuses
-// objects and arrays. blank is the plugin's emptiness test on the request value.
 func flavorMetainfo(value json.RawMessage) (metainfo *string, blank, storable bool) {
 	var decoded any
 	if json.Unmarshal(value, &decoded) != nil {
@@ -517,12 +513,7 @@ func (h handler) listServiceProfiles(w http.ResponseWriter, r *http.Request, _ s
 	h.writeFlavorPage(w, r, "service_profiles", "/service_profiles", profiles, page.PageLinks)
 }
 
-// The binding views keep only the declared id, which a stored binding does not
-// carry and a new one answers with the flavor's.
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/flavors_db.py#L133-L167
-//
-// A collection body is created item by item. Neutron's undo of a failed batch
-// deletes by the returned ids, so the earlier associations stay.
 // https://github.com/openstack/neutron/blob/93b49a8f/neutron/api/v2/base.py#L402-L436
 func (h handler) bindServiceProfile(w http.ResponseWriter, r *http.Request, _ string) {
 	data, ok := readCreateBody(w, r, "service_profile")

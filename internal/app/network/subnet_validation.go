@@ -12,7 +12,6 @@ const (
 	maxSubnetHostRoutes  = 20
 )
 
-// SubnetLimitError reports more DNS nameservers or host routes than one subnet holds.
 type SubnetLimitError struct {
 	Type     string
 	SubnetID string

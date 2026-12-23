@@ -18,7 +18,6 @@ var (
 	ErrImageUploadFormats = errors.New("image container and disk formats are required for upload")
 )
 
-// MissingFormatsError names the formats an upload still needs.
 type MissingFormatsError struct{ Properties []string }
 
 func (e *MissingFormatsError) Error() string {

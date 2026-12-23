@@ -28,7 +28,6 @@ type InvalidVolumeError struct {
 
 func (e *InvalidVolumeError) Error() string { return "Invalid volume: " + e.Reason }
 
-// VolumeInputError carries the refusal Nova relays from Cinder with 400.
 type VolumeInputError struct {
 	Reason string
 }
@@ -214,10 +213,6 @@ func (a *Attachments) Detach(request ActionRequest, serverID, volumeID string) e
 	return a.DetachVolume(request, serverID, volumeID, true)
 }
 
-// DetachVolume detaches the volume. Without shelvedOffloaded it refuses a
-// shelved offloaded server before it looks for the volume, as Nova's API does
-// below 2.20.
-//
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L390-L420
 func (a *Attachments) DetachVolume(
 	request ActionRequest, serverID, volumeID string, shelvedOffloaded bool,

@@ -40,13 +40,11 @@ func ParseListOptions(query url.Values) (app.PageOptions, error) {
 	}, err
 }
 
-// imageListParams keeps the query keys in their order of first appearance.
 type imageListParams struct {
 	keys   []string
 	values url.Values
 }
 
-// readImageListParams splits a query the way WebOb does, which refuses nothing.
 func readImageListParams(raw string) imageListParams {
 	params := imageListParams{values: url.Values{}}
 	for _, pair := range strings.Split(raw, "&") {
@@ -94,8 +92,6 @@ type imageListOptions struct {
 	sort   app.SortOrder
 }
 
-// parseImageListRequest applies the checks Glance makes before it asks for
-// images, in its order. limit, marker and member_status read their first value.
 // https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L1889-L1922
 func parseImageListRequest(params imageListParams) (imageListOptions, error) {
 	options := imageListOptions{limit: defaultImagePageLimit}
@@ -104,7 +100,6 @@ func parseImageListRequest(params imageListParams) (imageListOptions, error) {
 		return options, errors.New("Invalid visibility value: " + visibility)
 	}
 	if filtered {
-		// A repeated filter must match both its first and its last value.
 		if first := params.values.Get("visibility"); len(params.values["visibility"]) > 1 &&
 			(visibility == app.VisibilityAll || (first != app.VisibilityAll && first != visibility)) {
 			visibility = ""
@@ -168,8 +163,6 @@ func parseImageListRequest(params imageListParams) (imageListOptions, error) {
 	return options, nil
 }
 
-// addImageListConditions reads the filters the database layer evaluates, after
-// authorization. errImageServer marks a query that Glance fails to evaluate.
 // https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/db/sqlalchemy/api.py#L467-L585
 func addImageListConditions(filter *app.ListFilter, params imageListParams) error {
 	for _, tag := range params.values["tag"] {
@@ -179,7 +172,6 @@ func addImageListConditions(filter *app.ListFilter, params imageListParams) erro
 	for _, key := range params.keys {
 		values := params.values[key]
 		value := values[len(values)-1]
-		// A repeated hash filter must match both its first and its last value.
 		if (key == "checksum" || key == "os_hash_value") && values[0] != value {
 			nothing = true
 		}

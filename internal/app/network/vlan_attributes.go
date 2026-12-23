@@ -13,7 +13,6 @@ var (
 	ErrVLANQinQUnsupported         = errors.New("backend does not support VLAN QinQ")
 )
 
-// checkVLANAttributes applies the OVN driver's network type limits.
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/drivers/ovn/mech_driver/mech_driver.py#L219-L236
 func checkVLANAttributes(transparent, qinq bool, segments []domain.Segment) error {
 	networkType := ""

@@ -26,7 +26,6 @@ var (
 	ErrFloatingIPPortNotServiced            = errors.New("the port cannot be assigned a floating IP")
 )
 
-// FloatingIPRequestError carries Neutron's message for a refused floating IP request.
 type FloatingIPRequestError struct {
 	Kind    error
 	Message string

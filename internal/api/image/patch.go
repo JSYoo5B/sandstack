@@ -55,7 +55,6 @@ type imagePatchDetailError struct {
 
 func (e *imagePatchDetailError) Error() string { return e.message }
 
-// imagePatchValueError is a value Glance refuses when it sets the attribute.
 type imagePatchValueError struct{ err error }
 
 func (e *imagePatchValueError) Error() string { return e.err.Error() }
@@ -256,8 +255,6 @@ func presentImageProperty(name string) error {
 	return &imagePatchDetailError{conflict: true, message: "Property " + name + " already present."}
 }
 
-// describeImplementationPatch covers names that are attributes of the Glance
-// image object. Setting one stores no property, and some break the save.
 func describeImplementationPatch(name string, value any, present bool) (app.ImageUpdate, error) {
 	if err := validateImageProperty(name, value); err != nil {
 		return app.ImageUpdate{}, err

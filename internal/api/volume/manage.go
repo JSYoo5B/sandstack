@@ -18,8 +18,6 @@ const (
 	serviceUnavailableMessage = "Service is unavailable at this time."
 )
 
-// SandStack's backend holds nothing outside Block Storage, so a request that
-// passes every check is answered as unsupported instead of accepted.
 func writeManageUnsupported(w http.ResponseWriter) {
 	writeFault(w, http.StatusNotImplemented, "notImplemented", manageUnsupportedMessage)
 }
@@ -93,8 +91,6 @@ func (h handler) manageOnService(w http.ResponseWriter, host, cluster string) {
 	}
 }
 
-// manageSourceName reads ref's source-name as Cinder does. It reports false
-// where Cinder fails on a value that is not a string.
 func manageSourceName(ref json.RawMessage) (string, bool) {
 	var text string
 	if json.Unmarshal(ref, &text) == nil {

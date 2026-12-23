@@ -55,8 +55,6 @@ var messageDetails = map[string]string{
 	messageScheduleBackup: "Backup failed to schedule. Service not found for creating backup.",
 }
 
-// messageOrigin is the request a pending operation came from. A message
-// recorded when the operation fails belongs to its project.
 type messageOrigin struct {
 	projectID string
 	requestID string
@@ -252,8 +250,6 @@ func (s *Service) scheduleFailureLocked(typeID string, size int) string {
 	return ""
 }
 
-// recordFailureLocked records the failure of a pending operation and forgets
-// its origin. A resource without one belongs to the fallback project.
 func (s *Service) recordFailureLocked(
 	pending, fallbackProjectID, resourceType, resourceID, actionID, detailID string,
 ) {

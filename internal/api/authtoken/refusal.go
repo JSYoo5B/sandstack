@@ -19,7 +19,6 @@ func Refuse(identityURL func(*http.Request) string) http.HandlerFunc {
 	}
 }
 
-// WriteRefusal writes auth_token's 401 with the given challenge.
 func WriteRefusal(w http.ResponseWriter, challenge string) {
 	w.Header().Set("WWW-Authenticate", challenge)
 	w.Header().Set("Content-Type", "application/json")

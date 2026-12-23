@@ -12,7 +12,6 @@ import (
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
-// The core maps come first, followed by the extension attributes.
 // https://github.com/openstack/neutron-lib/blob/d0a1dda6/neutron_lib/api/definitions/network.py#L41-L83
 var networkAttributeSpecs = slices.Concat(
 	readOnlyAttributes("id"),
@@ -168,8 +167,6 @@ var subnetPoolAttributeSpecs = slices.Concat(
 	[]attributeSpec{{name: "project_id", post: true}},
 )
 
-// checkCoreRequest applies Neutron's body validation: ownership, then unknown,
-// read-only and missing attributes, then values.
 func (h handler) checkCoreRequest(
 	w http.ResponseWriter, r *http.Request, projectID string, data []byte, resource string,
 	specs []attributeSpec, create bool,

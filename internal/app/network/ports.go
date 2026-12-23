@@ -401,8 +401,6 @@ func (s *Service) DeletePort(projectID, portID string, ifMatch ...*RevisionMatch
 	return s.DeletePortSeeingFloatingIPs("", projectID, portID, ifMatch...)
 }
 
-// DeletePortSeeingFloatingIPs refuses to disassociate a floating IP outside
-// floatingIPProjectID. An empty floatingIPProjectID sees every floating IP.
 func (s *Service) DeletePortSeeingFloatingIPs(
 	floatingIPProjectID, projectID, portID string, ifMatch ...*RevisionMatch,
 ) error {

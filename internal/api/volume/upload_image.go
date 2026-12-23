@@ -193,7 +193,6 @@ func describeUploadedImage(uploaded app.UploadedImage) uploadImageBody {
 	}
 }
 
-// Cinder checks an encrypted volume's formats before the public upload rule.
 func (h handler) refusesEncryptedFormat(
 	w http.ResponseWriter, projectID, volumeID string, request app.UploadImageRequest,
 ) bool {

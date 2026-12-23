@@ -173,9 +173,6 @@ func (s *Servers) AttachInterface(
 	return described, nil
 }
 
-// finishInterfaceAttach records where a recorded attach failed. Nova's API
-// reads a given port itself, before the compute host runs any event.
-//
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5619-L5657
 func (s *Service) finishInterfaceAttach(record *serverRecord, portID string, err error) {
 	switch {
@@ -293,10 +290,6 @@ func (s *Servers) bindInterfacePort(
 	return port, nil
 }
 
-// DetachInterface removes the port from the server. A port that Networking
-// refuses to delete stays attached, and the refusal is recorded without
-// changing the server's status.
-//
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L8405-L8418
 func (s *Servers) DetachInterface(request ActionRequest, serverID, portID string) error {
 	projectID := request.ProjectID

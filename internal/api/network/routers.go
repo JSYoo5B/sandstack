@@ -350,8 +350,6 @@ func routerGatewayPolicyAttributes(gateway *app.RouterGatewayUpdate) []app.Polic
 	return []app.PolicyAttribute{attribute}
 }
 
-// routerFlagAttributes lists the flags whose rules Neutron enforces. A null
-// counts in an update, and in a create unless null is the attribute's default.
 func routerFlagAttributes(data []byte, create bool) []app.PolicyAttribute {
 	fields, err := readCreateFields(data, "router")
 	if err != nil {

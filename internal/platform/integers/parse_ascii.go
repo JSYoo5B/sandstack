@@ -6,8 +6,6 @@ import (
 	"unicode"
 )
 
-// ParseASCII follows Python int's decimal string grammar, accepting ASCII
-// digits only.
 func ParseASCII(value string) (*big.Int, bool) {
 	text := strings.TrimFunc(value, unicode.IsSpace)
 	digits := strings.TrimLeft(text, "+-")

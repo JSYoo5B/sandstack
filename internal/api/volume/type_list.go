@@ -162,14 +162,8 @@ func parseVolumeTypeList(query url.Values, admin bool) (app.VolumeTypeListOption
 	return options, unreadable, nil
 }
 
-// errRepeatedTypeColumn is Cinder's failure to pass a type column filter twice
-// to its database query.
 var errRepeatedTypeColumn = errors.New("type column filter repeated")
 
-// filterMemberVolumeTypes applies a member's extra_specs filter. It reports
-// whether the filter names a hidden spec, which Cinder answers with no types
-// before it looks at the marker or the sort, and whether Cinder fails to read
-// the filter.
 func filterMemberVolumeTypes(rawQuery string, sensitive bool, options *app.VolumeTypeListOptions) (hidden, unreadable bool, err error) {
 	filters, err := rejectInvalidFilters(generalFilters(orderedQuery(rawQuery)), "volume_type")
 	if err != nil {

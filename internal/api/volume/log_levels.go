@@ -40,8 +40,6 @@ type logLevelReport struct {
 	Levels map[string]string `json:"levels"`
 }
 
-// Every service is up and none has a logger, so each reports no levels.
-//
 // https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/services.py#L170-L240
 func (h handler) getLogLevels(w http.ResponseWriter, r *http.Request, projectID string) {
 	body, ok := readSchemaBody(w, r)

@@ -88,13 +88,10 @@ func registerRejectedMethods(router chi.Router, h handler) {
 	}
 }
 
-// The location listing is served although Allow does not name it.
 const locationsPath = imageListPath + "/{imageID}/locations"
 
 var getOnlyPaths = []string{imageListPath + "/{imageID}/tasks", usageInfoPath}
 
-// RefuseMethod answers a method the router does not dispatch, such as TRACE,
-// as Glance answers any other method on the same path.
 func RefuseMethod(
 	tokenContext func(string) (appidentity.TokenContext, error),
 	newRequestID func() string,

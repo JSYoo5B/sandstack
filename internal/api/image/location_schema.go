@@ -15,8 +15,6 @@ type imageSchemaViolation struct {
 	typed                                  bool
 }
 
-// validateImageLocations applies the image schema to a list of locations and
-// reports the failure jsonschema ranks first.
 // https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L1691-L1712
 func validateImageLocations(value any) error {
 	declared, _ := imageSchemaProperty("locations")

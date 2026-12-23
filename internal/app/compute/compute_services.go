@@ -239,8 +239,6 @@ func (s *Service) DeleteComputeService(id int) error {
 	return nil
 }
 
-// HostStatus is the server's host_status.
-//
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L6277-L6294
 func (s *Service) HostStatus(server domain.Server) string {
 	switch {

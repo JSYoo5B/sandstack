@@ -7,8 +7,6 @@ import (
 	"io"
 )
 
-// Read decodes exactly one JSON object, keeping the last value of a repeated
-// key as Python's decoder does.
 func Read(data []byte) (map[string]json.RawMessage, bool) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	start, err := decoder.Token()

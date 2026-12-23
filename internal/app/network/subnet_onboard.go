@@ -23,8 +23,6 @@ func (e *SubnetOnboardConflictError) Error() string {
 		e.SubnetID, e.CIDR, e.SubnetPoolID)
 }
 
-// OnboardNetworkSubnets moves a network's subnets of the pool's IP version
-// into the pool and adds their CIDRs to its prefixes.
 func (s *Service) OnboardNetworkSubnets(
 	projectID string, caller Caller, poolID, networkID string, ifMatch ...*RevisionMatch,
 ) ([]domain.Subnet, error) {

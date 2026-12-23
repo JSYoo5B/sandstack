@@ -16,7 +16,6 @@ import (
 // Path is the base path of the Compute v2.1 service.
 const Path = "/compute/v2.1"
 
-// RootPath is where the service is mounted, above its versions.
 const RootPath = computeRoot
 
 type handler struct {

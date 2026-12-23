@@ -151,14 +151,13 @@ func (c ApplicationCredential) Restricted() bool {
 }
 
 type ApplicationCredentialRequest struct {
-	Name         string
-	Description  *string
-	Secret       string
-	ExpiresAt    *time.Time
-	Unrestricted *bool
-	Roles        []Selector
-	AccessRules  []AccessRule
-	// InvalidExpiration marks an expires_at value that did not parse.
+	Name              string
+	Description       *string
+	Secret            string
+	ExpiresAt         *time.Time
+	Unrestricted      *bool
+	Roles             []Selector
+	AccessRules       []AccessRule
 	InvalidExpiration bool
 }
 

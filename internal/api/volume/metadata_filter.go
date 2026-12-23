@@ -57,9 +57,6 @@ func parseVolumeMetadataFilter(raw string) map[string]string {
 	return values
 }
 
-// isFilledDictionary reports a dictionary literal with string keys and at least
-// one scalar value. Cinder's type list fails on every other extra_specs value,
-// including an empty dictionary.
 func isFilledDictionary(raw string) bool {
 	p := metadataLiteral{text: strings.Trim(raw, " \t")}
 	if !p.take('{') {

@@ -37,8 +37,6 @@ func (s *Service) CheckGroupReplication(id, action string) error {
 	return GroupRefusalError{Message: "SandStack does not support replication groups."}
 }
 
-// checkReplicationStateLocked applies Cinder's status checks. No group or
-// volume is ever replicating: groups stay disabled and volumes have no status.
 func (s *Service) checkReplicationStateLocked(group domain.Group, action string) error {
 	verb, _, _ := strings.Cut(action, "_")
 	refuse := func(prefix, subject, valid, current string) error {

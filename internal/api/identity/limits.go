@@ -130,7 +130,6 @@ func (h handler) limitBody(r *http.Request, record domainidentity.Limit) limitBo
 	}
 }
 
-// Limits embedded in a project carry no links.
 // https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/resource/core.py#L639-L649
 func embeddedLimits(records []domainidentity.Limit) []embeddedLimit {
 	limits := make([]embeddedLimit, 0, len(records))

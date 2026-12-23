@@ -95,8 +95,6 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 		EtherTypes:        etherTypes,
 		ProjectIDs:        query["project_id"],
 		TenantIDs:         query["tenant_id"],
-		// Neutron restricts only an unfiltered list to the project's groups and
-		// leaves the rest to its response policy.
 		// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/securitygroups_db.py#L1062-L1079
 		AllProjects: caller.global || slices.ContainsFunc(securityGroupRuleFilters, query.Has),
 	}, options)

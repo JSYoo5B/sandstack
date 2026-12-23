@@ -16,7 +16,6 @@ var (
 	ErrSubnetAllocationPoolOverlap = errors.New("subnet allocation pools overlap")
 )
 
-// AllocationPoolError names the rejected pool the way Neutron prints it.
 type AllocationPoolError struct {
 	Kind    error
 	Message string

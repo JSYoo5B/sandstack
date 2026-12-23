@@ -175,8 +175,6 @@ func readLastValueObject(data []byte) (map[string]json.RawMessage, error) {
 	return fields, nil
 }
 
-// givesText reports whether the request's effective field holds a string. The
-// alias applies only when the field itself is absent.
 func givesText(fields map[string]json.RawMessage, key, alias string) bool {
 	value, present := fields[key]
 	if !present {

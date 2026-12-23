@@ -23,7 +23,6 @@ const (
 	TaskImageBackup          = "image_backup"
 )
 
-// Nova's power_state values for the guest states a server can have.
 const (
 	PowerNoState  = 0
 	PowerRunning  = 1
@@ -169,8 +168,6 @@ func (s Server) Status() Status {
 	return s.State
 }
 
-// SetGuestState moves the server to a status its guest reached, unlike a
-// failure or a state reset, which leave the last known power state.
 func (s *Server) SetGuestState(status Status) {
 	s.State, s.PowerState = status, guestPower(status)
 }
@@ -194,7 +191,6 @@ type Fault struct {
 	Exception string
 }
 
-// ClearFault stops the fault from setting the status and keeps it recorded.
 func (s *Server) ClearFault() {
 	if s.Fault != nil {
 		s.PastFault, s.Fault = s.LatestFault(), nil

@@ -70,8 +70,6 @@ func writeClusterNotFound(w http.ResponseWriter, binary, name string) {
 		"Cluster {'binary': "+binary+", 'name': "+pythontext.Repr(name)+"} could not be found.")
 }
 
-// SandStack has no clusters, so enabling or disabling one finds none.
-//
 // https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/clusters.py#L93-L150
 func (h handler) updateCluster(schema jsonSchema) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {

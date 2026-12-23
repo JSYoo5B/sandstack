@@ -69,9 +69,6 @@ func (h handler) listVersions(w http.ResponseWriter, r *http.Request) {
 	}}})
 }
 
-// VersionChoices answers the paths below the service root that select no
-// version of the API. SandStack serves none below the legacy v2 API.
-//
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/etc/nova/api-paste.ini#L20-L31
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/versions.py#L30-L93
 func VersionChoices(endpointURL func(*http.Request, string) string) http.HandlerFunc {

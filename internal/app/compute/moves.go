@@ -223,8 +223,6 @@ func (s *Service) refuseMigrationControl(
 	return &UnqualifiedStateError{ServerID: serverID}
 }
 
-// moveFault is the fault Nova's conductor records when no host takes a server.
-//
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/scheduler/utils.py#L957-L997
 func moveFault(failure error) domain.Fault {
 	fault := domain.Fault{Code: http.StatusBadRequest, Message: failure.Error()}
@@ -234,13 +232,11 @@ func moveFault(failure error) domain.Fault {
 	return fault
 }
 
-// recordFault keeps a failed operation's fault without changing the status.
 func (s *Service) recordFault(record *serverRecord, fault domain.Fault) {
 	fault.CreatedAt = s.now().UTC()
 	record.server.PastFault = &fault
 }
 
-// failServer moves the server to ERROR with the fault of the failed operation.
 func (s *Service) failServer(record *serverRecord, fault domain.Fault) {
 	record.server.ClearFault()
 	fault.CreatedAt = s.now().UTC()

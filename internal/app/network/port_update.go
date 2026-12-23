@@ -26,11 +26,10 @@ type PortUpdate struct {
 	ExtraDHCPOptions    []ExtraDHCPOptionChange
 	IfMatch             *RevisionMatch
 	PortBindingUpdate
-	DeviceID    *string
-	DeviceOwner *string
-	Admin       bool
-	AnyProject  bool
-	// An empty SubnetScope leaves the subnets of fixed_ips unscoped.
+	DeviceID            *string
+	DeviceOwner         *string
+	Admin               bool
+	AnyProject          bool
 	SubnetScope         string
 	FloatingIPProjectID string
 }

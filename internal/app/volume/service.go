@@ -214,8 +214,6 @@ func (s *Service) deleteVolume(projectID, volumeID string, cascade, unmanage, ad
 	return nil
 }
 
-// startCascadeLocked leaves the snapshots that precede the refused one in
-// deleting, as Cinder updates them one at a time without a rollback.
 func (s *Service) startCascadeLocked(snapshotIDs []string, refused domain.Snapshot) {
 	for _, id := range snapshotIDs {
 		snapshot := s.snapshots[id]

@@ -71,7 +71,6 @@ func withToken(r *http.Request, token string) *http.Request {
 	return replaced
 }
 
-// joinRepeated folds repeated headers into one value, as a WSGI server does.
 func joinRepeated(r *http.Request, names ...string) *http.Request {
 	for _, name := range names {
 		if values := r.Header.Values(name); len(values) > 1 {

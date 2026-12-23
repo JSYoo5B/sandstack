@@ -58,9 +58,6 @@ func (options *detailListOptions) selectAdminFilters(
 	return kept, nil
 }
 
-// selectPlacementFilters applies the host and cluster_name filters. Cinder
-// matches the first value by prefix and then the last of the others exactly. A
-// value it reads as a Python literal replaces every value of its key.
 func (options *detailListOptions) selectPlacementFilters(filters []queryParam) []queryParam {
 	var kept []queryParam
 	values := map[string][]string{}
@@ -91,7 +88,6 @@ func (options *detailListOptions) selectPlacementFilters(filters []queryParam) [
 	return kept
 }
 
-// SandStack has no clusters, so no volume has a cluster name.
 func (options *detailListOptions) selectPlacement(key string, values []string) {
 	first, rest := values[0], values[1:]
 	if key == "cluster_name" {
@@ -129,9 +125,6 @@ func (options detailListOptions) allProjects(resource string) (bool, error) {
 	return parsed, nil
 }
 
-// scopeToProjects applies Cinder's project scoping after all_tenants is read.
-// Without it the token's project replaces a project_id filter, and an
-// all_tenants value left in the filters names no volume column.
 func (options *detailListOptions) scopeToProjects(resource string, allProjects bool) {
 	if allProjects {
 		return
@@ -143,8 +136,6 @@ func (options *detailListOptions) scopeToProjects(resource string, allProjects b
 	}
 }
 
-// countsNothing reports the snapshot or backup count Cinder takes with a false
-// all_tenants still among its filters.
 func (options detailListOptions) countsNothing(allProjects bool) bool {
 	return options.allTenants != nil && !allProjects
 }

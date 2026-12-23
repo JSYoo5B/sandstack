@@ -85,7 +85,6 @@ func (s *Service) ListAccessRules(token, userID string, filter AccessRuleFilter)
 	return rules, err
 }
 
-// ListAccessRulesPage cuts the user's matching rules to the filter's limit.
 func (s *Service) ListAccessRulesPage(
 	token, userID string, filter AccessRuleFilter,
 ) ([]domain.AccessRule, ListPage, error) {

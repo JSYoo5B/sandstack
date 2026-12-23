@@ -1,6 +1,5 @@
 package network
 
-// Flavor offers the service profiles bound to it for one service type.
 type Flavor struct {
 	ID          string
 	Name        string
