@@ -153,15 +153,8 @@ type limitMarkerPage struct {
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L234-L241
 func parseLimitMarkerPage(query url.Values) (limitMarkerPage, string) {
 	page := limitMarkerPage{limit: maxServerListLimit}
-	for _, value := range query["limit"] {
-		if value == "" {
-			return limitMarkerPage{}, "Invalid input for query parameters limit. Value: . '' should be non-empty"
-		}
-		if strings.Trim(value, "0123456789") != "" {
-			return limitMarkerPage{}, fmt.Sprintf(
-				"Invalid input for query parameters limit. Value: %s. %s does not match '^[0-9]*$'",
-				value, pythonRepr(value))
-		}
+	if fault := nonNegativeQueryFault(query, "limit"); fault != "" {
+		return limitMarkerPage{}, fault
 	}
 	if values := query["limit"]; len(values) > 0 {
 		page.limit, _ = parseServerListLimit(values[len(values)-1])
@@ -170,6 +163,20 @@ func parseLimitMarkerPage(query url.Values) (limitMarkerPage, string) {
 		page.marker = &values[len(values)-1]
 	}
 	return page, ""
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L229-L234
+func nonNegativeQueryFault(query url.Values, name string) string {
+	for _, value := range query[name] {
+		if value == "" {
+			return "Invalid input for query parameters " + name + ". Value: . '' should be non-empty"
+		}
+		if strings.Trim(value, "0123456789") != "" {
+			return fmt.Sprintf("Invalid input for query parameters %s. Value: %s. %s does not match '^[0-9]*$'",
+				name, value, pythonRepr(value))
+		}
+	}
+	return ""
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L388-L396

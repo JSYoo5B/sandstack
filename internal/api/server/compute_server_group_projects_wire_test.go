@@ -64,3 +64,20 @@ func TestGophercloudListsServerGroupsOfAllProjects(t *testing.T) {
 	assert.Zero(t, count(servergroups.ListOpts{}))
 	assert.Equal(t, 1, count(servergroups.ListOpts{AllProjects: true}))
 }
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/server_groups.py
+func TestComputeServerGroupListPagingFaultWire(t *testing.T) {
+	instance := startServer(t, "")
+	member, _ := primaryComputeToken(t, instance)
+
+	for query, message := range map[string]string{
+		"?limit=x":   "Invalid input for query parameters limit. Value: x. 'x' does not match '^[0-9]*$'",
+		"?offset=-1": "Invalid input for query parameters offset. Value: -1. '-1' does not match '^[0-9]*$'",
+		"?limit=":    "Invalid input for query parameters limit. Value: . '' should be non-empty",
+	} {
+		status, headers, body := computeVersionCall(t, instance, member, "2.64", http.MethodGet,
+			"/os-server-groups"+query, "")
+
+		requireNovaMessage(t, http.StatusBadRequest, "badRequest", message, status, headers, body)
+	}
+}

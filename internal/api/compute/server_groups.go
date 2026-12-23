@@ -6,7 +6,6 @@ import (
 	"math"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"unicode"
@@ -20,8 +19,6 @@ const (
 	serverGroupRulesMicroversion = 64
 	maxServerPerHostRule         = "max_server_per_host"
 )
-
-var nonNegativeInteger = regexp.MustCompile(`^[0-9]+$`)
 
 type serverGroupBody struct {
 	ID       string            `json:"id"`
@@ -183,10 +180,8 @@ func limitedPage(query url.Values) (int, int, error) {
 	offset, limit := 0, maxServerGroupPage
 	for _, field := range []string{"offset", "limit"} {
 		values := query[field]
-		for _, value := range values {
-			if !nonNegativeInteger.MatchString(value) {
-				return 0, 0, errors.New("Invalid input for query parameters " + field + ".")
-			}
+		if fault := nonNegativeQueryFault(query, field); fault != "" {
+			return 0, 0, errors.New(fault)
 		}
 		if len(values) == 0 {
 			continue
