@@ -1,7 +1,6 @@
 package compute
 
 import (
-	"encoding/base64"
 	"net/netip"
 	"slices"
 )
@@ -147,7 +146,7 @@ func base64FormatRule() schemaRule {
 		if value.kind != pyString {
 			return nil
 		}
-		if _, err := base64.StdEncoding.DecodeString(value.text); err == nil {
+		if _, ok := decodeBase64(value.text); ok {
 			return nil
 		}
 		return invalid(value, path, "%s is not a 'base64'", value.repr())

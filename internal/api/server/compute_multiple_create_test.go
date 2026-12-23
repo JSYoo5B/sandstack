@@ -45,8 +45,10 @@ func TestNovaMultipleServerCreateWire(t *testing.T) {
 		code    string
 		message string
 	}{
-		{`,"return_reservation_id":0`, 400, "badRequest", "Invalid input for field 'return_reservation_id'."},
-		{`,"return_reservation_id":null`, 400, "badRequest", "Invalid input for field 'return_reservation_id'."},
+		{`,"return_reservation_id":0`, 400, "badRequest",
+			"Invalid input for field/attribute return_reservation_id. Value: 0. 0 is not of type 'boolean', 'string'"},
+		{`,"return_reservation_id":null`, 400, "badRequest",
+			"Invalid input for field/attribute return_reservation_id. Value: None. None is not of type 'boolean', 'string'"},
 		{`,"min_count":2,"networks":[{"uuid":"` + fixtureNetworkID + `","fixed_ip":"10.20.0.9"}]`,
 			400, "badRequest",
 			"Failed to launch instances: max_count cannot be greater than 1 if an fixed_ip is specified."},

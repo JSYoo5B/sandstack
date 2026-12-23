@@ -27,20 +27,24 @@ func TestComputeCreateServerTagsWire(t *testing.T) {
 		tooMany[i] = strconv.Quote("t" + strconv.Itoa(i))
 	}
 
+	tooManyRepr := "[" + strings.ReplaceAll(strings.Join(tooMany, ", "), `"`, "'") + "]"
+
 	for _, test := range []struct {
 		name    string
 		version string
 		fields  string
 		message string
 	}{
-		{"tags before 2.52", "2.51", `,"tags":["web"]`, "Additional properties are not allowed ('tags' was unexpected)."},
-		{"tag with slash", "2.52", `,"tags":["a/b"]`, "Invalid input for field 'tags'."},
-		{"tag with comma", "2.52", `,"tags":["a,b"]`, "Invalid input for field 'tags'."},
-		{"empty tag", "2.52", `,"tags":[""]`, "Invalid input for field 'tags'."},
-		{"tag too long", "2.52", `,"tags":["` + strings.Repeat("t", 61) + `"]`, "Invalid input for field 'tags'."},
-		{"too many tags", "2.52", `,"tags":[` + strings.Join(tooMany, ",") + `]`, "Invalid input for field 'tags'."},
-		{"tags object", "2.52", `,"tags":{"web":1}`, "Invalid input for field 'tags'."},
-		{"null tags", "2.52", `,"tags":null`, "Invalid input for field 'tags'."},
+		{"tags before 2.52", "2.51", `,"tags":["web"]`, "Invalid input for field/attribute server. Value: {'name': 'web', 'imageRef': '" + fixtureImageID +
+			"', 'flavorRef': '1', 'networks': 'none', 'tags': ['web']}. Additional properties are not allowed ('tags' was unexpected)"},
+		{"tag with slash", "2.52", `,"tags":["a/b"]`, "Invalid input for field/attribute 0. Value: a/b. 'a/b' does not match '^[^,/]*$'"},
+		{"tag with comma", "2.52", `,"tags":["a,b"]`, "Invalid input for field/attribute 0. Value: a,b. 'a,b' does not match '^[^,/]*$'"},
+		{"empty tag", "2.52", `,"tags":[""]`, "Invalid input for field/attribute 0. Value: . '' should be non-empty"},
+		{"tag too long", "2.52", `,"tags":["` + strings.Repeat("t", 61) + `"]`, "Invalid input for field/attribute 0. Value: " + strings.Repeat("t", 61) +
+			". '" + strings.Repeat("t", 61) + "' is too long"},
+		{"too many tags", "2.52", `,"tags":[` + strings.Join(tooMany, ",") + `]`, "Invalid input for field/attribute tags. Value: " + tooManyRepr + ". " + tooManyRepr + " is too long"},
+		{"tags object", "2.52", `,"tags":{"web":1}`, "Invalid input for field/attribute tags. Value: {'web': 1}. {'web': 1} is not of type 'array'"},
+		{"null tags", "2.52", `,"tags":null`, "Invalid input for field/attribute tags. Value: None. None is not of type 'array'"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			status, headers, body := create(test.version, test.fields)
@@ -157,7 +161,8 @@ func TestComputeCreatePersonalityRemovedWire(t *testing.T) {
 		version string
 		message string
 	}{
-		{"2.57", "Additional properties are not allowed ('personality' was unexpected)."},
+		{"2.57", "Invalid input for field/attribute server. Value: {'name': 'web', 'imageRef': '" + fixtureImageID +
+			"', 'flavorRef': '1', 'networks': 'none', 'personality': []}. Additional properties are not allowed ('personality' was unexpected)"},
 	} {
 		t.Run(test.version, func(t *testing.T) {
 			status, headers, body := computeVersionCall(t, instance, member, test.version, http.MethodPost,

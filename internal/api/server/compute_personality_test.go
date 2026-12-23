@@ -29,9 +29,13 @@ func TestNovaPersonalityWire(t *testing.T) {
 		code        string
 		message     string
 	}{
-		{`null`, 400, "badRequest", "Invalid input for field 'personality'."},
-		{`[{"path":"/a","contents":"!"}]`, 400, "badRequest", "Invalid input for field 'personality'."},
-		{`[{"path":"/a","contents":"","mode":1}]`, 400, "badRequest", "Invalid input for field 'personality'."},
+		{`null`, 400, "badRequest",
+			"Invalid input for field/attribute personality. Value: None. None is not of type 'array'"},
+		{`[{"path":"/a","contents":"a"}]`, 400, "badRequest",
+			"Invalid input for field/attribute contents. Value: a. 'a' is not a 'base64'"},
+		{`[{"path":"/a","contents":"","mode":1}]`, 400, "badRequest",
+			"Invalid input for field/attribute 0. Value: {'path': '/a', 'contents': '', 'mode': 1}. " +
+				"Additional properties are not allowed ('mode' was unexpected)"},
 		{`[{"path":"/a"}]`, 500, "computeFault", "Unable to create the server."},
 		{`[` + strings.Repeat(file("/a", 4)+",", 5) + file("/a", 4) + `]`,
 			403, "forbidden", "Personality file limit exceeded"},

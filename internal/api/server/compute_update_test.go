@@ -92,7 +92,6 @@ func TestNovaNameUpdateWire(t *testing.T) {
 		`{"server":{"name":" leading"}}`, `{"server":{"name":"trailing "}}`,
 		`{"server":{"name":"one\u0007two"}}`,
 		`{"server":{"name":"outside BMP 😀"}}`,
-		`{"server":{"name":"cannot apply","name":"duplicate"}}`,
 		`{"server":{"name":"cannot apply","accessIPv4":"2001:db8::1"}}`,
 		fmt.Sprintf(`{"server":{"name":%q}}`, atLimit+"한"),
 	} {
@@ -163,4 +162,29 @@ func TestNovaNameUpdateWire(t *testing.T) {
 	stopped := read(body)
 	assert.JSONEq(t, `"SHUTOFF"`, string(stopped["status"]))
 	assert.NotContains(t, stopped, "progress")
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L423-L441
+func TestNovaServerUpdateSchemaWire(t *testing.T) {
+	instance := startServer(t, "")
+	member, _ := primaryComputeToken(t, instance)
+	update := func(body string) (int, http.Header, []byte) {
+		t.Helper()
+		return computeVersionCall(t, instance, member, "2.1", http.MethodPut, "/servers/"+fixtureServerID, body)
+	}
+
+	status, headers, body := update(`{"server":{"name":" web "}}`)
+	requireNovaMessage(t, http.StatusBadRequest, "badRequest",
+		"An invalid 'name' value was provided. The name must be: printable characters. "+
+			"Can not start or end with whitespace.", status, headers, body)
+	status, headers, body = update(`{"server":{"tags":[]}}`)
+	requireNovaMessage(t, http.StatusBadRequest, "badRequest", "Invalid input for field/attribute server. "+
+		"Value: {'tags': []}. Additional properties are not allowed ('tags' was unexpected)", status, headers, body)
+
+	status, _, body = update(`{"server":{"name":"first","name":"last","OS-DCF:diskConfig":"AUTO"}}`)
+
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	server := decodeComputeObject(t, body, "server")
+	assert.JSONEq(t, `"last"`, string(server["name"]))
+	assert.JSONEq(t, `"AUTO"`, string(server["OS-DCF:diskConfig"]))
 }

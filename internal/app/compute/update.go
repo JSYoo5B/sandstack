@@ -11,6 +11,7 @@ import (
 // keeps the name; SetDescription replaces the description with Description.
 type ServerUpdate struct {
 	Name           *string
+	AutoDiskConfig *bool
 	SetDescription bool
 	Description    *string
 	Hostname       *string
@@ -70,6 +71,10 @@ func (s *Service) Update(projectID, serverID string, update ServerUpdate) (Serve
 	changed := false
 	if update.Name != nil && record.server.Name != *update.Name {
 		record.server.Name = *update.Name
+		changed = true
+	}
+	if update.AutoDiskConfig != nil && record.server.AutoDiskConfig != *update.AutoDiskConfig {
+		record.server.AutoDiskConfig = *update.AutoDiskConfig
 		changed = true
 	}
 	if update.SetDescription && !sameString(record.server.Description, update.Description) {

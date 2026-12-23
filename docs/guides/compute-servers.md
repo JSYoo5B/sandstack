@@ -45,7 +45,13 @@ Put a server in a [server group](compute-server-groups.md#add-a-server-to-a-grou
 with the top-level `os:scheduler_hints` object, which also carries the other
 [scheduler hints](compute-server-groups.md#scheduler-hints).
 
-Unknown fields and the v2.1 schema violations return `400`. A missing or
+SandStack checks the body with Nova's schema for the requested microversion
+before the create policy. A violation, including an unknown field, returns
+`400` with Nova's message. A repeated key keeps its last value. `user_data`
+and personality `contents` are decoded as leniently as Python decodes base64:
+characters outside the alphabet and data after complete padding are ignored.
+Only `/compute/v2.1` is served, so the v2.0 schemas that accept leading and
+trailing spaces in names do not apply. A missing or
 empty `imageRef` returns `400` with `Missing imageRef attribute`. See the
 [Nova create schema], [Nova create handler], and [Gophercloud create
 options].

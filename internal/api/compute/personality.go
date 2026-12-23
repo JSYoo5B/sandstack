@@ -1,7 +1,6 @@
 package compute
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 
@@ -40,7 +39,7 @@ func parsePersonality(fields map[string]json.RawMessage) ([]appcompute.InjectedF
 			case valid && key == "path":
 				file.Path = text
 			case valid && key == "contents":
-				if _, err := base64.StdEncoding.DecodeString(text); err != nil {
+				if _, ok := decodeBase64(text); !ok {
 					return nil, invalid
 				}
 				file.Contents = text

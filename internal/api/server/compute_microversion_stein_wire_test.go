@@ -203,8 +203,11 @@ func TestComputeRequestedDestinationWire(t *testing.T) {
 	placedStatus, _, placed := create(admin, "2.74", `,"host":"sandstack","hypervisor_hostname":"sandstack"`)
 
 	requireNovaMessage(t, http.StatusBadRequest, "badRequest",
-		"Additional properties are not allowed ('host' was unexpected).", earlyStatus, earlyHeaders, early)
-	requireNovaMessage(t, http.StatusBadRequest, "badRequest", "Invalid input for field 'host'.",
+		"Invalid input for field/attribute server. Value: {'name': 'placed', 'imageRef': '"+fixtureImageID+
+			"', 'flavorRef': '1', 'networks': 'none', 'host': 'sandstack'}. "+
+			"Additional properties are not allowed ('host' was unexpected)", earlyStatus, earlyHeaders, early)
+	requireNovaMessage(t, http.StatusBadRequest, "badRequest", "Invalid input for field/attribute host. Value: bad host. 'bad host' does not match "+
+		"'^[a-zA-Z0-9-._]*$'",
 		invalidStatus, invalidHeaders, invalid)
 	requireNovaMessage(t, http.StatusForbidden, "forbidden",
 		"Policy doesn't allow compute:servers:create:requested_destination to be performed.",

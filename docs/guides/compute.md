@@ -273,10 +273,12 @@ Use [changes-since polling](compute-changes-since.md) to select hosted
 Use `servers.Update` with the fixture server ID and
 `servers.UpdateOpts{Name: "new name"}` in Gophercloud v2.15.0. It sends
 `PUT /servers/{server_id}` with `{"server":{"name":"new name"}}`.
-SandStack supports the name field. A name must have 1 to 255 printable
-characters in Nova's supported range, with no leading or trailing whitespace.
-An empty `server` object keeps the name and update timestamp. Invalid
-requests return `400`. See the [Nova update reference], [Nova update schema],
+A name must have 1 to 255 printable characters in Nova's supported range, with
+no leading or trailing whitespace. The request also accepts
+`OS-DCF:diskConfig`, the access IPs, and the fields that later microversions
+add. An empty `server` object keeps the name and update timestamp. A body that
+breaks Nova's update schema returns `400` with Nova's message, and a repeated
+key keeps its last value. See the [Nova update reference], [Nova update schema],
 [Nova name validation], and [Gophercloud update options].
 
 The `200` response contains the updated server in Nova's v2.1 update

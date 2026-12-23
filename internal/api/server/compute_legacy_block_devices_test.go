@@ -68,7 +68,7 @@ func TestNovaLegacyBlockDeviceMappingWire(t *testing.T) {
 		},
 		{
 			`"block_device_mapping":[{"volume_id":"` + rootID + `","boot_index":0}]`,
-			"Invalid input for field 'block_device_mapping'.",
+			"Additional properties are not allowed ('boot_index' was unexpected)",
 		},
 	} {
 		status, body := create(test.fields)

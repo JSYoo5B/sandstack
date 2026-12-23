@@ -587,26 +587,28 @@ func TestComputeCreateNetworkMicroversionChangesWire(t *testing.T) {
 		status  int
 		message string
 	}{
-		{"network tag before 2.32", "2.31", tagged, http.StatusBadRequest, "Invalid input for field 'networks'."},
+		{"network tag before 2.32", "2.31", tagged, http.StatusBadRequest, "Invalid input for field/attribute 0. Value: {'uuid': '" + fixtureNetworkID + "', 'tag': 'nic1'}. " +
+			"Additional properties are not allowed ('tag' was unexpected)"},
 		{"network tag at 2.32", "2.32", tagged, http.StatusAccepted, ""},
 		{"network tag at 2.36", "2.36", tagged, http.StatusAccepted, ""},
-		{"network tag at 2.37", "2.37", tagged, http.StatusBadRequest, "Invalid input for field 'networks'."},
-		{"network tag at 2.41", "2.41", tagged, http.StatusBadRequest, "Invalid input for field 'networks'."},
+		{"network tag at 2.37", "2.37", tagged, http.StatusBadRequest, "Invalid input for field/attribute networks. Value: [{'uuid': '" + fixtureNetworkID + "', 'tag': 'nic1'}]. [{'uuid': '" + fixtureNetworkID + "', 'tag': 'nic1'}] is not valid under any of the given schemas"},
+		{"network tag at 2.41", "2.41", tagged, http.StatusBadRequest, "Invalid input for field/attribute networks. Value: [{'uuid': '" + fixtureNetworkID + "', 'tag': 'nic1'}]. [{'uuid': '" + fixtureNetworkID + "', 'tag': 'nic1'}] is not valid under any of the given schemas"},
 		{"network tag at 2.42", "2.42", tagged, http.StatusAccepted, ""},
 		{"invalid network tag at 2.42", "2.42", `,"networks":[{"uuid":"` + fixtureNetworkID + `","tag":"a,b"}]`,
-			http.StatusBadRequest, "Invalid input for field 'networks'."},
+			http.StatusBadRequest, "Invalid input for field/attribute networks. Value: [{'uuid': '" + fixtureNetworkID + "', 'tag': 'a,b'}]. [{'uuid': '" + fixtureNetworkID + "', 'tag': 'a,b'}] is not valid under any of the given schemas"},
 		{"invalid network tag", "2.32", `,"networks":[{"uuid":"` + fixtureNetworkID + `","tag":"a/b"}]`,
-			http.StatusBadRequest, "Invalid input for field 'networks'."},
+			http.StatusBadRequest, "Invalid input for field/attribute tag. Value: a/b. 'a/b' does not match '^[^,/]*$'"},
 		{"omitted networks before 2.37", "2.36", "", http.StatusAccepted, ""},
-		{"omitted networks at 2.37", "2.37", "", http.StatusBadRequest, "'networks' is a required property."},
+		{"omitted networks at 2.37", "2.37", "", http.StatusBadRequest, "Invalid input for field/attribute server. Value: {'name': 'web', 'imageRef': '" + fixtureImageID +
+			"', 'flavorRef': '1'}. 'networks' is a required property"},
 		{"auto before 2.37", "2.36", `,"networks":"auto"`, http.StatusBadRequest,
-			"Invalid input for field 'networks'."},
+			"Invalid input for field/attribute networks. Value: auto. 'auto' is not of type 'array'"},
 		{"unknown allocation", "2.37", `,"networks":"all"`, http.StatusBadRequest,
-			"Invalid input for field 'networks'."},
-		{"null networks", "2.37", `,"networks":null`, http.StatusBadRequest, "Invalid input for field 'networks'."},
+			"Invalid input for field/attribute networks. Value: all. 'all' is not valid under any of the given schemas"},
+		{"null networks", "2.37", `,"networks":null`, http.StatusBadRequest, "Invalid input for field/attribute networks. Value: None. None is not valid under any of the given schemas"},
 		{"malformed uuid before 2.37", "2.36", malformed, http.StatusBadRequest,
 			"Bad networks format: network uuid is not in proper format (not-a-uuid)"},
-		{"malformed uuid at 2.37", "2.37", malformed, http.StatusBadRequest, "Invalid input for field 'networks'."},
+		{"malformed uuid at 2.37", "2.37", malformed, http.StatusBadRequest, "Invalid input for field/attribute networks. Value: [{'uuid': 'not-a-uuid'}]. [{'uuid': 'not-a-uuid'}] is not valid under any of the given schemas"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			status, headers, body := create(test.version, test.fields)
@@ -664,7 +666,9 @@ func TestComputeCreateBlockDeviceTagWire(t *testing.T) {
 				request)
 
 			requireNovaMessage(t, http.StatusBadRequest, "badRequest",
-				"Invalid input for field 'block_device_mapping_v2'.", status, headers, data)
+				"Invalid input for field/attribute 0. Value: {'source_type': 'volume', 'destination_type': 'volume', "+
+					"'uuid': '"+rootID+"', 'boot_index': 0, 'tag': 'root'}. "+
+					"Additional properties are not allowed ('tag' was unexpected)", status, headers, data)
 		})
 	}
 

@@ -87,7 +87,10 @@ func TestComputeTrustedImageCertificatesWire(t *testing.T) {
 	for i := range tooMany {
 		tooMany[i] = strconv.Quote("cert-" + strconv.Itoa(i))
 	}
-	invalid := "Invalid input for field 'trusted_image_certificates'."
+	invalid := func(value, message string) string {
+		return "Invalid input for field/attribute trusted_image_certificates. Value: " + value + ". " + message
+	}
+	tooManyRepr := "[" + strings.ReplaceAll(strings.Join(tooMany, ", "), `"`, "'") + "]"
 
 	for _, test := range []struct {
 		name    string
@@ -96,13 +99,15 @@ func TestComputeTrustedImageCertificatesWire(t *testing.T) {
 		message string
 	}{
 		{"before 2.63", "2.62", `,"trusted_image_certificates":["a"]`,
-			"Additional properties are not allowed ('trusted_image_certificates' was unexpected)."},
-		{"empty list", "2.63", `,"trusted_image_certificates":[]`, invalid},
-		{"empty ID", "2.63", `,"trusted_image_certificates":[""]`, invalid},
-		{"duplicate IDs", "2.63", `,"trusted_image_certificates":["a","a"]`, invalid},
-		{"too many IDs", "2.63", `,"trusted_image_certificates":[` + strings.Join(tooMany, ",") + `]`, invalid},
-		{"string", "2.63", `,"trusted_image_certificates":"a"`, invalid},
-		{"numeric ID", "2.63", `,"trusted_image_certificates":[1]`, invalid},
+			"Invalid input for field/attribute server. Value: {'name': 'web', 'imageRef': '" + fixtureImageID +
+				"', 'flavorRef': '1', 'networks': 'none', 'trusted_image_certificates': ['a']}. " +
+				"Additional properties are not allowed ('trusted_image_certificates' was unexpected)"},
+		{"empty list", "2.63", `,"trusted_image_certificates":[]`, invalid("[]", "[] should be non-empty")},
+		{"empty ID", "2.63", `,"trusted_image_certificates":[""]`, "Invalid input for field/attribute 0. Value: . '' should be non-empty"},
+		{"duplicate IDs", "2.63", `,"trusted_image_certificates":["a","a"]`, invalid("['a', 'a']", "['a', 'a'] has non-unique elements")},
+		{"too many IDs", "2.63", `,"trusted_image_certificates":[` + strings.Join(tooMany, ",") + `]`, invalid(tooManyRepr, tooManyRepr+" is too long")},
+		{"string", "2.63", `,"trusted_image_certificates":"a"`, invalid("a", "'a' is not of type 'array', 'null'")},
+		{"numeric ID", "2.63", `,"trusted_image_certificates":[1]`, "Invalid input for field/attribute 0. Value: 1. 1 is not of type 'string'"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			status, headers, body := create(test.version, test.fields)
@@ -426,10 +431,14 @@ func TestComputeBlockDeviceVolumeTypeWire(t *testing.T) {
 		device  string
 		message string
 	}{
-		{"before 2.67", "2.66", "", imageVolume(`"gold"`), "Invalid input for field 'block_device_mapping_v2'."},
+		{"before 2.67", "2.66", "", imageVolume(`"gold"`), "Invalid input for field/attribute 0. Value: {'source_type': 'image', " +
+			"'destination_type': 'volume', 'uuid': '" + fixtureImageID + "', 'boot_index': 0, 'volume_size': 1, " +
+			"'volume_type': 'gold'}. Additional properties are not allowed ('volume_type' was unexpected)"},
 		{"too long", "2.67", "", imageVolume(`"` + strings.Repeat("t", 256) + `"`),
-			"Invalid input for field 'block_device_mapping_v2'."},
-		{"number", "2.67", "", imageVolume(`1`), "Invalid input for field 'block_device_mapping_v2'."},
+			"Invalid input for field/attribute volume_type. Value: " + strings.Repeat("t", 256) + ". '" + strings.Repeat("t", 256) +
+				"' is too long"},
+		{"number", "2.67", "", imageVolume(`1`),
+			"Invalid input for field/attribute volume_type. Value: 1. 1 is not of type 'string', 'null'"},
 		{"existing volume", "2.67", "", `{"source_type":"volume","destination_type":"volume","uuid":"` + existing +
 			`","boot_index":0,"volume_type":"gold"}`,
 			"Block Device Mapping is Invalid: Specifying volume type to existing volume is not supported."},

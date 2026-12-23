@@ -51,12 +51,6 @@ func parseHostname(raw json.RawMessage, version microversion) (string, error) {
 	return value.text, nil
 }
 
-var (
-	errInvalidServerUpdate            = errors.New("expected a server object containing only an optional valid name")
-	errInvalidServerDescriptionUpdate = errors.New(
-		"expected a server object containing only an optional valid name and description")
-)
-
 func (h handler) updateServer(w http.ResponseWriter, r *http.Request, scope requestScope) {
 	data, ok := readRequestBody(w, r, "server update")
 	if !ok {
@@ -93,52 +87,41 @@ func (h handler) updateServer(w http.ResponseWriter, r *http.Request, scope requ
 }
 
 func parseServerUpdate(data []byte, version microversion) (appcompute.ServerUpdate, error) {
-	invalid := errInvalidServerUpdate
-	if version.atLeast(19) {
-		invalid = errInvalidServerDescriptionUpdate
+	envelope, err := validServerBody(data, updateServerSchema(version))
+	if err != nil {
+		return appcompute.ServerUpdate{}, err
 	}
-	envelope, err := readUniqueObject(data)
-	if err != nil || !utf8.Valid(data) || len(envelope) != 1 {
-		return appcompute.ServerUpdate{}, invalid
+	var request struct {
+		Name       *string `json:"name"`
+		DiskConfig *string `json:"OS-DCF:diskConfig"`
+		Hostname   *string `json:"hostname"`
 	}
 	fields, err := readUniqueObject(envelope["server"])
 	if err != nil {
-		return appcompute.ServerUpdate{}, invalid
+		return appcompute.ServerUpdate{}, err
 	}
-	var update appcompute.ServerUpdate
-	for key, value := range fields {
-		switch key {
-		case "name":
-			var name string
-			if json.Unmarshal(value, &name) != nil || !validServerName(name) {
-				return appcompute.ServerUpdate{}, invalid
-			}
-			update.Name = &name
-		case accessIPv4Field, accessIPv6Field:
-		case "description":
-			description, valid := parseDescription(value)
-			if !version.atLeast(19) || !valid {
-				return appcompute.ServerUpdate{}, invalid
-			}
-			update.SetDescription, update.Description = true, description
-		case "hostname":
-			if !version.atLeast(hostnameMicroversion) {
-				return appcompute.ServerUpdate{}, invalid
-			}
-			hostname, err := parseHostname(value, version)
-			if err != nil {
-				return appcompute.ServerUpdate{}, err
-			}
-			update.Hostname = &hostname
-		case "pinned_availability_zone":
-			var zone *string
-			if !version.atLeast(pinnedZoneUpdateVersion) || json.Unmarshal(value, &zone) != nil ||
-				(zone != nil && (*zone == "" || utf8.RuneCountInString(*zone) > 255)) {
-				return appcompute.ServerUpdate{}, invalid
-			}
-			update.SetPinnedZone, update.PinnedZone = true, zone
-		default:
-			return appcompute.ServerUpdate{}, invalid
+	if err := json.Unmarshal(envelope["server"], &request); err != nil {
+		return appcompute.ServerUpdate{}, err
+	}
+	update := appcompute.ServerUpdate{Name: request.Name, Hostname: request.Hostname}
+	if request.Name != nil {
+		name := strings.TrimSpace(*request.Name)
+		update.Name = &name
+	}
+	if request.DiskConfig != nil {
+		automatic := *request.DiskConfig == "AUTO"
+		update.AutoDiskConfig = &automatic
+	}
+	if fields["description"] != nil {
+		update.SetDescription = true
+		if err := json.Unmarshal(fields["description"], &update.Description); err != nil {
+			return appcompute.ServerUpdate{}, err
+		}
+	}
+	if fields["pinned_availability_zone"] != nil {
+		update.SetPinnedZone = true
+		if err := json.Unmarshal(fields["pinned_availability_zone"], &update.PinnedZone); err != nil {
+			return appcompute.ServerUpdate{}, err
 		}
 	}
 	if update.AccessIPv4, update.AccessIPv6, err = parseAccessIPs(fields); err != nil {

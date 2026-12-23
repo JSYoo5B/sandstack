@@ -1,7 +1,6 @@
 package compute
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"math"
@@ -30,14 +29,6 @@ var fqdnPattern = regexp.MustCompile(`^[a-zA-Z0-9-._]*$`)
 var novaBooleanStrings = []string{
 	"True", "TRUE", "true", "1", "ON", "On", "on", "YES", "Yes", "yes",
 	"False", "FALSE", "false", "0", "OFF", "Off", "off", "NO", "No", "no",
-}
-
-var supportedCreateFields = []string{
-	"name", "imageRef", "flavorRef", "adminPass", "metadata", "networks", "key_name",
-	"security_groups", "OS-DCF:diskConfig", "user_data", "min_count", "max_count", blockDeviceField,
-	"availability_zone", legacyBlockDeviceField,
-	"return_reservation_id",
-	"config_drive", accessIPv4Field, accessIPv6Field,
 }
 
 type createdServerBody struct {
@@ -202,15 +193,9 @@ type serverCreateRequest struct {
 // parseServerCreate applies the v2.1 create schema. Nova checks imageRef,
 // block devices, and networks after the create policy.
 func parseServerCreate(data []byte, version microversion) (serverCreateRequest, error) {
-	envelope, err := readUniqueObject(data)
-	if err != nil || !utf8.Valid(data) {
-		return serverCreateRequest{}, badCreateRequest("Expected a JSON object with a server object.")
-	}
-	for key := range envelope {
-		if key != "server" && !slices.Contains(schedulerHintFields, key) {
-			return serverCreateRequest{}, badCreateRequest("Additional properties are not allowed ('" + key +
-				"' was unexpected).")
-		}
+	envelope, err := validServerBody(data, createServerSchema(version))
+	if err != nil {
+		return serverCreateRequest{}, err
 	}
 	hints, err := parseSchedulerHints(envelope)
 	if err != nil {
@@ -218,13 +203,7 @@ func parseServerCreate(data []byte, version microversion) (serverCreateRequest, 
 	}
 	fields, err := readUniqueObject(envelope["server"])
 	if err != nil {
-		return serverCreateRequest{}, badCreateRequest("Expected a JSON object with a server object.")
-	}
-	for key := range fields {
-		if !slices.Contains(supportedCreateFields, key) && !versionedCreateField(key, version) {
-			return serverCreateRequest{}, badCreateRequest("Additional properties are not allowed ('" + key +
-				"' was unexpected).")
-		}
+		return serverCreateRequest{}, err
 	}
 
 	spec := appcompute.ServerCreate{
@@ -235,6 +214,7 @@ func parseServerCreate(data []byte, version microversion) (serverCreateRequest, 
 	if spec.Name, err = parseNameField(fields, "name", true); err != nil {
 		return serverCreateRequest{}, err
 	}
+	spec.Name = strings.TrimSpace(spec.Name)
 	if version.atLeast(19) {
 		if value, ok := fields["description"]; ok {
 			description, valid := parseDescription(value)
@@ -345,22 +325,24 @@ func parseServerCreate(data []byte, version microversion) (serverCreateRequest, 
 	}, nil
 }
 
-func versionedCreateField(key string, version microversion) bool {
-	switch key {
-	case "description":
-		return version.atLeast(19)
-	case "tags":
-		return version.atLeast(createTagsMicroversion)
-	case trustedCertsField:
-		return version.atLeast(trustedCertsMicroversion)
-	case "host", "hypervisor_hostname":
-		return version.atLeast(requestedDestinationVersion)
-	case "hostname":
-		return version.atLeast(hostnameMicroversion)
-	case personalityField:
-		return !version.atLeast(personalityMicroversion)
+// validServerBody applies the schema to the body as Python parses it, keeping
+// the last value of a repeated key, and returns the body without repetitions.
+func validServerBody(data []byte, rules schema) (map[string]json.RawMessage, error) {
+	body := pyValue{kind: pyNull}
+	if len(data) > 0 {
+		var err error
+		if body, err = decodePython(data); err != nil {
+			return nil, err
+		}
 	}
-	return false
+	if err := rules.validate(body); err != nil {
+		return nil, err
+	}
+	canonical, err := body.MarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return readUniqueObject(canonical)
 }
 
 // parseForcedDestination splits the zone:host, zone:host:node, and zone::node
@@ -421,7 +403,7 @@ func parseNameField(fields map[string]json.RawMessage, field string, required bo
 		return "", nil
 	}
 	var name string
-	if json.Unmarshal(raw, &name) != nil || !validServerName(name) {
+	if json.Unmarshal(raw, &name) != nil {
 		return "", badCreateRequest("Invalid input for field '" + field + "'.")
 	}
 	return name, nil
@@ -494,9 +476,6 @@ func checkUserData(raw json.RawMessage) (*string, error) {
 	}
 	var userData string
 	if json.Unmarshal(raw, &userData) != nil || len(userData) > maxUserData {
-		return nil, badCreateRequest("Invalid input for field 'user_data'.")
-	}
-	if _, err := base64.StdEncoding.DecodeString(userData); err != nil {
 		return nil, badCreateRequest("Invalid input for field 'user_data'.")
 	}
 	if string(raw) == "null" {
@@ -578,6 +557,7 @@ func parsePositiveInteger(raw json.RawMessage, field string) (int64, error) {
 		}
 		text = number.String()
 	}
+	text = strings.TrimSuffix(text, "\n")
 	value, err := strconv.ParseInt(text, 10, 64)
 	if err != nil || value < 1 || strings.ContainsAny(text, "+-") {
 		return 0, badCreateRequest("Invalid input for field '" + field + "'.")
