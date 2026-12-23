@@ -6,12 +6,17 @@ import (
 	"math"
 	"regexp"
 	"strconv"
+
+	app "github.com/JSYoo5B/sandstack/internal/app/image"
 )
 
 var (
 	byteRangePattern = regexp.MustCompile(`(?i)^bytes *= *(\d*) *- *(\d*)`)
 
-	errInvalidRangeHeader = errors.New("Invalid Range header.")
+	contentRangePattern = regexp.MustCompile(`^bytes (?:(\d+)-(\d+)|[*])/(?:(\d+)|[*])`)
+
+	errInvalidRangeHeader        = errors.New("Invalid Range header.")
+	errInvalidContentRangeHeader = errors.New("Invalid Content-Range header.")
 )
 
 // parseByteRange returns inclusive bounds as Glance derives them from a WebOb byte range.
@@ -57,4 +62,39 @@ func boundedRangeNumber(text string) int {
 		return math.MaxInt64
 	}
 	return int(n)
+}
+
+// parseContentRange returns inclusive bounds from a legacy Content-Range
+// request header. A range of "*" or an image without a size fails in Glance.
+func parseContentRange(value string, state app.DownloadState) (start, end int, err error) {
+	match := contentRangePattern.FindStringSubmatch(value)
+	if match == nil {
+		return 0, 0, errInvalidContentRangeHeader
+	}
+	if match[1] == "" {
+		return 0, 0, errImageServer
+	}
+	start, stop := boundedRangeNumber(match[1]), boundedRangeNumber(match[2])
+	if stop < math.MaxInt64 {
+		stop++
+	}
+	length, bounded := 0, match[3] != ""
+	if bounded {
+		length = boundedRangeNumber(match[3])
+	}
+	if start >= stop || bounded && (stop > length || start >= length) {
+		return 0, 0, errInvalidContentRangeHeader
+	}
+	if !state.Sized {
+		return 0, 0, errImageServer
+	}
+	if !bounded && stop > state.Size {
+		return 0, 0, fmt.Errorf("Invalid stop position in Content-Range header. "+
+			"The stop position MUST be in the inclusive range [0, %d].", state.Size-1)
+	}
+	if start >= state.Size {
+		return 0, 0, fmt.Errorf("Invalid start position in Content-Range header. "+
+			"Start position MUST be in the inclusive range [0, %d].", state.Size-1)
+	}
+	return start, stop - 1, nil
 }

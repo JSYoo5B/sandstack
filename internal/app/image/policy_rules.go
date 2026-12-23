@@ -98,6 +98,12 @@ var policyRules = []policy.RuleDefault{
 		Source:     glancePolicySource + "image.py",
 	},
 	{
+		Name:       "download_from_store",
+		Check:      "rule:context_is_admin or (role:member and " + visibleImageCheck + ")",
+		ScopeTypes: projectScope,
+		Source:     glancePolicySource + "image.py",
+	},
+	{
 		Name:       "fetch_image_location",
 		Check:      "rule:service_api",
 		ScopeTypes: projectScope,

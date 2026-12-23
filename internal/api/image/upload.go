@@ -4,12 +4,15 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"regexp"
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/image"
 )
 
 const MaxUploadBytes = 16 * 1024 * 1024
+
+var imageSizePattern = regexp.MustCompile(`^\s*[+-]?\d(_?\d)*\s*$`)
 
 func (h handler) uploadImage(w http.ResponseWriter, r *http.Request, caller app.Caller) {
 	if !acceptsImageData(w, r) {
@@ -53,22 +56,28 @@ func acceptsImageData(w http.ResponseWriter, r *http.Request) bool {
 		writeUnsupportedMedia(w, r, contentType[0], "Invalid content type "+mediaType)
 		return false
 	}
+	sizes := r.Header.Values("X-Openstack-Image-Size")
+	if len(sizes) != 0 && !imageSizePattern.MatchString(strings.Join(sizes, ",")) {
+		writeError(w, r, "Invalid or missing image size in request headers.", http.StatusBadRequest)
+		return false
+	}
 	return true
 }
 
 func writeUploadError(w http.ResponseWriter, r *http.Request, err error) {
 	var transition *app.StatusTransitionError
 	var invalid *app.InvalidImageDataError
+	var formats *app.MissingFormatsError
 	switch {
 	case writePolicyError(w, r, err):
 	case errors.Is(err, app.ErrImageNotFound):
-		writeError(w, r, "Image not found.", http.StatusNotFound)
+		writeError(w, r, "No image found with ID "+pathParam(r, "imageID"), http.StatusNotFound)
 	case errors.As(err, &transition):
 		writeError(w, r, transition.Error(), http.StatusConflict)
 	case errors.As(err, &invalid):
 		writeUnsupportedMedia(w, r, r.Header.Get("Content-Type"), invalid.Error())
-	case errors.Is(err, app.ErrImageUploadFormats):
-		writeError(w, r, "Image upload requires disk and container formats.", http.StatusBadRequest)
+	case errors.As(err, &formats):
+		writeError(w, r, formats.Error(), http.StatusBadRequest)
 	default:
 		writeError(w, r, "Unable to save the image upload.", http.StatusInternalServerError)
 	}

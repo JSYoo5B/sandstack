@@ -67,8 +67,13 @@ through the same upload. The fixture image is seeded as uploaded data and
 records them too.
 
 The server accepts up to 16 MiB per upload, including chunked bodies.
-A missing or wrong media type returns `415`, missing formats return
-`400`, and an upload to an active image returns `409`. The `415` body is
+A missing or wrong media type returns `415`, and an upload to an active
+image returns `409`. Missing formats return `400`, such as `Properties
+disk_format, container_format must be set prior to saving data.` An
+`x-openstack-image-size` header that is not an integer returns `400` before
+the image is read; its value does not limit the upload. The
+`x-image-meta-store` header is ignored without multiple stores. A missing
+image returns `404` with `No image found with ID <id>`. The `415` body is
 WebOb's unsupported media type text, `The request media type <type> is
 not supported by this server.`, followed by the detail `Invalid content
 type <type>`. A missing type renders `${CONTENT_TYPE}` in the first part
@@ -178,9 +183,19 @@ response, err := client.Get(
 ```
 
 On success, read and close `response.Body`. The fixture supports full and
-single-range downloads through the baseline Glance v2.0 API. On an active
-image, the legacy request `Content-Range` header and query parameters such
-as `prefer` receive `400`. Ranged uploads are outside this scope.
+single-range downloads through the baseline Glance v2.0 API.
+
+Without `Range`, Glance also reads a legacy request `Content-Range` header
+such as `bytes 0-3/*` and returns `206`. A malformed or out-of-bounds value
+returns `416`, and a `*` range returns `500`. A `prefer` query parameter that
+names a store returns `400` with `Store selection for download is not
+available when multiple backends are not enabled.`, after the
+`download_from_store` policy. Other query parameters are ignored. Ranged
+uploads are outside this scope.
+
+An image without data returns `204`. A queued image has no size, so Glance
+fails a `Range` or `Content-Range` request for it with `500`, and SandStack
+does the same. See the [Glance request ranges].
 
 ## Deactivate and reactivate the fixture image
 
@@ -263,6 +278,7 @@ difference is the [version document](image-import.md#api-version). The
 reference run also showed the chunked full download and the `500` retry
 upload described above, which the scenario does not record.
 
+[Glance request ranges]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/common/wsgi.py#L325-L377
 [Glance upload reference]: https://docs.openstack.org/api-ref/image/v2/#upload-binary-image-data
 [Glance upload tests]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/tests/functional/v2/test_images.py#L971-L989
 [Glance filesystem store]: https://github.com/openstack/glance_store/blob/fd967c46dffb6624176d5462348aa26c5756951c/glance_store/_drivers/filesystem.py#L645-L748

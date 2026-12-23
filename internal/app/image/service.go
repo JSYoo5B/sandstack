@@ -275,17 +275,36 @@ func (s *Service) remove(image domain.Image) error {
 	return nil
 }
 
+// DownloadState describes an image whose data was requested.
+type DownloadState struct {
+	Size  int
+	Sized bool
+}
+
 // CheckDownload returns the resource length without consuming a download fault.
-func (s *Service) CheckDownload(caller Caller, imageID string) (int, error) {
+func (s *Service) CheckDownload(caller Caller, imageID string) (DownloadState, error) {
 	access := authorize(caller)
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
 	image, err := s.checkDownload(access, imageID)
 	if err != nil {
-		return 0, err
+		return DownloadState{}, err
 	}
-	return int(image.Size), nil
+	return DownloadState{Size: int(image.Size), Sized: !image.Queued}, nil
+}
+
+// CheckStoreSelection authorizes a download that names preferred stores.
+func (s *Service) CheckStoreSelection(caller Caller, imageID string) error {
+	access := authorize(caller)
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	image, err := s.checkDownload(access, imageID)
+	if err != nil {
+		return err
+	}
+	return access.enforceImage("download_from_store", image)
 }
 
 func (s *Service) Download(projectID, imageID string) (data string, checksum string, err error) {
@@ -302,16 +321,20 @@ func (s *Service) Download(projectID, imageID string) (data string, checksum str
 	return s.download(image)
 }
 
-func (s *Service) DownloadImage(caller Caller, imageID string) (data string, checksum string, err error) {
+// DownloadImage returns the image data, reporting stored as false for an image
+// that has none.
+func (s *Service) DownloadImage(caller Caller, imageID string) (data, checksum string, stored bool, err error) {
 	access := authorize(caller)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	image, err := s.checkDownload(access, imageID)
 	if err != nil {
-		return "", "", err
+		return "", "", false, err
 	}
-	return s.download(image)
+	data, checksum, err = s.download(image)
+	_, stored = s.payloads[imageID]
+	return data, checksum, stored, err
 }
 
 func (s *Service) download(image domain.Image) (data string, checksum string, err error) {

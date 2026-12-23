@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/image"
 )
@@ -16,6 +17,19 @@ var (
 	ErrImageUploadState   = errors.New("image must be queued for upload")
 	ErrImageUploadFormats = errors.New("image container and disk formats are required for upload")
 )
+
+// MissingFormatsError names the formats an upload still needs.
+type MissingFormatsError struct{ Properties []string }
+
+func (e *MissingFormatsError) Error() string {
+	noun := "Property "
+	if len(e.Properties) > 1 {
+		noun = "Properties "
+	}
+	return noun + strings.Join(e.Properties, ", ") + " must be set prior to saving data."
+}
+
+func (e *MissingFormatsError) Unwrap() error { return ErrImageUploadFormats }
 
 // InvalidImageDataError reports uploaded data that Glance's format inspection rejects.
 type InvalidImageDataError struct {
@@ -91,8 +105,15 @@ func checkUploadState(image domain.Image) error {
 		return fmt.Errorf("%w: %w", ErrImageUploadState,
 			&StatusTransitionError{From: image.Status(), To: "saving"})
 	}
-	if image.ContainerFormat == "" || image.DiskFormat == "" {
-		return ErrImageUploadFormats
+	var missing []string
+	if image.DiskFormat == "" {
+		missing = append(missing, "disk_format")
+	}
+	if image.ContainerFormat == "" {
+		missing = append(missing, "container_format")
+	}
+	if len(missing) != 0 {
+		return &MissingFormatsError{Properties: missing}
 	}
 	return nil
 }

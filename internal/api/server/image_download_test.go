@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/gophercloud/gophercloud/v2"
@@ -122,4 +123,66 @@ func TestGophercloudDownloadsImageReferencedByNova(t *testing.T) {
 	current := discover(authenticate(t, instance))
 	assert.Equal(t, metadata, readImage(current))
 	assert.Equal(t, baseline, download(current))
+}
+
+func TestImageDataRequestHeadersAndStatusesWire(t *testing.T) {
+	instance := startServer(t, "")
+	token := authenticate(t, instance).Token()
+	send := func(method, path, body string, extra map[string]string) (int, http.Header, []byte) {
+		headers := map[string]string{"X-Auth-Token": token, "Content-Type": "application/octet-stream"}
+		if method == http.MethodPost {
+			headers["Content-Type"] = "application/json"
+		}
+		for name, value := range extra {
+			headers[name] = value
+		}
+		return request(t, instance, method, path, body, headers)
+	}
+	create := func(body string) string {
+		status, header, response := send(http.MethodPost, imagesPath, body, nil)
+		require.Equal(t, http.StatusCreated, status, "%s", response)
+		_, id, _ := strings.Cut(header.Get("Location"), "/v2/images/")
+		return imagesPath + "/" + id + "/file"
+	}
+
+	unformatted := create(`{}`)
+	status, _, body := send(http.MethodPut, unformatted, "data", nil)
+	assert.Equal(t, http.StatusBadRequest, status)
+	assert.Contains(t, string(body), "Properties disk_format, container_format must be set prior to saving data.")
+	status, _, body = send(http.MethodPut, create(`{"disk_format":"raw"}`), "data", nil)
+	assert.Equal(t, http.StatusBadRequest, status)
+	assert.Contains(t, string(body), "Property container_format must be set prior to saving data.")
+	status, _, body = send(http.MethodPut, unformatted, "data", map[string]string{"X-Openstack-Image-Size": "4k"})
+	assert.Equal(t, http.StatusBadRequest, status)
+	assert.Contains(t, string(body), "Invalid or missing image size in request headers.")
+	status, _, body = send(http.MethodGet, unformatted, "", map[string]string{"Range": "bytes=0-1"})
+	assert.Equal(t, http.StatusInternalServerError, status, "%s", body)
+
+	queued := create(`{"disk_format":"raw","container_format":"bare"}`)
+	status, _, body = send(http.MethodPut, queued, "01234567", map[string]string{
+		"X-Openstack-Image-Size": "3", "X-Image-Meta-Store": "unknown",
+	})
+	require.Equal(t, http.StatusNoContent, status, "%s", body)
+
+	for value, want := range map[string]struct {
+		status int
+		text   string
+	}{
+		"bytes 2-4/*":  {http.StatusPartialContent, "234"},
+		"bytes 2-4/8":  {http.StatusPartialContent, "234"},
+		"bytes 2-8/*":  {http.StatusRequestedRangeNotSatisfiable, "stop position in Content-Range"},
+		"bytes 8-9/10": {http.StatusRequestedRangeNotSatisfiable, "start position in Content-Range"},
+		"bytes 4-2/8":  {http.StatusRequestedRangeNotSatisfiable, "Invalid Content-Range header."},
+		"bytes */8":    {http.StatusInternalServerError, "erred"},
+		"items 0-1/8":  {http.StatusRequestedRangeNotSatisfiable, "Invalid Content-Range header."},
+		"bytes 0-7/10": {http.StatusPartialContent, "01234567"},
+	} {
+		status, _, body := send(http.MethodGet, queued, "", map[string]string{"Content-Range": value})
+
+		assert.Equal(t, want.status, status, value)
+		assert.Contains(t, string(body), want.text, value)
+	}
+
+	status, _, body = send(http.MethodGet, queued+"?ignored=1&prefer=", "", nil)
+	assert.Equal(t, http.StatusOK, status, "%s", body)
 }
