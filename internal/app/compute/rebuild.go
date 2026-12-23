@@ -177,35 +177,41 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	if spec.SetTrustedCerts {
 		server.TrustedCerts = slices.Clone(spec.TrustedCerts)
 	}
-	if spec.PreserveEphemeral {
-		s.compute.failPreservingRebuild(record, request)
-		return s.compute.liveDetail(record), nil
-	}
-	previousPower := server.PowerState
-	if server.Status() != domain.StatusShutoff {
-		server.SetGuestState(domain.StatusActive)
-	}
-	server.ClearFault()
-	server.UpdatedAt = s.compute.now().UTC()
-	server.LaunchedAt = server.UpdatedAt
-	applyImageConfigDrive(server)
-	s.compute.recordAction(record, request, domain.ActionRebuild)
-	reimageFailed := false
-	if server.BootVolume != nil && spec.ReimageBootVolume {
-		if err := s.volumes.ReimageRoot(projectID, server.BootVolume.VolumeID, image.ID, request.Admin); err != nil {
-			server.State, server.PowerState = domain.StatusError, previousPower
-			server.Fault = &domain.Fault{
-				Code: 500,
-				Message: fmt.Sprintf(
-					"Build of instance %s aborted: Failed to rebuild volume backed instance.", server.ID),
-				CreatedAt: server.UpdatedAt,
-				Exception: "BuildAbortException",
-			}
-			setEvents(record, server.Fault.Message, eventRebuildServer, eventRebuild)
-			reimageFailed = true
+	effect := func() error {
+		if spec.PreserveEphemeral {
+			s.compute.failPreservingRebuild(record, request)
+			return nil
 		}
+		previousPower := server.PowerState
+		if server.Status() != domain.StatusShutoff {
+			server.SetGuestState(domain.StatusActive)
+		}
+		server.ClearFault()
+		server.UpdatedAt = s.compute.now().UTC()
+		server.LaunchedAt = server.UpdatedAt
+		applyImageConfigDrive(server)
+		s.compute.recordAction(record, request, domain.ActionRebuild)
+		reimageFailed := false
+		if server.BootVolume != nil && spec.ReimageBootVolume {
+			if err := s.volumes.ReimageRoot(projectID, server.BootVolume.VolumeID, image.ID, request.Admin); err != nil {
+				server.State, server.PowerState = domain.StatusError, previousPower
+				server.Fault = &domain.Fault{
+					Code: 500,
+					Message: fmt.Sprintf(
+						"Build of instance %s aborted: Failed to rebuild volume backed instance.", server.ID),
+					CreatedAt: server.UpdatedAt,
+					Exception: "BuildAbortException",
+				}
+				setEvents(record, server.Fault.Message, eventRebuildServer, eventRebuild)
+				reimageFailed = true
+			}
+		}
+		if err := s.volumes.ReplaceAttachments(projectID, server.ID, reimageFailed); err != nil {
+			return err
+		}
+		return nil
 	}
-	if err := s.volumes.ReplaceAttachments(projectID, server.ID, reimageFailed); err != nil {
+	if err := s.compute.perform(record, request, domain.ActionRebuild, taskRebuilding, effect, nil); err != nil {
 		return ServerDetail{}, err
 	}
 	return s.compute.liveDetail(record), nil

@@ -63,14 +63,17 @@ func (s *Servers) ColdMigrate(request ActionRequest, serverID, host string) erro
 	default:
 		return &UnknownComputeHostError{Host: host}
 	}
-	s.compute.recordFailedMove(record, request, domain.ActionMigrate, domain.Migration{
-		UUID: s.newID(), Type: domain.MigrationTypeCold,
-		SourceCompute: ComputeHost, SourceNode: ComputeHost,
-		OldFlavorInternalID: server.Flavor.InternalID, NewFlavorInternalID: server.Flavor.InternalID,
-	})
-	setEvents(record, ErrNoValidHost.Error(), eventMigrateServer, eventColdMigrate)
-	s.compute.recordFault(record, moveFault(ErrNoValidHost))
-	return nil
+	fail := func() error {
+		s.compute.recordFailedMove(record, request, domain.ActionMigrate, domain.Migration{
+			UUID: s.newID(), Type: domain.MigrationTypeCold,
+			SourceCompute: ComputeHost, SourceNode: ComputeHost,
+			OldFlavorInternalID: server.Flavor.InternalID, NewFlavorInternalID: server.Flavor.InternalID,
+		})
+		setEvents(record, ErrNoValidHost.Error(), eventMigrateServer, eventColdMigrate)
+		s.compute.recordFault(record, moveFault(ErrNoValidHost))
+		return nil
+	}
+	return s.compute.perform(record, request, domain.ActionMigrate, taskResizePrep, fail, fail)
 }
 
 // LiveMigration is an os-migrateLive request. A forced request names a host
@@ -161,6 +164,7 @@ func (s *Servers) Evacuate(request ActionRequest, serverID string) error {
 		SourceCompute: ComputeHost, SourceNode: ComputeHost,
 	})
 	setEvents(record, ErrNoValidHost.Error(), eventRebuildServer)
+	record.held = nil
 	record.server.TaskState, record.server.PendingImageID = "", ""
 	s.compute.failServer(record, moveFault(ErrNoValidHost))
 	return nil

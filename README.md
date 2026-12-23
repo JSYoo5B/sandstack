@@ -58,9 +58,10 @@ Some operations stay in a transitional status until a test finishes or fails
 them: [volume creation](docs/guides/volume.md) and other volume operations,
 [snapshots](docs/guides/volume-snapshots.md), and
 [backups and restores](docs/guides/volume-backups.md). A new volume therefore
-stays `creating`. Server [builds](docs/guides/compute-servers.md#wait-for-the-server)
-and [images](docs/guides/compute-snapshots.md) finish at once unless a test
-holds them.
+stays `creating`. Server [builds](docs/guides/compute-servers.md#wait-for-the-server),
+[actions](docs/guides/compute-actions.md#hold-server-actions) such as reboot,
+rebuild and resize, and [images](docs/guides/compute-snapshots.md) finish at
+once unless a test holds them.
 
 Clients that do not call the controls, such as the `openstack` CLI, can run
 with `SANDSTACK_COMPLETE_VOLUME_OPERATIONS=true`. Volume creation and

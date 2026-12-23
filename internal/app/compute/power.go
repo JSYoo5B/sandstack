@@ -2,6 +2,7 @@ package compute
 
 import (
 	"errors"
+	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
@@ -23,40 +24,44 @@ var hardRebootStates = []domain.Status{
 
 func (s *Service) SetPower(request ActionRequest, serverID string, powered bool) error {
 	if powered {
-		return s.transition(request, serverID, domain.ActionStart, domain.StatusActive, s.startShares,
+		return s.transition(request, serverID, domain.ActionStart, taskPoweringOn, domain.StatusActive, s.startShares,
 			domain.StatusShutoff)
 	}
-	return s.transition(request, serverID, domain.ActionStop, domain.StatusShutoff, s.stopShares,
+	return s.transition(request, serverID, domain.ActionStop, taskPoweringOff, domain.StatusShutoff, s.stopShares,
 		domain.StatusActive, domain.StatusError)
 }
 
 func (s *Service) Reboot(request ActionRequest, serverID string, hard bool) error {
 	if hard {
-		return s.transition(request, serverID, domain.ActionReboot, domain.StatusActive, s.hardRebootShares,
-			hardRebootStates...)
+		return s.transition(request, serverID, domain.ActionReboot, taskRebootingHard, domain.StatusActive,
+			s.hardRebootShares, hardRebootStates...)
 	}
-	return s.transition(request, serverID, domain.ActionReboot, domain.StatusActive, s.softRebootShares,
-		domain.StatusActive)
+	return s.transition(request, serverID, domain.ActionReboot, taskRebooting, domain.StatusActive,
+		s.softRebootShares, domain.StatusActive)
 }
 
 func (s *Service) Pause(request ActionRequest, serverID string) error {
-	return s.transition(request, serverID, domain.ActionPause, domain.StatusPaused, nil, domain.StatusActive)
+	return s.transition(request, serverID, domain.ActionPause, taskPausing, domain.StatusPaused, nil,
+		domain.StatusActive)
 }
 
 func (s *Service) Unpause(request ActionRequest, serverID string) error {
-	return s.transition(request, serverID, domain.ActionUnpause, domain.StatusActive, nil, domain.StatusPaused)
+	return s.transition(request, serverID, domain.ActionUnpause, taskUnpausing, domain.StatusActive, nil,
+		domain.StatusPaused)
 }
 
 func (s *Service) Suspend(request ActionRequest, serverID string) error {
-	return s.transition(request, serverID, domain.ActionSuspend, domain.StatusSuspended, nil, domain.StatusActive)
+	return s.transition(request, serverID, domain.ActionSuspend, taskSuspending, domain.StatusSuspended, nil,
+		domain.StatusActive)
 }
 
 func (s *Service) Resume(request ActionRequest, serverID string) error {
-	return s.transition(request, serverID, domain.ActionResume, domain.StatusActive, nil, domain.StatusSuspended)
+	return s.transition(request, serverID, domain.ActionResume, taskResuming, domain.StatusActive, nil,
+		domain.StatusSuspended)
 }
 
 func (s *Service) transition(
-	request ActionRequest, serverID, action string, target domain.Status,
+	request ActionRequest, serverID, action, taskState string, target domain.Status,
 	settle func(record *serverRecord, previous domain.Server), allowed ...domain.Status,
 ) error {
 	s.mu.Lock()
@@ -79,21 +84,28 @@ func (s *Service) transition(
 	if needsHost && lacksHost(*server) {
 		return &NotReadyError{ServerID: serverID}
 	}
-	if err := checkInstanceState(action, *server, allowed...); err != nil {
+	checked := *server
+	if taskState == taskRebootingHard && slices.Contains(hardRebootTasks, checked.TaskState) {
+		checked.TaskState = ""
+	}
+	if err := checkInstanceState(action, checked, allowed...); err != nil {
 		return &PowerStateError{Message: err.Error()}
 	}
 	if server.LaunchedAt.IsZero() {
 		return &UnqualifiedStateError{ServerID: serverID}
 	}
-	previous := *server
-	server.SetGuestState(target)
-	server.ClearFault()
-	server.UpdatedAt = s.now().UTC()
-	s.recordAction(record, request, action)
-	if settle != nil {
-		settle(record, previous)
-	}
-	return nil
+	record.abandonHeld()
+	return s.perform(record, request, action, taskState, func() error {
+		previous := *server
+		server.SetGuestState(target)
+		server.ClearFault()
+		server.UpdatedAt = s.now().UTC()
+		s.recordAction(record, request, action)
+		if settle != nil {
+			settle(record, previous)
+		}
+		return nil
+	}, nil)
 }
 
 func lacksHost(server domain.Server) bool {

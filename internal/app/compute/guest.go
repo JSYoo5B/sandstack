@@ -45,13 +45,17 @@ func (s *Service) ChangeAdminPassword(request ActionRequest, serverID string) er
 	if server.LaunchedAt.IsZero() {
 		return &UnqualifiedStateError{ServerID: serverID}
 	}
-	server.UpdatedAt = s.now().UTC()
-	s.recordAction(record, request, domain.ActionChangePassword)
+	effect := func() error {
+		server.UpdatedAt = s.now().UTC()
+		s.recordAction(record, request, domain.ActionChangePassword)
+		return nil
+	}
 	if !server.Placed {
+		_ = effect()
 		server.TaskState = taskUpdatingPassword
 		return ErrServerWithoutHost
 	}
-	return nil
+	return s.perform(record, request, domain.ActionChangePassword, taskUpdatingPassword, effect, nil)
 }
 
 // CheckDiagnostics reports whether Nova can read the server's diagnostics.

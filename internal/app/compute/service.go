@@ -30,6 +30,7 @@ type Service struct {
 	quotas      quotaStore
 	holdBuilds  bool
 	holdImages  bool
+	holdActions bool
 	lastID      int
 	now         func() time.Time
 	attachments attachmentLookup
@@ -53,6 +54,8 @@ type serverRecord struct {
 	console           []byte
 	shares            []domain.ShareMapping
 	retained          []volumedomain.Attachment
+	held              *heldAction
+	finished          *bool
 }
 
 func (r *serverRecord) attachments(live []volumedomain.Attachment) []volumedomain.Attachment {
@@ -109,6 +112,7 @@ func (s *Service) restoreSeed() {
 	s.quotas = newQuotaStore()
 	s.holdBuilds = false
 	s.holdImages = false
+	s.holdActions = false
 	s.lastID = 0
 	s.migrations = nil
 	s.consoleTokens = nil
@@ -189,7 +193,7 @@ func (s *Service) Get(projectID, serverID string) (ServerDetail, error) {
 
 // Reset restores the startup fixture, history, console log, and flavors,
 // removes created servers, flavors, and stored quota limits, and clears
-// detail read faults and held builds.
+// detail read faults and held operations.
 func (s *Service) Reset() {
 	s.mu.Lock()
 	defer s.mu.Unlock()

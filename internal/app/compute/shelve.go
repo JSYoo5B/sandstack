@@ -40,26 +40,32 @@ func (s *Servers) Shelve(request ActionRequest, serverID string) error {
 		domain.StatusActive, domain.StatusShutoff, domain.StatusPaused, domain.StatusSuspended); err != nil {
 		return err
 	}
+	var imageID, containerFormat string
 	if server.BootVolume == nil {
 		imageMeta := s.snapshotImageMeta(projectID, *server)
 		image, err := s.createSnapshotImage(request, *server, server.Name+shelvedImageSuffix, imageMeta, nil)
 		if err != nil {
 			return err
 		}
-		s.completeImage(server, image.ID, imageMeta.ContainerFormat)
-		server.ShelvedImageID = image.ID
+		imageID, containerFormat = image.ID, imageMeta.ContainerFormat
 	}
-	s.networks.RebindDevicePorts(projectID, serverID, "")
-	if err := s.volumes.OffloadAttachments(projectID, serverID); err != nil {
-		return err
-	}
-	record.retained = record.attachments(s.volumes.ListAttachments(projectID, serverID))
-	server.SetGuestState(domain.StatusShelvedOffloaded)
-	server.Placed = false
-	server.AvailabilityZone = ""
-	server.UpdatedAt = s.compute.now().UTC()
-	s.compute.recordAction(record, request, domain.ActionShelve)
-	return nil
+	return s.compute.perform(record, request, domain.ActionShelve, taskShelving, func() error {
+		if imageID != "" {
+			s.completeImage(server, imageID, containerFormat)
+			server.ShelvedImageID = imageID
+		}
+		s.networks.RebindDevicePorts(projectID, serverID, "")
+		if err := s.volumes.OffloadAttachments(projectID, serverID); err != nil {
+			return err
+		}
+		record.retained = record.attachments(s.volumes.ListAttachments(projectID, serverID))
+		server.SetGuestState(domain.StatusShelvedOffloaded)
+		server.Placed = false
+		server.AvailabilityZone = ""
+		server.UpdatedAt = s.compute.now().UTC()
+		s.compute.recordAction(record, request, domain.ActionShelve)
+		return nil
+	}, nil)
 }
 
 func (s *Service) ShelveOffload(request ActionRequest, serverID string) error {
@@ -127,67 +133,69 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, destination S
 		return err
 	}
 	server.RequestedZone = zone
-	now := s.compute.now().UTC()
-	server.UpdatedAt = now
-	s.compute.recordAction(record, request, domain.ActionUnshelve)
-	if server.ShelvedImageID != "" {
-		if _, err := s.images.Get(projectID, server.ShelvedImageID); err != nil {
-			server.State = domain.StatusError
-			server.Fault = &domain.Fault{
-				Code:      404,
-				Message:   fmt.Sprintf("Unshelve attempted but the image %s cannot be found.", server.ShelvedImageID),
-				CreatedAt: now,
+	return s.compute.perform(record, request, domain.ActionUnshelve, taskUnshelving, func() error {
+		now := s.compute.now().UTC()
+		server.UpdatedAt = now
+		s.compute.recordAction(record, request, domain.ActionUnshelve)
+		if server.ShelvedImageID != "" {
+			if _, err := s.images.Get(projectID, server.ShelvedImageID); err != nil {
+				server.State = domain.StatusError
+				server.Fault = &domain.Fault{
+					Code:      404,
+					Message:   fmt.Sprintf("Unshelve attempted but the image %s cannot be found.", server.ShelvedImageID),
+					CreatedAt: now,
+				}
+				setEvents(record, fmt.Sprintf("Image %s could not be found.", server.ShelvedImageID), eventImageInfo)
+				return nil
 			}
-			setEvents(record, fmt.Sprintf("Image %s could not be found.", server.ShelvedImageID), eventImageInfo)
+		}
+		if groupID, ok := s.compute.memberGroupID(serverID); ok && s.compute.groupHostTaken(groupID, serverID) {
+			var names []string
+			if server.ShelvedImageID != "" {
+				names = []string{eventImageInfo}
+			}
+			setEvents(record, buildFailureMessage, append(names, eventScheduling)...)
 			return nil
 		}
-	}
-	if groupID, ok := s.compute.memberGroupID(serverID); ok && s.compute.groupHostTaken(groupID, serverID) {
-		var names []string
-		if server.ShelvedImageID != "" {
-			names = []string{eventImageInfo}
+		rejection := s.compute.computeHost.rejection()
+		if rejection != "" && server.Status() == domain.StatusShelvedOffloaded {
+			var names []string
+			if server.ShelvedImageID != "" {
+				names = []string{eventImageInfo}
+			}
+			setEvents(record, rejection, append(names, eventScheduling)...)
+			return nil
 		}
-		setEvents(record, buildFailureMessage, append(names, eventScheduling)...)
-		return nil
-	}
-	rejection := s.compute.computeHost.rejection()
-	if rejection != "" && server.Status() == domain.StatusShelvedOffloaded {
-		var names []string
-		if server.ShelvedImageID != "" {
-			names = []string{eventImageInfo}
+		attachments := s.volumes.ListAttachments(projectID, serverID)
+		if missing := missingAttachment(record.retained, attachments); missing != "" &&
+			server.Status() == domain.StatusShelvedOffloaded {
+			message := fmt.Sprintf("Volume attachment %s could not be found.", missing)
+			s.compute.recordFault(record, domain.Fault{Code: 404, Message: message})
+			names := []string{eventScheduling, eventUnshelve}
+			if server.ShelvedImageID != "" {
+				names = append([]string{eventImageInfo}, names...)
+			}
+			setEvents(record, message, names...)
+			return nil
 		}
-		setEvents(record, rejection, append(names, eventScheduling)...)
-		return nil
-	}
-	attachments := s.volumes.ListAttachments(projectID, serverID)
-	if missing := missingAttachment(record.retained, attachments); missing != "" &&
-		server.Status() == domain.StatusShelvedOffloaded {
-		message := fmt.Sprintf("Volume attachment %s could not be found.", missing)
-		s.compute.recordFault(record, domain.Fault{Code: 404, Message: message})
-		names := []string{eventScheduling, eventUnshelve}
 		if server.ShelvedImageID != "" {
-			names = append([]string{eventImageInfo}, names...)
+			s.dropImage(projectID, server.ShelvedImageID)
+			server.ShelvedImageID = ""
 		}
-		setEvents(record, message, names...)
+		s.networks.RebindDevicePorts(projectID, serverID, networkdomain.BindingHost)
+		if err := s.volumes.NameDevices(projectID, serverID); err != nil {
+			return err
+		}
+		for _, attachment := range attachments {
+			_ = s.volumes.CompleteReservation(projectID, serverID, attachment.VolumeID)
+		}
+		record.retained = nil
+		server.SetGuestState(domain.StatusActive)
+		server.Placed = true
+		server.AvailabilityZone = s.compute.hostZone()
+		server.LaunchedAt = now
 		return nil
-	}
-	if server.ShelvedImageID != "" {
-		s.dropImage(projectID, server.ShelvedImageID)
-		server.ShelvedImageID = ""
-	}
-	s.networks.RebindDevicePorts(projectID, serverID, networkdomain.BindingHost)
-	if err := s.volumes.NameDevices(projectID, serverID); err != nil {
-		return err
-	}
-	for _, attachment := range attachments {
-		_ = s.volumes.CompleteReservation(projectID, serverID, attachment.VolumeID)
-	}
-	record.retained = nil
-	server.SetGuestState(domain.StatusActive)
-	server.Placed = true
-	server.AvailabilityZone = s.compute.hostZone()
-	server.LaunchedAt = now
-	return nil
+	}, nil)
 }
 
 func missingAttachment(mapped, live []volumedomain.Attachment) string {

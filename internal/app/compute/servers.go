@@ -823,10 +823,24 @@ func (s *Servers) Delete(request ActionRequest, serverID string) error {
 	if err := request.checkLock(record.server); err != nil {
 		return err
 	}
-	if record.server.Status() == domain.StatusResized {
+	if record.holds(domain.ActionDelete) && !s.compute.computeHost.down() {
+		return nil
+	}
+	reverting := record.holds(domain.ActionRevertResize)
+	record.abandonHeld()
+	if record.server.Status() == domain.StatusResized && !reverting {
 		s.compute.recordAction(record, request, domain.ActionConfirmResize)
 		record.server.State, record.server.Resize = record.server.Resize.State, nil
 	}
+	remove := func() error { return s.remove(record, request, serverID) }
+	if !record.server.Placed || s.compute.computeHost.down() {
+		return remove()
+	}
+	return s.compute.perform(record, request, domain.ActionDelete, taskDeleting, remove, nil)
+}
+
+func (s *Servers) remove(record *serverRecord, request ActionRequest, serverID string) error {
+	projectID := request.ProjectID
 	s.compute.closeResizeMigration(serverID, domain.MigrationStatusConfirmed)
 	if record.server.PendingImageID != "" {
 		s.dropImage(projectID, record.server.PendingImageID)

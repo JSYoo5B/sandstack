@@ -82,7 +82,9 @@ func (s *Servers) rescue(request ActionRequest, serverID string, spec ServerResc
 			return &RescueError{Message: fmt.Sprintf(
 				"Instance %s cannot be rescued: Cannot rescue a volume-backed instance", server.ID)}
 		}
-		if spec.ImageID == "" {
+	}
+	return s.compute.perform(record, request, domain.ActionRescue, taskRescuing, func() error {
+		if server.BootVolume != nil && spec.ImageID == "" {
 			if _, err := s.images.Get(projectID, properties[baseImageRefProperty]); err != nil {
 				server.UpdatedAt = s.compute.now().UTC()
 				s.compute.recordAction(record, request, domain.ActionRescue)
@@ -92,16 +94,15 @@ func (s *Servers) rescue(request ActionRequest, serverID string, spec ServerResc
 				return nil
 			}
 		}
-	}
-
-	previousPower := server.PowerState
-	server.SetGuestState(domain.StatusRescued)
-	server.ClearFault()
-	server.UpdatedAt = s.compute.now().UTC()
-	server.LaunchedAt = server.UpdatedAt
-	s.compute.recordAction(record, request, domain.ActionRescue)
-	s.compute.rescueShares(record, previousPower)
-	return nil
+		previousPower := server.PowerState
+		server.SetGuestState(domain.StatusRescued)
+		server.ClearFault()
+		server.UpdatedAt = s.compute.now().UTC()
+		server.LaunchedAt = server.UpdatedAt
+		s.compute.recordAction(record, request, domain.ActionRescue)
+		s.compute.rescueShares(record, previousPower)
+		return nil
+	}, nil)
 }
 
 func (s *Service) Unrescue(request ActionRequest, serverID string) error {
@@ -119,10 +120,12 @@ func (s *Service) Unrescue(request ActionRequest, serverID string) error {
 	if err := checkInstanceState("unrescue", *server, domain.StatusRescued); err != nil {
 		return err
 	}
-	server.SetGuestState(domain.StatusActive)
-	server.UpdatedAt = s.now().UTC()
-	s.recordAction(record, request, domain.ActionUnrescue)
-	return nil
+	return s.perform(record, request, domain.ActionUnrescue, taskUnrescuing, func() error {
+		server.SetGuestState(domain.StatusActive)
+		server.UpdatedAt = s.now().UTC()
+		s.recordAction(record, request, domain.ActionUnrescue)
+		return nil
+	}, nil)
 }
 
 // volumeNotInUse returns Nova's refusal for the first of the server's volumes

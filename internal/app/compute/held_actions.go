@@ -1,0 +1,167 @@
+package compute
+
+import (
+	"errors"
+	"net/http"
+	"slices"
+
+	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
+)
+
+var (
+	ErrActionNotPending = errors.New("the server has no pending action")
+	ErrNotResized       = errors.New("Instance has not been resized.")
+)
+
+const heldActionFailure = "Injected action failure"
+
+const (
+	taskRebooting       = "rebooting"
+	taskRebootingHard   = "rebooting_hard"
+	taskRebuilding      = "rebuilding"
+	taskPoweringOn      = "powering-on"
+	taskPoweringOff     = "powering-off"
+	taskPausing         = "pausing"
+	taskUnpausing       = "unpausing"
+	taskSuspending      = "suspending"
+	taskResuming        = "resuming"
+	taskResizePrep      = "resize_prep"
+	taskResizeReverting = "resize_reverting"
+	taskRescuing        = "rescuing"
+	taskUnrescuing      = "unrescuing"
+	taskShelving        = "shelving"
+	taskUnshelving      = "unshelving"
+)
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/task_states.py#L113-L121
+var hardRebootTasks = []string{
+	taskRebooting, taskRebootingHard, taskResuming, taskUnpausing, taskPausing, taskSuspending,
+}
+
+var actionsFailingToError = []string{
+	domain.ActionDelete, domain.ActionReboot, domain.ActionRebuild, domain.ActionSuspend, domain.ActionResume,
+	domain.ActionRescue, domain.ActionUnrescue, domain.ActionConfirmResize, domain.ActionRevertResize,
+}
+
+type heldAction struct {
+	name   string
+	index  int
+	finish func() error
+	fail   func() error
+}
+
+func (s *Service) SetHoldActions(enabled bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.holdActions = enabled
+}
+
+// perform runs the effect of an accepted action, or keeps it for FinishAction
+// with the compute lock already held. A nil fail takes the failure Nova's
+// compute service leaves for the action.
+func (s *Service) perform(
+	record *serverRecord, request ActionRequest, action, taskState string, effect, fail func() error,
+) error {
+	if !s.holdActions {
+		return effect()
+	}
+	record.server.TaskState = taskState
+	record.server.UpdatedAt = s.now().UTC()
+	s.recordAction(record, request, action)
+	index := len(record.actions) - 1
+	record.actions[index].Events = nil
+	if fail == nil {
+		fail = func() error {
+			s.failHeldAction(record, request, action)
+			return nil
+		}
+	}
+	record.held = &heldAction{name: action, index: index, finish: effect, fail: fail}
+	record.finished = nil
+	return nil
+}
+
+func (s *Service) failHeldAction(record *serverRecord, request ActionRequest, action string) {
+	s.recordAction(record, request, action)
+	latest := &record.actions[len(record.actions)-1]
+	if action == domain.ActionRevertResize && len(latest.Events) > 0 {
+		latest.Events = latest.Events[:1]
+	}
+	if last := len(latest.Events) - 1; last >= 0 {
+		latest.Events[last].Failure = heldActionFailure
+	}
+	latest.Message = "Error"
+	record.server.UpdatedAt = s.now().UTC()
+	if action == domain.ActionConfirmResize || action == domain.ActionRevertResize {
+		s.closeResizeMigration(record.server.ID, domain.MigrationStatusError)
+		record.server.Resize = nil
+	}
+	fault := domain.Fault{Code: http.StatusInternalServerError, Message: heldActionFailure, Exception: "NovaException"}
+	if slices.Contains(actionsFailingToError, action) {
+		s.failServer(record, fault)
+		return
+	}
+	s.recordFault(record, fault)
+}
+
+func (r *serverRecord) abandonHeld() {
+	if r.held != nil {
+		r.held, r.server.TaskState = nil, ""
+	}
+}
+
+func (r *serverRecord) holds(action string) bool {
+	return r.held != nil && r.held.name == action
+}
+
+// FinishAction completes or fails the server's held action. Repeating the same
+// outcome succeeds without changes.
+func (s *Servers) FinishAction(serverID string, failed bool) error {
+	s.allocation.Lock()
+	defer s.allocation.Unlock()
+	s.compute.mu.Lock()
+	defer s.compute.mu.Unlock()
+
+	record, ok := s.compute.servers[serverID]
+	if !ok {
+		return ErrServerNotFound
+	}
+	held := record.held
+	if held == nil {
+		if record.finished != nil && *record.finished == failed {
+			return nil
+		}
+		return ErrActionNotPending
+	}
+	record.abandonHeld()
+	record.finished = &failed
+	recorded := len(record.actions)
+	outcome := held.finish
+	if failed {
+		outcome = held.fail
+	}
+	if err := outcome(); err != nil {
+		return err
+	}
+	s.compute.settleHeldRecord(record, held, recorded)
+	return nil
+}
+
+// settleHeldRecord folds the record the outcome appended into the one the
+// request made.
+func (s *Service) settleHeldRecord(record *serverRecord, held *heldAction, recorded int) {
+	for i := len(record.actions) - 1; i >= recorded; i-- {
+		if record.actions[i].Name != held.name {
+			continue
+		}
+		action := &record.actions[held.index]
+		action.Events, action.Message = record.actions[i].Events, record.actions[i].Message
+		action.UpdatedAt = s.now().UTC()
+		record.actions = slices.Delete(record.actions, i, i+1)
+		break
+	}
+	if gone, ok := s.deleted[record.server.ID]; ok {
+		gone.actions = record.actions
+	}
+}

@@ -31,7 +31,8 @@ Each record has `action`, `instance_uuid`, `request_id`, `project_id`,
 `user_id`, `start_time`, and `message`. The start time is UTC with six
 fractional digits and no zone designator, such as
 `2026-11-25T01:02:03.000000`. Gophercloud decodes this layout. SandStack
-completes actions synchronously. `message` is `null`, or `Error` when one of
+completes actions synchronously unless a test [holds
+them](#hold-server-actions). `message` is `null`, or `Error` when one of
 the action's events failed. See the
 [Nova action fields] and [Gophercloud action decoding].
 
@@ -73,11 +74,88 @@ the [Nova action event policy] and [Nova event view].
 SandStack names each event after the conductor or compute method that Nova
 runs, such as `compute_stop_instance`, or `conductor_migrate_server` and
 `cold_migrate` for a migration. A step starts at the action's `start_time`
-and finishes at once, or, for a held build, when the build finishes. `details` holds the error text of a failed step. `traceback` is
+and finishes at once, or, for a held build or action, when the test finishes
+it. `details` holds the error text of a failed step. `traceback` is
 always `null`, where Nova returns the Python traceback of a failed step.
 Actions that only the API service handles have no events: lock, unlock,
 `resetState`, a volume-backed `createImage`, and actions on a server without
 a host. A held build gets its event when it finishes.
+
+## Hold server actions
+
+To observe the statuses a server passes through during an action, hold
+actions with the administrator token. The control is off by default.
+
+```sh
+controls="${SANDSTACK_URL}/_sandstack/compute"
+token="X-SandStack-Admin-Token: ${SANDSTACK_ADMIN_TOKEN}"
+
+curl --fail -X PUT -H "$token" "$controls/hold-actions"
+# request an action, such as a reboot, then finish it
+curl --fail -X PUT -H "$token" "$controls/servers/$server_id/complete-action"
+curl --fail -X DELETE -H "$token" "$controls/hold-actions"
+```
+
+While held, a server reports the task state Nova's API sets and keeps its
+`vm_state` and power state. Its status follows [Nova's status map]:
+
+| Action | `OS-EXT-STS:task_state` | Status |
+| --- | --- | --- |
+| soft, hard reboot | `rebooting`, `rebooting_hard` | `REBOOT`, `HARD_REBOOT` |
+| rebuild | `rebuilding` | `REBUILD` |
+| resize, migrate | `resize_prep` | `RESIZE` |
+| revert resize | `resize_reverting` | `REVERT_RESIZE` |
+| confirm resize | none | `VERIFY_RESIZE` |
+| change password | `updating_password` | `PASSWORD` |
+| start, stop | `powering-on`, `powering-off` | unchanged |
+| pause, unpause | `pausing`, `unpausing` | unchanged |
+| suspend, resume | `suspending`, `resuming` | unchanged |
+| rescue, unrescue | `rescuing`, `unrescuing` | unchanged |
+| shelve, unshelve | `shelving`, `unshelving` | unchanged |
+| delete | `deleting` | unchanged |
+
+Other actions are refused as Nova refuses them by task state. A hard reboot
+replaces a held reboot, pause, unpause, suspend or resume, and a delete
+replaces any held action; a repeated delete changes nothing. While a confirm
+is held, another confirm or revert returns `400`. An administrator's state
+reset and an evacuation discard the held action.
+
+The flavor, resources, attachments, usage and quota change when the action
+completes. A rebuild applies the requested name, image, metadata and other
+attributes at once, and a shelve creates its queued image at once. Only a
+server with a host and a reachable compute service holds a delete.
+
+`fail-action` leaves what Nova's compute service leaves on a driver failure:
+
+| Held action | Result |
+| --- | --- |
+| reboot, rebuild, suspend, resume, rescue, unrescue, delete | `ERROR` with a fault |
+| confirm or revert resize | `ERROR` with a fault; the migration ends in `error` |
+| resize, migrate | the server keeps its state; the migration ends in `error` with `No valid host was found` |
+| other actions | the server keeps its state |
+
+The action record's `message` becomes `Error`. A cold migrate has no other
+host to go to, so completing it has the same result. Both controls return
+`204`, and repeating the same outcome returns `204` again. They return `409`
+when the server has no pending action and `404` for an unknown server. `DELETE`
+on `hold-actions` leaves actions already held pending.
+
+Some behavior differs from Nova:
+
+- A held action has no events until it finishes, and only the task state the
+  API sets is reported, not the ones the compute service steps through.
+- The migration record of a resize or migrate appears when it completes, and a
+  confirmed or reverted migration stays `finished` until then.
+- Live migration and evacuation always fail at once and are not held. Images
+  and backups use [`hold-images`](compute-snapshots.md), and volume,
+  interface and share operations are not held.
+
+See [Nova's compute API], [its task states], and [its compute manager].
+
+[Nova's status map]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L43-L114
+[Nova's compute API]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L3780-L3810
+[its task states]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/task_states.py#L113-L121
+[its compute manager]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L11450-L11493
 
 ## Errors and identifiers
 

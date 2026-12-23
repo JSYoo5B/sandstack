@@ -255,17 +255,6 @@ func (h handler) serverBody(
 	return body
 }
 
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L40-L60
-func serverStatus(status domaincompute.Status, taskState string) string {
-	if status == domaincompute.StatusActive {
-		switch taskState {
-		case "updating_password":
-			return "PASSWORD"
-		}
-	}
-	return strings.ToUpper(string(status))
-}
-
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L50-L57
 func showsProgress(status string) bool {
 	switch status {
@@ -294,7 +283,7 @@ func (h handler) serverCore(
 		UserID:     server.UserID,
 		Created:    server.CreatedAt.UTC().Format(isoTimeLayout),
 		Updated:    server.UpdatedAt.UTC().Format(isoTimeLayout),
-		Status:     serverStatus(status, server.TaskState),
+		Status:     strings.ToUpper(string(appcompute.NovaStatus(server.Server))),
 		HostID:     hostID(server.Server),
 		DiskConfig: "MANUAL",
 		Links:      h.serverLinks(r, server.ID, projectPath),
@@ -326,7 +315,7 @@ func (h handler) serverCore(
 			body.Image = serverImage{resourceRef: image, Properties: embeddedImageProperties(server.ImageMeta)}
 		}
 	}
-	if status == domaincompute.StatusError || status == domaincompute.StatusDeleted {
+	if body.Status == "ERROR" || body.Status == "DELETED" {
 		body.Fault = describeFault(server.LatestFault(), view.admin)
 	}
 	if server.AutoDiskConfig {

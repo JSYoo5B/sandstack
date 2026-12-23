@@ -40,6 +40,29 @@ func ServerStates(server domain.Server) (string, int, *string) {
 	return vmState, powerState, taskState
 }
 
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L43-L114
+func NovaStatus(server domain.Server) domain.Status {
+	status := server.Status()
+	resizing := status == domain.StatusActive || status == domain.StatusShutoff
+	switch task := server.TaskState; {
+	case task == taskRebuilding && (resizing || status == domain.StatusError):
+		return "rebuild"
+	case task == taskResizePrep && resizing:
+		return "resize"
+	case task == taskResizeReverting && status == domain.StatusResized:
+		return "revert_resize"
+	case status != domain.StatusActive:
+		return status
+	case task == taskRebooting:
+		return "reboot"
+	case task == taskRebootingHard:
+		return "hard_reboot"
+	case task == taskUpdatingPassword:
+		return "password"
+	}
+	return status
+}
+
 // ShowsProgress reports whether Nova reports progress for the server status.
 func ShowsProgress(status domain.Status) bool {
 	switch status {

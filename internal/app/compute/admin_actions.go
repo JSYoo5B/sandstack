@@ -27,7 +27,7 @@ func (s *Servers) ResetState(request ActionRequest, serverID string, target doma
 		server.PendingImageID = ""
 	}
 	server.State = target
-	server.TaskState = ""
+	record.held, server.TaskState = nil, ""
 	server.Resize = nil
 	if target == domain.StatusActive {
 		server.ClearFault()

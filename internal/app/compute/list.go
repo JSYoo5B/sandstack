@@ -183,8 +183,7 @@ func (f ListFilter) matchesStatus(server domain.Server) bool {
 	wanted := func(status domain.Status) bool {
 		return status == *f.Status || slices.Contains(f.OrStatuses, status)
 	}
-	return wanted(server.Status()) || (server.Status() == domain.StatusActive &&
-		server.TaskState == taskUpdatingPassword && wanted("password"))
+	return wanted(server.Status()) || wanted(NovaStatus(server))
 }
 
 func (f ListFilter) matchesTags(tags []string) bool {

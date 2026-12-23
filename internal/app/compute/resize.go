@@ -92,31 +92,40 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 			flavor.DiskGiB*gibibyte, imageMeta.MinDiskGiB*gibibyte)
 	}
 
-	if s.compute.computeHost.rejection() != "" {
-		s.compute.recordFailedMove(record, request, domain.ActionResize, domain.Migration{
-			UUID: s.newID(), Type: domain.MigrationTypeResize,
-			SourceCompute: ComputeHost, SourceNode: ComputeHost,
-			OldFlavorInternalID: server.Flavor.InternalID,
-			NewFlavorInternalID: s.compute.instanceFlavor(flavor.ID).InternalID,
-		})
-		setEvents(record, ErrNoValidHost.Error(), eventMigrateServer, eventColdMigrate)
-		s.compute.recordFault(record, moveFault(ErrNoValidHost))
+	return s.compute.perform(record, request, domain.ActionResize, taskResizePrep, func() error {
+		if s.compute.computeHost.rejection() != "" {
+			s.failResize(record, request, flavor)
+			return nil
+		}
+		oldFlavor := server.Flavor
+		server.Resize = &domain.ResizeOrigin{FlavorID: server.FlavorID, Flavor: server.Flavor, State: server.Status()}
+		server.FlavorID = flavor.ID
+		server.Flavor = s.compute.instanceFlavor(flavor.ID)
+		server.SetGuestState(server.Resize.State)
+		server.State = domain.StatusResized
+		server.AutoDiskConfig = autoDiskConfig != nil && *autoDiskConfig
+		server.UpdatedAt = s.compute.now().UTC()
+		server.LaunchedAt = server.UpdatedAt
+		s.compute.recordAction(record, request, domain.ActionResize)
+		s.compute.recordResizeMigration(request, *server, oldFlavor, s.newID())
+		record.deactivateShares()
 		return nil
-	}
+	}, func() error {
+		s.failResize(record, request, flavor)
+		return nil
+	})
+}
 
-	oldFlavor := server.Flavor
-	server.Resize = &domain.ResizeOrigin{FlavorID: server.FlavorID, Flavor: server.Flavor, State: server.Status()}
-	server.FlavorID = flavor.ID
-	server.Flavor = s.compute.instanceFlavor(flavor.ID)
-	server.SetGuestState(server.Resize.State)
-	server.State = domain.StatusResized
-	server.AutoDiskConfig = autoDiskConfig != nil && *autoDiskConfig
-	server.UpdatedAt = s.compute.now().UTC()
-	server.LaunchedAt = server.UpdatedAt
-	s.compute.recordAction(record, request, domain.ActionResize)
-	s.compute.recordResizeMigration(request, *server, oldFlavor, s.newID())
-	record.deactivateShares()
-	return nil
+func (s *Servers) failResize(record *serverRecord, request ActionRequest, flavor domain.Flavor) {
+	server := record.server
+	s.compute.recordFailedMove(record, request, domain.ActionResize, domain.Migration{
+		UUID: s.newID(), Type: domain.MigrationTypeResize,
+		SourceCompute: ComputeHost, SourceNode: ComputeHost,
+		OldFlavorInternalID: server.Flavor.InternalID,
+		NewFlavorInternalID: s.compute.instanceFlavor(flavor.ID).InternalID,
+	})
+	setEvents(record, ErrNoValidHost.Error(), eventMigrateServer, eventColdMigrate)
+	s.compute.recordFault(record, moveFault(ErrNoValidHost))
 }
 
 // ConfirmResize keeps the new flavor and returns the server to the power
@@ -145,29 +154,36 @@ func (s *Service) finishResize(request ActionRequest, serverID, method, action s
 	if err := checkInstanceState(method, *server, domain.StatusResized); err != nil {
 		return err
 	}
+	if record.holds(domain.ActionConfirmResize) {
+		return ErrNotResized
+	}
 	if !revert && s.computeHost.down() {
 		return ErrServiceUnavailable
 	}
+	taskState := ""
 	if revert {
 		if err := s.checkRevertQuota(request.ProjectID, *server); err != nil {
 			return err
 		}
-		server.FlavorID = server.Resize.FlavorID
-		server.Flavor = server.Resize.Flavor
+		taskState = taskResizeReverting
 	}
-	server.SetGuestState(server.Resize.State)
-	server.Resize = nil
-	migrationStatus := domain.MigrationStatusConfirmed
-	if revert {
-		migrationStatus = domain.MigrationStatusReverted
-	}
-	s.closeResizeMigration(serverID, migrationStatus)
-	server.UpdatedAt = s.now().UTC()
-	if revert {
-		server.LaunchedAt = server.UpdatedAt
-	}
-	s.recordAction(record, request, action)
-	return nil
+	return s.perform(record, request, action, taskState, func() error {
+		migrationStatus := domain.MigrationStatusConfirmed
+		if revert {
+			server.FlavorID = server.Resize.FlavorID
+			server.Flavor = server.Resize.Flavor
+			migrationStatus = domain.MigrationStatusReverted
+		}
+		server.SetGuestState(server.Resize.State)
+		server.Resize = nil
+		s.closeResizeMigration(serverID, migrationStatus)
+		server.UpdatedAt = s.now().UTC()
+		if revert {
+			server.LaunchedAt = server.UpdatedAt
+		}
+		s.recordAction(record, request, action)
+		return nil
+	}, nil)
 }
 
 func checkInstanceState(method string, server domain.Server, allowed ...domain.Status) error {
