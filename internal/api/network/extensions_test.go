@@ -59,7 +59,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"ip-substring-filtering",
 		"router",
 		"enable-default-route-bfd", "enable-default-route-ecmp", "ext-gw-mode",
-		"l3-ha", "external-gateway-multihoming", "l3-flavors", "l3-port-ip-change-not-allowed",
+		"l3-ha", "external-gateway-multihoming", "l3-flavors",
 		"multi-provider",
 		"network-ip-availability",
 		"network-ip-availability-details",

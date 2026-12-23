@@ -64,7 +64,6 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `l3-ha` | HA Router extension | `2014-04-26T00:00:00-00:00` | [router HA](network-routers.md#high-availability-flag) |
 | `external-gateway-multihoming` | Neutron L3 External Gateway Multihoming | `2023-01-18T00:00:00-00:00` | [multiple gateways](network-routers.md#multiple-external-gateways) |
 | `l3-flavors` | Router Flavor Extension | `2016-05-17T00:00:00-00:00` | [router flavors](network-flavors.md#create-a-flavored-router) |
-| `l3-port-ip-change-not-allowed` | Prevent L3 router ports IP address change extension | `2018-10-09T10:00:00-00:00` | [definition][l3-port-ip-change-not-allowed] |
 | `multi-provider` | Multi Provider Network | `2013-06-27T10:00:00-00:00` | [definition][multi-provider] |
 | `network-ip-availability` | Network IP Availability | `2015-09-24T00:00:00-00:00` | [definition][network-ip-availability] |
 | `net-mtu` | Network MTU | `2015-03-25T10:00:00-00:00` | [definition][net-mtu] |
@@ -222,9 +221,10 @@ This capability follows Neutron
 `e41f4032161fb41dcef9c751c015592ebe769734`, verified as the latest
 default-branch commits for the description scenarios.
 
-The `l3-port-ip-change-not-allowed` extension means a port `PUT` that would
-change the IPv4 addresses of a router interface port returns `400` with
-`IPAddressChangeNotAllowed`. `GET /v2.0/floatingip_pools`, from
+A port `PUT` that would change the IPv4 addresses of a router interface port
+returns `400` with `IPAddressChangeNotAllowed`. Only the [ML2/OVS router
+plugin] advertises this check as `l3-port-ip-change-not-allowed`; ML2/OVN does
+not list it, so neither does SandStack. `GET /v2.0/floatingip_pools`, from
 `floatingip-pools`, lists the IPv4 subnets of external networks with the
 token's project ID, under the `get_floatingip_pool` rule; it applies no
 filters or paging. See the [IP change check] and [floating IP pool query].
@@ -302,8 +302,8 @@ reference OpenStack deployment.
 [security-groups-normalized-cidr]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/security_groups_normalized_cidr.py
 [security-groups-rules-belongs-to-default-sg]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/security_groups_rules_belongs_to_default_sg.py
 [floatingip-pools]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/floatingip_pools.py
-[l3-port-ip-change-not-allowed]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/l3_port_ip_change_not_allowed.py
 [IP change check]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_pluggable_backend.py
+[ML2/OVS router plugin]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/l3_router/l3_router_plugin.py#L101-L117
 [floating IP pool query]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_fip_pools_db.py
 [address-group]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/address_group.py#L17-L25
 [address-scope]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/address_scope.py#L29-L35

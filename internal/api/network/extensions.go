@@ -233,12 +233,6 @@ var implementedExtensions = []extension{
 		updated:     "2016-05-17T00:00:00-00:00",
 	},
 	{
-		name:        "Prevent L3 router ports IP address change extension",
-		alias:       "l3-port-ip-change-not-allowed",
-		description: "Prevent change of IP address for some L3 router ports",
-		updated:     "2018-10-09T10:00:00-00:00",
-	},
-	{
 		name:        "Multi Provider Network",
 		alias:       "multi-provider",
 		description: "Expose mapping of virtual networks to multiple physical networks",
