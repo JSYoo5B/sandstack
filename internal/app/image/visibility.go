@@ -120,3 +120,15 @@ func (s *Service) memberStatusMatches(projectID, imageID, status string) bool {
 	}
 	return status == MemberStatusAll || status == member.Status
 }
+
+// AdminGet reads an image as an administrator, who sees every project's.
+func (s *Service) AdminGet(imageID string) (domain.Image, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	image, err := s.viewableImage(viewer{admin: true}, imageID)
+	if err != nil {
+		return domain.Image{}, err
+	}
+	return snapshot(image), nil
+}

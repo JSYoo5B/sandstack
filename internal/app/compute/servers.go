@@ -52,6 +52,7 @@ func createError(kind error, format string, args ...any) error {
 
 type serverImages interface {
 	Get(projectID, imageID string) (imagedomain.Image, error)
+	AdminGet(imageID string) (imagedomain.Image, error)
 	snapshotImages
 }
 
@@ -203,7 +204,7 @@ type Servers struct {
 	keyPairs    *KeyPairs
 	newID       func() string
 	newPassword func() string
-	allocation  sync.Mutex
+	allocation  *sync.Mutex
 }
 
 func NewServers(
@@ -216,7 +217,7 @@ func NewServers(
 ) *Servers {
 	return &Servers{
 		compute: compute, images: images, networks: networks, volumes: volumes, keyPairs: keyPairs,
-		newID: newID, newPassword: newPassword,
+		newID: newID, newPassword: newPassword, allocation: &sync.Mutex{},
 	}
 }
 
@@ -232,10 +233,25 @@ type plannedPort struct {
 	admin        bool
 }
 
+type adminImages struct{ serverImages }
+
+func (a adminImages) Get(_, imageID string) (imagedomain.Image, error) { return a.AdminGet(imageID) }
+
+// scopedTo lets an administrator's request read every project's images.
+func (s *Servers) scopedTo(request ActionRequest) *Servers {
+	if !request.Admin {
+		return s
+	}
+	scoped := *s
+	scoped.images = adminImages{s.images}
+	return &scoped
+}
+
 // Create validates the request in Nova's order and records the servers with
 // their ports, returning the first one. Failures Nova reports after accepting the request leave the
 // server in ERROR with a fault.
 func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServer, error) {
+	s = s.scopedTo(request)
 	projectID := request.ProjectID
 	flavor, err := s.compute.FindFlavor(request.flavorAccess(), spec.FlavorID)
 	if err != nil {

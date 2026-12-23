@@ -339,7 +339,7 @@ default route or HA fields.
 | --- | --- |
 | `add_external_gateways` | Add one port per entry; the first becomes `external_gateway_info` on a router without a gateway |
 | `update_external_gateways` | Make the gateways match the list, the first entry being `external_gateway_info`; `[]` removes all |
-| `remove_external_gateways` | Remove the port matched by each entry |
+| `remove_external_gateways` | Remove the port matched by each entry; no entries (`[]`, `{}`, `null`) removes nothing |
 
 An entry matches a port by network, and by `external_fixed_ips` when the
 network has several ports. An unmatched or ambiguous entry answers `500

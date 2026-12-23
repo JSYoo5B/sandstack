@@ -76,7 +76,7 @@ func (h handler) changeExternalGateways(name string, action app.ExternalGatewayA
 		if !malformed {
 			var found bool
 			if requested, found = fields["external_gateways"]; found {
-				malformed = json.Unmarshal(requested, &items) != nil || items == nil
+				malformed = !falsyJSON(requested) && json.Unmarshal(requested, &items) != nil
 			}
 		}
 

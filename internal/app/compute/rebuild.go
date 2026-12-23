@@ -56,6 +56,7 @@ type RebuiltServer struct {
 }
 
 func (s *Servers) Rebuild(request ActionRequest, serverID string, spec ServerRebuild) (RebuiltServer, error) {
+	s = s.scopedTo(request)
 	detail, err := s.rebuild(request, serverID, spec)
 	if err != nil {
 		return RebuiltServer{}, err

@@ -34,6 +34,7 @@ type ServerRescue struct {
 }
 
 func (s *Servers) Rescue(request ActionRequest, serverID string, spec ServerRescue) (string, error) {
+	s = s.scopedTo(request)
 	if err := s.rescue(request, serverID, spec); err != nil {
 		return "", err
 	}

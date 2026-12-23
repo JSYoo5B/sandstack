@@ -26,7 +26,7 @@ with a `server` object. SandStack accepts these fields:
 | Field | Rule |
 | --- | --- |
 | `name` | Required. The same rules as a [rename](compute.md#rename-a-server) |
-| `imageRef` | Required unless `block_device_mapping_v2` names the root disk. UUID of an `active` image owned by the project |
+| `imageRef` | Required unless `block_device_mapping_v2` names the root disk. UUID of an `active` image the caller can see; an administrator sees every project's images, also for rebuild and rescue |
 | `flavorRef` | Required. Flavor ID, integer, or a link whose last segment is the ID |
 | `networks` | Optional. See [Choose networks](#choose-networks) |
 | `security_groups` | Optional. Array of `{"name": ...}` objects with a group name or ID |
