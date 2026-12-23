@@ -26,6 +26,29 @@ unrecorded. Health checks and SandStack controls leave
 the journal untouched. [Reset the sandbox](reset.md) to clear the journal
 and restart the sequence at one.
 
+## Spellings of a path
+
+`route` is the template of the path that served the request, which can differ
+from the path the client sent. Assert on the served template:
+
+| Sent | Recorded |
+| --- | --- |
+| `/network/v2.0/policies`, `/network/v2.0/qos/policies.json` | `/network/v2.0/qos/policies` |
+| `/network/v2.0/qos/networks` | `/network/v2.0/networks` |
+| `/network/v2.0/security_groups` | `/network/v2.0/security-groups` |
+| `/image/v2.9/images` | `/image/v2/images` |
+| `/compute/v2.1/`, `/identity/v3/` | `/compute/v2.1`, `/identity/v3` |
+
+See [other spellings of a Networking path](network.md#other-spellings-of-a-path).
+Compute and Block Storage paths with and without a project ID are separate
+routes, so `/volume/v3/{projectID}/volumes` and `/volume/v3/volumes` are
+recorded as sent. A spelling that no route serves, such as
+`/network/v2.0/networks/`, is not recorded.
+
+[Fault controls](network-list-fault.md) have no path patterns. They name a
+project or resource, so every spelling that reaches the operation can consume
+them.
+
 Keep a Gophercloud result before calling `Extract` and read its
 `Header.Get("X-Openstack-Request-Id")`, including when `Extract` returns an
 error. Find that ID in the journal to associate the response with its
