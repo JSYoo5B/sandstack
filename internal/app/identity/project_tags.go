@@ -2,9 +2,9 @@ package identity
 
 import (
 	"slices"
-	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 type ProjectTagChecks struct {
@@ -45,7 +45,7 @@ func (s *Service) ReplaceProjectTags(token, projectID string, check func() error
 	}
 	stripped := make([]string, 0, len(tags))
 	for _, tag := range tags {
-		stripped = append(stripped, strings.TrimSpace(tag))
+		stripped = append(stripped, pythontext.TrimSpace(tag))
 	}
 	if err := s.storeProjectTags(project, stripped); err != nil {
 		return nil, err
@@ -90,7 +90,7 @@ func (s *Service) AddProjectTag(token, projectID, tag string, checks ProjectTagC
 	if project.Immutable() {
 		return immutableTagsError("create", project.ID)
 	}
-	return s.storeProjectTags(project, append(slices.Clone(project.Tags), strings.TrimSpace(tag)))
+	return s.storeProjectTags(project, append(slices.Clone(project.Tags), pythontext.TrimSpace(tag)))
 }
 
 func (s *Service) RemoveProjectTag(token, projectID, tag string) error {

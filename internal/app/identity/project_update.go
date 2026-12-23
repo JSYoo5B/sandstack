@@ -2,9 +2,9 @@ package identity
 
 import (
 	"fmt"
-	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 func (s *Service) UpdateProject(token, projectID string, request map[string]any) (domain.ProjectRecord, error) {
@@ -58,7 +58,7 @@ func (s *Service) updateProject(original domain.ProjectRecord, changes map[strin
 		case "name":
 			name, _ := value.(string)
 			if name != original.Name {
-				name = strings.TrimSpace(name)
+				name = pythontext.TrimSpace(name)
 			}
 			updated.Name = name
 		case "description":

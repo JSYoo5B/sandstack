@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 const maxProjectTreeDepth = 5
@@ -153,7 +154,7 @@ func (s *Service) CreateProject(token string, request map[string]any) (domain.Pr
 		switch key {
 		case "id":
 		case "name":
-			project.Name = strings.TrimSpace(value.(string))
+			project.Name = pythontext.TrimSpace(value.(string))
 		case "domain_id":
 			project.DomainID, _ = value.(string)
 		case "parent_id":

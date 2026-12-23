@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 const federatedDomainName = "federated"
@@ -277,7 +278,7 @@ func applyDomainAttribute(record *domain.DomainRecord, key string, value any) {
 	case "id", "domain_id", "parent_id", "is_domain", "links":
 	case "name":
 		name, _ := value.(string)
-		record.Name = strings.TrimSpace(name)
+		record.Name = pythontext.TrimSpace(name)
 	case "description":
 		record.Description = nil
 		if given, ok := value.(string); ok {

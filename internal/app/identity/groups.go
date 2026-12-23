@@ -7,6 +7,7 @@ import (
 	"time"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 type GroupFilter struct {
@@ -107,7 +108,7 @@ func (s *Service) CreateGroup(token string, request map[string]any) (domain.Grou
 		switch key {
 		case "id":
 		case "name":
-			group.Name = strings.TrimSpace(value.(string))
+			group.Name = pythontext.TrimSpace(value.(string))
 		case "domain_id":
 			group.DomainID, _ = value.(string)
 		case "description":
@@ -194,7 +195,7 @@ func (s *Service) UpdateGroup(token, groupID string, request map[string]any) (do
 		switch key {
 		case "id", "domain_id":
 		case "name":
-			group.Name = strings.TrimSpace(value.(string))
+			group.Name = pythontext.TrimSpace(value.(string))
 		case "description":
 			group.Description = nil
 			if given, ok := value.(string); ok {

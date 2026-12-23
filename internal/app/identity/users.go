@@ -7,6 +7,7 @@ import (
 	"time"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 func (s *Service) GetUser(token, userID string) (domain.UserRecord, error) {
@@ -119,7 +120,7 @@ func (s *Service) CreateUser(token string, request map[string]any) (domain.UserR
 		switch key {
 		case "id", "extra", "password_expires_at":
 		case "name":
-			user.Name = strings.TrimSpace(value.(string))
+			user.Name = pythontext.TrimSpace(value.(string))
 		case "domain_id":
 			user.DomainID, _ = value.(string)
 		case "default_project_id":
@@ -219,7 +220,7 @@ func (s *Service) UpdateUser(token, userID string, request map[string]any) (doma
 		switch key {
 		case "id", "domain_id", "extra", "password_expires_at", "federated":
 		case "name":
-			user.Name = strings.TrimSpace(value.(string))
+			user.Name = pythontext.TrimSpace(value.(string))
 		case "default_project_id":
 			user.DefaultProjectID, _ = value.(string)
 		case "enabled":

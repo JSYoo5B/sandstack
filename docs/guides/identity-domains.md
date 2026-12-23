@@ -47,7 +47,7 @@ characters. Optional fields are `description` (up to 255 characters or
 attribute, with `:` and `-` in its name replaced by `_`.
 
 Defaults are `enabled: true`, `description: ""`, `tags: []`, and
-`options: {}`. The name is trimmed. Without `explicit_domain_id` the ID is
+`options: {}`. The name is trimmed as Python's `str.strip` does. Without `explicit_domain_id` the ID is
 32 random hexadecimal digits. An `explicit_domain_id` must be 32 lowercase
 hexadecimal digits, or the request returns `400` with
 `Domain ID does not conform to required UUID format.`

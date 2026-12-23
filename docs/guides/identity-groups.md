@@ -57,7 +57,7 @@ their names replaced by `_`. A given `id` is ignored. Schema failures return
 
 SandStack checks the policy against the submitted `group`, then fills in
 the domain: the token's domain for a domain-scoped token, otherwise
-`default`. The name is stripped of surrounding whitespace, and a missing
+`default`. The name is stripped as Python's `str.strip` does, and a missing
 `description` becomes `""`. An unknown domain returns `404` with
 `Could not find domain: {domain_id}.`. A name already used in the domain
 returns `409` with `Conflict occurred attempting to store group - Duplicate
