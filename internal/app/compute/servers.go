@@ -457,6 +457,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		case held:
 			server.State = domain.StatusBuild
 		default:
+			server.SetGuestState(domain.StatusActive)
 			server.Placed = true
 			server.LaunchedAt = now
 			applyImageConfigDrive(&server)

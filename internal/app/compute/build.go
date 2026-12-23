@@ -82,6 +82,7 @@ func (s *Servers) FinishBuild(serverID string, failed bool) error {
 		}
 		return nil
 	}
+	server.SetGuestState(domain.StatusActive)
 	server.Placed = true
 	server.LaunchedAt = now
 	applyImageConfigDrive(server)

@@ -21,13 +21,14 @@ func TestPauseAndUnpauseAcceptOnlySupportedStates(t *testing.T) {
 		fault   *domain.Fault
 		unpause bool
 		want    domain.Status
+		power   int
 		wantErr error
 	}{
-		{name: "pause active", want: domain.StatusPaused},
+		{name: "pause active", want: domain.StatusPaused, power: domain.PowerPaused},
 		{name: "pause paused", state: domain.StatusPaused, wantErr: app.ErrServerPowerState},
 		{name: "pause stopped", state: domain.StatusShutoff, wantErr: app.ErrServerPowerState},
 		{name: "pause error", fault: fault, wantErr: app.ErrServerPowerState},
-		{name: "unpause paused", state: domain.StatusPaused, unpause: true, want: domain.StatusActive},
+		{name: "unpause paused", state: domain.StatusPaused, unpause: true, want: domain.StatusActive, power: domain.PowerRunning},
 		{name: "unpause active", unpause: true, wantErr: app.ErrServerPowerState},
 		{name: "unpause stopped", state: domain.StatusShutoff, unpause: true, wantErr: app.ErrServerPowerState},
 		{name: "unpause paused error", state: domain.StatusPaused, fault: fault, unpause: true,
@@ -52,6 +53,7 @@ func TestPauseAndUnpauseAcceptOnlySupportedStates(t *testing.T) {
 			want := seed
 			if test.wantErr == nil {
 				want.State = test.want
+				want.PowerState = test.power
 				want.UpdatedAt = now.UTC()
 			}
 			current, err := service.Get(seed.ProjectID, seed.ID)

@@ -48,7 +48,7 @@ func (s *Servers) Shelve(request ActionRequest, serverID string) error {
 		server.ShelvedImageID = image.ID
 	}
 	s.networks.RebindDevicePorts(projectID, serverID, "")
-	server.State = domain.StatusShelvedOffloaded
+	server.SetGuestState(domain.StatusShelvedOffloaded)
 	server.Placed = false
 	server.AvailabilityZone = ""
 	server.UpdatedAt = s.compute.now().UTC()
@@ -158,7 +158,7 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, destination S
 		server.ShelvedImageID = ""
 	}
 	s.networks.RebindDevicePorts(projectID, serverID, networkdomain.BindingHost)
-	server.State = domain.StatusActive
+	server.SetGuestState(domain.StatusActive)
 	server.Placed = true
 	server.AvailabilityZone = s.compute.hostZone()
 	server.LaunchedAt = now

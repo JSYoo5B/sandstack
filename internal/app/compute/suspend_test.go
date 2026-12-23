@@ -23,14 +23,15 @@ func TestSuspendAndResumeAcceptOnlySupportedStates(t *testing.T) {
 		fault   *domain.Fault
 		resume  bool
 		want    domain.Status
+		power   int
 		wantErr error
 	}{
-		{name: "suspend active", want: domain.StatusSuspended},
+		{name: "suspend active", want: domain.StatusSuspended, power: domain.PowerShutdown},
 		{name: "suspend suspended", state: domain.StatusSuspended, wantErr: app.ErrServerPowerState},
 		{name: "suspend paused", state: domain.StatusPaused, wantErr: app.ErrServerPowerState},
 		{name: "suspend stopped", state: domain.StatusShutoff, wantErr: app.ErrServerPowerState},
 		{name: "suspend error", fault: fault, wantErr: app.ErrServerPowerState},
-		{name: "resume suspended", state: domain.StatusSuspended, resume: true, want: domain.StatusActive},
+		{name: "resume suspended", state: domain.StatusSuspended, resume: true, want: domain.StatusActive, power: domain.PowerRunning},
 		{name: "resume active", resume: true, wantErr: app.ErrServerPowerState},
 		{name: "resume paused", state: domain.StatusPaused, resume: true, wantErr: app.ErrServerPowerState},
 		{name: "resume stopped", state: domain.StatusShutoff, resume: true, wantErr: app.ErrServerPowerState},
@@ -56,6 +57,7 @@ func TestSuspendAndResumeAcceptOnlySupportedStates(t *testing.T) {
 			want := seed
 			if test.wantErr == nil {
 				want.State = test.want
+				want.PowerState = test.power
 				want.UpdatedAt = now.UTC()
 			}
 			current, err := service.Get(seed.ProjectID, seed.ID)

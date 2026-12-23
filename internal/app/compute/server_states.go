@@ -8,14 +8,6 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
 
-const (
-	PowerNoState  = 0
-	PowerRunning  = 1
-	PowerPaused   = 3
-	PowerShutdown = 4
-	PowerCrashed  = 6
-)
-
 const instanceTimeLayout = "2006-01-02 15:04:05"
 
 // InstanceName is the name Nova's instance_name_template gives the server.
@@ -28,29 +20,20 @@ func InstanceName(server domain.Server) string {
 // ServerStates returns the Nova vm_state, power_state, and task_state a server reports.
 func ServerStates(server domain.Server) (string, int, *string) {
 	status := server.Status()
-	vmState, powerState := string(status), PowerRunning
+	vmState, powerState := string(status), server.PowerState
 	var taskState *string
 	switch status {
 	case domain.StatusDeleted:
-		powerState = PowerNoState
+		powerState = domain.PowerNoState
 	case domain.StatusShutoff:
-		vmState, powerState = "stopped", PowerShutdown
-	case domain.StatusSuspended, domain.StatusShelved, domain.StatusShelvedOffloaded:
-		powerState = PowerShutdown
-	case domain.StatusPaused:
-		powerState = PowerPaused
-	case domain.StatusError:
-		powerState = PowerCrashed
+		vmState = "stopped"
 	case domain.StatusResized:
 		vmState = "resized"
-		if server.Resize != nil && server.Resize.State == domain.StatusShutoff {
-			powerState = PowerShutdown
-		}
 	case domain.StatusRescued:
 		vmState = "rescued"
 	case domain.StatusBuild:
 		scheduling := "scheduling"
-		vmState, powerState, taskState = "building", PowerNoState, &scheduling
+		vmState, taskState = "building", &scheduling
 	}
 	if server.TaskState != "" && status != domain.StatusBuild {
 		current := server.TaskState

@@ -57,7 +57,7 @@ func (s *Service) Resume(request ActionRequest, serverID string) error {
 
 func (s *Service) transition(
 	request ActionRequest, serverID, action string, target domain.Status,
-	settle func(record *serverRecord, previous domain.Status), allowed ...domain.Status,
+	settle func(record *serverRecord, previous domain.Server), allowed ...domain.Status,
 ) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -85,8 +85,8 @@ func (s *Service) transition(
 	if server.LaunchedAt.IsZero() {
 		return &UnqualifiedStateError{ServerID: serverID}
 	}
-	previous := server.Status()
-	server.State = target
+	previous := *server
+	server.SetGuestState(target)
 	server.ClearFault()
 	server.UpdatedAt = s.now().UTC()
 	s.recordAction(record, request, action)

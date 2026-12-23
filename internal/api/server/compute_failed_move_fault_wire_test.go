@@ -62,6 +62,43 @@ func TestNovaFailedMoveFaultWire(t *testing.T) {
 	}
 }
 
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/admin_actions.py#L77-L101
+func TestNovaStateResetKeepsPowerStateWire(t *testing.T) {
+	instance := startServer(t, "")
+	_, projectID := primaryComputeToken(t, instance)
+	admin := computeRoleToken(t, instance, projectID, "admin")
+	path := "/servers/" + fixtureServerID
+	show := func() (string, int) {
+		_, _, body := computeVersionCall(t, instance, admin, "2.1", http.MethodGet, path, "")
+		var shown struct {
+			Server struct {
+				Status string `json:"status"`
+				Power  int    `json:"OS-EXT-STS:power_state"`
+			} `json:"server"`
+		}
+		require.NoError(t, json.Unmarshal(body, &shown))
+		return shown.Server.Status, shown.Server.Power
+	}
+
+	for _, step := range []struct {
+		action, status string
+		power          int
+	}{
+		{action: `{"pause":null}`, status: "PAUSED", power: 3},
+		{action: `{"os-resetState":{"state":"error"}}`, status: "ERROR", power: 3},
+		{action: `{"os-stop":null}`, status: "SHUTOFF", power: 4},
+		{action: `{"os-resetState":{"state":"active"}}`, status: "ACTIVE", power: 4},
+		{action: `{"reboot":{"type":"HARD"}}`, status: "ACTIVE", power: 1},
+	} {
+		status, _, body := computeVersionCall(t, instance, admin, "2.1", http.MethodPost, path+"/action", step.action)
+		require.Equal(t, http.StatusAccepted, status, "%s: %s", step.action, body)
+
+		shownStatus, power := show()
+		assert.Equal(t, step.status, shownStatus, step.action)
+		assert.Equal(t, step.power, power, step.action)
+	}
+}
+
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/conductor/manager.py#L1381-L1416
 func TestNovaFailedEvacuationErrorStateWire(t *testing.T) {
 	instance := startServer(t, "")
@@ -82,12 +119,14 @@ func TestNovaFailedEvacuationErrorStateWire(t *testing.T) {
 		Server struct {
 			Status    string         `json:"status"`
 			VMState   string         `json:"OS-EXT-STS:vm_state"`
+			Power     int            `json:"OS-EXT-STS:power_state"`
 			TaskState *string        `json:"OS-EXT-STS:task_state"`
 			Fault     map[string]any `json:"fault"`
 		} `json:"server"`
 	}
 	require.NoError(t, json.Unmarshal(body, &shown))
 	assert.Equal(t, "ERROR", shown.Server.Status)
+	assert.Equal(t, 4, shown.Server.Power)
 	assert.Equal(t, "error", shown.Server.VMState)
 	assert.Nil(t, shown.Server.TaskState)
 	assert.EqualValues(t, http.StatusInternalServerError, shown.Server.Fault["code"])

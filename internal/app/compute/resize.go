@@ -105,6 +105,7 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 	server.Resize = &domain.ResizeOrigin{FlavorID: server.FlavorID, Flavor: server.Flavor, State: server.Status()}
 	server.FlavorID = flavor.ID
 	server.Flavor = s.compute.instanceFlavor(flavor.ID)
+	server.SetGuestState(server.Resize.State)
 	server.State = domain.StatusResized
 	server.AutoDiskConfig = autoDiskConfig != nil && *autoDiskConfig
 	server.UpdatedAt = s.compute.now().UTC()
@@ -151,7 +152,7 @@ func (s *Service) finishResize(request ActionRequest, serverID, method, action s
 		server.FlavorID = server.Resize.FlavorID
 		server.Flavor = server.Resize.Flavor
 	}
-	server.State = server.Resize.State
+	server.SetGuestState(server.Resize.State)
 	server.Resize = nil
 	migrationStatus := domain.MigrationStatusConfirmed
 	if revert {

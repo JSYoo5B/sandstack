@@ -148,6 +148,7 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 		CreatedAt:        created,
 		UpdatedAt:        created,
 		LaunchedAt:       created,
+		PowerState:       compute.PowerRunning,
 		Placed:           true,
 		AvailabilityZone: appcompute.DefaultAvailabilityZone,
 	}

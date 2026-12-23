@@ -247,39 +247,40 @@ func (s *Service) mountShares(record *serverRecord) string {
 	return ""
 }
 
-func (s *Service) failMount(record *serverRecord, message, event string) {
+func (s *Service) failMount(record *serverRecord, previousPower int, message, event string) {
+	record.server.PowerState = previousPower
 	record.server.Fault = &domain.Fault{Code: http.StatusNotFound, Message: message, CreatedAt: s.now().UTC()}
 	setEvents(record, message, event)
 }
 
-func (s *Service) startShares(record *serverRecord, _ domain.Status) {
+func (s *Service) startShares(record *serverRecord, previous domain.Server) {
 	if message := s.mountShares(record); message != "" {
-		s.failMount(record, message, eventStart)
+		s.failMount(record, previous.PowerState, message, eventStart)
 		return
 	}
 	record.setShareStatus(domain.ShareActive)
 }
 
-func (s *Service) stopShares(record *serverRecord, _ domain.Status) { record.deactivateShares() }
+func (s *Service) stopShares(record *serverRecord, _ domain.Server) { record.deactivateShares() }
 
-func (s *Service) softRebootShares(record *serverRecord, _ domain.Status) {
+func (s *Service) softRebootShares(record *serverRecord, _ domain.Server) {
 	record.setShareStatus(domain.ShareActive)
 }
 
 // hardRebootShares leaves a running server as it is when the mount fails.
-func (s *Service) hardRebootShares(record *serverRecord, previous domain.Status) {
+func (s *Service) hardRebootShares(record *serverRecord, previous domain.Server) {
 	switch message := s.mountShares(record); {
 	case message == "":
 		record.setShareStatus(domain.ShareActive)
-	case previous != domain.StatusActive:
-		s.failMount(record, message, eventReboot)
+	case previous.Status() != domain.StatusActive:
+		s.failMount(record, previous.PowerState, message, eventReboot)
 	}
 }
 
-func (s *Service) rescueShares(record *serverRecord) {
+func (s *Service) rescueShares(record *serverRecord, previousPower int) {
 	record.deactivateShares()
 	if message := s.mountShares(record); message != "" {
-		s.failMount(record, message, eventRescue)
+		s.failMount(record, previousPower, message, eventRescue)
 	}
 }
 

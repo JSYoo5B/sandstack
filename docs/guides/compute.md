@@ -340,6 +340,9 @@ See the [Nova power action handlers].
 Stop changes `ACTIVE` or `ERROR` to `SHUTOFF` and clears the current
 instance fault. Live reads report `OS-EXT-STS:vm_state` as `stopped` and
 `OS-EXT-STS:power_state` as `4`. Start changes `SHUTOFF` to `ACTIVE`.
+A server in `ERROR` keeps its last power state: `0` if it was never
+launched, `4` after a failed evacuation of a stopped server, and otherwise
+the state its guest had before the failure. See the [Nova error state].
 Repeating either action or calling it in an unsupported state returns
 `409` `Cannot '{action}' instance {server_id} while it is in vm_state
 {vm_state}`, as do reboot, pause, unpause, suspend, and resume. SandStack completes each accepted transition before it responds.
@@ -481,9 +484,10 @@ A held snapshot is abandoned and its queued image is deleted at once; Nova
 deletes it when the compute service notices the reset. `active` removes the
 server fault. A server reset to `error` shows a `fault` only if it already
 had one, whereas Nova also shows a fault recorded before an earlier reset.
-The reported power state follows the new status; Nova keeps the previous
-power state until the compute service synchronizes it. A held build that was
-reset can no longer be finished with the other outcome.
+The reset keeps the power state, as Nova does until the compute service
+synchronizes it, so a stopped server reset to `active` reports
+`OS-EXT-STS:power_state` `4`. See the [Nova state reset]. A held build that
+was reset can no longer be finished with the other outcome.
 
 `{"injectNetworkInfo":null}` needs
 `os_compute_api:os-admin-actions:inject_network_info`. It changes nothing
@@ -917,3 +921,5 @@ The raw HTTP checks follow the [Compute list reference] and
 [Nova attachment writes]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L156-L201
 [Nova attachment list]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L106-L144
 [Nova list slicing]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L215-L231
+[Nova state reset]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/admin_actions.py#L77-L101
+[Nova error state]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L768-L778

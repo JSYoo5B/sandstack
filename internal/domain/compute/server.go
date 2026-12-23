@@ -23,6 +23,14 @@ const (
 	TaskImageBackup          = "image_backup"
 )
 
+// Nova's power_state values for the guest states a server can have.
+const (
+	PowerNoState  = 0
+	PowerRunning  = 1
+	PowerPaused   = 3
+	PowerShutdown = 4
+)
+
 type Server struct {
 	ID               string
 	InstanceSequence int
@@ -47,6 +55,7 @@ type Server struct {
 	LaunchedAt       time.Time
 	TerminatedAt     time.Time
 	State            Status
+	PowerState       int
 	Locked           bool
 	LockedBy         string
 	LockedReason     string
@@ -156,6 +165,24 @@ func (s Server) Status() Status {
 		return StatusActive
 	}
 	return s.State
+}
+
+// SetGuestState moves the server to a status its guest reached, unlike a
+// failure or a state reset, which leave the last known power state.
+func (s *Server) SetGuestState(status Status) {
+	s.State, s.PowerState = status, guestPower(status)
+}
+
+func guestPower(status Status) int {
+	switch status {
+	case StatusActive, StatusRescued:
+		return PowerRunning
+	case StatusPaused:
+		return PowerPaused
+	case StatusShutoff, StatusSuspended, StatusShelved, StatusShelvedOffloaded:
+		return PowerShutdown
+	}
+	return PowerNoState
 }
 
 type Fault struct {

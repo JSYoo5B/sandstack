@@ -93,12 +93,13 @@ func (s *Servers) rescue(request ActionRequest, serverID string, spec ServerResc
 		}
 	}
 
-	server.State = domain.StatusRescued
+	previousPower := server.PowerState
+	server.SetGuestState(domain.StatusRescued)
 	server.ClearFault()
 	server.UpdatedAt = s.compute.now().UTC()
 	server.LaunchedAt = server.UpdatedAt
 	s.compute.recordAction(record, request, domain.ActionRescue)
-	s.compute.rescueShares(record)
+	s.compute.rescueShares(record, previousPower)
 	return nil
 }
 
@@ -117,7 +118,7 @@ func (s *Service) Unrescue(request ActionRequest, serverID string) error {
 	if err := checkInstanceState("unrescue", *server, domain.StatusRescued); err != nil {
 		return err
 	}
-	server.State = domain.StatusActive
+	server.SetGuestState(domain.StatusActive)
 	server.UpdatedAt = s.now().UTC()
 	s.recordAction(record, request, domain.ActionUnrescue)
 	return nil

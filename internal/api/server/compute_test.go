@@ -89,7 +89,7 @@ func TestComputeServerDetailsWire(t *testing.T) {
 	assert.Equal(t, "ERROR", failed.Status)
 	assert.Equal(t, "error", failed.VMState)
 	require.NotNil(t, failed.PowerState)
-	assert.Equal(t, 6, *failed.PowerState)
+	assert.Equal(t, 1, *failed.PowerState)
 	assert.Equal(t, "null", string(failed.TaskState))
 	var fault struct {
 		Code    int       `json:"code"`

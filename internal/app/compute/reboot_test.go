@@ -46,7 +46,7 @@ func TestRebootAcceptsOnlySupportedStates(t *testing.T) {
 			assert.ErrorIs(t, err, test.wantErr)
 			want := seed
 			if test.wantErr == nil {
-				want.State = domain.StatusActive
+				want.State, want.PowerState = domain.StatusActive, domain.PowerRunning
 				want.ClearFault()
 				want.UpdatedAt = now.UTC()
 			}

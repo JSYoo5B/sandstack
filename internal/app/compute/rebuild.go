@@ -175,8 +175,9 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 		s.compute.failPreservingRebuild(record, request)
 		return s.compute.liveDetail(record), nil
 	}
+	previousPower := server.PowerState
 	if server.Status() != domain.StatusShutoff {
-		server.State = domain.StatusActive
+		server.SetGuestState(domain.StatusActive)
 	}
 	server.ClearFault()
 	server.UpdatedAt = s.compute.now().UTC()
@@ -186,7 +187,7 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	reimageFailed := false
 	if server.BootVolume != nil && spec.ReimageBootVolume {
 		if err := s.volumes.ReimageRoot(projectID, server.BootVolume.VolumeID, image.ID); err != nil {
-			server.State = domain.StatusError
+			server.State, server.PowerState = domain.StatusError, previousPower
 			server.Fault = &domain.Fault{
 				Code: 500,
 				Message: fmt.Sprintf(

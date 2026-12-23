@@ -9,8 +9,8 @@ import (
 const taskUpdatingPassword = "updating_password"
 
 var powerStateNames = map[int]string{
-	PowerNoState: "pending", PowerRunning: "running", PowerPaused: "paused",
-	PowerShutdown: "shutdown", PowerCrashed: "crashed",
+	domain.PowerNoState: "pending", domain.PowerRunning: "running", domain.PowerPaused: "paused",
+	domain.PowerShutdown: "shutdown",
 }
 
 // UnqualifiedStateError is a state refusal for which Nova names no attribute
@@ -68,7 +68,7 @@ func (s *Service) CheckDiagnostics(projectID, serverID string) error {
 	if !record.server.Placed {
 		return &NotReadyError{ServerID: serverID}
 	}
-	if _, power, _ := ServerStates(record.server); power != PowerRunning {
+	if _, power, _ := ServerStates(record.server); power != domain.PowerRunning {
 		return &InvalidStateError{Message: fmt.Sprintf(
 			"Cannot 'get_diagnostics' instance %s while it is in power state %s", serverID, powerStateNames[power])}
 	}
