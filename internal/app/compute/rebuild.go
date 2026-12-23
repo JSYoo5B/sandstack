@@ -277,11 +277,11 @@ func (s *Service) failPreservingRebuild(record *serverRecord, request ActionRequ
 	setEvents(record, message, eventRebuildServer, eventRebuild)
 }
 
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/fields.py#L192-L225
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/arch.py#L16-L65
 var architectures = []string{
-	"alpha", "armv6", "armv7l", "armv7b", "aarch64", "cris", "i686", "ia64", "lm32", "loongarch64", "m68k",
+	"alpha", "armv6", "armv7l", "armv7b", "aarch64", "cris", "i686", "ia64", "lm32", "m68k",
 	"microblaze", "microblazeel", "mips", "mipsel", "mips64", "mips64el", "openrisc", "parisc", "parisc64",
-	"ppc", "ppcle", "ppc64", "ppc64le", "ppcemb", "riscv32", "riscv64", "s390", "s390x", "sh4", "sh4eb",
+	"ppc", "ppcle", "ppc64", "ppc64le", "ppcemb", "s390", "s390x", "sh4", "sh4eb",
 	"sparc", "sparc64", "unicore32", "x86_64", "xtensa", "xtensaeb",
 }
 

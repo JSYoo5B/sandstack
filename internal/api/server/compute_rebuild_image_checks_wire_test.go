@@ -27,6 +27,9 @@ func TestNovaRebuildImagePropertyChecksWire(t *testing.T) {
 		status                   int
 	}{
 		{"hw_architecture", "z80", "Architecture name 'z80' is not recognised", http.StatusBadRequest},
+		{"hw_architecture", "riscv64", "Architecture name 'riscv64' is not recognised", http.StatusBadRequest},
+		{"hw_architecture", "loongarch64", "Architecture name 'loongarch64' is not recognised",
+			http.StatusBadRequest},
 		{"img_config_drive", "always", "nova.exception.InvalidImageConfigDrive", http.StatusInternalServerError},
 	} {
 		patch(`[{"op":"add","path":"/` + test.property + `","value":"` + test.value + `"}]`)
