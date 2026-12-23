@@ -259,9 +259,9 @@ From 2.20, `POST /servers/{id}/os-volume_attachments` also accepts a
 `SHELVED_OFFLOADED` server and returns `200` with the attachment.
 SandStack assigns the device name as for a
 running server, where Nova returns the requested device or `null`.
-Below 2.20 the attachment returns `409`. Detachment from a
-`SHELVED_OFFLOADED` server is accepted at every microversion; Nova refuses
-it below 2.20. See the [Nova attachment version check], [Nova attachment
+Below 2.20 both attachment and detachment of a `SHELVED_OFFLOADED` server
+return `409` `Cannot '{action}' instance {server_id} while it is in vm_state
+shelved_offloaded`. See the [Nova attachment version check], [Nova attachment
 create], and [Nova attach on a shelved server].
 
 ## Actions of deleted servers
@@ -820,8 +820,15 @@ default; from 2.85 the update fields apply first. An unknown volume
 returns `404`, and a volume without a migration status returns `409`
 `volume {volume_id} is not migrating; this API should only be called by
 Cinder`. A missing new volume then returns `400` `Volume {id} could not be
-found.`, and SandStack refuses the swap itself with `409` `Swapping a
-migrating volume is not supported.` See the [Nova attachment update
+found.`. Then the server must be unlocked, `ACTIVE`, `PAUSED`, or
+`VERIFY_RESIZE`, and without a task, or the request returns `409` naming
+`swap_volume`, and the old volume must be attached to it, or `400` `Invalid
+volume: Old volume is attached to a different instance.`. SandStack refuses
+the swap itself with `409` `Swapping a migrating volume is not supported.`
+
+Attaching and detaching also return `409` while the server has a task, such
+as `image_snapshot_pending`: `Cannot '{action}' instance {server_id} while it
+is in task_state {task_state}`. See the [Nova server state checks]. See the [Nova attachment update
 schema], [Nova attachment update], and [Nova volume attachment policies].
 
 ## Attachment identifiers
@@ -1105,6 +1112,7 @@ run against SandStack without a reference OpenStack deployment.
 [Nova server update]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L977-L1075
 [Nova server rebuild]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L1263-L1429
 [Nova description schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L336-L341
+[Nova server state checks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5349-L5523
 [Nova attachment version check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L79-L89
 [Nova attachment create]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L204-L222
 [Nova attach on a shelved server]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5349-L5400

@@ -9,6 +9,7 @@ import (
 )
 
 const (
+	shelvedAttachmentVersion             = 20
 	deviceTagViewVersion                 = 70
 	attachmentDeleteOnTerminationVersion = 79
 	attachmentIdentifiersVersion         = 89
@@ -79,7 +80,7 @@ func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, scope 
 			Device:              request.device,
 			Tag:                 request.tag,
 			DeleteOnTermination: request.deleteOnTermination,
-			ShelvedOffloaded:    scope.version.atLeast(20),
+			ShelvedOffloaded:    scope.version.atLeast(shelvedAttachmentVersion),
 			DeferReservation:    accepted,
 		})
 	if err != nil {
@@ -150,8 +151,9 @@ func (h handler) deleteAttachment(w http.ResponseWriter, r *http.Request, scope 
 	if !allowed {
 		return
 	}
-	if err := h.attachments.Detach(
+	if err := h.attachments.DetachVolume(
 		scope.actionRequest(), pathParam(r, "serverID"), pathParam(r, "volumeID"),
+		scope.version.atLeast(shelvedAttachmentVersion),
 	); err != nil {
 		writeAttachmentError(w, r, err, pathParam(r, "volumeID"))
 		return
@@ -162,8 +164,11 @@ func (h handler) deleteAttachment(w http.ResponseWriter, r *http.Request, scope 
 
 func writeAttachmentError(w http.ResponseWriter, r *http.Request, err error, volumeID string) {
 	action := "attach_volume"
-	if r.Method == http.MethodDelete {
+	switch r.Method {
+	case http.MethodDelete:
 		action = "detach_volume"
+	case http.MethodPut:
+		action = "swap_volume"
 	}
 	switch {
 	case errors.As(err, new(*appcompute.UnqualifiedStateError)):

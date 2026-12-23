@@ -95,7 +95,7 @@ func (a *Attachments) AttachVolume(request ActionRequest, serverID string, spec 
 	if err := request.checkLock(record.server); err != nil {
 		return ServerVolume{}, err
 	}
-	if err := checkServerState(ErrServerAttachmentState, "attach_volume", record.server, allowed); err != nil {
+	if err := checkIdleServerState(ErrServerAttachmentState, "attach_volume", record.server, allowed); err != nil {
 		return ServerVolume{}, err
 	}
 	if volume, err := a.volumes.Lookup(request.ProjectID, spec.VolumeID); err == nil {
@@ -175,6 +175,17 @@ func describeServerVolume(server computedomain.Server, attachment volumedomain.A
 }
 
 func (a *Attachments) Detach(request ActionRequest, serverID, volumeID string) error {
+	return a.DetachVolume(request, serverID, volumeID, true)
+}
+
+// DetachVolume detaches the volume. Without shelvedOffloaded it refuses a
+// shelved offloaded server before it looks for the volume, as Nova's API does
+// below 2.20.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L390-L420
+func (a *Attachments) DetachVolume(
+	request ActionRequest, serverID, volumeID string, shelvedOffloaded bool,
+) error {
 	projectID := request.ProjectID
 	a.compute.mu.Lock()
 	defer a.compute.mu.Unlock()
@@ -183,6 +194,10 @@ func (a *Attachments) Detach(request ActionRequest, serverID, volumeID string) e
 		return ErrServerNotFound
 	}
 	server := record.server
+	if !shelvedOffloaded && server.Status() == computedomain.StatusShelvedOffloaded {
+		return &stateRefusal{sentinel: ErrServerAttachmentState, message: fmt.Sprintf(
+			"Cannot 'detach_volume' instance %s while it is in vm_state %s", server.ID, vmState(server.Status()))}
+	}
 	if server.BootVolume != nil && server.BootVolume.VolumeID == volumeID {
 		if _, err := a.volumes.GetAttachment(projectID, serverID, volumeID); err != nil {
 			return err
@@ -192,7 +207,7 @@ func (a *Attachments) Detach(request ActionRequest, serverID, volumeID string) e
 	retains := func(attachment volumedomain.Attachment) bool { return attachment.VolumeID == volumeID }
 	retained := slices.ContainsFunc(record.retained, retains)
 	lockErr := request.checkLock(server)
-	stateErr := checkServerState(ErrServerAttachmentState, "detach_volume", server, detachStates)
+	stateErr := checkIdleServerState(ErrServerAttachmentState, "detach_volume", server, detachStates)
 	if lockErr != nil || stateErr != nil {
 		if _, err := a.volumes.GetAttachment(projectID, serverID, volumeID); err != nil && !retained {
 			return err

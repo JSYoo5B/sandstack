@@ -15,6 +15,11 @@ var (
 )
 
 // AttachmentUpdateError carries Nova's message for a refused attachment update.
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5507-L5520
+var swapStates = []computedomain.Status{
+	computedomain.StatusActive, computedomain.StatusPaused, computedomain.StatusResized,
+}
+
 type AttachmentUpdateError struct {
 	Message string
 }
@@ -83,7 +88,8 @@ func (a *Attachments) UpdateAttachment(
 // SwapVolume checks a Cinder-driven swap of an attached volume.
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L280-L324
 func (a *Attachments) SwapVolume(request ActionRequest, serverID, oldVolumeID, newVolumeID string) error {
-	if _, _, ok := a.server(request.ProjectID, serverID); !ok {
+	server, _, ok := a.server(request.ProjectID, serverID)
+	if !ok {
 		return ErrServerNotFound
 	}
 	old, err := a.volumes.Lookup(request.ProjectID, oldVolumeID)
@@ -95,6 +101,15 @@ func (a *Attachments) SwapVolume(request ActionRequest, serverID, oldVolumeID, n
 	}
 	if _, err := a.volumes.Lookup(request.ProjectID, newVolumeID); err != nil {
 		return &AttachmentUpdateError{Message: fmt.Sprintf("Volume %s could not be found.", newVolumeID)}
+	}
+	if err := request.checkLock(server); err != nil {
+		return err
+	}
+	if err := checkIdleServerState(ErrServerAttachmentState, "swap_volume", server, swapStates); err != nil {
+		return err
+	}
+	if old.Attachment.ServerID != serverID {
+		return &InvalidVolumeError{Reason: "Old volume is attached to a different instance."}
 	}
 	return ErrVolumeSwapUnsupported
 }

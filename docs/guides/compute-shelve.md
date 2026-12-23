@@ -128,8 +128,8 @@ SandStack does not model compute hosts, port bindings, or the scheduler
 beyond anti-affinity, so a positive or negative `shelved_offload_time`,
 the `SHELVED` state, unshelve to a host from microversion 2.91, quota
 checks for unshelving, accelerators, and vTPM are
-absent. A server with [shares](compute-server-shares.md) cannot be shelved. Volume attachment to a `SHELVED_OFFLOADED` server returns `409`
-below microversion 2.20; see [Attach a volume to a shelved
+absent. A server with [shares](compute-server-shares.md) cannot be shelved. Volume attachment and detachment on a `SHELVED_OFFLOADED` server
+return `409` below microversion 2.20; see [Attach a volume to a shelved
 server](compute-microversion-changes.md#attach-a-volume-to-a-shelved-server).
 
 ## Verification

@@ -29,3 +29,15 @@ func checkServerState(sentinel error, method string, server domain.Server, allow
 	}
 	return nil
 }
+
+// checkIdleServerState applies a check_instance_state that also refuses a
+// server with a task in progress.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L141-L185
+func checkIdleServerState(sentinel error, method string, server domain.Server, allowed []domain.Status) error {
+	if slices.Contains(allowed, server.Status()) && server.TaskState != "" {
+		return &stateRefusal{sentinel: sentinel, message: fmt.Sprintf(
+			"Cannot '%s' instance %s while it is in task_state %s", method, server.ID, server.TaskState)}
+	}
+	return checkServerState(sentinel, method, server, allowed)
+}
