@@ -39,6 +39,8 @@ var (
 func registerFederationAuth(router chi.Router, h handler) {
 	router.Post(federationAuthPath+"/saml2", h.createSAMLAssertion)
 	router.Post(federationAuthPath+"/saml2/ecp", h.createSAMLAssertion)
+	refusePostOnlyRead(router, federationAuthPath+"/saml2")
+	refusePostOnlyRead(router, federationAuthPath+"/saml2/ecp")
 	websso := federationAuthPath + "/websso/{protocolID}"
 	getAndHead(router, websso, h.refuseWebSSO)
 	router.Post(websso, h.refuseWebSSO)

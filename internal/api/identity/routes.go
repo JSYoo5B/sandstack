@@ -113,6 +113,7 @@ func registerUsers(router chi.Router, h handler) {
 	router.Delete(userPath, h.deleteUser)
 	router.Delete(userPath+"/tokens", h.revokeUserTokens)
 	router.Post(userPath+"/password", h.changePassword)
+	refusePostOnlyRead(router, userPath+"/password")
 	getAndHead(router, userPath+"/groups", h.listUserGroups)
 	getAndHead(router, userPath+"/projects", h.listUserProjects)
 }

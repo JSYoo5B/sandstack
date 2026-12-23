@@ -53,7 +53,7 @@ func TestIdentitySAMLAssertionRefusals(t *testing.T) {
 
 	status, response, _ := request(t, instance, http.MethodGet, samlPath, "", headers)
 	assert.Equal(t, http.StatusMethodNotAllowed, status)
-	assert.Equal(t, "POST, OPTIONS", response.Get("Allow"))
+	assert.Equal(t, "POST", response.Get("Allow"))
 
 	status, _, body := request(t, instance, http.MethodPost, samlPath, `{"auth":{}}`, headers)
 	assert.Equal(t, http.StatusBadRequest, status, string(body))

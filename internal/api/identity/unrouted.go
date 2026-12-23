@@ -52,6 +52,19 @@ func allowedMethods(router chi.Routes, r *http.Request) []string {
 	return allowed
 }
 
+// https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/users.py#L360-L364
+func refusePostOnlyRead(router chi.Router, path string) {
+	getAndHead(router, path, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Allow", http.MethodPost)
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Content-Length", strconv.Itoa(len(refusedMethodBody)))
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		if r.Method != http.MethodHead {
+			_, _ = io.WriteString(w, refusedMethodBody)
+		}
+	})
+}
+
 func writeUnknownURL(w http.ResponseWriter, _ *http.Request) {
 	writeFlaskBody(w, http.StatusNotFound, "text/html; charset=utf-8", unknownURLPage)
 }

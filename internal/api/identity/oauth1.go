@@ -35,8 +35,10 @@ var oauth1AuthorizeSchema = pyDict{
 
 func registerOAuth1(router chi.Router, h handler) {
 	router.Post(oauth1Path+"/request_token", h.createOAuth1RequestToken)
+	refusePostOnlyRead(router, oauth1Path+"/request_token")
 	router.Put(oauth1Path+"/authorize/{requestTokenID}", h.authorizeOAuth1RequestToken)
 	router.Post(oauth1Path+"/access_token", h.createOAuth1AccessToken)
+	refusePostOnlyRead(router, oauth1Path+"/access_token")
 	collectionPath := identityPath + "/users/{userID}/OS-OAUTH1/access_tokens"
 	memberPath := collectionPath + "/{accessTokenID}"
 	getAndHead(router, collectionPath, h.listOAuth1AccessTokens)

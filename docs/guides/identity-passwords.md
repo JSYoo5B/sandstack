@@ -79,8 +79,10 @@ lost on reset or process restart.
 
 Failures preserve the password and existing tokens. Field validation errors
 use SandStack's summary diagnostic in the standard Identity error wrapper. The
-upstream schema is pinned below. GET and other unsupported methods return
-`405` on this path.
+upstream schema is pinned below. Unsupported methods return `405` on this path.
+`GET` and `HEAD` answer [as Keystone does](https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/users.py#L360-L364)
+with `Allow: POST`, as they do on the request-token, access-token and SAML
+assertion URLs.
 
 ## Verification
 
