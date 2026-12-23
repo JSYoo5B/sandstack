@@ -6,7 +6,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/image"
 )
@@ -41,9 +40,6 @@ var (
 	errImageBodyType = errors.New("Unexpected body type. Expected list/dict.")
 	errPatchArray    = errors.New("Request body must be a JSON array of operation objects.")
 	errPatchObject   = errors.New("Operations must be JSON objects.")
-	errImagePatch    = errors.New("The image attribute cannot be changed by this operation.")
-	errImageLocation = errors.New(
-		"Provided object does not match schema 'image': a location requires a url and metadata")
 )
 
 type imagePatchForbiddenError struct{ message string }
@@ -58,6 +54,11 @@ type imagePatchDetailError struct {
 }
 
 func (e *imagePatchDetailError) Error() string { return e.message }
+
+// imagePatchValueError is a value Glance refuses when it sets the attribute.
+type imagePatchValueError struct{ err error }
+
+func (e *imagePatchValueError) Error() string { return e.err.Error() }
 
 type imagePatchOperation struct {
 	op    string
@@ -141,7 +142,7 @@ func readImagePatchOperation(fields map[string]json.RawMessage, legacy bool) (im
 	}
 	var text *string
 	if json.Unmarshal(pointer, &text) != nil || text == nil {
-		return operation, errImagePatch
+		return operation, errImageServer
 	}
 	path, err := decodeImagePointer(*text)
 	if err != nil {
@@ -204,11 +205,9 @@ func describeImagePatch(operation imagePatchOperation, legacy bool) (app.ImageUp
 		return describeLocationPatch(operation)
 	}
 	core := slices.Contains(imageCoreAttributes, name)
-	if !core && (strings.HasPrefix(name, "_") || imageImplementationProperties[name]) {
-		return app.ImageUpdate{}, errImagePatch
-	}
+	implementation := imageImplementationAttributes[name]
 	if operation.op == "remove" {
-		if core {
+		if core || implementation {
 			return app.ImageUpdate{
 				Refusal:     &imagePatchDetailError{message: "Property " + name + " may not be removed."},
 				RefusalRule: "modify_image",
@@ -222,6 +221,9 @@ func describeImagePatch(operation imagePatchOperation, legacy bool) (app.ImageUp
 		return app.ImageUpdate{}, errImageJSON
 	}
 	added := operation.op == "add"
+	if implementation {
+		return describeImplementationPatch(name, value, added && legacy)
+	}
 	if core {
 		change, err := describeCorePatch(name, value, operation.value)
 		if err != nil {
@@ -229,7 +231,7 @@ func describeImagePatch(operation imagePatchOperation, legacy bool) (app.ImageUp
 		}
 		change.Added = added
 		if added && legacy {
-			change.Refusal = &imagePatchDetailError{conflict: true, message: "Property " + name + " already present."}
+			change.Refusal = presentImageProperty(name)
 			change.RefusalRule = "modify_image"
 		}
 		return change, nil
@@ -250,6 +252,30 @@ func describeImagePatch(operation imagePatchOperation, legacy bool) (app.ImageUp
 	return app.ImageUpdate{Added: added, Property: property}, nil
 }
 
+func presentImageProperty(name string) error {
+	return &imagePatchDetailError{conflict: true, message: "Property " + name + " already present."}
+}
+
+// describeImplementationPatch covers names that are attributes of the Glance
+// image object. Setting one stores no property, and some break the save.
+func describeImplementationPatch(name string, value any, present bool) (app.ImageUpdate, error) {
+	if err := validateImageProperty(name, value); err != nil {
+		return app.ImageUpdate{}, err
+	}
+	change := app.ImageUpdate{Added: true}
+	switch {
+	case present:
+		change.Refusal = presentImageProperty(name)
+	case name == "base" || name == "image_id" || name == "extra_properties" ||
+		name == "__class__" || name == "__dict__":
+		change.Refusal = errImageServer
+	default:
+		return change, nil
+	}
+	change.RefusalRule = "modify_image"
+	return change, nil
+}
+
 // describeLocationPatch refuses every location change, as a deployment that
 // hides locations does.
 // https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L1291-L1366
@@ -268,26 +294,13 @@ func describeLocationPatch(operation imagePatchOperation) (app.ImageUpdate, erro
 	if err != nil {
 		return app.ImageUpdate{}, errImageJSON
 	}
-	entries := []any{value}
-	if operation.op == "replace" {
-		list, ok := value.([]any)
-		if !ok {
-			return app.ImageUpdate{}, errImageLocation
-		}
-		entries = list
+	if operation.op == "add" {
+		value = []any{value}
 	}
-	for _, entry := range entries {
-		location, ok := entry.(orderedObject)
-		if !ok {
-			return app.ImageUpdate{}, errImageLocation
-		}
-		address, _ := location.lookup("url")
-		metadata, _ := location.lookup("metadata")
-		url, hasURL := address.(string)
-		if _, ok := metadata.(orderedObject); !ok || !hasURL || utf8.RuneCountInString(url) > 255 {
-			return app.ImageUpdate{}, errImageLocation
-		}
+	if err := validateImageLocations(value); err != nil {
+		return app.ImageUpdate{}, err
 	}
+	entries := value.([]any)
 	switch {
 	case operation.op == "add":
 		return refuse("add", "set_image_location"), nil
@@ -306,17 +319,23 @@ func describeCorePatch(name string, value any, raw json.RawMessage) (app.ImageUp
 		}
 		return app.ImageUpdate{DiskFormat: format}, err
 	case "min_disk", "min_ram":
-		if value == nil {
-			return app.ImageUpdate{}, validateImageProperty(name, value)
-		}
 		minimum, err := parseImageMinimumUpdate(raw, name)
-		if name == "min_disk" {
-			return app.ImageUpdate{MinDiskGiB: minimum}, err
+		switch {
+		case errors.Is(err, errImageMinimum):
+			if invalid := validateImageProperty(name, value); invalid != nil {
+				err = invalid
+			}
+			return app.ImageUpdate{}, err
+		case err != nil:
+			return app.ImageUpdate{Refusal: &imagePatchValueError{err}, RefusalRule: "modify_image"}, nil
 		}
-		return app.ImageUpdate{MinRAMMiB: minimum}, err
+		if name == "min_disk" {
+			return app.ImageUpdate{MinDiskGiB: minimum}, nil
+		}
+		return app.ImageUpdate{MinRAMMiB: minimum}, nil
 	}
 	if name == "tags" {
-		tags, err := validateImageTags(value)
+		tags, err := imageTagList(value)
 		return app.ImageUpdate{Tags: tags}, err
 	}
 	if err := validateImageProperty(name, value); err != nil {
@@ -339,5 +358,5 @@ func describeCorePatch(name string, value any, raw json.RawMessage) (app.ImageUp
 		}
 		return app.ImageUpdate{Owner: &app.Owner{ProjectID: text}}, nil
 	}
-	return app.ImageUpdate{}, errImagePatch
+	return app.ImageUpdate{}, errImageServer
 }

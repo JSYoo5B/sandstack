@@ -13,9 +13,7 @@ import (
 
 const maxImagePatchBody = 64 * 1024
 const maxImageTextLength = 255
-const maxImageTags = app.MaxImageTags
 
-var errImageTagLimit = errors.New("the image tag count exceeds the limit of 128")
 var errImageOwner = errors.New("the image owner must be null or a string of up to 255 characters")
 
 const (
@@ -44,8 +42,8 @@ func (h handler) updateImage(w http.ResponseWriter, r *http.Request, caller app.
 	switch {
 	case writeImagePatchRefusal(w, r, err):
 		return
-	case errors.Is(err, errImageTagLimit):
-		writeError(w, r, err.Error(), http.StatusRequestEntityTooLarge)
+	case errors.Is(err, errImageServer):
+		writeError(w, r, err.Error(), http.StatusInternalServerError)
 		return
 	case err != nil:
 		writeError(w, r, err.Error(), http.StatusBadRequest)
@@ -57,6 +55,8 @@ func (h handler) updateImage(w http.ResponseWriter, r *http.Request, caller app.
 	var propertyPresent *app.PropertyPresentError
 	var propertyQuota *app.PropertyQuotaError
 	var encrypted *app.EncryptedImageError
+	var tagQuota *app.TagLimitError
+	var badValue *imagePatchValueError
 	switch {
 	case writePolicyError(w, r, err):
 	case writeImagePatchRefusal(w, r, err):
@@ -64,7 +64,11 @@ func (h handler) updateImage(w http.ResponseWriter, r *http.Request, caller app.
 		writeErrorDetail(w, r, accessDenied, err.Error(), http.StatusForbidden)
 	case errors.As(err, &propertyMissing), errors.As(err, &propertyPresent):
 		writeErrorDetail(w, r, patchConflict, err.Error(), http.StatusConflict)
-	case errors.As(err, &propertyQuota):
+	case errors.As(err, &badValue):
+		writeError(w, r, err.Error(), http.StatusBadRequest)
+	case errors.Is(err, errImageServer):
+		writeError(w, r, err.Error(), http.StatusInternalServerError)
+	case errors.As(err, &propertyQuota), errors.As(err, &tagQuota):
 		writeError(w, r, err.Error(), http.StatusRequestEntityTooLarge)
 	case errors.Is(err, app.ErrImageNotFound):
 		writeError(w, r, "No image found with ID "+pathParam(r, "imageID"), http.StatusNotFound)

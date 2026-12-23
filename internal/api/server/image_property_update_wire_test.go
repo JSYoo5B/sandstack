@@ -49,12 +49,17 @@ func TestImagePropertyWireGuardsAndQuota(t *testing.T) {
 		status, _, body := request(t, instance, http.MethodPatch, detail, payload, headers)
 		require.Equal(t, http.StatusBadRequest, status, "%s", body)
 	}
-	for _, name := range []string{
-		"role/kind", "locations",
-		"base", "helper", "member", "image_id", "extra_properties", "delete", "deactivate", "reactivate", "set_data", "get_data", "__class__",
+	for want, names := range map[int][]string{
+		http.StatusBadRequest:          {"role/kind", "locations"},
+		http.StatusInternalServerError: {"base", "image_id", "extra_properties", "__class__"},
+		http.StatusOK: {
+			"helper", "member", "delete", "deactivate", "reactivate", "set_data", "get_data", "repo",
+		},
 	} {
-		status, _, body := patch("add", name, "blocked", true)
-		require.Equal(t, http.StatusBadRequest, status, "%s: %s", name, body)
+		for _, name := range names {
+			status, _, body := patch("add", name, "blocked", true)
+			require.Equal(t, want, status, "%s: %s", name, body)
+		}
 	}
 	for _, test := range []struct{ name, reason string }{
 		{"created_at", "read-only"}, {"updated_at", "read-only"}, {"status", "read-only"}, {"checksum", "read-only"},

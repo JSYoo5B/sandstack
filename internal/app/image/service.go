@@ -136,6 +136,11 @@ func (s *Service) Update(caller Caller, imageID string, changes ...ImageUpdate) 
 func applyImageUpdate(access access, image domain.Image, changes ImageUpdate) (domain.Image, error) {
 	if changes.Refusal != nil {
 		if changes.RefusalRule != "" {
+			if changes.Visibility != nil {
+				if err := access.enforceVisibility(*changes.Visibility, access.imageTarget(image)); err != nil {
+					return domain.Image{}, err
+				}
+			}
 			if err := access.enforceImage(changes.RefusalRule, image); err != nil {
 				return domain.Image{}, err
 			}
@@ -165,6 +170,9 @@ func applyImageUpdate(access access, image domain.Image, changes ImageUpdate) (d
 		if changes.DiskFormat != nil {
 			return domain.Image{}, ErrDiskFormatImmutable
 		}
+	}
+	if len(changes.Tags) > MaxImageTags {
+		return domain.Image{}, &TagLimitError{Attempted: len(changes.Tags), Maximum: MaxImageTags}
 	}
 	if changes.Property != nil {
 		properties, err := applyPropertyChange(image.Properties, *changes.Property)

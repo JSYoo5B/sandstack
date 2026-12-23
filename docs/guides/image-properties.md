@@ -43,11 +43,19 @@ schema explanation. Read-only, reserved and encryption attributes return
 format returns `403`. Location changes always return `403`, as on a deployment
 that hides locations.
 
-Names with a leading underscore and implementation attributes such as
-`image_id`, `extra_properties`, `base`, `helper`, `member` and lifecycle
-method names return `400`. A `null` name is stored as an empty string, and a
-`null` `kernel_id` or `ramdisk_id` removes the property. Negative capacity
-minimums are refused before the image is looked up. See the
+A location value must match the schema, or the request returns `400` with the
+schema explanation. A path that is not a string returns `500`, as in Glance.
+
+Some names are attributes of Glance's image object. `helper`, `member`, `repo`,
+`context`, `notifier` and the lifecycle method names accept `add` and `replace`
+without storing anything. `base`, `image_id`, `extra_properties`, `__class__`
+and `__dict__` return `500`. Removing any of them returns `403`, and the older
+`add` returns `409`.
+
+A `null` name is stored as an empty string, and a `null` `kernel_id` or
+`ramdisk_id` removes the property. A negative capacity minimum returns `400`
+after the image and the `modify_image` policy are checked, and more than 128
+tags return `413` at the same point, before duplicates are removed. See the
 [patch deserializer](https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L1647-L1779)
 and [patch operations](https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L833-L901).
 

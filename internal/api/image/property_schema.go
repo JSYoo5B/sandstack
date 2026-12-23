@@ -62,15 +62,6 @@ func validateImageProperty(name string, value any) error {
 	return nil
 }
 
-// validateImageTags returns the tags of a whole-list replacement.
-func validateImageTags(value any) ([]string, error) {
-	tags, err := imageTagList(value)
-	if err == nil && len(tags) > maxImageTags {
-		return nil, errImageTagLimit
-	}
-	return tags, err
-}
-
 // imageTagList applies the image schema to a tag list.
 func imageTagList(value any) ([]string, error) {
 	declared, _ := imageSchemaProperty("tags")
