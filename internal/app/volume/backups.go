@@ -43,6 +43,7 @@ type BackupCreateOptions struct {
 	AvailabilityZone string
 	UserID           string
 	RequestID        string
+	Admin            bool
 }
 
 type BackupFilter struct {
@@ -87,13 +88,13 @@ func (s *Service) CreateBackup(projectID, volumeID string, options BackupCreateO
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	volume, ok := s.ownedVolume(projectID, volumeID)
+	volume, ok := s.readableVolume(projectID, options.Admin, volumeID)
 	if !ok {
 		return domain.Backup{}, ErrVolumeNotFound
 	}
 	var snapshot domain.Snapshot
 	if options.SnapshotID != "" {
-		snapshot, ok = s.ownedSnapshot(projectID, options.SnapshotID)
+		snapshot, ok = s.readableSnapshot(projectID, options.Admin, options.SnapshotID)
 		switch {
 		case !ok:
 			return domain.Backup{}, ErrSnapshotNotFound
@@ -360,12 +361,25 @@ func (e RestoreVolumeCreationError) Error() string {
 func (s *Service) RestoreBackup(
 	projectID, userID, backupID, volumeID string, name *string, requestID ...string,
 ) (domain.Restore, error) {
+	return s.restoreBackup(false, projectID, userID, backupID, volumeID, name, requestID)
+}
+
+// RestoreBackupAsAdmin also reads another project's backup and target volume.
+func (s *Service) RestoreBackupAsAdmin(
+	projectID, userID, backupID, volumeID string, name *string, requestID ...string,
+) (domain.Restore, error) {
+	return s.restoreBackup(true, projectID, userID, backupID, volumeID, name, requestID)
+}
+
+func (s *Service) restoreBackup(
+	admin bool, projectID, userID, backupID, volumeID string, name *string, requestID []string,
+) (domain.Restore, error) {
 	defaultTypeID := s.projectDefaultTypeID(projectID)
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	backup, ok := s.ownedBackup(projectID, backupID)
+	backup, ok := s.readableBackup(projectID, admin, backupID)
 	if !ok {
 		return domain.Restore{}, ErrBackupNotFound
 	}
@@ -392,7 +406,7 @@ func (s *Service) RestoreBackup(
 		}
 		volume.State = domain.StateAvailable
 	} else {
-		volume, ok = s.ownedVolume(projectID, volumeID)
+		volume, ok = s.readableVolume(projectID, admin, volumeID)
 		if !ok {
 			return domain.Restore{}, ErrVolumeNotFound
 		}

@@ -128,7 +128,8 @@ func parseUploadImage(version Version, data json.RawMessage) (uploadImageParams,
 }
 
 func (h handler) uploadVolumeImage(
-	w http.ResponseWriter, r *http.Request, version Version, projectID, volumeID string, data json.RawMessage,
+	w http.ResponseWriter, r *http.Request, version Version,
+	requesterProjectID, projectID, volumeID string, data json.RawMessage,
 ) {
 	params, err := parseUploadImage(version, data)
 	if err != nil {
@@ -149,6 +150,7 @@ func (h handler) uploadVolumeImage(
 		return
 	}
 	params.request.RequestID = w.Header().Get("X-Openstack-Request-Id")
+	params.request.ImageProjectID = requesterProjectID
 	uploaded, err := h.service.UploadImage(projectID, volumeID, params.request)
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):

@@ -203,6 +203,14 @@ func (h handler) asBackupOwner(next projectHandler) projectHandler {
 	return h.asResourceOwner("backupID", h.service.BackupProject, next)
 }
 
+func (h handler) asTransferOwner(next projectHandler) projectHandler {
+	return h.asResourceOwner("transferID", h.service.TransferProject, next)
+}
+
+func (h handler) asAttachmentOwner(next projectHandler) projectHandler {
+	return h.asResourceOwner("attachmentID", h.service.AttachmentProject, next)
+}
+
 func (h handler) asResourceOwner(param string, owner func(string) (string, bool), next projectHandler) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
 		if h.policy.IsAdmin(credentialsOf(r)) {

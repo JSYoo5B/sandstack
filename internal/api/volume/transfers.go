@@ -119,6 +119,7 @@ func (h handler) createVolumeTransfer(w http.ResponseWriter, r *http.Request, pr
 		return
 	}
 	volumeID, name, noSnapshots := parseCreateTransfer(data)
+	projectID = h.adminOwnerProject(r, projectID, volumeID, h.service.VolumeProject)
 	if !h.guardVolume(w, r, projectID, volumeID, transferCreatePolicy) {
 		return
 	}

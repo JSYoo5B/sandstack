@@ -63,9 +63,16 @@ the [Cinder project filter], [Cinder volume lookup], [Cinder snapshot
 lookup], [Cinder backup lookup], and [Cinder volume list scope].
 
 Each route also checks Cinder's default policy rule against the token's
-roles. A reader can read but not change resources, and an admin token can
-reach another project's volume, snapshot, or backup by ID. See [Block
-Storage policy](volume-policy.md).
+roles. A reader can read but not change resources. See [Block Storage
+policy](volume-policy.md).
+
+An admin token in its own project reaches other projects' volumes, snapshots,
+backups, attachments, and transfers by ID, including as sources of creates,
+backups, and restores. New volumes, snapshots, backups, and the images a
+volume is uploaded to belong to the caller's project. Attachments and
+transfers belong to the volume's project. See the [Cinder query scope].
+
+[Cinder query scope]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L338-L371
 
 A [transfer](volume-transfers.md) moves a volume and its snapshots to
 another project. Any project creates volumes from the Glance images it

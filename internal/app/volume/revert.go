@@ -13,11 +13,11 @@ var (
 )
 
 func (s *Service) RevertToSnapshot(projectID, volumeID string, snapshotID *string) error {
-	return s.RevertToSnapshotAuthorized(projectID, volumeID, snapshotID, nil)
+	return s.RevertToSnapshotAuthorized(projectID, volumeID, snapshotID, false, nil)
 }
 
 func (s *Service) RevertToSnapshotAuthorized(
-	projectID, volumeID string, snapshotID *string, authorize func() error,
+	projectID, volumeID string, snapshotID *string, admin bool, authorize func() error,
 ) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -26,7 +26,7 @@ func (s *Service) RevertToSnapshotAuthorized(
 	if !ok {
 		return ErrVolumeNotFound
 	}
-	latest, found := s.latestSnapshot(projectID, volumeID)
+	latest, found := s.latestSnapshot(projectID, admin, volumeID)
 	if !found {
 		return ErrVolumeHasNoSnapshots
 	}
@@ -57,11 +57,11 @@ func (s *Service) RevertToSnapshotAuthorized(
 	return nil
 }
 
-func (s *Service) latestSnapshot(projectID, volumeID string) (domain.Snapshot, bool) {
+func (s *Service) latestSnapshot(projectID string, admin bool, volumeID string) (domain.Snapshot, bool) {
 	var latest domain.Snapshot
 	found := false
 	for _, snapshot := range s.snapshots {
-		if snapshot.ProjectID != projectID || snapshot.VolumeID != volumeID {
+		if !admin && snapshot.ProjectID != projectID || snapshot.VolumeID != volumeID {
 			continue
 		}
 		if !found || snapshotSortColumns.compare(snapshot, latest, SortCreatedAtDescending) < 0 {

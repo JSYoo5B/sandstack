@@ -45,7 +45,7 @@ func (h handler) revertVolume(
 		requested = *snapshotID
 	}
 	revertPrefix := "Can't revert volume " + volumeID + " to its latest snapshot " + requested + ". "
-	switch err := h.service.RevertToSnapshotAuthorized(projectID, volumeID, snapshotID, authorize); {
+	switch err := h.service.RevertToSnapshotAuthorized(projectID, volumeID, snapshotID, h.isAdmin(r), authorize); {
 	case err == nil:
 		writeEmptyJSON(w, http.StatusAccepted)
 	case errors.As(err, &refusal):

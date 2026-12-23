@@ -125,7 +125,8 @@ func (h handler) createSnapshot(w http.ResponseWriter, r *http.Request, projectI
 	if !ok {
 		return
 	}
-	if !h.guardVolume(w, r, projectID, params.volumeID, volumeGetPolicy) {
+	owner := h.adminOwnerProject(r, projectID, params.volumeID, h.service.VolumeProject)
+	if !h.guardVolume(w, r, owner, params.volumeID, volumeGetPolicy) {
 		return
 	}
 	inUseAllowed := volumeVersion(r).AtLeast(3, 66)
@@ -133,7 +134,7 @@ func (h handler) createSnapshot(w http.ResponseWriter, r *http.Request, projectI
 		writeFault(w, http.StatusBadRequest, "badRequest", snapshotInUseFlagMessage)
 		return
 	}
-	if !h.guardVolume(w, r, projectID, params.volumeID, snapshotCreatePolicy) {
+	if !h.guardVolume(w, r, owner, params.volumeID, snapshotCreatePolicy) {
 		return
 	}
 
@@ -146,6 +147,7 @@ func (h handler) createSnapshot(w http.ResponseWriter, r *http.Request, projectI
 		Force:            params.force || inUseAllowed,
 		Metadata:         params.metadata,
 		RequestID:        w.Header().Get("X-Openstack-Request-Id"),
+		Admin:            h.isAdmin(r),
 	})
 	switch {
 	case errors.Is(err, app.ErrBackendFrozen):

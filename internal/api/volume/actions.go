@@ -12,9 +12,11 @@ func (h handler) volumeAction(w http.ResponseWriter, r *http.Request, projectID 
 	}
 	actions := map[string]json.RawMessage{action: body}
 	volumeID := pathParam(r, "volumeID")
+	requesterProjectID := projectID
+	projectID = h.adminOwnerProject(r, projectID, volumeID, h.service.VolumeProject)
 	switch {
 	case actions["os-extend"] != nil:
-		h.extendVolume(w, r, volumeVersion(r), projectID, volumeID, actions["os-extend"])
+		h.extendVolume(w, r, volumeVersion(r), requesterProjectID, projectID, volumeID, actions["os-extend"])
 	case actions["os-set_bootable"] != nil:
 		if checkRequestSchema(w, data, setBootableSchema) {
 			h.setVolumeBootable(w, r, projectID, volumeID, actions["os-set_bootable"])
@@ -31,7 +33,8 @@ func (h handler) volumeAction(w http.ResponseWriter, r *http.Request, projectID 
 			schema = uploadImageV31Schema
 		}
 		if checkRequestSchema(w, data, schema) {
-			h.uploadVolumeImage(w, r, volumeVersion(r), projectID, volumeID, actions["os-volume_upload_image"])
+			h.uploadVolumeImage(
+				w, r, volumeVersion(r), requesterProjectID, projectID, volumeID, actions["os-volume_upload_image"])
 		}
 	case actions["os-show_image_metadata"] != nil:
 		h.showVolumeImageMetadata(w, r, projectID, volumeID)

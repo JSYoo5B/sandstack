@@ -1,6 +1,7 @@
 package volume
 
 import (
+	"cmp"
 	"errors"
 	"slices"
 	"strings"
@@ -26,8 +27,8 @@ var (
 )
 
 type imageUploads interface {
-	CreateVolumeImage(projectID string, template imagedomain.Image) (imagedomain.Image, error)
-	UploadImageData(projectID, imageID, sourceImageID string) error
+	CreateVolumeImage(imageProjectID string, template imagedomain.Image) (imagedomain.Image, error)
+	UploadImageData(imageProjectID, imageID, sourceImageID string) error
 	Delete(projectID, imageID string) error
 }
 
@@ -39,6 +40,7 @@ type UploadImageRequest struct {
 	Visibility      string
 	Protected       bool
 	RequestID       string
+	ImageProjectID  string
 }
 
 type UploadedImage struct {
@@ -62,6 +64,7 @@ func (s *Service) UploadImage(projectID, volumeID string, request UploadImageReq
 	if !ok {
 		return UploadedImage{}, ErrVolumeNotFound
 	}
+	imageProjectID := cmp.Or(request.ImageProjectID, projectID)
 	var properties map[string]string
 	if volume.EncryptionKeyID != "" {
 		if request.DiskFormat != "raw" || request.ContainerFormat != "bare" {
@@ -79,7 +82,7 @@ func (s *Service) UploadImage(projectID, volumeID string, request UploadImageReq
 	if s.uploads == nil {
 		return UploadedImage{}, ErrUploadImageUnavailable
 	}
-	image, err := s.uploads.CreateVolumeImage(projectID, imagedomain.Image{
+	image, err := s.uploads.CreateVolumeImage(imageProjectID, imagedomain.Image{
 		Name:            request.ImageName,
 		ContainerFormat: request.ContainerFormat,
 		DiskFormat:      request.DiskFormat,
@@ -97,9 +100,9 @@ func (s *Service) UploadImage(projectID, volumeID string, request UploadImageReq
 	uploaded := UploadedImage{Volume: cloneVolume(volume), VolumeType: volumeType, Image: image}
 
 	sourceImageID := volume.ImageMetadata[imageIDMetadataKey]
-	if err := s.uploads.UploadImageData(projectID, image.ID, sourceImageID); err != nil {
-		_ = s.uploads.Delete(projectID, image.ID)
-		s.recordMessageLocked(messageOrigin{projectID, request.RequestID}, messageVolumeResource, volumeID,
+	if err := s.uploads.UploadImageData(imageProjectID, image.ID, sourceImageID); err != nil {
+		_ = s.uploads.Delete(imageProjectID, image.ID)
+		s.recordMessageLocked(messageOrigin{imageProjectID, request.RequestID}, messageVolumeResource, volumeID,
 			messageUploadAction, messageUploadFailed)
 	}
 	s.updateState(volume, domain.StateAvailable)

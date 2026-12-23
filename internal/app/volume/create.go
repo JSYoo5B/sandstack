@@ -60,7 +60,7 @@ func (s *Service) createFromSnapshot(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	snapshot, ok := s.ownedSnapshot(creator.projectID, snapshotID)
+	snapshot, ok := s.readableSnapshot(creator.projectID, creator.admin, snapshotID)
 	if !ok {
 		return domain.Volume{}, ErrSnapshotNotFound
 	}
@@ -192,7 +192,7 @@ func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) 
 		return domain.Volume{}, err
 	}
 	creator := owner{
-		projectID: projectID, userID: userID, requestID: request.RequestID, sizeTypeID: typeID,
+		projectID: projectID, userID: userID, requestID: request.RequestID, sizeTypeID: typeID, admin: request.Admin,
 		emptyName: request.EmptyName, emptyDescription: request.EmptyDescription,
 	}
 	if request.GroupID != nil {
@@ -233,7 +233,6 @@ func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) 
 		if request.Size == 0 {
 			return domain.Volume{}, ErrVolumeSizeRequired
 		}
-		creator.admin = request.Admin
 		return s.createFromImage(creator, defaultTypeID, request.ImageID,
 			request.Name, request.Description, request.Size, request.Metadata)
 	case request.BackupID != "":
@@ -256,9 +255,9 @@ var ErrMultipleVolumeSources = errors.New("volume creation accepts only one sour
 
 func (s *Service) checkNamedSources(projectID string, request CreateRequest) error {
 	s.mu.RLock()
-	_, snapshotFound := s.ownedSnapshot(projectID, request.SnapshotID)
-	_, volumeFound := s.ownedVolume(projectID, request.SourceVolumeID)
-	_, backupFound := s.ownedBackup(projectID, request.BackupID)
+	_, snapshotFound := s.readableSnapshot(projectID, request.Admin, request.SnapshotID)
+	_, volumeFound := s.readableVolume(projectID, request.Admin, request.SourceVolumeID)
+	_, backupFound := s.readableBackup(projectID, request.Admin, request.BackupID)
 	s.mu.RUnlock()
 	switch {
 	case request.SnapshotID != "" && !snapshotFound:
@@ -282,7 +281,7 @@ func (s *Service) checkNamedSources(projectID string, request CreateRequest) err
 
 func (s *Service) resolveImageSnapshot(projectID string, request CreateRequest) (CreateRequest, error) {
 	if err := s.checkNamedSources(projectID, CreateRequest{
-		SnapshotID: request.SnapshotID, SourceVolumeID: request.SourceVolumeID,
+		SnapshotID: request.SnapshotID, SourceVolumeID: request.SourceVolumeID, Admin: request.Admin,
 	}); err != nil {
 		return CreateRequest{}, err
 	}
@@ -315,14 +314,14 @@ func (s *Service) checkExclusiveSources(projectID string, request CreateRequest)
 func (s *Service) checkGroupedVolume(projectID, typeID string, request CreateRequest) error {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	if _, ok := s.ownedSnapshot(projectID, request.SnapshotID); request.SnapshotID != "" && !ok {
+	if _, ok := s.readableSnapshot(projectID, request.Admin, request.SnapshotID); request.SnapshotID != "" && !ok {
 		return ErrSnapshotNotFound
 	}
-	if _, ok := s.ownedVolume(projectID, request.SourceVolumeID); request.SourceVolumeID != "" && !ok {
+	if _, ok := s.readableVolume(projectID, request.Admin, request.SourceVolumeID); request.SourceVolumeID != "" && !ok {
 		return ErrVolumeSourceNotFound
 	}
 	index := s.groupIndexLocked(*request.GroupID)
-	if index < 0 || s.groups[index].ProjectID != projectID {
+	if index < 0 || !request.Admin && s.groups[index].ProjectID != projectID {
 		return ErrGroupNotFound
 	}
 	group := s.groups[index]
@@ -363,10 +362,10 @@ func (s *Service) createdTypeID(projectID, defaultTypeID string, request CreateR
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	if snapshot, ok := s.ownedSnapshot(projectID, request.SnapshotID); ok {
+	if snapshot, ok := s.readableSnapshot(projectID, request.Admin, request.SnapshotID); ok {
 		return s.volumes[snapshot.VolumeID].TypeID
 	}
-	if source, ok := s.ownedVolume(projectID, request.SourceVolumeID); ok {
+	if source, ok := s.readableVolume(projectID, request.Admin, request.SourceVolumeID); ok {
 		return source.TypeID
 	}
 	return defaultTypeID

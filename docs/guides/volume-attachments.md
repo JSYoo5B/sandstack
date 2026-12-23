@@ -282,8 +282,8 @@ removal], [Cinder default resource filters], [Cinder attachment query],
 | Create on a volume whose status contains `error` | `400` | `Invalid volume: Volume attachments can not be created if the volume is in an error state. The Volume <id> currently has a status of: <status> ` |
 | Create on a volume that cannot be reserved | `400` | `Invalid volume: Volume <id> status must be available or downloading to reserve, but the current status is <status>.`, naming `available, in-use or downloading` for a multiattach volume |
 | Update on a volume whose status contains `error` | `409` | `Resource conflict: Volume attachments can not be updated if the volume is in an error state. The Volume <id> currently has a status of: <status> ` |
-| Unknown volume or another project's volume | `404` | `Volume <id> could not be found.` |
-| Unknown attachment or another project's attachment | `404` | `Volume attachment could not be found with filter: attachment_id = <id>.` |
+| Unknown volume, or another project's volume for a member | `404` | `Volume <id> could not be found.` |
+| Unknown attachment, or another project's attachment for a member | `404` | `Volume attachment could not be found with filter: attachment_id = <id>.` |
 
 The create schema requires `attachment` with a `volume_uuid`. `volume_uuid`
 and `instance_uuid` must be UUID-like strings, `connector` an object or

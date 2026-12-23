@@ -82,7 +82,7 @@ func (s *Service) StartReimage(projectID, volumeID string, request ReimageReques
 	if !ok {
 		return ErrVolumeNotFound
 	}
-	if err := s.checkReimageSnapshot(projectID, image, volume.Size); err != nil {
+	if err := s.checkReimageSnapshot(projectID, request.Admin, image, volume.Size); err != nil {
 		return err
 	}
 	if request.Authorize != nil {
@@ -175,7 +175,7 @@ func (s *Service) reimageImage(projectID string, admin bool, imageID string) (im
 	return image, nil
 }
 
-func (s *Service) checkReimageSnapshot(projectID string, image imagedomain.Image, volumeSize int) error {
+func (s *Service) checkReimageSnapshot(projectID string, admin bool, image imagedomain.Image, volumeSize int) error {
 	encoded, ok := image.Properties["block_device_mapping"]
 	if !ok {
 		return nil
@@ -196,7 +196,7 @@ func (s *Service) checkReimageSnapshot(projectID string, image imagedomain.Image
 			return ReimageSnapshotSizeError{ImageSize: string(mustJSON(mapping["volume_size"])), VolumeSize: volumeSize}
 		}
 		snapshotID, named := mapping["snapshot_id"].(string)
-		if _, found := s.ownedSnapshot(projectID, snapshotID); !found || !named {
+		if _, found := s.readableSnapshot(projectID, admin, snapshotID); !found || !named {
 			if !named {
 				snapshotID = "None"
 			}

@@ -25,6 +25,7 @@ type SnapshotCreateOptions struct {
 	EmptyName        bool
 	EmptyDescription bool
 	RequestID        string
+	Admin            bool
 }
 
 // SnapshotSourceStateError reports a source volume whose state does not
@@ -50,7 +51,7 @@ func (s *Service) CreateSnapshot(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	volume, ok := s.ownedVolume(projectID, volumeID)
+	volume, ok := s.readableVolume(projectID, options.Admin, volumeID)
 	if !ok {
 		return domain.Snapshot{}, ErrVolumeNotFound
 	}

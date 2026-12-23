@@ -30,7 +30,7 @@ func (s *Service) createFromVolume(
 ) (domain.Volume, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	source, ok := s.ownedVolume(creator.projectID, sourceVolumeID)
+	source, ok := s.readableVolume(creator.projectID, creator.admin, sourceVolumeID)
 	if !ok || sourceVolumeID == "" {
 		return domain.Volume{}, ErrVolumeSourceNotFound
 	}

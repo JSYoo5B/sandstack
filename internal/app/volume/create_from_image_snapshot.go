@@ -35,7 +35,7 @@ func (s *Service) imageBootSnapshot(projectID string, admin bool, imageID string
 		}
 		snapshotID, named := mapping["snapshot_id"].(string)
 		s.mu.RLock()
-		_, found := s.ownedSnapshot(projectID, snapshotID)
+		_, found := s.readableSnapshot(projectID, admin, snapshotID)
 		s.mu.RUnlock()
 		if !named {
 			snapshotID = "None"

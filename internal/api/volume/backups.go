@@ -100,10 +100,12 @@ func (h handler) createBackup(w http.ResponseWriter, r *http.Request, projectID 
 	}
 	params := parseCreateBackup(data)
 
-	if !h.guardVolume(w, r, projectID, params.volumeID, volumeGetPolicy, backupCreatePolicy) {
+	owner := h.adminOwnerProject(r, projectID, params.volumeID, h.service.VolumeProject)
+	if !h.guardVolume(w, r, owner, params.volumeID, volumeGetPolicy, backupCreatePolicy) {
 		return
 	}
 	params.options.UserID = credentialsOf(r).UserID
+	params.options.Admin = h.isAdmin(r)
 	params.options.RequestID = w.Header().Get("X-Openstack-Request-Id")
 	backup, err := h.service.CreateBackup(projectID, params.volumeID, params.options)
 	switch {
@@ -249,10 +251,15 @@ func (h handler) restoreBackup(w http.ResponseWriter, r *http.Request, projectID
 	if !ok {
 		return
 	}
-	if !h.guardBackup(w, r, projectID, pathParam(r, "backupID"), backupGetPolicy, backupRestorePolicy) {
+	owner := h.adminOwnerProject(r, projectID, pathParam(r, "backupID"), h.service.BackupProject)
+	if !h.guardBackup(w, r, owner, pathParam(r, "backupID"), backupGetPolicy, backupRestorePolicy) {
 		return
 	}
-	restore, err := h.service.RestoreBackup(
+	restoreBackup := h.service.RestoreBackup
+	if h.isAdmin(r) {
+		restoreBackup = h.service.RestoreBackupAsAdmin
+	}
+	restore, err := restoreBackup(
 		projectID, userID, pathParam(r, "backupID"), params.volumeID, params.name,
 		w.Header().Get("X-Openstack-Request-Id"),
 	)

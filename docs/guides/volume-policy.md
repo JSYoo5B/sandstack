@@ -177,11 +177,10 @@ uses its own project in the URL, as every Block Storage request does:
 Volume, snapshot, and backup lists, their markers, and the volume summary
 cover the token's project unless the admin sets
 [`all_tenants`](volume-administration.md#lists-across-projects). The
-[admin actions](volume-administration.md#admin-actions) and forced volume
-deletion find the resource in any project. Other volume actions, backup
-restore, transfers, attachments, and creates that name a source look
-resources up in the token's project only, so another project's resource
-returns `404`. An admin token [manages volume types](volume-administration.md) and
+other routes that name a resource by ID, including actions, creates that name
+a source, backup restore, attachments, and transfers, look it up in the
+token's project for a member, so another project's resource returns `404`, and
+in every project for an admin. An admin token [manages volume types](volume-administration.md) and
 [changes quota sets](volume-limits.md#change-a-quota-set), and sees
 private volume types.
 Group type changes are [admin-only](volume-groups.md#group-types-311). The

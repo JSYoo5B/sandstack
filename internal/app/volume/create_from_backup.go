@@ -28,7 +28,7 @@ func (s *Service) createFromBackup(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	backup, ok := s.ownedBackup(creator.projectID, backupID)
+	backup, ok := s.readableBackup(creator.projectID, creator.admin, backupID)
 	if !ok {
 		return domain.Volume{}, ErrBackupNotFound
 	}

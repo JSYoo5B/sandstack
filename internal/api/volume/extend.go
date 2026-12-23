@@ -23,7 +23,7 @@ func parseExtendVolume(data []byte) (int, error) {
 }
 
 func (h handler) extendVolume(
-	w http.ResponseWriter, r *http.Request, version Version, projectID, volumeID string, data json.RawMessage,
+	w http.ResponseWriter, r *http.Request, version Version, requesterProjectID, projectID, volumeID string, data json.RawMessage,
 ) {
 	newSize, err := parseExtendVolume(data)
 	if err != nil {
@@ -34,11 +34,8 @@ func (h handler) extendVolume(
 		return
 	}
 	requestID := w.Header().Get("X-Openstack-Request-Id")
-	if version.AtLeast(3, 42) {
-		err = h.service.StartInUseExtension(projectID, volumeID, newSize, requestID)
-	} else {
-		err = h.service.StartExtension(projectID, volumeID, newSize, requestID)
-	}
+	err = h.service.StartExtensionFor(
+		requesterProjectID, projectID, volumeID, newSize, version.AtLeast(3, 42), requestID)
 	var sizeErr app.ExtensionSizeError
 	var stateErr app.ExtensionStateError
 	switch {

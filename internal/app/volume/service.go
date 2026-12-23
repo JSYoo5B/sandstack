@@ -106,6 +106,22 @@ func (s *Service) Lookup(projectID, volumeID string) (domain.Volume, error) {
 	return cloneVolume(volume), nil
 }
 
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L338-L371
+func (s *Service) readableVolume(projectID string, admin bool, volumeID string) (domain.Volume, bool) {
+	volume, ok := s.volumes[volumeID]
+	return volume, ok && (admin || volume.ProjectID == projectID)
+}
+
+func (s *Service) readableSnapshot(projectID string, admin bool, snapshotID string) (domain.Snapshot, bool) {
+	snapshot, ok := s.snapshots[snapshotID]
+	return snapshot, ok && (admin || snapshot.ProjectID == projectID)
+}
+
+func (s *Service) readableBackup(projectID string, admin bool, backupID string) (domain.Backup, bool) {
+	backup, ok := s.backups[backupID]
+	return backup, ok && (admin || backup.ProjectID == projectID)
+}
+
 func (s *Service) ownedVolume(projectID, volumeID string) (domain.Volume, bool) {
 	volume, ok := s.volumes[volumeID]
 	return volume, ok && volume.ProjectID == projectID
