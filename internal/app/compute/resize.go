@@ -59,6 +59,9 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 	if err := checkLaunchedState("resize", *server, domain.StatusActive, domain.StatusShutoff); err != nil {
 		return err
 	}
+	if s.compute.computeHost.down() {
+		return ErrServiceUnavailable
+	}
 	imageMeta := s.snapshotImageMeta(projectID, *server)
 	if autoDiskConfig != nil && *autoDiskConfig && autoDiskConfigDisabled(imageMeta.Properties) {
 		return resizeError("Requested image %s has automatic disk resize disabled.",
@@ -84,6 +87,17 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 		return resizeError("Flavor's disk is smaller than the minimum size specified in image metadata. "+
 			"Flavor disk is %d bytes, minimum size is %d bytes.",
 			flavor.DiskGiB*gibibyte, imageMeta.MinDiskGiB*gibibyte)
+	}
+
+	if s.compute.computeHost.rejection() != "" {
+		s.compute.recordFailedMove(record, request, domain.ActionResize, domain.Migration{
+			UUID: s.newID(), Type: domain.MigrationTypeResize,
+			SourceCompute: ComputeHost, SourceNode: ComputeHost,
+			OldFlavorInternalID: server.Flavor.InternalID,
+			NewFlavorInternalID: s.compute.instanceFlavor(flavor.ID).InternalID,
+		})
+		setEvents(record, ErrNoValidHost.Error(), eventMigrateServer, eventColdMigrate)
+		return nil
 	}
 
 	oldFlavor := server.Flavor
@@ -125,6 +139,9 @@ func (s *Service) finishResize(request ActionRequest, serverID, method, action s
 	}
 	if err := checkInstanceState(method, *server, domain.StatusResized); err != nil {
 		return err
+	}
+	if !revert && s.computeHost.down() {
+		return ErrServiceUnavailable
 	}
 	if revert {
 		if err := s.checkRevertQuota(request.ProjectID, *server); err != nil {

@@ -109,8 +109,20 @@ available.`, the hypervisor reports `down`, and its uptime returns
 `400` `Compute service of sandstack is unavailable at this time.`. See the [Nova status
 filter], [Nova placement failure], and [Nova compute filter].
 
-Resize, unshelve of an offloaded server, and other moves do not consult
-the service state in SandStack.
+A resize with the service disabled answers `202`, fails in the scheduler,
+and leaves the server unchanged with an `error` migration. Unshelving an
+offloaded server while the service is disabled or forced down answers `202`
+and leaves it `SHELVED_OFFLOADED`.
+
+## Actions on a forced-down host
+
+Nova refuses a resize, a resize confirmation, and a volume detach with `409`
+`Service is unavailable at this time.` in every microversion. A cold
+migration gets the same answer, and live migration and evacuation are
+described in [migrations](compute-migrations.md). A revert is not refused.
+
+Other server actions complete as they do while the service is up. See the
+[Nova host check] and [Nova resize confirmation].
 
 ## Delete a service
 
@@ -126,10 +138,12 @@ Deleting `nova-compute` gets `409` while the host has a server. Otherwise
 it also takes `sandstack` out of every aggregate and unmaps it: hosts
 calls, service updates, and aggregate host actions answer `404`, no
 hypervisor or availability zone is listed, and a new server finds no
-valid host. Unshelving an offloaded server still ignores service state.
+valid host, including an offloaded server that is unshelved.
 Deleting the scheduler or conductor record only removes it from the
 lists. See the [Nova service delete].
 
+[Nova host check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L215-L245
+[Nova resize confirmation]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L4256-L4282
 [Nova service delete]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/services.py#L242-L325
 [Nova service actions]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/services.py#L133-L221
 [Nova service update]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/services.py#L427-L504

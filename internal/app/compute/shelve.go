@@ -141,6 +141,15 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, destination S
 		setEvents(record, buildFailureMessage, append(names, eventScheduling)...)
 		return nil
 	}
+	rejection := s.compute.computeHost.rejection()
+	if rejection != "" && server.Status() == domain.StatusShelvedOffloaded {
+		var names []string
+		if server.ShelvedImageID != "" {
+			names = []string{eventImageInfo}
+		}
+		setEvents(record, rejection, append(names, eventScheduling)...)
+		return nil
+	}
 	if server.ShelvedImageID != "" {
 		_ = s.images.Delete(projectID, server.ShelvedImageID)
 		server.ShelvedImageID = ""

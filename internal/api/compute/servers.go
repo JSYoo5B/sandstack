@@ -258,6 +258,17 @@ func (h handler) serverBody(
 	return body
 }
 
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L40-L60
+func serverStatus(status domaincompute.Status, taskState string) string {
+	if status == domaincompute.StatusActive {
+		switch taskState {
+		case "updating_password":
+			return "PASSWORD"
+		}
+	}
+	return strings.ToUpper(string(status))
+}
+
 func (h handler) serverCore(
 	r *http.Request, server appcompute.ServerDetail, pathProject string, view serverView,
 ) serverCore {
@@ -277,7 +288,7 @@ func (h handler) serverCore(
 		UserID:     server.UserID,
 		Created:    server.CreatedAt.UTC().Format(isoTimeLayout),
 		Updated:    server.UpdatedAt.UTC().Format(isoTimeLayout),
-		Status:     strings.ToUpper(string(status)),
+		Status:     serverStatus(status, server.TaskState),
 		HostID:     hostID(server.Server),
 		DiskConfig: "MANUAL",
 		Links:      h.serverLinks(r, server.ID, projectPath),

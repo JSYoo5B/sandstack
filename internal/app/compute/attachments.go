@@ -202,6 +202,12 @@ func (a *Attachments) Detach(request ActionRequest, serverID, volumeID string) e
 		}
 		return stateErr
 	}
+	if a.compute.computeHost.down() && server.Status() != computedomain.StatusShelvedOffloaded {
+		if _, err := a.volumes.GetAttachment(projectID, serverID, volumeID); err != nil && !retained {
+			return err
+		}
+		return ErrServiceUnavailable
+	}
 	if err := a.volumes.Detach(projectID, serverID, volumeID); err != nil && !retained {
 		return err
 	}
