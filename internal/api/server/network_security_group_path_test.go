@@ -134,7 +134,7 @@ func TestNeutronSecurityGroupRoutesDecodeIDOnce(t *testing.T) {
 				} {
 					status, _, body := request(t, instance, method, encoded, invalid, auth)
 					require.Equal(t, http.StatusBadRequest, status, "%s", body)
-					assertPortNeutronError(t, body, "BadRequest")
+					assertPortNeutronError(t, body, "HTTPBadRequest")
 				}
 			}
 			status, _, baseline := request(t, instance, http.MethodGet, canonical, "", auth)

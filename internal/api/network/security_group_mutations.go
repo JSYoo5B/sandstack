@@ -151,7 +151,7 @@ func (h handler) authorizeSecurityGroupChange(
 }
 
 func writeSecurityGroupRequestError(w http.ResponseWriter, err error) {
-	if writeDescriptionError(w, err) {
+	if writeDescriptionError(w, err) || writeRequestError(w, err) {
 		return
 	}
 	writeError(w, http.StatusBadRequest, "BadRequest", err.Error())

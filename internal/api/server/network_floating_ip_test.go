@@ -218,7 +218,7 @@ func TestFloatingIPWire(t *testing.T) {
 		status int
 		kind   string
 	}{
-		{name: "missing network", body: `{"floatingip":{}}`, status: http.StatusBadRequest, kind: "BadRequest"},
+		{name: "missing network", body: `{"floatingip":{}}`, status: http.StatusBadRequest, kind: "HTTPBadRequest"},
 		{
 			name: "requested address",
 			body: fmt.Sprintf(`{"floatingip":{"floating_network_id":%q,"floating_ip_address":"203.0.113.9"}}`,
@@ -356,16 +356,17 @@ func TestFloatingIPWire(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		body string
+		kind string
 	}{
-		{name: "read-only network", body: fmt.Sprintf(`{"floatingip":{"floating_network_id":%q}}`, resources.networkID)},
-		{name: "fixed IP without port", body: fmt.Sprintf(`{"floatingip":{"fixed_ip_address":%q}}`, resources.fixedIP)},
-		{name: "IPv6 fixed IP", body: fmt.Sprintf(`{"floatingip":{"port_id":%q,"fixed_ip_address":"2001:db8::1"}}`, resources.portID)},
+		{name: "read-only network", body: fmt.Sprintf(`{"floatingip":{"floating_network_id":%q}}`, resources.networkID), kind: "HTTPBadRequest"},
+		{name: "fixed IP without port", body: fmt.Sprintf(`{"floatingip":{"fixed_ip_address":%q}}`, resources.fixedIP), kind: "BadRequest"},
+		{name: "IPv6 fixed IP", body: fmt.Sprintf(`{"floatingip":{"port_id":%q,"fixed_ip_address":"2001:db8::1"}}`, resources.portID), kind: "BadRequest"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			status, body := send(http.MethodPut, path, tc.body)
 
 			assert.Equal(t, http.StatusBadRequest, status, "%s", body)
-			assertPortNeutronError(t, body, "BadRequest")
+			assertPortNeutronError(t, body, tc.kind)
 		})
 	}
 	status, body = send(http.MethodPut, path, `{"floatingip":{"port_id":null,"description":"idle"}}`)

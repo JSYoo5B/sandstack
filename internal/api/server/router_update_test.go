@@ -128,7 +128,7 @@ func TestRouterUpdateWire(t *testing.T) {
 		body string
 		kind string
 	}{
-		{"null name", `{"router":{"name":null}}`, "BadRequest"},
+		{"null name", `{"router":{"name":null}}`, "HTTPBadRequest"},
 		{"null description", `{"router":{"description":null}}`, "HTTPBadRequest"},
 		{"null administrative state", `{"router":{"admin_state_up":null}}`, "InvalidInput"},
 		{"malformed external gateway", `{"router":{"external_gateway_info":{"network_id":"public"}}}`, "HTTPBadRequest"},

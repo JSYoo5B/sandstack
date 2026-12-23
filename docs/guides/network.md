@@ -1043,3 +1043,12 @@ OpenStack deployment.
 [Neutron If-Match hook]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/query_parameters.py#L91-L123
 [legacy controllers]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/resource.py#L93-L101
 [Neutron revision parsing]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/api_common.py#L46-L61
+
+## Request attribute errors
+
+Router, floating IP and security group bodies are checked in
+[Neutron's order](https://github.com/openstack/neutron-lib/blob/d0a1dda6/neutron_lib/api/attributes.py#L164-L237):
+unknown attributes, then read-only and missing required attributes, then values
+in attribute order. These failures answer 400 `HTTPBadRequest`; a value that is
+not a boolean answers 400 `InvalidInput`. A security group may be created
+without a `name`.

@@ -21,6 +21,9 @@ type createSecurityGroupParams struct {
 }
 
 func parseCreateSecurityGroup(data []byte) (createSecurityGroupParams, error) {
+	if err := checkRequestAttributes(data, "security_group", securityGroupAttributeSpecs, true); err != nil {
+		return createSecurityGroupParams{}, err
+	}
 	fields, err := readCreateFields(data, "security_group")
 	if err != nil {
 		return createSecurityGroupParams{}, errInvalidSecurityGroupRequest
@@ -63,6 +66,9 @@ func parseCreateSecurityGroup(data []byte) (createSecurityGroupParams, error) {
 }
 
 func parseUpdateSecurityGroup(data []byte) (app.SecurityGroupUpdate, error) {
+	if err := checkRequestAttributes(data, "security_group", securityGroupAttributeSpecs, false); err != nil {
+		return app.SecurityGroupUpdate{}, err
+	}
 	fields, err := readCreateFields(data, "security_group")
 	if err != nil {
 		return app.SecurityGroupUpdate{}, errInvalidSecurityGroupRequest

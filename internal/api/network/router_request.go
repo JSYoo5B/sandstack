@@ -132,6 +132,9 @@ func parseBooleanAttribute(value json.RawMessage) (*bool, error) {
 }
 
 func parseRouterFields(data []byte, changes *app.RouterUpdate, create *createRouterParams) error {
+	if err := checkRequestAttributes(data, "router", routerAttributeSpecs, create != nil); err != nil {
+		return err
+	}
 	fields, err := readCreateFields(data, "router")
 	if err != nil {
 		return errInvalidRouterRequest

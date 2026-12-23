@@ -131,7 +131,7 @@ func TestNeutronFloatingIPRoutesDecodeIDOnce(t *testing.T) {
 				status, _, body := request(t, instance, method, encoded,
 					fmt.Sprintf(`{"floatingip":{"port_id":%q}}`, strings.Replace(resources.portID, "-", "%2D", 1)), auth)
 				require.Equal(t, http.StatusBadRequest, status, "%s", body)
-				assertPortNeutronError(t, body, "BadRequest")
+				assertPortNeutronError(t, body, "HTTPBadRequest")
 			}
 			if method == http.MethodDelete {
 				status, _, body := request(t, instance, method, encoded, `{}`, auth)

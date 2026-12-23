@@ -119,6 +119,9 @@ type floatingIPFields struct {
 
 func parseFloatingIPFields(data []byte, create bool) (floatingIPFields, error) {
 	var parsed floatingIPFields
+	if err := checkRequestAttributes(data, "floatingip", floatingIPAttributeSpecs, create); err != nil {
+		return parsed, err
+	}
 	fields, err := readCreateFields(data, "floatingip")
 	if err != nil {
 		return parsed, errInvalidFloatingIPRequest
@@ -426,7 +429,7 @@ func (h handler) authorizeFloatingIPChange(
 }
 
 func writeFloatingIPRequestError(w http.ResponseWriter, err error) {
-	if writeDescriptionError(w, err) {
+	if writeDescriptionError(w, err) || writeRequestError(w, err) {
 		return
 	}
 	var fieldErr floatingIPFieldError
