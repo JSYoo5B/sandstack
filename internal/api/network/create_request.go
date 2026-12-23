@@ -23,6 +23,7 @@ var resourceUUIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3
 type requestOwnership struct {
 	projectID *string
 	tenantID  *string
+	attribute string
 }
 
 func (o requestOwnership) matches(projectID string) bool {

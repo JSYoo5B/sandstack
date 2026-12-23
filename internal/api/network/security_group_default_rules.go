@@ -77,7 +77,11 @@ func parseCreateDefaultRule(data []byte) (domain.SecurityGroupDefaultRule, *neut
 	if requestFault != nil {
 		return template, ruleRequestError(requestFault)
 	}
-	if _, requestFault := attributes.ownership(); requestFault != nil {
+	ownership, requestFault := attributes.ownership()
+	if requestFault == nil {
+		requestFault = ownership.checkLength()
+	}
+	if requestFault != nil {
 		return template, ruleRequestError(requestFault)
 	}
 	if attributes.has("id") {

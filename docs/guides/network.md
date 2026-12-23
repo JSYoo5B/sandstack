@@ -260,7 +260,9 @@ check][Neutron attribute refusal] does:
 - `Unrecognized attribute(s) 'colour'` for a name no resource attribute has.
 
 `project_id` and `tenant_id` name the same attribute, so an update that
-sends either one is refused as `tenant_id`. Router attributes that Neutron
+sends either one is refused as `tenant_id`. A `project_id` longer than 255
+characters is refused on create, as `project_id` for address groups and port
+forwardings and as `tenant_id` otherwise. Router attributes that Neutron
 accepts and SandStack does not implement, such as `enable_snat`, return
 `400 BadRequest`.
 

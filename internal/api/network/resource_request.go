@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/platform/uuids"
@@ -114,6 +115,9 @@ func (a resourceAttributes) ownership() (requestOwnership, *resourceRequestError
 	if ownership.projectID != nil && ownership.tenantID != nil && *ownership.projectID != *ownership.tenantID {
 		return requestOwnership{}, badResourceRequest("'project_id' and 'tenant_id' do not match")
 	}
+	if a.resource == "address_group" || a.resource == portForwardingResource {
+		ownership.attribute = "project_id"
+	}
 	return ownership, nil
 }
 
@@ -129,7 +133,7 @@ func (c policyCaller) resourceOwner(projectID string, ownership requestOwnership
 		return "", badResourceRequest("Specifying 'project_id' other than the authenticated project " +
 			"in request is not allowed for the current user.")
 	}
-	return *requested, nil
+	return *requested, ownership.checkLength()
 }
 
 func (c policyCaller) admin() bool {
@@ -282,4 +286,18 @@ func parseSubnetText(raw json.RawMessage) (netip.Prefix, bool) {
 		return netip.Prefix{}, false
 	}
 	return prefix, true
+}
+
+func (o requestOwnership) checkLength() *resourceRequestError {
+	attribute := o.attribute
+	if attribute == "" {
+		attribute = "tenant_id"
+	}
+	for _, value := range []*string{o.tenantID, o.projectID} {
+		if value != nil && utf8.RuneCountInString(*value) > maxResourceNameLength {
+			return invalidAttribute(attribute,
+				fmt.Sprintf("'%s' exceeds maximum length of %d", *value, maxResourceNameLength))
+		}
+	}
+	return nil
 }

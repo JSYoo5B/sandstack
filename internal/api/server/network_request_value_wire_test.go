@@ -1,7 +1,9 @@
 package server_test
 
 import (
+	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -64,4 +66,26 @@ func TestNeutronIgnoresOtherTopLevelKeysWire(t *testing.T) {
 		`{"network":{"name":"renamed"},"other":1}`, token)
 
 	assert.Equal(t, http.StatusOK, status, "%s", body)
+}
+
+// https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/attributes.py#L148-L237
+func TestNeutronExtensionProjectIDLengthWire(t *testing.T) {
+	instance := startServer(t, "")
+	token := issueAdminToken(t, instance, "").ID
+	long := strings.Repeat("a", 256)
+
+	for _, test := range []struct{ path, body, attribute string }{
+		{"address-scopes", `{"address_scope":{"tenant_id":"%s","ip_version":4}}`, "tenant_id"},
+		{"address-groups", `{"address_group":{"project_id":"%s","addresses":[]}}`, "project_id"},
+		{"qos/policies", `{"policy":{"tenant_id":"%s"}}`, "tenant_id"},
+		{"security-group-rules", `{"security_group_rule":{"tenant_id":"%s","direction":"ingress",` +
+			`"security_group_id":"11111111-2222-3333-4444-555555555555"}}`, "tenant_id"},
+	} {
+		status, body := networkPolicySend(t, instance, http.MethodPost, networkPath+"/v2.0/"+test.path,
+			fmt.Sprintf(test.body, long), token)
+
+		assert.Equal(t, http.StatusBadRequest, status, "%s", body)
+		assert.JSONEq(t, `{"NeutronError":{"type":"HTTPBadRequest","message":"Invalid input for `+test.attribute+
+			`. Reason: '`+long+`' exceeds maximum length of 255.","detail":""}}`, string(body))
+	}
 }
