@@ -333,6 +333,11 @@ func sortGroupTypes(types []domain.GroupType, keys, directions []string) {
 	if len(keys) == 0 {
 		return
 	}
+	for _, key := range []string{"created_at", "id"} {
+		if !slices.Contains(keys, key) {
+			keys, directions = append(keys, key), append(directions, directions[0])
+		}
+	}
 	slices.SortStableFunc(types, func(a, b domain.GroupType) int {
 		for i, key := range keys {
 			var order int
@@ -345,8 +350,10 @@ func sortGroupTypes(types []domain.GroupType, keys, directions []string) {
 				order = strings.Compare(a.Description.Value, b.Description.Value)
 			case "created_at":
 				order = a.CreatedAt.Compare(b.CreatedAt)
+			case "is_public":
+				order = strings.Compare(strconv.FormatBool(a.Public), strconv.FormatBool(b.Public))
 			}
-			if i >= len(directions) || directions[i] == "desc" {
+			if directions[i] == "desc" {
 				order = -order
 			}
 			if order != 0 {

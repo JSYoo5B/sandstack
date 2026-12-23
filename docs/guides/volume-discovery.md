@@ -77,6 +77,16 @@ empty array. A non-integer limit returns `400` with
 parameters. See the [Cinder collection links] and [Cinder type marker
 lookup].
 
+`sort=<key>:<dir>` or `sort_key` and `sort_dir` order the list, newest
+first by default. The keys are `name`, `id`, `description`, `is_public`,
+`qos_specs_id`, `created_at`, `updated_at`, `deleted_at`, and `deleted`.
+Ties follow creation time in the first direction. SandStack keeps no type
+update or deletion time, so the last three keys leave only that order. A
+direction other than `asc` or `desc`, another key, or `sort` with
+`sort_key` or `sort_dir` returns `400`. A filter that matches no column
+returns an empty list before the key is checked. See the [Cinder type
+pagination].
+
 ### Read volume type extra specs
 
 Use `volumetypes.ListExtraSpecs` and `volumetypes.GetExtraSpec`. Project
@@ -127,6 +137,7 @@ without a reference OpenStack deployment.
 [Cinder type detail reference]: https://docs.openstack.org/api-ref/block-storage/v3/#show-volume-type-detail
 [Cinder type response tests]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/tests/unit/api/v3/test_types_orig.py#L322-L371
 [Cinder type inheritance]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/volume/flows/api/create_volume.py#L397-L430
+[Cinder type pagination]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L2960-L3016
 [Cinder type list controller]: https://github.com/openstack/cinder/blob/master/cinder/api/v3/types.py#L69-L118
 [Gophercloud volume type lookup]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/volumetypes/requests.go#L59-L66
 [Gophercloud volume type list options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/volumetypes/requests.go#L74-L130

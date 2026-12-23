@@ -33,6 +33,10 @@ func (h handler) listVolumeTypes(w http.ResponseWriter, r *http.Request, project
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
 	}
+	if fault := applyVolumeTypeSort(r.URL.RawQuery, &options); fault != nil {
+		writeFault(w, fault.status, fault.kind, fault.message)
+		return
+	}
 	options.Viewer = h.typeViewer(r, projectID)
 	page := h.service.ListVolumeTypesPage(options)
 	view := h.volumeTypeView(r, projectID)
@@ -44,6 +48,26 @@ func (h handler) listVolumeTypes(w http.ResponseWriter, r *http.Request, project
 		response.VolumeTypes[i] = view.describe(volumeType)
 	}
 	writeJSON(w, http.StatusOK, response)
+}
+
+var volumeTypeAttributes = []string{
+	"created_at", "updated_at", "deleted_at", "deleted", "id", "name", "description", "is_public",
+	"qos_specs_id",
+}
+
+func applyVolumeTypeSort(rawQuery string, options *app.VolumeTypeListOptions) *messageFault {
+	keys, directions, fault := messageSortParams(orderedQuery(rawQuery))
+	if fault == nil {
+		fault = checkSortDirections(directions)
+	}
+	if fault == nil && !options.MatchNothing {
+		fault = checkSortKeys(keys, volumeTypeAttributes)
+	}
+	if fault != nil {
+		return fault
+	}
+	options.SortKeys, options.SortDirs = keys, directions
+	return nil
 }
 
 var volumeTypeListControls = []string{"marker", "limit", "offset", "sort", "sort_key", "sort_dir"}

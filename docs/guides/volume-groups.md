@@ -71,7 +71,8 @@ policies].
 For members the list ignores filters. Administrators see public types
 unless `is_public` is `false` or `none`. It checks `limit`, `offset`, and the sort parameters with
 the messages in [List queries](#list-queries), checks the sort direction
-and then the sort key against the group type columns, and never rejects
+and then the sort key against the group type columns, breaks ties by
+creation time and ID in the first direction, and never rejects
 a `marker`: an unknown marker returns the whole list, and the type's own
 ID returns an empty list. A `limit` no greater than the page length adds
 `group_type_links` with a `next` link carrying the last ID as `marker`.

@@ -2,6 +2,7 @@ package volume
 
 import (
 	"slices"
+	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
@@ -24,9 +25,12 @@ type VolumeTypeListOptions struct {
 	Marker       *string
 	Limit        int
 	Offset       int
+	SortKeys     []string
+	SortDirs     []string
 }
 
-// ListVolumeTypesPage returns the matching types after the marker, newest first.
+// ListVolumeTypesPage returns the matching types after the marker, newest first
+// unless sort keys are given.
 // A marker that is not a type ID is ignored, as Cinder pages without a marker row.
 // The offset skips types after the marker.
 func (s *Service) ListVolumeTypesPage(options VolumeTypeListOptions) VolumeTypePage {
@@ -35,14 +39,15 @@ func (s *Service) ListVolumeTypesPage(options VolumeTypeListOptions) VolumeTypeP
 		return page
 	}
 	s.typesMu.RLock()
+	ordered := sortedVolumeTypes(s.volumeTypes, options.SortKeys, options.SortDirs)
 	start := 0
 	if options.Marker != nil {
-		start = slices.IndexFunc(s.volumeTypes, func(volumeType domain.VolumeType) bool {
+		start = slices.IndexFunc(ordered, func(volumeType domain.VolumeType) bool {
 			return volumeType.ID == *options.Marker
 		}) + 1
 	}
 	var types []domain.VolumeType
-	for _, volumeType := range s.volumeTypes[start:] {
+	for _, volumeType := range ordered[start:] {
 		if s.listedLocked(options, volumeType) {
 			types = append(types, cloneVolumeType(volumeType))
 		}
@@ -55,6 +60,71 @@ func (s *Service) ListVolumeTypesPage(options VolumeTypeListOptions) VolumeTypeP
 	}
 	page.Types = append(page.Types, remaining...)
 	return page
+}
+
+// sortedVolumeTypes orders types that are stored newest first. Ties follow
+// creation time in the first direction.
+func sortedVolumeTypes(types []domain.VolumeType, keys, directions []string) []domain.VolumeType {
+	ordered := slices.Clone(types)
+	if len(directions) == 0 {
+		return ordered
+	}
+	if directions[0] == "asc" {
+		slices.Reverse(ordered)
+	}
+	age := make(map[string]int, len(types))
+	for i, volumeType := range types {
+		age[volumeType.ID] = len(types) - i
+	}
+	slices.SortStableFunc(ordered, func(a, b domain.VolumeType) int {
+		for i, key := range keys {
+			var order int
+			switch key {
+			case "name":
+				order = strings.Compare(a.Name, b.Name)
+			case "id":
+				order = strings.Compare(a.ID, b.ID)
+			case "description":
+				order = compareOptionalText(a.Description, b.Description)
+			case "is_public":
+				order = compareFlag(a.Public, b.Public)
+			case "qos_specs_id":
+				order = strings.Compare(a.QoSSpecsID, b.QoSSpecsID)
+			case "created_at":
+				order = age[a.ID] - age[b.ID]
+			}
+			if directions[i] == "desc" {
+				order = -order
+			}
+			if order != 0 {
+				return order
+			}
+		}
+		return 0
+	})
+	return ordered
+}
+
+func compareOptionalText(a, b *string) int {
+	switch {
+	case a == nil && b == nil:
+		return 0
+	case a == nil:
+		return -1
+	case b == nil:
+		return 1
+	}
+	return strings.Compare(*a, *b)
+}
+
+func compareFlag(a, b bool) int {
+	switch {
+	case a == b:
+		return 0
+	case b:
+		return -1
+	}
+	return 1
 }
 
 func (s *Service) listedLocked(options VolumeTypeListOptions, volumeType domain.VolumeType) bool {
