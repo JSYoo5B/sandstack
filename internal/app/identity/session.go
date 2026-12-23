@@ -5,6 +5,7 @@ import (
 	"math"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
@@ -74,7 +75,12 @@ func (c session) restricted() bool {
 }
 
 func (s *Service) session(token string) (session, error) {
-	record, valid := s.store.Lookup(token, s.now(), 0)
+	token, allowExpired := strings.CutSuffix(token, allowExpiredMark)
+	window := time.Duration(0)
+	if allowExpired {
+		window = domain.AllowExpiredTokenWindow
+	}
+	record, valid := s.store.Lookup(token, s.now(), window)
 	if !valid {
 		return session{}, ErrInvalidToken
 	}

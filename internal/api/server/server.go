@@ -36,6 +36,10 @@ import (
 
 // New assembles an independent in-memory sandbox with the primary fixture.
 func New(config Config) (http.Handler, error) {
+	return assemble(config, time.Now)
+}
+
+func assemble(config Config, now func() time.Time) (http.Handler, error) {
 	if err := config.validate(); err != nil {
 		return nil, err
 	}
@@ -54,7 +58,6 @@ func New(config Config) (http.Handler, error) {
 		},
 		Role: identity.Role{ID: appidentity.MemberRoleID, Name: "member"},
 	}
-	now := time.Now
 	identityService, err := appidentity.New(appidentity.Bootstrap{
 		AdminPassword:   config.AdminPassword,
 		Fixture:         fixture,

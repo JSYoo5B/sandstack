@@ -26,7 +26,7 @@ func (s Service) guards(path string) bool {
 }
 
 func Middleware(
-	authorize func(appidentity.ServiceRequest) error, services ...Service,
+	authorize func(appidentity.ServiceRequest) (string, error), services ...Service,
 ) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -35,7 +35,7 @@ func Middleware(
 				if !service.guards(path) {
 					continue
 				}
-				err := authorize(appidentity.ServiceRequest{
+				token, err := authorize(appidentity.ServiceRequest{
 					Token:        r.Header.Get("X-Auth-Token"),
 					ServiceToken: r.Header.Get("X-Service-Token"),
 					ServiceType:  service.Type,
@@ -46,11 +46,20 @@ func Middleware(
 					service.Refuse(w, r)
 					return
 				}
+				if len(r.Header.Values("X-Auth-Token")) == 1 && token != r.Header.Get("X-Auth-Token") {
+					r = withToken(r, token)
+				}
 				break
 			}
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+func withToken(r *http.Request, token string) *http.Request {
+	replaced := r.Clone(r.Context())
+	replaced.Header.Set("X-Auth-Token", token)
+	return replaced
 }
 
 // requestPath is the path as received, before any routing rewrite.

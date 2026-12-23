@@ -52,6 +52,24 @@ credential invalidates its tokens for introspection too. See the
 [Keystone expiry window], [Keystone expiry checks], and
 [Keystone application credential lookup].
 
+## Expired user tokens with a service token
+
+Compute, Networking, Image, and Block Storage accept an expired
+`X-Auth-Token` when `X-Service-Token` holds a live token with the `service`
+role, so that one service can finish work for a user. This matches the
+keystonemiddleware defaults `service_token_roles = service` and
+`service_token_roles_required = true`. The user token is accepted strictly
+before `expires_at + 48 hours`, Keystone's default `allow_expired_window`,
+and keeps every other check: a revoked token, an unknown token, or an
+expired token without such a service token returns `401`. Identity APIs
+accept no expired `X-Auth-Token`. See the
+[keystonemiddleware service token check], [its options], and
+[Keystone's expiry window setting].
+
+[keystonemiddleware service token check]: https://github.com/openstack/keystonemiddleware/blob/eb759f0972cd82615e28f65370a339b364096461/keystonemiddleware/auth_token/__init__.py#L521-L573
+[its options]: https://github.com/openstack/keystonemiddleware/blob/eb759f0972cd82615e28f65370a339b364096461/keystonemiddleware/auth_token/_opts.py#L222-L243
+[Keystone's expiry window setting]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/conf/token.py#L135-L145
+
 ## Revoke one token
 
 Use a live caller token to revoke a live subject belonging to the same user.

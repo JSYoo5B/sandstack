@@ -203,8 +203,9 @@ catalog's services when `X-Service-Token` holds a live token with the
 Identity has [no such exception][Keystone auth context]. Compute,
 Networking, and Block Storage also return the `401` above for any request
 whose `X-Service-Token` is invalid or lacks the role; Identity and Image
-ignore such a token. SandStack does not accept an expired user token on the
-strength of a service token.
+ignore such a token. See
+[expired user tokens](identity-tokens.md#expired-user-tokens-with-a-service-token)
+for what a service token changes after the user token expires.
 
 ## Restricted credentials and revocation
 

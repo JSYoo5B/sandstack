@@ -8,7 +8,11 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
 
-const serviceTokenRole = "service"
+const (
+	serviceTokenRole = "service"
+	// HTTP header values cannot carry NUL, so no client can send this mark.
+	allowExpiredMark = "\x00allow_expired"
+)
 
 type ServiceRequest struct {
 	Token        string
@@ -19,8 +23,10 @@ type ServiceRequest struct {
 }
 
 // AuthorizeServiceRequest applies what auth_token decides before a service sees
-// a request. An invalid user token is left for the service to refuse.
-func (s *Service) AuthorizeServiceRequest(request ServiceRequest) error {
+// a request and returns the user token the service validates. An invalid user
+// token is left for the service to refuse.
+// https://github.com/openstack/keystonemiddleware/blob/eb759f0972cd82615e28f65370a339b364096461/keystonemiddleware/auth_token/__init__.py#L521-L573
+func (s *Service) AuthorizeServiceRequest(request ServiceRequest) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -31,29 +37,37 @@ func (s *Service) AuthorizeServiceRequest(request ServiceRequest) error {
 		serviceTokenValid = err == nil && caller.hasRole(serviceTokenRole)
 		// Glance delays the decision and reads only the user token's status.
 		if !serviceTokenValid && request.ServiceType != "image" {
-			return ErrInvalidToken
+			return "", ErrInvalidToken
 		}
 	}
-	current, err := s.session(request.Token)
-	if err != nil || current.credential == nil || len(current.credential.AccessRules) == 0 {
-		return nil
+	userToken := request.Token
+	current, err := s.session(userToken)
+	if err != nil && serviceTokenValid && userToken != "" {
+		userToken += allowExpiredMark
+		current, err = s.session(userToken)
+	}
+	if err != nil {
+		return request.Token, nil
+	}
+	if current.credential == nil || len(current.credential.AccessRules) == 0 {
+		return userToken, nil
 	}
 	if request.ServiceType == "identity" && request.Method == http.MethodGet &&
 		strings.HasSuffix(request.Path, "/v3/auth/tokens") {
-		return nil
+		return userToken, nil
 	}
 	inCatalog := current.project != nil && slices.ContainsFunc(
 		s.catalogFor(current.user.ID, current.project.ID),
 		func(service domain.CatalogService) bool { return service.Type == request.ServiceType },
 	)
 	if !inCatalog {
-		return ErrInvalidToken
+		return "", ErrInvalidToken
 	}
 	if serviceTokenValid {
-		return nil
+		return userToken, nil
 	}
 	if !domain.AccessRulesAllow(current.credential.AccessRules, request.ServiceType, request.Method, request.Path) {
-		return ErrInvalidToken
+		return "", ErrInvalidToken
 	}
-	return nil
+	return userToken, nil
 }
