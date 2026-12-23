@@ -25,6 +25,9 @@ type Attachment struct {
 	Mode           string
 	Legacy         bool
 	Managed        bool
+	Rewritten      bool
+	Unconnected    bool
+	GuestDevice    string
 	Status         AttachStatus
 	ConnectionInfo map[string]any
 	CreatedAt      time.Time
@@ -34,6 +37,10 @@ type Attachment struct {
 
 func (a Attachment) Compute() bool {
 	return !a.Legacy && !a.Managed
+}
+
+func (a Attachment) Stored() bool {
+	return a.Managed || a.Rewritten
 }
 
 func (v Volume) Attached() bool {

@@ -1,6 +1,7 @@
 package volume
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"math/big"
@@ -18,8 +19,6 @@ const (
 )
 
 var (
-	ErrUnmanagedAttachmentUpdate = errors.New(
-		"Attachments created through os-attach or the Compute API can not be updated.")
 	ErrInvalidSortKey       = errors.New("Invalid sort key")
 	ErrInvalidSortDirection = errors.New("Unknown sort direction, must be 'desc' or 'asc'.")
 )
@@ -169,14 +168,17 @@ func (s *Service) UpdateAttachment(
 		return domain.Attachment{}, AttachmentNotFoundError{ID: attachmentID}
 	}
 	attachment, _ := volume.FindAttachment(attachmentID)
-	if !attachment.Managed {
-		return domain.Attachment{}, ErrUnmanagedAttachmentUpdate
-	}
 	if strings.Contains(string(volume.State), "error") {
 		return domain.Attachment{}, AttachmentErrorStateError{Operation: "updated", VolumeID: volume.ID, State: volume.State}
 	}
 	if duplicateConnectors(volume) && !s.multiattachVolume(volume) {
 		return domain.Attachment{}, DuplicateConnectorsError{VolumeID: volume.ID}
+	}
+	if !attachment.Managed {
+		if pendingCompletion(volume.State) {
+			return domain.Attachment{}, ActionStateError{Action: "update", Expected: "in-use or attaching", State: volume.State}
+		}
+		attachment = s.takeOverRecord(volume, attachment)
 	}
 	mode := attachment.Mode
 	if mode == AttachModeUnset {
@@ -211,8 +213,10 @@ func (s *Service) CompleteAttachment(projectID, attachmentID string) error {
 	}
 	now := s.now().UTC()
 	attachment, _ := volume.FindAttachment(attachmentID)
+	attachment.Unconnected = attachment.Compute() && !attachment.Rewritten &&
+		(attachment.Unconnected || attachment.Status == domain.AttachStatusReserved)
 	attachment.Status = domain.AttachStatusAttached
-	if attachment.Managed {
+	if attachment.Stored() {
 		attachment.UpdatedAt = now
 	}
 	volume.PutAttachment(attachment)
@@ -334,7 +338,17 @@ func reservable(volume domain.Volume, serverID string) bool {
 }
 
 func connectedToServer(attachment domain.Attachment) bool {
-	return attachment.Compute() && attachment.Status != domain.AttachStatusReserved
+	return attachment.Compute() && attachment.Status != domain.AttachStatusReserved && !attachment.Unconnected
+}
+
+func (s *Service) takeOverRecord(volume domain.Volume, attachment domain.Attachment) domain.Attachment {
+	record := s.attachmentRecord(volume, attachment)
+	if record.Compute() {
+		record.GuestDevice = cmp.Or(record.GuestDevice, record.Device)
+	}
+	record.AttachedAt = attachment.AttachedAt
+	record.Rewritten, record.Unconnected = true, false
+	return record
 }
 
 func duplicateConnectors(volume domain.Volume) bool {
@@ -400,14 +414,14 @@ func (s *Service) fakeConnectionInfo(
 }
 
 func (s *Service) attachmentRecord(volume domain.Volume, record domain.Attachment) domain.Attachment {
-	if record.Managed {
+	if record.Stored() {
 		return record
 	}
 	record.CreatedAt = record.AttachedAt
 	if record.Legacy {
 		return record
 	}
-	if record.Status == domain.AttachStatusReserved {
+	if record.Status == domain.AttachStatusReserved || record.Unconnected {
 		record.Mode = reservedAttachMode(volume)
 		record.ConnectionInfo = map[string]any{}
 		record.AttachedAt = time.Time{}
@@ -469,7 +483,7 @@ func attachmentColumnTime(record domain.Attachment, key string) time.Time {
 	case "created_at":
 		return record.CreatedAt
 	case "updated_at":
-		if record.Managed {
+		if record.Stored() {
 			return record.UpdatedAt
 		}
 	case "attach_time":

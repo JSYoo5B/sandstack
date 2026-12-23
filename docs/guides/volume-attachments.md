@@ -199,10 +199,19 @@ Cinder does because both create attachment records:
   `ConflictNovaUsingAttachment: Detach volume from instance <server_id>
   using the Compute API`, as Cinder does when Nova reports the
   attachment. Deleting an `os-attach` attachment detaches it.
+- A Nova attachment without connection info can be deleted: the boot
+  reservation of a building server, and every attachment of a
+  [shelved offloaded server](compute-shelve.md). One made while the server
+  was offloaded is `attached` with `connection_info` `{}` and `attach_mode`
+  `"null"`. Nova keeps listing the volume on the server.
 - Completing either sets the volume to `in-use`, as Cinder does.
-- SandStack refuses to update either with `409` `Resource conflict:
-  Attachments created through os-attach or the Compute API can not be
-  updated.`, because their owner would not see the change.
+- Updating either is accepted, as Cinder has no owner check: the connector
+  replaces the host, mount point, and connection info, and the attachment
+  and volume become `attaching`. The server still reports its own device
+  name, and a Nova detach returns `400` until the attachment is completed.
+  A Nova attachment can then be deleted only through Compute. SandStack
+  rejects the update of a Nova or `os-attach` attachment with `400` while
+  the volume has a pending operation such as an extension.
 
 Attachments created through this API do not appear in Nova's server
 views, because Nova only lists the attachments it created. `os-detach`

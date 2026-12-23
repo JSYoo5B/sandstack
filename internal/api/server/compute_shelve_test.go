@@ -113,7 +113,7 @@ func TestGophercloudShelvesVolumeBackedServer(t *testing.T) {
 	assert.Equal(t, rootID, shelved.AttachedVolumes[0].ID)
 	root, err := volumes.Get(ctx, clients.volume, rootID).Extract()
 	require.NoError(t, err)
-	assert.Equal(t, "in-use", root.Status)
+	assert.Equal(t, "reserved", root.Status)
 
 	require.NoError(t, servers.Delete(ctx, clients.compute, created.ID).ExtractErr())
 

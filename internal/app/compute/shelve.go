@@ -3,9 +3,11 @@ package compute
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 	networkdomain "github.com/JSYoo5B/sandstack/internal/domain/network"
+	volumedomain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
 
 const shelvedImageSuffix = "-shelved"
@@ -48,6 +50,10 @@ func (s *Servers) Shelve(request ActionRequest, serverID string) error {
 		server.ShelvedImageID = image.ID
 	}
 	s.networks.RebindDevicePorts(projectID, serverID, "")
+	if err := s.volumes.OffloadAttachments(projectID, serverID); err != nil {
+		return err
+	}
+	record.retained = record.attachments(s.volumes.ListAttachments(projectID, serverID))
 	server.SetGuestState(domain.StatusShelvedOffloaded)
 	server.Placed = false
 	server.AvailabilityZone = ""
@@ -153,6 +159,18 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, destination S
 		setEvents(record, rejection, append(names, eventScheduling)...)
 		return nil
 	}
+	attachments := s.volumes.ListAttachments(projectID, serverID)
+	if missing := missingAttachment(record.retained, attachments); missing != "" &&
+		server.Status() == domain.StatusShelvedOffloaded {
+		message := fmt.Sprintf("Volume attachment %s could not be found.", missing)
+		s.compute.recordFault(record, domain.Fault{Code: 404, Message: message})
+		names := []string{eventScheduling, eventUnshelve}
+		if server.ShelvedImageID != "" {
+			names = append([]string{eventImageInfo}, names...)
+		}
+		setEvents(record, message, names...)
+		return nil
+	}
 	if server.ShelvedImageID != "" {
 		s.dropImage(projectID, server.ShelvedImageID)
 		server.ShelvedImageID = ""
@@ -161,11 +179,24 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, destination S
 	if err := s.volumes.NameDevices(projectID, serverID); err != nil {
 		return err
 	}
+	for _, attachment := range attachments {
+		_ = s.volumes.CompleteReservation(projectID, serverID, attachment.VolumeID)
+	}
+	record.retained = nil
 	server.SetGuestState(domain.StatusActive)
 	server.Placed = true
 	server.AvailabilityZone = s.compute.hostZone()
 	server.LaunchedAt = now
 	return nil
+}
+
+func missingAttachment(mapped, live []volumedomain.Attachment) string {
+	for _, attachment := range mapped {
+		if !slices.ContainsFunc(live, func(found volumedomain.Attachment) bool { return found.ID == attachment.ID }) {
+			return attachment.ID
+		}
+	}
+	return ""
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L4753-L4763

@@ -50,7 +50,15 @@ func (s *Service) AttachUnnamed(projectID, serverID, volumeID string) (domain.At
 	if err != nil {
 		return domain.Attachment{}, err
 	}
-	return s.attach(volume, serverID, "", domain.StateInUse)
+	attachment, err := s.attach(volume, serverID, "", domain.StateInUse)
+	if err != nil {
+		return domain.Attachment{}, err
+	}
+	attached := s.volumes[volumeID]
+	attachment.Unconnected = true
+	attached.PutAttachment(attachment)
+	s.volumes[volumeID] = attached
+	return attachment, nil
 }
 
 func (s *Service) NameDevices(projectID, serverID string) error {
@@ -157,9 +165,9 @@ func (s *Service) CompleteReservation(projectID, serverID, volumeID string) erro
 		return ErrVolumeNotFound
 	}
 	attachment, reserved := volume.ServerAttachment(serverID)
-	reserved = reserved && attachment.Status == domain.AttachStatusReserved
+	reserved = reserved && (attachment.Status == domain.AttachStatusReserved || attachment.Unconnected)
 	if reserved {
-		attachment.Status = domain.AttachStatusAttached
+		attachment.Status, attachment.Unconnected = domain.AttachStatusAttached, false
 		volume.PutAttachment(attachment)
 	}
 	switch {
@@ -223,7 +231,12 @@ func (s *Service) GetAttachment(projectID, serverID, volumeID string) (domain.At
 	if !ok {
 		return domain.Attachment{}, ErrAttachmentNotFound
 	}
-	return attachment, nil
+	return guestView(attachment), nil
+}
+
+func guestView(attachment domain.Attachment) domain.Attachment {
+	attachment.Device = cmp.Or(attachment.GuestDevice, attachment.Device)
+	return attachment
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L4266-L4303
@@ -231,6 +244,22 @@ func (s *Service) ReplaceAttachments(projectID, serverID string, reserved bool) 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	return s.replaceAttachmentsLocked(projectID, serverID, reserved, func(domain.State) bool { return reserved })
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L6461-L6480
+func (s *Service) OffloadAttachments(projectID, serverID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.replaceAttachmentsLocked(projectID, serverID, true, func(state domain.State) bool {
+		return state == domain.StateInUse || state == domain.StateAttaching
+	})
+}
+
+func (s *Service) replaceAttachmentsLocked(
+	projectID, serverID string, reserved bool, settles func(domain.State) bool,
+) error {
 	for _, attachment := range s.serverAttachmentsLocked(projectID, serverID) {
 		id, err := s.allocateID()
 		if err != nil {
@@ -244,13 +273,15 @@ func (s *Service) ReplaceAttachments(projectID, serverID string, reserved bool) 
 		}
 		attachment.ID = id
 		attachment.AttachedAt = s.now().UTC()
+		attachment.Rewritten, attachment.Unconnected, attachment.GuestDevice = false, false, ""
+		attachment.HostName, attachment.Mode, attachment.ConnectionInfo = "", "", nil
 		if reserved {
 			attachment.Status = domain.AttachStatusReserved
 		}
 		volume.PutAttachment(attachment)
 		s.attachmentVolumes[id] = volume.ID
 		state := volume.State
-		if reserved {
+		if settles(state) {
 			state = detachedState(volume)
 		}
 		s.updateState(volume, state)
@@ -275,7 +306,7 @@ func (s *Service) serverAttachmentsLocked(projectID, serverID string) []domain.A
 		volume := s.volumes[volumeID]
 		attachment, ok := volume.FindAttachment(id)
 		if ok && volume.ProjectID == projectID && attachment.Compute() && attachment.ServerID == serverID {
-			attachments = append(attachments, attachment)
+			attachments = append(attachments, guestView(attachment))
 		}
 	}
 	return attachments
@@ -388,7 +419,7 @@ func (s *Service) attachmentDevice(serverID, requested string) (string, error) {
 	}
 	for _, volumeID := range s.attachmentVolumes {
 		if attachment, ok := s.volumes[volumeID].ServerAttachment(serverID); ok {
-			used[attachment.Device] = true
+			used[guestView(attachment).Device] = true
 		}
 	}
 	if requested != "" {

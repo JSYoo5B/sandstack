@@ -130,10 +130,13 @@ func TestGophercloudListsComputeAttachmentsThroughCinder(t *testing.T) {
 
 	listed := listAttachments(t, storage, attachments.ListOpts{InstanceID: fixtureServerID})
 	require.Len(t, listed, 1)
-	_, updateErr := attachments.Update(ctx, storage, listed[0].ID, attachments.UpdateOpts{
+	updated, updateErr := attachments.Update(ctx, storage, listed[0].ID, attachments.UpdateOpts{
 		Connector: map[string]any{"host": "compute-1"},
 	}).Extract()
 	deleteErr := attachments.Delete(ctx, storage, listed[0].ID).ExtractErr()
+	updatedVolume, err := volumes.Get(ctx, storage, fixtureVolumeID).Extract()
+	require.NoError(t, err)
+	detachErr := volumeattach.Delete(ctx, compute, fixtureServerID, fixtureVolumeID).ExtractErr()
 	require.NoError(t, attachments.Complete(ctx, storage, listed[0].ID).ExtractErr())
 	computeView, err := volumeattach.Get(ctx, compute, fixtureServerID, fixtureVolumeID).Extract()
 	require.NoError(t, err)
@@ -143,7 +146,10 @@ func TestGophercloudListsComputeAttachmentsThroughCinder(t *testing.T) {
 	assert.Equal(t, fixtureVolumeID, listed[0].VolumeID)
 	assert.Equal(t, "rw", listed[0].AttachMode)
 	assert.Equal(t, listed[0].ID, listed[0].ConnectionInfo["attachment_id"])
-	assert.True(t, gophercloud.ResponseCodeIs(updateErr, http.StatusConflict), "%v", updateErr)
+	require.NoError(t, updateErr)
+	assert.Equal(t, "attached", updated.Status)
+	assert.Equal(t, "attaching", updatedVolume.Status)
+	assert.True(t, gophercloud.ResponseCodeIs(detachErr, http.StatusBadRequest), "%v", detachErr)
 	assert.True(t, gophercloud.ResponseCodeIs(deleteErr, http.StatusConflict), "%v", deleteErr)
 	assert.Equal(t, nova.ID, computeView.ID)
 	assert.Equal(t, nova.Device, computeView.Device)

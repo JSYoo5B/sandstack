@@ -147,7 +147,7 @@ func (h handler) updateAttachment(w http.ResponseWriter, r *http.Request, projec
 	switch {
 	case err == nil:
 		writeJSON(w, http.StatusOK, map[string]attachmentDetailBody{attachmentKey: describeAttachmentDetail(attachment)})
-	case errors.As(err, &stateErr), errors.As(err, &duplicate), errors.Is(err, app.ErrUnmanagedAttachmentUpdate):
+	case errors.As(err, &stateErr), errors.As(err, &duplicate):
 		writeFault(w, http.StatusConflict, "conflictingRequest", "Resource conflict: "+err.Error())
 	case errors.Is(err, app.ErrConnectionOptions):
 		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)

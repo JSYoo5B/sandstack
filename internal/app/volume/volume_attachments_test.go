@@ -368,7 +368,7 @@ func TestAttachmentDeletionFollowsAttachmentOwner(t *testing.T) {
 	assert.True(t, reservedRoot.AttachedAt.IsZero())
 	assert.Equal(t, []domain.Attachment{nova}, computeView)
 	assert.Equal(t, app.ComputeAttachmentError{ServerID: attachmentServerID}, novaErr)
-	assert.ErrorIs(t, updateErr, app.ErrUnmanagedAttachmentUpdate)
+	assert.NoError(t, updateErr)
 	assert.NoError(t, legacyErr)
 	assert.Equal(t, domain.StateAvailable, legacyVolume.State)
 	assert.Equal(t, map[string]string{"readonly": "False"}, legacyVolume.AdminMetadata)

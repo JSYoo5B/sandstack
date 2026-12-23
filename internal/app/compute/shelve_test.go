@@ -102,7 +102,7 @@ func (s *ServersSuite) TestShelveVolumeBackedServerKeepsVolumesWithoutImage() {
 	for _, volumeID := range []string{rootID, serverVolume} {
 		volume, err := s.volumes.Get(serverProject, volumeID)
 		s.Require().NoError(err)
-		s.Equal(volumedomain.StateInUse, volume.State)
+		s.Equal(volumedomain.StateReserved, volume.State)
 	}
 	s.Require().NoError(s.servers.Unshelve(s.request("req-unshelve"), serverID))
 	unshelved, err := s.servers.Get(serverProject, serverID)

@@ -123,13 +123,15 @@ attachment, `os-detach` sets an `available` or `attaching` volume to
 completion].
 
 Cinder refuses to delete an attachment that Nova still uses. Each Nova
-attachment, including a boot volume reservation, counts as in use, so
+attachment with connection info counts as in use, so
 `os-detach` on it returns `409` with `ConflictNovaUsingAttachment: Detach
 volume from instance {server_id} using the Compute API`. An
 `attachment_id` that does not exist or belongs to another project returns
 the same `409` with an empty server ID. An attachment of another volume in
 the project returns `400` with `Invalid input received: Mismatched volume
-and attachment`. See the [Cinder attachment deletion check], [Cinder
+and attachment`. A Nova reservation without a connection, such as that of a
+[shelved offloaded server](volume-attachments.md#nova-and-os-attach-attachments),
+is detached. See the [Cinder attachment deletion check], [Cinder
 conflict error], and [Cinder fault wrapper].
 
 ## Initialize and terminate a connection
@@ -194,8 +196,8 @@ Detach volume from instance {server_id} using the Compute API`. See the
 - `os-attach` with the `instance_uuid` of a Nova attachment of the same
   volume returns `202` and keeps the Nova attachment.
 - `os-begin_detaching` and `os-roll_detaching` work on Nova-attached
-  volumes. A Nova detach of a `detaching` volume still completes, where
-  Nova would fail its own `os-begin_detaching` call.
+  volumes. A Nova detach of a `detaching` volume returns `400`, as Nova
+  fails its own `os-begin_detaching` call.
 - `os-reserve` on a Nova-attached volume returns `400`.
 
 ## Errors

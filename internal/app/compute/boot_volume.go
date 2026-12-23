@@ -660,7 +660,8 @@ func (s *Servers) releaseBootVolume(projectID, serverID string, bootVolume *doma
 	if bootVolume == nil || bootVolume.VolumeID == "" {
 		return
 	}
-	if err := s.volumes.ReleaseAttachment(projectID, serverID, bootVolume.VolumeID); err != nil {
+	err := s.volumes.ReleaseAttachment(projectID, serverID, bootVolume.VolumeID)
+	if err != nil && !errors.Is(err, appvolume.ErrAttachmentNotFound) {
 		return
 	}
 	if bootVolume.DeleteOnTermination {

@@ -110,6 +110,12 @@ func (a *Attachments) AttachVolume(request ActionRequest, serverID string, spec 
 	if err := checkIdleServerState(ErrServerAttachmentState, "attach_volume", record.server, allowed); err != nil {
 		return ServerVolume{}, err
 	}
+	if record.server.Status() == computedomain.StatusShelvedOffloaded &&
+		slices.ContainsFunc(record.retained, func(kept volumedomain.Attachment) bool {
+			return kept.VolumeID == spec.VolumeID
+		}) {
+		return ServerVolume{}, &InvalidVolumeError{Reason: fmt.Sprintf("volume %s already attached", spec.VolumeID)}
+	}
 	if volume, err := a.volumes.Lookup(request.ProjectID, spec.VolumeID); err == nil {
 		if err := checkVolumeNotAttached(volume, serverID); err != nil {
 			return ServerVolume{}, err
@@ -149,6 +155,9 @@ func (a *Attachments) AttachVolume(request ActionRequest, serverID string, spec 
 	}
 	if err != nil {
 		return ServerVolume{}, err
+	}
+	if record.server.Status() == computedomain.StatusShelvedOffloaded {
+		record.retained = append(slices.Clone(record.retained), attachment)
 	}
 	mapping := computedomain.AttachedVolume{
 		VolumeID: attachment.VolumeID, Tag: spec.Tag, DeleteOnTermination: spec.DeleteOnTermination,

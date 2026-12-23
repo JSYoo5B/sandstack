@@ -33,9 +33,15 @@ holds a host, so an anti-affinity server group can place another member.
 the host, and returns to `nova` after unshelve. See the [Nova host
 release]. Ports stay
 on the server with their addresses; Nova clears only their host binding,
-which SandStack does not model. Volumes stay attached and `in-use`. See
-the [Nova offload option], the [Nova offload on compute], and the [Nova
-status mapping].
+which SandStack does not model. Volumes stay mapped to the server, but
+offload replaces each attachment with a new `reserved` one without a
+connector, so they show `reserved` until unshelve attaches them again.
+[Cinder lets anyone delete](volume-attachments.md#nova-and-os-attach-attachments)
+such an attachment; the server keeps the mapping, and unshelve then leaves
+the server `SHELVED_OFFLOADED` with a failed `compute_unshelve_instance`
+event until the volume is detached through Compute. See
+the [Nova offload option], the [Nova offload on compute], the [Nova
+connection teardown], and the [Nova status mapping].
 
 ### Rejected shelve requests
 
@@ -140,7 +146,7 @@ The Gophercloud tests shelve an image-backed server, wait for
 the `403` for `shelveOffload`, then unshelve and check that the image is
 gone and both actions are recorded. They also shelve a volume-backed
 server and check that no image is created and the root volume stays
-`in-use` until deletion. Raw HTTP checks the `404`, `403`, and `409`
+`reserved` until deletion. Raw HTTP checks the `404`, `403`, and `409`
 messages, the empty `202` responses, the detail fields, the status filter,
 the action records, the actions rejected while shelved, the ignored
 `availability_zone` at v2.1, and image deletion with the server. The
@@ -179,3 +185,4 @@ SandStack without a reference OpenStack deployment.
 [Nova console conflict]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/api/openstack/compute/console_output.py#L61-L62
 [Nova shelved image cleanup]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/api.py#L2545-L2563
 [Nova host release]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/manager.py#L748-L766
+[Nova connection teardown]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L6461-L6487

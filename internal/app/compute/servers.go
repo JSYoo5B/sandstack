@@ -109,6 +109,7 @@ type serverVolumes interface {
 	CompleteCreation(volumeID string) error
 	ReimageRoot(projectID, volumeID, imageID string, admin bool) error
 	ReplaceAttachments(projectID, serverID string, reserved bool) error
+	OffloadAttachments(projectID, serverID string) error
 	NameDevices(projectID, serverID string) error
 	Detach(projectID, serverID, volumeID string) error
 	ReleaseAttachment(projectID, serverID, volumeID string) error
@@ -857,12 +858,13 @@ func (s *Servers) Delete(request ActionRequest, serverID string) error {
 	}
 	s.compute.leaveGroups(serverID)
 	bootVolume := record.server.BootVolume
-	for _, attachment := range s.volumes.ListAttachments(projectID, serverID) {
+	for _, attachment := range record.attachments(s.volumes.ListAttachments(projectID, serverID)) {
 		if bootVolume != nil && bootVolume.VolumeID == attachment.VolumeID {
 			s.releaseBootVolume(projectID, serverID, bootVolume)
 			continue
 		}
-		if err := s.volumes.ReleaseAttachment(projectID, serverID, attachment.VolumeID); err != nil {
+		err := s.volumes.ReleaseAttachment(projectID, serverID, attachment.VolumeID)
+		if err != nil && !errors.Is(err, appvolume.ErrAttachmentNotFound) {
 			continue
 		}
 		if slices.ContainsFunc(record.server.AttachedVolumes, func(mapping domain.AttachedVolume) bool {
