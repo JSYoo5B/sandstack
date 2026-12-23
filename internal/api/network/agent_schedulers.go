@@ -121,6 +121,87 @@ func (h handler) listNetworkDHCPAgents(w http.ResponseWriter, r *http.Request, _
 	writeJSON(w, http.StatusOK, map[string]any{"agents": describeHostingAgents(agents)})
 }
 
+// routerAgentBody carries the high availability state, which is null for a
+// router without it.
+type routerAgentBody struct {
+	hostingAgentBody
+	HAState *string `json:"ha_state"`
+}
+
+func (h handler) registerL3Scheduler(router chi.Router) {
+	bindings := agentsPath + "/{agentID}/l3-routers"
+	router.Get(bindings, h.withProject(h.listL3AgentRouters))
+	router.Post(bindings, h.withProject(h.addL3AgentRouter))
+	router.Delete(bindings+"/{routerID}", h.withProject(h.removeL3AgentRouter))
+	router.Get(Path+"/routers/{routerID}/l3-agents", h.withProject(h.listRouterL3Agents))
+}
+
+func (h handler) listL3AgentRouters(w http.ResponseWriter, r *http.Request, _ string) {
+	if !h.authorizeScheduler(w, r, "get_l3-routers") {
+		return
+	}
+	agentID := pathParam(r, "agentID")
+	routers, err := h.service.ListL3AgentRouters(agentID)
+	if err != nil {
+		writeAgentError(w, agentID, err)
+		return
+	}
+	bodies := []routerBody{}
+	for _, router := range routers {
+		bodies = append(bodies, h.describeRouter(router))
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"routers": bodies})
+}
+
+func (h handler) addL3AgentRouter(w http.ResponseWriter, r *http.Request, _ string) {
+	routerID, ok := h.readSchedulerBody(w, r, "create_l3-router", "router_id")
+	if !ok {
+		return
+	}
+	agentID := pathParam(r, "agentID")
+	if err := h.service.AddRouterToL3Agent(agentID, routerID); err != nil {
+		writeL3SchedulerError(w, agentID, routerID, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, nil)
+}
+
+func (h handler) removeL3AgentRouter(w http.ResponseWriter, r *http.Request, _ string) {
+	if !h.authorizeScheduler(w, r, "delete_l3-router") {
+		return
+	}
+	agentID, routerID := pathParam(r, "agentID"), pathParam(r, "routerID")
+	if err := h.service.RemoveRouterFromL3Agent(agentID, routerID); err != nil {
+		writeL3SchedulerError(w, agentID, routerID, err)
+		return
+	}
+	writeNoContent(w)
+}
+
+func (h handler) listRouterL3Agents(w http.ResponseWriter, r *http.Request, _ string) {
+	if !h.authorizeScheduler(w, r, "get_l3-agents") {
+		return
+	}
+	agents := []routerAgentBody{}
+	for _, agent := range describeHostingAgents(h.service.ListRouterL3Agents(pathParam(r, "routerID"))) {
+		agents = append(agents, routerAgentBody{hostingAgentBody: agent})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"agents": agents})
+}
+
+func writeL3SchedulerError(w http.ResponseWriter, agentID, routerID string, err error) {
+	switch {
+	case errors.Is(err, app.ErrRouterNotFound):
+		writeError(w, http.StatusNotFound, "RouterNotFound",
+			fmt.Sprintf("Router %s could not be found", routerID))
+	case errors.Is(err, app.ErrInvalidL3Agent):
+		writeError(w, http.StatusNotFound, "InvalidL3Agent",
+			fmt.Sprintf("Agent %s is not a L3 Agent or has been disabled", agentID))
+	default:
+		writeAgentError(w, agentID, err)
+	}
+}
+
 func writeDHCPSchedulerError(w http.ResponseWriter, agentID, networkID string, err error) {
 	switch {
 	case errors.Is(err, app.ErrNetworkNotFound):

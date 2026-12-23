@@ -111,7 +111,7 @@ func checkRevisionHeader(w http.ResponseWriter, r *http.Request) bool {
 		return true
 	}
 	uncontrolled := strings.HasPrefix(pattern, Path+"/quotas/") || strings.Contains(pattern, "/tags") ||
-		strings.Contains(pattern, "/dhcp-")
+		strings.Contains(pattern, "/dhcp-") || strings.Contains(pattern, "/l3-")
 	if !uncontrolled && !strings.HasPrefix(pattern, Path+"/auto-allocated-topology/") &&
 		(r.Method == http.MethodPut || r.Method == http.MethodDelete) {
 		return true

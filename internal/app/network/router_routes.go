@@ -34,6 +34,7 @@ func (s *Service) changeRouterRoutes(
 		return domain.Router{}, ErrRouterNotFound
 	}
 	if len(routes) == 0 {
+		s.scheduleRouterLocked(routerID)
 		return cloneRouter(router), nil
 	}
 
@@ -73,6 +74,7 @@ func (s *Service) changeRouterRoutes(
 	}
 	router.Routes = updated
 	s.routers[routerID] = router
+	s.scheduleRouterLocked(routerID)
 	return cloneRouter(router), nil
 }
 

@@ -56,6 +56,7 @@ func (s *Service) restoreAgents() {
 			map[string]any{"agent_mode": "legacy"}),
 	}
 	s.dhcpBindings = make(map[string]string)
+	s.l3Bindings = make(map[string]string)
 	for _, network := range s.networks {
 		if len(network.SubnetIDs) > 0 {
 			s.scheduleDHCPLocked(network.ID)
@@ -135,6 +136,9 @@ func (s *Service) UpdateAgent(id string, changes AgentUpdate, ifMatch ...*Revisi
 	if enabled && agent.Type == domain.AgentTypeDHCP {
 		s.resyncDHCPLocked()
 	}
+	if enabled && agent.Type == domain.AgentTypeL3 {
+		s.resyncL3Locked()
+	}
 	return s.reportedAgent(agent), nil
 }
 
@@ -151,5 +155,6 @@ func (s *Service) DeleteAgent(id string, ifMatch ...*RevisionMatch) error {
 	}
 	s.agents = slices.Delete(s.agents, index, index+1)
 	s.unbindDHCPAgentLocked(id)
+	s.unbindL3AgentLocked(id)
 	return nil
 }

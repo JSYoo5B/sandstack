@@ -33,6 +33,12 @@ var implementedExtensions = []extension{
 		updated:     "2013-02-07T10:00:00-00:00",
 	},
 	{
+		name:        "L3 Agent Scheduler",
+		alias:       "l3_agent_scheduler",
+		description: "Schedule routers among l3 agents",
+		updated:     "2013-02-07T10:00:00-00:00",
+	},
+	{
 		name:        "Address group",
 		alias:       "address-group",
 		description: "Support address group",

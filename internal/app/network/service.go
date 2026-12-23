@@ -45,6 +45,7 @@ type Service struct {
 	qosPolicies             map[string]domain.QoSPolicy
 	agents                  []domain.Agent
 	dhcpBindings            map[string]string
+	l3Bindings              map[string]string
 	fipDetailUnavailable    map[string]struct{}
 	detailUnavailable       map[string]bool
 	unavailableLists        map[string]struct{}

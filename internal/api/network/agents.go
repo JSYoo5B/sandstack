@@ -60,6 +60,7 @@ func (h handler) registerAgents(router chi.Router) {
 	router.Put(agentsPath+"/{agentID}", h.withProject(h.updateAgent))
 	router.Delete(agentsPath+"/{agentID}", h.withProject(h.deleteAgent))
 	h.registerDHCPScheduler(router)
+	h.registerL3Scheduler(router)
 }
 
 // timestampMatches compares a filter with the displayed time.

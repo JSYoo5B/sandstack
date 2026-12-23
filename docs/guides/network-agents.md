@@ -3,7 +3,7 @@
 [Networking sandbox](network.md)
 
 Use an administrator token to manage the sandbox's agents and to choose which
-agent hosts a network. A member receives an empty agent list and `404
+agent hosts a network or a router. A member receives an empty agent list and `404
 HTTPNotFound` for one agent.
 
 ## Agents
@@ -62,11 +62,50 @@ unknown network, and the network list of an L3 agent is empty. A revision in
 constrain](network.md#make-a-write-conditional-on-a-revision). See the [DHCP
 scheduler extension] and the [scheduler database].
 
+## Schedule routers on the L3 agent
+
+The `l3_agent_scheduler` extension records which L3 agent hosts a router.
+
+| Request | Result |
+| --- | --- |
+| `GET /v2.0/agents/{agent_id}/l3-routers` | `200` with the hosted `routers` |
+| `POST /v2.0/agents/{agent_id}/l3-routers` with `{"router_id": ...}` | `201` with `null` |
+| `DELETE /v2.0/agents/{agent_id}/l3-routers/{router_id}` | `204` |
+| `GET /v2.0/routers/{router_id}/l3-agents` | `200` with the hosting `agents` |
+
+Gophercloud's `ListL3Routers`, `ScheduleL3Router`, and `RemoveL3Router` send
+the first three. All four require the administrator role. The hosting agents
+carry the same extra attributes as DHCP agents and a `null` `ha_state`.
+
+An unhosted router is bound to the L3 agent when Neutron would announce a
+change to the agents: creation with an external gateway, any update including
+extra routes, adding or removing an interface, and creating, changing, or
+deleting a floating IP on it. Creating a router without a gateway does not
+schedule it. Enabling a disabled L3 agent binds every unhosted router.
+Disabling the agent keeps its bindings and deleting it removes them. The
+default scheduler ignores availability zone hints, and so does SandStack. See
+the [L3 notifications] and the [L3 scheduler].
+
+`POST` for a router the agent already hosts changes nothing. An unknown router
+returns `404 RouterNotFound`, an unknown agent `404 AgentNotFound`, and a
+disabled agent or an agent of another type `404 InvalidL3Agent`. `DELETE`
+succeeds when the agent does not host an existing router. A body that is not
+JSON or lacks `router_id`, the agent list of an unknown router, and a revision
+in `If-Match` behave as for DHCP scheduling. See the [L3 scheduler extension]
+and the [L3 scheduler database].
+
 ## Differences from Neutron
 
 - SandStack creates no `network:dhcp` port for a hosted network, so removing a
   binding reserves no port.
-- Neutron can move networks away from an agent that stops reporting. The
+- A change of a gateway subnet's gateway address does not schedule its
+  routers.
+- `PUT /v2.0/agents/{agent_id}/l3-routers/{router_id}`, which Neutron answers
+  with `501` for this agent, is not served.
+- Networks and routers report their availability zone hints, as
+  [ML2/OVN does](network-availability-zones.md#read-zone-fields), not the zones
+  of their agents.
+- Neutron can move networks and routers away from an agent that stops reporting. The
   sandbox agents are always alive.
 
 [agents package]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/extensions/agents/requests.go
@@ -76,3 +115,7 @@ scheduler extension] and the [scheduler database].
 [DHCP scheduler]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/scheduler/dhcp_agent_scheduler.py
 [DHCP scheduler extension]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/dhcpagentscheduler.py
 [scheduler database]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/agentschedulers_db.py
+[L3 notifications]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L2225-L2450
+[L3 scheduler]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/scheduler/l3_agent_scheduler.py
+[L3 scheduler extension]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/l3agentscheduler.py
+[L3 scheduler database]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_agentschedulers_db.py

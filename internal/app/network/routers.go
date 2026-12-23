@@ -72,6 +72,9 @@ func (s *Service) createRouterLocked(
 		s.revise(&router.StandardAttributes)
 	}
 	s.routers[id] = router
+	if gateway.NetworkID != "" {
+		s.scheduleRouterLocked(id)
+	}
 	return cloneRouter(router), nil
 }
 
@@ -146,6 +149,7 @@ func (s *Service) UpdateRouter(projectID, routerID string, changes RouterUpdate,
 		s.revise(&router.StandardAttributes)
 	}
 	s.routers[routerID] = router
+	s.scheduleRouterLocked(routerID)
 	return cloneRouter(router), nil
 }
 
@@ -242,5 +246,6 @@ func (s *Service) DeleteRouter(projectID, routerID string, ifMatch ...*RevisionM
 		s.deletePort(router.Gateway.PortID)
 	}
 	delete(s.routers, routerID)
+	delete(s.l3Bindings, routerID)
 	return nil
 }

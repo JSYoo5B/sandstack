@@ -1250,6 +1250,30 @@ var policyRules = []policy.RuleDefault{
 		Source:     neutronPolicySource + "agent.py",
 	},
 	{
+		Name:       "get_l3-routers",
+		Check:      "rule:admin_only",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "agent.py",
+	},
+	{
+		Name:       "create_l3-router",
+		Check:      "rule:admin_only",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "agent.py",
+	},
+	{
+		Name:       "delete_l3-router",
+		Check:      "rule:admin_only",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "agent.py",
+	},
+	{
+		Name:       "get_l3-agents",
+		Check:      "rule:admin_only",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "agent.py",
+	},
+	{
 		Name:       "get_availability_zone",
 		Check:      "role:reader",
 		ScopeTypes: projectScope,
