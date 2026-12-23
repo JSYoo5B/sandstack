@@ -35,10 +35,13 @@ func (h handler) extendVolume(
 	}
 	requestID := w.Header().Get("X-Openstack-Request-Id")
 	err = h.service.StartExtensionFor(
-		requesterProjectID, projectID, volumeID, newSize, version.AtLeast(3, 42), requestID)
+		h.typeViewer(r, requesterProjectID), projectID, volumeID, newSize, version.AtLeast(3, 42), requestID)
 	var sizeErr app.ExtensionSizeError
 	var stateErr app.ExtensionStateError
+	var hiddenType app.HiddenVolumeTypeError
 	switch {
+	case errors.As(err, &hiddenType):
+		writeVolumeTypeIDNotFound(w, hiddenType.ID)
 	case errors.Is(err, app.ErrVolumeNotFound):
 		writeVolumeNotFound(w, volumeID)
 	case errors.As(err, &sizeErr):

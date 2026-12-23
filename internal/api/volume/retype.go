@@ -50,12 +50,17 @@ func (h handler) retypeVolume(
 	if !h.guardVolume(w, r, projectID, volumeID, volumeGetPolicy, volumeRetypePolicy) {
 		return
 	}
-	err = h.service.Retype(projectID, volumeID, newType, onDemand, func() error {
+	err = h.service.Retype(projectID, volumeID, newType, onDemand, h.isAdmin(r), func() error {
 		return h.authorizeAll(r, projectID, volumeMultiattachPolicy)
 	})
 	var multiattachErr app.MultiattachRetypeError
 	var refusal app.PolicyError
+	var hiddenType app.HiddenVolumeTypeError
 	switch {
+	case errors.As(err, &hiddenType):
+		writeVolumeTypeIDNotFound(w, hiddenType.ID)
+	case errors.Is(err, app.ErrRetypeQuotaUsage):
+		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
 	case errors.As(err, &refusal):
 		writePolicyRefusal(w, refusal.Action)
 	case errors.Is(err, app.ErrVolumeNotFound):

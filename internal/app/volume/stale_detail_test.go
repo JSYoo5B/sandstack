@@ -144,7 +144,7 @@ func TestAcceptingVolumeTransferClearsPreviousOwnersStaleDetail(t *testing.T) {
 	require.NoError(t, service.SetStaleDetail(seed.ID, true))
 	created, err := service.CreateTransfer(seed.ProjectID, seed.ID, nil, false, false)
 	require.NoError(t, err)
-	_, err = service.AcceptTransfer("receiver", "receiver-user", created.Transfer.ID, created.AuthKey)
+	_, err = service.AcceptTransfer("receiver", "receiver-user", created.Transfer.ID, created.AuthKey, false)
 	require.NoError(t, err)
 
 	_, oldOwnerErr := service.Get(seed.ProjectID, seed.ID)

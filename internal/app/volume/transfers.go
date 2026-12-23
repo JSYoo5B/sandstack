@@ -111,7 +111,7 @@ func (s *Service) GetTransfer(projectID, transferID string) (domain.Transfer, er
 	defer s.mu.RUnlock()
 
 	transfer, ok := s.transfers[transferID]
-	if !ok || transfer.ProjectID != projectID {
+	if !ok || projectID != "" && transfer.ProjectID != projectID {
 		return domain.Transfer{}, ErrTransferNotFound
 	}
 	return withoutAuthKey(transfer), nil
@@ -142,7 +142,7 @@ func (s *Service) DeleteTransfer(projectID, transferID string) error {
 	defer s.mu.Unlock()
 
 	transfer, ok := s.transfers[transferID]
-	if !ok || transfer.ProjectID != projectID {
+	if !ok || projectID != "" && transfer.ProjectID != projectID {
 		return ErrTransferNotFound
 	}
 	delete(s.transfers, transferID)
@@ -152,7 +152,9 @@ func (s *Service) DeleteTransfer(projectID, transferID string) error {
 	return nil
 }
 
-func (s *Service) AcceptTransfer(projectID, userID, transferID, authKey string) (domain.Transfer, error) {
+func (s *Service) AcceptTransfer(
+	projectID, userID, transferID, authKey string, admin bool,
+) (domain.Transfer, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -165,7 +167,7 @@ func (s *Service) AcceptTransfer(projectID, userID, transferID, authKey string) 
 	}
 	volume, found := s.volumes[transfer.VolumeID]
 	if found {
-		if err := s.checkTransferQuotaLocked(projectID, volume, transfer.NoSnapshots); err != nil {
+		if err := s.checkTransferQuotaLocked(TypeViewer{ProjectID: projectID, Admin: admin}, volume, transfer.NoSnapshots); err != nil {
 			return domain.Transfer{}, err
 		}
 	}

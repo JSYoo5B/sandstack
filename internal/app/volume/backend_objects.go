@@ -99,7 +99,7 @@ func (s *Service) completeManageLocked(volume domain.Volume) error {
 		}
 		size = object.size
 	}
-	if err := s.checkExtendQuotaLocked(volume.ProjectID, volume, size); err != nil {
+	if err := s.checkExtendQuotaLocked(TypeViewer{ProjectID: volume.ProjectID, Admin: true}, volume, size); err != nil {
 		s.updateState(volume, domain.StateErrorManaging)
 		return err
 	}

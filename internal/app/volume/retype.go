@@ -26,8 +26,10 @@ func (e MultiattachRetypeError) Error() string {
 
 // Retype completes immediately and keeps the current type when the backend
 // cannot host the new one.
+var ErrRetypeQuotaUsage = errors.New("Failed to update quota usage while retyping volume.")
+
 func (s *Service) Retype(
-	projectID, volumeID, selector string, onDemand bool, authorizeMultiattach func() error,
+	projectID, volumeID, selector string, onDemand, admin bool, authorizeMultiattach func() error,
 ) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -57,8 +59,15 @@ func (s *Service) Retype(
 	if multiattach && s.encryptedType(volumeType.ID) {
 		return ErrRetypeEncryptedMultiattach
 	}
+	viewer := TypeViewer{ProjectID: projectID, Admin: admin}
+	if err := s.checkCreatedTypeAccess(viewer, volumeType.ID); err != nil {
+		return err
+	}
 	if err := s.checkRetypeQuotaLocked(volume, volumeType.Name); err != nil {
 		return err
+	}
+	if s.checkCreatedTypeAccess(viewer, volume.TypeID) != nil {
+		return ErrRetypeQuotaUsage
 	}
 	switch {
 	case volume.State != domain.StateAvailable && volume.State != domain.StateInUse,

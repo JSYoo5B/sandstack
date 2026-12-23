@@ -38,8 +38,11 @@ func TestMemberUseOfPrivateVolumeTypeWire(t *testing.T) {
 	w.send(w.token, http.MethodGet, types+"/"+hidden, "", http.StatusNotFound)
 
 	source := w.create(`"size":1`)
-	w.send(w.token, http.MethodPost, w.project+"/volumes/"+source+"/action",
-		`{"os-retype":{"new_type":"hidden","migration_policy":"never"}}`, http.StatusAccepted)
+	retype := `{"os-retype":{"new_type":"hidden","migration_policy":"never"}}`
+	hiddenRetype := w.send(w.token, http.MethodPost, w.project+"/volumes/"+source+"/action", retype,
+		http.StatusNotFound)
+	assert.Equal(t, missing, hiddenRetype["itemNotFound"].(map[string]any)["message"])
+	w.asAdmin(http.MethodPost, "/volumes/"+source+"/action", retype, http.StatusAccepted)
 	assert.Equal(t, "hidden", w.volume(source)["volume_type"])
 
 	refused := w.send(w.token, http.MethodPost, w.project+"/volumes",

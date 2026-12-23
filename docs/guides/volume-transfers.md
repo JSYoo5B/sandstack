@@ -78,15 +78,17 @@ reads a transfer only through the project that owns its volume, so the
 accepting project also receives `404` before it accepts. See the [Cinder
 transfer reads] and the [Cinder transfer lookup].
 An administrator lists every project's transfers with `all_tenants` set to a
-true value. Other callers' `all_tenants` is ignored. See the [Cinder transfer
+true value, and `project_id` then filters by the volume's project. Other
+callers' `all_tenants` is ignored. An administrator also reads and cancels
+other projects' transfers. See the [Cinder transfer
 service](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/transfer/api.py#L85-L104).
 
 The `/os-volume-transfer` lists at every version, and the
 `/volume-transfers` lists below 3.59, include `transfers_links` only
 when they hold at least 1000 transfers. Cinder passes every query
 parameter except `all_tenants` to the database as an exact filter, with
-`name` matching the transfer name, and replaces `project_id` with the
-token's project. `id`, `volume_id`, and `name` select matching
+`name` matching the transfer name, and without `all_tenants` replaces
+`project_id` with the token's project. `id`, `volume_id`, and `name` select matching
 transfers. A key that is not a transfer column, including `limit`,
 `offset`, `marker`, and `sort`, returns an empty list. `limit` and
 `offset` are still validated afterwards: a non-integer `limit` returns
@@ -113,6 +115,7 @@ transfer schema].
 | --- | --- |
 | Matching `auth_key` | `202` with the transfer summary |
 | Missing, `null`, or non-string, non-integer `auth_key`, or an extra field | `400` |
+| The volume's type is private and hidden from the accepting member | `404` with `Volume type <type_id> could not be found.` |
 | Wrong `auth_key` | `400` with `Invalid auth key: Attempt to transfer <transfer_id> with invalid auth key.` |
 | A snapshot of the volume is not `available` | `400` with `Invalid snapshot: Transfer <transfer_id>: Snapshot <snapshot_id> is not in the expected available state.` |
 | Unknown, cancelled, or accepted transfer | `404` with `Transfer <transfer_id> could not be found.` |
@@ -136,6 +139,11 @@ anything, reports the snapshot with the lowest ID, and keeps the volume in
 `awaiting-transfer` with a new `updated_at`. A rejected accept leaves the
 volume in `awaiting-transfer` and the transfer in place. See the [Cinder
 transfer rollback].
+
+Acceptance reserves quota for the volume's type as the accepting project,
+so a member without access to a private type cannot accept
+([quota type options](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/quota.py#L816-L842)).
+The volume stays in `awaiting-transfer`.
 
 ## Cancel a transfer
 

@@ -21,7 +21,7 @@ func TestExtendEnforcesQuotaWithoutChangingTheVolume(t *testing.T) {
 	service, seed := fixture.service, fixture.seed
 	gold, err := service.CreateVolumeType(app.VolumeTypeCreate{Name: "gold", Public: true})
 	require.NoError(t, err)
-	require.NoError(t, service.Retype(seed.ProjectID, seed.ID, gold.ID, false, nil))
+	require.NoError(t, service.Retype(seed.ProjectID, seed.ID, gold.ID, false, false, nil))
 	setQuotas(t, service, seed.ProjectID,
 		app.QuotaChange{Resource: "per_volume_gigabytes", Limit: 4},
 		app.QuotaChange{Resource: "gigabytes_gold", Limit: 2},
@@ -54,12 +54,12 @@ func TestRetypeReservesPerTypeQuotaForTheVolumeAndSnapshots(t *testing.T) {
 	require.NoError(t, service.FinishSnapshotCreation(snapshot.ID, false))
 	setQuotas(t, service, seed.ProjectID, app.QuotaChange{Resource: "gigabytes_gold", Limit: 1})
 
-	overGigabytes := service.Retype(seed.ProjectID, seed.ID, "gold", false, nil)
+	overGigabytes := service.Retype(seed.ProjectID, seed.ID, "gold", false, false, nil)
 	setQuotas(t, service, seed.ProjectID,
 		app.QuotaChange{Resource: "gigabytes_gold", Limit: -1}, app.QuotaChange{Resource: "snapshots_gold", Limit: 0})
-	overSnapshots := service.Retype(seed.ProjectID, seed.ID, "gold", false, nil)
+	overSnapshots := service.Retype(seed.ProjectID, seed.ID, "gold", false, false, nil)
 	setQuotas(t, service, seed.ProjectID, app.QuotaChange{Resource: "volumes_gold", Limit: 0})
-	overVolumes := service.Retype(seed.ProjectID, seed.ID, gold.ID, false, nil)
+	overVolumes := service.Retype(seed.ProjectID, seed.ID, gold.ID, false, false, nil)
 
 	assert.Equal(t, app.QuotaExceededError{Kind: "VolumeSizeExceedsAvailableQuota",
 		Message: "Requested volume or snapshot exceeds allowed gigabytes_gold quota. " +
@@ -103,7 +103,7 @@ func TestTransferAcceptMovesUsageOnlyWithinQuota(t *testing.T) {
 }
 
 func acceptTransfer(service *app.Service, created app.CreatedTransfer) error {
-	_, err := service.AcceptTransfer("recipient", "user", created.Transfer.ID, created.AuthKey)
+	_, err := service.AcceptTransfer("recipient", "user", created.Transfer.ID, created.AuthKey, false)
 	return err
 }
 

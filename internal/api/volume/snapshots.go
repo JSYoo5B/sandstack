@@ -149,7 +149,10 @@ func (h handler) createSnapshot(w http.ResponseWriter, r *http.Request, projectI
 		RequestID:        w.Header().Get("X-Openstack-Request-Id"),
 		Admin:            h.isAdmin(r),
 	})
+	var hiddenType app.HiddenVolumeTypeError
 	switch {
+	case errors.As(err, &hiddenType):
+		writeVolumeTypeIDNotFound(w, hiddenType.ID)
 	case errors.Is(err, app.ErrBackendFrozen):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case errors.Is(err, app.ErrVolumeNotFound):

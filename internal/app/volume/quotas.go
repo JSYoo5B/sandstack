@@ -387,9 +387,13 @@ func (s *Service) checkBackupQuotaLocked(projectID string, size int) error {
 // checkExtendQuotaLocked applies the requester's per-volume limit to the new
 // size and reserves the increase in the owner's global and per-type
 // gigabytes, reporting the global gigabytes usage and limit.
-func (s *Service) checkExtendQuotaLocked(requesterProjectID string, volume domain.Volume, newSize int) error {
+func (s *Service) checkExtendQuotaLocked(requester TypeViewer, volume domain.Volume, newSize int) error {
+	requesterProjectID := requester.ProjectID
 	if limit := s.quotaLimitLocked(requesterProjectID, perVolumeGigabytesQuota); limit >= 0 && newSize > limit {
 		return perVolumeSizeError(newSize, limit)
+	}
+	if err := s.checkCreatedTypeAccess(requester, volume.TypeID); err != nil {
+		return err
 	}
 	increase := newSize - volume.Size
 	typeName := s.VolumeTypeName(volume.TypeID)
@@ -424,9 +428,13 @@ func (s *Service) checkRetypeQuotaLocked(volume domain.Volume, typeName string) 
 
 // checkTransferQuotaLocked reserves the volume and then its snapshots in
 // the accepting project.
-func (s *Service) checkTransferQuotaLocked(projectID string, volume domain.Volume, noSnapshots bool) error {
+func (s *Service) checkTransferQuotaLocked(recipient TypeViewer, volume domain.Volume, noSnapshots bool) error {
+	projectID := recipient.ProjectID
 	if limit := s.quotaLimitLocked(projectID, perVolumeGigabytesQuota); limit >= 0 && volume.Size > limit {
 		return perVolumeSizeError(volume.Size, limit)
+	}
+	if err := s.checkCreatedTypeAccess(recipient, volume.TypeID); err != nil {
+		return err
 	}
 	typeName := s.VolumeTypeName(volume.TypeID)
 	volumeDeltas := map[string]int{

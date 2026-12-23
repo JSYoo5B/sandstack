@@ -171,7 +171,8 @@ func (h handler) listTransfers(detail, current bool) projectHandler {
 			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 			return
 		}
-		query.options.AllProjects = query.options.AllProjects && h.isAdmin(r)
+		query.options.Admin = h.isAdmin(r)
+		query.options.AllProjects = query.options.AllProjects && query.options.Admin
 		listed, err := h.service.ListTransferPage(projectID, query.options)
 		switch {
 		case errors.Is(err, app.ErrTransferNotFound):
@@ -218,7 +219,7 @@ func (h handler) showTransfer(w http.ResponseWriter, r *http.Request, projectID 
 	if !h.authorize(w, r, projectID, transferGetPolicy) {
 		return
 	}
-	transfer, err := h.service.GetTransfer(projectID, transferID)
+	transfer, err := h.service.GetTransfer(h.transferProject(r, projectID), transferID)
 	switch {
 	case errors.Is(err, app.ErrTransferNotFound):
 		writeTransferNotFound(w, transferID)
@@ -239,12 +240,13 @@ func (h handler) deleteTransfer(w http.ResponseWriter, r *http.Request, projectI
 	}
 
 	transferID := pathParam(r, "transferID")
-	transfer, err := h.service.GetTransfer(projectID, transferID)
+	owner := h.transferProject(r, projectID)
+	transfer, err := h.service.GetTransfer(owner, transferID)
 	if err == nil && !h.authorize(w, r, transfer.ProjectID, transferDeletePolicy) {
 		return
 	}
 	if err == nil {
-		err = h.service.DeleteTransfer(projectID, transferID)
+		err = h.service.DeleteTransfer(owner, transferID)
 	}
 	switch {
 	case errors.Is(err, app.ErrTransferNotFound):
@@ -271,9 +273,12 @@ func (h handler) acceptTransfer(w http.ResponseWriter, r *http.Request, projectI
 	if !ok || !h.authorize(w, r, projectID, transferAcceptPolicy) {
 		return
 	}
-	transfer, err := h.service.AcceptTransfer(projectID, userID, transferID, authKey)
+	transfer, err := h.service.AcceptTransfer(projectID, userID, transferID, authKey, h.isAdmin(r))
 	var snapshotErr app.TransferAcceptSnapshotStateError
+	var hiddenType app.HiddenVolumeTypeError
 	switch {
+	case errors.As(err, &hiddenType):
+		writeVolumeTypeIDNotFound(w, hiddenType.ID)
 	case errors.Is(err, app.ErrTransferNotFound):
 		writeTransferNotFound(w, transferID)
 	case errors.Is(err, app.ErrTransferAuthKey):
@@ -292,6 +297,14 @@ func (h handler) acceptTransfer(w http.ResponseWriter, r *http.Request, projectI
 			Transfer transferSummaryBody `json:"transfer"`
 		}{Transfer: h.describeTransferSummary(r, projectID, transfer)})
 	}
+}
+
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L6768-L6787
+func (h handler) transferProject(r *http.Request, projectID string) string {
+	if h.isAdmin(r) {
+		return ""
+	}
+	return projectID
 }
 
 func writeTransferNotFound(w http.ResponseWriter, transferID string) {

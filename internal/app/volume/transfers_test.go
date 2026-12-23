@@ -75,7 +75,7 @@ func TestTransferCreationHoldsVolumeUntilDeleted(t *testing.T) {
 
 	deleteErr := service.Delete(seed.ProjectID, seed.ID)
 	extendErr := service.StartExtension(seed.ProjectID, seed.ID, 2)
-	retypeErr := service.Retype(seed.ProjectID, seed.ID, "__DEFAULT__", false, nil)
+	retypeErr := service.Retype(seed.ProjectID, seed.ID, "__DEFAULT__", false, false, nil)
 	_, attachErr := service.Attach(seed.ProjectID, "server", seed.ID, "")
 	_, snapshotCreateErr := service.CreateSnapshot(seed.ProjectID, seed.ID, app.SnapshotCreateOptions{Force: true})
 	_, backupErr := service.CreateBackup(seed.ProjectID, seed.ID, app.BackupCreateOptions{Force: true})
@@ -120,9 +120,9 @@ func TestTransferAcceptanceRequiresTheAuthKey(t *testing.T) {
 	held := fixture.volume(t, seed.ID)
 	fixture.tick()
 
-	_, wrongKeyErr := service.AcceptTransfer(seed.ProjectID, seed.UserID, created.Transfer.ID, "0000000000000002")
-	_, emptyKeyErr := service.AcceptTransfer(seed.ProjectID, seed.UserID, created.Transfer.ID, "")
-	_, missingErr := service.AcceptTransfer(seed.ProjectID, seed.UserID, "missing", created.AuthKey)
+	_, wrongKeyErr := service.AcceptTransfer(seed.ProjectID, seed.UserID, created.Transfer.ID, "0000000000000002", false)
+	_, emptyKeyErr := service.AcceptTransfer(seed.ProjectID, seed.UserID, created.Transfer.ID, "", false)
+	_, missingErr := service.AcceptTransfer(seed.ProjectID, seed.UserID, "missing", created.AuthKey, false)
 
 	assert.ErrorIs(t, wrongKeyErr, app.ErrTransferAuthKey)
 	assert.ErrorIs(t, emptyKeyErr, app.ErrTransferAuthKey)
@@ -130,10 +130,10 @@ func TestTransferAcceptanceRequiresTheAuthKey(t *testing.T) {
 	assert.Equal(t, held, fixture.volume(t, seed.ID))
 	assert.Len(t, service.ListTransfers(seed.ProjectID), 1)
 
-	accepted, err := service.AcceptTransfer(seed.ProjectID, seed.UserID, created.Transfer.ID, created.AuthKey)
+	accepted, err := service.AcceptTransfer(seed.ProjectID, seed.UserID, created.Transfer.ID, created.AuthKey, false)
 	require.NoError(t, err)
 	owned := fixture.volume(t, seed.ID)
-	_, repeatErr := service.AcceptTransfer(seed.ProjectID, seed.UserID, created.Transfer.ID, created.AuthKey)
+	_, repeatErr := service.AcceptTransfer(seed.ProjectID, seed.UserID, created.Transfer.ID, created.AuthKey, false)
 
 	assert.Equal(t, created.Transfer, accepted)
 	assert.Equal(t, domain.StateAvailable, owned.State)

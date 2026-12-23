@@ -77,9 +77,10 @@ type, or the source volume or snapshot type, the image's
 A member without access receives `404` `Volume type <id> could not be found.`,
 also when the request names the type by name. Naming it by ID fails before the
 sources are checked. An image property that names no type returns `404`.
-Retype looks the new type up without the access check, so a member can retype a
-volume to a private type by ID or name. See the [Cinder create type lookup]
-and [Cinder retype].
+Retype looks the new type up without the access check, and then refuses a member
+without access while building its quota keys, as described in
+[limits](volume-limits.md#other-reservations). See the [Cinder create type
+lookup] and [Cinder retype].
 
 | Route | Rule |
 |---|---|

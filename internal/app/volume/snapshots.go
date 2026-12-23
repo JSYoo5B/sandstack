@@ -61,6 +61,9 @@ func (s *Service) CreateSnapshot(
 	if volume.State != domain.StateAvailable && !(options.Force && volume.State == domain.StateInUse) {
 		return domain.Snapshot{}, SnapshotSourceStateError{VolumeID: volumeID, State: volume.State, Force: options.Force}
 	}
+	if err := s.checkCreatedTypeAccess(TypeViewer{ProjectID: projectID, Admin: options.Admin}, volume.TypeID); err != nil {
+		return domain.Snapshot{}, err
+	}
 	if err := s.checkSnapshotQuotaLocked(projectID, volume); err != nil {
 		return domain.Snapshot{}, err
 	}

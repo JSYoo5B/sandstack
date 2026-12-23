@@ -37,25 +37,25 @@ func (e ExtensionStateError) Is(target error) bool {
 // StartExtension records the requested size of an available volume without
 // changing the current size.
 func (s *Service) StartExtension(projectID, volumeID string, newSize int, requestID ...string) error {
-	return s.startExtension(projectID, projectID, volumeID, newSize, false, requestID)
+	return s.startExtension(TypeViewer{ProjectID: projectID}, projectID, volumeID, newSize, false, requestID)
 }
 
 // StartInUseExtension is StartExtension that also accepts in-use volumes,
 // which return to in-use when the extension succeeds.
 func (s *Service) StartInUseExtension(projectID, volumeID string, newSize int, requestID ...string) error {
-	return s.startExtension(projectID, projectID, volumeID, newSize, true, requestID)
+	return s.startExtension(TypeViewer{ProjectID: projectID}, projectID, volumeID, newSize, true, requestID)
 }
 
 // StartExtensionFor extends another project's volume, keeping the requester's
 // per-volume limit.
 func (s *Service) StartExtensionFor(
-	requesterProjectID, projectID, volumeID string, newSize int, allowInUse bool, requestID ...string,
+	requester TypeViewer, projectID, volumeID string, newSize int, allowInUse bool, requestID ...string,
 ) error {
-	return s.startExtension(requesterProjectID, projectID, volumeID, newSize, allowInUse, requestID)
+	return s.startExtension(requester, projectID, volumeID, newSize, allowInUse, requestID)
 }
 
 func (s *Service) startExtension(
-	requesterProjectID, projectID, volumeID string, newSize int, allowInUse bool, requestID []string,
+	requester TypeViewer, projectID, volumeID string, newSize int, allowInUse bool, requestID []string,
 ) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -72,20 +72,20 @@ func (s *Service) startExtension(
 	if volume.State != domain.StateAvailable && !(allowInUse && volume.State == domain.StateInUse) {
 		return ExtensionStateError{State: volume.State}
 	}
-	if err := s.checkExtendQuotaLocked(requesterProjectID, volume, newSize); err != nil {
+	if err := s.checkExtendQuotaLocked(requester, volume, newSize); err != nil {
 		return err
 	}
 	switch s.scheduleFailureLocked(volume.TypeID, newSize-volume.Size) {
 	case messageNoBackend:
 		s.updateState(volume, volume.State)
-		origin := messageOrigin{requesterProjectID, strings.Join(requestID, "")}
+		origin := messageOrigin{requester.ProjectID, strings.Join(requestID, "")}
 		s.recordMessageLocked(origin, messageVolumeResource, volumeID, messageExtendAction, messageNoBackend)
 	case messageUnknownError:
 		s.updateState(volume, domain.StateExtending)
 	default:
 		s.updateState(volume, domain.StateExtending)
 		s.extensions[volumeID] = newSize
-		s.origins[volumeID] = messageOrigin{requesterProjectID, strings.Join(requestID, "")}
+		s.origins[volumeID] = messageOrigin{requester.ProjectID, strings.Join(requestID, "")}
 		if s.completesOperations {
 			return s.finishExtensionLocked(volumeID, false)
 		}

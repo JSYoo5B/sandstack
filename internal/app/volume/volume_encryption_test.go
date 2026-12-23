@@ -44,10 +44,10 @@ func TestRetypeAndRestoreFollowVolumeEncryption(t *testing.T) {
 	}
 	plain := backUp()
 
-	require.NoError(t, service.Retype(seed.ProjectID, seed.ID, secret.ID, false, nil))
+	require.NoError(t, service.Retype(seed.ProjectID, seed.ID, secret.ID, false, false, nil))
 	refused, err := service.Get(seed.ProjectID, seed.ID)
 	require.NoError(t, err)
-	require.NoError(t, service.Retype(seed.ProjectID, seed.ID, secret.ID, true, nil))
+	require.NoError(t, service.Retype(seed.ProjectID, seed.ID, secret.ID, true, false, nil))
 	migrated, err := service.Get(seed.ProjectID, seed.ID)
 	require.NoError(t, err)
 	encrypted := backUp()
@@ -90,7 +90,7 @@ func TestRetypeOfAttachedVolumeRefusesLUKSSwap(t *testing.T) {
 			})
 			require.NoError(t, err)
 
-			require.NoError(t, service.Retype(seed.ProjectID, seed.ID, secret.ID, true, nil))
+			require.NoError(t, service.Retype(seed.ProjectID, seed.ID, secret.ID, true, false, nil))
 			volume, err := service.Get(seed.ProjectID, seed.ID)
 			require.NoError(t, err)
 

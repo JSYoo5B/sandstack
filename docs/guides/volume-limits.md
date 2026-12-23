@@ -175,6 +175,14 @@ returns `413` `QuotaUsageOverflow: Quota usage would overflow for resources:
 value (2147483647) for quota tracking.`, even with a limit of -1
 ([Cinder usage overflow check](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L1710-L1734)).
 
+Snapshot creation, `os-extend`, transfer acceptance, and `os-retype`
+look the volume type up as the requester to build its quota keys. A member
+who cannot see a private type gets `404` `Volume type <id> could not be
+found.`; for `os-retype` the same applies to the new type, and a hidden old
+type returns `500`
+([quota type options](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/quota.py#L816-L842),
+[retype](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L1936-L1956)).
+
 A volume copied from a group snapshot reserves no gigabytes, as described
 in [Group copies](volume-groups.md#group-copies).
 

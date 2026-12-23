@@ -72,6 +72,7 @@ func parseTransferListQuery(rawQuery string, paged bool) (transferListQuery, err
 	if hasName {
 		values["display_name"] = name
 	}
+	options.Project = values["project_id"]
 	delete(values, "project_id")
 	options.Filters = map[string]string{}
 	for key, value := range values {

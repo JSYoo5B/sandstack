@@ -118,7 +118,7 @@ func TestTransferAcceptMovesTheVolumeAndSnapshotsButNotBackups(t *testing.T) {
 	_, receiverReadErr := service.GetTransfer(receiverProject, created.Transfer.ID)
 	fixture.tick()
 
-	accepted, err := service.AcceptTransfer(receiverProject, receiverUser, created.Transfer.ID, created.AuthKey)
+	accepted, err := service.AcceptTransfer(receiverProject, receiverUser, created.Transfer.ID, created.AuthKey, false)
 	require.NoError(t, err)
 	moved, movedErr := service.Get(receiverProject, seed.ID)
 	movedSnapshot, movedSnapshotErr := service.GetSnapshot(receiverProject, snapshot.ID)
@@ -163,7 +163,7 @@ func TestTransferAcceptRefusesASnapshotThatIsNotAvailable(t *testing.T) {
 	require.NoError(t, err)
 	fixture.tick()
 
-	_, acceptErr := service.AcceptTransfer(receiverProject, receiverUser, created.Transfer.ID, created.AuthKey)
+	_, acceptErr := service.AcceptTransfer(receiverProject, receiverUser, created.Transfer.ID, created.AuthKey, false)
 	held := fixture.volume(t, seed.ID)
 	_, readErr := service.GetTransfer(seed.ProjectID, created.Transfer.ID)
 
@@ -185,7 +185,7 @@ func TestIncrementalBackupIgnoresAnotherProjectsBackups(t *testing.T) {
 	require.NoError(t, service.FinishBackupCreation(backup.ID, false))
 	created, err := service.CreateTransfer(seed.ProjectID, seed.ID, nil, false, false)
 	require.NoError(t, err)
-	_, err = service.AcceptTransfer(receiverProject, receiverUser, created.Transfer.ID, created.AuthKey)
+	_, err = service.AcceptTransfer(receiverProject, receiverUser, created.Transfer.ID, created.AuthKey, false)
 	require.NoError(t, err)
 
 	_, incrementalErr := service.CreateBackup(receiverProject, seed.ID, app.BackupCreateOptions{Incremental: true})
