@@ -305,7 +305,9 @@ volume detail attachment, and the Nova attachment conflict through
 action dispatch errors, missing resources, list query errors, response
 shapes, and volume detail `null` fields. These checks are derived from
 the Cinder source above and run against SandStack without a reference
-OpenStack deployment.
+OpenStack deployment. A Gophercloud test shares one multiattach volume
+between two servers and a Block Storage attachment, then detaches and
+retypes it.
 
 [Cinder attachments controller]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/attachments.py#L39-L305
 [Cinder attachments routes]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/router.py#L308-L312
