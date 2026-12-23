@@ -111,6 +111,8 @@ func writeAttachmentUpdateError(w http.ResponseWriter, r *http.Request, err erro
 	case errors.Is(err, appcompute.ErrVolumeNotMigrating):
 		writeFault(w, http.StatusConflict, "conflictingRequest",
 			"volume "+volumeID+" is not migrating; this API should only be called by Cinder")
+	case errors.Is(err, appcompute.ErrSwapVolumeUnavailable):
+		writeUnexpectedFault(w, "nova.exception.InvalidInput")
 	case errors.Is(err, appcompute.ErrVolumeSwapUnsupported):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	default:

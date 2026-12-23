@@ -137,3 +137,9 @@ func (r *recordedAttachments) AttachUnnamed(_, _, volumeID string) (volumedomain
 	r.attached = append(r.attached, volumeID)
 	return volumedomain.Attachment{VolumeID: volumeID}, nil
 }
+
+func (r *recordedAttachments) BeginDetaching(_, _ string) error { return nil }
+
+func (r *recordedAttachments) SwapAttachment(_, _, _, _ string) error { return nil }
+
+func (r *recordedAttachments) RollDetaching(_, _ string) error { return nil }

@@ -13,6 +13,7 @@ var (
 	ErrVolumeBDMNotFound     = errors.New("volume block device mapping not found")
 	ErrVolumeNotMigrating    = errors.New("volume is not migrating")
 	ErrVolumeSwapUnsupported = errors.New("Swapping a migrating volume is not supported.")
+	ErrSwapVolumeUnavailable = errors.New("the new volume cannot be attached")
 )
 
 // AttachmentUpdateError carries Nova's message for a refused attachment update.
@@ -86,10 +87,15 @@ func (a *Attachments) UpdateAttachment(
 	return nil
 }
 
-// SwapVolume checks a Cinder-driven swap of an attached volume.
+// SwapVolume replaces an attached volume that Cinder has marked with a
+// migration status. A volume still migrating is refused.
+//
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L280-L324
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5507-L5581
 func (a *Attachments) SwapVolume(request ActionRequest, serverID, oldVolumeID, newVolumeID string) error {
-	server, _, ok := a.server(request.ProjectID, serverID)
+	a.compute.mu.Lock()
+	defer a.compute.mu.Unlock()
+	record, ok := a.compute.find(request.ProjectID, serverID)
 	if !ok {
 		return ErrServerNotFound
 	}
@@ -100,22 +106,62 @@ func (a *Attachments) SwapVolume(request ActionRequest, serverID, oldVolumeID, n
 	if old.MigrationStatus == "" {
 		return ErrVolumeNotMigrating
 	}
-	if _, err := a.volumes.Lookup(request.ProjectID, newVolumeID); err != nil {
+	replacement, err := a.volumes.Lookup(request.ProjectID, newVolumeID)
+	if err != nil {
 		return &AttachmentUpdateError{Message: fmt.Sprintf("Volume %s could not be found.", newVolumeID)}
 	}
-	if err := request.checkLock(server); err != nil {
+	if err := request.checkLock(record.server); err != nil {
 		return err
 	}
-	if err := checkIdleServerState(ErrServerAttachmentState, "swap_volume", server, swapStates); err != nil {
+	if err := checkIdleServerState(ErrServerAttachmentState, "swap_volume", record.server, swapStates); err != nil {
 		return err
 	}
-	if !slices.ContainsFunc(old.Attachments, func(attachment volumedomain.Attachment) bool {
+	switch {
+	case !slices.ContainsFunc(old.Attachments, func(attachment volumedomain.Attachment) bool {
 		return attachment.ServerID == serverID
-	}) {
+	}):
 		return &InvalidVolumeError{Reason: "Old volume is attached to a different instance."}
+	case replacement.State == volumedomain.StateInUse:
+		return &InvalidVolumeError{Reason: "New volume must be detached in order to swap."}
+	case replacement.Size < old.Size:
+		return &InvalidVolumeError{Reason: "New volume must be the same size or larger."}
+	}
+	if err := a.volumes.BeginDetaching(request.ProjectID, oldVolumeID); err != nil {
+		return &InvalidVolumeError{Reason: "Invalid input received: Invalid volume: " + err.Error() + " (HTTP 400)"}
 	}
 	if readWriteAttachments(old) > 1 {
+		if err := a.volumes.RollDetaching(request.ProjectID, oldVolumeID); err != nil {
+			return err
+		}
 		return &AttachmentUpdateError{Message: multiattachSwapMessage}
 	}
-	return ErrVolumeSwapUnsupported
+	if old.MigrationStatus == "migrating" {
+		return ErrVolumeSwapUnsupported
+	}
+	if _, err := a.volumes.GetAttachment(request.ProjectID, serverID, oldVolumeID); err != nil {
+		return ErrVolumeBDMNotFound
+	}
+	if replacement.State != volumedomain.StateAvailable {
+		return ErrSwapVolumeUnavailable
+	}
+	if err := a.volumes.SwapAttachment(request.ProjectID, serverID, oldVolumeID, newVolumeID); err != nil {
+		return err
+	}
+	if root := record.server.BootVolume; root != nil && root.VolumeID == oldVolumeID {
+		updated := *root
+		updated.VolumeID = newVolumeID
+		if replacement.Size > old.Size {
+			updated.Size = replacement.Size
+		}
+		record.server.BootVolume = &updated
+	}
+	mappings := slices.Clone(record.server.AttachedVolumes)
+	for i := range mappings {
+		if mappings[i].VolumeID == oldVolumeID {
+			mappings[i].VolumeID = newVolumeID
+		}
+	}
+	record.server.AttachedVolumes = mappings
+	a.compute.recordAction(record, request, computedomain.ActionSwapVolume)
+	return nil
 }

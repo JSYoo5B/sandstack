@@ -40,6 +40,7 @@ var actionEventNames = map[string][]string{
 	domain.ActionSuspend:          {"compute_suspend_instance"},
 	domain.ActionResume:           {"compute_resume_instance"},
 	domain.ActionAttachVolume:     {"compute_attach_volume"},
+	domain.ActionSwapVolume:       {"compute_swap_volume"},
 	domain.ActionDetachVolume:     {"compute_detach_volume"},
 	domain.ActionAttachInterface:  {eventAttachInterface},
 	domain.ActionDetachInterface:  {eventDetachInterface},

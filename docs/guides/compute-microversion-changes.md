@@ -823,8 +823,24 @@ Cinder`. A missing new volume then returns `400` `Volume {id} could not be
 found.`. Then the server must be unlocked, `ACTIVE`, `PAUSED`, or
 `VERIFY_RESIZE`, and without a task, or the request returns `409` naming
 `swap_volume`, and the old volume must be attached to it, or `400` `Invalid
-volume: Old volume is attached to a different instance.`. SandStack refuses
-the swap itself with `409` `Swapping a migrating volume is not supported.`
+volume: Old volume is attached to a different instance.`. The new volume
+must not be `in-use` (`400` `Invalid volume: New volume must be detached in
+order to swap.`) and must be at least as large as the old one (`400` `Invalid
+volume: New volume must be the same size or larger.`). An old volume that is
+not `in-use`, with a settled migration status, returns `400` from Cinder's
+detaching check. A new volume that is otherwise not `available` returns
+`500` naming `nova.exception.InvalidInput` and leaves the old volume
+`detaching`.
+
+A successful swap returns `202`. The new volume takes the old one's device,
+tag, `delete_on_termination`, and `bdm_uuid`, the old volume becomes
+`available` with its migration status unchanged, and the server records a
+`swap_volume` action. Set `success` or `error` with the volume
+`os-reset_status` action to drive a swap by hand. For a `migrating` volume
+Nova hands completion back to Cinder, which needs a migration destination
+volume that SandStack never creates, so SandStack refuses it with `409`
+`Swapping a migrating volume is not supported.` See the [Nova volume swap]
+and [Nova swap completion].
 
 Attaching and detaching also return `409` while the server has a task, such
 as `image_snapshot_pending`: `Cannot '{action}' instance {server_id} while it
@@ -1115,6 +1131,8 @@ run against SandStack without a reference OpenStack deployment.
 [Nova server state checks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5349-L5523
 [Nova attachment version check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L79-L89
 [Nova attachment create]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L204-L222
+[Nova volume swap]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5507-L5581
+[Nova swap completion]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L8088-L8212
 [Nova attach on a shelved server]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5349-L5400
 [Nova instance action lookup]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/instance_actions.py#L75-L80
 [Nova delete action]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2480-L2652

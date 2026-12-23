@@ -15,6 +15,7 @@ const (
 	ActionLock             = "lock"
 	ActionUnlock           = "unlock"
 	ActionAttachVolume     = "attach_volume"
+	ActionSwapVolume       = "swap_volume"
 	ActionDetachVolume     = "detach_volume"
 	ActionCreateImage      = "createImage"
 	ActionResize           = "resize"

@@ -77,6 +77,36 @@ func (s *Service) NameDevices(projectID, serverID string) error {
 	return nil
 }
 
+// SwapAttachment moves a server's attachment to an available volume, keeping
+// the device and the mapping identity.
+func (s *Service) SwapAttachment(projectID, serverID, volumeID, newVolumeID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	volume, ok := s.volumes[volumeID]
+	if !ok || volume.ProjectID != projectID {
+		return ErrVolumeNotFound
+	}
+	old, ok := volume.ServerAttachment(serverID)
+	if !ok {
+		return ErrAttachmentNotFound
+	}
+	replacement, err := s.attachableVolume(projectID, serverID, newVolumeID)
+	if err != nil {
+		return err
+	}
+	attachment, err := s.attach(replacement, serverID, old.Device, domain.StateInUse)
+	if err != nil {
+		return err
+	}
+	attachment.MappingID = cmp.Or(old.MappingID, old.ID)
+	replacement = s.volumes[newVolumeID]
+	replacement.PutAttachment(attachment)
+	s.volumes[newVolumeID] = replacement
+	s.removeAttachment(volume, old.ID)
+	return nil
+}
+
 func (s *Service) ReserveRoot(projectID, serverID, volumeID, device string) (domain.Attachment, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

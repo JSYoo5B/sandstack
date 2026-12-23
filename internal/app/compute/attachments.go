@@ -35,6 +35,9 @@ type attachmentVolumes interface {
 	AttachUnnamed(projectID, serverID, volumeID string) (volumedomain.Attachment, error)
 	GetAttachment(projectID, serverID, volumeID string) (volumedomain.Attachment, error)
 	Detach(projectID, serverID, volumeID string) error
+	BeginDetaching(projectID, volumeID string) error
+	RollDetaching(projectID, volumeID string) error
+	SwapAttachment(projectID, serverID, volumeID, newVolumeID string) error
 }
 
 // Attachments validates the server before changing or reading its volumes.
