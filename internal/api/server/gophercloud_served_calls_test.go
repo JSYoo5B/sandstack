@@ -82,6 +82,10 @@ func TestGophercloudForcesDownAServiceAndEvacuates(t *testing.T) {
 	assert.True(t, updated.ForcedDown)
 	require.NoError(t, evacuateErr)
 	assert.Empty(t, password)
+	failed, err := servers.Get(t.Context(), admin, fixtureServerID).Extract()
+	require.NoError(t, err)
+	assert.Equal(t, "ERROR", failed.Status)
+	assert.Equal(t, "No valid host was found. ", failed.Fault.Message)
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/services.py

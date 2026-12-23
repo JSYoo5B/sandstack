@@ -127,7 +127,8 @@ func (s *Servers) LiveMigrate(request ActionRequest, serverID string, spec LiveM
 }
 
 // Evacuate requires the server's compute service to be down. No other host can
-// then rebuild the server, so the migration record ends in error.
+// then rebuild the server, so the migration record ends in error and the server
+// goes to ERROR with the scheduler's fault.
 //
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5935-L6029
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/conductor/manager.py#L1254-L1345
@@ -158,6 +159,7 @@ func (s *Servers) Evacuate(request ActionRequest, serverID string) error {
 		SourceCompute: ComputeHost, SourceNode: ComputeHost,
 	})
 	setEvents(record, ErrNoValidHost.Error(), eventRebuildServer)
+	s.compute.failServer(record, moveFault(ErrNoValidHost))
 	return nil
 }
 
@@ -233,6 +235,13 @@ func moveFault(failure error) domain.Fault {
 func (s *Service) recordFault(record *serverRecord, fault domain.Fault) {
 	fault.CreatedAt = s.now().UTC()
 	record.server.PastFault = &fault
+}
+
+// failServer moves the server to ERROR with the fault of the failed operation.
+func (s *Service) failServer(record *serverRecord, fault domain.Fault) {
+	record.server.ClearFault()
+	fault.CreatedAt = s.now().UTC()
+	record.server.State, record.server.Fault = domain.StatusError, &fault
 }
 
 func (r ActionRequest) checkMove(method string, server domain.Server, allowed ...domain.Status) error {

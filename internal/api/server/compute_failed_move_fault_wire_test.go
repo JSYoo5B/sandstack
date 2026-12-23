@@ -62,6 +62,60 @@ func TestNovaFailedMoveFaultWire(t *testing.T) {
 	}
 }
 
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/conductor/manager.py#L1381-L1416
+func TestNovaFailedEvacuationErrorStateWire(t *testing.T) {
+	instance := startServer(t, "")
+	_, projectID := primaryComputeToken(t, instance)
+	admin := computeRoleToken(t, instance, projectID, "admin")
+	path := "/servers/" + fixtureServerID
+	computeVersionCall(t, instance, admin, "2.1", http.MethodPost, path+"/action", `{"os-stop":null}`)
+	status, _, body := computeVersionCall(t, instance, admin, "2.11", http.MethodPut, "/os-services/force-down",
+		`{"host":"sandstack","binary":"nova-compute","forced_down":true}`)
+	require.Equal(t, http.StatusOK, status, "%s", body)
+
+	status, _, body = computeVersionCall(t, instance, admin, "2.95", http.MethodPost, path+"/action",
+		`{"evacuate":{}}`)
+	require.Equal(t, http.StatusOK, status, "%s", body)
+
+	_, _, body = computeVersionCall(t, instance, admin, "2.1", http.MethodGet, path, "")
+	var shown struct {
+		Server struct {
+			Status    string         `json:"status"`
+			VMState   string         `json:"OS-EXT-STS:vm_state"`
+			TaskState *string        `json:"OS-EXT-STS:task_state"`
+			Fault     map[string]any `json:"fault"`
+		} `json:"server"`
+	}
+	require.NoError(t, json.Unmarshal(body, &shown))
+	assert.Equal(t, "ERROR", shown.Server.Status)
+	assert.Equal(t, "error", shown.Server.VMState)
+	assert.Nil(t, shown.Server.TaskState)
+	assert.EqualValues(t, http.StatusInternalServerError, shown.Server.Fault["code"])
+	assert.Equal(t, "No valid host was found. ", shown.Server.Fault["message"])
+
+	_, _, body = computeVersionCall(t, instance, admin, "2.59", http.MethodGet, "/os-migrations", "")
+	assert.Contains(t, string(body), `"status":"error"`)
+
+	_, _, body = computeVersionCall(t, instance, admin, "2.84", http.MethodGet, path+"/os-instance-actions", "")
+	var actions struct {
+		Actions []struct {
+			Action    string  `json:"action"`
+			Message   *string `json:"message"`
+			RequestID string  `json:"request_id"`
+		} `json:"instanceActions"`
+	}
+	require.NoError(t, json.Unmarshal(body, &actions))
+	require.NotEmpty(t, actions.Actions)
+	require.Equal(t, "evacuate", actions.Actions[0].Action)
+	require.NotNil(t, actions.Actions[0].Message)
+	assert.Equal(t, "Error", *actions.Actions[0].Message)
+
+	_, _, body = computeVersionCall(t, instance, admin, "2.84", http.MethodGet,
+		path+"/os-instance-actions/"+actions.Actions[0].RequestID, "")
+	assert.Contains(t, string(body), `"event":"rebuild_server"`)
+	assert.Contains(t, string(body), `"result":"Error"`)
+}
+
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/network/neutron.py#L549-L553
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L192-L217
 func TestNovaInterfaceAttachOverPortQuotaFaultWire(t *testing.T) {

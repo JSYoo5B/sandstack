@@ -103,7 +103,7 @@ func TestComputeSingleHostMovesWire(t *testing.T) {
 	}
 	status, _, body = computeCall(t, instance, admin, http.MethodGet, server, "")
 	require.Equal(t, http.StatusOK, status, "%s", body)
-	assert.Contains(t, string(body), `"status":"ACTIVE"`)
+	assert.Contains(t, string(body), `"status":"ERROR"`)
 }
 
 func TestGophercloudMigratesOnOneHost(t *testing.T) {

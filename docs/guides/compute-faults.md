@@ -34,6 +34,7 @@ server is deleted:
 | --- | --- |
 | [Resize or cold migration](compute-migrations.md#move-a-server) ([conductor fault]) | `500` `No valid host was found. ` |
 | [Live migration](compute-migrations.md#move-a-server) ([conductor fault]) | `500` for no valid host; `400` with the refusal for the current or a down host |
+| [Evacuation](compute-migrations.md#move-a-server) ([conductor fault]) | `500` `No valid host was found. `; the server also goes to `ERROR` |
 | [Rescue](compute-rescue.md) without a usable base image ([`wrap_instance_fault`]) | `404` `Image {image_id} could not be found.` |
 | [Interface attach](compute.md) ([`wrap_instance_fault`]) | The attach error; `413` `Maximum number of ports exceeded` over the port quota; `500` `Conflict` when the host reaches no segment |
 

@@ -54,11 +54,13 @@ is forced down. Below 2.34 the request returns that text with `400`. See the
 `evacuate` is admin only and needs a forced-down compute service; otherwise it
 returns `400` `Compute service of sandstack is still in use.`. Naming
 `sandstack` returns `400` and another host `404`. Its migration has no
-flavor IDs. See the [Nova evacuate action].
+flavor IDs. No other host can take the server, so the accepted request leaves
+it in `ERROR` with a `500` `No valid host was found. ` fault and a failed
+`rebuild_server` event. See the [Nova evacuate action] and the
+[Nova rebuild task].
 
 From 2.95, Nova stops an evacuated server on the destination. No evacuation
-completes with a single compute host, so the server keeps its state at every
-microversion. See the [Nova evacuation target state].
+completes with a single compute host, so no microversion stops the server. See the [Nova evacuation target state].
 
 No live migration is ever in progress, so `force_complete` (from 2.22) and
 `DELETE /servers/{server_id}/migrations/{migration_id}` (from 2.24) return
@@ -68,6 +70,7 @@ No live migration is ever in progress, so `force_complete` (from 2.22) and
 [Nova cold migration failure]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/conductor/manager.py#L408-L431
 [Nova live migration task]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/conductor/tasks/live_migrate.py#L81-L115
 [Nova evacuate action]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/evacuate.py
+[Nova rebuild task]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/conductor/manager.py#L1254-L1450
 [Nova evacuation target state]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L4017-L4024
 [Nova server migration controls]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/server_migrations.py#L94-L216
 
