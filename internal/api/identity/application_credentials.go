@@ -54,12 +54,6 @@ type credentialLinks struct {
 	Self string `json:"self"`
 }
 
-type applicationCredentialListLinks struct {
-	Self     string  `json:"self"`
-	Previous *string `json:"previous"`
-	Next     *string `json:"next"`
-}
-
 func (h handler) applicationCredentialsPath(userID string) string {
 	return identityPath + "/users/" + userID + "/application_credentials"
 }
@@ -106,23 +100,27 @@ func (h handler) listApplicationCredentials(w http.ResponseWriter, r *http.Reque
 	}
 	userID := pathParam(r, "userID")
 	query := r.URL.Query()
-	credentials, err := h.service.ListApplicationCredentials(
-		token, userID, query.Get("name"), appidentity.InexactListFilters(query, "name")...)
+	credentials, page, err := h.service.ListApplicationCredentialsPage(
+		token, userID, query.Get("name"), query.Get("limit"), appidentity.InexactListFilters(query, "name")...)
 	if err != nil {
 		h.writeApplicationCredentialError(w, r, "identity:list_application_credentials", err)
 		return
 	}
 
 	bodies := make([]storedApplicationCredential, 0, len(credentials))
+	lastID := ""
 	for _, credential := range credentials {
 		bodies = append(bodies, h.storedApplicationCredential(r, credential))
+		lastID = credential.ID
 	}
 	writeJSON(w, r, http.StatusOK, struct {
-		ApplicationCredentials []storedApplicationCredential  `json:"application_credentials"`
-		Links                  applicationCredentialListLinks `json:"links"`
+		ApplicationCredentials []storedApplicationCredential `json:"application_credentials"`
+		Links                  projectListLinks              `json:"links"`
+		Truncated              bool                          `json:"truncated,omitempty"`
 	}{
 		ApplicationCredentials: bodies,
-		Links:                  applicationCredentialListLinks{Self: h.requestURL(r)},
+		Links:                  h.limitCollectionLinks(r, page.Truncated, lastID, page.Limit),
+		Truncated:              page.Truncated,
 	})
 }
 

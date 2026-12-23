@@ -22,8 +22,9 @@ func (h handler) listAccessRules(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	query := r.URL.Query()
-	rules, err := h.service.ListAccessRules(token, pathParam(r, "userID"), appidentity.AccessRuleFilter{
+	rules, page, err := h.service.ListAccessRulesPage(token, pathParam(r, "userID"), appidentity.AccessRuleFilter{
 		Service: query.Get("service"), Path: query.Get("path"), Method: query.Get("method"),
+		Limit:   query.Get("limit"),
 		Inexact: appidentity.InexactListFilters(query, "service", "path", "method"),
 	})
 	if err != nil {
@@ -31,13 +32,19 @@ func (h handler) listAccessRules(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	bodies := make([]map[string]any, 0, len(rules))
+	lastID := ""
 	for _, rule := range rules {
 		bodies = append(bodies, h.accessRuleMember(r, rule))
+		lastID = rule.ID
 	}
 	writeJSON(w, r, http.StatusOK, struct {
 		AccessRules []map[string]any `json:"access_rules"`
 		Links       projectListLinks `json:"links"`
-	}{AccessRules: bodies, Links: projectListLinks{Self: h.requestURL(r)}})
+		Truncated   bool             `json:"truncated,omitempty"`
+	}{
+		AccessRules: bodies, Links: h.limitCollectionLinks(r, page.Truncated, lastID, page.Limit),
+		Truncated: page.Truncated,
+	})
 }
 
 func (h handler) getAccessRule(w http.ResponseWriter, r *http.Request) {

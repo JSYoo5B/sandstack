@@ -84,10 +84,12 @@ application credentials here. `access_rules` is described in
 Use `applicationcredentials.List`, `applicationcredentials.Get`, and
 `applicationcredentials.Delete`. `GET` and `HEAD` on the collection return
 `200` with `application_credentials` in creation order and `links` with
-`self`, which repeats the request path and query, and `previous` and
-`next` set to `null`. `ListOpts.Name` filters by
+`self`, which repeats the request path and query, `previous`, and `next`. `ListOpts.Name` filters by
 exact name, and `name__contains`, `name__startswith`, `name__endswith`, and
-their `__i` forms also filter. A user ID other than the token's user returns `403` unless the
+their `__i` forms also filter. `limit` cuts either list as Keystone's
+[collection limit] does: a cut response has `truncated: true` and a `next`
+link with the last ID as `marker`, and a value that is not a non-negative
+integer returns `500`. The marker itself does not change the result. A user ID other than the token's user returns `403` unless the
 caller is an administrator or a system reader. See the
 [Keystone list handler].
 
@@ -270,6 +272,7 @@ was run for this scenario.
 
 [Application credentials reference]: https://docs.openstack.org/api-ref/identity/v3/#application-credentials
 [Keystone create handler]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/users.py#L769-L821
+[collection limit]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/common.py#L972-L1004
 [Keystone create schema]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/application_credential/schema.py#L289-L335
 [Keystone secret generation]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/users.py#L683-L690
 [Keystone secret storage]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/application_credential/backends/sql.py#L150-L153

@@ -147,27 +147,36 @@ func (s *Service) CreateApplicationCredential(
 func (s *Service) ListApplicationCredentials(
 	token, userID, name string, inexact ...ListFilter,
 ) ([]domain.ApplicationCredential, error) {
+	credentials, _, err := s.ListApplicationCredentialsPage(token, userID, name, "", inexact...)
+	return credentials, err
+}
+
+// ListApplicationCredentialsPage cuts the user's credentials to a limit.
+func (s *Service) ListApplicationCredentialsPage(
+	token, userID, name, limit string, inexact ...ListFilter,
+) ([]domain.ApplicationCredential, ListPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	session, err := s.session(token)
 	if err != nil {
-		return nil, err
+		return nil, ListPage{}, err
 	}
 	if err := s.enforce(session, PolicyRequest{
 		Action:     "identity:list_application_credentials",
 		PathParams: map[string]string{"user_id": userID},
 	}); err != nil {
-		return nil, err
+		return nil, ListPage{}, err
 	}
 	if err := blockDelegatedApplicationCredentials(session); err != nil {
-		return nil, err
+		return nil, ListPage{}, err
 	}
-	return slices.DeleteFunc(s.credentials.List(userID, name), func(credential domain.ApplicationCredential) bool {
+	credentials := slices.DeleteFunc(s.credentials.List(userID, name), func(credential domain.ApplicationCredential) bool {
 		attributes := map[string]any{"name": credential.Name}
 		return !matchStoredFilters(inexact, attributes, applicationCredentialColumnLength) ||
 			!matchDeferredFilters(inexact, attributes)
-	}), nil
+	})
+	return limitPage(credentials, limit)
 }
 
 func (s *Service) GetApplicationCredential(token, userID, id string) (domain.ApplicationCredential, error) {

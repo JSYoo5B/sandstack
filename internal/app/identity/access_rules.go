@@ -12,6 +12,7 @@ type AccessRuleFilter struct {
 	Service string
 	Path    string
 	Method  string
+	Limit   string
 	Inexact []ListFilter
 }
 
@@ -80,15 +81,24 @@ func (s *Service) findAccessRule(rule domain.AccessRule, pending []domain.Access
 }
 
 func (s *Service) ListAccessRules(token, userID string, filter AccessRuleFilter) ([]domain.AccessRule, error) {
+	rules, _, err := s.ListAccessRulesPage(token, userID, filter)
+	return rules, err
+}
+
+// ListAccessRulesPage cuts the user's matching rules to the filter's limit.
+func (s *Service) ListAccessRulesPage(
+	token, userID string, filter AccessRuleFilter,
+) ([]domain.AccessRule, ListPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	if err := s.authorizeAccessRules(token, userID, "identity:list_access_rules"); err != nil {
-		return nil, err
+		return nil, ListPage{}, err
 	}
-	return slices.DeleteFunc(s.credentials.ListAccessRules(userID), func(rule domain.AccessRule) bool {
+	rules := slices.DeleteFunc(s.credentials.ListAccessRules(userID), func(rule domain.AccessRule) bool {
 		return !filter.matches(rule) || !matchDeferredFilters(filter.Inexact, accessRuleAttributes(rule))
-	}), nil
+	})
+	return limitPage(rules, filter.Limit)
 }
 
 func (s *Service) GetAccessRule(token, userID, ruleID string) (domain.AccessRule, error) {
