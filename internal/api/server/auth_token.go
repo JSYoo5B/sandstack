@@ -27,14 +27,27 @@ func authTokenMiddleware(
 	image.Refuse = func(w http.ResponseWriter, r *http.Request) {
 		apiimage.WriteUnauthorized(w, r, authtoken.Challenge(identityURL(r)))
 	}
+	identified := func(kind, path string, headers ...string) authtoken.Service {
+		refused := service(kind, path)
+		refused.Refuse = func(w http.ResponseWriter, r *http.Request) {
+			id := openstackRequestID()
+			for _, header := range headers {
+				w.Header().Set(header, id)
+			}
+			refuse(w, r)
+		}
+		return refused
+	}
+	compute := identified("compute", apicompute.Path, "X-Compute-Request-Id", "X-Openstack-Request-Id")
+	compute.AnonymousPaths = []string{"/v2", "/v2/", "/v2.1", "/v2.1/"}
 	identity := service("identity", apiidentity.KeystoneCatalogEntry().Path)
 	identity.VersionsAreAnonymous, identity.Refuse = false, refuse
 	return authtoken.Middleware(identityService.AuthorizeServiceRequest,
 		identity,
-		service("compute", apicompute.Path),
-		service("network", apinetwork.CatalogPath),
+		compute,
+		identified("network", apinetwork.CatalogPath, "X-Openstack-Request-Id"),
 		image,
-		service("block-storage", apivolume.Path),
+		identified("block-storage", apivolume.Path, "X-Openstack-Request-Id"),
 	)
 }
 

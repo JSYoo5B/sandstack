@@ -152,7 +152,7 @@ func TestCinderBasicSnapshotListWireAndPagination(t *testing.T) {
 	assert.JSONEq(t, `{"snapshots":[]}`, string(body))
 	for _, headers := range []map[string]string{nil, {"X-Auth-Token": "invalid-token"}} {
 		status, responseHeaders, body := request(t, instance, http.MethodGet, collection, "", headers)
-		requireNovaFault(t, http.StatusUnauthorized, "unauthorized", status, responseHeaders, body)
+		requireNovaFault(t, http.StatusUnauthorized, "error", status, responseHeaders, body)
 	}
 	unscoped, _ := newUnscopedIdentityClient(t, instance.URL+identityPath)
 	status, headers, body = request(t, instance, http.MethodGet, collection, "",

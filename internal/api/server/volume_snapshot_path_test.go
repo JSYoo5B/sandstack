@@ -109,8 +109,8 @@ func TestCinderSnapshotRoutesDecodeIDOnce(t *testing.T) {
 				path, token, kind string
 				status            int
 			}{
-				{encoded, "", "unauthorized", http.StatusUnauthorized},
-				{encoded, "invalid-token", "unauthorized", http.StatusUnauthorized},
+				{encoded, "", "error", http.StatusUnauthorized},
+				{encoded, "invalid-token", "error", http.StatusUnauthorized},
 				{volumePath + "/" + volumeProjectID(t, second) + "/snapshots/" + escaped, second.Token(), "itemNotFound", http.StatusNotFound},
 				{encoded, unscoped.Token(), "forbidden", http.StatusForbidden},
 				{prefix + "%25" + escaped[1:], provider.Token(), "itemNotFound", http.StatusNotFound},

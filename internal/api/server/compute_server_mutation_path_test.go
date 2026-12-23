@@ -92,8 +92,8 @@ func TestNovaServerMutationRoutesDecodeIDOnce(t *testing.T) {
 					path, token, kind string
 					status            int
 				}{
-					{encoded, "", "unauthorized", http.StatusUnauthorized},
-					{encoded, "invalid-token", "unauthorized", http.StatusUnauthorized},
+					{encoded, "", "error", http.StatusUnauthorized},
+					{encoded, "invalid-token", "error", http.StatusUnauthorized},
 					{computePath + "/servers/%64" + fixtureServerID[1:], foreign.Token(), "itemNotFound", http.StatusNotFound},
 					{computePath + "/servers/%64" + fixtureServerID[1:], unscoped.Token(), "forbidden", http.StatusForbidden},
 					{prefix + "/servers/%2564" + fixtureServerID[1:], provider.Token(), "itemNotFound", http.StatusNotFound},

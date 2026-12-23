@@ -102,7 +102,7 @@ func TestCinderVolumeTypeRouteDecodesSelectorOnce(t *testing.T) {
 	}
 	for _, credentials := range []map[string]string{nil, {"X-Auth-Token": "invalid-token"}} {
 		status, headers, body := request(t, instance, http.MethodGet, base+"%64efault", "", credentials)
-		requireNovaFault(t, http.StatusUnauthorized, "unauthorized", status, headers, body)
+		requireNovaFault(t, http.StatusUnauthorized, "error", status, headers, body)
 	}
 	unscoped, _ := newUnscopedIdentityClient(t, instance.URL+identityPath)
 	status, headers, body := request(t, instance, http.MethodGet, base+"%64efault", "",

@@ -135,8 +135,8 @@ func TestVolumeMetadataReplacementWire(t *testing.T) {
 		status                int
 		kind                  string
 	}{
-		{http.MethodGet, path, "", nil, http.StatusUnauthorized, "unauthorized"},
-		{http.MethodPut, path, empty, nil, http.StatusUnauthorized, "unauthorized"},
+		{http.MethodGet, path, "", nil, http.StatusUnauthorized, "error"},
+		{http.MethodPut, path, empty, nil, http.StatusUnauthorized, "error"},
 		{http.MethodGet, foreign, "", auth, http.StatusBadRequest, "badRequest"},
 		{http.MethodPut, foreign, empty, auth, http.StatusBadRequest, "badRequest"},
 		{http.MethodGet, absent, "", auth, http.StatusNotFound, "itemNotFound"},

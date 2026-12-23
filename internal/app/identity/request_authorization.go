@@ -23,9 +23,9 @@ type ServiceRequest struct {
 }
 
 // AuthorizeServiceRequest applies what auth_token decides before a service sees
-// a request and returns the user token the service validates. An invalid user
-// token is left for the service to refuse.
-// https://github.com/openstack/keystonemiddleware/blob/eb759f0972cd82615e28f65370a339b364096461/keystonemiddleware/auth_token/__init__.py#L521-L573
+// a request and returns the user token the service validates. A missing or
+// invalid user token is refused here unless the service decides for itself.
+// https://github.com/openstack/keystonemiddleware/blob/eb759f0972cd82615e28f65370a339b364096461/keystonemiddleware/auth_token/__init__.py#L836-L884
 func (s *Service) AuthorizeServiceRequest(request ServiceRequest) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -47,6 +47,9 @@ func (s *Service) AuthorizeServiceRequest(request ServiceRequest) (string, error
 		current, err = s.session(userToken)
 	}
 	if err != nil {
+		if rejectsUnconfirmedTokens(request.ServiceType) {
+			return "", ErrInvalidToken
+		}
 		return request.Token, nil
 	}
 	if current.credential == nil || len(current.credential.AccessRules) == 0 {
@@ -70,4 +73,10 @@ func (s *Service) AuthorizeServiceRequest(request ServiceRequest) (string, error
 		return "", ErrInvalidToken
 	}
 	return userToken, nil
+}
+
+// Glance delays the decision to its own context middleware, and Keystone
+// reports its own token errors.
+func rejectsUnconfirmedTokens(serviceType string) bool {
+	return serviceType == "compute" || serviceType == "network" || serviceType == "block-storage"
 }

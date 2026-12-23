@@ -113,12 +113,12 @@ func TestCinderVolumeTypeDetailWire(t *testing.T) {
 		},
 		{
 			name: "missing token", path: base + "default",
-			status: http.StatusUnauthorized, faultType: "unauthorized",
+			status: http.StatusUnauthorized, faultType: "error",
 		},
 		{
 			name: "invalid token", path: base + fixtureVolumeTypeID,
 			headers: map[string]string{"X-Auth-Token": "invalid-token"},
-			status:  http.StatusUnauthorized, faultType: "unauthorized",
+			status:  http.StatusUnauthorized, faultType: "error",
 		},
 		{
 			name: "wrong URL project", path: volumePath + "/" + unknownID + "/types/default", headers: auth,

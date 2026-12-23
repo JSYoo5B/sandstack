@@ -117,8 +117,8 @@ func TestNovaEscapedPowerActionRejectionBoundaries(t *testing.T) {
 		path, token, body, kind string
 		status                  int
 	}{
-		{path, "", `{"os-stop":null}`, "unauthorized", http.StatusUnauthorized},
-		{path, "invalid-token", `{"os-stop":null}`, "unauthorized", http.StatusUnauthorized},
+		{path, "", `{"os-stop":null}`, "error", http.StatusUnauthorized},
+		{path, "invalid-token", `{"os-stop":null}`, "error", http.StatusUnauthorized},
 		{path, foreign.Token(), `{"os-stop":null}`, "itemNotFound", http.StatusNotFound},
 		{path, unscoped.Token(), `{"os-stop":null}`, "forbidden", http.StatusForbidden},
 		{computePath + "/servers/%2564" + fixtureServerID[1:] + "/action", provider.Token(), `{"os-stop":null}`, "itemNotFound", http.StatusNotFound},

@@ -70,11 +70,11 @@ func TestCinderAvailabilityZoneListWire(t *testing.T) {
 		status            int
 	}{
 		{
-			name: "missing token", path: endpoint, fault: "unauthorized",
+			name: "missing token", path: endpoint, fault: "error",
 			status: http.StatusUnauthorized,
 		},
 		{
-			name: "invalid token", path: endpoint, fault: "unauthorized",
+			name: "invalid token", path: endpoint, fault: "error",
 			headers: map[string]string{"X-Auth-Token": "invalid-token"},
 			status:  http.StatusUnauthorized,
 		},

@@ -133,7 +133,7 @@ func TestVolumeMetadataUpdateWire(t *testing.T) {
 	status, headers, body := request(t, instance, http.MethodPut, detail, setText, nil)
 	require.Equal(t, http.StatusUnauthorized, status, "%s", body)
 	requireJSON(t, headers)
-	checkFault(body, "unauthorized", status)
+	checkFault(body, "error", status)
 
 	// https://docs.openstack.org/api-ref/block-storage/v3/#update-a-volume
 	status, headers, body = request(t, instance, http.MethodPut, detail, setText, auth)

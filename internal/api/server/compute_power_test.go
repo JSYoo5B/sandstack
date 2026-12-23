@@ -108,7 +108,7 @@ func TestNovaPowerActionsWire(t *testing.T) {
 		status int
 		kind   string
 	}{
-		{"anonymous", action, stop, nil, http.StatusUnauthorized, "unauthorized"},
+		{"anonymous", action, stop, nil, http.StatusUnauthorized, "error"},
 		{"missing server", base + missing + "/action", stop, auth, http.StatusNotFound, "itemNotFound"},
 		{"wrong URL project", computePath + "/another-project/servers/" + fixtureServerID + "/action", stop, auth,
 			http.StatusBadRequest, "badRequest"},

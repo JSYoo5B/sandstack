@@ -132,7 +132,7 @@ func TestCinderVolumeImageMetadataActionWire(t *testing.T) {
 		{"missing action", action, `{}`, auth, http.StatusBadRequest},
 		{"malformed JSON", action, `{"os-show_image_metadata":`, auth, http.StatusBadRequest},
 		{"missing volume", base + "/00000000-0000-0000-0000-000000000000/action", valid, auth, http.StatusNotFound},
-		{"unauthorized", action, valid, nil, http.StatusUnauthorized},
+		{"error", action, valid, nil, http.StatusUnauthorized},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			status, headers, body := request(t, instance, http.MethodPost, tt.path, tt.payload, tt.headers)

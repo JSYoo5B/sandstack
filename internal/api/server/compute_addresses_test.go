@@ -119,7 +119,7 @@ func TestNovaStandaloneAddressWireAndOwnership(t *testing.T) {
 		assert.JSONEq(t, `{"itemNotFound":{"code":404,"message":"Instance is not a member of specified network"}}`, string(body))
 		for _, headers := range []map[string]string{nil, {"X-Auth-Token": "invalid-token"}} {
 			status, responseHeaders, body := request(t, instance, http.MethodGet, path, "", headers)
-			requireNovaFault(t, http.StatusUnauthorized, "unauthorized", status, responseHeaders, body)
+			requireNovaFault(t, http.StatusUnauthorized, "error", status, responseHeaders, body)
 		}
 	}
 	unscoped, _ := newUnscopedIdentityClient(t, instance.URL+identityPath)

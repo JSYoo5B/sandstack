@@ -88,8 +88,8 @@ func TestNovaConsoleOutputRouteDecodesServerIDOnce(t *testing.T) {
 		path, token, payload, kind string
 		status                     int
 	}{
-		{path, "", `{"os-getConsoleOutput":{}}`, "unauthorized", http.StatusUnauthorized},
-		{path, "invalid-token", `{"os-getConsoleOutput":{}}`, "unauthorized", http.StatusUnauthorized},
+		{path, "", `{"os-getConsoleOutput":{}}`, "error", http.StatusUnauthorized},
+		{path, "invalid-token", `{"os-getConsoleOutput":{}}`, "error", http.StatusUnauthorized},
 		{path, second.Token(), `{"os-getConsoleOutput":{}}`, "itemNotFound", http.StatusNotFound},
 		{path, unscoped.Token(), `{"os-getConsoleOutput":{}}`, "forbidden", http.StatusForbidden},
 		{computePath + "/servers/%2564" + fixtureServerID[1:] + "/action", provider.Token(), `{"os-getConsoleOutput":{}}`, "itemNotFound", http.StatusNotFound},

@@ -105,8 +105,8 @@ func TestNovaActionRoutesDecodeServerAndRequestIDsOnce(t *testing.T) {
 			token, kind string
 			status      int
 		}{
-			{"", "unauthorized", http.StatusUnauthorized},
-			{"invalid-token", "unauthorized", http.StatusUnauthorized},
+			{"", "error", http.StatusUnauthorized},
+			{"invalid-token", "error", http.StatusUnauthorized},
 			{second.Token(), "itemNotFound", http.StatusNotFound},
 			{unscoped.Token(), "forbidden", http.StatusForbidden},
 		} {

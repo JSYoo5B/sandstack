@@ -108,7 +108,7 @@ func TestNovaBasicServerListWire(t *testing.T) {
 		status            int
 	}{
 		{
-			name: "missing token", path: base, fault: "unauthorized",
+			name: "missing token", path: base, fault: "error",
 			status: http.StatusUnauthorized,
 		},
 		{

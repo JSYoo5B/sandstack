@@ -4,6 +4,7 @@ package authtoken
 import (
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
@@ -14,12 +15,13 @@ type Service struct {
 	Mount string
 	// Anonymous version documents are served outside the auth_token pipeline.
 	VersionsAreAnonymous bool
+	AnonymousPaths       []string
 	Refuse               http.HandlerFunc
 }
 
 func (s Service) guards(path string) bool {
 	rest, mounted := strings.CutPrefix(path, s.Mount)
-	if !mounted || (rest != "" && rest[0] != '/') {
+	if !mounted || (rest != "" && rest[0] != '/') || slices.Contains(s.AnonymousPaths, rest) {
 		return false
 	}
 	return !s.VersionsAreAnonymous || (strings.HasPrefix(rest, "/v") && rest != "/versions")

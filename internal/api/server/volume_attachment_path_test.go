@@ -128,7 +128,7 @@ func TestNovaAttachmentRoutesDecodePathIDsOnce(t *testing.T) {
 	}{
 		{http.MethodGet, computePath + "/servers/%2564" + fixtureServerID[1:] + "/os-volume_attachments", "", provider.Token(), "itemNotFound", http.StatusNotFound},
 		{http.MethodGet, encodedPath + "/%2537" + fixtureVolumeID[1:], "", provider.Token(), "itemNotFound", http.StatusNotFound},
-		{http.MethodGet, encodedPath, "", "invalid-token", "unauthorized", http.StatusUnauthorized},
+		{http.MethodGet, encodedPath, "", "invalid-token", "error", http.StatusUnauthorized},
 		{http.MethodGet, encodedPath, "", second.Token(), "itemNotFound", http.StatusNotFound},
 		{http.MethodGet, encodedPath, "", unscoped.Token(), "forbidden", http.StatusForbidden},
 		{http.MethodGet, encodedPath + "?limit=x", "", provider.Token(), "badRequest", http.StatusBadRequest},

@@ -110,12 +110,12 @@ func TestNovaFlavorDetailWire(t *testing.T) {
 		},
 		{
 			name: "missing token", path: computePath + projectless,
-			status: http.StatusUnauthorized, faultType: "unauthorized",
+			status: http.StatusUnauthorized, faultType: "error",
 		},
 		{
 			name: "invalid token", path: computePath + projectScoped,
 			headers: map[string]string{"X-Auth-Token": "invalid"},
-			status:  http.StatusUnauthorized, faultType: "unauthorized",
+			status:  http.StatusUnauthorized, faultType: "error",
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

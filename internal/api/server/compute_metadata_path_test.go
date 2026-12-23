@@ -107,7 +107,7 @@ func TestNovaMetadataRoutesDecodeServerIDOnce(t *testing.T) {
 	}{
 		{http.MethodGet, computePath + "/servers/%2564" + fixtureServerID[1:] + "/metadata", "", provider.Token(), "itemNotFound", http.StatusNotFound},
 		{http.MethodPut, computePath + "/servers/" + escapedID + "/metadata/alpha", `{"meta":{"other":"changed"}}`, provider.Token(), "badRequest", http.StatusBadRequest},
-		{http.MethodPut, computePath + "/servers/" + escapedID + "/metadata/alpha", `{"meta":{"alpha":"changed"}}`, "invalid-token", "unauthorized", http.StatusUnauthorized},
+		{http.MethodPut, computePath + "/servers/" + escapedID + "/metadata/alpha", `{"meta":{"alpha":"changed"}}`, "invalid-token", "error", http.StatusUnauthorized},
 		{http.MethodPut, computePath + "/" + tokenProjectID(t, second) + "/servers/" + escapedID + "/metadata/alpha", `{"meta":{"alpha":"changed"}}`, second.Token(), "itemNotFound", http.StatusNotFound},
 		{http.MethodPut, computePath + "/servers/" + escapedID + "/metadata/" + url.PathEscape("part/name%2B+"),
 			fmt.Sprintf(`{"meta":{%q:"changed"}}`, "part/name%2B+"), provider.Token(), "badRequest", http.StatusBadRequest},

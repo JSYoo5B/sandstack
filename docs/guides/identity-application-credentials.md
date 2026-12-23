@@ -197,6 +197,12 @@ Glance's own `401`, because Glance [delays the decision]. Version documents
 at `/compute`, `/network`, `/image`, and `/volume` need no token. `GET
 /identity/v3/auth/tokens` is always allowed by the rules.
 
+Compute, Networking, and Block Storage give the same `401` to a request
+without a token or with an invalid one, whatever the route. Compute also
+serves its [version roots] `/compute/v2.1` and `/compute/v2` without a token.
+
+[version roots]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/etc/nova/api-paste.ini
+
 Compute, Networking, Image, and Block Storage allow any request of the
 catalog's services when `X-Service-Token` holds a live token with the
 `service` role, which marks a call one service makes on the user's behalf.

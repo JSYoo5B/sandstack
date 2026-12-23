@@ -95,7 +95,7 @@ func TestNovaFlavorExtraSpecsWireAndPermissions(t *testing.T) {
 	} {
 		for _, headers := range []map[string]string{nil, {"X-Auth-Token": "invalid-token"}} {
 			status, responseHeaders, body := request(t, instance, http.MethodGet, computePath+suffix, "", headers)
-			requireNovaFault(t, http.StatusUnauthorized, "unauthorized", status, responseHeaders, body)
+			requireNovaFault(t, http.StatusUnauthorized, "error", status, responseHeaders, body)
 		}
 		status, headers, body := request(t, instance, http.MethodGet, computePath+suffix, "",
 			map[string]string{"X-Auth-Token": unscoped.Token()})

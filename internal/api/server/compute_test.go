@@ -111,7 +111,7 @@ func TestComputeServerDetailsWire(t *testing.T) {
 	}{
 		{
 			name: "invalid token", path: serverPath, token: "invalid-token",
-			status: http.StatusUnauthorized, faultType: "unauthorized",
+			status: http.StatusUnauthorized, faultType: "error",
 		},
 		{
 			name: "missing server", path: serversPath + "00000000-0000-0000-0000-000000000000", token: tokenID,

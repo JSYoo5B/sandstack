@@ -110,7 +110,7 @@ func TestNovaBasicFlavorListWire(t *testing.T) {
 
 				requireJSON(t, responseHeaders)
 				assert.Equal(t, http.StatusUnauthorized, status, "%s", body)
-				assertBasicFlavorFault(t, body, "unauthorized", http.StatusUnauthorized)
+				assertBasicFlavorFault(t, body, "error", http.StatusUnauthorized)
 			}
 		})
 	}

@@ -75,8 +75,8 @@ func TestNovaDiskConfigurationProjectionWire(t *testing.T) {
 		status int
 		kind   string
 	}{
-		{"", http.StatusUnauthorized, "unauthorized"},
-		{"invalid-token", http.StatusUnauthorized, "unauthorized"},
+		{"", http.StatusUnauthorized, "error"},
+		{"invalid-token", http.StatusUnauthorized, "error"},
 		{unscoped.Token(), http.StatusForbidden, "forbidden"},
 	} {
 		status, headers, body := request(t, instance, http.MethodGet, computePath+"/servers/"+fixtureServerID, "",

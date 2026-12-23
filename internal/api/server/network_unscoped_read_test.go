@@ -150,7 +150,7 @@ func TestNeutronUnscopedReadVisibilityAndWriteBoundary(t *testing.T) {
 			requireJSON(t, responseHeaders)
 			assert.Equal(t, http.StatusUnauthorized, status, "%s", body)
 			assertWireError(t, body, http.StatusUnauthorized)
-			assert.Equal(t, "Keystone", responseHeaders.Get("WWW-Authenticate"))
+			assert.Equal(t, `Keystone uri="`+instance.URL+`/identity"`, responseHeaders.Get("WWW-Authenticate"))
 		}
 	}
 }
