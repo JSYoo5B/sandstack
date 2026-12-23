@@ -121,6 +121,10 @@ an allocated subnet uses any part of them:
 Both actions require a non-empty `prefixes` list. Each change runs the
 address scope overlap check and increments `revision_number`.
 
+`remove_prefixes` checks only the subnets the caller can see, so a non-admin
+pool owner can remove a prefix that only another project's private subnet
+uses. See [Neutron prefix removal].
+
 ## Allocate a subnet from a pool
 
 Create a subnet with `subnetpool_id` instead of `cidr`. SandStack
@@ -210,6 +214,7 @@ allowed while the target only uses the owner's pool.
 [subnet pool API]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/subnetpool.py
 [address scope database layer]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/address_scope_db.py#L45-L136
 [Neutron subnet creation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/db_base_plugin_v2.py#L904-L1000
+[Neutron prefix removal]: https://github.com/openstack/neutron/blob/93b49a8f/neutron/db/db_base_plugin_v2.py#L1821-L1855
 [Neutron subnet allocator]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/ipam/subnet_alloc.py#L34-L198
 [Neutron network address scope extension]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/address_scope_db.py#L131-L160
 [Neutron field selection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L290-L345

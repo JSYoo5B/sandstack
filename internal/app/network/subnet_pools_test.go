@@ -257,8 +257,8 @@ func TestSubnetPoolPrefixChangesAndDeleteRespectAllocations(t *testing.T) {
 
 	added, err := service.AddSubnetPoolPrefixes("owner", ownerCaller, pool.ID, prefixes("10.50.1.0/24"))
 	require.NoError(t, err)
-	_, inUse := service.RemoveSubnetPoolPrefixes("owner", pool.ID, prefixes("10.50.0.0/25"))
-	removed, err := service.RemoveSubnetPoolPrefixes("owner", pool.ID, prefixes("10.50.1.0/24"))
+	_, inUse := service.RemoveSubnetPoolPrefixes("owner", app.Caller{ProjectID: "owner"}, pool.ID, prefixes("10.50.0.0/25"))
+	removed, err := service.RemoveSubnetPoolPrefixes("owner", app.Caller{ProjectID: "owner"}, pool.ID, prefixes("10.50.1.0/24"))
 	require.NoError(t, err)
 	_, notSuperset := service.UpdateSubnetPool("owner", ownerCaller, pool.ID, app.SubnetPoolUpdate{
 		Prefixes: prefixes("10.51.0.0/24"),

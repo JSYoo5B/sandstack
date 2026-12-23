@@ -398,7 +398,7 @@ func (h handler) changeSubnetPoolPrefixes(action string) projectHandler {
 		if action == "add_prefixes" {
 			changed, err = h.service.AddSubnetPoolPrefixes(acting, caller.appCaller(), poolID, prefixes, ifMatch)
 		} else {
-			changed, err = h.service.RemoveSubnetPoolPrefixes(acting, poolID, prefixes, ifMatch)
+			changed, err = h.service.RemoveSubnetPoolPrefixes(acting, caller.appCaller(), poolID, prefixes, ifMatch)
 		}
 		if err != nil {
 			writeSubnetPoolError(w, poolID, err)

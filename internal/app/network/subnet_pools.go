@@ -432,7 +432,9 @@ func (s *Service) AddSubnetPoolPrefixes(
 	return pool.Prefixes, nil
 }
 
-func (s *Service) RemoveSubnetPoolPrefixes(projectID, id string, prefixes []netip.Prefix, ifMatch ...*RevisionMatch) ([]netip.Prefix, error) {
+func (s *Service) RemoveSubnetPoolPrefixes(
+	projectID string, caller Caller, id string, prefixes []netip.Prefix, ifMatch ...*RevisionMatch,
+) ([]netip.Prefix, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -444,7 +446,8 @@ func (s *Service) RemoveSubnetPoolPrefixes(projectID, id string, prefixes []neti
 		return slices.Clone(pool.Prefixes), nil
 	}
 	for _, subnet := range s.subnets {
-		if subnet.SubnetPoolID == id && prefixesOverlap([]netip.Prefix{subnet.CIDR}, prefixes) {
+		if subnet.SubnetPoolID == id && (caller.Admin || s.subnetInScope(subnet, caller.ProjectID)) &&
+			prefixesOverlap([]netip.Prefix{subnet.CIDR}, prefixes) {
 			return nil, ErrSubnetPoolPrefixesInUse
 		}
 	}
