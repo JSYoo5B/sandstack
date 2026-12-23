@@ -365,10 +365,6 @@ func (h handler) withVolumeBody(
 		if !ok {
 			return
 		}
-		if scope.version.atLeast(volumeProxyRemovedMicroversion) {
-			writeFault(w, http.StatusNotFound, "itemNotFound", methodNotFoundFault)
-			return
-		}
 		body := pyValue{kind: pyNull}
 		if len(data) > 0 {
 			var err error
@@ -376,6 +372,10 @@ func (h handler) withVolumeBody(
 				writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 				return
 			}
+		}
+		if scope.version.atLeast(volumeProxyRemovedMicroversion) {
+			writeFault(w, http.StatusNotFound, "itemNotFound", methodNotFoundFault)
+			return
 		}
 		if !validateNovaBody(w, body, rules) || !h.authorizeProject(w, scope, volumePolicyPrefix+action) {
 			return

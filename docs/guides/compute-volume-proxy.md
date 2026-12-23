@@ -16,7 +16,10 @@ Nova policy check. Use the Block Storage API for new code.
 | `/os-snapshots/{id}` | `GET`, `DELETE` | `snapshots:show`, `snapshots:delete` |
 
 Reads need `project_reader_or_admin` and writes `project_member_or_admin`
-by default. From 2.36 the routes return `404`.
+by default. From 2.36 the routes return `404`, though a `POST` body that is
+not JSON still gets `400` first, as in [Nova request handling].
+
+[Nova request handling]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/wsgi.py#L527-L565
 
 The lists take `limit` and `offset` and return at most 1000 items. A
 volume lists only its first attachment, or one empty object. Creating

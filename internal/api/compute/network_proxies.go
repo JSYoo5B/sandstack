@@ -40,6 +40,11 @@ func (h handler) networkProxy(
 ) http.HandlerFunc {
 	return h.withProject(func(w http.ResponseWriter, r *http.Request, scope requestScope) {
 		if scope.version.atLeast(networkProxyRemovedVersion) {
+			if r.Method == http.MethodPost {
+				if _, ok := readNovaBody(w, r, "floating IP"); !ok {
+					return
+				}
+			}
 			writeFault(w, http.StatusNotFound, "itemNotFound", resourceNotFoundFault)
 			return
 		}

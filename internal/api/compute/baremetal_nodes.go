@@ -29,6 +29,11 @@ func (h handler) withBaremetalVersion(
 	next func(http.ResponseWriter, *http.Request, requestScope),
 ) http.HandlerFunc {
 	return h.withProject(func(w http.ResponseWriter, r *http.Request, scope requestScope) {
+		if r.Method == http.MethodPost {
+			if _, ok := readNovaBody(w, r, "node"); !ok {
+				return
+			}
+		}
 		if scope.version.atLeast(baremetalRemovedMicroversion) {
 			writeFault(w, http.StatusNotFound, "itemNotFound", methodNotFoundFault)
 			return

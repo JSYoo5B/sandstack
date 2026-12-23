@@ -61,6 +61,10 @@ administrator and return `500`, creating or deleting a node and the
 command, and from `2.36` all return `404`. See the
 [bare metal controller].
 
+Nova decodes a request body before it checks the microversion, so a `POST`
+here or to `/os-floating-ips` whose body is not JSON gets `400` at every
+microversion. See [Nova request handling].
+
 [networks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/networks.py#L34-L97
 [tenant networks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/tenant_networks.py#L40-L108
 [floating IP pools]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/floating_ip_pools.py#L27-L58
@@ -68,3 +72,4 @@ command, and from `2.36` all return `404`. See the
 [multinic controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/multinic.py
 [Nova Networking client]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/network/neutron.py#L2114-L2175
 [bare metal controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/baremetal_nodes.py
+[Nova request handling]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/wsgi.py#L527-L565
