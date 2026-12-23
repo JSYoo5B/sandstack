@@ -111,7 +111,9 @@ microversion header parsing], [Cinder version format], [Cinder version
 faults], [Cinder negotiation faults], [Cinder version response headers],
 [Cinder fault version headers], and [Cinder fault wrapper]. The generic
 messages come from [WebOb 1.8.11 exceptions] and [WebOb 1.8.11 server
-errors].
+errors]. WebOb joins the words of each default explanation with single
+spaces when its [exception module] loads, so these messages have no line
+breaks.
 
 ### Discover the microversion range
 
@@ -956,6 +958,7 @@ above; they have not yet been run against the reference deployment.
 [Cinder fault wrapper]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/middleware/fault.py#L45-L79
 [WebOb 1.8.11 exceptions]: https://github.com/Pylons/webob/blob/ebf7054032ae2fb93c51c5fd3fc0adb24cc29af3/src/webob/exc.py#L658-L675
 [WebOb 1.8.11 server errors]: https://github.com/Pylons/webob/blob/ebf7054032ae2fb93c51c5fd3fc0adb24cc29af3/src/webob/exc.py#L1040-L1056
+[exception module]: https://github.com/Pylons/webob/blob/ebf7054032ae2fb93c51c5fd3fc0adb24cc29af3/src/webob/exc.py
 [Cinder project filter]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/db/api.py#L331-L370
 [Cinder volume action controllers]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/contrib/volume_actions.py#L199-L333
 [Cinder image metadata action]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/contrib/volume_image_metadata.py#L123-L127

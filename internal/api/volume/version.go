@@ -28,10 +28,10 @@ const (
 )
 
 const (
-	malformedRequestMessage = "The server could not comply with the request since\r\n" +
-		"it is either malformed or otherwise incorrect.\r\n"
-	internalErrorMessage = "The server has either erred or is incapable of performing\r\n" +
-		"the requested operation.\r\n"
+	malformedRequestMessage = "The server could not comply with the request since " +
+		"it is either malformed or otherwise incorrect."
+	internalErrorMessage = "The server has either erred or is incapable of performing " +
+		"the requested operation."
 )
 
 var versionPattern = regexp.MustCompile(`^([1-9][0-9]*)\.([1-9][0-9]*|0)$`)

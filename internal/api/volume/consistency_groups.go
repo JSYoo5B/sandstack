@@ -414,7 +414,7 @@ func writeConsistencyGroupError(w http.ResponseWriter, err error, groupID string
 
 func writeConsistencyGroupServerError(w http.ResponseWriter) {
 	writeFault(w, http.StatusInternalServerError, "computeFault",
-		"The server has either erred or is incapable of performing the requested operation.")
+		internalErrorMessage)
 }
 
 func writeConsistencyGroupSummary(w http.ResponseWriter, id string, name domain.NullableText) {

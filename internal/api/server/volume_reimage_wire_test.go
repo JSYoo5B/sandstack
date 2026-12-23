@@ -106,7 +106,7 @@ func TestVolumeReimageByMicroversionWire(t *testing.T) {
 		{"missing boot snapshot", "3.68", action(missingSnapshot, ""), http.StatusNotFound,
 			"Nova specific image is found, but boot volume snapshot id:" + missingSourceID + " not found."},
 		{"malformed mapping", "3.68", action(malformed, ""), http.StatusInternalServerError,
-			"The server has either erred or is incapable of performing\r\nthe requested operation.\r\n"},
+			"The server has either erred or is incapable of performing the requested operation."},
 		{"queued image", "3.68", action(queued, ""), http.StatusBadRequest,
 			"Invalid input received: Image " + queued + " is not active."},
 		{"minimum disk", "3.68", action(largeDisk, ""), http.StatusBadRequest,

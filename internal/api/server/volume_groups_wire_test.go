@@ -13,8 +13,8 @@ const (
 	emptyGroupList        = `{"groups":[]}`
 	absentGroupID         = "0b6ad7e4-3a87-4c9f-9a1e-6f3c2d1b5e70"
 	absentGroupSnapshotID = "4e2c9b17-8d3f-4a65-b0c1-7a9e5f2d3c48"
-	groupWebobBadRequest  = "The server could not comply with the request since\r\n" +
-		"it is either malformed or otherwise incorrect.\r\n"
+	groupWebobBadRequest  = "The server could not comply with the request since " +
+		"it is either malformed or otherwise incorrect."
 )
 
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/router.py#L210-L225

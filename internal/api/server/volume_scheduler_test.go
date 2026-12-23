@@ -66,8 +66,8 @@ func TestVolumePoolFiltersByMicroversionWire(t *testing.T) {
 			body: `{"badRequest":{"code":400,"message":"Invalid filters multiattach are found in query options."}}`},
 		{name: "volume type ignored", version: "3.34", query: "volume_type=none", body: matched, status: http.StatusOK},
 		{name: "volume type", version: "3.35", query: "volume_type=standard", status: http.StatusInternalServerError,
-			body: `{"computeFault":{"code":500,"message":"The server has either erred or is incapable of performing` +
-				`\r\nthe requested operation.\r\n"}}`},
+			body: `{"computeFault":{"code":500,"message":"The server has either erred or is incapable of performing ` +
+				`the requested operation."}}`},
 		{name: "volume type without a pool", version: "3.35", query: "name=other&volume_type=standard", body: empty,
 			status: http.StatusOK},
 		{name: "unknown volume type", version: "3.35", query: "volume_type=none", status: http.StatusNotFound,

@@ -15,10 +15,10 @@ func TestVolumeMicroversionNegotiationWire(t *testing.T) {
 	instance := startServer(t, "")
 	provider := authenticate(t, instance)
 	detail := volumePath + "/" + volumeProjectID(t, provider) + "/volumes/" + fixtureVolumeID
-	const malformed = "The server could not comply with the request since\r\n" +
-		"it is either malformed or otherwise incorrect.\r\n"
-	const serverError = "The server has either erred or is incapable of performing\r\n" +
-		"the requested operation.\r\n"
+	const malformed = "The server could not comply with the request since " +
+		"it is either malformed or otherwise incorrect."
+	const serverError = "The server has either erred or is incapable of performing " +
+		"the requested operation."
 
 	for _, test := range []struct {
 		name     string

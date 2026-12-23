@@ -15,8 +15,8 @@ const (
 	unknownVolumeID    = "0f9a2c3e-4b5d-4e6f-8a7b-9c0d1e2f3a4b"
 	cinderBooleanValue = "[True, 'True', 'TRUE', 'true', '1', 'ON', 'On', 'on', 'YES', 'Yes', 'yes', 'y', 't', " +
 		"False, 'False', 'FALSE', 'false', '0', 'OFF', 'Off', 'off', 'NO', 'No', 'no', 'n', 'f']"
-	serverErrorMessage = "The server has either erred or is incapable of performing\r\n" +
-		"the requested operation.\r\n"
+	serverErrorMessage = "The server has either erred or is incapable of performing " +
+		"the requested operation."
 )
 
 type adminRefusalCase struct {

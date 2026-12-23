@@ -213,7 +213,7 @@ func TestVolumeConnectionParsesPerGBQoSSpecsAsPythonIntegersWire(t *testing.T) {
 	}
 	attachmentHeaders["OpenStack-API-Version"] = "volume 3.44"
 	internalError := `{"computeFault":{"code":500,"message":"The server has either erred or is incapable of ` +
-		`performing\r\nthe requested operation.\r\n"}}`
+		`performing the requested operation."}}`
 	var shown struct {
 		Volume struct {
 			Size int `json:"size"`
