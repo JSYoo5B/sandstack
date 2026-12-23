@@ -62,9 +62,6 @@ func (s *Service) SetHoldActions(enabled bool) {
 	s.holdActions = enabled
 }
 
-// perform runs the effect of an accepted action, or keeps it for FinishAction
-// with the compute lock already held. A nil fail takes the failure Nova's
-// compute service leaves for the action.
 func (s *Service) perform(
 	record *serverRecord, request ActionRequest, action, taskState string, effect, fail func() error,
 ) error {
@@ -152,8 +149,6 @@ func (s *Servers) FinishAction(serverID string, failed bool) error {
 	return nil
 }
 
-// settleHeldRecord folds the record the outcome appended into the one the
-// request made.
 func (s *Service) settleHeldRecord(record *serverRecord, held *heldAction, recorded int) {
 	for i := len(record.actions) - 1; i >= recorded; i-- {
 		if record.actions[i].Name != held.name {

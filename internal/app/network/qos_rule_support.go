@@ -6,8 +6,6 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
-// QoSRuleUnsupportedError names the port, or with NetworkID the network, that
-// cannot apply a rule.
 type QoSRuleUnsupportedError struct {
 	RuleType  string
 	PortID    string

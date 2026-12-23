@@ -32,7 +32,6 @@ const (
 	restoredBackupMetadataKey   = "src_backup_id"
 )
 
-// backupRefusal carries Cinder's message for one of the errors above.
 type backupRefusal struct {
 	cause   error
 	message string
@@ -388,7 +387,6 @@ func (s *Service) RestoreBackup(
 	return s.restoreBackup(false, projectID, userID, backupID, volumeID, name, requestID)
 }
 
-// RestoreBackupAsAdmin also reads another project's backup and target volume.
 func (s *Service) RestoreBackupAsAdmin(
 	projectID, userID, backupID, volumeID string, name *string, requestID ...string,
 ) (domain.Restore, error) {

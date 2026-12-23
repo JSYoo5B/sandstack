@@ -46,8 +46,6 @@ func (s *Service) StartInUseExtension(projectID, volumeID string, newSize int, r
 	return s.startExtension(TypeViewer{ProjectID: projectID}, projectID, volumeID, newSize, true, requestID)
 }
 
-// StartExtensionFor extends another project's volume, keeping the requester's
-// per-volume limit.
 func (s *Service) StartExtensionFor(
 	requester TypeViewer, projectID, volumeID string, newSize int, allowInUse bool, requestID ...string,
 ) error {

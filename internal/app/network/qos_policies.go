@@ -117,8 +117,6 @@ func (u QoSRuleUpdate) Apply(rule *domain.QoSRule) {
 	}
 }
 
-// QoSRateConflictError reports a minimum bandwidth above the bandwidth limit of
-// the same direction, or a mix of directed and any-direction packet rates.
 type QoSRateConflictError struct {
 	Value         any
 	ExistingType  string
@@ -330,8 +328,6 @@ func checkDuplicateRule(item domain.QoSPolicy, candidate domain.QoSRule) error {
 
 func compareQoSRuleTypes(a, b domain.QoSRule) int { return strings.Compare(a.Type, b.Type) }
 
-// checkPlacementUsage refuses minimum rate changes while a server port uses the
-// policy, because Placement would track the rate.
 func (s *Service) checkPlacementUsage(policyID, ruleType string) error {
 	if ruleType != domain.QoSRuleMinimumBandwidth && ruleType != domain.QoSRuleMinimumPacketRate {
 		return nil
