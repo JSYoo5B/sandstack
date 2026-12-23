@@ -25,6 +25,7 @@ type detailListOptions struct {
 	allTenants     *string
 	projectID      *string
 	matchNothing   bool
+	invalid        bool
 	columns        []app.ColumnMatch
 	withCount      bool
 }
@@ -63,21 +64,25 @@ func parseDetailListQuery(rawQuery, resource string, version Version, admin bool
 	if err != nil {
 		return detailListOptions{}, err
 	}
-	values, matchNothing := effectiveFilterValues(filters, resource, version)
-	options.matchNothing = options.matchNothing || matchNothing
+	values, repeated := effectiveFilterValues(filters, resource, version)
+	options.invalid = options.invalid || repeated
+	options.matchNothing = options.matchNothing || options.invalid
 	switch resource {
 	case "volume":
 		options.filter, err = applyVolumeFilters(values, version)
 		options.filter.ProjectID, options.filter.Columns = options.projectID, options.columns
 		options.filter.MatchNothing = options.filter.MatchNothing || options.matchNothing
+		options.filter.Invalid = options.filter.Invalid || options.invalid
 	case "snapshot":
 		options.snapshotFilter, err = applySnapshotFilters(values)
 		options.snapshotFilter.ProjectID, options.snapshotFilter.MatchNothing = options.projectID, options.matchNothing
 		options.snapshotFilter.Columns = options.columns
+		options.snapshotFilter.Invalid = options.invalid || invalidDictionary(values, "metadata")
 	case "backup":
 		options.backupFilter = applyBackupFilters(values)
 		options.backupFilter.ProjectID, options.backupFilter.MatchNothing = options.projectID, options.matchNothing
 		options.backupFilter.Columns = options.columns
+		options.backupFilter.Invalid = options.invalid
 	}
 	if err != nil {
 		return detailListOptions{}, err

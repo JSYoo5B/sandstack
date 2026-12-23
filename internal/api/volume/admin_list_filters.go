@@ -22,7 +22,7 @@ func (options *detailListOptions) selectAdminFilters(
 			continue
 		}
 		if options.allTenants != nil && resource != "volume" {
-			options.matchNothing = true
+			options.invalid = true
 			continue
 		}
 		value := param.value
@@ -52,7 +52,7 @@ func (options *detailListOptions) selectAdminFilters(
 			options.projectID = &value
 		case options.selectColumnFilter(param, resource, version):
 		default:
-			options.matchNothing = true
+			options.invalid = true
 		}
 	}
 	return kept, nil
@@ -131,8 +131,7 @@ func (options *detailListOptions) scopeToProjects(resource string, allProjects b
 	}
 	options.filter.ProjectID, options.snapshotFilter.ProjectID, options.backupFilter.ProjectID = nil, nil, nil
 	if resource == "volume" && options.allTenants != nil {
-		options.filter.MatchNothing = true
-		options.marker = nil
+		options.filter.MatchNothing, options.filter.Invalid = true, true
 	}
 }
 

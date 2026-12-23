@@ -142,8 +142,8 @@ tuple explicitly, `sort=id:asc` for ascending ID order, or
 [`sort=created_at:asc`](volume-snapshot-oldest.md) to choose the oldest
 snapshot before creating a volume from it. Use `limit` and
 `marker` to page forward. The marker
-can identify any snapshot visible in the current project, including one
-outside the current filters. Pages start strictly after that snapshot in
+can identify any snapshot the request can read (any project's for an
+administrator), including one outside the current filters. Pages start strictly after that snapshot in
 the selected tuple order. An unknown or inaccessible marker returns
 `404`. The default and maximum page size are 1,000. A raw `limit=0` returns
 an empty page. See the [Cinder pagination parameters].

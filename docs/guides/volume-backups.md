@@ -119,7 +119,8 @@ that `AllPages` follows. An unknown marker returns `404`. See
 `ListDetailOpts` for paging. See the [Cinder backup list controller] and
 [Gophercloud backup list options].
 
-Markers identify an owned backup even when current filters exclude it;
+Markers identify a readable backup, any project's for an administrator, even
+when current filters exclude it;
 the next page starts strictly after that backup in the selected tuple.
 Next links retain the list mode and query fields. An omitted sort stays
 omitted and uses the same newest-first default on the next request.

@@ -16,7 +16,8 @@ offsets](volume-list-filters.md#sorting-and-offsets) for name order and
 offsets.
 
 A marker uses the complete creation-time/ID tuple independently of current
-filters, but must identify an owned backup. Unknown and foreign markers
+filters, but must identify a backup the request can read: an owned one for a member,
+any project's for an administrator. Unknown and unreadable markers
 return `404`, including with a zero limit. Full positive pages retain the
 existing successor-link behavior, and next URLs preserve sort and filters.
 This scenario covers normally created backups with non-NULL creation

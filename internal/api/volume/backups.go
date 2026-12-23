@@ -149,7 +149,7 @@ func (h handler) listBackups(detail bool) projectHandler {
 		options.scopeToProjects("backup", allProjects)
 		page, err := h.service.ListBackupsPage(projectID, app.BackupPageOptions{
 			Filter: options.backupFilter, AllProjects: allProjects, Marker: options.marker, Limit: options.limit,
-			Offset: options.offset, Sort: options.sort,
+			Offset: options.offset, Sort: options.sort, Admin: h.isAdmin(r),
 		})
 		if errors.Is(err, app.ErrInvalidSortKey) {
 			writeFault(w, http.StatusBadRequest, "badRequest", "Invalid input received: Invalid sort key")

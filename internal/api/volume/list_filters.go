@@ -111,7 +111,7 @@ func applyVolumeFilters(values map[string]string, version Version) (app.ListFilt
 	var filter app.ListFilter
 	if value, ok := values["consumes_quota"]; ok {
 		if !version.AtLeast(3, 31) {
-			filter.MatchNothing = true
+			filter.MatchNothing, filter.Invalid = true, true
 		} else {
 			consumes, err := parseUseQuota(value)
 			if err != nil {
@@ -155,6 +155,9 @@ func applyVolumeFilters(values map[string]string, version Version) (app.ListFilt
 	}
 	if value, ok := values[glanceMetadataFilter]; ok {
 		filter.ImageMetadata = parseVolumeMetadataFilter(value)
+	}
+	if invalidDictionary(values, "metadata") || invalidDictionary(values, glanceMetadataFilter) {
+		filter.Invalid = true
 	}
 	if value, ok := values["status"]; ok {
 		if literal := evalFilterLiteral(value); literal.kind == literalText {
@@ -292,4 +295,11 @@ func parseTimeComparisons(value string) (app.TimeFilter, error) {
 		}
 	}
 	return filter, nil
+}
+
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L2999-L3016
+func invalidDictionary(values map[string]string, key string) bool {
+	value, ok := values[key]
+	value = strings.TrimSpace(value)
+	return ok && !(strings.HasPrefix(value, "{") && strings.HasSuffix(value, "}"))
 }

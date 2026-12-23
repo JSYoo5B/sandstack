@@ -277,7 +277,9 @@ func parseAttachmentListQuery(
 	if fault != nil {
 		return app.AttachmentListOptions{}, fault
 	}
-	options := app.AttachmentListOptions{SortKeys: sortKeys, SortDirs: sortDirs, Limit: maxDetailPageLimit}
+	options := app.AttachmentListOptions{
+		SortKeys: sortKeys, SortDirs: sortDirs, Limit: maxDetailPageLimit, Admin: admin,
+	}
 	if limit, ok := messageQueryParam(params, "limit"); ok {
 		canonical, valid := integers.Parse(limit)
 		if !valid {

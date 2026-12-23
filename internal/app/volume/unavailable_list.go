@@ -4,11 +4,11 @@ package volume
 // List and ListPage remain independent for internal volume lookups.
 func (s *Service) GetListPage(projectID string, options PageOptions) (VolumePage, error) {
 	s.mu.Lock()
-	if _, err := s.listMarker(options.Marker); err != nil {
-		s.mu.Unlock()
-		return VolumePage{}, err
-	}
-	if !options.Filter.MatchNothing {
+	if !options.Filter.Invalid {
+		if _, err := s.listMarker(options.Marker); err != nil {
+			s.mu.Unlock()
+			return VolumePage{}, err
+		}
 		if err := volumeSortColumns.check(options.Sort); err != nil {
 			s.mu.Unlock()
 			return VolumePage{}, err

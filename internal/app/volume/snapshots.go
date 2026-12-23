@@ -187,6 +187,7 @@ type SnapshotPageOptions struct {
 	Filter      SnapshotFilter
 	AllProjects bool
 	Marker      *string
+	Admin       bool
 	Limit       int
 	Offset      int
 	Sort        SortOrder
@@ -202,6 +203,7 @@ type SnapshotFilter struct {
 	ProjectID        *string
 	Columns          []ColumnMatch
 	MatchNothing     bool
+	Invalid          bool
 }
 
 func (f SnapshotFilter) matches(snapshot domain.Snapshot) bool {
@@ -220,11 +222,15 @@ func (s *Service) ListSnapshotsPage(
 	options SnapshotPageOptions,
 ) (SnapshotPage, error) {
 	s.mu.RLock()
+	if options.Filter.Invalid {
+		s.mu.RUnlock()
+		return SnapshotPage{Snapshots: []domain.Snapshot{}}, nil
+	}
 	var anchor domain.Snapshot
 	if options.Marker != nil {
 		var ok bool
 		anchor, ok = s.ownedSnapshot(projectID, *options.Marker)
-		if options.AllProjects {
+		if options.AllProjects || options.Admin {
 			anchor, ok = s.snapshots[*options.Marker]
 		}
 		if !ok || *options.Marker == "" {
@@ -232,11 +238,9 @@ func (s *Service) ListSnapshotsPage(
 			return SnapshotPage{}, ErrSnapshotNotFound
 		}
 	}
-	if !options.Filter.MatchNothing {
-		if err := snapshotSortColumns.check(options.Sort); err != nil {
-			s.mu.RUnlock()
-			return SnapshotPage{}, err
-		}
+	if err := snapshotSortColumns.check(options.Sort); err != nil {
+		s.mu.RUnlock()
+		return SnapshotPage{}, err
 	}
 	if options.Limit == 0 {
 		s.mu.RUnlock()

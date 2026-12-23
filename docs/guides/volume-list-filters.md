@@ -26,6 +26,20 @@ The volume `created_at` and `updated_at` filters are dropped below 3.31.
 A volume `consumes_quota` filter below 3.31 reaches the database
 unconverted and selects no volumes, as in Cinder.
 
+## Filters that name no column
+
+A filter key that names no database column, a dictionary filter whose value is
+not a dictionary, and the repeated `name` or `consumes_quota` below select
+nothing before Cinder reads the marker or the sort key. The list returns `200`
+and empty even with an unknown `marker` or `sort`. Other filters that select
+nothing, such as `cluster_name`, still check both. See the [pagination query].
+
+A marker must name a resource the request can read: any project's for an
+administrator, and the token's project for a member, except that a volume
+marker may name any project's volume.
+
+[pagination query]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L2960-L3016
+
 ## Filters from API 3.31
 
 From 3.31, every query key other than `marker`, `limit`, `offset`, `sort`,

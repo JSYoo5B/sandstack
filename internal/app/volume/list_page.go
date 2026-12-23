@@ -22,6 +22,7 @@ type ListFilter struct {
 	ProjectID        *string
 	Columns          []ColumnMatch
 	MatchNothing     bool
+	Invalid          bool
 }
 
 func (f ListFilter) matches(name domain.NullableText, state domain.State) bool {
@@ -56,16 +57,18 @@ func (s *Service) List(projectID string, filter ListFilter) []domain.Volume {
 // exposes its last ID as the next marker.
 func (s *Service) ListPage(projectID string, options PageOptions) (VolumePage, error) {
 	s.mu.RLock()
+	if options.Filter.Invalid {
+		s.mu.RUnlock()
+		return VolumePage{Volumes: []domain.Volume{}}, nil
+	}
 	after, err := s.listMarker(options.Marker)
 	if err != nil {
 		s.mu.RUnlock()
 		return VolumePage{}, err
 	}
-	if !options.Filter.MatchNothing {
-		if err := volumeSortColumns.check(options.Sort); err != nil {
-			s.mu.RUnlock()
-			return VolumePage{}, err
-		}
+	if err := volumeSortColumns.check(options.Sort); err != nil {
+		s.mu.RUnlock()
+		return VolumePage{}, err
 	}
 	if options.Limit == 0 {
 		s.mu.RUnlock()

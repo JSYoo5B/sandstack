@@ -90,6 +90,7 @@ type AttachmentListOptions struct {
 	SortKeys    []string
 	SortDirs    []string
 	Marker      *string
+	Admin       bool
 	Limit       int
 	Offset      int
 }
@@ -273,14 +274,15 @@ func (s *Service) ListProjectAttachments(projectID string, options AttachmentLis
 	for attachmentID, volumeID := range s.attachmentVolumes {
 		volume := s.volumes[volumeID]
 		attachment, ok := volume.FindAttachment(attachmentID)
-		if !options.AllProjects && volume.ProjectID != projectID || !ok {
+		if !ok {
 			continue
 		}
 		record := s.attachmentRecord(volume, attachment)
-		if options.Marker != nil && *options.Marker == attachmentID {
+		visible := options.AllProjects || volume.ProjectID == projectID
+		if options.Marker != nil && *options.Marker == attachmentID && (visible || options.Admin) {
 			marker = &record
 		}
-		if (options.ProjectID == nil || volume.ProjectID == *options.ProjectID) &&
+		if visible && (options.ProjectID == nil || volume.ProjectID == *options.ProjectID) &&
 			attachmentMatches(record, options.Filters) {
 			records = append(records, record)
 		}

@@ -52,6 +52,7 @@ type BackupFilter struct {
 	ProjectID    *string
 	Columns      []ColumnMatch
 	MatchNothing bool
+	Invalid      bool
 }
 
 func (f BackupFilter) matches(backup domain.Backup) bool {
@@ -69,6 +70,7 @@ type BackupPageOptions struct {
 	Filter      BackupFilter
 	AllProjects bool
 	Marker      *string
+	Admin       bool
 	Limit       int
 	Offset      int
 	Sort        SortOrder
@@ -209,11 +211,15 @@ func (s *Service) ListBackupsPage(
 	options BackupPageOptions,
 ) (BackupPage, error) {
 	s.mu.RLock()
+	if options.Filter.Invalid {
+		s.mu.RUnlock()
+		return BackupPage{Backups: []domain.Backup{}}, nil
+	}
 	var anchor domain.Backup
 	if options.Marker != nil {
 		var ok bool
 		anchor, ok = s.ownedBackup(projectID, *options.Marker)
-		if options.AllProjects {
+		if options.AllProjects || options.Admin {
 			anchor, ok = s.backups[*options.Marker]
 		}
 		if !ok || *options.Marker == "" {
@@ -221,11 +227,9 @@ func (s *Service) ListBackupsPage(
 			return BackupPage{}, ErrBackupNotFound
 		}
 	}
-	if !options.Filter.MatchNothing {
-		if err := backupSortColumns.check(options.Sort); err != nil {
-			s.mu.RUnlock()
-			return BackupPage{}, err
-		}
+	if err := backupSortColumns.check(options.Sort); err != nil {
+		s.mu.RUnlock()
+		return BackupPage{}, err
 	}
 	if options.Limit == 0 {
 		s.mu.RUnlock()

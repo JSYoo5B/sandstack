@@ -265,7 +265,7 @@ error:
 | 4 | From 3.31, a filter that is not configured | `400` | `Invalid filters <keys> are found in query options.` |
 | 5 | A filter that is not an attachment column, such as `status` | `200` | empty list |
 | 6 | A sort direction other than `asc` or `desc` | `400` | `Invalid input received: Unknown sort direction, must be 'desc' or 'asc'.` |
-| 7 | A `marker` that is not an attachment of the project | `404` | `Volume attachment could not be found with filter: attachment_id = <marker>.` |
+| 7 | A `marker` that names no attachment, or another project's for a member | `404` | `Volume attachment could not be found with filter: attachment_id = <marker>.` |
 | 8 | A sort key that is not an attachment column | `400` | `Invalid input received: Invalid sort key` |
 
 See the [Cinder attachment list], [Cinder sort parameters], [Cinder

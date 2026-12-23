@@ -57,7 +57,8 @@ Cinder looks up volumes, snapshots, and backups with a project filter for
 a non-admin token, so another project's resource is not found. SandStack
 returns the same `404` for reads, updates, actions, and deletes of another
 project's volume, snapshot, or backup, and for creates that name it as a
-source. Lists and pagination markers only cover the token's project. See
+source. Lists cover the token's project; see [marker
+scope](volume-list-filters.md#filters-that-name-no-column). See
 the [Cinder project filter], [Cinder volume lookup], [Cinder snapshot
 lookup], [Cinder backup lookup], and [Cinder volume list scope].
 
@@ -265,7 +266,9 @@ Set `sort=id:asc` for ascending ID order, or `sort=created_at:desc` to
 request the default tuple explicitly. Use [oldest-first ordering](volume-oldest.md)
 with `sort=created_at:asc` for creation time and ID ascending. A volume
 marker may name any project's volume, and a snapshot or backup marker must
-be visible to the token's project, even when current filters exclude it.
+be readable by the request (any project's for an administrator), even when
+current filters exclude it. Some [invalid filters](volume-list-filters.md#filters-that-name-no-column)
+skip the lookup.
 The page starts strictly after that volume in the selected order.
 An unknown or inaccessible marker returns `404` with Cinder's lookup text,
 `Volume <marker> could not be found.`; snapshot and backup lists use
