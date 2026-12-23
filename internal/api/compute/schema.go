@@ -9,6 +9,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 type schemaError struct {
@@ -162,7 +164,7 @@ func numberFromString(value pyValue) (pyValue, bool) {
 		if err != nil && !math.IsInf(number, 0) {
 			return pyValue{}, false
 		}
-		return pyValue{kind: pyFloat, text: pythonFloatRepr(number), number: number}, true
+		return pyValue{kind: pyFloat, text: pythontext.FloatRepr(number), number: number}, true
 	}
 	return pyValue{}, false
 }

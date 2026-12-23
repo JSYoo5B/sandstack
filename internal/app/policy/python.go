@@ -2,11 +2,12 @@ package policy
 
 import (
 	"fmt"
-	"math"
 	"reflect"
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 func pythonStr(value any) string {
@@ -29,7 +30,7 @@ func pythonRepr(value any) string {
 	case nil, bool:
 		return pythonStr(v)
 	case string:
-		return quotePython(v)
+		return pythontext.Quote(v)
 	}
 	rv := reflect.ValueOf(value)
 	switch rv.Kind() {
@@ -38,9 +39,9 @@ func pythonRepr(value any) string {
 	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
 		return strconv.FormatUint(rv.Uint(), 10)
 	case reflect.Float32, reflect.Float64:
-		return formatPythonFloat(rv.Float())
+		return pythontext.FloatRepr(rv.Float())
 	case reflect.String:
-		return quotePython(rv.String())
+		return pythontext.Quote(rv.String())
 	case reflect.Slice, reflect.Array:
 		parts := make([]string, rv.Len())
 		for i := range parts {
@@ -57,41 +58,6 @@ func pythonRepr(value any) string {
 		return "{" + strings.Join(parts, ", ") + "}"
 	}
 	return fmt.Sprint(value)
-}
-
-func quotePython(s string) string {
-	quote := "'"
-	if strings.Contains(s, "'") && !strings.Contains(s, `"`) {
-		quote = `"`
-	}
-	escaped := strings.ReplaceAll(s, `\`, `\\`)
-	escaped = strings.ReplaceAll(escaped, "\n", `\n`)
-	escaped = strings.ReplaceAll(escaped, "\r", `\r`)
-	escaped = strings.ReplaceAll(escaped, "\t", `\t`)
-	if quote == "'" {
-		escaped = strings.ReplaceAll(escaped, "'", `\'`)
-	}
-	return quote + escaped + quote
-}
-
-func formatPythonFloat(f float64) string {
-	switch {
-	case math.IsInf(f, 1):
-		return "inf"
-	case math.IsInf(f, -1):
-		return "-inf"
-	case math.IsNaN(f):
-		return "nan"
-	}
-	abs := math.Abs(f)
-	if abs != 0 && (abs < 1e-4 || abs >= 1e16) {
-		return strconv.FormatFloat(f, 'e', -1, 64)
-	}
-	s := strconv.FormatFloat(f, 'f', -1, 64)
-	if !strings.Contains(s, ".") {
-		s += ".0"
-	}
-	return s
 }
 
 func literalString(kind string) (string, bool) {
@@ -114,7 +80,7 @@ func literalString(kind string) (string, bool) {
 	if isPythonFloat(kind) {
 		value, err := strconv.ParseFloat(strings.ReplaceAll(kind, "_", ""), 64)
 		if err == nil {
-			return formatPythonFloat(value), true
+			return pythontext.FloatRepr(value), true
 		}
 	}
 	return "", false

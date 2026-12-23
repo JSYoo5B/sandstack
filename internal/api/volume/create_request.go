@@ -4,11 +4,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"io"
 	"regexp"
 	"unicode/utf8"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
+	"github.com/JSYoo5B/sandstack/internal/platform/jsonobject"
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
@@ -168,29 +168,8 @@ func parseCreateVolume(data []byte, version Version) (createVolumeParams, error)
 }
 
 func readLastValueObject(data []byte) (map[string]json.RawMessage, error) {
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	start, err := decoder.Token()
-	if err != nil || start != json.Delim('{') {
-		return nil, errInvalidVolumeObject
-	}
-	fields := make(map[string]json.RawMessage)
-	for decoder.More() {
-		token, err := decoder.Token()
-		key, ok := token.(string)
-		if err != nil || !ok {
-			return nil, errInvalidVolumeObject
-		}
-		var value json.RawMessage
-		if err := decoder.Decode(&value); err != nil {
-			return nil, errInvalidVolumeObject
-		}
-		fields[key] = value
-	}
-	end, err := decoder.Token()
-	if err != nil || end != json.Delim('}') {
-		return nil, errInvalidVolumeObject
-	}
-	if _, err := decoder.Token(); err != io.EOF {
+	fields, ok := jsonobject.Read(data)
+	if !ok {
 		return nil, errInvalidVolumeObject
 	}
 	return fields, nil

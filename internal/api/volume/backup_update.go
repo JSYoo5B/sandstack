@@ -13,6 +13,7 @@ import (
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 const (
@@ -174,7 +175,7 @@ func parseBackupMetadata(raw json.RawMessage, allowNull bool) (map[string]string
 			verb = " do"
 		}
 		return nil, invalidActionInput(backupMetadataField, raw,
-			quotedList(extras)+verb+" not match any of the regexes: "+pythonString(metadataKeyPattern.text))
+			quotedList(extras)+verb+" not match any of the regexes: "+pythontext.Quote(metadataKeyPattern.text))
 	}
 	return metadata, ""
 }

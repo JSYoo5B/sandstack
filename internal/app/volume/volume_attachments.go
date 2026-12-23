@@ -7,9 +7,9 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
+	"github.com/JSYoo5B/sandstack/internal/platform/integers"
 )
 
 const (
@@ -536,7 +536,7 @@ func qosInteger(specs map[string]any, key string, fallback *big.Int) (*big.Int, 
 	if !isText {
 		return nil, ErrConnectionOptions
 	}
-	value, ok := pythonInteger(text)
+	value, ok := integers.ParseASCII(text)
 	if !ok {
 		return nil, ErrConnectionOptions
 	}
@@ -548,14 +548,4 @@ func qosNumber(value *big.Int) any {
 		return int(value.Int64())
 	}
 	return value
-}
-
-func pythonInteger(text string) (*big.Int, bool) {
-	text = strings.TrimFunc(text, unicode.IsSpace)
-	digits := strings.TrimLeft(text, "+-")
-	if len(text)-len(digits) > 1 || digits == "" || digits[0] == '_' || digits[len(digits)-1] == '_' ||
-		strings.Contains(digits, "__") {
-		return nil, false
-	}
-	return new(big.Int).SetString(strings.ReplaceAll(text, "_", ""), 10)
 }

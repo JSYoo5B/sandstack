@@ -4,12 +4,13 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"math"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 type pyKind int
@@ -114,7 +115,7 @@ func pythonNumber(literal string) (pyValue, error) {
 	if err != nil && !math.IsInf(value, 0) {
 		return pyValue{}, err
 	}
-	return pyValue{kind: pyFloat, text: pythonFloatRepr(value), number: value}, nil
+	return pyValue{kind: pyFloat, text: pythontext.FloatRepr(value), number: value}, nil
 }
 
 func (v pyValue) isNumber() bool {
@@ -202,31 +203,4 @@ func (v pyValue) MarshalJSON() ([]byte, error) {
 		out.WriteByte('}')
 		return out.Bytes(), nil
 	}
-}
-
-func pythonFloatRepr(value float64) string {
-	switch {
-	case math.IsInf(value, 1):
-		return "inf"
-	case math.IsInf(value, -1):
-		return "-inf"
-	case math.IsNaN(value):
-		return "nan"
-	}
-	scientific := strconv.FormatFloat(value, 'e', -1, 64)
-	mantissa, exponentText, _ := strings.Cut(scientific, "e")
-	exponent, _ := strconv.Atoi(exponentText)
-	if exponent < -4 || exponent >= 16 {
-		sign := "+"
-		if exponent < 0 {
-			sign = "-"
-			exponent = -exponent
-		}
-		return mantissa + "e" + sign + fmt.Sprintf("%02d", exponent)
-	}
-	text := strconv.FormatFloat(value, 'f', -1, 64)
-	if !strings.Contains(text, ".") {
-		text += ".0"
-	}
-	return text
 }

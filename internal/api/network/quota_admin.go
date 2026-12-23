@@ -11,10 +11,10 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"unicode"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
+	"github.com/JSYoo5B/sandstack/internal/platform/integers"
 )
 
 type quotaListEntry struct {
@@ -221,7 +221,7 @@ func pythonInt(raw json.RawMessage) (*big.Int, bool) {
 	}
 	var text string
 	if json.Unmarshal(trimmed, &text) == nil && !bytes.Equal(trimmed, []byte("null")) {
-		return pythonIntText(text)
+		return integers.ParseASCII(text)
 	}
 	var number json.Number
 	decoder := json.NewDecoder(bytes.NewReader(trimmed))
@@ -238,17 +238,6 @@ func pythonInt(raw json.RawMessage) (*big.Int, bool) {
 	}
 	value, _ := float.Int(nil)
 	return value, true
-}
-
-func pythonIntText(text string) (*big.Int, bool) {
-	text = strings.TrimFunc(text, unicode.IsSpace)
-	digits := strings.TrimLeft(text, "+-")
-	if len(text)-len(digits) > 1 || digits == "" || digits[0] == '_' || digits[len(digits)-1] == '_' ||
-		strings.Contains(digits, "__") {
-		return nil, false
-	}
-	value, ok := new(big.Int).SetString(strings.ReplaceAll(text, "_", ""), 10)
-	return value, ok
 }
 
 func readOrderedObject(data []byte) (map[string]json.RawMessage, []string, error) {

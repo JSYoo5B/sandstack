@@ -7,6 +7,7 @@ import (
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 const (
@@ -153,5 +154,5 @@ func (h handler) flavorLinks(r *http.Request, flavorID, pathProject string) []re
 type pythonFloat float64
 
 func (f pythonFloat) MarshalJSON() ([]byte, error) {
-	return []byte(pythonFloatRepr(float64(f))), nil
+	return []byte(pythontext.FloatRepr(float64(f))), nil
 }

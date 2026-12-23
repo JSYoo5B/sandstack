@@ -4,9 +4,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"strconv"
 	"strings"
 	"unicode"
+
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 // Ec2Signer stringifies arbitrary JSON parameter values with Python str,
@@ -68,9 +69,9 @@ func pythonRepr(value any) string {
 		if err != nil && !math.IsInf(parsed, 0) {
 			return string(value)
 		}
-		return pythonFloat(parsed)
+		return pythontext.FloatRepr(parsed)
 	case float64:
-		return pythonFloat(value)
+		return pythontext.FloatRepr(value)
 	case []any:
 		parts := make([]string, len(value))
 		for i, item := range value {
@@ -87,26 +88,6 @@ func pythonRepr(value any) string {
 	default:
 		return fmt.Sprint(value)
 	}
-}
-
-func pythonFloat(value float64) string {
-	if math.IsInf(value, 1) {
-		return "inf"
-	}
-	if math.IsInf(value, -1) {
-		return "-inf"
-	}
-	if math.IsNaN(value) {
-		return "nan"
-	}
-	if value != 0 && (math.Abs(value) >= 1e16 || math.Abs(value) < 1e-4) {
-		return strconv.FormatFloat(value, 'e', -1, 64)
-	}
-	text := strconv.FormatFloat(value, 'f', -1, 64)
-	if !strings.Contains(text, ".") {
-		text += ".0"
-	}
-	return text
 }
 
 func typeName(value any) string {

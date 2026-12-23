@@ -3,9 +3,10 @@ package volume
 import (
 	"bytes"
 	"encoding/json"
-	"math"
 	"strconv"
 	"strings"
+
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 func pythonText(raw json.RawMessage) string {
@@ -46,7 +47,7 @@ func writePythonValue(builder *strings.Builder, decoder *json.Decoder) error {
 				if err != nil {
 					return err
 				}
-				key = pythonString(token.(string))
+				key = pythontext.Quote(token.(string))
 			}
 			var member strings.Builder
 			if err := writePythonValue(&member, decoder); err != nil {
@@ -72,9 +73,9 @@ func writePythonValue(builder *strings.Builder, decoder *json.Decoder) error {
 		}
 		builder.WriteString(closing)
 	case string:
-		builder.WriteString(pythonString(value))
+		builder.WriteString(pythontext.Quote(value))
 	case json.Number:
-		builder.WriteString(pythonNumber(value))
+		builder.WriteString(pythontext.NumberRepr(value))
 	case bool:
 		if value {
 			builder.WriteString("True")
@@ -85,46 +86,4 @@ func writePythonValue(builder *strings.Builder, decoder *json.Decoder) error {
 		builder.WriteString("None")
 	}
 	return nil
-}
-
-func pythonString(value string) string {
-	quote := "'"
-	if strings.Contains(value, "'") && !strings.Contains(value, `"`) {
-		quote = `"`
-	}
-	replacer := strings.NewReplacer(`\`, `\\`, quote, `\`+quote, "\n", `\n`, "\r", `\r`, "\t", `\t`)
-	return quote + replacer.Replace(value) + quote
-}
-
-func pythonNumber(number json.Number) string {
-	text := number.String()
-	if !strings.ContainsAny(text, ".eE") {
-		return text
-	}
-	value, err := number.Float64()
-	if err != nil || math.IsInf(value, 0) {
-		return text
-	}
-	scientific := strconv.FormatFloat(value, 'e', -1, 64)
-	mantissa, exponentText, _ := strings.Cut(scientific, "e")
-	exponent, _ := strconv.Atoi(exponentText)
-	if exponent >= -4 && exponent < 16 {
-		fixed := strconv.FormatFloat(value, 'f', -1, 64)
-		if !strings.Contains(fixed, ".") {
-			fixed += ".0"
-		}
-		return fixed
-	}
-	sign := "+"
-	if exponent < 0 {
-		sign, exponent = "-", -exponent
-	}
-	return mantissa + "e" + sign + twoDigits(exponent)
-}
-
-func twoDigits(value int) string {
-	if value < 10 {
-		return "0" + strconv.Itoa(value)
-	}
-	return strconv.Itoa(value)
 }

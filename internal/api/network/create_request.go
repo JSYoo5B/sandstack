@@ -4,13 +4,13 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"io"
 	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/jsonobject"
 )
 
 const maxResourceNameLength = 255
@@ -150,29 +150,8 @@ func readCreateFields(data []byte, resource string) (map[string]json.RawMessage,
 
 // readObject keeps the last value of a repeated key, as Neutron's decoder does.
 func readObject(data []byte) (map[string]json.RawMessage, error) {
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	start, err := decoder.Token()
-	if err != nil || start != json.Delim('{') {
-		return nil, errInvalidObject
-	}
-	fields := make(map[string]json.RawMessage)
-	for decoder.More() {
-		keyToken, err := decoder.Token()
-		key, ok := keyToken.(string)
-		if err != nil || !ok {
-			return nil, errInvalidObject
-		}
-		var value json.RawMessage
-		if err := decoder.Decode(&value); err != nil {
-			return nil, errInvalidObject
-		}
-		fields[key] = value
-	}
-	end, err := decoder.Token()
-	if err != nil || end != json.Delim('}') {
-		return nil, errInvalidObject
-	}
-	if _, err := decoder.Token(); err != io.EOF {
+	fields, ok := jsonobject.Read(data)
+	if !ok {
 		return nil, errInvalidObject
 	}
 	return fields, nil

@@ -12,6 +12,7 @@ import (
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 const (
@@ -146,7 +147,7 @@ func invalidAvailabilityZoneFilters(rawQuery string) []string {
 func pythonStringList(values []string) string {
 	quoted := make([]string, len(values))
 	for i, value := range values {
-		quoted[i] = pythonString(value)
+		quoted[i] = pythontext.Quote(value)
 	}
 	return "[" + strings.Join(quoted, ", ") + "]"
 }

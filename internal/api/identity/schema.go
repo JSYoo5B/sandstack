@@ -466,31 +466,10 @@ func pythonNumberRepr(number json.Number) string {
 		return text
 	}
 	value, err := number.Float64()
-	if math.IsInf(value, 0) {
-		if value > 0 {
-			return "inf"
-		}
-		return "-inf"
-	}
-	if err != nil {
+	if err != nil && !math.IsInf(value, 0) {
 		return text
 	}
-	magnitude := math.Abs(value)
-	if value != 0 && (magnitude >= 1e16 || magnitude < 1e-4) {
-		formatted := strconv.FormatFloat(value, 'e', -1, 64)
-		mantissa, exponent, _ := strings.Cut(formatted, "e")
-		sign := exponent[:1]
-		digits := strings.TrimLeft(exponent[1:], "0")
-		if len(digits) < 2 {
-			digits = fmt.Sprintf("%02s", digits)
-		}
-		return mantissa + "e" + sign + digits
-	}
-	formatted := strconv.FormatFloat(value, 'f', -1, 64)
-	if !strings.Contains(formatted, ".") {
-		formatted += ".0"
-	}
-	return formatted
+	return pythontext.FloatRepr(value)
 }
 
 func pythonStringRepr(text string) string {

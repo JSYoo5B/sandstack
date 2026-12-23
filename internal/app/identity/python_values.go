@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"math"
 	"math/big"
 	"regexp"
 	"slices"
@@ -45,7 +44,7 @@ func pyRepr(value any) string {
 	case json.Number:
 		return pyNumberRepr(typed)
 	case float64:
-		return pyFloatRepr(typed)
+		return pythontext.FloatRepr(typed)
 	case int:
 		return strconv.Itoa(typed)
 	case []any:
@@ -93,29 +92,7 @@ func pyNumberRepr(number json.Number) string {
 	if err != nil && !errors.Is(err, strconv.ErrRange) {
 		return text
 	}
-	return pyFloatRepr(value)
-}
-
-func pyFloatRepr(value float64) string {
-	switch {
-	case math.IsInf(value, 1):
-		return "inf"
-	case math.IsInf(value, -1):
-		return "-inf"
-	case math.IsNaN(value):
-		return "nan"
-	}
-	exponent := strconv.FormatFloat(value, 'e', -1, 64)
-	mantissa, power, _ := strings.Cut(exponent, "e")
-	decimal, _ := strconv.Atoi(power)
-	if decimal < -4 || decimal >= 16 {
-		return mantissa + "e" + power
-	}
-	text := strconv.FormatFloat(value, 'f', -1, 64)
-	if !strings.Contains(text, ".") {
-		text += ".0"
-	}
-	return text
+	return pythontext.FloatRepr(value)
 }
 
 func pyStr(value any) string {

@@ -357,7 +357,7 @@ func extraDHCPText(value any, nested bool) string {
 		if math.IsInf(floating, -1) {
 			return "-inf"
 		}
-		return pythonNumber(value)
+		return pythontext.NumberRepr(value)
 	case bool:
 		if value {
 			return "True"

@@ -4,12 +4,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"math"
 	"slices"
 	"strconv"
 	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/image"
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 var formatDescriptions = map[string]string{
@@ -145,21 +145,5 @@ func pythonNumberRepr(number json.Number) string {
 		return text
 	}
 	value, _ := strconv.ParseFloat(text, 64)
-	switch {
-	case math.IsInf(value, 1):
-		return "inf"
-	case math.IsInf(value, -1):
-		return "-inf"
-	}
-	scientific := strconv.FormatFloat(value, 'e', -1, 64)
-	_, exponentText, _ := strings.Cut(scientific, "e")
-	exponent, _ := strconv.Atoi(exponentText)
-	if exponent < -4 || exponent >= 16 {
-		return scientific
-	}
-	decimal := strconv.FormatFloat(value, 'f', -1, 64)
-	if !strings.Contains(decimal, ".") {
-		decimal += ".0"
-	}
-	return decimal
+	return pythontext.FloatRepr(value)
 }

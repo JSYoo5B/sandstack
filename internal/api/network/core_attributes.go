@@ -8,6 +8,8 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 // The core maps come first, followed by the extension attributes.
@@ -278,7 +280,7 @@ func checkDictKeys(value json.RawMessage, first, second string) (map[string]json
 	if len(fields) != 2 || !hasFirst || !hasSecond {
 		provided := make([]string, 0, len(fields))
 		for key := range fields {
-			provided = append(provided, pythonString(key))
+			provided = append(provided, pythontext.Quote(key))
 		}
 		slices.Sort(provided)
 		return nil, fmt.Sprintf("Validation of dictionary's keys failed. Expected keys: {'%s', '%s'} "+

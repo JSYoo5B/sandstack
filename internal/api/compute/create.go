@@ -16,6 +16,7 @@ import (
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 const (
@@ -425,7 +426,7 @@ func parseFlavorRef(raw json.RawMessage) (string, error) {
 		}
 		ref = number.String()
 		if strings.ContainsAny(ref, ".eE") {
-			ref = pythonFloatRepr(float64(value))
+			ref = pythontext.FloatRepr(float64(value))
 		}
 	}
 	if ref == "" {
