@@ -16,7 +16,6 @@ func (s *Service) SetPortUpdateUnavailable(portID string, enabled bool) error {
 		s.portUpdateUnavailable[portID] = struct{}{}
 	} else {
 		delete(s.portUpdateUnavailable, portID)
-		s.forgetTrunkPort(portID)
 	}
 	return nil
 }
@@ -27,4 +26,5 @@ func (s *Service) deletePort(portID string) {
 	s.removePortForwardings(portID, nil)
 	delete(s.ports, portID)
 	delete(s.portUpdateUnavailable, portID)
+	s.forgetTrunkPort(portID)
 }

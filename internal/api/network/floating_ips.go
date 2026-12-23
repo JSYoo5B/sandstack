@@ -498,7 +498,7 @@ func writeFloatingIPRouterError(w http.ResponseWriter, routerID string, err erro
 }
 
 func writeFloatingIPError(w http.ResponseWriter, floatingIPID, portID string, err error) {
-	if writeIPAMError(w, err) || writeQoSAttachmentError(w, err) {
+	if writeTrunkRefusal(w, err) || writeIPAMError(w, err) || writeQoSAttachmentError(w, err) {
 		return
 	}
 	var missingNetwork *app.NetworkNotFoundError

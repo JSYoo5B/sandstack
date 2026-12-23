@@ -309,6 +309,9 @@ func (s *Service) DeleteFloatingIP(projectID, floatingIPID string, ifMatch ...*R
 	if err := checkRevision(ifMatch, floatingIP.StandardAttributes); err != nil {
 		return err
 	}
+	if err := s.trunkPortDeletion(floatingIP.FloatingPortID); err != nil {
+		return err
+	}
 	s.deletePort(floatingIP.FloatingPortID)
 	delete(s.floatingIPs, floatingIPID)
 	s.scheduleRouterLocked(floatingIP.RouterID)

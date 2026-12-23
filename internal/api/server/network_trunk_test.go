@@ -115,6 +115,53 @@ func TestNeutronPortReportsTrunkDetails(t *testing.T) {
 	assert.JSONEq(t, `{"port":{}}`, string(childBody))
 }
 
+func TestTrunkSurvivesPortFaultCancellation(t *testing.T) {
+	instance := startServer(t, "")
+	client, err := openstack.NewNetworkV2(authenticate(t, instance), gophercloud.EndpointOpts{Region: "RegionOne"})
+	require.NoError(t, err)
+	parent := createTrunkPorts(t, client, 1)[0]
+	trunk, err := trunks.Create(t.Context(), client, trunks.CreateOpts{PortID: parent}).Extract()
+	require.NoError(t, err)
+
+	status, _, _ := request(t, instance, http.MethodDelete,
+		"/_sandstack/network/ports/"+parent+"/unavailable-update", "",
+		map[string]string{"X-SandStack-Admin-Token": adminToken})
+
+	require.Equal(t, http.StatusNoContent, status)
+	_, err = trunks.Get(t.Context(), client, trunk.ID).Extract()
+	assert.NoError(t, err)
+}
+
+func TestTrunkKeepsFloatingIPPortFromDeletion(t *testing.T) {
+	instance := startServer(t, "")
+	token := issueAdminToken(t, instance, "").ID
+	client := adminNetworkClient(t, instance.URL, token)
+	externalID := createPolicyNetworkResource(t, instance, networkPath+"/v2.0/networks",
+		`{"network":{"router:external":true}}`, token)
+	createPolicyNetworkResource(t, instance, networkPath+"/v2.0/subnets",
+		`{"subnet":{"network_id":"`+externalID+`","ip_version":4,"cidr":"203.0.113.0/24"}}`, token)
+	floatingIPID := createPolicyNetworkResource(t, instance, networkPath+"/v2.0/floatingips",
+		`{"floatingip":{"floating_network_id":"`+externalID+`"}}`, token)
+	pages, err := ports.List(client, ports.ListOpts{DeviceID: floatingIPID}).AllPages(t.Context())
+	require.NoError(t, err)
+	listed, err := ports.ExtractPorts(pages)
+	require.NoError(t, err)
+	require.Len(t, listed, 1)
+	trunk, err := trunks.Create(t.Context(), client, trunks.CreateOpts{PortID: listed[0].ID}).Extract()
+	require.NoError(t, err)
+	path, auth := networkPath+"/v2.0/floatingips/"+floatingIPID, map[string]string{"X-Auth-Token": token}
+
+	refused, _, body := request(t, instance, http.MethodDelete, path, "", auth)
+	kept, _, _ := request(t, instance, http.MethodGet, path, "", auth)
+	require.NoError(t, trunks.Delete(t.Context(), client, trunk.ID).ExtractErr())
+	deleted, _, _ := request(t, instance, http.MethodDelete, path, "", auth)
+
+	assert.Equal(t, http.StatusConflict, refused)
+	assert.Contains(t, string(body), "PortInUseAsTrunkParent")
+	assert.Equal(t, http.StatusOK, kept)
+	assert.Equal(t, http.StatusNoContent, deleted)
+}
+
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/trunk/rules.py
 // https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/validators/__init__.py#L1413-L1468
 func TestNeutronTrunkWireRefusals(t *testing.T) {
