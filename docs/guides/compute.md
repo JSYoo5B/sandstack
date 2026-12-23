@@ -540,7 +540,10 @@ attachment below microversion 2.101; see
 [Accepted volume attachments](compute-microversion-changes.md#accepted-volume-attachments).
 Use `volumeattach.List` and `volumeattach.Get` to read the
 collection and a particular attachment. At Nova v2.1 the attachment `id`
-and the last segment of the item URL are the volume ID.
+and the last segment of the item URL are the volume ID. The list accepts
+`offset` and `limit` as non-negative integers; `limit` `0` or above 1000
+returns up to 1000 attachments, Nova's default `max_limit`. See the [Nova
+attachment list] and [Nova list slicing].
 
 Create, list, show, and delete decode their server and volume ID URL
 segments once. Send a canonical volume UUID in the JSON `volumeId` field.
@@ -867,3 +870,5 @@ The raw HTTP checks follow the [Compute list reference] and
 [Nova version view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/versions.py#L50-L95
 [Gophercloud compute version URLs]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/apiversions/urls.go#L10-L20
 [Gophercloud version discovery]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/utils/discovery.go#L164-L283
+[Nova attachment list]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L106-L144
+[Nova list slicing]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L215-L231

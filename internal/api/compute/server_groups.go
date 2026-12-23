@@ -100,7 +100,7 @@ func (h handler) createServerGroup(w http.ResponseWriter, r *http.Request, scope
 }
 
 func (h handler) listServerGroups(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	offset, limit, err := serverGroupPage(r.URL.Query())
+	offset, limit, err := limitedPage(r.URL.Query())
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
@@ -288,7 +288,7 @@ func parseServerGroupRules(raw json.RawMessage) (*int, error) {
 	return &parsed, nil
 }
 
-func serverGroupPage(query url.Values) (int, int, error) {
+func limitedPage(query url.Values) (int, int, error) {
 	offset, limit := 0, maxServerGroupPage
 	for _, field := range []string{"offset", "limit"} {
 		values := query[field]

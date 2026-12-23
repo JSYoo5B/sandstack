@@ -103,7 +103,7 @@ func Register(
 	writeMetadatum := h.withProject(h.writeServerMetadatum)
 	deleteMetadatum := h.withProject(h.deleteServerMetadatum)
 	updateAttachment := h.withProject(h.updateAttachment)
-	listAttachments := h.withProject(strictQuery(emptyQuery(h.listAttachments), "limit", "offset"))
+	listAttachments := h.withProject(strictQuery(h.listAttachments, "limit", "offset"))
 	createAttachment := h.withAttachmentProject(h.createAttachment)
 	showAttachment := h.withProject(h.showAttachment)
 	deleteAttachment := h.withAttachmentProject(h.deleteAttachment)

@@ -130,7 +130,22 @@ func (h handler) showAttachment(w http.ResponseWriter, r *http.Request, scope re
 	writeJSON(w, http.StatusOK, attachmentResponse{Attachment: describeAttachmentDetail(attachment, scope.version)})
 }
 
+var attachmentListQuery = schema{propertiesRule(
+	property{"limit", multiParam(nonNegativeIntegerParameter)},
+	property{"offset", multiParam(nonNegativeIntegerParameter)},
+)}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L106-L144
 func (h handler) listAttachments(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	if fault := checkQuerySchema(r, attachmentListQuery); fault != "" {
+		writeFault(w, http.StatusBadRequest, "badRequest", fault)
+		return
+	}
+	offset, limit, err := limitedPage(r.URL.Query())
+	if err != nil {
+		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+		return
+	}
 	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:os-volumes-attachments:index")
 	if !allowed {
 		return
@@ -140,6 +155,8 @@ func (h handler) listAttachments(w http.ResponseWriter, r *http.Request, scope r
 		writeAttachmentError(w, r, err, "")
 		return
 	}
+	offset = min(offset, len(attachments))
+	attachments = attachments[offset : offset+min(len(attachments)-offset, limit)]
 	response := struct {
 		Attachments []any `json:"volumeAttachments"`
 	}{Attachments: make([]any, len(attachments))}

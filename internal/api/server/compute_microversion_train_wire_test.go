@@ -1,6 +1,7 @@
 package server_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"testing"
 
@@ -155,4 +156,37 @@ func TestNovaVolumeAttachmentShowIgnoresQueryWire(t *testing.T) {
 
 		require.Equal(t, http.StatusOK, status, "%s: %s", version, body)
 	}
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/volume_attachments.py#L17-L33
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L215-L231
+func TestNovaVolumeAttachmentListQueryWire(t *testing.T) {
+	instance := startServer(t, "")
+	member, _ := primaryComputeToken(t, instance)
+	list := "/servers/" + fixtureServerID + "/os-volume_attachments"
+	status, body := attachFixtureVolume(t, instance, member, fixtureServerID, "2.1")
+	require.Equal(t, http.StatusOK, status, "%s", body)
+
+	for _, test := range []struct {
+		version, query string
+		count          int
+	}{
+		{"2.1", "?foo=1", 1},
+		{"2.74", "?foo=1&limit=0&offset=0", 1},
+		{"2.75", "?limit=5", 1},
+		{"2.101", "?offset=1", 0},
+		{"2.1", "?offset=9999999999999999999&limit=1", 0},
+	} {
+		status, _, body := computeVersionCall(t, instance, member, test.version, http.MethodGet, list+test.query, "")
+
+		require.Equal(t, http.StatusOK, status, "%s: %s", test.query, body)
+		var listed struct {
+			Attachments []json.RawMessage `json:"volumeAttachments"`
+		}
+		require.NoError(t, json.Unmarshal(body, &listed))
+		assert.Len(t, listed.Attachments, test.count, "%s", test.query)
+	}
+	status, headers, body := computeVersionCall(t, instance, member, "2.1", http.MethodGet, list+"?limit=x", "")
+	requireNovaMessage(t, http.StatusBadRequest, "badRequest",
+		"Invalid input for query parameters limit. Value: x. 'x' does not match '^[0-9]*$'", status, headers, body)
 }
