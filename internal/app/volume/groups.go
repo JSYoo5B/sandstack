@@ -27,6 +27,7 @@ type GroupUpdate struct {
 	Description   *string
 	AddVolumes    string
 	RemoveVolumes string
+	Admin         bool
 }
 
 // CreateGroup stores a group. The reference backend serves ordinary groups with
@@ -246,7 +247,7 @@ func (s *Service) UpdateGroup(id string, update GroupUpdate) error {
 		return s.volumes[volumeID].GroupID == id
 	})
 	for _, volumeID := range add {
-		if err := s.checkAddedVolumeLocked(*group, volumeID); err != nil {
+		if err := s.checkAddedVolumeLocked(*group, volumeID, update.Admin); err != nil {
 			return err
 		}
 	}
@@ -307,13 +308,13 @@ func (s *Service) checkRemovedVolumesLocked(group domain.Group, remove []string)
 	return nil
 }
 
-func (s *Service) checkAddedVolumeLocked(group domain.Group, volumeID string) error {
+func (s *Service) checkAddedVolumeLocked(group domain.Group, volumeID string, admin bool) error {
 	refuse := func(reason string) error {
 		return GroupRefusalError{Message: "Invalid volume: Cannot add volume " + volumeID + " to group " +
 			group.ID + " " + reason}
 	}
 	volume, ok := s.volumes[volumeID]
-	if !ok {
+	if !ok || !admin && volume.ProjectID != group.ProjectID {
 		return refuse("because volume cannot be found.")
 	}
 	if volume.GroupID != "" {

@@ -7,11 +7,13 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
 
+const replicationStatusDisabled = "disabled"
+
 var groupReplicationSpecs = []string{"group_replication_enabled", "consistent_group_replication_enabled"}
 
 // CheckGroupReplication returns why a replication action on a group is refused.
 // Replication itself is not served, so every group is refused.
-func (s *Service) CheckGroupReplication(id string) error {
+func (s *Service) CheckGroupReplication(id, action string) error {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	index := s.groupIndexLocked(id)
@@ -29,7 +31,47 @@ func (s *Service) CheckGroupReplication(id string) error {
 				" does not have 'replication_enabled' spec key set to '<is> True'."}
 		}
 	}
+	if err := s.checkReplicationStateLocked(group, action); err != nil {
+		return err
+	}
 	return GroupRefusalError{Message: "SandStack does not support replication groups."}
+}
+
+// checkReplicationStateLocked applies Cinder's status checks. No group or
+// volume is ever replicating: groups stay disabled and volumes have no status.
+func (s *Service) checkReplicationStateLocked(group domain.Group, action string) error {
+	verb, _, _ := strings.Cut(action, "_")
+	refuse := func(prefix, subject, valid, current string) error {
+		return GroupRefusalError{Message: prefix + subject + " must be " + valid + ", but current status is: " +
+			current + ". Cannot " + verb + " replication."}
+	}
+	states, valid := []domain.State{domain.StateAvailable}, "['available']"
+	switch action {
+	case "enable_replication", "failover_replication":
+	case "disable_replication":
+		states, valid = append(states, domain.StateError), "['available', 'error']"
+	default:
+		return nil
+	}
+	if !slices.Contains(states, group.State) {
+		return refuse("Invalid Group: Group ", group.ID+" status", valid, string(group.State))
+	}
+	switch action {
+	case "disable_replication":
+		return refuse("Invalid Group: Group ", group.ID+" replication status", "['enabled', 'error']",
+			replicationStatusDisabled)
+	case "failover_replication":
+		return refuse("Invalid Group: Group ", group.ID+" replication status", "['enabled', 'failed-over']",
+			replicationStatusDisabled)
+	}
+	for _, volume := range s.groupVolumesLocked(group.ID) {
+		subject := volume.ID + " status"
+		if volume.State != domain.StateAvailable && volume.State != domain.StateInUse {
+			return refuse("Invalid volume: Volume ", subject, "['available', 'in-use']", string(volume.State))
+		}
+		return refuse("Invalid volume: Volume ", volume.ID+" replication status", "['disabled', 'enabled']", "None")
+	}
+	return nil
 }
 
 func (s *Service) replicatedGroupTypeLocked(typeID string) bool {

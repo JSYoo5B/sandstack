@@ -106,7 +106,8 @@ A group view adds `group_snapshot_id` and `source_group_id` from 3.14,
 
 `add_volumes` and `remove_volumes` take comma-separated volume IDs. A
 volume to add must be `available` or `in-use`, belong to the group's
-project, have one of its volume types, and be in no group. A change of
+project, have one of its volume types, and be in no group. A member who names
+another project's volume is told that it cannot be found. A change of
 volumes requires an `available` group. A change of name or description
 alone also makes the group `available`.
 
@@ -147,7 +148,13 @@ refuse the group:
 | --- | --- |
 | Its type sets neither `group_replication_enabled` nor `consistent_group_replication_enabled` to `<is> True` | `Invalid group type: Group <id> is not a replication group type.` |
 | A volume type lacks a true `replication_enabled` spec | `Invalid volume type: Volume type <type id> does not have 'replication_enabled' spec key set to '<is> True'.` |
-| Both are replicated | `SandStack does not support replication groups.` |
+| `enable` or `failover` on a group not `available` | `Invalid Group: Group <id> status must be ['available'], but current status is: <status>. Cannot <verb> replication.` |
+| `disable` on a group neither `available` nor `error` | the same with `['available', 'error']` |
+| `disable_replication` | `Invalid Group: Group <id> replication status must be ['enabled', 'error'], but current status is: disabled. Cannot disable replication.` |
+| `failover_replication` | the same with `['enabled', 'failed-over']` and `failover` |
+| `enable_replication` with a volume neither `available` nor `in-use` | `Invalid volume: Volume <volume id> status must be ['available', 'in-use'], but current status is: <status>. Cannot enable replication.` |
+| `enable_replication` with any other volume | `Invalid volume: Volume <volume id> replication status must be ['disabled', 'enabled'], but current status is: None. Cannot enable replication.` |
+| `enable_replication` on an empty group, or `list_replication_targets` | `SandStack does not support replication groups.` |
 
 See the [Cinder group service] and [Cinder group action policies].
 

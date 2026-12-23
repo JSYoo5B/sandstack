@@ -284,6 +284,7 @@ func (h handler) updateGroup(w http.ResponseWriter, r *http.Request, projectID s
 	fields := body.fields["group"].fields
 	update := app.GroupUpdate{
 		AddVolumes: textOf(fields["add_volumes"]), RemoveVolumes: textOf(fields["remove_volumes"]),
+		Admin: h.isAdmin(r),
 	}
 	if name := strippedText(fields["name"]); name.Valid {
 		update.Name = &name.Value
@@ -327,7 +328,7 @@ func (h handler) groupMemberAction(w http.ResponseWriter, r *http.Request, proje
 	if strings.Contains(name, "replication") {
 		group, ok := h.lookupGroup(w, r, projectID, id)
 		if ok && h.authorize(w, r, group.ProjectID, "group:"+name) {
-			writeGroupError(w, h.service.CheckGroupReplication(id), id)
+			writeGroupError(w, h.service.CheckGroupReplication(id, name), id)
 		}
 		return
 	}
