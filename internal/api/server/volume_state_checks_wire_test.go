@@ -3,6 +3,7 @@ package server_test
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -68,6 +69,24 @@ func TestVolumeTypeSizeLimitsAndRetypeConflictsWire(t *testing.T) {
 	assert.Contains(t, string(retypeSmall), small)
 	assert.JSONEq(t, retypeConflictBody, string(sameType))
 	assert.JSONEq(t, retypeConflictBody, string(wrongState))
+}
+
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L268-L293
+func TestVolumeTypeSizeLimitsFollowRequestedTypeWire(t *testing.T) {
+	f := newVolumePolicyWireFixture(t)
+	base := volumePath + "/" + f.adminProject + "/volumes"
+	createSizedType(t, f, `{"volume_type":{"name":"bounded","extra_specs":`+
+		`{"provisioning:max_vol_size":"3"}}}`)
+	source := createAdminVolume(t, f, `{"volume":{"size":2,"volume_type":"bounded"}}`)
+	sourceID := source[strings.LastIndex(source, "/")+1:]
+	f.send(t, http.MethodPost, source+"/action", `{"os-reset_status":{"status":"available"}}`,
+		f.admin, http.StatusAccepted)
+
+	f.send(t, http.MethodPost, base, `{"volume":{"size":4,"source_volid":"`+sourceID+`"}}`,
+		f.admin, http.StatusAccepted)
+	f.send(t, http.MethodPost, base,
+		`{"volume":{"size":4,"volume_type":"bounded","source_volid":"`+sourceID+`"}}`,
+		f.admin, http.StatusBadRequest)
 }
 
 // https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L3375-L3440

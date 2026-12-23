@@ -131,6 +131,7 @@ func (s *Service) createGroupMembersLocked(
 	creator := owner{projectID: request.ProjectID, userID: request.UserID, groupID: group.ID}
 	for _, member := range members {
 		source := volumeSource{typeID: member.volume.TypeID}
+		creator.sizeTypeID = member.volume.TypeID
 		if member.snapshotID != "" {
 			if member.snapshotState != domain.StateAvailable {
 				return ids, GroupRefusalError{

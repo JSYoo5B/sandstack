@@ -682,6 +682,11 @@ less than the minimum required size of '<limit>' for volume type '<name>'.`,
 or `is greater than the maximum allowable size of`. A limit that is not an
 integer returns `500`. See the [Cinder size limits].
 
+At create, the limits are those of the requested type, or of the default type
+when the request names none, even when a source volume or snapshot gives the
+new volume another type. A backup restored into a new volume takes the default
+type's limits. A group copy takes the limits of each source's type.
+
 ## Extend an available volume
 
 Use `volumes.ExtendSize` with `volumes.ExtendSizeOpts{NewSize: sizeGiB}`.

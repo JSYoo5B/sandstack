@@ -86,10 +86,11 @@ func (s *Service) createFromSnapshot(
 }
 
 type owner struct {
-	projectID string
-	userID    string
-	requestID string
-	groupID   string
+	projectID  string
+	userID     string
+	requestID  string
+	groupID    string
+	sizeTypeID string
 
 	emptyName        bool
 	emptyDescription bool
@@ -115,7 +116,7 @@ func (s *Service) createVolume(
 	if err != nil {
 		return domain.Volume{}, err
 	}
-	if err := s.checkTypeSizeLocked(source.typeID, size); err != nil {
+	if err := s.checkTypeSizeLocked(creator.sizeTypeID, size); err != nil {
 		return domain.Volume{}, err
 	}
 	if err := s.checkVolumeQuotaLocked(creator.projectID, source.typeID, size); err != nil {
@@ -191,7 +192,7 @@ func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) 
 		return domain.Volume{}, err
 	}
 	creator := owner{
-		projectID: projectID, userID: userID, requestID: request.RequestID,
+		projectID: projectID, userID: userID, requestID: request.RequestID, sizeTypeID: typeID,
 		emptyName: request.EmptyName, emptyDescription: request.EmptyDescription,
 	}
 	if request.GroupID != nil {
