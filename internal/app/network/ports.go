@@ -236,7 +236,7 @@ func (s *Service) createPortFixedIPs(
 		if len(*request.FixedIPs) == 0 {
 			allocation = domain.IPAllocationNone
 		}
-		fixedIPs, err := s.allocatePortFixedIPs(network, "", nil, *request.FixedIPs)
+		fixedIPs, err := s.allocatePortFixedIPs(network, "", "", nil, *request.FixedIPs)
 		return fixedIPs, allocation, err
 	}
 	if !configured {

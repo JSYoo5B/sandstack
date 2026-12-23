@@ -14,13 +14,17 @@ type pendingFixedIP struct {
 }
 
 func (s *Service) allocatePortFixedIPs(
-	network domain.Network, portID string, original []domain.FixedIP, requests []FixedIPRequest,
+	network domain.Network, scope, portID string, original []domain.FixedIP, requests []FixedIPRequest,
 ) ([]domain.FixedIP, error) {
 	kept, added := splitPortFixedIPRequests(original, requests)
 	pending := make([]pendingFixedIP, 0, len(added))
 	for _, request := range added {
 		subnet, requested, err := s.fixedIPSubnet(network, request, s.ports[portID].DeviceOwner)
 		if err != nil {
+			if stored, ok := s.subnets[request.SubnetID]; ok && scope != "" && !s.subnetInScope(stored, scope) &&
+				errors.As(err, new(*FixedIPSubnetError)) {
+				return nil, &FixedIPSubnetNotFoundError{SubnetID: request.SubnetID}
+			}
 			return nil, err
 		}
 		if requested == nil && isAutoAddressSubnet(subnet) &&

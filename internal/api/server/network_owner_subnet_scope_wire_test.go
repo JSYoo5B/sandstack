@@ -69,6 +69,33 @@ func TestNeutronNetworkOwnerSubnetScopeWire(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(body, &created))
 
+	portURL := networkPath + "/v2.0/ports/" + created.Port.ID
+	for _, test := range []struct {
+		fixed, kind string
+		status      int
+	}{
+		{fmt.Sprintf(`{"subnet_id":%q}`, foreign), "SubnetNotFound", http.StatusNotFound},
+		{
+			fmt.Sprintf(`{"subnet_id":%q,"ip_address":"198.51.100.9"}`, foreign),
+			"SubnetNotFound", http.StatusNotFound,
+		},
+		{`{"ip_address":"198.51.100.9"}`, "InvalidIpForNetwork", http.StatusBadRequest},
+	} {
+		status, _, body = request(t, instance, http.MethodPut, portURL,
+			fmt.Sprintf(`{"port":{"fixed_ips":[%s]}}`, test.fixed), ownerAuth)
+
+		require.Equal(t, test.status, status, "%s", body)
+		assertPortNeutronError(t, body, test.kind)
+	}
+	both := fmt.Sprintf(`{"port":{"fixed_ips":[{"subnet_id":%q},{"subnet_id":%q}]}}`, foreign, own)
+	for _, auth := range []map[string]string{adminAuth, ownerAuth} {
+		status, _, body = request(t, instance, http.MethodPut, portURL, both, auth)
+
+		require.Equal(t, http.StatusOK, status, "%s", body)
+		assert.Contains(t, string(body), foreign)
+		assert.Contains(t, string(body), own)
+	}
+
 	status, _, body = request(t, instance, http.MethodDelete, networkURL, "", ownerAuth)
 	require.Equal(t, http.StatusConflict, status, "%s", body)
 	assertPortNeutronError(t, body, "NetworkInUse")

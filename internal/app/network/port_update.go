@@ -31,6 +31,8 @@ type PortUpdate struct {
 	DeviceOwner *string
 	Admin       bool
 	AnyProject  bool
+	// An empty SubnetScope leaves the subnets of fixed_ips unscoped.
+	SubnetScope string
 }
 
 // UpdatePort is the internal update path and does not consume client faults.
@@ -84,11 +86,13 @@ func (s *Service) updatePort(
 			host = *changes.BindingHost
 		}
 		network, _, err := s.candidateSubnetsLocked(
-			s.networks[port.NetworkID], port.DeviceOwner, host, *changes.FixedIPs, true)
+			s.scopedSubnetsLocked(s.networks[port.NetworkID], changes.SubnetScope),
+			port.DeviceOwner, host, *changes.FixedIPs, true)
 		if err != nil {
 			return domain.Port{}, err
 		}
-		fixedIPs, err := s.allocatePortFixedIPs(network, port.ID, port.FixedIPs(), *changes.FixedIPs)
+		fixedIPs, err := s.allocatePortFixedIPs(
+			network, changes.SubnetScope, port.ID, port.FixedIPs(), *changes.FixedIPs)
 		if err != nil {
 			return domain.Port{}, err
 		}
@@ -97,7 +101,7 @@ func (s *Service) updatePort(
 			return domain.Port{}, PortIPChangeNotAllowedError{PortID: port.ID}
 		}
 		port.SetFixedIPs(fixedIPs)
-		automatic, err := s.automaticAddresses("", port, *changes.FixedIPs...)
+		automatic, err := s.automaticAddresses(changes.SubnetScope, port, *changes.FixedIPs...)
 		if err != nil {
 			return domain.Port{}, err
 		}

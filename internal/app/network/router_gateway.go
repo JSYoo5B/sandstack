@@ -170,7 +170,7 @@ func (s *Service) routerGatewayPortAddresses(
 		return nil, err
 	}
 	if len(fixedIPs) > 0 {
-		return s.allocatePortFixedIPs(network, "", nil, fixedIPs)
+		return s.allocatePortFixedIPs(network, "", "", nil, fixedIPs)
 	}
 	return s.automaticPortFixedIPs(network)
 }
@@ -224,7 +224,7 @@ func (s *Service) updateRouterGatewayAddresses(
 	if err != nil {
 		return nil, err
 	}
-	addresses, err := s.allocatePortFixedIPs(network, original.ID, original.FixedIPs(), fixedIPs)
+	addresses, err := s.allocatePortFixedIPs(network, "", original.ID, original.FixedIPs(), fixedIPs)
 	if err != nil {
 		return nil, err
 	}

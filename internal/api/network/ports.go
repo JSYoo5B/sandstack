@@ -446,6 +446,9 @@ func (h handler) updatePort(w http.ResponseWriter, r *http.Request, projectID st
 	}
 	params.changes.Admin = app.IsAdmin(h.policyCaller(r).credentials)
 	params.changes.AnyProject = h.policyCaller(r).global
+	if !params.changes.AnyProject {
+		params.changes.SubnetScope = projectID
+	}
 	var access app.PortMACUpdateAccess
 	if params.changes.MACAddress != nil {
 		context, err := h.tokenContext(r.Header.Get("X-Auth-Token"))

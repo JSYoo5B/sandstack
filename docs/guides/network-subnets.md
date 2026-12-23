@@ -49,6 +49,12 @@ it, and naming it in `fixed_ips` returns `404` `SubnetNotFound`. [Deleting the
 network] then removes the other subnets, keeps the network and returns `500`
 `HTTPInternalServerError`. An administrator can delete it.
 
+A `fixed_ips` update is scoped the same way. A non-admin network owner cannot
+add an address from such a subnet: naming it returns `404` `SubnetNotFound`,
+and an address alone returns `400` `InvalidIpForNetwork`. Addresses the port
+already has stay when the request lists them. See the [Neutron candidate subnet query].
+
+[Neutron candidate subnet query]: https://github.com/openstack/neutron/blob/93b49a8f/neutron/objects/subnet.py#L474-L477
 [Deleting the network]: https://github.com/openstack/neutron/blob/93b49a8f/neutron/db/db_base_plugin_v2.py#L598-L645
 A sandbox reset clears created subnets.
 
