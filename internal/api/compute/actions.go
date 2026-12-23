@@ -298,8 +298,7 @@ func writeActionError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, appcompute.ErrServerNotFound):
 		writeServerNotFound(w, r)
 	case errors.Is(err, appcompute.ErrActionNotFound):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "Action for request_id "+pathParam(r, "requestID")+
-			" on instance "+pathParam(r, "serverID")+" not found")
+		writeFault(w, http.StatusNotFound, "itemNotFound", "Action "+pathParam(r, "requestID")+" not found")
 	default:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to read the server actions.")
 	}

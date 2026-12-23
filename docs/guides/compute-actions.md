@@ -75,7 +75,8 @@ a host. A held build gets its event when it finishes.
 ## Errors and identifiers
 
 An unknown server returns `404`. An unknown request ID, including the ID
-of a rejected request, returns `404` for show.
+of a rejected request, returns `404` `Action {request_id} not found` for
+show, as the [Nova action show] does.
 
 List and show decode the server ID path segment once; show also decodes
 the request ID segment once. Equivalent encoded paths select the same
@@ -166,6 +167,7 @@ flow.
 [Gophercloud instance action operations]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/instanceactions/request.go#L59-L81
 [Nova action fields]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/objects/instance_action.py#L62-L70
 [Gophercloud action decoding]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/instanceactions/results.go#L12-L51
+[Nova action show]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/instance_actions.py#L150-L163
 [Nova action event policy]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/instance_actions.py
 [Nova action query schema]: https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/api/openstack/compute/schemas/instance_actions.py#L21-L55
 [Nova action recording]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L476-L478
