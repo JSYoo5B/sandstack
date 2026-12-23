@@ -19,6 +19,7 @@ var (
 	ErrVolumeAlreadyAttached = stateError("volume is already attached and multiple attachments are not enabled")
 	ErrBeginDetachingState   = stateError(
 		"Unable to detach volume. Volume status must be 'in-use' and attach_status must be 'attached' to detach.")
+	ErrAttachInMaintenance  = stateError("The volume cannot be attached in maintenance mode.")
 	ErrMismatchedAttachment = errors.New("Mismatched volume and attachment")
 )
 
@@ -124,10 +125,14 @@ func (s *Service) BeginDetaching(projectID, volumeID string) error {
 	if !ok {
 		return ErrVolumeNotFound
 	}
-	if volume.State != domain.StateInUse || volume.Attachment.ID == "" {
+	settled := migrationSettled(volume)
+	if settled && volume.State == domain.StateInUse && volume.Attachment.ID != "" {
+		s.updateState(volume, domain.StateDetaching)
+		return nil
+	}
+	if settled {
 		return ErrBeginDetachingState
 	}
-	s.updateState(volume, domain.StateDetaching)
 	return nil
 }
 
@@ -152,6 +157,9 @@ func (s *Service) LegacyAttach(projectID, volumeID string, request AttachRequest
 	volume, ok := s.ownedVolume(projectID, volumeID)
 	if !ok {
 		return domain.Attachment{}, ErrVolumeNotFound
+	}
+	if volume.State == domain.StateMaintenance {
+		return domain.Attachment{}, ErrAttachInMaintenance
 	}
 	if _, exists := volume.AdminMetadata[ReadOnlyAdminMetadataKey]; !exists {
 		volume.AdminMetadata = maps.Clone(volume.AdminMetadata)
@@ -229,6 +237,11 @@ func (s *Service) LegacyDetach(projectID, volumeID, attachmentID string) error {
 		if !attachment.Legacy && !attachment.Managed {
 			return ComputeAttachmentError{ServerID: attachment.ServerID}
 		}
+	}
+	if volume.State == domain.StateMaintenance {
+		return ErrDetachInMaintenance
+	}
+	if attachment.ID != "" {
 		if volume.State != domain.StateInUse && volume.State != domain.StateDetaching {
 			return ActionStateError{Action: "detach", Expected: "in-use or detaching", State: volume.State}
 		}

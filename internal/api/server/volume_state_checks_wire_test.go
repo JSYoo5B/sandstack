@@ -115,3 +115,22 @@ func TestVolumeInMaintenanceRefusesUpdatesWire(t *testing.T) {
 	assert.JSONEq(t, maintenance, string(bootable))
 	assert.JSONEq(t, maintenance, string(renamed))
 }
+
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L799-L920
+func TestLegacyAttachActionsOfBusyVolumesWire(t *testing.T) {
+	f := newVolumePolicyWireFixture(t)
+	volume := createAdminVolume(t, f, `{"volume":{"size":1}}`)
+	action := volume + "/action"
+	f.send(t, http.MethodPost, action, `{"os-reset_status":{"status":"available"}}`, f.admin, http.StatusAccepted)
+	f.send(t, http.MethodPost, action,
+		`{"os-migrate_volume":{"host":"sandstack@sandstack#other","lock_volume":true}}`, f.admin, http.StatusAccepted)
+
+	attached := f.send(t, http.MethodPost, action,
+		`{"os-attach":{"instance_uuid":"`+fixtureVolumeID+`","mountpoint":"/dev/vdb"}}`,
+		f.admin, http.StatusBadRequest)
+	detached := f.send(t, http.MethodPost, action, `{"os-detach":{}}`, f.admin, http.StatusBadRequest)
+	f.send(t, http.MethodPost, action, `{"os-begin_detaching":{}}`, f.admin, http.StatusAccepted)
+
+	assert.Contains(t, string(attached), "Invalid volume: The volume cannot be attached in maintenance mode.")
+	assert.Contains(t, string(detached), "Invalid volume: The volume cannot be detached in maintenance mode.")
+}

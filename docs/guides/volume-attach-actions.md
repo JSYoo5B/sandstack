@@ -94,12 +94,17 @@ remote traceback appended to the message, and SandStack returns only the
 message. See the [Cinder RPC exception modules] and [Cinder invalid
 request handling].
 
+A volume in `maintenance` refuses both actions with `400` `Invalid volume:
+The volume cannot be attached in maintenance mode.` or `... cannot be
+detached in maintenance mode.`. See the [Cinder attach and detach checks].
+
 ## Begin and roll back detaching
 
 `os-begin_detaching` moves an attached `in-use` volume to `detaching`.
 Any other status returns `400` with `Invalid volume: Unable to detach
 volume. Volume status must be 'in-use' and attach_status must be
 'attached' to detach.` The attachment stays visible while detaching.
+A migrating volume instead returns `202` and keeps its status.
 
 `os-roll_detaching` moves a `detaching` volume back to `in-use`. In any
 other status it does nothing and still returns `202`. See the [Cinder
@@ -262,6 +267,7 @@ reference OpenStack deployment.
 [Cinder UUID format]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/validation/validators.py#L166-L168
 [Cinder schema error format]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/validation/validators.py#L439-L453
 [Cinder attach mode error]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/exception.py#L185-L187
+[Cinder attach and detach checks]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L799-L884
 [Cinder conflict error]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/exception.py#L1112-L1116
 [Cinder RPC exception modules]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/rpc.py#L52-L54
 [Cinder invalid request handling]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/openstack/wsgi.py#L603-L605
