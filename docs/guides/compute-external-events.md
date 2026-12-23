@@ -49,7 +49,7 @@ requested value in place, and `code` comes last. The HTTP status is
 | --- | --- | --- |
 | `404` | `failed` | The server does not exist or is deleted. A token without the `admin` role sees only its own project's servers. |
 | `400` | `failed` | `volume-extended`, `power-update`, or `accelerator-request-bound` has no `tag`. |
-| `422` | `failed` | The server has no compute host, such as a shelved-offloaded server. |
+| `422` | `failed` | The server has no compute host, such as a shelved-offloaded server or one that never reached a host. |
 | `200` | `completed` | The event is accepted. |
 
 The checks run in that order for each event. See the [Nova event

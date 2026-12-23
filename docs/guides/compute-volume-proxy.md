@@ -57,7 +57,9 @@ Block Storage drivers call `POST /os-assisted-volume-snapshots` and
 microversion. Both need `service_or_admin` by default.
 
 The `volume_id` must be attached to a server in any project, and that server
-must have a host and no task; otherwise the response is `400`. A delete with
+must have a host and no task; otherwise the response is `400`. A server that
+is still building has no host and answers `Instance {id} is not ready`. A
+delete with
 `merge_target_file` also needs an active server. Create returns `200` with
 `create_info.id`, or `null`, and delete returns `204`. SandStack has no
 compute host, so neither call changes a snapshot.

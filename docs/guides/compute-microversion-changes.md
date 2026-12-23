@@ -139,8 +139,13 @@ pair controller], [Nova key pair schemas], and [Nova key pair views].
 
 An `x509` key pair needs a PEM certificate in `public_key`. Its
 `fingerprint` is the SHA-1 digest of the certificate in colon-separated
-lowercase hex pairs, and a value that is not a PEM certificate returns
-`400`. Nova generates an `x509` certificate and a PKCS #12 private key
+lowercase hex pairs. A value without a readable certificate returns `400`
+`Keypair data is invalid: failed to generate X509 fingerprint. Error
+message:` and the text of the `cryptography` library Nova runs with.
+SandStack sends that library's text for input without a PEM block and for
+PEM blocks of another kind. For a block it cannot decode, the text stops at
+`for more details.`, and for one that is not a certificate it is
+`error parsing asn1 value`. Nova generates an `x509` certificate and a PKCS #12 private key
 when `public_key` is absent; SandStack does not generate them and returns
 `400`. See [Nova x509 fingerprint].
 

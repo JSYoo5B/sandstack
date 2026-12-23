@@ -1,12 +1,14 @@
 package compute
 
 import (
+	"bytes"
 	"cmp"
 	"crypto/sha1"
 	"crypto/x509"
 	"encoding/hex"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"io"
 	"maps"
 	"slices"
@@ -68,19 +70,50 @@ func (k *KeyPairs) ImportX509(userID, name, certificate string, quota int) (doma
 	}
 	fingerprint, err := x509Fingerprint(certificate)
 	if err != nil {
-		return domain.KeyPair{}, ErrInvalidCertificate
+		return domain.KeyPair{}, fmt.Errorf("%w. Error message: %w", ErrInvalidCertificate, err)
 	}
 	return k.save(userID, name, domain.KeyPairTypeX509, certificate, fingerprint)
 }
 
+const (
+	pemLoadProblem = "Unable to load PEM file. See https://cryptography.io/en/latest/faq/" +
+		"#why-can-t-i-import-my-pem-file for more details."
+	missingCertificateProblem = "Valid PEM but no BEGIN CERTIFICATE/END CERTIFICATE delimiters. " +
+		"Are you sure this is a certificate?"
+	certificateParseProblem = "error parsing asn1 value"
+)
+
+// certificateBlock returns the first certificate among the PEM blocks, or the
+// text the cryptography library gives Nova when there is none.
+func certificateBlock(data []byte) (*pem.Block, string) {
+	decoded := false
+	for {
+		block, rest := pem.Decode(data)
+		if block == nil {
+			break
+		}
+		if block.Type == "CERTIFICATE" || block.Type == "X509 CERTIFICATE" {
+			return block, ""
+		}
+		decoded, data = true, rest
+	}
+	switch {
+	case decoded:
+		return nil, missingCertificateProblem
+	case bytes.Contains(data, []byte("-----BEGIN ")) && bytes.Contains(data, []byte("-----END ")):
+		return nil, pemLoadProblem
+	}
+	return nil, pemLoadProblem + " MalformedFraming"
+}
+
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/crypto.py#L84-L97
 func x509Fingerprint(certificate string) (string, error) {
-	block, _ := pem.Decode([]byte(certificate))
-	if block == nil || block.Type != "CERTIFICATE" {
-		return "", ErrInvalidCertificate
+	block, problem := certificateBlock([]byte(certificate))
+	if block == nil {
+		return "", errors.New(problem)
 	}
 	if _, err := x509.ParseCertificate(block.Bytes); err != nil {
-		return "", err
+		return "", errors.New(certificateParseProblem)
 	}
 	sum := sha1.Sum(block.Bytes)
 	parts := make([]string, len(sum))
