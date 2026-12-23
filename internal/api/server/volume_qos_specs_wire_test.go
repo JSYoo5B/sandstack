@@ -190,12 +190,15 @@ func TestVolumeConnectionCarriesFrontEndQoSSpecsWire(t *testing.T) {
 		`{"qos_specs":{"consumer":"front-end","total_iops_sec_per_gb":"10","total_iops_sec_per_gb_min":"1",`+
 			`"total_iops_sec_max":"15","read_bytes_sec":"100"}}`, f.admin, http.StatusOK)
 	front := initialize()
+	f.send(t, http.MethodPut, collection+"/"+id, `{"qos_specs":{"consumer":"both"}}`, f.admin, http.StatusOK)
+	both := initialize()
 	f.send(t, http.MethodGet, collection+"/"+id+"/disassociate_all", "", f.admin, http.StatusAccepted)
 	detached := initialize()
 
 	expectedIOPS := min(max(1, 10*size), 15)
 	assert.Contains(t, backEnd, `"qos_specs":null`)
 	assert.Contains(t, front, `"qos_specs":{"read_bytes_sec":"100","total_iops_sec":`+strconv.Itoa(expectedIOPS)+`}`)
+	assert.Contains(t, both, `"total_iops_sec":`+strconv.Itoa(expectedIOPS)+`}`)
 	assert.Contains(t, detached, `"qos_specs":null`)
 }
 
