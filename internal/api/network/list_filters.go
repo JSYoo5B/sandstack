@@ -15,7 +15,7 @@ var (
 	subnetFilters = []string{
 		"id", "revision_number", "name", "description", "project_id", "tenant_id", "ip_version",
 		"network_id", "subnetpool_id", "cidr", "gateway_ip", "enable_dhcp", "ipv6_address_mode",
-		"ipv6_ra_mode", "shared", "tags", "tags-any", "not-tags", "not-tags-any",
+		"ipv6_ra_mode", "shared", "segment_id", "tags", "tags-any", "not-tags", "not-tags-any",
 	}
 	portFilters = []string{
 		"id", "revision_number", "name", "description", "project_id", "tenant_id", "status", "mac_address",

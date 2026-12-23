@@ -1,6 +1,7 @@
 package network
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -33,6 +34,7 @@ type subnetBody struct {
 	ServiceTypes    []string         `json:"service_types"`
 	PublishFixedIP  bool             `json:"dns_publish_fixed_ip"`
 	SubnetPoolID    *string          `json:"subnetpool_id"`
+	SegmentID       json.RawMessage  `json:"segment_id,omitempty"`
 	standardAttributesBody
 }
 
@@ -122,7 +124,7 @@ func (h handler) createSubnet(w http.ResponseWriter, r *http.Request, projectID 
 		writeSubnetCreateError(w, plan.params.networkID, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, subnetResponse{Subnet: describeSubnet(subnet)})
+	writeJSON(w, http.StatusCreated, subnetResponse{Subnet: h.presentSubnet(r, subnet)})
 }
 
 type subnetCreatePlan struct {
@@ -189,6 +191,7 @@ func (h handler) planSubnetCreate(
 			Caller:               caller.appCaller(),
 			ServiceTypes:         params.serviceTypes,
 			DNSPublishFixedIP:    params.publishFixedIP,
+			SegmentID:            params.segmentID,
 		},
 	}, true
 }
@@ -197,7 +200,8 @@ func (h handler) authorizeSubnetCreate(w http.ResponseWriter, r *http.Request, p
 	caller := h.policyCaller(r)
 	return !plan.parentIsOwned || !h.service.WithinQuota("subnet", plan.owner, 1) ||
 
-		caller.authorizeCreate(w, "create_subnet", serviceTypeAttributes(plan.params.serviceTypes), plan.target)
+		caller.authorizeCreate(w, "create_subnet",
+			withSegmentAttribute(serviceTypeAttributes(plan.params.serviceTypes), plan.params.segmentSet), plan.target)
 }
 
 func writeSubnetCreateError(w http.ResponseWriter, networkID string, err error) {
@@ -264,7 +268,7 @@ func (h handler) listSubnets(w http.ResponseWriter, r *http.Request, projectID s
 	for _, subnet := range page.Items {
 		target, _ := h.service.SubnetTarget(projectID, subnet.ID)
 		if caller.allowed("get_subnet", target) {
-			response.Subnets = append(response.Subnets, selectFields(describeSubnet(subnet), fields))
+			response.Subnets = append(response.Subnets, selectFields(h.presentSubnet(r, subnet), fields))
 		}
 	}
 	writeJSON(w, http.StatusOK, response)
@@ -284,7 +288,7 @@ func (h handler) showSubnet(w http.ResponseWriter, r *http.Request, projectID st
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Subnet any `json:"subnet"`
-	}{Subnet: selectFields(describeSubnet(subnet), requestedFields(r.URL.Query()))})
+	}{Subnet: selectFields(h.presentSubnet(r, subnet), requestedFields(r.URL.Query()))})
 }
 
 func (h handler) updateSubnet(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -303,7 +307,7 @@ func (h handler) updateSubnet(w http.ResponseWriter, r *http.Request, projectID 
 	}
 	subnetID := pathParam(r, "subnetID")
 	acting, ok := h.authorizeSubnetChange(w, r, projectID, subnetID, "update_subnet",
-		serviceTypeAttributes(changes.ServiceTypes))
+		withSegmentAttribute(serviceTypeAttributes(changes.ServiceTypes), changes.SegmentID != nil))
 	if !ok {
 		return
 	}
@@ -312,7 +316,7 @@ func (h handler) updateSubnet(w http.ResponseWriter, r *http.Request, projectID 
 		writeSubnetError(w, subnetID, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, subnetResponse{Subnet: describeSubnet(subnet)})
+	writeJSON(w, http.StatusOK, subnetResponse{Subnet: h.presentSubnet(r, subnet)})
 }
 
 func writeSubnetRequestError(w http.ResponseWriter, err error) {
@@ -377,6 +381,9 @@ func writeSubnetError(w http.ResponseWriter, subnetID string, err error) {
 	var gatewayIPAM *app.SubnetGatewayIPAMError
 	var input *app.SubnetInputError
 	if writeSubnetAllocationError(w, err) {
+		return
+	}
+	if writeSubnetSegmentError(w, err) {
 		return
 	}
 	switch {

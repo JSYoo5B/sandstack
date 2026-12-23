@@ -121,3 +121,101 @@ func TestSegmentRequestsWire(t *testing.T) {
 	_, body = send(http.MethodGet, networkPath+"/v2.0/networks/"+networkID, "", admin)
 	assert.Contains(t, string(body), `"provider:network_type":"geneve"`)
 }
+
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_backend_mixin.py
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/segments/plugin.py
+func TestSubnetSegmentsWire(t *testing.T) {
+	instance := startServer(t, "")
+	admin := issueAdminToken(t, instance, "").ID
+	create := func(path, body string) string {
+		t.Helper()
+		status, response := networkPolicySend(t, instance, http.MethodPost, networkPath+"/v2.0/"+path, body, admin)
+		require.Equal(t, http.StatusCreated, status, "%s", response)
+		var created map[string]struct {
+			ID string `json:"id"`
+		}
+		require.NoError(t, json.Unmarshal(response, &created))
+		for _, resource := range created {
+			return resource.ID
+		}
+		return ""
+	}
+	type route struct {
+		Destination string `json:"destination"`
+		NextHop     string `json:"nexthop"`
+	}
+	subnet := func(id string) (string, []route) {
+		t.Helper()
+		status, response := networkPolicySend(t, instance, http.MethodGet, subnetsPath+"/"+id, "", admin)
+		require.Equal(t, http.StatusOK, status, "%s", response)
+		var shown struct {
+			Subnet struct {
+				SegmentID  string  `json:"segment_id"`
+				HostRoutes []route `json:"host_routes"`
+			} `json:"subnet"`
+		}
+		require.NoError(t, json.Unmarshal(response, &shown))
+		return shown.Subnet.SegmentID, shown.Subnet.HostRoutes
+	}
+	networkID := create("networks", `{"network":{}}`)
+	_, response := networkPolicySend(t, instance, http.MethodGet, segmentsPath+"?network_id="+networkID, "", admin)
+	first := listedIDs(t, response, "segments")[0]
+	second := create("segments", `{"segment":{"network_id":"`+networkID+`","network_type":"geneve"}}`)
+	body := func(cidr, segmentID string) string {
+		return `{"subnet":{"network_id":"` + networkID + `","ip_version":4,"cidr":"` + cidr +
+			`","segment_id":"` + segmentID + `"}}`
+	}
+	low := create("subnets", body("10.1.0.0/24", first))
+	high := create("subnets", body("10.2.0.0/24", second))
+
+	segmentID, lowRoutes := subnet(low)
+	_, highRoutes := subnet(high)
+
+	assert.Equal(t, first, segmentID)
+	assert.Equal(t, []route{{"10.2.0.0/24", "10.1.0.1"}}, lowRoutes)
+	assert.Equal(t, []route{{"10.1.0.0/24", "10.2.0.1"}}, highRoutes)
+
+	missing := "00000000-0000-0000-0000-000000000000"
+	for _, test := range []struct {
+		name, method, path, body string
+		status                   int
+		want                     string
+	}{
+		{"unassociated", http.MethodPost, subnetsPath,
+			`{"subnet":{"network_id":"` + networkID + `","ip_version":4,"cidr":"10.3.0.0/24"}}`, http.StatusBadRequest,
+			neutronError("SubnetsNotAllAssociatedWithSegments", "All of the subnets on network '"+networkID+
+				"' must either all be associated with segments or all not associated with any segment.")},
+		{"missing segment", http.MethodPost, subnetsPath, body("10.3.0.0/24", missing), http.StatusNotFound,
+			neutronError("SegmentNotFound", "Segment "+missing+" could not be found.")},
+		{"change", http.MethodPut, subnetsPath + "/" + low, `{"subnet":{"segment_id":"` + second + `"}}`,
+			http.StatusBadRequest, neutronError("SubnetsNotAllAssociatedWithSegments", "All of the subnets on network '"+
+				networkID+"' must either all be associated with segments or all not associated with any segment.")},
+		{"segment in use", http.MethodDelete, segmentsPath + "/" + first, "", http.StatusConflict,
+			neutronError("SegmentInUse", "Segment '"+first+"' cannot be deleted: "+
+				"The segment is still associated with subnet(s) "+low+".")},
+		{"delete peer", http.MethodDelete, subnetsPath + "/" + high, "", http.StatusNoContent, ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			status, response := networkPolicySend(t, instance, test.method, test.path, test.body, admin)
+
+			assert.Equal(t, test.status, status, "%s", response)
+			if test.want != "" {
+				assert.JSONEq(t, test.want, string(response))
+			}
+		})
+	}
+
+	_, lowRoutes = subnet(low)
+	assert.Empty(t, lowRoutes)
+
+	plainID := create("networks", `{"network":{}}`)
+	plain := create("subnets", `{"subnet":{"network_id":"`+plainID+`","ip_version":4,"cidr":"10.4.0.0/24"}}`)
+	_, response = networkPolicySend(t, instance, http.MethodGet, segmentsPath+"?network_id="+plainID, "", admin)
+	only := listedIDs(t, response, "segments")[0]
+	status, response := networkPolicySend(t, instance, http.MethodPut, subnetsPath+"/"+plain,
+		`{"subnet":{"segment_id":"`+only+`"}}`, admin)
+
+	assert.Equal(t, http.StatusOK, status, "%s", response)
+	segmentID, _ = subnet(plain)
+	assert.Equal(t, only, segmentID)
+}

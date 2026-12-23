@@ -12,6 +12,7 @@ type Subnet struct {
 	Description     string
 	CIDR            netip.Prefix
 	SubnetPoolID    string
+	SegmentID       string
 	EnableDHCP      bool
 	DNSNameservers  []netip.Addr
 	HostRoutes      []SubnetHostRoute

@@ -283,10 +283,14 @@ func (h handler) deleteSegment(w http.ResponseWriter, r *http.Request, _ string)
 }
 
 func writeSegmentError(w http.ResponseWriter, networkID, segmentID string, err error) {
+	var inUse *app.SegmentInUseError
 	switch {
 	case errors.Is(err, app.ErrSegmentNotFound):
 		writeError(w, http.StatusNotFound, "SegmentNotFound",
 			fmt.Sprintf("Segment %s could not be found.", segmentID))
+	case errors.As(err, &inUse):
+		writeError(w, http.StatusConflict, "SegmentInUse",
+			fmt.Sprintf("Segment '%s' cannot be deleted: %s.", segmentID, inUse.Error()))
 	case errors.Is(err, app.ErrNetworkNotFound):
 		writeError(w, http.StatusNotFound, "NetworkNotFound",
 			fmt.Sprintf("Network %s could not be found.", networkID))

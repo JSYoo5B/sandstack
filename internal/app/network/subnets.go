@@ -52,6 +52,7 @@ type SubnetCreate struct {
 
 	ServiceTypes      []string
 	DNSPublishFixedIP bool
+	SegmentID         string
 }
 
 func (s *Service) CreateSubnet(projectID, networkID string, options SubnetCreate) (domain.Subnet, error) {
@@ -122,6 +123,9 @@ func (s *Service) createSubnetLocked(projectID, networkID string, options Subnet
 	if err != nil {
 		return domain.Subnet{}, err
 	}
+	if err := s.checkNewSubnetSegmentLocked(network, options.SegmentID, options.ServiceTypes); err != nil {
+		return domain.Subnet{}, err
+	}
 	id, err := s.allocateID(nil)
 	if err != nil {
 		return domain.Subnet{}, err
@@ -145,12 +149,20 @@ func (s *Service) createSubnetLocked(projectID, networkID string, options Subnet
 		StandardAttributes: s.newStandardAttributes(0),
 		ServiceTypes:       slices.Clone(options.ServiceTypes),
 		DNSPublishFixedIP:  options.DNSPublishFixedIP,
+		SegmentID:          options.SegmentID,
+	}
+	if subnet.SegmentID != "" && subnet.Gateway.IsValid() {
+		subnet.HostRoutes = s.peerHostRoutesLocked(subnet, subnet.HostRoutes, netip.Addr{})
 	}
 	s.subnets[id] = subnet
 	network.SubnetIDs = append(network.SubnetIDs, id)
 	slices.Sort(network.SubnetIDs)
 	s.revise(&network.StandardAttributes)
 	s.networks[networkID] = network
+	if subnet.SegmentID != "" && len(network.SubnetIDs) > 1 {
+		s.refreshPeerHostRoutesLocked(networkID, netip.Prefix{})
+		subnet = s.subnets[id]
+	}
 	s.scheduleDHCPLocked(networkID)
 	if isAutoAddressSubnet(subnet) {
 		s.addSubnetAutoAddressesLocked(subnet)
@@ -205,6 +217,8 @@ type SubnetUpdate struct {
 	// A nil ServiceTypes keeps the stored list.
 	ServiceTypes      []string
 	DNSPublishFixedIP *bool
+	// A nil SegmentID keeps the association; an empty one removes it.
+	SegmentID *string
 }
 
 func (s *Service) UpdateSubnet(projectID, subnetID string, changes SubnetUpdate, ifMatch ...*RevisionMatch) (domain.Subnet, error) {
@@ -239,6 +253,12 @@ func (s *Service) UpdateSubnet(projectID, subnetID string, changes SubnetUpdate,
 			return domain.Subnet{}, err
 		}
 	}
+	if changes.SegmentID != nil {
+		if err := s.checkSubnetSegmentUpdateLocked(subnet, *changes.SegmentID); err != nil {
+			return domain.Subnet{}, err
+		}
+		subnet.SegmentID = *changes.SegmentID
+	}
 	if changes.Name != nil {
 		subnet.Name = *changes.Name
 	}
@@ -259,6 +279,17 @@ func (s *Service) UpdateSubnet(projectID, subnetID string, changes SubnetUpdate,
 	}
 	if changes.DNSPublishFixedIP != nil {
 		subnet.DNSPublishFixedIP = *changes.DNSPublishFixedIP
+	}
+	if subnet.SegmentID != "" &&
+		(!slices.Equal(subnet.HostRoutes, original.HostRoutes) || subnet.Gateway != originalGateway) {
+		var oldGateway netip.Addr
+		if subnet.Gateway != originalGateway {
+			oldGateway = originalGateway
+		}
+		routes := s.peerHostRoutesLocked(subnet, subnet.HostRoutes, oldGateway)
+		if !sameRoutes(subnet.HostRoutes, routes) {
+			subnet.HostRoutes = routes
+		}
 	}
 	if err := checkRevision(ifMatch, original.StandardAttributes); err != nil {
 		return domain.Subnet{}, err
@@ -284,6 +315,7 @@ type SubnetListFilter struct {
 	TenantIDs    []string
 	NetworkIDs   []string
 	PoolIDs      []string
+	SegmentIDs   []string
 	CIDRs        []netip.Prefix
 	GatewayIPs   []string
 	DHCPStates   []bool
@@ -307,6 +339,7 @@ func (f SubnetListFilter) matches(subnet domain.Subnet) bool {
 		(len(f.Descriptions) == 0 || slices.Contains(f.Descriptions, subnet.Description)) &&
 		f.Revisions.matches(subnet.StandardAttributes) &&
 		(len(f.PoolIDs) == 0 || slices.Contains(f.PoolIDs, subnet.SubnetPoolID)) &&
+		(len(f.SegmentIDs) == 0 || slices.Contains(f.SegmentIDs, subnet.SegmentID)) &&
 		(len(f.IPv6AddressModes) == 0 || slices.Contains(f.IPv6AddressModes, subnet.IPv6AddressMode)) &&
 		(len(f.IPv6RAModes) == 0 || slices.Contains(f.IPv6RAModes, subnet.IPv6RAMode)) &&
 		(len(f.IPVersions) == 0 || slices.Contains(f.IPVersions, ipVersion)) &&
@@ -380,6 +413,9 @@ func (s *Service) DeleteSubnet(projectID, subnetID string, ifMatch ...*RevisionM
 	s.revise(&network.StandardAttributes)
 	s.networks[network.ID] = network
 	delete(s.subnets, subnetID)
+	if subnet.SegmentID != "" {
+		s.refreshPeerHostRoutesLocked(network.ID, subnet.CIDR)
+	}
 	return nil
 }
 
@@ -388,11 +424,12 @@ type subnetCore struct {
 	enableDHCP        bool
 	gateway           netip.Addr
 	dnsPublishFixedIP bool
+	segmentID         string
 }
 
 func subnetCoreAttributes(subnet domain.Subnet) subnetCore {
 	return subnetCore{
 		name: subnet.Name, description: subnet.Description, enableDHCP: subnet.EnableDHCP, gateway: subnet.Gateway,
-		dnsPublishFixedIP: subnet.DNSPublishFixedIP,
+		dnsPublishFixedIP: subnet.DNSPublishFixedIP, segmentID: subnet.SegmentID,
 	}
 }

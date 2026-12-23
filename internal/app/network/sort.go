@@ -88,6 +88,7 @@ var (
 		"ip_version":    byBool(func(s domain.Subnet) bool { return s.CIDR.Addr().Is6() }),
 		"network_id":    byValue(func(s domain.Subnet) string { return s.NetworkID }),
 		"subnetpool_id": byValue(func(s domain.Subnet) string { return s.SubnetPoolID }),
+		"segment_id":    byValue(func(s domain.Subnet) string { return s.SegmentID }),
 		"cidr":          byValue(func(s domain.Subnet) string { return prefixText(s.CIDR) }),
 		"gateway_ip":    byValue(func(s domain.Subnet) string { return addressText(s.Gateway) }),
 		"project_id":    byValue(func(s domain.Subnet) string { return s.ProjectID }),

@@ -196,6 +196,9 @@ func (s *Service) DeleteSegment(id string, ifMatch ...*RevisionMatch) error {
 	if err != nil {
 		return err
 	}
+	if subnets := s.segmentSubnetsLocked(id); len(subnets) > 0 {
+		return &SegmentInUseError{SubnetIDs: subnets}
+	}
 	if err := checkRevision(ifMatch, network.Segments[index].StandardAttributes); err != nil {
 		return err
 	}

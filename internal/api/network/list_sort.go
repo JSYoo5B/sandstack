@@ -15,7 +15,7 @@ var (
 	networkSortKeys = []string{"id", "name", "admin_state_up", "status", "project_id", "tenant_id", "mtu"}
 	subnetSortKeys  = []string{
 		"id", "name", "ip_version", "network_id", "subnetpool_id", "cidr", "gateway_ip", "project_id", "tenant_id",
-		"enable_dhcp",
+		"enable_dhcp", "segment_id",
 	}
 	portSortKeys = []string{
 		"id", "name", "network_id", "admin_state_up", "mac_address", "device_id", "device_owner", "project_id",

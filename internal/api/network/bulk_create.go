@@ -154,7 +154,7 @@ func (h handler) createSubnets(w http.ResponseWriter, r *http.Request, projectID
 		Subnets []subnetBody `json:"subnets"`
 	}{Subnets: make([]subnetBody, len(subnets))}
 	for i, subnet := range subnets {
-		response.Subnets[i] = describeSubnet(subnet)
+		response.Subnets[i] = h.presentSubnet(r, subnet)
 	}
 	writeJSON(w, http.StatusCreated, response)
 }

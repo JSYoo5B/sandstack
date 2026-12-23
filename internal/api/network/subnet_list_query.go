@@ -30,6 +30,7 @@ func parseSubnetListQuery(query url.Values) (app.SubnetListFilter, error) {
 		TenantIDs:    query["tenant_id"],
 		NetworkIDs:   query["network_id"],
 		PoolIDs:      query["subnetpool_id"],
+		SegmentIDs:   query["segment_id"],
 		GatewayIPs:   query["gateway_ip"],
 		Tags:         parseTagFilter(query),
 
