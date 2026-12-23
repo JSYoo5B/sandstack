@@ -248,9 +248,14 @@ root device name collision returns `The volume cannot be assigned the same
 device name as the root device vda`. See the [Nova root device name check]
 and [Nova libvirt device names].
 
-A `no_device` or blank local item at `boot_index` `0` is accepted beside
-`imageRef`, and the server boots from the image. SandStack refuses both
-without `imageRef`.
+A `no_device` or blank local item at `boot_index` `0` is accepted with or
+without `imageRef`. Without it the server boots no image and is not
+volume-backed, so its `image` is an empty string.
+
+`virtual_name` belongs to the legacy form and returns `Block Device Mapping
+is Invalid: Following fields are invalid: virtual_name`. `connection_info`,
+`image_id`, `volume_id`, and `snapshot_id` are checked for format and
+otherwise ignored; `uuid` names the source. Nova reads the last three.
 
 ### Device names
 
@@ -262,10 +267,12 @@ then data volumes take the next free name of their bus, and later
 attachments use the image's bus. An attach request can name only
 `/dev/vdb` through `/dev/vdz`. See the [Nova disk mapping].
 
-Other v2.1 item fields, and `destination_type` `local` for anything but the
-`imageRef` entry and blank disks, return `400`. An empty array is ignored, so `imageRef` is
-then required. See the [Nova block device processing] and [Gophercloud block
-device options].
+An item whose `destination_type` is neither `volume` nor a host disk (the
+`imageRef` entry or a blank disk with `local`) passes the source checks and
+attaches nothing. An existing volume named by it stays `reserved`, also
+after the server is deleted, as Nova's compute service never picks the
+mapping up. An empty array is ignored, so `imageRef` is then required. See
+the [Nova block device processing] and [Gophercloud block device options].
 
 ### Swap and ephemeral disks
 
@@ -309,9 +316,10 @@ device uses the same device. Image entries pass the same size, limit, and
 reference checks as request entries, and unknown fields or a missing
 `source_type` return `Block Device Mapping is Invalid: ...`. Without
 `bdm_v2` the entries use the [legacy form](#legacy-block_device_mapping),
-and the root entry is the one on the image's root device. SandStack refuses
-image entries for `destination_type` `local` other than blank disks. See the
-[Nova image block devices] and [Nova image mappings].
+and the root entry is the one on the image's root device. Image entries
+follow the same destination rules. SandStack refuses a volume, snapshot, or
+image entry without a source. See the [Nova image block devices] and [Nova
+image mappings].
 
 The image that `createImage` makes records the flavor disk as `min_disk`,
 so a mapped root snapshot smaller than it is rejected, as in Nova.

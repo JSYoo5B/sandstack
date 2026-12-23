@@ -12,6 +12,7 @@ import (
 	"time"
 
 	appnetwork "github.com/JSYoo5B/sandstack/internal/app/network"
+	appvolume "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 	imagedomain "github.com/JSYoo5B/sandstack/internal/domain/image"
 	networkdomain "github.com/JSYoo5B/sandstack/internal/domain/network"
@@ -96,6 +97,8 @@ type serverVolumes interface {
 	) (volumedomain.Volume, error)
 	GetSnapshot(projectID, snapshotID string) (volumedomain.Snapshot, error)
 	ReserveData(projectID, serverID, volumeID, device string) (volumedomain.Attachment, error)
+	CreateAttachment(projectID string, request appvolume.AttachmentCreateRequest) (volumedomain.Attachment, error)
+	DeleteAttachment(projectID, attachmentID string) ([]volumedomain.Attachment, error)
 	HoldDevices(serverID, prefix string, held []string)
 	ReleaseDevices(serverID string)
 	VisibleVolumeTypeName(projectID string, admin bool, idOrName string) (string, bool)
@@ -294,7 +297,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		return CreatedServer{}, createError(ErrPersonalityQuota, "%s", message)
 	}
 	imageMeta := s.bootImageMeta(projectID, spec, source, flavor.DiskGiB)
-	volumeBacked := slices.ContainsFunc(spec.BlockDevices, func(d BlockDevice) bool { return d.boots() && !d.Local })
+	volumeBacked := slices.ContainsFunc(spec.BlockDevices, func(d BlockDevice) bool { return d.boots() && d.onVolume() })
 	if err := s.checkBootImage(request, spec.ImageID, source, imageMeta, flavor, volumeBacked); err != nil {
 		return CreatedServer{}, err
 	}
@@ -500,7 +503,7 @@ func (s *Servers) bootSource(projectID string, spec ServerCreate) (bootSource, e
 	}
 	source := bootSource{imageID: image.ID, label: image.ID, status: image.Status()}
 	for i := range spec.BlockDevices {
-		if device := &spec.BlockDevices[i]; device.boots() && !device.Local && !device.NoDevice {
+		if device := &spec.BlockDevices[i]; device.boots() && device.onVolume() {
 			source.root, source.minDiskGiB = device, image.MinDiskGiB
 		}
 	}

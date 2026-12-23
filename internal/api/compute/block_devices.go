@@ -29,10 +29,6 @@ var (
 		"no_device", "connection_info", "source_type", "uuid", "image_id", "destination_type", "guest_format",
 		"device_type", "disk_bus", "boot_index",
 	}
-	supportedBlockDeviceFields = []string{
-		"source_type", "uuid", "destination_type", "boot_index", "delete_on_termination", "volume_size", "tag",
-		"volume_type", "device_name", "disk_bus", "device_type", "guest_format", "no_device",
-	}
 	legacyBlockDeviceFields = []string{
 		"virtual_name", "volume_id", "snapshot_id", "volume_size", "device_name", "delete_on_termination",
 		"no_device", "connection_info",
@@ -177,8 +173,13 @@ func validBlockDeviceField(key string, raw json.RawMessage, item *blockDeviceIte
 		item.device.VolumeSize = int(size)
 		item.floatSize = isFloatLiteral(raw)
 		return ok && size >= 1 && size <= maxVolumeSize
+	case "virtual_name", "volume_id", "snapshot_id", "connection_info":
+		return validLegacyField(key, raw, item, &appcompute.LegacyBlockDevice{})
+	case "image_id":
+		var value *string
+		return json.Unmarshal(raw, &value) == nil && value != nil && isUUIDLike(*value)
 	default:
-		return true
+		return false
 	}
 }
 
@@ -332,6 +333,9 @@ func requestedBlockDevices(items []blockDeviceItem, imageRef string) ([]appcompu
 			uuid = *item.uuid
 		}
 		if item.device.NoDevice {
+			if _, ok := item.fields["virtual_name"]; ok {
+				return nil, badCreateRequest("Block Device Mapping is Invalid: Following fields are invalid: virtual_name")
+			}
 			devices = append(devices, item.device)
 			continue
 		}
@@ -357,6 +361,9 @@ func requestedBlockDevices(items []blockDeviceItem, imageRef string) ([]appcompu
 			return nil, badCreateRequest("Block Device Mapping is Invalid: Specifying volume type to existing " +
 				"volume is not supported.")
 		}
+		if _, ok := item.fields["virtual_name"]; ok {
+			return nil, badCreateRequest("Block Device Mapping is Invalid: Following fields are invalid: virtual_name")
+		}
 		if item.sourceType == nil {
 			return nil, badCreateRequest("Block Device Mapping is Invalid: Following fields are invalid: None_id")
 		}
@@ -364,30 +371,8 @@ func requestedBlockDevices(items []blockDeviceItem, imageRef string) ([]appcompu
 		device.SourceType = sourceType
 		device.UUID = uuid
 		device.Local = destinationType == "local" && (sourceType == "image" || sourceType == "blank")
+		device.Unmapped = !device.Local && destinationType != "volume"
 		devices = append(devices, device)
-	}
-
-	unsupported := badCreateRequest("SandStack supports block devices with destination_type 'volume', " +
-		"the image entry for imageRef, and local blank disks.")
-	for i, item := range items {
-		for key := range item.fields {
-			if !slices.Contains(supportedBlockDeviceFields, key) {
-				return nil, badCreateRequest("The block device field '" + key + "' is not supported.")
-			}
-		}
-		unrooted := imageRef == "" && devices[i].BootIndex != nil && *devices[i].BootIndex == 0
-		if devices[i].NoDevice {
-			if unrooted {
-				return nil, badCreateRequest("SandStack does not support no_device at boot_index 0 without imageRef.")
-			}
-			continue
-		}
-		if unrooted && devices[i].Local && devices[i].SourceType == appcompute.BlockDeviceSourceBlank {
-			return nil, badCreateRequest("SandStack does not support a blank local root disk without imageRef.")
-		}
-		if !devices[i].Local && (item.destinationType == nil || *item.destinationType != "volume") {
-			return nil, unsupported
-		}
 	}
 	return devices, nil
 }

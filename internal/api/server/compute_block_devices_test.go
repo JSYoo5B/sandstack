@@ -449,3 +449,53 @@ func TestNovaSwapAndEphemeralDisksWire(t *testing.T) {
 	require.Len(t, devices, 1)
 	assert.Contains(t, devices, "/dev/vdd")
 }
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/block_device.py#L201-L254
+func TestNovaBlockDevicesOutsideVolumesAndDisksWire(t *testing.T) {
+	instance := startServer(t, "")
+	provider := authenticate(t, instance)
+	clients := newBootClients(t, instance)
+	auth := map[string]string{"X-Auth-Token": provider.Token()}
+	prepareBootNetwork(t, clients.network)
+	rootID := createBootableVolume(t, instance, clients.volume)
+	dataID := createBootableVolume(t, instance, clients.volume)
+	create := func(imageRef, devices string) (int, http.Header, []byte) {
+		t.Helper()
+		return request(t, instance, http.MethodPost, computePath+"/servers",
+			`{"server":{"name":"web","flavorRef":"1","imageRef":"`+imageRef+`","block_device_mapping_v2":[`+
+				devices+`]}}`, auth)
+	}
+
+	for _, fields := range []string{`"virtual_name":"swap","source_type":"blank"`, `"virtual_name":"root","no_device":true`} {
+		status, headers, body := create(fixtureImageID, "{"+fields+"}")
+
+		requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)
+		assert.Contains(t, string(body), "Block Device Mapping is Invalid: Following fields are invalid: virtual_name")
+	}
+
+	for _, root := range []string{
+		`{"no_device":true,"boot_index":0}`,
+		`{"source_type":"blank","destination_type":"local","boot_index":0}`,
+		`{"source_type":"blank","boot_index":0,"connection_info":"{}"}`,
+	} {
+		status, _, body := create("", root)
+
+		require.Equal(t, http.StatusAccepted, status, "%s: %s", root, body)
+		id := createdServerID(t, body)
+		waitForServer(t, clients.compute, id, "ACTIVE")
+		assert.Empty(t, serverDevices(t, clients.compute, id))
+		server, err := servers.Get(t.Context(), clients.compute, id).Extract()
+		require.NoError(t, err)
+		assert.Empty(t, server.Image)
+	}
+
+	status, _, body := create("", `{"source_type":"volume","destination_type":"volume","uuid":"`+rootID+
+		`","boot_index":0},{"source_type":"volume","destination_type":"local","uuid":"`+dataID+`"}`)
+
+	require.Equal(t, http.StatusAccepted, status, "%s", body)
+	id := createdServerID(t, body)
+	assert.Equal(t, map[string]string{"/dev/vda": rootID}, serverDevices(t, clients.compute, id))
+	data, err := volumes.Get(t.Context(), clients.volume, dataID).Extract()
+	require.NoError(t, err)
+	assert.Equal(t, "reserved", data.Status)
+}

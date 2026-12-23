@@ -83,7 +83,7 @@ func (s *Servers) transformBlockDevices(
 
 	source.root = nil
 	for i := range devices {
-		if device := &devices[i]; device.boots() && !device.Local && !device.NoDevice {
+		if device := &devices[i]; device.boots() && device.onVolume() {
 			source.root = device
 			if spec.ImageID != "" {
 				source.minDiskGiB = image.MinDiskGiB
@@ -263,15 +263,16 @@ func imageBlockDevice(entry map[string]any) (BlockDevice, error) {
 		device.UUID = textValue(entry["snapshot_id"])
 	case BlockDeviceSourceImage:
 		device.UUID = textValue(entry["image_id"])
+		device.Local = destination == "local"
 	case BlockDeviceSourceBlank:
 		device.Local = destination == "local"
 	default:
 		return BlockDevice{}, errImageBlockDeviceData
 	}
-	missingUUID := device.SourceType != BlockDeviceSourceBlank && device.UUID == ""
-	if missingUUID || (!device.Local && destination != "volume") {
+	device.Unmapped = !device.Local && destination != "volume"
+	if device.SourceType != BlockDeviceSourceBlank && device.UUID == "" {
 		return BlockDevice{}, createError(ErrImageBlockDevices,
-			"SandStack supports image block devices with destination_type 'volume' and local blank disks.")
+			"SandStack requires image block devices to name their source.")
 	}
 	return device, nil
 }

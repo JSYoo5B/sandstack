@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	appvolume "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 	imagedomain "github.com/JSYoo5B/sandstack/internal/domain/image"
 	volumedomain "github.com/JSYoo5B/sandstack/internal/domain/volume"
@@ -54,6 +55,7 @@ type BlockDevice struct {
 	Local bool
 	// NoDevice marks an entry that suppresses a mapping and attaches nothing.
 	NoDevice   bool
+	Unmapped   bool
 	DeviceName string
 	Hints      domain.DeviceHints
 }
@@ -71,6 +73,10 @@ type bootSource struct {
 
 func (d BlockDevice) boots() bool {
 	return d.BootIndex != nil && *d.BootIndex == 0
+}
+
+func (d BlockDevice) onVolume() bool {
+	return !d.Local && !d.NoDevice && !d.Unmapped
 }
 
 func (s *Servers) volumeBootSource(projectID string, devices []BlockDevice) (bootSource, error) {
@@ -322,7 +328,7 @@ func (s *Servers) validateBlockDevice(
 					"Block Device Mapping is Invalid: failed to get image %s.", device.UUID)
 			}
 		}
-		if !device.Local && device.VolumeSize == 0 {
+		if device.onVolume() && device.VolumeSize == 0 {
 			return createError(ErrBlockDeviceSizeRequired,
 				"Images with destination_type 'volume' need to have a non-zero size specified")
 		}
@@ -347,7 +353,7 @@ func (s *Servers) validateBlockDevice(
 			device.VolumeSize = snapshot.Size
 		}
 	case BlockDeviceSourceBlank:
-		if !device.Local && device.VolumeSize == 0 {
+		if device.onVolume() && device.VolumeSize == 0 {
 			return createError(ErrBlockDeviceSizeRequired,
 				"Blank volumes (source: 'blank', dest: 'volume') need to have non-zero size")
 		}
@@ -371,6 +377,8 @@ type volumeMappings struct {
 	root     *domain.VolumeMapping
 	attached []domain.AttachedVolume
 	pending  []domain.VolumeMapping
+	reserved []string
+	claims   []string
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/fields.py#L346-L362
@@ -387,7 +395,7 @@ func (s *Servers) checkRootDeviceName(projectID string, spec ServerCreate) error
 		return nil
 	}
 	for _, device := range spec.BlockDevices {
-		if !device.Local && strings.TrimPrefix(device.DeviceName, "/dev/") == "vda" {
+		if device.onVolume() && strings.TrimPrefix(device.DeviceName, "/dev/") == "vda" {
 			return createError(ErrBlockDeviceName,
 				"The volume cannot be assigned the same device name as the root device vda")
 		}
@@ -409,7 +417,10 @@ func newVolumeMappings(devices []BlockDevice) volumeMappings {
 		return slices.Index(dataVolumeOrder, a.SourceType) - slices.Index(dataVolumeOrder, b.SourceType)
 	})
 	for _, device := range ordered {
-		if device.Local || device.NoDevice {
+		if device.Unmapped && device.SourceType == BlockDeviceSourceVolume {
+			mappings.reserved = append(mappings.reserved, device.UUID)
+		}
+		if !device.onVolume() {
 			continue
 		}
 		mapping := domain.VolumeMapping{
@@ -472,6 +483,19 @@ func (s *Servers) reserveVolumes(projectID, serverID string, mappings *volumeMap
 			return err
 		}
 	}
+	for _, volumeID := range mappings.reserved {
+		attachment, err := s.volumes.CreateAttachment(projectID,
+			appvolume.AttachmentCreateRequest{VolumeID: volumeID, InstanceUUID: serverID})
+		if err != nil {
+			volume, lookupErr := s.volumes.Lookup(projectID, volumeID)
+			s.unreserveVolumes(projectID, serverID, *mappings)
+			if lookupErr != nil {
+				return createError(ErrBlockDeviceVolumeNotFound, "Volume %s could not be found.", volumeID)
+			}
+			return reservationError(volumeID, volume)
+		}
+		mappings.claims = append(mappings.claims, attachment.ID)
+	}
 	return nil
 }
 
@@ -481,6 +505,9 @@ func (s *Servers) unreserveVolumes(projectID, serverID string, mappings volumeMa
 	}
 	for _, attached := range mappings.attached {
 		_ = s.volumes.Detach(projectID, serverID, attached.VolumeID)
+	}
+	for _, attachmentID := range mappings.claims {
+		_, _ = s.volumes.DeleteAttachment(projectID, attachmentID)
 	}
 }
 
