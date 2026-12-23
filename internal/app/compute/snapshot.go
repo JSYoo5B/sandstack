@@ -176,7 +176,7 @@ func (s *Servers) FinishImage(serverID string, failed bool) error {
 	}
 	if failed {
 		s.dropImage(server.ProjectID, imageID)
-		server.TaskState = ""
+		endImageTask(server)
 		server.PendingImageID = ""
 		server.UpdatedAt = s.compute.now().UTC()
 		return nil
@@ -196,9 +196,15 @@ func (s *Servers) completeImage(server *domain.Server, imageID, containerFormat 
 			"image_state":    "available",
 			"owner_id":       server.ProjectID,
 		})
-	server.TaskState = ""
+	endImageTask(server)
 	server.PendingImageID = ""
 	server.UpdatedAt = s.compute.now().UTC()
+}
+
+func endImageTask(server *domain.Server) {
+	if server.TaskState != taskDeleting {
+		server.TaskState = ""
+	}
 }
 
 func (s *Servers) snapshotVolumeBacked(

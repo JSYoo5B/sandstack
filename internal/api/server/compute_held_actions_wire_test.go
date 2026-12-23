@@ -258,3 +258,19 @@ func (s *heldActionSuite) TestControlRefusalsAndReset() {
 	s.accept(`{"os-stop":null}`)
 	s.expect("SHUTOFF", "stopped", "", servers.SHUTDOWN)
 }
+
+func (s *heldActionSuite) TestImageOutcomeKeepsHeldDeletePending() {
+	for _, outcome := range []string{"complete-image", "fail-image"} {
+		s.SetupTest()
+		s.Require().Equal(http.StatusNoContent, s.control(http.MethodPut, "/hold-images"))
+		s.accept(`{"createImage":{"name":"kept"}}`)
+		s.Require().NoError(servers.Delete(s.T().Context(), s.clients.compute, s.serverID).ExtractErr())
+
+		s.Require().Equal(http.StatusNoContent, s.finish(outcome))
+
+		s.Equal("deleting", s.server().TaskState, outcome)
+		status, response := s.act(`{"os-stop":null}`)
+		s.Equal(http.StatusConflict, status, "%s", response)
+		s.Equal(http.StatusNoContent, s.finish("complete-action"))
+	}
+}
