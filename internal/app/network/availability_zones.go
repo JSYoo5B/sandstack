@@ -36,29 +36,39 @@ func matchesAnyValue(values []string, value string) bool {
 	return values == nil || slices.Contains(values, value)
 }
 
-func agentAvailabilityZones() []domain.AvailabilityZone {
-	return []domain.AvailabilityZone{
-		{
-			Name:     domain.AgentAvailabilityZone,
-			Resource: domain.AvailabilityZoneResourceNetwork,
-			State:    domain.AvailabilityZoneAvailable,
-		},
-		{
-			Name:     domain.AgentAvailabilityZone,
-			Resource: domain.AvailabilityZoneResourceRouter,
-			State:    domain.AvailabilityZoneAvailable,
-		},
-	}
-}
-
-func (s *Service) ListAvailabilityZones(filter AvailabilityZoneFilter) []domain.AvailabilityZone {
+// agentAvailabilityZones derives the zones from the DHCP and L3 agents. A zone
+// is available while one of its agents is administratively up. The caller
+// holds the lock.
+func (s *Service) agentAvailabilityZones() []domain.AvailabilityZone {
 	zones := []domain.AvailabilityZone{}
-	for _, zone := range agentAvailabilityZones() {
-		if filter.matches(zone) {
-			zones = append(zones, zone)
+	for _, agent := range s.agents {
+		resource := domain.AvailabilityZoneResourceNetwork
+		if agent.Type == domain.AgentTypeL3 {
+			resource = domain.AvailabilityZoneResourceRouter
+		}
+		index := slices.IndexFunc(zones, func(zone domain.AvailabilityZone) bool {
+			return zone.Name == agent.AvailabilityZone && zone.Resource == resource
+		})
+		if index < 0 {
+			index = len(zones)
+			zones = append(zones, domain.AvailabilityZone{
+				Name: agent.AvailabilityZone, Resource: resource, State: domain.AvailabilityZoneUnavailable,
+			})
+		}
+		if !agent.AdminDown {
+			zones[index].State = domain.AvailabilityZoneAvailable
 		}
 	}
 	return zones
+}
+
+func (s *Service) ListAvailabilityZones(filter AvailabilityZoneFilter) []domain.AvailabilityZone {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	return slices.DeleteFunc(s.agentAvailabilityZones(), func(zone domain.AvailabilityZone) bool {
+		return !filter.matches(zone)
+	})
 }
 
 func (s *Service) NetworkAvailabilityZones(network domain.Network) []string {
@@ -69,13 +79,13 @@ func (s *Service) RouterAvailabilityZones(router domain.Router) []string {
 	return append([]string{}, router.AvailabilityZoneHints...)
 }
 
-func normalizeAvailabilityZoneHints(resource string, hints []string) ([]string, error) {
+func (s *Service) normalizeAvailabilityZoneHints(resource string, hints []string) ([]string, error) {
 	if len(hints) == 0 {
 		return nil, nil
 	}
 	sorted := slices.Sorted(slices.Values(hints))
 	for _, hint := range sorted {
-		if !slices.ContainsFunc(agentAvailabilityZones(), func(zone domain.AvailabilityZone) bool {
+		if !slices.ContainsFunc(s.agentAvailabilityZones(), func(zone domain.AvailabilityZone) bool {
 			return zone.Name == hint && zone.Resource == resource
 		}) {
 			return nil, AvailabilityZoneNotFoundError{Name: hint}

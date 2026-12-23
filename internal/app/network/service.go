@@ -43,6 +43,7 @@ type Service struct {
 	trunks                  map[string]domain.Trunk
 	subnetPools             map[string]domain.SubnetPool
 	qosPolicies             map[string]domain.QoSPolicy
+	agents                  []domain.Agent
 	fipDetailUnavailable    map[string]struct{}
 	detailUnavailable       map[string]bool
 	unavailableLists        map[string]struct{}
@@ -161,6 +162,7 @@ func (s *Service) restoreFixtures() {
 	s.trunks = make(map[string]domain.Trunk)
 	s.subnetPools = make(map[string]domain.SubnetPool)
 	s.qosPolicies = make(map[string]domain.QoSPolicy)
+	s.restoreAgents()
 	s.fipDetailUnavailable = make(map[string]struct{})
 	s.detailUnavailable = make(map[string]bool)
 	s.unavailableLists = make(map[string]struct{})
@@ -270,7 +272,7 @@ func (s *Service) createNetworkLocked(projectID string, request NetworkCreate) (
 	if err := s.checkNetworkQuotaLocked(projectID); err != nil {
 		return domain.Network{}, err
 	}
-	hints, err := normalizeAvailabilityZoneHints(
+	hints, err := s.normalizeAvailabilityZoneHints(
 		domain.AvailabilityZoneResourceNetwork, request.AvailabilityZoneHints,
 	)
 	if err != nil {

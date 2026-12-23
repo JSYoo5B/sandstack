@@ -29,6 +29,8 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 
 | Alias | Name | Updated | Source |
 | --- | --- | --- | --- |
+| `agent` | agent | `2013-02-03T10:00:00-00:00` | [definition][agent] |
+| `agent_sort_key` | Agents Sort Key | `2013-02-03T10:00:00-00:00` | [definition][agent_sort_key] |
 | `address-group` | Address group | `2020-07-15T10:00:00-00:00` | [definition][address-group] |
 | `address-scope` | Address scope | `2015-07-26T10:00:00-00:00` | [definition][address-scope] |
 | `allowed-address-pairs` | Allowed Address Pairs | `2013-07-23T10:00:00-00:00` | [definition][allowed-address-pairs] |
@@ -203,12 +205,11 @@ under the extensions that define the resources.
 | `sorting` | [List sorting](network.md#sort-a-list) covers the served attributes; keys on attributes that are not modeled are refused. |
 | `filter-validation`, `empty-string-filtering` | Filter coverage differs by resource. |
 | `port-mac-address-regenerate` | Null-MAC creation and project-scoped updates are supported under an unplugged-VIF profile. Bound-VIF restrictions are not modeled. See [chosen MAC addresses](network-port-mac-address.md). |
-| `dns-integration`, `agent` | SandStack does not model these attributes or resources. |
+| `dns-integration` | SandStack does not model these attributes. |
 
 Neutron refuses to start, or drops a default extension, when an
 extension's required extensions are not loaded. SandStack does not apply
-that check. It still lists `availability_zone` without `agent`. See
-[Neutron required extensions].
+that check. See [Neutron required extensions].
 
 ## Verification
 
@@ -286,6 +287,8 @@ reference OpenStack deployment.
 [network_availability_zone]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/network_availability_zone.py#L22-L28
 [port-security]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/port_security.py#L31-L56
 [project-id]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/project_id.py#L20-L26
+[agent]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/agent.py
+[agent_sort_key]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/agent_sort_key.py
 [qos]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos.py#L32-L40
 [qos-default]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos_default.py
 [provider]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/provider_net.py#L21-L85

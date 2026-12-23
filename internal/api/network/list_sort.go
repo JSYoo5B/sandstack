@@ -37,7 +37,11 @@ var (
 		"id", "address_scope_id", "name", "project_id", "tenant_id", "default_quota", "ip_version",
 		"default_prefixlen", "min_prefixlen", "max_prefixlen", "is_default", "shared",
 	}
-	trunkSortKeys     = []string{"id", "admin_state_up", "name", "project_id", "tenant_id", "port_id", "status"}
+	trunkSortKeys = []string{"id", "admin_state_up", "name", "project_id", "tenant_id", "port_id", "status"}
+	agentSortKeys = []string{
+		"id", "agent_type", "binary", "topic", "host", "admin_state_up", "created_at", "started_at",
+		"heartbeat_timestamp", "description", "alive",
+	}
 	qosPolicySortKeys = []string{"id", "name", "project_id", "tenant_id"}
 )
 

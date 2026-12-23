@@ -15,6 +15,18 @@ type extension struct {
 
 var implementedExtensions = []extension{
 	{
+		name:        "agent",
+		alias:       "agent",
+		description: "The agent management extension.",
+		updated:     "2013-02-03T10:00:00-00:00",
+	},
+	{
+		name:        "Agents Sort Key",
+		alias:       "agent_sort_key",
+		description: "Enabling the keyword sort_key for sorting in agents.",
+		updated:     "2013-02-03T10:00:00-00:00",
+	},
+	{
 		name:        "Address group",
 		alias:       "address-group",
 		description: "Support address group",

@@ -45,7 +45,7 @@ func (s *Service) createRouterLocked(
 	if err := s.checkRouterQuotaLocked(projectID); err != nil {
 		return domain.Router{}, err
 	}
-	hints, err := normalizeAvailabilityZoneHints(domain.AvailabilityZoneResourceRouter, availabilityZoneHints)
+	hints, err := s.normalizeAvailabilityZoneHints(domain.AvailabilityZoneResourceRouter, availabilityZoneHints)
 	if err != nil {
 		return domain.Router{}, err
 	}

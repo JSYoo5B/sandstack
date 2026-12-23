@@ -650,6 +650,8 @@ the current limits.
 Use the [address group guide](network-address-groups.md) to manage named
 sets of addresses.
 
+The [agent guide](network-agents.md) lists the sandbox agents.
+
 Use the [QoS guide](network-qos.md) to manage QoS policies and their
 bandwidth limit rules.
 

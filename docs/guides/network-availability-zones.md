@@ -18,8 +18,11 @@ zone collection] and [Neutron agent zone option].
 SandStack models the single-host deployment that its other services use: one
 DHCP agent and one L3 agent, both up, in the default `nova` zone. This matches
 the single `nova` zone in the [Compute sandbox](compute-availability-zones.md).
-A deployment without agents would list no zones and reject every hint, which
-no SandStack fixture represents.
+Administrators can change these [agents](network-agents.md). A zone reports
+`unavailable` while its agent is disabled, and still accepts hints. Deleting
+the agent removes its zone, so a hint for that resource then returns
+`404 AvailabilityZoneNotFound` until a [reset](reset.md). See the [agent zone
+check].
 
 ## List availability zones
 
@@ -90,7 +93,7 @@ Both attributes are read-only after creation. A `PUT` that includes
 - The list ignores `sort_key`, `sort_dir`, `limit`, `marker`, and
   `page_reverse`, because Neutron registers this resource without sorting or
   pagination. `fields` keeps only the named attributes of each zone.
-- Agents, unavailable zones, and the agent API are not modeled.
+- Agents report no zone other than `nova`.
 - The zone list follows the agent-based model with one `nova` zone for each
   resource. ML2/OVN lists only `router` zones taken from gateway chassis
   options, so a deployment without configured chassis zones lists none and
@@ -112,6 +115,7 @@ verification](network.md#reference-run), reported `availability_zones` as
 chassis have no zone configured. SandStack keeps its `nova` zone so that
 hints remain usable.
 
+[agent zone check]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/objects/agent.py
 [Neutron zone collection]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/agents_db.py#L87-L177
 [Neutron agent zone option]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/conf/agent/common.py#L143-L148
 [Neutron availability zone definition]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/availability_zone.py#L37-L48

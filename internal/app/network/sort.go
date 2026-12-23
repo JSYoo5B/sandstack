@@ -179,6 +179,22 @@ var (
 		"dscp_mark":      byValue(func(r domain.QoSRule) int { return r.DSCPMark }),
 		"direction":      byValue(func(r domain.QoSRule) string { return r.Direction }),
 	}
+	agentSortFields = sortFields[domain.Agent]{
+		"agent_type":          byValue(func(a domain.Agent) string { return a.Type }),
+		"binary":              byValue(func(a domain.Agent) string { return a.Binary }),
+		"topic":               byValue(func(a domain.Agent) string { return a.Topic }),
+		"host":                byValue(func(a domain.Agent) string { return a.Host }),
+		"admin_state_up":      byBool(func(a domain.Agent) bool { return !a.AdminDown }),
+		"created_at":          byValue(func(a domain.Agent) int64 { return a.CreatedAt.Unix() }),
+		"started_at":          byValue(func(a domain.Agent) int64 { return a.StartedAt.Unix() }),
+		"heartbeat_timestamp": byValue(func(a domain.Agent) int64 { return a.HeartbeatAt.Unix() }),
+		"description": byValue(func(a domain.Agent) string {
+			if a.Description == nil {
+				return ""
+			}
+			return *a.Description
+		}),
+	}
 	qosPolicySortFields = sortFields[domain.QoSPolicy]{
 		"name":       byValue(func(p domain.QoSPolicy) string { return p.Name }),
 		"project_id": byValue(func(p domain.QoSPolicy) string { return p.ProjectID }),

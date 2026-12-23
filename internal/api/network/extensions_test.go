@@ -30,6 +30,8 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		assert.NotNil(t, item.Links, item.Alias)
 	}
 	assert.Equal(t, []string{
+		"agent",
+		"agent_sort_key",
 		"address-group",
 		"address-scope",
 		"allowed-address-pairs",

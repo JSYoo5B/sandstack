@@ -6,6 +6,7 @@ const (
 	AvailabilityZoneResourceNetwork = "network"
 	AvailabilityZoneResourceRouter  = "router"
 	AvailabilityZoneAvailable       = "available"
+	AvailabilityZoneUnavailable     = "unavailable"
 )
 
 type AvailabilityZone struct {

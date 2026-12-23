@@ -1208,6 +1208,24 @@ var policyRules = []policy.RuleDefault{
 		Source:     neutronPolicySource + "network_ip_availability.py",
 	},
 	{
+		Name:       "get_agent",
+		Check:      "rule:admin_only",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "agent.py",
+	},
+	{
+		Name:       "update_agent",
+		Check:      "rule:admin_only",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "agent.py",
+	},
+	{
+		Name:       "delete_agent",
+		Check:      "rule:admin_only",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "agent.py",
+	},
+	{
 		Name:       "get_availability_zone",
 		Check:      "role:reader",
 		ScopeTypes: projectScope,
