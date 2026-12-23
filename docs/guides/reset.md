@@ -36,6 +36,8 @@ The server returns `204` after the reset. The reset waits for in-flight
 stateful requests to finish, and subsequent requests see the restored
 fixtures. A request counts as in flight once SandStack has received its
 body, so a slow client does not delay reset; its request runs afterwards
-against the restored fixtures. Authenticate again with the same fixture credentials. Repeating
+against the restored fixtures. SandStack sends a response after the request
+has finished, so a client that reads slowly does not delay reset either.
+Authenticate again with the same fixture credentials. Repeating
 reset restores the same fixtures and invalidates any tokens issued since the
 previous reset.

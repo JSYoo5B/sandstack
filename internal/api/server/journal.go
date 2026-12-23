@@ -2,10 +2,10 @@ package server
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/JSYoo5B/sandstack/internal/app/sandbox"
 )
@@ -13,12 +13,12 @@ import (
 func recordServiceRequests(journal *sandbox.RequestJournal) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			response := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
+			response := &statusRecorder{ResponseWriter: w}
 			next.ServeHTTP(response, r)
 
 			route := chi.RouteContext(r.Context()).RoutePattern()
 			if route != "" {
-				status := response.Status()
+				status := response.status
 				if status == 0 {
 					status = http.StatusOK
 				}
@@ -26,6 +26,22 @@ func recordServiceRequests(journal *sandbox.RequestJournal) func(http.Handler) h
 			}
 		})
 	}
+}
+
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (w *statusRecorder) WriteHeader(status int) {
+	if w.status == 0 {
+		w.status = status
+	}
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *statusRecorder) WriteString(data string) (int, error) {
+	return io.WriteString(w.ResponseWriter, data)
 }
 
 type requestRecord struct {

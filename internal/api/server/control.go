@@ -52,6 +52,7 @@ func registerComputeControls(router chi.Router, service *appcompute.Service, ser
 			output, err = io.ReadAll(http.MaxBytesReader(w, r.Body, maxConsoleOutput))
 			var sizeError *http.MaxBytesError
 			if errors.As(err, &sizeError) {
+				w.Header().Set("Connection", "close")
 				http.Error(w, "Console output must be at most 1 MiB", http.StatusRequestEntityTooLarge)
 				return
 			}
