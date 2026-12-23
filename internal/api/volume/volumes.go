@@ -147,7 +147,7 @@ func (h handler) listVolumes(detail bool) projectHandler {
 		}
 		options, err := parseDetailListQuery(r.URL.RawQuery, "volume", volumeVersion(r), h.isAdmin(r))
 		if err != nil {
-			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+			writeListQueryFault(w, err)
 			return
 		}
 		if !h.authorize(w, r, projectID, volumeGetAllPolicy) {

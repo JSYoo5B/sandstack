@@ -29,21 +29,15 @@ var snapshotFiltersAddedLater = []versionedFilter{
 	{before: Version{Major: 3, Minor: 65}, key: "use_quota"},
 }
 
-func legacyListFilters(resource string, version Version) []string {
+func legacyListFilters(resource string) []string {
 	var allowed []string
-	var added []versionedFilter
 	switch resource {
 	case "volume":
-		allowed, added = slices.Clone(enabledResourceFilters("volume")), volumeFiltersAddedLater
+		allowed = slices.Clone(enabledResourceFilters("volume"))
 	case "snapshot":
-		allowed, added = []string{"status", "volume_id", "name", "metadata"}, snapshotFiltersAddedLater
+		allowed = []string{"status", "volume_id", "name", "metadata"}
 	case "backup":
 		allowed = []string{"name", "status", "volume_id"}
-	}
-	for _, filter := range added {
-		if !version.AtLeast(filter.before.Major, filter.before.Minor) {
-			allowed = slices.DeleteFunc(allowed, func(key string) bool { return key == filter.key })
-		}
 	}
 	return allowed
 }
@@ -52,26 +46,72 @@ func selectListFilters(filters []queryParam, resource string, version Version) (
 	if version.AtLeast(3, 31) {
 		return rejectInvalidFilters(filters, resource)
 	}
-	allowed := legacyListFilters(resource, version)
-	return slices.DeleteFunc(slices.Clone(filters), func(param queryParam) bool {
-		return !slices.Contains(allowed, param.key)
-	}), nil
+	return removeUnknownFilters(filters, legacyListFilters(resource))
 }
 
-func singleFilterValues(filters []queryParam, resource string) (map[string]string, error) {
-	values := make(map[string]string, len(filters))
+// errRepeatedUnknownFilter is Cinder's failure to delete an unknown filter
+// twice.
+var errRepeatedUnknownFilter = errors.New("unknown filter repeated")
+
+func removeUnknownFilters(filters []queryParam, allowed []string) ([]queryParam, error) {
+	var kept []queryParam
+	removed := map[string]bool{}
 	for _, param := range filters {
-		if _, seen := values[param.key]; seen && !lastFilterValueWins(param.key, resource) {
-			return nil, errors.New(resource + " list parameters accept one value each")
+		switch {
+		case slices.Contains(allowed, param.key):
+			kept = append(kept, param)
+		case removed[param.key]:
+			return nil, errRepeatedUnknownFilter
+		default:
+			removed[param.key] = true
+		}
+	}
+	return kept, nil
+}
+
+var unevaluatedVolumeFilters = []string{
+	"name", "display_name", "bootable", "created_at", "updated_at", "use_quota", "consumes_quota",
+}
+
+// withoutShadowedLiterals drops values Cinder's volume filter evaluation
+// cannot read when the same key already had one it could.
+func withoutShadowedLiterals(filters []queryParam) []queryParam {
+	evaluated := map[string]bool{}
+	var kept []queryParam
+	for _, param := range filters {
+		if !slices.Contains(unevaluatedVolumeFilters, param.key) {
+			literal := evalFilterLiteral(param.value)
+			if literal.kind != literalText || literal.text != param.value {
+				evaluated[param.key] = true
+			} else if evaluated[param.key] {
+				continue
+			}
+		}
+		kept = append(kept, param)
+	}
+	return kept
+}
+
+// effectiveFilterValues resolves repeated filters. The last value wins, except
+// that a second name or consumes_quota stays behind as an unknown column and a
+// strict bootable filter checks every value.
+func effectiveFilterValues(filters []queryParam, resource string, version Version) (map[string]string, bool) {
+	values := make(map[string]string, len(filters))
+	matchNothing, invalidBootable := false, false
+	for _, param := range filters {
+		if _, seen := values[param.key]; seen && (param.key == "name" || param.key == "consumes_quota") {
+			matchNothing = true
+		}
+		if param.key == "bootable" && resource == "volume" && version.AtLeast(3, 2) {
+			if invalidBootable {
+				continue
+			}
+			_, valid := parseStrictBool(param.value)
+			invalidBootable = !valid
 		}
 		values[param.key] = param.value
 	}
-	return values, nil
-}
-
-func lastFilterValueWins(key, resource string) bool {
-	return key == "metadata" || key == glanceMetadataFilter || (key == "bootable" && resource == "volume") ||
-		(key == "volume_id" && resource == "snapshot")
+	return values, matchNothing
 }
 
 func applyVolumeFilters(values map[string]string, version Version) (app.ListFilter, error) {

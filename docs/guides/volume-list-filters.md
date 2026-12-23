@@ -84,8 +84,35 @@ snapshots; `{}` selects every snapshot. Snapshot `availability_zone`
 compares the source volume's zone, and an empty value is ignored. Snapshot
 and backup filter values are compared without literal evaluation.
 
-Repeated `metadata`, volume `bootable`, and snapshot `volume_id` use their
-last value. Other repeated keys return `400`.
+## Repeated parameters
+
+Volume, snapshot, and backup lists accept a repeated key, following Cinder's
+handling of the query as an ordered multiple-value dictionary:
+
+- `limit`, `offset`, `marker`, `sort`, `sort_key`, `sort_dir`, and from API
+  3.45 `with_count` take their first occurrence. A later one is a filter:
+  a project member gets `400` from 3.31 and has it ignored below, and an
+  admin list matches nothing. `with_count` still parses its last value.
+- A filter takes its last value. A second `name` or `consumes_quota`
+  matches nothing.
+- On volume lists, a value Cinder cannot read as a literal does not replace
+  an earlier one it could, and from API 3.2 every `bootable` value is
+  checked.
+- Volume `all_tenants` uses the last value. A second `all_tenants` on an
+  admin snapshot or backup list matches nothing.
+- Below 3.31, a filter newer than the requested version loses only its first
+  occurrence. A project member who repeats a key that Cinder removes gets
+  `500`, as Cinder fails to delete it twice.
+
+The volume type list takes the first paging and sorting values and the last
+`is_public` and `extra_specs`. For a project member, other repeated keys are
+`400` from 3.52 and `500` below it. An admin's repeated type column, such as
+`name`, returns `500`. See the [list parameters], [filter removal], and
+[type list controller].
+
+[list parameters]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/common.py#L92-L139
+[filter removal]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/api_utils.py#L69-L84
+[type list controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/types.py#L76-L123
 
 ## Image metadata filter
 

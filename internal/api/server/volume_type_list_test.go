@@ -140,14 +140,6 @@ func TestCinderVolumeTypeListWire(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, status, "%s: %s", query, body)
 		assert.JSONEq(t, `{"badRequest":{"code":400,"message":"`+message+`"}}`, string(body), query)
 	}
-	for _, invalid := range []string{
-		"limit=1&limit=2", "is_public=None&is_public=false",
-		"name=a&name=b", "description=a&description=b", "marker=a&marker=b",
-	} {
-		status, headers, body := request(t, instance, http.MethodGet, path+"?"+invalid, "", auth)
-		assert.Equal(t, http.StatusBadRequest, status, "%s: %s", invalid, body)
-		requireJSON(t, headers)
-	}
 	unknownMarker := read("marker="+missingVolumeMarker, standardType+","+cinderDefaultType)
 	assert.Len(t, unknownMarker, 1)
 	status, _, body := request(t, instance, http.MethodGet, volumePath+"/"+missingVolumeMarker+"/types", "", auth)

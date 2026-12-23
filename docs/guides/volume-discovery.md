@@ -73,8 +73,8 @@ first type, and unknown query keys are ignored. A raw `limit=0` yields an
 empty array. A non-integer limit returns `400` with
 `limit param must be an integer`, a negative limit returns
 `limit param must be positive`, and a non-integer offset returns
-`offset must be an integer`. SandStack also returns `400` for repeated
-parameters. See the [Cinder collection links] and [Cinder type marker
+`offset must be an integer`. See
+[repeated parameters](volume-list-filters.md#repeated-parameters). See the [Cinder collection links] and [Cinder type marker
 lookup].
 
 `sort=<key>:<dir>` or `sort_key` and `sort_dir` order the list, newest

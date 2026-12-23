@@ -45,8 +45,8 @@ and one of these messages:
 | Negative integer | `offset must be >= 0` |
 | Integer above the maximum | `offset must be <= 2147483647` |
 
-SandStack accepts one offset value per request; repeated offsets return
-`400`. Native repeated-parameter cleanup is outside this supported subset.
+The first repeated `offset` applies; see
+[repeated parameters](volume-list-filters.md#repeated-parameters).
 Snapshot and backup lists apply the same offset rules; see
 [microversioned list filters](volume-list-filters.md).
 

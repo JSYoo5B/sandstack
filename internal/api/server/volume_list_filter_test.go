@@ -141,7 +141,10 @@ func TestDetailedVolumeFiltersWire(t *testing.T) {
 	require.Equal(t, http.StatusOK, status, "%s", body)
 	requireJSON(t, headers)
 	assert.JSONEq(t, `{"volumes":[]}`, string(body))
-	for _, nonmatch := range []string{"status=", "status=AVAILABLE", "status=unmodeled"} {
+	for _, nonmatch := range []string{
+		"status=", "status=AVAILABLE", "status=unmodeled",
+		"name=fixture-volume&name=another",
+	} {
 		status, headers, body := request(t, instance, http.MethodGet, detailList+"?"+nonmatch, "", auth)
 		require.Equal(t, http.StatusOK, status, "%s: %s", nonmatch, body)
 		requireJSON(t, headers)
@@ -151,8 +154,6 @@ func TestDetailedVolumeFiltersWire(t *testing.T) {
 	require.Equal(t, http.StatusUnauthorized, status, "%s", body)
 
 	for _, invalid := range []string{
-		"name=fixture-volume&name=another",
-		"status=available&status=creating",
 		"name=%zz",
 	} {
 		status, headers, body := request(t, instance, http.MethodGet, detailList+"?"+invalid, "", auth)

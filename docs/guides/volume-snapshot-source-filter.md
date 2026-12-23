@@ -18,8 +18,8 @@ claim.
 
 Repeated raw `volume_id` parameters use the last value. Next links retain
 all original values in order, rather than collapsing them, along with
-the other supported query fields. Existing name/status duplicate limits
-are unchanged. A visible owned marker from another source still anchors
+the other supported query fields. Other keys follow
+[repeated parameters](volume-list-filters.md#repeated-parameters). A visible owned marker from another source still anchors
 the selected tuple before filtering. Unknown or foreign snapshot markers
 return `404`, even when the source filter matches no rows or the limit
 is zero.

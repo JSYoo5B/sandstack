@@ -19,9 +19,12 @@ func (options *detailListOptions) selectAdminFilters(
 			selected = append(selected, param)
 			continue
 		}
-		if value := param.value; options.allTenants == nil || resource == "volume" {
-			options.allTenants = &value
+		if options.allTenants != nil && resource != "volume" {
+			options.matchNothing = true
+			continue
 		}
+		value := param.value
+		options.allTenants = &value
 	}
 	if version.AtLeast(3, 31) {
 		for _, param := range selected {
@@ -30,18 +33,13 @@ func (options *detailListOptions) selectAdminFilters(
 			}
 		}
 	}
-	known := slices.Concat(enabledResourceFilters(resource), legacyListFilters(resource, Version{Major: 3, Minor: 65}))
+	known := slices.Concat(enabledResourceFilters(resource), legacyListFilters(resource))
 	if resource == "volume" {
 		known = append(known, glanceMetadataFilter)
-	}
-	var gated []string
-	if !version.AtLeast(3, 31) {
-		gated = versionGatedFilters(resource, version)
 	}
 	var kept []queryParam
 	for _, param := range selected {
 		switch {
-		case slices.Contains(gated, param.key):
 		case slices.Contains(known, param.key):
 			kept = append(kept, param)
 		case param.key == "project_id":

@@ -154,8 +154,9 @@ Gophercloud v2.15.0, pass `Name`, `Status`, `Limit`, `Marker`, and `Sort` in
 `snapshots.ListOpts` to `snapshots.List` or `snapshots.ListDetail`. Their
 `AllPages` follows the links for the corresponding list mode. SandStack
 supports only the query keys listed here. Repeated `volume_id` uses the
-last value and survives page links unchanged; other repeated keys and
-malformed values return `400`. Unknown filter keys follow
+last value and survives page links unchanged; other keys follow
+[repeated parameters](volume-list-filters.md#repeated-parameters).
+Malformed values return `400`. Unknown filter keys follow
 [microversioned list filters](volume-list-filters.md). See the [Cinder collection links] and
 [Gophercloud snapshot list options].
 

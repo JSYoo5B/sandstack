@@ -17,19 +17,21 @@ func TestLegacyListFiltersFollowUpstreamVersionTables(t *testing.T) {
 	v := func(minor int) Version { return Version{Major: 3, Minor: minor} }
 
 	assert.Equal(t, []string{
-		"name", "status", "metadata", "bootable", "migration_status", "availability_zone", "size", "consumes_quota",
-	}, legacyListFilters("volume", v(9)))
-	assert.Equal(t, []string{
 		"name", "status", "metadata", "bootable", "migration_status", "availability_zone",
-		"group_id", "size", "consumes_quota",
-	}, legacyListFilters("volume", v(30)))
-	assert.Equal(t, []string{"status", "volume_id", "name"}, legacyListFilters("snapshot", v(21)))
-	assert.Equal(t, []string{"status", "volume_id", "name", "metadata"}, legacyListFilters("snapshot", v(22)))
-	assert.Equal(t, []string{"name", "status", "volume_id"}, legacyListFilters("backup", v(0)))
+		"group_id", "size",
+		"created_at", "updated_at", "consumes_quota",
+	}, legacyListFilters("volume"))
+	assert.Equal(t, []string{"status", "volume_id", "name", "metadata"}, legacyListFilters("snapshot"))
+	assert.Equal(t, []string{"name", "status", "volume_id"}, legacyListFilters("backup"))
+	assert.Contains(t, versionGatedFilters("volume", v(9)), "group_id")
+	assert.NotContains(t, versionGatedFilters("volume", v(10)), "group_id")
+	assert.Contains(t, versionGatedFilters("snapshot", v(21)), "metadata")
+	assert.NotContains(t, versionGatedFilters("snapshot", v(22)), "metadata")
+	assert.Empty(t, versionGatedFilters("backup", v(0)))
 }
 
 func TestSelectListFiltersDropsBelow331AndRejectsFrom331(t *testing.T) {
-	params := orderedQuery("bogus=1&name=a&group_id=g&all_tenants=1")
+	params := orderedQuery("bogus=1&name=a&all_tenants=1")
 
 	legacy, legacyErr := selectListFilters(params, "volume", Version{Major: 3, Minor: 9})
 	_, currentErr := selectListFilters(params, "volume", Version{Major: 3, Minor: 31})

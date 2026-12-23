@@ -32,7 +32,7 @@ type detailListOptions struct {
 func parseDetailListQuery(rawQuery, resource string, version Version, admin bool) (detailListOptions, error) {
 	options := detailListOptions{limit: maxDetailPageLimit, sort: app.SortCreatedAtDescending}
 	params := orderedQuery(rawQuery)
-	if err := options.applyListControls(params, resource); err != nil {
+	if err := options.applyListControls(params); err != nil {
 		return detailListOptions{}, err
 	}
 	if err := options.applyWithCount(params, version); err != nil {
@@ -42,20 +42,29 @@ func parseDetailListQuery(rawQuery, resource string, version Version, admin bool
 	if version.AtLeast(3, 45) {
 		general = withoutFirstParam(general, "with_count")
 	}
+	if !version.AtLeast(3, 31) {
+		for _, key := range versionGatedFilters(resource, version) {
+			general = withoutFirstParam(general, key)
+		}
+	}
 	var filters []queryParam
 	var err error
 	if admin {
+		if resource == "volume" {
+			general = withoutShadowedLiterals(general)
+		}
 		filters, err = options.selectAdminFilters(general, resource, version)
 	} else {
 		filters, err = selectListFilters(general, resource, version)
+		if resource == "volume" {
+			filters = withoutShadowedLiterals(filters)
+		}
 	}
 	if err != nil {
 		return detailListOptions{}, err
 	}
-	values, err := singleFilterValues(filters, resource)
-	if err != nil {
-		return detailListOptions{}, err
-	}
+	values, matchNothing := effectiveFilterValues(filters, resource, version)
+	options.matchNothing = options.matchNothing || matchNothing
 	switch resource {
 	case "volume":
 		options.filter, err = applyVolumeFilters(values, version)
@@ -79,14 +88,19 @@ func parseDetailListQuery(rawQuery, resource string, version Version, admin bool
 	return options, nil
 }
 
-func (options *detailListOptions) applyListControls(params []queryParam, resource string) error {
+func writeListQueryFault(w http.ResponseWriter, err error) {
+	if errors.Is(err, errRepeatedUnknownFilter) || errors.Is(err, errRepeatedTypeColumn) {
+		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
+		return
+	}
+	writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+}
+
+func (options *detailListOptions) applyListControls(params []queryParam) error {
 	seen := map[string]bool{}
 	for _, param := range params {
-		if !slices.Contains(listControlKeys, param.key) {
+		if !slices.Contains(listControlKeys, param.key) || seen[param.key] {
 			continue
-		}
-		if seen[param.key] {
-			return errors.New(resource + " list parameters accept one value each")
 		}
 		seen[param.key] = true
 		value := param.value
@@ -149,7 +163,7 @@ func (options *detailListOptions) applySort(params []queryParam, resource string
 
 func requestedSort(params []queryParam) ([]string, []string) {
 	values := map[string]string{"sort_key": "created_at", "sort_dir": "desc"}
-	for _, param := range params {
+	for _, param := range slices.Backward(params) {
 		values[param.key] = param.value
 	}
 	list, listed := values["sort"]

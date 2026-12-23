@@ -89,7 +89,6 @@ func TestCinderCreatedAscendingSortWireAndMarkers(t *testing.T) {
 	}{
 		{path + "?sort=created_at:sideways", http.StatusBadRequest},
 		{path + "?sort=created_at:asc,bogus", http.StatusBadRequest},
-		{path + "?sort=created_at:asc&sort=id:asc", http.StatusBadRequest},
 		{path + "?sort=created_at:asc&limit=-1", http.StatusBadRequest},
 		{path + "?sort=created_at:asc&marker=" + missingVolumeMarker, http.StatusNotFound},
 		{path + "?sort=created_at:asc&marker=" + f.foreign.ID, http.StatusNotFound},

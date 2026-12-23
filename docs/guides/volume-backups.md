@@ -109,8 +109,8 @@ details. Both lists include only the token's project and accept the
 They also accept `limit`, `marker`, and explicit `sort=id:asc`,
 `sort=created_at:desc`, or [oldest-first `sort=created_at:asc`](volume-backup-oldest.md). Both list forms default to creation time descending,
 with ID descending for equal-time ties. A full page includes a `next` link in `backups_links`
-that `AllPages` follows. An unknown marker returns `404`. Repeated
-keys return `400`; unknown filter keys follow [microversioned list filters](volume-list-filters.md). Use `ListOpts` for filters. Use
+that `AllPages` follows. An unknown marker returns `404`. See
+[repeated parameters](volume-list-filters.md#repeated-parameters); unknown filter keys follow [microversioned list filters](volume-list-filters.md). Use `ListOpts` for filters. Use
 `ListDetailOpts` for paging. See the [Cinder backup list controller] and
 [Gophercloud backup list options].
 

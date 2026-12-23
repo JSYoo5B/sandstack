@@ -159,7 +159,7 @@ func (h handler) listSnapshots(detailed bool) projectHandler {
 		}
 		options, err := parseDetailListQuery(r.URL.RawQuery, "snapshot", volumeVersion(r), h.isAdmin(r))
 		if err != nil {
-			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+			writeListQueryFault(w, err)
 			return
 		}
 		if !h.authorize(w, r, projectID, snapshotGetAllPolicy) {

@@ -372,12 +372,14 @@ func TestCinderBackupWire(t *testing.T) {
 	assert.Equal(t, []volumeLink{{
 		Rel: "next", Href: instance.URL + collection + "/detail?limit=1&marker=" + backupID,
 	}}, page.Links)
-	for _, query := range []string{"?status=creating", "?volume_id=" + missingVolumeMarker} {
+	for _, query := range []string{
+		"?status=creating", "?volume_id=" + missingVolumeMarker, "?volume_id=a&volume_id=b",
+	} {
 		status, _, body = request(t, instance, http.MethodGet, collection+"/detail"+query, "", auth)
 		require.Equal(t, http.StatusOK, status, "%s", body)
 		assert.JSONEq(t, `{"backups":[]}`, string(body))
 	}
-	for _, query := range []string{"?limit=-1", "?volume_id=a&volume_id=b", "?sort=name:asc"} {
+	for _, query := range []string{"?limit=-1", "?sort=name:asc"} {
 		status, _, body = request(t, instance, http.MethodGet, collection+query, "", auth)
 		assert.Equal(t, http.StatusBadRequest, status, "%s", body)
 	}

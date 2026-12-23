@@ -96,7 +96,6 @@ func TestCinderVolumeOffsetWireAndValidation(t *testing.T) {
 		target string
 		status int
 	}{
-		{path + "?offset=1&offset=2", http.StatusBadRequest},
 		{path + "?offset=1&limit=-1", http.StatusBadRequest},
 		{path + "?offset=2147483647&marker=" + missingVolumeMarker, http.StatusNotFound},
 		{path + "?offset=1&marker=" + f.foreign.ID, http.StatusNotFound},

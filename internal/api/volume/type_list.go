@@ -25,15 +25,23 @@ func (h handler) listVolumeTypes(w http.ResponseWriter, r *http.Request, project
 		return
 	}
 
-	options, err := parseVolumeTypeList(query, h.isAdmin(r))
-	if err == nil && !h.isAdmin(r) && volumeVersion(r).AtLeast(3, 52) {
-		err = filterMemberVolumeTypes(r.URL.RawQuery, &options)
+	admin := h.isAdmin(r)
+	options, err := parseVolumeTypeList(query, admin)
+	hidden := false
+	if err == nil && !admin {
+		if volumeVersion(r).AtLeast(3, 52) {
+			sensitive := h.allowed(r, projectID, volumeTypeReadSensitivePolicy)
+			hidden, err = filterMemberVolumeTypes(r.URL.RawQuery, sensitive, &options)
+		} else {
+			_, err = removeUnknownFilters(generalFilters(orderedQuery(r.URL.RawQuery)), []string{"is_public"})
+		}
 	}
 	if err != nil {
-		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+		writeListQueryFault(w, err)
 		return
 	}
-	if fault := applyVolumeTypeSort(r.URL.RawQuery, &options); fault != nil {
+	fault := applyVolumeTypeSort(r.URL.RawQuery, &options)
+	if fault != nil && (!hidden || fault.message == sortParameterConflict) {
 		writeFault(w, fault.status, fault.kind, fault.message)
 		return
 	}
@@ -78,11 +86,13 @@ var volumeTypeListControls = []string{"marker", "limit", "offset", "sort", "sort
 func parseVolumeTypeList(query url.Values, admin bool) (app.VolumeTypeListOptions, error) {
 	public := true
 	options := app.VolumeTypeListOptions{Limit: maxDetailPageLimit, Public: &public}
+	repeatedColumn, unknownColumn := false, false
 	for field, values := range query {
-		if len(values) != 1 {
-			return options, errors.New("volume type list parameters accept one value each")
+		control := slices.Contains(volumeTypeListControls, field)
+		value := values[len(values)-1]
+		if control {
+			value = values[0]
 		}
-		value := values[0]
 		switch field {
 		case "marker":
 			options.Marker = &value
@@ -99,8 +109,16 @@ func parseVolumeTypeList(query url.Values, admin bool) (app.VolumeTypeListOption
 			}
 			options.Offset = offset
 		}
-		if !admin || slices.Contains(volumeTypeListControls, field) {
+		if !admin || control {
+			unknownColumn = unknownColumn || (admin && len(values) > 1)
 			continue
+		}
+		switch {
+		case field == "is_public" || field == "extra_specs":
+		case !slices.Contains(volumeTypeAttributes, field):
+			unknownColumn = true
+		case len(values) > 1:
+			repeatedColumn = true
 		}
 		switch field {
 		case "is_public":
@@ -126,26 +144,41 @@ func parseVolumeTypeList(query url.Values, admin bool) (app.VolumeTypeListOption
 			options.MatchNothing = true
 		}
 	}
+	switch {
+	case unknownColumn:
+		options.MatchNothing = true
+	case repeatedColumn:
+		return options, errRepeatedTypeColumn
+	}
 	return options, nil
 }
 
-func filterMemberVolumeTypes(rawQuery string, options *app.VolumeTypeListOptions) error {
+// errRepeatedTypeColumn is Cinder's failure to pass a type column filter twice
+// to its database query.
+var errRepeatedTypeColumn = errors.New("type column filter repeated")
+
+// filterMemberVolumeTypes applies a member's extra_specs filter. It reports
+// whether the filter names a hidden spec, which Cinder answers with no types
+// before it looks at the marker or the sort.
+func filterMemberVolumeTypes(rawQuery string, sensitive bool, options *app.VolumeTypeListOptions) (bool, error) {
 	filters, err := rejectInvalidFilters(generalFilters(orderedQuery(rawQuery)), "volume_type")
 	if err != nil {
-		return err
+		return false, err
 	}
-	raw, ok := firstQueryValue(filters, "extra_specs")
-	if !ok {
-		return nil
-	}
-	options.ExtraSpecs = parseVolumeMetadataFilter(raw)
-	for key := range options.ExtraSpecs {
-		if !slices.Contains(userVisibleExtraSpecs, key) {
-			options.MatchNothing = true
+	index := -1
+	for i, param := range filters {
+		if param.key == "extra_specs" {
+			index = i
 		}
 	}
-	if len(options.ExtraSpecs) == 0 {
-		options.MatchNothing = true
+	if index < 0 {
+		return false, nil
 	}
-	return nil
+	options.ExtraSpecs = parseVolumeMetadataFilter(filters[index].value)
+	hidden := false
+	for key := range options.ExtraSpecs {
+		hidden = hidden || (!sensitive && !slices.Contains(userVisibleExtraSpecs, key))
+	}
+	options.MatchNothing = options.MatchNothing || hidden || len(options.ExtraSpecs) == 0
+	return hidden, nil
 }

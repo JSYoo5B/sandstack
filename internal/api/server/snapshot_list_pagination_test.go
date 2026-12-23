@@ -153,9 +153,7 @@ func TestDetailedSnapshotListPaginationWire(t *testing.T) {
 	}{
 		{"limit=2&marker=00000000-0000-0000-0000-000000000000", http.StatusNotFound, "itemNotFound"},
 		{"marker=", http.StatusNotFound, "itemNotFound"},
-		{"name=one&name=two", http.StatusBadRequest, "badRequest"},
 		{"limit=-1", http.StatusBadRequest, "badRequest"},
-		{"limit=1&limit=1", http.StatusBadRequest, "badRequest"},
 		{"sort=id%3Aup", http.StatusBadRequest, "badRequest"},
 		{"offset=-1", http.StatusBadRequest, "badRequest"},
 	} {
