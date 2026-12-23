@@ -15,6 +15,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	apicompute "github.com/JSYoo5B/sandstack/internal/api/compute"
+	"github.com/JSYoo5B/sandstack/internal/api/healthcheck"
 	apiidentity "github.com/JSYoo5B/sandstack/internal/api/identity"
 	apiimage "github.com/JSYoo5B/sandstack/internal/api/image"
 	apinetwork "github.com/JSYoo5B/sandstack/internal/api/network"
@@ -234,13 +235,26 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 	)
 	identityPath := strings.TrimSuffix(apiidentity.KeystoneCatalogEntry().Path, "/v3")
 	serviceRouter := apinetwork.AcceptJSONSuffix(router)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return healthcheck.Mount(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == identityPath || strings.HasPrefix(r.URL.Path, identityPath+"/") {
 			identityRouter.ServeHTTP(w, r)
 			return
 		}
 		serviceRouter.ServeHTTP(w, r)
-	}), nil
+	}), healthServices(identityPath)...), nil
+}
+
+// healthServices lists the services whose upstream API mounts a health check.
+// Nova mounts none, and Keystone configures no backends for its own.
+func healthServices(identityPath string) []healthcheck.Service {
+	const suffix = "/healthcheck"
+	disableByFile := []string{"OK"}
+	return []healthcheck.Service{
+		{Mount: apinetwork.CatalogPath + suffix, Reasons: disableByFile},
+		{Mount: apiimage.CatalogPath + suffix, Reasons: disableByFile},
+		{Mount: mountPath(apivolume.Path) + suffix, Reasons: disableByFile, RequestID: openstackRequestID},
+		{Mount: identityPath + suffix, RequestID: openstackRequestID},
+	}
 }
 
 func resolveEndpointURL(origin *url.URL, r *http.Request, path string) string {

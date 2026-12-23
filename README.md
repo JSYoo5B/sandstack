@@ -83,6 +83,8 @@ The [resource control guide](docs/guides/resource-controls.md) describes shared
 admin-token and resource-ID behavior for fault controls.
 [Unknown paths and unsupported methods](docs/guides/unmatched-requests.md)
 describes error responses outside the supported operations.
+[Health checks](docs/guides/healthcheck.md) describes each service's
+`/healthcheck` path.
 
 [Inspect recent requests](docs/guides/requests.md) to verify what a client
 attempted. [Reset the sandbox](docs/guides/reset.md) between test cases to
