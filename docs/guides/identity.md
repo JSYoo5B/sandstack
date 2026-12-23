@@ -561,6 +561,17 @@ accepted. SandStack's shared Go decoder replaces lone Unicode surrogates
 with U+FFFD and rejects nonstandard NaN/Infinity literals; Python's decoder
 retains those values. Those inputs remain compatibility limits.
 
+## Unknown URLs and methods
+
+An unknown URL under `/identity` returns Flask's HTML `404` page. A known URL
+with an unregistered method returns `405` with
+`{"message": "The method is not allowed for the requested URL."}` and an
+`Allow` header. `OPTIONS` on a known URL returns `200` with that header and
+an empty body without a token. `Allow` lists the methods SandStack
+registers; upstream orders them arbitrarily. See the [Keystone application].
+
+[Keystone application]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/common.py
+
 [Keystone JSON precheck]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/request_processing/json_body.py
 
 [Keystone security errors]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/exception.py#L254-L317

@@ -136,6 +136,9 @@ func (h handler) issueToken(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, appidentity.ErrEmptySubjectToken):
 		h.writeError(w, r, http.StatusNotFound, "No token in the request")
 		return
+	case errors.Is(err, appidentity.ErrUnrecognizedSubjectToken):
+		h.writeError(w, r, http.StatusNotFound, tokenUnrecognized)
+		return
 	case errors.Is(err, appidentity.ErrSubjectTokenNotFound):
 		h.writeError(w, r, http.StatusNotFound, tokenValidationFailed)
 		return

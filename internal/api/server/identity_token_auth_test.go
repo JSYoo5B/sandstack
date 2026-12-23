@@ -197,7 +197,7 @@ func TestKeystoneScopedTokenProofErrors(t *testing.T) {
 		},
 		{
 			name: "unknown proof", body: bodyFor(`"unknown-proof"`, projectID),
-			status: http.StatusNotFound, message: "Failed to validate token",
+			status: http.StatusNotFound, message: "Could not recognize Fernet token",
 		},
 		{
 			name: "revoked proof", body: bodyFor(fmt.Sprintf("%q", revoked.Token()), projectID),
@@ -213,7 +213,7 @@ func TestKeystoneScopedTokenProofErrors(t *testing.T) {
 		},
 		{
 			name: "unknown proof before foreign project authorization", body: bodyFor(`"unknown-proof"`, foreignProjectID),
-			status: http.StatusNotFound, message: "Failed to validate token",
+			status: http.StatusNotFound, message: "Could not recognize Fernet token",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

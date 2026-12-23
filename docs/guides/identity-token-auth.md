@@ -102,7 +102,8 @@ also has an ID. See Keystone's [authentication flow] and
 | --- | --- |
 | Missing, null, or non-string `token.id` | `400` with the request schema error. |
 | Empty proof ID | `404` with `No token in the request`. |
-| Unknown, revoked, or expired proof | `404` with `Failed to validate token`. |
+| Proof that was never a token | `404` with `Could not recognize Fernet token`. |
+| Revoked or expired proof | `404` with `Failed to validate token`. |
 | Application credential proof | `403` with the delegated-token message above. |
 | Unknown project or a project the proof user cannot access | `401`. |
 

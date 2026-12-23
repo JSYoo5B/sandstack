@@ -188,7 +188,7 @@ func TestKeystoneTokenIntrospectionErrors(t *testing.T) {
 			},
 			{
 				name: "unknown subject", headers: map[string]string{"X-Auth-Token": caller.Token(), "X-Subject-Token": "unknown-subject"},
-				status: http.StatusNotFound, message: "Failed to validate token",
+				status: http.StatusNotFound, message: "Could not recognize Fernet token",
 			},
 			{
 				name: "foreign subject", headers: map[string]string{"X-Auth-Token": caller.Token(), "X-Subject-Token": foreign.Token()},

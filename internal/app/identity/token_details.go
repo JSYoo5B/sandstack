@@ -2,6 +2,7 @@ package identity
 
 import (
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -9,8 +10,9 @@ import (
 )
 
 var (
-	ErrSubjectTokenNotFound = errors.New("subject identity token not found")
-	ErrEmptySubjectToken    = errors.New("subject identity token is empty")
+	ErrSubjectTokenNotFound     = errors.New("subject identity token not found")
+	ErrUnrecognizedSubjectToken = fmt.Errorf("%w: unrecognized value", ErrSubjectTokenNotFound)
+	ErrEmptySubjectToken        = errors.New("subject identity token is empty")
 )
 
 type SubjectTokenRequest struct {

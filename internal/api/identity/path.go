@@ -23,7 +23,7 @@ func rejectDecodedSlashes(names ...string) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			for _, name := range names {
 				if strings.Contains(pathParam(r, name), "/") {
-					http.NotFound(w, r)
+					writeUnknownURL(w, r)
 					return
 				}
 			}

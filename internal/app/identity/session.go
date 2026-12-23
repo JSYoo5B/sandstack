@@ -1,6 +1,7 @@
 package identity
 
 import (
+	"encoding/base64"
 	"errors"
 	"math"
 	"slices"
@@ -101,9 +102,26 @@ func (s *Service) subject(subjectID string, allowExpired bool) (session, error) 
 	}
 	record, exists := s.store.Lookup(subjectID, s.now(), expiryWindow)
 	if !exists {
+		if !hasIssuedShape(subjectID) {
+			return session{}, ErrUnrecognizedSubjectToken
+		}
 		return session{}, ErrSubjectTokenNotFound
 	}
 	return s.resolve(record)
+}
+
+const issuedTokenBytes = 16
+
+func hasIssuedShape(value string) bool {
+	entropy, sequence, found := strings.Cut(value, ".")
+	if !found {
+		return false
+	}
+	if _, err := strconv.ParseUint(sequence, 10, 64); err != nil {
+		return false
+	}
+	decoded, err := base64.RawURLEncoding.Strict().DecodeString(entropy)
+	return err == nil && len(decoded) == issuedTokenBytes
 }
 
 func (s *Service) resolve(record domain.TokenRecord) (session, error) {

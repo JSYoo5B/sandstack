@@ -44,7 +44,10 @@ func (h handler) subjectRequest(
 	return request, true
 }
 
-const tokenValidationFailed = "Failed to validate token"
+const (
+	tokenValidationFailed = "Failed to validate token"
+	tokenUnrecognized     = "Could not recognize Fernet token"
+)
 
 func allowExpiredSubject(r *http.Request) bool {
 	return tokenQueryFlag(r.URL.Query().Get("allow_expired"), false)
@@ -66,6 +69,8 @@ func (h handler) writeTokenError(w http.ResponseWriter, r *http.Request, action 
 	switch {
 	case errors.Is(err, appidentity.ErrEmptySubjectToken):
 		h.writeError(w, r, http.StatusNotFound, "No token in the request")
+	case errors.Is(err, appidentity.ErrUnrecognizedSubjectToken):
+		h.writeError(w, r, http.StatusNotFound, tokenUnrecognized)
 	case errors.Is(err, appidentity.ErrSubjectTokenNotFound):
 		h.writeError(w, r, http.StatusNotFound, tokenValidationFailed)
 	case errors.As(err, &dependency):

@@ -110,7 +110,8 @@ chains, surviving descendants, and accepted query values.
 | Missing, invalid, expired, or revoked caller token | `401`, checked before the subject. |
 | Missing `X-Subject-Token` header | `403` with `identity:validate_token` for GET, `identity:check_token` for HEAD, or `identity:revoke_token` for DELETE. |
 | Present but empty subject header | `404` with `No token in the request`. |
-| Unknown or revoked subject, or a subject outside the lifetime used by the operation | `404` with `Failed to validate token`. |
+| Subject that was never a token | `404` with `Could not recognize Fernet token`. |
+| Revoked subject, or a subject outside the lifetime used by the operation | `404` with `Failed to validate token`. |
 | Subject whose project, project domain, user, or user domain was deleted | `404` with `Could not find project: {id}.`, `Could not find domain: {id}.`, or `Could not find user: {id}.`, checked in that order and before revocation. |
 | Domain-scoped subject whose scoped domain was deleted | `404` with `Could not find domain: {id}.` |
 | Live subject belonging to another fixture user | `403` with the operation's policy action. |

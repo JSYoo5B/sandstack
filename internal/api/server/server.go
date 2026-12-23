@@ -181,6 +181,7 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 		apiidentity.PreprocessRequests(identityRouter, openstackRequestID),
 	)
 	apiidentity.Register(identityRouter, identityService, endpointURL, openstackRequestID)
+	apiidentity.RegisterUnrouted(identityRouter)
 	servers := appcompute.NewServers(
 		computeService, imageService, networkService, volumeService, keyPairs, randomUUID, randomPassword,
 	)
