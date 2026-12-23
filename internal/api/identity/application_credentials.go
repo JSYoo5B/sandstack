@@ -291,7 +291,11 @@ func (h handler) storedApplicationCredential(
 func readApplicationCredentialRequest(
 	w http.ResponseWriter, r *http.Request,
 ) (domainidentity.ApplicationCredentialRequest, error) {
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxApplicationCredentialRequestBytes))
+	reader, err := lastValueBody(w, r, maxApplicationCredentialRequestBytes)
+	if err != nil {
+		return domainidentity.ApplicationCredentialRequest{}, err
+	}
+	decoder := json.NewDecoder(reader)
 	decoder.DisallowUnknownFields()
 	var request applicationCredentialRequest
 	if err := decoder.Decode(&request); err != nil {

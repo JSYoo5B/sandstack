@@ -84,7 +84,11 @@ type selectorRequest struct {
 }
 
 func readTokenRequest(w http.ResponseWriter, r *http.Request) (tokenGrant, error) {
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxTokenRequestBytes))
+	body, err := lastValueBody(w, r, maxTokenRequestBytes)
+	if err != nil {
+		return tokenGrant{}, err
+	}
+	decoder := json.NewDecoder(body)
 	decoder.DisallowUnknownFields()
 	var request tokenRequest
 	if err := decoder.Decode(&request); err != nil {

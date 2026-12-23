@@ -93,22 +93,37 @@ func writePythonJSON(decoder *json.Decoder, builder *strings.Builder) {
 	}
 	switch token := token.(type) {
 	case json.Delim:
-		closing, separator := "]", ", "
+		closing := "]"
 		if token == '{' {
 			closing = "}"
 		}
-		builder.WriteString(string(token))
-		for first := true; decoder.More(); first = false {
-			if !first {
-				builder.WriteString(separator)
-			}
-			writePythonJSON(decoder, builder)
+		var keys []string
+		members := map[string]string{}
+		for index := 0; decoder.More(); index++ {
+			key := strconv.Itoa(index)
 			if token == '{' {
-				builder.WriteString(": ")
-				writePythonJSON(decoder, builder)
+				var name strings.Builder
+				writePythonJSON(decoder, &name)
+				key = name.String()
 			}
+			var member strings.Builder
+			writePythonJSON(decoder, &member)
+			if _, seen := members[key]; !seen {
+				keys = append(keys, key)
+			}
+			members[key] = member.String()
 		}
 		_, _ = decoder.Token()
+		builder.WriteString(string(token))
+		for i, key := range keys {
+			if i > 0 {
+				builder.WriteString(", ")
+			}
+			if token == '{' {
+				builder.WriteString(key + ": ")
+			}
+			builder.WriteString(members[key])
+		}
 		builder.WriteString(closing)
 	case string:
 		builder.WriteString(pythonStringRepr(token))
