@@ -31,9 +31,10 @@ type portBody struct {
 	Tags           []string      `json:"tags"`
 	IPAllocation   string        `json:"ip_allocation"`
 	portBindingBody
-	ExtraDHCPOpts []extraDHCPOptionBody `json:"extra_dhcp_opts"`
-	TrunkDetails  *trunkDetailsBody     `json:"trunk_details,omitempty"`
-	QoSPolicyID   *string               `json:"qos_policy_id"`
+	ExtraDHCPOpts      []extraDHCPOptionBody `json:"extra_dhcp_opts"`
+	TrunkDetails       *trunkDetailsBody     `json:"trunk_details,omitempty"`
+	QoSPolicyID        *string               `json:"qos_policy_id"`
+	QoSNetworkPolicyID *string               `json:"qos_network_policy_id"`
 	standardAttributesBody
 }
 

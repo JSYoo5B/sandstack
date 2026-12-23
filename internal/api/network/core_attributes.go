@@ -128,6 +128,7 @@ var portAttributeSpecs = slices.Concat(
 		}},
 		{name: "port_security_enabled", post: true, put: true, check: checkBooleanAttribute},
 		{name: qosPolicyIDField, post: true, put: true, check: checkConvertedUUIDOrNone},
+		{name: "qos_network_policy_id"},
 		{name: "security_groups", post: true, put: true, check: func(_ string, value json.RawMessage) error {
 			_, err := parsePortSecurityGroups(value)
 			return err

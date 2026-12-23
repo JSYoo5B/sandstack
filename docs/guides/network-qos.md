@@ -10,8 +10,8 @@ under `openstack/networking/v2/extensions/qos`. The behavior follows the
 
 `GET /network/v2.0/extensions` lists the `qos`, `qos-default`,
 `qos-bw-limit-direction`, `qos-bw-minimum-ingress`, `qos-rules-alias`,
-`qos-rule-type-details`, `qos-rule-type-filter`, `qos-fip`, and
-`qos-gateway-ip` extensions.
+`qos-rule-type-details`, `qos-rule-type-filter`, `qos-port-network-policy`,
+`qos-fip`, and `qos-gateway-ip` extensions.
 
 | Request | Result |
 | --- | --- |
@@ -75,6 +75,13 @@ sends it with the `policies` request extensions. A project binds its own and
 shared policies. Binding changes raise the network's or port's revision number
 on update. Lists do not filter by `qos_policy_id`, as upstream does not declare
 it as a filter. See the [core extension] and the [RBAC checks].
+
+Ports also report `qos_network_policy_id`, the policy of their network or
+`null`, whether or not the port has its own policy. Everyone who sees the port
+sees it, even without access to the policy, and it follows network policy
+changes without raising the port's revision number. It is read-only, and lists
+neither filter nor sort by it. See the [port attribute] and the
+[network binding].
 
 | Case | Response |
 | --- | --- |
@@ -150,7 +157,7 @@ needs the `reader` role. See [Networking policy](network-policy.md).
 
 ## Not supported
 
-- `qos_network_policy_id` on ports and floating IPs.
+- `qos_network_policy_id` on floating IPs.
 - Applying rules to traffic.
 - Packet rate rules.
 - Tags on create. Set them through the [tag routes](network-tags.md).
@@ -162,6 +169,8 @@ needs the `reader` role. See [Networking policy](network-policy.md).
 [policy object]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/objects/qos/policy.py
 [default definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos_default.py
 [definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos.py
+[port attribute]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos_port_network_policy.py
+[network binding]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/qos/models.py#L39-L64
 [service plugin]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/qos/qos_plugin.py
 [policy rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/qos.py
 [core extension]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/core_extensions/qos.py

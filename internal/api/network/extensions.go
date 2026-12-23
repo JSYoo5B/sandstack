@@ -353,6 +353,12 @@ var implementedExtensions = []extension{
 		updated:     "2018-02-24T00:00:00-00:00",
 	},
 	{
+		name:        "QoS port network policy ID",
+		alias:       "qos-port-network-policy",
+		description: "Adds a the QoS network ID to the port definition",
+		updated:     "2019-11-01T10:00:00-00:00",
+	},
+	{
 		name:        "Details of QoS rule types",
 		alias:       "qos-rule-type-details",
 		description: "Expose details about QoS rule types supported by loaded backend drivers",

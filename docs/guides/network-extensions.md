@@ -83,6 +83,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `qos-default` | QoS default policy | `2017-041-06T10:00:00-00:00` | [definition][qos-default] |
 | `qos-fip` | Floating IP QoS | `2017-07-20T00:00:00-00:00` | [definition][qos-fip] |
 | `qos-gateway-ip` | Router gateway IP QoS | `2018-02-24T00:00:00-00:00` | [definition][qos-gateway-ip] |
+| `qos-port-network-policy` | QoS port network policy ID | `2019-11-01T10:00:00-00:00` | [definition][qos-port-network-policy] |
 | `qos-rule-type-details` | Details of QoS rule types | `2017-06-22T10:00:00-00:00` | [definition][qos-rule-type-details] |
 | `qos-rule-type-filter` | Allow to filter the list of QoS rule types | `2022-02-02T10:00:00-00:00` | [definition][qos-rule-type-filter] |
 | `qos-rules-alias` | Quality of Service rules alias API | `2018-10-07T10:00:00-00:00` | [definition][qos-rules-alias] |
@@ -374,6 +375,7 @@ reference OpenStack deployment.
 [qos-rule-type-details]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos_rule_type_details.py
 [qos-rule-type-filter]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos_rule_type_filter.py
 [qos-rules-alias]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos_rules_alias.py
+[qos-port-network-policy]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos_port_network_policy.py
 [qos-fip]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos_fip.py
 [qos-gateway-ip]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos_gateway_ip.py
 [router-enable-snat]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/router_enable_snat.py
