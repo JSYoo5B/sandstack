@@ -125,6 +125,7 @@ type QoSPolicyListFilter struct {
 	ProjectIDs   []string
 	TenantIDs    []string
 	Shared       []bool
+	Tags         TagFilter
 	AllProjects  bool
 }
 
@@ -132,7 +133,7 @@ func (f QoSPolicyListFilter) matches(item domain.QoSPolicy, shared bool) bool {
 	return (len(f.IDs) == 0 || slices.Contains(f.IDs, item.ID)) &&
 		(len(f.Names) == 0 || slices.Contains(f.Names, item.Name)) &&
 		(len(f.Descriptions) == 0 || slices.Contains(f.Descriptions, item.Description)) &&
-		f.Revisions.matches(item.StandardAttributes) &&
+		f.Revisions.matches(item.StandardAttributes) && f.Tags.matches(item.Tags) &&
 		(len(f.ProjectIDs) == 0 || slices.Contains(f.ProjectIDs, item.ProjectID)) &&
 		(len(f.TenantIDs) == 0 || slices.Contains(f.TenantIDs, item.ProjectID)) &&
 		(len(f.Shared) == 0 || slices.Contains(f.Shared, shared))
@@ -157,6 +158,7 @@ func (f QoSRuleListFilter) matches(rule domain.QoSRule) bool {
 
 func cloneQoSPolicy(item domain.QoSPolicy) domain.QoSPolicy {
 	item.Rules = slices.Clone(item.Rules)
+	item.Tags = slices.Clone(item.Tags)
 	return item
 }
 

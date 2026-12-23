@@ -27,6 +27,7 @@ const (
 	TagFloatingIP
 	TagSubnetPool
 	TagTrunk
+	TagQoSPolicy
 )
 
 type TagFilter struct {
@@ -155,6 +156,18 @@ func (s *Service) taggedResource(projectID string, kind TagResource, id string) 
 				s.reviseTags(&trunk.StandardAttributes, trunk.Tags, tags)
 				trunk.Tags = tags
 				s.trunks[id] = trunk
+			},
+		}, ok
+	case TagQoSPolicy:
+		item, ok := s.qosPolicies[id]
+		return taggedResource{
+			tags:    item.Tags,
+			visible: item.ProjectID == projectID || s.qosPolicySharedWith(id, projectID),
+			owned:   item.ProjectID == projectID,
+			store: func(tags []string) {
+				s.reviseTags(&item.StandardAttributes, item.Tags, tags)
+				item.Tags = tags
+				s.qosPolicies[id] = item
 			},
 		}, ok
 	}

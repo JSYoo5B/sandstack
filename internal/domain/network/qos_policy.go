@@ -7,6 +7,7 @@ type QoSPolicy struct {
 	Description string
 	Rules       []QoSRule
 	IsDefault   bool
+	Tags        []string
 	StandardAttributes
 }
 

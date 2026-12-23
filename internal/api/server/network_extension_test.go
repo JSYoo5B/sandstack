@@ -152,7 +152,7 @@ func TestNeutronExtensionWire(t *testing.T) {
 	// https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/extensions/tagging.py#L323-L341
 	assert.Equal(t, http.StatusOK, tagStatus)
 	const standardTag = `{"name":"Tag support for resources with standard attribute: ` +
-		`network, subnet, subnetpool, port, router, security_group, floatingip, trunk","alias":"standard-attr-tag",` +
+		`network, subnet, subnetpool, port, router, security_group, floatingip, trunk, policy","alias":"standard-attr-tag",` +
 		`"description":"Enables to set tag on resources with standard attribute.",` +
 		`"updated":"2017-01-01T00:00:00-00:00","links":[]}`
 	assert.JSONEq(t, standardTag, byAlias["standard-attr-tag"])

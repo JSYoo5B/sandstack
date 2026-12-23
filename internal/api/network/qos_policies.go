@@ -130,7 +130,7 @@ func describeQoSPolicy(item domain.QoSPolicy, shared bool) qosPolicyBody {
 	}
 	return qosPolicyBody{
 		ID: item.ID, Name: item.Name, Description: item.Description, Shared: shared,
-		ProjectID: item.ProjectID, TenantID: item.ProjectID, Rules: rules, Tags: []string{},
+		ProjectID: item.ProjectID, TenantID: item.ProjectID, Rules: rules, Tags: describeTags(item.Tags),
 		IsDefault:              item.IsDefault,
 		standardAttributesBody: describeStandardAttributes(item.StandardAttributes),
 	}
@@ -552,7 +552,8 @@ func parseQoSListQuery(w http.ResponseWriter, r *http.Request, known ...string) 
 
 func (h handler) listQoSPolicies(w http.ResponseWriter, r *http.Request, projectID string) {
 	query, ok := parseQoSListQuery(w, r,
-		"id", "name", "description", "revision_number", "shared", "is_default", "project_id", "tenant_id")
+		"id", "name", "description", "revision_number", "shared", "is_default", "project_id", "tenant_id",
+		"tags", "tags-any", "not-tags", "not-tags-any")
 	if !ok {
 		return
 	}
@@ -560,6 +561,7 @@ func (h handler) listQoSPolicies(w http.ResponseWriter, r *http.Request, project
 		IDs: query["id"], Names: query["name"], Descriptions: query["description"],
 		Revisions:  parseRevisionFilter(query),
 		ProjectIDs: query["project_id"], TenantIDs: query["tenant_id"],
+		Tags: parseTagFilter(query),
 	}
 	if values := query["shared"]; len(values) > 0 {
 		states, err := parseNativeBooleanFilters(values)

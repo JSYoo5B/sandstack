@@ -2,8 +2,8 @@
 
 Use the [Networking sandbox](network.md) to authenticate. SandStack
 implements Neutron resource tag operations for the networks,
-subnets, subnet pools, ports, routers, security groups, floating IPs, and
-trunks that it models. See the [Neutron tag controller] and [Neutron tag plugin] for the
+subnets, subnet pools, ports, routers, security groups, floating IPs,
+trunks, and QoS policies that it models. See the [Neutron tag controller] and [Neutron tag plugin] for the
 operation sources. Additive bulk requests retain existing tags; see
 [Neutron additive tag requests] and [Neutron additive tag storage].
 Port creation tags follow Neutron
@@ -13,7 +13,7 @@ Port creation tags follow Neutron
 ## Manage tags on a resource
 
 Replace `{resources}` with `networks`, `subnets`, `subnetpools`, `ports`, `routers`,
-`security-groups`, `floatingips`, or `trunks`. In Gophercloud v2.15.0, pass the
+`security-groups`, `floatingips`, `trunks`, or `qos/policies`. In Gophercloud v2.15.0, pass the
 same collection name as the `resourceType` argument to the
 [Gophercloud attributestags] functions.
 
@@ -44,7 +44,7 @@ literal, and JSON tag strings are not URI decoded. See [URI equivalence]
 and [URI decoding].
 
 Changing the stored tag set updates the parent resource's `revision_number`
-and `updated_at` on all six supported collections. A successful request that
+and `updated_at` on every supported collection. A successful request that
 keeps the same set preserves both fields, even if it submits tags in a
 different order.
 
@@ -211,9 +211,20 @@ while processing your request.`. SandStack reproduces this response
 for unknown IDs on every tag endpoint, before the role check. See
 the [Neutron tag resource lookup] and [Neutron exception translation].
 
+### QoS policy tags
+
+QoS policy tag operations follow the same validation, limit, revision, and
+unknown-resource behavior. Policy rule names use `policy`, such as
+`rule:update_policy:tags`. Reading tags of an own policy requires effective
+`reader` or `admin`; a policy [shared](network-qos.md) with the caller's
+project is readable regardless of role. Writing requires the owning project
+with effective `manager` or `admin`; `member` alone receives
+`403 PolicyNotAuthorized`. See the
+[QoS policy tag rules](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/qos.py).
+
 ## Filter lists by tag
 
-Each of the six resource lists accepts these filters. A value can hold
+Each supported resource list accepts these filters. A value can hold
 several comma-separated tags, and a repeated key adds its tags to the
 same set.
 
@@ -237,9 +248,9 @@ parsing].
 
 - Inline tags are supported on single and bulk port creation. The
   `tag-ports-during-bulk-creation` alias is not advertised.
-- Neutron also tags QoS policies and network segment ranges. SandStack
-  serves no tag operations on QoS policies and does not model network
-  segment ranges.
+- Neutron also tags network segment ranges, which SandStack does not model.
+- SandStack serves QoS policy tags under `qos/policies` only, not under the
+  unprefixed `policies` path.
 - Neutron's handling of a malformed JSON body on the replacement request
   could not be determined from source. SandStack returns
   `Invalid tags body` for it.

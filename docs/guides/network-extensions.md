@@ -108,7 +108,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `subnetpool-prefix-ops` | Subnet Pool Prefix Operations | `2019-02-08T10:00:00-00:00` | [definition][subnetpool-prefix-ops] |
 | `tag-ports-during-bulk-creation` | Tag Ports During Bulk Creation | `2019-12-29T19:00:00-00:00` | [definition][tag-ports-during-bulk-creation] |
 | `tag-creation` | Tag creation extension | `2024-23-07T10:00:00-00:00` | [definition][tag-creation] |
-| `standard-attr-tag` | Tag support for resources with standard attribute: network, subnet, subnetpool, port, router, security_group, floatingip, trunk | `2017-01-01T00:00:00-00:00` | [extension][standard-attr-tag] |
+| `standard-attr-tag` | Tag support for resources with standard attribute: network, subnet, subnetpool, port, router, security_group, floatingip, trunk, policy | `2017-01-01T00:00:00-00:00` | [extension][standard-attr-tag] |
 | `standard-attr-timestamp` | Resource timestamps | `2016-09-12T10:00:00-00:00` | [extension][standard-attr-timestamp] |
 | `trunk` | Trunk Extension | `2016-01-01T10:00:00-00:00` | [definition][trunk] |
 | `trunk-details` | Trunk port details | `2016-01-01T10:00:00-00:00` | [definition][trunk-details] |

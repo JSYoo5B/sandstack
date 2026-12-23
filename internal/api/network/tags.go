@@ -33,6 +33,7 @@ var tagResources = []tagResource{
 	{kind: app.TagFloatingIP, path: "/floatingips", collection: "floatingips", member: "floatingip"},
 	{kind: app.TagSubnetPool, path: "/subnetpools", collection: "subnetpools", member: "subnetpool"},
 	{kind: app.TagTrunk, path: "/trunks", collection: "trunks", member: "trunk"},
+	{kind: app.TagQoSPolicy, path: "/qos/policies", collection: "policies", member: "policy"},
 }
 
 func (h handler) registerTags(router chi.Router) {

@@ -17,6 +17,8 @@ func (h handler) tagWriteAccess(r *http.Request) (app.TagWriteAccess, error) {
 		switch pythontext.Lower(role.Name) {
 		case "member":
 			access.Member = true
+		case "manager":
+			access.Manager = true
 		case "admin":
 			access.Admin = true
 		case "advsvc":

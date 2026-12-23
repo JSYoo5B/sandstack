@@ -3,9 +3,10 @@ package network
 import "slices"
 
 type TagWriteAccess struct {
-	Member bool
-	Admin  bool
-	Advsvc bool
+	Member  bool
+	Manager bool
+	Admin   bool
+	Advsvc  bool
 }
 
 // The caller holds the service write lock. Parent lookup always precedes role
@@ -18,6 +19,9 @@ func (s *Service) writableTagsWithAccess(
 		return taggedResource{}, err
 	}
 	if !access.Member && !access.Admin && !(kind == TagPort && access.Advsvc) {
+		return taggedResource{}, ErrTagResourceForbidden
+	}
+	if kind == TagQoSPolicy && !access.Manager && !access.Admin {
 		return taggedResource{}, ErrTagResourceForbidden
 	}
 	return resource, nil

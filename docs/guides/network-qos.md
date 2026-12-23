@@ -153,7 +153,7 @@ needs the `reader` role. See [Networking policy](network-policy.md).
 - `qos_network_policy_id` on ports and floating IPs.
 - Applying rules to traffic.
 - Packet rate rules.
-- Policy tag routes, and tags on create.
+- Tags on create. Set them through the [tag routes](network-tags.md).
 - Checking rules against the ports that use a policy.
 
 [OVN driver]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/qos/drivers/ovn/driver.py

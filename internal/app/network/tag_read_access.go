@@ -37,6 +37,8 @@ func (s *Service) readableTagsWithAccess(
 		allowed = s.securityGroupSharedWith(id, projectID)
 	case TagSubnetPool:
 		allowed = s.objectSharedWith(domain.RBACObjectSubnetPool, id, projectID)
+	case TagQoSPolicy:
+		allowed = s.qosPolicySharedWith(id, projectID)
 	}
 	if !allowed {
 		return taggedResource{}, ErrTagResourceForbidden

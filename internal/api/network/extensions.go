@@ -524,7 +524,7 @@ var implementedExtensions = []extension{
 	},
 	{
 		name: "Tag support for resources with standard attribute: " +
-			"network, subnet, subnetpool, port, router, security_group, floatingip, trunk",
+			"network, subnet, subnetpool, port, router, security_group, floatingip, trunk, policy",
 		alias:       "standard-attr-tag",
 		description: "Enables to set tag on resources with standard attribute.",
 		updated:     "2017-01-01T00:00:00-00:00",
