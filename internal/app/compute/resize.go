@@ -74,7 +74,7 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 	if flavor.DiskGiB == 0 && server.Flavor.DiskGiB != 0 && server.BootVolume == nil {
 		return resizeError("Server disk was unable to be resized because: Resize to zero disk flavor is not allowed.")
 	}
-	if flavor.ID == server.FlavorID {
+	if s.compute.instanceFlavor(flavor.ID).InternalID == server.Flavor.InternalID {
 		return resizeError("When resizing, instances must change flavor!")
 	}
 	if err := s.compute.checkUpsizeQuota(projectID, *server, server.Flavor.Flavor, flavor); err != nil {

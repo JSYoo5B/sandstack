@@ -53,6 +53,12 @@ Nova checks the request in this order:
 | Flavor RAM below the image `min_ram` | `400` `Flavor's memory is too small for requested image.` |
 | Image-backed server whose image `min_disk` exceeds the flavor's root disk | `400` with both sizes in bytes |
 
+The current flavor is the one the server was built or resized with, not its
+ID. A flavor created again under the ID of a deleted one is a change. See the
+[Nova resize flavor comparison].
+
+[Nova resize flavor comparison]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L4503-L4518
+
 `{state}` is `building`, `error`, `paused`, `suspended`, or `resized`.
 Nova compares against the `min_ram` and `min_disk` it recorded when it
 built the server. `min_disk` is the larger of the image's value and the
