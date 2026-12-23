@@ -54,8 +54,7 @@ func (h handler) registerAdminRefusalRoutes(router chi.Router) {
 	router.Get(manageableSnapshotsPath+"/detail", h.withProject(listSnapshots))
 	router.Post(manageableSnapshotsPath, h.withProject(h.manageSnapshot))
 
-	router.Post(projectPath+"/workers/cleanup",
-		h.withProject(refuseValidBody(24, workerCleanupSchema, "workers:cleanup")))
+	router.Post(projectPath+"/workers/cleanup", h.withProject(h.cleanupWorkers))
 	h.registerMissingWorkerActions(router)
 	router.Put(servicesPath+"/set-log",
 		h.withProject(refuseValidBody(32, setLogSchema, "volume_extension:services:update")))

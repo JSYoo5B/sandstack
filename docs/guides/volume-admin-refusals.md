@@ -8,7 +8,8 @@ the refusal. SandStack serves these routes for clients that need to see the
 same status codes and fault messages a member receives from Cinder. It
 stores no clusters, workers, or log levels, and it never manages backend
 storage objects. An admin token receives the same refusal on these routes,
-except the [lists](#administrator-lists).
+except the [lists](#administrator-lists) and [worker
+cleanup](#worker-cleanup-by-an-admin).
 Volume type management, quota set changes, admin actions, and
 `all_tenants` lists are served for admin tokens instead; see [Administer the Block Storage
 sandbox](volume-administration.md). See [Block Storage policy](volume-policy.md).
@@ -73,6 +74,29 @@ routes].
 [manageable list]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/resource_common_manage.py#L44-L76
 [service lookup]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L2006-L2044
 [worker routes]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/router.py#L314-L317
+
+## Worker cleanup by an admin
+
+An admin token receives `202` from `POST /workers/cleanup` with
+`cleaning`, the services that receive the request, and an empty
+`unavailable`. Each entry has `id`, `host`, `binary`, and a `null`
+`cluster_name`. The `id` values `1`, `2`, and `3` belong to the scheduler,
+volume, and backup services of [the service list](volume-backend.md).
+
+As in Cinder, `is_up` defaults to false and then selects only services
+that are down, so `cleaning` is empty unless `is_up` is true. `host`,
+`binary`, and `disabled` narrow the selection. A `cluster_name` matches no
+service, and a `service_id` matches none because Cinder filters services
+on a column they do not have. An empty `service_id` returns `500`.
+
+A `resource_type` other than `Volume` or `Snapshot` in any case returns
+`400` `Invalid input received: Resource type <Type> not valid, must be
+Volume or Snapshot`. Cinder joins the two names in no fixed order. SandStack
+has no pending workers, so a `resource_id` without `service_id`,
+`cluster_name`, or `host` returns `400` with Cinder's tuple formatted
+message `('There is no resource with UUID %s pending cleanup.', '<id>')`.
+Cleanup changes nothing. See the [Cinder cleanup scheduler] and the
+[Cinder service query].
 
 ## Request bodies
 
@@ -141,6 +165,8 @@ version dispatch], [Cinder body parsing], [Cinder schema decorator],
 [Cinder snapshot manage schema]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/schemas/snapshot_manage.py#L23-L42
 [Cinder worker controller]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/workers.py#L40-L47
 [Cinder worker schema]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/schemas/workers.py#L23-L36
+[Cinder cleanup scheduler]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/scheduler/manager.py#L577-L635
+[Cinder service query]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L794-L854
 [Cinder log level controller]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/services.py#L188-L240
 [Cinder log level schemas]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/schemas/services.py#L43-L63
 [Cinder log level check]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/utils.py#L786-L795
