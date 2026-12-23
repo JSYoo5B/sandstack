@@ -14,9 +14,10 @@ SandStack keeps one record for each segment of a network. The records back the
 | `DELETE /network/v2.0/segments/{id}` | Deletes the segment and returns `204`. |
 
 A segment has `id`, `network_id`, `name`, `description`, `network_type`,
-`physical_network`, `segmentation_id`, `tags`, `created_at`, `updated_at`, and
-`revision_number`. Writes accept `If-Match: revision_number=N`, and the tag
-requests work under `/network/v2.0/segments/{id}/tags`.
+`physical_network`, `segmentation_id`, `created_at`, `updated_at`, and
+`revision_number`. Writes accept `If-Match: revision_number=N`. Segments have
+[no tags][tagging]: there is no `tags` attribute, tag filter, or
+`/segments/{id}/tags` resource.
 
 Creating a segment validates and reserves the provider values the way network
 creation does, so the [provider network rules](network.md) apply. The network
@@ -93,6 +94,7 @@ SandStack does not publish segment inventories to Nova or Placement.
 [adjacency]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/segments/plugin.py#L95-L107
 [db]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/segments/db.py
 [ipam]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_backend_mixin.py#L361-L408
+[tagging]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/models/segment.py#L30-L70
 [routes]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/segments/plugin.py#L585-L783
 [ml2]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/plugin.py#L2676-L2720
 [policy]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/segment.py

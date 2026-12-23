@@ -17,8 +17,7 @@ func (s *Service) writableTagsWithAccess(
 	if err != nil {
 		return taggedResource{}, err
 	}
-	if !access.Member && !access.Admin && !(kind == TagPort && access.Advsvc) ||
-		kind == TagSegment && !access.Admin {
+	if !access.Member && !access.Admin && !(kind == TagPort && access.Advsvc) {
 		return taggedResource{}, ErrTagResourceForbidden
 	}
 	return resource, nil

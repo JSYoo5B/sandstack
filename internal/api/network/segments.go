@@ -31,14 +31,13 @@ var segmentSortKeys = []string{
 }
 
 type segmentBody struct {
-	ID              string   `json:"id"`
-	NetworkID       string   `json:"network_id"`
-	Name            *string  `json:"name"`
-	Description     string   `json:"description"`
-	PhysicalNetwork *string  `json:"physical_network"`
-	NetworkType     string   `json:"network_type"`
-	SegmentationID  *int     `json:"segmentation_id"`
-	Tags            []string `json:"tags"`
+	ID              string  `json:"id"`
+	NetworkID       string  `json:"network_id"`
+	Name            *string `json:"name"`
+	Description     string  `json:"description"`
+	PhysicalNetwork *string `json:"physical_network"`
+	NetworkType     string  `json:"network_type"`
+	SegmentationID  *int    `json:"segmentation_id"`
 	standardAttributesBody
 }
 
@@ -50,7 +49,7 @@ func describeSegment(segment app.SegmentView) segmentBody {
 	return segmentBody{
 		ID: segment.ID, NetworkID: segment.NetworkID, Name: segment.Name, Description: segment.Description,
 		PhysicalNetwork: segment.PhysicalNetwork, NetworkType: segment.NetworkType,
-		SegmentationID: segment.SegmentationID, Tags: describeTags(segment.Tags),
+		SegmentationID:         segment.SegmentationID,
 		standardAttributesBody: describeStandardAttributes(segment.StandardAttributes),
 	}
 }
@@ -203,7 +202,7 @@ func (h handler) listSegments(w http.ResponseWriter, r *http.Request, _ string) 
 		return
 	}
 	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "network_id", "physical_network", "network_type",
-		"segmentation_id", "name", "description", "revision_number", "tags", "tags-any", "not-tags", "not-tags-any") {
+		"segmentation_id", "name", "description", "revision_number") {
 		return
 	}
 	options, ok := parseLegacyListOptions(w, query, segmentSortKeys...)
@@ -214,7 +213,7 @@ func (h handler) listSegments(w http.ResponseWriter, r *http.Request, _ string) 
 		IDs: query["id"], NetworkIDs: query["network_id"], NetworkTypes: query["network_type"],
 		PhysicalNetworks: query["physical_network"], SegmentationIDs: query["segmentation_id"],
 		Names: query["name"], Descriptions: query["description"],
-		Revisions: parseRevisionFilter(query), Tags: parseTagFilter(query),
+		Revisions: parseRevisionFilter(query),
 	}, options)
 	response := struct {
 		Segments []any      `json:"segments"`

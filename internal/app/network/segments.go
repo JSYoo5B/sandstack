@@ -41,7 +41,6 @@ type SegmentListFilter struct {
 	Names            []string
 	Descriptions     []string
 	Revisions        RevisionFilter
-	Tags             TagFilter
 }
 
 func (f SegmentListFilter) matches(segment SegmentView) bool {
@@ -56,8 +55,7 @@ func (f SegmentListFilter) matches(segment SegmentView) bool {
 	return among(f.IDs, &segment.ID) && among(f.NetworkIDs, &segment.NetworkID) &&
 		among(f.NetworkTypes, &segment.NetworkType) && among(f.PhysicalNetworks, segment.PhysicalNetwork) &&
 		among(f.SegmentationIDs, segmentationID) && among(f.Names, segment.Name) &&
-		among(f.Descriptions, &segment.Description) && f.Revisions.matches(segment.StandardAttributes) &&
-		f.Tags.matches(segment.Tags)
+		among(f.Descriptions, &segment.Description) && f.Revisions.matches(segment.StandardAttributes)
 }
 
 // recordSegment gives a reserved segment its identity without drawing from the
@@ -89,9 +87,7 @@ func (s *Service) segmentLocked(id string) (domain.Network, int, error) {
 }
 
 func segmentView(network domain.Network, index int) SegmentView {
-	segment := network.Segments[index]
-	segment.Tags = slices.Clone(segment.Tags)
-	return SegmentView{Segment: segment, NetworkID: network.ID}
+	return SegmentView{Segment: network.Segments[index], NetworkID: network.ID}
 }
 
 // CreateSegment keeps the network's current MTU, which a smaller segment MTU

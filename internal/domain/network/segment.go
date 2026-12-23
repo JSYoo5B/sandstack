@@ -17,7 +17,6 @@ type Segment struct {
 	ID              string
 	Name            *string
 	Description     string
-	Tags            []string
 	NetworkType     string
 	PhysicalNetwork *string
 	SegmentationID  *int

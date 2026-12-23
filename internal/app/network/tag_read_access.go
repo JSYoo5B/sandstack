@@ -21,9 +21,6 @@ func (s *Service) readableTagsWithAccess(
 	if err != nil {
 		return taggedResource{}, err
 	}
-	if kind == TagSegment && !access.Admin {
-		return taggedResource{}, ErrTagResourceForbidden
-	}
 	if access.Reader || access.Admin {
 		return resource, nil
 	}

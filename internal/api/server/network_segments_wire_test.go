@@ -12,15 +12,14 @@ import (
 const segmentsPath = networkPath + "/v2.0/segments"
 
 type wireSegment struct {
-	ID              string   `json:"id"`
-	NetworkID       string   `json:"network_id"`
-	Name            *string  `json:"name"`
-	Description     string   `json:"description"`
-	PhysicalNetwork *string  `json:"physical_network"`
-	NetworkType     string   `json:"network_type"`
-	SegmentationID  *int     `json:"segmentation_id"`
-	Revision        int      `json:"revision_number"`
-	Tags            []string `json:"tags"`
+	ID              string  `json:"id"`
+	NetworkID       string  `json:"network_id"`
+	Name            *string `json:"name"`
+	Description     string  `json:"description"`
+	PhysicalNetwork *string `json:"physical_network"`
+	NetworkType     string  `json:"network_type"`
+	SegmentationID  *int    `json:"segmentation_id"`
+	Revision        int     `json:"revision_number"`
 }
 
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/segments/db.py
@@ -91,9 +90,10 @@ func TestSegmentRequestsWire(t *testing.T) {
 			`","network_type":"vlan","physical_network":"public","segmentation_id":7}}`, admin, http.StatusConflict,
 			neutronError("VlanIdInUse",
 				"Unable to create the network. The VLAN 7 on physical network public is in use.")},
-		{"tag", http.MethodPut, path + "/tags/edge", "", admin, http.StatusCreated, ""},
-		{"tag filter", http.MethodGet, segmentsPath + "?tags=edge&fields=id", "", admin, http.StatusOK,
-			`{"segments":[{"id":"` + created.Segment.ID + `"}]}`},
+		{"no tag list", http.MethodGet, path + "/tags", "", admin, http.StatusNotFound, ""},
+		{"no tag add", http.MethodPut, path + "/tags/edge", "", admin, http.StatusNotFound, ""},
+		{"no tag filter", http.MethodGet, segmentsPath + "?tags=edge", "", admin, http.StatusBadRequest,
+			neutronError("HTTPBadRequest", "['tags'] is invalid attribute for filtering")},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			status, body := send(test.method, test.path, test.body, test.token)
@@ -113,8 +113,8 @@ func TestSegmentRequestsWire(t *testing.T) {
 	require.NoError(t, json.Unmarshal(body, &updated))
 	assert.Nil(t, updated.Segment.Name)
 	assert.Equal(t, "d", updated.Segment.Description)
-	assert.Equal(t, 2, updated.Segment.Revision)
-	assert.Equal(t, []string{"edge"}, updated.Segment.Tags)
+	assert.Equal(t, 1, updated.Segment.Revision)
+	assert.NotContains(t, string(body), `"tags"`)
 
 	status, body = send(http.MethodDelete, path, "", admin)
 	assert.Equal(t, http.StatusNoContent, status, "%s", body)
