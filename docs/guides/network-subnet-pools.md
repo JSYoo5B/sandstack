@@ -205,8 +205,6 @@ allowed while the target only uses the owner's pool.
 
 ## Omissions
 
-- `onboard_network_subnets` is not served, and the `subnet-onboard`
-  extension is not advertised.
 - Subnet allocation and IPv6 prefix delegation from IPv6 pools are not
   served.
 
