@@ -330,7 +330,7 @@ func (s *Service) finishSnapshotCreationLocked(snapshotID string, failed bool) e
 	snapshot.UpdatedAt = s.now().UTC()
 	snapshot.State = state
 	s.snapshots[snapshotID] = snapshot
-	if failed && snapshot.GroupSnapshotID == "" {
+	if failed && snapshot.GroupSnapshotID == "" && !snapshot.Managed {
 		s.recordFailureLocked(snapshotID, snapshot.ProjectID, messageSnapshotResource, snapshotID,
 			messageSnapshotAction, messageSnapshotFailed)
 	}

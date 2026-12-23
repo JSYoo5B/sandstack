@@ -12,8 +12,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const manageUnsupportedFault = `{"notImplemented":{"code":501,"message":"The requested functionality is not supported."}}`
-
 // https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_manage.py#L46-L173
 // https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L2006-L2132
 func TestAdministratorVolumeManageWire(t *testing.T) {
@@ -36,8 +34,6 @@ func TestAdministratorVolumeManageWire(t *testing.T) {
 		status                    int
 		response                  string
 	}{
-		{"known host", "/os-volume-manage", "3.0", `{"volume":{"host":"sandstack@sandstack#pool","ref":"lv"}}`,
-			http.StatusNotImplemented, manageUnsupportedFault},
 		{"unknown host", "/os-volume-manage", "3.0", `{"volume":{"host":"zz","ref":{}}}`,
 			http.StatusBadRequest, cinderBadRequest("Host 'zz' not found")},
 		{"unknown cluster", "/manageable_volumes", "3.16", `{"volume":{"cluster":"zz","ref":{}}}`,
@@ -62,9 +58,6 @@ func TestAdministratorVolumeManageWire(t *testing.T) {
 		{"snapshot unknown volume", "/os-snapshot-manage", "3.0",
 			`{"snapshot":{"volume_id":"` + missingVolumeMarker + `","ref":null}}`, http.StatusNotFound,
 			faultBody("itemNotFound", 404, "Volume "+missingVolumeMarker+" could not be found.")},
-		{"snapshot of another project", "/os-snapshot-manage", "3.0",
-			`{"snapshot":{"volume_id":"` + volume.Volume.ID + `","ref":"lv"}}`, http.StatusNotImplemented,
-			manageUnsupportedFault},
 	} {
 		headers := map[string]string{
 			"X-Auth-Token":          f.admin["X-Auth-Token"],

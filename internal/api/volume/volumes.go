@@ -98,7 +98,7 @@ func (h handler) describeVolume(r *http.Request, volume domain.Volume) volumeBod
 		Description:      describeNullableText(volume.Description),
 		UserID:           volume.UserID,
 		Size:             volume.Size,
-		Status:           string(volume.State),
+		Status:           describeVolumeStatus(volume.State),
 		CreatedAt:        volume.CreatedAt.UTC().Format(timestampLayout),
 		UpdatedAt:        optionalTimestamp(volume.UpdatedAt),
 		AvailabilityZone: app.StandardAvailabilityZone,
@@ -123,6 +123,17 @@ func (h handler) describeVolume(r *http.Request, volume domain.Volume) volumeBod
 		volumeProviderFields: describeVolumeProvider(volumeVersion(r), h.isAdmin(r)),
 		volumeKeyFields:      describeVolumeKey(volumeVersion(r), volume.EncryptionKeyID),
 	}
+}
+
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/views/volumes.py#L68-L79
+func describeVolumeStatus(state domain.State) string {
+	switch state {
+	case domain.StateManaging:
+		return string(domain.StateCreating)
+	case domain.StateErrorManaging:
+		return string(domain.StateError)
+	}
+	return string(state)
 }
 
 func describeNullableText(text domain.NullableText) *string {

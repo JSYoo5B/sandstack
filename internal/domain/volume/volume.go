@@ -11,6 +11,8 @@ type State string
 const (
 	StateAvailable        State = "available"
 	StateCreating         State = "creating"
+	StateManaging         State = "managing"
+	StateErrorManaging    State = "error_managing"
 	StateError            State = "error"
 	StateInUse            State = "in-use"
 	StateAttaching        State = "attaching"

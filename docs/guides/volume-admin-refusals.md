@@ -75,12 +75,31 @@ in any project. A volume that was never scheduled returns `404`, a disabled
 service `400`, and a volume in `maintenance` or `error`, or one that is
 migrating, `400` `Invalid volume: <reason>`.
 
-A request that passes every check returns `501` `notImplemented` with `The
-requested functionality is not supported.` Cinder would accept it with `202`
-and leave the result to the backend; SandStack has no unmanaged storage to
-take over and creates nothing. See the [Cinder volume manage checks].
+A request that passes every check returns `202`. A volume has status
+`creating`, size 0, and the request's name and description (trimmed),
+metadata and `bootable`. It belongs to the caller's project and counts in
+the volume quota; an exhausted quota returns `413`. A snapshot belongs to
+the caller's project and takes the volume's size. See the [Cinder volume
+manage controller flow] and [Cinder snapshot manage controller flow].
+
+The request then waits for a control:
+
+- `/_sandstack/volume/volumes/{id}/complete-create` stands for a backend
+  that found the reference: the volume becomes `available` with size 1.
+  `PUT .../{id}/fault` leaves it in `error`.
+- `/_sandstack/volume/snapshots/{id}/complete-create` makes the snapshot
+  `available`, and `.../fail-create` leaves it in `error`.
+
+With `SANDSTACK_COMPLETE_VOLUME_OPERATIONS=true` both end in `error` at
+once, as the [Cinder LVM driver] does for a reference that names no logical
+volume. SandStack has no backend storage, so every reference is unknown
+there. A volume that no backend can take also ends in `error`. An `error`
+volume keeps size 0 and can be deleted.
 
 [Cinder volume manage checks]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L2006-L2132
+[Cinder volume manage controller flow]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_manage.py#L46-L173
+[Cinder snapshot manage controller flow]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/snapshot_manage.py#L44-L107
+[Cinder LVM driver]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/drivers/lvm.py#L663-L715
 
 ## Cluster changes by an admin
 
@@ -193,7 +212,7 @@ SandStack does not check the printable-character pattern of the manage
 
 Gophercloud v2.15.0 has a client only for volume manage:
 `manageablevolumes.ManageExisting`. Set `ServiceClient.Microversion` to
-`3.8` or later to receive the `403`. Below 3.8, the request receives `404`
+`3.8` or later to receive the `202`, or the `403` for a member. Below 3.8, the request receives `404`
 when its body is valid. Use `gophercloud.ResponseCodeIs` to check the
 status. The other routes have no Gophercloud client in that release.
 
@@ -201,8 +220,10 @@ status. The other routes have no Gophercloud client in that release.
 
 Raw HTTP tests check each route below and at its microversion, with valid
 and invalid bodies, the fault kind and message, and the version headers.
-A Gophercloud test checks the manage-volume refusal and its version
-handling. These checks are derived from Cinder
+They also check accepted manage requests with controls and with completed
+operations.
+Gophercloud tests check the manage-volume refusal, its version handling and
+an accepted request. These checks are derived from Cinder
 `e44a02bac805e89eacaf0cf0c0837396c1d94f75`, verified as the latest upstream
 commit when added. They run against SandStack without a reference
 OpenStack deployment.

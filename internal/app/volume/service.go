@@ -196,7 +196,8 @@ func (s *Service) deleteVolume(projectID, volumeID string, cascade, unmanage, ad
 		snapshotIDs = append(snapshotIDs, id)
 	}
 	deletable := volume.State == domain.StateAvailable || volume.State == domain.StateError ||
-		volume.State == domain.StateErrorExtending || volume.State == domain.StateErrorRestoring
+		volume.State == domain.StateErrorExtending || volume.State == domain.StateErrorRestoring ||
+		volume.State == domain.StateErrorManaging
 	if !deletable || volume.Attached() || volume.GroupID != "" || !migrationSettled(volume) {
 		return ErrVolumeStateConflict
 	}
@@ -249,6 +250,13 @@ func (s *Service) completeCreationLocked(volumeID string) error {
 			return err
 		}
 		s.updateState(volume, domain.StateAvailable)
+	case domain.StateManaging:
+		if err := s.checkExtendQuotaLocked(volume.ProjectID, volume, managedVolumeSize); err != nil {
+			s.updateState(volume, domain.StateErrorManaging)
+			return err
+		}
+		volume.Size = managedVolumeSize
+		s.updateState(volume, domain.StateAvailable)
 	case domain.StateAvailable:
 		return nil
 	default:
@@ -294,6 +302,8 @@ func (s *Service) SetFailed(volumeID string, failed bool) error {
 	case failed && (volume.State == domain.StateCreating || volume.State == domain.StateAvailable):
 		volume.BootableOnProvision = false
 		s.updateState(volume, domain.StateError)
+	case failed && volume.State == domain.StateManaging:
+		s.updateState(volume, domain.StateErrorManaging)
 	case !failed && (volume.State == domain.StateError || volume.State == domain.StateErrorExtending):
 		s.updateState(volume, settledState(volume))
 	}
