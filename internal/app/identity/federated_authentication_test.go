@@ -248,3 +248,22 @@ func (s *federatedSuite) TestFederatedTokenRefusals() {
 
 	s.EqualError(unsupported, "Attempted to authenticate with an unsupported method.")
 }
+
+func (s *federatedSuite) TestDeletingTheProtocolOrProviderDeletesShadowUsers() {
+	for _, remove := range []func() bool{
+		func() bool { return s.resources.DeleteProtocol("corp", "saml2") },
+		func() bool { return s.resources.DeleteIdentityProvider("corp") },
+	} {
+		signedIn, err := s.signIn("jane", "jane@example.com")
+		s.Require().NoError(err)
+		userID := signedIn.User.ID
+
+		s.Require().True(remove())
+
+		_, found := s.resources.GetUser(userID)
+		s.False(found)
+		s.resources.CreateProtocol(domain.FederationProtocol{
+			ID: "saml2", IdentityProviderID: "corp", MappingID: "rules",
+		})
+	}
+}

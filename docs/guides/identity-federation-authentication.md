@@ -46,7 +46,7 @@ identity provider and the protocol, rendered as `user.OS-FEDERATION` without
 | `token` method rescoping | Keeps the expiry, the federation fields and the `token` and protocol methods, and starts a new audit chain. It requires an enabled provider (`403`), its protocol and mapping (`404`) and the token's groups (`500`). |
 | System or trust scope | The issue response carries the federation fields; the stored token does not. |
 | `/v3/auth/projects`, `/domains`, `/system` | Include what the token's groups reach. |
-| Deleted identity provider | Validating or rescoping the token answers `404`. It still authenticates requests. |
+| Deleted identity provider or protocol | The shadow user is deleted with it, so the token stops authenticating requests and rescoping it answers `404`. |
 
 ## Expiring memberships
 

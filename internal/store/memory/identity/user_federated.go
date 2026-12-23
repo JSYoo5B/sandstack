@@ -53,6 +53,25 @@ func (r *Resources) DeleteUserFederatedAssociations(userID string) {
 	})
 }
 
+// Keystone also deletes the users left without any name source.
+// https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/federation/backends/sql.py#L248-L300
+func (r *Resources) deleteFederatedRows(match func(domain.UserFederatedAssociation) bool) {
+	var affected []string
+	for _, row := range r.userFederated {
+		if match(row) {
+			affected = append(affected, row.UserID)
+		}
+	}
+	r.userFederated = slices.DeleteFunc(r.userFederated, match)
+	for _, userID := range affected {
+		index, found := r.userIndex(userID)
+		if found && r.users[index].Shadow && !slices.ContainsFunc(r.userFederated,
+			func(row domain.UserFederatedAssociation) bool { return row.UserID == userID }) {
+			r.deleteUser(userID)
+		}
+	}
+}
+
 func (r *Resources) UpdateUserWithFederatedName(record domain.UserRecord) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()

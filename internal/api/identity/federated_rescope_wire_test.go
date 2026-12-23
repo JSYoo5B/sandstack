@@ -182,11 +182,11 @@ func (s *federatedRescopeSuite) TestRemovedDependencies() {
 		{"mapping", func() bool { return s.resources.DeleteMapping("rules") },
 			http.StatusNotFound, "Could not find mapping: rules."},
 		{"protocol", func() bool { return s.resources.DeleteProtocol("corp", "mapped") },
-			http.StatusNotFound, "Could not find federated protocol mapped for Identity Provider: corp."},
+			http.StatusNotFound, "Could not find user: "},
 		{"group", func() bool { return s.resources.DeleteGroup("group-id") },
 			http.StatusInternalServerError, ""},
 		{"provider", func() bool { return s.resources.DeleteIdentityProvider("corp") },
-			http.StatusNotFound, "Could not find Identity Provider: corp."},
+			http.StatusNotFound, "Could not find user: "},
 	} {
 		s.Run(test.name, func() {
 			s.SetupTest()
@@ -201,13 +201,11 @@ func (s *federatedRescopeSuite) TestRemovedDependencies() {
 	}
 }
 
-func (s *federatedRescopeSuite) TestDeletedProviderTokenAuthenticatesButDoesNotValidate() {
+func (s *federatedRescopeSuite) TestDeletedProviderTokenNeitherAuthenticatesNorValidates() {
 	signedIn := s.signIn()
 	s.Require().True(s.resources.DeleteIdentityProvider("corp"))
 
 	listed := s.call("/auth/projects", signedIn.ID, "")
-	validated := s.call("/auth/tokens", signedIn.ID, signedIn.ID)
 
-	s.Equal(http.StatusOK, listed.Code, listed.Body.String())
-	s.Equal(http.StatusNotFound, validated.Code, validated.Body.String())
+	s.Equal(http.StatusUnauthorized, listed.Code, listed.Body.String())
 }

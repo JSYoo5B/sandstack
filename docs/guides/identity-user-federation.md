@@ -67,7 +67,10 @@ The SQL relationship does not promise which association is first across
 database backends.
 
 Deleting a user removes its associations. Deleting a provider or protocol
-removes matching associations and preserves the linked local user. Reset
+removes matching associations and preserves the linked local user. A shadow
+user created by federated authentication that loses its last association is
+deleted with its memberships and grants, as [Keystone orphan cleanup] does.
+Reset
 discards all runtime users and associations.
 
 ## List filters
@@ -118,3 +121,4 @@ reference-cloud result.
 [shadow storage and filters]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/shadow_backends/sql.py#L53-L127
 [canonical grouping]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/shadow_backends/base.py#L20-L45
 [SQL model]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/backends/sql_model.py
+[Keystone orphan cleanup]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/federation/backends/sql.py#L248-L300

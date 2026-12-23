@@ -277,8 +277,7 @@ func (s *Service) DeleteProject(token, projectID string) error {
 		return RefusedError{Message: "Cannot delete a domain that is enabled, please disable it first."}
 	}
 	if project.IsDomain {
-		s.purgeDomain(projectID)
-		return nil
+		return s.purgeDomain(projectID)
 	}
 	if len(s.resources.ListProjectSubtree(projectID)) > 0 {
 		return RefusedError{Message: "Cannot delete the project " + projectID + " since it is not a leaf in the " +

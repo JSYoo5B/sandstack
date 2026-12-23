@@ -179,11 +179,42 @@ func (s *Service) DeleteDomain(token, domainID string) error {
 	if project.Enabled {
 		return RefusedError{Message: "Cannot delete a domain that is enabled, please disable it first."}
 	}
-	s.purgeDomain(domainID)
-	return nil
+	return s.purgeDomain(domainID)
 }
 
-func (s *Service) purgeDomain(domainID string) {
+// Keystone deletes a domain's projects one by one, children first, and stops
+// at the first immutable one.
+// https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/resource/core.py#L941-L988
+func (s *Service) refuseImmutableDomainProject(domainID string) error {
+	var order []domain.ProjectRecord
+	var visit func(parentID string)
+	projects := s.resources.ListProjects()
+	visit = func(parentID string) {
+		for _, project := range projects {
+			if !project.IsDomain && project.DomainID == domainID && project.ParentID == parentID {
+				visit(project.ID)
+				order = append(order, project)
+			}
+		}
+	}
+	visit(domainID)
+	blocked := slices.IndexFunc(order, domain.ProjectRecord.Immutable)
+	if blocked < 0 {
+		return nil
+	}
+	for _, project := range order[:blocked] {
+		s.resources.DeleteProject(project.ID)
+		s.purgeProjectDelegations(project.ID)
+		s.emitRevocation(domain.RevocationEvent{ProjectID: &project.ID})
+	}
+	return RefusedError{Message: "Unable to delete immutable project resource: `" + order[blocked].ID +
+		". Set resource option \"immutable\" to false first."}
+}
+
+func (s *Service) purgeDomain(domainID string) error {
+	if err := s.refuseImmutableDomainProject(domainID); err != nil {
+		return err
+	}
 	var projectIDs, userIDs []string
 	var groupMemberIDs []string
 	actors := map[string]bool{}
@@ -238,6 +269,7 @@ func (s *Service) purgeDomain(domainID string) {
 		s.purgeProjectDelegations(projectID)
 	}
 	s.emitRevocation(domain.RevocationEvent{ProjectID: &domainID})
+	return nil
 }
 
 func applyDomainAttribute(record *domain.DomainRecord, key string, value any) {

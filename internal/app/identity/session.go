@@ -149,7 +149,7 @@ func (s *Service) resolve(record domain.TokenRecord) (session, error) {
 	}
 	user, found := s.resources.GetUser(record.UserID)
 	if !found {
-		return session{}, SubjectTokenError{Message: "Could not find user: " + record.UserID + "."}
+		return session{}, NotFoundError{Kind: "user", ID: record.UserID}
 	}
 	userDomain, found := s.resources.GetDomain(user.DomainID)
 	if !found {

@@ -136,7 +136,9 @@ Deleting a domain deletes its projects, users, and groups with their
 grants, memberships, system grants, application credentials, and EC2
 credentials, and grants on the domain itself. Grants of users from other
 domains on its projects are removed with the projects. Domain-specific
-roles stay. See [Keystone domain deletion].
+roles stay. Projects are deleted one by one, children first, so an immutable
+project returns `403` with its ID, keeps the domain, and leaves the projects
+already deleted removed. See [Keystone domain deletion].
 
 The ID of a regular project is not a domain: `GET`, `PATCH`, and `DELETE`
 return `404` for it.
