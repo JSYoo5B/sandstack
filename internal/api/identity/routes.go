@@ -70,6 +70,7 @@ func Register(
 		registerFederationProviders,
 		registerFederationServiceProviders,
 		registerSAML2Metadata,
+		registerFederationAuth,
 	} {
 		register(router, h)
 	}
