@@ -140,7 +140,6 @@ func TestNovaKeyPairsWire(t *testing.T) {
 		`{"keypair":{"name":"key","user_id":"other"}}`,
 		`{"keypair":{"name":"key","public_key":null}}`,
 		`{"keypair":{"name":"key"},"other":true}`,
-		`{"keypair":{"name":"key","name":"key"}}`,
 	} {
 		status, headers, response := request(t, instance, http.MethodPost, collection, body, auth)
 		requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, response)

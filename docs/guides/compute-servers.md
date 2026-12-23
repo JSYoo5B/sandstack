@@ -681,7 +681,8 @@ v2.1 rejects `tag`, which SandStack accepts from version 2.49; see
 [Tagged attachments](compute-microversion-changes.md#tagged-attachments). A body without
 `interfaceAttachment`, or with an empty one, selects the project's only
 network. A successful request returns `200` with the new
-`interfaceAttachment`, the same body as show. See the [Nova interface
+`interfaceAttachment`, the same body as show. A refused body carries Nova's
+schema validation message. See the [Nova interface
 request schema].
 
 With `port_id`, Nova binds the existing unbound port to the server. With
@@ -796,8 +797,8 @@ check image architecture, NUMA, or trusted certificates on rebuild.
 The security group actions answer the duplicate and connection state
 cases with the Neutron message alone. Nova appends the Neutron request IDs
 to these messages, which SandStack omits because no separate Neutron
-request takes place. Schema errors return `400` without Nova's JSON Schema message
-text. Neutron groups shared from other projects are not modeled, so the
+request takes place. Schema errors return `400` with Nova's validation message.
+Neutron groups shared from other projects are not modeled, so the
 lookup and the list see only the project's groups.
 
 Interface attachments have no `tag` at v2.1. An address outside the

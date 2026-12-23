@@ -219,19 +219,21 @@ func TestComputeServerGroupPolicyAndRulesWire(t *testing.T) {
 		message string
 	}{
 		{"policies at 2.64", `{"server_group":{"name":"web","policies":["affinity"]}}`,
-			"Additional properties are not allowed ('policies' was unexpected)."},
-		{"missing policy", `{"server_group":{"name":"web"}}`, "'policy' is a required property."},
+			"Invalid input for field/attribute server_group. Value: {'name': 'web', 'policies': ['affinity']}. " +
+				"'policy' is a required property"},
+		{"missing policy", `{"server_group":{"name":"web"}}`, "Invalid input for field/attribute server_group. Value: {'name': 'web'}. 'policy' is a required property"},
 		{"unknown policy", `{"server_group":{"name":"web","policy":"spread"}}`,
 			"Invalid input for field/attribute policy. Value: spread. 'spread' is not one of " +
 				"['anti-affinity', 'affinity', 'soft-anti-affinity', 'soft-affinity']"},
-		{"policy list", `{"server_group":{"name":"web","policy":["affinity"]}}`, "Invalid input for field 'policy'."},
+		{"policy list", `{"server_group":{"name":"web","policy":["affinity"]}}`, "Invalid input for field/attribute policy. Value: ['affinity']. ['affinity'] is not of type 'string'"},
 		{"unknown rule", `{"server_group":{"name":"web","policy":"anti-affinity","rules":{"spread":1}}}`,
-			"Additional properties are not allowed ('spread' was unexpected)."},
+			"Invalid input for field/attribute rules. Value: {'spread': 1}. " +
+				"Additional properties are not allowed ('spread' was unexpected)"},
 		{"zero limit", `{"server_group":{"name":"web","policy":"anti-affinity","rules":{"max_server_per_host":0}}}`,
-			"Invalid input for field 'rules'."},
+			"Invalid input for field/attribute max_server_per_host. Value: 0. 0 is less than the minimum of 1"},
 		{"negative string limit",
 			`{"server_group":{"name":"web","policy":"anti-affinity","rules":{"max_server_per_host":"-1"}}}`,
-			"Invalid input for field 'rules'."},
+			"Invalid input for field/attribute max_server_per_host. Value: -1. '-1' does not match '^[0-9]*$'"},
 		{"rules on affinity", `{"server_group":{"name":"web","policy":"affinity","rules":{"max_server_per_host":2}}}`,
 			"Only anti-affinity policy supports rules."},
 	} {
@@ -243,7 +245,8 @@ func TestComputeServerGroupPolicyAndRulesWire(t *testing.T) {
 	}
 	status, headers, body := create("2.63", `{"server_group":{"name":"web","policy":"affinity"}}`)
 	requireNovaMessage(t, http.StatusBadRequest, "badRequest",
-		"Additional properties are not allowed ('policy' was unexpected).", status, headers, body)
+		"Invalid input for field/attribute server_group. Value: {'name': 'web', 'policy': 'affinity'}. "+
+			"'policies' is a required property", status, headers, body)
 
 	status, _, limited := create("2.64",
 		`{"server_group":{"name":"limited","policy":"anti-affinity","rules":{"max_server_per_host":"2"}}}`)

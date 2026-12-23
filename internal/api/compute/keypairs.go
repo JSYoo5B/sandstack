@@ -44,15 +44,11 @@ func summarizeKeyPair(pair domaincompute.KeyPair) keyPairSummary {
 }
 
 func (h handler) createKeyPair(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	data, ok := readRequestBody(w, r, "key pair")
-	if !ok {
+	body, ok := readNovaBody(w, r, "key pair")
+	if !ok || !validateNovaBody(w, body, createKeyPairSchema(scope.version)) {
 		return
 	}
-	request, err := parseKeyPairRequest(data, scope.version)
-	if err != nil {
-		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
-		return
-	}
+	request := keyPairRequestOf(body)
 
 	userID := scope.userID
 	if request.userID != "" {
@@ -63,6 +59,7 @@ func (h handler) createKeyPair(w http.ResponseWriter, r *http.Request, scope req
 	}
 	var pair domaincompute.KeyPair
 	var privateKey string
+	var err error
 	quota := h.service.KeyPairQuota(scope.projectID, scope.userID)
 	switch {
 	case request.keyType == domaincompute.KeyPairTypeX509 && request.publicKey != nil:

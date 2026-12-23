@@ -1,13 +1,11 @@
 package compute
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/netip"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
-	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
 
 type interfaceFixedIPBody struct {
@@ -83,15 +81,11 @@ func (h handler) showInterface(w http.ResponseWriter, r *http.Request, scope req
 }
 
 func (h handler) attachInterface(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	data, ok := readRequestBody(w, r, "interface attachment")
-	if !ok {
+	body, ok := readNovaBody(w, r, "interface attachment")
+	if !ok || !validateNovaBody(w, body, attachInterfaceSchema(scope.version)) {
 		return
 	}
-	spec, err := parseInterfaceAttach(data, scope.version)
-	if err != nil {
-		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
-		return
-	}
+	spec := interfaceAttachOf(body)
 
 	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:os-attach-interfaces:create")
 	if !allowed {
@@ -148,90 +142,18 @@ func writeInterfaceError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 }
 
-func parseInterfaceAttach(data []byte, version microversion) (appcompute.InterfaceAttach, error) {
-	envelope, err := readUniqueObject(data)
-	if err != nil {
-		return appcompute.InterfaceAttach{}, errors.New("Invalid input for interface attachment: expected an object.")
+func interfaceAttachOf(body pyValue) appcompute.InterfaceAttach {
+	attachment := body.fields["interfaceAttachment"]
+	spec := appcompute.InterfaceAttach{
+		NetworkID: attachment.fields["net_id"].text,
+		PortID:    attachment.fields["port_id"].text,
 	}
-	for key := range envelope {
-		if key != "interfaceAttachment" {
-			return appcompute.InterfaceAttach{}, additionalPropertyError(key)
-		}
+	if value, ok := attachment.field("fixed_ips"); ok {
+		address := netip.MustParseAddr(value.items[0].fields["ip_address"].text)
+		spec.FixedIP = &address
 	}
-	raw, ok := envelope["interfaceAttachment"]
-	if !ok {
-		return appcompute.InterfaceAttach{}, nil
+	if value, ok := attachment.field("tag"); ok {
+		spec.Tag = &value.text
 	}
-	fields, err := readUniqueObject(raw)
-	if err != nil {
-		return appcompute.InterfaceAttach{}, errors.New("Invalid input for field 'interfaceAttachment'.")
-	}
-	var spec appcompute.InterfaceAttach
-	for key, value := range fields {
-		switch key {
-		case "net_id":
-			spec.NetworkID, err = parseInterfaceUUID(key, value)
-		case "port_id":
-			spec.PortID, err = parseInterfaceUUID(key, value)
-		case "fixed_ips":
-			spec.FixedIP, err = parseInterfaceFixedIPs(value)
-		case "tag":
-			spec.Tag, err = parseInterfaceTag(value, version)
-		default:
-			err = additionalPropertyError(key)
-		}
-		if err != nil {
-			return appcompute.InterfaceAttach{}, err
-		}
-	}
-	return spec, nil
-}
-
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/attach_interfaces.py#L49-L50
-func parseInterfaceTag(value json.RawMessage, version microversion) (*string, error) {
-	if !version.atLeast(49) {
-		return nil, additionalPropertyError("tag")
-	}
-	var tag *string
-	if json.Unmarshal(value, &tag) != nil || tag == nil || !domaincompute.ValidTag(*tag) {
-		return nil, errors.New("Invalid input for field 'tag'.")
-	}
-	return tag, nil
-}
-
-func additionalPropertyError(key string) error {
-	return errors.New("Additional properties are not allowed ('" + key + "' was unexpected).")
-}
-
-func parseInterfaceUUID(key string, value json.RawMessage) (string, error) {
-	var id string
-	if json.Unmarshal(value, &id) != nil || value[0] != '"' || !isUUIDLike(id) {
-		return "", errors.New("Invalid input for field '" + key + "'.")
-	}
-	return id, nil
-}
-
-func parseInterfaceFixedIPs(value json.RawMessage) (*netip.Addr, error) {
-	invalid := errors.New("Invalid input for field 'fixed_ips'.")
-	var items []json.RawMessage
-	if json.Unmarshal(value, &items) != nil || value[0] != '[' || len(items) != 1 {
-		return nil, invalid
-	}
-	fields, err := readUniqueObject(items[0])
-	if err != nil || len(fields) != 1 {
-		return nil, invalid
-	}
-	raw, ok := fields["ip_address"]
-	if !ok {
-		return nil, invalid
-	}
-	var text string
-	if json.Unmarshal(raw, &text) != nil || raw[0] != '"' {
-		return nil, invalid
-	}
-	address, err := netip.ParseAddr(text)
-	if err != nil || address.Zone() != "" {
-		return nil, invalid
-	}
-	return &address, nil
+	return spec
 }

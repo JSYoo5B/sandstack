@@ -17,15 +17,11 @@ func (h handler) showServerMetadatum(w http.ResponseWriter, r *http.Request, sco
 }
 
 func (h handler) writeServerMetadatum(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	data, ok := readRequestBody(w, r, "server metadata item")
-	if !ok {
+	body, ok := readNovaBody(w, r, "server metadata item")
+	if !ok || !validateNovaBody(w, body, imageMetadatumSchema) {
 		return
 	}
-	values, err := parseMetadata(data, "meta")
-	if err != nil || len(values) != 1 {
-		writeFault(w, http.StatusBadRequest, "badRequest", "Expected a meta object with one metadata key and value.")
-		return
-	}
+	values := stringFields(body.fields["meta"])
 	key := metadataPathKey(r)
 	value, found := values[key]
 	if !found {
@@ -36,7 +32,7 @@ func (h handler) writeServerMetadatum(w http.ResponseWriter, r *http.Request, sc
 	if !allowed {
 		return
 	}
-	err = h.service.PutMetadatum(scope.actionRequest(), pathParam(r, "serverID"), key, value)
+	err := h.service.PutMetadatum(scope.actionRequest(), pathParam(r, "serverID"), key, value)
 	writeMetadataResult(w, r, http.StatusOK, metadatumResponse{Meta: values}, err)
 }
 

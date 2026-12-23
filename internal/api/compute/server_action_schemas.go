@@ -109,13 +109,15 @@ func consoleOutputSchema() schema {
 }
 
 func closedEnvelope(name string, required []string, properties ...property) schema {
+	return envelopeSchema(name, closedObject(required, properties...))
+}
+
+func closedObject(required []string, properties ...property) schema {
 	names := make([]string, len(properties))
 	for i, property := range properties {
 		names[i] = property.name
 	}
-	return envelopeSchema(name, schema{
-		typeRule("object"), propertiesRule(properties...), requiredRule(required...), closedRule(names...),
-	})
+	return schema{typeRule("object"), propertiesRule(properties...), requiredRule(required...), closedRule(names...)}
 }
 
 func nameOrNoneRule() schemaRule {

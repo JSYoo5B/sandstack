@@ -1035,9 +1035,10 @@ func TestComputeTaggedInterfaceAttachWire(t *testing.T) {
 		body    string
 		message string
 	}{
-		{"tag before 2.49", "2.48", tagged, "Additional properties are not allowed ('tag' was unexpected)."},
+		{"tag before 2.49", "2.48", tagged, "Invalid input for field/attribute interfaceAttachment. Value: {'net_id': '" +
+			fixtureNetworkID + "', 'tag': 'nic2'}. Additional properties are not allowed ('tag' was unexpected)"},
 		{"invalid tag", "2.49", `{"interfaceAttachment":{"net_id":"` + fixtureNetworkID + `","tag":"a,b"}}`,
-			"Invalid input for field 'tag'."},
+			"Invalid input for field/attribute tag. Value: a,b. 'a,b' does not match '^[^,/]*$'"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			status, headers, body := computeVersionCall(t, instance, token, test.version, http.MethodPost,

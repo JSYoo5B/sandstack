@@ -34,7 +34,8 @@ Nova generates it. SandStack draws the key from an injected random source.
 The private key appears only in the create response. See the [Nova key
 generation].
 
-A name has 1 to 255 ASCII letters, digits, spaces, `-`, or `_`, with no
+A refused body carries Nova's schema validation message, and a repeated key
+keeps its last value. A name has 1 to 255 ASCII letters, digits, spaces, `-`, or `_`, with no
 leading or trailing space; from 2.92 it may also contain `@` and `.`. At v2.1
 the body accepts only `name` and `public_key`.
 `type` and `user_id` require microversions 2.2 and 2.10 and return `400`

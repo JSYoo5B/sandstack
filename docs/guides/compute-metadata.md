@@ -17,7 +17,9 @@ See [URI unreserved characters] and [URI decoding].
 Use `servers.Metadata` and `servers.ResetMetadata` in Gophercloud v2.15.0.
 These send `GET` and `PUT` to `/servers/{server_id}/metadata`. Both return
 `200` with a `metadata` object. Use `servers.MetadataOpts{}` to clear all
-keys. A nil map is sent as JSON `null` and returns `400`. See the [Nova
+keys. A nil map is sent as JSON `null` and returns `400`. Refused metadata and
+metadata item bodies carry Nova's schema validation message, and a repeated key
+keeps its last value. See the [Nova
 metadata reference], [Nova metadata schema], and [Gophercloud metadata
 operations].
 

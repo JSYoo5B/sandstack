@@ -104,7 +104,6 @@ func TestNovaMergeServerMetadataWire(t *testing.T) {
 		`{"metadata":null}`,
 		`{"metadata":{"revise":"must not change","added":null}}`,
 		`{"metadata":{"revise":"must not change","added":5}}`,
-		`{"metadata":{"revise":"must not change","revise":"duplicate"}}`,
 		`{"metadata":{"revise":"must not change"},"extra":true}`,
 	} {
 		status, headers, body := request(t, instance, http.MethodPost, path, invalid, auth)

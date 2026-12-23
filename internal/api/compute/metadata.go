@@ -30,15 +30,11 @@ func (h handler) changeServerMetadata(
 	rule string, change func(appcompute.ActionRequest, string, map[string]string) (map[string]string, error),
 ) func(http.ResponseWriter, *http.Request, requestScope) {
 	return func(w http.ResponseWriter, r *http.Request, scope requestScope) {
-		data, ok := readRequestBody(w, r, "server metadata")
-		if !ok {
+		body, ok := readNovaBody(w, r, "server metadata")
+		if !ok || !validateNovaBody(w, body, imageMetadataSchema) {
 			return
 		}
-		values, err := parseMetadata(data, "metadata")
-		if err != nil {
-			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
-			return
-		}
+		values := stringFields(body.fields["metadata"])
 		scope, allowed := h.authorizeServer(w, r, scope, rule)
 		if !allowed {
 			return
@@ -66,14 +62,6 @@ func writeMetadataResult(w http.ResponseWriter, r *http.Request, status int, bod
 	default:
 		writeJSON(w, status, body)
 	}
-}
-
-func parseMetadata(data []byte, wrapper string) (map[string]string, error) {
-	envelope, err := readUniqueObject(data)
-	if err != nil || !utf8.Valid(data) || len(envelope) != 1 {
-		return nil, errInvalidMetadata
-	}
-	return parseMetadataObject(envelope[wrapper])
 }
 
 func parseMetadataObject(raw json.RawMessage) (map[string]string, error) {
