@@ -17,6 +17,15 @@ var (
 
 type imageLookup interface {
 	Get(projectID, imageID string) (imagedomain.Image, error)
+	AdminGet(imageID string) (imagedomain.Image, error)
+}
+
+// sourceImage reads a source image with the caller's view of Image.
+func (s *Service) sourceImage(projectID string, admin bool, imageID string) (imagedomain.Image, error) {
+	if admin {
+		return s.images.AdminGet(imageID)
+	}
+	return s.images.Get(projectID, imageID)
 }
 
 // CreateFromImage captures the active source image's metadata for provisioning.
@@ -57,7 +66,7 @@ func (s *Service) createFromImage(
 	if s.images == nil {
 		return domain.Volume{}, ErrVolumeSourceImageUnavailable
 	}
-	image, err := s.images.Get(creator.projectID, imageID)
+	image, err := s.sourceImage(creator.projectID, creator.admin, imageID)
 	if err != nil || imageID == "" || image.ID != imageID || image.Status() != "active" {
 		return domain.Volume{}, ErrVolumeSourceImageUnavailable
 	}

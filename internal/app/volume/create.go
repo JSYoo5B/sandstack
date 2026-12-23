@@ -91,6 +91,7 @@ type owner struct {
 	requestID  string
 	groupID    string
 	sizeTypeID string
+	admin      bool
 
 	emptyName        bool
 	emptyDescription bool
@@ -233,6 +234,7 @@ func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) 
 		if request.Size == 0 {
 			return domain.Volume{}, ErrVolumeSizeRequired
 		}
+		creator.admin = request.Admin
 		return s.createFromImage(creator, defaultTypeID, request.ImageID,
 			request.Name, request.Description, request.Size, request.Metadata)
 	case request.BackupID != "":
@@ -269,7 +271,7 @@ func (s *Service) checkNamedSources(projectID string, request CreateRequest) err
 		if s.images == nil {
 			return ErrVolumeSourceImageUnavailable
 		}
-		if image, err := s.images.Get(projectID, request.ImageID); err != nil || image.ID != request.ImageID {
+		if image, err := s.sourceImage(projectID, request.Admin, request.ImageID); err != nil || image.ID != request.ImageID {
 			return ErrVolumeSourceImageUnavailable
 		}
 	}
@@ -285,7 +287,7 @@ func (s *Service) resolveImageSnapshot(projectID string, request CreateRequest) 
 	}); err != nil {
 		return CreateRequest{}, err
 	}
-	snapshotID, found, err := s.imageBootSnapshot(projectID, request.ImageID)
+	snapshotID, found, err := s.imageBootSnapshot(projectID, request.Admin, request.ImageID)
 	if err != nil {
 		return CreateRequest{}, err
 	}

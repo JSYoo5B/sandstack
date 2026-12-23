@@ -2,8 +2,11 @@ package server_test
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
+	"github.com/gophercloud/gophercloud/v2"
+	"github.com/gophercloud/gophercloud/v2/openstack/blockstorage/v3/volumes"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/servers"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -26,7 +29,23 @@ func TestAdministratorBootsAnotherProjectsImage(t *testing.T) {
 	status, _, body := computeVersionCall(t, instance, admin, "2.1", http.MethodPost,
 		"/servers/"+created.ID+"/action", `{"rebuild":{"imageRef":"`+fixtureImageID+`"}}`)
 
+	volume, err := volumes.Create(t.Context(), adminVolumeSourceClient(t, instance, admin), volumes.CreateOpts{
+		Size: 2, ImageID: fixtureImageID,
+	}, nil).Extract()
+	require.NoError(t, err)
+
+	assert.NotEmpty(t, volume.ID)
 	assert.NotEmpty(t, created.ID)
 	assert.NotEqual(t, http.StatusNotFound, status, "%s", body)
 	assert.NotContains(t, string(body), "Cannot find image")
+}
+
+func adminVolumeSourceClient(t *testing.T, instance *httptest.Server, token string) *gophercloud.ServiceClient {
+	t.Helper()
+	provider := &gophercloud.ProviderClient{HTTPClient: *http.DefaultClient}
+	provider.SetToken(token)
+	project := issueAdminToken(t, instance, "").Project.ID
+	return &gophercloud.ServiceClient{
+		ProviderClient: provider, Endpoint: instance.URL + "/volume/v3/" + project + "/", Type: "block-storage",
+	}
 }

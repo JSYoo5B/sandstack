@@ -13,11 +13,11 @@ func (e ImageSnapshotNotFoundError) Error() string {
 	return fmt.Sprintf("Nova specific image is found, but boot volume snapshot id:%s not found.", e.SnapshotID)
 }
 
-func (s *Service) imageBootSnapshot(projectID, imageID string) (string, bool, error) {
+func (s *Service) imageBootSnapshot(projectID string, admin bool, imageID string) (string, bool, error) {
 	if s.images == nil {
 		return "", false, nil
 	}
-	image, err := s.images.Get(projectID, imageID)
+	image, err := s.sourceImage(projectID, admin, imageID)
 	if err != nil || image.ID != imageID {
 		return "", false, nil
 	}
