@@ -56,9 +56,9 @@ func TestGophercloudTagsNetworkWithEscapedParentID(t *testing.T) {
 	}
 	response, err := client.Post(ctx, client.ServiceURL("networks", escaped, "tags"),
 		map[string]any{"tags": []string{"union", "percent%2F"}}, &added,
-		&gophercloud.RequestOpts{OkCodes: []int{http.StatusCreated}})
+		&gophercloud.RequestOpts{OkCodes: []int{http.StatusOK}})
 	require.NoError(t, err)
-	assert.Equal(t, http.StatusCreated, response.StatusCode)
+	assert.Equal(t, http.StatusOK, response.StatusCode)
 	assert.Equal(t, []string{"union", "percent%2F"}, added.Tags)
 	require.NoError(t, attributestags.Delete(ctx, client, "networks", escaped, url.PathEscape("has/slash")).ExtractErr())
 	listed, err = attributestags.List(ctx, client, "networks", escaped).Extract()
@@ -102,7 +102,7 @@ func TestNeutronTagRoutesDecodeParentIDOnce(t *testing.T) {
 		want                       []string
 	}{
 		{"list", http.MethodGet, "", "", http.StatusOK, `{"tags":["base","percent%2F"]}`, []string{"base", "percent%2F"}},
-		{"union", http.MethodPost, "", `{"tags":["union","percent%2F"]}`, http.StatusCreated, `{"tags":["union","percent%2F"]}`, []string{"base", "percent%2F", "union"}},
+		{"union", http.MethodPost, "", `{"tags":["union","percent%2F"]}`, http.StatusOK, `{"tags":["union","percent%2F"]}`, []string{"base", "percent%2F", "union"}},
 		{"replace", http.MethodPut, "", `{"tags":["replace%2F"]}`, http.StatusOK, `{"tags":["replace%2F"]}`, []string{"replace%2F"}},
 		{"clear", http.MethodDelete, "", "", http.StatusNoContent, "", []string{}},
 		{"check", http.MethodGet, "/percent%252F", "", http.StatusNoContent, "", []string{"base", "percent%2F"}},

@@ -53,12 +53,18 @@ type quotaDetailsBody struct {
 
 func (h handler) registerQuotas(router chi.Router) {
 	router.Get(Path+"/quotas", h.withProject(h.listQuotas))
+	router.Post(Path+"/quotas", h.withIdentity(h.refuseQuotaCreate))
 	router.Get(Path+"/quotas/{quotaProjectID}", h.withIdentity(h.showQuota))
 	router.Get(Path+"/quotas/{quotaProjectID}/default", h.withProject(h.showDefaultQuota))
 	router.Get(Path+"/quotas/{quotaProjectID}/details", h.withProject(h.showQuotaDetails))
 	router.Get(Path+"/quotas/{quotaProjectID}/details.json", h.withProject(h.showQuotaDetails))
 	router.Put(Path+"/quotas/{quotaProjectID}", h.withProject(h.updateQuota))
 	router.Delete(Path+"/quotas/{quotaProjectID}", h.withProject(h.deleteQuota))
+}
+
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/quotasv2.py#L92
+func (h handler) refuseQuotaCreate(w http.ResponseWriter, _ *http.Request, _ string) {
+	writeError(w, http.StatusNotImplemented, "HTTPNotImplemented", "POST requests are not supported on this resource.")
 }
 
 func writeQuotaPolicyRefusal(w http.ResponseWriter, rule string) {

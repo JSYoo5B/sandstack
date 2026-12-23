@@ -20,7 +20,7 @@ same collection name as the `resourceType` argument to the
 | Request | Gophercloud | Behavior |
 | --- | --- | --- |
 | `GET /network/v2.0/{resources}/{id}/tags` | `attributestags.List` | Returns `200` with `{"tags":[...]}`. |
-| `POST /network/v2.0/{resources}/{id}/tags` | `ServiceClient.Post` | Adds the `tags` list while retaining existing tags. Returns `201` and echoes the request body. |
+| `POST /network/v2.0/{resources}/{id}/tags` | `ServiceClient.Post` | Adds the `tags` list while retaining existing tags. Returns `200` and echoes the request body, the [status Neutron assigns](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/utils.py#L176-L181) to an action its tag extension does not list. |
 | `PUT /network/v2.0/{resources}/{id}/tags` | `attributestags.ReplaceAll` | Replaces every tag with the `tags` list in the body. Returns `200` and echoes the request body. |
 | `DELETE /network/v2.0/{resources}/{id}/tags` | `attributestags.DeleteAll` | Removes every tag. Returns `204`. |
 | `GET /network/v2.0/{resources}/{id}/tags/{tag}` | `attributestags.Confirm` | Returns `204` when the tag is present, or `404 TagNotFound`. |

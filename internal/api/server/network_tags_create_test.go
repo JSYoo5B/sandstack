@@ -56,10 +56,10 @@ func TestGophercloudAddsNeutronTagsInOneRequest(t *testing.T) {
 				}
 
 				response, err := client.Post(ctx, url, map[string]any{"tags": tags}, &echoed,
-					&gophercloud.RequestOpts{OkCodes: []int{http.StatusCreated}})
+					&gophercloud.RequestOpts{OkCodes: []int{http.StatusOK}})
 
 				require.NoError(t, err)
-				assert.Equal(t, http.StatusCreated, response.StatusCode)
+				assert.Equal(t, http.StatusOK, response.StatusCode)
 				assert.Equal(t, tags, echoed.Tags)
 				listed, err := attributestags.List(ctx, client, resource.kind, resource.id).Extract()
 				require.NoError(t, err)
@@ -112,7 +112,7 @@ func TestNeutronBulkTagRequestLimitAndRemoval(t *testing.T) {
 			Tags []string `json:"tags"`
 		}
 		_, err := client.Post(ctx, url, map[string]any{"tags": batch(start, 50)}, &echoed,
-			&gophercloud.RequestOpts{OkCodes: []int{http.StatusCreated}})
+			&gophercloud.RequestOpts{OkCodes: []int{http.StatusOK}})
 
 		require.NoError(t, err)
 		assert.Equal(t, batch(start, 50), echoed.Tags)
@@ -198,6 +198,6 @@ func TestNeutronBulkTagsWire(t *testing.T) {
 	status, headers, body := request(t, instance, http.MethodPost, path, payload, auth)
 
 	requireJSON(t, headers)
-	assert.Equal(t, http.StatusCreated, status, "%s", body)
+	assert.Equal(t, http.StatusOK, status, "%s", body)
 	assert.JSONEq(t, payload, string(body))
 }

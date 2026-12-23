@@ -135,7 +135,7 @@ func TestGophercloudReaderCannotCreateTagsOnOwnedNeutronResources(t *testing.T) 
 			require.NoError(t, err)
 			for _, tags := range [][]string{{"reader-new"}, {}, {"base%2F+"}} {
 				_, err := reader.Post(t.Context(), reader.ServiceURL(parent.collection, parent.id, "tags"),
-					map[string]any{"tags": tags}, nil, &gophercloud.RequestOpts{OkCodes: []int{http.StatusCreated}})
+					map[string]any{"tags": tags}, nil, &gophercloud.RequestOpts{OkCodes: []int{http.StatusOK}})
 				assertTagCreateRoleDenied(t, err, parent.member)
 				read, err := parent.get(reader)
 				require.NoError(t, err)
@@ -166,7 +166,7 @@ func TestGophercloudTagCreateRolesUseEffectiveMemberAndPortLegacyService(t *test
 				}
 				response, err := client.Post(t.Context(), client.ServiceURL(parent.collection, parent.id, "tags"),
 					map[string]any{"tags": []string{addedTag}}, &created,
-					&gophercloud.RequestOpts{OkCodes: []int{http.StatusCreated}})
+					&gophercloud.RequestOpts{OkCodes: []int{http.StatusOK}})
 				allowed := roleName == "member" || roleName == "manager" || roleName == "advsvc" && parent.member == "port"
 				if !allowed {
 					assertTagCreateRoleDenied(t, err, parent.member)
@@ -179,7 +179,7 @@ func TestGophercloudTagCreateRolesUseEffectiveMemberAndPortLegacyService(t *test
 					return
 				}
 				require.NoError(t, err)
-				assert.Equal(t, http.StatusCreated, response.StatusCode)
+				assert.Equal(t, http.StatusOK, response.StatusCode)
 				assert.Equal(t, []string{addedTag}, created.Tags)
 				actual, err := attributestags.List(t.Context(), owner, parent.collection, parent.id).Extract()
 				require.NoError(t, err)

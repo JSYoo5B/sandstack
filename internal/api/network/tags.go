@@ -120,7 +120,7 @@ func (h handler) addTags(resource tagResource) projectHandler {
 			writeTagError(w, resource, "create", "", err)
 			return
 		}
-		writeJSON(w, http.StatusCreated, body)
+		writeJSON(w, http.StatusOK, body)
 	}
 }
 
