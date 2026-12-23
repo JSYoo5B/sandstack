@@ -82,6 +82,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.101 | Volume attach returns `202` without a body | [Accepted volume attachments](#accepted-volume-attachments) |
 | 2.102 | Flavor `name` filter, no `rxtx_factor` or `OS-FLV-DISABLED:disabled` in flavors, unknown query parameters refused | [Flavor fields and name filter](#flavor-fields-and-name-filter), [Unknown query parameters](#unknown-query-parameters) |
 | 2.103 | `/os-volumes_boot` returns `404` | [Volume boot path](compute-volume-proxy.md#volume-boot-path) |
+| 2.104 | `pinned_availability_zone` in `PUT /servers/{id}` | [Pin a server to its zone](#pin-a-server-to-its-zone) |
 
 Microversions 2.4, 2.12, and 2.14 change fixed IPs,
 virtual interfaces, and evacuation, which
@@ -975,6 +976,27 @@ parameters at every microversion in SandStack. Writes and deletes are
 unchanged. See the [Nova query schema decorator].
 
 [Nova query schema decorator]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/__init__.py#L383-L452
+
+## Pin a server to its zone
+
+From 2.104, `PUT /servers/{id}` accepts `pinned_availability_zone`, a string of
+1 to 255 characters or `null`. `null` unpins the server, so a later move may
+pick any zone. The server's current `OS-EXT-AZ:availability_zone` pins it, and
+sending the zone it is already pinned to changes nothing. Both conflicts return
+`409` and leave the whole update unapplied:
+
+| Request | Message |
+| --- | --- |
+| Another zone while pinned | `Cannot change pinned availability zone directly. Unpin first by setting pinned_availability_zone to null.` |
+| A zone other than the current one while unpinned | `Server can only be pinned to its current availability zone '{current}', but '{requested}' was requested.` |
+
+`{current}` is `None` for a server without a zone. The update needs only the
+server update policy and does not depend on server state or lock. Changing
+only the pin keeps `updated`. Gophercloud v2.15.0 `servers.UpdateOpts` has no
+field for it. See the [Nova zone pin update] and [Nova 2.104 update schema].
+
+[Nova zone pin update]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L1000-L1034
+[Nova 2.104 update schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L404-L406
 
 ## Rebuild a volume-backed server
 

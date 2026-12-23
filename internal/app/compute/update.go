@@ -1,5 +1,12 @@
 package compute
 
+import (
+	"cmp"
+	"fmt"
+
+	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
+)
+
 // ServerUpdate lists the server fields a PUT request changes. A nil Name
 // keeps the name; SetDescription replaces the description with Description.
 type ServerUpdate struct {
@@ -9,6 +16,35 @@ type ServerUpdate struct {
 	Hostname       *string
 	AccessIPv4     *string
 	AccessIPv6     *string
+	SetPinnedZone  bool
+	PinnedZone     *string
+}
+
+// PinnedZoneError carries Nova's message for a refused zone pin.
+type PinnedZoneError struct {
+	Reason string
+}
+
+func (e *PinnedZoneError) Error() string { return e.Reason }
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L1000-L1034
+func pinZone(server *domain.Server, currentZone string, requested *string) error {
+	switch {
+	case requested == nil:
+		server.RequestedZone = ""
+	case server.RequestedZone != "":
+		if *requested != server.RequestedZone {
+			return &PinnedZoneError{Reason: "Cannot change pinned availability zone directly. " +
+				"Unpin first by setting pinned_availability_zone to null."}
+		}
+	case *requested != currentZone:
+		return &PinnedZoneError{Reason: fmt.Sprintf(
+			"Server can only be pinned to its current availability zone '%s', but '%s' was requested.",
+			cmp.Or(currentZone, "None"), *requested)}
+	default:
+		server.RequestedZone = *requested
+	}
+	return nil
 }
 
 // UpdateName changes only the server name and returns its current live detail.
@@ -24,6 +60,12 @@ func (s *Service) Update(projectID, serverID string, update ServerUpdate) (Serve
 	record, ok := s.find(projectID, serverID)
 	if !ok {
 		return ServerDetail{}, ErrServerNotFound
+	}
+	if update.SetPinnedZone {
+		current := s.liveDetail(record).AvailabilityZone
+		if err := pinZone(&record.server, current, update.PinnedZone); err != nil {
+			return ServerDetail{}, err
+		}
 	}
 	changed := false
 	if update.Name != nil && record.server.Name != *update.Name {

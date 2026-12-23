@@ -75,6 +75,8 @@ func (h handler) updateServer(w http.ResponseWriter, r *http.Request, scope requ
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
 		writeServerNotFound(w, r)
+	case errors.As(err, new(*appcompute.PinnedZoneError)):
+		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to update the server.")
 	default:
@@ -128,6 +130,13 @@ func parseServerUpdate(data []byte, version microversion) (appcompute.ServerUpda
 				return appcompute.ServerUpdate{}, err
 			}
 			update.Hostname = &hostname
+		case "pinned_availability_zone":
+			var zone *string
+			if !version.atLeast(pinnedZoneUpdateVersion) || json.Unmarshal(value, &zone) != nil ||
+				(zone != nil && (*zone == "" || utf8.RuneCountInString(*zone) > 255)) {
+				return appcompute.ServerUpdate{}, invalid
+			}
+			update.SetPinnedZone, update.PinnedZone = true, zone
 		default:
 			return appcompute.ServerUpdate{}, invalid
 		}

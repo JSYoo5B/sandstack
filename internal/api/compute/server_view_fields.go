@@ -8,8 +8,9 @@ import (
 )
 
 const (
-	pinnedZoneVersion     = 96
-	schedulerHintsVersion = 100
+	pinnedZoneVersion       = 96
+	pinnedZoneUpdateVersion = 104
+	schedulerHintsVersion   = 100
 )
 
 type viewField struct {
