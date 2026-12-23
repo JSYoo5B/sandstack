@@ -117,9 +117,10 @@ func (h handler) deleteQuotaSet(w http.ResponseWriter, r *http.Request, _ string
 	writeEmptyJSON(w, http.StatusOK)
 }
 
-// hasNonObjectQuotaSet reports a body whose quota_set crashes Cinder's
-// format checker, which reads it as an object whatever its type is.
 func hasNonObjectQuotaSet(body json.RawMessage) bool {
+	if len(body) == 0 {
+		return true
+	}
 	value, ok := decodeValidJSON(bytes.TrimSpace(body))
 	if !ok || value.kind != kindObject {
 		return false

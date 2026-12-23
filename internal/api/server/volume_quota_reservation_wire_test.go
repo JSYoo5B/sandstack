@@ -47,7 +47,7 @@ func TestVolumeQuotaPendingExtensionReservationWire(t *testing.T) {
 func TestVolumeQuotaSetOfAnotherTypeWire(t *testing.T) {
 	f := newVolumePolicyWireFixture(t)
 
-	for _, body := range []string{`{"quota_set":[]}`, `{"quota_set":null}`, `{"quota_set":"volumes"}`} {
+	for _, body := range []string{``, `{"quota_set":[]}`, `{"quota_set":null}`, `{"quota_set":"volumes"}`} {
 		f.adminRequest(t, http.MethodPut, "/os-quota-sets/"+f.project, body, http.StatusInternalServerError)
 	}
 }
