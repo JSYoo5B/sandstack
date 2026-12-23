@@ -251,7 +251,7 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 		unrouted(apivolume.Path, apivolume.Unrouted(identityService.TokenContext, openstackRequestID), true),
 	)
 	identityPath := strings.TrimSuffix(apiidentity.KeystoneCatalogEntry().Path, "/v3")
-	serviceRouter := apiimage.NegotiateVersion(apinetwork.AcceptJSONSuffix(router))
+	serviceRouter := apiimage.NegotiateVersion(apinetwork.AcceptJSONSuffix(apinetwork.AcceptPathAliases(router)))
 	return healthcheck.Mount(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == identityPath || strings.HasPrefix(r.URL.Path, identityPath+"/") {
 			identityRouter.ServeHTTP(w, r)

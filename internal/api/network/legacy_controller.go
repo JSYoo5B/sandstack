@@ -41,9 +41,6 @@ func classifyRoute(pattern string) legacyRoute {
 	if !ok {
 		return otherRoute
 	}
-	if strings.HasPrefix(path, "policies/") {
-		path = "qos/" + path
-	}
 	if slices.Contains(legacyCollections, path) {
 		return legacyCollectionRoute
 	}

@@ -58,6 +58,23 @@ Every Networking path under `/v2.0/` also accepts a `.json` suffix, as in
 [Pecan's extension handling](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/app.py#L32-L51).
 Pagination links keep the suffix.
 
+## Other spellings of a path
+
+Neutron looks up the first path segment after removing any registered
+[service prefix](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/root.py#L121-L148),
+and [treats hyphens and underscores alike](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/manager.py#L275-L283)
+in collection names. SandStack follows both:
+
+- QoS collections answer with and without `qos/`: `/v2.0/policies`,
+  `/v2.0/rule-types`, and `/v2.0/alias-bandwidth-limit-rules/{id}` among them.
+- Other collections also answer under `qos/`, as in `/v2.0/qos/networks`.
+  `extensions` does not.
+- Collections and sub-collections accept either spelling, as in
+  `/v2.0/security_groups` and `/v2.0/availability-zones`. Actions such as
+  `add_router_interface` do not.
+
+Page links keep the path that was requested.
+
 ## Request content type
 
 Networking does not read `Content-Type`. A create or update body is parsed as

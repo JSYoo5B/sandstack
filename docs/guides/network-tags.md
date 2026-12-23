@@ -16,10 +16,8 @@ Replace `{resources}` with `networks`, `subnets`, `subnetpools`, `ports`, `route
 `security-groups`, `floatingips`, `trunks`, or `qos/policies`. In Gophercloud v2.15.0, pass the
 same collection name as the `resourceType` argument to the
 [Gophercloud attributestags] functions. QoS policy tags are also served under
-`policies`, the path that openstacksdk uses, because Neutron
-[registers the policy tag routes](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/tagging.py#L78-L89)
-under that name and also reaches them
-[through the `qos` prefix](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/root.py#L121-L148).
+`policies`, the path that openstacksdk uses, as described under
+[other spellings of a path](network.md#other-spellings-of-a-path).
 
 | Request | Gophercloud | Behavior |
 | --- | --- | --- |
@@ -255,8 +253,6 @@ parsing].
 - Inline tags are supported on single and bulk port creation. The
   `tag-ports-during-bulk-creation` alias is not advertised.
 - Neutron also tags network segment ranges, which SandStack does not model.
-- Neutron also serves the policies themselves under the unprefixed `policies`
-  path. SandStack serves only their tags there.
 - Neutron's handling of a malformed JSON body on the replacement request
   could not be determined from source. SandStack returns
   `Invalid tags body` for it.
