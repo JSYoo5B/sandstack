@@ -65,6 +65,9 @@ func (s *Service) updatePort(
 	if err := s.checkPortDeviceUpdate(port, changes); err != nil {
 		return domain.Port{}, err
 	}
+	if err := s.checkBoundPortMAC(owned, changes.MACAddress); err != nil {
+		return domain.Port{}, err
+	}
 	if accessErr != nil {
 		return domain.Port{}, accessErr
 	}

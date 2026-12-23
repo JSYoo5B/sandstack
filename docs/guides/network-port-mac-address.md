@@ -129,10 +129,10 @@ diagnostic is `Operation mac address update is not supported for device_owner
 network:router_interface on port <built-in function id>.` An authorized
 request that supplies the same MAC passes this check.
 
-SandStack uses a single unplugged virtual interface (VIF) profile for this
-scenario. Device ID and port status do not establish a bound VIF. Binding
-checks and dataplane behavior are outside this profile, and the full
-`port-mac-address-regenerate` extension remains unadvertised.
+A new MAC, including a regenerated one, on a port whose `binding:vif_type` is
+neither `unbound` nor `binding_failed` answers `409 PortBound`. Ports with a
+`network:` device owner follow the service-port rule above instead, as the OVN
+driver gives them no host. Dataplane behavior is outside this profile.
 
 ## Source and verification
 

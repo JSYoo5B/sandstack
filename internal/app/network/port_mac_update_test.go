@@ -26,6 +26,11 @@ func newMACUpdateFixture(t *testing.T) (*app.Service, domain.Port, domain.Port, 
 	require.NoError(t, err)
 	first, err = service.BindPort("owner", first.ID, "device", domain.DeviceOwnerCompute)
 	require.NoError(t, err)
+	noHost := ""
+	first, err = service.UpdatePort("owner", first.ID, app.PortUpdate{
+		PortBindingUpdate: app.PortBindingUpdate{BindingHost: &noHost},
+	})
+	require.NoError(t, err)
 	second, err := service.CreatePortWithRequest("owner", fixtureID(1000), app.PortCreate{MACAddress: &secondMAC})
 	require.NoError(t, err)
 	return service, first, second, &now, generated
@@ -38,7 +43,7 @@ func TestPortMACUpdatePreservesBindingLeaseAndOldPairsUnlessExplicitlyChanged(t 
 	beforeIDs, beforeQuota := *generated, service.QuotaDetails("owner")
 	updated, err := service.UpdatePortWithMACAccess("owner", original.ID,
 		app.PortUpdate{MACAddress: &mac}, app.PortMACUpdateAccess{Manager: true})
-	require.NoError(t, err, "compute-associated metadata does not infer a VIF-bound state")
+	require.NoError(t, err, "a device without a host leaves the VIF unbound")
 	assert.Equal(t, mac, updated.MACAddress)
 	assert.Equal(t, original.ID, updated.ID)
 	assert.Equal(t, original.DeviceID, updated.DeviceID)

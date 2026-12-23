@@ -441,7 +441,7 @@ See the [port update reference].
 
 Project managers may also update `mac_address` on ports in their own
 networks. See [MAC updates and regeneration](network-port-mac-address.md)
-for role requirements, address-pair behavior, and the unplugged-port profile.
+for role requirements, address-pair behavior, and the bound-port refusal.
 
 Omit `fixed_ips` to keep the current allocation or send `[]` to release
 it. A list replaces the port's addresses. An entry whose `ip_address` the

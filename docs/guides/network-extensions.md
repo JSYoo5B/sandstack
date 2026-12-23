@@ -62,6 +62,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `net-mtu-writable` | Network MTU (writable) | `2017-07-12T00:00:00-00:00` | [definition][net-mtu-writable] |
 | `network_availability_zone` | Network Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][network_availability_zone] |
 | `binding` | Port Binding | `2014-02-03T10:00:00-00:00` | [definition][binding] |
+| `port-mac-address-regenerate` | Neutron Port MAC address regenerate | `2018-05-03T10:00:00-00:00` | [chosen MAC addresses](network-port-mac-address.md) |
 | `port-security` | Port Security | `2012-07-23T10:00:00-00:00` | [definition][port-security] |
 | `project-id` | project_id field enabled | `2016-09-09T09:09:09-09:09` | [definition][project-id] |
 | `provider` | Provider Network | `2012-09-07T10:00:00-00:00` | [definition][provider] |
@@ -210,6 +211,14 @@ filters or paging. See the [IP change check] and [floating IP pool query].
 
 ## Omissions
 
+`uplink-status-propagation`, `uplink-status-propagation-updatable`,
+`port-hardware-offload-type`, and `port-trusted-vif` need an ML2 extension
+driver that the default configuration does not load. Neutron lists
+`port-numa-affinity-policy`, `port-numa-affinity-policy-socket`, and
+`port-device-profile` by default, but stores their attributes only with their
+[extension drivers](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/plugins/ml2/config.py#L41-L47),
+so SandStack leaves them out.
+
 SandStack leaves out extensions whose resources, attributes, or actions it
 implements only in part. List filter, sort, and page support is judged
 under the `filter-validation`, `sorting`, and `pagination` extensions, not
@@ -220,7 +229,6 @@ under the extensions that define the resources.
 | `pagination` | Rule pagination is bounded to explicit owned-group selection; native cross-project policy filtering is not modeled. |
 | `sorting` | [List sorting](network.md#sort-a-list) covers the served attributes; keys on attributes that are not modeled are refused. |
 | `filter-validation`, `empty-string-filtering` | Filter coverage differs by resource. |
-| `port-mac-address-regenerate` | Null-MAC creation and project-scoped updates are supported under an unplugged-VIF profile. Bound-VIF restrictions are not modeled. See [chosen MAC addresses](network-port-mac-address.md). |
 | `dns-integration` | SandStack does not model these attributes. |
 
 Neutron refuses to start, or drops a default extension, when an

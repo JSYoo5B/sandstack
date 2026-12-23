@@ -32,6 +32,39 @@ type PortMACAddressGenerationError struct{ NetworkID string }
 func (e *PortMACAddressGenerationError) Error() string { return ErrPortMACAddressGeneration.Error() }
 func (e *PortMACAddressGenerationError) Unwrap() error { return ErrPortMACAddressGeneration }
 
+type PortBoundError struct {
+	PortID  string
+	VIFType string
+	OldMAC  string
+	NewMAC  string
+}
+
+func (e *PortBoundError) Error() string {
+	return "Unable to complete operation on port " + e.PortID + ", port is already bound, port type: " +
+		e.VIFType + ", old_mac " + e.OldMAC + ", new_mac " + e.NewMAC + "."
+}
+
+// checkBoundPortMAC refuses a new MAC for a port plugged into a host. Ports of
+// network services have no host under the OVN driver.
+//
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/plugin.py#L485-L495
+func (s *Service) checkBoundPortMAC(port domain.Port, requested *string) error {
+	vifType := port.Binding.VIFType()
+	if requested == nil || *requested == port.MACAddress || strings.HasPrefix(port.DeviceOwner, "network:") ||
+		vifType == domain.VIFTypeUnbound || vifType == domain.VIFTypeBindingFailed {
+		return nil
+	}
+	mac := *requested
+	if mac == "" {
+		generated, err := s.regeneratedPortMACAddress(port)
+		if err != nil {
+			return err
+		}
+		mac = generated
+	}
+	return &PortBoundError{PortID: port.ID, VIFType: vifType, OldMAC: port.MACAddress, NewMAC: mac}
+}
+
 func (s *Service) checkPortMACUpdateAccess(
 	port domain.Port, requested *string, access PortMACUpdateAccess,
 ) error {

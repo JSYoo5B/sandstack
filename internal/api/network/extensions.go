@@ -227,6 +227,12 @@ var implementedExtensions = []extension{
 		updated:     "2014-02-03T10:00:00-00:00",
 	},
 	{
+		name:        "Neutron Port MAC address regenerate",
+		alias:       "port-mac-address-regenerate",
+		description: "Network port MAC address regenerate",
+		updated:     "2018-05-03T10:00:00-00:00",
+	},
+	{
 		name:        "Port Security",
 		alias:       "port-security",
 		description: "Provides port security",

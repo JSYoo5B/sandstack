@@ -207,6 +207,11 @@ func writePortFieldError(w http.ResponseWriter, err error) bool {
 			device.DeviceID))
 		return true
 	}
+	var bound *app.PortBoundError
+	if errors.As(err, &bound) {
+		writeError(w, http.StatusConflict, "PortBound", bound.Error())
+		return true
+	}
 	var duplicateMAC *app.PortMACAddressInUseError
 	var duplicatePair *app.DuplicateAddressPairError
 	var missingGroup *app.SecurityGroupNotFoundError
