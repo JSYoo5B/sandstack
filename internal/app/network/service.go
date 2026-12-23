@@ -332,6 +332,9 @@ func (s *Service) createNetworkLocked(projectID string, request NetworkCreate) (
 		ConfiguredMTU:         request.MTU,
 		StandardAttributes:    s.newStandardAttributes(1),
 	}
+	if err := checkQoSNetworkSupport(s.qosPolicies[network.QoSPolicyID], id); err != nil {
+		return domain.Network{}, err
+	}
 	if request.Shared {
 		policyID, err := s.allocateID(nil)
 		if err != nil {
@@ -426,7 +429,7 @@ func (s *Service) Update(projectID, networkID string, changes NetworkUpdate, ifM
 		network.PortSecurityDisabled = !*changes.PortSecurityEnabled
 	}
 	network.QoSPolicyID = changes.QoS.apply(network.QoSPolicyID)
-	if err := s.checkQoSNetworkPorts(networkID, original.QoSPolicyID, network.QoSPolicyID); err != nil {
+	if err := s.checkQoSNetworkChange(networkID, original.QoSPolicyID, network.QoSPolicyID); err != nil {
 		return domain.Network{}, err
 	}
 	sharingChanged, err := s.setNetworkSharedLocked(network, changes.Shared)

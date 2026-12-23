@@ -76,6 +76,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"qos-bw-limit-direction", "qos-bw-minimum-ingress", "qos-default", "qos-fip", "qos-fip-network-policy",
 		"qos-gateway-ip",
 		"qos-port-network-policy",
+		"qos-pps-minimum", "qos-pps-minimum-rule-alias", "qos-pps",
 		"qos-rule-type-details", "qos-rule-type-filter", "qos-rules-alias",
 		"quota-check-limit",
 		"quota-check-limit-default",

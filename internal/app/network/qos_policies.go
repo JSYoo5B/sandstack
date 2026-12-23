@@ -83,6 +83,9 @@ type QoSRuleUpdate struct {
 	MaxKBps      *int
 	MaxBurstKBps *int
 	MinKBps      *int
+	MaxKPPS      *int
+	MaxBurstKPPS *int
+	MinKPPS      *int
 	DSCPMark     *int
 	Direction    *string
 }
@@ -97,6 +100,15 @@ func (u QoSRuleUpdate) Apply(rule *domain.QoSRule) {
 	if u.MinKBps != nil {
 		rule.MinKBps = *u.MinKBps
 	}
+	if u.MaxKPPS != nil {
+		rule.MaxKPPS = *u.MaxKPPS
+	}
+	if u.MaxBurstKPPS != nil {
+		rule.MaxBurstKPPS = *u.MaxBurstKPPS
+	}
+	if u.MinKPPS != nil {
+		rule.MinKPPS = *u.MinKPPS
+	}
 	if u.DSCPMark != nil {
 		rule.DSCPMark = *u.DSCPMark
 	}
@@ -105,12 +117,12 @@ func (u QoSRuleUpdate) Apply(rule *domain.QoSRule) {
 	}
 }
 
-// QoSRateConflictError reports a rate that would put a minimum bandwidth above
-// the bandwidth limit of the same direction.
+// QoSRateConflictError reports a minimum bandwidth above the bandwidth limit of
+// the same direction, or a mix of directed and any-direction packet rates.
 type QoSRateConflictError struct {
-	Value         int
+	Value         any
 	ExistingType  string
-	ExistingValue int
+	ExistingValue any
 }
 
 func (e *QoSRateConflictError) Error() string { return "the QoS rule rates conflict" }
@@ -144,6 +156,9 @@ type QoSRuleListFilter struct {
 	MaxKBps    []int
 	MaxBursts  []int
 	MinKBps    []int
+	MaxKPPS    []int
+	PPSBursts  []int
+	MinKPPS    []int
 	DSCPMarks  []int
 	Directions []string
 }
@@ -153,6 +168,9 @@ func (f QoSRuleListFilter) matches(rule domain.QoSRule) bool {
 		(len(f.MaxKBps) == 0 || slices.Contains(f.MaxKBps, rule.MaxKBps)) &&
 		(len(f.MaxBursts) == 0 || slices.Contains(f.MaxBursts, rule.MaxBurstKBps)) &&
 		(len(f.MinKBps) == 0 || slices.Contains(f.MinKBps, rule.MinKBps)) &&
+		(len(f.MaxKPPS) == 0 || slices.Contains(f.MaxKPPS, rule.MaxKPPS)) &&
+		(len(f.PPSBursts) == 0 || slices.Contains(f.PPSBursts, rule.MaxBurstKPPS)) &&
+		(len(f.MinKPPS) == 0 || slices.Contains(f.MinKPPS, rule.MinKPPS)) &&
 		(len(f.DSCPMarks) == 0 || slices.Contains(f.DSCPMarks, rule.DSCPMark))
 }
 
@@ -287,6 +305,20 @@ func checkRateConflict(item domain.QoSPolicy, request QoSRuleUpdate) error {
 	return nil
 }
 
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/objects/qos/qos_policy_validator.py
+func checkPacketRateDirections(item domain.QoSPolicy, candidate domain.QoSRule) error {
+	if candidate.Type != domain.QoSRuleMinimumPacketRate {
+		return nil
+	}
+	for _, rule := range item.Rules {
+		if rule.ID != candidate.ID && rule.Type == candidate.Type &&
+			(rule.Direction == domain.QoSDirectionAny) != (candidate.Direction == domain.QoSDirectionAny) {
+			return &QoSRateConflictError{Value: candidate.Direction, ExistingType: rule.Type, ExistingValue: rule.Direction}
+		}
+	}
+	return nil
+}
+
 func checkDuplicateRule(item domain.QoSPolicy, candidate domain.QoSRule) error {
 	for _, rule := range item.Rules {
 		if rule.ID != candidate.ID && rule.Type == candidate.Type && rule.Direction == candidate.Direction {
@@ -298,10 +330,10 @@ func checkDuplicateRule(item domain.QoSPolicy, candidate domain.QoSRule) error {
 
 func compareQoSRuleTypes(a, b domain.QoSRule) int { return strings.Compare(a.Type, b.Type) }
 
-// checkPlacementUsage refuses minimum bandwidth changes while a server port
-// uses the policy, because Placement would track the bandwidth.
+// checkPlacementUsage refuses minimum rate changes while a server port uses the
+// policy, because Placement would track the rate.
 func (s *Service) checkPlacementUsage(policyID, ruleType string) error {
-	if ruleType != domain.QoSRuleMinimumBandwidth {
+	if ruleType != domain.QoSRuleMinimumBandwidth && ruleType != domain.QoSRuleMinimumPacketRate {
 		return nil
 	}
 	for _, port := range s.ports {
@@ -462,6 +494,9 @@ func (s *Service) CreateQoSRule(
 		rule.Direction = domain.QoSDirectionEgress
 	}
 	request.Apply(&rule)
+	if err := checkPacketRateDirections(item, rule); err != nil {
+		return domain.QoSRule{}, err
+	}
 	if err := checkDuplicateRule(item, rule); err != nil {
 		return domain.QoSRule{}, err
 	}
@@ -540,6 +575,9 @@ func (s *Service) UpdateQoSRule(
 	before := item.Rules[index]
 	rule := before
 	changes.Apply(&rule)
+	if err := checkPacketRateDirections(item, rule); err != nil {
+		return domain.QoSRule{}, err
+	}
 	if err := checkDuplicateRule(item, rule); err != nil {
 		return domain.QoSRule{}, err
 	}

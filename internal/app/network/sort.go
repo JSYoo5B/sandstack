@@ -215,6 +215,9 @@ var (
 		"max_kbps":       byValue(func(r domain.QoSRule) int { return r.MaxKBps }),
 		"max_burst_kbps": byValue(func(r domain.QoSRule) int { return r.MaxBurstKBps }),
 		"min_kbps":       byValue(func(r domain.QoSRule) int { return r.MinKBps }),
+		"max_kpps":       byValue(func(r domain.QoSRule) int { return r.MaxKPPS }),
+		"max_burst_kpps": byValue(func(r domain.QoSRule) int { return r.MaxBurstKPPS }),
+		"min_kpps":       byValue(func(r domain.QoSRule) int { return r.MinKPPS }),
 		"dscp_mark":      byValue(func(r domain.QoSRule) int { return r.DSCPMark }),
 		"direction":      byValue(func(r domain.QoSRule) string { return r.Direction }),
 	}

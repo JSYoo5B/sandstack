@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -28,6 +29,7 @@ type qosRuleKind struct {
 	name     string
 	fields   []string
 	required string
+	aliased  bool
 }
 
 var qosRuleKinds = []qosRuleKind{
@@ -35,12 +37,25 @@ var qosRuleKinds = []qosRuleKind{
 		name:     domain.QoSRuleBandwidthLimit,
 		fields:   []string{"id", "max_kbps", "max_burst_kbps", "direction"},
 		required: "max_kbps",
+		aliased:  true,
 	},
-	{name: domain.QoSRuleDSCPMarking, fields: []string{"id", "dscp_mark"}, required: "dscp_mark"},
+	{name: domain.QoSRuleDSCPMarking, fields: []string{"id", "dscp_mark"}, required: "dscp_mark", aliased: true},
 	{
 		name:     domain.QoSRuleMinimumBandwidth,
 		fields:   []string{"id", "min_kbps", "direction"},
 		required: "min_kbps",
+		aliased:  true,
+	},
+	{
+		name:     domain.QoSRuleMinimumPacketRate,
+		fields:   []string{"id", "min_kpps", "direction"},
+		required: "min_kpps",
+		aliased:  true,
+	},
+	{
+		name:     domain.QoSRulePacketRateLimit,
+		fields:   []string{"id", "max_kpps", "max_burst_kpps", "direction"},
+		required: "max_kpps",
 	},
 }
 
@@ -105,6 +120,11 @@ func writeQoSRuleUnsupportedError(w http.ResponseWriter, err error) bool {
 	if !errors.As(err, &unsupported) {
 		return false
 	}
+	if unsupported.NetworkID != "" {
+		writeError(w, http.StatusConflict, "QosRuleNotSupportedByNetwork", fmt.Sprintf(
+			"Rule %s is not supported by network %s", unsupported.RuleType, unsupported.NetworkID))
+		return true
+	}
 	writeError(w, http.StatusConflict, "QosRuleNotSupported", fmt.Sprintf(
 		"Rule %s is not supported by port %s", unsupported.RuleType, unsupported.PortID))
 	return true
@@ -153,6 +173,13 @@ func describeQoSRule(rule domain.QoSRule) map[string]any {
 	switch rule.Type {
 	case domain.QoSRuleDSCPMarking:
 		return map[string]any{"id": rule.ID, "dscp_mark": rule.DSCPMark}
+	case domain.QoSRuleMinimumPacketRate:
+		return map[string]any{"id": rule.ID, "min_kpps": rule.MinKPPS, "direction": rule.Direction}
+	case domain.QoSRulePacketRateLimit:
+		return map[string]any{
+			"id": rule.ID, "max_kpps": rule.MaxKPPS, "max_burst_kpps": rule.MaxBurstKPPS,
+			"direction": rule.Direction,
+		}
 	case domain.QoSRuleMinimumBandwidth:
 		return map[string]any{"id": rule.ID, "min_kbps": rule.MinKBps, "direction": rule.Direction}
 	default:
@@ -178,7 +205,9 @@ func (h handler) registerQoS(router chi.Router) {
 		router.Get(rules+"/{ruleID}", h.withProject(h.showQoSRule(kind)))
 		router.Put(rules+"/{ruleID}", h.withProject(h.updateQoSRule(kind)))
 		router.Delete(rules+"/{ruleID}", h.withProject(h.deleteQoSRule(kind)))
-		h.registerQoSRuleAlias(router, kind)
+		if kind.aliased {
+			h.registerQoSRuleAlias(router, kind)
+		}
 	}
 }
 
@@ -293,6 +322,7 @@ func parseQoSRule(data []byte, kind qosRuleKind, create bool) (app.QoSRuleUpdate
 	}
 	for field, target := range map[string]**int{
 		"max_kbps": &rule.MaxKBps, "max_burst_kbps": &rule.MaxBurstKBps, "min_kbps": &rule.MinKBps,
+		"max_kpps": &rule.MaxKPPS, "max_burst_kpps": &rule.MaxBurstKPPS, "min_kpps": &rule.MinKPPS,
 	} {
 		if err := attributes.qosRate(field, target); err != nil {
 			return rule, err
@@ -306,7 +336,9 @@ func parseQoSRule(data []byte, kind qosRuleKind, create bool) (app.QoSRuleUpdate
 	}
 	if raw, found := attributes.fields["direction"]; found {
 		direction := pythonText(raw)
-		if direction != domain.QoSDirectionIngress && direction != domain.QoSDirectionEgress {
+		anyAllowed := direction == domain.QoSDirectionAny &&
+			strings.TrimPrefix(kind.name, "alias_") == domain.QoSRuleMinimumPacketRate
+		if direction != domain.QoSDirectionIngress && direction != domain.QoSDirectionEgress && !anyAllowed {
 			return rule, invalidAttribute("direction", direction+" is not in valid_values")
 		}
 		rule.Direction = &direction
@@ -625,6 +657,7 @@ func (h handler) listQoSRules(kind qosRuleKind) projectHandler {
 		for field, target := range map[string]*[]int{
 			"max_kbps": &filter.MaxKBps, "max_burst_kbps": &filter.MaxBursts,
 			"min_kbps": &filter.MinKBps, "dscp_mark": &filter.DSCPMarks,
+			"max_kpps": &filter.MaxKPPS, "max_burst_kpps": &filter.PPSBursts, "min_kpps": &filter.MinKPPS,
 		} {
 			for _, value := range query[field] {
 				encoded, _ := json.Marshal(value)
@@ -683,7 +716,7 @@ func writeQoSError(w http.ResponseWriter, policyID, ruleID string, err error) {
 			"A default QoS policy exists for project %s.", hasDefault.ProjectID))
 	case errors.As(err, &rates):
 		writeError(w, http.StatusConflict, "QoSRuleParameterConflict", fmt.Sprintf(
-			"Unable to add the rule with value %d to the policy %s as the existing rule of type %s has value %d.",
+			"Unable to add the rule with value %v to the policy %s as the existing rule of type %s has value %v.",
 			rates.Value, policyID, rates.ExistingType, rates.ExistingValue))
 	case errors.As(err, &inUse):
 		writeError(w, http.StatusConflict, "QosPolicyInUse", fmt.Sprintf(

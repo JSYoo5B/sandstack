@@ -11,8 +11,6 @@ import (
 
 const ovnQoSDriver = "OVNQosDriver"
 
-var unsupportedQoSRuleTypes = []string{"minimum_packet_rate", "packet_rate_limit"}
-
 type qosParameter struct {
 	Name   string `json:"parameter_name"`
 	Values any    `json:"parameter_values"`
@@ -66,10 +64,9 @@ func (h handler) listQoSRuleTypes(w http.ResponseWriter, r *http.Request, _ stri
 	}
 	names := []string{}
 	for _, kind := range qosRuleKinds {
-		names = append(names, kind.name)
-	}
-	if len(query["all_rules"]) > 0 {
-		names = append(names, unsupportedQoSRuleTypes...)
+		if len(query["all_rules"]) > 0 || len(qosRuleTypeDrivers(kind.name)) > 0 {
+			names = append(names, kind.name)
+		}
 	}
 	response := struct {
 		RuleTypes []any `json:"rule_types"`
@@ -93,7 +90,7 @@ func (h handler) showQoSRuleType(w http.ResponseWriter, r *http.Request, _ strin
 		return
 	}
 	known := slices.ContainsFunc(qosRuleKinds, func(kind qosRuleKind) bool { return kind.name == name })
-	if !known && !slices.Contains(unsupportedQoSRuleTypes, name) {
+	if !known {
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
 			"Request Failed: internal server error while processing your request.")
 		return

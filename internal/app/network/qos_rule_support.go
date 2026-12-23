@@ -6,51 +6,72 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
+// QoSRuleUnsupportedError names the port, or with NetworkID the network, that
+// cannot apply a rule.
 type QoSRuleUnsupportedError struct {
-	RuleType string
-	PortID   string
+	RuleType  string
+	PortID    string
+	NetworkID string
 }
 
-func (e *QoSRuleUnsupportedError) Error() string { return "the port does not support the QoS rule" }
+func (e *QoSRuleUnsupportedError) Error() string { return "the QoS rule is not supported" }
+
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/qos/drivers/ovn/driver.py
+func driverSupportsQoSRule(ruleType string) bool {
+	return ruleType != domain.QoSRuleMinimumPacketRate && ruleType != domain.QoSRulePacketRateLimit
+}
 
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/qos/drivers/manager.py#L137-L155
 func checkQoSPortSupport(policy domain.QoSPolicy, port domain.Port) error {
-	if len(policy.Rules) == 0 || port.Binding.VNIC() == domain.VNICTypeNormal {
-		return nil
+	for _, rule := range policy.Rules {
+		if port.Binding.VNIC() != domain.VNICTypeNormal || !driverSupportsQoSRule(rule.Type) {
+			return &QoSRuleUnsupportedError{RuleType: rule.Type, PortID: port.ID}
+		}
 	}
-	return &QoSRuleUnsupportedError{RuleType: policy.Rules[0].Type, PortID: port.ID}
+	return nil
+}
+
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/qos/drivers/manager.py#L157-L164
+func checkQoSNetworkSupport(policy domain.QoSPolicy, networkID string) error {
+	for _, rule := range policy.Rules {
+		if !driverSupportsQoSRule(rule.Type) {
+			return &QoSRuleUnsupportedError{RuleType: rule.Type, NetworkID: networkID}
+		}
+	}
+	return nil
+}
+
+func (s *Service) checkQoSPorts(policy domain.QoSPolicy, member func(domain.Port) bool) error {
+	var refused error
+	first := ""
+	for id, port := range s.ports {
+		if !member(port) || (first != "" && id > first) {
+			continue
+		}
+		if err := checkQoSPortSupport(policy, port); err != nil {
+			first, refused = id, err
+		}
+	}
+	return refused
 }
 
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/qos/qos_plugin.py#L622-L635
 func (s *Service) checkQoSPolicyPorts(policy domain.QoSPolicy) error {
-	first := domain.Port{}
-	for id, port := range s.ports {
-		effective := cmp.Or(port.QoSPolicyID, s.networks[port.NetworkID].QoSPolicyID)
-		if effective == policy.ID && port.Binding.VNIC() != domain.VNICTypeNormal &&
-			(first.ID == "" || id < first.ID) {
-			first = port
-		}
-	}
-	if first.ID == "" {
-		return nil
-	}
-	return checkQoSPortSupport(policy, first)
+	return s.checkQoSPorts(policy, func(port domain.Port) bool {
+		return cmp.Or(port.QoSPolicyID, s.networks[port.NetworkID].QoSPolicyID) == policy.ID
+	})
 }
 
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/qos/qos_plugin.py#L527-L552
-func (s *Service) checkQoSNetworkPorts(networkID, current, requested string) error {
+func (s *Service) checkQoSNetworkChange(networkID, current, requested string) error {
 	if requested == "" || requested == current {
 		return nil
 	}
-	first := domain.Port{}
-	for id, port := range s.ports {
-		if port.NetworkID == networkID && port.QoSPolicyID == "" &&
-			port.Binding.VNIC() != domain.VNICTypeNormal && (first.ID == "" || id < first.ID) {
-			first = port
-		}
+	policy := s.qosPolicies[requested]
+	if err := checkQoSNetworkSupport(policy, networkID); err != nil {
+		return err
 	}
-	if first.ID == "" {
-		return nil
-	}
-	return checkQoSPortSupport(s.qosPolicies[requested], first)
+	return s.checkQoSPorts(policy, func(port domain.Port) bool {
+		return port.NetworkID == networkID && port.QoSPolicyID == ""
+	})
 }

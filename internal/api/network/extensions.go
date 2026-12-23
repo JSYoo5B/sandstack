@@ -359,6 +359,25 @@ var implementedExtensions = []extension{
 		updated:     "2019-11-01T10:00:00-00:00",
 	},
 	{
+		name:        "QoS minimum packet rate rule",
+		alias:       "qos-pps-minimum",
+		description: "Allow to configure QoS minimum packet rate rule.",
+		updated:     "2021-07-14T10:00:00-00:00",
+	},
+	{
+		name:  "QoS minimum packet rate rule alias",
+		alias: "qos-pps-minimum-rule-alias",
+		description: "API to enable GET, PUT and DELETE operations on QoS minimum " +
+			"packet rate rule without specifying policy ID",
+		updated: "2021-10-22T10:00:00-00:00",
+	},
+	{
+		name:        "QoS Rule Type Packet per Second Extension",
+		alias:       "qos-pps",
+		description: "Add QoS Rule Type Packet per Second",
+		updated:     "2021-05-12T10:00:00-00:00",
+	},
+	{
 		name:        "Details of QoS rule types",
 		alias:       "qos-rule-type-details",
 		description: "Expose details about QoS rule types supported by loaded backend drivers",

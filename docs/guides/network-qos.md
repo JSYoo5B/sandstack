@@ -2,16 +2,18 @@
 
 [Networking sandbox](network.md)
 
-The sandbox stores QoS policies with their bandwidth limit, DSCP marking, and
-minimum bandwidth rules. Gophercloud
+The sandbox stores QoS policies with their bandwidth limit, DSCP marking,
+minimum bandwidth, minimum packet rate, and packet rate limit rules. Gophercloud
 v2.15.0 serves them through the `policies`, `rules`, and `ruletypes` packages
-under `openstack/networking/v2/extensions/qos`. The behavior follows the
-[definition], the [service plugin], and the [policy rules].
+under `openstack/networking/v2/extensions/qos`. It has no calls for the packet
+rate rules. The behavior follows the [definition], the [service plugin], and
+the [policy rules].
 
 `GET /network/v2.0/extensions` lists the `qos`, `qos-default`,
 `qos-bw-limit-direction`, `qos-bw-minimum-ingress`, `qos-rules-alias`,
 `qos-rule-type-details`, `qos-rule-type-filter`, `qos-port-network-policy`,
-`qos-fip`, `qos-fip-network-policy`, and `qos-gateway-ip` extensions.
+`qos-fip`, `qos-fip-network-policy`, `qos-gateway-ip`, `qos-pps`,
+`qos-pps-minimum`, and `qos-pps-minimum-rule-alias` extensions.
 
 | Request | Result |
 | --- | --- |
@@ -23,7 +25,7 @@ under `openstack/networking/v2/extensions/qos`. The behavior follows the
 | `GET`, `POST /network/v2.0/qos/policies/{id}/{type}_rules` | Lists or creates rules of a type. |
 | `GET`, `PUT`, `DELETE .../{type}_rules/{rule_id}` | Shows, changes, or deletes a rule. |
 | `GET`, `PUT`, `DELETE /network/v2.0/qos/alias-{type}-rules/{rule_id}` | The same rule without its policy ID, with `_` written as `-`. |
-| `GET /network/v2.0/qos/rule-types` | Lists the three rule types. |
+| `GET /network/v2.0/qos/rule-types` | Lists the three rule types that OVN applies. |
 | `GET /network/v2.0/qos/rule-types/{type}` | Shows one rule type to administrators. |
 
 A policy reports `id`, `name`, `description`, `shared`, `is_default`,
@@ -40,6 +42,8 @@ Creating, changing, or deleting a rule raises the policy's revision number.
 | `bandwidth_limit` | `max_kbps`, `max_burst_kbps` (default 0), `direction` (`egress`, the default, or `ingress`) | `max_kbps` |
 | `dscp_marking` | `dscp_mark`: 0, 8, 10 to 40 in steps of 2, 44, 46, 48, or 56 | `dscp_mark` |
 | `minimum_bandwidth` | `min_kbps`, `direction` (`egress`, the default, or `ingress`) | `min_kbps` |
+| `minimum_packet_rate` | `min_kpps`, `direction` (`egress`, the default, `ingress`, or `any`) | `min_kpps` |
+| `packet_rate_limit` | `max_kpps`, `max_burst_kpps` (default 0), `direction` (`egress`, the default, or `ingress`) | `max_kpps` |
 
 Rates are integers from 0 to 2147483647. A policy holds one rule of
 each type and direction.
@@ -50,7 +54,8 @@ each type and direction.
 | The policy has no such rule | `404 QosRuleNotFound` |
 | A second rule of the type and direction | `409 QoSRulesConflict` |
 | A minimum bandwidth above the bandwidth limit, or the reverse | `409 QoSRuleParameterConflict` |
-| A minimum bandwidth change while a server port uses the policy | `501 NotImplementedError` |
+| A minimum packet rate in direction `any` beside a directed one, or the reverse | `409 QoSRuleParameterConflict` |
+| A minimum bandwidth or packet rate change while a server port uses the policy | `501 NotImplementedError` |
 
 Showing a rule type reports `drivers`, the parameters of the [OVN driver],
 which is empty for the two packet rate types. `all_rules` adds those two types
@@ -61,7 +66,7 @@ An alias route reads and changes rules for administrators only. Another caller
 who can see the policy gets `500 PolicyCheckError`, because the rules check
 the owner of a parent that the route does not name. A missing rule is
 `404 QosRuleNotFound` with an empty policy ID. The alias collections are not
-served.
+served. `packet_rate_limit` has no alias route.
 
 Showing a rule type returns `403 NotAuthorized` to other callers. It also
 answers for `packet_rate_limit` and `minimum_packet_rate`, as the upstream
@@ -97,13 +102,18 @@ network, on the same terms. See the [floating IP attribute] and the
 ## Port support
 
 The OVN driver applies rules to `normal` ports only, so a policy with rules
-cannot take effect on a port with another `binding:vnic_type`. These requests
-return `409 QosRuleNotSupported` and name the first rule type and the port:
+cannot take effect on a port with another `binding:vnic_type`, and it applies
+no packet rate rule to any port. These requests return
+`409 QosRuleNotSupported` and name the first such rule type and the port:
 
 - creating such a port with its own or its network's policy;
 - changing the policy of such a port;
 - changing the policy of a network that has such a port without its own;
 - creating or updating a rule of a policy that such a port uses.
+
+Creating or changing a network with a packet rate policy returns
+`409 QosRuleNotSupportedByNetwork`. Router interface, DHCP, and floating IP
+ports are not checked.
 
 A change of `binding:vnic_type` alone is not checked. See the
 [driver checks] and the [port checks].
@@ -176,7 +186,6 @@ needs the `reader` role. See [Networking policy](network-policy.md).
 ## Not supported
 
 - Applying rules to traffic.
-- Packet rate rules.
 - Tags on create. Set them through the [tag routes](network-tags.md).
 
 [driver checks]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/qos/drivers/manager.py#L137-L164

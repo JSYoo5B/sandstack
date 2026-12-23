@@ -33,8 +33,10 @@ func qosRuleCollections() []string {
 
 func qosAliasCollections() []string {
 	var names []string
-	for _, name := range qosRuleCollections() {
-		names = append(names, "alias-"+strings.ReplaceAll(name, "_", "-"))
+	for _, kind := range qosRuleKinds {
+		if kind.aliased {
+			names = append(names, "alias-"+strings.ReplaceAll(kind.collection(), "_", "-"))
+		}
 	}
 	return names
 }
