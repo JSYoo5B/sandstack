@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	computedomain "github.com/JSYoo5B/sandstack/internal/domain/compute"
+	volumedomain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
 
 var (
@@ -108,7 +109,9 @@ func (a *Attachments) SwapVolume(request ActionRequest, serverID, oldVolumeID, n
 	if err := checkIdleServerState(ErrServerAttachmentState, "swap_volume", server, swapStates); err != nil {
 		return err
 	}
-	if old.Attachment.ServerID != serverID {
+	if !slices.ContainsFunc(old.Attachments, func(attachment volumedomain.Attachment) bool {
+		return attachment.ServerID == serverID
+	}) {
 		return &InvalidVolumeError{Reason: "Old volume is attached to a different instance."}
 	}
 	return ErrVolumeSwapUnsupported

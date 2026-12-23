@@ -33,10 +33,11 @@ func TestAttachmentTransitionsProtectVolumeUntilDetach(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, domain.Attachment{
 		ID: createdID, VolumeID: seed.ID, ServerID: "server", Device: "/dev/vdb", AttachedAt: start,
+		Status: domain.AttachStatusAttached,
 	}, attachment)
 	volume, err := service.Get(seed.ProjectID, seed.ID)
 	require.NoError(t, err)
-	assert.Equal(t, attachment, volume.Attachment)
+	assert.Equal(t, []domain.Attachment{attachment}, volume.Attachments)
 	assert.Equal(t, domain.StateInUse, volume.State)
 	assert.Equal(t, start, volume.UpdatedAt)
 	assert.Equal(t, []domain.Attachment{attachment}, service.ListAttachments(seed.ProjectID, "server"))
@@ -61,7 +62,7 @@ func TestAttachmentTransitionsProtectVolumeUntilDetach(t *testing.T) {
 	assert.ErrorIs(t, service.Detach(seed.ProjectID, "server", seed.ID), app.ErrAttachmentNotFound)
 	volume, err = service.Get(seed.ProjectID, seed.ID)
 	require.NoError(t, err)
-	assert.Equal(t, domain.Attachment{}, volume.Attachment)
+	assert.Empty(t, volume.Attachments)
 	assert.Equal(t, domain.StateAvailable, volume.State)
 	assert.Equal(t, start.Add(time.Minute), volume.UpdatedAt)
 	assert.Empty(t, service.ListAttachments(seed.ProjectID, "server"))

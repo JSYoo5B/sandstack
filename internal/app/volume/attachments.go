@@ -95,10 +95,18 @@ func (s *Service) CompleteReservation(projectID, volumeID string) error {
 	if !ok || volume.ProjectID != projectID {
 		return ErrVolumeNotFound
 	}
-	switch volume.State {
-	case domain.StateReserved:
+	reserved := false
+	for _, attachment := range volume.Attachments {
+		if attachment.Compute() && attachment.Status == domain.AttachStatusReserved {
+			attachment.Status = domain.AttachStatusAttached
+			volume.PutAttachment(attachment)
+			reserved = true
+		}
+	}
+	switch {
+	case volume.State == domain.StateReserved, volume.State == domain.StateInUse && reserved:
 		s.updateState(volume, domain.StateInUse)
-	case domain.StateInUse:
+	case volume.State == domain.StateInUse:
 	default:
 		return ErrVolumeStateConflict
 	}
@@ -130,9 +138,13 @@ func (s *Service) attach(volume domain.Volume, serverID, device string, state do
 		VolumeID:   volume.ID,
 		ServerID:   serverID,
 		Device:     device,
+		Status:     domain.AttachStatusAttached,
 		AttachedAt: attachedAt,
 	}
-	volume.Attachment = attachment
+	if state == domain.StateReserved {
+		attachment.Status = domain.AttachStatusReserved
+	}
+	volume.PutAttachment(attachment)
 	volume.State = state
 	volume.UpdatedAt = attachedAt
 	s.volumes[volume.ID] = volume
@@ -148,10 +160,11 @@ func (s *Service) GetAttachment(projectID, serverID, volumeID string) (domain.At
 	if !ok || volume.ProjectID != projectID {
 		return domain.Attachment{}, ErrVolumeNotFound
 	}
-	if !computeAttachment(volume, serverID) {
+	attachment, ok := volume.ServerAttachment(serverID)
+	if !ok {
 		return domain.Attachment{}, ErrAttachmentNotFound
 	}
-	return volume.Attachment, nil
+	return attachment, nil
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L4266-L4303
@@ -159,28 +172,26 @@ func (s *Service) ReplaceAttachments(projectID, serverID string, reserved bool) 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	var attached []domain.Volume
-	for _, volumeID := range s.attachmentVolumes {
-		if volume := s.volumes[volumeID]; volume.ProjectID == projectID && computeAttachment(volume, serverID) {
-			attached = append(attached, volume)
-		}
-	}
-	for _, volume := range attached {
+	for _, attachment := range s.serverAttachmentsLocked(projectID, serverID) {
 		id, err := s.allocateID()
 		if err != nil {
 			return err
 		}
-		delete(s.attachmentVolumes, volume.Attachment.ID)
-		if volume.Attachment.MappingID == "" {
-			volume.Attachment.MappingID = volume.Attachment.ID
+		volume := s.volumes[attachment.VolumeID]
+		delete(s.attachmentVolumes, attachment.ID)
+		volume.RemoveAttachment(attachment.ID)
+		if attachment.MappingID == "" {
+			attachment.MappingID = attachment.ID
 		}
-		volume.Attachment.ID = id
-		volume.Attachment.AttachedAt = s.now().UTC()
-		s.attachmentVolumes[id] = volume.ID
+		attachment.ID = id
+		attachment.AttachedAt = s.now().UTC()
 		state := volume.State
 		if reserved {
+			attachment.Status = domain.AttachStatusReserved
 			state = domain.StateReserved
 		}
+		volume.PutAttachment(attachment)
+		s.attachmentVolumes[id] = volume.ID
 		s.updateState(volume, state)
 	}
 	return nil
@@ -188,18 +199,24 @@ func (s *Service) ReplaceAttachments(projectID, serverID string, reserved bool) 
 
 // ListAttachments returns the server's attachments ordered by volume ID.
 func (s *Service) ListAttachments(projectID, serverID string) []domain.Attachment {
-	attachments := []domain.Attachment{}
 	s.mu.RLock()
-	for _, volumeID := range s.attachmentVolumes {
-		volume := s.volumes[volumeID]
-		if volume.ProjectID == projectID && computeAttachment(volume, serverID) {
-			attachments = append(attachments, volume.Attachment)
-		}
-	}
+	attachments := s.serverAttachmentsLocked(projectID, serverID)
 	s.mu.RUnlock()
 	slices.SortFunc(attachments, func(a, b domain.Attachment) int {
 		return strings.Compare(a.VolumeID, b.VolumeID)
 	})
+	return attachments
+}
+
+func (s *Service) serverAttachmentsLocked(projectID, serverID string) []domain.Attachment {
+	attachments := []domain.Attachment{}
+	for id, volumeID := range s.attachmentVolumes {
+		volume := s.volumes[volumeID]
+		attachment, ok := volume.FindAttachment(id)
+		if ok && volume.ProjectID == projectID && attachment.Compute() && attachment.ServerID == serverID {
+			attachments = append(attachments, attachment)
+		}
+	}
 	return attachments
 }
 
@@ -211,31 +228,51 @@ func (s *Service) Detach(projectID, serverID, volumeID string) error {
 	if !ok || volume.ProjectID != projectID {
 		return ErrVolumeNotFound
 	}
-	if !computeAttachment(volume, serverID) {
+	attachment, ok := volume.ServerAttachment(serverID)
+	if !ok {
 		return ErrAttachmentNotFound
 	}
 	if volume.State == domain.StateBackingUp || volume.State == domain.StateExtending ||
 		volume.State == domain.StateErrorExtending {
 		return ErrVolumeStateConflict
 	}
-	s.removeAttachment(volume)
+	s.removeAttachment(volume, attachment.ID)
 	return nil
 }
 
-func computeAttachment(volume domain.Volume, serverID string) bool {
-	return volume.Attachment.ID != "" && !volume.Attachment.Legacy && !volume.Attachment.Managed &&
-		volume.Attachment.ServerID == serverID
-}
-
 // removeAttachment runs with the service's write lock held.
-func (s *Service) removeAttachment(volume domain.Volume) {
-	delete(s.attachmentVolumes, volume.Attachment.ID)
-	volume.Attachment = domain.Attachment{}
+func (s *Service) removeAttachment(volume domain.Volume, attachmentID string) {
+	delete(s.attachmentVolumes, attachmentID)
+	volume.RemoveAttachment(attachmentID)
 	if _, ok := volume.AdminMetadata[AttachedModeAdminMetadataKey]; ok {
 		volume.AdminMetadata = maps.Clone(volume.AdminMetadata)
 		delete(volume.AdminMetadata, AttachedModeAdminMetadataKey)
 	}
-	s.updateState(volume, domain.StateAvailable)
+	s.updateState(volume, detachedState(volume))
+}
+
+func detachedState(volume domain.Volume) domain.State {
+	state := domain.StateAvailable
+	for _, attachment := range volume.Attachments {
+		switch attachment.Status {
+		case domain.AttachStatusAttached:
+			return domain.StateInUse
+		case domain.AttachStatusAttaching:
+			state = domain.StateAttaching
+		case domain.AttachStatusReserved:
+			if state == domain.StateAvailable {
+				state = domain.StateReserved
+			}
+		}
+	}
+	return state
+}
+
+func (s *Service) detachAllLocked(volume *domain.Volume) {
+	for _, attachment := range volume.Attachments {
+		delete(s.attachmentVolumes, attachment.ID)
+	}
+	volume.Attachments = nil
 }
 
 // attachmentDevice runs with the service's write lock held.
@@ -254,8 +291,8 @@ func (s *Service) attachmentDevice(serverID, requested string) (string, error) {
 		used[name] = true
 	}
 	for _, volumeID := range s.attachmentVolumes {
-		if volume := s.volumes[volumeID]; computeAttachment(volume, serverID) {
-			used[volume.Attachment.Device] = true
+		if attachment, ok := s.volumes[volumeID].ServerAttachment(serverID); ok {
+			used[attachment.Device] = true
 		}
 	}
 	if requested != "" {

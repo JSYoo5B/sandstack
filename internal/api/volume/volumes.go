@@ -72,8 +72,10 @@ type attachmentBody struct {
 
 func (h handler) describeVolume(r *http.Request, volume domain.Volume) volumeBody {
 	attachments := []attachmentBody{}
-	if attachment := volume.Attachment; attachment.ID != "" && volume.State != domain.StateReserved &&
-		(!attachment.Managed || attachment.Status == domain.AttachStatusAttached) {
+	for _, attachment := range volume.Attachments {
+		if attachment.Status != domain.AttachStatusAttached {
+			continue
+		}
 		body := attachmentBody{
 			ID:           attachment.VolumeID,
 			AttachmentID: attachment.ID,
@@ -90,6 +92,7 @@ func (h handler) describeVolume(r *http.Request, volume domain.Volume) volumeBod
 	metadata := visibleMetadata(volume.Metadata, volume.AdminMetadata)
 	resourcePath := projectLinkPath(r) + "/volumes/" + volume.ID
 	return volumeBody{
+		Multiattach:      volume.Multiattach,
 		ID:               volume.ID,
 		Name:             describeNullableText(volume.Name),
 		Description:      describeNullableText(volume.Description),

@@ -17,8 +17,8 @@ func TestSetBootableRefreshesTimestampAndKeepsDetailFailure(t *testing.T) {
 	now := start.Add(time.Minute).In(time.FixedZone("fixture", 3600))
 	seed := domain.Volume{
 		ID: fixtureID, ProjectID: "project", State: domain.StateInUse, UpdatedAt: start,
-		Attachment: domain.Attachment{ID: "attachment", VolumeID: fixtureID, ServerID: "server"},
-		Bootable:   true, ImageMetadata: map[string]string{"image_id": "image"},
+		Attachments: []domain.Attachment{{ID: "attachment", VolumeID: fixtureID, ServerID: "server"}},
+		Bootable:    true, ImageMetadata: map[string]string{"image_id": "image"},
 		Metadata: map[string]string{"tag": "kept"},
 	}
 	service := app.New(seed, func() time.Time { return now }, nil)

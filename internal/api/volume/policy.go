@@ -16,6 +16,8 @@ const (
 	volumeGetAllPolicy          = "volume:get_all"
 	volumeUpdatePolicy          = "volume:update"
 	volumeDeletePolicy          = "volume:delete"
+	volumeMultiattachPolicy     = "volume:multiattach"
+	multiattachBootablePolicy   = "volume:multiattach_bootable_volume"
 	volumeExtendPolicy          = "volume:extend"
 	volumeExtendAttachedPolicy  = "volume:extend_attached_volume"
 	volumeRevertPolicy          = "volume:revert_to_snapshot"

@@ -15,8 +15,8 @@ func TestVolumeMetadataReplacementPreservesAttachmentAndDetailFailure(t *testing
 	now := time.Date(2026, time.November, 25, 12, 0, 0, 0, time.UTC)
 	seed := domain.Volume{
 		ID: fixtureID, ProjectID: "project", State: domain.StateInUse, UpdatedAt: now.Add(-time.Hour),
-		Attachment: domain.Attachment{ID: "attachment", VolumeID: fixtureID, ServerID: "server"},
-		Metadata:   map[string]string{"baseline": "seed"},
+		Attachments: []domain.Attachment{{ID: "attachment", VolumeID: fixtureID, ServerID: "server"}},
+		Metadata:    map[string]string{"baseline": "seed"},
 	}
 	service := app.New(seed, func() time.Time { return now }, func() string { return createdID })
 	seed.Metadata["baseline"] = "mutated seed"

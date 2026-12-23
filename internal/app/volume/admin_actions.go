@@ -53,7 +53,7 @@ func (s *Service) ResetVolumeStatus(projectID, volumeID string, reset VolumeStat
 	if reset.Status == stateDeleting {
 		return ResetStateError{State: reset.Status}
 	}
-	if reset.Status == string(domain.StateInUse) && volume.Attachment.ID == "" {
+	if reset.Status == string(domain.StateInUse) && !volume.Attached() {
 		return ErrResetInUseWithoutAttachments
 	}
 	if reset.Status != "" {
@@ -68,9 +68,8 @@ func (s *Service) ResetVolumeStatus(projectID, volumeID string, reset VolumeStat
 	}
 	volume.UpdatedAt = s.now().UTC()
 	if reset.AttachStatus == AttachStatusDetached {
-		if volume.Attachment.ID != "" {
-			delete(s.attachmentVolumes, volume.Attachment.ID)
-			volume.Attachment = domain.Attachment{}
+		if volume.Attached() {
+			s.detachAllLocked(&volume)
 			if volume.State != stateUploading {
 				volume.State = domain.StateAvailable
 			}
@@ -94,9 +93,8 @@ func (s *Service) ForceDetachVolume(projectID, volumeID, attachmentID string) er
 	if !ok {
 		return ErrVolumeNotFound
 	}
-	attachment := volume.Attachment
-	if attachment.ID != "" && !attachment.Legacy && !attachment.Managed {
-		return ComputeAttachmentError{ServerID: attachment.ServerID}
+	if err := attachmentDeletionRefusal(volume); err != nil {
+		return err
 	}
 	if volume.State == domain.StateAttaching {
 		s.updateState(volume, settledState(volume))
@@ -114,11 +112,11 @@ func (s *Service) ForceDetachVolume(projectID, volumeID, attachmentID string) er
 	if volume.State == stateMaintenance {
 		return ErrDetachInMaintenance
 	}
-	if attachment.ID == "" {
+	if !volume.Attached() {
 		s.updateState(volume, domain.StateAvailable)
 		return nil
 	}
-	s.removeAttachment(volume)
+	s.removeAttachment(volume, volume.Attachments[0].ID)
 	return nil
 }
 
@@ -145,7 +143,7 @@ func (s *Service) ForceDeleteVolume(projectID, volumeID string, cascade bool) er
 			snapshotIDs = append(snapshotIDs, id)
 		}
 	}
-	attached := volume.Attachment.ID != "" && s.attachmentRecord(volume).Status == domain.AttachStatusAttached
+	attached := s.hasAttachedStatus(volume)
 	if attached || volume.GroupID != "" || !migrationSettled(volume) || (!cascade && len(snapshotIDs) > 0) {
 		return ErrForceDeleteVolumeConflict
 	}
@@ -163,9 +161,7 @@ func (s *Service) ForceDeleteVolume(projectID, volumeID string, cascade bool) er
 			delete(s.transfers, id)
 		}
 	}
-	if volume.Attachment.ID != "" {
-		delete(s.attachmentVolumes, volume.Attachment.ID)
-	}
+	s.detachAllLocked(&volume)
 	delete(s.volumes, volumeID)
 	delete(s.extensions, volumeID)
 	delete(s.reimages, volumeID)

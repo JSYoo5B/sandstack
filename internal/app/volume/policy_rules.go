@@ -43,6 +43,11 @@ var policyRules = []policy.RuleDefault{
 		Source: cinderPolicySource + "attachments.py",
 	},
 	{
+		Name:   "volume:multiattach_bootable_volume",
+		Check:  "rule:xena_system_admin_or_project_member",
+		Source: cinderPolicySource + "attachments.py",
+	},
+	{
 		Name:   "volume:attachment_complete",
 		Check:  "rule:xena_system_admin_or_project_member",
 		Source: cinderPolicySource + "attachments.py",
@@ -476,6 +481,11 @@ var policyRules = []policy.RuleDefault{
 		Name:   "volume_extension:type_get_all",
 		Check:  "rule:xena_system_admin_or_project_reader",
 		Source: cinderPolicySource + "volume_type.py",
+	},
+	{
+		Name:   "volume:multiattach",
+		Check:  "rule:xena_system_admin_or_project_member",
+		Source: cinderPolicySource + "volumes.py",
 	},
 	{
 		Name:   "volume:create",

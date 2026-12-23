@@ -84,7 +84,8 @@ Send `volume_uuid` and optionally `instance_uuid` and `connector`:
 {"attachment": {"volume_uuid": "<volume_id>", "instance_uuid": "<server_id>"}}
 ```
 
-The volume must be `available`. Cinder accepts any UUID-like
+The volume must be `available`, or `in-use` and
+[multiattach](#multiattach-volumes). Cinder accepts any UUID-like
 `instance_uuid` without checking Nova. Gophercloud's `CreateOpts`
 always sends `instance_uuid`, so leaving `InstanceUUID` empty sends `""`
 and returns `400`. Without a connector, or with `null` or `{}`, the
@@ -143,14 +144,38 @@ See the [Cinder action dispatch] and [Cinder attachment completion].
 
 ## Delete an attachment
 
-Delete removes the attachment, makes the volume `available`, removes the
-`attached_mode` admin metadata, and returns the attachments left on the
-volume, which is always `{"attachments": []}` in SandStack. See the
-[Cinder attachment deletion] and [Cinder volume detach update].
+Delete removes the attachment and the `attached_mode` admin metadata, and
+returns the attachments left on the volume. The volume status follows the
+remaining attachments: `in-use` if one is `attached`, else `attaching`,
+else `reserved`, else `available`. Attachments in `error_attaching` are
+ignored. See the [Cinder attachment deletion] and [Cinder volume detach
+update].
+
+## Multiattach volumes
+
+A volume is multiattach when its type's `multiattach` extra spec is
+exactly `<is> True`. Volume detail reports it in `multiattach`; the legacy
+`multiattach` create flag is refused. Creating one, or retyping to such a
+type, requires `volume:multiattach`. A new attachment on an `in-use`
+bootable multiattach volume also requires
+`volume:multiattach_bootable_volume`. Both default to project members.
+See the [Cinder create flow](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/flows/api/create_volume.py#L488-L500)
+and [attachment reservation](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L2416-L2477).
+
+A multiattach volume holds several attachments, and volume detail lists
+the `attached` ones. It cannot be deleted while any remain. A retype that
+changes `multiattach` requires an `available` volume, and an encrypted
+target type cannot be multiattach. See the [Cinder retype
+checks](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L1905-L1938).
+
+With more than one attachment, `os-terminate_connection`,
+`os-force_detach`, and `os-detach` without `attachment_id` return `409`
+`ConflictNovaUsingAttachment`, and `os-reimage` returns `409` `Cannot
+re-image a volume which is attached to more than one server.`
 
 ## Nova and os-attach attachments
 
-SandStack keeps one attachment per volume. GET `/attachments` and
+GET `/attachments` and
 `/attachments/{id}` also show the project's
 [Nova attachments](compute.md#attach-and-detach-a-cinder-volume) and
 [`os-attach` attachments](volume-attach-actions.md#attach-a-volume), as

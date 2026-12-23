@@ -85,7 +85,7 @@ func TestAttachmentsReserveConnectCompleteAndDelete(t *testing.T) {
 		CreatedAt: start, UpdatedAt: start,
 	}, created)
 	assert.Equal(t, domain.StateReserved, reserved.State)
-	assert.Equal(t, created, reserved.Attachment)
+	assert.Equal(t, []domain.Attachment{created}, reserved.Attachments)
 	connection := fakeConnectionInfo(seed.ID, created.ID, "rw", false)
 	staleView := created
 	staleView.ConnectionInfo = connection
@@ -98,12 +98,12 @@ func TestAttachmentsReserveConnectCompleteAndDelete(t *testing.T) {
 		AttachedAt: start.Add(time.Minute),
 	}, shownAttaching)
 	assert.Equal(t, domain.StateInUse, attached.State)
-	assert.Equal(t, domain.AttachStatusAttached, attached.Attachment.Status)
-	assert.Equal(t, start.Add(2*time.Minute), attached.Attachment.UpdatedAt)
+	assert.Equal(t, domain.AttachStatusAttached, attached.Attachments[0].Status)
+	assert.Equal(t, start.Add(2*time.Minute), attached.Attachments[0].UpdatedAt)
 	assert.Equal(t, start.Add(2*time.Minute), attached.UpdatedAt)
 	assert.Empty(t, remaining)
 	assert.Equal(t, domain.StateAvailable, detached.State)
-	assert.Equal(t, domain.Attachment{}, detached.Attachment)
+	assert.Empty(t, detached.Attachments)
 	assert.Equal(t, start.Add(3*time.Minute), detached.UpdatedAt)
 	assert.Equal(t, app.AttachmentNotFoundError{ID: created.ID}, showErr)
 }
@@ -183,7 +183,7 @@ func TestAttachmentChangesRespectVolumeState(t *testing.T) {
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			seed := domain.Volume{ID: fixtureID, ProjectID: "project", State: tc.state, Attachment: managed}
+			seed := domain.Volume{ID: fixtureID, ProjectID: "project", State: tc.state, Attachments: []domain.Attachment{managed}}
 			service := newAttachActionService(t, seed, &now)
 
 			_, updateErr := service.UpdateAttachment(seed.ProjectID, managed.ID, connector("h", "/dev/vdb", "rw"))
@@ -202,7 +202,7 @@ func TestAttachmentChangesRespectVolumeState(t *testing.T) {
 			}, deleteErr)
 			assert.Error(t, createErr)
 			assert.Equal(t, tc.state, volume.State)
-			assert.Equal(t, managed, volume.Attachment)
+			assert.Equal(t, []domain.Attachment{managed}, volume.Attachments)
 		})
 	}
 }
@@ -373,5 +373,5 @@ func TestAttachmentDeletionFollowsAttachmentOwner(t *testing.T) {
 	assert.NoError(t, managedDetachErr)
 	assert.Equal(t, domain.StateAvailable, managedVolume.State)
 	assert.Equal(t, domain.StateInUse, rootVolume.State)
-	assert.Equal(t, nova, rootVolume.Attachment)
+	assert.Equal(t, []domain.Attachment{nova}, rootVolume.Attachments)
 }

@@ -45,7 +45,7 @@ func TestInUseExtensionReturnsAttachedVolumeToInUse(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, domain.StateInUse, extended.State)
 	assert.Equal(t, 8, extended.Size)
-	assert.Equal(t, pending.Attachment, extended.Attachment)
+	assert.Equal(t, pending.Attachments, extended.Attachments)
 	require.NoError(t, service.Detach(seed.ProjectID, "server", seed.ID))
 	detached, err := service.Get(seed.ProjectID, seed.ID)
 	require.NoError(t, err)

@@ -27,10 +27,12 @@ schemas], and [Gophercloud attach actions].
 
 ## Reserve and unreserve
 
-`os-reserve` moves an `available` volume to `attaching`. Any other status
-returns `400` with `Invalid volume: Volume status must be available to
-reserve, but the status is {status}.` SandStack volumes are not
-multiattach, so `in-use` volumes cannot be reserved.
+`os-reserve` moves an `available` volume, or an `in-use`
+[multiattach](volume-attachments.md#multiattach-volumes) volume, to
+`attaching`. Any other status returns `400` with `Invalid volume: Volume
+status must be available to reserve, but the status is {status}.`, naming
+`available or in-use` for a multiattach volume. See the [Cinder reserve
+checks](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L754-L776).
 
 `os-unreserve` moves an `attaching` volume back to `available`, or to
 `in-use` if it still has an attachment. In any other status it does

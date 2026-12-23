@@ -11,9 +11,24 @@ var ErrRetypeConflict = errors.New("Invalid volume: Retype needs volume to be in
 	"state, not be part of an active migration or a consistency group, requested type has to be different " +
 	"that the one from the volume, and for in-use volumes front-end qos specs cannot change.")
 
+var ErrRetypeEncryptedMultiattach = errors.New("Invalid input received: Retype requested both encryption " +
+	"and multi-attach, which is not supported.")
+
+type MultiattachRetypeError struct {
+	State domain.State
+}
+
+func (e MultiattachRetypeError) Error() string {
+	return "Invalid input received: Invalid volume_type passed, retypes affecting multiattach are only " +
+		"allowed on available volumes, the specified volume however currently has a status of: " +
+		string(e.State) + "."
+}
+
 // Retype completes immediately and keeps the current type when the backend
 // cannot host the new one.
-func (s *Service) Retype(projectID, volumeID, selector string, onDemand bool) error {
+func (s *Service) Retype(
+	projectID, volumeID, selector string, onDemand bool, authorizeMultiattach func() error,
+) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -28,6 +43,20 @@ func (s *Service) Retype(projectID, volumeID, selector string, onDemand bool) er
 	if err := s.checkTypeSizeLocked(volumeType.ID, volume.Size); err != nil {
 		return err
 	}
+	multiattach := isMultiattachSpecs(volumeType.ExtraSpecs)
+	if volume.Multiattach != multiattach {
+		if volume.State != domain.StateAvailable {
+			return MultiattachRetypeError{State: volume.State}
+		}
+		if multiattach && authorizeMultiattach != nil {
+			if err := authorizeMultiattach(); err != nil {
+				return err
+			}
+		}
+	}
+	if multiattach && s.encryptedType(volumeType.ID) {
+		return ErrRetypeEncryptedMultiattach
+	}
 	if err := s.checkRetypeQuotaLocked(volume, volumeType.Name); err != nil {
 		return err
 	}
@@ -38,6 +67,8 @@ func (s *Service) Retype(projectID, volumeID, selector string, onDemand bool) er
 		volume.State == domain.StateInUse && !s.retypeQoSAllowsLocked(volume.TypeID, volumeType.ID):
 		return ErrRetypeConflict
 	}
+	volume.Multiattach = multiattach
+	s.volumes[volumeID] = volume
 	if s.scheduleFailureLocked(volumeType.ID, 0) != "" {
 		return nil
 	}
@@ -78,9 +109,12 @@ func (s *Service) retypeEncryptionLocked(volume *domain.Volume, typeID string, o
 		if volume.EncryptionKeyID != "" && currentLUKS || keyID != "" && targetLUKS {
 			return false
 		}
-		if volume.Attachment.ConnectionInfo != nil {
-			volume.Attachment.ConnectionInfo = maps.Clone(volume.Attachment.ConnectionInfo)
-			volume.Attachment.ConnectionInfo["encrypted"] = keyID != ""
+		for _, attachment := range volume.Attachments {
+			if attachment.ConnectionInfo != nil {
+				attachment.ConnectionInfo = maps.Clone(attachment.ConnectionInfo)
+				attachment.ConnectionInfo["encrypted"] = keyID != ""
+				volume.PutAttachment(attachment)
+			}
 		}
 	}
 	volume.EncryptionKeyID = keyID
@@ -93,4 +127,11 @@ func isLUKS(provider string) bool {
 		return true
 	}
 	return false
+}
+
+func (s *Service) encryptedType(typeID string) bool {
+	s.typesMu.RLock()
+	defer s.typesMu.RUnlock()
+	_, encrypted := s.typeEncryptions[typeID]
+	return encrypted
 }

@@ -30,30 +30,33 @@ func (s *Service) CompleteMigration(
 		return "", stateError("Destination has migration_status " + destination.MigrationStatus +
 			", expected target:" + source.ID + ".")
 	}
-	attachment := source.Attachment
-	if failed || attachment.ID == "" {
+	if failed || !source.Attached() {
 		return destination.ID, nil
 	}
-	if !attachment.Legacy && !attachment.Managed {
-		return "", ComputeAttachmentError{ServerID: attachment.ServerID}
+	for _, attachment := range source.Attachments {
+		if attachment.Compute() {
+			return "", ComputeAttachmentError{ServerID: attachment.ServerID}
+		}
 	}
 	if source.State == stateMaintenance {
 		return "", ErrDetachInMaintenance
 	}
-	if err := s.LegacyDetach(projectID, volumeID, attachment.ID); err != nil {
-		return "", err
-	}
-	if destination.State == stateMaintenance {
-		return "", errAttachInMaintenance
-	}
-	_, err = s.LegacyAttach(newProjectID, newVolumeID, AttachRequest{
-		InstanceUUID: attachment.ServerID,
-		HostName:     attachment.HostName,
-		MountPoint:   attachment.Device,
-		Mode:         AttachModeReadWrite,
-	})
-	if err != nil {
-		return "", err
+	for _, attachment := range source.Attachments {
+		if err := s.LegacyDetach(projectID, volumeID, attachment.ID); err != nil {
+			return "", err
+		}
+		if destination.State == stateMaintenance {
+			return "", errAttachInMaintenance
+		}
+		_, err = s.LegacyAttach(newProjectID, newVolumeID, AttachRequest{
+			InstanceUUID: attachment.ServerID,
+			HostName:     attachment.HostName,
+			MountPoint:   attachment.Device,
+			Mode:         AttachModeReadWrite,
+		})
+		if err != nil {
+			return "", err
+		}
 	}
 	return destination.ID, nil
 }

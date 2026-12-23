@@ -62,7 +62,7 @@ func TestResetVolumeAttachStatusDetachedRemovesTheAttachment(t *testing.T) {
 
 	volume := fixture.volume(t, seed.ID)
 	assert.Equal(t, domain.StateAvailable, volume.State)
-	assert.Empty(t, volume.Attachment.ID)
+	assert.Empty(t, volume.Attachments)
 	assert.NotContains(t, volume.AdminMetadata, app.AttachedModeAdminMetadataKey)
 	assert.Equal(t, fixture.now, volume.UpdatedAt)
 	assert.Empty(t, service.ListAttachments(seed.ProjectID, adminServerID))
@@ -80,7 +80,7 @@ func TestForceDetachVolume(t *testing.T) {
 		require.NoError(t, err)
 		volume := fixture.volume(t, fixture.seed.ID)
 		assert.Equal(t, domain.StateAvailable, volume.State)
-		assert.Empty(t, volume.Attachment.ID)
+		assert.Empty(t, volume.Attachments)
 	})
 	t.Run("compute attachment", func(t *testing.T) {
 		fixture := newAdminFixture()

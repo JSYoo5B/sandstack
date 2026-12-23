@@ -39,7 +39,7 @@ func (h handler) completeVolumeMigration(
 		writeVolumeNotFound(w, volumeID)
 		return
 	}
-	if !failed && source.Attachment.ID != "" &&
+	if !failed && source.Attached() &&
 		!h.authorize(w, r, source.ProjectID, volumeDetachPolicy, volumeAttachPolicy) {
 		return
 	}

@@ -20,7 +20,7 @@ func TestRetypeAcceptsAvailableAndInUseVolumesWithSnapshots(t *testing.T) {
 	now := start
 	seed := domain.Volume{
 		ID: fixtureID, ProjectID: "project", Size: 1, State: domain.StateInUse, UpdatedAt: start,
-		Attachment: domain.Attachment{ID: "attachment", VolumeID: fixtureID, ServerID: "server"},
+		Attachments: []domain.Attachment{{ID: "attachment", VolumeID: fixtureID, ServerID: "server"}},
 	}
 	id := 64
 	service := app.New(seed, func() time.Time { return now }, func() string {
@@ -32,11 +32,11 @@ func TestRetypeAcceptsAvailableAndInUseVolumesWithSnapshots(t *testing.T) {
 	require.NoError(t, service.FinishSnapshotCreation(snapshot.ID, false))
 
 	now = start.Add(time.Minute)
-	foreignErr := service.Retype("foreign", seed.ID, "__DEFAULT__", false)
-	missingErr := service.Retype(seed.ProjectID, "missing", "__DEFAULT__", false)
-	unknownTypeErr := service.Retype(seed.ProjectID, seed.ID, "missing", false)
-	aliasErr := service.Retype(seed.ProjectID, seed.ID, "default", false)
-	sameErr := service.Retype(seed.ProjectID, seed.ID, standardTypeID, false)
+	foreignErr := service.Retype("foreign", seed.ID, "__DEFAULT__", false, nil)
+	missingErr := service.Retype(seed.ProjectID, "missing", "__DEFAULT__", false, nil)
+	unknownTypeErr := service.Retype(seed.ProjectID, seed.ID, "missing", false, nil)
+	aliasErr := service.Retype(seed.ProjectID, seed.ID, "default", false, nil)
+	sameErr := service.Retype(seed.ProjectID, seed.ID, standardTypeID, false, nil)
 	unchanged, err := service.Get(seed.ProjectID, seed.ID)
 	require.NoError(t, err)
 
@@ -47,12 +47,12 @@ func TestRetypeAcceptsAvailableAndInUseVolumesWithSnapshots(t *testing.T) {
 	assert.ErrorIs(t, sameErr, app.ErrRetypeConflict)
 	assert.Equal(t, seed, unchanged)
 
-	require.NoError(t, service.Retype(seed.ProjectID, seed.ID, "__DEFAULT__", false))
+	require.NoError(t, service.Retype(seed.ProjectID, seed.ID, "__DEFAULT__", false, nil))
 	retyped, err := service.Get(seed.ProjectID, seed.ID)
 	require.NoError(t, err)
 	clone, err := service.CreateFromSnapshot(seed.ProjectID, seed.UserID, snapshot.ID, "", "", 0)
 	require.NoError(t, err)
-	sameAgainErr := service.Retype(seed.ProjectID, seed.ID, cinderDefaultTypeID, false)
+	sameAgainErr := service.Retype(seed.ProjectID, seed.ID, cinderDefaultTypeID, false, nil)
 
 	want := seed
 	want.TypeID = cinderDefaultTypeID
@@ -62,7 +62,7 @@ func TestRetypeAcceptsAvailableAndInUseVolumesWithSnapshots(t *testing.T) {
 	assert.Equal(t, cinderDefaultTypeID, clone.TypeID)
 	assert.ErrorIs(t, sameAgainErr, app.ErrRetypeConflict)
 
-	require.NoError(t, service.Retype(seed.ProjectID, seed.ID, "standard", false))
+	require.NoError(t, service.Retype(seed.ProjectID, seed.ID, "standard", false, nil))
 	restored, err := service.Get(seed.ProjectID, seed.ID)
 	require.NoError(t, err)
 	assert.Equal(t, standardTypeID, restored.TypeID)
@@ -81,8 +81,8 @@ func TestRetypeRejectsTransitionalStates(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, service.StartExtension(seed.ProjectID, seed.ID, 2))
 
-	creatingErr := service.Retype(seed.ProjectID, creating.ID, "__DEFAULT__", false)
-	extendingErr := service.Retype(seed.ProjectID, seed.ID, "__DEFAULT__", false)
+	creatingErr := service.Retype(seed.ProjectID, creating.ID, "__DEFAULT__", false, nil)
+	extendingErr := service.Retype(seed.ProjectID, seed.ID, "__DEFAULT__", false, nil)
 
 	assert.ErrorIs(t, creatingErr, app.ErrRetypeConflict)
 	assert.ErrorIs(t, extendingErr, app.ErrRetypeConflict)

@@ -54,12 +54,17 @@ func (e AttachmentErrorStateError) Error() string {
 }
 
 type AttachmentReserveError struct {
-	VolumeID string
-	State    domain.State
+	VolumeID    string
+	State       domain.State
+	Multiattach bool
 }
 
 func (e AttachmentReserveError) Error() string {
-	return "Volume " + e.VolumeID + " status must be available or downloading to reserve, but the current status is " +
+	statuses := "available or downloading"
+	if e.Multiattach {
+		statuses = "available, in-use or downloading"
+	}
+	return "Volume " + e.VolumeID + " status must be " + statuses + " to reserve, but the current status is " +
 		string(e.State) + "."
 }
 
@@ -71,10 +76,11 @@ type AttachmentConnector struct {
 }
 
 type AttachmentCreateRequest struct {
-	VolumeID     string
-	InstanceUUID string
-	Connector    *AttachmentConnector
-	Mode         string
+	VolumeID          string
+	InstanceUUID      string
+	Connector         *AttachmentConnector
+	Mode              string
+	AuthorizeBootable func() error
 }
 
 type AttachmentListOptions struct {
@@ -101,8 +107,15 @@ func (s *Service) CreateAttachment(projectID string, request AttachmentCreateReq
 	if strings.Contains(string(volume.State), "error") {
 		return domain.Attachment{}, AttachmentErrorStateError{Operation: "created", VolumeID: volume.ID, State: volume.State}
 	}
-	if volume.State != domain.StateAvailable {
-		return domain.Attachment{}, AttachmentReserveError{VolumeID: volume.ID, State: volume.State}
+	if volume.Multiattach && volume.State == domain.StateInUse && volume.Bootable && request.AuthorizeBootable != nil {
+		if err := request.AuthorizeBootable(); err != nil {
+			return domain.Attachment{}, err
+		}
+	}
+	if volume.State != domain.StateAvailable && !(volume.Multiattach && volume.State == domain.StateInUse) {
+		return domain.Attachment{}, AttachmentReserveError{
+			VolumeID: volume.ID, State: volume.State, Multiattach: volume.Multiattach,
+		}
 	}
 	id, err := s.allocateID()
 	if err != nil {
@@ -125,7 +138,7 @@ func (s *Service) CreateAttachment(projectID string, request AttachmentCreateReq
 	if request.Connector != nil {
 		connected, err := s.connectAttachment(volume, attachment, *request.Connector, attachment.Mode, now)
 		if err != nil {
-			volume.Attachment = attachment
+			volume.PutAttachment(attachment)
 			volume.UpdatedAt = now
 			s.volumes[volume.ID] = volume
 			s.attachmentVolumes[id] = volume.ID
@@ -139,7 +152,7 @@ func (s *Service) CreateAttachment(projectID string, request AttachmentCreateReq
 		attachment.Mode = request.Mode
 		response.Mode = request.Mode
 	}
-	volume.Attachment = attachment
+	volume.PutAttachment(attachment)
 	volume.UpdatedAt = now
 	s.volumes[volume.ID] = volume
 	s.attachmentVolumes[id] = volume.ID
@@ -156,7 +169,7 @@ func (s *Service) UpdateAttachment(
 	if !ok {
 		return domain.Attachment{}, AttachmentNotFoundError{ID: attachmentID}
 	}
-	attachment := volume.Attachment
+	attachment, _ := volume.FindAttachment(attachmentID)
 	if !attachment.Managed {
 		return domain.Attachment{}, ErrUnmanagedAttachmentUpdate
 	}
@@ -178,13 +191,13 @@ func (s *Service) UpdateAttachment(
 	if err != nil {
 		attachment.Status = domain.AttachStatusErrorAttaching
 		attachment.UpdatedAt = now
-		volume.Attachment = attachment
+		volume.PutAttachment(attachment)
 		s.volumes[volume.ID] = volume
 		return domain.Attachment{}, err
 	}
 	attachment = connected
 	response.ConnectionInfo = attachment.ConnectionInfo
-	volume.Attachment = attachment
+	volume.PutAttachment(attachment)
 	volume.State = domain.StateAttaching
 	volume.UpdatedAt = now
 	s.volumes[volume.ID] = volume
@@ -203,9 +216,10 @@ func (s *Service) CompleteAttachment(projectID, attachmentID string) error {
 		return ActionStateError{Action: "complete the attachment", Expected: attachmentStatesQuote, State: volume.State}
 	}
 	now := s.now().UTC()
-	if volume.Attachment.Managed {
-		volume.Attachment.Status = domain.AttachStatusAttached
-		volume.Attachment.UpdatedAt = now
+	if attachment, _ := volume.FindAttachment(attachmentID); attachment.Managed {
+		attachment.Status = domain.AttachStatusAttached
+		attachment.UpdatedAt = now
+		volume.PutAttachment(attachment)
 	}
 	volume.State = domain.StateInUse
 	volume.UpdatedAt = now
@@ -221,14 +235,18 @@ func (s *Service) DeleteAttachment(projectID, attachmentID string) ([]domain.Att
 	if !ok {
 		return nil, AttachmentNotFoundError{ID: attachmentID}
 	}
-	if attachment := volume.Attachment; !attachment.Legacy && !attachment.Managed {
+	if attachment, _ := volume.FindAttachment(attachmentID); attachment.Compute() {
 		return nil, ComputeAttachmentError{ServerID: attachment.ServerID}
 	}
 	if !attachmentChangeAllowed(volume.State) {
 		return nil, ActionStateError{Action: "detach", Expected: attachmentStatesQuote, State: volume.State}
 	}
-	s.removeAttachment(volume)
-	return []domain.Attachment{}, nil
+	s.removeAttachment(volume, attachmentID)
+	remaining := []domain.Attachment{}
+	for _, attachment := range s.volumes[volume.ID].Attachments {
+		remaining = append(remaining, s.attachmentRecord(s.volumes[volume.ID], attachment))
+	}
+	return remaining, nil
 }
 
 func (s *Service) ShowAttachment(projectID, attachmentID string) (domain.Attachment, error) {
@@ -239,7 +257,8 @@ func (s *Service) ShowAttachment(projectID, attachmentID string) (domain.Attachm
 	if !ok {
 		return domain.Attachment{}, AttachmentNotFoundError{ID: attachmentID}
 	}
-	return s.attachmentRecord(volume), nil
+	attachment, _ := volume.FindAttachment(attachmentID)
+	return s.attachmentRecord(volume, attachment), nil
 }
 
 func (s *Service) ListProjectAttachments(projectID string, options AttachmentListOptions) ([]domain.Attachment, error) {
@@ -257,10 +276,11 @@ func (s *Service) ListProjectAttachments(projectID string, options AttachmentLis
 	var marker *domain.Attachment
 	for attachmentID, volumeID := range s.attachmentVolumes {
 		volume := s.volumes[volumeID]
-		if !options.AllProjects && volume.ProjectID != projectID || volume.Attachment.ID != attachmentID {
+		attachment, ok := volume.FindAttachment(attachmentID)
+		if !options.AllProjects && volume.ProjectID != projectID || !ok {
 			continue
 		}
-		record := s.attachmentRecord(volume)
+		record := s.attachmentRecord(volume, attachment)
 		if options.Marker != nil && *options.Marker == attachmentID {
 			marker = &record
 		}
@@ -302,7 +322,8 @@ func (s *Service) ListProjectAttachments(projectID string, options AttachmentLis
 
 func (s *Service) attachmentVolume(projectID, attachmentID string) (domain.Volume, bool) {
 	volume, ok := s.volumes[s.attachmentVolumes[attachmentID]]
-	return volume, ok && volume.ProjectID == projectID && volume.Attachment.ID == attachmentID
+	_, attached := volume.FindAttachment(attachmentID)
+	return volume, ok && volume.ProjectID == projectID && attached
 }
 
 func attachmentChangeAllowed(state domain.State) bool {
@@ -354,18 +375,15 @@ func (s *Service) fakeConnectionInfo(
 	}, err
 }
 
-func (s *Service) attachmentRecord(volume domain.Volume) domain.Attachment {
-	record := volume.Attachment
+func (s *Service) attachmentRecord(volume domain.Volume, record domain.Attachment) domain.Attachment {
 	if record.Managed {
 		return record
 	}
 	record.CreatedAt = record.AttachedAt
-	record.Status = domain.AttachStatusAttached
 	if record.Legacy {
 		return record
 	}
-	if volume.State == domain.StateReserved {
-		record.Status = domain.AttachStatusReserved
+	if record.Status == domain.AttachStatusReserved {
 		record.Mode = reservedAttachMode(volume)
 		record.ConnectionInfo = map[string]any{}
 		record.AttachedAt = time.Time{}
@@ -548,4 +566,10 @@ func qosNumber(value *big.Int) any {
 		return int(value.Int64())
 	}
 	return value
+}
+
+func (s *Service) hasAttachedStatus(volume domain.Volume) bool {
+	return slices.ContainsFunc(volume.Attachments, func(attachment domain.Attachment) bool {
+		return s.attachmentRecord(volume, attachment).Status == domain.AttachStatusAttached
+	})
 }

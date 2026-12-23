@@ -80,6 +80,9 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 		Admin:            h.isAdmin(r),
 		ImageSnapshots:   volumeVersion(r).AtLeast(3, 46),
 		Authorize:        h.volumeCreateAuthorizer(r, projectID, params),
+		AuthorizeMultiattach: func() error {
+			return h.authorizeAll(r, projectID, volumeMultiattachPolicy)
+		},
 	})
 	var refusal app.PolicyError
 	var imageSnapshot app.ImageSnapshotNotFoundError

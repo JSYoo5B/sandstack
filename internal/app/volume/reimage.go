@@ -53,6 +53,9 @@ func (e ReimageImageError) Error() string {
 	return e.Message
 }
 
+var ErrReimageMultipleAttachments = errors.New("Cannot re-image a volume which is attached to more than " +
+	"one server.")
+
 type ReimageRequest struct {
 	ImageID       string
 	AllowReserved bool
@@ -85,6 +88,9 @@ func (s *Service) StartReimage(projectID, volumeID string, request ReimageReques
 		if err := request.Authorize(volume.State == domain.StateReserved); err != nil {
 			return err
 		}
+	}
+	if len(volume.Attachments) > 1 {
+		return ErrReimageMultipleAttachments
 	}
 	allowed := volume.State == domain.StateAvailable || volume.State == domain.StateError ||
 		(request.AllowReserved && volume.State == domain.StateReserved)

@@ -99,7 +99,8 @@ func (a *Attachments) AttachVolume(request ActionRequest, serverID string, spec 
 		return ServerVolume{}, err
 	}
 	if volume, err := a.volumes.Lookup(request.ProjectID, spec.VolumeID); err == nil {
-		if attachment := volume.Attachment; attachment.ID != "" && !attachment.Legacy && !attachment.Managed {
+		if index := slices.IndexFunc(volume.Attachments, volumedomain.Attachment.Compute); index >= 0 {
+			attachment := volume.Attachments[index]
 			return ServerVolume{}, &InvalidVolumeError{Reason: fmt.Sprintf(
 				"volume %s is already attached to instances: %s", volume.ID, attachment.ServerID)}
 		}

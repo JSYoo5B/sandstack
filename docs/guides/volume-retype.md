@@ -20,7 +20,9 @@ retype options].
 The volume must be `available` or `in-use`. Volume detail and the
 detailed list then report the new `volume_type` and a new `updated_at`.
 The status, size, attachments, and metadata stay the same. An attached
-volume remains `in-use`. See the [Cinder retype request].
+volume remains `in-use`. A change of
+[multiattach](volume-attachments.md#multiattach-volumes) is allowed only
+while `available`. See the [Cinder retype request].
 
 Both fixture types have empty extra specs and no QoS or encryption, so
 Cinder retypes the volume without migration. SandStack applies the new

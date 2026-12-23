@@ -175,7 +175,7 @@ func (s *Service) DeleteGroup(id string, deleteVolumes bool) error {
 			" still contains volumes. The delete-volumes flag is required to delete it."}
 	}
 	for _, volume := range volumes {
-		if volume.Attachment.ID != "" && s.attachmentRecord(volume).Status == domain.AttachStatusAttached {
+		if s.hasAttachedStatus(volume) {
 			return GroupRefusalError{Message: "Invalid Group: Volume in group " + id +
 				" is attached. Need to detach first."}
 		}
@@ -210,9 +210,7 @@ func (s *Service) removeVolumeLocked(volume domain.Volume) {
 			delete(s.transfers, id)
 		}
 	}
-	if volume.Attachment.ID != "" {
-		delete(s.attachmentVolumes, volume.Attachment.ID)
-	}
+	s.detachAllLocked(&volume)
 	delete(s.volumes, volume.ID)
 	delete(s.extensions, volume.ID)
 	delete(s.reimages, volume.ID)

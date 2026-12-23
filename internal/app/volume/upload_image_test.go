@@ -138,7 +138,7 @@ func TestUploadImageRejectsStateAndFormatsWithoutChanges(t *testing.T) {
 	require.NoError(t, err)
 	inUse := domain.Volume{
 		ID: fixtureID, ProjectID: "project", Size: 1, State: domain.StateInUse,
-		Attachment: domain.Attachment{ID: "attachment", VolumeID: fixtureID, ServerID: "server"},
+		Attachments: []domain.Attachment{{ID: "attachment", VolumeID: fixtureID, ServerID: "server"}},
 	}
 	attached := app.New(inUse, time.Now, nil).WithImageUploads(fixture.images)
 	valid := app.UploadImageRequest{ImageName: "image", ContainerFormat: "bare", DiskFormat: "raw"}

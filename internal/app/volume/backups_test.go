@@ -134,7 +134,7 @@ func TestBackupCreationTracksVolumeStatusAndIncrementalChain(t *testing.T) {
 func TestForcedBackupOfAttachedVolumeRestoresInUse(t *testing.T) {
 	seed := domain.Volume{
 		ID: fixtureID, ProjectID: "project", Size: 1, State: domain.StateInUse,
-		Attachment: domain.Attachment{ID: "attachment", VolumeID: fixtureID, ServerID: "server"},
+		Attachments: []domain.Attachment{{ID: "attachment", VolumeID: fixtureID, ServerID: "server"}},
 	}
 	fixture := newBackupFixture(seed)
 	service := fixture.service
@@ -154,7 +154,7 @@ func TestForcedBackupOfAttachedVolumeRestoresInUse(t *testing.T) {
 	assert.Equal(t, domain.StateError, failed.State)
 	assert.NotEmpty(t, failed.FailReason)
 	assert.Equal(t, domain.StateInUse, attached.State)
-	assert.Equal(t, seed.Attachment, attached.Attachment)
+	assert.Equal(t, seed.Attachments, attached.Attachments)
 	_, restoreErr := service.RestoreBackup(seed.ProjectID, seed.UserID, backup.ID, "", nil)
 	assert.ErrorIs(t, restoreErr, app.ErrBackupStateConflict)
 	require.NoError(t, service.DeleteBackup(seed.ProjectID, backup.ID))

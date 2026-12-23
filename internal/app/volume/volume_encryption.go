@@ -73,7 +73,7 @@ func (s *Service) newVolumeEncryptionKeyID(typeID string) (string, error) {
 		return "", ErrInvalidEncryptionSpec
 	}
 	volumeType, _ := s.volumeTypeByIDLocked(effective)
-	if value := volumeType.ExtraSpecs["multiattach"]; value.Valid && value.Value == "<is> True" {
+	if isMultiattachSpecs(volumeType.ExtraSpecs) {
 		return "", ErrEncryptedMultiattach
 	}
 	return FixedEncryptionKeyID, nil

@@ -130,7 +130,7 @@ func (s *Service) allocateID() (string, error) {
 		if !volumeIDPattern.MatchString(id) {
 			return "", ErrVolumeIDGeneration
 		}
-		if _, exists := s.volumes[id]; exists || id == s.seed.ID || id == s.seed.Attachment.ID {
+		if _, exists := s.volumes[id]; exists || id == s.seed.ID {
 			continue
 		}
 		if _, attached := s.attachmentVolumes[id]; attached {
@@ -196,7 +196,7 @@ func (s *Service) deleteVolume(projectID, volumeID string, cascade, unmanage, ad
 	}
 	deletable := volume.State == domain.StateAvailable || volume.State == domain.StateError ||
 		volume.State == domain.StateErrorExtending || volume.State == domain.StateErrorRestoring
-	if !deletable || volume.Attachment.ID != "" || volume.GroupID != "" || !migrationSettled(volume) {
+	if !deletable || volume.Attached() || volume.GroupID != "" || !migrationSettled(volume) {
 		return ErrVolumeStateConflict
 	}
 	if len(grouped) > 0 {
@@ -328,7 +328,7 @@ func (s *Service) Reset() {
 	s.groupSnapshots = nil
 	s.resetGroupTypesLocked()
 	s.resetVolumeTypes()
-	if s.seed.Attachment.ID != "" {
-		s.attachmentVolumes[s.seed.Attachment.ID] = s.seed.ID
+	for _, attachment := range s.seed.Attachments {
+		s.attachmentVolumes[attachment.ID] = s.seed.ID
 	}
 }

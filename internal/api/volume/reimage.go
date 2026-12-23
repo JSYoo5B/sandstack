@@ -56,6 +56,8 @@ func (h handler) reimageVolume(
 		writePolicyRefusal(w, refusal.Action)
 	case errors.Is(err, app.ErrVolumeNotFound):
 		writeVolumeNotFound(w, volumeID)
+	case errors.Is(err, app.ErrReimageMultipleAttachments):
+		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case errors.As(err, &imageNotFound), errors.As(err, &snapshotNotFound):
 		writeFault(w, http.StatusNotFound, "itemNotFound", err.Error())
 	case errors.As(err, &snapshotSize), errors.As(err, &stateErr), errors.As(err, &imageErr):

@@ -1,6 +1,9 @@
 package volume
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 type AttachStatus string
 
@@ -27,4 +30,45 @@ type Attachment struct {
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 	AttachedAt     time.Time
+}
+
+func (a Attachment) Compute() bool {
+	return !a.Legacy && !a.Managed
+}
+
+func (v Volume) Attached() bool {
+	return len(v.Attachments) > 0
+}
+
+func (v Volume) FindAttachment(id string) (Attachment, bool) {
+	index := slices.IndexFunc(v.Attachments, func(a Attachment) bool { return a.ID == id })
+	if index < 0 {
+		return Attachment{}, false
+	}
+	return v.Attachments[index], true
+}
+
+func (v Volume) ServerAttachment(serverID string) (Attachment, bool) {
+	index := slices.IndexFunc(v.Attachments, func(a Attachment) bool {
+		return a.Compute() && a.ServerID == serverID
+	})
+	if index < 0 {
+		return Attachment{}, false
+	}
+	return v.Attachments[index], true
+}
+
+func (v *Volume) PutAttachment(attachment Attachment) {
+	attachments := slices.Clone(v.Attachments)
+	index := slices.IndexFunc(attachments, func(a Attachment) bool { return a.ID == attachment.ID })
+	if index < 0 {
+		attachments = append(attachments, attachment)
+	} else {
+		attachments[index] = attachment
+	}
+	v.Attachments = attachments
+}
+
+func (v *Volume) RemoveAttachment(id string) {
+	v.Attachments = slices.DeleteFunc(slices.Clone(v.Attachments), func(a Attachment) bool { return a.ID == id })
 }

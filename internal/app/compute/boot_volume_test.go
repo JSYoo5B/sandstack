@@ -51,8 +51,8 @@ func (s *ServersSuite) TestBootFromExistingVolumeAttachesRootDevice() {
 	root, err := s.volumes.Get(serverProject, rootID)
 	s.Require().NoError(err)
 	s.Equal(volumedomain.StateInUse, root.State)
-	s.Equal(serverID, root.Attachment.ServerID)
-	s.Equal("/dev/vda", root.Attachment.Device)
+	s.Equal(serverID, root.Attachments[0].ServerID)
+	s.Equal("/dev/vda", root.Attachments[0].Device)
 	extra, err := attachments.Attach(s.request("req-attach"), serverID, serverVolume, "")
 	s.Require().NoError(err)
 	s.Equal("/dev/vdb", extra.Device)
@@ -66,7 +66,7 @@ func (s *ServersSuite) TestBootFromExistingVolumeAttachesRootDevice() {
 		volume, err := s.volumes.Get(serverProject, volumeID)
 		s.Require().NoError(err)
 		s.Equal(volumedomain.StateAvailable, volume.State)
-		s.Empty(volume.Attachment.ID)
+		s.Empty(volume.Attachments)
 	}
 }
 
@@ -90,7 +90,7 @@ func (s *ServersSuite) TestBootFromImageCreatesBootableRootVolume() {
 	root, err := s.volumes.Get(serverProject, rootID)
 	s.Require().NoError(err)
 	s.Equal(volumedomain.StateInUse, root.State)
-	s.Equal("/dev/vda", root.Attachment.Device)
+	s.Equal("/dev/vda", root.Attachments[0].Device)
 	s.Equal(2, root.Size)
 	s.True(root.Bootable)
 	s.NotEmpty(root.ImageMetadata)
@@ -174,7 +174,7 @@ func (s *ServersSuite) TestBootFromVolumeRejectsRequestsInNovaOrder() {
 	s.Equal(volumedomain.StateAvailable, root.State)
 	busy, err := s.volumes.Get(serverProject, busyID)
 	s.Require().NoError(err)
-	s.Equal("fixture", busy.Attachment.ServerID)
+	s.Equal("fixture", busy.Attachments[0].ServerID)
 	s.Len(s.volumes.List(serverProject, appvolume.ListFilter{}), 3)
 }
 
@@ -229,7 +229,7 @@ func (s *ServersSuite) TestHeldVolumeBuildsPrepareRootVolumeOnCompletion() {
 	root, err := s.volumes.Get(serverProject, rootID)
 	s.Require().NoError(err)
 	s.Equal(volumedomain.StateReserved, root.State)
-	s.Equal("/dev/vda", root.Attachment.Device)
+	s.Equal("/dev/vda", root.Attachments[0].Device)
 	s.Len(s.volumes.List(serverProject, appvolume.ListFilter{}), 2)
 
 	s.start = s.start.Add(time.Minute)

@@ -44,16 +44,22 @@ func (s *Service) TerminateConnection(projectID, volumeID string) error {
 	if !ok {
 		return ErrVolumeNotFound
 	}
-	if attachment := volume.Attachment; attachment.ID != "" && !attachment.Legacy && !attachment.Managed {
-		return ComputeAttachmentError{ServerID: attachment.ServerID}
+	if err := attachmentDeletionRefusal(volume); err != nil {
+		return err
 	}
 	if volume.State != domain.StateAttaching {
 		return nil
 	}
-	state := domain.StateAvailable
-	if volume.Attachment.ID != "" {
-		state = domain.StateInUse
+	s.updateState(volume, settledState(volume))
+	return nil
+}
+
+func attachmentDeletionRefusal(volume domain.Volume) error {
+	switch {
+	case len(volume.Attachments) > 1:
+		return ComputeAttachmentError{}
+	case volume.Attached() && volume.Attachments[0].Compute():
+		return ComputeAttachmentError{ServerID: volume.Attachments[0].ServerID}
 	}
-	s.updateState(volume, state)
 	return nil
 }

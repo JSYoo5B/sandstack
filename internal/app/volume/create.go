@@ -136,6 +136,7 @@ func (s *Service) createVolume(
 		GroupID:              creator.groupID,
 		Size:                 size,
 		TypeID:               source.typeID,
+		Multiattach:          s.multiattachType(source.typeID),
 		EncryptionKeyID:      keyID,
 		CreatedAt:            s.now().UTC(),
 		State:                domain.StateCreating,
@@ -166,16 +167,17 @@ type CreateRequest struct {
 	Description    string
 	// EmptyName and EmptyDescription keep an empty string the request gave
 	// apart from an omitted field.
-	EmptyName        bool
-	EmptyDescription bool
-	Size             int
-	Metadata         map[string]string
-	BackupID         string
-	RequestID        string
-	GroupID          *string
-	Admin            bool
-	ImageSnapshots   bool
-	Authorize        func(fromImage bool) error
+	EmptyName            bool
+	EmptyDescription     bool
+	Size                 int
+	Metadata             map[string]string
+	BackupID             string
+	RequestID            string
+	GroupID              *string
+	Admin                bool
+	ImageSnapshots       bool
+	Authorize            func(fromImage bool) error
+	AuthorizeMultiattach func() error
 }
 
 var ErrVolumeSizeRequired = errors.New("volume size is required")
@@ -219,6 +221,11 @@ func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) 
 	defaultTypeID := typeID
 	if defaultTypeID == "" {
 		defaultTypeID = s.projectDefaultTypeID(projectID)
+	}
+	if request.AuthorizeMultiattach != nil && s.multiattachType(s.createdTypeID(projectID, defaultTypeID, request)) {
+		if err := request.AuthorizeMultiattach(); err != nil {
+			return domain.Volume{}, err
+		}
 	}
 	switch {
 	case request.ImageID != "":
@@ -334,4 +341,31 @@ func (s *Service) checkGroupedVolume(projectID, typeID string, request CreateReq
 		return ErrGroupVolumeUnsupported
 	}
 	return nil
+}
+
+func (s *Service) multiattachType(typeID string) bool {
+	s.typesMu.RLock()
+	defer s.typesMu.RUnlock()
+	volumeType, _ := s.volumeTypeByIDLocked(EffectiveVolumeTypeID(typeID))
+	return isMultiattachSpecs(volumeType.ExtraSpecs)
+}
+
+func isMultiattachSpecs(specs map[string]domain.NullableText) bool {
+	value := specs["multiattach"]
+	return value.Valid && value.Value == "<is> True"
+}
+
+func (s *Service) createdTypeID(projectID, defaultTypeID string, request CreateRequest) string {
+	if request.VolumeType != "" {
+		return defaultTypeID
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if snapshot, ok := s.ownedSnapshot(projectID, request.SnapshotID); ok {
+		return s.volumes[snapshot.VolumeID].TypeID
+	}
+	if source, ok := s.ownedVolume(projectID, request.SourceVolumeID); ok {
+		return source.TypeID
+	}
+	return defaultTypeID
 }

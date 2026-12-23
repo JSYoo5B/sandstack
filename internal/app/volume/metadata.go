@@ -3,6 +3,7 @@ package volume
 import (
 	"errors"
 	"maps"
+	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
@@ -71,6 +72,7 @@ func cloneVolume(volume domain.Volume) domain.Volume {
 	volume.Metadata = maps.Clone(volume.Metadata)
 	volume.AdminMetadata = maps.Clone(volume.AdminMetadata)
 	volume.ImageMetadata = maps.Clone(volume.ImageMetadata)
+	volume.Attachments = slices.Clone(volume.Attachments)
 	return volume
 }
 

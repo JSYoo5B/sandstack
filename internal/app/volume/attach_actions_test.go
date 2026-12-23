@@ -57,16 +57,16 @@ func TestVolumeActionsReserveAttachAndDetachVolume(t *testing.T) {
 	assert.Equal(t, start, reserved.UpdatedAt)
 	assert.Equal(t, domain.Attachment{
 		ID: createdID, VolumeID: seed.ID, ServerID: legacyInstanceID, Device: "/dev/vdc",
-		Mode: app.AttachModeReadWrite, Legacy: true, AttachedAt: start.Add(time.Minute),
+		Mode: app.AttachModeReadWrite, Legacy: true, Status: domain.AttachStatusAttached, AttachedAt: start.Add(time.Minute),
 	}, attachment)
 	assert.Equal(t, domain.StateInUse, attached.State)
-	assert.Equal(t, attachment, attached.Attachment)
+	assert.Equal(t, attachment, attached.Attachments[0])
 	assert.Equal(t, map[string]string{"readonly": "False", "attached_mode": "rw"}, attached.AdminMetadata)
 	assert.Equal(t, domain.StateDetaching, detaching.State)
-	assert.Equal(t, attachment, detaching.Attachment)
+	assert.Equal(t, []domain.Attachment{attachment}, detaching.Attachments)
 	assert.Equal(t, domain.StateInUse, rolledBack.State)
 	assert.Equal(t, domain.StateAvailable, detached.State)
-	assert.Equal(t, domain.Attachment{}, detached.Attachment)
+	assert.Empty(t, detached.Attachments)
 	assert.Equal(t, map[string]string{"readonly": "False"}, detached.AdminMetadata)
 	assert.Equal(t, start.Add(3*time.Minute), detached.UpdatedAt)
 }

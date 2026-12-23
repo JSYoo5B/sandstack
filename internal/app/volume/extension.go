@@ -110,7 +110,7 @@ func (s *Service) FinishExtension(volumeID string, failed bool) error {
 }
 
 func settledState(volume domain.Volume) domain.State {
-	if volume.Attachment.ID != "" {
+	if volume.Attached() {
 		return domain.StateInUse
 	}
 	return domain.StateAvailable

@@ -47,7 +47,8 @@ type Volume struct {
 	State                State
 	PreviousState        State
 	MigrationStatus      string
-	Attachment           Attachment
+	Attachments          []Attachment
+	Multiattach          bool
 	Metadata             map[string]string
 	AdminMetadata        map[string]string
 	ImageMetadata        map[string]string

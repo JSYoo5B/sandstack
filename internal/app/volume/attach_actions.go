@@ -34,11 +34,16 @@ func (e stateError) Is(target error) bool {
 }
 
 type ReserveStateError struct {
-	State domain.State
+	State       domain.State
+	Multiattach bool
 }
 
 func (e ReserveStateError) Error() string {
-	return "Volume status must be available to reserve, but the status is " + string(e.State) + "."
+	statuses := "available"
+	if e.Multiattach {
+		statuses = "available or in-use"
+	}
+	return "Volume status must be " + statuses + " to reserve, but the status is " + string(e.State) + "."
 }
 
 func (e ReserveStateError) Is(target error) bool {
@@ -91,8 +96,8 @@ func (s *Service) Reserve(projectID, volumeID string) error {
 	if !ok {
 		return ErrVolumeNotFound
 	}
-	if volume.State != domain.StateAvailable {
-		return ReserveStateError{State: volume.State}
+	if volume.State != domain.StateAvailable && !(volume.Multiattach && volume.State == domain.StateInUse) {
+		return ReserveStateError{State: volume.State, Multiattach: volume.Multiattach}
 	}
 	s.updateState(volume, domain.StateAttaching)
 	return nil
@@ -109,11 +114,7 @@ func (s *Service) Unreserve(projectID, volumeID string) error {
 	if volume.State != domain.StateAttaching {
 		return nil
 	}
-	if volume.Attachment.ID != "" {
-		s.updateState(volume, domain.StateInUse)
-	} else {
-		s.updateState(volume, domain.StateAvailable)
-	}
+	s.updateState(volume, settledState(volume))
 	return nil
 }
 
@@ -126,7 +127,7 @@ func (s *Service) BeginDetaching(projectID, volumeID string) error {
 		return ErrVolumeNotFound
 	}
 	settled := migrationSettled(volume)
-	if settled && volume.State == domain.StateInUse && volume.Attachment.ID != "" {
+	if settled && volume.State == domain.StateInUse && volume.Attached() {
 		s.updateState(volume, domain.StateDetaching)
 		return nil
 	}
@@ -176,15 +177,18 @@ func (s *Service) LegacyAttach(projectID, volumeID string, request AttachRequest
 	if request.HostName != "" {
 		hostName = SanitizeHostName(request.HostName)
 	}
-	if existing := volume.Attachment; existing.ID != "" {
+	for _, existing := range volume.Attachments {
 		if (request.InstanceUUID != "" && existing.ServerID == request.InstanceUUID) ||
 			(request.InstanceUUID == "" && hostName != "" && existing.HostName == hostName) {
 			s.updateState(volume, domain.StateInUse)
 			return existing, nil
 		}
+	}
+	if volume.Attached() && !volume.Multiattach {
 		return domain.Attachment{}, ErrVolumeAlreadyAttached
 	}
-	if volume.State != domain.StateAvailable && volume.State != domain.StateAttaching {
+	if volume.State != domain.StateAvailable && volume.State != domain.StateAttaching &&
+		!(volume.Multiattach && volume.State == domain.StateInUse) {
 		return domain.Attachment{}, ActionStateError{Action: "attach", Expected: "available or attaching", State: volume.State}
 	}
 	id, err := s.allocateID()
@@ -200,11 +204,12 @@ func (s *Service) LegacyAttach(projectID, volumeID string, request AttachRequest
 		Device:     request.MountPoint,
 		Mode:       request.Mode,
 		Legacy:     true,
+		Status:     domain.AttachStatusAttached,
 		AttachedAt: attachedAt,
 	}
 	volume.AdminMetadata = maps.Clone(volume.AdminMetadata)
 	volume.AdminMetadata[AttachedModeAdminMetadataKey] = request.Mode
-	volume.Attachment = attachment
+	volume.PutAttachment(attachment)
 	volume.State = domain.StateInUse
 	volume.UpdatedAt = attachedAt
 	s.volumes[volume.ID] = volume
@@ -220,15 +225,19 @@ func (s *Service) LegacyDetach(projectID, volumeID, attachmentID string) error {
 	if !ok {
 		return ErrVolumeNotFound
 	}
-	attachment := volume.Attachment
-	if attachmentID != "" {
-		attachment = domain.Attachment{}
+	var attachment domain.Attachment
+	switch {
+	case attachmentID != "":
 		if owner, exists := s.volumes[s.attachmentVolumes[attachmentID]]; exists && owner.ProjectID == projectID {
-			attachment = owner.Attachment
+			attachment, _ = owner.FindAttachment(attachmentID)
 		}
 		if attachment.ID == "" {
 			return ComputeAttachmentError{}
 		}
+	case len(volume.Attachments) > 1:
+		return ComputeAttachmentError{}
+	case volume.Attached():
+		attachment = volume.Attachments[0]
 	}
 	if attachment.ID != "" {
 		if attachment.VolumeID != volume.ID {
@@ -245,7 +254,7 @@ func (s *Service) LegacyDetach(projectID, volumeID, attachmentID string) error {
 		if volume.State != domain.StateInUse && volume.State != domain.StateDetaching {
 			return ActionStateError{Action: "detach", Expected: "in-use or detaching", State: volume.State}
 		}
-		s.removeAttachment(volume)
+		s.removeAttachment(volume, attachment.ID)
 		return nil
 	}
 	if volume.State != domain.StateAvailable && volume.State != domain.StateAttaching {

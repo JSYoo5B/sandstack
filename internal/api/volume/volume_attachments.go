@@ -94,6 +94,9 @@ func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, projec
 	if !h.guardVolume(w, r, projectID, request.VolumeID, attachmentCreatePolicy) {
 		return
 	}
+	request.AuthorizeBootable = func() error {
+		return h.authorizeAll(r, projectID, multiattachBootablePolicy)
+	}
 	attachment, err := h.service.CreateAttachment(projectID, request)
 	if errors.Is(err, app.ErrVolumeNotFound) {
 		writeFault(w, http.StatusNotFound, "itemNotFound", "Volume "+request.VolumeID+" could not be found.")
@@ -101,7 +104,10 @@ func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, projec
 	}
 	var stateErr app.AttachmentErrorStateError
 	var reserveErr app.AttachmentReserveError
+	var refusal app.PolicyError
 	switch {
+	case errors.As(err, &refusal):
+		writePolicyRefusal(w, refusal.Action)
 	case err == nil:
 		writeJSON(w, http.StatusOK, map[string]attachmentDetailBody{attachmentKey: describeAttachmentDetail(attachment)})
 	case errors.As(err, &stateErr), errors.As(err, &reserveErr):

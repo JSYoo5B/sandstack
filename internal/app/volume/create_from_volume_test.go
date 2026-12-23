@@ -15,7 +15,7 @@ func TestCloneVolumeCapturesPublishedImageSourceAndLeavesSourceIndependent(t *te
 	seed := domain.Volume{
 		ID: fixtureID, ProjectID: "project", Size: 5, State: domain.StateInUse, Bootable: true,
 		ImageMetadata: map[string]string{"image_id": "image", "image_name": "source image"},
-		Attachment:    domain.Attachment{ID: "attachment", VolumeID: fixtureID, ServerID: "server"},
+		Attachments:   []domain.Attachment{{ID: "attachment", VolumeID: fixtureID, ServerID: "server"}},
 		Metadata:      map[string]string{"source": "preserved"},
 	}
 	service := app.New(seed, time.Now, func() string { return createdID })
@@ -29,7 +29,7 @@ func TestCloneVolumeCapturesPublishedImageSourceAndLeavesSourceIndependent(t *te
 	assert.True(t, created.Bootable)
 	assert.Empty(t, created.ImageMetadata)
 	assert.Equal(t, seed.ImageMetadata, created.PendingImageMetadata)
-	assert.Empty(t, created.Attachment)
+	assert.Empty(t, created.Attachments)
 	assert.Equal(t, map[string]string{"new": "metadata"}, created.Metadata)
 	_, err = service.Get(seed.ProjectID, seed.ID)
 	assert.ErrorIs(t, err, app.ErrDetailUnavailable)
@@ -37,7 +37,7 @@ func TestCloneVolumeCapturesPublishedImageSourceAndLeavesSourceIndependent(t *te
 	require.NoError(t, err)
 	assert.Equal(t, seed, current)
 
-	require.NoError(t, service.Detach(seed.ProjectID, seed.Attachment.ServerID, seed.ID))
+	require.NoError(t, service.Detach(seed.ProjectID, seed.Attachments[0].ServerID, seed.ID))
 	require.NoError(t, service.Delete(seed.ProjectID, seed.ID))
 	require.NoError(t, service.CompleteCreation(created.ID))
 	available, err := service.Get(seed.ProjectID, created.ID)

@@ -15,8 +15,8 @@ func TestDeleteVolumeMetadataKeyRemovesOnlyThatKey(t *testing.T) {
 	now := time.Date(2026, time.December, 3, 12, 0, 0, 0, time.UTC)
 	seed := domain.Volume{
 		ID: fixtureID, ProjectID: "project", State: domain.StateInUse, UpdatedAt: now.Add(-time.Hour),
-		Attachment: domain.Attachment{ID: "attachment", VolumeID: fixtureID, ServerID: "server"},
-		Metadata:   map[string]string{"team/owner": "storage", "stage": "ready"},
+		Attachments: []domain.Attachment{{ID: "attachment", VolumeID: fixtureID, ServerID: "server"}},
+		Metadata:    map[string]string{"team/owner": "storage", "stage": "ready"},
 	}
 	service := app.New(seed, func() time.Time { return now }, func() string { return createdID })
 	baseline, err := service.Get(seed.ProjectID, seed.ID)
