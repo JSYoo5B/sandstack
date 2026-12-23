@@ -233,6 +233,12 @@ var implementedExtensions = []extension{
 		updated:     "2015-01-01T10:00:00-00:00",
 	},
 	{
+		name:        "Pagination support",
+		alias:       "pagination",
+		description: "Extension that indicates that pagination is enabled.",
+		updated:     "2016-06-12T00:00:00-00:00",
+	},
+	{
 		name:        "Port Binding",
 		alias:       "binding",
 		description: "Expose port bindings of a virtual port to external application",

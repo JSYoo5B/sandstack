@@ -101,10 +101,11 @@ func (h handler) listAgents(w http.ResponseWriter, r *http.Request, _ string) {
 		Hosts: query["host"], AvailabilityZones: query["availability_zone"],
 		Descriptions: query["description"], AdminStates: adminStates,
 	}, options)
+	var shown []string
 	response := struct {
 		Agents []any      `json:"agents"`
 		Links  []pageLink `json:"agents_links,omitempty"`
-	}{Agents: []any{}, Links: h.pageLinks(r, agentsPath, page.PageLinks)}
+	}{Agents: []any{}}
 	fields := requestedFields(query)
 	if h.policyCaller(r).allowed("get_agent", policy.Target{}) {
 		for _, agent := range page.Items {
@@ -117,9 +118,11 @@ func (h handler) listAgents(w http.ResponseWriter, r *http.Request, _ string) {
 				!timestampMatches(query["heartbeat_timestamp"], body.HeartbeatAt) {
 				continue
 			}
+			shown = append(shown, agent.ID)
 			response.Agents = append(response.Agents, selectFields(body, fields))
 		}
 	}
+	response.Links = h.shownLinks(r, agentsPath, shown)
 	writeJSON(w, http.StatusOK, response)
 }
 

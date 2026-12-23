@@ -17,7 +17,7 @@ type TagReadAccess struct {
 func (s *Service) readableTagsWithAccess(
 	projectID string, kind TagResource, id string, access TagReadAccess,
 ) (taggedResource, error) {
-	resource, err := s.readableTags(projectID, kind, id)
+	resource, err := s.readableTags(projectID, kind, id, access.Admin)
 	if err != nil {
 		return taggedResource{}, err
 	}

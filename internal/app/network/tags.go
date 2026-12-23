@@ -174,8 +174,12 @@ func (s *Service) taggedResource(projectID string, kind TagResource, id string) 
 	return taggedResource{}, false
 }
 
-func (s *Service) readableTags(projectID string, kind TagResource, id string) (taggedResource, error) {
+// An administrator reaches the tags of every project's resources.
+func (s *Service) readableTags(projectID string, kind TagResource, id string, admin bool) (taggedResource, error) {
 	resource, ok := s.taggedResource(projectID, kind, id)
+	if ok && admin {
+		return resource, nil
+	}
 	if !ok || ((kind == TagSecurityGroup || kind == TagSubnetPool) && !resource.visible) {
 		return taggedResource{}, ErrTagResourceNotFound
 	}
@@ -185,8 +189,11 @@ func (s *Service) readableTags(projectID string, kind TagResource, id string) (t
 	return resource, nil
 }
 
-func (s *Service) writableTags(projectID string, kind TagResource, id string) (taggedResource, error) {
+func (s *Service) writableTags(projectID string, kind TagResource, id string, admin bool) (taggedResource, error) {
 	resource, ok := s.taggedResource(projectID, kind, id)
+	if ok && admin {
+		return resource, nil
+	}
 	if !ok || ((kind == TagSecurityGroup || kind == TagSubnetPool) && !resource.visible) {
 		return taggedResource{}, ErrTagResourceNotFound
 	}

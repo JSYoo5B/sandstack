@@ -273,16 +273,19 @@ func (h handler) listAddressScopes(w http.ResponseWriter, r *http.Request, proje
 	caller := h.policyCaller(r)
 	filter.AllProjects = caller.global
 	page := h.service.ListAddressScopesPage(projectID, filter, options)
+	var shown []string
 	response := struct {
 		AddressScopes []any      `json:"address_scopes"`
 		Links         []pageLink `json:"address_scopes_links,omitempty"`
-	}{AddressScopes: []any{}, Links: h.pageLinks(r, Path+"/address-scopes", page.PageLinks)}
+	}{AddressScopes: []any{}}
 	for _, scope := range page.Items {
 		target, _ := h.service.AddressScopeTarget(scope.ID)
 		if caller.allowed("get_address_scope", target) {
+			shown = append(shown, scope.ID)
 			response.AddressScopes = append(response.AddressScopes, selectFields(describeAddressScope(scope), fields))
 		}
 	}
+	response.Links = h.shownLinks(r, Path+"/address-scopes", shown)
 	writeJSON(w, http.StatusOK, response)
 }
 

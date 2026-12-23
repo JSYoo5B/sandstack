@@ -260,20 +260,22 @@ func (h handler) listSubnets(w http.ResponseWriter, r *http.Request, projectID s
 		}
 		return
 	}
+	var shown []string
 	response := struct {
 		Subnets []any      `json:"subnets"`
 		Links   []pageLink `json:"subnets_links,omitempty"`
 	}{
 		Subnets: make([]any, len(page.Items)),
-		Links:   h.pageLinks(r, Path+"/subnets", page.PageLinks),
 	}
 	response.Subnets = response.Subnets[:0]
 	for _, subnet := range page.Items {
 		target, _ := h.service.SubnetTarget(projectID, subnet.ID)
 		if caller.allowed("get_subnet", target) {
+			shown = append(shown, subnet.ID)
 			response.Subnets = append(response.Subnets, selectFields(h.presentSubnet(r, subnet), fields))
 		}
 	}
+	response.Links = h.shownLinks(r, Path+"/subnets", shown)
 	writeJSON(w, http.StatusOK, response)
 }
 

@@ -64,8 +64,10 @@ func TestTagReadAccessEmptyTagsStillRequireRoleAndParentsComeFirst(t *testing.T)
 			if parent.kind == app.TagSecurityGroup {
 				foreignError = app.ErrTagResourceNotFound
 			}
-			_, err = service.ResourceTagsWithAccess("foreign", parent.kind, parent.id, app.TagReadAccess{Admin: true, Reader: true, Advsvc: true})
+			_, err = service.ResourceTagsWithAccess("foreign", parent.kind, parent.id, app.TagReadAccess{Reader: true, Advsvc: true})
 			assert.ErrorIs(t, err, foreignError, "role flags do not expand parent visibility")
+			_, err = service.ResourceTagsWithAccess("foreign", parent.kind, parent.id, app.TagReadAccess{Admin: true})
+			assert.NoError(t, err)
 			assert.Equal(t, before, parent.attributes())
 		})
 	}

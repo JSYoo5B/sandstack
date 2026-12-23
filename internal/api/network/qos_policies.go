@@ -585,17 +585,20 @@ func (h handler) listQoSPolicies(w http.ResponseWriter, r *http.Request, project
 	caller := h.policyCaller(r)
 	filter.AllProjects = caller.global
 	page := h.service.ListQoSPoliciesPage(projectID, filter, options)
+	var shown []string
 	response := struct {
 		Policies []any      `json:"policies"`
 		Links    []pageLink `json:"policies_links,omitempty"`
-	}{Policies: []any{}, Links: h.pageLinks(r, qosPoliciesPath, page.PageLinks)}
+	}{Policies: []any{}}
 	for _, item := range page.Items {
 		target, _ := h.service.QoSPolicyTarget(projectID, item.ID)
 		if caller.allowed("get_policy", target) {
+			shown = append(shown, item.ID)
 			response.Policies = append(response.Policies,
 				selectFields(h.presentQoSPolicy(r, projectID, item), fields))
 		}
 	}
+	response.Links = h.shownLinks(r, qosPoliciesPath, shown)
 	writeJSON(w, http.StatusOK, response)
 }
 
@@ -637,14 +640,16 @@ func (h handler) listQoSRules(kind qosRuleKind) projectHandler {
 		}
 		items := []any{}
 		fields := requestedFields(query)
+		var shown []string
 		if caller.allowed(kind.action("get"), target) {
 			for _, rule := range page.Items {
+				shown = append(shown, rule.ID)
 				items = append(items, selectFields(describeQoSRule(rule), fields))
 			}
 		}
 		response := map[string]any{kind.collection(): items}
 		path := qosPoliciesPath + "/" + policyID + "/" + kind.collection()
-		if links := h.pageLinks(r, path, page.PageLinks); len(links) > 0 {
+		if links := h.shownLinks(r, path, shown); len(links) > 0 {
 			response[kind.collection()+"_links"] = links
 		}
 		writeJSON(w, http.StatusOK, response)

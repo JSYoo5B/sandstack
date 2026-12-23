@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
@@ -14,16 +15,19 @@ type securityGroupRuleResponse struct {
 	Rule securityGroupRuleBody `json:"security_group_rule"`
 }
 
+var securityGroupRuleFilters = []string{
+	"id", "revision_number", "security_group_id", "remote_group_id", "remote_address_group_id", "remote_ip_prefix",
+	"port_range_min", "port_range_max", "protocol", "description", "direction", "ethertype", "project_id", "tenant_id",
+	"belongs_to_default_sg", "normalized_cidr",
+}
+
 func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, projectID string) {
 	query, err := url.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "The security group rule list query is malformed.")
 		return
 	}
-	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "revision_number", "security_group_id", "remote_group_id",
-		"remote_address_group_id", "remote_ip_prefix", "port_range_min", "port_range_max", "protocol", "description",
-		"direction", "ethertype", "project_id", "tenant_id", "belongs_to_default_sg",
-		"normalized_cidr") {
+	if rejectInvalidFilters(w, r.URL.RawQuery, securityGroupRuleFilters...) {
 		return
 	}
 	var prefixes []netip.Prefix
@@ -91,7 +95,10 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 		EtherTypes:        etherTypes,
 		ProjectIDs:        query["project_id"],
 		TenantIDs:         query["tenant_id"],
-		AllProjects:       caller.global,
+		// Neutron restricts only an unfiltered list to the project's groups and
+		// leaves the rest to its response policy.
+		// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/securitygroups_db.py#L1062-L1079
+		AllProjects: caller.global || slices.ContainsFunc(securityGroupRuleFilters, query.Has),
 	}, options)
 	if writeSecurityGroupRuleQuotaError(w, err) {
 		return
@@ -101,9 +108,11 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	items := make([]any, 0, len(page.Items))
+	var shown []string
 	for _, detail := range page.Items {
 		target, _ := h.service.SecurityGroupRuleTarget(detail.Rule.ID)
 		if caller.allowed("get_security_group_rule", target) {
+			shown = append(shown, detail.Rule.ID)
 			items = append(items, selectFields(describeStandaloneSecurityGroupRule(detail), fields))
 		}
 	}
@@ -112,7 +121,7 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 		Links []pageLink `json:"security_group_rules_links,omitempty"`
 	}{
 		Rules: items,
-		Links: h.pageLinks(r, Path+"/security-group-rules", page.PageLinks),
+		Links: h.shownLinks(r, Path+"/security-group-rules", shown),
 	})
 }
 

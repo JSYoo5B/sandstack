@@ -65,6 +65,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"net-mtu",
 		"net-mtu-writable",
 		"network_availability_zone",
+		"pagination",
 		"binding",
 		"port-mac-address-regenerate",
 		"port-security",

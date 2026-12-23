@@ -63,6 +63,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `net-mtu` | Network MTU | `2015-03-25T10:00:00-00:00` | [definition][net-mtu] |
 | `net-mtu-writable` | Network MTU (writable) | `2017-07-12T00:00:00-00:00` | [definition][net-mtu-writable] |
 | `network_availability_zone` | Network Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][network_availability_zone] |
+| `pagination` | Pagination support | `2016-06-12T00:00:00-00:00` | [definition][pagination] |
 | `binding` | Port Binding | `2014-02-03T10:00:00-00:00` | [definition][binding] |
 | `port-mac-address-regenerate` | Neutron Port MAC address regenerate | `2018-05-03T10:00:00-00:00` | [chosen MAC addresses](network-port-mac-address.md) |
 | `port-security` | Port Security | `2012-07-23T10:00:00-00:00` | [definition][port-security] |
@@ -231,7 +232,6 @@ so SandStack does not either.
 
 | Alias | Reason |
 | --- | --- |
-| `pagination` | Rule pagination is bounded to explicit owned-group selection; native cross-project policy filtering is not modeled. |
 | `dns-integration` | SandStack does not model these attributes. |
 
 Neutron refuses to start, or drops a default extension, when an
@@ -363,4 +363,5 @@ reference OpenStack deployment.
 [qos-gateway-ip]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos_gateway_ip.py
 [router-enable-snat]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/router_enable_snat.py
 [router-availability-zone-hints-writable]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/router_availability_zone_hints_writable.py
+[pagination]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/pagination.py
 [sorting]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/sorting.py

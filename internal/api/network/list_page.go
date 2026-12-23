@@ -78,6 +78,22 @@ func (h handler) pageLinks(r *http.Request, path string, page app.PageLinks) []p
 	return links
 }
 
+// shownLinks links the items a list returns. Neutron filters a page by policy
+// before it builds the links.
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/api_common.py#L262-L276
+func (h handler) shownLinks(r *http.Request, path string, shown []string) []pageLink {
+	options, err := parsePageOptions(r.URL.Query())
+	if err != nil || options.Limit <= 0 {
+		return nil
+	}
+	full := len(shown) >= options.Limit
+	page := app.PageLinks{Next: full || options.Reverse, Previous: full || !options.Reverse}
+	if len(shown) > 0 {
+		page.NextMarker, page.PreviousMarker = shown[len(shown)-1], shown[0]
+	}
+	return h.pageLinks(r, path, page)
+}
+
 func pageQuery(rawQuery string, omit ...string) [][2]string {
 	var pairs [][2]string
 	for part := range strings.SplitSeq(rawQuery, "&") {

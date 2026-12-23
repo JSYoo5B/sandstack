@@ -159,20 +159,22 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to list the networks.")
 		return
 	}
+	var shown []string
 	response := struct {
 		Networks []any      `json:"networks"`
 		Links    []pageLink `json:"networks_links,omitempty"`
 	}{
 		Networks: make([]any, 0, len(page.Items)),
-		Links:    h.pageLinks(r, Path+"/networks", page.PageLinks),
 	}
 	for _, network := range page.Items {
 		target, _ := h.service.NetworkTarget(projectID, network.ID)
 		if caller.allowed("get_network", target) {
+			shown = append(shown, network.ID)
 			response.Networks = append(response.Networks,
 				selectFields(h.describeNetwork(network, projectID, caller, target), fields))
 		}
 	}
+	response.Links = h.shownLinks(r, Path+"/networks", shown)
 	writeJSON(w, http.StatusOK, response)
 }
 

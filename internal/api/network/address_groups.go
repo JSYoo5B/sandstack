@@ -353,16 +353,19 @@ func (h handler) listAddressGroups(w http.ResponseWriter, r *http.Request, proje
 		Revisions:  parseRevisionFilter(query),
 		ProjectIDs: query["project_id"], TenantIDs: query["tenant_id"], AllProjects: caller.global,
 	}, options)
+	var shown []string
 	response := struct {
 		AddressGroups []any      `json:"address_groups"`
 		Links         []pageLink `json:"address_groups_links,omitempty"`
-	}{AddressGroups: []any{}, Links: h.pageLinks(r, Path+"/address-groups", page.PageLinks)}
+	}{AddressGroups: []any{}}
 	for _, group := range page.Items {
 		target, _ := h.service.AddressGroupTarget(projectID, group.ID)
 		if caller.allowed("get_address_group", target) {
+			shown = append(shown, group.ID)
 			response.AddressGroups = append(response.AddressGroups, selectFields(describeAddressGroup(group), fields))
 		}
 	}
+	response.Links = h.shownLinks(r, Path+"/address-groups", shown)
 	writeJSON(w, http.StatusOK, response)
 }
 

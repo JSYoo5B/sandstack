@@ -378,20 +378,22 @@ func (h handler) listPorts(w http.ResponseWriter, r *http.Request, projectID str
 		writePortError(w, options.Marker, err)
 		return
 	}
+	var shown []string
 	response := struct {
 		Ports []any      `json:"ports"`
 		Links []pageLink `json:"ports_links,omitempty"`
 	}{
 		Ports: make([]any, len(page.Items)),
-		Links: h.pageLinks(r, Path+"/ports", page.PageLinks),
 	}
 	response.Ports = response.Ports[:0]
 	for _, port := range page.Items {
 		target, _ := h.service.PortTarget(port.ID)
 		if caller.allowed("get_port", target) {
+			shown = append(shown, port.ID)
 			response.Ports = append(response.Ports, selectFields(h.describePortFor(caller, port), fields))
 		}
 	}
+	response.Links = h.shownLinks(r, Path+"/ports", shown)
 	writeJSON(w, http.StatusOK, response)
 }
 

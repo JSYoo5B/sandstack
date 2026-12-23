@@ -168,8 +168,9 @@ groups shared with the project support tag reads regardless of role.
 The same role-independent access applies to external networks and their
 subnets with a project-scoped token. Port, router, security group, and
 floating IP tag reads use the standard project-scope requirement.
-The existing parent visibility checks still apply, including to `admin`
-and `advsvc`. See the [Neutron tag reads] and [oslo.policy error].
+The existing parent visibility checks still apply to `advsvc`. An `admin`
+token reads the tags of any project's resource, as the policy's admin rule
+allows. See the [Neutron tag reads] and [oslo.policy error].
 
 Confirming one tag validates the path tag's length before parent lookup
 and authorization. For a visible parent, the role check precedes the
@@ -183,8 +184,9 @@ Additive `POST`, both `PUT` routes, and both `DELETE` routes require a token
 scoped to the owning project with effective `member` or `admin`. A `manager`
 qualifies through the [Identity role implication] to `member`. The legacy
 `advsvc` role also qualifies for ports within the owning project. This
-ownership requirement covers privileged callers and resources on shared
-networks. Other token scopes receive `403` with
+ownership requirement covers `advsvc` callers and resources on shared
+networks. An `admin` token writes the tags of any project's resource. Other
+token scopes receive `403` with
 `A project-scoped token is required.` See the [network], [subnet], [port],
 [router], [security group], and [floating IP] tag creation policies, the
 [Neutron tag update and delete actions], and the [Neutron port tag delete policy].

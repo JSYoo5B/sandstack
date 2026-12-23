@@ -219,20 +219,22 @@ func (h handler) listRouters(w http.ResponseWriter, r *http.Request, projectID s
 		writeRouterError(w, options.Marker, err)
 		return
 	}
+	var shown []string
 	response := struct {
 		Routers []any      `json:"routers"`
 		Links   []pageLink `json:"routers_links,omitempty"`
 	}{
 		Routers: make([]any, len(page.Items)),
-		Links:   h.pageLinks(r, Path+"/routers", page.PageLinks),
 	}
 	response.Routers = response.Routers[:0]
 	for _, router := range page.Items {
 		target, _ := h.service.RouterTarget(router.ID)
 		if caller.allowed("get_router", target) {
+			shown = append(shown, router.ID)
 			response.Routers = append(response.Routers, selectFields(h.describeRouter(router), fields))
 		}
 	}
+	response.Links = h.shownLinks(r, Path+"/routers", shown)
 	writeJSON(w, http.StatusOK, response)
 }
 

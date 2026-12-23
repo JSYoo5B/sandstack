@@ -219,16 +219,19 @@ func (h handler) listSegments(w http.ResponseWriter, r *http.Request, _ string) 
 		Names: query["name"], Descriptions: query["description"],
 		Revisions: parseRevisionFilter(query),
 	}, options)
+	var shown []string
 	response := struct {
 		Segments []any      `json:"segments"`
 		Links    []pageLink `json:"segments_links,omitempty"`
-	}{Segments: []any{}, Links: h.pageLinks(r, segmentsPath, page.PageLinks)}
+	}{Segments: []any{}}
 	fields := requestedFields(query)
 	if h.policyCaller(r).allowed("get_segment", policy.Target{}) {
 		for _, segment := range page.Items {
+			shown = append(shown, segment.ID)
 			response.Segments = append(response.Segments, selectFields(describeSegment(segment), fields))
 		}
 	}
+	response.Links = h.shownLinks(r, segmentsPath, shown)
 	writeJSON(w, http.StatusOK, response)
 }
 

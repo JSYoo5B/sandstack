@@ -502,16 +502,19 @@ func (h handler) listSubnetPools(w http.ResponseWriter, r *http.Request, project
 	caller := h.policyCaller(r)
 	filter.AllProjects = caller.global
 	page := h.service.ListSubnetPoolsPage(projectID, filter, options)
+	var shown []string
 	response := struct {
 		SubnetPools []any      `json:"subnetpools"`
 		Links       []pageLink `json:"subnetpools_links,omitempty"`
-	}{SubnetPools: []any{}, Links: h.pageLinks(r, Path+"/subnetpools", page.PageLinks)}
+	}{SubnetPools: []any{}}
 	for _, pool := range page.Items {
 		target, _ := h.service.SubnetPoolTarget(pool.ID)
 		if caller.allowed("get_subnetpool", target) {
+			shown = append(shown, pool.ID)
 			response.SubnetPools = append(response.SubnetPools, selectFields(describeSubnetPool(pool, false), fields))
 		}
 	}
+	response.Links = h.shownLinks(r, Path+"/subnetpools", shown)
 	writeJSON(w, http.StatusOK, response)
 }
 

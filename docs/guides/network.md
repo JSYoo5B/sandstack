@@ -720,7 +720,9 @@ order, including name sorting. See the [Neutron pagination reference].
 
 Every paginated Neutron list in SandStack (networks, subnets, ports,
 routers, floating IPs, security groups, and security group rules) builds
-its `<collection>_links` with the rules of the [Neutron link helper]:
+its `<collection>_links` with the rules of the [Neutron link helper]. The
+response policy hides items before the links are built, so the counts and
+markers below are those of the items the response holds:
 
 - A page that holds `limit` items links both `next` and `previous`, even
   when no further matches exist. Following the `next` link of the last

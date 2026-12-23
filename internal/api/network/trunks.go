@@ -533,16 +533,19 @@ func (h handler) listTrunks(w http.ResponseWriter, r *http.Request, projectID st
 		ProjectIDs: query["project_id"], TenantIDs: query["tenant_id"],
 		Tags: parseTagFilter(query), AllProjects: caller.global,
 	}, options)
+	var shown []string
 	response := struct {
 		Trunks []any      `json:"trunks"`
 		Links  []pageLink `json:"trunks_links,omitempty"`
-	}{Trunks: []any{}, Links: h.pageLinks(r, Path+"/trunks", page.PageLinks)}
+	}{Trunks: []any{}}
 	for _, trunk := range page.Items {
 		target, _ := h.service.TrunkTarget(trunk.ID)
 		if caller.allowed("get_trunk", target) {
+			shown = append(shown, trunk.ID)
 			response.Trunks = append(response.Trunks, selectFields(describeTrunk(trunk), fields))
 		}
 	}
+	response.Links = h.shownLinks(r, Path+"/trunks", shown)
 	writeJSON(w, http.StatusOK, response)
 }
 

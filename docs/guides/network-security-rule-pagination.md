@@ -46,11 +46,11 @@ ID ascending, and the [query helper] implements marker windows and reverse
 presentation. The [standalone mapping] includes default-group membership
 from the [synthetic field].
 
-Native [response policy filtering] follows pagination and can underfill
-broad cross-project pages. This scenario supports explicit owned-group
-selection and preserves SandStack's existing project-visible result set;
-it does not claim complete cross-project or shared-group policy pagination
-parity. The `pagination` extension remains unadvertised for that reason.
+Native [response policy filtering] follows pagination. A list with any rule
+filter pages every project's matching rules and then hides those the caller
+may not read, so a page can hold fewer rules than the limit, or none. The
+next and previous links follow the rules that remain. An unfiltered list by a
+project pages only its own groups' rules.
 
 Real Gophercloud requests against SandStack cover full pages, first-page
 rule selection and deletion, complete rule metadata, updated inline group

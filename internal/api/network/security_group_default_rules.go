@@ -333,13 +333,15 @@ func (h handler) listDefaultRules(w http.ResponseWriter, r *http.Request, _ stri
 	response := map[string]any{}
 	items := []any{}
 	fields := requestedFields(query)
+	var shown []string
 	if h.policyCaller(r).allowed("get_default_security_group_rule", policy.Target{}) {
 		for _, template := range page.Items {
+			shown = append(shown, template.Rule.ID)
 			items = append(items, selectFields(describeDefaultRule(template), fields))
 		}
 	}
 	response[defaultRuleResource+"s"] = items
-	if links := h.pageLinks(r, Path+"/default-security-group-rules", page.PageLinks); len(links) > 0 {
+	if links := h.shownLinks(r, Path+"/default-security-group-rules", shown); len(links) > 0 {
 		response[defaultRuleResource+"s_links"] = links
 	}
 	writeJSON(w, http.StatusOK, response)

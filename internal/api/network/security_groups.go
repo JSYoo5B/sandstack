@@ -100,6 +100,7 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 		return
 	}
 	items := make([]any, 0, len(page.Items))
+	var shown []string
 	for _, group := range page.Items {
 		target, _ := h.service.SecurityGroupTarget(projectID, group.ID)
 		if !caller.allowed("get_security_group", target) {
@@ -107,6 +108,7 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 		}
 		item := describeListedSecurityGroup(group)
 		item.Shared = h.service.SecurityGroupShared(projectID, group.ID)
+		shown = append(shown, group.ID)
 		items = append(items, selectFields(item, fields))
 	}
 	writeJSON(w, http.StatusOK, struct {
@@ -114,7 +116,7 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 		Links  []pageLink `json:"security_groups_links,omitempty"`
 	}{
 		Groups: items,
-		Links:  h.pageLinks(r, Path+"/security-groups", page.PageLinks),
+		Links:  h.shownLinks(r, Path+"/security-groups", shown),
 	})
 }
 

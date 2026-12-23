@@ -521,22 +521,23 @@ func (h handler) listPortForwardings(w http.ResponseWriter, r *http.Request, pro
 	if writePortForwardingQueryError(w, refused, order) {
 		return
 	}
+	var shown []string
 	response := struct {
 		PortForwardings []any      `json:"port_forwardings"`
 		Links           []pageLink `json:"port_forwardings_links,omitempty"`
 	}{
 		PortForwardings: []any{},
-		Links: h.pageLinks(r, Path+"/floatingips/"+url.PathEscape(floatingIPID)+"/port_forwardings",
-			page.PageLinks),
 	}
 	target, _ := h.service.PortForwardingParentTarget(floatingIPID)
 	if caller.allowed("get_floatingip_port_forwarding", target) {
 		fields := requestedFields(query)
 		for _, forwarding := range page.Items {
+			shown = append(shown, forwarding.ID)
 			response.PortForwardings = append(response.PortForwardings,
 				selectFields(describePortForwarding(forwarding), fields))
 		}
 	}
+	response.Links = h.shownLinks(r, Path+"/floatingips/"+url.PathEscape(floatingIPID)+"/port_forwardings", shown)
 	writeJSON(w, http.StatusOK, response)
 }
 

@@ -14,7 +14,7 @@ type TagWriteAccess struct {
 func (s *Service) writableTagsWithAccess(
 	projectID string, kind TagResource, id string, access TagWriteAccess,
 ) (taggedResource, error) {
-	resource, err := s.writableTags(projectID, kind, id)
+	resource, err := s.writableTags(projectID, kind, id, access.Admin)
 	if err != nil {
 		return taggedResource{}, err
 	}

@@ -324,20 +324,22 @@ func (h handler) listFloatingIPs(w http.ResponseWriter, r *http.Request, project
 		writeFloatingIPError(w, options.Marker, "", err)
 		return
 	}
+	var shown []string
 	response := struct {
 		FloatingIPs []any      `json:"floatingips"`
 		Links       []pageLink `json:"floatingips_links,omitempty"`
 	}{
 		FloatingIPs: make([]any, len(page.Items)),
-		Links:       h.pageLinks(r, Path+"/floatingips", page.PageLinks),
 	}
 	response.FloatingIPs = response.FloatingIPs[:0]
 	for _, floatingIP := range page.Items {
 		target, _ := h.service.FloatingIPTarget(floatingIP.ID)
 		if caller.allowed("get_floatingip", target) {
+			shown = append(shown, floatingIP.ID)
 			response.FloatingIPs = append(response.FloatingIPs, selectFields(h.describeFloatingIP(floatingIP), fields))
 		}
 	}
+	response.Links = h.shownLinks(r, Path+"/floatingips", shown)
 	writeJSON(w, http.StatusOK, response)
 }
 
