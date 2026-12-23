@@ -174,6 +174,10 @@ func (h handler) planPortCreate(
 func (h handler) authorizePortCreate(w http.ResponseWriter, r *http.Request, plan portCreatePlan) bool {
 	caller := h.policyCaller(r)
 	params := plan.params
+	if !caller.seesNetworkProjects() && h.service.ForeignUnsharedNetwork(plan.owner, params.networkID) {
+		writeResourceNotFound(w)
+		return false
+	}
 	target, found := h.service.NetworkParentTarget(plan.owner, params.networkID)
 	if found && h.service.WithinQuota("port", plan.owner, 1) &&
 		(caller.global || target["network:project_id"] == plan.owner || target[app.NetworkSharedField] == true) {
@@ -404,7 +408,7 @@ func (h handler) showPort(w http.ResponseWriter, r *http.Request, projectID stri
 	portID := pathParam(r, "portID")
 	caller := h.policyCaller(r)
 	target, found := h.service.PortTarget(portID)
-	port, err := h.service.GetPort(caller.acting(projectID, target, found), portID)
+	port, err := h.service.GetPort(caller.actingOnNetworkResource(projectID, target, found), portID)
 	if err != nil {
 		writePortError(w, portID, err)
 		return
@@ -521,7 +525,7 @@ func (h handler) authorizePortChange(
 ) (string, bool) {
 	caller := h.policyCaller(r)
 	target, found := h.service.PortTarget(portID)
-	acting := caller.acting(projectID, target, found)
+	acting := caller.actingOnNetworkResource(projectID, target, found)
 	if _, err := h.service.GetPort(acting, portID); err != nil {
 		writePortError(w, portID, err)
 		return "", false

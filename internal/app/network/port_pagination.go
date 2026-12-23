@@ -26,7 +26,7 @@ func (s *Service) ListPortsPage(
 		return Page[domain.Port]{}, err
 	}
 	for _, port := range s.ports {
-		if (filter.AllProjects || port.ProjectID == projectID) && filter.matches(port) {
+		if (filter.AllProjects || s.portVisibleLocked(Caller{ProjectID: projectID}, port)) && filter.matches(port) {
 			ports = append(ports, clonePort(port))
 		}
 	}

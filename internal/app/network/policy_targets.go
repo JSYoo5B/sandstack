@@ -28,6 +28,15 @@ func (s *Service) NetworkTarget(viewerProjectID, networkID string) (policy.Targe
 	return target, true
 }
 
+func (s *Service) ForeignUnsharedNetwork(projectID, networkID string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	network, found := s.networks[networkID]
+	return found && network.ProjectID != projectID && s.visibleNetwork(network, projectID) &&
+		!s.networkSharedWith(networkID, projectID)
+}
+
 func (s *Service) NetworkParentTarget(projectID, networkID string) (policy.Target, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

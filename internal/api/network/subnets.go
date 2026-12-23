@@ -132,7 +132,7 @@ type subnetCreatePlan struct {
 	owner         string
 	options       app.SubnetCreate
 	target        policy.Target
-	parentIsOwned bool
+	parentVisible bool
 }
 
 func (h handler) planSubnetCreate(
@@ -170,7 +170,8 @@ func (h handler) planSubnetCreate(
 	target, found := h.service.NetworkParentTarget(owner, params.networkID)
 	return subnetCreatePlan{
 		params: params, owner: owner, target: target,
-		parentIsOwned: found && target["network:project_id"] == owner,
+		parentVisible: found && (caller.global || target["network:project_id"] == owner ||
+			target[app.NetworkSharedField] == true),
 		options: app.SubnetCreate{
 			Name:            params.name,
 			Description:     params.description,
@@ -197,7 +198,11 @@ func (h handler) planSubnetCreate(
 
 func (h handler) authorizeSubnetCreate(w http.ResponseWriter, r *http.Request, plan subnetCreatePlan) bool {
 	caller := h.policyCaller(r)
-	return !plan.parentIsOwned || !h.service.WithinQuota("subnet", plan.owner, 1) ||
+	if !caller.seesNetworkProjects() && h.service.ForeignUnsharedNetwork(plan.owner, plan.params.networkID) {
+		writeResourceNotFound(w)
+		return false
+	}
+	return !plan.parentVisible || !h.service.WithinQuota("subnet", plan.owner, 1) ||
 
 		caller.authorizeCreate(w, "create_subnet",
 			withSegmentAttribute(serviceTypeAttributes(plan.params.serviceTypes), plan.params.segmentSet), plan.target)

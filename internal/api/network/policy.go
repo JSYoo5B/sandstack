@@ -39,6 +39,17 @@ func (h handler) policyCaller(r *http.Request) policyCaller {
 	}
 }
 
+func (c policyCaller) seesNetworkProjects() bool {
+	return c.global || c.unscoped
+}
+
+func (c policyCaller) actingOnNetworkResource(projectID string, target policy.Target, found bool) string {
+	if found && (c.global || target["network:project_id"] == projectID) {
+		return app.TargetOwner(target)
+	}
+	return projectID
+}
+
 func (c policyCaller) acting(projectID string, target policy.Target, found bool) string {
 	if found && c.global {
 		return app.TargetOwner(target)

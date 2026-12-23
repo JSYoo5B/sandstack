@@ -62,14 +62,14 @@ func TestPortListUnavailableMarkersRequirePortOwnershipAndPreservePending(t *tes
 	service, alpha, beta, _ := newPortListFaultFixture(t)
 	_, err := service.CreateRBACPolicy("owner", shareRequest(fixtureID(1000), "other"))
 	require.NoError(t, err)
-	foreign, err := service.CreatePort("other", fixtureID(1000), "foreign-shared-network", false, nil)
+	_, err = service.CreatePort("other", fixtureID(1000), "foreign-shared-network", false, nil)
 	require.NoError(t, err)
 	router, err := service.CreateRouterWithGateway("owner", "gateway", "", true,
 		app.RouterGatewayUpdate{NetworkID: fixtureID(2000)})
 	require.NoError(t, err)
 	require.NotNil(t, router.Gateway)
 	service.SetPortListUnavailable("owner", true)
-	for _, marker := range []string{fixtureID(999), foreign.ID, router.Gateway.PortID} {
+	for _, marker := range []string{fixtureID(999), router.Gateway.PortID} {
 		_, err = service.GetPortListPage("owner", app.PortListFilter{}, app.PortPageOptions{
 			PageOptions: app.PageOptions{Limit: 1, Marker: marker},
 		})
@@ -90,7 +90,7 @@ func TestPortListUnavailableMarkersRequirePortOwnershipAndPreservePending(t *tes
 	assert.ErrorIs(t, err, app.ErrPortListUnavailable)
 	unpaged, err := service.GetPortListPage("owner", app.PortListFilter{}, options)
 	require.NoError(t, err)
-	assert.Len(t, unpaged.Items, 2)
+	assert.Len(t, unpaged.Items, 3, "the network owner also lists the other project's port")
 }
 
 func TestPortListUnavailableEmptyResultsUseCallerProjectAndKeepNetworkFaultSeparate(t *testing.T) {

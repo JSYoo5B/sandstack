@@ -201,7 +201,7 @@ func (s *Service) ownedSubnet(projectID, subnetID string) (domain.Subnet, error)
 	if !ok || !s.visibleSubnet(subnet, projectID) {
 		return domain.Subnet{}, ErrSubnetNotFound
 	}
-	if subnet.ProjectID != projectID {
+	if subnet.ProjectID != projectID && s.networks[subnet.NetworkID].ProjectID != projectID {
 		return domain.Subnet{}, ErrSubnetForbidden
 	}
 	return subnet, nil

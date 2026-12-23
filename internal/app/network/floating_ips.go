@@ -23,6 +23,7 @@ var (
 	ErrFloatingIPSubnetNotOnNetwork         = errors.New("the subnet does not belong to the floating network")
 	ErrFloatingIPInvalidIPForSubnet         = errors.New("the floating IP address is not usable on the subnet")
 	ErrFloatingIPRouterGatewayMismatch      = errors.New("router has no gateway on the floating network")
+	ErrFloatingIPPortForeign                = errors.New("the port is owned by a different project")
 	ErrFloatingIPPortNotServiced            = errors.New("the port cannot be assigned a floating IP")
 )
 
@@ -396,6 +397,10 @@ func (s *Service) associateFloatingIP(
 
 	port, ok := s.ports[target]
 	if !ok || !access.Admin && port.ProjectID != floatingIP.ProjectID {
+		if ok && s.networks[port.NetworkID].ProjectID == floatingIP.ProjectID {
+			return badFloatingIP(ErrFloatingIPPortForeign, "Cannot process floating IP association with "+
+				"Port %s, since that port is owned by a different project", port.ID)
+		}
 		return ErrPortNotFound
 	}
 	if port.DeviceOwner == deviceOwnerDHCP {

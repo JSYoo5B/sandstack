@@ -67,6 +67,12 @@ example:
 {"NeutronError":{"type":"PolicyNotAuthorized","message":"(rule:create_network and rule:create_network:shared) is disallowed by policy","detail":""}}
 ```
 
+A port or subnet create by a token without `admin` or `service` on a
+network it sees but neither owns nor has shared with it, such as an
+external one, answers that `404` before any rule. On a shared network the
+rules decide, so a subnet create is refused with `403`. See the
+[Neutron network ownership check].
+
 A request without policy attributes names only the action, such as
 `rule:create_network is disallowed by policy`. See the [rule composition].
 
@@ -93,6 +99,16 @@ A show route returns the same `404` when its `get_*` rule fails. Router
 interface and extra-route actions check `get_router` this way before their
 own rule. Lists omit the entries whose `get_*` rule fails, so a token
 whose roles grant no `get_*` rule sees nothing of its own project. See the [Neutron policy hook] and the [Neutron controller].
+
+## Network owner access
+
+The owner of a network lists and shows other projects' ports on it,
+deletes them with the `member` role, and is refused `403` when updating
+them. It may create a trunk from such a port. Associating one with its own
+floating IP answers `400`, since only `admin` may cross projects there. It
+also updates and deletes subnets that another project holds on the network.
+See the [Neutron port query hook] and the [Neutron floating IP
+association].
 
 ## Administrator access
 
@@ -140,9 +156,12 @@ quotas and default quotas; quota details of another project require
 - Responses contain no attribute that a `get_*` attribute rule hides from
   non-administrators, so no field is removed.
 - Tag routes keep their own role checks, described in [tags](network-tags.md).
-- Lists of other roles keep SandStack's existing scope: ports, routers,
-  floating IPs, security group rules, and RBAC policies of the token's
-  project, and networks, subnets, and security groups also shared with it.
+- Lists of other roles keep SandStack's existing scope: routers, floating
+  IPs, security group rules, and RBAC policies of the token's project;
+  ports also on its networks; and networks, subnets, and security groups
+  also shared with it.
+- A network owner sees subnets that another project holds on the network,
+  and tag routes do not reach another project's port on it.
 - Unscoped, domain-scoped, and system-scoped tokens keep their existing
   network and subnet reads without a rule check.
 
@@ -168,3 +187,5 @@ quotas and default quotas; quota details of another project require
 [Neutron subnet creation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/db_base_plugin_v2.py#L953-L1010
 [Neutron floating IP association]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L1361-L1375
 [Neutron project population]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/attributes.py#L244-L268
+[Neutron network ownership check]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L777-L796
+[Neutron port query hook]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/db_base_plugin_v2.py#L115-L141

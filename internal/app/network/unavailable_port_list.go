@@ -47,7 +47,7 @@ func (s *Service) portListMarkerLocked(projectID string, all bool, options PageO
 		return nil, nil
 	}
 	port, exists := s.ports[options.Marker]
-	if !exists || !(all || port.ProjectID == projectID) {
+	if !exists || !(all || s.portVisibleLocked(Caller{ProjectID: projectID}, port)) {
 		return nil, ErrPortNotFound
 	}
 	return &port, nil

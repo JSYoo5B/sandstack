@@ -119,7 +119,7 @@ func (s *Service) manageableTrunk(projectID, id string) (domain.Trunk, error) {
 
 func (s *Service) visiblePort(caller TrunkCaller, id string) (domain.Port, error) {
 	port, ok := s.ports[id]
-	if !ok || (!caller.AllProjects && port.ProjectID != caller.ProjectID) {
+	if !ok || !s.portVisibleLocked(Caller{ProjectID: caller.ProjectID, Admin: caller.AllProjects}, port) {
 		return domain.Port{}, trunkError("PortNotFound", "Port %s could not be found.", id)
 	}
 	return port, nil
