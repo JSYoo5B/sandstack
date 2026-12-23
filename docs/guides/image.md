@@ -99,6 +99,10 @@ returns `403` unless the token has the `admin` role, because Glance
 reserves public images for administrators.
 Unsupported fields and invalid values return `400`. See the [Glance
 visibility policies].
+A missing body returns `Body expected in request.`, a body that is not JSON
+returns `Malformed JSON in request body.`, and a scalar returns `Unexpected
+body type. Expected list/dict.`, each with `400`, as in the [Glance JSON
+deserializer].
 
 Set `images.CreateOpts.MinDisk` in GiB and `MinRAM` in MiB to record the
 image's minimum capacity requirements. Both default to zero and are
@@ -791,3 +795,4 @@ against SandStack without a reference OpenStack deployment.
 
 [image schema]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L2115-L2390
 [create controller]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L225-L332
+[Glance JSON deserializer]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/common/wsgi.py#L411-L426

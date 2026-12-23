@@ -36,9 +36,9 @@ var (
 
 	adjacentSlashes  = regexp.MustCompile(`/[\t\n\v\f\r ]*?/`)
 	unknownEscape    = regexp.MustCompile(`~[^01]`)
-	errPatchBody     = errors.New("Body expected in request.")
-	errPatchJSON     = errors.New("Malformed JSON in request body.")
-	errPatchBodyType = errors.New("Unexpected body type. Expected list/dict.")
+	errImageBody     = errors.New("Body expected in request.")
+	errImageJSON     = errors.New("Malformed JSON in request body.")
+	errImageBodyType = errors.New("Unexpected body type. Expected list/dict.")
 	errPatchArray    = errors.New("Request body must be a JSON array of operation objects.")
 	errPatchObject   = errors.New("Operations must be JSON objects.")
 	errImagePatch    = errors.New("The image attribute cannot be changed by this operation.")
@@ -68,23 +68,16 @@ type imagePatchOperation struct {
 // parseImagePatch validates every operation before any of them applies.
 // https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L1647-L1779
 func parseImagePatch(data []byte, mediaType string) ([]app.ImageUpdate, error) {
-	if len(data) == 0 {
-		return nil, errPatchBody
+	body, err := decodeImageBody(data)
+	if err != nil {
+		return nil, err
 	}
-	var body any
-	if !utf8.Valid(data) || json.Unmarshal(data, &body) != nil {
-		return nil, errPatchJSON
-	}
-	switch body.(type) {
-	case []any:
-	case map[string]any:
+	if _, object := body.(map[string]any); object {
 		return nil, errPatchArray
-	default:
-		return nil, errPatchBodyType
 	}
 	var operations []json.RawMessage
 	if err := json.Unmarshal(data, &operations); err != nil {
-		return nil, errPatchJSON
+		return nil, errImageJSON
 	}
 	legacy := mediaType == legacyImagePatchType
 	changes := make([]app.ImageUpdate, 0, len(operations))
@@ -226,7 +219,7 @@ func describeImagePatch(operation imagePatchOperation, legacy bool) (app.ImageUp
 
 	value, err := decodeImageValue(operation.value)
 	if err != nil {
-		return app.ImageUpdate{}, errPatchJSON
+		return app.ImageUpdate{}, errImageJSON
 	}
 	added := operation.op == "add"
 	if core {
@@ -273,7 +266,7 @@ func describeLocationPatch(operation imagePatchOperation) (app.ImageUpdate, erro
 	}
 	value, err := decodeImageValue(operation.value)
 	if err != nil {
-		return app.ImageUpdate{}, errPatchJSON
+		return app.ImageUpdate{}, errImageJSON
 	}
 	entries := []any{value}
 	if operation.op == "replace" {

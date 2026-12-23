@@ -35,9 +35,25 @@ precision, such as `2026-11-28T01:02:03Z`. The schema link is
 
 SandStack does not check that the member project exists. Adding the same
 project again returns `409`. An image accepts up to 128 members, and the
-next addition returns `413`. A missing body, a missing or empty `member`,
-or a non-string `member` returns `400`. See the [Glance member
+next addition returns `413` with `Image member limit exceeded for image
+{id}: The limit has been exceeded on the number of allowed image members
+for this image. Attempted: 129, Maximum: 128:`. See the [Glance member
 deserializer] and the [Glance member quota].
+
+The add and status requests return `400` for these bodies:
+
+| Body | Message |
+| --- | --- |
+| None | `Body expected in request.` |
+| Not JSON | `Malformed JSON in request body.` |
+| Not an object or array | `Unexpected body type. Expected list/dict.` |
+| Array on add, or a non-string `member` | `Expected a member in the form: {"member": "image_id"}` |
+| No `member` | `Member to be added not specified` |
+| `member` is `null`, `""`, `0`, `false`, `[]`, or `{}` | `Member can't be empty` |
+| Array on status change | `Expected a status in the form: {"status": "status"}` |
+| No `status` | `Status not specified` |
+
+The body checks follow the [Glance JSON deserializer].
 
 An image the project cannot see returns `404`. An image that is not
 `shared` returns `403`, including the `private` startup image. A member
@@ -132,6 +148,7 @@ reference OpenStack deployment was run for this scenario.
 [Glance image visibility check]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/db/utils.py#L44-L74
 [Glance member deserializer]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/image_members.py#L347-L388
 [Glance member serializer]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/image_members.py#L391-L435
+[Glance JSON deserializer]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/common/wsgi.py#L411-L426
 [Glance member schemas]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/image_members.py#L438-L485
 [Glance member status]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/domain/__init__.py#L319-L339
 [Glance member quota]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/quota/__init__.py#L184-L210

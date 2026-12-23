@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/image"
 )
@@ -78,8 +77,11 @@ func (h handler) createImage(w http.ResponseWriter, r *http.Request, caller app.
 }
 
 func parseImageCreate(data []byte) (app.CreateOptions, error) {
+	if _, err := decodeImageBody(data); err != nil {
+		return app.CreateOptions{}, err
+	}
 	var fields map[string]json.RawMessage
-	if !utf8.Valid(data) || json.Unmarshal(data, &fields) != nil || fields == nil {
+	if json.Unmarshal(data, &fields) != nil {
 		return app.CreateOptions{}, errImageCreate
 	}
 	if err := checkDisallowedAttributes(fields); err != nil {

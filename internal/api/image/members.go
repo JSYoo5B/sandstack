@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"unicode/utf8"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/image"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/image"
@@ -18,8 +17,8 @@ const (
 )
 
 var (
-	errMemberBody   = errors.New(`expected a member in the form {"member": "<project_id>"}`)
-	errMemberStatus = errors.New(`expected a status in the form {"status": "<status>"}`)
+	errMemberBody   = errors.New(`Expected a member in the form: {"member": "image_id"}`)
+	errMemberStatus = errors.New(`Expected a status in the form: {"status": "status"}`)
 )
 
 type memberBody struct {
@@ -59,24 +58,34 @@ func (h handler) listMembers(w http.ResponseWriter, r *http.Request, caller app.
 }
 
 func (h handler) addMember(w http.ResponseWriter, r *http.Request, caller app.Caller) {
-	fields, ok := readMemberRequest(w, r)
+	fields, ok := readMemberRequest(w, r, errMemberBody)
 	if !ok {
 		return
 	}
-	var memberID *string
-	if raw, found := fields["member"]; !found || json.Unmarshal(raw, &memberID) != nil ||
-		memberID == nil || *memberID == "" {
+	raw, found := fields["member"]
+	if !found {
+		writeError(w, r, "Member to be added not specified", http.StatusBadRequest)
+		return
+	}
+	var value any
+	_ = json.Unmarshal(raw, &value)
+	if pythonFalsy(value) {
+		writeError(w, r, "Member can't be empty", http.StatusBadRequest)
+		return
+	}
+	memberID, isText := value.(string)
+	if !isText {
 		writeError(w, r, errMemberBody.Error(), http.StatusBadRequest)
 		return
 	}
 
-	member, err := h.service.AddMember(caller, pathParam(r, "imageID"), *memberID)
+	member, err := h.service.AddMember(caller, pathParam(r, "imageID"), memberID)
 	if errors.Is(err, app.ErrMemberVisibility) {
 		writeError(w, r, "Not allowed to create members for image "+pathParam(r, "imageID")+".", http.StatusForbidden)
 		return
 	}
 	if err != nil {
-		writeMemberError(w, r, err, *memberID)
+		writeMemberError(w, r, err, memberID)
 		return
 	}
 	writeJSON(w, http.StatusOK, describeMember(member))
@@ -101,13 +110,13 @@ func (h handler) showMember(w http.ResponseWriter, r *http.Request, caller app.C
 }
 
 func (h handler) updateMember(w http.ResponseWriter, r *http.Request, caller app.Caller) {
-	fields, ok := readMemberRequest(w, r)
+	fields, ok := readMemberRequest(w, r, errMemberStatus)
 	if !ok {
 		return
 	}
 	raw, found := fields["status"]
 	if !found {
-		writeError(w, r, errMemberStatus.Error(), http.StatusBadRequest)
+		writeError(w, r, "Status not specified", http.StatusBadRequest)
 		return
 	}
 	var status string
@@ -132,16 +141,36 @@ func (h handler) removeMember(w http.ResponseWriter, r *http.Request, caller app
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func readMemberRequest(w http.ResponseWriter, r *http.Request) (map[string]json.RawMessage, bool) {
+func pythonFalsy(value any) bool {
+	switch typed := value.(type) {
+	case []any:
+		return len(typed) == 0
+	case map[string]any:
+		return len(typed) == 0
+	}
+	return value == nil || value == "" || value == false || value == float64(0)
+}
+
+func readMemberRequest(
+	w http.ResponseWriter, r *http.Request, notObject error,
+) (map[string]json.RawMessage, bool) {
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxMemberBody))
 	var sizeError *http.MaxBytesError
 	if errors.As(err, &sizeError) {
 		writeError(w, r, "The image member request is too large.", http.StatusRequestEntityTooLarge)
 		return nil, false
 	}
+	if err != nil {
+		writeError(w, r, "Unable to read the image member request.", http.StatusBadRequest)
+		return nil, false
+	}
+	if _, err := decodeImageBody(data); err != nil {
+		writeError(w, r, err.Error(), http.StatusBadRequest)
+		return nil, false
+	}
 	var fields map[string]json.RawMessage
-	if err != nil || !utf8.Valid(data) || json.Unmarshal(data, &fields) != nil || fields == nil {
-		writeError(w, r, "Body expected in request.", http.StatusBadRequest)
+	if json.Unmarshal(data, &fields) != nil {
+		writeError(w, r, notObject.Error(), http.StatusBadRequest)
 		return nil, false
 	}
 	return fields, true
@@ -158,7 +187,9 @@ func writeMemberError(w http.ResponseWriter, r *http.Request, err error, memberI
 	case errors.Is(err, app.ErrMemberExists):
 		writeError(w, r, "Member "+memberID+" is duplicated for image "+imageID, http.StatusConflict)
 	case errors.Is(err, app.ErrMemberLimit):
-		writeError(w, r, "The image member count exceeds the limit of 128.", http.StatusRequestEntityTooLarge)
+		writeError(w, r, "Image member limit exceeded for image "+imageID+": The limit has been exceeded on the "+
+			"number of allowed image members for this image. Attempted: 129, Maximum: 128:",
+			http.StatusRequestEntityTooLarge)
 	case errors.Is(err, app.ErrMemberVisibility):
 		writeError(w, r, "Only shared images have members.", http.StatusForbidden)
 	case errors.Is(err, app.ErrMemberStatus):
