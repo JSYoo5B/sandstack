@@ -26,6 +26,15 @@ unrecorded. Health checks and SandStack controls leave
 the journal untouched. [Reset the sandbox](reset.md) to clear the journal
 and restart the sequence at one.
 
+## Request body size
+
+Compute and Block Storage routes that read a JSON body accept up to 114,688
+bytes, the default `max_request_body_size` of the `sizelimit` filter in the
+[Nova pipeline] and [Cinder pipeline], and answer `413` to a longer body.
+
+[Nova pipeline]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/etc/nova/api-paste.ini
+[Cinder pipeline]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/etc/cinder/api-paste.ini
+
 ## Spellings of a path
 
 `route` is the template of the path that served the request, which can differ

@@ -9,7 +9,7 @@ import (
 	"net/http"
 )
 
-const maxRequestBody = 64 * 1024
+const maxRequestBody = 112 * 1024
 
 var errInvalidObject = errors.New("expected a JSON object without repeated fields")
 

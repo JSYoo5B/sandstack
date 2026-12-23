@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	maxJSONBody                 = 64 * 1024
+	maxJSONBody                 = 112 * 1024
 	volumeDeleteConflictMessage = "Invalid volume: Volume status must be available or error or error_restoring or " +
 		"error_extending or error_managing and must not be migrating, attached, belong to a group, have snapshots, " +
 		"awaiting a transfer, or be disassociated from snapshots after volume transfer."
