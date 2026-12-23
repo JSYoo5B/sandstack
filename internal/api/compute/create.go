@@ -32,8 +32,6 @@ var novaBooleanStrings = []string{
 	"False", "FALSE", "false", "0", "OFF", "Off", "off", "NO", "No", "no",
 }
 
-var schedulerHintFields = []string{"os:scheduler_hints", "OS-SCH-HNT:scheduler_hints"}
-
 var supportedCreateFields = []string{
 	"name", "imageRef", "flavorRef", "adminPass", "metadata", "networks", "key_name",
 	"security_groups", "OS-DCF:diskConfig", "user_data", "min_count", "max_count", blockDeviceField,
@@ -162,6 +160,8 @@ func writeCreateError(w http.ResponseWriter, err error) {
 		errors.Is(err, appcompute.ErrQuotaExceeded), errors.Is(err, appcompute.ErrZeroDiskFlavor),
 		errors.Is(err, appcompute.ErrPortLimitExceeded), errors.Is(err, appcompute.ErrPersonalityQuota):
 		writeFault(w, http.StatusForbidden, "forbidden", err.Error())
+	case errors.Is(err, appcompute.ErrSchedulerHintValue):
+		writeUnexpectedFault(w, "ValueError")
 	case errors.As(err, new(*appcompute.CreateError)):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	default:
@@ -212,7 +212,7 @@ func parseServerCreate(data []byte, version microversion) (serverCreateRequest, 
 				"' was unexpected).")
 		}
 	}
-	groupID, err := parseSchedulerHints(envelope)
+	hints, err := parseSchedulerHints(envelope)
 	if err != nil {
 		return serverCreateRequest{}, err
 	}
@@ -227,7 +227,11 @@ func parseServerCreate(data []byte, version microversion) (serverCreateRequest, 
 		}
 	}
 
-	spec := appcompute.ServerCreate{GroupID: groupID}
+	spec := appcompute.ServerCreate{
+		GroupID:                  hints.group,
+		SchedulerHints:           hints.values,
+		UnstorableSchedulerHints: hints.unstorable,
+	}
 	if spec.Name, err = parseNameField(fields, "name", true); err != nil {
 		return serverCreateRequest{}, err
 	}
@@ -705,35 +709,4 @@ func isUUIDLike(value string) bool {
 		}
 	}
 	return true
-}
-
-func parseSchedulerHints(envelope map[string]json.RawMessage) (string, error) {
-	groups := make(map[string]string, len(schedulerHintFields))
-	for _, field := range schedulerHintFields {
-		raw, ok := envelope[field]
-		if !ok {
-			continue
-		}
-		hints, err := readUniqueObject(raw)
-		if err != nil {
-			return "", badCreateRequest("Invalid input for field '" + field + "'.")
-		}
-		for key, value := range hints {
-			if key != "group" {
-				return "", badCreateRequest("The scheduler hint '" + key + "' is not supported.")
-			}
-			if len(value) == 0 || value[0] != '"' {
-				return "", badCreateRequest("The scheduler hint 'group' must be a single server group ID.")
-			}
-			var group string
-			if json.Unmarshal(value, &group) != nil || !isUUIDLike(group) {
-				return "", badCreateRequest("Invalid input for field 'group'.")
-			}
-			groups[field] = group
-		}
-	}
-	if _, ok := envelope[schedulerHintFields[0]]; ok {
-		return groups[schedulerHintFields[0]], nil
-	}
-	return groups[schedulerHintFields[1]], nil
 }

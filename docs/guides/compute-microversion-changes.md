@@ -900,8 +900,8 @@ created without hints has `{}`. Every server of a multiple create carries the
 same hints. Deleting the group removes the `group` hint. The create response
 does not carry it.
 
-SandStack accepts only the `group` hint and refuses every other one at
-create, so no other key appears; Nova stores and returns any hint. In
+Other hints given at creation appear in the same way; see [server group
+scheduler hints](compute-server-groups.md#scheduler-hints). In
 Gophercloud v2.15.0, `servers.Server` has no field for it, so read the
 response body. See the [Nova scheduler hint view], [Nova stored hints], and
 [Nova deleted group hint].

@@ -183,7 +183,6 @@ func TestNovaServerGroupWire(t *testing.T) {
 		`"os:scheduler_hints":{"group":"web"}`,
 		`"os:scheduler_hints":{"group":["` + groupID + `"]}`,
 		`"os:scheduler_hints":{"group":null}`,
-		`"os:scheduler_hints":{"same_host":"` + fixtureServerID + `"}`,
 		`"os:scheduler_hints":"group"`,
 		`"OS-SCH-HNT:scheduler_hints":{"group":"web"}`,
 	} {

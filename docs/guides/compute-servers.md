@@ -42,7 +42,8 @@ with a `server` object. SandStack accepts these fields:
 | `block_device_mapping_v2` | Optional. See [Boot from a volume](#boot-from-a-volume) |
 
 Put a server in a [server group](compute-server-groups.md#add-a-server-to-a-group)
-with the top-level `os:scheduler_hints` object.
+with the top-level `os:scheduler_hints` object, which also carries the other
+[scheduler hints](compute-server-groups.md#scheduler-hints).
 
 Unknown fields and the v2.1 schema violations return `400`. A missing or
 empty `imageRef` returns `400` with `Missing imageRef attribute`. See the
@@ -771,9 +772,10 @@ fixture server if it was deleted, and stops holding builds.
 
 ## Omissions
 
-SandStack does not support scheduler hints other than `group`, which return
-`400`. `availability_zone`
-accepts only the listed `nova` zone; see
+SandStack validates and stores every [scheduler
+hint](compute-server-groups.md#scheduler-hints), but only `group` affects
+placement, and a non-empty array of group IDs returns `400`.
+`availability_zone` accepts only the listed `nova` zone; see
 [Availability zones in the Compute sandbox](compute-availability-zones.md). Fields added
 after v2.1, such as `description`, `tags`, or network `tag`, and the
 `auto` and `none` network values also return `400`, as Nova v2.1 does.

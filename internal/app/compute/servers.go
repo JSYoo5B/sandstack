@@ -115,39 +115,43 @@ const (
 	NetworkAllocationNone
 )
 
+var ErrSchedulerHintValue = errors.New("scheduler hint value cannot be stored")
+
 // ServerCreate is a validated server creation request. Empty Networks
 // select the project's only available network unless NetworkAllocation is
 // NetworkAllocationNone.
 type ServerCreate struct {
-	Name               string
-	Description        *string
-	UserData           *string
-	ImageID            string
-	FlavorID           string
-	KeyName            string
-	AdminPass          string
-	AutoDiskConfig     bool
-	Metadata           map[string]string
-	Networks           []NetworkRequest
-	Allocation         NetworkAllocation
-	SecurityGroups     []string
-	BlockDevices       []BlockDevice
-	LegacyBlockDevices []LegacyBlockDevice
-	GroupID            string
-	Zone               string
-	ForcedHost         *string
-	ForcedNode         string
-	Tags               []string
-	TrustedCerts       []string
-	Host               string
-	HypervisorHostname string
-	Hostname           string
-	MinCount           int
-	MaxCount           int
-	ConfigDrive        bool
-	AccessIPv4         string
-	AccessIPv6         string
-	InjectedFiles      []InjectedFile
+	Name                     string
+	Description              *string
+	UserData                 *string
+	ImageID                  string
+	FlavorID                 string
+	KeyName                  string
+	AdminPass                string
+	AutoDiskConfig           bool
+	Metadata                 map[string]string
+	Networks                 []NetworkRequest
+	Allocation               NetworkAllocation
+	SecurityGroups           []string
+	BlockDevices             []BlockDevice
+	LegacyBlockDevices       []LegacyBlockDevice
+	GroupID                  string
+	SchedulerHints           map[string][]string
+	UnstorableSchedulerHints bool
+	Zone                     string
+	ForcedHost               *string
+	ForcedNode               string
+	Tags                     []string
+	TrustedCerts             []string
+	Host                     string
+	HypervisorHostname       string
+	Hostname                 string
+	MinCount                 int
+	MaxCount                 int
+	ConfigDrive              bool
+	AccessIPv4               string
+	AccessIPv6               string
+	InjectedFiles            []InjectedFile
 }
 
 // Forced reports whether the zone string named a host or node.
@@ -303,6 +307,10 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	count, err := s.compute.checkInstanceQuota(projectID, request.UserID, flavor, minCount, maxCount)
 	if err != nil {
 		return CreatedServer{}, err
+	}
+	// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1492-L1508
+	if spec.UnstorableSchedulerHints {
+		return CreatedServer{}, ErrSchedulerHintValue
 	}
 	if len(spec.BlockDevices) > 0 {
 		if err := s.validateBlockDevices(request, spec.ImageID, flavor, spec.BlockDevices); err != nil {
@@ -911,7 +919,10 @@ func deletedServer(server domain.Server, now time.Time) domain.Server {
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/request_spec.py#L325-L331
 func requestedSchedulerHints(spec ServerCreate) map[string][]string {
-	hints := map[string][]string{}
+	hints := cloneSchedulerHints(spec.SchedulerHints)
+	if hints == nil {
+		hints = map[string][]string{}
+	}
 	if spec.GroupID != "" {
 		hints[groupSchedulerHint] = []string{spec.GroupID}
 	}

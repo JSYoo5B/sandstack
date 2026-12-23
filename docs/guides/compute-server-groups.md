@@ -109,14 +109,30 @@ SandStack schedules each server when `complete-create` runs. If another
 member has completed by then, `complete-create` returns `204` and fails
 the build in the same way. `fail-create` works as for any server.
 
+## Scheduler hints
+
+SandStack validates both hint keys with Nova's schema, whichever one Nova
+reads. `group`, `different_host`, `same_host`, `query`, `target_cell`,
+`different_cell`, `build_near_host_ip`, and `cidr` have fixed shapes, and
+other names are accepted with any value. Invalid shapes return `400`.
+Nova's default filters use only the group hint, so the others are stored
+and do not affect scheduling. See the [Nova scheduler hint schema], [Nova
+default filters], and [Nova hint filtering].
+
+From microversion 2.100, server details return `scheduler_hints` with every
+value as a list of strings: a scalar is wrapped, and numbers and booleans
+become their Python text. Names that start with `_nova` are dropped. An
+object, `null`, or a nested array as a value passes the schema but Nova
+cannot store it, so the create returns `500` with a `ValueError` fault
+after the instance quota check. See the [Nova request spec hints] and [Nova
+server hint view].
+
 ## Omissions
 
-SandStack accepts only the `group` scheduler hint, as one UUID string.
-Other hints, such as `same_host` or `different_host`, and a list of group
-IDs return `400`. Nova's default scheduler filters use only the group
-hint, and Nova's handling of a list of group IDs is not specified. See
-the [Nova default filters]. Rebuild, resize, and power actions ignore the
-group policy. Reset removes all server groups.
+A non-empty array of group IDs returns `400`, because the Nova source does
+not show how its group lookup handles a list. An empty array selects no
+group. Rebuild, resize, and power actions ignore the group policy. Reset
+removes all server groups.
 
 ## Verification
 
@@ -144,7 +160,7 @@ observed.
 [Nova server group lookup]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/objects/instance_group.py#L42-L50
 [Nova group not found]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/exception.py#L1646-L1647
 [Nova scheduler hints]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/servers.py#L747-L752
-[Nova scheduler hint schema]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/schemas/servers.py#L87-L151
+[Nova scheduler hint schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L87-L151
 [Nova requested group]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L1667-L1678
 [Gophercloud scheduler hints]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L139-L279
 [Nova create errors]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/servers.py#L890-L902
@@ -157,3 +173,6 @@ observed.
 [Nova default filters]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/conf/scheduler.py#L323-L333
 [Nova schema errors]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/api/validation/validators.py#L292-L301
 [Nova all-projects policy]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/server_groups.py#L61-L72
+[Nova hint filtering]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2292-L2295
+[Nova request spec hints]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/request_spec.py#L325-L331
+[Nova server hint view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L247-L261
