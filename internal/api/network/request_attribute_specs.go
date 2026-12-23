@@ -47,6 +47,7 @@ var floatingIPAttributeSpecs = slices.Concat(
 		{name: "port_id", post: true, put: true, check: checkUUIDOrNoneAttribute},
 		{name: "fixed_ip_address", post: true, put: true, check: checkIPAddressOrNoneAttribute},
 		{name: qosPolicyIDField, post: true, put: true, check: checkUUIDOrNoneAttribute},
+		{name: "qos_network_policy_id"},
 		{name: "tenant_id", post: true, check: checkStringAttribute},
 		{name: "project_id", post: true},
 	},

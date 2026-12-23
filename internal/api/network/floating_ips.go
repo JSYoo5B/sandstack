@@ -26,22 +26,23 @@ func (e floatingIPFieldError) Error() string {
 }
 
 type floatingIPBody struct {
-	ID                string                  `json:"id"`
-	ProjectID         string                  `json:"project_id"`
-	TenantID          string                  `json:"tenant_id"`
-	Description       string                  `json:"description"`
-	FloatingNetworkID string                  `json:"floating_network_id"`
-	FloatingIPAddress string                  `json:"floating_ip_address"`
-	RouterID          *string                 `json:"router_id"`
-	PortID            *string                 `json:"port_id"`
-	FixedIPAddress    *string                 `json:"fixed_ip_address"`
-	Status            string                  `json:"status"`
-	Tags              []string                `json:"tags"`
-	DNSDomain         string                  `json:"dns_domain"`
-	DNSName           string                  `json:"dns_name"`
-	PortDetails       *floatingIPPortDetails  `json:"port_details"`
-	PortForwardings   []exposedPortForwarding `json:"port_forwardings"`
-	QoSPolicyID       *string                 `json:"qos_policy_id"`
+	ID                 string                  `json:"id"`
+	ProjectID          string                  `json:"project_id"`
+	TenantID           string                  `json:"tenant_id"`
+	Description        string                  `json:"description"`
+	FloatingNetworkID  string                  `json:"floating_network_id"`
+	FloatingIPAddress  string                  `json:"floating_ip_address"`
+	RouterID           *string                 `json:"router_id"`
+	PortID             *string                 `json:"port_id"`
+	FixedIPAddress     *string                 `json:"fixed_ip_address"`
+	Status             string                  `json:"status"`
+	Tags               []string                `json:"tags"`
+	DNSDomain          string                  `json:"dns_domain"`
+	DNSName            string                  `json:"dns_name"`
+	PortDetails        *floatingIPPortDetails  `json:"port_details"`
+	PortForwardings    []exposedPortForwarding `json:"port_forwardings"`
+	QoSPolicyID        *string                 `json:"qos_policy_id"`
+	QoSNetworkPolicyID *string                 `json:"qos_network_policy_id"`
 	standardAttributesBody
 }
 
@@ -82,6 +83,7 @@ func (h handler) describeFloatingIP(floatingIP domain.FloatingIP) floatingIPBody
 		FixedIPAddress:         fixedIP,
 		Status:                 floatingIP.Status,
 		QoSPolicyID:            optional(floatingIP.QoSPolicyID),
+		QoSNetworkPolicyID:     optional(h.service.NetworkQoSPolicyID(floatingIP.FloatingNetworkID)),
 		Tags:                   describeTags(floatingIP.Tags),
 		PortDetails:            h.floatingIPPortDetails(floatingIP),
 		PortForwardings:        h.exposedPortForwardings(floatingIP.ID),

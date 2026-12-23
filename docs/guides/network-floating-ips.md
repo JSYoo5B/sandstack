@@ -339,8 +339,8 @@ Floating IP responses
 report `dns_name` and `dns_domain` as empty strings, and `port_details`
 with the associated port's `name`, `network_id`, `mac_address`,
 `admin_state_up`, `status`, `device_id`, and `device_owner`, or `null`
-without a port. They include `qos_policy_id` and omit
-`qos_network_policy_id`. A missing floating IP returns `404`
+without a port. They include `qos_policy_id` and `qos_network_policy_id`, as
+described under [Networking QoS](network-qos.md). A missing floating IP returns `404`
 `FloatingIPNotFound` with `Floating IP {floatingip_id} could not be found`,
 without a final period.
 See
