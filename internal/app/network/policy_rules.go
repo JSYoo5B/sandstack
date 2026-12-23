@@ -1096,6 +1096,24 @@ var policyRules = []policy.RuleDefault{
 		Source:     neutronPolicySource + "security_group.py",
 	},
 	{
+		Name:       "create_default_security_group_rule",
+		Check:      "rule:admin_only",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "default_security_group_rules.py",
+	},
+	{
+		Name:       "get_default_security_group_rule",
+		Check:      "role:reader",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "default_security_group_rules.py",
+	},
+	{
+		Name:       "delete_default_security_group_rule",
+		Check:      "rule:admin_only",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "default_security_group_rules.py",
+	},
+	{
 		Name:       "create_security_group_rule",
 		Check:      "(rule:admin_only) or (role:member and rule:sg_owner)",
 		ScopeTypes: projectScope,

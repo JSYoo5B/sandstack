@@ -353,6 +353,12 @@ var implementedExtensions = []extension{
 		updated:     "2012-10-05T10:00:00-00:00",
 	},
 	{
+		name:        "Default rules for security groups",
+		alias:       "security-groups-default-rules",
+		description: "Configure set of security group rules used as default rules for every new security group",
+		updated:     "2022-12-19T10:00:00-00:00",
+	},
+	{
 		name:        "standard-attr-description",
 		alias:       "standard-attr-description",
 		description: "Extension to add descriptions to standard attributes",

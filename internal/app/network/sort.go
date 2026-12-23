@@ -138,6 +138,20 @@ var (
 		"project_id":        byValue(func(d SecurityGroupRuleDetail) string { return d.ProjectID }),
 		"tenant_id":         byValue(func(d SecurityGroupRuleDetail) string { return d.ProjectID }),
 	}
+	defaultSecurityGroupRuleSortFields = sortFields[domain.SecurityGroupDefaultRule]{
+		"remote_group_id": byValue(func(t domain.SecurityGroupDefaultRule) string { return t.Rule.RemoteGroupID }),
+		"remote_address_group_id": byValue(func(t domain.SecurityGroupDefaultRule) string {
+			return t.Rule.RemoteAddressGroupID
+		}),
+		"direction":      byValue(func(t domain.SecurityGroupDefaultRule) string { return t.Rule.Direction }),
+		"protocol":       byValue(func(t domain.SecurityGroupDefaultRule) string { return t.Rule.Protocol }),
+		"port_range_min": byOptional(func(t domain.SecurityGroupDefaultRule) *int { return t.Rule.PortRangeMin }),
+		"port_range_max": byOptional(func(t domain.SecurityGroupDefaultRule) *int { return t.Rule.PortRangeMax }),
+		"ethertype":      byValue(func(t domain.SecurityGroupDefaultRule) string { return t.Rule.EtherType }),
+		"remote_ip_prefix": byValue(func(t domain.SecurityGroupDefaultRule) string {
+			return prefixText(t.Rule.RemoteIPPrefix)
+		}),
+	}
 	addressScopeSortFields = sortFields[domain.AddressScope]{
 		"name":       byValue(func(s domain.AddressScope) string { return s.Name }),
 		"ip_version": byValue(func(s domain.AddressScope) int { return s.IPVersion }),

@@ -33,6 +33,7 @@ type Service struct {
 	ports                   map[string]domain.Port
 	routers                 map[string]domain.Router
 	securityGroups          map[string]domain.SecurityGroup
+	defaultRules            []domain.SecurityGroupDefaultRule
 	securityGroupRuleGroups map[string]string
 	defaultSecurityGroups   map[string]string
 	floatingIPs             map[string]domain.FloatingIP

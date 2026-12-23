@@ -142,18 +142,19 @@ func (s *Service) createSecurityGroupLocked(projectID, name, description string,
 		return domain.SecurityGroup{}, err
 	}
 
-	if err := s.checkSecurityGroupRuleQuotaLocked(projectID, 2); err != nil {
+	templates := s.templateRules(false)
+	if err := s.checkSecurityGroupRuleQuotaLocked(projectID, len(templates)); err != nil {
 		return domain.SecurityGroup{}, err
 	}
 
-	// Reserve the group ID and both rule IDs before publishing any resource.
-	var ids [3]string
-	for i := range ids {
-		id, err := s.allocateID(func(id string) bool { return !slices.Contains(ids[:i], id) })
-		if err != nil {
-			return domain.SecurityGroup{}, err
-		}
-		ids[i] = id
+	// Reserve the group ID and every rule ID before publishing any resource.
+	ids, err := s.allocateGroupIDs(len(templates) + 1)
+	if err != nil {
+		return domain.SecurityGroup{}, err
+	}
+	rules, err := s.rulesFromTemplates(templates, ids)
+	if err != nil {
+		return domain.SecurityGroup{}, err
 	}
 	group := domain.SecurityGroup{
 		ID:          ids[0],
@@ -161,7 +162,7 @@ func (s *Service) createSecurityGroupLocked(projectID, name, description string,
 		Description: description,
 		ProjectID:   projectID,
 		Stateful:    stateful,
-		Rules:       egressSecurityGroupRules(ids[1], ids[2]),
+		Rules:       rules,
 	}
 	s.stampSecurityGroup(&group)
 	s.securityGroups[group.ID] = group
@@ -214,27 +215,31 @@ func (s *Service) resetSecurityGroups() {
 	s.securityGroups = make(map[string]domain.SecurityGroup)
 	s.securityGroupRuleGroups = make(map[string]string)
 	s.defaultSecurityGroups = make(map[string]string)
-	s.publishDefaultSecurityGroup(defaultSecurityGroup(s.seed.ProjectID, [5]string{
+	s.defaultRules = seededDefaultRules()
+	ids := []string{
 		defaultSecurityGroupID, defaultIPv4EgressID, defaultIPv6EgressID, defaultIPv4IngressID, defaultIPv6IngressID,
-	}))
+	}
+	rules, _ := s.rulesFromTemplates(s.templateRules(true), ids)
+	s.publishDefaultSecurityGroup(defaultSecurityGroup(s.seed.ProjectID, ids[0], rules))
 }
 
 func (s *Service) ensureDefaultSecurityGroup(projectID string) (string, error) {
 	if id, found := s.defaultSecurityGroups[projectID]; found {
 		return id, nil
 	}
-	if err := s.checkSecurityGroupRuleQuotaLocked(projectID, 4); err != nil {
+	templates := s.templateRules(true)
+	if err := s.checkSecurityGroupRuleQuotaLocked(projectID, len(templates)); err != nil {
 		return "", err
 	}
-	var ids [5]string
-	for i := range ids {
-		id, err := s.allocateID(func(id string) bool { return !slices.Contains(ids[:i], id) })
-		if err != nil {
-			return "", err
-		}
-		ids[i] = id
+	ids, err := s.allocateGroupIDs(len(templates) + 1)
+	if err != nil {
+		return "", err
 	}
-	s.publishDefaultSecurityGroup(defaultSecurityGroup(projectID, ids))
+	rules, err := s.rulesFromTemplates(templates, ids)
+	if err != nil {
+		return "", err
+	}
+	s.publishDefaultSecurityGroup(defaultSecurityGroup(projectID, ids[0], rules))
 	return ids[0], nil
 }
 
@@ -247,30 +252,14 @@ func (s *Service) publishDefaultSecurityGroup(group domain.SecurityGroup) {
 	}
 }
 
-func defaultSecurityGroup(projectID string, ids [5]string) domain.SecurityGroup {
+func defaultSecurityGroup(projectID, id string, rules []domain.SecurityGroupRule) domain.SecurityGroup {
 	return domain.SecurityGroup{
-		ID:          ids[0],
+		ID:          id,
 		Name:        defaultSecurityGroupName,
 		Description: "Default security group",
 		ProjectID:   projectID,
 		Stateful:    true,
-		Rules: append(egressSecurityGroupRules(ids[1], ids[2]),
-			domain.SecurityGroupRule{
-				ID: ids[3], Direction: "ingress", NullDescription: true,
-				EtherType: "IPv4", RemoteGroupID: ids[0],
-			},
-			domain.SecurityGroupRule{
-				ID: ids[4], Direction: "ingress", NullDescription: true,
-				EtherType: "IPv6", RemoteGroupID: ids[0],
-			},
-		),
-	}
-}
-
-func egressSecurityGroupRules(ipv4ID, ipv6ID string) []domain.SecurityGroupRule {
-	return []domain.SecurityGroupRule{
-		{ID: ipv4ID, Direction: "egress", EtherType: "IPv4", NullDescription: true},
-		{ID: ipv6ID, Direction: "egress", EtherType: "IPv6", NullDescription: true},
+		Rules:       rules,
 	}
 }
 
@@ -291,6 +280,9 @@ func cloneSecurityGroup(group domain.SecurityGroup) domain.SecurityGroup {
 }
 
 func isDefaultSecurityGroupID(id string) bool {
+	if slices.Contains(seededDefaultRuleIDs[:], id) {
+		return true
+	}
 	switch id {
 	case defaultSecurityGroupID, defaultIPv4EgressID, defaultIPv6EgressID, defaultIPv4IngressID, defaultIPv6IngressID:
 		return true

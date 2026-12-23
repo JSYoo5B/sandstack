@@ -86,6 +86,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"security-groups-rules-belongs-to-default-sg",
 		"security-groups-shared-filtering",
 		"security-group",
+		"security-groups-default-rules",
 		"standard-attr-description",
 		"stateful-security-group",
 		"subnet_allocation",

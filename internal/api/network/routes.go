@@ -54,6 +54,7 @@ func Register(
 	router.Post(Path+"/security-group-rules", h.withProject(h.createSecurityGroupRule))
 	router.Get(Path+"/security-group-rules/{ruleID}", h.withProject(h.showSecurityGroupRule))
 	router.Delete(Path+"/security-group-rules/{ruleID}", h.withProject(h.deleteSecurityGroupRule))
+	h.registerDefaultSecurityGroupRules(router)
 	router.Get(Path+"/networks", h.withIdentity(h.listNetworks))
 	router.Post(Path+"/networks", h.withProject(h.createNetwork))
 	router.Get(Path+"/networks/{networkID}", h.withIdentity(withShowQuery(networkShowQuery, h.showNetwork)))

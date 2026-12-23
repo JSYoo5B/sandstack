@@ -439,6 +439,25 @@ neutron-lib `e80ebb3510605e7f703abffad23f2b7a8d0a9c1b`, verified as their
 latest upstream commits when it was added, at the implemented Neutron v2.0
 API. It shares the existing single-rule protocol and selector subset.
 
+## Default rule templates
+
+`/v2.0/default-security-group-rules` serves the
+[`security-groups-default-rules`](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/security_groups_default_rules.py#L60-L137)
+extension. A new state holds four templates: IPv4 and IPv6 egress rules used by
+every group, and IPv4 and IPv6 ingress rules from the group itself (`PARENT`)
+used by default groups only.
+
+Creating a group copies the templates selected by `used_in_default_sg` or
+`used_in_non_default_sg`. Both flags and `direction` are required. Changing
+templates does not change existing groups. A template naming a remote group or
+address group that does not exist makes group creation fail.
+
+Reading templates needs the `reader` role. Creating and deleting them needs
+`admin`. There is no update operation and bulk creation is refused. A duplicate
+is looked up only among templates used in non-default groups and answers 409
+`DefaultSecurityGroupRuleExists`, as
+[upstream does](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/securitygroups_db.py#L557-L590).
+
 ## Security group quota exhaustion
 
 Use the [security group quota scenario](network-quotas.md#exercise-security-group-quota-exhaustion)
