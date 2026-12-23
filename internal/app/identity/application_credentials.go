@@ -30,6 +30,7 @@ var (
 	ErrRoleNotFound                    = errors.New("role not found")
 	ErrUnassignedRole                  = fmt.Errorf("%w: unassigned role", ErrInvalidApplicationCredential)
 	ErrExpiredApplicationCredential    = fmt.Errorf("%w: expiration in the past", ErrInvalidApplicationCredential)
+	ErrMalformedExpiration             = fmt.Errorf("%w: malformed expiration", ErrInvalidApplicationCredential)
 	ErrApplicationCredentialGeneration = errors.New("application credential generation failed")
 )
 
@@ -86,6 +87,9 @@ func (s *Service) CreateApplicationCredential(
 	roles, err := s.credentialRoles(session, request.Roles)
 	if err != nil {
 		return domain.ApplicationCredential{}, "", err
+	}
+	if request.InvalidExpiration {
+		return domain.ApplicationCredential{}, "", ErrMalformedExpiration
 	}
 	if request.ExpiresAt != nil && request.ExpiresAt.Before(s.now()) {
 		return domain.ApplicationCredential{}, "", ErrExpiredApplicationCredential

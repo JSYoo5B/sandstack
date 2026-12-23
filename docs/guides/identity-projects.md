@@ -136,6 +136,11 @@ must be a root: a `domain_id` or `parent_id` returns `400` with
 `tags`, `options`, and additional attributes, which are stored and returned.
 The `PATCH` response, unlike other project responses, also carries the
 additional attributes in an `extra` object, which is `{}` when there are none.
+Creation renames `:` and `-` in attribute names to `_`, as [Keystone create
+normalization] does.
+
+[Keystone create normalization]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/common.py#L1005-L1012
+
 Another top-level key returns `400` with `Additional properties are not
 allowed ('{key}' was unexpected)`. After the policy check:
 

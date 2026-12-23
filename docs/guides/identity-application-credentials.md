@@ -66,6 +66,11 @@ the user already uses returns `409` with `Conflict occurred attempting to
 store application_credential - Duplicate entry found with name {name}.` See the [Keystone role selection] and
 [Keystone expiration parsing].
 
+The body is checked against [Keystone create schema] before the policy, and a
+violation returns its schema message, such as `'name' is a required property`.
+`id` and `project_id` are accepted and replaced by a generated ID and the
+token's project.
+
 SandStack returns `400` for a non-null `system`, because it does not
 implement system-scoped application credentials. Keystone's per-user
 credential limit is unset by default, and SandStack applies none. A token

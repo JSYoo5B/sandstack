@@ -158,6 +158,8 @@ type ApplicationCredentialRequest struct {
 	Unrestricted *bool
 	Roles        []Selector
 	AccessRules  []AccessRule
+	// InvalidExpiration marks an expires_at value that did not parse.
+	InvalidExpiration bool
 }
 
 type ApplicationCredentialAuth struct {

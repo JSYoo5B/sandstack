@@ -322,6 +322,26 @@ func TestApplicationCredentialWire(t *testing.T) {
 		})
 	}
 
+	for payload, message := range map[string]string{
+		`{}`: "'application_credential' is a required property",
+		`{"application_credential":{}}`: "Invalid input for field/attribute application_credential. " +
+			"Value: {}. 'name' is a required property",
+		`{"application_credential":{"name":"x","roles":[{}]}}`: "Invalid input for field/attribute 0. " +
+			"Value: {}. {} should be non-empty",
+		`{"application_credential":{"name":"x","expires_at":"soon"}}`: "Timestamp not in expected format.",
+	} {
+		status, _, body := request(t, instance, http.MethodPost, collection, payload, auth)
+
+		require.Equal(t, http.StatusBadRequest, status, "%s", body)
+		var failure struct {
+			Error struct {
+				Message string `json:"message"`
+			} `json:"error"`
+		}
+		require.NoError(t, json.Unmarshal(body, &failure))
+		assert.Contains(t, failure.Error.Message, message)
+	}
+
 	status, _, body = request(t, instance, http.MethodGet, collection, "", nil)
 	require.Equal(t, http.StatusUnauthorized, status, "%s", body)
 	assertWireError(t, body, http.StatusUnauthorized)

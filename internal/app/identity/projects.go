@@ -174,7 +174,7 @@ func (s *Service) CreateProject(token string, request map[string]any) (domain.Pr
 		case "options":
 			project.Options = attributesOf(value)
 		default:
-			extra[key] = value
+			extra[normalizeDomainKey(key)] = value
 		}
 	}
 	project.Extra = extra

@@ -1,19 +1,13 @@
 package identity
 
 import (
-	"encoding/json"
 	"net/http"
-	"slices"
-	"strings"
-	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 	domainidentity "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
-
-var accessRuleMethods = []string{"DELETE", "GET", "HEAD", "PATCH", "POST", "PUT"}
 
 func registerAccessRules(router chi.Router, h handler) {
 	rulesPath := identityPath + "/users/{userID}/access_rules"
@@ -98,41 +92,4 @@ func stringOrNull(value string) *string {
 		return nil
 	}
 	return &value
-}
-
-func parseAccessRule(raw json.RawMessage) (domainidentity.AccessRule, bool) {
-	var request accessRuleRequest
-	if err := json.Unmarshal(raw, &request); err != nil || strings.TrimSpace(string(raw))[0] != '{' {
-		return domainidentity.AccessRule{}, false
-	}
-	var rule domainidentity.AccessRule
-	if request.ID != nil {
-		if !validIDString(*request.ID) {
-			return domainidentity.AccessRule{}, false
-		}
-		rule.ID = *request.ID
-	}
-	if request.Service != nil {
-		if !validIDString(*request.Service) {
-			return domainidentity.AccessRule{}, false
-		}
-		rule.Service = *request.Service
-	}
-	if request.Path != nil {
-		if utf8.RuneCountInString(*request.Path) > 225 || !strings.HasPrefix(*request.Path, "/") {
-			return domainidentity.AccessRule{}, false
-		}
-		rule.Path = *request.Path
-	}
-	if request.Method != nil {
-		if !slices.Contains(accessRuleMethods, *request.Method) {
-			return domainidentity.AccessRule{}, false
-		}
-		rule.Method = *request.Method
-	}
-	return rule, true
-}
-
-func validIDString(value string) bool {
-	return len(value) >= 1 && len(value) <= 64 && roleIDPattern.MatchString(value)
 }
