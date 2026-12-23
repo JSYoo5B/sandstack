@@ -450,6 +450,33 @@ See [Project-scoped image list failures](image-list-fault.md) to inject one
 
 See [Image members in the Glance sandbox](image-members.md).
 
+## Version prefixes, unserved methods, and the image cache
+
+As Glance does before authentication, SandStack reads the first segment after
+`/image/`. `v2`, `v2.0` to `v2.7`, `v2.9`, `v2.15` and `v2.17` select the v2
+API, `versions` returns the version document with `200`, and any other segment
+returns it with `300`. The document itself lists the
+[served versions](image-import.md#api-version) only. See the
+[Glance version negotiation].
+
+Every method that an operation does not serve, including `HEAD`, `OPTIONS`,
+`TRACE` and unknown methods, returns `405` with Glance's `Allow` value. Routes
+that Glance declares without a body return `400` with
+`A body is not expected with this request.` when one is sent.
+
+The cache API answers as Glance does without an image cache directory. Each
+call checks its administrator rule, returning `403` with
+`Access was denied to this resource.`, and then returns `404` with
+`Caching via API is not supported at this site.` `PUT` of a missing image
+returns `404` with `Image <id> not found.`, and `DELETE` of one returns `500`.
+Glance's `/v2/cache/{image_id}` route is matched before `/v2/cache/clean` and
+`/v2/cache/prune`, so those paths are read as image IDs and `POST` to them
+returns `405`. See the [Glance cache controller] and the [Glance v2 router].
+
+[Glance version negotiation]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/middleware/version_negotiation.py#L41-L75
+[Glance cache controller]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/cached_images.py#L77-L251
+[Glance v2 router]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/router.py
+
 ## Metadata definition namespaces
 
 See [Metadata definition namespaces](image-metadefs.md).

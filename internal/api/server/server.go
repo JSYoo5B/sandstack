@@ -231,14 +231,17 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 	network := unrouted(apinetwork.Path, apinetwork.Unrouted(identityService.TokenContext, openstackRequestID), false)
 	network.refuse = guardSandboxState(state)(authToken(
 		apinetwork.RefuseMethod(identityService.TokenContext, openstackRequestID)))
+	image := unrouted(apiimage.Path, apiimage.Unrouted(identityService.TokenContext, openstackRequestID), false)
+	image.refuse = guardSandboxState(state)(authToken(
+		apiimage.RefuseMethod(identityService.TokenContext, openstackRequestID)))
 	registerUnrouted(router,
 		unrouted(apicompute.Path, apicompute.Unrouted(identityService.TokenContext, openstackRequestID), true),
 		network,
-		unrouted(apiimage.Path, apiimage.Unrouted(identityService.TokenContext, openstackRequestID), false),
+		image,
 		unrouted(apivolume.Path, apivolume.Unrouted(identityService.TokenContext, openstackRequestID), true),
 	)
 	identityPath := strings.TrimSuffix(apiidentity.KeystoneCatalogEntry().Path, "/v3")
-	serviceRouter := apinetwork.AcceptJSONSuffix(router)
+	serviceRouter := apiimage.NegotiateVersion(apinetwork.AcceptJSONSuffix(router))
 	return healthcheck.Mount(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == identityPath || strings.HasPrefix(r.URL.Path, identityPath+"/") {
 			identityRouter.ServeHTTP(w, r)

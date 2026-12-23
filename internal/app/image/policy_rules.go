@@ -158,6 +158,30 @@ var policyRules = []policy.RuleDefault{
 		Source:     glancePolicySource + "discovery.py",
 	},
 	{
+		Name:       "cache_list",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: projectScope,
+		Source:     glancePolicySource + "cache.py",
+	},
+	{
+		Name:       "cache_image",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: projectScope,
+		Source:     glancePolicySource + "cache.py",
+	},
+	{
+		Name:       "cache_delete",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: projectScope,
+		Source:     glancePolicySource + "cache.py",
+	},
+	{
+		Name:       "list_cached_nodes",
+		Check:      "rule:context_is_admin",
+		ScopeTypes: projectScope,
+		Source:     glancePolicySource + "image.py",
+	},
+	{
 		Name:   "metadef_admin",
 		Check:  "rule:context_is_admin",
 		Source: glancePolicySource + "metadef.py",

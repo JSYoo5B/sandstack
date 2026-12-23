@@ -37,6 +37,8 @@ apply as follows, where the owner project is the image's `owner`:
 | `modify_member` | member status update | `member` of a member project |
 | `import_info_detail` | `GET /v2/info/import/detail` | `service` |
 | `fetch_image_location` | `GET /v2/images/{id}/locations` | `service` |
+| `cache_list`, `cache_delete` | `GET`, `DELETE /v2/cache`, and `DELETE /v2/cache/{id}` | none |
+| `cache_image`, `list_cached_nodes` | `PUT /v2/cache/{id}`, `GET /v2/cache/nodes/{id}` | none |
 
 The [metadata definition namespace](image-metadefs.md) routes use their own
 rules and order of checks.
@@ -167,13 +169,13 @@ owner default] and the [Glance add image check].
 
 ## Omissions
 
-`owner` accepts only the `replace` operation; `add` and `remove` return
-`400`. Glance's default configuration hides `locations` and `direct_url`
+Glance's default configuration hides `locations` and `direct_url`
 from every token, so `get_image_location`, `set_image_location`, and
 `delete_image_location` guard nothing that SandStack serves, and this
 revision defines no `show_image_location` rule. The `add_image_location`
 rule guards `POST /v2/images/{id}/locations`, which SandStack does not
-serve. The cache rules need an image cache directory, and `copy_image`
+serve. `cache_clean` and `cache_prune` guard routes that Glance's router
+never reaches, `manage_image_cache` is only their deprecated alias, and `copy_image`
 needs the `copy-image` import method, which SandStack does not offer. See the [Glance location display] and the
 [Glance location rules].
 

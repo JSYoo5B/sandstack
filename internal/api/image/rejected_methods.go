@@ -1,12 +1,14 @@
 package image
 
 import (
+	"context"
 	"net/http"
 	"slices"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
 
+	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 	app "github.com/JSYoo5B/sandstack/internal/app/image"
 	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
@@ -26,6 +28,9 @@ func rejectedRoutes() []rejectedRoute {
 	namespace := metadefNamespacesPath + "/{namespace}"
 	routes := []rejectedRoute{
 		{imageListPath, "GET, POST"},
+		{cachePath, "GET, DELETE"},
+		{cachedImagePath, "DELETE, PUT"},
+		{cachedNodesPath, "GET"},
 		{image, "GET, PATCH, DELETE"},
 		{image + "/import", "POST"},
 		{Path + "/stores/{storeID}/{imageID}", "DELETE"},
@@ -77,13 +82,51 @@ func registerRejectedMethods(router chi.Router, h handler) {
 	for _, route := range rejectedRoutes() {
 		register(route.path, strings.Split(route.allowed, ", "), h.withProject(rejectMethod(route.allowed)))
 	}
-	// The location listing is served although Allow does not name it.
-	locations := imageListPath + "/{imageID}/locations"
-	register(locations, []string{http.MethodGet, http.MethodPost}, h.withProject(rejectMethod("POST")))
-	for _, path := range []string{imageListPath + "/{imageID}/tasks", usageInfoPath} {
+	register(locationsPath, []string{http.MethodGet, http.MethodPost}, h.withProject(rejectMethod("POST")))
+	for _, path := range getOnlyPaths {
 		register(path, []string{http.MethodGet}, h.withProject(showNotFound))
 	}
 }
+
+// The location listing is served although Allow does not name it.
+const locationsPath = imageListPath + "/{imageID}/locations"
+
+var getOnlyPaths = []string{imageListPath + "/{imageID}/tasks", usageInfoPath}
+
+// RefuseMethod answers a method the router does not dispatch, such as TRACE,
+// as Glance answers any other method on the same path.
+func RefuseMethod(
+	tokenContext func(string) (appidentity.TokenContext, error),
+	newRequestID func() string,
+) http.HandlerFunc {
+	h := handler{tokenContext: tokenContext, newRequestID: newRequestID}
+	paths := chi.NewRouter()
+	refuse := func(path string, next func(http.ResponseWriter, *http.Request, app.Caller)) {
+		answer := h.withProject(next)
+		paths.Get(path, func(w http.ResponseWriter, r *http.Request) {
+			requested := r.WithContext(r.Context())
+			requested.Method, _ = r.Context().Value(requestedMethodKey{}).(string)
+			answer(w, requested)
+		})
+	}
+	for _, route := range rejectedRoutes() {
+		refuse(route.path, rejectMethod(route.allowed))
+	}
+	refuse(locationsPath, rejectMethod("POST"))
+	for _, path := range getOnlyPaths {
+		refuse(path, showNotFound)
+	}
+	paths.NotFound(Unrouted(tokenContext, newRequestID))
+
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), requestedMethodKey{}, r.Method)
+		routed := r.WithContext(context.WithValue(ctx, chi.RouteCtxKey, chi.NewRouteContext()))
+		routed.Method = http.MethodGet
+		paths.ServeHTTP(w, routed)
+	}
+}
+
+type requestedMethodKey struct{}
 
 func rejectMethod(allowed string) func(http.ResponseWriter, *http.Request, app.Caller) {
 	return func(w http.ResponseWriter, r *http.Request, _ app.Caller) {

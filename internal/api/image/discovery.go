@@ -28,12 +28,20 @@ var supportedVersions = []struct{ id, status string }{
 }
 
 func (h handler) versions(w http.ResponseWriter, r *http.Request) {
+	h.writeVersions(w, r, http.StatusMultipleChoices)
+}
+
+func (h handler) listVersions(w http.ResponseWriter, r *http.Request) {
+	h.writeVersions(w, r, http.StatusOK)
+}
+
+func (h handler) writeVersions(w http.ResponseWriter, r *http.Request, status int) {
 	links := []versionLink{{Rel: "self", Href: h.endpointURL(r, Path+"/")}}
 	versions := make([]versionInfo, 0, len(supportedVersions))
 	for _, version := range supportedVersions {
 		versions = append(versions, versionInfo{ID: version.id, Status: version.status, Links: links})
 	}
-	writeJSON(w, http.StatusMultipleChoices, struct {
+	writeJSON(w, status, struct {
 		Versions []versionInfo `json:"versions"`
 	}{Versions: versions})
 }

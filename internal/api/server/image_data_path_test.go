@@ -100,7 +100,11 @@ func TestGlanceImageDataRoutesDecodeIDOnce(t *testing.T) {
 				{encoded, unscoped.Token(), http.StatusForbidden},
 				{imagesPath + "/" + strings.Replace(created.ID, "-", "%252D", 1) + "/file", provider.Token(), http.StatusNotFound},
 			} {
-				status, headers, body := request(t, instance, method, denied.path, payload,
+				sent := payload
+				if method == http.MethodGet {
+					sent = ""
+				}
+				status, headers, body := request(t, instance, method, denied.path, sent,
 					map[string]string{"X-Auth-Token": denied.token, "Content-Type": "application/octet-stream"})
 				require.Equal(t, denied.status, status, "%s", body)
 				assert.Equal(t, "no-store", headers.Get("Cache-Control"))

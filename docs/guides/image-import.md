@@ -142,10 +142,11 @@ member-usable additions SandStack serves:
 
 Glance lists `v2.8` and `v2.10` to `v2.13` only with multiple stores.
 `v2.14`, `v2.16`, and `v2.18` add the administrator image cache API and
-appear only with an image cache directory. `v2.17` adds the location API,
-whose reads need a service role and whose writes need the `http` store.
-SandStack implements neither, so it stops at `v2.15`. Metadata
-definitions, which Glance's router also serves, are not implemented.
+appear only with an image cache directory; SandStack answers its routes as
+Glance does [without one](image.md#version-prefixes-unserved-methods-and-the-image-cache).
+`v2.17` adds the location API, whose reads need a service role and whose writes
+need the `http` store. SandStack does not serve the writes, so the document
+stops at `v2.15`.
 
 A DevStack reference run of the same Glance commit, with an image cache
 directory and without multiple stores, lists `v2.18` as `CURRENT` and
