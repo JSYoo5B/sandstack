@@ -68,7 +68,7 @@ service client and read the resulting set with `attributestags.List`.
 body := map[string]any{"tags": []string{"blue", "green"}}
 var response map[string]any
 _, err := client.Post(ctx, client.ServiceURL("networks", networkID, "tags"),
-    body, &response, &gophercloud.RequestOpts{OkCodes: []int{201}})
+    body, &response, &gophercloud.RequestOpts{OkCodes: []int{200}})
 ```
 
 Repeated bulk additions are idempotent. An empty list leaves existing tags
