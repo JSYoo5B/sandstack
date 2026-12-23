@@ -48,6 +48,13 @@ routes add `updated_at`. See [Action paging and
 From 2.66 list also reads `changes-before`. See [Changes-before
 filter](compute-microversion-changes.md#changes-before-filter).
 
+Deleting a server in `VERIFY_RESIZE` first confirms the resize, so it
+records `confirmResize` and then `delete` with one request ID. While the
+compute service is forced down, Nova deletes the server itself and the
+`delete` action has no events. See the [Nova delete handling].
+
+[Nova delete handling]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2606-L2692
+
 ## Action events
 
 Show adds `events`, newest first, for an administrator at every version and

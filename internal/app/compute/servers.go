@@ -750,7 +750,10 @@ func (s *Servers) releasePorts(projectID, serverID string, ports []domain.Server
 var deleteRecordedStates = []domain.Status{domain.StatusShelvedOffloaded, domain.StatusError}
 
 // Delete removes an unlocked server in any state, detaches its volumes,
-// unbinds the ports it was given, and deletes the ports it created.
+// unbinds the ports it was given, and deletes the ports it created. It first
+// confirms a pending resize, and leaves a down compute service out.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2606-L2656
 func (s *Servers) Delete(request ActionRequest, serverID string) error {
 	projectID := request.ProjectID
 	s.compute.mu.Lock()
@@ -764,9 +767,15 @@ func (s *Servers) Delete(request ActionRequest, serverID string) error {
 		return err
 	}
 	delete(s.compute.servers, serverID)
+	if record.server.Status() == domain.StatusResized {
+		s.compute.recordAction(record, request, domain.ActionConfirmResize)
+	}
 	s.compute.closeResizeMigration(serverID, domain.MigrationStatusConfirmed)
 	if record.server.Placed || slices.Contains(deleteRecordedStates, record.server.Status()) {
 		s.compute.recordAction(record, request, domain.ActionDelete)
+		if s.compute.computeHost.down() {
+			record.actions[len(record.actions)-1].Events = nil
+		}
 		s.compute.releaseShares(record)
 	}
 	s.compute.deleted[serverID] = &serverRecord{
