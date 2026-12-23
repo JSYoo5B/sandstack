@@ -50,6 +50,13 @@ type QoSAttachmentError struct {
 
 func (e *QoSAttachmentError) Error() string { return "the QoS policy is not accessible" }
 
+// QoSDefaultExistsError reports a project that already has a default policy.
+type QoSDefaultExistsError struct {
+	ProjectID string
+}
+
+func (e *QoSDefaultExistsError) Error() string { return "the project has a default QoS policy" }
+
 // QoSPolicyInUseError names one resource bound to a policy.
 type QoSPolicyInUseError struct {
 	ObjectType string
@@ -62,12 +69,14 @@ type QoSPolicyCreate struct {
 	Name        string
 	Description string
 	Shared      bool
+	IsDefault   bool
 }
 
 type QoSPolicyUpdate struct {
 	Name        *string
 	Description *string
 	Shared      *bool
+	IsDefault   *bool
 }
 
 type QoSRuleUpdate struct {
@@ -165,6 +174,22 @@ func (s *Service) ownedQoSPolicy(projectID, id string) (domain.QoSPolicy, error)
 		return domain.QoSPolicy{}, ErrQoSPolicyNotFound
 	}
 	return item, err
+}
+
+func (s *Service) defaultQoSPolicyID(projectID string) string {
+	for id, item := range s.qosPolicies {
+		if item.IsDefault && item.ProjectID == projectID {
+			return id
+		}
+	}
+	return ""
+}
+
+func (s *Service) checkQoSDefault(projectID, policyID string) error {
+	if current := s.defaultQoSPolicyID(projectID); current != "" && current != policyID {
+		return &QoSDefaultExistsError{ProjectID: projectID}
+	}
+	return nil
 }
 
 func (s *Service) checkQoSAttachment(current string, attachment *QoSAttachment) error {
@@ -271,11 +296,23 @@ func (s *Service) CreateQoSPolicy(projectID string, request QoSPolicyCreate) (do
 		ID: id, ProjectID: projectID, Name: request.Name, Description: request.Description,
 		StandardAttributes: s.newStandardAttributes(0),
 	}
+	if request.IsDefault {
+		if err := s.checkQoSDefault(projectID, id); err != nil {
+			return domain.QoSPolicy{}, err
+		}
+		item.IsDefault = true
+	}
 	if err := s.setQoSPolicyShared(projectID, id, request.Shared); err != nil {
 		return domain.QoSPolicy{}, err
 	}
+	created := cloneQoSPolicy(item)
+	// Upstream stores the default mark after it builds the create response, so
+	// only later reads show the revision that the mark raises.
+	if request.IsDefault {
+		s.revise(&item.StandardAttributes)
+	}
 	s.qosPolicies[id] = item
-	return cloneQoSPolicy(item), nil
+	return created, nil
 }
 
 func (s *Service) GetQoSPolicy(projectID, id string) (domain.QoSPolicy, error) {
@@ -335,6 +372,14 @@ func (s *Service) UpdateQoSPolicy(projectID, id string, changes QoSPolicyUpdate,
 	}
 	if changes.Description != nil {
 		item.Description = *changes.Description
+	}
+	if changes.IsDefault != nil {
+		if *changes.IsDefault {
+			if err := s.checkQoSDefault(item.ProjectID, id); err != nil {
+				return domain.QoSPolicy{}, err
+			}
+		}
+		item.IsDefault = *changes.IsDefault
 	}
 	if err := checkRevision(ifMatch, item.StandardAttributes); err != nil {
 		return domain.QoSPolicy{}, err

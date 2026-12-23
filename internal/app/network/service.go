@@ -1,6 +1,7 @@
 package network
 
 import (
+	"cmp"
 	"errors"
 	"regexp"
 	"slices"
@@ -299,7 +300,7 @@ func (s *Service) createNetworkLocked(projectID string, request NetworkCreate) (
 		return domain.Network{}, err
 	}
 	network := domain.Network{
-		QoSPolicyID:           request.QoS.apply(""),
+		QoSPolicyID:           cmp.Or(request.QoS.apply(""), s.defaultQoSPolicyID(projectID)),
 		Segments:              segments,
 		External:              request.External,
 		IsDefault:             request.IsDefault && request.External,

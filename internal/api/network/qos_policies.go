@@ -48,7 +48,7 @@ func (k qosRuleKind) action(verb string) string {
 
 var qosPolicyFields = []string{
 	"id", "name", "description", "shared", "project_id", "tenant_id", "rules", "tags",
-	"created_at", "updated_at", "revision_number",
+	"created_at", "updated_at", "revision_number", "is_default",
 }
 
 type qosPolicyBody struct {
@@ -60,6 +60,7 @@ type qosPolicyBody struct {
 	TenantID    string           `json:"tenant_id"`
 	Rules       []map[string]any `json:"rules"`
 	Tags        []string         `json:"tags"`
+	IsDefault   bool             `json:"is_default"`
 	standardAttributesBody
 }
 
@@ -97,6 +98,13 @@ func writeQoSAttachmentError(w http.ResponseWriter, err error) bool {
 	return true
 }
 
+// presentQoSPolicy hides the default mark of another project's policy from a
+// caller without global access, as the upstream project-scoped lookup does.
+func (h handler) presentQoSPolicy(r *http.Request, projectID string, item domain.QoSPolicy) qosPolicyBody {
+	item.IsDefault = item.IsDefault && (item.ProjectID == projectID || h.policyCaller(r).global)
+	return describeQoSPolicy(item, h.service.QoSPolicyShared(projectID, item.ID))
+}
+
 func describeQoSPolicy(item domain.QoSPolicy, shared bool) qosPolicyBody {
 	rules := []map[string]any{}
 	for _, rule := range item.Rules {
@@ -110,6 +118,7 @@ func describeQoSPolicy(item domain.QoSPolicy, shared bool) qosPolicyBody {
 	return qosPolicyBody{
 		ID: item.ID, Name: item.Name, Description: item.Description, Shared: shared,
 		ProjectID: item.ProjectID, TenantID: item.ProjectID, Rules: rules, Tags: []string{},
+		IsDefault:              item.IsDefault,
 		standardAttributesBody: describeStandardAttributes(item.StandardAttributes),
 	}
 }
@@ -179,6 +188,11 @@ func parseCreateQoSPolicy(data []byte) (app.QoSPolicyCreate, requestOwnership, *
 		return app.QoSPolicyCreate{}, requestOwnership{}, err
 	}
 	request.Shared = shared != nil && *shared
+	var isDefault *bool
+	if err := attributes.boolean("is_default", &isDefault); err != nil {
+		return app.QoSPolicyCreate{}, requestOwnership{}, err
+	}
+	request.IsDefault = isDefault != nil && *isDefault
 	if err := attributes.qosDescription(&request.Description); err != nil {
 		return app.QoSPolicyCreate{}, requestOwnership{}, err
 	}
@@ -201,6 +215,9 @@ func parseUpdateQoSPolicy(data []byte) (app.QoSPolicyUpdate, *resourceRequestErr
 		if err := attributes.string("name", changes.Name, false, maxResourceNameLength); err != nil {
 			return app.QoSPolicyUpdate{}, err
 		}
+	}
+	if err := attributes.boolean("is_default", &changes.IsDefault); err != nil {
+		return app.QoSPolicyUpdate{}, err
 	}
 	if err := attributes.boolean("shared", &changes.Shared); err != nil {
 		return app.QoSPolicyUpdate{}, err
@@ -299,7 +316,7 @@ func (h handler) createQoSPolicy(w http.ResponseWriter, r *http.Request, project
 		return
 	}
 	writeJSON(w, http.StatusCreated, qosPolicyResponse{
-		Policy: describeQoSPolicy(item, h.service.QoSPolicyShared(projectID, item.ID)),
+		Policy: h.presentQoSPolicy(r, projectID, item),
 	})
 }
 
@@ -317,8 +334,7 @@ func (h handler) showQoSPolicy(w http.ResponseWriter, r *http.Request, projectID
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Policy any `json:"policy"`
-	}{Policy: selectFields(
-		describeQoSPolicy(item, h.service.QoSPolicyShared(projectID, item.ID)), requestedFields(r.URL.Query()))})
+	}{Policy: selectFields(h.presentQoSPolicy(r, projectID, item), requestedFields(r.URL.Query()))})
 }
 
 func (h handler) authorizeQoSPolicyChange(
@@ -359,7 +375,7 @@ func (h handler) updateQoSPolicy(w http.ResponseWriter, r *http.Request, project
 		return
 	}
 	writeJSON(w, http.StatusOK, qosPolicyResponse{
-		Policy: describeQoSPolicy(item, h.service.QoSPolicyShared(projectID, item.ID)),
+		Policy: h.presentQoSPolicy(r, projectID, item),
 	})
 }
 
@@ -522,7 +538,8 @@ func parseQoSListQuery(w http.ResponseWriter, r *http.Request, known ...string) 
 }
 
 func (h handler) listQoSPolicies(w http.ResponseWriter, r *http.Request, projectID string) {
-	query, ok := parseQoSListQuery(w, r, "id", "name", "description", "revision_number", "shared", "project_id", "tenant_id")
+	query, ok := parseQoSListQuery(w, r,
+		"id", "name", "description", "revision_number", "shared", "is_default", "project_id", "tenant_id")
 	if !ok {
 		return
 	}
@@ -538,6 +555,12 @@ func (h handler) listQoSPolicies(w http.ResponseWriter, r *http.Request, project
 			return
 		}
 		filter.Shared = states
+	}
+	// Upstream converts the is_default filter and then ignores it, because the
+	// policy table has no such column.
+	if _, err := parseNativeBooleanFilters(query["is_default"]); err != nil {
+		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
+		return
 	}
 	options, err := parsePageOptions(query)
 	if err != nil {
@@ -560,8 +583,8 @@ func (h handler) listQoSPolicies(w http.ResponseWriter, r *http.Request, project
 	for _, item := range page.Items {
 		target, _ := h.service.QoSPolicyTarget(projectID, item.ID)
 		if caller.allowed("get_policy", target) {
-			response.Policies = append(response.Policies, selectFields(
-				describeQoSPolicy(item, h.service.QoSPolicyShared(projectID, item.ID)), fields))
+			response.Policies = append(response.Policies,
+				selectFields(h.presentQoSPolicy(r, projectID, item), fields))
 		}
 	}
 	writeJSON(w, http.StatusOK, response)
@@ -671,7 +694,11 @@ func writeQoSError(w http.ResponseWriter, policyID, ruleID string, err error) {
 	var conflict *app.QoSRuleConflictError
 	var inUse *app.QoSPolicyInUseError
 	var rates *app.QoSRateConflictError
+	var hasDefault *app.QoSDefaultExistsError
 	switch {
+	case errors.As(err, &hasDefault):
+		writeError(w, http.StatusConflict, "QoSPolicyDefaultAlreadyExists", fmt.Sprintf(
+			"A default QoS policy exists for project %s.", hasDefault.ProjectID))
 	case errors.As(err, &rates):
 		writeError(w, http.StatusConflict, "QoSRuleParameterConflict", fmt.Sprintf(
 			"Unable to add the rule with value %d to the policy %s as the existing rule of type %s has value %d.",

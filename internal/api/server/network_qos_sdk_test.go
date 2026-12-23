@@ -23,7 +23,10 @@ func TestGophercloudManagesQoSPolicies(t *testing.T) {
 
 	first, err := policies.Create(ctx, client, policies.CreateOpts{Name: "a", Shared: true}).Extract()
 	require.NoError(t, err)
-	_, err = policies.Create(ctx, client, policies.CreateOpts{Name: "b"}).Extract()
+	second, err := policies.Create(ctx, client, policies.CreateOpts{Name: "b", IsDefault: true}).Extract()
+	require.NoError(t, err)
+	unset := false
+	cleared, err := policies.Update(ctx, client, second.ID, policies.UpdateOpts{IsDefault: &unset}).Extract()
 	require.NoError(t, err)
 	description := "limited"
 	updated, err := policies.Update(ctx, client, first.ID, policies.UpdateOpts{Description: &description}).Extract()
@@ -56,6 +59,8 @@ func TestGophercloudManagesQoSPolicies(t *testing.T) {
 	require.NoError(t, policies.Delete(ctx, client, first.ID).ExtractErr())
 	_, missing := policies.Get(ctx, client, first.ID).Extract()
 
+	assert.True(t, second.IsDefault)
+	assert.False(t, cleared.IsDefault)
 	assert.Equal(t, "limited", updated.Description)
 	assert.Equal(t, 3000, changed.MaxKBps)
 	assert.Equal(t, 0, changed.MaxBurstKBps)

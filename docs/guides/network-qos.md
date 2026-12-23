@@ -8,22 +8,22 @@ v2.15.0 serves them through the `policies`, `rules`, and `ruletypes` packages
 under `openstack/networking/v2/extensions/qos`. The behavior follows the
 [definition], the [service plugin], and the [policy rules].
 
-`GET /network/v2.0/extensions` lists the `qos` extension.
+`GET /network/v2.0/extensions` lists the `qos` and `qos-default` extensions.
 
 | Request | Result |
 | --- | --- |
 | `GET /network/v2.0/qos/policies` | Lists the visible policies. |
 | `POST /network/v2.0/qos/policies` | Creates a policy and returns `201`. |
 | `GET /network/v2.0/qos/policies/{id}` | Shows one policy. |
-| `PUT /network/v2.0/qos/policies/{id}` | Changes `name`, `description`, or `shared`. |
+| `PUT /network/v2.0/qos/policies/{id}` | Changes `name`, `description`, `shared`, or `is_default`. |
 | `DELETE /network/v2.0/qos/policies/{id}` | Deletes the policy and its rules and returns `204`. |
 | `GET`, `POST /network/v2.0/qos/policies/{id}/{type}_rules` | Lists or creates rules of a type. |
 | `GET`, `PUT`, `DELETE .../{type}_rules/{rule_id}` | Shows, changes, or deletes a rule. |
 | `GET /network/v2.0/qos/rule-types` | Lists the three rule types. |
 | `GET /network/v2.0/qos/rule-types/{type}` | Shows one rule type to administrators. |
 
-A policy reports `id`, `name`, `description`, `shared`, `project_id`,
-`tenant_id`, `rules`, `tags`, `created_at`, `updated_at`, and
+A policy reports `id`, `name`, `description`, `shared`, `is_default`,
+`project_id`, `tenant_id`, `rules`, `tags`, `created_at`, `updated_at`, and
 `revision_number`. Each entry of `rules` carries `id`, `qos_policy_id`,
 `type`, and the attributes of its type. Bandwidth limit and minimum bandwidth
 entries include `direction`, which is always `egress`.
@@ -67,6 +67,30 @@ it as a filter. See the [core extension] and the [RBAC checks].
 | Deleting a bound policy | `409 QosPolicyInUse` |
 | Unsharing a bound policy, even one bound only by its owner | `409 RbacPolicyInUse` |
 
+## Default policy
+
+`is_default` marks one policy of a project as its default, on create or update.
+The [object][policy object] and the [definition of the extension][default definition]
+give the behavior.
+
+| Case | Result |
+| --- | --- |
+| The project already has another default | `409 QoSPolicyDefaultAlreadyExists` |
+| A network is created without `qos_policy_id`, or with `null` | It binds the default of the network's project |
+| A port is created, or an existing network is updated | The default does not apply |
+
+A default applies only to networks that are created after it is set. Deleting
+the default policy is allowed when nothing uses it, and leaves the project
+without a default. Setting or clearing the mark raises the policy's revision
+number. A create response still reports the revision from before the mark, so
+`revision_number` is higher on the next read.
+
+A project that reads another project's shared policy sees `is_default` as
+`false`. `admin` and `service` see the stored mark.
+
+Lists accept `is_default` and check that it is a Boolean, but do not filter by
+it, as upstream has no column for that filter.
+
 ## Sharing
 
 Setting `shared` on a policy adds or removes its wildcard
@@ -79,7 +103,7 @@ deletes its grants.
 ## Lists
 
 Policy lists accept `id`, `name`, `description`, `shared`, `project_id`,
-`tenant_id`, `fields`, `limit`, `marker`, `page_reverse`, and
+`tenant_id`, `is_default`, `fields`, `limit`, `marker`, `page_reverse`, and
 [sort pairs](network.md#sort-a-list). Rule lists accept the rule attributes
 and the same paging parameters. Rule type lists accept `type` and `fields`.
 Other parameters return `400`.
@@ -100,10 +124,11 @@ needs the `reader` role. See [Networking policy](network-policy.md).
 - Applying rules to traffic.
 - Packet rate rules, the bandwidth limit direction attribute, ingress minimum
   bandwidth, and rule alias routes.
-- Default policies (`is_default`), rule type details, policy tag routes, and
-  tags on create.
+- Rule type details, policy tag routes, and tags on create.
 - Checking rules against the ports that use a policy.
 
+[policy object]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/objects/qos/policy.py
+[default definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos_default.py
 [definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos.py
 [service plugin]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/qos/qos_plugin.py
 [policy rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/qos.py

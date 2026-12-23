@@ -215,6 +215,12 @@ var implementedExtensions = []extension{
 		updated:     "2015-06-08T10:00:00-00:00",
 	},
 	{
+		name:        "QoS default policy",
+		alias:       "qos-default",
+		description: "Expose the QoS default policy per project",
+		updated:     "2017-041-06T10:00:00-00:00",
+	},
+	{
 		name:        "Quota engine limit check",
 		alias:       "quota-check-limit",
 		description: "Support for checking the resource usage before applying a new quota limit",
