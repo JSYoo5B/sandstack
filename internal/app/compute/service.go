@@ -257,6 +257,7 @@ func (s *Service) SetFault(serverID string, enabled bool) error {
 			Code:      500,
 			Message:   "Injected server fault",
 			CreatedAt: updatedAt,
+			Exception: "NovaException",
 		}
 	} else {
 		server.Fault = nil
@@ -311,6 +312,10 @@ func cloneServer(server domain.Server) domain.Server {
 		imageMeta := *server.ImageMeta
 		imageMeta.Properties = maps.Clone(imageMeta.Properties)
 		server.ImageMeta = &imageMeta
+	}
+	if server.PastFault != nil {
+		fault := *server.PastFault
+		server.PastFault = &fault
 	}
 	if server.Fault != nil {
 		fault := *server.Fault

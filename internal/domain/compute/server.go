@@ -51,6 +51,7 @@ type Server struct {
 	LockedBy         string
 	LockedReason     string
 	Fault            *Fault
+	PastFault        *Fault
 	Metadata         map[string]string
 	Tags             []string
 	Ports            []ServerPort
@@ -161,6 +162,21 @@ type Fault struct {
 	Code      int
 	Message   string
 	CreatedAt time.Time
+	Exception string
+}
+
+// ClearFault stops the fault from setting the status and keeps it recorded.
+func (s *Server) ClearFault() {
+	if s.Fault != nil {
+		s.PastFault, s.Fault = s.Fault, nil
+	}
+}
+
+func (s Server) LatestFault() *Fault {
+	if s.Fault == nil || (s.PastFault != nil && s.PastFault.CreatedAt.After(s.Fault.CreatedAt)) {
+		return s.PastFault
+	}
+	return s.Fault
 }
 
 // RootDevice is the guest device of the server's root disk.

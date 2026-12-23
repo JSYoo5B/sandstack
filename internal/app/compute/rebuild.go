@@ -178,7 +178,7 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	if server.Status() != domain.StatusShutoff {
 		server.State = domain.StatusActive
 	}
-	server.Fault = nil
+	server.ClearFault()
 	server.UpdatedAt = s.compute.now().UTC()
 	server.LaunchedAt = server.UpdatedAt
 	applyImageConfigDrive(server)
@@ -192,6 +192,7 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 				Message: fmt.Sprintf(
 					"Build of instance %s aborted: Failed to rebuild volume backed instance.", server.ID),
 				CreatedAt: server.UpdatedAt,
+				Exception: "BuildAbortException",
 			}
 			setEvents(record, server.Fault.Message, eventRebuildServer, eventRebuild)
 			reimageFailed = true

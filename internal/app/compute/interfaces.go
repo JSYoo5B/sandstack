@@ -21,6 +21,8 @@ var (
 type InterfaceError struct {
 	Kind    error
 	Message string
+
+	exception string
 }
 
 func (e *InterfaceError) Error() string { return e.Message }
@@ -138,7 +140,7 @@ func (s *Servers) AttachInterface(
 		return ServerInterface{}, err
 	}
 	s.compute.recordAction(record, request, domain.ActionAttachInterface)
-	defer func() { finishInterfaceAttach(record, attachErr) }()
+	defer func() { s.compute.finishInterfaceAttach(record, spec.PortID, attachErr) }()
 
 	networkID, err := s.interfaceNetwork(request, serverID, spec)
 	if err != nil {
@@ -174,14 +176,40 @@ func (s *Servers) AttachInterface(
 // reads a given port itself, before the compute host runs any event.
 //
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5619-L5657
-func finishInterfaceAttach(record *serverRecord, err error) {
+func (s *Service) finishInterfaceAttach(record *serverRecord, portID string, err error) {
 	switch {
 	case err == nil || !record.server.Placed:
 	case errors.Is(err, ErrPortNotFound):
 		record.actions[len(record.actions)-1].Events = nil
 	default:
 		setEvents(record, err.Error(), eventAttachInterface)
+		if fault := interfaceFault(portID, err); fault != nil {
+			fault.CreatedAt = s.now().UTC()
+			record.server.PastFault = fault
+		}
 	}
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/utils.py#L80-L154
+func interfaceFault(portID string, err error) *domain.Fault {
+	if errors.Is(err, ErrPortBindingFailed) {
+		return &domain.Fault{Code: 400, Message: fmt.Sprintf(
+			"Binding failed for port %s, please check neutron logs for more information.", portID)}
+	}
+	var refused *InterfaceError
+	if !errors.As(err, &refused) {
+		return nil
+	}
+	fault := &domain.Fault{Code: 400, Message: refused.Message, Exception: refused.exception}
+	switch {
+	case refused.exception != "":
+		fault.Code = 500
+	case errors.Is(err, ErrNetworkNotFound):
+		fault.Code = 404
+	case errors.Is(err, ErrExternalNetworkAttach):
+		fault.Code = 403
+	}
+	return fault
 }
 
 func (s *Servers) interfaceNetwork(request ActionRequest, serverID string, spec InterfaceAttach) (string, error) {
@@ -245,10 +273,11 @@ func (s *Servers) bindInterfacePort(
 	case errors.As(err, &incompatible):
 		return networkdomain.Port{}, interfaceError(ErrInvalidInterfaceRequest, fixedIPInvalidOnHost, incompatible.PortID)
 	case errors.Is(err, networkdomain.ErrPortIPAlreadyAllocated):
-		return networkdomain.Port{}, interfaceError(ErrFixedIPInUse, "Fixed IP %s is already in use.", spec.FixedIP)
+		return networkdomain.Port{}, &InterfaceError{Kind: ErrFixedIPInUse, exception: "FixedIpAlreadyInUse",
+			Message: fmt.Sprintf("Fixed IP %s is already in use.", spec.FixedIP)}
 	case errors.Is(err, networkdomain.ErrPortIPExhausted):
-		return networkdomain.Port{}, interfaceError(ErrInvalidInterfaceRequest,
-			"No fixed IP addresses available for network: %s", networkID)
+		return networkdomain.Port{}, &InterfaceError{Kind: ErrInvalidInterfaceRequest, exception: "NoMoreFixedIps",
+			Message: "No fixed IP addresses available for network: " + networkID}
 	case err != nil:
 		return networkdomain.Port{}, err
 	}

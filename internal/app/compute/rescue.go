@@ -91,7 +91,7 @@ func (s *Servers) rescue(request ActionRequest, serverID string, spec ServerResc
 	}
 
 	server.State = domain.StatusRescued
-	server.Fault = nil
+	server.ClearFault()
 	server.UpdatedAt = s.compute.now().UTC()
 	server.LaunchedAt = server.UpdatedAt
 	s.compute.recordAction(record, request, domain.ActionRescue)

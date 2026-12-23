@@ -23,6 +23,19 @@ Send `DELETE` to the same URL to remove the fault and reveal the current
 power state. Injecting and clearing an instance fault on a stopped server
 shows `ERROR` and then `SHUTOFF`.
 
+## Fault fields and history
+
+A fault appears only while the status is `ERROR` or `DELETED`, and shows the
+latest recorded one. A failed [interface attach](compute.md) records a fault
+on the server without changing its status, so it appears after a later state
+reset to `error` ([`wrap_instance_fault`]). Resetting, rebooting, rebuilding
+or rescuing a server hides its fault and keeps it recorded. Deleting the
+injected fault control removes that fault.
+
+Faults with code `500` also carry `details` for administrators
+([fault view]). Nova puts a Python traceback there; SandStack returns a
+traceback header and the exception line.
+
 ## Make a detail read stale
 
 Start with an `ACTIVE` server. Send `PUT` to the `stale-detail` control to
@@ -83,6 +96,8 @@ The raw HTTP checks use the [Compute list reference],
 [Compute detail reference], [Compute fault guide], and [Nova fault response]
 for the OpenStack response shapes.
 
+[`wrap_instance_fault`]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L192-L217
+[fault view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L701-L725
 [Compute list reference]: https://docs.openstack.org/api-ref/compute/#list-servers-detailed
 [Compute detail reference]: https://docs.openstack.org/api-ref/compute/#show-server-details
 [Compute fault guide]: https://docs.openstack.org/api-guide/compute/faults.html

@@ -85,6 +85,7 @@ type instanceFault struct {
 	Code    int    `json:"code"`
 	Message string `json:"message"`
 	Created string `json:"created"`
+	Details string `json:"details,omitempty"`
 }
 
 type resourceLink struct {
@@ -146,6 +147,7 @@ type serverView struct {
 	flavorExtraSpecs bool
 	serverGroups     bool
 	rebuilding       bool
+	admin            bool
 }
 
 func (h handler) memberView(scope requestScope, projectID string) serverView {
@@ -156,7 +158,7 @@ func (h handler) memberView(scope requestScope, projectID string) serverView {
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L271-L278
 func (h handler) serverView(scope requestScope, projectID string) serverView {
-	view := serverView{version: scope.version}
+	view := serverView{version: scope.version, admin: scope.admin}
 	if !scope.version.atLeast(embeddedFlavorVersion) {
 		return view
 	}
@@ -321,12 +323,8 @@ func (h handler) serverCore(
 			body.Image = serverImage{resourceRef: image, Properties: embeddedImageProperties(server.ImageMeta)}
 		}
 	}
-	if (status == domaincompute.StatusError || status == domaincompute.StatusDeleted) && server.Fault != nil {
-		body.Fault = &instanceFault{
-			Code:    server.Fault.Code,
-			Message: server.Fault.Message,
-			Created: server.Fault.CreatedAt.UTC().Format(isoTimeLayout),
-		}
+	if status == domaincompute.StatusError || status == domaincompute.StatusDeleted {
+		body.Fault = describeFault(server.LatestFault(), view.admin)
 	}
 	if server.AutoDiskConfig {
 		body.DiskConfig = "AUTO"
@@ -334,6 +332,25 @@ func (h handler) serverCore(
 	if showsProgress(body.Status) {
 		progress := 0
 		body.Progress = &progress
+	}
+	return body
+}
+
+// Nova records a traceback only for code 500 and shows it to administrators.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L701-L725
+func describeFault(fault *domaincompute.Fault, admin bool) *instanceFault {
+	if fault == nil {
+		return nil
+	}
+	body := &instanceFault{
+		Code:    fault.Code,
+		Message: fault.Message,
+		Created: fault.CreatedAt.UTC().Format(isoTimeLayout),
+	}
+	if admin && fault.Code == http.StatusInternalServerError && fault.Exception != "" {
+		body.Details = "Traceback (most recent call last):\nnova.exception." +
+			fault.Exception + ": " + fault.Message + "\n"
 	}
 	return body
 }

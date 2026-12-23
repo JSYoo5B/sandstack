@@ -32,6 +32,7 @@ func TestSetFaultTimestampsChangeOnlyOnTransition(t *testing.T) {
 		Code:      500,
 		Message:   "Injected server fault",
 		CreatedAt: start.Add(time.Minute),
+		Exception: "NovaException",
 	}, faulted.Fault)
 
 	now = now.Add(time.Minute)

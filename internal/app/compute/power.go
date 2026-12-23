@@ -87,7 +87,7 @@ func (s *Service) transition(
 	}
 	previous := server.Status()
 	server.State = target
-	server.Fault = nil
+	server.ClearFault()
 	server.UpdatedAt = s.now().UTC()
 	s.recordAction(record, request, action)
 	if settle != nil {

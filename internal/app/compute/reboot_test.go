@@ -47,7 +47,7 @@ func TestRebootAcceptsOnlySupportedStates(t *testing.T) {
 			want := seed
 			if test.wantErr == nil {
 				want.State = domain.StatusActive
-				want.Fault = nil
+				want.ClearFault()
 				want.UpdatedAt = now.UTC()
 			}
 			current, err := service.Get(seed.ProjectID, seed.ID)

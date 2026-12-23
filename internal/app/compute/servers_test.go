@@ -229,6 +229,7 @@ func (s *ServersSuite) TestDefaultNetworkWithoutSubnetFailsTheBuild() {
 		Message: "Build of instance " + created.Server.ID + " aborted: Network requires port_security_enabled " +
 			"and subnet associated in order to apply security groups.",
 		CreatedAt: s.start,
+		Exception: "BuildAbortException",
 	}, detail.Fault)
 }
 
@@ -318,6 +319,7 @@ func (s *ServersSuite) TestHeldBuildHidesAddressesUntilFinished() {
 	s.Equal(domain.StatusError, errored.Status())
 	s.Equal(&domain.Fault{
 		Code: 500, Message: "No valid host was found. There are not enough hosts available.", CreatedAt: s.start,
+		Exception: "NoValidHost",
 	}, errored.Fault)
 	s.NoError(s.servers.FinishBuild(completed.Server.ID, false))
 	s.ErrorIs(s.servers.FinishBuild(completed.Server.ID, true), app.ErrBuildNotPending)

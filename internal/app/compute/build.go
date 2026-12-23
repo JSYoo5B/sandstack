@@ -56,7 +56,9 @@ func (s *Servers) FinishBuild(serverID string, failed bool) error {
 	}
 	if rejection != "" {
 		server.State = domain.StatusError
-		server.Fault = &domain.Fault{Code: 500, Message: rejection, CreatedAt: now}
+		server.Fault = &domain.Fault{
+			Code: 500, Message: rejection, CreatedAt: now, Exception: "NoValidHost",
+		}
 		finishHeldBuild(record, rejection)
 		return nil
 	}
@@ -76,6 +78,7 @@ func (s *Servers) FinishBuild(serverID string, failed bool) error {
 			Code:      500,
 			Message:   fmt.Sprintf("Build of instance %s aborted: %s", serverID, failure),
 			CreatedAt: now,
+			Exception: "BuildAbortException",
 		}
 		return nil
 	}

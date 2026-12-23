@@ -30,7 +30,7 @@ func (s *Servers) ResetState(request ActionRequest, serverID string, target doma
 	server.TaskState = ""
 	server.Resize = nil
 	if target == domain.StatusActive {
-		server.Fault = nil
+		server.ClearFault()
 	}
 	if changed {
 		server.UpdatedAt = s.compute.now().UTC()

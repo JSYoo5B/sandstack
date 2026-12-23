@@ -137,7 +137,7 @@ func (s *ServersSuite) TestAntiAffinityMemberFailsSchedulingOnTheOnlyHost() {
 
 	s.Equal(domain.StatusActive, first.Server.Status())
 	s.Equal(domain.StatusError, second.Server.Status())
-	s.Equal(&domain.Fault{Code: 500, Message: noValidHost, CreatedAt: s.start}, second.Server.Fault)
+	s.Equal(&domain.Fault{Code: 500, Message: noValidHost, CreatedAt: s.start, Exception: "NoValidHost"}, second.Server.Fault)
 	s.Empty(second.Server.Ports)
 	s.Empty(s.network.DevicePorts(serverProject, second.Server.ID))
 	shown, err := groups.Get(serverProject, group.ID)
@@ -171,6 +171,6 @@ func (s *ServersSuite) TestHeldAntiAffinityBuildsScheduleOnCompletion() {
 	errored, err := s.servers.Get(serverProject, second.Server.ID)
 	s.Require().NoError(err)
 	s.Equal(domain.StatusError, errored.Status())
-	s.Equal(&domain.Fault{Code: 500, Message: noValidHost, CreatedAt: s.start}, errored.Fault)
+	s.Equal(&domain.Fault{Code: 500, Message: noValidHost, CreatedAt: s.start, Exception: "NoValidHost"}, errored.Fault)
 	s.ErrorIs(s.servers.FinishBuild(second.Server.ID, false), app.ErrBuildNotPending)
 }

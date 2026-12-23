@@ -253,7 +253,7 @@ func (s *ServersSuite) TestHeldVolumeBuildsPrepareRootVolumeOnCompletion() {
 	s.Require().NoError(err)
 	s.Equal(&domain.Fault{
 		Code: 500, Message: "Build of instance " + aborted.Server.ID + " aborted: Failure prepping block device.",
-		CreatedAt: s.start,
+		CreatedAt: s.start, Exception: "BuildAbortException",
 	}, errored.Fault)
 	s.Empty(errored.Ports)
 	s.Empty(errored.AttachedVolumeIDs)

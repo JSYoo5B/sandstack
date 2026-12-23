@@ -439,13 +439,16 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		switch {
 		case unscheduled:
 			server.State = domain.StatusError
-			server.Fault = &domain.Fault{Code: 500, Message: rejection, CreatedAt: now}
+			server.Fault = &domain.Fault{
+				Code: 500, Message: rejection, CreatedAt: now, Exception: "NoValidHost",
+			}
 		case build.failure != "":
 			server.State = domain.StatusError
 			server.Fault = &domain.Fault{
 				Code:      500,
 				Message:   fmt.Sprintf("Build of instance %s aborted: %s", build.id, build.failure),
 				CreatedAt: now,
+				Exception: "BuildAbortException",
 			}
 		case held:
 			server.State = domain.StatusBuild
