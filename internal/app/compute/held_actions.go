@@ -50,6 +50,11 @@ type heldAction struct {
 	fail   func() error
 }
 
+type finishedAction struct {
+	failed  bool
+	actions int
+}
+
 func (s *Service) SetHoldActions(enabled bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -64,6 +69,7 @@ func (s *Service) perform(
 	record *serverRecord, request ActionRequest, action, taskState string, effect, fail func() error,
 ) error {
 	if !s.holdActions {
+		record.abandonHeld()
 		return effect()
 	}
 	record.server.TaskState = taskState
@@ -115,8 +121,6 @@ func (r *serverRecord) holds(action string) bool {
 	return r.held != nil && r.held.name == action
 }
 
-// FinishAction completes or fails the server's held action. Repeating the same
-// outcome succeeds without changes.
 func (s *Servers) FinishAction(serverID string, failed bool) error {
 	s.allocation.Lock()
 	defer s.allocation.Unlock()
@@ -129,13 +133,12 @@ func (s *Servers) FinishAction(serverID string, failed bool) error {
 	}
 	held := record.held
 	if held == nil {
-		if record.finished != nil && *record.finished == failed {
+		if record.finished != nil && *record.finished == (finishedAction{failed, len(record.actions)}) {
 			return nil
 		}
 		return ErrActionNotPending
 	}
 	record.abandonHeld()
-	record.finished = &failed
 	recorded := len(record.actions)
 	outcome := held.finish
 	if failed {
@@ -145,6 +148,7 @@ func (s *Servers) FinishAction(serverID string, failed bool) error {
 		return err
 	}
 	s.compute.settleHeldRecord(record, held, recorded)
+	record.finished = &finishedAction{failed, len(record.actions)}
 	return nil
 }
 

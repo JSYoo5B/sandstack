@@ -55,7 +55,7 @@ type serverRecord struct {
 	shares            []domain.ShareMapping
 	retained          []volumedomain.Attachment
 	held              *heldAction
-	finished          *bool
+	finished          *finishedAction
 }
 
 func (r *serverRecord) attachments(

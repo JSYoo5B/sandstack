@@ -274,3 +274,77 @@ func (s *heldActionSuite) TestImageOutcomeKeepsHeldDeletePending() {
 		s.Equal(http.StatusNoContent, s.finish("complete-action"))
 	}
 }
+
+func (s *heldActionSuite) TestRepeatedOutcomeLastsUntilAnotherAction() {
+	for _, outcome := range []string{"complete-action", "fail-action"} {
+		s.SetupTest()
+		s.accept(`{"os-stop":null}`)
+		s.Require().Equal(http.StatusNoContent, s.finish(outcome))
+		s.Equal(http.StatusNoContent, s.finish(outcome), outcome)
+		s.Require().Equal(http.StatusNoContent, s.control(http.MethodDelete, "/hold-actions"))
+
+		s.accept(`{"lock":null}`)
+
+		s.Equal(http.StatusConflict, s.finish(outcome), outcome)
+	}
+}
+
+func (s *heldActionSuite) TestTurningHoldsOffKeepsPendingActions() {
+	s.accept(`{"reboot":{"type":"SOFT"}}`)
+
+	s.Require().Equal(http.StatusNoContent, s.control(http.MethodDelete, "/hold-actions"))
+
+	s.expect("REBOOT", "active", "rebooting", servers.RUNNING)
+	s.Require().Equal(http.StatusNoContent, s.finish("complete-action"))
+	s.expect("ACTIVE", "active", "", servers.RUNNING)
+}
+
+func (s *heldActionSuite) TestUnheldHardRebootDiscardsTheHeldAction() {
+	s.accept(`{"reboot":{"type":"SOFT"}}`)
+	s.Require().Equal(http.StatusNoContent, s.control(http.MethodDelete, "/hold-actions"))
+
+	s.accept(`{"reboot":{"type":"HARD"}}`)
+
+	s.expect("ACTIVE", "active", "", servers.RUNNING)
+	s.Equal(http.StatusConflict, s.finish("complete-action"))
+}
+
+func (s *heldActionSuite) TestResetDiscardsHeldActionsAndHolding() {
+	s.serverID = fixtureServerID
+	s.accept(`{"os-stop":null}`)
+
+	status, _, body := request(s.T(), s.instance, http.MethodPost, "/_sandstack/reset", "",
+		map[string]string{"X-SandStack-Admin-Token": adminToken})
+	s.Require().Equal(http.StatusNoContent, status, "%s", body)
+	s.clients = newBootClients(s.T(), s.instance)
+
+	s.expect("ACTIVE", "active", "", servers.RUNNING)
+	s.Equal(http.StatusConflict, s.finish("complete-action"))
+	s.accept(`{"os-stop":null}`)
+	s.expect("SHUTOFF", "stopped", "", servers.SHUTDOWN)
+}
+
+func (s *heldActionSuite) TestAbandonedShelveLeavesItsQueuedImage() {
+	for name, abandon := range map[string]func(){
+		"delete": func() {
+			s.Require().NoError(servers.Delete(s.T().Context(), s.clients.compute, s.serverID).ExtractErr())
+			s.Require().Equal(http.StatusNoContent, s.finish("complete-action"))
+		},
+		"reset state": func() {
+			status, _, body := computeCall(s.T(), s.instance, issueAdminToken(s.T(), s.instance, "").ID,
+				http.MethodPost, "/servers/"+s.serverID+"/action", `{"os-resetState":{"state":"active"}}`)
+			s.Require().Equal(http.StatusAccepted, status, "%s", body)
+		},
+		"failure": func() { s.Require().Equal(http.StatusNoContent, s.finish("fail-action")) },
+	} {
+		s.SetupTest()
+		s.accept(`{"shelve":null}`)
+
+		abandon()
+
+		status, _, body := request(s.T(), s.instance, http.MethodGet, "/image/v2/images?name=web-shelved",
+			"", map[string]string{"X-Auth-Token": s.clients.compute.ProviderClient.Token()})
+		s.Require().Equal(http.StatusOK, status, "%s", body)
+		s.Contains(string(body), `"status":"queued"`, name)
+	}
+}

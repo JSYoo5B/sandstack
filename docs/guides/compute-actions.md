@@ -124,6 +124,12 @@ replaces any held action; a repeated delete changes nothing. While a confirm
 is held, another confirm or revert returns `400`. An administrator's state
 reset and an evacuation discard the held action.
 
+A shelve that a delete, a state reset or `fail-action` cuts short leaves its
+`queued` image in the Image service, as Nova does: the API deletes a shelve
+image only for a [shelved server][Nova's shelved delete], and the
+[compute service's shelve][Nova's shelve] does not delete the image when it
+fails.
+
 The flavor, resources, attachments, usage and quota change when the action
 completes. A rebuild applies the requested name, image, metadata and other
 attributes at once, and a shelve creates its queued image at once. Only a
@@ -140,9 +146,13 @@ server with a host and a reachable compute service holds a delete.
 
 The action record's `message` becomes `Error`. A cold migrate has no other
 host to go to, so completing it has the same result. Both controls return
-`204`, and repeating the same outcome returns `204` again. They return `409`
-when the server has no pending action and `404` for an unknown server. `DELETE`
-on `hold-actions` leaves actions already held pending.
+`204`, and repeating the same outcome returns `204` again until the server
+records another action. They return `409` when the server has no pending action
+and `404` for an unknown server.
+
+`DELETE` on `hold-actions` leaves actions already held pending, and new actions
+finish at once. A hard reboot or delete requested then still replaces the held
+action. `/_sandstack/reset` discards held actions and turns the control off.
 
 Some behavior differs from Nova:
 
@@ -156,6 +166,8 @@ Some behavior differs from Nova:
 
 See [Nova's compute API], [its task states], and [its compute manager].
 
+[Nova's shelved delete]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2543-L2562
+[Nova's shelve]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L7221-L7245
 [Nova's status map]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L43-L114
 [Nova's compute API]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L3780-L3810
 [its task states]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/task_states.py#L113-L121
