@@ -497,7 +497,10 @@ func writeFloatingIPError(w http.ResponseWriter, floatingIPID, portID string, er
 	var missingNetwork *app.NetworkNotFoundError
 	var multipleIPv4 *app.FloatingIPPortMultipleIPv4Error
 	var foreignSubnet *app.FixedIPSubnetError
+	var refused *app.FloatingIPRequestError
 	switch {
+	case errors.As(err, &refused):
+		writeFloatingIPRefusal(w, refused)
 	case errors.As(err, &foreignSubnet):
 		writeError(w, http.StatusBadRequest, "InvalidInput", "Invalid input for operation: "+err.Error()+".")
 	case errors.Is(err, app.ErrFloatingIPInUseByForwarding):
@@ -510,19 +513,22 @@ func writeFloatingIPError(w http.ResponseWriter, floatingIPID, portID string, er
 		writeNetworkNotFound(w, missingNetwork.ID)
 	case errors.Is(err, app.ErrPortNotFound):
 		writePortError(w, portID, err)
-	case errors.Is(err, app.ErrExternalGatewayForFloatingIPNotFound):
-		writeError(w, http.StatusNotFound, "ExternalGatewayForFloatingIPNotFound", err.Error())
 	case errors.As(err, new(*app.ExternalAddressExhaustedError)):
 		writeError(w, http.StatusBadRequest, "ExternalIpAddressExhausted", err.Error())
 	case errors.As(err, &multipleIPv4):
 		writeError(w, http.StatusBadRequest, "BadRequest", "Bad floatingip request: "+multipleIPv4.Error()+".")
-	case errors.Is(err, app.ErrFloatingIPPortAlreadyAssociated):
-		writeError(w, http.StatusConflict, "FloatingIPPortAlreadyAssociated", err.Error())
-	case errors.Is(err, app.ErrNetworkNotExternal), errors.Is(err, app.ErrFloatingIPNoIPv4Subnet),
-		errors.Is(err, app.ErrFloatingIPFixedIPWithoutPort), errors.Is(err, app.ErrFloatingIPPortNoIPv4),
-		errors.Is(err, app.ErrFloatingIPFixedIPNotOnPort):
-		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 	default:
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to process the floating IP request.")
+	}
+}
+
+func writeFloatingIPRefusal(w http.ResponseWriter, err *app.FloatingIPRequestError) {
+	switch err.Kind {
+	case app.ErrExternalGatewayForFloatingIPNotFound:
+		writeError(w, http.StatusNotFound, "ExternalGatewayForFloatingIPNotFound", err.Error())
+	case app.ErrFloatingIPPortAlreadyAssociated:
+		writeError(w, http.StatusConflict, "FloatingIPPortAlreadyAssociated", err.Error())
+	default:
+		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 	}
 }

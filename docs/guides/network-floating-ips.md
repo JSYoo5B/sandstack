@@ -490,3 +490,15 @@ reference OpenStack deployment.
 [Floating IP object pager]: https://github.com/openstack/neutron/blob/67bc7d90880916d27afca40ac976fd6435888fdf/neutron/objects/base.py#L132-L141
 [Floating IP scoped marker lookup]: https://github.com/openstack/neutron/blob/67bc7d90880916d27afca40ac976fd6435888fdf/neutron/objects/db/api.py#L24-L35
 [Neutron field selection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L290-L345
+
+## Refused requests
+
+A refused association or floating network carries
+[Neutron's message](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L1357-L1545):
+`Bad floatingip request: ...` names the network or port for a network that is
+not external or has no IPv4 subnet, a port without a usable fixed IPv4 address,
+and a `fixed_ip_address` without a `port_id`. An unreachable port answers
+`404 ExternalGatewayForFloatingIPNotFound` with the external network, subnet, and
+port IDs, and an already associated fixed IP answers
+`409 FloatingIPPortAlreadyAssociated` with both addresses and IDs. A DHCP port
+cannot take a floating IP.

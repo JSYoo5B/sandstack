@@ -2,6 +2,7 @@ package network
 
 import (
 	"errors"
+	"fmt"
 	"net/netip"
 	"slices"
 
@@ -22,7 +23,25 @@ var (
 	ErrFloatingIPSubnetNotOnNetwork         = errors.New("the subnet does not belong to the floating network")
 	ErrFloatingIPInvalidIPForSubnet         = errors.New("the floating IP address is not usable on the subnet")
 	ErrFloatingIPRouterGatewayMismatch      = errors.New("router has no gateway on the floating network")
+	ErrFloatingIPPortNotServiced            = errors.New("the port cannot be assigned a floating IP")
 )
+
+// FloatingIPRequestError carries Neutron's message for a refused floating IP request.
+type FloatingIPRequestError struct {
+	Kind    error
+	Message string
+}
+
+func (e *FloatingIPRequestError) Error() string { return e.Message }
+func (e *FloatingIPRequestError) Unwrap() error { return e.Kind }
+
+func refuseFloatingIP(kind error, format string, args ...any) error {
+	return &FloatingIPRequestError{Kind: kind, Message: fmt.Sprintf(format, args...)}
+}
+
+func badFloatingIP(kind error, format string, args ...any) error {
+	return refuseFloatingIP(kind, "Bad floatingip request: "+format+".", args...)
+}
 
 type FloatingIPPortMultipleIPv4Error struct{ PortID string }
 
@@ -67,10 +86,12 @@ func (s *Service) createFloatingIPLocked(projectID string, request FloatingIPCre
 		return domain.FloatingIP{}, &NetworkNotFoundError{ID: request.NetworkID}
 	}
 	if !network.External {
-		return domain.FloatingIP{}, ErrNetworkNotExternal
+		return domain.FloatingIP{}, badFloatingIP(ErrNetworkNotExternal,
+			"Network %s is not a valid external network", network.ID)
 	}
 	if len(s.ipv4SubnetIDs(network)) == 0 {
-		return domain.FloatingIP{}, ErrFloatingIPNoIPv4Subnet
+		return domain.FloatingIP{}, badFloatingIP(ErrFloatingIPNoIPv4Subnet,
+			"Network %s does not contain any IPv4 subnet", network.ID)
 	}
 	if err := s.checkQoSTarget(request.QoS); err != nil {
 		return domain.FloatingIP{}, err
@@ -116,15 +137,15 @@ func (s *Service) createFloatingIPLocked(projectID string, request FloatingIPCre
 		StandardAttributes: s.newStandardAttributes(0),
 		QoSPolicyID:        request.QoS.apply(""),
 	}
-	portID := request.PortID
-	if err := s.associateFloatingIP(&floatingIP, &portID, request.FixedIP, request.RouterID); err != nil {
-		return domain.FloatingIP{}, err
-	}
 	id, err := s.allocateID(nil)
 	if err != nil {
 		return domain.FloatingIP{}, err
 	}
 	floatingIP.ID = id
+	portID := request.PortID
+	if err := s.associateFloatingIP(&floatingIP, &portID, request.FixedIP, request.RouterID); err != nil {
+		return domain.FloatingIP{}, err
+	}
 	s.floatingIPs[id] = floatingIP
 	port, err := s.createPort(domain.Port{
 		NetworkID:            network.ID,
@@ -346,7 +367,7 @@ func (s *Service) associateFloatingIP(
 	requestedRouterID string,
 ) error {
 	if fixedIP.IsValid() && (portID == nil || *portID == "") {
-		return ErrFloatingIPFixedIPWithoutPort
+		return badFloatingIP(ErrFloatingIPFixedIPWithoutPort, "fixed_ip_address cannot be specified without a port_id")
 	}
 	target := floatingIP.PortID
 	if portID != nil {
@@ -369,6 +390,9 @@ func (s *Service) associateFloatingIP(
 	if !ok || port.ProjectID != floatingIP.ProjectID {
 		return ErrPortNotFound
 	}
+	if port.DeviceOwner == deviceOwnerDHCP {
+		return badFloatingIP(ErrFloatingIPPortNotServiced, "Port %s is unable to be assigned a floating IP", port.ID)
+	}
 	internal, err := floatingIPInternalAddress(port, fixedIP)
 	if err != nil {
 		return err
@@ -380,6 +404,12 @@ func (s *Service) associateFloatingIP(
 		}
 	} else {
 		routerID, err = s.floatingIPRouter(port.NetworkID, internal, floatingIP.FloatingNetworkID)
+		if errors.Is(err, ErrExternalGatewayForFloatingIPNotFound) {
+			return refuseFloatingIP(ErrExternalGatewayForFloatingIPNotFound,
+				"External network %s is not reachable from subnet %s.  "+
+					"Therefore, cannot associate Port %s with a Floating IP.",
+				floatingIP.FloatingNetworkID, internal.SubnetID, port.ID)
+		}
 		if err != nil {
 			return err
 		}
@@ -388,7 +418,10 @@ func (s *Service) associateFloatingIP(
 		for _, other := range s.floatingIPs {
 			if other.ID != floatingIP.ID && other.PortID == target &&
 				other.FloatingNetworkID == floatingIP.FloatingNetworkID && other.FixedIP == internal.Address {
-				return ErrFloatingIPPortAlreadyAssociated
+				return refuseFloatingIP(ErrFloatingIPPortAlreadyAssociated,
+					"Cannot associate floating IP %s (%s) with port %s using fixed IP %s, "+
+						"as that fixed IP already has a floating IP on external network %s.",
+					floatingIP.FloatingAddress, floatingIP.ID, target, internal.Address, floatingIP.FloatingNetworkID)
 			}
 		}
 	}
@@ -417,8 +450,13 @@ func floatingIPInternalAddress(port domain.Port, requested netip.Addr) (domain.F
 		index := slices.IndexFunc(port.FixedIPs(), func(fixedIP domain.FixedIP) bool {
 			return fixedIP.Address == requested
 		})
-		if !requested.Is4() || index < 0 {
-			return domain.FixedIP{}, ErrFloatingIPFixedIPNotOnPort
+		if !requested.Is4() {
+			return domain.FixedIP{}, badFloatingIP(ErrFloatingIPFixedIPNotOnPort,
+				"Cannot process floating IP association with %s, since that is not an IPv4 address", requested)
+		}
+		if index < 0 {
+			return domain.FixedIP{}, badFloatingIP(ErrFloatingIPFixedIPNotOnPort,
+				"Port %s does not have fixed ip %s", port.ID, requested)
 		}
 		return port.FixedIPs()[index], nil
 	}
@@ -430,7 +468,8 @@ func floatingIPInternalAddress(port domain.Port, requested netip.Addr) (domain.F
 	}
 	switch len(ipv4) {
 	case 0:
-		return domain.FixedIP{}, ErrFloatingIPPortNoIPv4
+		return domain.FixedIP{}, badFloatingIP(ErrFloatingIPPortNoIPv4,
+			"Cannot add floating IP to port %s that has no fixed IPv4 addresses", port.ID)
 	case 1:
 		return ipv4[0], nil
 	default:
