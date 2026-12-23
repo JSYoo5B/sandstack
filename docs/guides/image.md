@@ -467,6 +467,13 @@ returns it with `300`. The document itself lists the
 [served versions](image-import.md#api-version) only. See the
 [Glance version negotiation].
 
+An `Accept` header that starts with `application/vnd.openstack.images-` takes
+precedence over the path. `application/vnd.openstack.images-v2.17` with
+`/image/images` selects the v2 API. The media type does not remove a version
+segment, so it turns `/image/v2/images` into an unknown path that returns
+`404`. An unknown version, a second media type, or a quality other than `1`
+returns the version document with `300`.
+
 Every method that an operation does not serve, including `HEAD`, `OPTIONS`,
 `TRACE` and unknown methods, returns `405` with Glance's `Allow` value. Routes
 that Glance declares without a body return `400` with
