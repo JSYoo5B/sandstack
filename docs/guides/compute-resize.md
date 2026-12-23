@@ -48,6 +48,7 @@ Nova checks the request in this order:
 | A task in progress, such as a held snapshot | `409` with `task_state {task}` |
 | `AUTO` disk config on an image with `auto_disk_config` `disabled` | `400` `Requested image {image_id} has automatic disk resize disabled.` |
 | Unknown flavor | `400` `Flavor {flavor_ref} could not be found.` |
+| Zero-disk flavor for a server with a local root disk | `400` `Server disk was unable to be resized because: Resize to zero disk flavor is not allowed.`, for administrators too. See the [Nova zero disk resize check]. |
 | The current flavor | `400` `When resizing, instances must change flavor!` |
 | Flavor RAM below the image `min_ram` | `400` `Flavor's memory is too small for requested image.` |
 | Image-backed server whose image `min_disk` exceeds the flavor's root disk | `400` with both sizes in bytes |
@@ -114,12 +115,14 @@ their pending resizes.
 
 ## Omissions
 
-SandStack does not report `RESIZE` or `REVERT_RESIZE`, model the automatic
-confirm window, disabled flavors or the scheduling effect of flavor extra
+A resized server waits for `confirmResize` or `revertResize`, as with Nova's
+default `resize_confirm_window` of `0`. SandStack does not report `RESIZE` or
+`REVERT_RESIZE`, model another confirm window, disabled flavors or the scheduling effect of flavor extra
 specs, or apply the compute service check that rejects shrinking a local
 disk. A cold migration finds no second host; see
-[Compute migrations](compute-migrations.md). Creating or resizing an image-backed server with a flavor of
-zero root disk needs the `admin` role and otherwise returns `403` `Only
+[Compute migrations](compute-migrations.md). Creating an image-backed server with a flavor of
+zero root disk, or resizing one between two such flavors, needs the `admin`
+role and otherwise returns `403` `Only
 volume-backed servers are allowed for flavors with zero disk.`, as [Nova's
 default](https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L876-L893)
 does.
@@ -147,6 +150,7 @@ These checks follow Nova `d215fcbb9b1b4912938db7f1fac96b21c3876f66`,
 verified as the latest upstream commit when added. They run against
 SandStack without a reference OpenStack deployment.
 
+[Nova zero disk resize check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L4492-L4501
 [Nova resize schema]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/schemas/servers.py#L467-L482
 [Nova resize handler]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/servers.py#L1149-L1216
 [Gophercloud resize]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L819-L882

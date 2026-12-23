@@ -71,6 +71,9 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 	if err != nil {
 		return resizeError("Flavor %s could not be found.", flavorID)
 	}
+	if flavor.DiskGiB == 0 && server.Flavor.DiskGiB != 0 && server.BootVolume == nil {
+		return resizeError("Server disk was unable to be resized because: Resize to zero disk flavor is not allowed.")
+	}
 	if flavor.ID == server.FlavorID {
 		return resizeError("When resizing, instances must change flavor!")
 	}

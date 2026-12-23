@@ -222,3 +222,22 @@ func (s *ServersSuite) TestResizedServerAcceptsOnlyUpstreamActions() {
 	s.Equal(domain.StatusResized, detail.Status())
 	s.Equal([]string{serverVolume}, detail.AttachedVolumeIDs)
 }
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L4492-L4501
+func (s *ServersSuite) TestResizeRefusesZeroDiskFlavorForLocalDiskServer() {
+	s.addSubnet(serverNetwork, "10.20.0.0/24")
+	serverID := s.bootFromImage("web", serverImage)
+	_, err := s.compute.CreateFlavor(app.FlavorCreate{
+		ID: "diskless", Name: "diskless", RAMMiB: 512, VCPUs: 1, Public: true,
+	})
+	s.Require().NoError(err)
+	request := s.request("req-resize")
+	request.Admin = true
+
+	refused := s.servers.Resize(request, serverID, "diskless", nil)
+
+	s.ErrorIs(refused, app.ErrInvalidResize)
+	s.EqualError(refused,
+		"Server disk was unable to be resized because: Resize to zero disk flavor is not allowed.")
+	s.Equal([]string{domain.ActionCreate}, s.actionNames(serverID))
+}
