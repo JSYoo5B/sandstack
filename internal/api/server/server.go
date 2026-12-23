@@ -24,6 +24,7 @@ import (
 	appimage "github.com/JSYoo5B/sandstack/internal/app/image"
 	appnetwork "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/sandbox"
+	appshare "github.com/JSYoo5B/sandstack/internal/app/share"
 	appvolume "github.com/JSYoo5B/sandstack/internal/app/volume"
 	"github.com/JSYoo5B/sandstack/internal/domain/compute"
 	"github.com/JSYoo5B/sandstack/internal/domain/identity"
@@ -154,12 +155,13 @@ func New(config Config) (http.Handler, error) {
 		UserID:    serverFixture.UserID,
 		StartTime: created,
 	}).WithFlavorIDs(randomUUID)
+	shareService := appshare.New()
 	keyPairs := appcompute.NewKeyPairs(now, rand.Reader)
 	journal := sandbox.NewRequestJournal(128)
 	state := sandbox.NewState(
 		identityService.Reset,
 		computeService.Reset, keyPairs.Reset, networkService.Reset, imageService.Reset, volumeService.Reset,
-		journal.Reset,
+		shareService.Reset, journal.Reset,
 	)
 
 	router := chi.NewRouter()
@@ -214,6 +216,7 @@ func New(config Config) (http.Handler, error) {
 		func(r chi.Router) { registerNetworkControls(r, networkService, identityService.HasProject) },
 		func(r chi.Router) { registerImageControls(r, imageService, identityService.HasProject) },
 		func(r chi.Router) { registerVolumeControls(r, volumeService, identityService.HasProject) },
+		func(r chi.Router) { registerShareControls(r, shareService, fixture.Project.ID) },
 		func(r chi.Router) { registerRequestJournal(r, journal) },
 	)
 	unrouted := func(path string, handler http.Handler, ownsMethods bool) unroutedService {

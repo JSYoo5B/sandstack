@@ -19,6 +19,7 @@ changes through a new record that supersedes the old one.
 | [0011](0011-upstream-baseline.md) | Latest upstream source as the baseline for new work | Accepted |
 | [0012](0012-runtime-fixture-identities.md) | Runtime fixture identities through SandStack controls | Superseded by [0013](0013-keystone-data-service.md) |
 | [0013](0013-keystone-data-service.md) | Keystone as a complete data service | Accepted |
+| [0014](0014-share-fixtures.md) | Share fixtures for Compute share attachments | Accepted |
 
 ## Not Carried Over
 
