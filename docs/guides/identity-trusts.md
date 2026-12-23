@@ -89,6 +89,10 @@ read as UTC.
 | The same trustor, trustee, project, impersonation, and `expires_at` as a live trust | `409` with `Duplicate entry found with ID {trust_id}`, only when the project and `expires_at` are both set. |
 | A token from an application credential | `403` with `You are not authorized to perform the requested action: Delegated tokens cannot manage trusts..` |
 
+The catalog of a trust-scoped token replaces `$(user_id)s` in endpoint URLs
+with the [trustor's ID](https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/render_token.py#L97-L103),
+with or without impersonation.
+
 ## Redelegation
 
 `allow_redelegation: true` lets the trustee create a trust from a
