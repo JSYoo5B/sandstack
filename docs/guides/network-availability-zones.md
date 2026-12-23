@@ -86,7 +86,10 @@ here.
 
 ## Update hints
 
-Both attributes are read-only after creation. A `PUT` that includes
+Router hints are writable, as the `router-availability-zone-hints-writable`
+extension [definition][writable hints] declares. A `PUT` replaces them, an
+empty list clears them, and changed hints are checked like those of a create.
+Network hints are read-only after creation. A network `PUT` that includes
 `availability_zone_hints` returns `400` with the `HTTPBadRequest` type and
 `Cannot update read-only attribute availability_zone_hints`. A `POST` or
 `PUT` that includes `availability_zones` returns `400`.
@@ -134,3 +137,4 @@ hints remain usable.
 [OVN network zones]: https://github.com/openstack/neutron/blob/d1f42cc3c03afe83c7b58c7630abb2a3af1c682a/neutron/plugins/ml2/drivers/ovn/mech_driver/mech_driver.py#L1752-L1758
 [OVN router zones]: https://github.com/openstack/neutron/blob/d1f42cc3c03afe83c7b58c7630abb2a3af1c682a/neutron/services/ovn_l3/plugin.py#L501-L506
 [Neutron default zone hints]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/conf/common.py#L50-L59
+[writable hints]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/router_availability_zone_hints_writable.py

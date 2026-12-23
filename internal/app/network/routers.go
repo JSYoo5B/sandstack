@@ -96,6 +96,8 @@ type RouterUpdate struct {
 	// Routes replaces the entire route list when non-nil.
 	Routes  []domain.RouterRoute
 	Gateway *RouterGatewayUpdate
+	// AvailabilityZoneHints replaces the hints when non-nil.
+	AvailabilityZoneHints *[]string
 }
 
 func (s *Service) UpdateRouter(projectID, routerID string, changes RouterUpdate, ifMatch ...*RevisionMatch) (domain.Router, error) {
@@ -118,6 +120,14 @@ func (s *Service) UpdateRouter(projectID, routerID string, changes RouterUpdate,
 		if err := s.checkRouterRouteQuotaLocked(router.ProjectID, len(routes)); err != nil {
 			return domain.Router{}, err
 		}
+	}
+	if hints := changes.AvailabilityZoneHints; hints != nil &&
+		!slices.Equal(slices.Compact(slices.Sorted(slices.Values(*hints))), router.AvailabilityZoneHints) {
+		normalized, err := s.normalizeAvailabilityZoneHints(domain.AvailabilityZoneResourceRouter, *hints)
+		if err != nil {
+			return domain.Router{}, err
+		}
+		router.AvailabilityZoneHints = normalized
 	}
 	undo := func() {}
 	if changes.Gateway != nil {
@@ -153,6 +163,10 @@ func (s *Service) UpdateRouter(projectID, routerID string, changes RouterUpdate,
 	return cloneRouter(router), nil
 }
 
+func routerSNAT(router domain.Router) bool {
+	return router.Gateway == nil || router.Gateway.EnableSNAT
+}
+
 type RouterListFilter struct {
 	IDs          []string
 	Names        []string
@@ -161,6 +175,7 @@ type RouterListFilter struct {
 	ProjectIDs   []string
 	TenantIDs    []string
 	AdminStates  []bool
+	SNATStates   []bool
 	Tags         TagFilter
 	AllProjects  bool
 }
@@ -173,6 +188,7 @@ func (f RouterListFilter) matches(router domain.Router) bool {
 		(len(f.ProjectIDs) == 0 || slices.Contains(f.ProjectIDs, router.ProjectID)) &&
 		(len(f.TenantIDs) == 0 || slices.Contains(f.TenantIDs, router.ProjectID)) &&
 		(len(f.AdminStates) == 0 || slices.Contains(f.AdminStates, router.AdminStateUp)) &&
+		(len(f.SNATStates) == 0 || slices.Contains(f.SNATStates, routerSNAT(router))) &&
 		f.Tags.matches(router.Tags)
 }
 

@@ -21,7 +21,7 @@ var (
 		"id", "name", "network_id", "admin_state_up", "mac_address", "device_id", "device_owner", "project_id",
 		"tenant_id", "status",
 	}
-	routerSortKeys     = []string{"id", "name", "admin_state_up", "project_id", "tenant_id"}
+	routerSortKeys     = []string{"id", "name", "admin_state_up", "enable_snat", "project_id", "tenant_id"}
 	floatingIPSortKeys = []string{
 		"id", "router_id", "floating_ip_address", "floating_network_id", "fixed_ip_address", "project_id",
 		"tenant_id", "status",

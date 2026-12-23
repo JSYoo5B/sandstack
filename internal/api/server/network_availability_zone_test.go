@@ -120,7 +120,9 @@ func TestNeutronAvailabilityZoneWire(t *testing.T) {
 	updatedNetwork := send(http.MethodPut, networksPath+"/"+networkID,
 		`{"network":{"availability_zone_hints":[]}}`, http.StatusBadRequest)
 	updatedRouter := send(http.MethodPut, routersPath+"/"+routerID,
-		`{"router":{"availability_zone_hints":["nova"]}}`, http.StatusBadRequest)
+		`{"router":{"availability_zone_hints":["nova"]}}`, http.StatusOK)
+	missingUpdate := send(http.MethodPut, routersPath+"/"+routerID,
+		`{"router":{"availability_zone_hints":["zone-c"]}}`, http.StatusNotFound)
 
 	assert.JSONEq(t, `{"availability_zones":[`+zone("network")+`,`+zone("router")+`]}`, listed)
 	assert.JSONEq(t, `{"availability_zones":[`+zone("router")+`]}`, routerZones)
@@ -160,8 +162,9 @@ func TestNeutronAvailabilityZoneWire(t *testing.T) {
 		"Invalid input for operation: Too many availability_zone_hints specified."), tooLong)
 	assert.JSONEq(t, neutronError("HTTPBadRequest",
 		"Cannot update read-only attribute availability_zone_hints"), updatedNetwork)
-	assert.JSONEq(t, neutronError("HTTPBadRequest",
-		"Cannot update read-only attribute availability_zone_hints"), updatedRouter)
+	assert.Contains(t, updatedRouter, `"availability_zone_hints":["nova"]`)
+	assert.JSONEq(t, neutronError("AvailabilityZoneNotFound", "AvailabilityZone zone-c could not be found."),
+		missingUpdate)
 	assert.Contains(t, send(http.MethodGet, networksPath+"/"+networkID, "", http.StatusOK),
 		`"availability_zone_hints":["nova"],"availability_zones":["nova"]`)
 	assert.Contains(t, send(http.MethodGet, routersPath+"?name=zoned", "", http.StatusOK),

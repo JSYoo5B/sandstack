@@ -193,7 +193,7 @@ func (h handler) listRouters(w http.ResponseWriter, r *http.Request, projectID s
 		return
 	}
 	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "revision_number", "name", "description", "project_id", "tenant_id", "admin_state_up",
-		"tags", "tags-any", "not-tags", "not-tags-any") {
+		"enable_snat", "tags", "tags-any", "not-tags", "not-tags-any") {
 		return
 	}
 	filter, err := parseRouterListQuery(query)
@@ -281,6 +281,9 @@ func (h handler) updateRouter(w http.ResponseWriter, r *http.Request, projectID 
 	}
 	router, err := h.service.UpdateRouter(acting, routerID, changes, ifMatch)
 	if err != nil {
+		if writeAvailabilityZoneError(w, err) {
+			return
+		}
 		writeRouterError(w, routerID, err)
 		return
 	}

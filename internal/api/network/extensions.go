@@ -367,6 +367,18 @@ var implementedExtensions = []extension{
 		updated:     "2015-01-01T10:00:00-00:00",
 	},
 	{
+		name:        "Exposes the router \"enable_snat\" read-only configuration flag",
+		alias:       "router-enable-snat",
+		description: "Exposes the router \"enable_snat\" read-only configuration flag",
+		updated:     "2025-09-18T18:00:00-00:00",
+	},
+	{
+		name:        "Router Availability Zone Hints (writable)",
+		alias:       "router-availability-zone-hints-writable",
+		description: "Provides a writable availability_zone_hints attribute for routers.",
+		updated:     "2026-10-16T00:00:00-00:00",
+	},
+	{
 		name:        "Port filtering on security groups",
 		alias:       "port-security-groups-filtering",
 		description: "Provides security groups filtering when listing ports",

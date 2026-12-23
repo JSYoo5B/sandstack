@@ -191,13 +191,14 @@ func parseRouterFields(data []byte, changes *app.RouterUpdate, create *createRou
 			}
 			continue
 		case availabilityZoneHintsField:
-			if create == nil {
-				return errReadOnlyAvailabilityZoneHints
-			}
-			create.availabilityZoneHints, err = parseAvailabilityZoneHints(value)
+			hints, err := parseAvailabilityZoneHints(value)
 			if err != nil {
 				return err
 			}
+			if create != nil {
+				create.availabilityZoneHints = hints
+			}
+			changes.AvailabilityZoneHints = &hints
 			continue
 		case "project_id":
 			if ownership == nil {

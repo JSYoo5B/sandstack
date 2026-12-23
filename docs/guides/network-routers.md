@@ -15,6 +15,10 @@ and return `404`. Names and UUID references in JSON stay literal. See
 
 ## Manage a router
 
+The router body also reports `enable_snat`, which is `true` without a gateway.
+It filters and sorts lists, and sending it outside `external_gateway_info` is
+`400`, as the [router-enable-snat definition] declares.
+
 Use the project's `X-Auth-Token` on the v2.0 network endpoint. SandStack
 creates each router in the token's project. A supplied `project_id` or
 `tenant_id` must match that project, except for `admin` and `service`.
@@ -56,7 +60,7 @@ and [Neutron description validation].
 ### Filter the router list
 
 Filter the token's routers by exact `id`, `name`, `description`, `project_id`,
-`tenant_id`, or `admin_state_up`. A repeated key matches any of its values.
+`tenant_id`, `admin_state_up`, or `enable_snat`. A repeated key matches any of its values.
 Different keys must all match. Omitted keys leave those fields unrestricted.
 SandStack accepts these filters, the [tag filters](network-tags.md#filter-lists-by-tag), and
 the pagination options below. A `status` query returns
@@ -588,3 +592,4 @@ listed above and run against SandStack without a reference deployment.
 [Neutron IPv6 port rule]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py
 [Neutron automatic addresses]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_pluggable_backend.py#L295-L350
 [Neutron owner check]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/attributes.py
+[router-enable-snat definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/router_enable_snat.py

@@ -109,6 +109,7 @@ var (
 	routerSortFields = sortFields[domain.Router]{
 		"name":           byValue(func(r domain.Router) string { return r.Name }),
 		"admin_state_up": byBool(func(r domain.Router) bool { return r.AdminStateUp }),
+		"enable_snat":    byBool(routerSNAT),
 		"project_id":     byValue(func(r domain.Router) string { return r.ProjectID }),
 		"tenant_id":      byValue(func(r domain.Router) string { return r.ProjectID }),
 	}

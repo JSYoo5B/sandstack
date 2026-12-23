@@ -86,6 +86,8 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `revision-if-match` | If-Match constraints based on revision_number | `2016-12-11T00:00:00-00:00` | [conditional writes](network.md#make-a-write-conditional-on-a-revision) |
 | `standard-attr-revisions` | Resource revision numbers | `2016-04-11T10:00:00-00:00` | [extension][standard-attr-revisions] |
 | `router_availability_zone` | Router Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][router_availability_zone] |
+| `router-enable-snat` | Exposes the router "enable_snat" read-only configuration flag | `2025-09-18T18:00:00-00:00` | [definition][router-enable-snat] |
+| `router-availability-zone-hints-writable` | Router Availability Zone Hints (writable) | `2026-10-16T00:00:00-00:00` | [definition][router-availability-zone-hints-writable] |
 | `port-security-groups-filtering` | Port filtering on security groups | `2018-01-09T09:00:00-00:00` | [definition][port-security-groups-filtering] |
 | `security-groups-normalized-cidr` | Normalized CIDR field for security group rules | `2020-07-28T10:00:00-00:00` | [definition][security-groups-normalized-cidr] |
 | `security-groups-remote-address-group` | Remote address group id field for security group rules | `2020-08-25T10:00:00-00:00` | [definition][security-groups-remote-address-group] |
@@ -348,3 +350,5 @@ reference OpenStack deployment.
 [qos-rules-alias]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos_rules_alias.py
 [qos-fip]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos_fip.py
 [qos-gateway-ip]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos_gateway_ip.py
+[router-enable-snat]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/router_enable_snat.py
+[router-availability-zone-hints-writable]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/router_availability_zone_hints_writable.py
