@@ -221,7 +221,7 @@ func TestFloatingIPKeepsItsRouterPathInUse(t *testing.T) {
 
 	assert.ErrorIs(t, gatewayErr, app.ErrRouterGatewayInUseByFloatingIP)
 	assert.ErrorIs(t, interfaceErr, app.ErrRouterInterfaceInUseByFloatingIP)
-	assert.ErrorIs(t, addressErr, app.ErrPortFixedIPHasFloatingIP)
+	assert.ErrorAs(t, addressErr, new(app.PortFloatingFixedIPError))
 	assert.NoError(t, renameErr)
 	router, err := f.service.GetRouter(projectID, f.router.ID)
 	require.NoError(t, err)

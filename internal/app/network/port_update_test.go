@@ -102,7 +102,7 @@ func TestManagedPortMetadataCanChangeWithoutChangingItsAddress(t *testing.T) {
 	_, err = service.UpdatePort(router.ProjectID, port.ID, app.PortUpdate{
 		Name: &name, FixedIPs: &[]app.FixedIPRequest{},
 	})
-	assert.ErrorIs(t, err, app.PortIPChangeNotAllowedError{PortID: port.ID})
+	assert.ErrorAs(t, err, new(app.RouterPortWithoutAddressError))
 	loaded, err := service.GetPort(router.ProjectID, port.ID)
 	require.NoError(t, err)
 	assert.Equal(t, expected, loaded)

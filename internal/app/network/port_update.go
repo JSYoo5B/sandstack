@@ -2,7 +2,6 @@ package network
 
 import (
 	"errors"
-	"net/netip"
 	"slices"
 	"strings"
 
@@ -32,7 +31,8 @@ type PortUpdate struct {
 	Admin       bool
 	AnyProject  bool
 	// An empty SubnetScope leaves the subnets of fixed_ips unscoped.
-	SubnetScope string
+	SubnetScope         string
+	FloatingIPProjectID string
 }
 
 // UpdatePort is the internal update path and does not consume client faults.
@@ -65,6 +65,9 @@ func (s *Service) updatePort(
 	if errors.Is(accessErr, ErrPortMACUpdateForbidden) {
 		return domain.Port{}, accessErr
 	}
+	if err := s.checkL3FixedIPsUpdate(port, changes); err != nil {
+		return domain.Port{}, err
+	}
 	if err := s.checkPortDeviceUpdate(port, changes); err != nil {
 		return domain.Port{}, err
 	}
@@ -96,10 +99,6 @@ func (s *Service) updatePort(
 		if err != nil {
 			return domain.Port{}, err
 		}
-		if port.DeviceOwner == domain.DeviceOwnerRouterInterface &&
-			!slices.Equal(ipv4Addresses(port.FixedIPs()), ipv4Addresses(fixedIPs)) {
-			return domain.Port{}, PortIPChangeNotAllowedError{PortID: port.ID}
-		}
 		port.SetFixedIPs(fixedIPs)
 		automatic, err := s.automaticAddresses(changes.SubnetScope, port, *changes.FixedIPs...)
 		if err != nil {
@@ -109,12 +108,6 @@ func (s *Service) updatePort(
 			return domain.Port{}, err
 		}
 		s.setAutomaticAddresses(&port, automatic)
-		fixedIPs = port.FixedIPs()
-		for _, floatingFixedIP := range s.portFloatingIPAddresses(portID) {
-			if !slices.ContainsFunc(fixedIPs, func(fixedIP domain.FixedIP) bool { return fixedIP.Address == floatingFixedIP }) {
-				return domain.Port{}, ErrPortFixedIPHasFloatingIP
-			}
-		}
 	}
 	if changes.MACAddress != nil {
 		mac, err := s.updatedPortMACAddress(port, *changes.MACAddress)
@@ -195,6 +188,9 @@ func (s *Service) updatePort(
 		s.reviseIfChanged(original, port, &port.StandardAttributes)
 	}
 	s.ports[portID] = port
+	if changes.FixedIPs != nil {
+		s.followRouterGatewayPort(port)
+	}
 	if changes.FixedIPs != nil && !strings.HasPrefix(port.DeviceOwner, domain.DeviceOwnerFloatingIP) &&
 		slices.ContainsFunc(port.FixedIPs(), func(fixedIP domain.FixedIP) bool { return fixedIP.Address.Is4() }) {
 		s.removePortForwardings(portID, port.FixedIPs())
@@ -204,19 +200,47 @@ func (s *Service) updatePort(
 	return clonePort(port), nil
 }
 
-type PortIPChangeNotAllowedError struct{ PortID string }
+type PortFloatingFixedIPError struct{ PortID string }
 
-func (e PortIPChangeNotAllowedError) Error() string {
-	return "IP updates for port " + e.PortID + " are not allowed"
+func (e PortFloatingFixedIPError) Error() string {
+	return "Bad port request: Cannot update the fixed_ips of the port " + e.PortID +
+		", because its original fixed_ip has been associated to a floating ip."
 }
 
-func ipv4Addresses(fixedIPs []domain.FixedIP) []netip.Addr {
-	var addresses []netip.Addr
-	for _, fixedIP := range fixedIPs {
-		if fixedIP.Address.Is4() {
-			addresses = append(addresses, fixedIP.Address)
+type RouterPortWithoutAddressError struct{ PortID string }
+
+func (e RouterPortWithoutAddressError) Error() string {
+	return "Port " + e.PortID + " cannot be deleted directly via the port API: Router port must have at least one IP."
+}
+
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L1813-L1826
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/ovn_l3/plugin.py#L472-L499
+func (s *Service) checkL3FixedIPsUpdate(port domain.Port, changes PortUpdate) error {
+	if changes.FixedIPs == nil {
+		return nil
+	}
+	for _, floatingIP := range s.floatingIPs {
+		if floatingIP.PortID != port.ID ||
+			changes.FloatingIPProjectID != "" && floatingIP.ProjectID != changes.FloatingIPProjectID {
+			continue
+		}
+		if !slices.ContainsFunc(*changes.FixedIPs, func(request FixedIPRequest) bool {
+			return request.Address == floatingIP.FixedIP
+		}) {
+			return PortFloatingFixedIPError{PortID: port.ID}
 		}
 	}
-	slices.SortFunc(addresses, netip.Addr.Compare)
-	return addresses
+	if len(*changes.FixedIPs) > 0 || port.DeviceOwner != domain.DeviceOwnerRouterGateway &&
+		!slices.Contains(routerInterfaceOwners, port.DeviceOwner) &&
+		port.DeviceOwner != "network:router_centralized_snat" {
+		return nil
+	}
+	router, found := s.routers[port.DeviceID]
+	if !found {
+		return refuseRouter(ErrRouterNotFound, "Router %s could not be found", port.DeviceID)
+	}
+	if router.FlavorID == nil {
+		return RouterPortWithoutAddressError{PortID: port.ID}
+	}
+	return nil
 }

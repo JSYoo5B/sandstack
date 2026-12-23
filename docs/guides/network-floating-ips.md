@@ -203,7 +203,8 @@ For a port with several fixed IPv4 addresses, `fixed_ip_address` selects
 one of them, and the router is chosen for that address's subnet. Without
 `fixed_ip_address` the request returns `400` with `BadRequest` and
 `Bad floatingip request: Port {port_id} has multiple fixed IPv4 addresses.  Must provide a specific IPv4 address when assigning a floating IP.`
-A port update that removes an address a floating IP uses returns `400`.
+A [port update](network-ports.md#update-a-port) that does not name the address
+a floating IP uses returns `400`.
 See [Neutron internal address selection].
 
 | Request | Result |

@@ -452,13 +452,29 @@ port's remaining addresses on that subnet, the last one in response order,
 when there is one. Other entries are checked and allocated as on create,
 and addresses that no entry kept are released. An allocation conflict
 returns `409` and preserves both the previous addresses and the port
-metadata. SandStack protects managed router interface reservations from
-direct port address updates. See the [Neutron IP allocation update] and
+metadata. See the [Neutron IP allocation update] and
 [Neutron fixed IP update matching]. An update entry with neither
 `subnet_id` nor `ip_address` returns `500` with `HTTPInternalServerError`
 and `Request Failed: internal server error while processing your request.`,
 because Neutron reads the missing `subnet_id` key while matching entries,
 and leaves the port unchanged.
+
+Addresses of router interface and gateway ports can change as on any other
+port, and the router's interfaces and `external_fixed_ips` follow them. Two
+refusals leave the port unchanged:
+
+| Request | Result |
+| --- | --- |
+| `[]` on a router interface or gateway port | `409` `ServicePortInUse` with `Port {port_id} cannot be deleted directly via the port API: Router port must have at least one IP.` |
+| A list without the `ip_address` a floating IP uses, even if a `subnet_id` entry would keep it | `400` `BadRequest` with `Bad port request: Cannot update the fixed_ips of the port {port_id}, because its original fixed_ip has been associated to a floating ip.` |
+
+A caller who cannot see another project's floating IP is not refused, and
+that floating IP keeps its `fixed_ip_address`. A router with a flavor accepts
+`[]`. SandStack checks every floating IP of the port; Neutron checks one. See
+the [floating IP address check] and the [router port check].
+
+[floating IP address check]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L1813-L1826
+[router port check]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/ovn_l3/plugin.py#L472-L499
 
 In Gophercloud, use `ports.Update`. Pass a non-nil empty slice to send
 `fixed_ips: []`.

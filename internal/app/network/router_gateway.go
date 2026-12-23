@@ -180,6 +180,25 @@ func setRouterGatewayAddresses(gateway *domain.RouterGateway, port domain.Port) 
 	gateway.ExtraFixedIPs = slices.Clone(port.ExtraFixedIPs)
 }
 
+func (s *Service) followRouterGatewayPort(port domain.Port) {
+	router, found := s.routers[port.RouterID]
+	if !found {
+		return
+	}
+	if router.Gateway != nil && router.Gateway.PortID == port.ID {
+		gateway := *router.Gateway
+		setRouterGatewayAddresses(&gateway, port)
+		router.Gateway = &gateway
+	}
+	router.ExtraGateways = slices.Clone(router.ExtraGateways)
+	for i := range router.ExtraGateways {
+		if router.ExtraGateways[i].PortID == port.ID {
+			setRouterGatewayAddresses(&router.ExtraGateways[i], port)
+		}
+	}
+	s.routers[router.ID] = router
+}
+
 func (s *Service) checkRouterGatewayFixedIPs(network domain.Network, fixedIPs []FixedIPRequest) error {
 	for _, fixedIP := range fixedIPs {
 		if !fixedIP.Address.IsValid() {

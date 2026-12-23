@@ -44,7 +44,7 @@ func TestFloatingIPOnPortWithSeveralIPv4AddressesNeedsFixedIP(t *testing.T) {
 	_, err = f.service.UpdatePort(f.seed.ProjectID, port.ID, app.PortUpdate{
 		FixedIPs: &[]app.FixedIPRequest{{Address: port.FixedIP}},
 	})
-	assert.ErrorIs(t, err, app.ErrPortFixedIPHasFloatingIP)
+	assert.ErrorAs(t, err, new(app.PortFloatingFixedIPError))
 	kept, err := f.service.UpdatePort(f.seed.ProjectID, port.ID, app.PortUpdate{
 		FixedIPs: &[]app.FixedIPRequest{{Address: secondary}},
 	})

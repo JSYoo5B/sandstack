@@ -222,13 +222,13 @@ This capability follows Neutron
 `e41f4032161fb41dcef9c751c015592ebe769734`, verified as the latest
 default-branch commits for the description scenarios.
 
-A port `PUT` that would change the IPv4 addresses of a router interface port
-returns `400` with `IPAddressChangeNotAllowed`. Only the [ML2/OVS router
-plugin] advertises this check as `l3-port-ip-change-not-allowed`; ML2/OVN does
-not list it, so neither does SandStack. `GET /v2.0/floatingip_pools`, from
+A port `PUT` may change the addresses of a router interface port. Only the
+[ML2/OVS router plugin] refuses that and lists
+`l3-port-ip-change-not-allowed`; ML2/OVN does neither, so SandStack follows it.
+`GET /v2.0/floatingip_pools`, from
 `floatingip-pools`, lists the IPv4 subnets of external networks with the
 token's project ID, under the `get_floatingip_pool` rule; it applies no
-filters or paging. See the [IP change check] and [floating IP pool query].
+filters or paging. See the [floating IP pool query].
 
 ## Omissions
 
@@ -303,7 +303,6 @@ reference OpenStack deployment.
 [security-groups-normalized-cidr]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/security_groups_normalized_cidr.py
 [security-groups-rules-belongs-to-default-sg]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/security_groups_rules_belongs_to_default_sg.py
 [floatingip-pools]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/floatingip_pools.py
-[IP change check]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_pluggable_backend.py
 [ML2/OVS router plugin]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/l3_router/l3_router_plugin.py#L101-L117
 [floating IP pool query]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_fip_pools_db.py
 [address-group]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/address_group.py#L17-L25

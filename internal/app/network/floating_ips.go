@@ -19,7 +19,6 @@ var (
 	ErrFloatingIPPortAlreadyAssociated      = errors.New("the fixed IP already has a floating IP on the external network")
 	ErrRouterGatewayInUseByFloatingIP       = errors.New("router gateway is required by floating IPs")
 	ErrRouterInterfaceInUseByFloatingIP     = errors.New("router interface is required by floating IPs")
-	ErrPortFixedIPHasFloatingIP             = errors.New("the port's fixed IP is associated with a floating IP")
 	ErrFloatingIPSubnetNotOnNetwork         = errors.New("the subnet does not belong to the floating network")
 	ErrFloatingIPInvalidIPForSubnet         = errors.New("the floating IP address is not usable on the subnet")
 	ErrFloatingIPRouterGatewayMismatch      = errors.New("router has no gateway on the floating network")

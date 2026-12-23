@@ -337,7 +337,7 @@ func writePortAddressError(w http.ResponseWriter, err error) bool {
 		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
 	case errors.Is(err, app.ErrPortIPAlreadyAllocated):
 		writeError(w, http.StatusConflict, "IpAddressAlreadyAllocated", err.Error())
-	case errors.Is(err, app.ErrPortFixedIPHasFloatingIP):
+	case errors.As(err, new(app.PortFloatingFixedIPError)):
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 	default:
 		return false
@@ -447,6 +447,9 @@ func (h handler) updatePort(w http.ResponseWriter, r *http.Request, projectID st
 	}
 	params.changes.Admin = app.IsAdmin(h.policyCaller(r).credentials)
 	params.changes.AnyProject = h.policyCaller(r).global
+	if !h.policyCaller(r).seesNetworkProjects() {
+		params.changes.FloatingIPProjectID = projectID
+	}
 	if !params.changes.AnyProject {
 		params.changes.SubnetScope = projectID
 	}
@@ -569,9 +572,12 @@ func writePortError(w http.ResponseWriter, portID string, err error) {
 			"Request Failed: internal server error while processing your request.")
 		return
 	}
-	var addressChange app.PortIPChangeNotAllowedError
-	if errors.As(err, &addressChange) {
-		writeError(w, http.StatusBadRequest, "IPAddressChangeNotAllowed", addressChange.Error())
+	if errors.As(err, new(app.RouterPortWithoutAddressError)) {
+		writeError(w, http.StatusConflict, "ServicePortInUse", err.Error())
+		return
+	}
+	if errors.Is(err, app.ErrRouterNotFound) {
+		writeError(w, http.StatusNotFound, "RouterNotFound", err.Error())
 		return
 	}
 	if errors.Is(err, app.ErrServicePortInUse) {
