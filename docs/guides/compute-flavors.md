@@ -15,10 +15,10 @@ policy](compute-policy.md).
 
 ## Microversions
 
-Flavor routes accept the Compute range of 2.1 through 2.101; see
+Flavor routes accept the Compute range of 2.1 through 2.102; see
 [Microversions](compute.md#microversions). Set
 `ServiceClient.Microversion` to `"2.55"` or later in Gophercloud, or send
-`OpenStack-API-Version: compute 2.55`. `latest` selects 2.101.
+`OpenStack-API-Version: compute 2.55`. `latest` selects 2.102.
 
 From 2.55, flavor views from show, both lists, create, and update carry
 `description`, which is `null` when unset. From 2.61, the views from
@@ -28,6 +28,9 @@ specs](compute-microversion-changes.md#flavor-extra-specs). From 2.75,
 `swap` is `0` instead of an empty string when the flavor has no swap; see
 [2.75 cleanups](compute-microversion-changes.md#api-cleanups). Extra specs
 are validated from 2.86; see [Extra spec validation](#extra-spec-validation).
+From 2.102, no flavor view carries
+`rxtx_factor` or `OS-FLV-DISABLED:disabled`, and create refuses
+`rxtx_factor`; see [2.102 changes](compute-microversion-changes.md#flavor-fields-and-name-filter).
 See the [Nova
 flavor view].
 
@@ -193,7 +196,9 @@ other filters exclude it. An unknown or invisible marker returns `400`
 
 An unknown `sort_key` or `sort_dir`, a malformed `limit`, and a non-integer
 `minRam` or `minDisk` return `400`. The last value of a repeated parameter
-applies. Other parameters are ignored before 2.75 and refused from 2.75. See
+applies. Other parameters are ignored before 2.75 and refused from 2.75.
+From 2.102, `name` filters by a regular expression and `sort_key=rxtx_factor`
+returns `400`. See
 the [Nova flavor list filter], [Nova flavor list query], and
 [Nova flavor list schema].
 

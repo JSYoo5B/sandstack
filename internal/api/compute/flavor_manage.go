@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -82,6 +83,9 @@ func flavorCreateSchema(version microversion) schema {
 			maximumRule(maxFlavorRxTxFactor, "3.40282e+38"),
 		}},
 		{"os-flavor-access:is_public", booleanParameter},
+	}
+	if version.atLeast(flavorCleanupVersion) {
+		properties = slices.DeleteFunc(properties, func(item property) bool { return item.name == "rxtx_factor" })
 	}
 	if version.atLeast(55) {
 		properties = append(properties, property{"description", flavorDescription})

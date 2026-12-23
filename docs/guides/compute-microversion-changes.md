@@ -80,6 +80,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.99 | `spice-direct` console type, no query parameters on console token reads | [Open a remote console](compute-console.md#open-a-remote-console), [Show a console token](compute-console.md#show-a-console-token) |
 | 2.100 | `scheduler_hints` in show, list, update, and rebuild views | [Scheduler hints](#scheduler-hints) |
 | 2.101 | Volume attach returns `202` without a body | [Accepted volume attachments](#accepted-volume-attachments) |
+| 2.102 | Flavor `name` filter, no `rxtx_factor` or `OS-FLV-DISABLED:disabled` in flavors, unknown query parameters refused | [Flavor fields and name filter](#flavor-fields-and-name-filter), [Unknown query parameters](#unknown-query-parameters) |
 
 Microversions 2.4, 2.12, and 2.14 change fixed IPs,
 virtual interfaces, and evacuation, which
@@ -735,7 +736,7 @@ From 2.78, `GET /servers/{id}/topology` returns `200` with the server's
 NUMA topology. SandStack servers have none, so every server returns
 `{"nodes":[],"pagesize_kb":null}`, as Nova does for a server without a
 NUMA topology. An unknown server returns `404` `Instance {id} could not
-be found.`, the query string is ignored, and below 2.78 the route returns
+be found.`, the query string is ignored below 2.102, and below 2.78 the route returns
 `404` `The resource could not be found.`. The route requires
 `compute:server:topology:index`, which defaults to
 `project_reader_or_admin`. `compute:server:topology:host:index`, which
@@ -931,6 +932,48 @@ attach reservation].
 [Nova accepted attach response]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L223-L261
 [Nova attach request checks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5349-L5409
 [Nova attach reservation]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/conductor/manager.py#L2287-L2425
+
+## Flavor fields and name filter
+
+From 2.102, show, detailed list, create, and update views of a flavor carry
+neither `rxtx_factor` nor `OS-FLV-DISABLED:disabled`. Create returns `400` for
+`rxtx_factor`, and both flavor lists return `400` for
+`sort_key=rxtx_factor`. In Gophercloud v2.15.0, `flavors.Flavor.RxTxFactor`
+is then zero.
+
+Both lists accept `name`, a regular expression matched anywhere in the flavor
+name. The last value of a repeated `name` applies, and a `next` link keeps it.
+SandStack matches case-sensitively with Go regular expression syntax, and an
+invalid expression matches nothing; Nova hands the expression to its
+database. Gophercloud v2.15.0 `flavors.ListOpts` has no field for it. See the
+[Nova 2.102 flavor view], [Nova 2.102 flavor schema], and [Nova flavor name
+filter].
+
+[Nova 2.102 flavor view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/flavors.py#L68-L75
+[Nova 2.102 flavor schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/flavors.py
+[Nova flavor name filter]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/flavor.py#L620-L628
+
+## Unknown query parameters
+
+From 2.102, these reads also return `400`
+`Additional properties are not allowed ('{name}' was unexpected)` for any
+query parameter, before the resource lookup and policy checks:
+
+- `GET /servers/{id}` and its `ips`, `metadata`, `topology`,
+  `os-interface`, `os-security-groups`, `os-server-password`, `diagnostics`,
+  and `migrations` reads, and one instance action
+- `GET /flavors/{id}`, its extra specs, and its access list
+- the aggregate, availability zone, extension, and instance usage audit log
+  reads
+- `GET /os-server-groups/{id}` and `GET /os-quota-class-sets/{class}`
+
+The server tag reads, the single volume attachment, and the quota set
+defaults keep their earlier behavior: Nova 441df858 defines closed schemas
+for them but does not apply them. The single volume attachment refuses query
+parameters at every microversion in SandStack. Writes and deletes are
+unchanged. See the [Nova query schema decorator].
+
+[Nova query schema decorator]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/__init__.py#L383-L452
 
 ## Rebuild a volume-backed server
 

@@ -5,6 +5,8 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -25,7 +27,17 @@ var (
 	}
 )
 
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/flavors.py#L139-L145
+func flavorListVocabulary(version microversion) (parameters, sortKeys []string) {
+	if !version.atLeast(flavorCleanupVersion) {
+		return flavorListParameters, flavorSortKeys
+	}
+	return append(slices.Clone(flavorListParameters), "name"), slices.DeleteFunc(slices.Clone(flavorSortKeys),
+		func(key string) bool { return key == "rxtx_factor" })
+}
+
 func flavorListQuery(version microversion) schema {
+	parameters, sortKeys := flavorListVocabulary(version)
 	choices := func(names ...string) schemaRule {
 		values := make([]pyValue, len(names))
 		for i, name := range names {
@@ -39,11 +51,14 @@ func flavorListQuery(version microversion) schema {
 		property{"is_public", multiParam(stringParameter)},
 		property{"minRam", multiParam(stringParameter)},
 		property{"minDisk", multiParam(stringParameter)},
-		property{"sort_key", multiParam(schema{typeRule("string"), choices(flavorSortKeys...)})},
+		property{"sort_key", multiParam(schema{typeRule("string"), choices(sortKeys...)})},
 		property{"sort_dir", multiParam(schema{typeRule("string"), choices("asc", "desc")})},
 	)}
+	if version.atLeast(flavorCleanupVersion) {
+		rules = append(rules, propertiesRule(property{"name", multiParam(stringParameter)}))
+	}
 	if version.atLeast(apiCleanupVersion) {
-		rules = append(rules, closedRule(flavorListParameters...))
+		rules = append(rules, closedRule(parameters...))
 	}
 	return rules
 }
@@ -104,7 +119,8 @@ func (h handler) pagedFlavors(
 	}
 	query := r.URL.Query()
 	known := url.Values{}
-	for _, name := range flavorListParameters {
+	parameters, _ := flavorListVocabulary(scope.version)
+	for _, name := range parameters {
 		if values := query[name]; len(values) > 0 {
 			known.Set(name, values[len(values)-1])
 		}
@@ -141,6 +157,9 @@ func (h handler) pagedFlavors(
 		}
 		*minimum.target = value
 	}
+	if known.Has("name") {
+		filter.Name = flavorNamePattern(known.Get("name"))
+	}
 
 	flavors, err := h.service.ListFlavorPage(scope.flavorAccess(), filter, page)
 	if errors.Is(err, appcompute.ErrFlavorMarkerNotFound) {
@@ -153,6 +172,14 @@ func (h handler) pagedFlavors(
 		links = []resourceLink{{Rel: "next", Href: href}}
 	}
 	return flavors, links, true
+}
+
+func flavorNamePattern(value string) *regexp.Regexp {
+	pattern, err := regexp.Compile(value)
+	if err != nil {
+		return matchNothing
+	}
+	return pattern
 }
 
 func parseFlavorMinimum(text string) (int, bool) {

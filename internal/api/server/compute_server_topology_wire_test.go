@@ -19,7 +19,7 @@ func TestComputeServerTopologyWire(t *testing.T) {
 
 	memberStatus, _, memberBody := computeVersionCall(t, instance, member, "2.78", http.MethodGet, topology, "")
 	readerStatus, _, readerBody := computeVersionCall(t, instance, reader, "2.78", http.MethodGet, topology, "")
-	adminStatus, _, adminBody := computeVersionCall(t, instance, admin, "latest", http.MethodGet,
+	adminStatus, _, adminBody := computeVersionCall(t, instance, admin, "2.101", http.MethodGet,
 		topology+"?any=1", "")
 	olderStatus, olderHeaders, older := computeVersionCall(t, instance, member, "2.77", http.MethodGet, topology, "")
 	missingStatus, missingHeaders, missing := computeVersionCall(t, instance, member, "2.78", http.MethodGet,

@@ -23,7 +23,7 @@ is hidden. SandStack models one compute host, so the list holds its
 single zone: the zone of its [host aggregates](compute-aggregates.md), or
 the `default_availability_zone`, `nova`, without one. While its `nova-compute` service is
 [disabled](compute-services.md#update-the-compute-service), Nova lists
-the zone with `"available": false`. Query parameters are ignored, as Nova's v2.1
+the zone with `"available": false`. Below microversion 2.102, query parameters are ignored, as Nova's v2.1
 query schema allows. See the [Nova availability zone controller], [Nova
 zone collection], [Nova availability zone options], and [Gophercloud
 availability zones].

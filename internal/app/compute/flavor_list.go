@@ -63,7 +63,8 @@ func (s *Service) ListFlavorPage(
 func (f FlavorFilter) matches(access FlavorAccess, record *flavorRecord) bool {
 	flavor := record.flavor
 	if !access.sees(record) || flavor.RAMMiB < f.MinRAM || flavor.DiskGiB < f.MinDisk ||
-		(f.EnabledOnly && flavor.Disabled) {
+		(f.EnabledOnly && flavor.Disabled) ||
+		(f.Name != nil && !f.Name.MatchString(flavor.Name)) {
 		return false
 	}
 	if f.Public == nil {

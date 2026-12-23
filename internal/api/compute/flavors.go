@@ -11,6 +11,7 @@ import (
 
 const (
 	flavorExtraSpecsMicroversion = 61
+	flavorCleanupVersion         = 102
 	flavorExtraSpecsIndexRule    = "os_compute_api:os-flavor-extra-specs:index"
 )
 
@@ -22,9 +23,9 @@ type flavorBody struct {
 	VCPUs      int            `json:"vcpus"`
 	Swap       any            `json:"swap"`
 	Ephemeral  int            `json:"OS-FLV-EXT-DATA:ephemeral"`
-	Disabled   bool           `json:"OS-FLV-DISABLED:disabled"`
+	Disabled   *bool          `json:"OS-FLV-DISABLED:disabled,omitempty"`
 	Public     bool           `json:"os-flavor-access:is_public"`
-	RxTxFactor pythonFloat    `json:"rxtx_factor"`
+	RxTxFactor *pythonFloat   `json:"rxtx_factor,omitempty"`
 	Links      []resourceLink `json:"links"`
 }
 
@@ -99,6 +100,9 @@ func (h handler) describeFlavor(
 	if scope.version.atLeast(apiCleanupVersion) {
 		body.Swap = flavor.SwapMiB
 	}
+	if scope.version.atLeast(flavorCleanupVersion) {
+		body.Disabled, body.RxTxFactor = nil, nil
+	}
 	if !scope.version.atLeast(55) {
 		return body
 	}
@@ -118,6 +122,7 @@ func (h handler) describeFlavorV21(r *http.Request, flavor domaincompute.Flavor,
 	if flavor.SwapMiB == 0 {
 		swap = ""
 	}
+	rxtxFactor := pythonFloat(flavor.RxTxFactor)
 	return flavorBody{
 		ID:         flavor.ID,
 		Name:       flavor.Name,
@@ -126,9 +131,9 @@ func (h handler) describeFlavorV21(r *http.Request, flavor domaincompute.Flavor,
 		VCPUs:      flavor.VCPUs,
 		Swap:       swap,
 		Ephemeral:  flavor.EphemeralGiB,
-		Disabled:   flavor.Disabled,
+		Disabled:   &flavor.Disabled,
 		Public:     flavor.Public,
-		RxTxFactor: pythonFloat(flavor.RxTxFactor),
+		RxTxFactor: &rxtxFactor,
 		Links:      h.flavorLinks(r, flavor.ID, pathProject),
 	}
 }

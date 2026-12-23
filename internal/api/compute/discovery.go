@@ -43,8 +43,8 @@ func mustDecodeExtensions(document []byte) []extensionBody {
 }
 
 func (h handler) registerDiscovery(router chi.Router, prefix string) {
-	router.Get(prefix+"/extensions", h.withProject(h.listExtensions))
-	router.Get(prefix+"/extensions/{alias}", h.withProject(h.showExtension))
+	router.Get(prefix+"/extensions", h.withProject(closedQuery(h.listExtensions)))
+	router.Get(prefix+"/extensions/{alias}", h.withProject(closedQuery(h.showExtension)))
 	router.Get(prefix+"/versions/{versionID}", h.withProject(h.showVersion))
 }
 

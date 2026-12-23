@@ -34,8 +34,8 @@ type instanceUsageAuditBody struct {
 }
 
 func (h handler) registerInstanceUsageAuditLog(router chi.Router, prefix string) {
-	router.Get(prefix+"/os-instance_usage_audit_log", h.withProject(h.listInstanceUsageAuditLogs))
-	router.Get(prefix+"/os-instance_usage_audit_log/{before}", h.withProject(h.showInstanceUsageAuditLog))
+	router.Get(prefix+"/os-instance_usage_audit_log", h.withProject(closedQuery(h.listInstanceUsageAuditLogs)))
+	router.Get(prefix+"/os-instance_usage_audit_log/{before}", h.withProject(closedQuery(h.showInstanceUsageAuditLog)))
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/instance_usage_audit_log.py#L34-L130

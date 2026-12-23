@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -45,6 +46,7 @@ type FlavorFilter struct {
 	MinDisk     int
 	Public      *bool
 	EnabledOnly bool
+	Name        *regexp.Regexp
 }
 
 type FlavorCreate struct {
