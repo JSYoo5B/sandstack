@@ -257,8 +257,8 @@ a `servers.CreateOptsBuilder` whose `ToServerCreateMap` adds
 
 From 2.20, `POST /servers/{id}/os-volume_attachments` also accepts a
 `SHELVED_OFFLOADED` server and returns `200` with the attachment.
-SandStack assigns the device name as for a
-running server, where Nova returns the requested device or `null`.
+The server has no host to name the device, so the requested `device` is
+ignored and reads report `null` until unshelve assigns the next free name.
 Below 2.20 both attachment and detachment of a `SHELVED_OFFLOADED` server
 return `409` `Cannot '{action}' instance {server_id} while it is in vm_state
 shelved_offloaded`. See the [Nova attachment version check], [Nova attachment

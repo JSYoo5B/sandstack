@@ -42,6 +42,41 @@ func (s *Service) Attach(projectID, serverID, volumeID, device string) (domain.A
 	return s.attach(volume, serverID, device, domain.StateInUse)
 }
 
+// AttachUnnamed associates a volume with a server that has no host to name its device.
+func (s *Service) AttachUnnamed(projectID, serverID, volumeID string) (domain.Attachment, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	volume, err := s.attachableVolume(projectID, serverID, volumeID)
+	if err != nil {
+		return domain.Attachment{}, err
+	}
+	return s.attach(volume, serverID, "", domain.StateInUse)
+}
+
+// NameDevices gives the next free device to each attachment that has none.
+func (s *Service) NameDevices(projectID, serverID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	unnamed := slices.DeleteFunc(s.serverAttachmentsLocked(projectID, serverID),
+		func(attachment domain.Attachment) bool { return attachment.Device != "" })
+	slices.SortFunc(unnamed, func(a, b domain.Attachment) int {
+		return cmp.Or(a.AttachedAt.Compare(b.AttachedAt), strings.Compare(a.VolumeID, b.VolumeID))
+	})
+	for _, attachment := range unnamed {
+		device, err := s.attachmentDevice(serverID, "")
+		if err != nil {
+			return err
+		}
+		volume := s.volumes[attachment.VolumeID]
+		attachment.Device = device
+		volume.PutAttachment(attachment)
+		s.volumes[volume.ID] = volume
+	}
+	return nil
+}
+
 func (s *Service) ReserveRoot(projectID, serverID, volumeID, device string) (domain.Attachment, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

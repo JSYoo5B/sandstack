@@ -18,14 +18,21 @@ const (
 )
 
 type attachmentBody struct {
-	ID       string `json:"id,omitempty"`
-	VolumeID string `json:"volumeId"`
-	ServerID string `json:"serverId"`
-	Device   string `json:"device"`
+	ID       string  `json:"id,omitempty"`
+	VolumeID string  `json:"volumeId"`
+	ServerID string  `json:"serverId"`
+	Device   *string `json:"device"`
 }
 
 type attachmentResponse struct {
 	Attachment any `json:"volumeAttachment"`
+}
+
+func attachedDevice(attachment appcompute.ServerVolume) *string {
+	if attachment.Device == "" {
+		return nil
+	}
+	return &attachment.Device
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L36-L76
@@ -34,7 +41,7 @@ func describeAttachment(attachment appcompute.ServerVolume, version microversion
 		ID:       attachment.VolumeID,
 		VolumeID: attachment.VolumeID,
 		ServerID: attachment.ServerID,
-		Device:   attachment.Device,
+		Device:   attachedDevice(attachment),
 	}
 	var fields []viewField
 	if version.atLeast(deviceTagViewVersion) {
@@ -54,7 +61,7 @@ func describeAttachmentDetail(attachment appcompute.ServerVolume, version microv
 	return versionedView(attachmentBody{
 		VolumeID: attachment.VolumeID,
 		ServerID: attachment.ServerID,
-		Device:   attachment.Device,
+		Device:   attachedDevice(attachment),
 	}, []viewField{
 		{key: "tag", value: attachment.Tag},
 		{key: "delete_on_termination", value: attachment.DeleteOnTermination},

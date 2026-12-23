@@ -3,6 +3,7 @@ package server_test
 import (
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -38,8 +39,13 @@ func TestNovaCreateChecksImageAgainstFlavorWire(t *testing.T) {
 
 		status, _, body := computeVersionCall(t, instance, member, "2.1", http.MethodPost, "/servers", create)
 
-		require.Equal(t, http.StatusBadRequest, status, "%s", body)
-		assert.JSONEq(t, fmt.Sprintf(`{"badRequest":{"code":400,"message":%q}}`, test.message), string(body))
+		if strings.HasPrefix(test.message, "Image's config drive") {
+			require.Equal(t, http.StatusInternalServerError, status, "%s", body)
+			assert.Contains(t, string(body), "nova.exception.InvalidImageConfigDrive")
+		} else {
+			require.Equal(t, http.StatusBadRequest, status, "%s", body)
+			assert.JSONEq(t, fmt.Sprintf(`{"badRequest":{"code":400,"message":%q}}`, test.message), string(body))
+		}
 		patch(undo[i])
 	}
 	status, _, body := computeVersionCall(t, instance, member, "2.1", http.MethodPost, "/servers", create)

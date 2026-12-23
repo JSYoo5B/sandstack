@@ -98,8 +98,8 @@ checks], and [Nova image status check].
 
 A server reports `config_drive` as `"True"` when it was requested or when
 it is built from an image whose `img_config_drive` property is `mandatory`,
-and as `""` otherwise. SandStack creates no drive. It accepts other
-`img_config_drive` values, which Nova fails with `500`. See the [Nova config
+and as `""` otherwise. SandStack creates no drive. Create and rebuild fail
+other `img_config_drive` values with `500`, as Nova does. See the [Nova config
 drive request check] and [Nova config drive requirement].
 
 ## Access IP addresses
@@ -393,7 +393,7 @@ or the image metadata of a boot volume, against the flavor:
 | --- | --- |
 | `imageRef` naming an image with `cinder_encryption_key_id` | `400` `Image {id} is unacceptable: Direct booting of an image uploaded from an encrypted volume is unsupported.` |
 | Image not `active` | `400` `Image {id} is not active.` |
-| `img_config_drive` other than `optional` or `mandatory` | `400` `Image's config drive option '{value}' is invalid` |
+| `img_config_drive` other than `optional` or `mandatory` | `500` naming `nova.exception.InvalidImageConfigDrive` |
 | Flavor RAM below the image `min_ram` | `400` `Flavor's memory is too small for requested image.` |
 | Image size above the flavor's root disk | `400` `Flavor's disk is too small for requested image.` with both sizes in bytes |
 | Image `min_disk` above the flavor's root disk | `400` `Flavor's disk is smaller than the minimum size specified in image metadata.` with both sizes in bytes |
@@ -602,11 +602,15 @@ Nova checks the request in this order:
 | A task in progress, such as a held snapshot | `409` with `task_state {task}` |
 | Unknown or invisible image | `400` `Cannot find image for rebuild` |
 | `AUTO` disk config on an image with `auto_disk_config` `disabled` | `400` `Requested image {image_id} has automatic disk resize disabled.` |
+| Unknown `hw_architecture` on the image | `400` `Architecture name '{name}' is not recognised` |
 | Another image for a volume-backed server below 2.93 | `400` `Image {image_id} is unacceptable: Unable to rebuild with a different image for a volume-backed server.` |
 | More than 128 metadata items | `403` `Maximum number of metadata items exceeds 128` |
+| Image with `cinder_encryption_key_id` | `400` `Image {image_id} is unacceptable: Direct booting of an image uploaded from an encrypted volume is unsupported.` |
 | Image not `active` | `400` `Image {image_id} is not active.` |
+| `img_config_drive` other than `optional` or `mandatory` | `500` naming `nova.exception.InvalidImageConfigDrive` |
 | Flavor RAM below the image `min_ram` | `400` `Flavor's memory is too small for requested image.` |
 | Image size or `min_disk` above the flavor's root disk | `400` with both sizes in bytes |
+| Flavor without a root disk, for a member | `403` `Only volume-backed servers are allowed for flavors with zero disk.` |
 | A server volume is not `in-use` | `400` `Invalid volume: volume '{volume_id}' status must be 'in-use'. Currently in '{status}' status` |
 
 A volume-backed server compares the image `min_disk` with its root volume

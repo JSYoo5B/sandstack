@@ -105,6 +105,7 @@ type serverVolumes interface {
 	CompleteCreation(volumeID string) error
 	ReimageRoot(projectID, volumeID, imageID string) error
 	ReplaceAttachments(projectID, serverID string, reserved bool) error
+	NameDevices(projectID, serverID string) error
 	Detach(projectID, serverID, volumeID string) error
 	Delete(projectID, volumeID string) error
 	CreateServerSnapshot(projectID, userID, volumeID, name string) (volumedomain.Snapshot, error)

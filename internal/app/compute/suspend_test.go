@@ -132,3 +132,8 @@ func (r *recordedAttachments) Detach(_, _, volumeID string) error {
 	r.detached = append(r.detached, volumeID)
 	return nil
 }
+
+func (r *recordedAttachments) AttachUnnamed(_, _, volumeID string) (volumedomain.Attachment, error) {
+	r.attached = append(r.attached, volumeID)
+	return volumedomain.Attachment{VolumeID: volumeID}, nil
+}

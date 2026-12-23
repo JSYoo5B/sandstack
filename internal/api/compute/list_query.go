@@ -34,6 +34,7 @@ type serverListOptions struct {
 	attributes    app.AttributeFilter
 	invalidFields []string
 	sortFault     string
+	lockedFault   string
 	adminSortKey  string
 }
 
@@ -133,7 +134,8 @@ func parseVersionedServerListQuery(raw string, version microversion) (serverList
 		case "locked":
 			locked, recognized := strictBoolean(value)
 			if !recognized {
-				return serverListOptions{}, unrecognizedBooleanFault(value)
+				options.lockedFault = unrecognizedBooleanFault(value)
+				continue
 			}
 			options.page.Filter.Locked = &locked
 		case "deleted":

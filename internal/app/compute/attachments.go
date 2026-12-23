@@ -32,6 +32,7 @@ type attachmentVolumes interface {
 	attachmentLookup
 	Lookup(projectID, volumeID string) (volumedomain.Volume, error)
 	Attach(projectID, serverID, volumeID, device string) (volumedomain.Attachment, error)
+	AttachUnnamed(projectID, serverID, volumeID string) (volumedomain.Attachment, error)
 	GetAttachment(projectID, serverID, volumeID string) (volumedomain.Attachment, error)
 	Detach(projectID, serverID, volumeID string) error
 }
@@ -112,7 +113,13 @@ func (a *Attachments) AttachVolume(request ActionRequest, serverID string, spec 
 			return ServerVolume{}, ErrMultiattachMicroversion
 		}
 	}
-	attachment, err := a.volumes.Attach(request.ProjectID, serverID, spec.VolumeID, spec.Device)
+	var attachment volumedomain.Attachment
+	var err error
+	if record.server.Status() == computedomain.StatusShelvedOffloaded {
+		attachment, err = a.volumes.AttachUnnamed(request.ProjectID, serverID, spec.VolumeID)
+	} else {
+		attachment, err = a.volumes.Attach(request.ProjectID, serverID, spec.VolumeID, spec.Device)
+	}
 	if spec.DeferReservation && record.server.Status() != computedomain.StatusShelvedOffloaded &&
 		reservationFailure(err) {
 		return ServerVolume{}, nil

@@ -1,9 +1,11 @@
 package compute
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 	imagedomain "github.com/JSYoo5B/sandstack/internal/domain/image"
@@ -105,6 +107,9 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 		return ServerDetail{}, rebuildError(ErrInvalidRebuild,
 			"Requested image %s has automatic disk resize disabled.", image.ID)
 	}
+	if name := image.Properties["hw_architecture"]; name != "" && !knownArchitecture(name) {
+		return ServerDetail{}, rebuildError(ErrInvalidRebuild, "Architecture name '%s' is not recognised", name)
+	}
 	if server.BootVolume != nil && len(spec.TrustedCerts) > 0 {
 		return ServerDetail{}, rebuildError(ErrCertificateValidation,
 			"Image certificate validation is not supported for volume-backed servers.")
@@ -127,7 +132,7 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	if err != nil {
 		return ServerDetail{}, err
 	}
-	if err := checkRebuildImage(image, flavor, server.BootVolume); err != nil {
+	if err := checkRebuildImage(request, image, flavor, server.BootVolume); err != nil {
 		return ServerDetail{}, err
 	}
 	if refusal := s.volumeNotInUse(projectID, *server); refusal != "" {
@@ -213,9 +218,19 @@ func (s *Servers) rootVolumeImage(projectID string, bootVolume domain.VolumeMapp
 	return volume.ImageMetadata["image_id"]
 }
 
-func checkRebuildImage(image imagedomain.Image, flavor domain.Flavor, bootVolume *domain.VolumeMapping) error {
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L749-L929
+func checkRebuildImage(
+	request ActionRequest, image imagedomain.Image, flavor domain.Flavor, bootVolume *domain.VolumeMapping,
+) error {
+	if image.Properties["cinder_encryption_key_id"] != "" {
+		return rebuildError(ErrInvalidRebuild, "Image %s is unacceptable: Direct booting of an image "+
+			"uploaded from an encrypted volume is unsupported.", image.ID)
+	}
 	if image.Status() != "active" {
 		return rebuildError(ErrImageNotActive, "Image %s is not active.", image.ID)
+	}
+	if option, ok := image.Properties["img_config_drive"]; ok && option != "optional" && option != "mandatory" {
+		return ErrImageConfigDrive
 	}
 	if flavor.RAMMiB < image.MinRAMMiB {
 		return rebuildError(ErrInvalidRebuild, "Flavor's memory is too small for requested image.")
@@ -232,6 +247,9 @@ func checkRebuildImage(image imagedomain.Image, flavor domain.Flavor, bootVolume
 	}
 	size := int64(flavor.DiskGiB) * gibibyte
 	if size == 0 {
+		if !request.Admin {
+			return createError(ErrZeroDiskFlavor, zeroDiskFlavorMessage)
+		}
 		return nil
 	}
 	if image.Size > size {
@@ -257,4 +275,21 @@ func (s *Service) failPreservingRebuild(record *serverRecord, request ActionRequ
 	}
 	s.recordAction(record, request, domain.ActionRebuild)
 	setEvents(record, message, eventRebuildServer, eventRebuild)
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/fields.py#L192-L225
+var architectures = []string{
+	"alpha", "armv6", "armv7l", "armv7b", "aarch64", "cris", "i686", "ia64", "lm32", "loongarch64", "m68k",
+	"microblaze", "microblazeel", "mips", "mipsel", "mips64", "mips64el", "openrisc", "parisc", "parisc64",
+	"ppc", "ppcle", "ppc64", "ppc64le", "ppcemb", "riscv32", "riscv64", "s390", "s390x", "sh4", "sh4eb",
+	"sparc", "sparc64", "unicore32", "x86_64", "xtensa", "xtensaeb",
+}
+
+var architectureAliases = map[string]string{
+	"i386": "i686", "i486": "i686", "i586": "i686", "x86_32": "i686", "x86_32p": "i686", "amd64": "x86_64",
+}
+
+func knownArchitecture(name string) bool {
+	name = strings.ToLower(name)
+	return slices.Contains(architectures, cmp.Or(architectureAliases[name], name))
 }

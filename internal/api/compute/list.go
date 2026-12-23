@@ -70,6 +70,10 @@ func (h handler) listServers(w http.ResponseWriter, r *http.Request, scope reque
 		writeFault(w, http.StatusBadRequest, "badRequest", fault)
 		return
 	}
+	if options.lockedFault != "" {
+		writeFault(w, http.StatusBadRequest, "badRequest", options.lockedFault)
+		return
+	}
 	projectID := scope.projectID
 	if allTenants {
 		if !h.authorize(w, scope, rule+":get_all_tenants", nil) {

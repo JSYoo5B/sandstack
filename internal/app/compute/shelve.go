@@ -158,6 +158,9 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, destination S
 		server.ShelvedImageID = ""
 	}
 	s.networks.RebindDevicePorts(projectID, serverID, networkdomain.BindingHost)
+	if err := s.volumes.NameDevices(projectID, serverID); err != nil {
+		return err
+	}
 	server.SetGuestState(domain.StatusActive)
 	server.Placed = true
 	server.AvailabilityZone = s.compute.hostZone()

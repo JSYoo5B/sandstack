@@ -152,6 +152,8 @@ func writeCreateError(w http.ResponseWriter, err error) {
 		errors.Is(err, appcompute.ErrQuotaExceeded), errors.Is(err, appcompute.ErrZeroDiskFlavor),
 		errors.Is(err, appcompute.ErrPortLimitExceeded), errors.Is(err, appcompute.ErrPersonalityQuota):
 		writeFault(w, http.StatusForbidden, "forbidden", err.Error())
+	case errors.Is(err, appcompute.ErrImageConfigDrive):
+		writeUnexpectedFault(w, "nova.exception.InvalidImageConfigDrive")
 	case errors.Is(err, appcompute.ErrSchedulerHintValue):
 		writeUnexpectedFault(w, "ValueError")
 	case errors.As(err, new(*appcompute.CreateError)):
