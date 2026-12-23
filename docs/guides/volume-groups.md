@@ -139,7 +139,13 @@ A copy from a group snapshot checks only the per-volume size limit and the
 gigabytes, so it succeeds although `gigabytes` is used up
 ([quota reservation](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/flows/api/create_volume.py#L678-L708),
 [group service](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/group/api.py#L280-L330)).
-The new volumes still count toward the reported `gigabytes` usage.
+The recorded `gigabytes` and `gigabytes_<type>` usage does not grow either,
+in [limits](volume-limits.md) and in quota sets with `usage`. Deleting such a
+volume, including when a later member of the same copy fails, still subtracts
+its size, stopping at zero
+([volume deletion](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/manager.py#L1037-L1064),
+[usage commit](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L1837-L1865)).
+Renaming the volume type recounts its `gigabytes_<type>` usage.
 
 A source volume that is `in-use` passes these checks, but the copy and its
 volumes end in `error`.
@@ -179,6 +185,13 @@ See the [Cinder group service] and [Cinder group action policies].
 | `POST /group_snapshots` | `202` `{"group_snapshot": {"id", "name", "group_type_id"}}` |
 | `DELETE /group_snapshots/{id}` | `202` |
 | `POST /group_snapshots/{id}/action` `reset_status` (3.19) | `202` for administrators |
+
+A member whose volume type is private and no longer open to the token's
+project refuses a non-administrator's create with `404`
+`Volume type <id> could not be found.` before any quota is checked, and
+nothing is kept
+([type lookup](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L4416-L4432),
+[snapshot reservation](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L1141-L1174)).
 
 A group snapshot takes one snapshot of every volume in the group, attached
 or not. Each carries the group snapshot's name, description, and

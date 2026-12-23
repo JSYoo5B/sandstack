@@ -50,6 +50,7 @@ type Service struct {
 	unavailableSnapshotDetails map[string]struct{}
 	unmanaged                  map[string]unmanagedVolume
 	quotaLimits                map[string]map[string]int
+	quotaOffsets               map[string]map[string]int
 	messages                   []domain.Message
 	typesMu                    sync.RWMutex
 	volumeTypes                []domain.VolumeType
@@ -351,6 +352,7 @@ func (s *Service) Reset() {
 	s.unavailableSnapshotDetails = make(map[string]struct{})
 	s.unmanaged = make(map[string]unmanagedVolume)
 	s.quotaLimits = make(map[string]map[string]int)
+	s.quotaOffsets = make(map[string]map[string]int)
 	s.serviceStates = make(map[string]blockServiceState)
 	s.quotaClasses = make(map[string]map[string]int)
 	s.messages = nil

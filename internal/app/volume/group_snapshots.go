@@ -23,6 +23,7 @@ type NewGroupSnapshot struct {
 	GroupID     string
 	Name        domain.NullableText
 	Description domain.NullableText
+	Admin       bool
 	Authorize   func(volumeProjectID string) error
 }
 
@@ -50,6 +51,12 @@ func (s *Service) CreateGroupSnapshot(request NewGroupSnapshot) (domain.GroupSna
 			}
 		}
 		if err := checkGroupSnapshotSource(volume); err != nil {
+			return domain.GroupSnapshot{}, err
+		}
+	}
+	viewer := TypeViewer{ProjectID: request.ProjectID, Admin: request.Admin}
+	for _, volume := range volumes {
+		if err := s.checkCreatedTypeAccess(viewer, volume.TypeID); err != nil {
 			return domain.GroupSnapshot{}, err
 		}
 	}

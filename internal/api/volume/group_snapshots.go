@@ -252,6 +252,7 @@ func (h handler) takeGroupSnapshot(
 	}
 	created, err := h.service.CreateGroupSnapshot(app.NewGroupSnapshot{
 		ProjectID: projectID, UserID: userID, GroupID: group.ID, Name: name, Description: description,
+		Admin: h.isAdmin(r),
 		Authorize: func(volumeProjectID string) error {
 			return h.authorizeAll(r, volumeProjectID, snapshotCreatePolicy)
 		},
@@ -259,6 +260,11 @@ func (h handler) takeGroupSnapshot(
 	var refusal app.PolicyError
 	if errors.As(err, &refusal) {
 		writePolicyRefusal(w, refusal.Action)
+		return created, false
+	}
+	var hiddenType app.HiddenVolumeTypeError
+	if errors.As(err, &hiddenType) {
+		writeVolumeTypeIDNotFound(w, hiddenType.ID)
 		return created, false
 	}
 	if err != nil {

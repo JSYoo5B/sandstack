@@ -56,7 +56,7 @@ func TestVolumeGroupCopyWire(t *testing.T) {
 		`{"os-reset_status":{"status":"error"}}`, http.StatusAccepted)
 	broken := wire.member(t, http.MethodPost, "/consistencygroups/create_from_src",
 		fmt.Sprintf(`{"consistencygroup-from-src":{"cgsnapshot_id":%q}}`, snapshot), http.StatusBadRequest)
-	wire.member(t, http.MethodPost, "/volumes", `{"volume":{"size":988}}`, http.StatusAccepted)
+	wire.member(t, http.MethodPost, "/volumes", `{"volume":{"size":992}}`, http.StatusAccepted)
 	over := wire.member(t, http.MethodPost, "/groups/action", fromGroup, http.StatusBadRequest)
 	wire.admin(t, http.MethodPost, "/snapshots/"+members[0].ID+"/action",
 		`{"os-reset_status":{"status":"available"}}`, http.StatusAccepted)

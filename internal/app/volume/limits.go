@@ -14,31 +14,16 @@ const (
 func (s *Service) Limits(projectID string) domain.Limits {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	var usage domain.Usage
-	for _, volume := range s.volumes {
-		if volume.ProjectID == projectID {
-			usage.Volumes++
-			usage.Gigabytes += volume.Size
-		}
-	}
-	for _, snapshot := range s.snapshots {
-		if snapshot.ProjectID == projectID {
-			usage.Snapshots++
-			usage.Gigabytes += snapshot.Size
-		}
-	}
-	for _, backup := range s.backups {
-		if backup.ProjectID == projectID {
-			usage.Backups++
-			usage.BackupGigabytes += backup.Size
-		}
-	}
+	counts := s.quotaUsageLocked(projectID)
 	return domain.Limits{
 		MaxVolumes:         s.quotaLimitLocked(projectID, "volumes"),
 		MaxSnapshots:       s.quotaLimitLocked(projectID, "snapshots"),
 		MaxGigabytes:       s.quotaLimitLocked(projectID, "gigabytes"),
 		MaxBackups:         s.quotaLimitLocked(projectID, "backups"),
 		MaxBackupGigabytes: s.quotaLimitLocked(projectID, "backup_gigabytes"),
-		Usage:              usage,
+		Usage: domain.Usage{
+			Volumes: counts["volumes"], Snapshots: counts["snapshots"], Gigabytes: counts["gigabytes"],
+			Backups: counts["backups"], BackupGigabytes: counts["backup_gigabytes"],
+		},
 	}
 }

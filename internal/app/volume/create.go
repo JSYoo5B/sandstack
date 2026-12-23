@@ -155,6 +155,11 @@ func (s *Service) createVolume(
 	}
 	detail := s.scheduleFailureLocked(source.typeID, size)
 	s.volumes[id] = volume
+	if creator.fromGroupSnapshot {
+		s.offsetQuotaUsageLocked(creator.projectID, map[string]int{
+			"gigabytes": -size, "gigabytes_" + s.VolumeTypeName(source.typeID): -size,
+		})
+	}
 	accepted := cloneVolume(volume)
 	if detail != "" {
 		volume.State, volume.Unscheduled = domain.StateError, true

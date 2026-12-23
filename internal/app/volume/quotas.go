@@ -161,6 +161,11 @@ func (s *Service) quotaLimitLocked(projectID, resource string) int {
 }
 
 func (s *Service) renameTypeQuotasLocked(oldName, newName string) {
+	for _, offsets := range s.quotaOffsets {
+		for _, part := range typedQuotaParts {
+			delete(offsets, part+"_"+oldName)
+		}
+	}
 	for _, stored := range []map[string]map[string]int{s.quotaLimits, s.quotaClasses} {
 		for owner, limits := range stored {
 			renamed := make(map[string]int, len(limits))
@@ -178,8 +183,39 @@ func (s *Service) renameTypeQuotasLocked(oldName, newName string) {
 	}
 }
 
-// quotaUsageLocked counts the project's usage with the service lock held.
+// quotaUsageLocked is the project's recorded usage with the service lock held.
 func (s *Service) quotaUsageLocked(projectID string) map[string]int {
+	usage := s.quotaCountedLocked(projectID)
+	for name, offset := range s.quotaOffsets[projectID] {
+		usage[name] = max(0, usage[name]+offset)
+	}
+	return usage
+}
+
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L1837-L1865
+func (s *Service) floorQuotaOffsetsLocked(projectID string, deltas map[string]int) {
+	offsets := s.quotaOffsets[projectID]
+	if len(offsets) == 0 {
+		return
+	}
+	counted := s.quotaCountedLocked(projectID)
+	for name := range deltas {
+		if offset, ok := offsets[name]; ok {
+			offsets[name] = max(offset, -counted[name])
+		}
+	}
+}
+
+func (s *Service) offsetQuotaUsageLocked(projectID string, offsets map[string]int) {
+	if s.quotaOffsets[projectID] == nil {
+		s.quotaOffsets[projectID] = map[string]int{}
+	}
+	for name, offset := range offsets {
+		s.quotaOffsets[projectID][name] += offset
+	}
+}
+
+func (s *Service) quotaCountedLocked(projectID string) map[string]int {
 	usage := map[string]int{}
 	for _, volume := range s.volumes {
 		if volume.ProjectID != projectID {
@@ -272,6 +308,7 @@ func (s *Service) checkCreateQuotaLocked(projectID, resource string, size int, d
 func (s *Service) checkReservationLocked(
 	projectID, resource string, size int, deltas, pending map[string]int,
 ) error {
+	s.floorQuotaOffsetsLocked(projectID, deltas)
 	usage := s.quotaConsumedLocked(projectID)
 	for name, delta := range pending {
 		usage[name] += delta

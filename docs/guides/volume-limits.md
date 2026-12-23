@@ -184,7 +184,8 @@ type returns `500`
 [retype](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L1936-L1956)).
 
 A volume copied from a group snapshot reserves no gigabytes, as described
-in [Group copies](volume-groups.md#group-copies).
+in [Group copies](volume-groups.md#group-copies), so usage omits its size and
+deleting it lowers `gigabytes` by that size.
 
 ### Other reservations
 
