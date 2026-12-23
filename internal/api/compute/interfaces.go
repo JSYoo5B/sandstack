@@ -134,6 +134,8 @@ func writeInterfaceError(w http.ResponseWriter, r *http.Request, err error) {
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case errors.Is(err, appcompute.ErrPortBindingFailed):
 		writeFault(w, http.StatusInternalServerError, "computeFault", portBindingFailedFault)
+	case errors.Is(err, appcompute.ErrPortLimitExceeded):
+		writeFault(w, http.StatusForbidden, "forbidden", "Maximum number of ports exceeded")
 	case !errors.As(err, &interfaceErr):
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to change the server's interfaces.")
 	case errors.Is(err, appcompute.ErrPortNotFound), errors.Is(err, appcompute.ErrNetworkNotFound),

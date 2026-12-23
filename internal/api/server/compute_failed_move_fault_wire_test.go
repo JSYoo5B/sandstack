@@ -169,8 +169,10 @@ func TestNovaInterfaceAttachOverPortQuotaFaultWire(t *testing.T) {
 		quotas.UpdateOpts{Port: &limit}).Extract()
 	require.NoError(t, err)
 	member := clients.compute.ProviderClient.Token()
-	computeVersionCall(t, instance, member, "2.1", http.MethodPost, "/servers/"+serverID+"/os-interface",
-		`{"interfaceAttachment":{"net_id":"`+fixtureNetworkID+`"}}`)
+	status, _, body := computeVersionCall(t, instance, member, "2.1", http.MethodPost,
+		"/servers/"+serverID+"/os-interface", `{"interfaceAttachment":{"net_id":"`+fixtureNetworkID+`"}}`)
+	assert.Equal(t, http.StatusForbidden, status)
+	assert.JSONEq(t, `{"forbidden":{"code":403,"message":"Maximum number of ports exceeded"}}`, string(body))
 
 	require.NoError(t, servers.ResetState(t.Context(),
 		adminComputeClient(t, instance, ""), serverID, servers.StateError).ExtractErr())

@@ -277,6 +277,8 @@ func (s *Servers) bindInterfacePort(
 		caller, networkID, spec.FixedIP, nil, serverID, networkdomain.DeviceOwnerCompute)
 	var incompatible *appnetwork.HostNotCompatibleError
 	switch {
+	case errors.Is(err, appnetwork.ErrPortOverQuota):
+		return networkdomain.Port{}, fmt.Errorf("%w: %w", ErrPortLimitExceeded, err)
 	case errors.As(err, &incompatible):
 		return networkdomain.Port{}, interfaceError(ErrInvalidInterfaceRequest, fixedIPInvalidOnHost, incompatible.PortID)
 	case errors.Is(err, networkdomain.ErrPortIPAlreadyAllocated):

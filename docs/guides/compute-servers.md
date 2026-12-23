@@ -800,6 +800,7 @@ Nova checks the request in this order:
 | Network with port security and no subnet | `400` `Network requires port_security_enabled and subnet associated in order to apply security groups.` |
 | Requested address already allocated | `409` `Fixed IP {address} is already in use.` |
 | No free address on the network | `400` `No fixed IP addresses available for network: {network_id}` |
+| No port quota left for a new port | `403` `Maximum number of ports exceeded` ([Nova interface errors]) |
 
 Detach checks only the server, the lock, and the state. See the [Nova
 interface exceptions] and [Nova invalid state conflict].
@@ -1156,6 +1157,7 @@ OpenStack deployment.
 [Nova multiple create checks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2235-L2280
 [Nova instance naming]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2120-L2160
 [Nova instance quota check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/utils.py#L1134-L1230
+[Nova interface errors]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/attach_interfaces.py#L149-L214
 [Nova port quota check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/network/neutron.py#L2674-L2711
 [Nova config drive request check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L707-L720
 [Nova config drive requirement]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/configdrive.py#L156-L181
