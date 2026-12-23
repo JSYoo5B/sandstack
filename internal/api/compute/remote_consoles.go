@@ -14,6 +14,7 @@ const (
 	remoteConsoleVersion    = 6
 	webMKSConsoleVersion    = 8
 	consoleAuthTokenVersion = 31
+	spiceDirectVersion      = 99
 
 	rdpConsoleAction = "os-getRDPConsole"
 
@@ -47,13 +48,16 @@ func stringEnum(values ...string) schema {
 	return schema{typeRule("string"), enumRule(choices...)}
 }
 
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/remote_consoles.py#L90-L127
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/remote_consoles.py#L82-L121
 func remoteConsoleSchema(version microversion) schema {
 	protocols := []string{"vnc", "spice", "serial", "rdp"}
 	types := []string{"novnc", "xvpvnc", "spice-html5", "serial", "rdp-html5"}
 	if version.atLeast(webMKSConsoleVersion) {
 		protocols = append(protocols, "mks")
 		types = append(types, "webmks")
+	}
+	if version.atLeast(spiceDirectVersion) {
+		types = append(types, "spice-direct")
 	}
 	return envelopeSchema("remote_console", schema{
 		typeRule("object"),
@@ -159,6 +163,12 @@ func writeConsoleError(w http.ResponseWriter, r *http.Request, err error) {
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/console_auth_tokens.py#L33-L109
 func (h handler) showConsoleAuthToken(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	if scope.version.atLeast(spiceDirectVersion) {
+		if fault := unexpectedQueryFault(r.URL.RawQuery, nil); fault != "" {
+			writeFault(w, http.StatusBadRequest, "badRequest", fault)
+			return
+		}
+	}
 	if !scope.version.atLeast(consoleAuthTokenVersion) {
 		writeFault(w, http.StatusBadRequest, "badRequest", malformedRequestFault)
 		return

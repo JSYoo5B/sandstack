@@ -86,6 +86,13 @@ func TestNovaRemoteConsoleWire(t *testing.T) {
 			400, "badRequest", "Unavailable console type webmks."},
 		{"spice disabled", token, "2.6", create, body("spice", "spice-html5"),
 			400, "badRequest", "Unavailable console type spice-html5."},
+		{"spice-direct before 2.99", token, "2.98", create, body("spice", "spice-direct"), 400, "badRequest",
+			"Invalid input for field/attribute type. Value: spice-direct. 'spice-direct' is not one of " +
+				"['novnc', 'xvpvnc', 'spice-html5', 'serial', 'rdp-html5', 'webmks']"},
+		{"spice-direct disabled", token, "2.99", create, body("spice", "spice-direct"),
+			400, "badRequest", "Unavailable console type spice-direct."},
+		{"spice-direct on vnc", token, "2.99", create, body("vnc", "spice-direct"),
+			400, "badRequest", "Invalid console type spice-direct"},
 		{"rdp removed", token, "2.6", create, body("rdp", "rdp-html5"),
 			400, "badRequest", "Unavailable console type rdp."},
 		{"wrong vnc type", token, "2.6", create, body("vnc", "xvpvnc"),
@@ -147,7 +154,17 @@ func TestNovaConsoleAuthTokenWire(t *testing.T) {
 	assert.JSONEq(t, `{"console":{"instance_uuid":"`+fixtureServerID+`","host":"fakevncconsole.com",`+
 		`"port":6969,"internal_access_path":"8f1f3c52-6f0e-4d3b-9a1e-2c7b5d4e9a10"}}`, string(data))
 
-	status, headers, data := show(admin, "2.30", consoleToken)
+	status, _, data = show(admin, "2.99", consoleToken)
+	require.Equal(t, http.StatusOK, status, "%s", data)
+	assert.NotContains(t, string(data), "tls_port")
+	status, _, data = show(admin, "2.98", consoleToken+"?extra=1")
+	require.Equal(t, http.StatusOK, status, "%s", data)
+	status, headers, data := show(member, "2.99", consoleToken+"?extra=1")
+	requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, data)
+	assert.JSONEq(t, `{"badRequest":{"code":400,`+
+		`"message":"Additional properties are not allowed ('extra' was unexpected)"}}`, string(data))
+
+	status, headers, data = show(admin, "2.30", consoleToken)
 	requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, data)
 	status, headers, data = show(member, "2.31", consoleToken)
 	requireNovaFault(t, http.StatusForbidden, "forbidden", status, headers, data)

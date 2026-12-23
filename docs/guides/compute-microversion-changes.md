@@ -77,6 +77,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.96 | `pinned_availability_zone` in show, list, update, and rebuild views | [Pinned availability zone](#pinned-availability-zone) |
 | 2.97 | Share attachments under `/servers/{server_id}/shares` | [Server shares](compute-server-shares.md) |
 | 2.98 | Image `properties` in show, list, update, and rebuild views | [Image properties](#image-properties) |
+| 2.99 | `spice-direct` console type, no query parameters on console token reads | [Open a remote console](compute-console.md#open-a-remote-console), [Show a console token](compute-console.md#show-a-console-token) |
 
 Microversions 2.4, 2.12, and 2.14 change fixed IPs,
 virtual interfaces, and evacuation, which
