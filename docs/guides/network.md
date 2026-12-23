@@ -243,6 +243,9 @@ create and update, so `"False"`, `"off"`, and `0` mean `false`. Any other
 value, including `null`, returns `400 InvalidInput` with `Invalid input for
 operation: 'maybe' cannot be converted to boolean.`
 
+Integer attributes such as `mtu` also accept a string holding a whole number,
+as Python's `int` does. A string such as `"1.5"` or `"1e3"` is refused.
+
 [Neutron attribute boolean conversion]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/converters.py
 
 Network, subnet, port, subnet pool, and router create and update requests

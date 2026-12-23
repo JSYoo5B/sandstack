@@ -181,7 +181,7 @@ func (a resourceAttributes) integer(field string, target **int, nonNegative bool
 
 func pythonInteger(raw json.RawMessage) (int, bool) {
 	var number json.Number
-	if json.Unmarshal(raw, &number) == nil {
+	if !bytes.HasPrefix(bytes.TrimSpace(raw), []byte(`"`)) && json.Unmarshal(raw, &number) == nil {
 		if value, err := strconv.Atoi(number.String()); err == nil {
 			return value, true
 		}
