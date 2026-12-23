@@ -133,23 +133,24 @@ func reservationFailure(err error) bool {
 }
 
 func (a *Attachments) Get(projectID, serverID, volumeID string) (ServerVolume, error) {
-	server, ok := a.server(projectID, serverID)
+	server, attachments, ok := a.server(projectID, serverID)
 	if !ok {
 		return ServerVolume{}, ErrServerNotFound
 	}
-	attachment, err := a.volumes.GetAttachment(projectID, serverID, volumeID)
-	if err != nil {
-		return ServerVolume{}, err
+	for _, attachment := range attachments {
+		if attachment.VolumeID == volumeID {
+			return describeServerVolume(server, attachment), nil
+		}
 	}
-	return describeServerVolume(server, attachment), nil
+	_, err := a.volumes.GetAttachment(projectID, serverID, volumeID)
+	return ServerVolume{}, err
 }
 
 func (a *Attachments) List(projectID, serverID string) ([]ServerVolume, error) {
-	server, ok := a.server(projectID, serverID)
+	server, attachments, ok := a.server(projectID, serverID)
 	if !ok {
 		return nil, ErrServerNotFound
 	}
-	attachments := a.volumes.ListAttachments(projectID, serverID)
 	described := make([]ServerVolume, len(attachments))
 	for i, attachment := range attachments {
 		described[i] = describeServerVolume(server, attachment)
@@ -188,10 +189,12 @@ func (a *Attachments) Detach(request ActionRequest, serverID, volumeID string) e
 		}
 		return ErrRootVolumeDetach
 	}
+	retains := func(attachment volumedomain.Attachment) bool { return attachment.VolumeID == volumeID }
+	retained := slices.ContainsFunc(record.retained, retains)
 	lockErr := request.checkLock(server)
 	stateErr := checkServerState(ErrServerAttachmentState, "detach_volume", server, detachStates)
 	if lockErr != nil || stateErr != nil {
-		if _, err := a.volumes.GetAttachment(projectID, serverID, volumeID); err != nil {
+		if _, err := a.volumes.GetAttachment(projectID, serverID, volumeID); err != nil && !retained {
 			return err
 		}
 		if lockErr != nil {
@@ -199,21 +202,25 @@ func (a *Attachments) Detach(request ActionRequest, serverID, volumeID string) e
 		}
 		return stateErr
 	}
-	if err := a.volumes.Detach(projectID, serverID, volumeID); err != nil {
+	if err := a.volumes.Detach(projectID, serverID, volumeID); err != nil && !retained {
 		return err
 	}
+	record.retained = slices.DeleteFunc(slices.Clone(record.retained), retains)
 	record.server.AttachedVolumes = slices.DeleteFunc(slices.Clone(record.server.AttachedVolumes),
 		func(mapping computedomain.AttachedVolume) bool { return mapping.VolumeID == volumeID })
 	a.compute.recordAction(record, request, computedomain.ActionDetachVolume)
 	return nil
 }
 
-func (a *Attachments) server(projectID, serverID string) (computedomain.Server, bool) {
+func (a *Attachments) server(
+	projectID, serverID string,
+) (computedomain.Server, []volumedomain.Attachment, bool) {
 	a.compute.mu.RLock()
 	defer a.compute.mu.RUnlock()
 	record, ok := a.compute.find(projectID, serverID)
 	if !ok {
-		return computedomain.Server{}, false
+		return computedomain.Server{}, nil, false
 	}
-	return cloneServer(record.server), true
+	attachments := record.attachments(a.volumes.ListAttachments(projectID, serverID))
+	return cloneServer(record.server), attachments, true
 }

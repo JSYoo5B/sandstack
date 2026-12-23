@@ -485,17 +485,33 @@ func (s *Servers) createMappedVolume(
 
 // releaseVolumes detaches what a failed build holds and deletes the volumes
 // marked delete_on_termination.
-func (s *Servers) releaseVolumes(projectID, serverID string, mappings *volumeMappings) {
-	s.releaseBootVolume(projectID, serverID, mappings.root)
-	for _, attached := range mappings.attached {
-		if err := s.volumes.Detach(projectID, serverID, attached.VolumeID); err != nil {
-			continue
+// releaseVolumes detaches the mapped volumes and deletes those marked for it.
+// It returns the attachments whose mappings Nova keeps after an aborted build.
+func (s *Servers) releaseVolumes(projectID, serverID string, mappings *volumeMappings) []volumedomain.Attachment {
+	live := s.volumes.ListAttachments(projectID, serverID)
+	var retained []volumedomain.Attachment
+	release := func(volumeID string, deleteOnTermination bool) {
+		if err := s.volumes.Detach(projectID, serverID, volumeID); err != nil {
+			return
 		}
-		if attached.DeleteOnTermination {
-			_ = s.volumes.Delete(projectID, attached.VolumeID)
+		if deleteOnTermination {
+			_ = s.volumes.Delete(projectID, volumeID)
+			return
+		}
+		for _, attachment := range live {
+			if attachment.VolumeID == volumeID {
+				retained = append(retained, attachment)
+			}
 		}
 	}
+	if root := mappings.root; root != nil && root.VolumeID != "" {
+		release(root.VolumeID, root.DeleteOnTermination)
+	}
+	for _, attached := range mappings.attached {
+		release(attached.VolumeID, attached.DeleteOnTermination)
+	}
 	mappings.attached, mappings.pending = nil, nil
+	return retained
 }
 
 func (s *Servers) releaseBootVolume(projectID, serverID string, bootVolume *domain.VolumeMapping) {

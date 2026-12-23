@@ -1,8 +1,12 @@
 package compute
 
-import "net/http"
+import (
+	"net/http"
+	"strings"
+)
 
 const (
+	legacyPath         = computeRoot + "/v2"
 	versionID          = "v2.1"
 	versionUpdated     = "2013-07-23T11:33:21Z"
 	versionDescribedBy = "http://docs.openstack.org/"
@@ -26,6 +30,13 @@ type versionSummary struct {
 	MinVersion string        `json:"min_version"`
 	Updated    string        `json:"updated"`
 	Links      []versionLink `json:"links"`
+}
+
+type versionChoice struct {
+	ID         string             `json:"id"`
+	Status     string             `json:"status"`
+	Links      []versionLink      `json:"links"`
+	MediaTypes []versionMediaType `json:"media-types"`
 }
 
 type versionDocument struct {
@@ -58,6 +69,40 @@ func (h handler) listVersions(w http.ResponseWriter, r *http.Request) {
 	}}})
 }
 
+// VersionChoices answers the paths below the service root that select no
+// version of the API. SandStack serves none below the legacy v2 API.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/etc/nova/api-paste.ini#L20-L31
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/versions.py#L30-L93
+func VersionChoices(endpointURL func(*http.Request, string) string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == legacyPath || strings.HasPrefix(r.URL.Path, legacyPath+"/") {
+			http.NotFound(w, r)
+			return
+		}
+		if !acceptRequestBody(w, r) {
+			return
+		}
+		writeJSON(w, http.StatusMultipleChoices, struct {
+			Choices []versionChoice `json:"choices"`
+		}{Choices: []versionChoice{{
+			ID:     versionID,
+			Status: "CURRENT",
+			Links: []versionLink{{
+				Rel: "self", Href: endpointURL(r, Path+"/") + strings.Trim(r.URL.EscapedPath(), "/"),
+			}},
+			MediaTypes: versionMediaTypes(),
+		}}})
+	}
+}
+
+func versionMediaTypes() []versionMediaType {
+	return []versionMediaType{{
+		Base: "application/json",
+		Type: "application/vnd.openstack.compute+json;version=2.1",
+	}}
+}
+
 func (h handler) showVersionDocument(w http.ResponseWriter, r *http.Request) {
 	if _, ok := acceptVersion(w, r, maxMicroversion); !ok || !acceptRequestBody(w, r) {
 		return
@@ -82,9 +127,6 @@ func (h handler) writeVersionDocument(w http.ResponseWriter, r *http.Request) {
 			{Rel: "self", Href: h.endpointURL(r, Path+"/")},
 			{Rel: "describedby", Type: "text/html", Href: versionDescribedBy},
 		},
-		MediaTypes: []versionMediaType{{
-			Base: "application/json",
-			Type: "application/vnd.openstack.compute+json;version=2.1",
-		}},
+		MediaTypes: versionMediaTypes(),
 	}})
 }

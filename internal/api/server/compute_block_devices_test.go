@@ -251,7 +251,7 @@ func TestNovaHeldBuildWithDataVolumesWire(t *testing.T) {
 				return
 			}
 			assert.Equal(t, "available", volume.Status)
-			assert.Empty(t, server.AttachedVolumes)
+			assert.Equal(t, []servers.AttachedVolume{{ID: volumeID}}, server.AttachedVolumes)
 		})
 	}
 }

@@ -193,12 +193,14 @@ func (s *ServersSuite) TestAbortedVolumeBuildReleasesRootVolume() {
 
 	s.Require().NoError(keptErr)
 	s.Require().NoError(deletedErr)
-	for _, serverID := range []string{keptServer.Server.ID, deletedServer.Server.ID} {
-		detail, err := s.servers.Get(serverProject, serverID)
-		s.Require().NoError(err)
-		s.Equal(domain.StatusError, detail.Status())
-		s.Empty(detail.AttachedVolumeIDs)
-	}
+	keptDetail, err := s.servers.Get(serverProject, keptServer.Server.ID)
+	s.Require().NoError(err)
+	s.Equal(domain.StatusError, keptDetail.Status())
+	s.Equal([]string{kept}, keptDetail.AttachedVolumeIDs)
+	deletedDetail, err := s.servers.Get(serverProject, deletedServer.Server.ID)
+	s.Require().NoError(err)
+	s.Equal(domain.StatusError, deletedDetail.Status())
+	s.Empty(deletedDetail.AttachedVolumeIDs)
 	volume, err := s.volumes.Get(serverProject, kept)
 	s.Require().NoError(err)
 	s.Equal(volumedomain.StateAvailable, volume.State)

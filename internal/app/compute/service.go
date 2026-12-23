@@ -51,6 +51,20 @@ type serverRecord struct {
 	actions           []domain.Action
 	console           []byte
 	shares            []domain.ShareMapping
+	retained          []volumedomain.Attachment
+}
+
+// attachments adds to the live attachments the mappings Nova keeps for volumes
+// it detached when it aborted the build.
+func (r *serverRecord) attachments(live []volumedomain.Attachment) []volumedomain.Attachment {
+	for _, retained := range r.retained {
+		if !slices.ContainsFunc(live, func(attachment volumedomain.Attachment) bool {
+			return attachment.VolumeID == retained.VolumeID
+		}) {
+			live = append(live, retained)
+		}
+	}
+	return live
 }
 
 type attachmentLookup interface {
@@ -257,7 +271,9 @@ func (s *Service) liveDetail(record *serverRecord) ServerDetail {
 	}
 	s.dropDeletedGroupHint(&detail.Server)
 	if s.attachments != nil && record.server.TerminatedAt.IsZero() {
-		for _, attachment := range s.attachments.ListAttachments(record.server.ProjectID, record.server.ID) {
+		for _, attachment := range record.attachments(
+			s.attachments.ListAttachments(record.server.ProjectID, record.server.ID),
+		) {
 			detail.AttachedVolumeIDs = append(detail.AttachedVolumeIDs, attachment.VolumeID)
 		}
 	}

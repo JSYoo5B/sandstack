@@ -365,13 +365,13 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		switch {
 		case unscheduled:
 		case build.failure != "":
-			s.releaseVolumes(projectID, serverID, &build.mappings)
+			build.retained = s.releaseVolumes(projectID, serverID, &build.mappings)
 		case !held:
 			build.failure = s.prepareVolumes(projectID, request.UserID, serverID, &build.mappings)
 			if build.failure != "" {
 				s.releasePorts(projectID, serverID, build.ports)
 				build.ports = nil
-				s.releaseVolumes(projectID, serverID, &build.mappings)
+				build.retained = s.releaseVolumes(projectID, serverID, &build.mappings)
 			}
 		}
 		builds = append(builds, build)
@@ -454,7 +454,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 			server.LaunchedAt = now
 			applyImageConfigDrive(&server)
 		}
-		record := &serverRecord{server: server, console: []byte{}}
+		record := &serverRecord{server: server, console: []byte{}, retained: build.retained}
 		s.compute.servers[build.id] = record
 		s.compute.joinGroup(projectID, spec.GroupID, build.id)
 		s.compute.recordAction(record, request, domain.ActionCreate)

@@ -40,6 +40,7 @@ func authTokenMiddleware(
 	}
 	compute := identified("compute", apicompute.Path, "X-Compute-Request-Id", "X-Openstack-Request-Id")
 	compute.AnonymousPaths = []string{"/v2", "/v2/", "/v2.1", "/v2.1/"}
+	compute.GuardedPrefixes = []string{"/v2/", "/v2.1/"}
 	identity := service("identity", apiidentity.KeystoneCatalogEntry().Path)
 	identity.VersionsAreAnonymous, identity.Refuse = false, refuse
 	return authtoken.Middleware(identityService.AuthorizeServiceRequest,

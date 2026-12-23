@@ -83,7 +83,7 @@ func (a *Attachments) UpdateAttachment(
 // SwapVolume checks a Cinder-driven swap of an attached volume.
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L280-L324
 func (a *Attachments) SwapVolume(request ActionRequest, serverID, oldVolumeID, newVolumeID string) error {
-	if _, ok := a.server(request.ProjectID, serverID); !ok {
+	if _, _, ok := a.server(request.ProjectID, serverID); !ok {
 		return ErrServerNotFound
 	}
 	old, err := a.volumes.Lookup(request.ProjectID, oldVolumeID)

@@ -234,8 +234,14 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 	image := unrouted(apiimage.Path, apiimage.Unrouted(identityService.TokenContext, openstackRequestID), false)
 	image.refuse = guardSandboxState(state)(authToken(
 		apiimage.RefuseMethod(identityService.TokenContext, openstackRequestID)))
+	choices := unroutedService{
+		path:        apicompute.RootPath,
+		handler:     guardSandboxState(state)(apicompute.VersionChoices(endpointURL)),
+		ownsMethods: true,
+	}
 	registerUnrouted(router,
 		unrouted(apicompute.Path, apicompute.Unrouted(identityService.TokenContext, openstackRequestID), true),
+		choices,
 		network,
 		image,
 		unrouted(apivolume.Path, apivolume.Unrouted(identityService.TokenContext, openstackRequestID), true),

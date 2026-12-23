@@ -57,6 +57,15 @@ each microversion from 2.2 to 2.104 changes.
 
 ### Discover the microversion range
 
+Like Nova, any other path below `/compute` that selects no version, such
+as `/compute/v3`, answers every method with `300` and a `choices` list
+without reading a token. Each `self` link repeats the whole request path
+below `/compute/v2.1/`, as Nova's view does. Paths below the unserved
+`/compute/v2` answer `404`. See Nova's [URL map] and [version choices].
+
+[URL map]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/etc/nova/api-paste.ini#L20-L31
+[version choices]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/versions.py#L30-L93
+
 `GET /compute/` lists the Compute API versions without authentication
 and without negotiating a microversion. It returns `200` with one
 `versions` entry with `id` `v2.1`, `status` `CURRENT`, `version` `2.104`,

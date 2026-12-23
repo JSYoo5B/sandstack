@@ -6,6 +6,7 @@ import (
 	"maps"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
+	volumedomain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
 
 const (
@@ -24,6 +25,7 @@ type serverBuild struct {
 	failure  string
 	local    []domain.LocalDisk
 	rootName string
+	retained []volumedomain.Attachment
 }
 
 func copyImageMeta(meta *domain.ImageMeta) *domain.ImageMeta {

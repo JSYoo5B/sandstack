@@ -413,6 +413,11 @@ With [held builds](#wait-for-the-server), an existing volume stays
 reserved volumes until it is deleted, and no new volume is created. See the [Nova cell0 block devices]. A build that fails on the
 compute host, such as a [network failure](#choose-networks), detaches
 the server's volumes and deletes those with `delete_on_termination` set.
+Like Nova, the server still lists the volumes it did not delete in
+`os-extended-volumes:volumes_attached` and `os-volume_attachments`
+although they are `available` again. An assisted snapshot of one answers
+`400` with `Instance {server_id} is not ready`. Deleting the server
+leaves them.
 If Cinder rejects a new volume when the build completes, for example
 because the image was deactivated, the server reports `ERROR`
 with the fault `Build of instance {server_id} aborted: Failure prepping
