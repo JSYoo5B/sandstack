@@ -71,13 +71,8 @@ func (h handler) describeRouter(router domain.Router, caller policyCaller) route
 		gateway = &routerGatewayBody{
 			NetworkID:        router.Gateway.NetworkID,
 			EnableSNAT:       router.Gateway.EnableSNAT,
-			ExternalFixedIPs: []externalFixedIPBody{},
+			ExternalFixedIPs: describeExternalFixedIPs(*router.Gateway),
 			QoSPolicyID:      h.describeGatewayQoS(router),
-		}
-		for _, fixedIP := range router.Gateway.FixedIPs() {
-			gateway.ExternalFixedIPs = append(gateway.ExternalFixedIPs, externalFixedIPBody{
-				SubnetID: fixedIP.SubnetID, IPAddress: fixedIP.Address.String(),
-			})
 		}
 	}
 	externalGateways := []routerGatewaysBody{}
@@ -87,13 +82,9 @@ func (h handler) describeRouter(router domain.Router, caller policyCaller) route
 		})
 	}
 	for _, extra := range router.ExtraGateways {
-		item := routerGatewaysBody{NetworkID: extra.NetworkID, ExternalFixedIPs: []externalFixedIPBody{}}
-		for _, fixedIP := range extra.FixedIPs() {
-			item.ExternalFixedIPs = append(item.ExternalFixedIPs, externalFixedIPBody{
-				SubnetID: fixedIP.SubnetID, IPAddress: fixedIP.Address.String(),
-			})
-		}
-		externalGateways = append(externalGateways, item)
+		externalGateways = append(externalGateways, routerGatewaysBody{
+			NetworkID: extra.NetworkID, ExternalFixedIPs: describeExternalFixedIPs(extra),
+		})
 	}
 	var ha *bool
 	target, _ := h.service.RouterTarget(router.ID)
@@ -122,6 +113,14 @@ func (h handler) describeRouter(router domain.Router, caller policyCaller) route
 		EnableDefaultRouteECMP: router.DefaultRouteECMP,
 		standardAttributesBody: describeStandardAttributes(router.StandardAttributes),
 	}
+}
+
+func describeExternalFixedIPs(gateway domain.RouterGateway) []externalFixedIPBody {
+	bodies := []externalFixedIPBody{}
+	for _, fixedIP := range gateway.FixedIPs() {
+		bodies = append(bodies, externalFixedIPBody{SubnetID: fixedIP.SubnetID, IPAddress: fixedIP.Address.String()})
+	}
+	return bodies
 }
 
 // describeGatewayQoS reports the key when the gateway or its external network

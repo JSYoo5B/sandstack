@@ -181,9 +181,6 @@ func addImageListConditions(filter *app.ListFilter, params imageListParams) erro
 				addImagePropertyFilter(filter, key, value)
 			}
 		case "tags":
-			if len(filter.Tags) > 0 && !params.values.Has("tag") {
-				return errImageServer
-			}
 			if params.values.Has("tag") {
 				continue
 			}

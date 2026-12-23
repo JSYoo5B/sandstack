@@ -70,11 +70,7 @@ func (s *Service) hasGatewayPortLocked(networkID string) bool {
 func (s *Service) gatewayRouterProjectsLocked(networkID string) []string {
 	var projects []string
 	for _, router := range s.routers {
-		if router.Gateway != nil && router.Gateway.NetworkID == networkID {
-			projects = append(projects, router.ProjectID)
-		} else if slices.ContainsFunc(router.ExtraGateways, func(gateway domain.RouterGateway) bool {
-			return gateway.NetworkID == networkID
-		}) {
+		if _, found := gatewayOnNetwork(router, networkID); found {
 			projects = append(projects, router.ProjectID)
 		}
 	}
