@@ -257,9 +257,12 @@ without `imageRef`. Without it the server boots no image and is not
 volume-backed, so its `image` is an empty string.
 
 `virtual_name` belongs to the legacy form and returns `Block Device Mapping
-is Invalid: Following fields are invalid: virtual_name`. `connection_info`,
-`image_id`, `volume_id`, and `snapshot_id` are checked for format and
-otherwise ignored; `uuid` names the source. Nova reads the last three.
+is Invalid: Following fields are invalid: virtual_name`. `connection_info` is
+checked for format and otherwise ignored. `uuid` names the entry's source and
+replaces the `image_id`, `volume_id`, or `snapshot_id` of the same kind. As in
+Nova, the other two are read too: a `volume_id` must name a volume of the
+caller, the entry is checked by its image, else its volume, else its snapshot,
+and an entry on a volume that carries a `volume_id` uses that volume.
 
 ### Device names
 
