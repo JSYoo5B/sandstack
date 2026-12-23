@@ -97,7 +97,7 @@ collection filters], and [Neutron description query parsing].
 in [Neutron field selection]. Repeat the parameter to name several; empty
 values and names the router does not have are ignored, so a request with no
 matching name returns empty objects. Attributes the caller's policy hides
-stay hidden even when named. `fields` is preserved in page links. Router detail accepts no other query parameter and returns `400` for one.
+stay hidden even when named. `fields` is preserved in page links. Router detail [ignores other query parameters](network.md#extension-resource-requests).
 
 ### Select routers by name order
 

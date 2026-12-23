@@ -99,7 +99,7 @@ func (h handler) describePortFor(caller policyCaller, port domain.Port) portBody
 func (h handler) registerTrunks(router chi.Router) {
 	router.Get(Path+"/trunks", h.withProject(h.listTrunks))
 	router.Post(Path+"/trunks", h.withProject(h.createTrunk))
-	router.Get(Path+"/trunks/{trunkID}", h.withProject(withFieldsQuery(h.showTrunk)))
+	router.Get(Path+"/trunks/{trunkID}", h.withProject(h.showTrunk))
 	router.Put(Path+"/trunks/{trunkID}", h.withProject(h.updateTrunk))
 	router.Delete(Path+"/trunks/{trunkID}", h.withProject(h.deleteTrunk))
 	router.Get(Path+"/trunks/{trunkID}/get_subports", h.withProject(h.getSubPorts))
@@ -520,14 +520,8 @@ func (h handler) listTrunks(w http.ResponseWriter, r *http.Request, projectID st
 		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
 		return
 	}
-	options, err := parsePageOptions(query)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
-		return
-	}
-	options.Sort, err = parseSort(query, trunkSortKeys...)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
+	options, ok := parseLegacyListOptions(w, query, trunkSortKeys...)
+	if !ok {
 		return
 	}
 	fields := requestedFields(query)

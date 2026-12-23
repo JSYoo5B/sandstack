@@ -74,14 +74,8 @@ func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, proj
 	if query.Has("project_id") {
 		tenantIDs = nil
 	}
-	options, err := parsePageOptions(query)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
-		return
-	}
-	options.Sort, err = parseSort(query, securityGroupSortKeys...)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
+	options, ok := parseLegacyListOptions(w, query, securityGroupSortKeys...)
+	if !ok {
 		return
 	}
 	fields := requestedFields(query)

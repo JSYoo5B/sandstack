@@ -17,6 +17,7 @@ import (
 // https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/v2/base.py#L566-L570
 // https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/api_common.py#L486-L494
 // https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/api_common.py#L524-L536
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/resource.py#L65-L98
 func TestNeutronRejectsSecurityResourceDeleteBodies(t *testing.T) {
 	for _, resource := range []string{"group", "rule", "network"} {
 		t.Run(resource, func(t *testing.T) {
@@ -71,7 +72,11 @@ func TestNeutronRejectsSecurityResourceDeleteBodies(t *testing.T) {
 					}
 					requireJSON(t, headers)
 					assert.Equal(t, "no-store", headers.Get("Cache-Control"))
-					assert.JSONEq(t, `{"NeutronError":{"type":"HTTPBadRequest","message":"Request body is not supported in DELETE.","detail":""}}`, string(body))
+					expected := neutronErrorBody("HTTPBadRequest", "Request body is not supported in DELETE.")
+					if payload.name != "object" && resource != "network" {
+						expected = neutronErrorBody("MalformedRequestBody", "Malformed request body: Cannot understand JSON.")
+					}
+					assert.JSONEq(t, expected, string(body))
 					for _, defaultRule := range group.Rules {
 						retained, err := rules.Get(ctx, client, defaultRule.ID).Extract()
 						require.NoError(t, err)

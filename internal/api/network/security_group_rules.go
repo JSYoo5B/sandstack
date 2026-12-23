@@ -67,14 +67,8 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
 		return
 	}
-	options, err := parsePageOptions(query)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
-		return
-	}
-	options.Sort, err = parseSort(query, securityGroupRuleSortKeys...)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
+	options, ok := parseLegacyListOptions(w, query, securityGroupRuleSortKeys...)
+	if !ok {
 		return
 	}
 	fields := requestedFields(query)

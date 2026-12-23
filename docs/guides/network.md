@@ -171,6 +171,34 @@ such as `vlan_transparent` and `flavor_id`, return `400 BadRequest`.
 
 [Neutron attribute refusal]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py
 
+## Extension resource requests
+
+Neutron serves routers, floating IPs and their port forwardings, security
+groups and rules, QoS policies and rules, trunks, agents, address scopes
+and groups, subnet pools, and RBAC policies through its extension router,
+which differs from networks, subnets, and ports as follows:
+
+- Showing one reads `fields` and ignores every other query parameter.
+- A list with both a sorting and a `limit` error reports the sorting one.
+  Network, subnet, and port lists report the `limit` error.
+- A nonempty body that is not JSON returns `400 MalformedRequestBody`,
+  `Malformed request body: Cannot understand JSON.`, on any method,
+  including `DELETE`.
+- A create whose body is empty or an empty JSON value such as `{}` or `[]`
+  returns `Resource body required`; another non-object returns
+  `Body contains invalid data`.
+- An update with `{}` returns `Resource body required`. A missing body or a
+  JSON scalar returns `400 BadRequest`, for example
+  `Bad body request: Invalid format: b''.`, and a JSON array returns `500`,
+  as Neutron fails on it.
+
+See the [extension route table], the [extension resource wrapper], and the
+[extension controller].
+
+[extension route table]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/extensions.py#L285-L324
+[extension resource wrapper]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/resource.py#L65-L98
+[extension controller]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L619-L752
+
 ## Sort a list
 
 Network, subnet, port, router, floating IP, security group and rule,

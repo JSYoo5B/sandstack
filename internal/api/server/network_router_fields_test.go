@@ -29,7 +29,7 @@ func TestNeutronRouterFieldsSelectRequestedAttributes(t *testing.T) {
 	assert.JSONEq(t, `{"router":{}}`, string(body))
 
 	status, _ = wire.call(http.MethodGet, routersPath+"/"+id+"?name=x", "")
-	assert.Equal(t, http.StatusBadRequest, status)
+	assert.Equal(t, http.StatusOK, status)
 }
 
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L290-L345
@@ -55,7 +55,7 @@ func TestNeutronFloatingIPFieldsSelectRequestedAttributes(t *testing.T) {
 	assert.JSONEq(t, `{"floatingips":[{}]}`, body)
 }
 
-func TestNeutronFloatingIPDetailFieldsAndUnsupportedParameter(t *testing.T) {
+func TestNeutronFloatingIPDetailFieldsAndIgnoredParameter(t *testing.T) {
 	instance := startServer(t, "")
 	provider := authenticate(t, instance)
 	resources := createFloatingIPResources(t, provider)
@@ -75,5 +75,5 @@ func TestNeutronFloatingIPDetailFieldsAndUnsupportedParameter(t *testing.T) {
 	assert.JSONEq(t, `{"floatingip":{"description":"detail-fip","status":"DOWN"}}`, string(body))
 
 	status, _, _ = request(t, instance, http.MethodGet, path+"?description=x", "", auth)
-	assert.Equal(t, http.StatusBadRequest, status)
+	assert.Equal(t, http.StatusOK, status)
 }

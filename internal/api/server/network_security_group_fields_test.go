@@ -40,7 +40,7 @@ func TestNeutronSecurityGroupFieldsSelectRequestedAttributes(t *testing.T) {
 	assert.JSONEq(t, `{"security_group_rule":{"protocol":"tcp","direction":"ingress"}}`, string(body))
 
 	status, _ = wire.call(http.MethodGet, securityGroupsPath+"/"+groupID+"?name=x", "")
-	assert.Equal(t, http.StatusBadRequest, status)
+	assert.Equal(t, http.StatusOK, status)
 	status, _ = wire.call(http.MethodGet, securityGroupRulesPath+"/"+ruleID+"?name=x", "")
-	assert.Equal(t, http.StatusBadRequest, status)
+	assert.Equal(t, http.StatusOK, status)
 }

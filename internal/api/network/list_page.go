@@ -90,3 +90,21 @@ func encodePageQuery(pairs [][2]string) string {
 	}
 	return strings.Join(encoded, "&")
 }
+
+// parseLegacyListOptions reads sorting before pagination, the order of
+// Neutron's extension controller, and writes its refusal.
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L297-L309
+func parseLegacyListOptions(w http.ResponseWriter, query url.Values, sortKeys ...string) (app.PageOptions, bool) {
+	sorts, err := parseSort(query, sortKeys...)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
+		return app.PageOptions{}, false
+	}
+	options, err := parsePageOptions(query)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+		return app.PageOptions{}, false
+	}
+	options.Sort = sorts
+	return options, true
+}

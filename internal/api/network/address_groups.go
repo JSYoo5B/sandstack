@@ -50,7 +50,7 @@ func describeAddressGroup(group domain.AddressGroup) addressGroupBody {
 func (h handler) registerAddressGroups(router chi.Router) {
 	router.Get(Path+"/address-groups", h.withProject(h.listAddressGroups))
 	router.Post(Path+"/address-groups", h.withProject(h.createAddressGroup))
-	router.Get(Path+"/address-groups/{addressGroupID}", h.withProject(withFieldsQuery(h.showAddressGroup)))
+	router.Get(Path+"/address-groups/{addressGroupID}", h.withProject(h.showAddressGroup))
 	router.Put(Path+"/address-groups/{addressGroupID}", h.withProject(h.updateAddressGroup))
 	router.Delete(Path+"/address-groups/{addressGroupID}", h.withProject(h.deleteAddressGroup))
 	router.Put(Path+"/address-groups/{addressGroupID}/add_addresses",
@@ -342,14 +342,8 @@ func (h handler) listAddressGroups(w http.ResponseWriter, r *http.Request, proje
 	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "revision_number", "name", "description", "project_id", "tenant_id") {
 		return
 	}
-	options, err := parsePageOptions(query)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
-		return
-	}
-	options.Sort, err = parseSort(query, addressGroupSortKeys...)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
+	options, ok := parseLegacyListOptions(w, query, addressGroupSortKeys...)
+	if !ok {
 		return
 	}
 	fields := requestedFields(query)

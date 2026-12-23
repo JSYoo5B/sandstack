@@ -307,7 +307,7 @@ attributes, as in [Neutron field selection]. Repeat the parameter to name
 several; empty values and names the floating IP does not have are ignored,
 so a request with no matching name returns empty objects. Attributes the caller's policy hides
 stay hidden even when named. `fields` is preserved in page links. Floating
-IP detail accepts no other query parameter and returns `400` for one.
+IP detail [ignores other query parameters](network.md#extension-resource-requests).
 
 ### Dependent resources
 

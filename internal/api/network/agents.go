@@ -56,7 +56,7 @@ func describeAgent(agent domain.Agent) agentBody {
 
 func (h handler) registerAgents(router chi.Router) {
 	router.Get(agentsPath, h.withProject(h.listAgents))
-	router.Get(agentsPath+"/{agentID}", h.withProject(withFieldsQuery(h.showAgent)))
+	router.Get(agentsPath+"/{agentID}", h.withProject(h.showAgent))
 	router.Put(agentsPath+"/{agentID}", h.withProject(h.updateAgent))
 	router.Delete(agentsPath+"/{agentID}", h.withProject(h.deleteAgent))
 	h.registerDHCPScheduler(router)
@@ -91,14 +91,8 @@ func (h handler) listAgents(w http.ResponseWriter, r *http.Request, _ string) {
 			return
 		}
 	}
-	options, err := parsePageOptions(query)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
-		return
-	}
-	options.Sort, err = parseSort(query, agentSortKeys...)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
+	options, ok := parseLegacyListOptions(w, query, agentSortKeys...)
+	if !ok {
 		return
 	}
 	page := h.service.ListAgentsPage(app.AgentListFilter{

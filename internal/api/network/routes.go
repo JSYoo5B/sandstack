@@ -48,12 +48,12 @@ func Register(
 	router.Get(Path+"/", h.withIdentity(h.listResources))
 	router.Get(Path+"/security-groups", h.withProject(h.listSecurityGroups))
 	router.Post(Path+"/security-groups", h.withProject(h.createSecurityGroup))
-	router.Get(Path+"/security-groups/{groupID}", h.withProject(withFieldsQuery(h.showSecurityGroup)))
+	router.Get(Path+"/security-groups/{groupID}", h.withProject(h.showSecurityGroup))
 	router.Put(Path+"/security-groups/{groupID}", h.withProject(h.updateSecurityGroup))
 	router.Delete(Path+"/security-groups/{groupID}", h.withProject(h.deleteSecurityGroup))
 	router.Get(Path+"/security-group-rules", h.withProject(h.listSecurityGroupRules))
 	router.Post(Path+"/security-group-rules", h.withProject(h.createSecurityGroupRule))
-	router.Get(Path+"/security-group-rules/{ruleID}", h.withProject(withFieldsQuery(h.showSecurityGroupRule)))
+	router.Get(Path+"/security-group-rules/{ruleID}", h.withProject(h.showSecurityGroupRule))
 	router.Delete(Path+"/security-group-rules/{ruleID}", h.withProject(h.deleteSecurityGroupRule))
 	router.Get(Path+"/networks", h.withIdentity(h.listNetworks))
 	router.Post(Path+"/networks", h.withProject(h.createNetwork))
@@ -72,12 +72,12 @@ func Register(
 	router.Delete(Path+"/ports/{portID}", h.withProject(h.deletePort))
 	router.Get(Path+"/routers", h.withProject(h.listRouters))
 	router.Post(Path+"/routers", h.withProject(h.createRouter))
-	router.Get(Path+"/routers/{routerID}", h.withProject(withFieldsQuery(h.showRouter)))
+	router.Get(Path+"/routers/{routerID}", h.withProject(h.showRouter))
 	router.Put(Path+"/routers/{routerID}", h.withProject(h.updateRouter))
 	router.Delete(Path+"/routers/{routerID}", h.withProject(h.deleteRouter))
 	router.Get(Path+"/floatingips", h.withProject(h.listFloatingIPs))
 	router.Post(Path+"/floatingips", h.withProject(h.createFloatingIP))
-	router.Get(Path+"/floatingips/{floatingIPID}", h.withProject(withFieldsQuery(h.showFloatingIP)))
+	router.Get(Path+"/floatingips/{floatingIPID}", h.withProject(h.showFloatingIP))
 	router.Put(Path+"/floatingips/{floatingIPID}", h.withProject(h.updateFloatingIP))
 	router.Delete(Path+"/floatingips/{floatingIPID}", h.withProject(h.deleteFloatingIP))
 	router.Put(Path+"/routers/{routerID}/add_router_interface",
@@ -130,7 +130,7 @@ func (h handler) withIdentity(next projectHandler) http.HandlerFunc {
 			return
 		}
 		w.Header().Set("X-Openstack-Request-Id", h.newRequestID())
-		if !checkRevisionHeader(w, r) {
+		if !checkLegacyBody(w, r) || !checkRevisionHeader(w, r) {
 			return
 		}
 		next(w, r, projectID)

@@ -185,14 +185,8 @@ func (h handler) listRouters(w http.ResponseWriter, r *http.Request, projectID s
 		writeError(w, http.StatusBadRequest, kind, err.Error())
 		return
 	}
-	options, err := parsePageOptions(query)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
-		return
-	}
-	options.Sort, err = parseSort(query, routerSortKeys...)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
+	options, ok := parseLegacyListOptions(w, query, routerSortKeys...)
+	if !ok {
 		return
 	}
 	fields := requestedFields(query)

@@ -26,7 +26,7 @@ func TestNeutronAddressScopeFieldsSelectRequestedAttributes(t *testing.T) {
 	assert.JSONEq(t, `{"address_scope":{"ip_version":4,"name":"fields-scope"}}`, string(body))
 
 	status, _ = wire.call(http.MethodGet, addressScopesPath+"/"+id+"?name=x", "")
-	assert.Equal(t, http.StatusBadRequest, status)
+	assert.Equal(t, http.StatusOK, status)
 }
 
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L290-L345
@@ -47,7 +47,7 @@ func TestNeutronSubnetPoolFieldsSelectRequestedAttributes(t *testing.T) {
 	assert.JSONEq(t, `{"subnetpool":{"prefixes":["10.95.0.0/16"],"name":"fields-pool"}}`, string(body))
 
 	status, _ = wire.call(http.MethodGet, subnetPoolsPath+"/"+id+"?name=x", "")
-	assert.Equal(t, http.StatusBadRequest, status)
+	assert.Equal(t, http.StatusOK, status)
 }
 
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L290-L345
@@ -70,6 +70,6 @@ func TestNeutronRBACPolicyFieldsSelectRequestedAttributes(t *testing.T) {
 		"", f.owner, http.StatusOK)
 	assert.JSONEq(t, `{"rbac_policy":{"object_type":"network","action":"access_as_shared"}}`, string(body))
 
-	f.send(http.MethodGet, rbacPoliciesPath+"/"+id+"?action=x", "", f.owner, http.StatusBadRequest)
+	f.send(http.MethodGet, rbacPoliciesPath+"/"+id+"?action=x", "", f.owner, http.StatusOK)
 	f.send(http.MethodGet, rbacPoliciesPath+"?sort_key=id", "", f.owner, http.StatusBadRequest)
 }

@@ -89,8 +89,8 @@ registers this collection without pagination. Other keys return
 filters in `rbacpolicies.ListOpts`. Every `sort_key` returns
 `400 HTTPBadRequest`, as in [list sorting](network.md#sort-a-list). `fields` on the list and detail keeps only the named
 attributes, as in [Neutron field selection]; empty values and unknown
-names are ignored. Detail accepts no other query parameter and returns
-`400` for one. See [RBAC list], [filter parsing], and the
+names are ignored. Detail
+[ignores other query parameters](network.md#extension-resource-requests). See [RBAC list], [filter parsing], and the
 [RBAC controller].
 
 ## Move or revoke access

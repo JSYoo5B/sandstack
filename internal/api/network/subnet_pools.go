@@ -87,7 +87,7 @@ func describeSubnetPool(pool domain.SubnetPool, numericLengths bool) subnetPoolB
 func (h handler) registerSubnetPools(router chi.Router) {
 	router.Get(Path+"/subnetpools", h.withProject(h.listSubnetPools))
 	router.Post(Path+"/subnetpools", h.withProject(h.createSubnetPool))
-	router.Get(Path+"/subnetpools/{subnetPoolID}", h.withProject(withFieldsQuery(h.showSubnetPool)))
+	router.Get(Path+"/subnetpools/{subnetPoolID}", h.withProject(h.showSubnetPool))
 	router.Put(Path+"/subnetpools/{subnetPoolID}", h.withProject(h.updateSubnetPool))
 	router.Delete(Path+"/subnetpools/{subnetPoolID}", h.withProject(h.deleteSubnetPool))
 	router.Put(Path+"/subnetpools/{subnetPoolID}/add_prefixes",
@@ -488,14 +488,8 @@ func (h handler) listSubnetPools(w http.ResponseWriter, r *http.Request, project
 		return
 	}
 	filter.Tags = parseTagFilter(query)
-	options, err := parsePageOptions(query)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
-		return
-	}
-	options.Sort, err = parseSort(query, subnetPoolSortKeys...)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
+	options, ok := parseLegacyListOptions(w, query, subnetPoolSortKeys...)
+	if !ok {
 		return
 	}
 	fields := requestedFields(query)

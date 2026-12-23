@@ -39,7 +39,7 @@ func describeAddressScope(scope domain.AddressScope) addressScopeBody {
 func (h handler) registerAddressScopes(router chi.Router) {
 	router.Get(Path+"/address-scopes", h.withProject(h.listAddressScopes))
 	router.Post(Path+"/address-scopes", h.withProject(h.createAddressScope))
-	router.Get(Path+"/address-scopes/{addressScopeID}", h.withProject(withFieldsQuery(h.showAddressScope)))
+	router.Get(Path+"/address-scopes/{addressScopeID}", h.withProject(h.showAddressScope))
 	router.Put(Path+"/address-scopes/{addressScopeID}", h.withProject(h.updateAddressScope))
 	router.Delete(Path+"/address-scopes/{addressScopeID}", h.withProject(h.deleteAddressScope))
 }
@@ -265,14 +265,8 @@ func (h handler) listAddressScopes(w http.ResponseWriter, r *http.Request, proje
 		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
 		return
 	}
-	options, err := parsePageOptions(query)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
-		return
-	}
-	options.Sort, err = parseSort(query, addressScopeSortKeys...)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
+	options, ok := parseLegacyListOptions(w, query, addressScopeSortKeys...)
+	if !ok {
 		return
 	}
 	fields := requestedFields(query)

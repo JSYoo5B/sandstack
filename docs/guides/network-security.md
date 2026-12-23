@@ -143,8 +143,8 @@ several; empty values and names the resource does not have are ignored, so
 a request with no matching name returns empty objects. Naming
 `security_group_rules` returns the group's embedded rules whole. Attributes
 the caller's policy hides stay hidden even when named. `fields` is
-preserved in page links. Detail accepts no other query parameter and
-returns `400` for one.
+preserved in page links. Detail
+[ignores other query parameters](network.md#extension-resource-requests).
 
 ## Update a security group
 

@@ -103,7 +103,7 @@ func (h handler) registerPortForwardings(router chi.Router) {
 	collection := Path + "/floatingips/{floatingIPID}/port_forwardings"
 	router.Get(collection, h.withProject(h.listPortForwardings))
 	router.Post(collection, h.withProject(h.createPortForwarding))
-	router.Get(collection+"/{portForwardingID}", h.withProject(withFieldsQuery(h.showPortForwarding)))
+	router.Get(collection+"/{portForwardingID}", h.withProject(h.showPortForwarding))
 	router.Put(collection+"/{portForwardingID}", h.withProject(h.updatePortForwarding))
 	router.Delete(collection+"/{portForwardingID}", h.withProject(h.deletePortForwarding))
 }

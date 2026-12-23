@@ -47,7 +47,7 @@ func describeIPAvailability(availability app.IPAvailability) ipAvailabilityBody 
 func (h handler) registerIPAvailabilities(router chi.Router) {
 	router.Get(Path+"/network-ip-availabilities", h.withProject(h.listIPAvailabilities))
 	router.Get(Path+"/network-ip-availabilities/{networkID}",
-		h.withProject(withFieldsQuery(h.showIPAvailability)))
+		h.withProject(h.showIPAvailability))
 }
 
 func (h handler) listIPAvailabilities(w http.ResponseWriter, r *http.Request, _ string) {

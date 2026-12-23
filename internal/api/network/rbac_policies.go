@@ -55,7 +55,7 @@ func describeRBACPolicy(policy domain.RBACPolicy) rbacPolicyBody {
 func (h handler) registerRBACPolicies(router chi.Router) {
 	router.Get(Path+"/rbac-policies", h.withProject(h.listRBACPolicies))
 	router.Post(Path+"/rbac-policies", h.withProject(h.createRBACPolicy))
-	router.Get(Path+"/rbac-policies/{policyID}", h.withProject(withFieldsQuery(h.showRBACPolicy)))
+	router.Get(Path+"/rbac-policies/{policyID}", h.withProject(h.showRBACPolicy))
 	router.Put(Path+"/rbac-policies/{policyID}", h.withProject(h.updateRBACPolicy))
 	router.Delete(Path+"/rbac-policies/{policyID}", h.withProject(h.deleteRBACPolicy))
 }

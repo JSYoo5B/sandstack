@@ -136,17 +136,17 @@ func describeQoSRule(rule domain.QoSRule) map[string]any {
 
 func (h handler) registerQoS(router chi.Router) {
 	router.Get(Path+"/qos/rule-types", h.withProject(h.listQoSRuleTypes))
-	router.Get(Path+"/qos/rule-types/{ruleType}", h.withProject(withFieldsQuery(h.showQoSRuleType)))
+	router.Get(Path+"/qos/rule-types/{ruleType}", h.withProject(h.showQoSRuleType))
 	router.Get(qosPoliciesPath, h.withProject(h.listQoSPolicies))
 	router.Post(qosPoliciesPath, h.withProject(h.createQoSPolicy))
-	router.Get(qosPoliciesPath+"/{policyID}", h.withProject(withFieldsQuery(h.showQoSPolicy)))
+	router.Get(qosPoliciesPath+"/{policyID}", h.withProject(h.showQoSPolicy))
 	router.Put(qosPoliciesPath+"/{policyID}", h.withProject(h.updateQoSPolicy))
 	router.Delete(qosPoliciesPath+"/{policyID}", h.withProject(h.deleteQoSPolicy))
 	for _, kind := range qosRuleKinds {
 		rules := qosPoliciesPath + "/{policyID}/" + kind.collection()
 		router.Get(rules, h.withProject(h.listQoSRules(kind)))
 		router.Post(rules, h.withProject(h.createQoSRule(kind)))
-		router.Get(rules+"/{ruleID}", h.withProject(withFieldsQuery(h.showQoSRule(kind))))
+		router.Get(rules+"/{ruleID}", h.withProject(h.showQoSRule(kind)))
 		router.Put(rules+"/{ruleID}", h.withProject(h.updateQoSRule(kind)))
 		router.Delete(rules+"/{ruleID}", h.withProject(h.deleteQoSRule(kind)))
 	}
@@ -558,14 +558,8 @@ func (h handler) listQoSPolicies(w http.ResponseWriter, r *http.Request, project
 		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
 		return
 	}
-	options, err := parsePageOptions(query)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
-		return
-	}
-	options.Sort, err = parseSort(query, qosPolicySortKeys...)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
+	options, ok := parseLegacyListOptions(w, query, qosPolicySortKeys...)
+	if !ok {
 		return
 	}
 	fields := requestedFields(query)
@@ -609,14 +603,8 @@ func (h handler) listQoSRules(kind qosRuleKind) projectHandler {
 			}
 		}
 		// A policy holds at most one rule of a type, so a valid order never changes the list.
-		options, err := parsePageOptions(query)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
-			return
-		}
-		options.Sort, err = parseSort(query, kind.fields...)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
+		options, ok := parseLegacyListOptions(w, query, kind.fields...)
+		if !ok {
 			return
 		}
 		policyID := pathParam(r, "policyID")

@@ -57,7 +57,7 @@ Deleting a scope that a visible pool references returns
 and `page_reverse`. `fields` on the list and detail keeps only the named
 attributes, as in [Neutron field selection]; empty values and unknown
 names are ignored, and `fields` is preserved in page links. Detail
-accepts no other query parameter and returns `400` for one.
+[ignores other query parameters](network.md#extension-resource-requests).
 
 ## Create a subnet pool
 
