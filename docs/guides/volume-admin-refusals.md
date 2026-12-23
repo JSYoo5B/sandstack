@@ -8,8 +8,9 @@ the refusal. SandStack serves these routes for clients that need to see the
 same status codes and fault messages a member receives from Cinder. It
 stores no clusters, workers, or log levels, and it never manages backend
 storage objects. An admin token receives the same refusal on these routes,
-except the [lists](#administrator-lists) and [worker
-cleanup](#worker-cleanup-by-an-admin).
+except the [lists](#administrator-lists), [worker
+cleanup](#worker-cleanup-by-an-admin), and [log level
+changes](#log-level-changes-by-an-admin).
 Volume type management, quota set changes, admin actions, and
 `all_tenants` lists are served for admin tokens instead; see [Administer the Block Storage
 sandbox](volume-administration.md). See [Block Storage policy](volume-policy.md).
@@ -97,6 +98,17 @@ has no pending workers, so a `resource_id` without `service_id`,
 message `('There is no resource with UUID %s pending cleanup.', '<id>')`.
 Cleanup changes nothing. See the [Cinder cleanup scheduler] and the
 [Cinder service query].
+
+## Log level changes by an admin
+
+An admin token receives `202` with an empty body from `PUT
+/os-services/set-log`, and nothing changes because the sandbox has no
+loggers. As in Cinder, a request without `level` returns `400` `Invalid
+input received:  is not a valid log level.` when `binary` selects the API
+service: it is absent, empty, `*`, or `cinder-api`. It returns `202` for
+the other binaries. `get-log` returns the policy refusal to an admin too,
+because SandStack has no log levels to report. See the [Cinder log level
+check].
 
 ## Request bodies
 
