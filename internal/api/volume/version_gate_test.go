@@ -77,7 +77,8 @@ func TestFromVersionRunsAfterAuthenticationNegotiationAndProjectCheck(t *testing
 		body    string
 	}{
 		{"missing token", "", "volume 3.0", "/project/gated", http.StatusUnauthorized,
-			`{"unauthorized":{"code":401,"message":"A valid authentication token is required."}}`},
+			`{"error": {"code": 401, "title": "Unauthorized", ` +
+				`"message": "The request you have made requires authentication."}}`},
 		{"unsupported version", "project-token", "volume 3.45", "/project/gated", http.StatusNotAcceptable,
 			`{"computeFault":{"code":406,"message":"Version 3.45 is not supported by the API. ` +
 				`Minimum is 3.0 and maximum is 3.44."}}`},

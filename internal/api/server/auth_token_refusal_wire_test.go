@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // https://github.com/openstack/keystonemiddleware/blob/eb759f0972cd82615e28f65370a339b364096461/keystonemiddleware/auth_token/__init__.py#L836-L884
@@ -29,5 +30,30 @@ func TestAuthTokenRefusesUnconfirmedTokens(t *testing.T) {
 					`"message": "The request you have made requires authentication."}}`, string(body))
 			})
 		}
+	}
+}
+
+func TestAuthTokenRefusesRepeatedTokenHeaders(t *testing.T) {
+	instance := startServer(t, "")
+	token := authenticate(t, instance).Token()
+
+	for name, path := range map[string]string{
+		"compute":       computePath + "/servers",
+		"network":       networksPath,
+		"image":         "/image/v2/images",
+		"block storage": "/volume/v3/volumes",
+		"identity":      "/identity/v3/users",
+	} {
+		t.Run(name, func(t *testing.T) {
+			request, err := http.NewRequest(http.MethodGet, instance.URL+path, nil)
+			require.NoError(t, err)
+			request.Header["X-Auth-Token"] = []string{token, token}
+
+			response, err := instance.Client().Do(request)
+			require.NoError(t, err)
+			defer response.Body.Close()
+
+			assert.Equal(t, http.StatusUnauthorized, response.StatusCode)
+		})
 	}
 }

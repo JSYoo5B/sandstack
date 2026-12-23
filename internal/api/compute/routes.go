@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/JSYoo5B/sandstack/internal/api/authtoken"
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 	appimage "github.com/JSYoo5B/sandstack/internal/app/image"
@@ -307,7 +308,7 @@ func (h handler) withScope(
 	return func(w http.ResponseWriter, r *http.Request) {
 		tokens := r.Header.Values("X-Auth-Token")
 		if len(tokens) != 1 || tokens[0] == "" {
-			writeFault(w, http.StatusUnauthorized, "unauthorized", "A valid authentication token is required.")
+			authtoken.WriteRefusal(w, "Keystone")
 			return
 		}
 		projectID, err := h.projectForToken(tokens[0])
@@ -319,7 +320,7 @@ func (h handler) withScope(
 			return
 		}
 		if (!projectless && (err != nil || projectID == "")) || userErr != nil || userID == "" || contextErr != nil {
-			writeFault(w, http.StatusUnauthorized, "unauthorized", "A valid authentication token is required.")
+			authtoken.WriteRefusal(w, "Keystone")
 			return
 		}
 		version, accepted := acceptVersion(w, r, maximum)
@@ -356,11 +357,7 @@ const (
 )
 
 func writeFault(w http.ResponseWriter, code int, kind string, message string) {
-	mediaType := faultMediaType
-	if code == http.StatusUnauthorized {
-		mediaType = jsonMediaType
-	}
-	writeBody(w, code, mediaType, map[string]httpFault{kind: {Code: code, Message: message}})
+	writeBody(w, code, faultMediaType, map[string]httpFault{kind: {Code: code, Message: message}})
 }
 
 func writeJSON(w http.ResponseWriter, code int, body any) {

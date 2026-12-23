@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/JSYoo5B/sandstack/internal/api/authtoken"
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 )
@@ -225,8 +226,7 @@ type httpFault struct {
 }
 
 func writeUnauthorized(w http.ResponseWriter) {
-	w.Header().Set("WWW-Authenticate", "Keystone")
-	writeFault(w, http.StatusUnauthorized, "unauthorized", "A valid authentication token is required.")
+	authtoken.WriteRefusal(w, "Keystone")
 }
 
 func writeFault(w http.ResponseWriter, code int, kind, message string) {

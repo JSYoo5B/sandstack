@@ -37,6 +37,7 @@ func Middleware(
 				if !service.guards(path) {
 					continue
 				}
+				r = joinRepeated(r, "X-Auth-Token", "X-Service-Token")
 				token, err := authorize(appidentity.ServiceRequest{
 					Token:        r.Header.Get("X-Auth-Token"),
 					ServiceToken: r.Header.Get("X-Service-Token"),
@@ -48,7 +49,7 @@ func Middleware(
 					service.Refuse(w, r)
 					return
 				}
-				if len(r.Header.Values("X-Auth-Token")) == 1 && token != r.Header.Get("X-Auth-Token") {
+				if token != r.Header.Get("X-Auth-Token") {
 					r = withToken(r, token)
 				}
 				break
@@ -62,6 +63,17 @@ func withToken(r *http.Request, token string) *http.Request {
 	replaced := r.Clone(r.Context())
 	replaced.Header.Set("X-Auth-Token", token)
 	return replaced
+}
+
+// joinRepeated folds repeated headers into one value, as a WSGI server does.
+func joinRepeated(r *http.Request, names ...string) *http.Request {
+	for _, name := range names {
+		if values := r.Header.Values(name); len(values) > 1 {
+			r = r.Clone(r.Context())
+			r.Header.Set(name, strings.Join(values, ","))
+		}
+	}
+	return r
 }
 
 // requestPath is the path as received, before any routing rewrite.

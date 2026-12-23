@@ -3,6 +3,7 @@ package compute
 import (
 	"net/http"
 
+	"github.com/JSYoo5B/sandstack/internal/api/authtoken"
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
@@ -21,6 +22,6 @@ func Unrouted(
 				return
 			}
 		}
-		writeFault(w, http.StatusUnauthorized, "unauthorized", "A valid authentication token is required.")
+		authtoken.WriteRefusal(w, "Keystone")
 	})).ServeHTTP
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/JSYoo5B/sandstack/internal/api/authtoken"
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 )
@@ -154,12 +155,6 @@ type neutronError struct {
 	Detail  string `json:"detail"`
 }
 
-type authError struct {
-	Code    int    `json:"code"`
-	Title   string `json:"title"`
-	Message string `json:"message"`
-}
-
 func writeError(w http.ResponseWriter, status int, kind, message string) {
 	writeJSON(w, status, struct {
 		Error neutronError `json:"NeutronError"`
@@ -167,14 +162,7 @@ func writeError(w http.ResponseWriter, status int, kind, message string) {
 }
 
 func writeUnauthorized(w http.ResponseWriter) {
-	w.Header().Set("WWW-Authenticate", "Keystone")
-	writeJSON(w, http.StatusUnauthorized, struct {
-		Error authError `json:"error"`
-	}{Error: authError{
-		Code:    http.StatusUnauthorized,
-		Title:   http.StatusText(http.StatusUnauthorized),
-		Message: "A valid authentication token is required.",
-	}})
+	authtoken.WriteRefusal(w, "Keystone")
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {

@@ -200,6 +200,8 @@ at `/compute`, `/network`, `/image`, and `/volume` need no token. `GET
 Compute, Networking, and Block Storage give the same `401` to a request
 without a token or with an invalid one, whatever the route. Compute also
 serves its [version roots] `/compute/v2.1` and `/compute/v2` without a token.
+A repeated `X-Auth-Token` or `X-Service-Token` header is read as one
+comma-joined value, which names no token.
 
 [version roots]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/etc/nova/api-paste.ini
 

@@ -15,9 +15,14 @@ func Challenge(identityURL string) string {
 
 func Refuse(identityURL func(*http.Request) string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("WWW-Authenticate", Challenge(identityURL(r)))
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusUnauthorized)
-		_, _ = io.WriteString(w, refusalBody)
+		WriteRefusal(w, Challenge(identityURL(r)))
 	}
+}
+
+// WriteRefusal writes auth_token's 401 with the given challenge.
+func WriteRefusal(w http.ResponseWriter, challenge string) {
+	w.Header().Set("WWW-Authenticate", challenge)
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusUnauthorized)
+	_, _ = io.WriteString(w, refusalBody)
 }
