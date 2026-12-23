@@ -136,13 +136,13 @@ func (s *Service) restoreFixtures() {
 	s.networks = map[string]domain.Network{}
 	s.autoTopologies = make(map[string]autoTopology)
 	segment, _ := s.allocateTenantSegmentLocked(nil)
-	seed.Segments = []domain.Segment{segment}
+	seed.Segments = []domain.Segment{s.recordSegment(segment)}
 	s.networks[seed.ID] = seed
 	s.subnets = make(map[string]domain.Subnet)
 	if s.external.External {
 		external := snapshot(s.external)
 		external.StandardAttributes = s.newStandardAttributes(1)
-		external.Segments = []domain.Segment{domain.ExternalSegment()}
+		external.Segments = []domain.Segment{s.recordSegment(domain.ExternalSegment())}
 		s.networks[external.ID] = external
 	}
 	if s.externalSubnet.ID != "" {
@@ -305,7 +305,7 @@ func (s *Service) createNetworkLocked(projectID string, request NetworkCreate) (
 	}
 	network := domain.Network{
 		QoSPolicyID:           cmp.Or(request.QoS.apply(""), s.defaultQoSPolicyID(projectID)),
-		Segments:              segments,
+		Segments:              s.recordSegments(segments),
 		External:              request.External,
 		IsDefault:             request.IsDefault && request.External,
 		ID:                    id,

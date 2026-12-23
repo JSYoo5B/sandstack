@@ -195,6 +195,20 @@ var (
 			return *a.Description
 		}),
 	}
+	segmentSortFields = sortFields[SegmentView]{
+		"network_id":   byValue(func(s SegmentView) string { return s.NetworkID }),
+		"network_type": byValue(func(s SegmentView) string { return s.NetworkType }),
+		"physical_network": byValue(func(s SegmentView) string {
+			return stringValue(s.PhysicalNetwork)
+		}),
+		"segmentation_id": byValue(func(s SegmentView) int {
+			if s.SegmentationID == nil {
+				return 0
+			}
+			return *s.SegmentationID
+		}),
+		"name": byValue(func(s SegmentView) string { return stringValue(s.Name) }),
+	}
 	qosPolicySortFields = sortFields[domain.QoSPolicy]{
 		"name":       byValue(func(p domain.QoSPolicy) string { return p.Name }),
 		"project_id": byValue(func(p domain.QoSPolicy) string { return p.ProjectID }),

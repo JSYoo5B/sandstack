@@ -18,7 +18,7 @@ var legacyCollections = func() []string {
 	collections := []string{
 		"routers", "floatingips", "floatingips/{floatingIPID}/port_forwardings", "security-groups",
 		"security-group-rules", "qos/rule-types", "qos/policies", "trunks", "agents", "address-scopes",
-		"address-groups", "subnetpools", "rbac-policies",
+		"address-groups", "subnetpools", "rbac-policies", "segments",
 	}
 	for _, kind := range qosRuleKinds {
 		collections = append(collections, "qos/policies/{policyID}/"+kind.collection())

@@ -707,6 +707,9 @@ sets of addresses.
 The [agent guide](network-agents.md) lists the sandbox agents and schedules
 networks and routers on them.
 
+The [segment guide](network-segments.md) covers the segment records of
+networks.
+
 Use the [QoS guide](network-qos.md) to manage QoS policies and their
 bandwidth limit rules.
 

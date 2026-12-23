@@ -31,11 +31,11 @@ func TestNetworksReceiveProviderSegments(t *testing.T) {
 	storedExternal, err := service.Get("owner", external.ID)
 	require.NoError(t, err)
 
-	assert.Equal(t, []domain.Segment{domain.GeneveSegment(1)}, storedSeed.Segments)
-	assert.Equal(t, []domain.Segment{domain.ExternalSegment()}, storedExternal.Segments)
-	assert.Equal(t, []domain.Segment{domain.GeneveSegment(2)}, first.Segments)
-	assert.Equal(t, []domain.Segment{domain.GeneveSegment(3)}, second.Segments)
-	assert.Equal(t, []domain.Segment{domain.GeneveSegment(2)}, third.Segments)
+	assert.Equal(t, []domain.Segment{domain.GeneveSegment(1)}, providerValues(storedSeed.Segments))
+	assert.Equal(t, []domain.Segment{domain.ExternalSegment()}, providerValues(storedExternal.Segments))
+	assert.Equal(t, []domain.Segment{domain.GeneveSegment(2)}, providerValues(first.Segments))
+	assert.Equal(t, []domain.Segment{domain.GeneveSegment(3)}, providerValues(second.Segments))
+	assert.Equal(t, []domain.Segment{domain.GeneveSegment(2)}, providerValues(third.Segments))
 }
 
 func TestResetRestoresSeedProviderSegment(t *testing.T) {
@@ -49,8 +49,8 @@ func TestResetRestoresSeedProviderSegment(t *testing.T) {
 	recreated, err := service.CreateNetworkWithRequest(seed.ProjectID, app.NetworkCreate{Name: "again"})
 	require.NoError(t, err)
 
-	assert.Equal(t, []domain.Segment{domain.GeneveSegment(1)}, restored.Segments)
-	assert.Equal(t, []domain.Segment{domain.GeneveSegment(2)}, recreated.Segments)
+	assert.Equal(t, []domain.Segment{domain.GeneveSegment(1)}, providerValues(restored.Segments))
+	assert.Equal(t, []domain.Segment{domain.GeneveSegment(2)}, providerValues(recreated.Segments))
 }
 
 func TestProviderSegmentsReserveUpdateAndFilter(t *testing.T) {
@@ -86,4 +86,15 @@ func TestProviderSegmentsReserveUpdateAndFilter(t *testing.T) {
 	require.ErrorAs(t, geneveErr, &input)
 	assert.Equal(t, "Only VLAN type networks can be updated.", input.Message)
 	assert.Equal(t, []domain.Network{updated}, filtered)
+}
+
+func providerValues(segments []domain.Segment) []domain.Segment {
+	values := make([]domain.Segment, 0, len(segments))
+	for _, segment := range segments {
+		values = append(values, domain.Segment{
+			NetworkType: segment.NetworkType, PhysicalNetwork: segment.PhysicalNetwork,
+			SegmentationID: segment.SegmentationID,
+		})
+	}
+	return values
 }

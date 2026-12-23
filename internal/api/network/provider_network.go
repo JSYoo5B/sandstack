@@ -48,10 +48,10 @@ func describeProviderNetwork(segments []domain.Segment, caller policyCaller, tar
 		}
 		return body
 	}
-	var segment domain.Segment
-	if len(segments) == 1 {
-		segment = segments[0]
+	if len(segments) == 0 {
+		return providerNetworkBody{}
 	}
+	segment := segments[0]
 	var body providerNetworkBody
 	if caller.allowed("get_network:provider:network_type", target) {
 		body.NetworkType = optionalStringAttribute(segment.NetworkType)

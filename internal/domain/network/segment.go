@@ -13,6 +13,11 @@ const (
 )
 
 type Segment struct {
+	StandardAttributes
+	ID              string
+	Name            *string
+	Description     string
+	Tags            []string
 	NetworkType     string
 	PhysicalNetwork *string
 	SegmentationID  *int

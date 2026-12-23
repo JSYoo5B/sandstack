@@ -1415,6 +1415,30 @@ var policyRules = []policy.RuleDefault{
 		Source:     neutronPolicySource + "qos.py",
 	},
 	{
+		Name:       "create_segment",
+		Check:      "rule:admin_only",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "segment.py",
+	},
+	{
+		Name:       "get_segment",
+		Check:      "rule:admin_only",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "segment.py",
+	},
+	{
+		Name:       "update_segment",
+		Check:      "rule:admin_only",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "segment.py",
+	},
+	{
+		Name:       "delete_segment",
+		Check:      "rule:admin_only",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "segment.py",
+	},
+	{
 		Name:       "create_policy",
 		Check:      "(rule:admin_only) or (role:manager and project_id:%(project_id)s)",
 		ScopeTypes: projectScope,

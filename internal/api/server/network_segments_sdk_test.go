@@ -1,0 +1,39 @@
+package server_test
+
+import (
+	"testing"
+
+	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/segments"
+	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/networks"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/extensions/segments/requests.go
+func TestGophercloudManagesSegments(t *testing.T) {
+	instance := startServer(t, "")
+	client := adminNetworkClient(t, instance.URL, issueAdminToken(t, instance, "").ID)
+	ctx := t.Context()
+	network, err := networks.Create(ctx, client, networks.CreateOpts{Name: "segmented"}).Extract()
+	require.NoError(t, err)
+
+	created, err := segments.Create(ctx, client, segments.CreateOpts{
+		NetworkID: network.ID, NetworkType: "vlan", PhysicalNetwork: "public", SegmentationID: 9, Name: "a",
+	}).Extract()
+	require.NoError(t, err)
+	name := "b"
+	updated, err := segments.Update(ctx, client, created.ID, segments.UpdateOpts{Name: &name}).Extract()
+	require.NoError(t, err)
+	shown, err := segments.Get(ctx, client, created.ID).Extract()
+	require.NoError(t, err)
+	pages, err := segments.List(client, segments.ListOpts{NetworkID: network.ID, NetworkType: "vlan"}).AllPages(ctx)
+	require.NoError(t, err)
+	listed, err := segments.ExtractSegments(pages)
+	require.NoError(t, err)
+	require.NoError(t, segments.Delete(ctx, client, created.ID).ExtractErr())
+
+	assert.Equal(t, "b", updated.Name)
+	assert.Equal(t, updated, shown)
+	require.Len(t, listed, 1)
+	assert.Equal(t, 9, listed[0].SegmentationID)
+}

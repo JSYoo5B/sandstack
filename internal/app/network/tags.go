@@ -27,6 +27,7 @@ const (
 	TagFloatingIP
 	TagSubnetPool
 	TagTrunk
+	TagSegment
 )
 
 type TagFilter struct {
@@ -145,6 +146,24 @@ func (s *Service) taggedResource(projectID string, kind TagResource, id string) 
 				s.subnetPools[id] = pool
 			},
 		}, ok
+	case TagSegment:
+		network, index, err := s.segmentLocked(id)
+		if err != nil {
+			return taggedResource{}, false
+		}
+		segment := network.Segments[index]
+		return taggedResource{
+			tags:    segment.Tags,
+			visible: true,
+			owned:   true,
+			store: func(tags []string) {
+				s.reviseTags(&segment.StandardAttributes, segment.Tags, tags)
+				segment.Tags = tags
+				network.Segments = slices.Clone(network.Segments)
+				network.Segments[index] = segment
+				s.networks[network.ID] = network
+			},
+		}, true
 	case TagTrunk:
 		trunk, ok := s.trunks[id]
 		return taggedResource{

@@ -6,6 +6,7 @@ import domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 // fixtures have the same public ID. Reset restores these values without changing
 // the clock used by later client-created resources.
 type fixtureStandardAttributes struct {
+	segments map[string]domain.StandardAttributes
 	seed     domain.StandardAttributes
 	external domain.StandardAttributes
 	subnet   domain.StandardAttributes
@@ -26,6 +27,12 @@ func (s *Service) captureFixtureAttributes() {
 	for _, rule := range group.Rules {
 		attributes.rules[rule.ID] = rule.StandardAttributes
 	}
+	attributes.segments = make(map[string]domain.StandardAttributes)
+	for _, id := range []string{s.seed.ID, s.external.ID} {
+		for _, segment := range s.networks[id].Segments {
+			attributes.segments[segment.ID] = segment.StandardAttributes
+		}
+	}
 	s.fixtureAttributes = attributes
 }
 
@@ -43,6 +50,11 @@ func (s *Service) restoreFixtureAttributes() {
 		subnet := s.subnets[s.externalSubnet.ID]
 		subnet.StandardAttributes = s.fixtureAttributes.subnet
 		s.subnets[subnet.ID] = subnet
+	}
+	for _, id := range []string{s.seed.ID, s.external.ID} {
+		for index, segment := range s.networks[id].Segments {
+			s.networks[id].Segments[index].StandardAttributes = s.fixtureAttributes.segments[segment.ID]
+		}
 	}
 	group := s.securityGroups[s.defaultSecurityGroups[s.seed.ProjectID]]
 	group.StandardAttributes = s.fixtureAttributes.group

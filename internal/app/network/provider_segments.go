@@ -292,7 +292,7 @@ func (s *Service) updateProviderSegmentsLocked(network domain.Network, request P
 	if request.SegmentationID == nil || *request.SegmentationID == 0 {
 		return segments, nil
 	}
-	if len(segments) > 1 {
+	if len(segments) != 1 {
 		return nil, providerInput(
 			"Provider network attributes can be updated only in provider networks with a single segment.")
 	}
@@ -302,6 +302,7 @@ func (s *Service) updateProviderSegmentsLocked(network domain.Network, request P
 	}
 	updated := current
 	updated.SegmentationID = request.SegmentationID
+	s.reviseIfChanged(current, updated, &updated.StandardAttributes)
 	if err := validateProviderSegment(updated); err != nil {
 		return nil, err
 	}
