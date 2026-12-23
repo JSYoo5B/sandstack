@@ -231,7 +231,7 @@ func (s *Service) routerSubnet(caller Caller, projectID, routerID, subnetID stri
 		return domain.Subnet{}, ErrRouterNotFound
 	}
 	subnet, ok := s.subnets[subnetID]
-	if !ok || !caller.Admin && subnet.ProjectID != projectID && !s.visibleNetwork(s.networks[subnet.NetworkID], projectID) {
+	if !ok || !caller.Admin && !s.subnetInScope(subnet, projectID) {
 		return domain.Subnet{}, ErrSubnetNotFound
 	}
 	return subnet, nil

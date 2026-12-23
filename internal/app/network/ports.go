@@ -126,6 +126,14 @@ func (s *Service) createPortLocked(
 			}
 		}
 	}
+	scope := projectID
+	if request.AnyNetwork {
+		scope = ""
+	}
+	network = s.scopedSubnetsLocked(network, scope)
+	if err := s.checkRequestedSubnetsScope(network, scope, request); err != nil {
+		return domain.Port{}, err
+	}
 	fixedIPs, allocation, err := s.createPortFixedIPs(network, request)
 	if err != nil {
 		return domain.Port{}, err
@@ -181,7 +189,7 @@ func (s *Service) createPortLocked(
 	if request.FixedIPs != nil {
 		requests = *request.FixedIPs
 	}
-	port, err := s.preparePort(prepared, usedMACs, requests...)
+	port, err := s.preparePort(scope, prepared, usedMACs, requests...)
 	if err != nil {
 		return domain.Port{}, err
 	}
@@ -249,9 +257,22 @@ func (s *Service) createPortFixedIPs(
 	return []domain.FixedIP{{SubnetID: subnet.ID, Address: address}}, allocation, nil
 }
 
+func (s *Service) checkRequestedSubnetsScope(network domain.Network, scope string, request PortCreate) error {
+	if scope == "" || request.FixedIPs == nil || len(network.SubnetIDs) == 0 {
+		return nil
+	}
+	for _, fixedIP := range *request.FixedIPs {
+		subnet, ok := s.subnets[fixedIP.SubnetID]
+		if ok && !s.subnetInScope(subnet, scope) {
+			return &FixedIPSubnetNotFoundError{SubnetID: fixedIP.SubnetID}
+		}
+	}
+	return nil
+}
+
 // createPort prepares and publishes internal ports with the service write lock held.
 func (s *Service) createPort(port domain.Port, usedMACs map[string]bool) (domain.Port, error) {
-	prepared, err := s.preparePort(port, usedMACs)
+	prepared, err := s.preparePort("", port, usedMACs)
 	if err != nil {
 		return domain.Port{}, err
 	}
@@ -261,7 +282,7 @@ func (s *Service) createPort(port domain.Port, usedMACs map[string]bool) (domain
 // preparePort reserves the opaque ID and resolves the final MAC and address
 // pairs without publishing a port, lease or standard attributes.
 func (s *Service) preparePort(
-	port domain.Port, usedMACs map[string]bool, requests ...FixedIPRequest,
+	scope string, port domain.Port, usedMACs map[string]bool, requests ...FixedIPRequest,
 ) (domain.Port, error) {
 	id, err := s.allocateID(func(id string) bool { return port.MACAddress != "" || !usedMACs[portMAC(id)] })
 	if err != nil {
@@ -271,7 +292,7 @@ func (s *Service) preparePort(
 	if port.MACAddress == "" {
 		port.MACAddress = portMAC(id)
 	}
-	automatic, err := s.automaticAddresses(port, requests...)
+	automatic, err := s.automaticAddresses(scope, port, requests...)
 	if err != nil {
 		return domain.Port{}, err
 	}

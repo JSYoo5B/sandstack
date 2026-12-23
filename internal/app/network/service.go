@@ -13,10 +13,11 @@ import (
 )
 
 var (
-	ErrNetworkNotFound     = errors.New("network not found")
-	ErrNetworkIDGeneration = errors.New("network ID generation failed")
-	ErrNetworkInUse        = errors.New("network has attached ports")
-	ErrNetworkForbidden    = errors.New("network is owned by another project")
+	ErrNetworkNotFound       = errors.New("network not found")
+	ErrNetworkIDGeneration   = errors.New("network ID generation failed")
+	ErrNetworkInUse          = errors.New("network has attached ports")
+	ErrNetworkForeignSubnets = errors.New("network holds subnets of another project")
+	ErrNetworkForbidden      = errors.New("network is owned by another project")
 )
 
 const networkIDAttempts = 8
@@ -483,6 +484,14 @@ func (s *Service) allocateID(available func(string) bool) (string, error) {
 }
 
 func (s *Service) Delete(projectID, networkID string, ifMatch ...*RevisionMatch) error {
+	return s.DeleteAs(Caller{ProjectID: projectID}, projectID, networkID, ifMatch...)
+}
+
+// DeleteAs removes only the subnets the caller's query returns. Neutron then
+// fails to delete a network that still holds another project's subnet.
+//
+// https://github.com/openstack/neutron/blob/93b49a8f/neutron/db/db_base_plugin_v2.py#L598-L645
+func (s *Service) DeleteAs(caller Caller, projectID, networkID string, ifMatch ...*RevisionMatch) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -503,7 +512,24 @@ func (s *Service) Delete(projectID, networkID string, ifMatch ...*RevisionMatch)
 	if err := checkRevision(ifMatch, network.StandardAttributes); err != nil {
 		return err
 	}
-	for _, subnetID := range network.SubnetIDs {
+	scope := projectID
+	if caller.Admin {
+		scope = ""
+	}
+	removed := s.scopedSubnetsLocked(network, scope).SubnetIDs
+	if len(removed) < len(network.SubnetIDs) {
+		stored := s.networks[networkID]
+		stored.SubnetIDs = slices.DeleteFunc(slices.Clone(stored.SubnetIDs), func(id string) bool {
+			return slices.Contains(removed, id)
+		})
+		for _, subnetID := range removed {
+			delete(s.subnets, subnetID)
+			s.revise(&stored.StandardAttributes)
+		}
+		s.networks[networkID] = stored
+		return ErrNetworkForeignSubnets
+	}
+	for _, subnetID := range removed {
 		delete(s.subnets, subnetID)
 	}
 	delete(s.networks, networkID)

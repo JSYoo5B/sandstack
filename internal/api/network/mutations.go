@@ -233,7 +233,7 @@ func (h handler) deleteNetwork(w http.ResponseWriter, r *http.Request, projectID
 	if !caller.authorizeChange(w, "delete_network", "get_network", nil, target) {
 		return
 	}
-	err := h.service.Delete(acting, networkID, ifMatch)
+	err := h.service.DeleteAs(app.Caller{ProjectID: acting, Admin: caller.global}, acting, networkID, ifMatch)
 	if errors.Is(err, app.ErrNetworkNotFound) {
 		writeNetworkNotFound(w, networkID)
 		return
@@ -247,6 +247,11 @@ func (h handler) deleteNetwork(w http.ResponseWriter, r *http.Request, projectID
 		writeError(w, http.StatusConflict, "NetworkInUse", fmt.Sprintf(
 			"Unable to complete operation on network %s. There are one or more ports still in use on the network, "+
 				"id for these ports is: %s.", networkID, strings.Join(inUse.PortIDs, ",")))
+		return
+	}
+	if errors.Is(err, app.ErrNetworkForeignSubnets) {
+		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
+			"Request Failed: internal server error while processing your request.")
 		return
 	}
 	if err != nil {

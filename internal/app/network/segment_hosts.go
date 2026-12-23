@@ -171,7 +171,7 @@ func (s *Service) bindPortHostLocked(port *domain.Port, oldHost string) error {
 		return err
 	}
 	port.SetFixedIPs(fixedIPs)
-	automatic, err := s.automaticAddresses(*port)
+	automatic, err := s.automaticAddresses("", *port)
 	if err != nil {
 		return err
 	}

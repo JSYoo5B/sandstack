@@ -42,6 +42,14 @@ Deleting a subnet with allocated addresses returns `409` `SubnetInUse` with
 Deleting a network with ports returns `409` `NetworkInUse` with
 `Unable to complete operation on network {network_id}. There are one or more ports still in use on the network, id for these ports is: {port_ids}.`,
 where the port IDs are sorted and joined with commas.
+
+A non-admin network owner does not see another project's subnet on the network
+unless the network is shared with the owner or external. Port creation skips
+it, and naming it in `fixed_ips` returns `404` `SubnetNotFound`. [Deleting the
+network] then removes the other subnets, keeps the network and returns `500`
+`HTTPInternalServerError`. An administrator can delete it.
+
+[Deleting the network]: https://github.com/openstack/neutron/blob/93b49a8f/neutron/db/db_base_plugin_v2.py#L598-L645
 A sandbox reset clears created subnets.
 
 ### Describe a subnet

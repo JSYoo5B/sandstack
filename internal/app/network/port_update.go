@@ -97,7 +97,7 @@ func (s *Service) updatePort(
 			return domain.Port{}, PortIPChangeNotAllowedError{PortID: port.ID}
 		}
 		port.SetFixedIPs(fixedIPs)
-		automatic, err := s.automaticAddresses(port, *changes.FixedIPs...)
+		automatic, err := s.automaticAddresses("", port, *changes.FixedIPs...)
 		if err != nil {
 			return domain.Port{}, err
 		}
@@ -119,7 +119,7 @@ func (s *Service) updatePort(
 		}
 		if mac != port.MACAddress {
 			port.MACAddress = mac
-			automatic, err := s.automaticAddresses(port)
+			automatic, err := s.automaticAddresses("", port)
 			if err != nil {
 				return domain.Port{}, err
 			}

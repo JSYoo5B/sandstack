@@ -388,6 +388,11 @@ Ownership follows the [Neutron interface ownership checks]:
   shared network does not qualify. The new interface port belongs to the
   router's project.
 - An administrator can attach any project's subnet or port.
+- Owning a network does not show its owner another project's subnet on it, as
+  [Neutron's subnet query] scopes by subnet owner and RBAC. Attaching such a
+  subnet, or a port with an address on it, returns `404 SubnetNotFound`.
+
+[Neutron's subnet query]: https://github.com/openstack/neutron-lib/blob/d0a1dda6/neutron_lib/db/model_query.py#L134-L170
 
 - `PUT /network/v2.0/routers/{router_id}/add_router_interface` uses
   Gophercloud's `routers.AddInterface` with exactly one of `SubnetID` and

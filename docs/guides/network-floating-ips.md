@@ -329,7 +329,8 @@ Deleting the port disassociates its floating IPs. They remain allocated
 with `null` association fields and `DOWN` status. A caller without the admin or
 `service` role receives `409 FipAssociated`, and the port stays, when any of
 those floating IPs belongs to a project other than the caller's, even when the
-caller owns the port or its network. See [Neutron port
+caller owns the port or its network. This refusal comes before the `If-Match`
+revision check. See [Neutron port
 disassociation]. [Reset the sandbox](reset.md) to remove all floating IPs.
 
 ### Omissions

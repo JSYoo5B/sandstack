@@ -49,6 +49,9 @@ func (s *Service) AddRouterInterfaceByPortAs(caller Caller, projectID, routerID,
 			!subnet.CIDR.Contains(fixedIP.Address) {
 			return domain.Port{}, noFixedIP
 		}
+		if !caller.Admin && !s.subnetInScope(subnet, caller.ProjectID) {
+			return domain.Port{}, &FixedIPSubnetNotFoundError{SubnetID: subnet.ID}
+		}
 		if err := checkRouterSubnetAddressMode(subnet); err != nil {
 			return domain.Port{}, err
 		}

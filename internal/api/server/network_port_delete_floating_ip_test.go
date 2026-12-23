@@ -34,6 +34,10 @@ func TestPortDeleteKeepsAnotherProjectsFloatingIP(t *testing.T) {
 	assert.Equal(t, http.StatusConflict, status)
 	assert.JSONEq(t, `{"NeutronError":{"type":"FipAssociated","message":"Unable to complete the operation on port `+
 		resources.portID+` because the port still has an associated floating IP.","detail":""}}`, string(body))
+	status, _, body = request(t, instance, http.MethodDelete, "/network/v2.0/ports/"+resources.portID, "",
+		map[string]string{"X-Auth-Token": member.Token(), "If-Match": "revision_number=0"})
+	assert.Equal(t, http.StatusConflict, status)
+	assert.Contains(t, string(body), `"FipAssociated"`)
 	err = ports.Delete(ctx, resources.service, resources.portID).ExtractErr()
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusConflict), "%v", err)
 	read, err := floatingips.Get(ctx, adminClient, attached.ID).Extract()

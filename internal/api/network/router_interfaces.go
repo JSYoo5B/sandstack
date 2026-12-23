@@ -125,6 +125,10 @@ func writeRouterInterfaceError(w http.ResponseWriter, routerID, portID, subnetID
 		writeError(w, http.StatusBadRequest, "InvalidInput", "Invalid input for operation: "+err.Error()+".")
 		return
 	}
+	var hidden *app.FixedIPSubnetNotFoundError
+	if errors.As(err, &hidden) {
+		subnetID = hidden.SubnetID
+	}
 	switch {
 	case errors.Is(err, app.ErrRouterNotFound):
 		writeRouterError(w, routerID, err)
