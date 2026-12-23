@@ -43,6 +43,10 @@ calls under another name. Its `action` accepts only `confirmResize`,
 `os-stop`, and `trigger_crash_dump`; others return `400`
 `There is no such action: {name}`.
 
+From 2.103, these calls return `404` `The resource could not be found.` A body
+that is not JSON, or an action body without exactly one key, is still `400`,
+as is an action outside the list above.
+
 ## Assisted volume snapshots
 
 Block Storage drivers call `POST /os-assisted-volume-snapshots` and

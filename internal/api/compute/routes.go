@@ -285,7 +285,8 @@ func Register(
 		h.registerBaremetalNodes(router, prefix)
 		h.registerServerShares(router, prefix)
 		h.registerVolumesBoot(router, prefix, serversBoot{
-			index: listBasic, detail: list, create: create, show: show, update: update, remove: remove, action: power,
+			index: h.listServersBasic, detail: h.listServersDetailed, create: h.createServer,
+			show: closedQuery(h.showServer), update: h.updateServer, remove: h.deleteServer, action: h.changeServerPower,
 		})
 	}
 }

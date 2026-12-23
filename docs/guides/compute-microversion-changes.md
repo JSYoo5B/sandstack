@@ -81,6 +81,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.100 | `scheduler_hints` in show, list, update, and rebuild views | [Scheduler hints](#scheduler-hints) |
 | 2.101 | Volume attach returns `202` without a body | [Accepted volume attachments](#accepted-volume-attachments) |
 | 2.102 | Flavor `name` filter, no `rxtx_factor` or `OS-FLV-DISABLED:disabled` in flavors, unknown query parameters refused | [Flavor fields and name filter](#flavor-fields-and-name-filter), [Unknown query parameters](#unknown-query-parameters) |
+| 2.103 | `/os-volumes_boot` returns `404` | [Volume boot path](compute-volume-proxy.md#volume-boot-path) |
 
 Microversions 2.4, 2.12, and 2.14 change fixed IPs,
 virtual interfaces, and evacuation, which
