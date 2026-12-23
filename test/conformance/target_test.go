@@ -28,12 +28,16 @@ const (
 	VolumeCreate   Operation = "volume-create"
 	VolumeExtend   Operation = "volume-extend"
 	SnapshotCreate Operation = "snapshot-create"
+	ServerAction   Operation = "server-action"
+	ServerFailure  Operation = "server-action-failure"
 )
 
 var sandstackCompletions = map[Operation]string{
 	VolumeCreate:   "/_sandstack/volume/volumes/%s/complete-create",
 	VolumeExtend:   "/_sandstack/volume/volumes/%s/complete-extend",
 	SnapshotCreate: "/_sandstack/volume/snapshots/%s/complete-create",
+	ServerAction:   "/_sandstack/compute/servers/%s/complete-action",
+	ServerFailure:  "/_sandstack/compute/servers/%s/fail-action",
 }
 
 type target struct {
@@ -117,6 +121,11 @@ func (t *target) complete(ctx context.Context, operation Operation, id string) e
 		return fmt.Errorf("no SandStack completion for %s", operation)
 	}
 	_, err := t.control.send(ctx, http.MethodPut, fmt.Sprintf(pattern, url.PathEscape(id)), nil, http.StatusNoContent)
+	return err
+}
+
+func (t *target) holdActions(ctx context.Context, method string) error {
+	_, err := t.control.send(ctx, method, "/_sandstack/compute/hold-actions", nil, http.StatusNoContent)
 	return err
 }
 

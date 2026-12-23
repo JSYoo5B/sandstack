@@ -96,6 +96,10 @@ curl --fail -X PUT -H "$token" "$controls/servers/$server_id/complete-action"
 curl --fail -X DELETE -H "$token" "$controls/hold-actions"
 ```
 
+A test can then wait with Gophercloud's `servers.WaitForStatus` for
+`REBOOT`, `REBUILD` or `RESIZE`, finish the action, and wait for `ACTIVE`, or
+fail a resize and check that the server keeps its flavor.
+
 While held, a server reports the task state Nova's API sets and keeps its
 `vm_state` and power state. Its status follows [Nova's status map]:
 

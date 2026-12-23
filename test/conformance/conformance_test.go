@@ -118,6 +118,7 @@ var scenarios = []scenario{
 	{name: "flow-network-life", run: flowNetworkLife},
 	{name: "flow-identity-life", run: flowIdentityLife},
 	{name: "flow-wait-and-repeat", run: flowWaitAndRepeat},
+	{name: "flow-held-actions", run: flowHeldActions},
 }
 
 func TestConformance(t *testing.T) {
