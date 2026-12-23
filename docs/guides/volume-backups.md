@@ -30,6 +30,15 @@ for the zone at 3.51 and the
 [Cinder backup create schema], [Cinder backup create controller], and
 [Gophercloud backup create options].
 
+These refusals carry Cinder's text: `Invalid volume: Volume to be backed up
+must be available or in-use, but the current status is "<status>".`,
+`Invalid volume: Backing up an in-use volume must use the force flag.`,
+`Invalid snapshot: Snapshot to be backed up must be available, but the current
+status is "<status>".`, `Invalid volume: Volume <volume id> does not match with
+snapshot.volume_id <id>.`, and, for an incremental backup without a parent,
+`Invalid backup: No backups available to do an incremental backup.`
+([Cinder checks](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/backup/api.py#L218-L314)).
+
 The response is `202` with a `backup` object that contains only `id`,
 `name`, and `self` and `bookmark` links. The new backup is in `creating`
 status and the source volume moves to `backing-up`. See the [Cinder backup
@@ -167,8 +176,12 @@ message](volume-messages.md) for the restore request. Its name is the requested 
 `auto-created_from_restore_from_backup`. With `volume_id`, the target must be
 an `available` volume at least as large as the backup, and `name` is
 ignored. An unknown volume returns `404`. A target in another state or
-smaller than the backup returns `400`. See the [Cinder backup restore
-request].
+smaller than the backup returns `400`: `Invalid volume: Volume to be restored
+to must be available` or `Invalid volume: volume size <n> is too small to
+restore backup of size <m>.` A backup that is not `available` returns
+`Invalid backup: Backup status must be available`. See the [Cinder backup
+restore request]. The backup keeps the last target as its
+`restore_volume_id`, which list filters and exported records show.
 
 The backup moves to `restoring` and the target volume moves to
 `restoring-backup`. From microversion 3.47, a volume created with
@@ -202,11 +215,14 @@ Both controls return `204` for a pending restore and `409` otherwise.
 
 Use `backups.Delete` for `DELETE /backups/{backup_id}`. An `available` or
 `error` backup is removed and the response is `202` with an empty body. A
-backup in another status returns `400`. A backup with any incremental
-child, or an imported one whose record counted dependents, returns `400`
-until those children are deleted. Deleting a completed child
-clears its parent's `has_dependent_backups`. See the [Cinder backup
-delete request].
+backup in another status returns `400` `Invalid backup: Backup status must be
+available or error`. A backup with an incremental child in the token's
+project returns `400` `Invalid backup: Incremental backups exist for this
+backup.` until that child is deleted. An administrator's token for another
+project does not see the owner's children, so the delete succeeds and leaves
+them. The dependent count of an imported record does not refuse a delete.
+Deleting a completed child clears its parent's `has_dependent_backups`. See
+the [Cinder backup delete request] and [dependent lookup](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/backup/api.py#L107-L118).
 
 Cinder allows deleting a source volume that has backups. Its backups
 remain available for restore. [Reset the sandbox](reset.md) to discard

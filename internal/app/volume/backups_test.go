@@ -93,7 +93,7 @@ func TestBackupCreationTracksVolumeStatusAndIncrementalChain(t *testing.T) {
 	assert.ErrorIs(t, busyErr, app.ErrBackupVolumeState)
 	assert.ErrorIs(t, pendingParentErr, app.ErrBackupVolumeState)
 	assert.ErrorIs(t, service.Delete(seed.ProjectID, seed.ID), app.ErrVolumeStateConflict)
-	assert.ErrorIs(t, service.DeleteBackup(seed.ProjectID, full.ID), app.ErrBackupStateConflict)
+	assert.ErrorIs(t, service.DeleteBackup(seed.ProjectID, seed.ProjectID, full.ID), app.ErrBackupStateConflict)
 
 	fixture.tick()
 	require.NoError(t, service.FinishBackupCreation(full.ID, false))
@@ -116,15 +116,15 @@ func TestBackupCreationTracksVolumeStatusAndIncrementalChain(t *testing.T) {
 	assert.Equal(t, 1, parent.DependentBackups)
 	assert.Equal(t, domain.StateAvailable, parent.State)
 
-	assert.ErrorIs(t, service.DeleteBackup(seed.ProjectID, full.ID), app.ErrBackupHasDependents)
-	assert.ErrorIs(t, service.DeleteBackup("foreign", incremental.ID), app.ErrBackupNotFound)
-	require.NoError(t, service.DeleteBackup(seed.ProjectID, incremental.ID))
+	assert.ErrorIs(t, service.DeleteBackup(seed.ProjectID, seed.ProjectID, full.ID), app.ErrBackupHasDependents)
+	assert.ErrorIs(t, service.DeleteBackup("foreign", "foreign", incremental.ID), app.ErrBackupNotFound)
+	require.NoError(t, service.DeleteBackup(seed.ProjectID, seed.ProjectID, incremental.ID))
 	assert.Zero(t, fixture.backup(t, full.ID).DependentBackups)
 	require.NoError(t, service.Delete(seed.ProjectID, seed.ID))
 	orphan := fixture.backup(t, full.ID)
 
 	assert.Equal(t, seed.ID, orphan.VolumeID)
-	require.NoError(t, service.DeleteBackup(seed.ProjectID, full.ID))
+	require.NoError(t, service.DeleteBackup(seed.ProjectID, seed.ProjectID, full.ID))
 	_, err = service.GetBackup(seed.ProjectID, full.ID)
 	assert.ErrorIs(t, err, app.ErrBackupNotFound)
 }
@@ -157,7 +157,7 @@ func TestForcedBackupOfAttachedVolumeRestoresInUse(t *testing.T) {
 	assert.Equal(t, seed.Attachments, attached.Attachments)
 	_, restoreErr := service.RestoreBackup(seed.ProjectID, seed.UserID, backup.ID, "", nil)
 	assert.ErrorIs(t, restoreErr, app.ErrBackupStateConflict)
-	require.NoError(t, service.DeleteBackup(seed.ProjectID, backup.ID))
+	require.NoError(t, service.DeleteBackup(seed.ProjectID, seed.ProjectID, backup.ID))
 }
 
 // https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/backup/api.py#L230-L250
@@ -266,7 +266,7 @@ func TestRestoreBackupIntoNewAndExistingVolumes(t *testing.T) {
 		State:       domain.StateRestoringBackup,
 	}, restoring)
 	assert.Equal(t, domain.StateRestoring, fixture.backup(t, backup.ID).State)
-	assert.ErrorIs(t, service.DeleteBackup(seed.ProjectID, backup.ID), app.ErrBackupStateConflict)
+	assert.ErrorIs(t, service.DeleteBackup(seed.ProjectID, seed.ProjectID, backup.ID), app.ErrBackupStateConflict)
 	assert.ErrorIs(t, service.Delete(seed.ProjectID, restore.VolumeID), app.ErrVolumeStateConflict)
 
 	require.NoError(t, service.FinishBackupRestore(backup.ID, false))

@@ -113,9 +113,8 @@ func (h handler) createBackup(w http.ResponseWriter, r *http.Request, projectID 
 		writeVolumeNotFound(w, params.volumeID)
 	case errors.Is(err, app.ErrSnapshotNotFound):
 		writeSnapshotNotFound(w, params.options.SnapshotID)
-	case errors.Is(err, app.ErrSnapshotStateConflict):
-		writeFault(w, http.StatusBadRequest, "badRequest", "The snapshot to back up must be available.")
-	case errors.Is(err, app.ErrBackupVolumeState), errors.Is(err, app.ErrBackupSnapshotMismatch),
+	case errors.Is(err, app.ErrSnapshotStateConflict), errors.Is(err, app.ErrBackupVolumeState),
+		errors.Is(err, app.ErrBackupSnapshotMismatch),
 		errors.Is(err, app.ErrNoIncrementalParent):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case writeQuotaFault(w, err):
@@ -216,14 +215,12 @@ func (h handler) deleteBackup(w http.ResponseWriter, r *http.Request, projectID 
 		return
 	}
 
-	err := h.service.DeleteBackup(projectID, pathParam(r, "backupID"))
+	err := h.service.DeleteBackup(credentialsOf(r).ProjectID, projectID, pathParam(r, "backupID"))
 	switch {
 	case errors.Is(err, app.ErrBackupNotFound):
 		writeBackupNotFound(w, pathParam(r, "backupID"))
-	case errors.Is(err, app.ErrBackupStateConflict):
-		writeFault(w, http.StatusBadRequest, "badRequest", "Backup status must be available or error.")
-	case errors.Is(err, app.ErrBackupHasDependents):
-		writeFault(w, http.StatusBadRequest, "badRequest", "Incremental backups exist for this backup.")
+	case errors.Is(err, app.ErrBackupStateConflict), errors.Is(err, app.ErrBackupHasDependents):
+		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case errors.Is(err, app.ErrNoBackupService):
 		writeNoBackupService(w)
 	case err != nil:
@@ -274,7 +271,7 @@ func (h handler) restoreBackup(w http.ResponseWriter, r *http.Request, projectID
 	case errors.Is(err, app.ErrVolumeNotFound):
 		writeVolumeNotFound(w, params.volumeID)
 	case errors.Is(err, app.ErrBackupStateConflict):
-		writeFault(w, http.StatusBadRequest, "badRequest", "Backup status must be available.")
+		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid backup: Backup status must be available")
 	case errors.Is(err, app.ErrRestoreVolumeState), errors.Is(err, app.ErrRestoreVolumeTooSmall):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case errors.Is(err, app.ErrEncryptedMultiattach), errors.Is(err, app.ErrInvalidEncryptionSpec):

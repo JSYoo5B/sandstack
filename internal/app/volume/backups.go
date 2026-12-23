@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
@@ -12,12 +13,12 @@ import (
 
 var (
 	ErrBackupNotFound           = errors.New("backup not found")
-	ErrBackupStateConflict      = errors.New("backup state does not permit the operation")
-	ErrBackupHasDependents      = errors.New("incremental backups exist for this backup")
-	ErrNoIncrementalParent      = errors.New("no backups available to do an incremental backup")
+	ErrBackupStateConflict      = errors.New("Invalid backup: Backup status must be available or error")
+	ErrBackupHasDependents      = errors.New("Invalid backup: Incremental backups exist for this backup.")
+	ErrNoIncrementalParent      = errors.New("Invalid backup: No backups available to do an incremental backup.")
 	ErrBackupSnapshotMismatch   = errors.New("the snapshot does not belong to the backup volume")
-	ErrBackupVolumeState        = errors.New("the volume to back up must be available, or in-use with force enabled")
-	ErrRestoreVolumeState       = errors.New("the volume to restore to must be available")
+	ErrBackupVolumeState        = errors.New("the volume cannot be backed up in its status")
+	ErrRestoreVolumeState       = errors.New("Invalid volume: Volume to be restored to must be available")
 	ErrRestoreVolumeTooSmall    = errors.New("the volume is too small to restore the backup")
 	ErrBackupRestoreNotPending  = errors.New("the backup has no pending restore")
 	ErrBackupCreationNotPending = errors.New("backup creation cannot change to the requested outcome")
@@ -30,6 +31,16 @@ const (
 	restoreVolumeDescription    = "auto-created_from_restore_from_backup"
 	restoredBackupMetadataKey   = "src_backup_id"
 )
+
+// backupRefusal carries Cinder's message for one of the errors above.
+type backupRefusal struct {
+	cause   error
+	message string
+}
+
+func (e backupRefusal) Error() string { return e.message }
+
+func (e backupRefusal) Unwrap() error { return e.cause }
 
 type BackupCreateOptions struct {
 	Name        *string
@@ -99,12 +110,20 @@ func (s *Service) CreateBackup(projectID, volumeID string, options BackupCreateO
 		case !ok:
 			return domain.Backup{}, ErrSnapshotNotFound
 		case snapshot.VolumeID != volumeID:
-			return domain.Backup{}, ErrBackupSnapshotMismatch
+			return domain.Backup{}, backupRefusal{ErrBackupSnapshotMismatch, "Invalid volume: Volume " + volumeID +
+				" does not match with snapshot.volume_id " + snapshot.VolumeID + "."}
 		case snapshot.State != domain.StateAvailable:
-			return domain.Backup{}, ErrSnapshotStateConflict
+			return domain.Backup{}, backupRefusal{ErrSnapshotStateConflict,
+				`Invalid snapshot: Snapshot to be backed up must be available, but the current status is "` +
+					string(snapshot.State) + `".`}
 		}
-	} else if volume.State != domain.StateAvailable && !(options.Force && volume.State == domain.StateInUse) {
-		return domain.Backup{}, ErrBackupVolumeState
+	} else if volume.State != domain.StateAvailable && volume.State != domain.StateInUse {
+		return domain.Backup{}, backupRefusal{ErrBackupVolumeState,
+			`Invalid volume: Volume to be backed up must be available or in-use, but the current status is "` +
+				string(volume.State) + `".`}
+	} else if volume.State == domain.StateInUse && !options.Force {
+		return domain.Backup{}, backupRefusal{ErrBackupVolumeState,
+			"Invalid volume: Backing up an in-use volume must use the force flag."}
 	}
 	if err := s.checkBackupQuotaLocked(projectID, volume.Size); err != nil {
 		return domain.Backup{}, err
@@ -259,7 +278,8 @@ func (s *Service) ListBackupsPage(
 	return BackupPage{Backups: backups, NextMarker: next}, nil
 }
 
-func (s *Service) DeleteBackup(projectID, backupID string) error {
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/backup/api.py#L107-L118
+func (s *Service) DeleteBackup(requesterProjectID, projectID, backupID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	backup, ok := s.ownedBackup(projectID, backupID)
@@ -269,13 +289,8 @@ func (s *Service) DeleteBackup(projectID, backupID string) error {
 	if backup.State != domain.StateAvailable && backup.State != domain.StateError {
 		return ErrBackupStateConflict
 	}
-	if backup.DependentBackups > 0 {
+	if s.hasIncrementalChildLocked(requesterProjectID, backupID) {
 		return ErrBackupHasDependents
-	}
-	for _, other := range s.backups {
-		if other.ParentID == backupID {
-			return ErrBackupHasDependents
-		}
 	}
 	if !s.backupServiceEnabledLocked(backup.AvailabilityZone) {
 		return ErrNoBackupService
@@ -286,6 +301,15 @@ func (s *Service) DeleteBackup(projectID, backupID string) error {
 	}
 	delete(s.backups, backupID)
 	return nil
+}
+
+func (s *Service) hasIncrementalChildLocked(projectID, backupID string) bool {
+	for _, other := range s.backups {
+		if other.ParentID == backupID && other.ProjectID == projectID {
+			return true
+		}
+	}
+	return false
 }
 
 // FinishBackupCreation applies a terminal outcome once and releases the source.
@@ -415,7 +439,8 @@ func (s *Service) restoreBackup(
 		return domain.Restore{}, ErrRestoreVolumeState
 	}
 	if backup.Size > volume.Size {
-		return domain.Restore{}, ErrRestoreVolumeTooSmall
+		return domain.Restore{}, backupRefusal{ErrRestoreVolumeTooSmall, "Invalid volume: volume size " +
+			strconv.Itoa(volume.Size) + " is too small to restore backup of size " + strconv.Itoa(backup.Size) + "."}
 	}
 	if !s.backupServiceEnabledLocked(backup.AvailabilityZone) {
 		if volumeID == "" {
@@ -468,7 +493,6 @@ func (s *Service) finishBackupRestoreLocked(backupID string, failed bool) error 
 	}
 	delete(s.origins, backupID)
 	backup.State = domain.StateAvailable
-	backup.RestoreVolumeID = ""
 	backup.UpdatedAt = s.now().UTC()
 	s.backups[backupID] = backup
 	return nil

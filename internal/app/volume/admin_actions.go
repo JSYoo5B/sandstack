@@ -259,10 +259,8 @@ func (s *Service) ForceDeleteBackup(requesterProjectID, projectID, backupID stri
 	if !ok {
 		return ErrBackupNotFound
 	}
-	for _, other := range s.backups {
-		if other.ParentID == backupID && other.ProjectID == requesterProjectID {
-			return ErrBackupHasDependents
-		}
+	if s.hasIncrementalChildLocked(requesterProjectID, backupID) {
+		return ErrBackupHasDependents
 	}
 	if !s.backupServiceEnabledLocked(backup.AvailabilityZone) {
 		return ErrNoBackupService
