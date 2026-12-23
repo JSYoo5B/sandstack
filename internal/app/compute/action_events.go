@@ -27,10 +27,11 @@ const (
 	eventAllowShare      = "compute_allow_share"
 	eventDenyShare       = "compute_deny_share"
 	eventAttachInterface = "compute_attach_interface"
+	eventTerminate       = "compute_terminate_instance"
 )
 
 var actionEventNames = map[string][]string{
-	domain.ActionDelete:           {"compute_terminate_instance"},
+	domain.ActionDelete:           {eventTerminate},
 	domain.ActionStop:             {"compute_stop_instance"},
 	domain.ActionStart:            {eventStart},
 	domain.ActionReboot:           {eventReboot},

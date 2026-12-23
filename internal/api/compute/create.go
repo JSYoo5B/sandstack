@@ -172,6 +172,8 @@ func (h handler) deleteServer(w http.ResponseWriter, r *http.Request, scope requ
 		writeServerNotFound(w, r)
 	case errors.Is(err, appcompute.ErrServerLocked):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
+	case errors.Is(err, appcompute.ErrPortDeallocation):
+		writeFault(w, http.StatusInternalServerError, "computeFault", portDeallocationFault)
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to delete the server.")
 	default:

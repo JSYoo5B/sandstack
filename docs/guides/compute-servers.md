@@ -784,6 +784,27 @@ SandStack completes the deletion before it responds:
 - Ports created for the server are deleted, which disassociates their
   floating IPs.
 
+Networking can refuse to delete a port that was created for the server, for
+example when the caller is not an administrator and another project's
+floating IP is associated with it. SandStack releases the other ports and
+keeps the refused one, along with the server's volumes and shares. As
+[Nova's port cleanup](https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/network/neutron.py#L1818-L1858)
+and [compute delete](https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L3138-L3167)
+do, the result depends on where the delete runs:
+
+- For a server on a compute host, the request still returns `204`. The server
+  becomes `ERROR` with a fault of code `500` and message `Conflict`, and the
+  `delete` action and its `compute_terminate_instance` event are marked as
+  failed. The server can be deleted again once the port can be.
+- For a shelved offloaded server, or while the compute service is down, the
+  [API runs the delete](https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2738-L2764).
+  It returns `500` naming `neutronclient.common.exceptions.Conflict`, keeps
+  the server with task state `deleting`, and records no `delete` action. A
+  shelved server's image is already deleted.
+
+SandStack leaves the fault's `details` out, which Nova shows to
+administrators as a traceback.
+
 Subsequent detail reads, actions, and deletes return `404`, and lists omit
 the server. Nova shows actions of deleted servers only from microversion
 2.21, so no `delete` record is observable at v2.1. See the [Nova network

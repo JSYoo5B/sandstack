@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/netip"
 	"slices"
 	"strings"
@@ -72,6 +73,9 @@ type serverNetworks interface {
 	UnbindPort(projectID, portID, deviceID string) error
 	RebindDevicePorts(projectID, deviceID, host string)
 	DeletePort(projectID, portID string, ifMatch ...*appnetwork.RevisionMatch) error
+	DeletePortSeeingFloatingIPs(
+		floatingIPProjectID, projectID, portID string, ifMatch ...*appnetwork.RevisionMatch,
+	) error
 	DescribePort(projectID, portID string) (networkdomain.DeviceInterface, error)
 	SetPortSecurityGroups(projectID, portID string, groupIDs []string) (networkdomain.Port, error)
 	DevicePorts(projectID, deviceID string) []networkdomain.Port
@@ -752,11 +756,18 @@ func (s *Servers) releasePorts(projectID, serverID string, ports []domain.Server
 	}
 }
 
+const taskDeleting = "deleting"
+
+// ErrPortDeallocation reports a delete that the API could not finish because
+// Networking refused to delete a port.
+var ErrPortDeallocation = errors.New("port deallocation was refused")
+
 var deleteRecordedStates = []domain.Status{domain.StatusShelvedOffloaded, domain.StatusError}
 
 // Delete removes an unlocked server in any state, detaches its volumes,
 // unbinds the ports it was given, and deletes the ports it created. It first
-// confirms a pending resize, and leaves a down compute service out.
+// confirms a pending resize, and leaves a down compute service out. A port that
+// Networking refuses to delete stops the deletion.
 //
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2606-L2656
 func (s *Servers) Delete(request ActionRequest, serverID string) error {
@@ -771,12 +782,29 @@ func (s *Servers) Delete(request ActionRequest, serverID string) error {
 	if err := request.checkLock(record.server); err != nil {
 		return err
 	}
-	delete(s.compute.servers, serverID)
 	if record.server.Status() == domain.StatusResized {
 		s.compute.recordAction(record, request, domain.ActionConfirmResize)
+		record.server.State, record.server.Resize = record.server.Resize.State, nil
 	}
 	s.compute.closeResizeMigration(serverID, domain.MigrationStatusConfirmed)
-	if record.server.Placed || slices.Contains(deleteRecordedStates, record.server.Status()) {
+	if record.server.PendingImageID != "" {
+		s.dropImage(projectID, record.server.PendingImageID)
+		record.server.PendingImageID = ""
+	}
+	if slices.Contains(shelvedStates, record.server.Status()) && record.server.ShelvedImageID != "" {
+		s.dropImage(projectID, record.server.ShelvedImageID)
+	}
+	scheduled := record.server.Placed || slices.Contains(deleteRecordedStates, record.server.Status())
+	if scheduled {
+		kept, err := s.deallocatePorts(request, serverID, record.server.Ports)
+		if err != nil {
+			return s.failDelete(record, request, kept, err)
+		}
+	} else {
+		s.releasePorts(projectID, serverID, record.server.Ports)
+	}
+	delete(s.compute.servers, serverID)
+	if scheduled {
 		s.compute.recordAction(record, request, domain.ActionDelete)
 		if s.compute.computeHost.down() {
 			record.actions[len(record.actions)-1].Events = nil
@@ -787,12 +815,6 @@ func (s *Servers) Delete(request ActionRequest, serverID string) error {
 		server: deletedServer(record.server, s.compute.now().UTC()), actions: record.actions,
 	}
 	s.compute.leaveGroups(serverID)
-	if record.server.PendingImageID != "" {
-		s.dropImage(projectID, record.server.PendingImageID)
-	}
-	if slices.Contains(shelvedStates, record.server.Status()) && record.server.ShelvedImageID != "" {
-		s.dropImage(projectID, record.server.ShelvedImageID)
-	}
 	bootVolume := record.server.BootVolume
 	for _, attachment := range s.volumes.ListAttachments(projectID, serverID) {
 		if bootVolume != nil && bootVolume.VolumeID == attachment.VolumeID {
@@ -808,7 +830,59 @@ func (s *Servers) Delete(request ActionRequest, serverID string) error {
 			_ = s.volumes.Delete(projectID, attachment.VolumeID)
 		}
 	}
-	s.releasePorts(projectID, serverID, record.server.Ports)
+	return nil
+}
+
+// deallocatePorts releases every port it can and returns the ports whose
+// deletion Networking refused, with the first refusal.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/network/neutron.py#L1818-L1858
+func (s *Servers) deallocatePorts(
+	request ActionRequest, serverID string, ports []domain.ServerPort,
+) (kept []domain.ServerPort, refusal error) {
+	floatingIPProjectID := request.ProjectID
+	if request.Admin {
+		floatingIPProjectID = ""
+	}
+	for _, port := range ports {
+		if port.Preserve {
+			_ = s.networks.UnbindPort(request.ProjectID, port.ID, serverID)
+			continue
+		}
+		err := s.networks.DeletePortSeeingFloatingIPs(floatingIPProjectID, request.ProjectID, port.ID)
+		if err != nil && !errors.Is(err, appnetwork.ErrPortNotFound) {
+			kept = append(kept, port)
+			if refusal == nil {
+				refusal = err
+			}
+		}
+	}
+	return kept, refusal
+}
+
+// failDelete keeps a server whose ports cannot all be deleted. A compute host
+// leaves it in ERROR, while a delete that only the API runs fails the request
+// and leaves the server deleting.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L3138-L3167
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2738-L2764
+func (s *Servers) failDelete(
+	record *serverRecord, request ActionRequest, kept []domain.ServerPort, refusal error,
+) error {
+	server := &record.server
+	server.Ports = kept
+	server.UpdatedAt = s.compute.now().UTC()
+	if !server.Placed || s.compute.computeHost.down() {
+		server.TaskState = taskDeleting
+		return ErrPortDeallocation
+	}
+	server.TaskState = ""
+	s.compute.recordAction(record, request, domain.ActionDelete)
+	setEvents(record, refusal.Error(), eventTerminate)
+	server.ClearFault()
+	server.Fault = &domain.Fault{
+		Code: http.StatusInternalServerError, Message: "Conflict", CreatedAt: server.UpdatedAt,
+	}
 	return nil
 }
 

@@ -12,6 +12,8 @@ const (
 	removedActionFault = "This resource is no longer available.  No forwarding address is given."
 	missingHostFault   = "Unexpected API Error. Please report this at http://bugs.launchpad.net/nova/ " +
 		"and attach the Nova API log if possible.\n<class 'nova.exception.NovaException'>"
+	portDeallocationFault = "Unexpected API Error. Please report this at http://bugs.launchpad.net/nova/ " +
+		"and attach the Nova API log if possible.\n<class 'neutronclient.common.exceptions.Conflict'>"
 )
 
 var resetStateSchema = envelopeSchema("os-resetState", schema{
@@ -66,6 +68,8 @@ func writeAdminActionResult(w http.ResponseWriter, r *http.Request, err error) {
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case errors.Is(err, appcompute.ErrServerWithoutHost):
 		writeFault(w, http.StatusInternalServerError, "computeFault", missingHostFault)
+	case errors.Is(err, appcompute.ErrPortDeallocation):
+		writeFault(w, http.StatusInternalServerError, "computeFault", portDeallocationFault)
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to run the server action.")
 	default:
