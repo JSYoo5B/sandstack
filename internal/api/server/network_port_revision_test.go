@@ -23,12 +23,12 @@ func createPortRevisionFixture(t *testing.T, instance *httptest.Server) (*gopher
 	require.NoError(t, err)
 	disabled := false
 	subnet, err := subnets.Create(t.Context(), client, subnets.CreateOpts{
-		NetworkID: parent.ID, CIDR: "198.18.100.0/29", IPVersion: gophercloud.IPv4, EnableDHCP: &disabled,
+		NetworkID: parent.ID, CIDR: "10.218.100.0/29", IPVersion: gophercloud.IPv4, EnableDHCP: &disabled,
 	}).Extract()
 	require.NoError(t, err)
 	port, err := ports.Create(t.Context(), client, ports.CreateOpts{
 		NetworkID: parent.ID, Name: "before revision update", Description: "preserved%2F+ metadata",
-		FixedIPs: []ports.IP{{SubnetID: subnet.ID, IPAddress: "198.18.100.2"}},
+		FixedIPs: []ports.IP{{SubnetID: subnet.ID, IPAddress: "10.218.100.2"}},
 	}).Extract()
 	require.NoError(t, err)
 	return client, port

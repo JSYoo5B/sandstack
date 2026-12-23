@@ -40,7 +40,7 @@ func createSubnetListFaultFixture(t *testing.T, provider *gophercloud.ProviderCl
 	for index, name := range []string{"bravo", "alpha"} {
 		value, err := subnets.Create(t.Context(), client, subnets.CreateOpts{
 			NetworkID: parent.ID, Name: name, Description: "retry%2F+ metadata",
-			CIDR: fmt.Sprintf("198.18.95.%d/29", index*8), IPVersion: gophercloud.IPv4, EnableDHCP: &disabled,
+			CIDR: fmt.Sprintf("10.218.95.%d/29", index*8), IPVersion: gophercloud.IPv4, EnableDHCP: &disabled,
 		}).Extract()
 		require.NoError(t, err)
 		f.subnets = append(f.subnets, *value)
@@ -158,7 +158,7 @@ func TestSubnetListFaultControlsPreserveIgnoredAndSharedMarkerSemantics(t *testi
 	require.NoError(t, err)
 	disabled := false
 	shared, err := subnets.Create(t.Context(), private.client, subnets.CreateOpts{
-		NetworkID: sharedNetwork.ID, CIDR: "198.18.96.0/29", IPVersion: gophercloud.IPv4, EnableDHCP: &disabled,
+		NetworkID: sharedNetwork.ID, CIDR: "10.218.96.0/29", IPVersion: gophercloud.IPv4, EnableDHCP: &disabled,
 	}).Extract()
 	require.NoError(t, err)
 	_, err = rbacpolicies.Create(t.Context(), private.client, rbacpolicies.CreateOpts{

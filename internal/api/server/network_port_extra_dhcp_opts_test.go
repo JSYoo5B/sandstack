@@ -43,7 +43,7 @@ func TestGophercloudManagesExtraDHCPOptionsOnBoundIPv4Port(t *testing.T) {
 	require.NoError(t, err)
 	disabled := false
 	subnet, err := subnets.Create(t.Context(), client, subnets.CreateOpts{
-		NetworkID: parent.ID, CIDR: "198.18.97.0/29", IPVersion: gophercloud.IPv4, EnableDHCP: &disabled,
+		NetworkID: parent.ID, CIDR: "10.218.97.0/29", IPVersion: gophercloud.IPv4, EnableDHCP: &disabled,
 	}).Extract()
 	require.NoError(t, err)
 	parentBaseline, err := networks.Get(t.Context(), client, parent.ID).Extract()
@@ -55,7 +55,7 @@ func TestGophercloudManagesExtraDHCPOptionsOnBoundIPv4Port(t *testing.T) {
 	create := extradhcpopts.CreateOptsExt{
 		CreateOptsBuilder: ports.CreateOpts{
 			NetworkID: parent.ID, Name: "PXE port", Description: "preserved metadata%2F+",
-			FixedIPs: []ports.IP{{SubnetID: subnet.ID, IPAddress: "198.18.97.2"}},
+			FixedIPs: []ports.IP{{SubnetID: subnet.ID, IPAddress: "10.218.97.2"}},
 		},
 		ExtraDHCPOpts: []extradhcpopts.CreateExtraDHCPOpt{
 			{OptName: "bootfile-name", OptValue: "pxelinux%2F+0"},
@@ -71,7 +71,7 @@ func TestGophercloudManagesExtraDHCPOptionsOnBoundIPv4Port(t *testing.T) {
 		{OptName: "bootfile-name", OptValue: "boot%2F+v6.efi", IPVersion: 6},
 	}
 	assert.ElementsMatch(t, expectedOptions, created.ExtraDHCPOpts)
-	require.Equal(t, []ports.IP{{SubnetID: subnet.ID, IPAddress: "198.18.97.2"}}, created.FixedIPs)
+	require.Equal(t, []ports.IP{{SubnetID: subnet.ID, IPAddress: "10.218.97.2"}}, created.FixedIPs)
 	read := func() portWithExtraDHCPOptions {
 		t.Helper()
 		var value portWithExtraDHCPOptions

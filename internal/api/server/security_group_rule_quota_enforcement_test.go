@@ -166,7 +166,7 @@ func TestGophercloudRuleQuotaGuardsImplicitDefaultsAcrossNetworkRoutes(t *testin
 	require.NoError(t, err)
 	disabled := false
 	subnet, err := subnets.Create(t.Context(), owner, subnets.CreateOpts{
-		NetworkID: parent.ID, CIDR: "198.18.93.0/29", IPVersion: gophercloud.IPv4, EnableDHCP: &disabled,
+		NetworkID: parent.ID, CIDR: "10.218.93.0/29", IPVersion: gophercloud.IPv4, EnableDHCP: &disabled,
 	}).Extract()
 	require.NoError(t, err)
 	_, err = rbacpolicies.Create(t.Context(), owner, rbacpolicies.CreateOpts{

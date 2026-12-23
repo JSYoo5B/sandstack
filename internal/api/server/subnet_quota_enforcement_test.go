@@ -62,10 +62,10 @@ func TestGophercloudEnforcesControlledSubnetQuotaWithoutParentMutation(t *testin
 		return value
 	}
 	control(http.MethodPut, `{"limit":2}`)
-	first := create("198.18.0.0/24")
+	first := create("10.218.0.0/24")
 	afterFirst := readParent()
 	_, err = subnets.Create(t.Context(), client, subnets.CreateOpts{
-		NetworkID: parent.ID, CIDR: "198.18.0.128/25", IPVersion: gophercloud.IPv4, EnableDHCP: &dhcpDisabled,
+		NetworkID: parent.ID, CIDR: "10.218.0.128/25", IPVersion: gophercloud.IPv4, EnableDHCP: &dhcpDisabled,
 	}).Extract()
 	require.Error(t, err)
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusBadRequest), "%v", err)
@@ -75,10 +75,10 @@ func TestGophercloudEnforcesControlledSubnetQuotaWithoutParentMutation(t *testin
 	expected := *baseline
 	expected.Subnet = quotas.QuotaDetail{Limit: 2, Used: 1}
 	assert.Equal(t, &expected, afterOverlap)
-	second := create("198.18.1.0/24")
+	second := create("10.218.1.0/24")
 	atCap := readParent()
 	_, err = subnets.Create(t.Context(), client, subnets.CreateOpts{
-		NetworkID: parent.ID, CIDR: "198.18.2.0/24", IPVersion: gophercloud.IPv4, EnableDHCP: &dhcpDisabled,
+		NetworkID: parent.ID, CIDR: "10.218.2.0/24", IPVersion: gophercloud.IPv4, EnableDHCP: &dhcpDisabled,
 	}).Extract()
 	require.Error(t, err)
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusConflict), "%v", err)
@@ -87,7 +87,7 @@ func TestGophercloudEnforcesControlledSubnetQuotaWithoutParentMutation(t *testin
 	// https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/api/v2/base.py#L712-L775
 	for _, networkID := range []string{parent.ID, "00000000-0000-4000-8000-000000000000"} {
 		status, headers, body := request(t, instance, http.MethodPost, subnetsPath,
-			fmt.Sprintf(`{"subnet":{"network_id":%q,"cidr":"198.18.2.0/24","ip_version":4,"enable_dhcp":false}}`, networkID),
+			fmt.Sprintf(`{"subnet":{"network_id":%q,"cidr":"10.218.2.0/24","ip_version":4,"enable_dhcp":false}}`, networkID),
 			map[string]string{"X-Auth-Token": primary.Token()})
 		require.Equal(t, http.StatusConflict, status, "%s", body)
 		requireJSON(t, headers)
@@ -112,7 +112,7 @@ func TestGophercloudEnforcesControlledSubnetQuotaWithoutParentMutation(t *testin
 	require.NoError(t, err)
 	assert.Equal(t, 100, defaults.Quota.Subnet)
 	foreign, err := subnets.Create(t.Context(), other, subnets.CreateOpts{
-		NetworkID: otherParent.ID, CIDR: "198.19.0.0/24", IPVersion: gophercloud.IPv4, EnableDHCP: &dhcpDisabled,
+		NetworkID: otherParent.ID, CIDR: "10.219.0.0/24", IPVersion: gophercloud.IPv4, EnableDHCP: &dhcpDisabled,
 	}).Extract()
 	require.NoError(t, err)
 	otherAfter, err := quotas.GetDetail(t.Context(), other, otherProject).Extract()
@@ -121,19 +121,19 @@ func TestGophercloudEnforcesControlledSubnetQuotaWithoutParentMutation(t *testin
 	otherExpected.Subnet.Used++
 	assert.Equal(t, &otherExpected, otherAfter)
 	require.NoError(t, subnets.Delete(t.Context(), client, first.ID).ExtractErr())
-	retry := create("198.18.2.0/24")
+	retry := create("10.218.2.0/24")
 	control(http.MethodPut, `{"limit":0}`)
 	beforeZero := readParent()
 	_, err = subnets.Create(t.Context(), client, subnets.CreateOpts{
-		NetworkID: parent.ID, CIDR: "198.18.3.0/24", IPVersion: gophercloud.IPv4, EnableDHCP: &dhcpDisabled,
+		NetworkID: parent.ID, CIDR: "10.218.3.0/24", IPVersion: gophercloud.IPv4, EnableDHCP: &dhcpDisabled,
 	}).Extract()
 	require.Error(t, err)
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusConflict), "%v", err)
 	assert.Equal(t, beforeZero, readParent())
 	control(http.MethodDelete, "")
-	restored := create("198.18.3.0/24")
+	restored := create("10.218.3.0/24")
 	control(http.MethodPut, `{"limit":-1}`)
-	unlimited := create("198.18.4.0/24")
+	unlimited := create("10.218.4.0/24")
 	current, err = quotas.Get(t.Context(), client, projectID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, -1, current.Subnet)

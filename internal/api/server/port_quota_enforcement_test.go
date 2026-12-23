@@ -36,7 +36,7 @@ func createPortQuotaResources(t *testing.T, provider *gophercloud.ProviderClient
 	require.NoError(t, err)
 	disabled := false
 	subnet, err := subnets.Create(t.Context(), client, subnets.CreateOpts{
-		NetworkID: parent.ID, CIDR: "198.18.81.0/29", IPVersion: gophercloud.IPv4, EnableDHCP: &disabled,
+		NetworkID: parent.ID, CIDR: "10.218.81.0/29", IPVersion: gophercloud.IPv4, EnableDHCP: &disabled,
 	}).Extract()
 	require.NoError(t, err)
 	parent, err = networks.Get(t.Context(), client, parent.ID).Extract()
@@ -70,7 +70,7 @@ func TestGophercloudPortQuotaRecoveryPreservesAllocationsAndProjectIsolation(t *
 	require.Zero(t, baseline.Port.Used)
 	control(http.MethodPut, `{"limit":1}`)
 	_, err = ports.Create(t.Context(), f.client, ports.CreateOpts{
-		NetworkID: f.parent.ID, FixedIPs: []ports.IP{{SubnetID: f.subnet.ID, IPAddress: "198.18.82.2"}},
+		NetworkID: f.parent.ID, FixedIPs: []ports.IP{{SubnetID: f.subnet.ID, IPAddress: "10.218.82.2"}},
 	}).Extract()
 	require.Error(t, err)
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusBadRequest), "%v", err)
@@ -79,7 +79,7 @@ func TestGophercloudPortQuotaRecoveryPreservesAllocationsAndProjectIsolation(t *
 	assert.Zero(t, afterIPFailure.Port.Used)
 	first, err := ports.Create(t.Context(), f.client, ports.CreateOpts{NetworkID: f.parent.ID, Name: "first"}).Extract()
 	require.NoError(t, err)
-	require.Equal(t, []ports.IP{{SubnetID: f.subnet.ID, IPAddress: "198.18.81.2"}}, first.FixedIPs)
+	require.Equal(t, []ports.IP{{SubnetID: f.subnet.ID, IPAddress: "10.218.81.2"}}, first.FixedIPs)
 	atCap, err := quotas.GetDetail(t.Context(), f.client, f.projectID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, quotas.QuotaDetail{Limit: 1, Used: 1}, atCap.Port)
@@ -178,7 +178,7 @@ func TestGophercloudRouterInterfaceBypassesPublicPortQuotaButCountsUsage(t *test
 	require.NoError(t, err)
 	created, err := ports.Create(t.Context(), f.client, ports.CreateOpts{NetworkID: f.parent.ID}).Extract()
 	require.NoError(t, err)
-	assert.Equal(t, []ports.IP{{SubnetID: f.subnet.ID, IPAddress: "198.18.81.2"}}, created.FixedIPs)
+	assert.Equal(t, []ports.IP{{SubnetID: f.subnet.ID, IPAddress: "10.218.81.2"}}, created.FixedIPs)
 	require.NoError(t, ports.Delete(t.Context(), f.client, created.ID).ExtractErr())
 	parentRead, err := networks.Get(t.Context(), f.client, f.parent.ID).Extract()
 	require.NoError(t, err)

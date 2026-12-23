@@ -20,7 +20,7 @@ func TestServiceIntegerFiltersUsePythonUnicode16Digits(t *testing.T) {
 	require.NoError(t, err)
 	created, err := subnets.Create(t.Context(), network, subnets.CreateOpts{
 		NetworkID: fixtureNetworkID, Name: "unicode-integer-selection",
-		CIDR: "198.18.77.0/24", IPVersion: gophercloud.IPv4,
+		CIDR: "10.218.77.0/24", IPVersion: gophercloud.IPv4,
 	}).Extract()
 	require.NoError(t, err)
 	image, err := openstack.NewImageV2(provider, gophercloud.EndpointOpts{Region: "RegionOne"})

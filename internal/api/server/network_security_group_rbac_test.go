@@ -99,7 +99,7 @@ func TestGophercloudSharesSecurityGroupWithPortInAnotherProject(t *testing.T) {
 	require.NoError(t, err)
 	disabled := false
 	subnet, err := subnets.Create(t.Context(), target, subnets.CreateOpts{
-		NetworkID: parent.ID, CIDR: "198.18.98.0/29", IPVersion: gophercloud.IPv4, EnableDHCP: &disabled,
+		NetworkID: parent.ID, CIDR: "10.218.98.0/29", IPVersion: gophercloud.IPv4, EnableDHCP: &disabled,
 	}).Extract()
 	require.NoError(t, err)
 	ownerQuota, err := quotas.GetDetail(t.Context(), owner, ownerProject).Extract()
@@ -136,7 +136,7 @@ func TestGophercloudSharesSecurityGroupWithPortInAnotherProject(t *testing.T) {
 	boundGroups := []string{group.ID}
 	port, err := ports.Create(t.Context(), target, ports.CreateOpts{
 		NetworkID: parent.ID, Name: "recipient uses owner SG", Description: "preserved port metadata",
-		FixedIPs: []ports.IP{{SubnetID: subnet.ID, IPAddress: "198.18.98.2"}}, SecurityGroups: &boundGroups,
+		FixedIPs: []ports.IP{{SubnetID: subnet.ID, IPAddress: "10.218.98.2"}}, SecurityGroups: &boundGroups,
 	}).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, targetProject, port.ProjectID)

@@ -32,12 +32,12 @@ func TestPortPoolExhaustionUsesNativeMessage(t *testing.T) {
 	parent := prefixTestNetwork(t, client)
 	disabled := false
 	subnet, err := subnets.Create(t.Context(), client, subnets.CreateOpts{
-		NetworkID: parent.ID, CIDR: "198.18.100.0/30", IPVersion: gophercloud.IPv4, EnableDHCP: &disabled,
+		NetworkID: parent.ID, CIDR: "10.218.100.0/30", IPVersion: gophercloud.IPv4, EnableDHCP: &disabled,
 	}).Extract()
 	require.NoError(t, err)
 	first, err := ports.Create(t.Context(), client, ports.CreateOpts{NetworkID: parent.ID}).Extract()
 	require.NoError(t, err)
-	require.Equal(t, []ports.IP{{SubnetID: subnet.ID, IPAddress: "198.18.100.2"}}, first.FixedIPs)
+	require.Equal(t, []ports.IP{{SubnetID: subnet.ID, IPAddress: "10.218.100.2"}}, first.FixedIPs)
 	status, headers, body := request(t, instance, http.MethodPost, portsPath,
 		fmt.Sprintf(`{"port":{"network_id":%q}}`, parent.ID), map[string]string{"X-Auth-Token": provider.Token()})
 	require.Equal(t, http.StatusConflict, status, "%s", body)
@@ -61,7 +61,7 @@ func TestPortInvalidIPUsesNativeMessages(t *testing.T) {
 	parent := prefixTestNetwork(t, client)
 	disabled := false
 	subnet, err := subnets.Create(t.Context(), client, subnets.CreateOpts{
-		NetworkID: parent.ID, CIDR: "198.18.101.0/30", IPVersion: gophercloud.IPv4, EnableDHCP: &disabled,
+		NetworkID: parent.ID, CIDR: "10.218.101.0/30", IPVersion: gophercloud.IPv4, EnableDHCP: &disabled,
 	}).Extract()
 	require.NoError(t, err)
 	for _, test := range []struct{ name, subnetID, kind, explanation string }{
@@ -70,7 +70,7 @@ func TestPortInvalidIPUsesNativeMessages(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			_, err := ports.Create(t.Context(), client, ports.CreateOpts{
-				NetworkID: parent.ID, FixedIPs: []ports.IP{{SubnetID: test.subnetID, IPAddress: "198.18.101.0"}},
+				NetworkID: parent.ID, FixedIPs: []ports.IP{{SubnetID: test.subnetID, IPAddress: "10.218.101.0"}},
 			}).Extract()
 			require.Error(t, err)
 			var response gophercloud.ErrUnexpectedResponseCode
@@ -78,7 +78,7 @@ func TestPortInvalidIPUsesNativeMessages(t *testing.T) {
 			require.Equal(t, http.StatusBadRequest, response.Actual)
 			requireJSON(t, response.ResponseHeader)
 			assert.JSONEq(t, fmt.Sprintf(`{"NeutronError":{"type":%q,"message":%q,"detail":""}}`, test.kind,
-				"IP address 198.18.101.0 is not a valid IP for "+test.explanation+"."), string(response.Body))
+				"IP address 10.218.101.0 is not a valid IP for "+test.explanation+"."), string(response.Body))
 		})
 	}
 	pages, err := ports.List(client, ports.ListOpts{NetworkID: parent.ID}).AllPages(t.Context())
@@ -94,8 +94,8 @@ func TestGophercloudAllocatesIPv4NarrowPrefixHostsWithNullGateway(t *testing.T) 
 		name, cidr string
 		addresses  []string
 	}{
-		{"slash31", "198.18.102.0/31", []string{"198.18.102.0", "198.18.102.1"}},
-		{"slash32", "198.18.103.9/32", []string{"198.18.103.9"}},
+		{"slash31", "10.218.102.0/31", []string{"10.218.102.0", "10.218.102.1"}},
+		{"slash32", "10.218.103.9/32", []string{"10.218.103.9"}},
 		{"maximum slash32", "255.255.255.255/32", []string{"255.255.255.255"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -193,26 +193,26 @@ func TestIPv4NarrowPrefixGatewayAndDHCPMetadata(t *testing.T) {
 		status                         int
 		kind, message, returnedGateway string
 	}{
-		{name: "slash31 omitted gateway", cidr: "198.18.104.0/31", status: http.StatusConflict,
-			kind: "IpamValueInvalid", message: "Gateway IP 198.18.104.1 cannot be the network or broadcast IP address 198.18.104.0/31"},
-		{name: "slash31 lower gateway", cidr: "198.18.104.0/31", gateway: gateway("198.18.104.0"),
+		{name: "slash31 omitted gateway", cidr: "10.218.104.0/31", status: http.StatusConflict,
+			kind: "IpamValueInvalid", message: "Gateway IP 10.218.104.1 cannot be the network or broadcast IP address 10.218.104.0/31"},
+		{name: "slash31 lower gateway", cidr: "10.218.104.0/31", gateway: gateway("10.218.104.0"),
 			status: http.StatusBadRequest, kind: "InvalidInput", message: gatewayError},
-		{name: "slash31 upper gateway", cidr: "198.18.104.0/31", gateway: gateway("198.18.104.1"),
+		{name: "slash31 upper gateway", cidr: "10.218.104.0/31", gateway: gateway("10.218.104.1"),
 			status: http.StatusBadRequest, kind: "InvalidInput", message: gatewayError},
-		{name: "slash31 outside gateway", cidr: "198.18.104.0/31", gateway: gateway("198.18.104.9"),
-			status: http.StatusCreated, returnedGateway: "198.18.104.9"},
-		{name: "slash32 omitted gateway", cidr: "198.18.105.9/32",
-			status: http.StatusCreated, returnedGateway: "198.18.105.10"},
+		{name: "slash31 outside gateway", cidr: "10.218.104.0/31", gateway: gateway("10.218.104.9"),
+			status: http.StatusCreated, returnedGateway: "10.218.104.9"},
+		{name: "slash32 omitted gateway", cidr: "10.218.105.9/32",
+			status: http.StatusCreated, returnedGateway: "10.218.105.10"},
 		{name: "maximum slash32 omitted gateway", cidr: "255.255.255.255/32",
 			status: http.StatusInternalServerError, kind: "HTTPInternalServerError",
 			message: "Request Failed: internal server error while processing your request."},
-		{name: "slash32 sole gateway", cidr: "198.18.105.9/32", gateway: gateway("198.18.105.9"),
+		{name: "slash32 sole gateway", cidr: "10.218.105.9/32", gateway: gateway("10.218.105.9"),
 			status: http.StatusBadRequest, kind: "InvalidInput", message: gatewayError},
-		{name: "slash32 outside gateway", cidr: "198.18.105.9/32", gateway: gateway("198.18.105.20"),
-			status: http.StatusCreated, returnedGateway: "198.18.105.20"},
-		{name: "slash31 DHCP", cidr: "198.18.104.0/31", gateway: gateway(""), dhcp: true,
+		{name: "slash32 outside gateway", cidr: "10.218.105.9/32", gateway: gateway("10.218.105.20"),
+			status: http.StatusCreated, returnedGateway: "10.218.105.20"},
+		{name: "slash31 DHCP", cidr: "10.218.104.0/31", gateway: gateway(""), dhcp: true,
 			status: http.StatusBadRequest, kind: "InvalidInput", message: dhcpError},
-		{name: "slash32 DHCP", cidr: "198.18.105.9/32", gateway: gateway(""), dhcp: true,
+		{name: "slash32 DHCP", cidr: "10.218.105.9/32", gateway: gateway(""), dhcp: true,
 			status: http.StatusBadRequest, kind: "InvalidInput", message: dhcpError},
 	} {
 		t.Run(test.name, func(t *testing.T) {

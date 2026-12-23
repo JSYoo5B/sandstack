@@ -72,7 +72,7 @@ func TestGophercloudManagerUpdatesUnpluggedPortMACWithoutChangingIPAllocation(t 
 	original, err := ports.Create(t.Context(), member, ports.CreateOpts{
 		NetworkID: firstNetwork.network.ID, Name: "manager MAC selection", Description: "preserved%2F+ port",
 		MACAddress:          originalMAC,
-		FixedIPs:            []ports.IP{{SubnetID: firstNetwork.subnet.ID, IPAddress: "198.18.99.2"}},
+		FixedIPs:            []ports.IP{{SubnetID: firstNetwork.subnet.ID, IPAddress: "10.218.99.2"}},
 		AllowedAddressPairs: []ports.AddressPair{{IPAddress: "192.0.2.7"}},
 	}).Extract()
 	require.NoError(t, err)
@@ -81,7 +81,7 @@ func TestGophercloudManagerUpdatesUnpluggedPortMACWithoutChangingIPAllocation(t 
 	assert.Equal(t, []ports.AddressPair{{IPAddress: "192.0.2.7", MACAddress: originalMAC}}, original.AllowedAddressPairs)
 	occupied, err := ports.Create(t.Context(), member, ports.CreateOpts{
 		NetworkID: firstNetwork.network.ID, MACAddress: "02:aa:bb:cc:dd:23",
-		FixedIPs: []ports.IP{{SubnetID: firstNetwork.subnet.ID, IPAddress: "198.18.99.3"}},
+		FixedIPs: []ports.IP{{SubnetID: firstNetwork.subnet.ID, IPAddress: "10.218.99.3"}},
 	}).Extract()
 	require.NoError(t, err)
 	other, err := ports.Create(t.Context(), member, ports.CreateOpts{

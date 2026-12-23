@@ -26,7 +26,7 @@ func createCustomMACNetwork(t *testing.T, client *gophercloud.ServiceClient) cus
 	require.NoError(t, err)
 	disabled := false
 	subnet, err := subnets.Create(t.Context(), client, subnets.CreateOpts{
-		NetworkID: network.ID, CIDR: "198.18.99.0/29", IPVersion: gophercloud.IPv4, EnableDHCP: &disabled,
+		NetworkID: network.ID, CIDR: "10.218.99.0/29", IPVersion: gophercloud.IPv4, EnableDHCP: &disabled,
 	}).Extract()
 	require.NoError(t, err)
 	return customMACNetwork{network: network, subnet: subnet}
@@ -47,7 +47,7 @@ func TestGophercloudCreatesCanonicalMACPortsAndReusesReleasedLease(t *testing.T)
 	first, err := ports.Create(t.Context(), client, ports.CreateOpts{
 		NetworkID: firstNetwork.network.ID, Name: "custom MAC and address pair", Description: "preserved%2F+ metadata",
 		MACAddress:          assignedMAC,
-		FixedIPs:            []ports.IP{{SubnetID: firstNetwork.subnet.ID, IPAddress: "198.18.99.2"}},
+		FixedIPs:            []ports.IP{{SubnetID: firstNetwork.subnet.ID, IPAddress: "10.218.99.2"}},
 		AllowedAddressPairs: []ports.AddressPair{{IPAddress: "192.0.2.7"}},
 	}).Extract()
 	require.NoError(t, err)
@@ -58,7 +58,7 @@ func TestGophercloudCreatesCanonicalMACPortsAndReusesReleasedLease(t *testing.T)
 	assert.Equal(t, first, read)
 	beforeDuplicate, err := quotas.GetDetail(t.Context(), client, projectID).Extract()
 	require.NoError(t, err)
-	duplicateIP := ports.IP{SubnetID: firstNetwork.subnet.ID, IPAddress: "198.18.99.3"}
+	duplicateIP := ports.IP{SubnetID: firstNetwork.subnet.ID, IPAddress: "10.218.99.3"}
 	_, err = ports.Create(t.Context(), client, ports.CreateOpts{
 		NetworkID: firstNetwork.network.ID, MACAddress: assignedMAC, FixedIPs: []ports.IP{duplicateIP},
 	}).Extract()
@@ -82,7 +82,7 @@ func TestGophercloudCreatesCanonicalMACPortsAndReusesReleasedLease(t *testing.T)
 	assert.Equal(t, []ports.IP{duplicateIP}, distinct.FixedIPs)
 	sameMACOtherNetwork, err := ports.Create(t.Context(), client, ports.CreateOpts{
 		NetworkID: otherNetwork.network.ID, MACAddress: assignedMAC,
-		FixedIPs: []ports.IP{{SubnetID: otherNetwork.subnet.ID, IPAddress: "198.18.99.2"}},
+		FixedIPs: []ports.IP{{SubnetID: otherNetwork.subnet.ID, IPAddress: "10.218.99.2"}},
 	}).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, assignedMAC, sameMACOtherNetwork.MACAddress)
