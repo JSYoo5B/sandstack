@@ -26,6 +26,7 @@ type ipAvailabilityBody struct {
 	TotalIPs    *big.Int                   `json:"total_ips"`
 	UsedIPs     int                        `json:"used_ips"`
 	Subnets     []subnetIPAvailabilityBody `json:"subnet_ip_availability"`
+	Details     ipAvailabilityDetailsBody  `json:"ip_availability_details"`
 }
 
 type subnetIPAvailabilityBody struct {
@@ -35,6 +36,15 @@ type subnetIPAvailabilityBody struct {
 	IPVersion  int      `json:"ip_version"`
 	TotalIPs   *big.Int `json:"total_ips"`
 	UsedIPs    int      `json:"used_ips"`
+
+	Details ipAvailabilityDetailsBody `json:"ip_availability_details"`
+}
+
+type ipAvailabilityDetailsBody struct {
+	TotalInSubnet *big.Int `json:"total_ips_in_subnet"`
+	TotalInPools  *big.Int `json:"total_ips_in_allocation_pool"`
+	UsedInSubnet  int      `json:"used_ips_in_subnet"`
+	UsedInPools   int      `json:"used_ips_in_allocation_pool"`
 }
 
 func describeIPAvailability(availability app.IPAvailability) ipAvailabilityBody {
@@ -43,9 +53,14 @@ func describeIPAvailability(availability app.IPAvailability) ipAvailabilityBody 
 		TenantID: availability.ProjectID, ProjectID: availability.ProjectID,
 		TotalIPs: availability.TotalIPs, UsedIPs: availability.UsedIPs,
 		Subnets: make([]subnetIPAvailabilityBody, len(availability.Subnets)),
+		Details: ipAvailabilityDetailsBody(availability.Details),
 	}
 	for i, subnet := range availability.Subnets {
-		body.Subnets[i] = subnetIPAvailabilityBody(subnet)
+		body.Subnets[i] = subnetIPAvailabilityBody{
+			SubnetID: subnet.SubnetID, SubnetName: subnet.SubnetName, CIDR: subnet.CIDR,
+			IPVersion: subnet.IPVersion, TotalIPs: subnet.TotalIPs, UsedIPs: subnet.UsedIPs,
+			Details: ipAvailabilityDetailsBody(subnet.Details),
+		}
 	}
 	return body
 }

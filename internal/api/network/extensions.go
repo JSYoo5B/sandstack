@@ -251,6 +251,12 @@ var implementedExtensions = []extension{
 		updated:     "2015-09-24T00:00:00-00:00",
 	},
 	{
+		name:        "Network IP Availability Details Extension",
+		alias:       "network-ip-availability-details",
+		description: "Add ip_availability_details attribute to network-ip-availabilities resource.",
+		updated:     "2025-10-31T00:00:00-00:00",
+	},
+	{
 		name:        "Network MTU",
 		alias:       "net-mtu",
 		description: "Provides MTU attribute for a network resource.",

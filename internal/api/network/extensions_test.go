@@ -62,6 +62,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"l3-ha", "external-gateway-multihoming", "l3-flavors", "l3-port-ip-change-not-allowed",
 		"multi-provider",
 		"network-ip-availability",
+		"network-ip-availability-details",
 		"net-mtu",
 		"net-mtu-writable",
 		"network_availability_zone",

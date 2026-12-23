@@ -1,6 +1,7 @@
 package server_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"testing"
 
@@ -96,4 +97,55 @@ func TestNetworkIPAvailabilityIPv6(t *testing.T) {
 	assert.Contains(t, string(body), `"total_ips":1208925819614629174706175`)
 	assert.Contains(t, string(body), `"subnet_id":"`+v6.ID+`"`)
 	assert.Contains(t, string(body), `"ip_version":6`)
+}
+
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/network_ip_availability_details_db.py#L31-L228
+func TestNetworkIPAvailabilityDetails(t *testing.T) {
+	instance := startServer(t, "")
+	adminToken := issueAdminToken(t, instance, "").ID
+	headers := map[string]string{"X-Auth-Token": adminToken}
+	create := func(path, body string) string {
+		status, _, raw := request(t, instance, http.MethodPost, "/network/v2.0/"+path, body, headers)
+		require.Equal(t, http.StatusCreated, status, string(raw))
+		var created map[string]struct {
+			ID string `json:"id"`
+		}
+		require.NoError(t, json.Unmarshal(raw, &created))
+		for _, resource := range created {
+			return resource.ID
+		}
+		return ""
+	}
+	networkID := create("networks", `{"network":{"name":"detailed"}}`)
+	subnetID := create("subnets", `{"subnet":{"network_id":"`+networkID+`","ip_version":4,`+
+		`"cidr":"10.8.0.0/24","allocation_pools":[{"start":"10.8.0.10","end":"10.8.0.19"}]}}`)
+	create("subnets", `{"subnet":{"network_id":"`+networkID+`","ip_version":6,"cidr":"fd00::/64"}}`)
+	for _, address := range []string{"10.8.0.10", "10.8.0.200"} {
+		create("ports", `{"port":{"network_id":"`+networkID+`","fixed_ips":[{"subnet_id":"`+
+			subnetID+`","ip_address":"`+address+`"}]}}`)
+	}
+
+	status, _, body := request(t, instance, http.MethodGet,
+		"/network/v2.0/network-ip-availabilities?ip_version=4&network_id="+networkID, "", headers)
+	_, _, both := request(t, instance, http.MethodGet,
+		"/network/v2.0/network-ip-availabilities/"+networkID, "", headers)
+
+	require.Equal(t, http.StatusOK, status, string(body))
+	type details struct {
+		Details json.RawMessage `json:"ip_availability_details"`
+	}
+	var shown struct {
+		Availabilities []struct {
+			details
+			Subnets []details `json:"subnet_ip_availability"`
+		} `json:"network_ip_availabilities"`
+	}
+	require.NoError(t, json.Unmarshal(body, &shown))
+	expected := `{"total_ips_in_subnet":254,"total_ips_in_allocation_pool":10,` +
+		`"used_ips_in_subnet":2,"used_ips_in_allocation_pool":1}`
+	require.Len(t, shown.Availabilities, 1)
+	require.Len(t, shown.Availabilities[0].Subnets, 1)
+	assert.JSONEq(t, expected, string(shown.Availabilities[0].Details))
+	assert.JSONEq(t, expected, string(shown.Availabilities[0].Subnets[0].Details))
+	assert.Contains(t, string(both), `"total_ips_in_subnet":18446744073709551616`)
 }

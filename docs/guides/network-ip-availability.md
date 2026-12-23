@@ -22,6 +22,18 @@ router gateway, router interface, and floating IP ports. SandStack creates no
 DHCP ports, so a DHCP-enabled network reports fewer used addresses than a
 deployment with DHCP agents.
 
+The `network-ip-availability-details` extension adds `ip_availability_details`
+to each network and subnet entry, as the [details queries] do:
+
+| Field | Counts |
+| --- | --- |
+| `total_ips_in_subnet` | The CIDR's addresses, less two for IPv4 |
+| `total_ips_in_allocation_pool` | Addresses in the allocation pools, `0` without pools |
+| `used_ips_in_subnet` | All fixed addresses |
+| `used_ips_in_allocation_pool` | Fixed addresses inside a pool |
+
+A network entry sums its subnet entries.
+
 The list filters on `network_id`, `network_name`, `tenant_id`, `project_id`,
 and `ip_version`, accepts `fields`, and
 [sorts](network.md#sort-a-list) by `network_id`. An invalid `limit` returns
@@ -40,4 +52,5 @@ an empty list, and `404` when showing a network. An unknown network returns
 
 [API definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/network_ip_availability.py
 [counting queries]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/network_ip_availability_db.py#L53-L182
+[details queries]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/network_ip_availability_details_db.py#L31-L228
 [policy]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/network_ip_availability.py#L23-L47
