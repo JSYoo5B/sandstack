@@ -64,5 +64,8 @@ func (s *Service) recordImportTask(projectID, imageID string, caller ImportCalle
 		UpdatedAt: finished,
 		ExpiresAt: finished.Add(TaskTimeToLive),
 	}
+	maps.DeleteFunc(s.tasks, func(_ string, stored domain.ImportTask) bool {
+		return finished.After(stored.ExpiresAt)
+	})
 	s.tasks[task.ID] = task
 }

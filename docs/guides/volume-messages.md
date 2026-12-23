@@ -39,9 +39,12 @@ every project's. A missing message returns `404` `itemNotFound`
 `Message <id> could not be found.` Each message has `id`, `event_id`,
 `user_message`, `message_level` `ERROR`, `created_at`,
 `guaranteed_until` 30 days later, `request_id` of the failed request,
-`resource_type`, `resource_uuid`, and `links`. Messages stay
-until deleted or a [sandbox reset](reset.md). See the [Cinder message
-creation].
+`resource_type`, `resource_uuid`, and `links`. Messages stay until
+deleted, a [sandbox reset](reset.md), or expiry. Cinder's scheduler
+periodically removes messages past `guaranteed_until`; SandStack removes
+them when it records the next message. See the [Cinder message
+creation], [Cinder message cleanup task], and [Cinder expired message
+removal].
 
 Below 3.3 all three return Cinder's generic `404` `itemNotFound`
 `The resource could not be found.` The message ID in the URL is decoded once. Show and
@@ -131,3 +134,5 @@ was run.
 [Cinder sort direction check]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/api.py#L3158-L3229
 [Cinder sort key check]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/common/sqlalchemyutils.py#L118-L128
 [Cinder message policies]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/policies/messages.py#L40-L81
+[Cinder message cleanup task]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/scheduler/manager.py#L129-L132
+[Cinder expired message removal]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L8412-L8421

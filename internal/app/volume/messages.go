@@ -211,6 +211,9 @@ func (s *Service) messageIndexLocked(messageID string) int {
 
 func (s *Service) recordMessageLocked(origin messageOrigin, resourceType, resourceID, actionID, detailID string) {
 	createdAt := s.now().UTC()
+	s.messages = slices.DeleteFunc(s.messages, func(message domain.Message) bool {
+		return message.ExpiresAt.Before(createdAt)
+	})
 	s.messages = append(s.messages, domain.Message{
 		ID:           s.newID(),
 		ProjectID:    origin.projectID,

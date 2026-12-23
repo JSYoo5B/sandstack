@@ -74,6 +74,35 @@ func TestImageTasksExpireAfterTimeToLive(t *testing.T) {
 	assert.Empty(t, expired)
 }
 
+// https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/db/sqlalchemy/api.py#L1884-L1894
+func TestRecordingAnImportTaskRemovesExpiredTasks(t *testing.T) {
+	newID := sequentialIDs("00000001-0000-4000-8000-000000000000", "00000002-0000-4000-8000-000000000000",
+		"00000003-0000-4000-8000-000000000000", "00000004-0000-4000-8000-000000000000")
+	seed := domain.Image{ID: "seed", ProjectID: "owner"}
+	start := time.Date(2026, time.December, 3, 4, 5, 6, 0, time.UTC)
+	now := start
+	service := app.New(seed, func() time.Time { return now }, "", newID)
+	imported := func() string {
+		t.Helper()
+		queued, err := service.Create(seed.ProjectID, app.CreateOptions{
+			Name: "import", ContainerFormat: domain.ContainerFormatBare, DiskFormat: domain.DiskFormatQCOW2,
+		})
+		require.NoError(t, err)
+		require.NoError(t, service.Stage(asMember(seed.ProjectID), queued.ID, qcow2Data("bytes")))
+		require.NoError(t, service.Import(asMember(seed.ProjectID), queued.ID, app.ImportCaller{}))
+		return queued.ID
+	}
+	first := imported()
+
+	now = start.Add(app.TaskTimeToLive + time.Second)
+	imported()
+	now = start
+	tasks, err := service.ImageTasks(asMember(seed.ProjectID), first)
+	require.NoError(t, err)
+
+	assert.Empty(t, tasks)
+}
+
 func TestImageTasksRequireVisibleImage(t *testing.T) {
 	seed := domain.Image{ID: "seed", ProjectID: "owner", Visibility: domain.VisibilityPrivate}
 	now := time.Date(2026, time.December, 3, 4, 5, 6, 0, time.UTC)
