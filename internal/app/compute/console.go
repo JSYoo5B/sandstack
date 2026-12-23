@@ -22,7 +22,7 @@ func (s *Service) ConsoleOutput(projectID, serverID string, length *int64) (stri
 	if !ok {
 		return "", ErrServerNotFound
 	}
-	if lacksHost(record.server) {
+	if !record.server.Placed {
 		return "", &NotReadyError{ServerID: record.server.ID}
 	}
 	output := record.console

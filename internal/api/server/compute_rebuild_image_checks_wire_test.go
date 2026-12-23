@@ -83,3 +83,21 @@ func TestNovaShelvedAttachmentHasNoDeviceUntilUnshelveWire(t *testing.T) {
 
 	assert.Contains(t, string(call(http.MethodGet, server+"/os-volume_attachments", "")), `"device":"/dev/vdb"`)
 }
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L215-L240
+func TestNovaBuildingServerHasNoConsoleOutputWire(t *testing.T) {
+	instance := startServer(t, "")
+	member, _ := primaryComputeToken(t, instance)
+	status, _, body := request(t, instance, http.MethodPut, "/_sandstack/compute/hold-builds", "",
+		map[string]string{"X-SandStack-Admin-Token": adminToken})
+	require.Equal(t, http.StatusNoContent, status, "%s", body)
+	status, _, body = computeVersionCall(t, instance, member, "2.37", http.MethodPost, "/servers",
+		`{"server":{"name":"web","flavorRef":"1","imageRef":"`+fixtureImageID+`","networks":"none"}}`)
+	require.Equal(t, http.StatusAccepted, status, "%s", body)
+
+	status, _, body = computeVersionCall(t, instance, member, "2.1", http.MethodPost,
+		"/servers/"+createdServerID(t, body)+"/action", `{"os-getConsoleOutput":{}}`)
+
+	require.Equal(t, http.StatusConflict, status, "%s", body)
+	assert.Contains(t, string(body), "is not ready")
+}

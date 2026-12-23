@@ -66,8 +66,8 @@ controller].
 An unknown server returns `404` after body validation. Nova reads the log
 without lock or state checks and returns `409`
 `Instance {server_id} is not ready` only when the server has no compute
-host, such as one whose build failed before placement or a shelved
-offloaded one. The fixture server has a host, so its log is readable
+host, such as one still building or whose build failed before placement, or a
+shelved offloaded one. The fixture server has a host, so its log is readable
 while it is stopped, paused, suspended, locked, or in an injected `ERROR`.
 SandStack does not model `404` for a missing log or `501` for a driver
 without console support. Reading the log records no
