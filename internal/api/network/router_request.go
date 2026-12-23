@@ -11,6 +11,7 @@ import (
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/uuids"
 )
 
 var errInvalidRouterRequest = errors.New("expected one router object with valid fields")
@@ -66,13 +67,13 @@ func parseRouterGateway(data json.RawMessage) (*app.RouterGatewayUpdate, error) 
 		return nil, routerGatewayFieldError{reason: "Unexpected keys supplied: " + strings.Join(unexpected, ", ")}
 	}
 	var networkID string
-	if !decodeCreateField(fields["network_id"], &networkID) || !resourceUUIDPattern.MatchString(networkID) {
+	if !decodeCreateField(fields["network_id"], &networkID) || !uuids.IsLike(networkID) {
 		return nil, routerGatewayFieldError{reason: "'" + pythonText(fields["network_id"]) + "' is not a valid UUID"}
 	}
 	update := &app.RouterGatewayUpdate{NetworkID: strings.ToLower(networkID)}
 	if value, ok := fields[qosPolicyIDField]; ok {
 		id := ""
-		if string(value) != "null" && (!decodeCreateField(value, &id) || !resourceUUIDPattern.MatchString(id)) {
+		if string(value) != "null" && (!decodeCreateField(value, &id) || !uuids.IsLike(id)) {
 			return nil, routerGatewayFieldError{reason: "'" + pythonText(value) + "' is not a valid UUID"}
 		}
 		update.QoS = &app.QoSAttachment{PolicyID: strings.ToLower(id)}

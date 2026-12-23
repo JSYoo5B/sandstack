@@ -15,6 +15,7 @@ import (
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/uuids"
 )
 
 const maxTrunkDescriptionLength = 1024
@@ -129,7 +130,7 @@ func readSubPorts(raw json.RawMessage) ([]app.SubPortRequest, string) {
 			return nil, "A valid port UUID must be specified"
 		}
 		var portID string
-		if json.Unmarshal(rawPort, &portID) != nil || !resourceUUIDPattern.MatchString(portID) {
+		if json.Unmarshal(rawPort, &portID) != nil || !uuids.IsLike(portID) {
 			return nil, fmt.Sprintf("Invalid UUID for subport: '%s'", pythonText(rawPort))
 		}
 		if ports[portID] {

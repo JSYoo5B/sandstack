@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/uuids"
 )
 
 func parseFixedIPRequests(value json.RawMessage, invalid func(reason string) error) ([]app.FixedIPRequest, error) {
@@ -39,7 +40,7 @@ func parseFixedIPRequests(value json.RawMessage, invalid func(reason string) err
 			fixedIP.Address = address
 		}
 		if raw, ok := fields["subnet_id"]; ok {
-			if !decodeCreateField(raw, &fixedIP.SubnetID) || !resourceUUIDPattern.MatchString(fixedIP.SubnetID) {
+			if !decodeCreateField(raw, &fixedIP.SubnetID) || !uuids.IsLike(fixedIP.SubnetID) {
 				return nil, invalid(fmt.Sprintf("'%s' is not a valid UUID", pythonText(raw)))
 			}
 			fixedIP.SubnetID = strings.ToLower(fixedIP.SubnetID)

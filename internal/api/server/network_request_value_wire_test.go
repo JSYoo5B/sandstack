@@ -21,3 +21,23 @@ func TestNeutronQuotedNumberIsNotAnIntegerWire(t *testing.T) {
 			`' is not an integer.","detail":""}}`, string(body))
 	}
 }
+
+// https://github.com/openstack/oslo.utils/blob/c235a42180fd192aeec6059cb3ed6c49b326f908/oslo_utils/uuidutils.py
+func TestNeutronUUIDFormsReachLookupWire(t *testing.T) {
+	instance := startServer(t, "")
+	token := authenticate(t, instance).Token()
+	const id = "11111111222233334444555555555555"
+
+	for _, form := range []string{id, "urn:uuid:" + id, "{" + id + "}"} {
+		for _, test := range []struct{ path, body string }{
+			{portsPath, `{"port":{"network_id":"` + form + `"}}`},
+			{networkPolicySubnetsPath, `{"subnet":{"network_id":"` + form + `","ip_version":4,"cidr":"10.0.0.0/24"}}`},
+			{floatingIPsPath, `{"floatingip":{"floating_network_id":"` + form + `"}}`},
+		} {
+			status, body := networkPolicySend(t, instance, http.MethodPost, test.path, test.body, token)
+
+			assert.Equal(t, http.StatusNotFound, status, "%s", body)
+			assert.Contains(t, string(body), `"type":"NetworkNotFound"`)
+		}
+	}
+}

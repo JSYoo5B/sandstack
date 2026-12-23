@@ -13,6 +13,7 @@ import (
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/uuids"
 )
 
 var errInvalidFloatingIPRequest = errors.New("expected one floatingip object with valid fields")
@@ -140,7 +141,7 @@ func parseFloatingIPFields(data []byte, create bool) (floatingIPFields, error) {
 			}
 		case field == "port_id":
 			portID := ""
-			if !null && (!decodeCreateField(value, &portID) || !resourceUUIDPattern.MatchString(portID)) {
+			if !null && (!decodeCreateField(value, &portID) || !uuids.IsLike(portID)) {
 				return parsed, errInvalidFloatingIPRequest
 			}
 			portID = strings.ToLower(portID)
@@ -163,7 +164,7 @@ func parseFloatingIPFields(data []byte, create bool) (floatingIPFields, error) {
 			}
 		case create && field == "floating_network_id":
 			var networkID string
-			if !decodeCreateField(value, &networkID) || !resourceUUIDPattern.MatchString(networkID) {
+			if !decodeCreateField(value, &networkID) || !uuids.IsLike(networkID) {
 				return parsed, errInvalidFloatingIPRequest
 			}
 			networkID = strings.ToLower(networkID)
@@ -179,14 +180,14 @@ func parseFloatingIPFields(data []byte, create bool) (floatingIPFields, error) {
 			if null {
 				continue
 			}
-			if !decodeCreateField(value, &parsed.subnetID) || !resourceUUIDPattern.MatchString(parsed.subnetID) {
+			if !decodeCreateField(value, &parsed.subnetID) || !uuids.IsLike(parsed.subnetID) {
 				return parsed, floatingIPFieldError{message: fmt.Sprintf(
 					"Invalid input for subnet_id. Reason: '%s' is not a valid UUID.", pythonText(value))}
 			}
 			parsed.subnetID = strings.ToLower(parsed.subnetID)
 		case field == "router_id":
 			routerID := ""
-			if !null && (!decodeCreateField(value, &routerID) || !resourceUUIDPattern.MatchString(routerID)) {
+			if !null && (!decodeCreateField(value, &routerID) || !uuids.IsLike(routerID)) {
 				return parsed, floatingIPFieldError{message: fmt.Sprintf(
 					"Invalid input for router_id. Reason: '%s' is not a valid UUID.", pythonText(value))}
 			}

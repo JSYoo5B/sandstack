@@ -9,6 +9,7 @@ import (
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/uuids"
 )
 
 var errInvalidSubnetRequest = errors.New("expected one subnet object with valid fields")
@@ -143,7 +144,7 @@ func parseCreateSubnet(data []byte) (createSubnetParams, error) {
 			return createSubnetParams{}, errInvalidSubnetRequest
 		}
 	}
-	if !resourceUUIDPattern.MatchString(params.networkID) || fields["ip_version"] == nil {
+	if !uuids.IsLike(params.networkID) || fields["ip_version"] == nil {
 		return createSubnetParams{}, errors.New("expected a network UUID and IP version")
 	}
 	if !validResourceName(params.name) {

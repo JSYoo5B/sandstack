@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"unicode/utf8"
+
+	"github.com/JSYoo5B/sandstack/internal/platform/uuids"
 )
 
 type attributeSpec struct {
@@ -96,7 +98,7 @@ func checkBooleanAttribute(_ string, value json.RawMessage) error {
 
 func checkUUIDAttribute(field string, value json.RawMessage) error {
 	var text string
-	if !decodeCreateField(value, &text) || !resourceUUIDPattern.MatchString(text) {
+	if !decodeCreateField(value, &text) || !uuids.IsLike(text) {
 		return invalidAttribute(field, fmt.Sprintf("'%s' is not a valid UUID", pythonText(value)))
 	}
 	return nil

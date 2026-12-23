@@ -10,6 +10,7 @@ import (
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/uuids"
 )
 
 const maxDeviceFieldLength = 255
@@ -103,7 +104,7 @@ func parseCreatePort(data []byte) (createPortParams, error) {
 			return createPortParams{}, errInvalidPortRequest
 		}
 	}
-	if !resourceUUIDPattern.MatchString(params.networkID) {
+	if !uuids.IsLike(params.networkID) {
 		return createPortParams{}, errors.New("expected a network UUID")
 	}
 	if !validResourceName(params.name) {
@@ -177,7 +178,7 @@ func parsePortSecurityGroups(value json.RawMessage) (*[]string, error) {
 	seen := make(map[string]bool, len(groups))
 	for i, id := range groups {
 		id = strings.ToLower(id)
-		if !resourceUUIDPattern.MatchString(id) || seen[id] {
+		if !uuids.IsLike(id) || seen[id] {
 			return nil, errInvalidGroups
 		}
 		seen[id] = true

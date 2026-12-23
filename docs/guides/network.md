@@ -279,6 +279,12 @@ the resource:
 
 Each item of a collection body passes these checks before the next one.
 
+A UUID attribute also accepts the hyphenless, braced, and `urn:uuid:` forms
+that [oslo.utils takes as a UUID]. The value is looked up as written, so such
+a form of an existing resource's ID finds nothing.
+
+[oslo.utils takes as a UUID]: https://github.com/openstack/oslo.utils/blob/c235a42180fd192aeec6059cb3ed6c49b326f908/oslo_utils/uuidutils.py
+
 [Neutron attribute order]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/attributes.py#L148-L237
 [Neutron attribute refusal]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py
 

@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/uuids"
 )
 
 type resourceRequestError struct {
@@ -234,7 +235,7 @@ func (a resourceAttributes) uuidOrNone(field string, target **string) *resourceR
 		return nil
 	}
 	var text string
-	if json.Unmarshal(raw, &text) != nil || !resourceUUIDPattern.MatchString(text) {
+	if json.Unmarshal(raw, &text) != nil || !uuids.IsLike(text) {
 		return invalidAttribute(field, fmt.Sprintf("'%s' is not a valid UUID", pythonText(raw)))
 	}
 	text = strings.ToLower(text)

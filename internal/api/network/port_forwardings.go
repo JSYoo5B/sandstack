@@ -17,6 +17,7 @@ import (
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/uuids"
 )
 
 const portForwardingResource = "port_forwarding"
@@ -208,7 +209,7 @@ func parsePortForwardingChanges(attributes resourceAttributes) (app.PortForwardi
 	}
 	if raw, found := attributes.fields["internal_port_id"]; found {
 		var text string
-		if json.Unmarshal(raw, &text) != nil || !resourceUUIDPattern.MatchString(text) {
+		if json.Unmarshal(raw, &text) != nil || !uuids.IsLike(text) {
 			return changes, invalidAttribute("internal_port_id", fmt.Sprintf("'%s' is not a valid UUID", pythonText(raw)))
 		}
 		text = strings.ToLower(text)
