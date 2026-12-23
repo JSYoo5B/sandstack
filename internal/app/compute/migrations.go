@@ -158,10 +158,10 @@ func (f MigrationFilter) matches(migration domain.Migration) bool {
 	if f.Node != nil && migration.SourceNode != *f.Node && migration.DestNode != *f.Node {
 		return false
 	}
-	if f.Since != nil && (migration.UpdatedAt == nil || migration.UpdatedAt.Before(*f.Since)) {
+	if f.Since != nil && (migration.UpdatedAt == nil || stored(*migration.UpdatedAt).Before(*f.Since)) {
 		return false
 	}
-	if f.Before != nil && (migration.UpdatedAt == nil || migration.UpdatedAt.After(*f.Before)) {
+	if f.Before != nil && (migration.UpdatedAt == nil || stored(*migration.UpdatedAt).After(*f.Before)) {
 		return false
 	}
 	return equal(f.Status, migration.Status) && equal(f.Type, migration.Type) &&

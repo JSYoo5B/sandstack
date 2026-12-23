@@ -163,8 +163,8 @@ func (f ListFilter) matches(projectID string, server domain.Server) bool {
 		}
 	}
 	return (f.AllProjects || server.ProjectID == projectID) &&
-		(f.ChangesSince == nil || (!server.UpdatedAt.IsZero() && !server.UpdatedAt.Before(*f.ChangesSince))) &&
-		(f.ChangesBefore == nil || (!server.UpdatedAt.IsZero() && !server.UpdatedAt.After(*f.ChangesBefore))) &&
+		(f.ChangesSince == nil || (!server.UpdatedAt.IsZero() && !stored(server.UpdatedAt).Before(*f.ChangesSince))) &&
+		(f.ChangesBefore == nil || (!server.UpdatedAt.IsZero() && !stored(server.UpdatedAt).After(*f.ChangesBefore))) &&
 		(f.ID == nil || server.ID == *f.ID) &&
 		(f.Image == nil || server.ImageID == *f.Image) &&
 		(f.Flavor == nil || server.FlavorID == *f.Flavor) &&
@@ -214,4 +214,9 @@ func (s *Service) serverProjects() []string {
 		}
 	}
 	return projects
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/models.py
+func stored(moment time.Time) time.Time {
+	return moment.Truncate(time.Second)
 }

@@ -13,8 +13,11 @@ opts := servers.ListOpts{
 pages, err := servers.List(client, opts).AllPages(ctx)
 ```
 
-The condition is inclusive: `updated_at >= checkpoint`. An item exactly
-at the checkpoint can appear again on the next poll. Creation time does
+The condition is inclusive: `updated_at >= checkpoint`. Stored times are
+compared by the whole second, as Nova's database keeps them, so a server
+reported at a checkpoint's second matches `changes-since` and
+`changes-before` alike. Instance actions and migrations compare the same
+way. An item exactly at the checkpoint can appear again on the next poll. Creation time does
 not substitute for a missing update timestamp. An omitted condition is
 unrestricted, and a valid future checkpoint returns an empty list.
 
