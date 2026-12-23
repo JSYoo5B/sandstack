@@ -18,6 +18,7 @@ type TrustRecord struct {
 	RemainingUses      *int
 	RedelegatedTrustID string
 	RedelegationCount  int
+	RedelegationNull   bool
 	RoleIDs            []string
 	Extra              Attributes
 }

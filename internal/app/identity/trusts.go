@@ -123,6 +123,8 @@ func (s *Service) CreateTrust(token string, request map[string]any) (Trust, erro
 	if err := s.applyRedelegation(&trust, parent, allow, requested, hasCount); err != nil {
 		return Trust{}, err
 	}
+	count, sent := body["redelegation_count"]
+	trust.RedelegationNull = sent && count == nil && allow
 	if repeatsValue(trust.RoleIDs) || !s.resources.CreateTrust(trust) {
 		return Trust{}, ConflictError{Kind: "trust", Details: "Duplicate entry found with ID " + trust.ID}
 	}
@@ -154,6 +156,9 @@ func (s *Service) applyRedelegation(
 			}
 		}
 		return nil
+	}
+	if parent.RedelegationNull {
+		return ErrUnexpected
 	}
 	trust.RedelegatedTrustID = parent.ID
 	remaining := parent.RedelegationCount - 1
@@ -507,6 +512,9 @@ func TrustTarget(trust domain.TrustRecord) map[string]any {
 	target["deleted_at"] = nil
 	target["redelegated_trust_id"] = nilIfEmpty(trust.RedelegatedTrustID)
 	target["redelegation_count"] = trust.RedelegationCount
+	if trust.RedelegationNull {
+		target["redelegation_count"] = nil
+	}
 	roles := make([]any, 0, len(trust.RoleIDs))
 	for _, roleID := range trust.RoleIDs {
 		roles = append(roles, map[string]any{"id": roleID})

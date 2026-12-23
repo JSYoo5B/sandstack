@@ -107,6 +107,11 @@ Setting `remaining_uses` together with `allow_redelegation` returns `400`
 with `remaining_uses must not be set if redelegation is allowed`. Deleting a
 trust deletes the trusts redelegated from it.
 
+An explicit `"redelegation_count": null` with `allow_redelegation: true` is
+[stored as null](https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/trust/core.py#L152-L212)
+and returned as `null`. Redelegating from such a trust returns `500`, as
+Keystone does.
+
 ## Reads, lists, and policy
 
 Reads look up the trust before the policy check, so an unknown, expired, or
