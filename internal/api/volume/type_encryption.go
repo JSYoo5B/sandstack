@@ -29,7 +29,7 @@ var (
 		"control_location", "created_at", "updated_at", "deleted_at", "deleted"}
 
 	typeEncryptionKeySizeSchema = schemaOf(typeIs("string", "integer", "null"),
-		forNumbers(numberAtLeast(0)), forNumbers(numberAtMost(math.MaxInt32)), formatIs("key_size", checkKeySizeFormat))
+		numberAtLeast(0), numberAtMost(math.MaxInt32), formatIs("key_size", checkKeySizeFormat))
 	typeEncryptionProperties = properties(
 		property("key_size", typeEncryptionKeySizeSchema),
 		property("provider", schemaOf(typeIs("string"), minLength(0), maxLength(maxVolumeTextLength))),
@@ -171,15 +171,6 @@ func writeTypeEncryptionError(w http.ResponseWriter, typeID, verb string, err er
 		return
 	}
 	writeFault(w, http.StatusBadRequest, "badRequest", message)
-}
-
-func forNumbers(keyword schemaKeyword) schemaKeyword {
-	return func(node schemaNode) *schemaFault {
-		if node.value.kind != kindNumber {
-			return nil
-		}
-		return keyword(node)
-	}
 }
 
 func checkKeySizeFormat(node schemaNode) (bool, *schemaFault) {

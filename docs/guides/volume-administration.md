@@ -198,13 +198,14 @@ updates or deletes it. Every route requires an admin by default, under
 schema], and [Cinder encryption storage].
 
 `POST` takes an `encryption` object with `provider` and `control_location`
-(`front-end` or `back-end`) and optional `cipher` and `key_size`, and echoes it
-with `volume_type_id` and `encryption_id` added. Other fields are echoed and
-not stored. A second create returns `400`. `GET` on the collection returns the
-entry without an envelope, or `{}` when the type has none; `GET` on a key
-returns that column or `404`. `PUT` changes the named fields, echoes the
-request, and returns `500` for a name that is not a column. `DELETE` returns
-`202`. The last path segment of `PUT` and `DELETE` is not checked.
+(`front-end` or `back-end`) and optional `cipher` and `key_size`, and echoes
+it with `volume_type_id` and `encryption_id` added. `key_size` is bounded to 0
+through 2147483647 whether sent as a number or a string. Other fields are
+echoed and not stored. A second create returns `400`. `GET` on the collection
+returns the entry without an envelope, or `{}` when the type has none; `GET`
+on a key returns that column or `404`. `PUT` changes the named fields, echoes
+the request, and returns `500` for a name that is not a column. `DELETE`
+returns `202`. The last path segment of `PUT` and `DELETE` is not checked.
 
 Create, update and delete return `400` while any volume uses the type.
 Deleting a type removes its encryption.

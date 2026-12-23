@@ -40,6 +40,8 @@ func TestVolumeTypeEncryptionWire(t *testing.T) {
 		http.StatusBadRequest)
 	overflow := post(`{"encryption":{"provider":"luks","control_location":"front-end","key_size":"2147483648"}}`,
 		http.StatusBadRequest)
+	negative := f.send(t, http.MethodPut, item, `{"encryption":{"key_size":"-1"}}`, f.admin,
+		http.StatusBadRequest)
 	absentUpdate := f.send(t, http.MethodPut, item, `{"encryption":{}}`, f.admin, http.StatusNotFound)
 	created := post(`{"encryption":{"provider":"luks","control_location":"front-end","key_size":"256","note":1}}`,
 		http.StatusOK)
@@ -57,7 +59,8 @@ func TestVolumeTypeEncryptionWire(t *testing.T) {
 	assert.Contains(t, string(emptyItem), "Volume type encryption for type "+typeID+" does not exist.")
 	assert.Contains(t, string(missingProvider), "'provider' is a required property")
 	assert.Contains(t, string(padded), "key_size must be an integer.")
-	assert.Contains(t, string(overflow), "Error writing field to database")
+	assert.Contains(t, string(overflow), "2147483648 is greater than the maximum of 2147483647")
+	assert.Contains(t, string(negative), "-1 is less than the minimum of 0")
 	assert.Contains(t, string(absentUpdate), "does not exist.")
 	var response struct {
 		Encryption map[string]any `json:"encryption"`
