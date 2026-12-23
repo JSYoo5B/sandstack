@@ -134,6 +134,13 @@ and type for each member of the source. The group and its volumes are
 | A source volume is not `available` or `in-use` | `400` | `Invalid volume: Originating source volume status must be one of 'available, in-use' values` |
 | The new volumes exceed a quota | `400` | the quota message |
 
+A copy from a group snapshot checks only the per-volume size limit and the
+`volumes` and `volumes_<type>` quotas. As in Cinder, it reserves no
+gigabytes, so it succeeds although `gigabytes` is used up
+([quota reservation](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/flows/api/create_volume.py#L678-L708),
+[group service](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/group/api.py#L280-L330)).
+The new volumes still count toward the reported `gigabytes` usage.
+
 A source volume that is `in-use` passes these checks, but the copy and its
 volumes end in `error`.
 

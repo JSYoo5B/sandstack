@@ -51,3 +51,19 @@ func TestVolumeQuotaSetOfAnotherTypeWire(t *testing.T) {
 		f.adminRequest(t, http.MethodPut, "/os-quota-sets/"+f.project, body, http.StatusInternalServerError)
 	}
 }
+
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L1710-L1734
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/exception.py#L660-L664
+func TestVolumeQuotaUsageOverflowWire(t *testing.T) {
+	f := newVolumePolicyWireFixture(t)
+	wire := memberGroupWire(t, f)
+	f.adminRequest(t, http.MethodPut, "/os-quota-sets/"+f.project,
+		`{"quota_set":{"gigabytes":-1,"gigabytes_standard":-1}}`, http.StatusOK)
+
+	status, _, data := wire.call(http.MethodPost, "/volumes", "", `{"volume":{"size":2147483647}}`)
+
+	require.Equal(t, http.StatusRequestEntityTooLarge, status, "%s", data)
+	assert.Contains(t, string(data), "Quota usage would overflow for resources: "+
+		"['gigabytes', 'gigabytes_standard']. The requested operation would exceed the maximum allowed "+
+		"value (2147483647) for quota tracking.")
+}

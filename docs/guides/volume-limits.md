@@ -169,6 +169,15 @@ unresolved type counts against `standard`. Snapshot gigabytes add to the
 `gigabytes` usage. See the [Cinder quota reservation], [Cinder over-quota
 messages], and the [Cinder create quota task].
 
+A reservation that would take the usage of a resource past 2147483647
+returns `413` `QuotaUsageOverflow: Quota usage would overflow for resources:
+['<key>', ...]. The requested operation would exceed the maximum allowed
+value (2147483647) for quota tracking.`, even with a limit of -1
+([Cinder usage overflow check](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L1710-L1734)).
+
+A volume copied from a group snapshot reserves no gigabytes, as described
+in [Group copies](volume-groups.md#group-copies).
+
 ### Other reservations
 
 The checks below run under the same lock as the change they guard, so a
@@ -191,8 +200,8 @@ exception into a plain `413`:
 {"overLimit": {"code": 413, "message": "Maximum number of volumes allowed (1) exceeded for quota 'volumes'.", "retryAfter": "0"}}
 ```
 
-A pending extension holds no reservation, so its increase counts only
-once the extension completes. See the [Cinder extend], [Cinder retype],
+A pending extension holds its increase as `reserved` gigabytes until it
+finishes. See the [Cinder extend], [Cinder retype],
 [Cinder transfer acceptance], [Cinder restore], [Cinder restore
 controller], [Cinder transfer controller], and [Cinder fault body].
 

@@ -128,7 +128,10 @@ func (s *Service) createGroupMembersLocked(
 	group domain.Group, request NewGroupCopy, members []groupMemberSource,
 ) ([]string, error) {
 	var ids []string
-	creator := owner{projectID: request.ProjectID, userID: request.UserID, groupID: group.ID}
+	creator := owner{
+		projectID: request.ProjectID, userID: request.UserID, groupID: group.ID,
+		fromGroupSnapshot: request.GroupSnapshotID != "",
+	}
 	for _, member := range members {
 		source := volumeSource{typeID: member.volume.TypeID}
 		creator.sizeTypeID = member.volume.TypeID

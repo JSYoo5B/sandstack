@@ -58,6 +58,10 @@ func TestVolumeGroupCopyWire(t *testing.T) {
 		fmt.Sprintf(`{"consistencygroup-from-src":{"cgsnapshot_id":%q}}`, snapshot), http.StatusBadRequest)
 	wire.member(t, http.MethodPost, "/volumes", `{"volume":{"size":988}}`, http.StatusAccepted)
 	over := wire.member(t, http.MethodPost, "/groups/action", fromGroup, http.StatusBadRequest)
+	wire.admin(t, http.MethodPost, "/snapshots/"+members[0].ID+"/action",
+		`{"os-reset_status":{"status":"available"}}`, http.StatusAccepted)
+	wire.member(t, http.MethodPost, "/groups/action",
+		fmt.Sprintf(`{"create-from-src":{"group_snapshot_id":%q}}`, snapshot), http.StatusAccepted)
 
 	assert.Contains(t, string(empty), "Source Group is empty. No group will be created.")
 	assert.Contains(t, string(unfinished), "Originating source volume status must be one of 'available, in-use'")

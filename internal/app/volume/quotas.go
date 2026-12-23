@@ -2,6 +2,7 @@ package volume
 
 import (
 	"errors"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -241,6 +242,7 @@ func (s *Service) quotaConsumedLocked(projectID string) map[string]int {
 const (
 	VolumeSizeQuotaKind  = "VolumeSizeExceedsAvailableQuota"
 	VolumeLimitQuotaKind = "VolumeLimitExceeded"
+	quotaOverflowKind    = "QuotaUsageOverflow"
 )
 
 // QuotaExceededError is Cinder's quota fault for a request beyond a limit.
@@ -273,6 +275,9 @@ func (s *Service) checkReservationLocked(
 	usage := s.quotaConsumedLocked(projectID)
 	for name, delta := range pending {
 		usage[name] += delta
+	}
+	if err := quotaOverflow(deltas, usage); err != nil {
+		return err
 	}
 	var overs []string
 	for name, delta := range deltas {
@@ -310,6 +315,23 @@ func (s *Service) checkReservationLocked(
 	return nil
 }
 
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L1710-L1734
+func quotaOverflow(deltas, usage map[string]int) error {
+	var overflows []string
+	for name, delta := range deltas {
+		if delta > 0 && usage[name] > math.MaxInt32-delta {
+			overflows = append(overflows, "'"+name+"'")
+		}
+	}
+	if len(overflows) == 0 {
+		return nil
+	}
+	slices.Sort(overflows)
+	return QuotaExceededError{Kind: quotaOverflowKind, Message: "Quota usage would overflow for resources: [" +
+		strings.Join(overflows, ", ") + "]. The requested operation would exceed the maximum allowed value (" +
+		strconv.Itoa(math.MaxInt32) + ") for quota tracking."}
+}
+
 func sizeQuotaError(resource, name string, size, limit, consumed int) QuotaExceededError {
 	sizeMessage := "Requested " + strconv.Itoa(size) + "G, quota is " + strconv.Itoa(limit) + "G and " +
 		strconv.Itoa(consumed) + "G has been consumed."
@@ -339,6 +361,16 @@ func (s *Service) checkVolumeQuotaLocked(projectID, typeID string, size int) err
 	})
 }
 
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/flows/api/create_volume.py#L678-L708
+func (s *Service) checkGroupSnapshotMemberQuotaLocked(projectID, typeID string, size int) error {
+	if limit := s.quotaLimitLocked(projectID, perVolumeGigabytesQuota); limit >= 0 && size > limit {
+		return perVolumeSizeError(size, limit)
+	}
+	return s.checkCreateQuotaLocked(projectID, "volumes", size, map[string]int{
+		"volumes": 1, "volumes_" + s.VolumeTypeName(typeID): 1,
+	})
+}
+
 func (s *Service) checkSnapshotQuotaLocked(projectID string, volume domain.Volume) error {
 	typeName := s.VolumeTypeName(volume.TypeID)
 	return s.checkCreateQuotaLocked(projectID, "snapshots", volume.Size, map[string]int{
@@ -364,8 +396,9 @@ func (s *Service) checkExtendQuotaLocked(requesterProjectID string, volume domai
 	err := s.checkReservationLocked(volume.ProjectID, "volumes", increase, map[string]int{
 		"gigabytes": increase, "gigabytes_" + typeName: increase,
 	}, nil)
-	if err == nil {
-		return nil
+	var exceeded QuotaExceededError
+	if err == nil || errors.As(err, &exceeded) && exceeded.Kind == quotaOverflowKind {
+		return err
 	}
 	usage := s.quotaConsumedLocked(volume.ProjectID)
 	return sizeQuotaError("volumes", "gigabytes", increase,
