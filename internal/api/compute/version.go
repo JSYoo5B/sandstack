@@ -24,7 +24,7 @@ type microversion struct {
 
 var (
 	baselineMicroversion = microversion{2, 1}
-	maxMicroversion      = microversion{2, 99}
+	maxMicroversion      = microversion{2, 100}
 )
 
 func (v microversion) atLeast(minor int) bool {

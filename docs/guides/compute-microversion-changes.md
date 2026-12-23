@@ -78,6 +78,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.97 | Share attachments under `/servers/{server_id}/shares` | [Server shares](compute-server-shares.md) |
 | 2.98 | Image `properties` in show, list, update, and rebuild views | [Image properties](#image-properties) |
 | 2.99 | `spice-direct` console type, no query parameters on console token reads | [Open a remote console](compute-console.md#open-a-remote-console), [Show a console token](compute-console.md#show-a-console-token) |
+| 2.100 | `scheduler_hints` in show, list, update, and rebuild views | [Scheduler hints](#scheduler-hints) |
 
 Microversions 2.4, 2.12, and 2.14 change fixed IPs,
 virtual interfaces, and evacuation, which
@@ -885,6 +886,25 @@ the [Nova embedded image view], [Nova image metadata names],
 [Nova image metadata names]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/image_meta.py#L163-L686
 [Nova stored image properties]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/utils.py#L522-L546
 [Nova property truncation]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/utils.py#L612-L629
+
+## Scheduler hints
+
+From 2.100, show, detailed list, update, and rebuild views carry
+`scheduler_hints`, the hints given at creation, with each value as a list:
+a server created in a server group has `{"group":["<group_id>"]}`, and one
+created without hints has `{}`. Every server of a multiple create carries the
+same hints. Deleting the group removes the `group` hint. The create response
+does not carry it.
+
+SandStack accepts only the `group` hint and refuses every other one at
+create, so no other key appears; Nova stores and returns any hint. In
+Gophercloud v2.15.0, `servers.Server` has no field for it, so read the
+response body. See the [Nova scheduler hint view], [Nova stored hints], and
+[Nova deleted group hint].
+
+[Nova scheduler hint view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L247-L261
+[Nova stored hints]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/request_spec.py#L325-L331
+[Nova deleted group hint]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/request_spec.py#L759-L775
 
 ## Rebuild a volume-backed server
 

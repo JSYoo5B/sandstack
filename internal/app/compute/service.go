@@ -255,6 +255,7 @@ func (s *Service) liveDetail(record *serverRecord) ServerDetail {
 	if groupID, ok := s.memberGroupID(record.server.ID); ok {
 		detail.ServerGroups = []string{groupID}
 	}
+	s.dropDeletedGroupHint(&detail.Server)
 	if s.attachments != nil && record.server.TerminatedAt.IsZero() {
 		for _, attachment := range s.attachments.ListAttachments(record.server.ProjectID, record.server.ID) {
 			detail.AttachedVolumeIDs = append(detail.AttachedVolumeIDs, attachment.VolumeID)
@@ -278,6 +279,7 @@ func compareListedServers(a, b domain.Server) int {
 func cloneServer(server domain.Server) domain.Server {
 	server.Metadata = maps.Clone(server.Metadata)
 	server.Tags = slices.Clone(server.Tags)
+	server.SchedulerHints = cloneSchedulerHints(server.SchedulerHints)
 	server.TrustedCerts = slices.Clone(server.TrustedCerts)
 	server.Ports = slices.Clone(server.Ports)
 	server.AttachedVolumes = slices.Clone(server.AttachedVolumes)
@@ -313,4 +315,23 @@ func cloneString(value *string) *string {
 	}
 	clone := *value
 	return &clone
+}
+
+const groupSchedulerHint = "group"
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/request_spec.py#L759-L775
+func (s *Service) dropDeletedGroupHint(server *domain.Server) {
+	for _, groupID := range server.SchedulerHints[groupSchedulerHint] {
+		if _, ok := s.findGroup(server.ProjectID, groupID); !ok {
+			delete(server.SchedulerHints, groupSchedulerHint)
+		}
+	}
+}
+
+func cloneSchedulerHints(hints map[string][]string) map[string][]string {
+	clone := maps.Clone(hints)
+	for name, values := range clone {
+		clone[name] = slices.Clone(values)
+	}
+	return clone
 }

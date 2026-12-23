@@ -416,6 +416,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 			ImageMeta:        copyImageMeta(imageMeta),
 			AvailabilityZone: spec.Zone,
 			RequestedZone:    spec.Zone,
+			SchedulerHints:   requestedSchedulerHints(spec),
 		}
 		if count > 1 {
 			suffix := fmt.Sprintf("-%d", index+1)
@@ -906,4 +907,13 @@ func deletedServer(server domain.Server, now time.Time) domain.Server {
 	deleted.Metadata, deleted.Tags, deleted.LockedReason = nil, nil, ""
 	deleted.Ports, deleted.BootVolume, deleted.AttachedVolumes = nil, nil, nil
 	return deleted
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/request_spec.py#L325-L331
+func requestedSchedulerHints(spec ServerCreate) map[string][]string {
+	hints := map[string][]string{}
+	if spec.GroupID != "" {
+		hints[groupSchedulerHint] = []string{spec.GroupID}
+	}
+	return hints
 }

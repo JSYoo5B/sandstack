@@ -67,6 +67,7 @@ type Server struct {
 	RequestedZone    string
 	ShelvedImageID   string
 	TrustedCerts     []string
+	SchedulerHints   map[string][]string
 }
 
 // ResizeOrigin is the flavor and state a resized server returns to on revert.

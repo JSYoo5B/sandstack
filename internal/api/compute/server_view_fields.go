@@ -7,7 +7,10 @@ import (
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 )
 
-const pinnedZoneVersion = 96
+const (
+	pinnedZoneVersion     = 96
+	schedulerHintsVersion = 100
+)
 
 type viewField struct {
 	key   string
@@ -86,6 +89,9 @@ func mutationFields(server appcompute.ServerDetail, view serverView) []viewField
 	if version.atLeast(pinnedZoneVersion) {
 		fields = append(fields, viewField{key: "pinned_availability_zone", value: pinnedZone(server.RequestedZone)})
 	}
+	if version.atLeast(schedulerHintsVersion) {
+		fields = append(fields, viewField{key: "scheduler_hints", value: schedulerHints(server.SchedulerHints)})
+	}
 	return fields
 }
 
@@ -123,4 +129,12 @@ func pinnedZone(zone string) *string {
 		return nil
 	}
 	return &zone
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L247-L261
+func schedulerHints(hints map[string][]string) map[string][]string {
+	if hints == nil {
+		return map[string][]string{}
+	}
+	return hints
 }

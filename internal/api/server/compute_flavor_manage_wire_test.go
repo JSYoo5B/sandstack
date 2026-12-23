@@ -173,9 +173,9 @@ func TestComputeFlavorCreateUpdateAndDeleteWire(t *testing.T) {
 		`{"flavor":{"description":"x"}}`)
 	requireNovaMessage(t, http.StatusNotFound, "itemNotFound", "Flavor missing could not be found.",
 		status, headers, body)
-	status, headers, body = flavorCall(t, instance, admin, "2.100", http.MethodGet, "/flavors/custom", "")
+	status, headers, body = flavorCall(t, instance, admin, "2.101", http.MethodGet, "/flavors/custom", "")
 	requireNovaFault(t, http.StatusNotAcceptable, "computeFault", status, headers, body)
-	status, headers, body = flavorCall(t, instance, admin, "2.100", http.MethodGet, "/servers", "")
+	status, headers, body = flavorCall(t, instance, admin, "2.101", http.MethodGet, "/servers", "")
 	requireNovaFault(t, http.StatusNotAcceptable, "computeFault", status, headers, body)
 
 	status, _, body = flavorCall(t, instance, admin, "", http.MethodDelete, "/flavors/custom", "")
