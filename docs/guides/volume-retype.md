@@ -35,10 +35,18 @@ retype completion] and [Cinder type inheritance].
 | Request | Status |
 | --- | --- |
 | Missing `os-retype` object or `new_type`, non-string `new_type`, unknown or `null` `migration_policy`, or an extra field | `400` |
-| Volume in a state other than `available` or `in-use` | `400` |
-| `new_type` names the volume's current type | `400` |
+| Volume size outside the new type's [size limits](volume.md#type-size-limits) | `400` |
+| Volume not `available` or `in-use`, in an active migration or a group, already of `new_type`, or `in-use` with front-end QoS specs that change | `400` |
 | Unknown type name or ID, including the `default` lookup alias | `404` |
 | Unknown volume | `404` |
+
+The state, group, migration, type, and QoS refusals share one message,
+`Invalid volume: Retype needs volume to be in available or in-use state, not
+be part of an active migration or a consistency group, requested type has to
+be different that the one from the volume, and for in-use volumes front-end
+qos specs cannot change.`. An `in-use` volume may change type when both types
+use the same QoS specs, or neither type's specs have a `front-end` or `both`
+consumer. See the [Cinder QoS retype filter].
 
 A type whose extra specs the [backend's pool](volume-backend.md#pools)
 does not satisfy is accepted with `202`, and the volume keeps its type
@@ -56,6 +64,7 @@ test retypes the fixture volume while available and attached, and creates
 a volume from an earlier snapshot. Raw HTTP tests check request
 validation, error statuses, the empty `202` response, and reset.
 
+[Cinder QoS retype filter]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L3375-L3440
 [Cinder retype action]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/contrib/volume_actions.py#L307-L317
 [Cinder retype schema]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/schemas/volume_actions.py#L125-L142
 [Cinder retype request]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/volume/api.py#L1883-L2004

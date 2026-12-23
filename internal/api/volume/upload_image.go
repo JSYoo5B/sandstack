@@ -138,6 +138,9 @@ func (h handler) uploadVolumeImage(
 	if !h.guardVolume(w, r, projectID, volumeID, volumeGetPolicy, volumeUploadImagePolicy) {
 		return
 	}
+	if h.refusesEncryptedFormat(w, projectID, volumeID, params.request) {
+		return
+	}
 	if params.request.Visibility == "public" && !h.authorize(w, r, projectID, volumeUploadPublicPolicy) {
 		return
 	}
@@ -188,4 +191,17 @@ func describeUploadedImage(uploaded app.UploadedImage) uploadImageBody {
 		Protected:       image.Protected,
 		Visibility:      image.Visibility,
 	}
+}
+
+// Cinder checks an encrypted volume's formats before the public upload rule.
+func (h handler) refusesEncryptedFormat(
+	w http.ResponseWriter, projectID, volumeID string, request app.UploadImageRequest,
+) bool {
+	volume, err := h.service.Lookup(projectID, volumeID)
+	if err != nil || volume.EncryptionKeyID == "" ||
+		request.DiskFormat == "raw" && request.ContainerFormat == "bare" {
+		return false
+	}
+	writeFault(w, http.StatusBadRequest, "badRequest", app.ErrUploadEncryptedFormat.Error())
+	return true
 }

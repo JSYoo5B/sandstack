@@ -219,6 +219,18 @@ func TestEncryptedVolumeRefusalWire(t *testing.T) {
 		`{"transfer":{"volume_id":"`+volume.Volume.ID+`"}}`, f.admin, http.StatusBadRequest)
 	converted := f.send(t, http.MethodPost, action,
 		`{"os-volume_upload_image":{"image_name":"copy","disk_format":"qcow2"}}`, f.admin, http.StatusBadRequest)
+	var owned struct {
+		Volume struct {
+			ID string `json:"id"`
+		} `json:"volume"`
+	}
+	ownedBase := volumePath + "/" + f.project + "/volumes"
+	require.NoError(t, json.Unmarshal(f.send(t, http.MethodPost, ownedBase,
+		`{"volume":{"size":1,"volume_type":"secret"}}`, f.owner, http.StatusAccepted), &owned))
+	published := f.send(t, http.MethodPost, ownedBase+"/"+owned.Volume.ID+"/action",
+		`{"os-volume_upload_image":{"image_name":"copy","disk_format":"qcow2","visibility":"public"}}`,
+		map[string]string{"X-Auth-Token": f.owner["X-Auth-Token"], "OpenStack-API-Version": "volume 3.1"},
+		http.StatusBadRequest)
 	var uploaded struct {
 		Upload struct {
 			ImageID string `json:"image_id"`
@@ -232,6 +244,7 @@ func TestEncryptedVolumeRefusalWire(t *testing.T) {
 	assert.Contains(t, string(noCipher), "Invalid encryption spec")
 	assert.Contains(t, string(transfer), "Invalid volume: transferring encrypted volume is not supported")
 	assert.Contains(t, string(converted), "An encrypted volume uploaded as an image must use")
+	assert.Contains(t, string(published), "An encrypted volume uploaded as an image must use")
 	assert.Contains(t, string(image), `"cinder_encryption_key_id":"00000000-0000-0000-0000-000000000000"`)
 	assert.Contains(t, string(image), `"cinder_encryption_key_deletion_policy":"on_image_deletion"`)
 }

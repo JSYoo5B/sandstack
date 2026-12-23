@@ -25,6 +25,8 @@ func (h handler) setVolumeBootable(
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):
 		writeVolumeNotFound(w, volumeID)
+	case errors.Is(err, app.ErrVolumeInMaintenance):
+		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to update the volume bootable flag.")
 	default:

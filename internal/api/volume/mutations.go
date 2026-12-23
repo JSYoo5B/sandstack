@@ -124,6 +124,7 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 	case errors.As(err, &mismatch), errors.Is(err, app.ErrEncryptedMultiattach),
 		errors.Is(err, app.ErrInvalidEncryptionSpec):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+	case writeTypeSizeFault(w, err):
 	case writeQuotaFault(w, err):
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to create the volume.")

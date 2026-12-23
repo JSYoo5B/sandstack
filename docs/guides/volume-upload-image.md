@@ -158,8 +158,8 @@ backend.`. See the [Cinder upload failure].
 | Volume not `available` | `400` |
 | Unknown volume or another project's volume | `404` |
 
-The checks run in this order: request schema, volume lookup, the public
-visibility policy, volume state, the Glance formats, then the compression
+The checks run in this order: request schema, volume lookup, an encrypted
+volume's `raw` and `bare` formats, the public visibility policy, volume state, the Glance formats, then the compression
 check. A rejected request
 leaves the volume unchanged and, except for `compressed`, creates no image.
 Cinder applies no quota to uploads, and the Glance storage quota is
@@ -170,8 +170,7 @@ A [sandbox reset](reset.md) removes uploaded images.
 
 ## Omissions
 
-SandStack does not model `enable_force_upload`, `allow_compression_on_image_upload`, encrypted
-volumes, the Glance `saving` status, or the volume type's `created_at` and
+SandStack does not model `enable_force_upload`, `allow_compression_on_image_upload`, per-volume encryption keys, the Glance `saving` status, or the volume type's `created_at` and
 `updated_at`, which the fixture types do not have. The rejection messages
 for Glance formats and the request schema are not Glance's or Cinder's
 wording. These values have not been

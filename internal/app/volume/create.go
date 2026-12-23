@@ -115,6 +115,9 @@ func (s *Service) createVolume(
 	if err != nil {
 		return domain.Volume{}, err
 	}
+	if err := s.checkTypeSizeLocked(source.typeID, size); err != nil {
+		return domain.Volume{}, err
+	}
 	if err := s.checkVolumeQuotaLocked(creator.projectID, source.typeID, size); err != nil {
 		return domain.Volume{}, err
 	}

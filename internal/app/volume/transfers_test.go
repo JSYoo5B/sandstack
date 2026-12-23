@@ -84,7 +84,7 @@ func TestTransferCreationHoldsVolumeUntilDeleted(t *testing.T) {
 
 	assert.ErrorIs(t, deleteErr, app.ErrVolumeHasSnapshots)
 	assert.ErrorIs(t, extendErr, app.ErrVolumeStateConflict)
-	assert.ErrorIs(t, retypeErr, app.ErrVolumeStateConflict)
+	assert.ErrorIs(t, retypeErr, app.ErrRetypeConflict)
 	assert.ErrorIs(t, attachErr, app.ErrVolumeStateConflict)
 	assert.ErrorIs(t, snapshotCreateErr, app.ErrVolumeStateConflict)
 	assert.ErrorIs(t, backupErr, app.ErrBackupVolumeState)

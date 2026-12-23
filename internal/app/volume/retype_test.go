@@ -44,7 +44,7 @@ func TestRetypeAcceptsAvailableAndInUseVolumesWithSnapshots(t *testing.T) {
 	assert.ErrorIs(t, missingErr, app.ErrVolumeNotFound)
 	assert.ErrorIs(t, unknownTypeErr, app.ErrVolumeTypeNotFound)
 	assert.ErrorIs(t, aliasErr, app.ErrVolumeTypeNotFound)
-	assert.ErrorIs(t, sameErr, app.ErrVolumeTypeUnchanged)
+	assert.ErrorIs(t, sameErr, app.ErrRetypeConflict)
 	assert.Equal(t, seed, unchanged)
 
 	require.NoError(t, service.Retype(seed.ProjectID, seed.ID, "__DEFAULT__", false))
@@ -60,7 +60,7 @@ func TestRetypeAcceptsAvailableAndInUseVolumesWithSnapshots(t *testing.T) {
 	assert.Equal(t, want, retyped)
 	assert.Equal(t, "__DEFAULT__", service.VolumeTypeName(retyped.TypeID))
 	assert.Equal(t, cinderDefaultTypeID, clone.TypeID)
-	assert.ErrorIs(t, sameAgainErr, app.ErrVolumeTypeUnchanged)
+	assert.ErrorIs(t, sameAgainErr, app.ErrRetypeConflict)
 
 	require.NoError(t, service.Retype(seed.ProjectID, seed.ID, "standard", false))
 	restored, err := service.Get(seed.ProjectID, seed.ID)
@@ -84,8 +84,8 @@ func TestRetypeRejectsTransitionalStates(t *testing.T) {
 	creatingErr := service.Retype(seed.ProjectID, creating.ID, "__DEFAULT__", false)
 	extendingErr := service.Retype(seed.ProjectID, seed.ID, "__DEFAULT__", false)
 
-	assert.ErrorIs(t, creatingErr, app.ErrVolumeStateConflict)
-	assert.ErrorIs(t, extendingErr, app.ErrVolumeStateConflict)
+	assert.ErrorIs(t, creatingErr, app.ErrRetypeConflict)
+	assert.ErrorIs(t, extendingErr, app.ErrRetypeConflict)
 }
 
 // https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/volume/flows/api/create_volume.py#L397-L430

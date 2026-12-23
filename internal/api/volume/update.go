@@ -36,6 +36,8 @@ func (h handler) updateVolume(w http.ResponseWriter, r *http.Request, projectID 
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):
 		writeVolumeNotFound(w, pathParam(r, "volumeID"))
+	case errors.Is(err, app.ErrVolumeInMaintenance):
+		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to update the volume.")
 	default:

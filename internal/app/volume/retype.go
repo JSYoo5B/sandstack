@@ -7,12 +7,9 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
 
-var (
-	ErrVolumeTypeUnchanged = errors.New("the requested volume type must differ from the current type")
-	ErrRetypeGroupedVolume = errors.New("Invalid volume: Retype needs volume to be in available or in-use " +
-		"state, not be part of an active migration or a consistency group, requested type has to be different " +
-		"that the one from the volume, and for in-use volumes front-end qos specs cannot change.")
-)
+var ErrRetypeConflict = errors.New("Invalid volume: Retype needs volume to be in available or in-use " +
+	"state, not be part of an active migration or a consistency group, requested type has to be different " +
+	"that the one from the volume, and for in-use volumes front-end qos specs cannot change.")
 
 // Retype completes immediately and keeps the current type when the backend
 // cannot host the new one.
@@ -28,17 +25,18 @@ func (s *Service) Retype(projectID, volumeID, selector string, onDemand bool) er
 	if !ok {
 		return ErrVolumeTypeNotFound
 	}
+	if err := s.checkTypeSizeLocked(volumeType.ID, volume.Size); err != nil {
+		return err
+	}
 	if err := s.checkRetypeQuotaLocked(volume, volumeType.Name); err != nil {
 		return err
 	}
-	if volume.GroupID != "" {
-		return ErrRetypeGroupedVolume
-	}
-	if volume.State != domain.StateAvailable && volume.State != domain.StateInUse {
-		return ErrVolumeStateConflict
-	}
-	if EffectiveVolumeTypeID(volume.TypeID) == volumeType.ID {
-		return ErrVolumeTypeUnchanged
+	switch {
+	case volume.State != domain.StateAvailable && volume.State != domain.StateInUse,
+		volume.GroupID != "", !migrationSettled(volume),
+		EffectiveVolumeTypeID(volume.TypeID) == volumeType.ID,
+		volume.State == domain.StateInUse && !s.retypeQoSAllowsLocked(volume.TypeID, volumeType.ID):
+		return ErrRetypeConflict
 	}
 	if s.scheduleFailureLocked(volumeType.ID, 0) != "" {
 		return nil

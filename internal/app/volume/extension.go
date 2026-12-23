@@ -58,6 +58,9 @@ func (s *Service) startExtension(
 	if newSize <= 0 || newSize <= volume.Size {
 		return ExtensionSizeError{Current: volume.Size, Requested: newSize}
 	}
+	if err := s.checkTypeSizeLocked(volume.TypeID, newSize); err != nil {
+		return err
+	}
 	if volume.State != domain.StateAvailable && !(allowInUse && volume.State == domain.StateInUse) {
 		return ExtensionStateError{State: volume.State}
 	}

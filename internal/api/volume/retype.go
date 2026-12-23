@@ -56,16 +56,22 @@ func (h handler) retypeVolume(
 		writeVolumeNotFound(w, volumeID)
 	case errors.Is(err, app.ErrVolumeTypeNotFound):
 		writeVolumeTypeNotFound(w, newType)
-	case errors.Is(err, app.ErrVolumeStateConflict):
-		writeFault(w, http.StatusBadRequest, "badRequest", "Retype requires the available or in-use state.")
-	case errors.Is(err, app.ErrRetypeGroupedVolume):
+	case errors.Is(err, app.ErrRetypeConflict):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
-	case errors.Is(err, app.ErrVolumeTypeUnchanged):
-		writeFault(w, http.StatusBadRequest, "badRequest", "The requested type must differ from the volume type.")
+	case writeTypeSizeFault(w, err):
 	case writeQuotaFault(w, err):
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to retype the volume.")
 	default:
 		writeEmptyJSON(w, http.StatusAccepted)
 	}
+}
+
+func writeTypeSizeFault(w http.ResponseWriter, err error) bool {
+	var sizeErr app.TypeSizeError
+	if !errors.As(err, &sizeErr) {
+		return false
+	}
+	writeFault(w, http.StatusBadRequest, "badRequest", sizeErr.Error())
+	return true
 }

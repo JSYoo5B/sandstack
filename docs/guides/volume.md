@@ -457,7 +457,9 @@ and attachments, including when the volume is `in-use`. See the
 Use `volumes.SetBootable` with `volumes.BootableOpts{Bootable: true}` or
 `false`. Gophercloud sends `os-set_bootable` to
 `POST /volumes/{volume_id}/action`. An accepted update returns `200`
-with an empty body. Use detail or the detailed list to read the string
+with an empty body. A volume in `maintenance` refuses this action and `PUT`
+with `400` `Invalid volume: The volume cannot be updated during
+maintenance.`. Use detail or the detailed list to read the string
 `bootable` value. See the [Cinder bootable action], [Cinder bootable
 schema], and [Gophercloud bootable options].
 
@@ -670,6 +672,15 @@ See [Reserve, attach, and detach volumes](volume-attach-actions.md) for
 Cinder's `os-reserve`, `os-unreserve`, `os-attach`, `os-begin_detaching`,
 `os-roll_detaching`, and `os-detach` actions and how they interact with
 Nova attachments.
+
+## Type size limits
+
+A volume type's `provisioning:min_vol_size` and `provisioning:max_vol_size`
+extra specs limit the size at create, extend, and retype. A size outside them
+returns `400` `Invalid input received: Specified volume size of '<size>' is
+less than the minimum required size of '<limit>' for volume type '<name>'.`,
+or `is greater than the maximum allowable size of`. A limit that is not an
+integer returns `500`. See the [Cinder size limits].
 
 ## Extend an available volume
 
@@ -1010,6 +1021,7 @@ above; they have not yet been run against the reference deployment.
 [Cinder volume update schema]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/schemas/volumes.py#L86-L115
 [Cinder volume update controller]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/v3/volumes.py#L478-L513
 [Gophercloud volume update options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/volumes/requests.go#L285-L307
+[Cinder size limits]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/volume_types.py#L463-L497
 [Cinder bootable action]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/contrib/volume_actions.py#L319-L333
 [Cinder bootable schema]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/schemas/volume_actions.py#L145-L159
 [Gophercloud bootable options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/volumes/requests.go#L626-L656

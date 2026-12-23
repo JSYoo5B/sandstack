@@ -21,6 +21,9 @@ func (s *Service) Update(projectID, volumeID string, changes VolumeUpdate) (doma
 	if !ok {
 		return domain.Volume{}, ErrVolumeNotFound
 	}
+	if volume.State == domain.StateMaintenance {
+		return domain.Volume{}, ErrVolumeInMaintenance
+	}
 	before := volume
 	if changes.Name != nil {
 		volume.Name = *changes.Name

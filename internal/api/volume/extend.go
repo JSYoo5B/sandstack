@@ -52,6 +52,7 @@ func (h handler) extendVolume(
 		writeFault(w, http.StatusBadRequest, "badRequest",
 			"Invalid volume: Volume "+volumeID+" status must be '{'status': 'available'}' to extend, currently "+
 				string(stateErr.State)+".")
+	case writeTypeSizeFault(w, err):
 	case writeQuotaFault(w, err):
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to extend the volume.")
