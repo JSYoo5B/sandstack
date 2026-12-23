@@ -23,10 +23,10 @@ var (
 	ErrKeyPairMarker      = errors.New("key pair marker not found")
 	ErrKeyPairExists      = errors.New("key pair already exists")
 	ErrKeyPairQuota       = errors.New("Quota exceeded, too many key pairs.")
-	ErrInvalidPublicKey   = errors.New("key pair data is invalid: failed to generate fingerprint")
+	ErrInvalidPublicKey   = errors.New("Keypair data is invalid: failed to generate fingerprint")
 	ErrKeyPairGeneration  = errors.New("key pair generation failed")
-	ErrInvalidCertificate = errors.New("key pair data is invalid: failed to generate X509 fingerprint")
-	ErrX509Generation     = errors.New("key pair data is invalid: x509 key pair generation is not supported")
+	ErrInvalidCertificate = errors.New("Keypair data is invalid: failed to generate X509 fingerprint")
+	ErrX509Generation     = errors.New("Keypair data is invalid: x509 key pair generation is not supported")
 )
 
 type KeyPairs struct {

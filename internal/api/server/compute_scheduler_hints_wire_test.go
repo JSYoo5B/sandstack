@@ -102,10 +102,12 @@ func TestNovaSchedulerHintValuesWire(t *testing.T) {
 		})
 	}
 	for hints, message := range map[string]string{
-		`{"group":"web"}`: "Invalid input for field/attribute group. Value: web. 'web' is not a 'uuid'",
+		`{"group":"web"}`: "Invalid input for field/attribute group. Value: web. " +
+			"'web' is not valid under any of the given schemas",
 		`{"group":5}`: "Invalid input for field/attribute group. Value: 5. " +
 			"5 is not valid under any of the given schemas",
-		`{"different_host":["x"]}`: "Invalid input for field/attribute 0. Value: x. 'x' is not a 'uuid'",
+		`{"different_host":["x"]}`: "Invalid input for field/attribute different_host. Value: ['x']. " +
+			"['x'] is not valid under any of the given schemas",
 		`{"same_host":5}`: "Invalid input for field/attribute same_host. Value: 5. " +
 			"5 is not of type 'string', 'array'",
 		`{"cidr":"24"}`: "Invalid input for field/attribute cidr. Value: 24. " +

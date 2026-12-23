@@ -24,10 +24,7 @@ func attachmentUpdateSchema(version microversion) schema {
 	}
 	properties := []property{
 		{"volumeId", attachmentVolumeID},
-		{"device", schema{
-			typeRule("string", "null"),
-			patternRule(anchoredPattern(attachmentDevicePattern, attachmentDevicePattern)),
-		}},
+		{"device", attachmentDeviceSchema},
 		{"tag", serverTagSchema},
 		{"delete_on_termination", booleanParameter},
 		{"serverId", attachmentVolumeID},

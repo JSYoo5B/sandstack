@@ -75,7 +75,9 @@ request, and leaves it when the server is deleted. See the [Nova
 scheduler hints], [Nova scheduler hint schema], [Nova requested group],
 and [Gophercloud scheduler hints].
 
-The group must be a UUID. Other values return `400`. An unknown group,
+The group must be a UUID. A value the hint schema refuses, such as `x`,
+returns `400` `Invalid input for field/attribute group. Value: x. 'x' is not
+valid under any of the given schemas`. An unknown group,
 including a group of another project, returns `400` with
 `Instance group {id} could not be found.` Nova looks up the group after
 the image status checks and before the block device volume checks. A

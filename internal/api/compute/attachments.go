@@ -63,15 +63,11 @@ func describeAttachmentDetail(attachment appcompute.ServerVolume, version microv
 }
 
 func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	data, ok := readRequestBody(w, r, "attachment")
-	if !ok {
+	body, ok := readNovaBody(w, r, "attachment")
+	if !ok || !validateNovaBody(w, body, attachmentCreateSchema(scope.version)) {
 		return
 	}
-	request, err := parseAttachmentRequest(data, scope.version)
-	if err != nil {
-		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
-		return
-	}
+	request := attachmentRequestOf(body)
 
 	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:os-volumes-attachments:create")
 	if !allowed {

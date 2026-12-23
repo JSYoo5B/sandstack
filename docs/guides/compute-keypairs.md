@@ -19,7 +19,8 @@ Set `keypairs.CreateOpts.PublicKey` to import an OpenSSH public key such as
 `ssh-ed25519`, and `ecdsa-sha2-nistp256`, `-nistp384`, or `-nistp521`
 keys. The fingerprint is the MD5 digest of the decoded key, written as 16
 colon-separated hex pairs. A malformed key, a mismatched type, or trailing
-data returns `400`. See the [Nova fingerprint].
+data returns `400` `Keypair data is invalid: failed to generate fingerprint`.
+See the [Nova fingerprint].
 
 SandStack expects the key type, key data, and optional comment separated
 by single spaces, with padded base64 key data. Nova validates keys with

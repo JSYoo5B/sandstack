@@ -545,6 +545,7 @@ one. See the [Nova deferred delete actions].
 [Nova backup checks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L3538-L3581
 [Nova backup rotation]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L4745-L4785
 [Nova deferred delete actions]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/deferred_delete.py
+[Nova attachment request schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/volume_attachments.py#L44-L104
 
 ## Attach and detach a Cinder volume
 
@@ -562,7 +563,10 @@ attachment list] and [Nova list slicing].
 
 Create, list, show, and delete decode their server and volume ID URL
 segments once. Send a canonical volume UUID in the JSON `volumeId` field.
-See [Nova attachment identifier handling].
+See [Nova attachment identifier handling]. A body outside the [Nova
+attachment request schema] of the microversion returns `400` with the schema's
+message, such as `'volumeAttachment' is a required property` or `Invalid input
+for field/attribute volumeId. Value: x. 'x' is not a 'uuid'`.
 Create and delete ignore query parameters at every microversion, as
 [Nova attachment writes] declare no query schema.
 

@@ -34,17 +34,10 @@ var schedulerHintsSchema = schema{
 
 func oneOfTypesRule(branches ...schema) schemaRule {
 	return func(value pyValue, path []string) *schemaError {
-		var typed *schemaError
 		for _, branch := range branches {
-			if branch[0](value, path) != nil {
-				continue
-			}
-			if typed = branch[1:].check(value, path); typed == nil {
+			if branch.check(value, path) == nil {
 				return nil
 			}
-		}
-		if typed != nil {
-			return typed
 		}
 		return invalid(value, path, "%s is not valid under any of the given schemas", value.repr())
 	}

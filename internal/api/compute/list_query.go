@@ -176,19 +176,32 @@ func parseVersionedServerListQuery(raw string, version microversion) (serverList
 		}
 	}
 	if version.atLeast(apiCleanupVersion) {
-		allowed := slices.Clone(known)
-		for field := range query {
-			if strings.HasPrefix(field, "_") {
-				allowed = append(allowed, field)
-			}
-		}
-		if fault := unexpectedQueryFault(raw, allowed); fault != "" {
+		if fault := unknownListParameterFault(raw, known); fault != "" {
 			return serverListOptions{}, fault
 		}
 	}
 	options.page.Sort, options.adminSortKey, options.sortFault = serverSort(
 		query["sort_key"], query["sort_dir"], version)
 	return options, ""
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L684-L719
+func unknownListParameterFault(raw string, known []string) string {
+	var unknown []string
+	for _, field := range orderedQueryKeys(raw) {
+		if !strings.HasPrefix(field, "_") && !slices.Contains(known, field) {
+			unknown = append(unknown, field)
+		}
+	}
+	if len(unknown) == 0 {
+		return ""
+	}
+	slices.Sort(unknown)
+	verb := "does"
+	if len(unknown) > 1 {
+		verb = "do"
+	}
+	return reprList(unknown) + " " + verb + " not match any of the regexes: '^_'"
 }
 
 // IP filters also take no backslash.

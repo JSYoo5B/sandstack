@@ -148,7 +148,8 @@ func TestNovaKeyPairsWire(t *testing.T) {
 	// https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/crypto.py#L68-L81
 	status, headers, body := request(t, instance, http.MethodPost, collection,
 		`{"keypair":{"name":"bad","public_key":"ssh-rsa AAAA"}}`, auth)
-	requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)
+	requireNovaMessage(t, http.StatusBadRequest, "badRequest",
+		"Keypair data is invalid: failed to generate fingerprint", status, headers, body)
 
 	// https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/keypairs.py#L44-L112
 	status, headers, body = request(t, instance, http.MethodPost, collection,

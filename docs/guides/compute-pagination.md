@@ -66,8 +66,10 @@ are ignored.
 ## Query parameters
 
 A parameter outside the Nova query schema of the request's microversion is
-ignored below 2.75 and returns `400` `Additional properties are not allowed`
-from 2.75. A repeated parameter applies its last value, repeated `status`
+ignored below 2.75. From 2.75 it returns `400` `'{name}' does not match any of
+the regexes: '^_'`, or `'{name}', '{name}' do not match ...` with the names
+sorted. A name starting with `_` returns `400` `Invalid filter field: {name}.`
+at every microversion. A repeated parameter applies its last value, repeated `status`
 values select any of them, and every value must be valid. A next link keeps
 one value of each repeated parameter, the greatest, as Nova does.
 
