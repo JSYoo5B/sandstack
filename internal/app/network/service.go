@@ -403,17 +403,22 @@ func (s *Service) Update(projectID, networkID string, changes NetworkUpdate, ifM
 	if err := checkRevision(ifMatch, network.StandardAttributes); err != nil {
 		return domain.Network{}, err
 	}
+	setsDefault := changes.IsDefault != nil && (changes.External != nil || original.External)
+	if setsDefault && *changes.IsDefault {
+		if err := s.checkDefaultExternalNetworkLocked(networkID); err != nil {
+			return domain.Network{}, err
+		}
+	}
+	qosPolicyID := changes.QoS.apply(network.QoSPolicyID)
+	if err := s.checkQoSNetworkChange(networkID, original.QoSPolicyID, qosPolicyID); err != nil {
+		return domain.Network{}, err
+	}
 	if changes.External != nil {
 		if err := s.setExternalLocked(&network, *changes.External, true); err != nil {
 			return domain.Network{}, err
 		}
 	}
-	if changes.IsDefault != nil && (changes.External != nil || original.External) {
-		if *changes.IsDefault {
-			if err := s.checkDefaultExternalNetworkLocked(networkID); err != nil {
-				return domain.Network{}, err
-			}
-		}
+	if setsDefault {
 		network.IsDefault = *changes.IsDefault && network.External
 	}
 	if changes.Name != nil {
@@ -428,10 +433,7 @@ func (s *Service) Update(projectID, networkID string, changes NetworkUpdate, ifM
 	if changes.PortSecurityEnabled != nil {
 		network.PortSecurityDisabled = !*changes.PortSecurityEnabled
 	}
-	network.QoSPolicyID = changes.QoS.apply(network.QoSPolicyID)
-	if err := s.checkQoSNetworkChange(networkID, original.QoSPolicyID, network.QoSPolicyID); err != nil {
-		return domain.Network{}, err
-	}
+	network.QoSPolicyID = qosPolicyID
 	sharingChanged, err := s.setNetworkSharedLocked(network, changes.Shared)
 	if err != nil {
 		return domain.Network{}, err
