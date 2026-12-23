@@ -243,6 +243,8 @@ and a ranged retry over HTTP.
 The upload tests check size, checksum, hash, and complete and ranged
 reads. Create and import tests check the `null` hash fields of queued and
 staged images.
+An SDK test and the `image-data-refusals` conformance scenario refuse an
+upload or stage by another project and on an active image.
 Encoded file-path tests check SDK binary upload and download, activation,
 checksum metadata, and repeated-upload rejection. Raw HTTP checks cover
 queued `204`, complete `200`, ranged `206`, authentication, project scope,

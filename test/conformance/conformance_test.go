@@ -66,6 +66,8 @@ var scenarios = []scenario{
 	{name: "image-list", run: imageListing},
 	{name: "image-actions", run: imageActions},
 	{name: "image-sharing", run: imageSharing},
+	{name: "image-data-refusals", run: imageDataRefusals},
+	{name: "image-membership", run: imageMembership},
 	{name: "image-discovery", run: imageDiscovery},
 	{name: "image-data", run: imageData},
 	{name: "image-formats", run: imageFormats},

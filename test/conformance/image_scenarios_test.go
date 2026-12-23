@@ -328,6 +328,54 @@ func imageSharing(t *testing.T, env *Env) {
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)
 }
 
+func imageDataRefusals(t *testing.T, env *Env) {
+	owner, alt := env.Primary().Image(), env.Alt()
+	consumer := alt.Image()
+	payload := imagePayload(t)
+	shared := createImage(t, env, owner, env.Name("refused-data"), nil)
+	_, err := members.Create(env.Ctx(), owner, shared.ID, alt.ProjectID()).Extract()
+	require.NoError(t, err)
+
+	err = imagedata.Upload(env.Ctx(), consumer, shared.ID, bytes.NewReader(payload)).ExtractErr()
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusForbidden), "%v", err)
+	err = imagedata.Stage(env.Ctx(), consumer, shared.ID, bytes.NewReader(payload)).ExtractErr()
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusForbidden), "%v", err)
+	require.NoError(t, imagedata.Upload(env.Ctx(), owner, shared.ID, bytes.NewReader(payload)).ExtractErr())
+	env.Poll("active image", func(ctx context.Context) error {
+		return waitForImage(ctx, owner, shared.ID)
+	})
+	err = imagedata.Upload(env.Ctx(), owner, shared.ID, bytes.NewReader(payload)).ExtractErr()
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusConflict), "%v", err)
+	err = imagedata.Stage(env.Ctx(), owner, shared.ID, bytes.NewReader(payload)).ExtractErr()
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusConflict), "%v", err)
+}
+
+func imageMembership(t *testing.T, env *Env) {
+	owner, alt := env.Primary().Image(), env.Alt()
+	consumer := alt.Image()
+	shared := createImage(t, env, owner, env.Name("membership"), nil)
+	_, err := members.Create(env.Ctx(), owner, shared.ID, alt.ProjectID()).Extract()
+	require.NoError(t, err)
+	_, err = members.Update(env.Ctx(), consumer, shared.ID, alt.ProjectID(), members.UpdateOpts{
+		Status: "rejected",
+	}).Extract()
+	require.NoError(t, err)
+
+	_, err = images.Get(env.Ctx(), consumer, shared.ID).Extract()
+	assert.NoError(t, err)
+	assert.Empty(t, listImages(t, env, consumer, images.ListOpts{Name: shared.Name}))
+
+	updateImage(t, env, owner, shared.ID, images.UpdateVisibility{Visibility: images.ImageVisibilityPrivate})
+	_, err = images.Get(env.Ctx(), consumer, shared.ID).Extract()
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)
+	updateImage(t, env, owner, shared.ID, images.UpdateVisibility{Visibility: images.ImageVisibilityShared})
+
+	kept, err := members.Get(env.Ctx(), consumer, shared.ID, alt.ProjectID()).Extract()
+	require.NoError(t, err)
+
+	assert.Equal(t, "rejected", kept.Status)
+}
+
 func createImage(
 	t *testing.T, env *Env, client *gophercloud.ServiceClient, name string, visibility *images.ImageVisibility,
 ) *images.Image {

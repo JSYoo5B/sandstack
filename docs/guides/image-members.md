@@ -154,6 +154,8 @@ Encoded-path tests cover all five member operations through the SDK and
 raw HTTP, parent and child ID selectors, literal JSON member identifiers,
 and owner versus member permissions. The SDK lifecycle accepts a share,
 observes list visibility, removes it, and confirms access is revoked.
+Another SDK test and the `image-membership` conformance scenario keep a
+rejected membership through a change to `private` and back.
 Member operations leave a pending image metadata outage untouched. These
 checks run against SandStack with the recorded source baseline; no
 reference OpenStack deployment was run for this scenario.
