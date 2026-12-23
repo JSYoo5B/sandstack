@@ -1,18 +1,14 @@
 package compute
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 	"unicode/utf8"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 )
-
-const actionFault = "Expected a single os-start, os-stop, reboot, pause, unpause, suspend, resume, lock, unlock, " +
-	"createImage, rebuild, resize, confirmResize, revertResize, shelve, shelveOffload, unshelve, rescue, unrescue, " +
-	"addSecurityGroup, removeSecurityGroup, or os-getConsoleOutput action."
 
 func (h handler) changeServerPower(w http.ResponseWriter, r *http.Request, scope requestScope) {
 	data, ok := readRequestBody(w, r, "server action")
@@ -21,7 +17,7 @@ func (h handler) changeServerPower(w http.ResponseWriter, r *http.Request, scope
 	}
 	actions, err := readUniqueObject(data)
 	if err != nil || !utf8.Valid(data) || len(actions) != 1 {
-		writeFault(w, http.StatusBadRequest, "badRequest", actionFault)
+		writeFault(w, http.StatusBadRequest, "badRequest", errMalformedBody.Error())
 		return
 	}
 
@@ -146,23 +142,30 @@ func (h handler) changeServerPower(w http.ResponseWriter, r *http.Request, scope
 		}
 	}
 	if name == "" {
-		writeFault(w, http.StatusBadRequest, "badRequest", actionFault)
+		for unknown := range actions {
+			writeFault(w, http.StatusBadRequest, "badRequest", "There is no such action: "+unknown)
+		}
 		return
 	}
-	hard, valid := false, true
+	var hard bool
 	if name == "reboot" {
-		hard, valid = parseRebootType(actions["reboot"])
-	}
-	if !valid {
-		writeFault(w, http.StatusBadRequest, "badRequest", "Expected a reboot with type HARD or SOFT.")
-		return
-	}
-	var reason string
-	if name == "lock" {
-		if reason, err = parseLockReason(actions["lock"], scope.version); err != nil {
-			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+		body, ok := readActionBody(w, data, rebootSchema())
+		if !ok {
 			return
 		}
+		reboot, _ := body.field("reboot")
+		rebootType, _ := reboot.field("type")
+		hard = strings.EqualFold(rebootType.text, "hard")
+	}
+	var reason string
+	if name == "lock" && scope.version.atLeast(lockedReasonVersion) {
+		body, ok := readActionBody(w, data, lockSchema())
+		if !ok {
+			return
+		}
+		lock, _ := body.field("lock")
+		text, _ := lock.field("locked_reason")
+		reason = text.text
 	}
 	scope, allowed := h.authorizeServer(w, r, scope, serverActionRules[name])
 	if !allowed {
@@ -240,21 +243,16 @@ func (h handler) authorizeUnlockOverride(w http.ResponseWriter, r *http.Request,
 		policy.Target{"project_id": owner.ProjectID})
 }
 
-func parseRebootType(data json.RawMessage) (hard, valid bool) {
-	fields, err := readUniqueObject(data)
-	if err != nil || len(fields) != 1 {
-		return false, false
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L526-L543
+func rebootSchema() schema {
+	var types []pyValue
+	for _, name := range []string{"HARD", "Hard", "hard", "SOFT", "Soft", "soft"} {
+		types = append(types, pyValue{kind: pyString, text: name})
 	}
-	var rebootType string
-	if err := json.Unmarshal(fields["type"], &rebootType); err != nil {
-		return false, false
-	}
-	switch rebootType {
-	case "HARD", "Hard", "hard":
-		return true, true
-	case "SOFT", "Soft", "soft":
-		return false, true
-	default:
-		return false, false
-	}
+	return envelopeSchema("reboot", schema{
+		typeRule("object"),
+		propertiesRule(property{"type", schema{typeRule("string"), enumRule(types...)}}),
+		requiredRule("type"),
+		closedRule("type"),
+	})
 }
