@@ -111,6 +111,7 @@ func (a resourceAttributes) ownership() (requestOwnership, *resourceRequestError
 			return requestOwnership{}, invalidAttribute("tenant_id", fmt.Sprintf("'%s' is not a valid string", pythonText(value)))
 		}
 		*target = &text
+		ownership.null = ownership.null || isNull(value)
 	}
 	if ownership.projectID != nil && ownership.tenantID != nil && *ownership.projectID != *ownership.tenantID {
 		return requestOwnership{}, badResourceRequest("'project_id' and 'tenant_id' do not match")
@@ -133,7 +134,7 @@ func (c policyCaller) resourceOwner(projectID string, ownership requestOwnership
 		return "", badResourceRequest("Specifying 'project_id' other than the authenticated project " +
 			"in request is not allowed for the current user.")
 	}
-	return *requested, ownership.checkLength()
+	return *requested, ownership.checkValue()
 }
 
 func (c policyCaller) admin() bool {
@@ -288,10 +289,13 @@ func parseSubnetText(raw json.RawMessage) (netip.Prefix, bool) {
 	return prefix, true
 }
 
-func (o requestOwnership) checkLength() *resourceRequestError {
+func (o requestOwnership) checkValue() *resourceRequestError {
 	attribute := o.attribute
 	if attribute == "" {
 		attribute = "tenant_id"
+	}
+	if o.null {
+		return invalidAttribute(attribute, "'None' is not a valid string")
 	}
 	for _, value := range []*string{o.tenantID, o.projectID} {
 		if value != nil && utf8.RuneCountInString(*value) > maxResourceNameLength {

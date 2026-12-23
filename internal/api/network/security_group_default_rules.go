@@ -79,7 +79,7 @@ func parseCreateDefaultRule(data []byte) (domain.SecurityGroupDefaultRule, *neut
 	}
 	ownership, requestFault := attributes.ownership()
 	if requestFault == nil {
-		requestFault = ownership.checkLength()
+		requestFault = ownership.checkValue()
 	}
 	if requestFault != nil {
 		return template, ruleRequestError(requestFault)

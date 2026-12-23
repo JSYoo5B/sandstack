@@ -89,3 +89,25 @@ func TestNeutronExtensionProjectIDLengthWire(t *testing.T) {
 			`. Reason: '`+long+`' exceeds maximum length of 255.","detail":""}}`, string(body))
 	}
 }
+
+// https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/validators/__init__.py#L352-L376
+func TestNeutronExtensionNullProjectIDWire(t *testing.T) {
+	instance := startServer(t, "")
+	admin := issueAdminToken(t, instance, "").ID
+	member := authenticate(t, instance).Token()
+
+	for _, test := range []struct{ path, body, attribute string }{
+		{"address-scopes", `{"address_scope":{"tenant_id":null,"ip_version":4}}`, "tenant_id"},
+		{"address-groups", `{"address_group":{"project_id":null,"addresses":[]}}`, "project_id"},
+		{"qos/policies", `{"policy":{"tenant_id":null}}`, "tenant_id"},
+	} {
+		path := networkPath + "/v2.0/" + test.path
+		status, body := networkPolicySend(t, instance, http.MethodPost, path, test.body, admin)
+		memberStatus, memberBody := networkPolicySend(t, instance, http.MethodPost, path, test.body, member)
+
+		assert.Equal(t, http.StatusBadRequest, status, "%s", body)
+		assert.JSONEq(t, `{"NeutronError":{"type":"HTTPBadRequest","message":"Invalid input for `+test.attribute+
+			`. Reason: 'None' is not a valid string.","detail":""}}`, string(body))
+		assert.NotEqual(t, http.StatusCreated, memberStatus, "%s", memberBody)
+	}
+}
