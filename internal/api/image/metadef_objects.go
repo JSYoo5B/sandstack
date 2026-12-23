@@ -128,7 +128,7 @@ func readMetadefObject(
 	}
 	fields, echo, ok := convertObject(object, data)
 	if !ok {
-		return refuse(metadefUnavailable, http.StatusInternalServerError)
+		return refuse(errImageServer.Error(), http.StatusInternalServerError)
 	}
 	return fields, echo, true
 }
@@ -179,11 +179,7 @@ func parseMetadefLimit(text string) (int, string) {
 }
 
 func (h handler) listMetadefObjects(w http.ResponseWriter, r *http.Request, caller app.Caller) {
-	values, err := url.ParseQuery(r.URL.RawQuery)
-	if err != nil {
-		writeError(w, r, "The object list query is malformed.", http.StatusBadRequest)
-		return
-	}
+	values := readImageListParams(r.URL.RawQuery).values
 	message := checkMetadefContentQuery(values)
 	if message == "" && values.Has("limit") {
 		var limit int

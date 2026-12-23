@@ -211,7 +211,10 @@ Glance fails with `500` for a `limit` that is not an integer, an unknown
 `?verbose=1`, on a namespace or a property. It also fails with `500` for an
 association or property member that its model lacks, such as `required` in a
 property or an unknown association member, and for a missing association
-`name`. SandStack returns `500` for these too, with its own explanation. The
+`name`. SandStack returns `500` for these too, with Glance's explanation,
+`The server has either erred or is incapable of performing the requested
+operation.` A query is never refused as malformed: an invalid escape is read
+literally. The
 model behavior follows [WSME's JSON converter], which Glance does not pin.
 Errors use the [image error format](image.md#error-responses).
 The request body is limited to 64 KiB, a SandStack limit.

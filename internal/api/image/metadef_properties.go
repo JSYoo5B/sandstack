@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"math"
 	"net/http"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -201,7 +200,7 @@ func readMetadefProperty(w http.ResponseWriter, r *http.Request) (app.MetadefPro
 	}
 	fields, ok := convertProperty(object)
 	if !ok {
-		writeError(w, r, metadefUnavailable, http.StatusInternalServerError)
+		writeError(w, r, errImageServer.Error(), http.StatusInternalServerError)
 	}
 	return fields, ok
 }
@@ -235,11 +234,7 @@ func (h handler) listMetadefProperties(w http.ResponseWriter, r *http.Request, c
 }
 
 func (h handler) showMetadefProperty(w http.ResponseWriter, r *http.Request, caller app.Caller) {
-	values, err := url.ParseQuery(r.URL.RawQuery)
-	if err != nil {
-		writeError(w, r, "The property query is malformed.", http.StatusBadRequest)
-		return
-	}
+	values := readImageListParams(r.URL.RawQuery).values
 	namespace, name, ok := metadefPropertyPath(w, r)
 	if !ok {
 		return

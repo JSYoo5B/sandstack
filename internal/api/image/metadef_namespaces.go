@@ -23,7 +23,6 @@ import (
 const (
 	metadefNamespacesPath = Path + "/metadefs/namespaces"
 	metadefTimeLayout     = "2006-01-02T15:04:05Z"
-	metadefUnavailable    = "Unable to serve the metadata definition request."
 )
 
 func registerMetadefNamespaces(router chi.Router, h handler) {
@@ -84,7 +83,7 @@ func writeMetadefError(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	}
 	if !errors.As(err, &refusal) {
-		writeError(w, r, metadefUnavailable, http.StatusInternalServerError)
+		writeError(w, r, errImageServer.Error(), http.StatusInternalServerError)
 		return
 	}
 	status := map[app.MetadefErrorKind]int{
@@ -94,6 +93,10 @@ func writeMetadefError(w http.ResponseWriter, r *http.Request, err error) {
 		app.MetadefInvalid:     http.StatusBadRequest,
 		app.MetadefUnavailable: http.StatusInternalServerError,
 	}[refusal.Kind]
+	if status == http.StatusInternalServerError {
+		writeError(w, r, errImageServer.Error(), status)
+		return
+	}
 	writeError(w, r, refusal.Message, status)
 }
 
@@ -133,14 +136,11 @@ func (h handler) listMetadefNamespaces(w http.ResponseWriter, r *http.Request, c
 
 func parseMetadefNamespaceQuery(raw string) (app.MetadefNamespaceQuery, int, string) {
 	query := app.MetadefNamespaceQuery{Limit: defaultImagePageLimit, SortKey: "created_at", SortDir: "desc"}
-	values, err := url.ParseQuery(raw)
-	if err != nil {
-		return query, http.StatusBadRequest, "The namespace list query is malformed."
-	}
+	values := readImageListParams(raw).values
 	if values.Has("limit") {
 		text, ok := integers.Parse(values.Get("limit"))
 		if !ok {
-			return query, http.StatusInternalServerError, "Unable to list the metadata definition namespaces."
+			return query, http.StatusInternalServerError, errImageServer.Error()
 		}
 		limit, err := strconv.Atoi(text)
 		if err != nil {
@@ -181,11 +181,7 @@ func parseMetadefNamespaceQuery(raw string) (app.MetadefNamespaceQuery, int, str
 }
 
 func (h handler) showMetadefNamespace(w http.ResponseWriter, r *http.Request, caller app.Caller) {
-	values, err := url.ParseQuery(r.URL.RawQuery)
-	if err != nil {
-		writeError(w, r, "The namespace query is malformed.", http.StatusBadRequest)
-		return
-	}
+	values := readImageListParams(r.URL.RawQuery).values
 	if visibility := values["visibility"]; len(visibility) != 0 {
 		last := visibility[len(visibility)-1]
 		if last != "" && last != domain.VisibilityPublic && last != domain.VisibilityPrivate {
@@ -203,7 +199,7 @@ func (h handler) showMetadefNamespace(w http.ResponseWriter, r *http.Request, ca
 		return
 	}
 	if len(values) != 0 && !values.Has("resource_type") {
-		writeError(w, r, "Unable to show the metadata definition namespace.", http.StatusInternalServerError)
+		writeError(w, r, errImageServer.Error(), http.StatusInternalServerError)
 		return
 	}
 	body := describeMetadefNamespace(namespace)
@@ -367,7 +363,7 @@ func readMetadefBody(
 		}
 	}
 	if isList {
-		return refuse(metadefUnavailable, http.StatusInternalServerError)
+		return refuse(errImageServer.Error(), http.StatusInternalServerError)
 	}
 	return data, object, true
 }
@@ -412,7 +408,7 @@ func readMetadefNamespace(w http.ResponseWriter, r *http.Request) (metadefNamesp
 			tag := item.(map[string]any)
 			name, ok := convertTag(tag)
 			if !ok {
-				return refuse(metadefUnavailable, http.StatusInternalServerError)
+				return refuse(errImageServer.Error(), http.StatusInternalServerError)
 			}
 			input.tags = append(input.tags, tag)
 			input.content.Tags = append(input.content.Tags, name)
@@ -427,7 +423,7 @@ func readMetadefNamespace(w http.ResponseWriter, r *http.Request) (metadefNamesp
 		for i, item := range objects {
 			fields, echo, ok := convertObject(item.(map[string]any), members[i])
 			if !ok {
-				return refuse(metadefUnavailable, http.StatusInternalServerError)
+				return refuse(errImageServer.Error(), http.StatusInternalServerError)
 			}
 			input.objects = append(input.objects, echo)
 			input.content.Objects = append(input.content.Objects, fields)
@@ -440,7 +436,7 @@ func readMetadefNamespace(w http.ResponseWriter, r *http.Request) (metadefNamesp
 	for _, item := range associations {
 		association := item.(map[string]any)
 		if !modelledAssociation(association) {
-			return refuse(metadefUnavailable, http.StatusInternalServerError)
+			return refuse(errImageServer.Error(), http.StatusInternalServerError)
 		}
 		input.echo = append(input.echo, association)
 		input.content.Associations = append(input.content.Associations, associationFields(association))
@@ -450,7 +446,7 @@ func readMetadefNamespace(w http.ResponseWriter, r *http.Request) (metadefNamesp
 		for _, name := range orderedMembers(raw["properties"]) {
 			fields, ok := convertProperty(properties[name].(map[string]any))
 			if !ok {
-				return refuse(metadefUnavailable, http.StatusInternalServerError)
+				return refuse(errImageServer.Error(), http.StatusInternalServerError)
 			}
 			fields.Name = name
 			input.properties[name] = fields.Schema
