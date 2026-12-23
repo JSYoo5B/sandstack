@@ -86,6 +86,11 @@ func (s *Service) CreateRBACPolicy(projectID string, request RBACPolicyCreate) (
 		return domain.RBACPolicy{}, err
 	}
 
+	// Neutron's callbacks look up a network only for its two actions, so the
+	// model refuses any other action without one.
+	if request.ObjectType == domain.RBACObjectNetwork && !slices.Contains(networkRBACActions, request.Action) {
+		return domain.RBACPolicy{}, ErrRBACInvalidAction
+	}
 	if err := s.validateRBACObjectOwner(projectID, request.ObjectType, request.ObjectID, request.Admin); err != nil {
 		return domain.RBACPolicy{}, err
 	}

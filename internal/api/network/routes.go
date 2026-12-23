@@ -104,6 +104,7 @@ func Register(
 	h.registerFloatingIPPools(router)
 	h.registerAutoAllocatedTopology(router)
 	h.registerExtensions(router)
+	h.registerCollectionMethods(router)
 }
 
 func (h handler) withProject(next projectHandler) http.HandlerFunc {

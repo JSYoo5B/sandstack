@@ -106,7 +106,6 @@ func TestNeutronRefusesUnsupportedMethodsWithNeutronError(t *testing.T) {
 
 	for _, test := range []struct{ method, path string }{
 		{http.MethodPatch, networksPath},
-		{http.MethodDelete, networksPath},
 		{http.MethodPost, networksPath + "/" + missingSecurityGroupID},
 		{http.MethodPatch, securityGroupsPath},
 		{http.MethodPut, securityGroupRulesPath + "/" + missingSecurityGroupID},

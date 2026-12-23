@@ -310,6 +310,12 @@ func TestNeutronRBACPolicyValidationWire(t *testing.T) {
 			http.StatusBadRequest, wireNeutronError{Type: "InvalidActionForType",
 				Message: "Invalid action 'access_as_readonly' for object type 'network'. " +
 					"Valid actions: ('access_as_shared', 'access_as_external')"}},
+		{"invalid action on unknown network", http.MethodPost, rbacPoliciesPath,
+			policy(fmt.Sprintf(`"object_type":"network","object_id":%q,"target_tenant":%q,"action":"zz"`,
+				unknownNetwork, f.targetProject)),
+			http.StatusBadRequest, wireNeutronError{Type: "InvalidActionForType",
+				Message: "Invalid action 'zz' for object type 'network'. " +
+					"Valid actions: ('access_as_shared', 'access_as_external')"}},
 		{"unknown network", http.MethodPost, rbacPoliciesPath,
 			policy(fmt.Sprintf(`"object_type":"network","object_id":%q,"target_tenant":%q,"action":"access_as_shared"`,
 				unknownNetwork, f.targetProject)),

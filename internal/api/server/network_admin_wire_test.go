@@ -95,10 +95,8 @@ func TestNetworkQuotaAdministrationWire(t *testing.T) {
 	for _, test := range []struct {
 		name, body, kind, message string
 	}{
-		{"empty", "", "HTTPBadRequest", "Resource body required"},
 		{"array", `[]`, "HTTPBadRequest", "Body contains invalid data"},
 		{"bulk", `{"quotas":[]}`, "HTTPBadRequest", "Bulk operation not supported"},
-		{"missing", `{"limits":{}}`, "HTTPBadRequest", "Unable to find 'quota' in request body"},
 		{"not object", `{"quota":5}`, "HTTPBadRequest", "Object 'quota' contains invalid data"},
 		{"unknown", `{"quota":{"trunk":1}}`, "HTTPBadRequest", "Unrecognized attribute(s) 'trunk'"},
 		{"text", `{"quota":{"network":"many"}}`, "InvalidInput",
@@ -118,6 +116,14 @@ func TestNetworkQuotaAdministrationWire(t *testing.T) {
 			assert.Equal(t, http.StatusBadRequest, status)
 			assert.JSONEq(t, neutronErrorBody(test.kind, test.message), string(body))
 		})
+	}
+
+	for _, body := range []string{"", `{}`, `{"limits":{}}`} {
+		status, response := networkPolicySend(t, instance, http.MethodPut, path, body, admin)
+
+		assert.Equal(t, http.StatusInternalServerError, status, "%q", body)
+		assert.JSONEq(t, neutronErrorBody("HTTPInternalServerError",
+			"Request Failed: internal server error while processing your request."), string(response))
 	}
 
 	memberPut, memberPutBody := networkPolicySend(t, instance, http.MethodPut, path, `{"quota":{"network":5}}`,

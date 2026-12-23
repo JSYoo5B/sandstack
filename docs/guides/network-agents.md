@@ -33,6 +33,13 @@ role; another caller receives `403 PolicyNotAuthorized`. The hosting agents
 also carry `resource_versions`, `resources_synced`, and
 `ha_chassis_priority`, which the agent resource hides.
 
+`POST /v2.0/agents` creates nothing. A valid `agent` object from an
+administrator returns `400 BadRequest`, `Bad agents request: Agent creation
+using API is not supported..`, from the [agent
+plugin](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/agent.py#L58-L66).
+Every agent attribute, and any other name, is refused first with
+`400 HTTPBadRequest`, and another caller receives `403`.
+
 ### Automatic scheduling
 
 An unhosted network is bound to the DHCP agent when a subnet or a port is
@@ -88,7 +95,9 @@ the [L3 notifications] and the [L3 scheduler].
 
 `POST` for a router the agent already hosts changes nothing. An unknown router
 returns `404 RouterNotFound`, an unknown agent `404 AgentNotFound`, and a
-disabled agent or an agent of another type `404 InvalidL3Agent`. `DELETE`
+disabled agent or an agent of another type `404 InvalidL3Agent`. The router
+list of an unknown agent also returns `404 InvalidL3Agent`, as
+[ML2/OVN does](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/ovn_l3/plugin.py#L535-L551). `DELETE`
 succeeds when the agent does not host an existing router. A body that is not
 JSON or lacks `router_id`, the agent list of an unknown router, and a revision
 in `If-Match` behave as for DHCP scheduling. See the [L3 scheduler extension]

@@ -457,7 +457,14 @@ templates does not change existing groups. A template naming a remote group or
 address group that does not exist makes group creation fail.
 
 Reading templates needs the `reader` role. Creating and deleting them needs
-`admin`. There is no update operation and bulk creation is refused. A duplicate
+`admin`. Bulk creation is refused.
+
+No attribute accepts an update. `PUT` of a missing template returns
+`404 DefaultSecurityGroupRuleNotFound`. For an existing one, a body without
+`default_security_group_rule` returns `400 HTTPBadRequest` and an empty object
+under that key returns `500`, because [Neutron has no update for the
+plugin](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/resource.py#L59-L74)
+to run; other callers receive `403`. A duplicate
 is looked up only among templates used in non-default groups and answers 409
 `DefaultSecurityGroupRuleExists`, as
 [upstream does](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/securitygroups_db.py#L557-L590).

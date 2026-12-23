@@ -106,6 +106,21 @@ the request since it is either malformed or otherwise incorrect.` The
 extension list and detail return `404` instead. See
 [Neutron's method handling].
 
+Networks, subnets, ports, routers, floating IPs, security groups and rules,
+default security group rules, port forwardings, QoS policies and rules, trunks,
+agents, address scopes and groups, subnet pools, RBAC policies, and segments
+also answer these requests on a collection URL:
+
+- `PUT` and `DELETE` return the resource's not-found error for the ID `None`,
+  such as `404 NetworkNotFound`, `Network None could not be found.`, because
+  [Neutron's policy hook][collection lookup] looks the resource up first. A
+  `PUT` body that is not an object or holds the collection key returns `400`
+  first.
+- `OPTIONS` answers as `GET` does and ignores the query, except `fields` on
+  networks, subnets, and ports.
+
+[collection lookup]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/policy_enforcement.py#L111-L139
+
 [Neutron's method handling]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/resource.py#L47-L57
 
 ## Delete request bodies
@@ -185,7 +200,9 @@ See [Create and delete a security group rule](network-security.md#create-and-del
 
 Neutron resource `POST`, `PUT`, and `DELETE` requests, including router
 interface and route actions and subnet pool prefix actions, ignore query
-parameters, including `fields`; responses always carry every attribute.
+parameters. The exception is `fields` on the create and update of networks,
+subnets, and ports, which [selects response attributes](#select-attributes).
+Other responses carry every attribute.
 
 Send a `network` object with `name` and `admin_state_up` as needed. A name
 may be empty or contain up to 255 printable characters with no surrounding
@@ -648,8 +665,8 @@ Network detail validates its query [the same way](#query-parameters-on-a-show).
 
 ### Select attributes
 
-`fields` on the network list and detail keeps only the named attributes, as
-in [Neutron's user filter]. Repeat the parameter to name several. Names the
+`fields` on the network list, detail, create, and update keeps only the named
+attributes, as in [Neutron's user filter]. Subnets and ports do the same. Repeat the parameter to name several. Names the
 network does not have, including an empty value, match nothing, so
 `?fields=` returns empty objects. Attributes the caller's
 policy hides stay hidden even when named. `fields` is preserved in page links.

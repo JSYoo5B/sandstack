@@ -510,14 +510,16 @@ project ID needs no Keystone project. See the [Neutron quota controller]
 and [Neutron quota policies].
 
 The update body is `{"quota":{...}}` with any of the nine resource keys.
+An empty body, or an object with neither `quota` nor `quotas`, returns `500`,
+as the [quota controller fails to read
+it](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/quota.py#L105-L113).
 Neutron's request body checks return `400` with `HTTPBadRequest`:
 
 | Body | Message |
 |---|---|
-| Empty | `Resource body required` |
 | Not a JSON object | `Body contains invalid data` |
 | Contains `quotas` | `Bulk operation not supported` |
-| No `quota`, or `quota` is `null` | `Unable to find 'quota' in request body` |
+| `quota` is `null` | `Unable to find 'quota' in request body` |
 | `quota` is not an object | `Object 'quota' contains invalid data` |
 | Unknown key, including `project_id` and `tenant_id` | `Unrecognized attribute(s) '{keys}'` |
 

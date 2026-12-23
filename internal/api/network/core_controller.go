@@ -87,12 +87,12 @@ func (b *bufferedResponse) WriteHeader(status int) { b.status = status }
 func (b *bufferedResponse) Write(data []byte) (int, error) { return b.body.Write(data) }
 
 // filterUserFields keeps only the attributes named by any fields parameter,
-// including an empty one, in a successful core resource read. The returned
+// including an empty one, in a successful core resource response. The returned
 // function sends the response.
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/userfilters.py#L17-L51
 func filterUserFields(w http.ResponseWriter, r *http.Request, route coreRoute) (http.ResponseWriter, func()) {
 	fields, requested := r.URL.Query()["fields"]
-	if !requested || r.Method != http.MethodGet {
+	if !requested {
 		return w, func() {}
 	}
 	buffered := &bufferedResponse{ResponseWriter: w, status: http.StatusOK}

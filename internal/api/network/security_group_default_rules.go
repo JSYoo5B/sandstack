@@ -3,8 +3,10 @@ package network
 import (
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
+	"slices"
 
 	"github.com/go-chi/chi/v5"
 
@@ -13,7 +15,10 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
-const defaultRuleResource = "default_security_group_rule"
+const (
+	defaultRuleResource   = "default_security_group_rule"
+	defaultRuleCollection = "default-security-group-rules"
+)
 
 var defaultRuleAttributes = []string{
 	"id", "description", "remote_group_id", "remote_address_group_id", "direction", "protocol", "port_range_min",
@@ -58,9 +63,10 @@ func describeDefaultRule(template domain.SecurityGroupDefaultRule) defaultRuleBo
 }
 
 func (h handler) registerDefaultSecurityGroupRules(router chi.Router) {
-	router.Get(Path+"/default-security-group-rules", h.withProject(h.listDefaultRules))
+	router.Get(Path+"/"+defaultRuleCollection, h.withProject(h.listDefaultRules))
 	router.Post(Path+"/default-security-group-rules", h.withProject(h.createDefaultRule))
 	router.Get(Path+"/default-security-group-rules/{ruleID}", h.withProject(h.showDefaultRule))
+	router.Put(Path+"/default-security-group-rules/{ruleID}", h.withProject(h.updateDefaultRule))
 	router.Delete(Path+"/default-security-group-rules/{ruleID}", h.withProject(h.deleteDefaultRule))
 }
 
@@ -156,6 +162,75 @@ func (h handler) createDefaultRule(w http.ResponseWriter, r *http.Request, _ str
 	default:
 		writeJSON(w, http.StatusCreated, map[string]defaultRuleBody{defaultRuleResource: describeDefaultRule(created)})
 	}
+}
+
+// Neutron validates the body, looks up the rule, and enforces its default
+// policy before finding that the plugin cannot update a template.
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/policy_enforcement.py#L111-L176
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/resource.py#L59-L74
+func (h handler) updateDefaultRule(w http.ResponseWriter, r *http.Request, _ string) {
+	data, err := io.ReadAll(io.LimitReader(r.Body, maxCreateBody+1))
+	if err != nil || len(data) > maxCreateBody {
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", "Body contains invalid data")
+		return
+	}
+	named, fault := checkDefaultRuleUpdate(data)
+	if fault != nil {
+		writeError(w, http.StatusBadRequest, fault.Type, fault.Message)
+		return
+	}
+	id := pathParam(r, "ruleID")
+	if _, err := h.service.GetDefaultSecurityGroupRule(id); err != nil {
+		writeDefaultRuleNotFound(w, id)
+		return
+	}
+	if !h.policyCaller(r).authorizeChange(w, "update_default_security_group_rule",
+		"get_default_security_group_rule", nil, policy.Target{}) {
+		return
+	}
+	if !named {
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest",
+			"Unable to find '"+defaultRuleResource+"' in request body")
+		return
+	}
+	writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
+		"Request Failed: internal server error while processing your request.")
+}
+
+// checkDefaultRuleUpdate reports whether the body names a rule. No attribute
+// of a template accepts an update.
+func checkDefaultRuleUpdate(data []byte) (bool, *neutronError) {
+	if len(data) == 0 {
+		return false, nil
+	}
+	refuse := func(message string) (bool, *neutronError) {
+		return false, &neutronError{Type: "HTTPBadRequest", Message: message}
+	}
+	body, err := readObject(data)
+	if err != nil {
+		return refuse("Body contains invalid data")
+	}
+	if _, bulk := body[defaultRuleResource+"s"]; bulk {
+		return refuse("Bulk operation not supported")
+	}
+	value, found := body[defaultRuleResource]
+	if !found {
+		return false, nil
+	}
+	if string(value) == "null" {
+		return refuse("Unable to find '" + defaultRuleResource + "' in request body")
+	}
+	attributes, names, err := readOrderedObject(value)
+	if err != nil || attributes == nil {
+		return refuse("Object '" + defaultRuleResource + "' contains invalid data")
+	}
+	for _, name := range names {
+		if slices.Contains(defaultRuleAttributes, name) {
+			return refuse("Cannot update read-only attribute " + name)
+		}
+		return refuse("Unrecognized attribute(s) '" + name + "'")
+	}
+	return true, nil
 }
 
 func writeDefaultRuleNotFound(w http.ResponseWriter, id string) {

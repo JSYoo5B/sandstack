@@ -24,8 +24,13 @@ deployment with DHCP agents.
 The list filters on `network_id`, `network_name`, `tenant_id`, `project_id`,
 and `ip_version`, accepts `fields`, and
 [sorts](network.md#sort-a-list) by `network_id`. An invalid `limit` returns
-`400`; a valid `limit`, `marker`, or `page_reverse` does not page the list.
-Unsorted entries are ordered by network ID.
+`400`. Unsorted entries are ordered by network ID.
+
+`limit`, `marker`, and `page_reverse` page the list by network ID and add
+`network_ip_availabilities_links`, as [Neutron's emulated
+pagination](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/api_common.py#L245-L281)
+does. An unknown marker returns an empty page, and `marker` or `page_reverse`
+without `limit` changes nothing.
 
 The default `get_network_ip_availability` rule allows administrators and the
 `service` role, which see the networks of all projects. Other callers receive

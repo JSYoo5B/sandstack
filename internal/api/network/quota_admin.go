@@ -65,6 +65,11 @@ func (h handler) updateQuota(w http.ResponseWriter, r *http.Request, projectID s
 	if !ok {
 		return
 	}
+	if quotaBodyUnnamed(data) {
+		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
+			"Request Failed: internal server error while processing your request.")
+		return
+	}
 	limits, force, err := parseQuotaUpdate(data)
 	var requestErr quotaRequestError
 	if errors.As(err, &requestErr) {
@@ -82,6 +87,22 @@ func (h handler) updateQuota(w http.ResponseWriter, r *http.Request, projectID s
 		return
 	}
 	writeQuota(w, quota)
+}
+
+// Neutron's body hook skips a body that names no quota, which the controller
+// then fails to read.
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/quota.py#L105-L113
+func quotaBodyUnnamed(data []byte) bool {
+	if len(data) == 0 {
+		return true
+	}
+	var body map[string]json.RawMessage
+	if json.Unmarshal(data, &body) != nil || body == nil {
+		return false
+	}
+	_, single := body["quota"]
+	_, bulk := body["quotas"]
+	return !single && !bulk
 }
 
 func (h handler) deleteQuota(w http.ResponseWriter, r *http.Request, projectID string) {

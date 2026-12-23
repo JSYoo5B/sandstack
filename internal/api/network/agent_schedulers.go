@@ -142,8 +142,11 @@ func (h handler) listL3AgentRouters(w http.ResponseWriter, r *http.Request, _ st
 	}
 	agentID := pathParam(r, "agentID")
 	routers, err := h.service.ListL3AgentRouters(agentID)
+	if errors.Is(err, app.ErrAgentNotFound) {
+		err = app.ErrInvalidL3Agent
+	}
 	if err != nil {
-		writeAgentError(w, agentID, err)
+		writeL3SchedulerError(w, agentID, "", err)
 		return
 	}
 	bodies := []routerBody{}

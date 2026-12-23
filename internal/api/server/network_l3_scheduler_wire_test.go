@@ -83,7 +83,7 @@ func TestL3AgentSchedulerWire(t *testing.T) {
 	refused(http.MethodDelete, bindings+"/"+missing, "", http.StatusNotFound,
 		"RouterNotFound", "Router "+missing+" could not be found")
 	refused(http.MethodGet, agentsPath+"/"+missing+"/l3-routers", "", http.StatusNotFound,
-		"AgentNotFound", "Agent "+missing+" could not be found.")
+		"InvalidL3Agent", "Agent "+missing+" is not a L3 Agent or has been disabled")
 	assert.JSONEq(t, `{"agents":[]}`,
 		string(send(http.MethodGet, routersPath+"/"+missing+"/l3-agents", "", http.StatusOK)))
 	for _, request := range []struct{ method, path, body, rule string }{

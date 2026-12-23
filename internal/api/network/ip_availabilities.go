@@ -12,7 +12,10 @@ import (
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 )
 
-const getIPAvailabilityRule = "get_network_ip_availability"
+const (
+	getIPAvailabilityRule = "get_network_ip_availability"
+	ipAvailabilitiesPath  = Path + "/network-ip-availabilities"
+)
 
 type ipAvailabilityBody struct {
 	NetworkID   string                     `json:"network_id"`
@@ -47,7 +50,7 @@ func describeIPAvailability(availability app.IPAvailability) ipAvailabilityBody 
 }
 
 func (h handler) registerIPAvailabilities(router chi.Router) {
-	router.Get(Path+"/network-ip-availabilities", h.withProject(h.listIPAvailabilities))
+	router.Get(ipAvailabilitiesPath, h.withProject(h.listIPAvailabilities))
 	router.Get(Path+"/network-ip-availabilities/{networkID}",
 		h.withProject(h.showIPAvailability))
 }
@@ -82,18 +85,58 @@ func (h handler) listIPAvailabilities(w http.ResponseWriter, r *http.Request, _ 
 		return 0
 	})
 
-	response := struct {
-		Availabilities []any `json:"network_ip_availabilities"`
-	}{Availabilities: []any{}}
-	fields := requestedFields(query)
 	caller := h.policyCaller(r)
+	availabilities = slices.DeleteFunc(availabilities, func(availability app.IPAvailability) bool {
+		return !caller.allowed(getIPAvailabilityRule, policy.Target{"project_id": availability.ProjectID})
+	})
+	availabilities, links := pageIPAvailabilities(availabilities, options)
+	response := struct {
+		Availabilities []any      `json:"network_ip_availabilities"`
+		Links          []pageLink `json:"network_ip_availabilities_links,omitempty"`
+	}{Availabilities: []any{}, Links: h.pageLinks(r, ipAvailabilitiesPath, links)}
+	fields := requestedFields(query)
 	for _, availability := range availabilities {
-		if caller.allowed(getIPAvailabilityRule, policy.Target{"project_id": availability.ProjectID}) {
-			response.Availabilities = append(response.Availabilities,
-				selectFields(describeIPAvailability(availability), fields))
-		}
+		response.Availabilities = append(response.Availabilities,
+			selectFields(describeIPAvailability(availability), fields))
 	}
 	writeJSON(w, http.StatusOK, response)
+}
+
+// Neutron pages this list after reading it whole, by network ID. An unknown
+// marker selects nothing, and a marker without a limit is ignored.
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/api_common.py#L245-L281
+func pageIPAvailabilities(
+	items []app.IPAvailability, options app.PageOptions,
+) ([]app.IPAvailability, app.PageLinks) {
+	if options.Limit <= 0 {
+		return items, app.PageLinks{}
+	}
+	index := 0
+	if options.Reverse {
+		index = len(items)
+	}
+	if options.Marker != "" {
+		index = slices.IndexFunc(items, func(item app.IPAvailability) bool {
+			return item.NetworkID == options.Marker
+		})
+	}
+	switch {
+	case options.Marker != "" && index < 0:
+		items = nil
+	case options.Reverse:
+		items = items[max(index-options.Limit, 0):index]
+	default:
+		if options.Marker != "" {
+			index++
+		}
+		items = items[index : index+min(options.Limit, len(items)-index)]
+	}
+	full := len(items) >= options.Limit
+	links := app.PageLinks{Next: full || options.Reverse, Previous: full || !options.Reverse}
+	if len(items) > 0 {
+		links.NextMarker, links.PreviousMarker = items[len(items)-1].NetworkID, items[0].NetworkID
+	}
+	return items, links
 }
 
 func (h handler) showIPAvailability(w http.ResponseWriter, r *http.Request, _ string) {

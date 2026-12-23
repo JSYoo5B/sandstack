@@ -56,6 +56,7 @@ func describeAgent(agent domain.Agent) agentBody {
 
 func (h handler) registerAgents(router chi.Router) {
 	router.Get(agentsPath, h.withProject(h.listAgents))
+	router.Post(agentsPath, h.withProject(h.createAgent))
 	router.Get(agentsPath+"/{agentID}", h.withProject(h.showAgent))
 	router.Put(agentsPath+"/{agentID}", h.withProject(h.updateAgent))
 	router.Delete(agentsPath+"/{agentID}", h.withProject(h.deleteAgent))
@@ -120,6 +121,40 @@ func (h handler) listAgents(w http.ResponseWriter, r *http.Request, _ string) {
 		}
 	}
 	writeJSON(w, http.StatusOK, response)
+}
+
+// Neutron validates and authorizes an agent create before its plugin refuses it.
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/agent.py#L58-L66
+func (h handler) createAgent(w http.ResponseWriter, r *http.Request, _ string) {
+	data, ok := readCreateBody(w, r, "agent")
+	if !ok {
+		return
+	}
+	var body map[string]json.RawMessage
+	if err := json.Unmarshal(data, &body); err != nil {
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", "Body contains invalid data")
+		return
+	}
+	if _, bulk := body["agents"]; !bulk {
+		attributes, names, err := readOrderedObject(body["agent"])
+		if err != nil || attributes == nil {
+			writeError(w, http.StatusBadRequest, "HTTPBadRequest", "Object 'agent' contains invalid data")
+			return
+		}
+		for _, name := range names {
+			message := "Unrecognized attribute(s) '" + name + "'"
+			if slices.Contains(agentFields, name) {
+				message = "Attribute '" + name + "' not allowed in POST"
+			}
+			writeError(w, http.StatusBadRequest, "HTTPBadRequest", message)
+			return
+		}
+	}
+	if !h.policyCaller(r).authorizeCreate(w, "create_agent", nil, policy.Target{}) {
+		return
+	}
+	writeError(w, http.StatusBadRequest, "BadRequest",
+		"Bad agents request: Agent creation using API is not supported..")
 }
 
 func (h handler) showAgent(w http.ResponseWriter, r *http.Request, _ string) {

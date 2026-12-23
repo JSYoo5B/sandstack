@@ -155,7 +155,7 @@ check for both actions. See [external network RBAC handling].
 | Unsupported `object_type` | `400 InvalidInput`, `... '<value>' is not a valid RBAC object type.` |
 | Invalid `object_id` | `400 HTTPBadRequest`, `Invalid input for object_id. Reason: '<value>' is not a valid UUID.` |
 | Invalid `target_tenant` | `400 InvalidInput`, `... '<value>' is not a valid target project ID; expected a UUID or '*'.` |
-| Unknown `action` | `400 InvalidActionForType`, listing `('access_as_shared', 'access_as_external')`. |
+| Unknown `action` | `400 InvalidActionForType`, listing `('access_as_shared', 'access_as_external')`, without looking up the network. |
 | Missing required field, `id` on create, unknown field, foreign `project_id`/`tenant_id` | `400 HTTPBadRequest` with Neutron's body-preparation messages. |
 | Field other than `target_tenant` on update | `400 HTTPBadRequest`, `Cannot update read-only attribute <field>`. |
 
