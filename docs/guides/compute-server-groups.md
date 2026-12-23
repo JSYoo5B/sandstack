@@ -79,12 +79,19 @@ and [Gophercloud scheduler hints].
 The group must be a UUID. A value the hint schema refuses, such as `x`,
 returns `400` `Invalid input for field/attribute group. Value: x. 'x' is not
 valid under any of the given schemas`. An unknown group,
-including a group of another project, returns `400` with
-`Instance group {id} could not be found.` Nova looks up the group after
+including another project's group for a token without the admin role,
+returns `400` with `Instance group {id} could not be found.` Nova looks up the group after
 the image status checks and before the block device volume checks. A
 group deleted while the create runs returns the same error when the
 members are added, and nothing is left behind. See the [Nova create
 errors] and [Nova member addition].
+
+An [administrator token](identity.md#administrator-tokens) finds groups of
+every project here, so its server can join another project's group and
+counts toward that group's policy. From 2.71 and 2.100, tokens without the
+admin role see neither that group in `server_groups` nor the `group` hint of
+such a server. See the [Nova group query] and [Nova server group view in
+server details].
 
 Each group can hold Nova's default quota of 10 servers per user. Adding
 one more returns `403` with `Quota exceeded, too many servers in group`.
@@ -161,6 +168,8 @@ observed.
 [Nova list limits]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/common.py#L176-L231
 [Nova server group policies]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/policies/server_groups.py#L49-L72
 [Nova server group lookup]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/objects/instance_group.py#L42-L50
+[Nova group query]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/instance_group.py#L42-L50
+[Nova server group view in server details]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L816-L823
 [Nova group not found]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/exception.py#L1646-L1647
 [Nova scheduler hints]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/servers.py#L747-L752
 [Nova scheduler hint schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L87-L151

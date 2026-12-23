@@ -343,7 +343,7 @@ const groupSchedulerHint = "group"
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/request_spec.py#L759-L775
 func (s *Service) dropDeletedGroupHint(server *domain.Server) {
 	for _, groupID := range server.SchedulerHints[groupSchedulerHint] {
-		if _, ok := s.findGroup(server.ProjectID, groupID); !ok {
+		if _, ok := s.groupByID(groupID); !ok {
 			delete(server.SchedulerHints, groupSchedulerHint)
 		}
 	}

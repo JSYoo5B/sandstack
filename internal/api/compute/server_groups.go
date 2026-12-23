@@ -3,9 +3,11 @@ package compute
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -70,6 +72,19 @@ func formatServerGroup(group domaincompute.ServerGroup) serverGroupBody {
 		Policies: []string{group.Policy},
 		Members:  group.Members,
 		Metadata: map[string]string{},
+	}
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/instance_group.py#L42-L50
+func (h handler) hideForeignGroups(server *appcompute.ServerDetail) {
+	foreign := func(groupID string) bool {
+		projectID, found := h.serverGroups.Owner(groupID)
+		return found && projectID != server.ProjectID
+	}
+	server.ServerGroups = slices.DeleteFunc(slices.Clone(server.ServerGroups), foreign)
+	if slices.ContainsFunc(server.SchedulerHints["group"], foreign) {
+		server.SchedulerHints = maps.Clone(server.SchedulerHints)
+		delete(server.SchedulerHints, "group")
 	}
 }
 

@@ -1,6 +1,7 @@
 package server_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"testing"
 
@@ -80,4 +81,67 @@ func TestComputeServerGroupListPagingFaultWire(t *testing.T) {
 
 		requireNovaMessage(t, http.StatusBadRequest, "badRequest", message, status, headers, body)
 	}
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/instance_group.py#L42-L50
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L816-L823
+func TestComputeAdminBootsIntoServerGroupOfAnotherProject(t *testing.T) {
+	instance := startServer(t, "")
+	member, projectID := primaryComputeToken(t, instance)
+	admin := computeRoleToken(t, instance, projectID, "admin")
+	otherAdmin := issueAdminToken(t, instance, "").ID
+	status, _, body := computeVersionCall(t, instance, otherAdmin, "2.64", http.MethodPost, "/os-server-groups",
+		`{"server_group":{"name":"theirs","policy":"anti-affinity"}}`)
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	var created struct {
+		Group struct {
+			ID string `json:"id"`
+		} `json:"server_group"`
+	}
+	require.NoError(t, json.Unmarshal(body, &created))
+	boot := func(token string) (int, []byte) {
+		t.Helper()
+		status, _, body := computeVersionCall(t, instance, token, "2.100", http.MethodPost, "/servers",
+			`{"server":{"name":"web","imageRef":"`+fixtureImageID+`","flavorRef":"1","networks":"none"},`+
+				`"os:scheduler_hints":{"group":"`+created.Group.ID+`"}}`)
+		return status, body
+	}
+	type booted struct {
+		Status string              `json:"status"`
+		Groups []string            `json:"server_groups"`
+		Hints  map[string][]string `json:"scheduler_hints"`
+	}
+	show := func(token, serverID string) booted {
+		t.Helper()
+		status, _, body := computeVersionCall(t, instance, token, "2.100", http.MethodGet, "/servers/"+serverID, "")
+		require.Equal(t, http.StatusOK, status, "%s", body)
+		var decoded struct {
+			Server booted `json:"server"`
+		}
+		require.NoError(t, json.Unmarshal(body, &decoded))
+		return decoded.Server
+	}
+	bootedID := func(body []byte) string {
+		t.Helper()
+		var booted struct {
+			Server struct {
+				ID string `json:"id"`
+			} `json:"server"`
+		}
+		require.NoError(t, json.Unmarshal(body, &booted))
+		return booted.Server.ID
+	}
+
+	refused, refusal := boot(member)
+	accepted, first := boot(admin)
+	require.Equal(t, http.StatusAccepted, accepted, "%s", first)
+	accepted, second := boot(admin)
+	require.Equal(t, http.StatusAccepted, accepted, "%s", second)
+
+	assert.Equal(t, http.StatusBadRequest, refused, "%s", refusal)
+	assert.Equal(t, []string{created.Group.ID}, show(admin, bootedID(first)).Groups)
+	assert.Equal(t, []string{created.Group.ID}, show(admin, bootedID(first)).Hints["group"])
+	assert.Equal(t, "ERROR", show(admin, bootedID(second)).Status)
+	assert.Empty(t, show(member, bootedID(first)).Groups)
+	assert.NotContains(t, show(member, bootedID(first)).Hints, "group")
 }

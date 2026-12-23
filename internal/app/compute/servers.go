@@ -324,7 +324,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	if err := s.checkBootImage(request, spec.ImageID, source, imageMeta, flavor, volumeBacked); err != nil {
 		return CreatedServer{}, err
 	}
-	if err := s.requestedGroup(projectID, spec.GroupID); err != nil {
+	if err := s.requestedGroup(request, spec.GroupID); err != nil {
 		return CreatedServer{}, err
 	}
 	if err := s.compute.checkRequestedDestination(spec.Host, spec.HypervisorHostname); err != nil {
@@ -356,7 +356,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	s.compute.mu.RLock()
 	held := s.compute.holdBuilds
 	rejection := s.compute.computeHost.rejection()
-	if rejection == "" && s.compute.groupHostExceeded(projectID, spec.GroupID, "", count) {
+	if rejection == "" && s.compute.groupHostExceeded(spec.GroupID, "", count) {
 		rejection = buildFailureMessage
 	}
 	missed := s.compute.missesDestination(spec)
@@ -413,7 +413,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 
 	s.compute.mu.Lock()
 	defer s.compute.mu.Unlock()
-	if _, ok := s.compute.findGroup(projectID, spec.GroupID); !ok && spec.GroupID != "" {
+	if _, ok := s.compute.groupByID(spec.GroupID); !ok && spec.GroupID != "" {
 		s.abandonBuilds(projectID, builds)
 		return CreatedServer{}, createError(ErrServerGroupNotFound,
 			"Instance group %s could not be found.", spec.GroupID)
@@ -492,7 +492,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		server.InstanceSequence = s.compute.lastID
 		record := &serverRecord{server: server, console: []byte{}, retained: build.retained}
 		s.compute.servers[build.id] = record
-		s.compute.joinGroup(projectID, spec.GroupID, build.id)
+		s.compute.joinGroup(spec.GroupID, build.id)
 		s.compute.recordAction(record, request, domain.ActionCreate)
 		switch {
 		case unscheduled:

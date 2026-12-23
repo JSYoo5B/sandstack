@@ -136,7 +136,7 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, destination S
 			return nil
 		}
 	}
-	if groupID, ok := s.compute.memberGroupID(serverID); ok && s.compute.groupHostTaken(projectID, groupID, serverID) {
+	if groupID, ok := s.compute.memberGroupID(serverID); ok && s.compute.groupHostTaken(groupID, serverID) {
 		var names []string
 		if server.ShelvedImageID != "" {
 			names = []string{eventImageInfo}

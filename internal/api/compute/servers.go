@@ -195,6 +195,9 @@ func (h handler) detailedServer(
 			body.Volumes[i].DeleteOnTermination = &deleteOnTermination
 		}
 	}
+	if !view.admin {
+		h.hideForeignGroups(&server)
+	}
 	var fields []viewField
 	if view.extended {
 		fields = hostFields(server)

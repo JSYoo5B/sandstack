@@ -136,14 +136,29 @@ func (s *Service) findGroup(projectID, groupID string) (*domain.ServerGroup, boo
 	return nil, false
 }
 
-func (s *Servers) requestedGroup(projectID, groupID string) error {
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/instance_group.py#L42-L50
+func (s *Service) requestableGroup(request ActionRequest, groupID string) (*domain.ServerGroup, bool) {
+	group, ok := s.groupByID(groupID)
+	return group, ok && (request.Admin || group.ProjectID == request.ProjectID)
+}
+
+func (s *Service) groupByID(groupID string) (*domain.ServerGroup, bool) {
+	for _, group := range s.groups {
+		if group.ID == groupID {
+			return group, true
+		}
+	}
+	return nil, false
+}
+
+func (s *Servers) requestedGroup(request ActionRequest, groupID string) error {
 	if groupID == "" {
 		return nil
 	}
 	s.compute.mu.RLock()
 	defer s.compute.mu.RUnlock()
 
-	if _, ok := s.compute.findGroup(projectID, groupID); !ok {
+	if _, ok := s.compute.requestableGroup(request, groupID); !ok {
 		return createError(ErrServerGroupNotFound, "Instance group %s could not be found.", groupID)
 	}
 	return nil
@@ -156,7 +171,7 @@ func (s *Servers) checkGroupMemberQuota(request ActionRequest, groupID string, a
 	s.compute.mu.RLock()
 	defer s.compute.mu.RUnlock()
 
-	group, ok := s.compute.findGroup(request.ProjectID, groupID)
+	group, ok := s.compute.requestableGroup(request, groupID)
 	if !ok {
 		return createError(ErrServerGroupNotFound, "Instance group %s could not be found.", groupID)
 	}
@@ -174,12 +189,12 @@ func (s *Servers) checkGroupMemberQuota(request ActionRequest, groupID string, a
 	return nil
 }
 
-func (s *Service) groupHostTaken(projectID, groupID, serverID string) bool {
-	return s.groupHostExceeded(projectID, groupID, serverID, 1)
+func (s *Service) groupHostTaken(groupID, serverID string) bool {
+	return s.groupHostExceeded(groupID, serverID, 1)
 }
 
-func (s *Service) groupHostExceeded(projectID, groupID, serverID string, arriving int) bool {
-	group, ok := s.findGroup(projectID, groupID)
+func (s *Service) groupHostExceeded(groupID, serverID string, arriving int) bool {
+	group, ok := s.groupByID(groupID)
 	if !ok || group.Policy != domain.PolicyAntiAffinity {
 		return false
 	}
@@ -205,8 +220,8 @@ func (s *Service) memberGroupID(serverID string) (string, bool) {
 	return "", false
 }
 
-func (s *Service) joinGroup(projectID, groupID, serverID string) {
-	if group, ok := s.findGroup(projectID, groupID); ok {
+func (s *Service) joinGroup(groupID, serverID string) {
+	if group, ok := s.groupByID(groupID); ok {
 		group.Members = append(group.Members, serverID)
 	}
 }

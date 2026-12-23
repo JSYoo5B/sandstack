@@ -48,7 +48,7 @@ func (s *Servers) FinishBuild(serverID string, failed bool) error {
 	server.UpdatedAt = now
 	rejection := s.compute.computeHost.rejection()
 	if groupID, ok := s.compute.memberGroupID(serverID); ok && rejection == "" &&
-		s.compute.groupHostTaken(server.ProjectID, groupID, serverID) {
+		s.compute.groupHostTaken(groupID, serverID) {
 		rejection = buildFailureMessage
 	}
 	if failed && rejection == "" {
