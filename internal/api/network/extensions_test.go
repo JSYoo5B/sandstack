@@ -94,6 +94,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"segments-peer-subnet-host-routes",
 		"security-group",
 		"security-groups-default-rules",
+		"sorting",
 		"standard-attr-segment",
 		"standard-attr-description",
 		"stateful-security-group",

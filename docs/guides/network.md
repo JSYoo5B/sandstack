@@ -228,7 +228,8 @@ See the [extension route table], the [extension resource wrapper], and the
 ## Sort a list
 
 Network, subnet, port, router, floating IP, security group and rule,
-address scope and group, subnet pool, trunk, and QoS lists accept repeated
+address scope and group, subnet pool, trunk, segment, agent, port
+forwarding, IP availability, and QoS lists accept repeated
 `sort_key` and `sort_dir` pairs, applied in order with ascending ID as the
 last key. The keys are the served attributes that neutron-lib or the
 Neutron extension marks sortable. RBAC policies have none. Empty values are
@@ -236,6 +237,7 @@ ignored. Unequal counts, an unknown key, and a direction other than `asc`
 or `desc` return `400 HTTPBadRequest` with Neutron's message. Strings
 compare byte by byte, so no database collation is reproduced. See the
 [Neutron sort parser].
+The `sorting` extension is advertised.
 
 ## Empty filter values
 

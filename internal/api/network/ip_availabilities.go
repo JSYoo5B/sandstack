@@ -3,6 +3,8 @@ package network
 import (
 	"net/http"
 	"net/url"
+	"slices"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -59,9 +61,26 @@ func (h handler) listIPAvailabilities(w http.ResponseWriter, r *http.Request, _ 
 	if rejectInvalidFilters(w, r.URL.RawQuery, ipAvailabilityFilters...) {
 		return
 	}
+	sorts, err := parseSort(query, "network_id")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
+		return
+	}
 	availabilities := h.service.ListIPAvailabilities(app.IPAvailabilityFilter{
 		NetworkIDs: query["network_id"], NetworkNames: query["network_name"],
 		ProjectIDs: query["project_id"], TenantIDs: query["tenant_id"], IPVersions: query["ip_version"],
+	})
+
+	slices.SortStableFunc(availabilities, func(a, b app.IPAvailability) int {
+		for _, key := range sorts {
+			if result := strings.Compare(a.NetworkID, b.NetworkID); result != 0 {
+				if key.Descending {
+					return -result
+				}
+				return result
+			}
+		}
+		return 0
 	})
 
 	response := struct {

@@ -2,6 +2,7 @@ package network
 
 import (
 	"cmp"
+	"encoding/json"
 	"net/netip"
 	"strings"
 
@@ -67,6 +68,11 @@ func addressText(address netip.Addr) string {
 	return address.String()
 }
 
+func hintsText(hints []string) string {
+	encoded, _ := json.Marshal(append([]string{}, hints...))
+	return string(encoded)
+}
+
 func prefixText(prefix netip.Prefix) string {
 	if !prefix.IsValid() {
 		return ""
@@ -82,6 +88,9 @@ var (
 		"project_id":     byValue(func(n domain.Network) string { return n.ProjectID }),
 		"tenant_id":      byValue(func(n domain.Network) string { return n.ProjectID }),
 		"mtu":            byValue(domain.Network.MTU),
+		"availability_zone_hints": byValue(func(n domain.Network) string {
+			return hintsText(n.AvailabilityZoneHints)
+		}),
 	}
 	subnetSortFields = sortFields[domain.Subnet]{
 		"name":          byValue(func(s domain.Subnet) string { return s.Name }),
@@ -94,6 +103,10 @@ var (
 		"project_id":    byValue(func(s domain.Subnet) string { return s.ProjectID }),
 		"tenant_id":     byValue(func(s domain.Subnet) string { return s.ProjectID }),
 		"enable_dhcp":   byBool(func(s domain.Subnet) bool { return s.EnableDHCP }),
+		"ipv6_ra_mode":  byValue(func(s domain.Subnet) string { return s.IPv6RAMode }),
+		"ipv6_address_mode": byValue(func(s domain.Subnet) string {
+			return s.IPv6AddressMode
+		}),
 	}
 	portSortFields = sortFields[domain.Port]{
 		"name":           byValue(func(p domain.Port) string { return p.Name }),
@@ -105,6 +118,9 @@ var (
 		"project_id":     byValue(func(p domain.Port) string { return p.ProjectID }),
 		"tenant_id":      byValue(func(p domain.Port) string { return p.ProjectID }),
 		"status":         byValue(domain.Port.Status),
+		"ip_allocation": byValue(func(p domain.Port) string {
+			return cmp.Or(p.IPAllocation, domain.IPAllocationImmediate)
+		}),
 	}
 	routerSortFields = sortFields[domain.Router]{
 		"name":           byValue(func(r domain.Router) string { return r.Name }),
@@ -136,8 +152,14 @@ var (
 		"port_range_max":    byOptional(func(d SecurityGroupRuleDetail) *int { return d.Rule.PortRangeMax }),
 		"ethertype":         byValue(func(d SecurityGroupRuleDetail) string { return d.Rule.EtherType }),
 		"remote_ip_prefix":  byValue(func(d SecurityGroupRuleDetail) string { return prefixText(d.Rule.RemoteIPPrefix) }),
-		"project_id":        byValue(func(d SecurityGroupRuleDetail) string { return d.ProjectID }),
-		"tenant_id":         byValue(func(d SecurityGroupRuleDetail) string { return d.ProjectID }),
+		"remote_address_group_id": byValue(func(d SecurityGroupRuleDetail) string {
+			return d.Rule.RemoteAddressGroupID
+		}),
+		"normalized_cidr": byValue(func(d SecurityGroupRuleDetail) string {
+			return prefixText(d.Rule.RemoteIPPrefix.Masked())
+		}),
+		"project_id": byValue(func(d SecurityGroupRuleDetail) string { return d.ProjectID }),
+		"tenant_id":  byValue(func(d SecurityGroupRuleDetail) string { return d.ProjectID }),
 	}
 	defaultSecurityGroupRuleSortFields = sortFields[domain.SecurityGroupDefaultRule]{
 		"remote_group_id": byValue(func(t domain.SecurityGroupDefaultRule) string { return t.Rule.RemoteGroupID }),
@@ -156,6 +178,7 @@ var (
 	addressScopeSortFields = sortFields[domain.AddressScope]{
 		"name":       byValue(func(s domain.AddressScope) string { return s.Name }),
 		"ip_version": byValue(func(s domain.AddressScope) int { return s.IPVersion }),
+		"shared":     byBool(func(s domain.AddressScope) bool { return s.Shared }),
 		"project_id": byValue(func(s domain.AddressScope) string { return s.ProjectID }),
 		"tenant_id":  byValue(func(s domain.AddressScope) string { return s.ProjectID }),
 	}

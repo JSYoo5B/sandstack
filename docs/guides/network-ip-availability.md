@@ -22,8 +22,9 @@ DHCP ports, so a DHCP-enabled network reports fewer used addresses than a
 deployment with DHCP agents.
 
 The list filters on `network_id`, `network_name`, `tenant_id`, `project_id`,
-and `ip_version`, and accepts `fields`. Other parameters, including sorting
-and pagination, are ignored; entries are ordered by network ID.
+and `ip_version`, accepts `fields`, and
+[sorts](network.md#sort-a-list) by `network_id`. Pagination parameters are
+ignored. Unsorted entries are ordered by network ID.
 
 The default `get_network_ip_availability` rule allows administrators and the
 `service` role, which see the networks of all projects. Other callers receive

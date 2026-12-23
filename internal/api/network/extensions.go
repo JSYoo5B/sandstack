@@ -457,6 +457,12 @@ var implementedExtensions = []extension{
 		updated:     "2022-12-19T10:00:00-00:00",
 	},
 	{
+		name:        "Sorting support",
+		alias:       "sorting",
+		description: "Extension that indicates that sorting is enabled.",
+		updated:     "2016-06-12T00:00:00-00:00",
+	},
+	{
 		name:        "Standard Attribute Segment Extension",
 		alias:       "standard-attr-segment",
 		description: "Add standard attributes to Segment resource",

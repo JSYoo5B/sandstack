@@ -12,16 +12,19 @@ import (
 
 // The attributes neutron-lib marks as sort keys, among those served here.
 var (
-	networkSortKeys = []string{"id", "name", "admin_state_up", "status", "project_id", "tenant_id", "mtu"}
-	subnetSortKeys  = []string{
+	networkSortKeys = []string{"id", "name", "admin_state_up", "status", "project_id", "tenant_id", "mtu",
+		"availability_zone_hints"}
+	subnetSortKeys = []string{
 		"id", "name", "ip_version", "network_id", "subnetpool_id", "cidr", "gateway_ip", "project_id", "tenant_id",
-		"enable_dhcp", "segment_id",
+		"enable_dhcp", "segment_id", "ipv6_ra_mode", "ipv6_address_mode",
 	}
 	portSortKeys = []string{
 		"id", "name", "network_id", "admin_state_up", "mac_address", "device_id", "device_owner", "project_id",
-		"tenant_id", "status",
+		"tenant_id", "status", "ip_allocation",
 	}
-	routerSortKeys     = []string{"id", "name", "admin_state_up", "enable_snat", "project_id", "tenant_id"}
+	routerSortKeys = []string{
+		"id", "name", "admin_state_up", "status", "enable_snat", "flavor_id", "project_id", "tenant_id",
+	}
 	floatingIPSortKeys = []string{
 		"id", "router_id", "floating_ip_address", "floating_network_id", "fixed_ip_address", "project_id",
 		"tenant_id", "status",
@@ -29,9 +32,9 @@ var (
 	securityGroupSortKeys     = []string{"id", "name", "project_id", "tenant_id"}
 	securityGroupRuleSortKeys = []string{
 		"id", "security_group_id", "remote_group_id", "direction", "protocol", "port_range_min", "port_range_max",
-		"ethertype", "remote_ip_prefix", "project_id", "tenant_id",
+		"ethertype", "remote_ip_prefix", "remote_address_group_id", "normalized_cidr", "project_id", "tenant_id",
 	}
-	addressScopeSortKeys = []string{"id", "name", "ip_version", "project_id", "tenant_id"}
+	addressScopeSortKeys = []string{"id", "name", "ip_version", "shared", "project_id", "tenant_id"}
 	addressGroupSortKeys = []string{"id", "name", "description", "project_id"}
 	subnetPoolSortKeys   = []string{
 		"id", "address_scope_id", "name", "project_id", "tenant_id", "default_quota", "ip_version",

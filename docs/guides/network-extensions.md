@@ -99,6 +99,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `segment` | Segment | `2016-02-24T17:00:00-00:00` | [routed networks](network-segments.md) |
 | `segments-peer-subnet-host-routes` | Segments peer-subnet host routes | `2018-06-12T10:00:00-00:00` | [routed networks](network-segments.md) |
 | `security-group` | security-group | `2012-10-05T10:00:00-00:00` | [extension][security-group] |
+| `sorting` | Sorting support | `2016-06-12T00:00:00-00:00` | [definition][sorting] |
 | `standard-attr-segment` | Standard Attribute Segment Extension | `2018-04-09T10:00:00-00:00` | [routed networks](network-segments.md) |
 | `standard-attr-description` | standard-attr-description | `2016-02-10T10:00:00-00:00` | [extension][standard-attr-description] |
 | `stateful-security-group` | Stateful security group | `2019-11-26T09:00:00-00:00` | [definition][stateful-security-group] |
@@ -231,7 +232,6 @@ so SandStack does not either.
 | Alias | Reason |
 | --- | --- |
 | `pagination` | Rule pagination is bounded to explicit owned-group selection; native cross-project policy filtering is not modeled. |
-| `sorting` | [List sorting](network.md#sort-a-list) covers the served attributes; keys on attributes that are not modeled are refused. |
 | `dns-integration` | SandStack does not model these attributes. |
 
 Neutron refuses to start, or drops a default extension, when an
@@ -363,3 +363,4 @@ reference OpenStack deployment.
 [qos-gateway-ip]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos_gateway_ip.py
 [router-enable-snat]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/router_enable_snat.py
 [router-availability-zone-hints-writable]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/router_availability_zone_hints_writable.py
+[sorting]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/sorting.py

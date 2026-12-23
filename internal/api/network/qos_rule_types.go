@@ -61,6 +61,10 @@ func (h handler) listQoSRuleTypes(w http.ResponseWriter, r *http.Request, _ stri
 			return
 		}
 	}
+	if _, err := parseSort(query); err != nil {
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
+		return
+	}
 	names := []string{}
 	for _, kind := range qosRuleKinds {
 		names = append(names, kind.name)
