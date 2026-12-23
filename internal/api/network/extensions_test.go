@@ -54,6 +54,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"floatingip-pools",
 		"floating-ip-router-writable",
 		"ip_allocation",
+		"l2_adjacency",
 		"ip-substring-filtering",
 		"router",
 		"ext-gw-mode",

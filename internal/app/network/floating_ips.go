@@ -75,7 +75,12 @@ func (s *Service) createFloatingIPLocked(projectID string, request FloatingIPCre
 	if err := s.checkQoSTarget(request.QoS); err != nil {
 		return domain.FloatingIP{}, err
 	}
-	network, err := s.narrowToServiceSubnets(network, domain.DeviceOwnerFloatingIP)
+	var requests []FixedIPRequest
+	if request.SubnetID != "" || request.FloatingAddress.IsValid() {
+		requests = []FixedIPRequest{{SubnetID: request.SubnetID, Address: request.FloatingAddress}}
+	}
+	network, _, err := s.candidateSubnetsLocked(
+		network, domain.DeviceOwnerFloatingIP, "", requests, len(requests) > 0)
 	if err != nil {
 		return domain.FloatingIP{}, err
 	}

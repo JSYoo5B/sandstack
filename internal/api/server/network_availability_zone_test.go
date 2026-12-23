@@ -137,7 +137,7 @@ func TestNeutronAvailabilityZoneWire(t *testing.T) {
 		"admin_state_up":true,"shared":false,"router:external":false,"subnets":[],
 		"port_security_enabled":true,"tags":[],
 		"availability_zone_hints":["nova"],"availability_zones":["nova"],
-		"ipv4_address_scope":null,"ipv6_address_scope":null,"is_default":false,"mtu":1442,
+		"ipv4_address_scope":null,"ipv6_address_scope":null,"is_default":false,"l2_adjacency":true,"mtu":1442,
 		"qinq":false,"vlan_transparent":false,"qos_policy_id":null,"revision_number":1
 	}}`, networkID, projectID, projectID), withoutTimestamps(t, network))
 	assert.Contains(t, plain, `"availability_zone_hints":[],"availability_zones":[]`)

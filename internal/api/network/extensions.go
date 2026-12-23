@@ -161,6 +161,12 @@ var implementedExtensions = []extension{
 		updated:     "2016-06-10T23:00:00-00:00",
 	},
 	{
+		name:        "L2 Adjacency",
+		alias:       "l2_adjacency",
+		description: "Display L2 Adjacency for Neutron Networks.",
+		updated:     "2016-04-12T16:00:00-00:00",
+	},
+	{
 		name:        "IP address substring filtering",
 		alias:       "ip-substring-filtering",
 		description: "Provides IP address substring filtering when listing ports",

@@ -5,14 +5,16 @@ import "slices"
 var serverAttributes = []string{"id", "status", "created_at", "updated_at", "revision_number", "tags"}
 
 var readOnlyOnCreate = map[string][]string{
-	"network": {"subnets", "availability_zones", "ipv4_address_scope", "ipv6_address_scope"},
-	"port":    {"binding:vif_type", "binding:vif_details"},
-	"subnet":  {"shared", "router:external"},
-	"router":  {"availability_zones", "routes"},
+	"network": {"subnets", "availability_zones", "ipv4_address_scope", "ipv6_address_scope",
+		"l2_adjacency"},
+	"port":   {"binding:vif_type", "binding:vif_details"},
+	"subnet": {"shared", "router:external"},
+	"router": {"availability_zones", "routes"},
 }
 
 var readOnlyOnUpdate = map[string][]string{
 	"network": {"subnets", "availability_zones", "ipv4_address_scope", "ipv6_address_scope",
+		"l2_adjacency",
 		"project_id", "tenant_id"},
 	"port": {"network_id", "project_id", "tenant_id", "binding:vif_type", "binding:vif_details"},
 	"subnet": {"network_id", "ip_version", "cidr", "subnetpool_id", "prefixlen", "ipv6_ra_mode",

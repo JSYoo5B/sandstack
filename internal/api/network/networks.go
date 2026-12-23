@@ -29,6 +29,7 @@ type networkBody struct {
 	IPv4AddressScope      *string  `json:"ipv4_address_scope"`
 	IPv6AddressScope      *string  `json:"ipv6_address_scope"`
 	IsDefault             *bool    `json:"is_default,omitempty"`
+	L2Adjacency           bool     `json:"l2_adjacency"`
 	MTU                   int      `json:"mtu"`
 	QinQ                  bool     `json:"qinq"`
 	VLANTransparent       bool     `json:"vlan_transparent"`
@@ -56,6 +57,7 @@ func (h handler) describeNetwork(
 	return networkBody{
 		IPv4AddressScope:       optionalString(ipv4Scope),
 		IPv6AddressScope:       optionalString(ipv6Scope),
+		L2Adjacency:            h.service.NetworkL2Adjacent(network.ID),
 		ID:                     network.ID,
 		Name:                   network.Name,
 		Description:            network.Description,

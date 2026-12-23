@@ -86,6 +86,17 @@ func (s *Service) candidateSubnetsLocked(
 	return network, true, nil
 }
 
+// NetworkL2Adjacent reports whether the first subnet of the network is off any
+// segment.
+//
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/segments/plugin.py#L95-L107
+func (s *Service) NetworkL2Adjacent(networkID string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	ids := s.networks[networkID].SubnetIDs
+	return len(ids) == 0 || s.subnets[ids[0]].SegmentID == ""
+}
+
 // requestedSegmentLocked finds the one segment of the requested fixed IPs. An
 // entry that names no subnet keeps every subnet so allocation can report it.
 func (s *Service) requestedSegmentLocked(subnetIDs []string, requests []FixedIPRequest) (string, bool, error) {

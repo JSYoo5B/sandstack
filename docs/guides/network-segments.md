@@ -69,18 +69,28 @@ binds it to the host, which allocates a deferred port's addresses. A server
 whose port cannot work on the host goes to `ERROR`, and an interface attachment
 of such a port answers `400`.
 
+Router gateways and floating IPs have no host, so they take addresses from
+subnets off segments unless the request names a subnet or address. A gateway
+without such a subnet has no address, and a floating IP answers that the network
+has no free address. A router interface names its subnet. Ports with the
+`network:dhcp` owner follow the port rules above.
+
+## Network adjacency
+
+Networks report a read-only [`l2_adjacency`][adjacency], which is `false` when
+the first subnet of the network is on a segment.
+
 ## Extensions
 
 The extension list includes `segment`, `standard-attr-segment`,
-`subnet-segmentid-writable`, `segments-peer-subnet-host-routes`, and
-`ip_allocation`.
+`subnet-segmentid-writable`, `segments-peer-subnet-host-routes`,
+`ip_allocation`, and `l2_adjacency`.
 
 ## Differences
 
-Router gateway, router interface, floating IP, and DHCP ports do not choose
-subnets by segment. Networks do not report `l2_adjacency`, and SandStack does
-not publish segment inventories to Nova or Placement.
+SandStack does not publish segment inventories to Nova or Placement.
 
+[adjacency]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/segments/plugin.py#L95-L107
 [db]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/segments/db.py
 [ipam]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_backend_mixin.py#L361-L408
 [routes]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/segments/plugin.py#L585-L783
