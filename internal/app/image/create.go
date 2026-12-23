@@ -25,6 +25,7 @@ type CreateOptions struct {
 	MinDiskGiB      int
 	MinRAMMiB       int
 	MinimumRefusal  error
+	FactoryRefusal  error
 	Protected       bool
 	Hidden          bool
 	Visibility      string
@@ -61,6 +62,9 @@ func (s *Service) CreateImage(caller Caller, options CreateOptions) (domain.Imag
 }
 
 func (s *Service) create(projectID string, options CreateOptions) (domain.Image, error) {
+	if options.FactoryRefusal != nil {
+		return domain.Image{}, options.FactoryRefusal
+	}
 	visibility := options.Visibility
 	if visibility == "" {
 		visibility = domain.VisibilityShared

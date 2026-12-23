@@ -56,6 +56,8 @@ func (h handler) createImage(w http.ResponseWriter, r *http.Request, caller app.
 	var tagLimit *app.TagLimitError
 	var exists *app.ImageExistsError
 	switch {
+	case options.FactoryRefusal != nil && errors.Is(err, options.FactoryRefusal):
+		writeError(w, r, err.Error(), http.StatusForbidden)
 	case options.MinimumRefusal != nil && errors.Is(err, options.MinimumRefusal):
 		writeError(w, r, err.Error(), http.StatusBadRequest)
 	case errors.As(err, &quota), errors.As(err, &tagLimit):
@@ -95,15 +97,14 @@ func parseImageCreate(data []byte) (app.CreateOptions, error) {
 	if err := checkDisallowedAttributes(fields); err != nil {
 		return app.CreateOptions{}, err
 	}
+	keys := objectKeys(data)
+	if err := checkCreateSchema(keys, fields); err != nil {
+		return app.CreateOptions{}, err
+	}
 	options := app.CreateOptions{NameNull: true}
 	var custom []string
-	for _, field := range objectKeys(data) {
+	for _, field := range keys {
 		raw := fields[field]
-		if slices.Contains(schemaCheckedAttributes, field) {
-			if err := checkCreateAttribute(field, raw, &options); err != nil {
-				return app.CreateOptions{}, err
-			}
-		}
 		switch field {
 		case "protected", "os_hidden":
 			value, err := parseImageBoolean(raw, field)
@@ -136,7 +137,12 @@ func parseImageCreate(data []byte) (app.CreateOptions, error) {
 				options.DiskFormat = *format
 			}
 			continue
-		case "name", "visibility", "id", "tags", "os_hash_algo", "os_hash_value":
+		case "name", "visibility", "id", "tags":
+			if err := readCreateAttribute(field, raw, &options); err != nil {
+				return app.CreateOptions{}, err
+			}
+			continue
+		case "os_hash_algo", "os_hash_value":
 			continue
 		default:
 			if !slices.Contains(readOnlyCreateAttributes, field) && field != "locations" {
@@ -161,18 +167,26 @@ func parseImageCreate(data []byte) (app.CreateOptions, error) {
 			options.NullProperties[name] = true
 		}
 	}
-	for _, name := range readOnlyCreateAttributes {
-		if _, found := fields[name]; found {
-			return app.CreateOptions{}, &imagePatchPermissionError{name: name, reason: "read-only"}
-		}
-	}
-	if _, found := fields["locations"]; found {
-		return app.CreateOptions{}, &imagePatchPermissionError{name: "locations", reason: "reserved"}
-	}
 	if err := validateEncryption(options); err != nil {
 		return app.CreateOptions{}, err
 	}
+	options.FactoryRefusal = factoryRefusal(fields)
 	return options, nil
+}
+
+// factoryRefusal is the attribute Glance's image factory rejects, which it
+// does only after the policy check.
+// https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/domain/__init__.py#L48-L80
+func factoryRefusal(fields map[string]json.RawMessage) error {
+	for _, name := range readOnlyCreateAttributes {
+		if _, found := fields[name]; found {
+			return &imagePatchPermissionError{name: name, reason: "read-only"}
+		}
+	}
+	if _, found := fields["locations"]; found {
+		return &imagePatchPermissionError{name: "locations", reason: "reserved"}
+	}
+	return nil
 }
 
 func parseCreateMinimums(fields map[string]json.RawMessage, options *app.CreateOptions) error {
@@ -210,29 +224,55 @@ func integralNumber(number json.Number) bool {
 	return err == nil && math.Trunc(value) == value
 }
 
-// schemaCheckedAttributes are the base attributes whose type and limits the
-// image schema decides on create.
-var schemaCheckedAttributes = []string{
-	"id", "name", "tags", "visibility", "protected", "os_hidden", "min_disk", "min_ram", "owner",
-	"os_hash_algo", "os_hash_value", "created_at", "updated_at", "status", "checksum", "size", "virtual_size",
+// checkCreateSchema reports the refusal Glance's schema validator prefers: the
+// shallowest one, taking base attributes in schema order, then custom ones.
+// https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/schema.py#L39-L45
+func checkCreateSchema(keys []string, fields map[string]json.RawMessage) error {
+	declared := imageSchemaPropertyNames()
+	names := slices.Clone(declared)
+	for _, key := range keys {
+		if !slices.Contains(declared, key) {
+			names = append(names, key)
+		}
+	}
+	var tags any
+	for _, name := range names {
+		raw, found := fields[name]
+		if !found {
+			continue
+		}
+		value, err := decodeImageValue(raw)
+		if err != nil {
+			return errImageCreate
+		}
+		switch name {
+		case "tags":
+			if _, ok := value.([]any); ok {
+				tags = value
+				continue
+			}
+			_, err = imageTagList(value)
+			return err
+		case "min_disk", "min_ram":
+			if number, ok := value.(json.Number); ok && integralNumber(number) {
+				continue
+			}
+		}
+		if err := validateImageProperty(name, value); err != nil {
+			return err
+		}
+	}
+	if tags == nil {
+		return nil
+	}
+	_, err := imageTagList(tags)
+	return err
 }
 
-func checkCreateAttribute(name string, raw json.RawMessage, options *app.CreateOptions) error {
+func readCreateAttribute(name string, raw json.RawMessage, options *app.CreateOptions) error {
 	value, err := decodeImageValue(raw)
 	if err != nil {
 		return errImageCreate
-	}
-	switch name {
-	case "tags":
-		options.Tags, err = imageTagList(value)
-		return err
-	case "min_disk", "min_ram":
-		if number, ok := value.(json.Number); ok && integralNumber(number) {
-			return nil
-		}
-	}
-	if err := validateImageProperty(name, value); err != nil {
-		return err
 	}
 	text, isText := value.(string)
 	switch name {
@@ -242,6 +282,8 @@ func checkCreateAttribute(name string, raw json.RawMessage, options *app.CreateO
 		options.Name, options.NameNull = text, !isText
 	case "visibility":
 		options.Visibility = text
+	case "tags":
+		options.Tags, err = imageTagList(value)
 	}
-	return nil
+	return err
 }

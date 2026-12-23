@@ -91,6 +91,15 @@ func imageTagList(value any) ([]string, error) {
 
 var orderedImageSchema, _ = decodeImageValue(imageSchemaDocument)
 
+func imageSchemaPropertyNames() []string {
+	properties, _ := orderedImageSchema.(orderedObject).lookup("properties")
+	var names []string
+	for _, member := range properties.(orderedObject) {
+		names = append(names, member.name)
+	}
+	return names
+}
+
 func imageSchemaProperty(name string) (orderedObject, bool) {
 	properties, _ := orderedImageSchema.(orderedObject).lookup("properties")
 	declared, found := properties.(orderedObject).lookup(name)

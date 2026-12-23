@@ -88,3 +88,41 @@ func TestImageNullValues(t *testing.T) {
 		assert.Contains(t, string(body), refusal, field)
 	}
 }
+
+func TestImageCreateCheckOrder(t *testing.T) {
+	instance := startServer(t, "")
+	auth := map[string]string{"X-Auth-Token": authenticate(t, instance).Token()}
+
+	for name, test := range map[string]struct {
+		body   string
+		status int
+		text   string
+	}{
+		"schema order between base attributes": {
+			`{"visibility":"wide","name":5}`, http.StatusBadRequest, "5 is not of type",
+		},
+		"base attribute before custom property": {
+			`{"color":5,"os_distro":6}`, http.StatusBadRequest, "6 is not of type 'string'",
+		},
+		"attribute before a tag item": {
+			`{"tags":[7],"color":5}`, http.StatusBadRequest, "5 is not of type 'string'",
+		},
+		"schema before factory": {
+			`{"locations":"x"}`, http.StatusBadRequest, "is not of type 'array'",
+		},
+		"encryption before factory": {
+			`{"status":"active","os_encrypt_format":"LUKSv1"}`, http.StatusBadRequest, "incomplete",
+		},
+		"policy before factory": {
+			`{"status":"active","visibility":"public"}`, http.StatusForbidden, "publicize_image",
+		},
+		"factory": {
+			`{"status":"active"}`, http.StatusForbidden, "Attribute 'status' is read-only.",
+		},
+	} {
+		status, _, body := request(t, instance, http.MethodPost, imagesPath, test.body, auth)
+
+		assert.Equal(t, test.status, status, name)
+		assert.Contains(t, string(body), test.text, name)
+	}
+}

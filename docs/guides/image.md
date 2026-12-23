@@ -38,6 +38,8 @@ authentication. As in Glance, `Allow` for the location listing names only
 single default store has no store identifiers. See the [Glance routes] and
 [Glance store deletion].
 
+[Glance schema validation]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/schema.py#L39-L45
+[Glance image factory]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/domain/__init__.py#L48-L80
 [Glance routes]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/router.py
 [Glance store deletion]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L966-L969
 [Glance list filter messages]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L1811-L1830
@@ -108,6 +110,12 @@ returns `403` unless the token has the `admin` role, because Glance
 reserves public images for administrators.
 Unsupported fields and invalid values return `400`. See the [Glance
 visibility policies].
+Create checks the image schema first. When several attributes fail it, the
+response names the first base attribute in schema order, then a custom
+property, then a tag item. The reserved names and the encryption properties
+come next, and the policy after them. Only then does a read-only attribute
+such as `status`, or `locations`, return `403`. See the [Glance schema
+validation] and [Glance image factory].
 A missing body returns `Body expected in request.`, a body that is not JSON
 returns `Malformed JSON in request body.`, and a scalar returns `Unexpected
 body type. Expected list/dict.`, each with `400`, as in the [Glance JSON
