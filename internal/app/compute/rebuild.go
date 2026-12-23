@@ -42,6 +42,8 @@ type ServerRebuild struct {
 	AccessIPv4      *string
 	AccessIPv6      *string
 	InjectedFiles   []InjectedFile
+	// PreserveEphemeral fails the accepted rebuild in compute.
+	PreserveEphemeral bool
 	// ReimageBootVolume lets a volume-backed server change its image.
 	ReimageBootVolume bool
 }
@@ -169,6 +171,10 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	if spec.SetTrustedCerts {
 		server.TrustedCerts = slices.Clone(spec.TrustedCerts)
 	}
+	if spec.PreserveEphemeral {
+		s.compute.failPreservingRebuild(record, request)
+		return s.compute.liveDetail(record), nil
+	}
 	if server.Status() != domain.StatusShutoff {
 		server.State = domain.StatusActive
 	}
@@ -237,4 +243,16 @@ func checkRebuildImage(image imagedomain.Image, flavor domain.Flavor, bootVolume
 				"Flavor disk is %d bytes, minimum size is %d bytes.", size, minDisk)
 	}
 	return nil
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L3811-L3814
+func (s *Service) failPreservingRebuild(record *serverRecord, request ActionRequest) {
+	const message = "The current driver does not support preserving ephemeral partitions."
+	server := &record.server
+	server.UpdatedAt = s.now().UTC()
+	if server.Status() == domain.StatusError {
+		server.Fault = &domain.Fault{Code: 400, Message: message, CreatedAt: server.UpdatedAt}
+	}
+	s.recordAction(record, request, domain.ActionRebuild)
+	setEvents(record, message, eventRebuildServer, eventRebuild)
 }

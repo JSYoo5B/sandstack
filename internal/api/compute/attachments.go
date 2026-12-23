@@ -171,7 +171,13 @@ func (h handler) deleteAttachment(w http.ResponseWriter, r *http.Request, scope 
 }
 
 func writeAttachmentError(w http.ResponseWriter, r *http.Request, err error, volumeID string) {
+	action := "attach_volume"
+	if r.Method == http.MethodDelete {
+		action = "detach_volume"
+	}
 	switch {
+	case errors.As(err, new(*appcompute.UnqualifiedStateError)):
+		writeFault(w, http.StatusConflict, "conflictingRequest", invalidStateFault(pathParam(r, "serverID"), action))
 	case errors.Is(err, appcompute.ErrServerNotFound):
 		writeServerNotFound(w, r)
 	case errors.Is(err, appvolume.ErrVolumeNotFound):

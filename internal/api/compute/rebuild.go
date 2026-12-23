@@ -47,17 +47,18 @@ func (h handler) rebuildServer(w http.ResponseWriter, r *http.Request, scope req
 		return
 	}
 	spec, err := rebuildSpec(body.fields["rebuild"])
-	if errors.Is(err, errIncompletePersonality) {
-		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to rebuild the server.")
-		return
-	}
-	if err != nil {
+	incomplete := errors.Is(err, errIncompletePersonality)
+	if err != nil && !incomplete {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
 	}
 
 	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:servers:rebuild")
 	if !allowed {
+		return
+	}
+	if incomplete {
+		writeUnexpectedFault(w, "KeyError")
 		return
 	}
 	if owner, found := h.service.Owner(pathParam(r, "serverID")); spec.SetTrustedCerts && found &&
@@ -116,8 +117,8 @@ func (h handler) rebuildServer(w http.ResponseWriter, r *http.Request, scope req
 
 func rebuildSpec(request pyValue) (appcompute.ServerRebuild, error) {
 	var spec appcompute.ServerRebuild
-	if _, ok := request.field("preserve_ephemeral"); ok {
-		return spec, errors.New("The rebuild field 'preserve_ephemeral' is not supported.")
+	if value, ok := request.field("preserve_ephemeral"); ok {
+		spec.PreserveEphemeral = truthy(value)
 	}
 	text := func(name string) *string {
 		value, ok := request.field(name)

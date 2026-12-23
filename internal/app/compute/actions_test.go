@@ -16,7 +16,7 @@ import (
 func TestSuccessfulActionsRecordHistoryNewestFirst(t *testing.T) {
 	start := time.Date(2026, time.November, 25, 1, 2, 3, 0, time.UTC)
 	now := start.In(time.FixedZone("fixture", 3600))
-	seed := domain.Server{ID: "server", ProjectID: "project", UserID: "owner", CreatedAt: start, UpdatedAt: start}
+	seed := domain.Server{ID: "server", ProjectID: "project", UserID: "owner", CreatedAt: start, UpdatedAt: start, LaunchedAt: start}
 	created := domain.Action{
 		Name: domain.ActionCreate, ServerID: seed.ID, RequestID: "req-create",
 		ProjectID: seed.ProjectID, UserID: seed.UserID, StartTime: start,
@@ -80,7 +80,7 @@ func TestSuccessfulActionsRecordHistoryNewestFirst(t *testing.T) {
 // https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L4852-L4868
 func TestRejectedActionsLeaveHistoryUnchanged(t *testing.T) {
 	start := time.Date(2026, time.November, 25, 1, 2, 3, 0, time.UTC)
-	seed := domain.Server{ID: "server", ProjectID: "project", UpdatedAt: start}
+	seed := domain.Server{ID: "server", ProjectID: "project", UpdatedAt: start, LaunchedAt: start}
 	volumes := &recordedAttachments{seededAttachments: seededAttachments{{VolumeID: "volume"}}}
 	service := app.New(seed, func() time.Time { return start.Add(time.Minute) }, volumes)
 	attachments := app.NewAttachments(service, volumes)
@@ -110,7 +110,7 @@ func TestRejectedActionsLeaveHistoryUnchanged(t *testing.T) {
 
 func TestActionHistoryLookupAndReset(t *testing.T) {
 	start := time.Date(2026, time.November, 25, 1, 2, 3, 0, time.UTC)
-	seed := domain.Server{ID: "server", ProjectID: "project", UpdatedAt: start}
+	seed := domain.Server{ID: "server", ProjectID: "project", UpdatedAt: start, LaunchedAt: start}
 	created := domain.Action{Name: domain.ActionCreate, ServerID: seed.ID, RequestID: "req-create"}
 	service := app.New(seed, func() time.Time { return start }, nil, created)
 	require.NoError(t, service.Pause(app.ActionRequest{ProjectID: seed.ProjectID, RequestID: "req-pause"}, seed.ID))

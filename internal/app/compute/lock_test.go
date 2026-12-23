@@ -17,7 +17,7 @@ func TestLockAndUnlockRecordLockState(t *testing.T) {
 	fault := &domain.Fault{Code: 500, CreatedAt: start}
 	seed := domain.Server{
 		ID: "server", ProjectID: "project", UserID: "user", Name: "fixture",
-		CreatedAt: start, UpdatedAt: start, State: domain.StatusShutoff, Fault: fault,
+		CreatedAt: start, UpdatedAt: start, LaunchedAt: start, State: domain.StatusShutoff, Fault: fault,
 	}
 	service := app.New(seed, func() time.Time { return now }, nil)
 	read := func() domain.Server {
@@ -62,7 +62,7 @@ func TestLockAndUnlockRecordLockState(t *testing.T) {
 func TestLockedServerRejectsGuardedChanges(t *testing.T) {
 	start := time.Date(2026, time.November, 25, 1, 2, 3, 0, time.UTC)
 	seed := domain.Server{
-		ID: "server", ProjectID: "project", Name: "fixture", UpdatedAt: start,
+		ID: "server", ProjectID: "project", Name: "fixture", UpdatedAt: start, LaunchedAt: start,
 		Metadata: map[string]string{"item": "value"},
 	}
 	volumes := &recordedAttachments{seededAttachments: seededAttachments{{VolumeID: "volume"}}}
@@ -124,7 +124,7 @@ func TestLockedServerRejectsGuardedChanges(t *testing.T) {
 func TestAdminActsOnLockedServer(t *testing.T) {
 	start := time.Date(2026, time.November, 25, 1, 2, 3, 0, time.UTC)
 	seed := domain.Server{
-		ID: "server", ProjectID: "project", Name: "fixture", UpdatedAt: start,
+		ID: "server", ProjectID: "project", Name: "fixture", UpdatedAt: start, LaunchedAt: start,
 		Metadata: map[string]string{"item": "value"},
 	}
 	volumes := &recordedAttachments{seededAttachments: seededAttachments{{VolumeID: "volume"}}}
@@ -163,7 +163,7 @@ func TestAdminActsOnLockedServer(t *testing.T) {
 
 func TestLockRecordsWhetherTheOwnerOrAnAdminLocked(t *testing.T) {
 	start := time.Date(2026, time.November, 25, 1, 2, 3, 0, time.UTC)
-	seed := domain.Server{ID: "server", ProjectID: "project", UserID: "user", CreatedAt: start, UpdatedAt: start}
+	seed := domain.Server{ID: "server", ProjectID: "project", UserID: "user", CreatedAt: start, UpdatedAt: start, LaunchedAt: start}
 	service := app.New(seed, func() time.Time { return start }, nil)
 	owner := app.ActionRequest{ProjectID: seed.ProjectID, UserID: "user", RequestID: "req-owner"}
 	admin := app.ActionRequest{
@@ -199,7 +199,7 @@ func TestLockRecordsWhetherTheOwnerOrAnAdminLocked(t *testing.T) {
 
 func TestOwnerLooksUpServersInAnyProject(t *testing.T) {
 	start := time.Date(2026, time.November, 25, 1, 2, 3, 0, time.UTC)
-	seed := domain.Server{ID: "server", ProjectID: "project", UserID: "user", CreatedAt: start, UpdatedAt: start}
+	seed := domain.Server{ID: "server", ProjectID: "project", UserID: "user", CreatedAt: start, UpdatedAt: start, LaunchedAt: start}
 	service := app.New(seed, func() time.Time { return start }, nil)
 
 	found, ok := service.Owner(seed.ID)

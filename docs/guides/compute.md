@@ -491,8 +491,12 @@ returns `500` `computeFault`, as in Nova. See the [Nova host lookup].
 'changePassword'`. A server reset to `active` that never launched returns
 the same message, and one without a host returns `500` and keeps the
 `updating_password` task, as in Nova. A server that never launched also
-refuses `resize`, `rebuild`, `rescue`, `shelve`, `createImage`, and
-`trigger_crash_dump` with that message and the action's name. See the [Nova password action] and
+refuses `resize`, `rebuild`, `rescue`, `shelve`, `createImage`,
+`trigger_crash_dump`, start, stop, reboot, pause, unpause, suspend, resume,
+metadata writes, and interface and volume attach and detach with that message
+and the action's name. A state that does not allow the action is reported
+first, as `Cannot '{action}' instance {server_id} while it is in vm_state
+{state}`. See the [Nova password action] and
 [Nova password checks].
 
 `GET /servers/{server_id}/os-server-password` returns `{"password":""}`

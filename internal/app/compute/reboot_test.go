@@ -36,7 +36,7 @@ func TestRebootAcceptsOnlySupportedStates(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			seed := domain.Server{
 				ID: "server", ProjectID: "project", UserID: "user", ImageID: "image", Name: "fixture",
-				CreatedAt: start, UpdatedAt: start, State: test.state, Fault: test.fault,
+				CreatedAt: start, UpdatedAt: start, LaunchedAt: start, State: test.state, Fault: test.fault,
 			}
 			service := app.New(seed, func() time.Time { return now }, seededAttachments{{VolumeID: "volume"}})
 			assert.ErrorIs(t, service.Reboot(app.ActionRequest{ProjectID: "foreign"}, seed.ID, test.hard), app.ErrServerNotFound)
@@ -60,7 +60,7 @@ func TestRebootAcceptsOnlySupportedStates(t *testing.T) {
 
 func TestRebootPreservesDetailReadControls(t *testing.T) {
 	start := time.Date(2026, time.November, 25, 1, 2, 3, 0, time.UTC)
-	seed := domain.Server{ID: "server", ProjectID: "project", State: domain.StatusShutoff, UpdatedAt: start}
+	seed := domain.Server{ID: "server", ProjectID: "project", State: domain.StatusShutoff, UpdatedAt: start, LaunchedAt: start}
 	service := app.New(seed, func() time.Time { return start.Add(time.Minute) }, nil)
 	require.NoError(t, service.SetStaleDetail(seed.ID, true))
 	require.NoError(t, service.SetUnavailableDetail(seed.ID, true))

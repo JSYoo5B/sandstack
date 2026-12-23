@@ -78,6 +78,9 @@ func (s *Service) transition(
 	if err := checkInstanceState(action, *server, allowed...); err != nil {
 		return &PowerStateError{Message: err.Error()}
 	}
+	if server.LaunchedAt.IsZero() {
+		return &UnqualifiedStateError{ServerID: serverID}
+	}
 	previous := server.Status()
 	server.State = target
 	server.Fault = nil

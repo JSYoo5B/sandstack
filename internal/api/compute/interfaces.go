@@ -118,12 +118,18 @@ const portBindingFailedFault = "Unexpected API Error. Please report this at " +
 	"<class 'nova.exception.PortBindingFailed_Remote'>"
 
 func writeInterfaceError(w http.ResponseWriter, r *http.Request, err error) {
+	action := "attach_interface"
+	if r.Method == http.MethodDelete {
+		action = "detach_interface"
+	}
 	var stateErr *appcompute.InvalidStateError
 	var lockedErr *appcompute.LockedError
 	var interfaceErr *appcompute.InterfaceError
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
 		writeServerNotFound(w, r)
+	case errors.As(err, new(*appcompute.UnqualifiedStateError)):
+		writeFault(w, http.StatusConflict, "conflictingRequest", invalidStateFault(pathParam(r, "serverID"), action))
 	case errors.As(err, &lockedErr), errors.As(err, &stateErr):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case errors.Is(err, appcompute.ErrPortBindingFailed):

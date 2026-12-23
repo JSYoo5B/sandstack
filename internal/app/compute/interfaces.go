@@ -134,7 +134,7 @@ func (s *Servers) AttachInterface(
 	if err := request.checkLock(*server); err != nil {
 		return ServerInterface{}, err
 	}
-	if err := checkInstanceState("attach_interface", *server, interfaceStates...); err != nil {
+	if err := checkLaunchedState("attach_interface", *server, interfaceStates...); err != nil {
 		return ServerInterface{}, err
 	}
 	s.compute.recordAction(record, request, domain.ActionAttachInterface)
@@ -253,7 +253,7 @@ func (s *Servers) DetachInterface(request ActionRequest, serverID, portID string
 	if err := request.checkLock(*server); err != nil {
 		return err
 	}
-	if err := checkInstanceState("detach_interface", *server, interfaceStates...); err != nil {
+	if err := checkLaunchedState("detach_interface", *server, interfaceStates...); err != nil {
 		return err
 	}
 	s.compute.recordAction(record, request, domain.ActionDetachInterface)

@@ -45,7 +45,13 @@ func (h handler) changeServerMetadata(
 }
 
 func writeMetadataResult(w http.ResponseWriter, r *http.Request, status int, body any, err error) {
+	action := "update metadata"
+	if r.Method == http.MethodDelete {
+		action = "delete metadata"
+	}
 	switch {
+	case errors.As(err, new(*appcompute.UnqualifiedStateError)):
+		writeFault(w, http.StatusConflict, "conflictingRequest", invalidStateFault(pathParam(r, "serverID"), action))
 	case errors.Is(err, appcompute.ErrServerNotFound):
 		writeServerNotFound(w, r)
 	case errors.Is(err, appcompute.ErrServerMetadatumNotFound):

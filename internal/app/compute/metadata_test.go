@@ -16,7 +16,7 @@ func TestReplaceServerMetadataKeepsSnapshotsAndDetailControls(t *testing.T) {
 	start := time.Date(2026, time.November, 25, 1, 2, 3, 0, time.UTC)
 	now := start.Add(time.Minute).In(time.FixedZone("fixture", 3600))
 	seed := domain.Server{
-		ID: "server", ProjectID: "project", Name: "fixture", CreatedAt: start, UpdatedAt: start,
+		ID: "server", ProjectID: "project", Name: "fixture", CreatedAt: start, UpdatedAt: start, LaunchedAt: start,
 		Metadata: map[string]string{"kept": "seed", "old": "remove"},
 	}
 	service := app.New(seed, func() time.Time { return now }, nil)
@@ -64,7 +64,7 @@ func TestReplaceServerMetadataKeepsSnapshotsAndDetailControls(t *testing.T) {
 }
 
 func TestServerMetadataScopeQuotaAndWriteState(t *testing.T) {
-	seed := domain.Server{ID: "server", ProjectID: "project", State: domain.StatusShutoff}
+	seed := domain.Server{ID: "server", ProjectID: "project", State: domain.StatusShutoff, LaunchedAt: time.Now()}
 	service := app.New(seed, time.Now, nil)
 	baseline, err := service.GetMetadata(seed.ProjectID, seed.ID)
 	require.NoError(t, err)

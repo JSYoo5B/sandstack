@@ -50,7 +50,7 @@ func (h handler) createServer(w http.ResponseWriter, r *http.Request, scope requ
 	}
 	request, err := parseServerCreate(data, scope.version)
 	if errors.Is(err, errIncompletePersonality) {
-		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to create the server.")
+		writeUnexpectedFault(w, "KeyError")
 		return
 	}
 	if err != nil {

@@ -36,7 +36,9 @@ func TestNovaPersonalityWire(t *testing.T) {
 		{`[{"path":"/a","contents":"","mode":1}]`, 400, "badRequest",
 			"Invalid input for field/attribute 0. Value: {'path': '/a', 'contents': '', 'mode': 1}. " +
 				"Additional properties are not allowed ('mode' was unexpected)"},
-		{`[{"path":"/a"}]`, 500, "computeFault", "Unable to create the server."},
+		{`[{"path":"/a"}]`, 500, "computeFault",
+			"Unexpected API Error. Please report this at http://bugs.launchpad.net/nova/ " +
+				"and attach the Nova API log if possible.\n<class 'KeyError'>"},
 		{`[` + strings.Repeat(file("/a", 4)+",", 5) + file("/a", 4) + `]`,
 			403, "forbidden", "Personality file limit exceeded"},
 		{`[` + file("/"+strings.Repeat("a", 255), 4) + `]`,

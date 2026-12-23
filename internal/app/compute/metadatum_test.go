@@ -15,7 +15,7 @@ func TestServerMetadatumActionsPreserveOtherKeysAndDetailControls(t *testing.T) 
 	start := time.Date(2026, time.November, 25, 1, 2, 3, 0, time.UTC)
 	now := start.In(time.FixedZone("fixture", 3600))
 	seed := domain.Server{
-		ID: "server", ProjectID: "project", UpdatedAt: start,
+		ID: "server", ProjectID: "project", UpdatedAt: start, LaunchedAt: start,
 		Metadata: map[string]string{"item": "", "other": "kept"},
 	}
 	service := app.New(seed, func() time.Time { return now }, nil)

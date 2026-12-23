@@ -794,7 +794,9 @@ device record, so `volumes_attached` omits the released root volume.
 Server reads while a volume-backed build is held list the reserved root
 volume, which has not been checked against a reference deployment.
 
-Rebuild does not support `preserve_ephemeral`, which returns `400`. Fields added
+A true `preserve_ephemeral` is accepted and the rebuild then fails in compute,
+as [Nova's default rebuild](https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L3811-L3814)
+does: the server keeps its state and the action records an error. Fields added
 after v2.1, such as `description`, `key_name`, `user_data`, and
 `hostname`, also return `400` below their microversion, as Nova does. SandStack does not
 reimage boot volumes, reject images uploaded from encrypted volumes, or

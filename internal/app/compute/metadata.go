@@ -3,7 +3,6 @@ package compute
 import (
 	"errors"
 	"maps"
-	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
@@ -57,8 +56,8 @@ func (s *Service) writeMetadata(
 	if err := request.checkLock(*server); err != nil {
 		return nil, err
 	}
-	if !slices.Contains(metadataWriteStates, server.Status()) {
-		return nil, ErrServerMetadataState
+	if err := checkServerState(ErrServerMetadataState, "update metadata", *server, metadataWriteStates); err != nil {
+		return nil, err
 	}
 	if !replace {
 		merged := copyMetadata(server.Metadata)

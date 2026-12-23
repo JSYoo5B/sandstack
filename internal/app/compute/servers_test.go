@@ -56,7 +56,7 @@ func (s *ServersSuite) SetupTest() {
 		ID: serverVolume, ProjectID: serverProject, Size: 1,
 	}, now, sequence("20000000-0000-4000-8000-"), s.images)
 	s.compute = app.New(domain.Server{
-		ID: "fixture", ProjectID: serverProject, UserID: serverUser, CreatedAt: s.start.Add(-time.Hour),
+		ID: "fixture", ProjectID: serverProject, UserID: serverUser, CreatedAt: s.start.Add(-time.Hour), LaunchedAt: s.start.Add(-time.Hour),
 	}, now, s.volumes)
 	s.keys = app.NewKeyPairs(now, nil)
 	passwords := 0

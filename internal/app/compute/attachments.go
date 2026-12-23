@@ -19,7 +19,7 @@ var attachStates = []computedomain.Status{
 	computedomain.StatusActive, computedomain.StatusPaused, computedomain.StatusShutoff, computedomain.StatusResized,
 }
 
-var detachRefusedStates = []computedomain.Status{computedomain.StatusSuspended, computedomain.StatusRescued}
+var detachStates = append(slices.Clone(attachStates), computedomain.StatusShelvedOffloaded)
 
 // InvalidVolumeError carries Nova's message for a volume rejected with 400.
 type InvalidVolumeError struct {
@@ -95,8 +95,8 @@ func (a *Attachments) AttachVolume(request ActionRequest, serverID string, spec 
 	if err := request.checkLock(record.server); err != nil {
 		return ServerVolume{}, err
 	}
-	if !slices.Contains(allowed, record.server.Status()) {
-		return ServerVolume{}, ErrServerAttachmentState
+	if err := checkServerState(ErrServerAttachmentState, "attach_volume", record.server, allowed); err != nil {
+		return ServerVolume{}, err
 	}
 	if volume, err := a.volumes.Lookup(request.ProjectID, spec.VolumeID); err == nil {
 		if attachment := volume.Attachment; attachment.ID != "" && !attachment.Legacy && !attachment.Managed {
@@ -189,14 +189,15 @@ func (a *Attachments) Detach(request ActionRequest, serverID, volumeID string) e
 		return ErrRootVolumeDetach
 	}
 	lockErr := request.checkLock(server)
-	if lockErr != nil || slices.Contains(detachRefusedStates, server.Status()) {
+	stateErr := checkServerState(ErrServerAttachmentState, "detach_volume", server, detachStates)
+	if lockErr != nil || stateErr != nil {
 		if _, err := a.volumes.GetAttachment(projectID, serverID, volumeID); err != nil {
 			return err
 		}
 		if lockErr != nil {
 			return lockErr
 		}
-		return ErrServerAttachmentState
+		return stateErr
 	}
 	if err := a.volumes.Detach(projectID, serverID, volumeID); err != nil {
 		return err

@@ -204,6 +204,9 @@ func (h handler) changeServerPower(w http.ResponseWriter, r *http.Request, scope
 		writeFault(w, http.StatusNotFound, "itemNotFound", "Instance "+serverID+" has no mapping to a cell.")
 	case errors.Is(err, appcompute.ErrServerNotFound):
 		writeServerNotFound(w, r)
+	case errors.As(err, new(*appcompute.UnqualifiedStateError)):
+		writeFault(w, http.StatusConflict, "conflictingRequest",
+			invalidStateFault(serverID, strings.TrimPrefix(decoded.keys[0], "os-")))
 	case errors.Is(err, appcompute.ErrForbiddenWithShare):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case errors.Is(err, appcompute.ErrServerPowerState), errors.Is(err, appcompute.ErrServerLocked):

@@ -3,7 +3,6 @@ package compute
 import (
 	"errors"
 	"maps"
-	"slices"
 )
 
 var ErrServerMetadatumNotFound = errors.New("server metadata key not found")
@@ -44,8 +43,8 @@ func (s *Service) DeleteMetadatum(request ActionRequest, serverID, key string) e
 	if err := request.checkLock(*server); err != nil {
 		return err
 	}
-	if !slices.Contains(metadataWriteStates, server.Status()) {
-		return ErrServerMetadataState
+	if err := checkServerState(ErrServerMetadataState, "delete metadata", *server, metadataWriteStates); err != nil {
+		return err
 	}
 	metadata := maps.Clone(server.Metadata)
 	delete(metadata, key)

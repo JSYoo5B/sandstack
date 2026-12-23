@@ -40,7 +40,7 @@ func TestSuspendAndResumeAcceptOnlySupportedStates(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			seed := domain.Server{
 				ID: "server", ProjectID: "project", UserID: "user", ImageID: "image", Name: "fixture",
-				CreatedAt: start, UpdatedAt: start, State: test.state, Fault: test.fault,
+				CreatedAt: start, UpdatedAt: start, LaunchedAt: start, State: test.state, Fault: test.fault,
 			}
 			service := app.New(seed, func() time.Time { return now }, seededAttachments{{VolumeID: "volume"}})
 			action := service.Suspend
@@ -68,7 +68,7 @@ func TestSuspendAndResumeAcceptOnlySupportedStates(t *testing.T) {
 
 func TestSuspendedServerRestrictsPowerAndAttachmentChanges(t *testing.T) {
 	start := time.Date(2026, time.November, 25, 1, 2, 3, 0, time.UTC)
-	seed := domain.Server{ID: "server", ProjectID: "project", UpdatedAt: start}
+	seed := domain.Server{ID: "server", ProjectID: "project", UpdatedAt: start, LaunchedAt: start}
 	volumes := &recordedAttachments{seededAttachments: seededAttachments{{VolumeID: "volume"}}}
 	service := app.New(seed, func() time.Time { return start.Add(time.Minute) }, volumes)
 	attachments := app.NewAttachments(service, volumes)
