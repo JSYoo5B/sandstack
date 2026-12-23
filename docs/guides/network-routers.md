@@ -483,7 +483,9 @@ interface ports, call `ports.List` with `DeviceID` set to the router ID and
 Adding a new interface on a subnet already present on the router, or on a
 subnet that overlaps one already present, returns `400` with `Router already
 has a port on subnet {id}` or `Cidr {cidr} of subnet {id} overlaps with cidr
-{cidr} of subnet {id}`. See [Neutron router subnet checks].
+{cidr} of subnet {id}`. A gateway reserves every subnet of its external
+network, so another subnet of that network that holds no gateway address
+reports the overlap with itself. See [Neutron router subnet checks].
 
 While the interface exists, deleting its port, router, subnet, or network
 directly returns `409`; router deletion reports `RouterInUse` and lists the

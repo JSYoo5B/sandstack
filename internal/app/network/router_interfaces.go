@@ -201,14 +201,23 @@ func (s *Service) checkRouterInterfaceUnused(routerID, subnetID string) error {
 	return nil
 }
 
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L709-L743
 func (s *Service) checkRouterSubnetConflicts(routerID string, subnets []domain.Subnet) error {
 	var attached []domain.Subnet
+	addressed := map[string]bool{}
 	for _, port := range s.ports {
-		attached = append(attached, s.routerPortSubnets(routerID, port)...)
+		covered := s.routerPortSubnets(routerID, port)
+		if len(covered) == 0 {
+			continue
+		}
+		attached = append(attached, covered...)
+		for _, fixedIP := range port.FixedIPs() {
+			addressed[fixedIP.SubnetID] = true
+		}
 	}
 	slices.SortFunc(attached, func(a, b domain.Subnet) int { return strings.Compare(a.ID, b.ID) })
 	for _, subnet := range subnets {
-		if slices.ContainsFunc(attached, func(existing domain.Subnet) bool { return existing.ID == subnet.ID }) {
+		if addressed[subnet.ID] {
 			return refuseRouter(ErrRouterSubnetAttached,
 				"Bad router request: Router already has a port on subnet %s.", subnet.ID)
 		}
