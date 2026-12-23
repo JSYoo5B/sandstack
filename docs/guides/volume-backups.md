@@ -242,10 +242,8 @@ names, metadata, incremental parent, and creation time.
 ## Omissions
 
 See [Update backups and backup metadata](volume-backup-updates.md) for
-microversions 3.9 and 3.43. SandStack does not implement
-`os-reset_status`, `os-force_delete`, availability zone selection, quotas,
-or project and user attributes from later microversions. Restores do not copy volume data, and encryption key
-handling does not apply.
+microversions 3.9 and 3.43. Restores do not copy volume data, and
+encryption key handling does not apply.
 
 ## Verification
 

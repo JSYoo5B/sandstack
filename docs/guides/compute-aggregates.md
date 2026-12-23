@@ -170,19 +170,6 @@ These changes are refused, as in the [Nova aggregate rules]:
   host returns `400`, and adding or removing the host returns `409` if the
   host's zone would change.
 
-## Policy
-
-All operations require the `admin` role by default, through the
-`os_compute_api:os-aggregates:index`, `create`, `show`, `update`,
-`delete`, `add_host`, `remove_host`, and `set_metadata` rules. See the [Nova aggregate policies].
-
-## Omissions
-
-The `add_host`, `remove_host`, and `set_metadata` actions and image
-caching are not implemented. An aggregate therefore has no hosts and does
-not change [availability zones](compute-availability-zones.md) or
-scheduling.
-
 [Nova aggregates API]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/aggregates.py#L51-L174
 [Nova aggregate schemas]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/aggregates.py#L19-L77
 [Nova aggregate update]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L6836-L6855

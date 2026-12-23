@@ -160,8 +160,6 @@ Adding a member does not affect existing tokens.
 ## Not implemented
 
 - `sort_key` and `sort_dir` are ignored, as Keystone ignores them.
-- Role grants to groups are not routed; see the
-  [supported operations](identity.md#supported-operations).
 
 [Keystone group handlers]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/groups.py
 [Keystone group manager]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/core.py#L1434-L1688

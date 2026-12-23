@@ -277,8 +277,8 @@ See the [Nova server view].
   `Forbidden` to a domain- or system-scoped token without `admin`. Nova
   reads such a server from its build request and returns the
   `os_compute_api` policy refusal instead.
-- Other server list parameters that `allow_all_filters` admits, such as
-  `user_id` and `host`, are not supported.
+- Server list parameters that name no attribute SandStack models, such as
+  `launched_on`, are ignored.
 - `network:attach_external_network` and
   `os_compute_api:servers:create:zero_disk_flavor` are applied as their
   `admin` defaults, not looked up as rules. The external network check is

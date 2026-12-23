@@ -299,7 +299,8 @@ migrated on its own; each request returns `400`. From 3.13 volume details report
 - The volume type refusal of `POST /volumes` names the type ID, where
   Cinder prints the whole type object.
 - A generic group reaches its final status at once.
-- Group replication is not served.
+- No group replicates data; see the
+  [replication actions](#replication-actions).
 - SandStack puts no volume in a consistency group: creating a volume in an
   `available` or `creating` one returns `400` `SandStack does not support
   volumes in a consistency group.`

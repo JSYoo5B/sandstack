@@ -114,17 +114,15 @@ their pending resizes.
 
 ## Omissions
 
-SandStack keeps only a finished [migration record](compute-migrations.md)
-and does not model the scheduler, so `RESIZE` and
-`REVERT_RESIZE`, cold migration without a flavor, the automatic confirm
-window, resizes to disabled flavors, flavor extra
-specs, and the compute service check that rejects shrinking a local disk
-are absent. Creating or resizing an image-backed server with a flavor of
+SandStack does not report `RESIZE` or `REVERT_RESIZE`, model the automatic
+confirm window, disabled flavors or the scheduling effect of flavor extra
+specs, or apply the compute service check that rejects shrinking a local
+disk. A cold migration finds no second host; see
+[Compute migrations](compute-migrations.md). Creating or resizing an image-backed server with a flavor of
 zero root disk needs the `admin` role and otherwise returns `403` `Only
 volume-backed servers are allowed for flavors with zero disk.`, as [Nova's
 default](https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L876-L893)
-does. Nova sets `auto_disk_config` from the resize request, but
-v2.1 server detail does not report `OS-DCF:diskConfig`.
+does.
 
 ## Verification
 

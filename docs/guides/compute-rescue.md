@@ -135,9 +135,7 @@ SandStack does not model hypervisor drivers, compute hosts, or placement
 traits, so rescue from microversion 2.87, the vTPM and vDPA rejections,
 driver failures during rescue, the rescue image's `hw_rescue_bus` and
 `hw_rescue_device` properties, and a disabled `enable_instance_password`
-are absent. Nova also rejects a rescue when an attached volume is not
-`in-use`; SandStack attachments are always `in-use`, so this check does
-not apply. A generated password is drawn only after the request is
+are absent. A generated password is drawn only after the request is
 accepted.
 
 ## Verification

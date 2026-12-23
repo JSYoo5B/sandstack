@@ -158,9 +158,8 @@ not supported` with `no_snapshots`. See the [Cinder transfer resource] and
 
 ## Omissions
 
-- SandStack does not track quota usage, so accept moves no quota between
-  projects and has no quota errors.
-- Quota and consistency group checks do not apply.
+- SandStack puts no volume in a consistency group, so consistency group
+  checks do not apply.
 
 ## Verification
 

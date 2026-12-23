@@ -12,8 +12,7 @@ microversions keep the 3.0 behavior described in the
 ## Group field in volume details
 
 At microversion 3.13 or later, the volume detail view contains
-`group_id`. SandStack has no volume groups, so the value is always
-`null`. The detail view is used by the create (`202`), show, update, and
+`group_id`, the volume's [group](volume-groups.md) or `null`. The detail view is used by the create (`202`), show, update, and
 detailed list responses. Below 3.13, `group_id` is absent. See the
 [Cinder volume v3 view], [Cinder volume show], [Cinder volume create
 response], and [Cinder volume update response].

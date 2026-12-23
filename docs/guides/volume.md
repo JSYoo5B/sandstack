@@ -502,7 +502,7 @@ returns `404` with `Volume {volume_id} could not be found.`
 
 A read-only volume accepts `os-attach` only with mode `ro`. See [Read-only
 volumes](volume-attach-actions.md#read-only-volumes) and the [Cinder
-read-only attach check]. SandStack has no attachments API, and [Nova
+read-only attach check]. [Nova
 attaches](compute.md#attach-and-detach-a-cinder-volume) a read-only
 volume as it does any other volume. See the [Cinder read-only attachment
 mode].

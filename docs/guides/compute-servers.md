@@ -167,8 +167,8 @@ it from `servers.CreateOpts.Networks` as a slice of `servers.Network`.
 - An omitted or empty array selects the project's only network that is
   not external. Without such a network the server boots without ports.
   Nova chooses among the project's own networks that are not shared and
-  every shared network. SandStack has no shared networks, and the
-  external network belongs to another project. See the [Nova available
+  every shared network. The external `public` network belongs to another
+  project. See the [Nova available
   networks] and [Compute projects](compute.md#projects).
 
 Nova creates each new port with the server ID as `device_id`,
@@ -712,8 +712,7 @@ Both return `200`. The list wraps the entries in `interfaceAttachments` and
 show wraps one entry in `interfaceAttachment`. Each entry has `port_state`,
 `fixed_ips`, `port_id`, `net_id`, and `mac_addr`. `fixed_ips` holds the
 port's `subnet_id` and `ip_address`, or is empty for a port without an
-address. `port_state` is the Neutron port `status`, which SandStack always
-reports as `DOWN`. Nova adds `tag` to the response only from version 2.70,
+address. `port_state` is the Neutron port `status`. Nova adds `tag` to the response only from version 2.70,
 so v2.1 omits it; see [Device tags in attachment
 views](compute-microversion-changes.md#device-tags-in-attachment-views). Version 2.1 ignores list and show query parameters. See
 the [Nova interface controller], [Nova interface view], [Nova interface
@@ -871,28 +870,24 @@ placement, and a non-empty array of group IDs returns `400`.
 [Availability zones in the Compute sandbox](compute-availability-zones.md). Fields added
 after v2.1, such as `description`, `tags`, or network `tag`, and the
 `auto` and `none` network values also return `400`, as Nova v2.1 does.
-Nova networks shared between projects and soft deletion with
-`reclaim_instance_interval` are not modeled. Block device mappings for
-snapshots, blank volumes, swap, ephemeral disks, extra volumes, and
-`device_name` are not supported. A failed compute build keeps no block
-device record, so `volumes_attached` omits the released root volume.
-Server reads while a volume-backed build is held list the reserved root
-volume, which has not been checked against a reference deployment.
+Soft deletion with `reclaim_instance_interval` is not modeled. A failed
+compute build keeps no block device record, so `volumes_attached` omits the
+released root volume.
 
 A true `preserve_ephemeral` is accepted and the rebuild then fails in compute,
 as [Nova's default rebuild](https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L3811-L3814)
 does: the server keeps its state and the action records an error. Fields added
 after v2.1, such as `description`, `key_name`, `user_data`, and
-`hostname`, also return `400` below their microversion, as Nova does. SandStack does not
-reimage boot volumes, reject images uploaded from encrypted volumes, or
-check image architecture, NUMA, or trusted certificates on rebuild.
+`hostname`, also return `400` below their microversion, as Nova does. On
+rebuild, SandStack does not verify image signatures against trusted
+certificates or check image NUMA properties.
 
 The security group actions answer the duplicate and connection state
 cases with the Neutron message alone. Nova appends the Neutron request IDs
 to these messages, which SandStack omits because no separate Neutron
 request takes place. Schema errors return `400` with Nova's validation message.
-Neutron groups shared from other projects are not modeled, so the
-lookup and the list see only the project's groups.
+The action's lookup and the server's group list see only the project's own
+groups, not groups shared with it through RBAC.
 
 Interface attachments have no `tag` at v2.1. An address outside the
 network's subnets returns `500` with SandStack's Compute message, as Nova
@@ -901,8 +896,7 @@ message. Nova records the result of each interface action in admin-only
 action events, which SandStack does not model, so a detach of a port that
 is not attached leaves no trace beyond its `detach_interface` record.
 Virtual interface records, PCI and accelerator ports, QoS resource
-requests, port binding failures, DNS names, and port quotas are not
-modeled.
+requests, and DNS names are not modeled.
 
 ## Verification
 

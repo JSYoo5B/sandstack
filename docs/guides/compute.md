@@ -132,10 +132,10 @@ token can act on any project's server. See [Compute
 policy](compute-policy.md).
 
 When `networks` is omitted, Nova chooses among the project's own networks
-that are not shared and every shared network. SandStack has no shared
-networks, and the external `public` network belongs to another project,
-so an additional fixture project starts with no available network and
-boots servers without ports. After the project creates a network with a
+that are not shared and every shared network. The external `public`
+network belongs to another project, so without a shared network an
+additional fixture project starts with no available network and boots
+servers without ports. After the project creates a network with a
 subnet, Nova creates the server's port there, owned by the project. See
 [Choose networks](compute-servers.md#choose-networks) and the [Nova
 available networks]. A [snapshot](compute-snapshots.md) creates an image
