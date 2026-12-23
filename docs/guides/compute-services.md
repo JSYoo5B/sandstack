@@ -134,17 +134,25 @@ where another value gets `400` `Invalid uuid {id}`. An unknown service
 gets `404` `Service {id} not found.`. The record stays deleted until the
 sandbox resets.
 
-Deleting `nova-compute` gets `409` while the host has a server. Otherwise
+Deleting `nova-compute` gets `409` while the host has a server, and then
+while a resize or cold migration waits to be confirmed or reverted: `Unable
+to delete compute service that has in-progress migrations. Complete the
+migrations or delete the instances first.` A shelved-offloaded server is not
+on the host, but its unconfirmed migration still counts until the server is
+deleted. Otherwise
 it also takes `sandstack` out of every aggregate and unmaps it: hosts
 calls, service updates, and aggregate host actions answer `404`, no
 hypervisor or availability zone is listed, and a new server finds no
 valid host, including an offloaded server that is unshelved.
 Deleting the scheduler or conductor record only removes it from the
-lists. See the [Nova service delete].
+lists. A running `nova-compute` does not recreate a deleted record, so only
+a reset brings it back. See the [Nova service delete] and the
+[Nova state report].
 
 [Nova host check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L215-L245
 [Nova resize confirmation]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L4256-L4282
-[Nova service delete]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/services.py#L242-L325
+[Nova service delete]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/services.py#L242-L366
+[Nova state report]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/servicegroup/drivers/db.py#L90-L127
 [Nova service actions]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/services.py#L133-L221
 [Nova service update]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/services.py#L427-L504
 [Nova status filter]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/scheduler/request_filter.py#L248-L260

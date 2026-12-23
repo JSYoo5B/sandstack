@@ -226,3 +226,32 @@ func without(fields map[string]any, names ...string) map[string]any {
 	}
 	return kept
 }
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/services.py#L278-L366
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L1345-L1365
+func TestNovaDeleteComputeServiceWithUnfinishedMigrationWire(t *testing.T) {
+	instance := startServer(t, "")
+	member, _ := primaryComputeToken(t, instance)
+	admin := issueAdminToken(t, instance, "").ID
+	resizeFixtureServer(t, instance, member)
+	serverPath := "/servers/" + fixtureServerID
+	for _, action := range []string{`{"os-resetState":{"state":"active"}}`, `{"shelve":null}`} {
+		status, _, body := computeVersionCall(t, instance, admin, "2.1", http.MethodPost, serverPath+"/action", action)
+		require.Equal(t, http.StatusAccepted, status, "%s", body)
+	}
+	_, _, shelved := computeVersionCall(t, instance, admin, "2.1", http.MethodGet, serverPath, "")
+	require.Contains(t, string(shelved), `"status":"SHELVED_OFFLOADED"`)
+	const servicePath = "/os-services/8a4b6c2d-9e1f-4a3b-b5c7-d8e9f0a1b2c3"
+
+	refused, _, refusal := computeVersionCall(t, instance, admin, "2.53", http.MethodDelete, servicePath, "")
+	removed, _, removedBody := computeVersionCall(t, instance, member, "2.1", http.MethodDelete, serverPath, "")
+	left := migrationFields(t, instance, admin, "2.59", "/os-migrations")
+	deleted, _, deletedBody := computeVersionCall(t, instance, admin, "2.53", http.MethodDelete, servicePath, "")
+
+	require.Equal(t, http.StatusConflict, refused, "%s", refusal)
+	assert.JSONEq(t, `{"conflictingRequest":{"code":409,"message":"Unable to delete compute service that has `+
+		`in-progress migrations. Complete the migrations or delete the instances first."}}`, string(refusal))
+	require.Equal(t, http.StatusNoContent, removed, "%s", removedBody)
+	assert.Empty(t, left)
+	assert.Equal(t, http.StatusNoContent, deleted, "%s", deletedBody)
+}

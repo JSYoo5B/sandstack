@@ -45,8 +45,8 @@ func (s *ServersSuite) TestResizeRecordsAFinishedMigration() {
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/resource_tracker.py#L656
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L5628
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2658-L2700
-func (s *ServersSuite) TestConfirmRevertAndDeleteCloseTheResizeMigration() {
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L1345-L1365
+func (s *ServersSuite) TestConfirmAndRevertCloseAndDeleteRemovesTheResizeMigration() {
 	s.addSubnet(serverNetwork, "10.20.0.0/24")
 	confirmed := s.resizedServer("confirmed")
 	reverted := s.resizedServer("reverted")
@@ -57,7 +57,7 @@ func (s *ServersSuite) TestConfirmRevertAndDeleteCloseTheResizeMigration() {
 	s.Require().NoError(s.compute.RevertResize(s.request("req-revert"), reverted))
 	s.Require().NoError(s.servers.Delete(s.request("req-delete"), deleted))
 
-	s.Equal([]string{"confirmed", "reverted", "confirmed"}, s.migrationStatuses())
+	s.Equal([]string{"confirmed", "reverted"}, s.migrationStatuses())
 	migrations, err := s.compute.ListMigrations(app.MigrationFilter{ServerID: &reverted})
 	s.Require().NoError(err)
 	s.Require().Len(migrations, 1)

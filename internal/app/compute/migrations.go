@@ -80,6 +80,19 @@ func (s *Service) closeResizeMigration(serverID, status string) {
 	}
 }
 
+func (s *Service) unfinishedMigration() bool {
+	return slices.ContainsFunc(s.migrations, func(migration domain.Migration) bool {
+		return migration.Status == domain.MigrationStatusFinished
+	})
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L1345-L1365
+func (s *Service) removeMigrations(serverID string) {
+	s.migrations = slices.DeleteFunc(s.migrations, func(migration domain.Migration) bool {
+		return migration.ServerID == serverID
+	})
+}
+
 // ListMigrations returns the migration records that match the filter.
 //
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L3363-L3434

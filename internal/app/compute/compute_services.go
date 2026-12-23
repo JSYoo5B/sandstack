@@ -18,6 +18,8 @@ var (
 	ErrServiceNotFound      = errors.New("compute service not found")
 	ErrServiceHostsServers  = errors.New("Unable to delete compute service that is hosting instances. " +
 		"Migrate or delete the instances first.")
+	ErrServiceHasMigrations = errors.New("Unable to delete compute service that has in-progress migrations. " +
+		"Complete the migrations or delete the instances first.")
 
 	ErrComputeServiceUnavailable = errors.New("Compute service of " + ComputeHost + " is unavailable at this time.")
 )
@@ -214,9 +216,11 @@ func (s *Service) FindComputeServiceByID(id int) (ComputeService, error) {
 
 // DeleteComputeService removes the service record until the sandbox resets.
 // Deleting nova-compute also unmaps its host and takes it out of every
-// aggregate, and is refused while the host has servers.
+// aggregate, and is refused while the host has servers or a migration that no
+// one has confirmed, reverted or failed.
 //
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/services.py#L242-L325
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/services.py#L242-L366
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L3300-L3342
 func (s *Service) DeleteComputeService(id int) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -224,6 +228,9 @@ func (s *Service) DeleteComputeService(id int) error {
 	if id == HypervisorServiceID {
 		if s.placedServers() > 0 {
 			return ErrServiceHostsServers
+		}
+		if s.unfinishedMigration() {
+			return ErrServiceHasMigrations
 		}
 		s.aggregates.removeHost()
 	}

@@ -17,8 +17,8 @@ flavors, numbered in creation order from `1` for `m1.tiny`. `user_id` and
 `project_id` are the requester's. `confirmResize` sets the status to
 `confirmed`, `revertResize` to `reverted`, and deleting a server waiting
 for confirmation confirms its migration. Each status change sets
-`updated_at`. Records stay after the server is deleted, and [resetting
-the sandbox](reset.md) removes them. See the [Nova migration creation],
+`updated_at`. Deleting the server removes its records, as [resetting
+the sandbox](reset.md) does. See the [Nova server destroy], [Nova migration creation],
 [Nova destination fields], [Nova finished status], [Nova confirmed
 status], [Nova reverted status], and [Nova confirm on delete].
 
@@ -66,6 +66,7 @@ No live migration is ever in progress, so `force_complete` (from 2.22) and
 `DELETE /servers/{server_id}/migrations/{migration_id}` (from 2.24) return
 `409`. See the [Nova server migration controls].
 
+[Nova server destroy]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L1345-L1365
 [Nova migrate actions]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/migrate_server.py
 [Nova cold migration failure]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/conductor/manager.py#L408-L431
 [Nova live migration task]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/conductor/tasks/live_migrate.py#L81-L115

@@ -805,6 +805,7 @@ func (s *Servers) Delete(request ActionRequest, serverID string) error {
 		s.releasePorts(projectID, serverID, record.server.Ports)
 	}
 	delete(s.compute.servers, serverID)
+	s.compute.removeMigrations(serverID)
 	if scheduled {
 		s.compute.recordAction(record, request, domain.ActionDelete)
 		if s.compute.computeHost.down() {
