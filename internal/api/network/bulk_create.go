@@ -22,7 +22,7 @@ func splitBulkCreate(data []byte, collection, resource string) ([][]byte, bool, 
 	}
 	invalid := &neutronError{Type: "HTTPBadRequest", Message: "Body contains invalid data"}
 	required := &neutronError{Type: "HTTPBadRequest", Message: "Resources required"}
-	if len(envelope) != 1 || !utf8.Valid(data) {
+	if !utf8.Valid(data) {
 		return nil, true, invalid
 	}
 	var items []json.RawMessage

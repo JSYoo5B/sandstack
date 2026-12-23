@@ -114,7 +114,8 @@ A create or update of a network, subnet, or port reads its body as
 - A resource member that is not an object returns `400 HTTPBadRequest`,
   `Object 'network' contains invalid data`.
 
-Every Networking body keeps the last value of a repeated key.
+Every Networking body keeps the last value of a repeated key, and top-level
+keys other than the resource or collection member are ignored.
 
 [core body validation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/body_validation.py#L30-L69
 

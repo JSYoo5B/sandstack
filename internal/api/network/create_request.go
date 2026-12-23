@@ -150,7 +150,7 @@ func readCreateFields(data []byte, resource string) (map[string]json.RawMessage,
 		return nil, errInvalidObject
 	}
 	envelope, err := readObject(data)
-	if err != nil || len(envelope) != 1 {
+	if err != nil {
 		return nil, errInvalidObject
 	}
 	return readObject(envelope[resource])

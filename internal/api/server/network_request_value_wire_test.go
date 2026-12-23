@@ -41,3 +41,27 @@ func TestNeutronUUIDFormsReachLookupWire(t *testing.T) {
 		}
 	}
 }
+
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L630-L690
+func TestNeutronIgnoresOtherTopLevelKeysWire(t *testing.T) {
+	instance := startServer(t, "")
+	token := authenticate(t, instance).Token()
+	networkID := createPolicyNetworkResource(t, instance, networksPath, `{"network":{},"other":1}`, token)
+
+	for _, test := range []struct{ path, body string }{
+		{networkPolicySubnetsPath, `{"subnet":{"network_id":"` + networkID + `","ip_version":4,` +
+			`"cidr":"10.0.0.0/24"},"other":1}`},
+		{portsPath, `{"port":{"network_id":"` + networkID + `"},"other":1}`},
+		{routersPath, `{"router":{},"other":1}`},
+		{securityGroupsPath, `{"security_group":{"name":"web"},"other":1}`},
+		{networksPath, `{"networks":[{}],"other":1}`},
+	} {
+		status, body := networkPolicySend(t, instance, http.MethodPost, test.path, test.body, token)
+
+		assert.Equal(t, http.StatusCreated, status, "%s", body)
+	}
+	status, body := networkPolicySend(t, instance, http.MethodPut, networksPath+"/"+networkID,
+		`{"network":{"name":"renamed"},"other":1}`, token)
+
+	assert.Equal(t, http.StatusOK, status, "%s", body)
+}
