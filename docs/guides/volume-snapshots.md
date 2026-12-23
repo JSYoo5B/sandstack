@@ -218,7 +218,10 @@ Send `PUT /snapshots/{snapshot_id}` on the project endpoint with a
 field preserves its value. An empty object returns `400`. Each string
 must be at most 255 characters before SandStack trims surrounding
 whitespace. An explicit empty string writes `""`, while JSON `null`
-clears the field to `null`. See the [update snapshot reference],
+clears the field to `null`. `description` and `display_description` accept
+printable characters and one trailing newline; a control character or a
+character outside the Basic Multilingual Plane returns `400`. See the
+[update snapshot reference],
 [Cinder snapshot update schema], and [Cinder snapshot update controller].
 
 In Gophercloud v2.15.0, pass `snapshots.UpdateOpts` to `snapshots.Update`.

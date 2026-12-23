@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/http"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
@@ -58,13 +57,13 @@ func parseUpdateSnapshot(data []byte) (app.TextUpdate, error) {
 		if err != nil || utf8.RuneCountInString(text.Value) > maxVolumeTextLength {
 			return app.TextUpdate{}, errInvalidSnapshotObject
 		}
+		if strings.HasSuffix(field, "description") && hasUnprintableText(text.Value) {
+			return app.TextUpdate{}, errInvalidSnapshotObject
+		}
 		switch field {
 		case "name":
 			changes.Name = text
 		case "description":
-			if strings.ContainsFunc(text.Value, func(r rune) bool { return !unicode.IsGraphic(r) }) {
-				return app.TextUpdate{}, errInvalidSnapshotObject
-			}
 			changes.Description = text
 		case "display_name":
 			if fields["name"] == nil {

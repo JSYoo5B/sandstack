@@ -3,7 +3,6 @@ package volume
 import (
 	"encoding/json"
 	"errors"
-	"strings"
 	"unicode/utf8"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
@@ -45,7 +44,7 @@ func backupCreateBodySchema(withMetadata, withZone bool) jsonSchema {
 }
 
 func printableText(node schemaNode) *schemaFault {
-	if node.value.kind != kindString || !strings.ContainsFunc(node.value.text, isOutsideCinderPrintable) {
+	if node.value.kind != kindString || !hasUnprintableText(node.value.text) {
 		return nil
 	}
 	return node.fault(node.repr() + " does not match the printable character pattern")

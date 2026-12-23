@@ -130,10 +130,14 @@ func parseBackupText(field string, raw json.RawMessage) (*domain.NullableText, s
 		return nil, invalidActionInput(field, raw, pythonRepr(raw)+" is not of type 'string', 'null'")
 	case utf8.RuneCountInString(value) > maxVolumeTextLength:
 		return nil, invalidActionInput(field, raw, pythonRepr(raw)+" is too long")
-	case field == "description" && strings.ContainsFunc(value, isOutsideCinderPrintable):
+	case field == "description" && hasUnprintableText(value):
 		return nil, invalidActionInput(field, raw, pythonRepr(raw)+" does not match the printable character pattern")
 	}
 	return &domain.NullableText{Value: pythontext.TrimSpace(value), Valid: true}, ""
+}
+
+func hasUnprintableText(text string) bool {
+	return strings.ContainsFunc(strings.TrimSuffix(text, "\n"), isOutsideCinderPrintable)
 }
 
 func isOutsideCinderPrintable(r rune) bool {
