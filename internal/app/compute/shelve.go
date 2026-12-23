@@ -74,7 +74,7 @@ type UnshelveHostZoneError struct {
 }
 
 func (e *UnshelveHostZoneError) Error() string {
-	return fmt.Sprintf("Host %q is not in the availability zone %q.", ComputeHost, e.Zone)
+	return fmt.Sprintf(`Host "%s" is not in the availability zone "%s".`, ComputeHost, e.Zone)
 }
 
 // ServerUnshelve carries the optional destination of an unshelve. SetZone
@@ -111,6 +111,9 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, destination S
 		return err
 	}
 	if err := checkInstanceState("unshelve", *server, shelvedStates...); err != nil {
+		return err
+	}
+	if err := checkUnshelveOffloaded(*server, destination); err != nil {
 		return err
 	}
 	zone, err := s.checkUnshelveDestination(*server, destination)
@@ -160,6 +163,17 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, destination S
 	server.AvailabilityZone = s.compute.hostZone()
 	server.LaunchedAt = now
 	return nil
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L4753-L4763
+func checkUnshelveOffloaded(server domain.Server, destination ServerUnshelve) error {
+	if (!destination.SetZone && destination.Host == "") || server.Status() == domain.StatusShelvedOffloaded {
+		return nil
+	}
+	return &InvalidStateError{Message: fmt.Sprintf(
+		`Specifying an availability zone or a host when unshelving server "%s" with status "%s" `+
+			`is not supported. The server status must be SHELVED_OFFLOADED.`,
+		server.ID, vmState(server.Status()))}
 }
 
 // checkUnshelveDestination returns the zone the server stays pinned to.

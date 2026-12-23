@@ -76,6 +76,10 @@ returns `409` `Instance {server_id} is locked`, and a server in another
 state returns `409` `Cannot 'unshelve' instance {server_id} while it is
 in vm_state {state}`. See the [Nova unshelve API].
 
+Naming an availability zone or a host for a `SHELVED` server returns `409`,
+because only a `SHELVED_OFFLOADED` server can move ([offloaded check]).
+SandStack's own shelve never leaves a server in `SHELVED`.
+
 An accepted unshelve returns the server to `ACTIVE` with power state `1`,
 even if it was stopped before shelving. The `image` field keeps the
 original boot image, and Nova deletes the `-shelved` image. See the [Nova
@@ -165,6 +169,7 @@ SandStack without a reference OpenStack deployment.
 [Nova shelve policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/shelve.py#L23-L70
 [Nova unshelve handler]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/api/openstack/compute/shelve.py#L92-L153
 [Gophercloud unshelve]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L1339-L1377
+[offloaded check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L4753-L4763
 [Nova unshelve API]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/api.py#L4729-L4837
 [Nova unshelve on compute]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/manager.py#L7435-L7543
 [Nova unshelve conductor]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/conductor/manager.py#L1033-L1172
