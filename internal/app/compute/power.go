@@ -75,6 +75,11 @@ func (s *Service) transition(
 	if err := request.checkLock(*server); err != nil {
 		return err
 	}
+	needsHost := action == domain.ActionStart || action == domain.ActionStop
+	hostless := server.LaunchedAt.IsZero() || server.Status() == domain.StatusShelvedOffloaded
+	if needsHost && hostless && !server.Placed && server.Status() != domain.StatusBuild {
+		return &NotReadyError{ServerID: serverID}
+	}
 	if err := checkInstanceState(action, *server, allowed...); err != nil {
 		return &PowerStateError{Message: err.Error()}
 	}

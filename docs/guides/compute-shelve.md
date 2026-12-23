@@ -106,10 +106,10 @@ report these transient states. See [Gophercloud WaitForStatus].
 A `SHELVED_OFFLOADED` server accepts lock and unlock, rename, volume
 detachment, and deletion. `resize`, `createImage`, `rebuild`, another
 `shelve`, and interface changes return `409` with the `vm_state
-shelved_offloaded` message. `os-start`, `os-stop`, `reboot`, `pause`,
-`suspend`, `resume`, and metadata writes return `409`. `os-getConsoleOutput`
-returns `409` `Instance {server_id} is not ready` because the server has
-no host. Use `?status=SHELVED_OFFLOADED` to find shelved servers in lists.
+shelved_offloaded` message. `reboot`, `pause`, `suspend`, `resume`, and
+metadata writes return `409`. `os-start`, `os-stop`, and
+`os-getConsoleOutput` return `409` `Instance {server_id} is not ready`
+because the server has no host. Use `?status=SHELVED_OFFLOADED` to find shelved servers in lists.
 See the [Nova resize state check], the [Nova console host check], and the
 [Nova console conflict].
 

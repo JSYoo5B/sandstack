@@ -758,7 +758,10 @@ could not be found.`, the message every server-scoped request uses.
 `os-start` and `os-stop` on an ID that no server ever had return `404`
 `Instance {server_id} has no mapping to a cell.` instead, because Nova
 looks up the instance mapping first and keeps the mappings of deleted
-servers. Fault responses use `application/json; charset=UTF-8`, as
+servers. On a server with no host, such as one whose build failed,
+`os-start` and `os-stop` return `409` `Instance {server_id} is not ready`,
+as [Nova's host check](https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L215-L236)
+does before the state check. Fault responses use `application/json; charset=UTF-8`, as
 Nova's fault wrapper does; other responses use `application/json`. See the [Nova delete handler] and [Nova delete checks].
 
 The URL's server ID is decoded once. An equivalent encoded UUID deletes

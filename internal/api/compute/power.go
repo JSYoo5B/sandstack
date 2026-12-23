@@ -207,7 +207,8 @@ func (h handler) changeServerPower(w http.ResponseWriter, r *http.Request, scope
 	case errors.As(err, new(*appcompute.UnqualifiedStateError)):
 		writeFault(w, http.StatusConflict, "conflictingRequest",
 			invalidStateFault(serverID, strings.TrimPrefix(decoded.keys[0], "os-")))
-	case errors.Is(err, appcompute.ErrForbiddenWithShare):
+	case errors.As(err, new(*appcompute.NotReadyError)),
+		errors.Is(err, appcompute.ErrForbiddenWithShare):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case errors.Is(err, appcompute.ErrServerPowerState), errors.Is(err, appcompute.ErrServerLocked):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())

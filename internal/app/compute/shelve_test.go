@@ -179,7 +179,7 @@ func (s *ServersSuite) TestShelvedServerRejectsOtherActionsAndDeletesImage() {
 
 	s.EqualError(resizeErr, fmt.Sprintf(notShelved, "resize"))
 	s.EqualError(imageErr, fmt.Sprintf(notShelved, "createImage"))
-	s.ErrorIs(startErr, app.ErrServerPowerState)
+	s.EqualError(startErr, fmt.Sprintf("Instance %s is not ready", serverID))
 	s.EqualError(consoleErr, fmt.Sprintf("Instance %s is not ready", serverID))
 	s.Require().Len(s.shelvedImages(), 1)
 
