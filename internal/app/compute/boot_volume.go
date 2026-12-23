@@ -58,6 +58,30 @@ type BlockDevice struct {
 	Unmapped   bool
 	DeviceName string
 	Hints      domain.DeviceHints
+	ImageID    string
+	SnapshotID string
+	VolumeID   string
+}
+
+func (d BlockDevice) imageID() string {
+	if d.SourceType == BlockDeviceSourceImage {
+		return d.UUID
+	}
+	return d.ImageID
+}
+
+func (d BlockDevice) snapshotID() string {
+	if d.SourceType == BlockDeviceSourceSnapshot {
+		return d.UUID
+	}
+	return d.SnapshotID
+}
+
+func (d BlockDevice) volumeID() string {
+	if d.SourceType == BlockDeviceSourceVolume {
+		return d.UUID
+	}
+	return d.VolumeID
 }
 
 type bootSource struct {
@@ -76,7 +100,7 @@ func (d BlockDevice) unbuildable() bool {
 	switch d.SourceType {
 	case BlockDeviceSourceVolume, BlockDeviceSourceSnapshot:
 		return d.UUID == ""
-	case BlockDeviceSourceImage:
+	case BlockDeviceSourceImage, BlockDeviceSourceBlank:
 		return d.UUID == "" && d.VolumeSize == 0
 	}
 	return false
@@ -96,27 +120,27 @@ func (s *Servers) volumeBootSource(projectID string, devices []BlockDevice) (boo
 		if !device.boots() || device.NoDevice {
 			continue
 		}
-		if device.SourceType == BlockDeviceSourceImage {
-			image, err := s.images.Get(projectID, device.UUID)
+		volumeID := device.volumeID()
+		if snapshotID := device.snapshotID(); snapshotID != "" {
+			snapshot, err := s.volumes.GetSnapshot(projectID, snapshotID)
+			if err != nil {
+				return bootSource{}, createError(ErrBlockDeviceSnapshot, "Snapshot %s could not be found.", snapshotID)
+			}
+			volumeID = snapshot.VolumeID
+		}
+		if imageID := device.imageID(); imageID != "" {
+			image, err := s.images.Get(projectID, imageID)
 			if err != nil {
 				return bootSource{}, createError(ErrBlockDeviceImage,
-					"Block Device Mapping is Invalid: failed to get image %s.", device.UUID)
+					"Block Device Mapping is Invalid: failed to get image %s.", imageID)
 			}
 			return bootSource{
 				label: "None", status: image.Status(), minDiskGiB: image.MinDiskGiB, root: device,
-				metaImageID: device.UUID,
+				metaImageID: imageID,
 			}, nil
 		}
-		if device.SourceType == BlockDeviceSourceBlank {
+		if volumeID == "" {
 			return bootSource{label: "None", status: "active", root: device}, nil
-		}
-		volumeID := device.UUID
-		if device.SourceType == BlockDeviceSourceSnapshot {
-			snapshot, err := s.volumes.GetSnapshot(projectID, device.UUID)
-			if err != nil {
-				return bootSource{}, createError(ErrBlockDeviceSnapshot, "Snapshot %s could not be found.", device.UUID)
-			}
-			volumeID = snapshot.VolumeID
 		}
 		volume, err := s.volumes.Lookup(projectID, volumeID)
 		if err != nil {
@@ -214,14 +238,15 @@ func (s *Servers) validateBlockDevices(
 	projectID := request.ProjectID
 	volumes := map[string]volumedomain.Volume{}
 	for _, device := range devices {
-		if device.SourceType != BlockDeviceSourceVolume || device.NoDevice || device.UUID == "" {
+		volumeID := device.volumeID()
+		if volumeID == "" {
 			continue
 		}
-		volume, err := s.volumes.Lookup(projectID, device.UUID)
+		volume, err := s.volumes.Lookup(projectID, volumeID)
 		if err != nil {
-			return createError(ErrBlockDeviceVolumeNotFound, "Volume %s could not be found.", device.UUID)
+			return createError(ErrBlockDeviceVolumeNotFound, "Volume %s could not be found.", volumeID)
 		}
-		volumes[device.UUID] = volume
+		volumes[volumeID] = volume
 	}
 
 	var indexes []int
@@ -331,52 +356,41 @@ func (s *Servers) validateBlockDevice(
 		}
 		device.VolumeType = name
 	}
-	switch device.SourceType {
-	case BlockDeviceSourceImage:
-		if device.UUID == "" {
-			return nil
-		}
-		if device.UUID != imageID {
-			if _, err := s.images.Get(projectID, device.UUID); err != nil {
+	switch sourceImageID, volumeID, snapshotID := device.imageID(), device.volumeID(), device.snapshotID(); {
+	case sourceImageID != "":
+		if sourceImageID != imageID {
+			if _, err := s.images.Get(projectID, sourceImageID); err != nil {
 				return createError(ErrBlockDeviceImage,
-					"Block Device Mapping is Invalid: failed to get image %s.", device.UUID)
+					"Block Device Mapping is Invalid: failed to get image %s.", sourceImageID)
 			}
 		}
-		if device.onVolume() && device.VolumeSize == 0 {
+		if device.SourceType == BlockDeviceSourceImage && device.onVolume() && device.VolumeSize == 0 {
 			return createError(ErrBlockDeviceSizeRequired,
 				"Images with destination_type 'volume' need to have a non-zero size specified")
 		}
-	case BlockDeviceSourceVolume:
-		if device.UUID == "" {
-			return nil
-		}
-		volume := volumes[device.UUID]
+	case volumeID != "":
+		volume := volumes[volumeID]
 		if volume.State != volumedomain.StateAvailable &&
 			!(volume.Multiattach && volume.State == volumedomain.StateInUse) {
-			return reservationError(device.UUID, volume)
+			return reservationError(volumeID, volume)
 		}
 		if volume.Multiattach && !request.SupportsMultiattach {
 			return createError(ErrVolumeNotReservable, "%s", ErrMultiattachMicroversion.Error())
 		}
 		volume.State = volumedomain.StateReserved
-		volumes[device.UUID] = volume
-	case BlockDeviceSourceSnapshot:
-		if device.UUID == "" {
-			return nil
-		}
-		snapshot, err := s.volumes.GetSnapshot(projectID, device.UUID)
+		volumes[volumeID] = volume
+	case snapshotID != "":
+		snapshot, err := s.volumes.GetSnapshot(projectID, snapshotID)
 		if err != nil {
 			return createError(ErrBlockDeviceSnapshot,
-				"Block Device Mapping is Invalid: failed to get snapshot %s.", device.UUID)
+				"Block Device Mapping is Invalid: failed to get snapshot %s.", snapshotID)
 		}
 		if device.VolumeSize == 0 {
 			device.VolumeSize = snapshot.Size
 		}
-	case BlockDeviceSourceBlank:
-		if device.onVolume() && device.VolumeSize == 0 {
-			return createError(ErrBlockDeviceSizeRequired,
-				"Blank volumes (source: 'blank', dest: 'volume') need to have non-zero size")
-		}
+	case device.SourceType == BlockDeviceSourceBlank && device.onVolume() && device.VolumeSize == 0:
+		return createError(ErrBlockDeviceSizeRequired,
+			"Blank volumes (source: 'blank', dest: 'volume') need to have non-zero size")
 	}
 	return nil
 }
@@ -433,6 +447,13 @@ var dataVolumeOrder = []string{
 func newVolumeMappings(devices []BlockDevice) volumeMappings {
 	var mappings volumeMappings
 	ordered := slices.Clone(devices)
+	// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/block_device.py#L911-L926
+	for i := range ordered {
+		if device := &ordered[i]; device.VolumeID != "" && device.onVolume() &&
+			device.SourceType != BlockDeviceSourceVolume {
+			device.SourceType, device.UUID = BlockDeviceSourceVolume, device.VolumeID
+		}
+	}
 	slices.SortStableFunc(ordered, func(a, b BlockDevice) int {
 		return slices.Index(dataVolumeOrder, a.SourceType) - slices.Index(dataVolumeOrder, b.SourceType)
 	})

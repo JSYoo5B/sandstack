@@ -216,6 +216,9 @@ func imageBlockDevice(entry map[string]any) (BlockDevice, error) {
 		DeleteOnTermination: boolFromString(fmt.Sprint(entry["delete_on_termination"])),
 		SourceType:          textValue(entry["source_type"]),
 		VolumeType:          textValue(entry["volume_type"]),
+		ImageID:             textValue(entry["image_id"]),
+		SnapshotID:          textValue(entry["snapshot_id"]),
+		VolumeID:            textValue(entry["volume_id"]),
 		DeviceName:          textValue(entry["device_name"]),
 		Hints: domain.DeviceHints{
 			DiskBus: textValue(entry["disk_bus"]), DeviceType: textValue(entry["device_type"]),

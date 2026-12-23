@@ -499,3 +499,86 @@ func TestNovaBlockDevicesOutsideVolumesAndDisksWire(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "reserved", data.Status)
 }
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/block_device.py#L152-L206
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2036-L2080
+func TestNovaBlockDeviceSourceKeysWire(t *testing.T) {
+	instance := startServer(t, "")
+	provider := authenticate(t, instance)
+	clients := newBootClients(t, instance)
+	auth := map[string]string{"X-Auth-Token": provider.Token()}
+	prepareBootNetwork(t, clients.network)
+	rootID := createBootableVolume(t, instance, clients.volume)
+	const missing = "7d3a3c4e-2f55-4a3e-9d55-0e5b0c1f8a11"
+	create := func(devices string) (int, []byte) {
+		t.Helper()
+		status, _, body := request(t, instance, http.MethodPost, computePath+"/servers",
+			`{"server":{"name":"web","flavorRef":"1","block_device_mapping_v2":[`+devices+`]}}`, auth)
+		return status, body
+	}
+	root := `{"source_type":"volume","destination_type":"volume","boot_index":0,"uuid":"` + rootID + `"`
+	blank := `{"source_type":"blank","destination_type":"volume","volume_size":1`
+	noVolume := "Volume " + missing + " could not be found."
+	noImage := "Block Device Mapping is Invalid: failed to get image " + missing + "."
+
+	for name, test := range map[string]struct {
+		devices string
+		message string
+	}{
+		"volume beside another source": {
+			devices: root + `},` + blank + `,"volume_id":"` + missing + `"}`, message: noVolume,
+		},
+		"volume of a suppressed entry": {
+			devices: root + `},{"no_device":true,"volume_id":"` + missing + `"}`, message: noVolume,
+		},
+		"image of the root volume": {devices: root + `,"image_id":"` + missing + `"}`, message: noImage},
+		"image of a blank volume":  {devices: root + `},` + blank + `,"image_id":"` + missing + `"}`, message: noImage},
+		"snapshot of a blank volume": {
+			devices: root + `},` + blank + `,"snapshot_id":"` + missing + `"}`,
+			message: "Block Device Mapping is Invalid: failed to get snapshot " + missing + ".",
+		},
+		"snapshot of the root volume": {
+			devices: root + `,"snapshot_id":"` + missing + `"}`, message: "Snapshot " + missing + " could not be found.",
+		},
+		"volume id that is no UUID": {
+			devices: root + `,"volume_id":"x"}`, message: "Invalid input for field",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			status, body := create(test.devices)
+
+			assert.Equal(t, http.StatusBadRequest, status, "%s", body)
+			assert.Contains(t, string(body), test.message)
+		})
+	}
+
+	dataID := createBootableVolume(t, instance, clients.volume)
+	status, body := create(root + `,"volume_id":"` + missing + `"},` +
+		blank + `,"volume_id":"` + dataID + `","snapshot_id":"` + missing + `"}`)
+
+	require.Equal(t, http.StatusAccepted, status, "%s", body)
+	var created struct {
+		Server struct {
+			ID string `json:"id"`
+		} `json:"server"`
+	}
+	require.NoError(t, json.Unmarshal(body, &created))
+	waitForServer(t, clients.compute, created.Server.ID, "ACTIVE")
+	var attached []string
+	for _, volumeID := range serverDevices(t, clients.compute, created.Server.ID) {
+		attached = append(attached, volumeID)
+	}
+	assert.ElementsMatch(t, []string{rootID, dataID}, attached)
+
+	status, body = create(`{"source_type":"image","destination_type":"local","boot_index":0,"uuid":"` +
+		fixtureImageID + `"},{"source_type":"blank","destination_type":"volume","image_id":"` + fixtureImageID + `"}`)
+	require.Equal(t, http.StatusBadRequest, status, "%s", body)
+	assert.Contains(t, string(body), "Mapping image to local is not supported.")
+
+	status, body = create(`{"source_type":"volume","destination_type":"volume","boot_index":0,"uuid":"` +
+		createBootableVolume(t, instance, clients.volume) + `"},` +
+		`{"source_type":"blank","destination_type":"volume","image_id":"` + fixtureImageID + `"}`)
+	require.Equal(t, http.StatusAccepted, status, "%s", body)
+	require.NoError(t, json.Unmarshal(body, &created))
+	waitForServer(t, clients.compute, created.Server.ID, "ERROR")
+}

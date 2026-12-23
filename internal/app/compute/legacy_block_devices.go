@@ -25,6 +25,7 @@ func (l LegacyBlockDevice) blockDevice() (BlockDevice, error) {
 	device := BlockDevice{
 		VolumeSize: l.VolumeSize, DeviceName: prependDev(l.DeviceName),
 		DeleteOnTermination: l.DeleteOnTermination, NoDevice: l.NoDevice,
+		SnapshotID: l.SnapshotID, VolumeID: l.VolumeID,
 	}
 	switch {
 	case l.VirtualName == "swap" || ephemeralName.MatchString(l.VirtualName):

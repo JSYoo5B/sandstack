@@ -54,6 +54,7 @@ type blockDeviceItem struct {
 	destinationType *string
 	device          appcompute.BlockDevice
 	floatSize       bool
+	ids             appcompute.LegacyBlockDevice
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/block_device.py#L394-L404
@@ -176,10 +177,14 @@ func validBlockDeviceField(key string, raw json.RawMessage, item *blockDeviceIte
 		item.floatSize = isFloatLiteral(raw)
 		return ok && size >= 1 && size <= maxVolumeSize
 	case "virtual_name", "volume_id", "snapshot_id", "connection_info":
-		return validLegacyField(key, raw, item, &appcompute.LegacyBlockDevice{})
+		return validLegacyField(key, raw, item, &item.ids)
 	case "image_id":
 		var value *string
-		return json.Unmarshal(raw, &value) == nil && value != nil && isUUIDLike(*value)
+		if json.Unmarshal(raw, &value) != nil || value == nil || !isUUIDLike(*value) {
+			return false
+		}
+		item.device.ImageID = *value
+		return true
 	default:
 		return false
 	}
@@ -334,6 +339,7 @@ func requestedBlockDevices(items []blockDeviceItem, imageRef string) ([]appcompu
 		if item.uuid != nil {
 			uuid = *item.uuid
 		}
+		item.device.VolumeID, item.device.SnapshotID = item.ids.VolumeID, item.ids.SnapshotID
 		if item.device.NoDevice {
 			if _, ok := item.fields["virtual_name"]; ok {
 				return nil, badCreateRequest("Block Device Mapping is Invalid: Following fields are invalid: virtual_name")

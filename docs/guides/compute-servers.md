@@ -333,6 +333,23 @@ block device build].
 The image that `createImage` makes records the flavor disk as `min_disk`,
 so a mapped root snapshot smaller than it is rejected, as in Nova.
 
+### Source keys beside uuid
+
+An entry may also carry `volume_id`, `snapshot_id`, and `image_id`, each a
+UUID. `uuid` replaces the key of its own `source_type`, and the other keys
+count as Nova counts them:
+
+- Every `volume_id` must name a volume, also on a `no_device` entry.
+- Each entry has one checked source: `image_id` before `volume_id`, and
+  `volume_id` before `snapshot_id`.
+- An entry on a volume that names a `volume_id` attaches that volume,
+  whatever its `source_type`.
+- Otherwise `source_type` decides what the volume is built from. A `blank`
+  entry with `image_id` and no `volume_size` puts the server into `ERROR`.
+
+The entries of an image and of the legacy form follow the same rules. See the
+[Nova source checks] and [Nova block device build].
+
 ### Legacy block_device_mapping
 
 `block_device_mapping` accepts `virtual_name`, `volume_id`, `snapshot_id`,
@@ -1096,6 +1113,7 @@ OpenStack deployment.
 [Nova root device name check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1008-L1025
 [Nova libvirt device names]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/libvirt/driver.py#L13548-L13567
 [Nova block device build]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/block_device.py#L875-L908
+[Nova source checks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2036-L2080
 [Nova image block devices]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L954-L1067
 [Nova legacy mapping]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/block_device.py#L305-L344
 [Nova image mappings]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1893-L1930
