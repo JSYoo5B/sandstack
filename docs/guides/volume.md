@@ -719,7 +719,9 @@ its status and size, the quota increase is released, and a [user
 message](volume-messages.md) `VOLUME_VOLUME_007_003` with `extend
 volume:Could not find any available weighted backend.` is recorded. No
 extension is pending. An extra spec that Cinder fails to evaluate leaves the
-volume `extending` with no pending extension.
+volume `extending` with no pending extension. No Cinder service moves it on,
+so neither control nor `SANDSTACK_COMPLETE_VOLUME_OPERATIONS` does; an
+administrator resets its status.
 
 Send `PUT` to a SandStack control with the dedicated admin token.
 

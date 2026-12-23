@@ -135,7 +135,12 @@ and type for each member of the source. The group and its volumes are
 | The new volumes exceed a quota | `400` | the quota message |
 
 A source volume that is `in-use` passes these checks, but the copy and its
-volumes end in `error`. While a copy is `creating`, its source group cannot
+volumes end in `error`.
+
+The `No valid host` refusal comes from the API after Cinder has recorded the
+new group, and no Cinder service moves that group on. It stays `creating`
+with or without `SANDSTACK_COMPLETE_VOLUME_OPERATIONS`; delete it with
+`"delete-volumes": true`, or reset its status. While a copy is `creating`, its source group cannot
 be deleted. See the [Cinder group service] and [Cinder volume manager].
 
 ### Replication actions
