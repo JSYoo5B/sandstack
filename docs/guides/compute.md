@@ -416,7 +416,8 @@ SandStack completes each accepted transition before it responds. A
 suspended server accepts metadata writes but rejects volume attachment and
 detachment with `409`. Detaching a volume that is not attached returns
 `404` before the state check. See the [Nova detach state checks] and
-[Nova detach request order]. Existing attachments, stale detail
+[Nova detach request order]. As Nova does for every `DELETE`, detachment
+ignores a request body. Existing attachments, stale detail
 snapshots, and scheduled detail failures remain in place.
 
 ## Lock and unlock a server

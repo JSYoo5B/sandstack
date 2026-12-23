@@ -2,7 +2,6 @@ package compute
 
 import (
 	"errors"
-	"io"
 	"net/http"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
@@ -147,11 +146,6 @@ func (h handler) listAttachments(w http.ResponseWriter, r *http.Request, scope r
 }
 
 func (h handler) deleteAttachment(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	var firstByte [1]byte
-	if _, err := io.ReadFull(r.Body, firstByte[:]); err != io.EOF {
-		writeFault(w, http.StatusBadRequest, "badRequest", "Detaching a volume requires an empty request body.")
-		return
-	}
 	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:os-volumes-attachments:delete")
 	if !allowed {
 		return

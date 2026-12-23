@@ -117,3 +117,28 @@ func TestNovaLimitsWire(t *testing.T) {
 		}, response.Limits.Absolute)
 	}
 }
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/limits.py#L80-L84
+func TestNovaLimitsReadLastTenantWire(t *testing.T) {
+	instance := startServer(t, "")
+	_, projectID := primaryComputeToken(t, instance)
+	admin := computeRoleToken(t, instance, projectID, "admin")
+
+	status, _, body := computeVersionCall(t, instance, admin, "2.1", http.MethodGet,
+		"/limits?tenant_id=absent&tenant_id="+projectID, "")
+
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	assert.Contains(t, string(body), `"totalInstancesUsed":1`)
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/wsgi.py#L487-L488
+func TestNovaAttachmentDeleteIgnoresBodyWire(t *testing.T) {
+	instance := startServer(t, "")
+	member, _ := primaryComputeToken(t, instance)
+
+	status, headers, body := computeVersionCall(t, instance, member, "2.1", http.MethodDelete,
+		"/servers/"+fixtureServerID+"/os-volume_attachments/absent", "{}")
+
+	requireNovaMessage(t, http.StatusNotFound, "itemNotFound", "Volume absent could not be found.",
+		status, headers, body)
+}

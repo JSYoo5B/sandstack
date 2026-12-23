@@ -132,7 +132,6 @@ func TestNovaAttachmentRoutesDecodePathIDsOnce(t *testing.T) {
 		{http.MethodGet, encodedPath, "", second.Token(), "itemNotFound", http.StatusNotFound},
 		{http.MethodGet, encodedPath, "", unscoped.Token(), "forbidden", http.StatusForbidden},
 		{http.MethodGet, encodedPath + "?limit=x", "", provider.Token(), "badRequest", http.StatusBadRequest},
-		{http.MethodDelete, encodedPath + "/" + escapedVolume, `{}`, provider.Token(), "badRequest", http.StatusBadRequest},
 	} {
 		status, headers, body := request(t, instance, rejected.method, rejected.path, rejected.payload,
 			map[string]string{"X-Auth-Token": rejected.token})

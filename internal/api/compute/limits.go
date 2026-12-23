@@ -39,7 +39,7 @@ func (h handler) showLimits(w http.ResponseWriter, r *http.Request, scope reques
 	}
 	projectID := scope.projectID
 	if query := r.URL.Query(); query.Has("tenant_id") {
-		projectID = query.Get("tenant_id")
+		projectID = lastValue(query["tenant_id"])
 		if !h.authorize(w, scope, "os_compute_api:limits:other_project", nil) {
 			return
 		}
