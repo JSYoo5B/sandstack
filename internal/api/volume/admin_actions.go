@@ -290,7 +290,7 @@ func (h handler) forceDetachVolume(
 }
 
 func (h handler) snapshotAction(w http.ResponseWriter, r *http.Request, projectID string) {
-	data, action, body, ok := readActionBody(w, r, "snapshot action")
+	data, action, body, ok := readActionBody(w, r, projectID, "snapshot action")
 	if !ok {
 		return
 	}
@@ -335,7 +335,7 @@ func (h handler) writeSnapshotAdminResult(w http.ResponseWriter, snapshotID stri
 }
 
 func (h handler) backupAction(w http.ResponseWriter, r *http.Request, projectID string) {
-	data, action, body, ok := readActionBody(w, r, "backup action")
+	data, action, body, ok := readActionBody(w, r, projectID, "backup action")
 	if !ok {
 		return
 	}
@@ -372,18 +372,26 @@ func (h handler) backupAction(w http.ResponseWriter, r *http.Request, projectID 
 	}
 }
 
-func readActionBody(w http.ResponseWriter, r *http.Request, resource string) ([]byte, string, json.RawMessage, bool) {
+func readActionBody(
+	w http.ResponseWriter, r *http.Request, projectID, resource string,
+) ([]byte, string, json.RawMessage, bool) {
 	data, ok := readJSONBody(w, r, resource)
 	if !ok {
 		return nil, "", nil, false
 	}
+	if len(data) == 0 || r.Header.Get("Content-Type") == "" {
+		writeNoSuchAction(w, "None")
+		return nil, "", nil, false
+	}
+	action, status := peekAction(data)
+	if status == http.StatusNotFound {
+		writeResourceNotFound(w, r, projectID)
+		return nil, "", nil, false
+	}
 	actions, err := readUniqueObject(data)
-	if err != nil || len(actions) != 1 {
+	if status != http.StatusOK || err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", malformedRequestBody)
 		return nil, "", nil, false
 	}
-	for action, body := range actions {
-		return data, action, body, true
-	}
-	return nil, "", nil, false
+	return data, action, actions[action], true
 }

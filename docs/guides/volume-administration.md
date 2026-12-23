@@ -260,6 +260,11 @@ policy](volume-policy.md#routes). A project member receives `403` with
 be performed.` Success is `202` with an empty `application/json` body.
 An unknown action returns `400` `There is no such action: <action>.
 Verify the request body and Content-Type header and try again.`
+The volume, snapshot and backup action routes pick the action as
+[attachment actions](volume-attachments.md#complete-an-attachment) do: an
+empty body or one without `Content-Type` names the action `None`, and a
+number, boolean, `null`, or one-element array or string returns `404`. See
+the [Cinder action peek].
 
 | Action | Body |
 |---|---|
@@ -572,3 +577,5 @@ without a reference OpenStack deployment.
 [Cinder attribute policies]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/policies/volumes.py#L170-L213
 [Cinder unmanage action]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_unmanage.py#L29-L60
 [Cinder unmanage policy]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/policies/manageable_volumes.py#L52-L61
+
+[Cinder action peek]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/openstack/wsgi.py#L565-L579
