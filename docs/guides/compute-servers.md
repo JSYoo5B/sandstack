@@ -246,10 +246,11 @@ The guest device attributes are accepted as follows:
 | `device_type`, `guest_format` | Kept for `createImage` without validation of their values |
 | `no_device` | A true value attaches nothing |
 
-An invalid `disk_bus` returns `Block Device Mapping is Invalid.`, and a
-root device name collision returns `The volume cannot be assigned the same
-device name as the root device vda`. See the [Nova root device name check]
-and [Nova libvirt device names].
+An invalid `disk_bus` returns `Block Device Mapping is Invalid.`. With an
+`imageRef` whose image names no root device, a request volume on `vda` returns
+`The volume cannot be assigned the same device name as the root device vda`.
+An image that names its root device is not checked, as in Nova. See the
+[Nova root device name check] and [Nova libvirt device names].
 
 A `no_device` or blank local item at `boot_index` `0` is accepted with or
 without `imageRef`. Without it the server boots no image and is not
@@ -325,10 +326,8 @@ follow the same destination rules.
 Image entries need no source. A server with such an entry on a volume goes to
 `ERROR` when it is built, except that a `source_type` `image` entry with a
 `volume_size` gets an empty volume. An entry without `destination_type`
-attaches nothing. A request volume on the device that the image's
-`root_device_name` names without `/dev/` (`vda` when the image has none) is
-refused. See the [Nova image block devices], [Nova image mappings], and [Nova
-block device build].
+attaches nothing. See the [Nova image block devices], [Nova image mappings],
+and [Nova block device build].
 
 The image that `createImage` makes records the flavor disk as `min_disk`,
 so a mapped root snapshot smaller than it is rejected, as in Nova.

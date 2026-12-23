@@ -416,19 +416,19 @@ type volumeMappings struct {
 var diskBuses = []string{"fdc", "ide", "sata", "scsi", "usb", "virtio", "xen", "lxc", "uml"}
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1018-L1028
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1163-L1165
 func (s *Servers) checkRootDeviceName(projectID string, spec ServerCreate) error {
 	if spec.ImageID == "" {
 		return nil
 	}
 	image, err := s.images.Get(projectID, spec.ImageID)
-	if err != nil {
+	if err != nil || imageRootDeviceName(image) != "" {
 		return nil
 	}
-	root := rootDeviceNameOf(image)
 	for _, device := range spec.BlockDevices {
-		if device.onVolume() && strings.TrimPrefix(device.DeviceName, "/dev/") == root {
+		if device.onVolume() && strings.TrimPrefix(device.DeviceName, "/dev/") == "vda" {
 			return createError(ErrBlockDeviceName,
-				"The volume cannot be assigned the same device name as the root device %s", root)
+				"The volume cannot be assigned the same device name as the root device vda")
 		}
 	}
 	return nil

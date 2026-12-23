@@ -271,27 +271,48 @@ func TestNovaImageBlockDevicesWithoutSourceWire(t *testing.T) {
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1018-L1028
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1163-L1165
 func TestNovaRootDeviceNameOfImageWire(t *testing.T) {
-	instance := startServer(t, "")
-	clients := newBootClients(t, instance)
-	provider := authenticate(t, instance)
-	auth := map[string]string{"X-Auth-Token": provider.Token()}
-	imageClient, err := openstack.NewImageV2(provider, gophercloud.EndpointOpts{
-		Region: "RegionOne", Availability: gophercloud.AvailabilityPublic,
-	})
-	require.NoError(t, err)
-	prepareBootNetwork(t, clients.network)
-	image, err := images.Create(t.Context(), imageClient, images.CreateOpts{
-		Name: "rooted", ContainerFormat: "bare", DiskFormat: "raw",
-		Properties: map[string]string{"root_device_name": "vdb"},
-	}).Extract()
-	require.NoError(t, err)
-	require.NoError(t, imagedata.Upload(t.Context(), imageClient, image.ID, strings.NewReader("x")).ExtractErr())
+	for name, properties := range map[string]map[string]string{
+		"bare property":   {"root_device_name": "vdb"},
+		"full property":   {"root_device_name": "/dev/vdb"},
+		"mappings entry":  {"mappings": `[{"virtual":"root","device":"vdb"}]`},
+		"default ignored": {"root_device_name": "vda"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			instance := startServer(t, "")
+			clients := newBootClients(t, instance)
+			provider := authenticate(t, instance)
+			auth := map[string]string{"X-Auth-Token": provider.Token()}
+			imageClient, err := openstack.NewImageV2(provider, gophercloud.EndpointOpts{
+				Region: "RegionOne", Availability: gophercloud.AvailabilityPublic,
+			})
+			require.NoError(t, err)
+			prepareBootNetwork(t, clients.network)
+			image, err := images.Create(t.Context(), imageClient, images.CreateOpts{
+				Name: "rooted", ContainerFormat: "bare", DiskFormat: "raw", Properties: properties,
+			}).Extract()
+			require.NoError(t, err)
+			require.NoError(t, imagedata.Upload(t.Context(), imageClient, image.ID, strings.NewReader("x")).ExtractErr())
+			device := "vdb"
+			if name == "default ignored" {
+				device = "vda"
+			}
 
-	status, _, body := request(t, instance, http.MethodPost, computePath+"/servers",
-		`{"server":{"name":"web","flavorRef":"1","imageRef":"`+image.ID+`","block_device_mapping_v2":[`+
-			`{"source_type":"blank","destination_type":"volume","volume_size":1,"device_name":"vdb"}]}}`, auth)
+			status, _, body := request(t, instance, http.MethodPost, computePath+"/servers",
+				`{"server":{"name":"web","flavorRef":"1","imageRef":"`+image.ID+`","block_device_mapping_v2":[`+
+					`{"source_type":"image","uuid":"`+image.ID+`","destination_type":"local","boot_index":0},`+
+					`{"source_type":"blank","destination_type":"volume","volume_size":1,"device_name":"`+
+					device+`"}]}}`, auth)
 
-	assert.Equal(t, http.StatusBadRequest, status, "%s", body)
-	assert.Contains(t, string(body), "The volume cannot be assigned the same device name as the root device vdb")
+			require.Equal(t, http.StatusAccepted, status, "%s", body)
+			var created struct {
+				Server struct {
+					ID string `json:"id"`
+				} `json:"server"`
+			}
+			require.NoError(t, json.Unmarshal(body, &created))
+			waitForServer(t, clients.compute, created.Server.ID, "ACTIVE")
+		})
+	}
 }
