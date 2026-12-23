@@ -193,10 +193,10 @@ func (s *Service) AddGroupAddresses(projectID, id string, addresses []string, if
 	if len(present) > 0 {
 		return domain.AddressGroup{}, &AddressesExistError{Addresses: present}
 	}
-	if err := checkRevision(ifMatch, group.StandardAttributes); err != nil {
-		return domain.AddressGroup{}, err
-	}
 	if len(addresses) > 0 {
+		if err := checkRevision(ifMatch, group.StandardAttributes); err != nil {
+			return domain.AddressGroup{}, err
+		}
 		group.Addresses = sortedAddresses(append(group.Addresses, addresses...))
 		s.revise(&group.StandardAttributes)
 		s.addressGroups[id] = group
@@ -221,10 +221,10 @@ func (s *Service) RemoveGroupAddresses(projectID, id string, addresses []string,
 	if len(missing) > 0 {
 		return domain.AddressGroup{}, &AddressesMissingError{Addresses: missing}
 	}
-	if err := checkRevision(ifMatch, group.StandardAttributes); err != nil {
-		return domain.AddressGroup{}, err
-	}
 	if len(addresses) > 0 {
+		if err := checkRevision(ifMatch, group.StandardAttributes); err != nil {
+			return domain.AddressGroup{}, err
+		}
 		group.Addresses = slices.DeleteFunc(group.Addresses, func(address string) bool {
 			return slices.Contains(addresses, address)
 		})

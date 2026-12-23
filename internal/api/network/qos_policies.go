@@ -428,11 +428,7 @@ func (h handler) createQoSRule(kind qosRuleKind) projectHandler {
 		if !caller.authorizeCreate(w, kind.action("create"), nil, target) {
 			return
 		}
-		w, ifMatch, ok := refuseRevisionMatch(w, r, kind.name+"_rules")
-		if !ok {
-			return
-		}
-		rule, err := h.service.CreateQoSRule(caller.acting(projectID, parent, found), policyID, kind.name, request, ifMatch)
+		rule, err := h.service.CreateQoSRule(caller.acting(projectID, parent, found), policyID, kind.name, request)
 		if err != nil {
 			writeQoSError(w, policyID, "", err)
 			return

@@ -11,7 +11,7 @@ import (
 )
 
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/revisions/revision_plugin.py#L222-L272
-// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/query_parameters.py#L91-L123
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/resource.py#L93-L101
 func TestNeutronRevisionMatchRefusesUnversionedWritesWire(t *testing.T) {
 	instance := startServer(t, "")
 	issued := issueAdminToken(t, instance, "")
@@ -48,6 +48,13 @@ func TestNeutronRevisionMatchRefusesUnversionedWritesWire(t *testing.T) {
 			"Bad %s request: Revision matching not supported for this resource.", collection)), string(data))
 		assert.JSONEq(t, before, read(subject))
 	}
+	crashed := func(method, path, body string) {
+		status, data := send(method, path, body, "revision_number=1")
+
+		require.Equal(t, http.StatusInternalServerError, status, "%s %s: %s", method, path, data)
+		assert.JSONEq(t, neutronError("HTTPInternalServerError",
+			"Request Failed: internal server error while processing your request."), string(data))
+	}
 	accepted := func(method, path, body string, want int) {
 		status, data := send(method, path, body, "revision_number=99")
 
@@ -68,8 +75,9 @@ func TestNeutronRevisionMatchRefusesUnversionedWritesWire(t *testing.T) {
 	accepted(http.MethodPut, scopePath, `{"address_scope":{}}`, http.StatusOK)
 	refused(http.MethodDelete, scopePath, scopePath, "", "address_scopes")
 
-	refused(http.MethodPost, "qos/policies/"+policy+"/dscp_marking_rules", "qos/policies/"+policy,
-		`{"dscp_marking_rule":{"dscp_mark":10}}`, "dscp_marking_rules")
+	crashed(http.MethodPost, "qos/policies/"+policy+"/dscp_marking_rules", `{"dscp_marking_rule":{"dscp_mark":10}}`)
+	crashed(http.MethodGet, rules, "")
+	accepted(http.MethodGet, rules+"/"+rule, "", http.StatusOK)
 	refused(http.MethodPut, rules+"/"+rule, rules+"/"+rule,
 		`{"bandwidth_limit_rule":{"max_kbps":200}}`, "bandwidth_limit_rules")
 	accepted(http.MethodPut, rules+"/"+rule, `{"bandwidth_limit_rule":{}}`, http.StatusOK)
@@ -81,18 +89,22 @@ func TestNeutronRevisionMatchRefusesUnversionedWritesWire(t *testing.T) {
 	refused(http.MethodDelete, rbacPath, rbacPath, "", "rbac_policies")
 
 	tags := "networks/" + network + "/tags"
-	accepted(http.MethodDelete, tags, "", http.StatusNoContent)
-	refused(http.MethodPut, tags+"/red", tags, "", "tags")
-	refused(http.MethodPost, tags, tags, `{"tags":["red"]}`, "tags")
-	refused(http.MethodPut, tags, tags, `{"tags":["red"]}`, "tags")
 	status, data := send(http.MethodPut, tags, `{"tags":["red"]}`, "")
 	require.Equal(t, http.StatusOK, status, "%s", data)
-	accepted(http.MethodPut, tags+"/red", "", http.StatusCreated)
-	accepted(http.MethodPost, tags, `{"tags":["red"]}`, http.StatusCreated)
-	accepted(http.MethodPut, tags, `{"tags":["red"]}`, http.StatusOK)
-	accepted(http.MethodDelete, tags+"/missing", "", http.StatusNotFound)
-	refused(http.MethodDelete, tags+"/red", tags, "", "tags")
-	refused(http.MethodDelete, tags, tags, "", "tags")
+	before := read(tags)
+	for _, request := range []struct{ method, path, body string }{
+		{http.MethodGet, tags, ""},
+		{http.MethodGet, tags + "/red", ""},
+		{http.MethodPost, tags, `{"tags":["blue"]}`},
+		{http.MethodPut, tags, `{"tags":["red"]}`},
+		{http.MethodPut, tags + "/blue", ""},
+		{http.MethodDelete, tags + "/red", ""},
+		{http.MethodDelete, tags + "/missing", ""},
+		{http.MethodDelete, tags, ""},
+	} {
+		crashed(request.method, request.path, request.body)
+	}
+	assert.JSONEq(t, before, read(tags))
 
 	external := create("floatingips", fmt.Sprintf(
 		`{"floatingip":{"floating_network_id":%q}}`, externalNetworkID))
@@ -117,7 +129,8 @@ func TestNeutronRevisionMatchRefusesUnversionedWritesWire(t *testing.T) {
 	body := fmt.Sprintf(`{"port_forwarding":{"internal_port_id":%q,"internal_ip_address":%q,`+
 		`"internal_port":80,"external_port":8080,"protocol":"tcp"}}`, port, created.Port.FixedIPs[0].Address)
 
-	refused(http.MethodPost, forwardings, forwardings, body, "port_forwardings")
+	crashed(http.MethodPost, forwardings, body)
+	crashed(http.MethodGet, forwardings, "")
 	forwarding := forwardings + "/" + create(forwardings, body)
 	refused(http.MethodPut, forwarding, forwarding,
 		`{"port_forwarding":{"external_port":8081}}`, "port_forwardings")

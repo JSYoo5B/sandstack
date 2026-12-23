@@ -219,15 +219,10 @@ func (s *Service) ClearResourceTags(projectID string, kind TagResource, id strin
 	return s.ClearResourceTagsWithAccess(projectID, kind, id, TagWriteAccess{Member: true})
 }
 
-func storeTags(resource taggedResource, tags []string, ifMatch []*RevisionMatch) error {
+func storeTags(resource taggedResource, tags []string) error {
 	unique := normalizeTags(tags)
 	if len(unique) > MaxResourceTags {
 		return ErrTagLimitExceeded
-	}
-	if !slices.Equal(normalizeTags(resource.tags), unique) {
-		if err := refuseRevision(ifMatch); err != nil {
-			return err
-		}
 	}
 	resource.store(unique)
 	return nil

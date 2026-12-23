@@ -286,15 +286,11 @@ func (h handler) createPortForwarding(w http.ResponseWriter, r *http.Request, pr
 	if values.Description != nil {
 		description = *values.Description
 	}
-	w, ifMatch, ok := refuseRevisionMatch(w, r, "port_forwardings")
-	if !ok {
-		return
-	}
 	forwarding, err := h.service.CreatePortForwarding(caller.forwardingScope(projectID), floatingIPID,
 		app.PortForwardingCreate{
 			PortForwardingPorts: values.PortForwardingPorts, InternalIP: values.InternalIP,
 			Protocol: *values.Protocol, InternalPortID: *values.InternalPortID, Description: description,
-		}, ifMatch)
+		})
 	if err != nil {
 		writePortForwardingError(w, floatingIPID, "", values.InternalPortID, err)
 		return

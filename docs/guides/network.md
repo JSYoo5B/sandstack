@@ -93,23 +93,24 @@ wildcard, and unrelated tags impose no constraint. A malformed value or more
 than one revision tag returns `400 BadRequest`. See the [Neutron revision
 parsing].
 
-Address scopes, QoS rules, RBAC policies, tags, and port forwardings cannot be
-matched by revision. A write that would change one of them returns `400
+Address scopes, agents, QoS rules, RBAC policies, and port forwardings cannot
+be matched by revision. A write that would change one of them returns `400
 BadRequest` with `Bad {collection} request: Revision matching not supported for
 this resource.` and changes nothing; `{collection}` is `address_scopes`,
-`bandwidth_limit_rules` or another rule collection, `rbac_policies`, `tags`, or
-`port_forwardings`. This includes creating a rule, a tag, or a port
-forwarding under its parent. Not-found, validation, and in-use errors come
-first. A write that changes no record ignores the constraint: an update naming
-no attribute, a tag write that keeps the tag set.
+`agents`, `bandwidth_limit_rules` or another rule collection, `rbac_policies`,
+or `port_forwardings`. Not-found, validation, and in-use errors come first. A
+write that changes no record ignores the constraint: an update naming no
+attribute, or an address group member action with an empty address list.
 
 Every resource request parses the header, so a malformed one also returns `400`
-on reads and creation; on `POST` and on quota requests it is reported before
-body errors, which Neutron reports first. A valid revision is ignored when reading one resource.
-On a request whose path has no resource ID, such as a list or a top-level
-create, and on every quota request for a project, it returns `500
-HTTPInternalServerError` and changes nothing. See the [Neutron If-Match hook].
-The version and extension documents ignore the header.
+on reads and creation. A valid revision is ignored when reading one resource.
+It returns `500 HTTPInternalServerError` and changes nothing on a request
+without a resource ID, such as a list or a create, including those under a QoS
+policy or floating IP, and on every tag request and every quota request for a
+project. The version and extension documents ignore the header.
+
+Neutron serves networks, subnets, and ports through its [Neutron If-Match hook]
+and extension resources through its [legacy controllers].
 
 ## Discover the default security group
 
@@ -983,4 +984,5 @@ OpenStack deployment.
 [ML2 bulk transaction]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/plugin.py#L1135-L1180
 [Neutron revision comparison]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/revisions/revision_plugin.py#L180-L250
 [Neutron If-Match hook]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/query_parameters.py#L91-L123
+[legacy controllers]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/resource.py#L93-L101
 [Neutron revision parsing]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/api_common.py#L46-L61

@@ -416,7 +416,7 @@ func (s *Service) DeleteQoSPolicy(projectID, id string, ifMatch ...*RevisionMatc
 // CreateQoSRule adds a rule of the given type. The request carries the values
 // that the create body and its attribute defaults set.
 func (s *Service) CreateQoSRule(
-	projectID, policyID, ruleType string, request QoSRuleUpdate, ifMatch ...*RevisionMatch,
+	projectID, policyID, ruleType string, request QoSRuleUpdate,
 ) (domain.QoSRule, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -437,9 +437,6 @@ func (s *Service) CreateQoSRule(
 		return domain.QoSRule{}, err
 	}
 	if err := s.checkPlacementUsage(policyID, ruleType); err != nil {
-		return domain.QoSRule{}, err
-	}
-	if err := refuseRevision(ifMatch); err != nil {
 		return domain.QoSRule{}, err
 	}
 	if rule.ID, err = s.allocateID(nil); err != nil {

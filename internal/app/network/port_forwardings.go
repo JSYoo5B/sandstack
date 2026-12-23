@@ -422,7 +422,7 @@ func (s *Service) removePortForwardings(portID string, kept []domain.FixedIP) {
 }
 
 func (s *Service) CreatePortForwarding(
-	scope PortForwardingScope, floatingIPID string, request PortForwardingCreate, ifMatch ...*RevisionMatch,
+	scope PortForwardingScope, floatingIPID string, request PortForwardingCreate,
 ) (domain.PortForwarding, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -457,9 +457,6 @@ func (s *Service) CreatePortForwarding(
 	}
 	routerID, err := s.forwardingRouter(floatingIP, port, internal)
 	if err != nil {
-		return domain.PortForwarding{}, err
-	}
-	if err := refuseRevision(ifMatch); err != nil {
 		return domain.PortForwarding{}, err
 	}
 	forwarding.ID, err = s.allocateID(func(id string) bool {

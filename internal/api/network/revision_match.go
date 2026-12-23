@@ -96,18 +96,21 @@ func refuseRevisionMatch(
 	return w, match, ok
 }
 
-// checkRevisionHeader applies what Neutron does with If-Match on every resource
-// request. Updates and deletes parse it in their handlers, after the body,
-// except where no handler reads it. A revision on a request without a resource
-// ID, or on a quota, fails inside Neutron's hook.
+// checkRevisionHeader applies what Neutron does with If-Match before a
+// resource handler runs. Updates and deletes parse it in their handlers, after
+// the body. A revision fails inside Neutron where its controller cannot take a
+// constraint: on a request without a resource ID, and on quotas and tags.
+// Extension resources are served by Neutron's legacy controllers, networks,
+// subnets, and ports by its Pecan hook.
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/resource.py#L93-L101
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/query_parameters.py#L91-L123
 func checkRevisionHeader(w http.ResponseWriter, r *http.Request) bool {
 	pattern := chi.RouteContext(r.Context()).RoutePattern()
 	if pattern == Path+"/" || strings.HasPrefix(pattern, Path+"/extensions") {
 		return true
 	}
-	quota := strings.HasPrefix(pattern, Path+"/quotas/")
-	if !quota && !strings.HasPrefix(pattern, Path+"/auto-allocated-topology/") &&
+	uncontrolled := strings.HasPrefix(pattern, Path+"/quotas/") || strings.Contains(pattern, "/tags")
+	if !uncontrolled && !strings.HasPrefix(pattern, Path+"/auto-allocated-topology/") &&
 		(r.Method == http.MethodPut || r.Method == http.MethodDelete) {
 		return true
 	}
@@ -116,7 +119,8 @@ func checkRevisionHeader(w http.ResponseWriter, r *http.Request) bool {
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return false
 	}
-	if expected != nil && (!strings.Contains(pattern, "{") || quota) {
+	nested := strings.HasSuffix(pattern, "_rules") || strings.HasSuffix(pattern, "/port_forwardings")
+	if expected != nil && (uncontrolled || nested || !strings.Contains(pattern, "{")) {
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
 			"Request Failed: internal server error while processing your request.")
 		return false

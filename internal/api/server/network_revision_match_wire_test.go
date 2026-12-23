@@ -110,6 +110,12 @@ func TestNeutronRevisionMatchGuardsEveryWriteWire(t *testing.T) {
 		refused(http.MethodPut, path, test.subject, test.body)
 		accepted(http.MethodPut, path, test.subject, test.body, http.StatusOK)
 	}
+	for _, action := range []string{"add_addresses", "remove_addresses"} {
+		status, data := send(http.MethodPut, "address-groups/"+addresses+"/"+action, `{"addresses":[]}`,
+			"revision_number=999")
+
+		require.Equal(t, http.StatusOK, status, "%s: %s", action, data)
+	}
 	for _, path := range []string{
 		"trunks/" + trunk, "ports/" + child, "ports/" + parent, "routers/" + router,
 		"security-group-rules/" + rule, "security-groups/" + group, "address-groups/" + addresses,

@@ -87,12 +87,8 @@ func (h handler) replaceTags(resource tagResource) projectHandler {
 			writeUnauthorized(w)
 			return
 		}
-		w, ifMatch, ok := refuseRevisionMatch(w, r, "tags")
-		if !ok {
-			return
-		}
 		err = h.service.ReplaceResourceTagsWithAccess(
-			projectID, resource.kind, pathParam(r, "resourceID"), tags, access, ifMatch)
+			projectID, resource.kind, pathParam(r, "resourceID"), tags, access)
 		if err != nil {
 			writeTagError(w, resource, "update", "", err)
 			return
@@ -117,12 +113,8 @@ func (h handler) addTags(resource tagResource) projectHandler {
 			writeUnauthorized(w)
 			return
 		}
-		w, ifMatch, ok := refuseRevisionMatch(w, r, "tags")
-		if !ok {
-			return
-		}
 		err = h.service.AddResourceTagsWithAccess(
-			projectID, resource.kind, pathParam(r, "resourceID"), tags, access, ifMatch)
+			projectID, resource.kind, pathParam(r, "resourceID"), tags, access)
 		if err != nil {
 			writeTagError(w, resource, "create", "", err)
 			return
@@ -141,12 +133,8 @@ func (h handler) clearTags(resource tagResource) projectHandler {
 			writeUnauthorized(w)
 			return
 		}
-		w, ifMatch, ok := refuseRevisionMatch(w, r, "tags")
-		if !ok {
-			return
-		}
 		if err := h.service.ClearResourceTagsWithAccess(
-			projectID, resource.kind, pathParam(r, "resourceID"), access, ifMatch); err != nil {
+			projectID, resource.kind, pathParam(r, "resourceID"), access); err != nil {
 			writeTagError(w, resource, "delete", "", err)
 			return
 		}
@@ -186,12 +174,8 @@ func (h handler) addTag(resource tagResource) projectHandler {
 			writeUnauthorized(w)
 			return
 		}
-		w, ifMatch, ok := refuseRevisionMatch(w, r, "tags")
-		if !ok {
-			return
-		}
 		err = h.service.AddResourceTagWithAccess(
-			projectID, resource.kind, pathParam(r, "resourceID"), tag, access, ifMatch)
+			projectID, resource.kind, pathParam(r, "resourceID"), tag, access)
 		if err != nil {
 			writeTagError(w, resource, "update", tag, err)
 			return
@@ -214,12 +198,8 @@ func (h handler) removeTag(resource tagResource) projectHandler {
 			writeUnauthorized(w)
 			return
 		}
-		w, ifMatch, ok := refuseRevisionMatch(w, r, "tags")
-		if !ok {
-			return
-		}
 		err = h.service.RemoveResourceTagWithAccess(
-			projectID, resource.kind, pathParam(r, "resourceID"), tag, access, ifMatch)
+			projectID, resource.kind, pathParam(r, "resourceID"), tag, access)
 		if err != nil {
 			writeTagError(w, resource, "delete", tag, err)
 			return
