@@ -23,7 +23,7 @@ func (s *Servers) ResetState(request ActionRequest, serverID string, target doma
 	server := &record.server
 	changed := server.Status() != target || server.TaskState != ""
 	if server.PendingImageID != "" {
-		_ = s.images.Delete(server.ProjectID, server.PendingImageID)
+		s.dropImage(server.ProjectID, server.PendingImageID)
 		server.PendingImageID = ""
 	}
 	server.State = target

@@ -55,6 +55,7 @@ func (e *InvalidStateError) Error() string { return e.Message }
 
 type snapshotImages interface {
 	CreateSnapshot(projectID string, template imagedomain.Image) (imagedomain.Image, error)
+	CreateSharedSnapshot(projectID, memberID string, template imagedomain.Image) (imagedomain.Image, error)
 	CompleteSnapshot(
 		projectID, imageID, sourceImageID, containerFormat, diskFormat string, properties map[string]string,
 	) error
@@ -130,12 +131,37 @@ func (s *Servers) createSnapshotImage(
 	properties["user_id"] = request.UserID
 	properties["image_type"] = snapshotImageType
 	maps.Copy(properties, metadata)
-	return s.images.CreateSnapshot(request.ProjectID, imagedomain.Image{
+	return s.queueSnapshot(request, imagedomain.Image{
 		Name:       name,
 		MinDiskGiB: imageMeta.MinDiskGiB,
 		MinRAMMiB:  imageMeta.MinRAMMiB,
 		Properties: properties,
 	})
+}
+
+// queueSnapshot gives the image to the caller's project and, when the server
+// belongs to another, shares it with that project.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/utils.py#L1286-L1336
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/image/glance.py#L532-L543
+func (s *Servers) queueSnapshot(request ActionRequest, template imagedomain.Image) (imagedomain.Image, error) {
+	if owner := request.actorProject(); owner != request.ProjectID {
+		return s.images.CreateSharedSnapshot(owner, request.ProjectID, template)
+	}
+	return s.images.CreateSnapshot(request.ProjectID, template)
+}
+
+// imageOwner is the project that owns a snapshot the server's project can read.
+func (s *Servers) imageOwner(projectID, imageID string) string {
+	image, err := s.images.Get(projectID, imageID)
+	if err != nil {
+		return projectID
+	}
+	return image.ProjectID
+}
+
+func (s *Servers) dropImage(projectID, imageID string) {
+	_ = s.images.Delete(s.imageOwner(projectID, imageID), imageID)
 }
 
 func (s *Servers) FinishImage(serverID string, failed bool) error {
@@ -152,7 +178,7 @@ func (s *Servers) FinishImage(serverID string, failed bool) error {
 		return ErrSnapshotNotPending
 	}
 	if failed {
-		_ = s.images.Delete(server.ProjectID, imageID)
+		s.dropImage(server.ProjectID, imageID)
 		server.TaskState = ""
 		server.PendingImageID = ""
 		server.UpdatedAt = s.compute.now().UTC()
@@ -166,7 +192,7 @@ func (s *Servers) completeImage(server *domain.Server, imageID, containerFormat 
 	if containerFormat == "" {
 		containerFormat = imagedomain.ContainerFormatBare
 	}
-	_ = s.images.CompleteSnapshot(server.ProjectID, imageID, server.ImageID, containerFormat, snapshotDiskFormat,
+	_ = s.images.CompleteSnapshot(s.imageOwner(server.ProjectID, imageID), imageID, server.ImageID, containerFormat, snapshotDiskFormat,
 		map[string]string{
 			"image_location": "snapshot",
 			"image_state":    "available",
@@ -209,7 +235,7 @@ func (s *Servers) snapshotVolumeBacked(
 		properties["block_device_mapping"] = "[" + strings.Join(mappings, ", ") + "]"
 		properties["bdm_v2"] = "True"
 	}
-	image, err := s.images.CreateSnapshot(projectID, imagedomain.Image{
+	image, err := s.queueSnapshot(request, imagedomain.Image{
 		Name:            name,
 		ContainerFormat: imagedomain.ContainerFormatBare,
 		DiskFormat:      imagedomain.DiskFormatRaw,
@@ -220,7 +246,7 @@ func (s *Servers) snapshotVolumeBacked(
 	if err != nil {
 		return "", err
 	}
-	if err := s.images.Upload(projectID, image.ID, ""); err != nil {
+	if err := s.images.Upload(image.ProjectID, image.ID, ""); err != nil {
 		return "", err
 	}
 	return image.ID, nil

@@ -65,7 +65,7 @@ func (s *Servers) Backup(request ActionRequest, serverID string, spec BackupSpec
 	s.compute.recordAction(record, request, domain.ActionCreateBackup)
 
 	// Nova rotates while the upload still runs, so rotation can remove the new image.
-	_ = s.images.RotateBackups(request.ProjectID, serverID, spec.Type, spec.Rotation)
+	_ = s.images.RotateBackups(request.actorProject(), serverID, spec.Type, spec.Rotation)
 	if _, err := s.images.Get(request.ProjectID, image.ID); err != nil {
 		server.TaskState = ""
 		return image.ID, nil

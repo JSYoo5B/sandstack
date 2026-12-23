@@ -151,7 +151,7 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, destination S
 		return nil
 	}
 	if server.ShelvedImageID != "" {
-		_ = s.images.Delete(projectID, server.ShelvedImageID)
+		s.dropImage(projectID, server.ShelvedImageID)
 		server.ShelvedImageID = ""
 	}
 	s.networks.RebindDevicePorts(projectID, serverID, networkdomain.BindingHost)

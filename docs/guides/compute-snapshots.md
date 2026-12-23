@@ -49,6 +49,15 @@ lock for snapshots, so a locked server can be snapshotted. A rejected
 request creates no image and records no action. See the [Nova metadata
 quota check], [Nova snapshot state check], and [Nova state conflict].
 
+## Another project's server
+
+The snapshot or backup of another project's server, such as one taken by an
+administrator, belongs to the caller's project. Its visibility is `shared`
+and the server's project is added as a `pending` member. The image made by
+shelving such a server is shared the same way. Backup rotation counts the
+caller's project's backups. See the [Nova snapshot metadata] and [Nova
+image sharing].
+
 ## Image-backed servers
 
 Nova creates a `queued` private image owned by the project with these
@@ -223,3 +232,5 @@ OpenStack deployment.
 [Glance image view]: https://github.com/openstack/glance/blob/12.0.0/glance/api/v2/images.py#L736-L760
 [URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
 [URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
+[Nova snapshot metadata]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/utils.py#L1286-L1336
+[Nova image sharing]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/image/glance.py#L532-L543
