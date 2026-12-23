@@ -74,7 +74,7 @@ func (s *ServersSuite) TestCreateImageSnapshotsImageBackedServer() {
 func (s *ServersSuite) TestCreateImageInheritsBootImageProperties() {
 	s.addSubnet(serverNetwork, "10.20.0.0/24")
 	custom, err := s.images.CreateSnapshot(serverProject, imagedomain.Image{
-		Name: "custom", MinDiskGiB: 3, MinRAMMiB: 256, Properties: map[string]string{
+		Name: "custom", MinDiskGiB: 1, MinRAMMiB: 256, Properties: map[string]string{
 			"hw_disk_bus": "scsi", "os_distro": "cirros", "os_glance_import_method": "web-download",
 			"img_signature": "signature", "cache_in_nova": "True",
 		},
@@ -92,7 +92,7 @@ func (s *ServersSuite) TestCreateImageInheritsBootImageProperties() {
 	s.Require().NoError(err)
 	parent, err := s.images.Get(serverProject, parentImageID)
 	s.Require().NoError(err)
-	s.Equal(3, parent.MinDiskGiB)
+	s.Equal(1, parent.MinDiskGiB)
 	s.Equal(256, parent.MinRAMMiB)
 	s.Equal("virtio", parent.Properties["hw_disk_bus"])
 	s.Equal("cirros", parent.Properties["os_distro"])
@@ -299,4 +299,21 @@ func (s *ServersSuite) TestCreateImageRecordsEachVolumeDeleteOnTermination() {
 		`"device_name": "/dev/vda"`)
 	s.Contains(mappings, `{"boot_index": null, "delete_on_termination": true, "destination_type": "volume", `+
 		`"device_name": "/dev/vdb"`)
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L749-L776
+func (s *ServersSuite) TestCreateRefusesImageOfEncryptedVolume() {
+	encrypted, err := s.images.CreateSnapshot(serverProject, imagedomain.Image{
+		Name: "encrypted", Properties: map[string]string{"cinder_encryption_key_id": "key"},
+	})
+	s.Require().NoError(err)
+	s.Require().NoError(s.images.CompleteSnapshot(serverProject, encrypted.ID, serverImage, "bare", "qcow2", nil))
+
+	_, err = s.servers.Create(s.request("req-encrypted"), app.ServerCreate{
+		Name: "web", ImageID: encrypted.ID, FlavorID: app.FixtureFlavorID,
+	})
+
+	s.ErrorIs(err, app.ErrImageUnacceptable)
+	s.EqualError(err, "Image "+encrypted.ID+" is unacceptable: "+
+		"Direct booting of an image uploaded from an encrypted volume is unsupported.")
 }

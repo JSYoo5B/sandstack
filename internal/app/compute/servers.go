@@ -293,12 +293,10 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	if message := s.compute.injectedFileQuotaUnlocked(projectID, request.UserID, spec.InjectedFiles); message != "" {
 		return CreatedServer{}, createError(ErrPersonalityQuota, "%s", message)
 	}
-	if err := checkBootImage(source); err != nil {
-		return CreatedServer{}, err
-	}
+	imageMeta := s.bootImageMeta(projectID, spec, source, flavor.DiskGiB)
 	volumeBacked := slices.ContainsFunc(spec.BlockDevices, func(d BlockDevice) bool { return d.boots() && !d.Local })
-	if !volumeBacked && flavor.DiskGiB == 0 && !request.Admin {
-		return CreatedServer{}, createError(ErrZeroDiskFlavor, zeroDiskFlavorMessage)
+	if err := s.checkBootImage(request, spec.ImageID, source, imageMeta, flavor, volumeBacked); err != nil {
+		return CreatedServer{}, err
 	}
 	if err := s.requestedGroup(projectID, spec.GroupID); err != nil {
 		return CreatedServer{}, err
@@ -324,7 +322,6 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	if err := s.checkGroupMemberQuota(request, spec.GroupID, count); err != nil {
 		return CreatedServer{}, err
 	}
-	imageMeta := s.bootImageMeta(projectID, spec, source, flavor.DiskGiB)
 
 	serverIDs, err := s.allocateServerIDs(count)
 	if err != nil {

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
+	imagedomain "github.com/JSYoo5B/sandstack/internal/domain/image"
 	volumedomain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
 
@@ -33,6 +34,9 @@ var (
 	ErrBootSequence              = errors.New("block device boot sequence is invalid")
 	ErrBlockDeviceSizeRequired   = errors.New("image block device requires a volume size")
 	ErrVolumeSmallerThanMinDisk  = errors.New("volume is smaller than the image minimum disk")
+	ErrImageUnacceptable         = errors.New("image is unacceptable")
+	ErrImageConfigDrive          = errors.New("image config drive option is invalid")
+	ErrFlavorTooSmall            = errors.New("flavor is too small for the image")
 	ErrVolumeNotReservable       = errors.New("volume cannot be reserved")
 	ErrRootVolumeDetach          = errors.New("Cannot detach a root device volume")
 	ErrVolumeTypeNotFound        = errors.New("block device volume type not found")
@@ -120,10 +124,60 @@ func imageMetadataNumber(volume volumedomain.Volume, key string) int {
 	return number
 }
 
-func checkBootImage(source bootSource) error {
+// checkBootImage applies Nova's checks of the image, or of the boot volume's
+// image metadata, against the flavor.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L749-L776
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L786-L929
+func (s *Servers) checkBootImage(
+	request ActionRequest, imageID string, source bootSource, meta *domain.ImageMeta,
+	flavor domain.Flavor, volumeBacked bool,
+) error {
+	var image imagedomain.Image
+	if imageID != "" {
+		found, err := s.images.Get(request.ProjectID, imageID)
+		if err != nil {
+			return createError(ErrImageNotFound, "Can not find requested image")
+		}
+		image = found
+		if image.Properties["cinder_encryption_key_id"] != "" {
+			return createError(ErrImageUnacceptable, "Image %s is unacceptable: Direct booting of an image "+
+				"uploaded from an encrypted volume is unsupported.", image.ID)
+		}
+	}
 	if source.status != "" && source.status != "active" {
 		return createError(ErrImageNotActive, "Image %s is not active.", source.label)
 	}
+	if meta != nil {
+		if option, ok := meta.Properties["img_config_drive"]; ok && option != "optional" && option != "mandatory" {
+			return createError(ErrImageConfigDrive, "Image's config drive option '%s' is invalid", option)
+		}
+		if flavor.RAMMiB < meta.MinRAMMiB {
+			return createError(ErrFlavorTooSmall, "Flavor's memory is too small for requested image.")
+		}
+	}
+	if volumeBacked {
+		return checkVolumeMinDisk(source)
+	}
+	size := int64(flavor.DiskGiB) * bytesPerGiB
+	if size == 0 {
+		if !request.Admin {
+			return createError(ErrZeroDiskFlavor, zeroDiskFlavorMessage)
+		}
+		return nil
+	}
+	if image.Size > size {
+		return createError(ErrFlavorTooSmall, "Flavor's disk is too small for requested image. "+
+			"Flavor disk is %d bytes, image is %d bytes.", size, image.Size)
+	}
+	if minDisk := int64(image.MinDiskGiB) * bytesPerGiB; minDisk > size {
+		return createError(ErrFlavorTooSmall, "Flavor's disk is smaller than the minimum size specified in "+
+			"image metadata. Flavor disk is %d bytes, minimum size is %d bytes.", size, minDisk)
+	}
+	return nil
+}
+
+func checkVolumeMinDisk(source bootSource) error {
 	if source.root == nil || source.root.VolumeSize == 0 {
 		return nil
 	}

@@ -376,6 +376,25 @@ error. A real deployment appends Cinder's request ID, which SandStack
 omits. See the [Nova volume boot metadata], [Nova boot image checks],
 [Nova block device validation], and [Cinder attachment reservation].
 
+### Image and flavor limits
+
+After the metadata and injected file quotas, Nova checks the boot image,
+or the image metadata of a boot volume, against the flavor:
+
+| Condition | Response |
+| --- | --- |
+| `imageRef` naming an image with `cinder_encryption_key_id` | `400` `Image {id} is unacceptable: Direct booting of an image uploaded from an encrypted volume is unsupported.` |
+| Image not `active` | `400` `Image {id} is not active.` |
+| `img_config_drive` other than `optional` or `mandatory` | `400` `Image's config drive option '{value}' is invalid` |
+| Flavor RAM below the image `min_ram` | `400` `Flavor's memory is too small for requested image.` |
+| Image size above the flavor's root disk | `400` `Flavor's disk is too small for requested image.` with both sizes in bytes |
+| Image `min_disk` above the flavor's root disk | `400` `Flavor's disk is smaller than the minimum size specified in image metadata.` with both sizes in bytes |
+| Flavor without a root disk, for a member | `403` `Only volume-backed servers are allowed for flavors with zero disk.` |
+
+The last three do not apply to a volume root disk, and the two size
+checks do not apply to a flavor without a root disk. See the [Nova
+flavor and image checks].
+
 ### Server volumes
 
 Nova reserves an existing volume when it accepts the request. Cinder
@@ -1032,6 +1051,7 @@ OpenStack deployment.
 [Nova block device processing]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/block_device.py#L174-L225
 [Gophercloud block device options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L336-L386
 [Nova volume boot metadata]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/block_device.py#L615-L695
+[Nova flavor and image checks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L749-L929
 [Nova boot image checks]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L745-L869
 [Nova block device validation]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L1985-L2074
 [Cinder attachment reservation]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/volume/api.py#L2441-L2470
