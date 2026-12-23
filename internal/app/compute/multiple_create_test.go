@@ -101,3 +101,44 @@ func (s *ServersSuite) TestCreateGivesEachBatchServerItsOwnImageVolume() {
 	s.NotEmpty(second.VolumeID)
 	s.NotEqual(first.VolumeID, second.VolumeID)
 }
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2120-L2160
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/utils.py#L1043-L1108
+func (s *ServersSuite) TestCreateLeavesLoneServerUnindexedWhenQuotaFitsOne() {
+	s.addSubnet(serverNetwork, "10.20.0.0/24")
+	_, err := s.compute.UpdateQuotaSet(serverProject, "",
+		[]app.QuotaValue{{Resource: app.QuotaInstances, Limit: 2}}, false)
+	s.Require().NoError(err)
+
+	created, err := s.servers.Create(s.request("req-create"), s.batch(1, 3))
+
+	s.Require().NoError(err)
+	s.Equal("web", created.Server.Name)
+	s.Equal("web", created.Server.Hostname)
+	s.Len(s.servers.List(serverProject, app.ListFilter{}), 2)
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/scheduler/filters/affinity_filter.py#L82-L135
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/scheduler/manager.py
+func (s *ServersSuite) TestCreatePlacesBatchUpToServerPerHostRule() {
+	s.addSubnet(serverNetwork, "10.20.0.0/24")
+	rule := 2
+	group, err := app.NewServerGroups(s.compute, sequence("40000000-0000-4000-8000-")).Create(
+		s.request("req-group"), "pairs", domain.PolicyAntiAffinity, &rule)
+	s.Require().NoError(err)
+	boot := func(count int) domain.Status {
+		spec := s.batch(count, count)
+		spec.GroupID = group.ID
+		created, err := s.servers.Create(s.request("req-create"), spec)
+		s.Require().NoError(err)
+		detail, err := s.servers.Get(serverProject, created.Server.ID)
+		s.Require().NoError(err)
+		return detail.Server.Status()
+	}
+
+	tooMany, fits, full := boot(3), boot(2), boot(1)
+
+	s.Equal(domain.StatusError, tooMany)
+	s.Equal(domain.StatusActive, fits)
+	s.Equal(domain.StatusError, full)
+}
