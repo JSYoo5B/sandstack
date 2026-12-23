@@ -3,6 +3,7 @@ package volume
 import (
 	"errors"
 	"maps"
+	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
@@ -135,10 +136,12 @@ func (s *Service) ForceDeleteVolume(projectID, volumeID string, cascade bool) er
 		return ErrBackendFrozen
 	}
 	var snapshotIDs []string
-	grouped := false
+	var grouped []domain.Snapshot
 	for id, snapshot := range s.snapshots {
 		if snapshot.VolumeID == volumeID {
-			grouped = grouped || snapshot.GroupSnapshotID != ""
+			if snapshot.GroupSnapshotID != "" {
+				grouped = append(grouped, snapshot)
+			}
 			snapshotIDs = append(snapshotIDs, id)
 		}
 	}
@@ -146,7 +149,8 @@ func (s *Service) ForceDeleteVolume(projectID, volumeID string, cascade bool) er
 	if attached || volume.GroupID != "" || !migrationSettled(volume) || (!cascade && len(snapshotIDs) > 0) {
 		return ErrForceDeleteVolumeConflict
 	}
-	if grouped {
+	if len(grouped) > 0 {
+		s.startCascadeLocked(snapshotIDs, slices.MinFunc(grouped, compareSnapshotAge))
 		s.updateState(volume, domain.StateErrorDeleting)
 		return ErrCascadeSnapshotUpdate
 	}

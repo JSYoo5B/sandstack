@@ -141,6 +141,10 @@ queued image. SandStack answers `202` with `container_format` `null`,
 deletes the image, and leaves the volume `available`. See the [Glance
 format requirement] and [Cinder image cleanup].
 
+The failed upload records a [user message](volume.md) for the volume with
+`user_message` `copy volume to image:Failed to upload volume to image at
+backend.`. See the [Cinder upload failure].
+
 ## Errors
 
 | Request | Status |
@@ -167,8 +171,7 @@ A [sandbox reset](reset.md) removes uploaded images.
 ## Omissions
 
 SandStack does not model `enable_force_upload`, `allow_compression_on_image_upload`, encrypted
-volumes, the Glance `saving` status, Cinder user
-messages for failed uploads, or the volume type's `created_at` and
+volumes, the Glance `saving` status, or the volume type's `created_at` and
 `updated_at`, which the fixture types do not have. The rejection messages
 for Glance formats and the request schema are not Glance's or Cinder's
 wording. These values have not been
@@ -225,6 +228,7 @@ These are source-backed checks against Cinder
 [Glance format requirement]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/domain/__init__.py#L159-L171
 [Glance storage quota]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/config.py#L471-L495
 [Cinder compression option]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/common/config.py#L227-L230
+[Cinder upload failure]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/manager.py#L1752-L1803
 [Cinder image cleanup]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/volume/manager.py#L1784-L1819
 [Cinder 3.1 upload parameters]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/contrib/volume_actions.py#L199-L269
 [Cinder 3.1 upload schema]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/schemas/volume_actions.py#L187-L192

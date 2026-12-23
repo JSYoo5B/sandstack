@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 func (h handler) updateSnapshot(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -76,7 +77,7 @@ func parseUpdateSnapshot(data []byte) (app.TextUpdate, error) {
 		default:
 			return app.TextUpdate{}, errInvalidSnapshotObject
 		}
-		text.Value = strings.TrimSpace(text.Value)
+		text.Value = pythontext.TrimSpace(text.Value)
 	}
 	return changes, nil
 }

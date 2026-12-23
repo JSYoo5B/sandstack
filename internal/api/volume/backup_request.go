@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 var (
@@ -135,6 +136,6 @@ func trimText(text *string) *string {
 	if text == nil {
 		return nil
 	}
-	trimmed := strings.TrimSpace(*text)
+	trimmed := pythontext.TrimSpace(*text)
 	return &trimmed
 }

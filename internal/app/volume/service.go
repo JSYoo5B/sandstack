@@ -1,8 +1,11 @@
 package volume
 
 import (
+	"cmp"
 	"errors"
 	"regexp"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -176,7 +179,7 @@ func (s *Service) deleteVolume(projectID, volumeID string, cascade, unmanage, ad
 		return ErrBackendFrozen
 	}
 	var snapshotIDs []string
-	grouped := false
+	var grouped []domain.Snapshot
 	for id, snapshot := range s.snapshots {
 		if snapshot.VolumeID != volumeID {
 			continue
@@ -186,7 +189,9 @@ func (s *Service) deleteVolume(projectID, volumeID string, cascade, unmanage, ad
 		if !cascade || (!inGroup && !settled) || (!admin && snapshot.ProjectID != projectID) {
 			return ErrVolumeHasSnapshots
 		}
-		grouped = grouped || inGroup
+		if inGroup {
+			grouped = append(grouped, snapshot)
+		}
 		snapshotIDs = append(snapshotIDs, id)
 	}
 	deletable := volume.State == domain.StateAvailable || volume.State == domain.StateError ||
@@ -194,7 +199,8 @@ func (s *Service) deleteVolume(projectID, volumeID string, cascade, unmanage, ad
 	if !deletable || volume.Attachment.ID != "" || volume.GroupID != "" || !migrationSettled(volume) {
 		return ErrVolumeStateConflict
 	}
-	if grouped {
+	if len(grouped) > 0 {
+		s.startCascadeLocked(snapshotIDs, slices.MinFunc(grouped, compareSnapshotAge))
 		s.updateState(volume, domain.StateErrorDeleting)
 		return ErrCascadeSnapshotUpdate
 	}
@@ -206,6 +212,23 @@ func (s *Service) deleteVolume(projectID, volumeID string, cascade, unmanage, ad
 	s.unavailableDetails.Delete(volumeID)
 	delete(s.staleDetails, volumeID)
 	return nil
+}
+
+// startCascadeLocked leaves the snapshots that precede the refused one in
+// deleting, as Cinder updates them one at a time without a rollback.
+func (s *Service) startCascadeLocked(snapshotIDs []string, refused domain.Snapshot) {
+	for _, id := range snapshotIDs {
+		snapshot := s.snapshots[id]
+		if compareSnapshotAge(snapshot, refused) < 0 {
+			snapshot.State = domain.StateDeleting
+			snapshot.UpdatedAt = s.now().UTC()
+			s.snapshots[id] = snapshot
+		}
+	}
+}
+
+func compareSnapshotAge(a, b domain.Snapshot) int {
+	return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), strings.Compare(a.ID, b.ID))
 }
 
 func (s *Service) CompleteCreation(volumeID string) error {

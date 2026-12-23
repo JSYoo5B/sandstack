@@ -4,8 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"strings"
 	"unicode/utf8"
+
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 var errInvalidSnapshotObject = errors.New("expected one snapshot object with valid fields")
@@ -76,7 +77,7 @@ func parseCreateSnapshot(data []byte) (createSnapshotParams, error) {
 	}
 	params.named = givesText(fields, "name", "display_name")
 	params.described = givesText(fields, "description", "description")
-	params.name = strings.TrimSpace(params.name)
-	params.description = strings.TrimSpace(params.description)
+	params.name = pythontext.TrimSpace(params.name)
+	params.description = pythontext.TrimSpace(params.description)
 	return params, nil
 }

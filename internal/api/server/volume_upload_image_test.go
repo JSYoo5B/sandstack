@@ -6,6 +6,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/gophercloud/gophercloud/v2"
@@ -261,6 +262,14 @@ func TestCinderVolumeUploadImageWire(t *testing.T) {
 	status, _, body = request(t, instance, http.MethodGet, imagesPath+"/"+failed.UploadImage.ImageID, "", auth)
 	assert.Equal(t, http.StatusNotFound, status, "%s", body)
 	assert.Equal(t, "available", readVolume().Status)
+
+	status, _, body = request(t, instance, http.MethodGet,
+		strings.TrimSuffix(detail, "/volumes/"+fixtureVolumeID)+"/messages", "",
+		map[string]string{"X-Auth-Token": provider.Token(), "OpenStack-API-Version": "volume 3.3"})
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	assert.Contains(t, string(body), `"event_id":"VOLUME_VOLUME_003_004"`)
+	assert.Contains(t, string(body),
+		`"user_message":"copy volume to image:Failed to upload volume to image at backend."`)
 
 	for _, format := range []string{"vhdx", "ploop"} {
 		status, _, body = request(t, instance, http.MethodPost, action,

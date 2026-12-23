@@ -145,6 +145,7 @@ func (h handler) uploadVolumeImage(
 		writeFault(w, http.StatusBadRequest, "badRequest", "The image service rejected the container_format.")
 		return
 	}
+	params.request.RequestID = w.Header().Get("X-Openstack-Request-Id")
 	uploaded, err := h.service.UploadImage(projectID, volumeID, params.request)
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):

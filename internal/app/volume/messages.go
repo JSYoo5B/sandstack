@@ -19,12 +19,14 @@ const (
 	messageEventPrefix      = "VOLUME"
 	messageLevel            = "ERROR"
 	messageScheduleAction   = "001"
+	messageUploadAction     = "003"
 	messageExtendAction     = "007"
 	messageSnapshotAction   = "009"
 	messageBackupAction     = "013"
 	messageRestoreAction    = "015"
 	messageUnknownError     = "001"
 	messageNoBackend        = "003"
+	messageUploadFailed     = "004"
 	messageExtendFailed     = "010"
 	messageSnapshotFailed   = "013"
 	messageBackupFailed     = "020"
@@ -35,6 +37,7 @@ const (
 
 var messageActions = map[string]string{
 	messageScheduleAction: "schedule allocate volume",
+	messageUploadAction:   "copy volume to image",
 	messageExtendAction:   "extend volume",
 	messageSnapshotAction: "create snapshot",
 	messageBackupAction:   "create backup",
@@ -44,6 +47,7 @@ var messageActions = map[string]string{
 var messageDetails = map[string]string{
 	messageUnknownError:   "An unknown error occurred.",
 	messageNoBackend:      "Could not find any available weighted backend.",
+	messageUploadFailed:   "Failed to upload volume to image at backend.",
 	messageExtendFailed:   "Volume Driver failed to extend volume.",
 	messageSnapshotFailed: "Snapshot failed to create.",
 	messageBackupFailed:   "Backup driver failed to create backup.",

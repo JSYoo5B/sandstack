@@ -12,6 +12,7 @@ import (
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 	"github.com/JSYoo5B/sandstack/internal/platform/uuids"
 )
 
@@ -420,8 +421,8 @@ func groupedVolumeParams(
 	if utf8.RuneCountInString(params.volumeType) > maxVolumeTextLength {
 		return createVolumeParams{}, errors.New("volume type may contain up to 255 characters")
 	}
-	params.name = strings.TrimSpace(params.name)
-	params.description = strings.TrimSpace(params.description)
+	params.name = pythontext.TrimSpace(params.name)
+	params.description = pythontext.TrimSpace(params.description)
 	if utf8.RuneCountInString(params.name) > maxVolumeTextLength ||
 		utf8.RuneCountInString(params.description) > maxVolumeTextLength {
 		return createVolumeParams{}, errors.New("volume name and description may contain up to 255 characters")

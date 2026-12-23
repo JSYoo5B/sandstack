@@ -133,7 +133,7 @@ func parseBackupText(field string, raw json.RawMessage) (*domain.NullableText, s
 	case field == "description" && strings.ContainsFunc(value, isOutsideCinderPrintable):
 		return nil, invalidActionInput(field, raw, pythonRepr(raw)+" does not match the printable character pattern")
 	}
-	return &domain.NullableText{Value: strings.TrimSpace(value), Valid: true}, ""
+	return &domain.NullableText{Value: pythontext.TrimSpace(value), Valid: true}, ""
 }
 
 func isOutsideCinderPrintable(r rune) bool {

@@ -38,6 +38,7 @@ type UploadImageRequest struct {
 	Force           bool
 	Visibility      string
 	Protected       bool
+	RequestID       string
 }
 
 type UploadedImage struct {
@@ -98,6 +99,8 @@ func (s *Service) UploadImage(projectID, volumeID string, request UploadImageReq
 	sourceImageID := volume.ImageMetadata[imageIDMetadataKey]
 	if err := s.uploads.UploadImageData(projectID, image.ID, sourceImageID); err != nil {
 		_ = s.uploads.Delete(projectID, image.ID)
+		s.recordMessageLocked(messageOrigin{projectID, request.RequestID}, messageVolumeResource, volumeID,
+			messageUploadAction, messageUploadFailed)
 	}
 	s.updateState(volume, domain.StateAvailable)
 	return uploaded, nil

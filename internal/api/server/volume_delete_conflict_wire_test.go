@@ -33,6 +33,16 @@ func TestCinderCascadeDeleteOfGroupSnapshotVolumeWire(t *testing.T) {
 		volume := wire.volume(t, fmt.Sprintf(
 			`{"volume":{"size":1,"group_id":%q,"volume_type":"__DEFAULT__"}}`, group))
 		completeVolumeControl(t, wire.f, "/_sandstack/volume/volumes/"+volume+"/complete-create")
+		wire.member(t, http.MethodPost, "/snapshots",
+			fmt.Sprintf(`{"snapshot":{"volume_id":%q,"name":"\u001c earlier \u001f"}}`, volume), http.StatusAccepted)
+		var earlier struct {
+			Snapshots []struct{ ID, Name, Status string }
+		}
+		require.NoError(t, json.Unmarshal(wire.member(t, http.MethodGet, "/snapshots", "", http.StatusOK), &earlier))
+		require.Len(t, earlier.Snapshots, 1)
+		assert.Equal(t, "earlier", earlier.Snapshots[0].Name)
+		completeVolumeControl(t, wire.f,
+			"/_sandstack/volume/snapshots/"+earlier.Snapshots[0].ID+"/complete-create")
 		wire.member(t, http.MethodPost, "/group_snapshots",
 			fmt.Sprintf(`{"group_snapshot":{"group_id":%q}}`, group), http.StatusAccepted)
 		wire.member(t, http.MethodPut, "/groups/"+group,
@@ -52,6 +62,9 @@ func TestCinderCascadeDeleteOfGroupSnapshotVolumeWire(t *testing.T) {
 		var body map[string]map[string]any
 		require.NoError(t, json.Unmarshal(shown, &body))
 		assert.Equal(t, "error_deleting", body["volume"]["status"], "force %t", force)
-		assert.Len(t, listedSnapshots(t, wire), 1, "force %t", force)
+		kept := wire.member(t, http.MethodGet, "/snapshots/"+earlier.Snapshots[0].ID, "", http.StatusOK)
+		require.NoError(t, json.Unmarshal(kept, &body))
+		assert.Equal(t, "deleting", body["snapshot"]["status"], "force %t", force)
+		assert.Len(t, listedSnapshots(t, wire), 2, "force %t", force)
 	}
 }

@@ -378,7 +378,8 @@ backup, imageRef, snapshot, source volume`. See the [Cinder exclusive
 sources](https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/flows/api/create_volume.py#L448-L451). See the [Cinder request schemas]
 and [Cinder validators].
 
-Volume and snapshot creation store a name or description after trimming it.
+Volume and snapshot creation store a name or description after trimming it
+as Python's `str.strip` does, which also removes U+001C through U+001F.
 An empty or whitespace string is kept as `""`, while `null` or an omitted
 field stays `null`. `display_name` and `display_description` apply only when
 the field they alias is absent. See the [Cinder create name handling].
@@ -420,7 +421,8 @@ belong to a group, have snapshots, awaiting a transfer, or be
 disassociated from snapshots after volume transfer.` With `cascade=true`, or
 `force=true` as well, a volume that keeps a group snapshot's member after
 leaving the group returns `400` `Invalid volume: Failed to update snapshot.`
-and moves to `error_deleting`; see the [Cinder cascade checks]. An unknown volume
+and moves to `error_deleting`. The volume's snapshots created before that
+member stay in `deleting`; see the [Cinder cascade checks]. An unknown volume
 returns `404` `Volume <id> could not be found.`. The response is `202`
 with an empty body and `Content-Type: text/html; charset=UTF-8`, and the
 volume is absent from subsequent reads. Reset discards created volumes and restores the
