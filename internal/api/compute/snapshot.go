@@ -37,7 +37,7 @@ func (h handler) createServerImage(w http.ResponseWriter, r *http.Request, scope
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
 		writeServerNotFound(w, r)
-	case errors.Is(err, appcompute.ErrImageMetadataQuota):
+	case errors.Is(err, appcompute.ErrImageMetadataQuota), errors.Is(err, appcompute.ErrSnapshotQuota):
 		writeFault(w, http.StatusForbidden, "forbidden", err.Error())
 	case errors.As(err, new(*appcompute.UnqualifiedStateError)):
 		writeFault(w, http.StatusConflict, "conflictingRequest",

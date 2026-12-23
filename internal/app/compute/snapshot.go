@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	appvolume "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 	imagedomain "github.com/JSYoo5B/sandstack/internal/domain/image"
 	volumedomain "github.com/JSYoo5B/sandstack/internal/domain/volume"
@@ -25,6 +26,7 @@ const (
 var (
 	ErrImageMetadataQuota = errors.New("Image metadata limit exceeded")
 	ErrSnapshotNotPending = errors.New("the server has no pending snapshot")
+	ErrSnapshotQuota      = errors.New("Quota exceeded for resources: snapshots")
 )
 
 var (
@@ -211,12 +213,16 @@ func (s *Servers) snapshotVolumeBacked(
 	}
 	properties["root_device_name"] = server.RootDevice()
 
+	attachments := s.rootFirstAttachments(server)
+	if len(attachments) > 0 && !s.volumes.SnapshotsWithinQuota(request.actorProject(), len(attachments)) {
+		return "", ErrSnapshotQuota
+	}
 	s.compute.recordAction(record, request, domain.ActionCreateImage)
 	var mappings []string
 	for _, disk := range server.LocalDisks {
 		mappings = append(mappings, localDiskMapping(disk))
 	}
-	for _, attachment := range s.rootFirstAttachments(server) {
+	for _, attachment := range attachments {
 		volume, err := s.volumes.Lookup(
 			volumeAccess(s.volumes, request.Admin, projectID, attachment.VolumeID), attachment.VolumeID)
 		if err != nil {
@@ -224,6 +230,9 @@ func (s *Servers) snapshotVolumeBacked(
 		}
 		snapshot, err := s.volumes.CreateServerSnapshot(
 			request.actorProject(), request.Admin, request.UserID, volume.ID, "snapshot for "+name)
+		if errors.As(err, new(appvolume.QuotaExceededError)) {
+			return "", ErrSnapshotQuota
+		}
 		if err != nil {
 			return "", err
 		}

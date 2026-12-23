@@ -95,6 +95,7 @@ type serverVolumes interface {
 	attachmentLookup
 	volumeOwners
 	Lookup(projectID, volumeID string) (volumedomain.Volume, error)
+	SnapshotsWithinQuota(projectID string, count int) bool
 	ReserveRoot(projectID, serverID, volumeID, device string) (volumedomain.Attachment, error)
 	CompleteReservation(serverID, volumeID string) error
 	CreateServerVolume(

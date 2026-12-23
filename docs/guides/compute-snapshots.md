@@ -49,6 +49,12 @@ lock for snapshots, so a locked server can be snapshotted. A rejected
 request creates no image and records no action. See the [Nova metadata
 quota check], [Nova snapshot state check], and [Nova state conflict].
 
+A volume-backed server takes one Cinder snapshot per attached volume. When
+the snapshot quota cannot hold them all, the request returns `403`
+`Quota exceeded for resources: snapshots` and takes none. A `gigabytes` quota
+reached partway returns the same fault and keeps the snapshots already taken.
+See the [Nova volume-backed snapshot] and [Nova Cinder quota translation].
+
 For a volume-backed server, an attached volume that is neither `available`
 nor `in-use` returns `400` `Invalid input received: Invalid volume: Volume
 {volume_id} status must be available, in-use, but current status is:
@@ -181,8 +187,7 @@ snapshots.
 
 SandStack does not model the compute task states after
 `image_snapshot_pending` (`image_snapshot`, `image_pending_upload`, and
-`image_uploading`), the Glance `saving` status, quiescing, the Cinder
-snapshot quota check, image members for snapshots by another project, or
+`image_uploading`), the Glance `saving` status, quiescing, image members for snapshots by another project, or
 the `owner_project_name` and `owner_user_name` properties.
 
 ## Verification
@@ -218,6 +223,8 @@ names, and server-state errors. These checks follow Nova
 commit when added. They run against SandStack without a reference
 OpenStack deployment.
 
+[Nova volume-backed snapshot]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L3640-L3761
+[Nova Cinder quota translation]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/volume/cinder.py#L354-L368
 [Nova createImage schema]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/schemas/servers.py#L484-L499
 [Gophercloud createImage]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L1025-L1085
 [Nova createImage handler]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/servers.py#L1425-L1488

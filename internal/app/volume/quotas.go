@@ -251,6 +251,14 @@ type QuotaExceededError struct {
 
 func (e QuotaExceededError) Error() string { return e.Kind + ": " + e.Message }
 
+func (s *Service) SnapshotsWithinQuota(projectID string, count int) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	limit := s.quotaLimitLocked(projectID, "snapshots")
+	return limit < 0 || s.quotaConsumedLocked(projectID)["snapshots"]+count <= limit
+}
+
 // checkCreateQuotaLocked reserves nothing; it reports the first resource,
 // in sorted order, whose limit the deltas would exceed.
 func (s *Service) checkCreateQuotaLocked(projectID, resource string, size int, deltas map[string]int) error {
