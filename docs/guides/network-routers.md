@@ -369,6 +369,13 @@ is the default, but an update that names the flag is checked even when it is
 
 [gateway actions]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_extra_gws_db.py
 
+An action applies `qos_policy_id` only from the entry that sets
+`external_gateway_info`: the first entry of `update_external_gateways`, or of
+`add_external_gateways` on a router without a gateway. `null` removes the
+policy and other entries ignore the key. See the [gateway QoS binding].
+
+[gateway QoS binding]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_gateway_ip_qos.py
+
 ## High availability flag
 
 The OVN provider makes every router highly available, so `l3-ha` reports

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 )
@@ -28,6 +29,12 @@ func parseExternalGateways(items []map[string]json.RawMessage) ([]app.RouterGate
 				return nil, errMalformedGateways
 			}
 			gateways[i].ExternalFixedIPs = fixedIPs
+		}
+		if value, found := item[qosPolicyIDField]; found {
+			gateways[i].QoS = &app.QoSAttachment{}
+			if !falsyJSON(value) {
+				gateways[i].QoS.PolicyID = strings.ToLower(pythonText(value))
+			}
 		}
 		if value, found := item["enable_snat"]; found {
 			var enabled *bool
@@ -99,6 +106,11 @@ func (h handler) changeExternalGateways(name string, action app.ExternalGatewayA
 			writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
 				"Request Failed: internal server error while processing your request.")
 			return
+		}
+		for i := range gateways {
+			if gateways[i].QoS != nil {
+				caller.bindGatewayQoS(projectID, &gateways[i])
+			}
 		}
 		router, err := h.service.ChangeExternalGateways(acting, routerID, action, gateways, ifMatch)
 		if err != nil {
