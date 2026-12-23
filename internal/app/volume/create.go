@@ -223,7 +223,21 @@ func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) 
 	if defaultTypeID == "" {
 		defaultTypeID = s.projectDefaultTypeID(projectID)
 	}
-	if request.AuthorizeMultiattach != nil && s.multiattachType(s.createdTypeID(projectID, defaultTypeID, request)) {
+	if request.VolumeType == "" && request.ImageID != "" {
+		imageTypeID, err := s.imageVolumeTypeID(projectID, request.Admin, request.ImageID)
+		if err != nil {
+			return domain.Volume{}, err
+		}
+		if imageTypeID != "" {
+			defaultTypeID = imageTypeID
+		}
+	}
+	createdTypeID := s.createdTypeID(projectID, defaultTypeID, request)
+	viewer := TypeViewer{ProjectID: projectID, Admin: request.Admin}
+	if err := s.checkCreatedTypeAccess(viewer, createdTypeID); err != nil {
+		return domain.Volume{}, err
+	}
+	if request.AuthorizeMultiattach != nil && s.multiattachType(createdTypeID) {
 		if err := request.AuthorizeMultiattach(); err != nil {
 			return domain.Volume{}, err
 		}

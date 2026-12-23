@@ -71,6 +71,16 @@ updated with `is_public: false`, is private. A project sees a private
 type only after an admin grants it access. Otherwise show, extra spec
 reads, and volume create return the not found fault for that type.
 
+Volume create applies access to the type the volume would get: the named
+type, or the source volume or snapshot type, the image's
+`cinder_img_volume_type`, the project default type, or the configured default.
+A member without access receives `404` `Volume type <id> could not be found.`,
+also when the request names the type by name. Naming it by ID fails before the
+sources are checked. An image property that names no type returns `404`.
+Retype looks the new type up without the access check, so a member can retype a
+volume to a private type by ID or name. See the [Cinder create type lookup]
+and [Cinder retype].
+
 | Route | Rule |
 |---|---|
 | `GET /types/{id}/os-volume-type-access` | `volume_extension:volume_type_access:get_all_for_type` |
@@ -565,6 +575,8 @@ without a reference OpenStack deployment.
 [Cinder type view]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/views/types.py#L21-L34
 [Cinder type deletion]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/volume_types.py#L110-L148
 [Cinder extra specs controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/types_extra_specs.py#L36-L181
+[Cinder create type lookup]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/flows/api/create_volume.py#L396-L497
+[Cinder retype]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L1883-L1901
 [Cinder type access controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_type_access.py#L38-L122
 [Cinder type list controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/types.py#L41-L127
 [Cinder volume list controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/volumes.py#L154-L221

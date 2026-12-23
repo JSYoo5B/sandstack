@@ -88,6 +88,8 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 	var imageSnapshot app.ImageSnapshotNotFoundError
 	var backupSize app.VolumeSmallerThanBackupError
 	var mismatch app.EncryptionTypeMismatchError
+	var hiddenType app.HiddenVolumeTypeError
+	var imageType app.ImageVolumeTypeNotFoundError
 	var groupRefusal app.GroupRefusalError
 	switch {
 	case errors.As(err, &refusal):
@@ -97,6 +99,10 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case errors.Is(err, app.ErrGroupNotFound):
 		writeGroupNotFound(w, *params.groupID)
+	case errors.As(err, &hiddenType):
+		writeVolumeTypeIDNotFound(w, hiddenType.ID)
+	case errors.As(err, &imageType):
+		writeVolumeTypeNotFound(w, imageType.Selector)
 	case errors.Is(err, app.ErrVolumeTypeNotFound):
 		writeVolumeTypeNotFound(w, params.volumeType)
 	case errors.Is(err, app.ErrSnapshotNotFound):

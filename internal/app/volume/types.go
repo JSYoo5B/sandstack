@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
+	"github.com/JSYoo5B/sandstack/internal/platform/uuids"
 )
 
 const (
@@ -20,6 +21,26 @@ const (
 var cinderDefaultVolumeTypeDescription = "Default Volume Type"
 
 var ErrVolumeTypeNotFound = errors.New("volume type not found")
+
+type HiddenVolumeTypeError struct {
+	ID string
+}
+
+func (e HiddenVolumeTypeError) Error() string {
+	return VolumeTypeSelectorError{Selector: e.ID}.Error()
+}
+
+func (e HiddenVolumeTypeError) Is(target error) bool { return target == ErrVolumeTypeNotFound }
+
+type ImageVolumeTypeNotFoundError struct {
+	Selector string
+}
+
+func (e ImageVolumeTypeNotFoundError) Error() string {
+	return VolumeTypeSelectorError{Selector: e.Selector, ByName: !uuids.IsLike(e.Selector)}.Error()
+}
+
+func (e ImageVolumeTypeNotFoundError) Is(target error) bool { return target == ErrVolumeTypeNotFound }
 
 var fixtureVolumeTypes = []domain.VolumeType{
 	{
@@ -62,8 +83,35 @@ func (s *Service) resolveCreateVolumeType(viewer TypeViewer, selector string) (s
 	s.typesMu.RLock()
 	defer s.typesMu.RUnlock()
 	volumeType, ok := s.findVolumeTypeLocked(selector)
-	if !ok || !s.visibleLocked(viewer, volumeType) {
+	if !ok || selector == volumeType.ID && !s.visibleLocked(viewer, volumeType) {
 		return "", ErrVolumeTypeNotFound
+	}
+	return volumeType.ID, nil
+}
+
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/flows/api/create_volume.py#L396-L497
+func (s *Service) checkCreatedTypeAccess(viewer TypeViewer, typeID string) error {
+	s.typesMu.RLock()
+	defer s.typesMu.RUnlock()
+	volumeType, ok := s.volumeTypeByIDLocked(EffectiveVolumeTypeID(typeID))
+	if ok && !s.visibleLocked(viewer, volumeType) {
+		return HiddenVolumeTypeError{ID: volumeType.ID}
+	}
+	return nil
+}
+
+func (s *Service) imageVolumeTypeID(projectID string, admin bool, imageID string) (string, error) {
+	if s.images == nil {
+		return "", nil
+	}
+	image, err := s.sourceImage(projectID, admin, imageID)
+	selector := image.Properties["cinder_img_volume_type"]
+	if err != nil || image.ID != imageID || selector == "" {
+		return "", nil
+	}
+	volumeType, ok := s.findVolumeType(selector)
+	if !ok {
+		return "", ImageVolumeTypeNotFoundError{Selector: selector}
 	}
 	return volumeType.ID, nil
 }
