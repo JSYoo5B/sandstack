@@ -47,6 +47,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `empty-string-filtering` | Empty String Filtering Extension | `2018-05-01T10:00:00-00:00` | [empty filter values](network.md#empty-filter-values) |
 | `filter-validation` | Filter parameters validation | `2018-07-04T10:00:00-00:00` | [refused list filters](network.md#refused-list-filters) |
 | `floating-ip-port-forwarding` | Floating IP Port Forwarding | `2018-01-19T10:00:00-00:00` | [definition][floating-ip-port-forwarding] |
+| `flavors` | Neutron Service Flavors | `2015-09-17T10:00:00-00:00` | [flavors](network-flavors.md) |
 | `floatingip-pools` | Floating IP Pools Extension | `2018-03-21T10:00:00-00:00` | [definition][floatingip-pools] |
 | `floating-ip-port-forwarding-description` | Floating IP Port Forwarding new attribute description | `2019-11-01T10:00:00-00:00` | [definition][floating-ip-port-forwarding-description] |
 | `floating-ip-port-forwarding-detail` | Floating IP port forwarding detail | `2022-05-06T10:00:00-00:00` | [definition][floating-ip-port-forwarding-detail] |
@@ -58,6 +59,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `l3_agent_scheduler` | L3 Agent Scheduler | `2013-02-07T10:00:00-00:00` | [definition][l3_agent_scheduler] |
 | `router` | Neutron L3 Router | `2012-07-20T10:00:00-00:00` | [definition][router] |
 | `ext-gw-mode` | Neutron L3 Configurable external gateway mode | `2013-03-28T10:00:00-00:00` | [definition][ext-gw-mode] |
+| `l3-flavors` | Router Flavor Extension | `2016-05-17T00:00:00-00:00` | [router flavors](network-flavors.md#create-a-flavored-router) |
 | `l3-port-ip-change-not-allowed` | Prevent L3 router ports IP address change extension | `2018-10-09T10:00:00-00:00` | [definition][l3-port-ip-change-not-allowed] |
 | `multi-provider` | Multi Provider Network | `2013-06-27T10:00:00-00:00` | [definition][multi-provider] |
 | `network-ip-availability` | Network IP Availability | `2015-09-24T00:00:00-00:00` | [definition][network-ip-availability] |
@@ -102,6 +104,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `segments-peer-subnet-host-routes` | Segments peer-subnet host routes | `2018-06-12T10:00:00-00:00` | [routed networks](network-segments.md) |
 | `security-group` | security-group | `2012-10-05T10:00:00-00:00` | [extension][security-group] |
 | `security-groups-default-rules` | Default rules for security groups | `2022-12-19T10:00:00-00:00` | [extension][security-groups-default-rules] |
+| `service-type` | Neutron Service Type Management | `2013-01-20T00:00:00-00:00` | [service providers](network-flavors.md#service-providers) |
 | `sorting` | Sorting support | `2016-06-12T00:00:00-00:00` | [definition][sorting] |
 | `standard-attr-segment` | Standard Attribute Segment Extension | `2018-04-09T10:00:00-00:00` | [routed networks](network-segments.md) |
 | `standard-attr-description` | standard-attr-description | `2016-02-10T10:00:00-00:00` | [extension][standard-attr-description] |

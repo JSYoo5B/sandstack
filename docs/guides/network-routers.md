@@ -363,7 +363,8 @@ interface port, and `subnet_ids` contains the affected subnet's ID.
 Router bodies also report `enable_default_route_bfd` and
 `enable_default_route_ecmp` as `false`, `enable_snat` from the gateway
 or `true` without one, `external_gateways` as the gateway list, and
-`flavor_id` as `null`. A missing router returns `404` `RouterNotFound`
+`flavor_id` as `null` unless a
+[flavored router](network-flavors.md#create-a-flavored-router) set it. A missing router returns `404` `RouterNotFound`
 with `Router {router_id} could not be found`, without a final period.
 
 ### Attach by subnet ID

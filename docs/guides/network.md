@@ -237,7 +237,7 @@ check][Neutron attribute refusal] does:
 
 `project_id` and `tenant_id` name the same attribute, so an update that
 sends either one is refused as `tenant_id`. Router attributes that Neutron
-accepts and SandStack does not implement, such as `flavor_id`, return
+accepts and SandStack does not implement, such as `enable_snat`, return
 `400 BadRequest`.
 
 Creates and updates of networks, subnets, ports, and subnet pools check a
@@ -820,6 +820,9 @@ networks.
 
 Use the [QoS guide](network-qos.md) to manage QoS policies and their
 bandwidth limit rules.
+
+Use the [service flavor guide](network-flavors.md) to manage flavors, service
+profiles and flavored routers.
 
 Use the [trunk guide](network-trunks.md) to group a parent port with VLAN
 subports.

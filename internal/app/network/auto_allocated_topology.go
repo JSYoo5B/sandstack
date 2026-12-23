@@ -158,7 +158,7 @@ func (s *Service) createAutoTopologyResources(
 		return "", nil, "", &AutoAllocationError{Reason: noProjectNetwork}
 	}
 	router, err := s.createRouterLocked(projectID, "auto_allocated_router", "", true,
-		RouterGatewayUpdate{NetworkID: externalID}, nil)
+		RouterGatewayUpdate{NetworkID: externalID}, nil, nil)
 	if err != nil {
 		discard()
 		return "", nil, "", err

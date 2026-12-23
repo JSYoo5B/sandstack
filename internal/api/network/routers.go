@@ -97,6 +97,7 @@ func (h handler) describeRouter(router domain.Router) routerBody {
 		Tags:                   describeTags(router.Tags),
 		AvailabilityZoneHints:  describeAvailabilityZoneHints(router.AvailabilityZoneHints),
 		AvailabilityZones:      h.service.RouterAvailabilityZones(router),
+		FlavorID:               router.FlavorID,
 		EnableSNAT:             router.Gateway == nil || router.Gateway.EnableSNAT,
 		ExternalGateways:       externalGateways,
 		standardAttributesBody: describeStandardAttributes(router.StandardAttributes),
@@ -155,9 +156,9 @@ func (h handler) createRouter(w http.ResponseWriter, r *http.Request, projectID 
 			return caller.authorizeCreate(w, "create_router", attributes, target)
 		},
 		create: func(plan routerCreatePlan) (domain.Router, error) {
-			return h.service.CreateRouterWithHints(
+			return h.service.CreateFlavoredRouter(
 				plan.owner, plan.params.name, plan.params.description, plan.params.adminStateUp, plan.params.gateway,
-				plan.params.availabilityZoneHints,
+				plan.params.availabilityZoneHints, plan.params.flavorID,
 			)
 		},
 		createAll: func(plans []routerCreatePlan) ([]domain.Router, error) {
@@ -167,6 +168,7 @@ func (h handler) createRouter(w http.ResponseWriter, r *http.Request, projectID 
 					ProjectID: plan.owner, Name: plan.params.name, Description: plan.params.description,
 					AdminStateUp: plan.params.adminStateUp, Gateway: plan.params.gateway,
 					AvailabilityZoneHints: plan.params.availabilityZoneHints,
+					FlavorID:              plan.params.flavorID,
 				}
 			}
 			return h.service.CreateRouters(items)
@@ -391,6 +393,10 @@ func writeRouterError(w http.ResponseWriter, routerID string, err error) {
 	}
 	if errors.Is(err, app.ErrRouterRouteOverQuota) {
 		writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['router_route'].")
+		return
+	}
+	if errors.As(err, new(*app.FlavorError)) {
+		writeFlavorError(w, err)
 		return
 	}
 	if writeRouterGatewayError(w, err) {

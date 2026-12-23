@@ -14,6 +14,7 @@ type Router struct {
 	Tags                  []string
 	AvailabilityZoneHints []string
 	GatewayQoSPolicyID    string
+	FlavorID              *string
 }
 
 type RouterGateway struct {

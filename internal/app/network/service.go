@@ -45,6 +45,7 @@ type Service struct {
 	subnetPools             map[string]domain.SubnetPool
 	qosPolicies             map[string]domain.QoSPolicy
 	agents                  []domain.Agent
+	flavorState             flavorState
 	dhcpBindings            map[string]string
 	l3Bindings              map[string]string
 	fipDetailUnavailable    map[string]struct{}

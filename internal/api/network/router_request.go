@@ -21,6 +21,7 @@ type createRouterParams struct {
 	adminStateUp          bool
 	gateway               app.RouterGatewayUpdate
 	availabilityZoneHints []string
+	flavorID              *string
 	requestOwnership
 }
 
@@ -199,6 +200,13 @@ func parseRouterFields(data []byte, changes *app.RouterUpdate, create *createRou
 				create.availabilityZoneHints = hints
 			}
 			changes.AvailabilityZoneHints = &hints
+			continue
+		case "flavor_id":
+			if create == nil {
+				return errInvalidRouterRequest
+			}
+			flavorID := pythonText(value)
+			create.flavorID = &flavorID
 			continue
 		case "project_id":
 			if ownership == nil {

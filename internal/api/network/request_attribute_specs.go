@@ -25,7 +25,7 @@ var routerAttributeSpecs = slices.Concat(
 		{name: "enable_default_route_bfd", post: true, put: true},
 		{name: "enable_default_route_ecmp", post: true, put: true},
 		{name: "external_gateways", post: true, put: true},
-		{name: "flavor_id", post: true, put: true},
+		{name: "flavor_id", post: true},
 	},
 	readOnlyAttributes("enable_snat", "availability_zones", "revision_number", "created_at", "updated_at", "tags"),
 )

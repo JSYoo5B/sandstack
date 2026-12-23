@@ -104,6 +104,7 @@ func Register(
 	h.registerIPAvailabilities(router)
 	h.registerFloatingIPPools(router)
 	h.registerAutoAllocatedTopology(router)
+	h.registerFlavors(router)
 	h.registerExtensions(router)
 	h.registerCollectionMethods(router)
 }

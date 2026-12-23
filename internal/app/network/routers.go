@@ -33,7 +33,21 @@ func (s *Service) CreateRouterWithHints(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	return s.createRouterLocked(projectID, name, description, adminStateUp, gateway, availabilityZoneHints)
+	return s.createRouterLocked(projectID, name, description, adminStateUp, gateway, availabilityZoneHints, nil)
+}
+
+// CreateFlavoredRouter creates a router whose provider its flavor selects.
+func (s *Service) CreateFlavoredRouter(
+	projectID, name, description string,
+	adminStateUp bool,
+	gateway RouterGatewayUpdate,
+	availabilityZoneHints []string,
+	flavorID *string,
+) (domain.Router, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.createRouterLocked(projectID, name, description, adminStateUp, gateway, availabilityZoneHints, flavorID)
 }
 
 func (s *Service) createRouterLocked(
@@ -41,6 +55,7 @@ func (s *Service) createRouterLocked(
 	adminStateUp bool,
 	gateway RouterGatewayUpdate,
 	availabilityZoneHints []string,
+	flavorID *string,
 ) (domain.Router, error) {
 	if err := s.checkRouterQuotaLocked(projectID); err != nil {
 		return domain.Router{}, err
@@ -48,6 +63,11 @@ func (s *Service) createRouterLocked(
 	hints, err := s.normalizeAvailabilityZoneHints(domain.AvailabilityZoneResourceRouter, availabilityZoneHints)
 	if err != nil {
 		return domain.Router{}, err
+	}
+	if flavorID != nil {
+		if err := s.checkRouterFlavorLocked(*flavorID); err != nil {
+			return domain.Router{}, err
+		}
 	}
 
 	id, err := s.allocateID(nil)
@@ -62,6 +82,7 @@ func (s *Service) createRouterLocked(
 		AdminStateUp:          adminStateUp,
 		AvailabilityZoneHints: hints,
 		StandardAttributes:    s.newStandardAttributes(1),
+		FlavorID:              flavorID,
 	}
 	s.routers[id] = router
 	if gateway.NetworkID != "" {
@@ -228,6 +249,10 @@ func (s *Service) ListRoutersPage(
 func cloneRouter(router domain.Router) domain.Router {
 	router.Routes = slices.Clone(router.Routes)
 	router.Gateway = cloneGateway(router.Gateway)
+	if router.FlavorID != nil {
+		flavorID := *router.FlavorID
+		router.FlavorID = &flavorID
+	}
 	router.Tags = slices.Clone(router.Tags)
 	router.AvailabilityZoneHints = slices.Clone(router.AvailabilityZoneHints)
 	return router

@@ -155,6 +155,12 @@ var implementedExtensions = []extension{
 		updated:     "2018-01-19T10:00:00-00:00",
 	},
 	{
+		name:        "Neutron Service Flavors",
+		alias:       "flavors",
+		description: "Flavor specification for Neutron advanced services.",
+		updated:     "2015-09-17T10:00:00-00:00",
+	},
+	{
 		name:        "Floating IP Pools Extension",
 		alias:       "floatingip-pools",
 		description: "Provides a floating IP pools API.",
@@ -195,6 +201,12 @@ var implementedExtensions = []extension{
 		alias:       "ext-gw-mode",
 		description: "Extension of the router abstraction for specifying whether SNAT should occur on the external gateway",
 		updated:     "2013-03-28T10:00:00-00:00",
+	},
+	{
+		name:        "Router Flavor Extension",
+		alias:       "l3-flavors",
+		description: "Flavor support for routers.",
+		updated:     "2016-05-17T00:00:00-00:00",
 	},
 	{
 		name:        "Prevent L3 router ports IP address change extension",
@@ -461,6 +473,12 @@ var implementedExtensions = []extension{
 		alias:       "security-groups-default-rules",
 		description: "Configure set of security group rules used as default rules for every new security group",
 		updated:     "2022-12-19T10:00:00-00:00",
+	},
+	{
+		name:        "Neutron Service Type Management",
+		alias:       "service-type",
+		description: "API for retrieving service providers for Neutron advanced services",
+		updated:     "2013-01-20T00:00:00-00:00",
 	},
 	{
 		name:        "Sorting support",
