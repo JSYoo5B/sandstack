@@ -20,9 +20,9 @@ snapshot flow; backup sorting retains its documented subset.
 ## Pagination and independent failures
 
 Markers use the full creation-time/ID tuple even when current filters
-exclude the owned marker. A following page contains strictly later
-creation times, or higher IDs at the same creation time. Unknown and
-foreign markers still return `404`. Zero limits still validate the marker
+exclude the marker. A following page contains strictly later
+creation times, or higher IDs at the same creation time. Another
+project's volume is a usable marker; unknown markers return `404`. Zero limits still validate the marker
 before returning no rows.
 
 Offsets skip records after marker selection and before limiting, and are

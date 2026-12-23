@@ -34,7 +34,7 @@ volumes. Other projects' lists and
 
 Authentication, API version, URL project, query, and marker validation
 precede consumption. Rejected requests leave the failure pending. Unknown,
-empty, and other projects' volume markers retain their ordinary `404`
+and empty volume markers retain their ordinary `404`
 response. A valid empty result or `limit=0` consumes the failure.
 
 Volume detail and metadata reads, mutations, snapshot, backup, and transfer

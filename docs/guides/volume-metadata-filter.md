@@ -53,7 +53,7 @@ lists honor it from API 3.22 and backup lists ignore it below API 3.31; see
 
 URL query parsing and marker validation precede the
 [list failure control](volume-list-fault.md). A malformed URL encoding or
-missing/foreign marker leaves the failure pending. An invalid dictionary
+missing marker leaves the failure pending. An invalid dictionary
 is a valid empty-result list request and consumes a pending failure; its
 retry returns the empty list.
 

@@ -106,7 +106,7 @@ func TestCinderNameSortWireMarkersOffsetAndResourceBoundary(t *testing.T) {
 	query.Set("sort", "name:asc")
 	query.Set("marker", foreign)
 	status, _, body := request(t, instance, http.MethodGet, path+"?"+query.Encode(), "", auth)
-	assert.Equal(t, http.StatusNotFound, status, "%s", body)
+	assert.Equal(t, http.StatusOK, status, "%s", body)
 	for _, resource := range []string{"snapshots", "backups"} {
 		status, _, body := request(t, instance, http.MethodGet,
 			volumePath+"/"+volumeProjectID(t, provider)+"/"+resource+"/detail?sort=name:asc", "", auth)

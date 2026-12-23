@@ -167,7 +167,6 @@ func TestVolumeListFailureControlsRespectValidationCancellationAndReset(t *testi
 		{listPath + "?limit=-1", second.Token(), http.StatusBadRequest},
 		{listPath + "?sort=id:up", second.Token(), http.StatusBadRequest},
 		{listPath + "?marker=" + missingVolumeMarker, second.Token(), http.StatusNotFound},
-		{listPath + "?marker=" + fixtureVolumeID, second.Token(), http.StatusNotFound},
 	} {
 		status, _, body := request(t, instance, http.MethodGet, test.path, "", map[string]string{"X-Auth-Token": test.token})
 		require.Equal(t, test.status, status, "%s", body)

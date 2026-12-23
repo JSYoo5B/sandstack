@@ -182,6 +182,7 @@ func (h handler) listSnapshots(detailed bool) projectHandler {
 			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 			return
 		}
+		options.scopeToProjects("snapshot", allProjects)
 		page, err := h.service.ListSnapshotsPage(projectID, app.SnapshotPageOptions{
 			Filter: options.snapshotFilter, AllProjects: allProjects,
 			Marker: options.marker, Limit: options.limit, Offset: options.offset, Sort: options.sort,

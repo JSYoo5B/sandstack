@@ -104,5 +104,5 @@ func TestVolumeNameSortUsesTupleMarkersAndReappliesOffset(t *testing.T) {
 	_, err = service.ListPage(seed.ProjectID, app.PageOptions{
 		Sort: app.SortNameAscending, Marker: &foreign.ID, Limit: 1,
 	})
-	assert.ErrorIs(t, err, app.ErrVolumeNotFound)
+	assert.NoError(t, err)
 }

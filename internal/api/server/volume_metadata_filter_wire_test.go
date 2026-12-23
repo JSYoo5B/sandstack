@@ -115,7 +115,6 @@ func TestCinderMetadataStringDictionaryFilterWire(t *testing.T) {
 		{path + "?metadata=%zz", http.StatusBadRequest},
 		{path + "?metadata=%7B%7D&limit=-1", http.StatusBadRequest},
 		{path + "?metadata=%7B%7D&marker=" + missingVolumeMarker, http.StatusNotFound},
-		{path + "?metadata=%7B%7D&marker=" + f.foreign.ID, http.StatusNotFound},
 		{volumePath + "/" + f.primaryID + "/snapshots/detail?metadata=%7B%7D", http.StatusOK},
 		{volumePath + "/" + f.primaryID + "/backups/detail?metadata=%7B%7D", http.StatusOK},
 	} {

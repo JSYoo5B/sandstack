@@ -9,9 +9,6 @@ func (h handler) countVolumes(projectID string, options detailListOptions, allPr
 		return nil, nil
 	}
 	filter := options.filter
-	if !allProjects {
-		filter.ProjectID = nil
-	}
 	page, err := h.service.ListPage(projectID, app.PageOptions{Filter: filter, AllProjects: allProjects, Limit: -1})
 	if err != nil {
 		return nil, err
@@ -24,10 +21,10 @@ func (h handler) countSnapshots(projectID string, options detailListOptions, all
 	if !options.withCount {
 		return nil, nil
 	}
-	filter := options.snapshotFilter
-	if !allProjects {
-		filter.ProjectID = nil
+	if options.countsNothing(allProjects) {
+		return new(int), nil
 	}
+	filter := options.snapshotFilter
 	page, err := h.service.ListSnapshotsPage(projectID, app.SnapshotPageOptions{
 		Filter: filter, AllProjects: allProjects, Limit: -1,
 	})
@@ -42,10 +39,10 @@ func (h handler) countBackups(projectID string, options detailListOptions, allPr
 	if !options.withCount {
 		return nil, nil
 	}
-	filter := options.backupFilter
-	if !allProjects {
-		filter.ProjectID = nil
+	if options.countsNothing(allProjects) {
+		return new(int), nil
 	}
+	filter := options.backupFilter
 	page, err := h.service.ListBackupsPage(projectID, app.BackupPageOptions{
 		Filter: filter, AllProjects: allProjects, Limit: -1,
 	})

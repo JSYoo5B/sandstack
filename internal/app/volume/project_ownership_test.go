@@ -83,7 +83,7 @@ func TestProjectsSeeOnlyTheirOwnResources(t *testing.T) {
 	assert.ErrorIs(t, crossRestoreErr, app.ErrBackupNotFound)
 	assert.ErrorIs(t, crossRestoreTargetErr, app.ErrVolumeNotFound)
 	assert.ErrorIs(t, crossTransferErr, app.ErrVolumeNotFound)
-	assert.ErrorIs(t, crossMarkerErr, app.ErrVolumeNotFound)
+	assert.NoError(t, crossMarkerErr)
 }
 
 func TestVolumeTypesAndZonesAreSharedByProjects(t *testing.T) {

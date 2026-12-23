@@ -17,9 +17,9 @@ Detaching makes the volume eligible again at its original position.
 ## Pagination and scope
 
 The token's project and current filters still bound the results. A marker
-must identify an owned volume, even when the filters exclude it. For this
+may name any project's volume, even one the filters exclude. For this
 sort, the next page contains older creation times, or lower IDs at the same
-creation time. Unknown and other projects' markers return `404`.
+creation time. Unknown markers return `404`.
 
 An offset skips records after the marker in this tuple order, before the
 limit. Next links retain `sort=created_at:desc` and all other supported

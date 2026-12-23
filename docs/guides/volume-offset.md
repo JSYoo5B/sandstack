@@ -10,9 +10,9 @@ then selects records after the marker, applies the chosen ordering, skips
 the offset, and applies the limit. The default and explicit
 [`sort=created_at:desc`](volume-newest.md) use creation time and ID descending;
 [`sort=created_at:asc`](volume-oldest.md) uses both ascending;
-`sort=id:asc` uses ascending ID order. A marker must still identify an owned
-volume even when the offset would produce an empty page. A missing or
-foreign marker returns `404`. Skipping all available records returns
+`sort=id:asc` uses ascending ID order. A marker must still identify a
+volume even when the offset would produce an empty page. A missing
+marker returns `404`. Skipping all available records returns
 `{"volumes":[]}` with no next link.
 
 ## Offset applies on every page

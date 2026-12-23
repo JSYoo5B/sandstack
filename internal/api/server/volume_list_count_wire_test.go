@@ -242,12 +242,45 @@ func TestAdminVolumeListCountProjectScopeWire(t *testing.T) {
 		{"own project", "with_count=true", 1, 1},
 		{"every project", "all_tenants=1&with_count=true", 2, 2},
 		{"project filter across projects", "all_tenants=1&project_id=" + f.project + "&with_count=true", 1, 1},
-		{"project filter without all_tenants", "project_id=" + f.project + "&with_count=true", 0, 1},
+		{"project filter without all_tenants", "project_id=" + f.project + "&with_count=true", 1, 1},
+		{"false all_tenants", "all_tenants=0&with_count=true", 0, 0},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			body := f.send(t, http.MethodGet, collection+"/detail?"+test.query, "", adminAt, http.StatusOK)
 
 			page, counted := decodeCountedList(t, body, "volumes")
+			assert.Len(t, page.Items, test.listed)
+			require.True(t, counted)
+			assert.Equal(t, test.count, *page.Count)
+		})
+	}
+}
+
+func TestAdminSnapshotListProjectScopeWire(t *testing.T) {
+	f := newVolumePolicyWireFixture(t)
+	adminAt := map[string]string{"X-Auth-Token": f.admin["X-Auth-Token"], "OpenStack-API-Version": "volume 3.45"}
+	project := volumePath + "/" + f.adminProject
+	created := f.send(t, http.MethodPost, project+"/volumes", `{"volume":{"size":1}}`, adminAt, http.StatusAccepted)
+	var volume struct{ Volume struct{ ID string } }
+	require.NoError(t, json.Unmarshal(created, &volume))
+	f.send(t, http.MethodPost, project+"/volumes/"+volume.Volume.ID+"/action",
+		`{"os-reset_status":{"status":"available"}}`, adminAt, http.StatusAccepted)
+	f.send(t, http.MethodPost, project+"/snapshots",
+		`{"snapshot":{"volume_id":"`+volume.Volume.ID+`"}}`, adminAt, http.StatusAccepted)
+
+	for _, test := range []struct {
+		name   string
+		query  string
+		listed int
+		count  int
+	}{
+		{"project filter replaced", "project_id=" + f.project + "&with_count=true", 1, 1},
+		{"false all_tenants", "all_tenants=0&with_count=true", 1, 0},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			body := f.send(t, http.MethodGet, project+"/snapshots/detail?"+test.query, "", adminAt, http.StatusOK)
+
+			page, counted := decodeCountedList(t, body, "snapshots")
 			assert.Len(t, page.Items, test.listed)
 			require.True(t, counted)
 			assert.Equal(t, test.count, *page.Count)

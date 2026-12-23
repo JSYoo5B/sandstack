@@ -160,7 +160,6 @@ func TestVolumeBootableQueriesRetainCinder30ConversionAndPaging(t *testing.T) {
 		want    int
 	}{
 		{path + "?bootable=true&marker=" + missingVolumeMarker, "", http.StatusNotFound},
-		{path + "?bootable=true&marker=" + f.foreign.ID, "", http.StatusNotFound},
 		{path + "?bootable=true&limit=-1", "", http.StatusBadRequest},
 		{path + "?bootable=true", "volume 3.72", http.StatusNotAcceptable},
 		{volumePath + "/" + f.primaryID + "/snapshots/detail?bootable=true", "", http.StatusOK},

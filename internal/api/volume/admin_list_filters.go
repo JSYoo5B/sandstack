@@ -129,6 +129,26 @@ func (options detailListOptions) allProjects(resource string) (bool, error) {
 	return parsed, nil
 }
 
+// scopeToProjects applies Cinder's project scoping after all_tenants is read.
+// Without it the token's project replaces a project_id filter, and an
+// all_tenants value left in the filters names no volume column.
+func (options *detailListOptions) scopeToProjects(resource string, allProjects bool) {
+	if allProjects {
+		return
+	}
+	options.filter.ProjectID, options.snapshotFilter.ProjectID, options.backupFilter.ProjectID = nil, nil, nil
+	if resource == "volume" && options.allTenants != nil {
+		options.filter.MatchNothing = true
+		options.marker = nil
+	}
+}
+
+// countsNothing reports the snapshot or backup count Cinder takes with a false
+// all_tenants still among its filters.
+func (options detailListOptions) countsNothing(allProjects bool) bool {
+	return options.allTenants != nil && !allProjects
+}
+
 func versionGatedFilters(resource string, version Version) []string {
 	var added []versionedFilter
 	switch resource {

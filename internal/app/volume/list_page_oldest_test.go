@@ -71,7 +71,9 @@ func TestOldestVolumePagesUseAscendingCreationAndIDTuples(t *testing.T) {
 	assert.Equal(t, []domain.Volume{high, low, older, seed}, newest.Volumes)
 	service.SetUnavailableList("owner", true)
 	require.NoError(t, service.SetUnavailableDetail(seed.ID, true))
-	for _, invalid := range []string{"missing", foreign.ID} {
+	_, err = service.ListPage("owner", app.PageOptions{Sort: app.SortCreatedAtAscending, Marker: &foreign.ID})
+	assert.NoError(t, err)
+	for _, invalid := range []string{"missing", ""} {
 		_, err = service.GetListPage("owner", app.PageOptions{Sort: app.SortCreatedAtAscending, Marker: &invalid, Limit: 0})
 		assert.ErrorIs(t, err, app.ErrVolumeNotFound)
 	}

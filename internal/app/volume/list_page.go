@@ -56,7 +56,7 @@ func (s *Service) List(projectID string, filter ListFilter) []domain.Volume {
 // exposes its last ID as the next marker.
 func (s *Service) ListPage(projectID string, options PageOptions) (VolumePage, error) {
 	s.mu.RLock()
-	after, err := s.listMarker(projectID, options.AllProjects, options.Marker)
+	after, err := s.listMarker(options.Marker)
 	if err != nil {
 		s.mu.RUnlock()
 		return VolumePage{}, err
@@ -114,15 +114,13 @@ func (f ListFilter) matchesMetadata(volume domain.Volume) bool {
 	return true
 }
 
-// listMarker checks marker ownership with the service lock held.
-func (s *Service) listMarker(projectID string, allProjects bool, marker *string) (domain.Volume, error) {
+// listMarker reads the marker with the service lock held. Cinder looks a volume
+// marker up with elevated rights, so it may name any project's volume.
+func (s *Service) listMarker(marker *string) (domain.Volume, error) {
 	if marker == nil {
 		return domain.Volume{}, nil
 	}
-	anchor, ok := s.ownedVolume(projectID, *marker)
-	if allProjects {
-		anchor, ok = s.volumes[*marker]
-	}
+	anchor, ok := s.volumes[*marker]
 	if !ok || *marker == "" {
 		return domain.Volume{}, ErrVolumeNotFound
 	}

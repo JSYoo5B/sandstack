@@ -173,6 +173,7 @@ func (h handler) listVolumes(detail bool) projectHandler {
 			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 			return
 		}
+		options.scopeToProjects("volume", allProjects)
 		page, err := h.service.GetListPage(projectID, app.PageOptions{
 			Filter: options.filter, AllProjects: allProjects, Marker: options.marker,
 			Limit: options.limit, Offset: options.offset, Sort: options.sort,

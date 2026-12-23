@@ -481,15 +481,17 @@ lists and details selects every project:
 | Snapshots | True words select every project; any other value lists the token's project |
 | Backups | Boolean words; any other value returns `400` `all_tenants must be a boolean, got '<value>'.` |
 
-The marker may then name a resource of any project. An admin's filters
+The marker may then name a resource of any project. Without it, the token's
+project replaces a `project_id` filter. A false `all_tenants` stays behind as
+an unknown column, so the volume list is empty, as is the `with_count` of all
+three lists. An admin's filters
 skip the per-resource allowlist: `project_id` selects one project, and a
 key that SandStack does not model, such as `launched_at`, matches nothing. Below
 API 3.31, filters introduced by later microversions are still dropped.
 From 3.31, a non-ASCII key returns `400` `Filter keys can only contain
 ASCII characters.` A member's `all_tenants` is ignored, as described in
 [microversioned list filters](volume-list-filters.md). From API 3.45,
-`with_count` counts every project with `all_tenants` and otherwise
-counts the token's project without the `project_id` filter; see [List
+`with_count` counts the same projects; see [List
 counts](volume-microversion-changes.md#list-counts).
 
 Volume show and the detailed volume list add these attributes when the

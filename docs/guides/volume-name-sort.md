@@ -19,9 +19,9 @@ status, bootable and metadata conditions still restrict the result.
 
 Ascending name order is `(name ASC, created_at ASC, id ASC)`. Descending
 reverses all three fields. Creation time breaks equal-name ties and ID
-breaks equal-name/equal-time ties. A marker must identify an owned volume,
-even when filters exclude it; subsequent pages use that volume's full
-tuple. Unknown and foreign markers return `404`.
+breaks equal-name/equal-time ties. A marker may name any project's volume,
+even one the filters exclude; subsequent pages use that volume's full
+tuple. Unknown markers return `404`.
 
 An offset skips matches after the marker in the chosen name order, before
 the limit. Next links retain the name sort and all other supported query

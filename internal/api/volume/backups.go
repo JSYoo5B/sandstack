@@ -146,6 +146,7 @@ func (h handler) listBackups(detail bool) projectHandler {
 			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 			return
 		}
+		options.scopeToProjects("backup", allProjects)
 		page, err := h.service.ListBackupsPage(projectID, app.BackupPageOptions{
 			Filter: options.backupFilter, AllProjects: allProjects, Marker: options.marker, Limit: options.limit,
 			Offset: options.offset, Sort: options.sort,

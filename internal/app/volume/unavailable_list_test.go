@@ -91,7 +91,6 @@ func TestVolumeListFailureValidatesMarkersBeforeConsumption(t *testing.T) {
 	}{
 		{seed.ProjectID, "", app.ErrVolumeNotFound},
 		{seed.ProjectID, "unknown", app.ErrVolumeNotFound},
-		{"other-project", seed.ID, app.ErrVolumeNotFound},
 	} {
 		service.SetUnavailableList(test.project, true)
 

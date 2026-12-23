@@ -83,7 +83,7 @@ func TestNewestVolumePagesUseCreationTimeAndDescendingIDTies(t *testing.T) {
 	assert.ErrorIs(t, err, app.ErrListUnavailable)
 	service.SetUnavailableList("foreign", true)
 	_, err = service.GetListPage("foreign", app.PageOptions{
-		Sort: app.SortCreatedAtDescending, Marker: &newHigh.ID, Limit: 1,
+		Sort: app.SortCreatedAtDescending, Marker: &missing, Limit: 1,
 	})
 	assert.ErrorIs(t, err, app.ErrVolumeNotFound)
 	_, err = service.GetListPage("foreign", app.PageOptions{Sort: app.SortCreatedAtDescending, Limit: 1})
