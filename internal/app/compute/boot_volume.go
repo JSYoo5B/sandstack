@@ -573,9 +573,7 @@ func (s *Servers) createMappedVolume(
 }
 
 // releaseVolumes detaches what a failed build holds and deletes the volumes
-// marked delete_on_termination.
-// releaseVolumes detaches the mapped volumes and deletes those marked for it.
-// It returns the attachments whose mappings Nova keeps after an aborted build.
+// marked delete_on_termination. It returns the attachments whose mappings Nova keeps after an aborted build.
 func (s *Servers) releaseVolumes(projectID, serverID string, mappings *volumeMappings) []volumedomain.Attachment {
 	live := s.volumes.ListAttachments(projectID, serverID)
 	var retained []volumedomain.Attachment

@@ -192,7 +192,8 @@ func (s *Servers) completeImage(server *domain.Server, imageID, containerFormat 
 	if containerFormat == "" {
 		containerFormat = imagedomain.ContainerFormatBare
 	}
-	_ = s.images.CompleteSnapshot(s.imageOwner(server.ProjectID, imageID), imageID, server.ImageID, containerFormat, snapshotDiskFormat,
+	owner := s.imageOwner(server.ProjectID, imageID)
+	_ = s.images.CompleteSnapshot(owner, imageID, server.ImageID, containerFormat, snapshotDiskFormat,
 		map[string]string{
 			"image_location": "snapshot",
 			"image_state":    "available",

@@ -2,9 +2,10 @@ package compute
 
 import (
 	"errors"
-	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 	"sync"
 	"time"
+
+	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
 
 // InternalAvailabilityZone is Nova's internal_service_availability_zone,

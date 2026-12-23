@@ -16,12 +16,12 @@ var (
 	ErrSwapVolumeUnavailable = errors.New("the new volume cannot be attached")
 )
 
-// AttachmentUpdateError carries Nova's message for a refused attachment update.
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5507-L5520
 var swapStates = []computedomain.Status{
 	computedomain.StatusActive, computedomain.StatusPaused, computedomain.StatusResized,
 }
 
+// AttachmentUpdateError carries Nova's message for a refused attachment update.
 type AttachmentUpdateError struct {
 	Message string
 }
