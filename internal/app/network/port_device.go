@@ -28,6 +28,11 @@ var routerInterfaceOwners = []string{
 	"network:router_interface_distributed",
 }
 
+// https://github.com/openstack/neutron-lib/blob/d0a1dda6/neutron_lib/constants.py#L80-L86
+func takesNoAutomaticAddress(deviceOwner string) bool {
+	return deviceOwner == "network:router_centralized_snat" || slices.Contains(routerInterfaceOwners, deviceOwner)
+}
+
 func (s *Service) checkRouterDeviceID(projectID, deviceID, deviceOwner string, admin bool) error {
 	if admin || !slices.Contains(routerInterfaceOwners, deviceOwner) {
 		return nil

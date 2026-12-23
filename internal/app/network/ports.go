@@ -236,7 +236,8 @@ func (s *Service) createPortFixedIPs(
 		if len(*request.FixedIPs) == 0 {
 			allocation = domain.IPAllocationNone
 		}
-		fixedIPs, err := s.allocatePortFixedIPs(network, "", "", nil, *request.FixedIPs)
+		fixedIPs, err := s.allocatePortFixedIPs(
+			network, "", "", cmp.Or(request.AllocationOwner, request.DeviceOwner), nil, *request.FixedIPs)
 		return fixedIPs, allocation, err
 	}
 	if !configured {
@@ -247,7 +248,8 @@ func (s *Service) createPortFixedIPs(
 	if err != nil || subnet.ID == "" {
 		return nil, allocation, err
 	}
-	if request.Address == nil && isAutoAddressSubnet(subnet) {
+	if request.Address == nil && isAutoAddressSubnet(subnet) &&
+		!takesNoAutomaticAddress(cmp.Or(request.AllocationOwner, request.DeviceOwner)) {
 		return nil, allocation, nil
 	}
 	address, err := selectPortAddress(subnet, request.Address, s.usedSubnetAddresses(subnet.ID, ""))

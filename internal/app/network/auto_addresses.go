@@ -43,12 +43,12 @@ func eui64Address(prefix netip.Prefix, macAddress string) (netip.Addr, error) {
 }
 
 // automaticAddresses returns the port's EUI-64 addresses keyed by subnet ID.
-// Router interfaces take none.
+// Router interfaces and their SNAT ports take none.
 func (s *Service) automaticAddresses(
 	scope string, port domain.Port, requests ...FixedIPRequest,
 ) (map[string]netip.Addr, error) {
 	addresses := map[string]netip.Addr{}
-	if port.DeviceOwner == domain.DeviceOwnerRouterInterface {
+	if takesNoAutomaticAddress(port.DeviceOwner) {
 		return addresses, nil
 	}
 	network, err := s.portSubnetsLocked(port, requests...)
@@ -96,7 +96,7 @@ func (s *Service) setAutomaticAddresses(port *domain.Port, automatic map[string]
 // addSubnetAutoAddressesLocked gives a new automatic subnet's address to the network's ports.
 func (s *Service) addSubnetAutoAddressesLocked(subnet domain.Subnet) {
 	for id, port := range s.ports {
-		if port.NetworkID != subnet.NetworkID || port.DeviceOwner == domain.DeviceOwnerRouterInterface {
+		if port.NetworkID != subnet.NetworkID || takesNoAutomaticAddress(port.DeviceOwner) {
 			continue
 		}
 		network, err := s.portSubnetsLocked(port)

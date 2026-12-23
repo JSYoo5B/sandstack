@@ -416,7 +416,7 @@ func (s *Service) DeleteSubnet(projectID, subnetID string, ifMatch ...*RevisionM
 	}
 	for _, port := range s.ports {
 		if port.UsesSubnet(subnetID) &&
-			(!isAutoAddressSubnet(subnet) || port.DeviceOwner == domain.DeviceOwnerRouterInterface) {
+			(!isAutoAddressSubnet(subnet) || slices.Contains(routerInterfaceOwners, port.DeviceOwner)) {
 			return ErrSubnetInUse
 		}
 		if port.UsesSubnet(subnetID) && subnet.SegmentID != "" &&

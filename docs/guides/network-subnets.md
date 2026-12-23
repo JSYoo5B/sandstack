@@ -359,8 +359,10 @@ automatic addresses included. Gophercloud sets
 ### Automatic addresses
 
 Every port on a network with a `slaac` or `dhcpv6-stateless` subnet holds the
-EUI-64 address that its MAC address forms on that subnet, router interfaces
-excepted. Creating the subnet adds the address to existing ports, changing the
+EUI-64 address that its MAC address forms on that subnet. Ports of the router
+interface and centralized SNAT
+[device owners](https://github.com/openstack/neutron-lib/blob/d0a1dda6/neutron_lib/constants.py#L80-L86)
+are excepted: they are given an ordinary address when one is asked for. Creating the subnet adds the address to existing ports, changing the
 MAC address replaces it, and a `fixed_ips` update keeps it. Choosing another
 address on such a subnet returns `400 AllocationOnAutoAddressSubnet`. Deleting
 the subnet removes the addresses instead of returning `SubnetInUse`. See

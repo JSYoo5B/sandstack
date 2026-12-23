@@ -94,7 +94,7 @@ func (s *Service) updatePort(
 			return domain.Port{}, err
 		}
 		fixedIPs, err := s.allocatePortFixedIPs(
-			network, changes.SubnetScope, port.ID, port.FixedIPs(), *changes.FixedIPs)
+			network, changes.SubnetScope, port.ID, s.ports[port.ID].DeviceOwner, port.FixedIPs(), *changes.FixedIPs)
 		if err != nil {
 			return domain.Port{}, err
 		}

@@ -14,7 +14,7 @@ type pendingFixedIP struct {
 }
 
 func (s *Service) allocatePortFixedIPs(
-	network domain.Network, scope, portID string, original []domain.FixedIP, requests []FixedIPRequest,
+	network domain.Network, scope, portID, owner string, original []domain.FixedIP, requests []FixedIPRequest,
 ) ([]domain.FixedIP, error) {
 	kept, added := splitPortFixedIPRequests(original, requests)
 	pending := make([]pendingFixedIP, 0, len(added))
@@ -27,8 +27,7 @@ func (s *Service) allocatePortFixedIPs(
 			}
 			return nil, err
 		}
-		if requested == nil && isAutoAddressSubnet(subnet) &&
-			s.ports[portID].DeviceOwner != domain.DeviceOwnerRouterInterface {
+		if requested == nil && isAutoAddressSubnet(subnet) && !takesNoAutomaticAddress(owner) {
 			continue
 		}
 		pending = append(pending, pendingFixedIP{subnet: subnet, requested: requested})
