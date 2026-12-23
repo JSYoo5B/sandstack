@@ -94,3 +94,27 @@ func TestMultiattachVolumeWire(t *testing.T) {
 	assert.Empty(t, detached.Attachments)
 	assert.False(t, show().Multiattach)
 }
+
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L4452-L4499
+func TestVolumeTypeColumnFilterWire(t *testing.T) {
+	f := newVolumePolicyWireFixture(t)
+	base := volumePath + "/" + f.adminProject + "/types"
+	var created struct {
+		VolumeType struct {
+			ID string `json:"id"`
+		} `json:"volume_type"`
+	}
+	require.NoError(t, json.Unmarshal(f.send(t, http.MethodPost, base, `{"volume_type":{"name":"column"}}`,
+		f.admin, http.StatusOK), &created))
+	var listed struct {
+		VolumeTypes []struct {
+			Name string `json:"name"`
+		} `json:"volume_types"`
+	}
+
+	data := f.send(t, http.MethodGet, base+"?id="+created.VolumeType.ID, "", f.admin, http.StatusOK)
+
+	require.NoError(t, json.Unmarshal(data, &listed))
+	require.Len(t, listed.VolumeTypes, 1)
+	assert.Equal(t, "column", listed.VolumeTypes[0].Name)
+}

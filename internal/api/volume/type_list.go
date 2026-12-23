@@ -135,6 +135,10 @@ func parseVolumeTypeList(query url.Values, admin bool) (app.VolumeTypeListOption
 				return options, false, errors.New("Invalid is_public filter [" + value + "]")
 			}
 			options.Public = &parsed
+		case "id":
+			options.ID = &value
+		case "qos_specs_id":
+			options.QoSSpecsID = &value
 		case "name":
 			options.Name = &value
 		case "description":

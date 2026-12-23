@@ -18,6 +18,8 @@ type VolumeTypePage struct {
 type VolumeTypeListOptions struct {
 	Viewer       TypeViewer
 	Public       *bool
+	ID           *string
+	QoSSpecsID   *string
 	Name         *string
 	Description  *string
 	ExtraSpecs   map[string]string
@@ -136,6 +138,12 @@ func (s *Service) listedLocked(options VolumeTypeListOptions, volumeType domain.
 		if volumeType.Public != *options.Public && !(*options.Public && access) {
 			return false
 		}
+	}
+	if options.ID != nil && volumeType.ID != *options.ID {
+		return false
+	}
+	if options.QoSSpecsID != nil && (volumeType.QoSSpecsID == "" || volumeType.QoSSpecsID != *options.QoSSpecsID) {
+		return false
 	}
 	if options.Name != nil && volumeType.Name != *options.Name {
 		return false

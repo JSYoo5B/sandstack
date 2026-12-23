@@ -248,7 +248,21 @@ func (s *Service) removeAttachment(volume domain.Volume, attachmentID string) {
 		volume.AdminMetadata = maps.Clone(volume.AdminMetadata)
 		delete(volume.AdminMetadata, AttachedModeAdminMetadataKey)
 	}
-	s.updateState(volume, detachedState(volume))
+	state := detachedState(volume)
+	if state == domain.StateAvailable && keepsStatusWhenDetached(volume) {
+		state = volume.State
+	}
+	s.updateState(volume, state)
+}
+
+func keepsStatusWhenDetached(volume domain.Volume) bool {
+	switch volume.MigrationStatus {
+	case "success", "error":
+		return false
+	case "":
+		return volume.State == stateUploading
+	}
+	return true
 }
 
 func detachedState(volume domain.Volume) domain.State {

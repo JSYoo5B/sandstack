@@ -58,7 +58,7 @@ func attachmentDeletionRefusal(volume domain.Volume) error {
 	switch {
 	case len(volume.Attachments) > 1:
 		return ComputeAttachmentError{}
-	case volume.Attached() && volume.Attachments[0].Compute():
+	case volume.Attached() && connectedToServer(volume.Attachments[0]):
 		return ComputeAttachmentError{ServerID: volume.Attachments[0].ServerID}
 	}
 	return nil

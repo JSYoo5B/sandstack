@@ -143,10 +143,11 @@ func (h handler) updateAttachment(w http.ResponseWriter, r *http.Request, projec
 	}
 	attachment, err := h.service.UpdateAttachment(projectID, pathParam(r, "attachmentID"), connector)
 	var stateErr app.AttachmentErrorStateError
+	var duplicate app.DuplicateConnectorsError
 	switch {
 	case err == nil:
 		writeJSON(w, http.StatusOK, map[string]attachmentDetailBody{attachmentKey: describeAttachmentDetail(attachment)})
-	case errors.As(err, &stateErr), errors.Is(err, app.ErrUnmanagedAttachmentUpdate):
+	case errors.As(err, &stateErr), errors.As(err, &duplicate), errors.Is(err, app.ErrUnmanagedAttachmentUpdate):
 		writeFault(w, http.StatusConflict, "conflictingRequest", "Resource conflict: "+err.Error())
 	case errors.Is(err, app.ErrConnectionOptions):
 		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)

@@ -97,7 +97,7 @@ project can access, and ignores every filter. An admin's list applies:
 - `is_public`: missing means public types only. A boolean word selects
   public or private types, `none` selects both, and any other value
   returns `400` `Invalid is_public filter [<value>]`.
-- `name` and `description`: exact matches.
+- `id`, `name`, `description`, and `qos_specs_id`: exact matches.
 - `extra_specs`: a Python dictionary literal of string keys and values
   that must all match. An empty or unreadable dictionary returns `500`.
 - Any other key matches no type.

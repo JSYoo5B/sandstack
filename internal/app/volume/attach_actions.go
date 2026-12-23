@@ -243,7 +243,7 @@ func (s *Service) LegacyDetach(projectID, volumeID, attachmentID string) error {
 		if attachment.VolumeID != volume.ID {
 			return ErrMismatchedAttachment
 		}
-		if !attachment.Legacy && !attachment.Managed {
+		if connectedToServer(attachment) {
 			return ComputeAttachmentError{ServerID: attachment.ServerID}
 		}
 	}

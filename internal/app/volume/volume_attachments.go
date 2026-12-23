@@ -13,9 +13,8 @@ import (
 )
 
 const (
-	AttachModeUnset       = "null"
-	FakeDriverVolumeType  = "sandstack"
-	attachmentStatesQuote = "reserved, attaching, in-use, or detaching"
+	AttachModeUnset      = "null"
+	FakeDriverVolumeType = "sandstack"
 )
 
 var (
@@ -112,7 +111,7 @@ func (s *Service) CreateAttachment(projectID string, request AttachmentCreateReq
 			return domain.Attachment{}, err
 		}
 	}
-	if volume.State != domain.StateAvailable && !(volume.Multiattach && volume.State == domain.StateInUse) {
+	if !reservable(volume, request.InstanceUUID) {
 		return domain.Attachment{}, AttachmentReserveError{
 			VolumeID: volume.ID, State: volume.State, Multiattach: volume.Multiattach,
 		}
@@ -176,10 +175,8 @@ func (s *Service) UpdateAttachment(
 	if strings.Contains(string(volume.State), "error") {
 		return domain.Attachment{}, AttachmentErrorStateError{Operation: "updated", VolumeID: volume.ID, State: volume.State}
 	}
-	if !attachmentChangeAllowed(volume.State) {
-		return domain.Attachment{}, ActionStateError{
-			Action: "update the attachment", Expected: attachmentStatesQuote, State: volume.State,
-		}
+	if duplicateConnectors(volume) && !s.multiattachVolume(volume) {
+		return domain.Attachment{}, DuplicateConnectorsError{VolumeID: volume.ID}
 	}
 	mode := attachment.Mode
 	if mode == AttachModeUnset {
@@ -212,15 +209,13 @@ func (s *Service) CompleteAttachment(projectID, attachmentID string) error {
 	if !ok {
 		return AttachmentNotFoundError{ID: attachmentID}
 	}
-	if !attachmentChangeAllowed(volume.State) {
-		return ActionStateError{Action: "complete the attachment", Expected: attachmentStatesQuote, State: volume.State}
-	}
 	now := s.now().UTC()
-	if attachment, _ := volume.FindAttachment(attachmentID); attachment.Managed {
-		attachment.Status = domain.AttachStatusAttached
+	attachment, _ := volume.FindAttachment(attachmentID)
+	attachment.Status = domain.AttachStatusAttached
+	if attachment.Managed {
 		attachment.UpdatedAt = now
-		volume.PutAttachment(attachment)
 	}
+	volume.PutAttachment(attachment)
 	volume.State = domain.StateInUse
 	volume.UpdatedAt = now
 	s.volumes[volume.ID] = volume
@@ -235,11 +230,8 @@ func (s *Service) DeleteAttachment(projectID, attachmentID string) ([]domain.Att
 	if !ok {
 		return nil, AttachmentNotFoundError{ID: attachmentID}
 	}
-	if attachment, _ := volume.FindAttachment(attachmentID); attachment.Compute() {
+	if attachment, _ := volume.FindAttachment(attachmentID); connectedToServer(attachment) {
 		return nil, ComputeAttachmentError{ServerID: attachment.ServerID}
-	}
-	if !attachmentChangeAllowed(volume.State) {
-		return nil, ActionStateError{Action: "detach", Expected: attachmentStatesQuote, State: volume.State}
 	}
 	s.removeAttachment(volume, attachmentID)
 	remaining := []domain.Attachment{}
@@ -326,9 +318,41 @@ func (s *Service) attachmentVolume(projectID, attachmentID string) (domain.Volum
 	return volume, ok && volume.ProjectID == projectID && attached
 }
 
-func attachmentChangeAllowed(state domain.State) bool {
-	return state == domain.StateReserved || state == domain.StateAttaching ||
-		state == domain.StateInUse || state == domain.StateDetaching
+func reservable(volume domain.Volume, serverID string) bool {
+	switch volume.State {
+	case domain.StateAvailable, domain.StateDownloading:
+		return true
+	case domain.StateInUse, domain.StateReserved:
+		if volume.Multiattach && volume.State == domain.StateInUse {
+			return true
+		}
+		return serverID != "" && slices.ContainsFunc(volume.Attachments, func(a domain.Attachment) bool {
+			return a.ServerID == serverID
+		})
+	}
+	return false
+}
+
+func connectedToServer(attachment domain.Attachment) bool {
+	return attachment.Compute() && attachment.Status != domain.AttachStatusReserved
+}
+
+func duplicateConnectors(volume domain.Volume) bool {
+	return len(volume.Attachments) > 1 && slices.ContainsFunc(volume.Attachments, func(a domain.Attachment) bool {
+		return a.HostName != ""
+	})
+}
+
+func (s *Service) multiattachVolume(volume domain.Volume) bool {
+	return volume.Multiattach || s.multiattachType(volume.TypeID)
+}
+
+type DuplicateConnectorsError struct {
+	VolumeID string
+}
+
+func (e DuplicateConnectorsError) Error() string {
+	return "duplicate connectors detected on volume " + e.VolumeID
 }
 
 func reservedAttachMode(volume domain.Volume) string {

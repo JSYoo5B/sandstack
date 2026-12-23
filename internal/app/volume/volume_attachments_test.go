@@ -173,36 +173,36 @@ func TestAttachmentChangesRespectVolumeState(t *testing.T) {
 		name     string
 		state    domain.State
 		updateIs error
+		updated  domain.State
 	}{
 		{name: "error extending", state: domain.StateErrorExtending, updateIs: app.AttachmentErrorStateError{
 			Operation: "updated", VolumeID: fixtureID, State: domain.StateErrorExtending,
-		}},
-		{name: "backing up", state: domain.StateBackingUp, updateIs: app.ActionStateError{
-			Action: "update the attachment", Expected: "reserved, attaching, in-use, or detaching",
-			State: domain.StateBackingUp,
-		}},
+		}, updated: domain.StateErrorExtending},
+		{name: "backing up", state: domain.StateBackingUp, updated: domain.StateAttaching},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			seed := domain.Volume{ID: fixtureID, ProjectID: "project", State: tc.state, Attachments: []domain.Attachment{managed}}
+			seed := domain.Volume{
+				ID: fixtureID, ProjectID: "project", State: tc.state, Attachments: []domain.Attachment{managed},
+			}
 			service := newAttachActionService(t, seed, &now)
 
 			_, updateErr := service.UpdateAttachment(seed.ProjectID, managed.ID, connector("h", "/dev/vdb", "rw"))
+			updated, err := service.Get(seed.ProjectID, seed.ID)
+			require.NoError(t, err)
 			completeErr := service.CompleteAttachment(seed.ProjectID, managed.ID)
+			completed, err := service.Get(seed.ProjectID, seed.ID)
+			require.NoError(t, err)
 			_, deleteErr := service.DeleteAttachment(seed.ProjectID, managed.ID)
-			_, createErr := service.CreateAttachment(seed.ProjectID, app.AttachmentCreateRequest{VolumeID: seed.ID})
-			volume, err := service.Get(seed.ProjectID, seed.ID)
+			detached, err := service.Get(seed.ProjectID, seed.ID)
 			require.NoError(t, err)
 
 			assert.Equal(t, tc.updateIs, updateErr)
-			assert.Equal(t, app.ActionStateError{
-				Action: "complete the attachment", Expected: "reserved, attaching, in-use, or detaching", State: tc.state,
-			}, completeErr)
-			assert.Equal(t, app.ActionStateError{
-				Action: "detach", Expected: "reserved, attaching, in-use, or detaching", State: tc.state,
-			}, deleteErr)
-			assert.Error(t, createErr)
-			assert.Equal(t, tc.state, volume.State)
-			assert.Equal(t, []domain.Attachment{managed}, volume.Attachments)
+			assert.Equal(t, tc.updated, updated.State)
+			assert.NoError(t, completeErr)
+			assert.Equal(t, domain.StateInUse, completed.State)
+			assert.NoError(t, deleteErr)
+			assert.Equal(t, domain.StateAvailable, detached.State)
+			assert.Empty(t, detached.Attachments)
 		})
 	}
 }
@@ -220,7 +220,8 @@ func TestAttachmentCreateRejectsUnavailableVolumes(t *testing.T) {
 		VolumeID: seed.ID, InstanceUUID: attachmentServerID,
 	})
 	require.NoError(t, err)
-	_, secondErr := service.CreateAttachment(seed.ProjectID, app.AttachmentCreateRequest{
+	_, secondErr := service.CreateAttachment(seed.ProjectID, app.AttachmentCreateRequest{VolumeID: seed.ID})
+	_, sameServerErr := service.CreateAttachment(seed.ProjectID, app.AttachmentCreateRequest{
 		VolumeID: seed.ID, InstanceUUID: attachmentServerID,
 	})
 
@@ -234,6 +235,7 @@ func TestAttachmentCreateRejectsUnavailableVolumes(t *testing.T) {
 	assert.Equal(t, app.AttachmentReserveError{VolumeID: seed.ID, State: domain.StateReserved}, secondErr)
 	assert.Equal(t, "Volume "+seed.ID+" status must be available or downloading to reserve, "+
 		"but the current status is reserved.", secondErr.Error())
+	assert.NoError(t, sameServerErr)
 }
 
 func TestAttachmentRecordsCoverComputeAndLegacyAttachments(t *testing.T) {
@@ -346,6 +348,7 @@ func TestAttachmentDeletionFollowsAttachmentOwner(t *testing.T) {
 	reservedRoot, err := service.ShowAttachment(seed.ProjectID, nova.ID)
 	require.NoError(t, err)
 	computeView := service.ListAttachments(seed.ProjectID, attachmentServerID)
+	require.NoError(t, service.CompleteReservation(seed.ProjectID, seed.ID))
 	_, novaErr := service.DeleteAttachment(seed.ProjectID, nova.ID)
 	_, updateErr := service.UpdateAttachment(seed.ProjectID, legacy.ID, connector("h", "/dev/vdb", "rw"))
 	_, legacyErr := service.DeleteAttachment(seed.ProjectID, legacy.ID)
@@ -373,5 +376,23 @@ func TestAttachmentDeletionFollowsAttachmentOwner(t *testing.T) {
 	assert.NoError(t, managedDetachErr)
 	assert.Equal(t, domain.StateAvailable, managedVolume.State)
 	assert.Equal(t, domain.StateInUse, rootVolume.State)
+	nova.Status = domain.AttachStatusAttached
 	assert.Equal(t, []domain.Attachment{nova}, rootVolume.Attachments)
+}
+
+func TestAttachmentDeletionRemovesAReservedComputeAttachment(t *testing.T) {
+	now := time.Date(2026, time.December, 4, 9, 0, 0, 0, time.UTC)
+	seed := domain.Volume{ID: fixtureID, ProjectID: "project", State: domain.StateAvailable}
+	service := newAttachActionService(t, seed, &now, managedAttachmentID)
+	nova, err := service.ReserveRoot(seed.ProjectID, attachmentServerID, seed.ID, "")
+	require.NoError(t, err)
+
+	remaining, err := service.DeleteAttachment(seed.ProjectID, nova.ID)
+	require.NoError(t, err)
+	volume, err := service.Get(seed.ProjectID, seed.ID)
+	require.NoError(t, err)
+
+	assert.Empty(t, remaining)
+	assert.Equal(t, domain.StateAvailable, volume.State)
+	assert.Empty(t, volume.Attachments)
 }

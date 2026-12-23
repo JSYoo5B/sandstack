@@ -84,8 +84,10 @@ Send `volume_uuid` and optionally `instance_uuid` and `connector`:
 {"attachment": {"volume_uuid": "<volume_id>", "instance_uuid": "<server_id>"}}
 ```
 
-The volume must be `available`, or `in-use` and
-[multiattach](#multiattach-volumes). Cinder accepts any UUID-like
+The volume must be `available` or `downloading`, or `in-use` and
+[multiattach](#multiattach-volumes). An `instance_uuid` that already holds
+an attachment can reserve another while the volume is `in-use` or
+`reserved`, as a migration does. Cinder accepts any UUID-like
 `instance_uuid` without checking Nova. Gophercloud's `CreateOpts`
 always sends `instance_uuid`, so leaving `InstanceUUID` empty sends `""`
 and returns `400`. Without a connector, or with `null` or `{}`, the
@@ -122,14 +124,17 @@ reads an empty `mountpoint` or `mode` back as `null`. The response keeps
 the attachment's earlier `status`, `attached_at`, and `attach_mode` and
 shows the new `connection_info`, for the same reason as creation. An
 update can repeat, for example after completion, and moves the volume
-back to `attaching`. See the [Cinder attachment update] and [Cinder
+back to `attaching`. Only an error status refuses an update, with `409`. A
+volume that is not multiattach and already has several attachments, one of
+them with a connector, also returns `409` `duplicate connectors detected on
+volume <id>`. See the [Cinder attachment update] and [Cinder
 volume service update].
 
 ## Complete an attachment
 
 `POST /attachments/{id}/action` with `{"os-complete": {}}` or any other
 value marks the attachment `attached` and the volume `in-use`. Cinder
-does not check the attachment status first, so a `reserved` attachment
+checks neither status first, so a `reserved` attachment
 can be completed directly. Cinder picks the action from the only key of
 the body:
 
@@ -148,7 +153,10 @@ Delete removes the attachment and the `attached_mode` admin metadata, and
 returns the attachments left on the volume. The volume status follows the
 remaining attachments: `in-use` if one is `attached`, else `attaching`,
 else `reserved`, else `available`. Attachments in `error_attaching` are
-ignored. See the [Cinder attachment deletion] and [Cinder volume detach
+ignored. The volume status does not matter, except that an upload or a
+running migration keeps its status when the last attachment goes. A server's
+reserved attachment can be deleted; a connected one must be detached through
+the Compute API. See the [Cinder attachment deletion] and [Cinder volume detach
 update].
 
 ## Multiattach volumes
@@ -187,7 +195,7 @@ Cinder does because both create attachment records:
   `attached_at` `""`, and `connection_info` `{}`.
 - An `os-attach` attachment is `attached` with the `os-attach` mode and
   `connection_info` `null`.
-- Deleting a Nova attachment returns `409` with
+- Deleting a connected Nova attachment returns `409` with
   `ConflictNovaUsingAttachment: Detach volume from instance <server_id>
   using the Compute API`, as Cinder does when Nova reports the
   attachment. Deleting an `os-attach` attachment detaches it.
@@ -263,9 +271,8 @@ removal], [Cinder default resource filters], [Cinder attachment query],
 | Create or update with invalid JSON or an empty body | `400` | `Malformed request body` |
 | Create or update that fails the schema | `400` | Cinder's validation message, for example `Invalid input for field/attribute instance_uuid. Value: abc. 'abc' is not a 'uuid'` |
 | Create on a volume whose status contains `error` | `400` | `Invalid volume: Volume attachments can not be created if the volume is in an error state. The Volume <id> currently has a status of: <status> ` |
-| Create on a volume that is not `available` | `400` | `Invalid volume: Volume <id> status must be available or downloading to reserve, but the current status is <status>.` |
+| Create on a volume that cannot be reserved | `400` | `Invalid volume: Volume <id> status must be available or downloading to reserve, but the current status is <status>.`, naming `available, in-use or downloading` for a multiattach volume |
 | Update on a volume whose status contains `error` | `409` | `Resource conflict: Volume attachments can not be updated if the volume is in an error state. The Volume <id> currently has a status of: <status> ` |
-| Update, complete, or delete while the volume is not `reserved`, `attaching`, `in-use`, or `detaching` | `400` | `Invalid volume: Volume status must be reserved, attaching, in-use, or detaching to <update the attachment, complete the attachment, or detach>, but the status is <status>.` |
 | Unknown volume or another project's volume | `404` | `Volume <id> could not be found.` |
 | Unknown attachment or another project's attachment | `404` | `Volume attachment could not be found with filter: attachment_id = <id>.` |
 
@@ -279,15 +286,12 @@ errors at the top level have no field prefix, for example
 `'attachment' is a required property`. See the [Cinder attachment
 schemas] and [Cinder schema error format].
 
-Cinder fails internally on an empty create or update body and would
-attach the same instance to an `in-use` or `reserved` volume a second
-time to support migration. SandStack returns `400` for both, because
-it keeps one attachment per volume. Cinder also changes attachments
-while the volume is backing up or extending. SandStack refuses this with
-the state error above, because its pending backup and extension
-completions would otherwise overwrite the volume status. The [volume
-fault control](volume.md#inject-and-clear-a-volume-fault) returns `409`
-for `attaching` volumes.
+Cinder fails internally on an empty create or update body; SandStack
+returns `400`. Cinder accepts attachment changes while the volume is backing
+up or extending, and so does SandStack, whose pending backup or extension
+completion later sets the volume status. The [volume fault
+control](volume.md#inject-and-clear-a-volume-fault) returns `409` for
+`attaching` volumes.
 
 ## Verification
 
